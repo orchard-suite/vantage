@@ -40,7 +40,7 @@ describe("a person's list is kept to what they use (VAN-5087)", () => {
     const moved = (item: string, state = 'building') => db.query('update item_rows set state = $2, state_since = now() where id = $1', [item, state]);
     const age = (id: string, hours: number) => db.query("update sprout_conversation_rows set updated_at = now() - make_interval(hours => $2), sent_at = now() - make_interval(hours => $2), created_at = now() - make_interval(hours => $2) where id = $1", [id, hours]);
     const row = async (id: string) => (await db.query<{ settled_at: Date | null; hidden_at: Date | null; settled_why: string | null }>('select settled_at, hidden_at, settled_why from sprout_conversation_rows where id = $1', [id]))[0];
-    return { t, db, owner, shaped, moved, age, row };
+    return { t, ada, db, owner, shaped, moved, age, row };
   }
 
   test("a step's conversation is put away once its item leaves the step and gone a day on, a kept one stays a record, and one whose step is open or whose person took it back stays", async () => {
@@ -160,7 +160,7 @@ describe("a person's list is kept to what they use (VAN-5087)", () => {
   });
 
   test('a conversation nobody touched for days is settled as quiet, unless it is pinned or snoozed to come back, and a message or bringing it back keeps it', async () => {
-    const { t, db, owner, age, row } = await shop();
+    const { t, ada, db, owner, age, row } = await shop();
     const chat = async (n: number) => {
       const c = await createConversation(db, owner, 'harbor-large', SHARED_HOST);
       await append(db, c.id, [{ kind: 'sent', id: `msg_${n}`, text: 'How are sales?' }, { kind: 'state', state: 'done' }]);
@@ -173,7 +173,16 @@ describe("a person's list is kept to what they use (VAN-5087)", () => {
     for (const c of [quiet, pinned, snoozed]) await age(c.id, SETTLE_AFTER_DAYS * 24 + 1);
     await db.query('update sprout_conversation_rows set pinned_at = now() where id = $1', [pinned.id]);
     await db.query("update sprout_conversation_rows set snoozed_until = now() + interval '1 day' where id = $1", [snoozed.id]);
+    // Work its person started from it is open, and later over: the chat is where they find it, so it stays.
+    const maker = await chat(5);
+    const work = await put(t.ctx, ada.principal, { kind: 'SW', title: 'Make the deck', owner: 'me' }, 'k-work');
+    await db.query("insert into sprout_offers (id, conversation_id, org_id, user_id, work, state, item_id) select 'off_1', $1, $2, $3, '{}', 'started', id from item_rows where key = $4", [maker.id, owner.orgId, owner.userId, work.key]);
+    await age(maker.id, SETTLE_AFTER_DAYS * 24 + 1);
     expect((await tidyConversations(t.ctx)).settled).toEqual([quiet.id]);
+    await db.query("update item_rows set class = 'done', state_since = now() where key = $1", [work.key]);
+    expect((await tidyConversations(t.ctx)).settled).toEqual([]);
+    await db.query('update item_rows set state_since = now() - make_interval(days => $2) where key = $1', [work.key, SETTLE_AFTER_DAYS + 1]);
+    expect((await tidyConversations(t.ctx)).settled).toEqual([maker.id]);
     for (const c of [pinned, snoozed, fresh]) expect((await row(c.id))?.settled_at).toBeNull();
     // Its list says the hub put it away, until a message brings it back.
     expect((await row(quiet.id))?.settled_why).toBe('quiet');

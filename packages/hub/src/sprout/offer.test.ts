@@ -15,7 +15,10 @@ import type { OfferFacts, OfferPress } from './offer-shape.ts';
 import { workDoor } from './offer-tools.ts';
 import { keepAct } from './act-store.ts';
 import { runsTold } from './runs-told.ts';
-import { append } from './store.ts';
+import { append, SPROUT_PERSON_PREFIX } from './store.ts';
+import { channelName } from '../db/db.ts';
+import { snooze, unsnooze } from '../desk/snooze.ts';
+import { tellFeed } from '../tracking/feed-teller.ts';
 import { gapsIn } from './gaps.ts';
 import { lastDays } from '../web/sprout-console/facts.ts';
 import { timeZone } from '../day.ts';
@@ -53,7 +56,9 @@ async function chat() {
   const next = async (id: string, verb: string): Promise<Row> =>
     (await until(() => db.query<Row>('select id, command from sprout_host_commands where conversation_id = $1 order by id', [id]), (r) => r.some((x) => x.command.do === verb))).find((x) => x.command.do === verb)!;
   const ok = (r: Row, more: object = {}) => up({ re: `hc_${r.id}`, ok: true, ...more });
-  return { h, ctx, db, p, c, press, items, run, settled, next, ok, up };
+  /** How the list says the work of the chat stands. */
+  const line = async () => ((await h.call(BEN, SPROUT_API)).body['conversations'] as ConversationSummary[]).find((x) => x.id === c.id)?.work?.map((w) => w.stand);
+  return { h, ctx, db, p, c, line, press, items, run, settled, next, ok, up };
 }
 const pressed = (over: Partial<OfferPress>, facts: OfferFacts): OfferPress => ({ title: ASK.title, done: ASK.done, brief: ASK.brief, template: DECK, usd: facts.usd, place: facts.place, ...over });
 
@@ -140,12 +145,32 @@ describe('a card that offers work', () => {
     const sent = async () => (await s.db.query("select 1 from sprout_events where conversation_id = $1 and body ->> 'kind' = 'queued'", [run.id])).length;
     expect(await sent()).toBe(1);
     expect((await at()).questions.map((q) => q.header)).toEqual([SPENT_HEAD]);
+    // The chat that started it says so in the list, for its own person, until they answer or snooze it in their Inbox.
+    expect(await s.line()).toEqual(['answer']);
+    await snooze(s.ctx, s.p, item!.key, 'Tomorrow');
+    expect(await s.line()).toBeUndefined();
+    await unsnooze(s.ctx, s.p, item!.key);
+    expect(await s.line()).toEqual(['answer']);
+    await s.h.call(BEN, `${SPROUT_API}/${s.c.id}`, 'PATCH', { visited: 'now' });
+    while (await tellFeed(s.db));
+    const told: string[] = [];
+    const stop = await s.db.listen(channelName(SPROUT_PERSON_PREFIX, s.p.userId!), (x) => told.push(x));
     await answerQuestion(s.ctx, s.p, item!.key, { option: TRY_AGAIN }, 'yes-1');
+    expect(await s.line()).not.toEqual(['answer']);
+    while (await tellFeed(s.db));
+    await until(async () => told, (x) => x.includes(s.c.id));
+    await stop();
     await goPass(s.ctx, s.h.orgId);
     expect((await until(() => s.next(run.id, 'send'), (x) => x.command.turn !== turn)).command.limits!.usd).toBeCloseTo(1, 2);
     expect(await sent()).toBe(2);
     for (let i = 0; i < 2; i++) await goPass(s.ctx, s.h.orgId);
     expect((await at()).questions).toEqual([]);
+    expect(await s.line()).toEqual(['working']);
+    // Done is said until its person looks, and never on the list of a chat they put away.
+    await s.db.query("update item_rows set class = 'done', state_since = now() where id = $1", [item!.id]);
+    expect(await s.line()).toEqual(['done']);
+    await s.h.call(BEN, `${SPROUT_API}/${s.c.id}`, 'PATCH', { visited: 'now' });
+    expect(await s.line()).toBeUndefined();
   });
 });
 

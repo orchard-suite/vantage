@@ -6,7 +6,7 @@
  * a long list mounts none.
  */
 import type { ReactElement, ReactNode } from 'react';
-import type { ChatMark, ConversationMatch, ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
+import type { ChatMark, ChatWork, ConversationMatch, ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { atText, dayOf, minuteText } from '../../../../hub/src/day.ts';
 import { SHARED_PLACE } from '../../../../hub/src/sprout/abilities.ts';
 import { claudeName } from '../../../../hub/src/sprout/model-name.ts';
@@ -113,7 +113,18 @@ function ModelNamed({ claude, other }: { readonly claude: string | undefined; re
   return <MarkedLine mark={claude ? <ClaudeMark className="size-3.5" /> : <BrainIcon className="size-3.5" />}>{claude ?? other}</MarkedLine>;
 }
 
-/** All a conversation's one line leaves out: its whole title, what it is for, its item and space, the machine and the model it runs on, how it stands and why, and when it began and last moved. */
+const WORK_STANDS: Record<ChatWork['stand'], string> = { answer: 'Needs your answer', approval: 'Needs your approval', working: 'Working', waiting: 'Goes on without you', done: 'Finished' };
+
+/** The work the conversation started, each piece by its title and how it stands. */
+function StartedWork({ work }: { readonly work: readonly ChatWork[] }) {
+  return work.map((w) => (
+    <span key={w.key} className="wrap-anywhere">
+      <code className="font-mono text-xs">{w.key}</code> {w.title}. {WORK_STANDS[w.stand]}
+    </span>
+  ));
+}
+
+/** All a conversation's one line leaves out: its whole title, what it is for, its item and space, the machine and the model it runs on, how it stands and why, the work it started, and when it began and last moved. */
 export function ConversationHoverCard({ conversation: c, from, now }: { readonly conversation: ConversationSummary; readonly from?: string | undefined; readonly now: string }) {
   const lines = shelved(c, now);
   const turn = lines.length ? null : chatTurn(c, now);
@@ -134,6 +145,7 @@ export function ConversationHoverCard({ conversation: c, from, now }: { readonly
       <RunsHere conversation={c} />
       <ModelLine conversation={c} />
       {turn ? <span className={cn('font-medium', turnInk(turn))}>{stands(c, turn)}</span> : null}
+      {c.work ? <StartedWork work={c.work} /> : null}
       {lines.map((line) => (
         <span key={line}>{line}</span>
       ))}

@@ -21,7 +21,7 @@ import { kindById, type KindRow } from './kinds.ts';
 import { itemTurn } from './item-turn.ts';
 import { allAtOnce } from './turn-reads.ts';
 import { turnIsReaders, type Turn } from './turn.ts';
-import type { Mover } from './mover.ts';
+import { movesReader } from './mover.ts';
 import { holdersOf, type Held, type Holder } from './holder.ts';
 import type { ItemState } from './state.ts';
 import { maybe } from '../db/db.ts';
@@ -130,12 +130,6 @@ export const CARRY_IT = 'carry it on, or hand it to your agents';
 /** What the Desk says of approved work nobody will start: the reader starts it, or hands it to agents (VANR-398). */
 export const START_IT = 'start it, or hand it to your agents';
 
-/** Whether the fold's mover is the reader: them by name, or a team of theirs as its queue. */
-function moverIsReader(m: Mover, p: Pick<Principal, 'userId' | 'teamIds'>): boolean {
-  if (m.kind === 'person') return m.who === p.userId;
-  return m.kind === 'queue' && m.who.startsWith('team:') && p.teamIds.includes(m.who.slice('team:'.length));
-}
-
 /** What the reader does when the fold names them and no move of theirs says it: start it, or the next turn's own words. */
 function askOfTurn(item: ItemState, turn: Turn): string {
   if (item.class === 'not-started') return START_IT;
@@ -225,7 +219,7 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
     if (!turn) continue;
     const mover = turn.mover;
     // A yes a start waits for is asked of everyone who may give it (VAN-2045), so each of them sees it, never only the first.
-    if (moverIsReader(mover, p) || item.questions.some((q) => q.gate && asksReader(q, p))) {
+    if (movesReader(mover, p) || item.questions.some((q) => q.gate && asksReader(q, p))) {
       // A turn a standing rule made is not the moves the kind draws for the reader (ask-rules.ts): it asks only what the rule says.
       const own = turn.ruled || turn.guess === 'review' ? [] : moves;
       const labels = own.length ? own : [askOfTurn(item, turn)];
