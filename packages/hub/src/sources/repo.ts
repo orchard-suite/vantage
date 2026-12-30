@@ -44,6 +44,10 @@ export interface SourceRow {
   readonly approval: Approval;
   readonly approval_by: string | null;
   readonly approval_at: Date | null;
+  /** The shared pool runs it, from inside the hub's own network and with the pool's own sign-in: it runs only once an admin approves it, whatever the hub's setting says. */
+  readonly held: boolean;
+  /** Says exactly what it reads and as whom, for an approval to name what was read. */
+  readonly mark: string;
   readonly last_run: SourceLastRun | null;
   readonly created_at: Date;
   readonly updated_at: Date;
@@ -92,7 +96,10 @@ export interface MappingRow {
   readonly updated_at: Date;
 }
 
-const SOURCE = `select id, org_id, workspace_id, name, slug, connector, config, client_id, every_minutes, enabled, created_by, approval, approval_by, approval_at, last_run, created_at, updated_at, ${inService('sources.workspace_id')} as workspace_live from sources`;
+/** What a connector reads and as whom, as one short value. */
+export const connectorMark = (t: string): string => `md5(${t}.connector || ' ' || ${t}.client_id || ' ' || ${t}.config::text)`;
+
+const SOURCE = `select id, org_id, workspace_id, name, slug, connector, config, client_id, every_minutes, enabled, created_by, approval, approval_by, approval_at, held, ${connectorMark('sources')} as mark, last_run, created_at, updated_at, ${inService('sources.workspace_id')} as workspace_live from sources`;
 
 /** The connectors of one workspace. Its readers see these and nothing else. */
 export async function workspaceConnectors(db: Db, workspaceId: string): Promise<SourceRow[]> {
@@ -127,7 +134,7 @@ export async function connectorsForClient(db: Db, clientId: string): Promise<Sou
 /** Every connector in the org with its workspace, waiting ones first, for the admin page. */
 export async function orgConnectors(db: Db, orgId: string): Promise<(SourceRow & { workspace_slug: string; workspace_name: string; created_by_name: string | null })[]> {
   return db.query(
-    `select s.id, s.org_id, s.workspace_id, s.name, s.slug, s.connector, s.config, s.client_id, s.every_minutes, s.enabled, s.created_by, s.approval, s.approval_by, s.approval_at, s.last_run, s.created_at, s.updated_at,
+    `select s.id, s.org_id, s.workspace_id, s.name, s.slug, s.connector, s.config, s.client_id, s.every_minutes, s.enabled, s.created_by, s.approval, s.approval_by, s.approval_at, s.held, ${connectorMark('s')} as mark, s.last_run, s.created_at, s.updated_at,
             w.disabled_at is null as workspace_live, w.slug as workspace_slug, w.name as workspace_name, coalesce(u.display_name, u.email, u.subject) as created_by_name
        from sources s join workspaces w on w.id = s.workspace_id left join users u on u.id = s.created_by
       where s.org_id = $1
@@ -136,15 +143,20 @@ export async function orgConnectors(db: Db, orgId: string): Promise<(SourceRow &
   );
 }
 
-export async function setConnectorApproval(db: Db, id: string, approval: Exclude<Approval, 'pending'>, by: string): Promise<void> {
-  await db.query('update sources set approval = $2, approval_by = $3, approval_at = now(), updated_at = now() where id = $1', [id, approval, by]);
+/** Records an admin's decision; false when the connector no longer stands as `mark` says it did. */
+export async function setConnectorApproval(db: Db, id: string, approval: Exclude<Approval, 'pending'>, by: string, mark?: string): Promise<boolean> {
+  const rows = await db.query(`update sources s set approval = $2, approval_by = $3, approval_at = now(), updated_at = now() where id = $1 and ($4::text is null or ${connectorMark('s')} = $4) returning id`, [id, approval, by, mark ?? null]);
+  return rows.length > 0;
 }
 
+/** Whether a connector waits for an admin: every one does where the hub says so, and a held one everywhere. */
+export const needsApproval = (row: Pick<SourceRow, 'held'>, approvalRequired: boolean): boolean => approvalRequired || row.held;
+
 /** Why a connector may not push now, or undefined when it may. */
-export function connectorBlocked(row: Pick<SourceRow, 'approval' | 'enabled' | 'workspace_live'>, approvalRequired: boolean): string | undefined {
+export function connectorBlocked(row: Pick<SourceRow, 'approval' | 'enabled' | 'workspace_live' | 'held'>, approvalRequired: boolean): string | undefined {
   if (!row.workspace_live) return 'its space is archived or deleted';
   if (row.approval === 'stopped') return 'an admin stopped this connector';
-  if (approvalRequired && row.approval !== 'approved') return 'this connector is waiting for an admin to approve it';
+  if (needsApproval(row, approvalRequired) && row.approval !== 'approved') return 'this connector is waiting for an admin to approve it';
   if (!row.enabled) return 'its authors paused this connector';
   return undefined;
 }

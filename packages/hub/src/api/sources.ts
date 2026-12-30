@@ -6,7 +6,8 @@
  * client reads its settings and pushes batches through the connector
  * routes in push.ts. With CONNECTOR_APPROVAL a connector pushes only once
  * an admin approves it, and a change of kind, client, or settings takes the
- * approval back. A connector with an interval runs in the shared runner
+ * approval back. One with an interval waits for an admin on every hub: the
+ * pool runs it from inside the hub's own network. A connector with an interval runs in the shared runner
  * pool on the hub's schedule, and an author may run it now (`runs.ts`).
  * A live mirror's lock stops authors here too, but its owner and Platform
  * admins still switch its own connector on or off, set its schedule, and
@@ -45,6 +46,8 @@ export function sourceJson(s: SourceRow, approvalRequired: boolean): Record<stri
     enabled: s.enabled,
     approval: s.approval,
     approvalAt: s.approval_at,
+    held: s.held,
+    mark: s.mark,
     blocked: connectorBlocked(s, approvalRequired) ?? null,
     createdBy: s.created_by,
     lastRun: s.last_run,
@@ -92,7 +95,7 @@ export function sourceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.json({ approvalRequired: on, connectors: (await workspaceConnectors(ctx.db, ws.id)).map((s) => sourceJson(s, on)) });
   });
 
-  reg.add({ method: 'post', path: base, summary: 'Add a connector to a space; it pushes once an admin approves it when CONNECTOR_APPROVAL is on', tag: 'connectors', params: ['workspace'], body: { name: 'label', slug: 'prefix of every observed key, unique in the space; defaults from the name', connector: 'connector kind, or push', config: 'settings the runner reads; no secrets', clientId: 'the OAuth client id the connector signs in as', enabled: 'default true' }, auth: 'author', responses: { '201': 'created', '400': 'invalid kind, settings, or slug taken' } });
+  reg.add({ method: 'post', path: base, summary: 'Add a connector to a space; it pushes once an admin approves it when CONNECTOR_APPROVAL is on, and one with an interval waits for an admin on every hub', tag: 'connectors', params: ['workspace'], body: { name: 'label', slug: 'prefix of every observed key, unique in the space; defaults from the name', connector: 'connector kind, or push', config: 'settings the runner reads; no secrets', clientId: 'the OAuth client id the connector signs in as', enabled: 'default true' }, auth: 'author', responses: { '201': 'created', '400': 'invalid kind, settings, or slug taken' } });
   app.post(base, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');

@@ -101,7 +101,7 @@ const forwarder = world(async (t) => {
   const admin = await t.bearer('admin', { admin: true });
   const ws = ((await t.json('/api/v1/workspaces', { headers: admin.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ name: 'Shop code', slug: 'shop-code', connector: 'git', config: { repositories: ['shop/web'], branch: 'main' }, clientId: 'c-git' }) })).status).toBe(201);
-  await t.ctx.db.query('update sources set every_minutes = 60, enabled = true');
+  await t.ctx.db.query('update sources set every_minutes = 60, enabled = true, approval = \'approved\'');
   expect((await t.json('/api/v1/apps', { method: 'POST', headers: admin.headers, body: JSON.stringify({ clientId: 'fwd', name: 'Forwarder', workspace: ws.slug, kinds: [] }) })).status).toBe(200);
   return {};
 }, { connectors: [gitConnector as Connector] });

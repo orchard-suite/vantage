@@ -45,6 +45,12 @@ export interface PublicationRow {
   readonly approval: Approval;
   readonly approval_by: string | null;
   readonly approval_at: Date | null;
+  /** It carries a key, or reaches further than a plain web address: it runs only once an admin approves it, whatever the hub's setting says. */
+  readonly held: boolean;
+  /** Where it sends, and with which settings, is what an admin last approved. */
+  readonly cleared: boolean;
+  /** Says exactly where it sends, for an approval to name what was read. */
+  readonly mark: string;
   readonly last_run: PublicationLastRun | null;
   readonly created_at: Date;
   readonly updated_at: Date;
@@ -65,18 +71,25 @@ export interface PublicationRunRow {
   readonly error: string | null;
 }
 
-const PUB = `select publications.*, ${inService('publications.workspace_id')} as workspace_live from publications`;
+/** Where a publication sends and with which settings, as one short value; `cleared` keeps the one an admin approved. */
+export const publicationMark = (t: string): string => `md5(${t}.target || ' ' || ${t}.config::text)`;
+const CLEARED = (t: string): string => `coalesce(${t}.cleared_mark = ${publicationMark(t)}, false) as cleared, ${publicationMark(t)} as mark`;
 
-/** The SQL condition for a publication that may run: on, not stopped by an admin, and approved when approval is required. */
+const PUB = `select publications.*, ${CLEARED('publications')}, ${inService('publications.workspace_id')} as workspace_live from publications`;
+
+/** The SQL condition for a publication that may run: on, not stopped by an admin, and approved when approval is required or the publication is held. */
 function live(approvalRequired: boolean): string {
-  return `enabled and approval <> 'stopped'${approvalRequired ? " and approval = 'approved'" : ''} and ${inService('publications.workspace_id')}`;
+  return `enabled and approval <> 'stopped'${approvalRequired ? " and approval = 'approved'" : " and (approval = 'approved' or not held)"} and ${inService('publications.workspace_id')}`;
 }
 
+/** Whether a publication waits for an admin: every one does where the hub says so, and a held one everywhere. */
+export const needsApproval = (row: Pick<PublicationRow, 'held'>, approvalRequired: boolean): boolean => approvalRequired || row.held;
+
 /** Why an admin's decision keeps a publication from running, or undefined when it may run. Every run path asks it; pausing (enabled) only holds back the automatic triggers. */
-export function blockedReason(row: Pick<PublicationRow, 'approval' | 'workspace_live'>, approvalRequired: boolean): string | undefined {
+export function blockedReason(row: Pick<PublicationRow, 'approval' | 'workspace_live' | 'held'>, approvalRequired: boolean): string | undefined {
   if (!row.workspace_live) return 'its space is archived or deleted';
   if (row.approval === 'stopped') return 'an admin stopped this publication';
-  if (approvalRequired && row.approval !== 'approved') return 'this publication is waiting for an admin to approve it';
+  if (needsApproval(row, approvalRequired) && row.approval !== 'approved') return 'this publication is waiting for an admin to approve it';
   return undefined;
 }
 
@@ -110,13 +123,13 @@ export async function onSavePublications(db: Db, documentId: string, approvalReq
 
 /** Every scheduled publication not stopped, in every organization; each organization's approval rule is the caller's to apply (blockedReason). */
 export async function scheduledPublications(db: Db): Promise<PublicationRow[]> {
-  return db.query<PublicationRow>(`${PUB} where ${live(false)} and trigger->>'kind' = 'schedule' order by org_id, name`);
+  return db.query<PublicationRow>(`${PUB} where enabled and approval <> 'stopped' and ${inService('publications.workspace_id')} and trigger->>'kind' = 'schedule' order by org_id, name`);
 }
 
 /** Every publication in the organization, for admins: waiting ones first, then by workspace and name. */
 export async function orgPublications(db: Db, orgId: string): Promise<(PublicationRow & { workspace_slug: string; workspace_name: string; source_slug: string; source_name: string; created_by_name: string | null })[]> {
   return db.query(
-    `select p.*, w.disabled_at is null as workspace_live, w.slug as workspace_slug, w.name as workspace_name, ${SOURCE_SLUG} as source_slug, ${SOURCE_NAME} as source_name, coalesce(u.display_name, u.email) as created_by_name
+    `select p.*, ${CLEARED('p')}, w.disabled_at is null as workspace_live, w.slug as workspace_slug, w.name as workspace_name, ${SOURCE_SLUG} as source_slug, ${SOURCE_NAME} as source_name, coalesce(u.display_name, u.email) as created_by_name
        from publications p
        join workspaces w on w.id = p.workspace_id
        left join documents d on d.id = p.document_id
@@ -132,9 +145,15 @@ export async function orgPublications(db: Db, orgId: string): Promise<(Publicati
 export const SOURCE_SLUG = "coalesce(d.slug, 'bundle/' || b.slug)";
 export const SOURCE_NAME = "coalesce(d.name, b.name || ' (site)')";
 
-/** Records an admin's decision. */
-export async function setApproval(db: Db, id: string, approval: Exclude<Approval, 'pending'>, by: string): Promise<void> {
-  await db.query('update publications set approval = $2, approval_by = $3, approval_at = now(), updated_at = now() where id = $1', [id, approval, by]);
+/** Records an admin's decision; an approval clears where it sends as it stands. False when it no longer stands as `mark` says it did. */
+export async function setApproval(db: Db, id: string, approval: Exclude<Approval, 'pending'>, by: string, mark?: string): Promise<boolean> {
+  const rows = await db.query(`update publications p set approval = $2, approval_by = $3, approval_at = now(), updated_at = now()${approval === 'approved' ? `, cleared_mark = ${publicationMark('p')}` : ''} where id = $1 and ($4::text is null or ${publicationMark('p')} = $4) returning id`, [id, approval, by, mark ?? null]);
+  return rows.length > 0;
+}
+
+/** Clears where an approved publication sends after an edit that kept its approval (VAN-2028). */
+export async function clearDestination(db: Db, id: string): Promise<void> {
+  await db.query(`update publications p set cleared_mark = ${publicationMark('p')} where id = $1 and approval = 'approved'`, [id]);
 }
 
 /** The @vantage/publish record for a row; the schema is the single source of what a publication may say. */

@@ -119,10 +119,10 @@ export const ConfigSchema = z
     PROXY_PHOTO_URL: z.url().optional(),
     /** Who may make team workspaces: everyone, or only admins and the people an admin lets. */
     TEAM_WORKSPACES: z.enum(['everyone', 'granted']).default('everyone'),
-    /** Publications run only once an admin approves them, and again after their destination changes. */
-    PUBLICATION_APPROVAL: bool.default(false),
-    /** Connectors push only once an admin approves them, and again after their kind, client, or settings change. */
-    CONNECTOR_APPROVAL: bool.default(false),
+    /** Publications run only once an admin approves them, and again after their destination changes. One that carries a key always does. */
+    PUBLICATION_APPROVAL: bool.default(true),
+    /** Connectors push only once an admin approves them, and again after their kind, client, or settings change. One the shared pool runs always does. */
+    CONNECTOR_APPROVAL: bool.default(true),
     /** The issuer that signs connectors' app-only access tokens; default OIDC_ISSUER. Unset with no OIDC_ISSUER, no connector can sign in. */
     CONNECTOR_ISSUER: z.url().optional(),
     /** The audience a connector's token must name; default OIDC_API_AUDIENCE, else api://<OIDC_CLIENT_ID>. */

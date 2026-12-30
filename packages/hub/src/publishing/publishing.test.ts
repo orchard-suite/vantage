@@ -21,6 +21,7 @@ describe('publications', () => {
       const v1 = (saved.body['version'] as { id: string }).id;
       await worker.drain();
       const base = `/api/v1/workspaces/${ws.slug}/publications`;
+      const approve = (id: unknown) => t.json(`/api/v1/admin/publications/${String(id)}/approve`, { method: 'POST', headers: admin.headers });
 
       expect((await t.json(base, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'x', document: doc.slug, formats: ['png'], target: 'nowhere', config: {} }) })).status).toBe(400);
       expect((await t.json(base, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'x', document: doc.slug, formats: ['png'], target: 'fs', config: {} }) })).status).toBe(400);
@@ -32,6 +33,8 @@ describe('publications', () => {
       expect(((await t.json(`${base}?document=${doc.slug}`, { headers: me.headers })).body['publications'] as unknown[]).length).toBe(1);
       expect(((await t.json('/api/v1/targets', { headers: me.headers })).body['targets'] as { id: string }[]).map((x) => x.id)).toContain('fs');
 
+      expect((await t.json(`${base}/${pubId}/run`, { method: 'POST', headers: me.headers })).status).toBe(403);
+      await approve(pubId);
       const run = await t.json(`${base}/${pubId}/run`, { method: 'POST', headers: me.headers });
       expect(run.status).toBe(202);
       await worker.drain();
@@ -57,6 +60,7 @@ describe('publications', () => {
 
       const onSave = await t.json(base, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'On save', document: doc.slug, formats: ['svg'], views: ['context'], target: 'fs', config: { path: join(dir, 'on-save') }, trigger: { kind: 'on-save' }, titleBlock: false }) });
       expect(onSave.status).toBe(201);
+      await approve(onSave.body['id']);
       await t.json(`/api/v1/workspaces/${ws.slug}/documents/${doc.slug}`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml: SAMPLE_YAML.replace('title: Sample', 'title: Sample two'), expectedVersion: v1 }) });
       await worker.drain();
       expect(readdirSync(join(dir, 'on-save'))).toEqual(['sample.context.svg']);
@@ -65,6 +69,7 @@ describe('publications', () => {
 
       const failing = await t.json(base, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Broken', document: doc.slug, formats: ['png'], target: 'webhook', config: { url: 'https://webhook.example.test/in', secret: 'missing-secret' } }) });
       expect(failing.status).toBe(201);
+      await approve(failing.body['id']);
       await t.json(`${base}/${failing.body['id'] as string}/run`, { method: 'POST', headers: me.headers });
       await worker.drain();
       const failed = (await t.json(`${base}/${failing.body['id'] as string}/runs`, { headers: me.headers })).body['runs'] as { status: string; error: string }[];

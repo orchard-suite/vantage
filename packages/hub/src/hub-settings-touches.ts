@@ -30,10 +30,10 @@ function named(names: readonly string[]): string {
   return names.length > NAMED ? `${shown}, and ${names.length - NAMED} more` : shown;
 }
 
-/** The connectors or publications in a live workspace that no admin approved or stopped: the ones an approval rule turns on or off. */
+/** The connectors or publications in a live workspace that no admin approved or stopped: the ones an approval rule turns on or off. A held one waits either way. */
 async function unapproved(db: Db, orgId: string, table: 'sources' | 'publications'): Promise<string[]> {
   const enabled = table === 'sources' ? ' and t.enabled' : '';
-  const rows = await db.query<{ name: string }>(`select t.name from ${table} t where t.org_id = $1 and t.approval = 'pending' and ${inService('t.workspace_id')}${enabled} order by t.name`, [orgId]);
+  const rows = await db.query<{ name: string }>(`select t.name from ${table} t where t.org_id = $1 and t.approval = 'pending' and not t.held and ${inService('t.workspace_id')}${enabled} order by t.name`, [orgId]);
   return rows.map((r) => r.name);
 }
 
