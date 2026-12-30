@@ -25,6 +25,7 @@ import { allOf } from '../tracking/query.ts';
 import { FILL, ruleProblems } from '../tracking/rules.ts';
 import { jqlQuery, type JqlPlace } from './jql.ts';
 import { stateIdOf } from './mirror-ids.ts';
+import type { Named } from './mirror-span.ts';
 import { RULE_FROM, type Workflow } from './mirror-workflow.ts';
 
 /** One kind the mirror's tickets land in, as its workflow left it. */
@@ -43,6 +44,15 @@ export interface RulePlace {
   readonly mapping: Mapping;
   /** Each field the mapping fills as a label, by its name in lower case. */
   readonly labels: NonNullable<JqlPlace['labels']>;
+  /** The people and the parents the rules' conditions name, as the hub holds them. */
+  readonly named: Named;
+}
+
+/** Every JQL a tracker's rules ask, wherever in a rule it sits. */
+export function jqlsOf(given: unknown): string[] {
+  if (Array.isArray(given)) return given.flatMap(jqlsOf);
+  if (typeof given !== 'object' || given === null) return [];
+  return Object.entries(given).flatMap(([k, v]) => (k === 'jql' && typeof v === 'string' ? [v] : jqlsOf(v)));
 }
 
 /** A step of a rule the hub has no form for, said as what the rule does: "sends the issue to…". */
@@ -94,8 +104,10 @@ class Writer {
       states.set(s.name.toLowerCase(), ids.join(','));
       categories.set(s.class, [...new Set([...(categories.get(s.class) ?? []), ...ids])]);
     }
-    const q = jqlQuery(jql, { project: this.at.project, states, categories, people: this.at.mapping.people, labels: this.at.labels, ...(own && this.at.mapping.type === 'Issue Type' ? { types: this.typesOf(this.here) } : {}) });
+    const q = jqlQuery(jql, { project: this.at.project, states, categories, people: { ...this.at.named.people, ...this.at.mapping.people }, parents: this.at.named.parents, labels: this.at.labels, live: true, ...(own && this.at.mapping.type === 'Issue Type' ? { types: this.typesOf(this.here) } : {}) });
     if ('problem' in q) return q.never ? false : noForm(`asks ${quote(jql)}: ${q.problem}`);
+    // A rule that reads part of what its condition names acts on the wrong items.
+    if (q.partly) return noForm(`asks ${quote(jql)}, which reads without ${q.partly.join(' and ')}`);
     return q.query || undefined;
   }
 

@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.114.0](https://github.com/orchard-suite/vantage/compare/v11.113.1...v11.114.0) (2026-12-30)
+
+### Features
+
+* **vantage:** read jira filters by people and parent ([7f7df0b](https://github.com/orchard-suite/vantage/commit/7f7df0b9b553094599886d714d1640874f6154be))
+* **vantage:** show every project a jira board spans ([9bc093c](https://github.com/orchard-suite/vantage/commit/9bc093c2d4ead661754fcc8e542ceb5cfdb08661))
+
 ## [11.113.1](https://github.com/orchard-suite/vantage/compare/v11.113.0...v11.113.1) (2026-12-30)
 
 ### Bug Fixes

@@ -7,7 +7,11 @@
  * client program, a project number), each value as the mapping maps it.
  * A clause on another project holds none of this mirror's items, so it
  * falls away from an OR and empties an AND; what the filter shows of other
- * projects is named, never guessed. Anything else (NOT, a function but
+ * projects is named, never guessed. A status the project's workflow lacks
+ * is another project's too, since Jira keeps no filter that names a status
+ * it does not have. A parent is the item its ticket became. A person or a
+ * parent the hub does not hold is left out of a list that names others,
+ * and the answer says so. Anything else (NOT, a function but
  * currentUser(), a field the mirror does not map, an operator such as ~, a
  * time finer than a day)
  * stops the translation, and the answer says what stopped it. The order a
@@ -27,15 +31,19 @@ export interface JqlPlace {
   readonly categories?: ReadonlyMap<string, readonly string[]>;
   /** A Jira account id to the person's email, or null when the mapping leaves them out. */
   readonly people: Readonly<Record<string, string | null>>;
+  /** The key of the item each parent a filter names became, by its ticket's key in upper case; without it, no parent is read. */
+  readonly parents?: ReadonlyMap<string, string>;
   /** A field the mapping fills as a label, by its name in lower case: the label, and its values to the label's where the mapping maps them. */
   readonly labels?: ReadonlyMap<string, { readonly label: string; readonly values?: Readonly<Record<string, string>> | undefined }>;
   /** The ticket types the items this is asked of come from, in lower case; without them, a type is a field like any other. */
   readonly types?: ReadonlySet<string>;
+  /** Asked of items as the hub keeps them once the tracker no longer does (a rule), so an item with no owner is one nobody holds. */
+  readonly live?: true;
 }
 
 export type JqlQuery =
-  /** The query, empty when the filter is only the project; `person` when it is only one person's items; `others`, the projects it also shows. */
-  | { readonly query: string; readonly person: boolean; readonly others: readonly string[] }
+  /** The query, empty when the filter is only the project; `person` when it is only one person's items; `others`, the projects it also shows; `partly`, what of a list it leaves out. */
+  | { readonly query: string; readonly person: boolean; readonly others: readonly string[]; readonly partly?: readonly string[] }
   /** Why it does not translate; `never` when it does, and holds none of this mirror's items. */
   | { readonly problem: string; readonly never?: true };
 
@@ -88,11 +96,17 @@ function allOfParts(parts: readonly Part[]): Part {
   return texts.length ? texts.join(' ') : true;
 }
 
+const EMPTY = /^(empty|null)$/i;
+
+/** The fields Jira names a ticket's parent by: its own, and the two older ones. */
+const PARENT_FIELDS: readonly string[] = ['parent', 'epic link', 'parent link'];
+
 const quoted = (v: string): string => (/[\s"()]/.test(v) || v === 'or' ? `"${v.replace(/"/g, '')}"` : v);
 
 class Reader {
   private i = 0;
   readonly others = new Set<string>();
+  readonly partly = new Set<string>();
   private persons = 0;
   private clauses = 0;
   constructor(private readonly toks: readonly Tok[], private readonly at: JqlPlace) {}
@@ -211,6 +225,20 @@ class Reader {
     return stop(`its clause ${say} asks for a time this reading does not follow`);
   }
 
+  private parent(parents: ReadonlyMap<string, string>, op: Op, values: readonly string[], say: string): Part {
+    const not = op === '!=' || op === 'not in' || op === 'is not';
+    if (values.length === 1 && EMPTY.test(values[0]!)) return `${not ? '-' : ''}parent: none`;
+    if (op === 'is' || op === 'is not') return stop(`its parent clause says ${say}`);
+    const none = values.some((v) => EMPTY.test(v));
+    const named = values.filter((v) => !EMPTY.test(v));
+    const lost = named.filter((v) => !parents.has(v.toUpperCase()));
+    if (lost.length === values.length) return stop(`it names the parent ${lost.join(', ')}, which no mirror here holds yet`);
+    if (lost.length) this.partly.add(`what sits under ${lost.join(', ')}, which no mirror here holds yet`);
+    const each = [...named.flatMap((v) => parents.get(v.toUpperCase()) ?? []).map((k) => `parent: ${k}`), ...(none ? ['parent: none'] : [])];
+    // Jira's != leaves out a ticket whose field is empty.
+    return not ? [...each.map((x) => `-${x}`), ...(none ? [] : ['-parent: none'])].join(' ') : anyOf(each);
+  }
+
   private translate(field: string, op: Op, values: readonly string[]): Part {
     const not = op === '!=' || op === 'not in' || op === 'is not';
     const say = `${field} ${op} ${values.join(', ')}`;
@@ -225,20 +253,27 @@ class Reader {
         return not ? !mine : mine;
       }
       case 'assignee': {
-        if (values.length === 1 && values[0]!.toLowerCase() === 'empty') return `${not ? '-' : ''}owner: none`;
-        if (values.length !== 1 || op === 'is' || op === 'is not') return stop(`its assignee clause names other than one person (${say})`);
-        const v = values[0]!;
-        const who = v.toLowerCase() === 'currentuser()' ? 'me' : this.at.people[v];
-        if (!who) return stop(`its assignee ${v} is nobody the mirror maps`);
-        if (!not) this.persons++;
+        const none = values.some((v) => EMPTY.test(v));
+        if (none && !this.at.live) return stop(`it asks who has no assignee (${say}), and an item here keeps the last person its ticket named`);
+        if ((op === 'is' || op === 'is not') && !(none && values.length === 1)) return stop(`its assignee clause says ${say}`);
+        const me = (v: string): boolean => v.toLowerCase() === 'currentuser()';
+        const group = values.find((v) => v.endsWith(')') && !me(v));
+        if (group !== undefined) return stop(`it names people by ${group}, which this reading does not follow`);
+        const who = [...new Set(values.flatMap((v) => (me(v) ? 'me' : EMPTY.test(v) ? 'none' : (this.at.people[v] ?? []))))];
+        const lost = values.filter((v) => !me(v) && !EMPTY.test(v) && !this.at.people[v]).length;
+        if (!who.length) return stop(values.length === 1 ? `its assignee ${values[0]} is nobody the mirror maps` : `it names ${values.length} people, none of them anyone the mirror maps`);
+        if (lost) this.partly.add(`${lost} of the ${values.length} people it names, whom the mirror does not map`);
+        if (!not && !none && values.length === 1) this.persons++;
         // Jira's != leaves out a ticket whose field is empty.
-        return not ? `-owner: ${who} -owner: none` : `owner: ${who}`;
+        return not ? [...new Set([...who.map((w) => `-owner: ${w}`), '-owner: none'])].join(' ') : anyOf(who.map((w) => `owner: ${w}`));
       }
       case 'status': {
-        const ids = values.map((v) => this.at.states.get(v.toLowerCase()));
-        const missing = values.find((_, i) => ids[i] === undefined);
-        if (missing !== undefined && this.at.unclear?.has(missing.toLowerCase())) return stop(`its status ${missing} shares a state here with another status`);
-        if (missing !== undefined) return stop(`its status ${missing} is not a state of the kind`);
+        if (op === 'is' || op === 'is not') return stop(`its status clause says ${say}`);
+        const unclear = values.find((v) => this.at.unclear?.has(v.toLowerCase()));
+        if (unclear !== undefined) return stop(`its status ${unclear} shares a state here with another status`);
+        const ids = values.flatMap((v) => this.at.states.get(v.toLowerCase()) ?? []);
+        // No ticket of this project is ever in a status its workflow lacks.
+        if (!ids.length) return not;
         return `${not ? '-' : ''}state: ${[...new Set(ids)].join(',')}`;
       }
       case 'statuscategory': {
@@ -262,13 +297,11 @@ class Reader {
         if (op === 'is' || op === 'is not' || who.some((w) => !w)) return stop(`its reporter clause names nobody the mirror maps (${say})`);
         return not ? who.map((w) => `-asker: ${w!}`).join(' ') : anyOf(who.map((w) => `asker: ${w!}`));
       }
-      case 'parent':
-        if (values[0]!.toLowerCase() !== 'empty') return stop(`it names a parent (${say})`);
-        return `${not ? '-' : ''}parent: none`;
       case 'created':
       case 'updated':
         return this.day(field, op, values[0]!, say);
       default: {
+        if (PARENT_FIELDS.includes(field) && this.at.parents) return this.parent(this.at.parents, op, values, say);
         if (this.at.types && (field === 'issuetype' || field === 'type') && op !== 'is' && op !== 'is not') {
           const named = new Set(values.map((v) => v.toLowerCase()));
           const held = [...this.at.types].filter((t) => named.has(t)).length;
@@ -297,9 +330,22 @@ export function jqlQuery(jql: string, at: JqlPlace): JqlQuery {
     const r = new Reader(lex(body), at);
     const { part, person } = r.read();
     if (part === false) return { problem: `it holds none of ${at.project}'s items`, never: true };
-    return { query: part === true ? '' : textOf(part), person, others: [...r.others] };
+    return { query: part === true ? '' : textOf(part), person, others: [...r.others], ...(r.partly.size ? { partly: [...r.partly] } : {}) };
   } catch (err) {
     if (err instanceof Stop) return { problem: err.message };
     throw err;
   }
+}
+
+/** What a filter may name that only the hub can look up: each word that reads as a ticket's key, and every word, any of which may be a person's account. */
+export function namedIn(jql: string): { readonly keys: readonly string[]; readonly words: readonly string[] } {
+  let toks: Tok[];
+  try {
+    toks = lex(jql);
+  } catch (err) {
+    if (err instanceof Stop) return { keys: [], words: [] };
+    throw err;
+  }
+  const words = toks.flatMap((t) => (t.t === 'word' || t.t === 'str' ? (/^(?:[^=]*=)?(.*)$/s.exec(t.v)?.[1] ?? []) : [])).filter(Boolean);
+  return { keys: words.filter((w) => /^[A-Za-z][A-Za-z0-9_]*-\d+$/.test(w)).map((w) => w.toUpperCase()), words };
 }

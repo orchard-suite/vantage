@@ -40,8 +40,30 @@ export const BoardViewInputSchema = z
   .strict();
 export type BoardViewInput = z.output<typeof BoardViewInputSchema>;
 
-/** A view as the space keeps it: what was sent, its id, who made it, when, and the day it was last opened. */
-export const BoardViewSchema = BoardViewInputSchema.extend({ id: ViewIdSchema, by: z.string().min(1), made: z.string(), opened: z.string().optional() });
+/** The most a query a mirror wrote may hold: a filter that names many people is longer than one a person types, and a reader's own clauses join it on the board. */
+const KEPT_QUERY_MAX = 1500;
+
+/**
+ * What a view shows beyond its own kind (VAN-3101): a tracker's board that
+ * spans projects shows the items of several, each a kind of its own space.
+ * `columns` are the board's, in its order, whichever kinds fill them, and
+ * `parts` the other kinds, each with its own query and the states it puts
+ * in each column, by the column's name. The kind's own states stay in the
+ * view's `columns`. Only a mirror writes one.
+ */
+export const ViewSpanSchema = z
+  .object({
+    columns: z.array(z.object({ name: z.string().min(1).max(40), limit: z.number().int().min(1).max(10000).optional() }).strict()).min(1).max(VIEW_COLUMNS_MAX),
+    parts: z.array(z.object({ kind: z.string().min(1).max(200), query: z.string().max(KEPT_QUERY_MAX).optional(), columns: z.record(z.string(), z.array(z.string().min(1).max(64)).min(1).max(100)) }).strict()).min(1).max(200),
+  })
+  .strict();
+export type ViewSpan = z.output<typeof ViewSpanSchema>;
+
+/** The most a view's note holds. */
+export const VIEW_NOTE_MAX = 600;
+
+/** A view as the space keeps it: what was sent, its id, who made it, when, and the day it was last opened; from a tracker's board, also the other kinds it shows, and a note of what of the board did not come across. */
+export const BoardViewSchema = BoardViewInputSchema.extend({ query: z.string().trim().max(KEPT_QUERY_MAX).optional(), id: ViewIdSchema, by: z.string().min(1), made: z.string(), opened: z.string().optional(), span: ViewSpanSchema.optional(), note: z.string().min(1).max(VIEW_NOTE_MAX).optional() });
 export type BoardView = z.output<typeof BoardViewSchema>;
 
 export const SpaceBoardsSchema = z.record(PlaceSchema, z.array(BoardViewSchema).max(BOARD_VIEWS_MAX));
@@ -78,6 +100,9 @@ export function columnsProblem(def: KindDef | undefined, columns: readonly ViewC
   const missing = def.states.filter((s) => !seen.has(s.id)).map((s) => s.id);
   return missing.length ? `every state sits in a column; ${missing.join(', ')} ${missing.length === 1 ? 'sits' : 'sit'} in none` : undefined;
 }
+
+/** The column that holds the states a tracker's board shows in none of its own. */
+export const OFF_BOARD = 'Not on the board';
 
 /** What a board's done columns hold when a view says nothing else: what finished this week (VAN-3060). */
 export const DONE_WINDOW = 'moved: -7d';

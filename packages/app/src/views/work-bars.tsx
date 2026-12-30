@@ -9,6 +9,7 @@
  * which sends one call per row through the same gate as a single move and
  * says which landed and which were refused.
  */
+import { Alert } from '../kit/alert.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { BulkBar, FilterBar } from '../../../hub/src/web/work-bulk.ts';
@@ -257,21 +258,28 @@ export function BoardBarView({ b, say }: { readonly b: BoardBar; readonly say: (
       .catch((e: unknown) => say(e instanceof Error ? e.message : 'That view was not removed.'));
   };
   return (
-    <div className="bv-bar" role="group" aria-label="Board views">
-      <MenuButton label={b.label} ariaLabel="Shared views of this board" align="left" items={b.views} />
-      {b.said ? <span className="bv-said">{b.said}</span> : null}
-      <span className="sp" />
-      {b.save ? (
-        <button type="button" className="btn sm" onClick={save}>
-          Save as a view
-        </button>
+    <>
+      <div className="bv-bar" role="group" aria-label="Board views">
+        <MenuButton label={b.label} ariaLabel="Shared views of this board" align="left" items={b.views} />
+        {b.said ? <span className="bv-said">{b.said}</span> : null}
+        <span className="sp" />
+        {b.save ? (
+          <button type="button" className="btn sm" onClick={save}>
+            Save as a view
+          </button>
+        ) : null}
+        {b.remove ? (
+          <button type="button" className="btn sm" onClick={remove}>
+            Remove view
+          </button>
+        ) : null}
+      </div>
+      {b.note ? (
+        <Alert tone="warn" closable={false}>
+          {b.note}
+        </Alert>
       ) : null}
-      {b.remove ? (
-        <button type="button" className="btn sm" onClick={remove}>
-          Remove view
-        </button>
-      ) : null}
-    </div>
+    </>
   );
 }
 
