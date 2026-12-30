@@ -54,7 +54,7 @@ export interface Left {
   readonly after: readonly LeftItem[];
   /** Open pieces whose turn is a person's, or another run's: the run names them to its person. */
   readonly person: readonly LeftItem[];
-  /** Items this run's commits changed that it has not shown: a screen with no picture, or a line only a picture or a live check meets. */
+  /** Items this run's commits changed that it has not shown: a screen with no picture, a showcase a person asked for, or a line only a picture or a live check meets. */
   readonly show: readonly LeftItem[];
   /** Pieces past LEFT_MAX, not read. */
   readonly more: number;

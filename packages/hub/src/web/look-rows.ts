@@ -12,6 +12,9 @@ export const ROWS_CSS = `
 .sc-line{color:var(--muted);font-size:var(--fs-s);line-height:1.5;text-wrap:pretty}
 .sc-meta{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px 10px;color:var(--muted);font-size:var(--fs-s);line-height:20px;white-space:nowrap}
 .sc-rel{font-family:var(--mono)}
+.sc-asked{margin:0 0 4px}
+.sc-asked h2{display:flex;align-items:center;gap:6px;margin:0 12px 4px;color:var(--ink2);font:600 var(--fs-s)/1.5 var(--font)}
+.sc-asked h2 svg{color:var(--warn-ink)}
 .sc-more{display:flex;gap:8px;margin:16px 12px 0}
 .scv-acts{display:flex;gap:8px}
 .scv-due{display:inline-block;margin:0 0 12px}

@@ -146,6 +146,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'detached':
       return `removed ${d.name}: ${line(d.note)}`;
     case 'showcased':
+      if (d.verdict === 'asked') return `asked for a showcase${d.audience ? `, for ${line(d.audience)}` : ''}`;
+      if (d.verdict === 'unasked') return 'took back the ask for a showcase';
       return d.verdict === 'made' ? `made its showcase: ${line(d.sentence)}` : d.removed ? 'removed its showcase' : `gave it no showcase: ${line(d.reason)}`;
     case 'placed':
       return d.rank === null ? 'took it out of the list order' : 'moved it in the list';

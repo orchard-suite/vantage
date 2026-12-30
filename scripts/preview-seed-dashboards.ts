@@ -188,6 +188,8 @@ export async function seedDashboards<H>(call: (headers: H, method: string, path:
   // An item with a Done when, partly met, so the item widget has lines to show at its medium size.
   const launch = (await call(ada.headers, 'PUT', '/items', { kind: 'BCN', title: 'The store floor opens on Beacon', owner: 'me', body: 'The ten stores move to the new floor in one week.\n\n## Done when\n\n- Every store has a label printer.\n- The floor map loads in under a second.\n- Store managers sign off on the walk-through.\n' })) as { key: string };
   await call(ada.headers, 'POST', `/items/${launch.key}/ticks`, { criterion: 1, note: 'All ten printers are on the floor.' });
+  // A person marked it for a showcase, for the people who run the stores.
+  await call(ada.headers, 'POST', `/items/${launch.key}/showcase`, { ask: 'store managers' });
   const maps = (await call(ada.headers, 'PUT', '/items', { kind: 'BCN', title: 'Floor maps load in under a second', owner: 'me' })) as { key: string };
   await call(ada.headers, 'POST', '/dashboards', {
     name: 'Launch week',

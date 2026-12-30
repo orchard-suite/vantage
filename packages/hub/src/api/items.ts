@@ -107,7 +107,7 @@ const DiscardBody = z.object({ note: z.string(), to: z.string().optional(), dryR
 const RestoreBody = z.object({ note: z.string().optional() }).strict();
 const MergeBody = z.object({ into: z.string().min(1), note: z.string().optional() }).strict();
 const DetachBody = z.object({ note: z.string().min(1) }).strict();
-const ShowcaseBody = z.object({ file: z.string().min(1).max(200).optional(), sentence: z.string().optional(), none: z.string().optional(), remove: z.literal(true).optional() }).strict();
+const ShowcaseBody = z.object({ file: z.string().min(1).max(200).optional(), sentence: z.string().optional(), none: z.string().optional(), remove: z.literal(true).optional(), ask: z.string().optional(), unask: z.literal(true).optional() }).strict();
 const HoldsBody = z.object({ note: z.string().optional(), change: z.string().min(1).max(300).optional(), version: z.string().min(1).max(100).optional() }).strict();
 const TickBody = z.object({ criterion: z.union([z.number().int().min(1), z.string().min(1).max(1000)]), commit: z.string().optional(), check: z.string().optional(), note: z.string().optional(), picture: z.string().min(1).max(300).optional(), open: z.boolean().optional() }).strict();
 const LinkBody = z.object({ rel: z.string(), target: z.string(), remove: z.boolean().optional(), share: z.number().min(0).max(100).optional(), why: z.string().max(200).optional() }).strict();
@@ -378,7 +378,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return answer(c, await attach(ctx, principal(c), item(c), { name, contentType: c.req.header('content-type') ?? 'application/octet-stream', body, shot }, idempotencyKey(c)));
   });
 
-  reg.add({ method: 'post', path: '/items/:item/showcase', summary: "showcase: a done item's verdict on its one page for people who were not there (VAN-3143): file (an HTML file attached to the item, by name or id) with sentence (its first sentence), none (why it gets no page), or remove: true (a person takes its page away). A job never replaces a person's page; 409 when the item is not done", tag: 'items', params: ['item'], body: { file: 'the page: an HTML file on the item', sentence: "with file: the page's first sentence", none: 'why it gets no page', remove: 'true: a person takes its page away' }, auth: 'author' });
+  reg.add({ method: 'post', path: '/items/:item/showcase', summary: "showcase: a done item's verdict on its one page for people who were not there (VAN-3143): file (an HTML file attached to the item, by name or id) with sentence (its first sentence), none (why it gets no page), ask (a person asks for a page of this item, done or not: who it is for, empty for nobody named), unask: true (the ask is taken back), or remove: true (a person takes its page away). A job never replaces a person's page; 409 when the item is not done and nobody asked", tag: 'items', params: ['item'], body: { file: 'the page: an HTML file on the item', sentence: "with file: the page's first sentence", none: 'why it gets no page', ask: 'who the page is for, empty for nobody named', unask: 'true: the ask is taken back', remove: 'true: a person takes its page away' }, auth: 'author' });
   app.post('/items/:item/showcase', async (c) => answer(c, await showcase(ctx, principal(c), item(c), await body(c, ShowcaseBody), idempotencyKey(c))));
 
   reg.add({ method: 'get', path: '/items/:item/files/:id', summary: 'A file on an item', tag: 'items', params: ['item', 'id'], auth: 'viewer' });
