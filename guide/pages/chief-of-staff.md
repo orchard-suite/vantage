@@ -53,7 +53,7 @@ Do you want it done or gone? Say "Start it" or "Drop it" right there.
 You may have many chats open at once, each with its own work. When one changes something another needs to know, it tells it. You do not have to copy words from one to the other.
 
 - Chats in the **same space** message each other.
-- Chats in **different spaces** go through your chief of staff. It knows them all, and passes the message on.
+- Chats in **different spaces**, or in **no space**, go through your chief of staff. It knows them all, and passes the message on.
 
 ![A message from another chat, with the answer under it](pictures/chat-message.webp)
 

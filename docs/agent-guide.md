@@ -12447,8 +12447,10 @@ Only a chat in the hub sends one. A session on a person's machine reads
 `chats`, and steers a run with a note on its item (guide#the-chief-of-staff).
 
 **Who may message whom.** Two chats in one space message each other.
-Across spaces it goes through `chats/chief`: say which chat it is for, and
-the chief of staff passes it on, or settles it. Nobody reads or messages
+Across spaces, and between two chats in no space, it goes through
+`chats/chief`: name the `chats/<id>` it is for, and link where your person
+asked for it. The chief of staff passes it on, or settles it and tells you
+how. Nobody reads or messages
 another person's chats. A settled chat and a job's run take no message.
 
 **Whose word it is.** A message is news its agent wrote, never the

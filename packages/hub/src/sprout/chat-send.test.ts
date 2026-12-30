@@ -63,10 +63,13 @@ describe('a message from one chat to another', () => {
     // Its own chat shows one line for it.
     expect((await takeMade(ctx.db, prices.id)).map((t) => [t.address, t.title, t.says])).toEqual([[`chats/${stock.id}`, 'Stock counts', 'The price table moved to version 3.']]);
 
-    expect(await send(prices, trip.id, 'Hello')).toContain('goes through the chief of staff');
+    expect(await send(prices, trip.id, 'Hello')).toContain(`name chats/${trip.id} as the chat it is for`);
     // The first message begins the chief of staff's day, and that chat reaches every other.
     expect(await send(trip, 'chief', 'Tell Prices the trip is off.')).toBe('sent');
     const chief = (await chiefChat(ctx, { orgId: me.orgId, userId: me.userId }))!;
+    // It is told to carry it, not to weigh it as news for its own work, which lost the message.
+    expect((await waiting(ctx, chief))[0]!.text).toContain("carrying word between your person's chats is your work");
+    expect(m!.text).not.toContain('carrying word');
     expect(await send(chief, prices.id, 'The trip is off.')).toBe('sent');
     expect(await send(prices, 'this', 'Hello')).toContain('that is this chat');
 
