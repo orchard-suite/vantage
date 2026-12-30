@@ -113,6 +113,17 @@ Some steps ask why. A few words are enough. They are kept with the item.
 
 ![Setting an item aside, with a box for the reason](pictures/item-aside.webp)
 
+## Drop a task you no longer need
+
+A [task](view:the-pieces) that stopped mattering is not done. Drop it instead.
+
+1. Open the task, press the three dots in the box, then press **Drop**.
+2. Write why, in a few words.
+
+The task leaves your list, your late work, and your Inbox. It does not count as done. To bring it back, open it, press **Bring it back**, and say why.
+
+An agent job that works only for you may drop your own tasks too. It never drops a goals check-in, because only you can answer that. You find each task it dropped, and why, [in your Inbox](view:inbox#check-what-an-agent-made-and-undo-it).
+
 ## What the colored word means
 
 | It says | Meaning |

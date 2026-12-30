@@ -24,7 +24,7 @@ const UpkeepBody = z.object({ keys: z.array(z.string().min(1).max(64)).min(1).ma
 export function deskActRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'post', path: '/desk/acts/:act/undo', summary: 'Undo a move or the ticks a job made for you, as your own act: the thing goes back where it came from, or the lines open again (VAN-5022, VAN-3129)', tag: 'jobs', params: ['act'], auth: 'viewer', responses: { '200': 'undone; the answer names where the thing is now', '404': 'not your act', '409': 'already undone or dismissed' } });
+  reg.add({ method: 'post', path: '/desk/acts/:act/undo', summary: 'Undo a move or the ticks a job made for you, as your own act: the thing goes back where it came from, the lines open again, or the dropped task stands where it stood (VAN-5022, VAN-3129)', tag: 'jobs', params: ['act'], auth: 'viewer', responses: { '200': 'undone; the answer names where the thing is now', '404': 'not your act', '409': 'already undone or dismissed' } });
   app.post('/desk/acts/:act/undo', async (c) => {
     const p = principal(c);
     return c.json({ state: 'undone', ...(await undoAct(ctx, p, c.req.param('act'), who(p))) });

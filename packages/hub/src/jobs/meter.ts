@@ -271,7 +271,7 @@ export async function hubCounts(ctx: AppContext, orgId: string, installs: readon
                     where f.org_id = $1 and f.install_id = any($2::text[]) and f.person is not null and f.held is null and f.refused is null
                     order by f.install_id, f.person, f.at desc)
      select l.install_id, coalesce(u.email, l.person) as address, l.at,
-            count(a.id) filter (where a.kind = 'moved')::int as moved, count(a.id) filter (where a.kind = 'made')::int as made,
+            count(a.id) filter (where a.kind in ('moved', 'dropped'))::int as moved, count(a.id) filter (where a.kind = 'made')::int as made,
             count(a.undone_at)::int as undone, count(a.dismissed_at)::int as dismissed
        from last l left join users u on u.id = l.person left join job_acts a on a.org_id = $1 and a.run = l.run
       group by l.install_id, u.email, l.person, l.at order by l.at desc`,

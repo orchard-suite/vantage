@@ -57,6 +57,7 @@ import { personByAddress } from '../auth/people.ts';
 import { clockOf } from '../day.ts';
 import { holderLabel, releaseHow } from './liveness.ts';
 import { claimedBy, fence } from './fence.ts';
+import { taskEnds } from './task-drop.ts';
 import { refuseLockedWork } from './lock.ts';
 import { withFreed } from './freed.ts';
 import { itemTransaction } from './feed.ts';
@@ -173,6 +174,7 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     for (const [i, e] of out.events.entries()) {
       const prior = states.has(e.id) ? states.get(e.id) : await stateById(tx, e.id, true);
       await refuseLocked(tx, c.p, prior?.workspaceId ?? (e.data.type === 'created' ? e.data.workspaceId : undefined), prior, locks);
+      await taskEnds(c.ctx, tx, c.p, prior, e.data);
       const under = await underway?.judge(e.id, prior, e.data, out.events);
       // The key rides on the first event: a repeat finds it and answers the line, and the rest of the write is already in.
       const after = await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: e.named ?? out.named, under, proposal: e.proposal, ...(c.copy ? { copy: true as const } : {}) }, pending);

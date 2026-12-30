@@ -5208,6 +5208,8 @@ the item that replaced it.
   never cite `PER-7`.
 - Its owner, the owner of its type's space, or a Platform admin discards
   it. You may for your person in a session; a background run never does.
+- A discard is not a drop. Work that was real and no longer matters is
+  dropped, by a move with a note, and stays readable (guide#tasks).
 - `note` says why; `to` names the item that replaced it.
 - Many at once: a command, at most 50 a call, each its own event:
   `{"command": "kind: PER state: dropped label: year=2026 | discard note: copies the import made"}`.
@@ -8688,7 +8690,9 @@ A person takes back what a run changed in one act: `{"undo": {"run":
 it; nothing is erased. A change someone made since to the same field is
 left, and the preview names its position: send `positions: [n]` to undo
 it anyway. A move goes back only where the lifecycle draws the move and
-you may make it, an item the run filed is dropped, and notes, files, and
+you may make it: a close with no way straight back goes through the state
+it reopens to, so a task dropped from `doing` ends in `doing` again. An
+item the run filed is dropped, and notes, files, and
 the run's own claims and record stay. Each item it touches takes a note
 naming the run. The run's person, the delegation's grantor, or an admin
 undoes it; an agent never does.
@@ -8992,7 +8996,8 @@ Templates by type of space (VAN-3112):
   back, and a background run never asks for one.
 - A template with `fence: own` is fenced: its run writes only in its
   person's personal space and the spaces that belong to it,
-  whatever its person may write. A write anywhere else is refused.
+  whatever its person may write. A write anywhere else is refused. It is
+  the one kind of job that may drop its person's tasks (guide#tasks).
 - Nobody writes their own job. Ask for a change to a template, or a new
   one, and the platform team builds it.
 
@@ -9172,7 +9177,8 @@ for it (VAN-6006):
   pages it made or wrote, and its report. It shows in one place, Delivered, a part
   of its person's Inbox side panel, grouped by the day it ran, new until
   they open it, with Undo for the whole run (it says first what it takes
-  back) and each move's own Undo and Dismiss. The Timeline keeps the run
+  back) and each move's own Undo and Dismiss, a dropped task's beside the
+  note that says why. The Timeline keeps the run
   as one line that opens it. A run that made nothing shows nowhere.
   The page a run gave an item as its showcase is not a delivery: it is
   read in the Showcases list and removed on its item, so a run that made
@@ -9949,8 +9955,25 @@ it, and you do not watch it.
 
 A task is a thing a person does, with no shaping and no proof behind it
 (VAN-0007). Types of tasks build on the shipped `task`: `todo`, `doing`,
-and `done`, any move by the type's authors or the task's owner, with a
-`due` date the hub reads like any due date.
+`done`, and `dropped`, any move by the type's authors or the task's
+owner, with a `due` date the hub reads like any due date.
+
+- **Drop a task that no longer matters**, never mark it done:
+  `{"item": "ADA-12", "move": "dropped", "note": "the visit was called
+  off"}` in `vantage_item`, from `todo` or `doing`. The note says why. A
+  dropped task leaves every open list and count, the due list, and the
+  Inbox, and never counts as done. Bring it back with
+  `{"item": "ADA-12", "move": "todo", "note": "the visit is on again"}`.
+  A task made by mistake is discarded instead (guide#discarding-an-item).
+- **A background run drops a task only as a personal job behind a fence**
+  (a template with `runs: personal` and `fence: own`), and only its own
+  person's task, in their personal space; it brings one back by the same
+  rule. Any other background run leaves a note that says why the task
+  should go, and its person decides. Each drop shows in the run's
+  delivery with its note and its own Undo.
+- **A task with a `checkpoint` label is its person's alone**: it asks
+  them for a goals check-in, so no background run closes, drops, or
+  reopens it, or takes the label off.
 
 - Every personal and team space has a task list from its first day, a
   type named Tasks the hub keeps for it (VAN-3133), at `<space>/work/tasks`
