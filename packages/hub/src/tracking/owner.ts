@@ -36,7 +36,7 @@ export async function ownerOf(db: Db, p: Principal, who: string): Promise<Owner>
 }
 
 /** A person by any address of theirs (or `person:<address>`) or a team by `team:<slug>`; undefined when the organization has neither. */
-async function namedOwner(db: Db, orgId: string, name: string): Promise<Owner | undefined> {
+export async function namedOwner(db: Db, orgId: string, name: string): Promise<Owner | undefined> {
   if (name.startsWith('team:')) {
     const teams = await teamsNamed(db, orgId, name);
     return teams.length === 1 ? { kind: 'team', id: teams[0]! } : undefined;
