@@ -101,7 +101,7 @@ A person with that role can send requests and see their own. They cannot open an
 
 ## Sort the people who ask into groups {#who-asks}
 
-Each person who sends a request is in one group. The group says how careful the team is with it. The request's page names it under **Asker group**.
+Each person who sends a request is in one group. The group says how careful the team is with it. The request's page names it beside who asked, and under **More details**, at **Asker group**.
 
 Every space starts with three groups:
 

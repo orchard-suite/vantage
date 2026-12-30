@@ -82,12 +82,14 @@ function Edit({ lane, first, last, only, busy, save, close, up, remove }: { read
         <input className="field" id="ln-name" value={name} maxLength={40} required autoFocus onChange={(e) => setName(e.target.value)} />
       </Row>
       <Row label="Who is in it">
-        {WORDS.map((w) => (
-          <label key={w.ref} className="choice">
-            <input type="checkbox" className="check" checked={groups.includes(w.ref)} onChange={(e) => setGroups(e.target.checked ? [...groups, w.ref] : groups.filter((g) => g !== w.ref))} />
-            {w.label}
-          </label>
-        ))}
+        <div className="st-picks" role="group" aria-label="Who is in it">
+          {WORDS.map((w) => (
+            <label key={w.ref} className="choice">
+              <input type="checkbox" className="check" checked={groups.includes(w.ref)} onChange={(e) => setGroups(e.target.checked ? [...groups, w.ref] : groups.filter((g) => g !== w.ref))} />
+              {w.label}
+            </label>
+          ))}
+        </div>
       </Row>
       <Row label={<label htmlFor="ln-people">People and teams</label>} small={`Emails, or team: and a team's short name, with a comma between.${last ? ' Everyone no other group names is here too.' : ''}`}>
         <input className="field" id="ln-people" value={people} placeholder="user@example.com, team:checkout" autoComplete="off" onChange={(e) => setPeople(e.target.value)} />
@@ -137,6 +139,19 @@ export function LanesSec({ slug, l: m }: { readonly slug: string; readonly l: La
   const put = (next: readonly Lane[]): void => void call('PATCH', spaceApi(slug), { settings: { lanes: sent(next) } }).then((ok) => ok && setOpen(null));
   const swap = (i: number): readonly Lane[] => list.map((x, k) => (k === i - 1 ? list[i]! : k === i ? list[i - 1]! : x));
   const close = (): void => setOpen(null);
+  const row = (x: Lane, i: number) =>
+    open === i ? (
+      <Edit key={x.name} lane={x} first={i === 0 || !x.holders.length} last={i === list.length - 1} only={list.length === 1} busy={busy} close={close} save={(n) => put(list.map((y, k) => (k === i ? n : y)))} up={() => put(swap(i))} remove={() => put(list.filter((_, k) => k !== i))} />
+    ) : (
+      <Row key={x.name} label={x.name} small={said(x, i === list.length - 1)}>
+        {x.gate.weigh ? <span className="pill">Checked first</span> : null}
+        {m.owner ? (
+          <button className="btn sm" type="button" aria-label={`Edit ${x.name}`} onClick={() => setOpen(i)}>
+            Edit
+          </button>
+        ) : null}
+      </Row>
+    );
   const add = m.owner ? (
     <>
       {m.own ? <CallButton label="Use the standard groups" method="PATCH" url={spaceApi(slug)} body={{ settings: { lanes: null } }} confirm="Go back to the three groups every space starts with? This space's own groups are removed." /> : null}
@@ -148,21 +163,9 @@ export function LanesSec({ slug, l: m }: { readonly slug: string; readonly l: La
   ) : undefined;
   return (
     <Sec id="sp-lanes" title="Who asks" lead="Each person who sends a request here is in one group: the first one that names them, or else the last." {...(add ? { act: add } : {})}>
-      {list.map((x, i) =>
-        open === i ? (
-          <Edit key={x.name} lane={x} first={i === 0} last={i === list.length - 1} only={list.length === 1} busy={busy} close={close} save={(n) => put(list.map((y, k) => (k === i ? n : y)))} up={() => put(swap(i))} remove={() => put(list.filter((_, k) => k !== i))} />
-        ) : (
-          <Row key={x.name} label={x.name} small={said(x, i === list.length - 1)}>
-            {x.gate.weigh ? <span className="pill">Checked first</span> : null}
-            {m.owner ? (
-              <button className="btn sm" type="button" aria-label={`Edit ${x.name}`} onClick={() => setOpen(i)}>
-                Edit
-              </button>
-            ) : null}
-          </Row>
-        ),
-      )}
+      {list.slice(0, -1).map(row)}
       {open === 'new' ? <Edit lane={EMPTY} first last={false} only busy={busy} close={close} save={(n) => put([...list.slice(0, -1), n, ...list.slice(-1)])} /> : null}
+      {list.slice(-1).map((x) => row(x, list.length - 1))}
       {m.owner ? null : <Note>Only the owner and Platform admins change this.</Note>}
     </Sec>
   );
