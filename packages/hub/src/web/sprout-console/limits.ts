@@ -78,9 +78,9 @@ export const limitsPage: Page = async (a) => {
       acts: when<Act>(a.acts, { kind: 'form', label: 'Add a person', form: { method: 'PUT', url: OWN, fields: [{ kind: 'person', id: 'who', label: 'Person', hint: 'Find a person' }, ...boxes()], save: 'Save' } }),
     }),
     section('answer', 'For one answer', [
-      row('A normal answer', cut ? `${count(cut)} ${cut === 1 ? 'was' : 'were'} cut short this week` : 'None was cut short this week', box('turns.turn_usd', 'A normal answer', caps.turn_usd)),
-      row('A big job', 'It gets this when it is still getting somewhere', box('turns.big_job_usd', 'A big job', caps.big_job_usd)),
-    ]),
+      row('A normal answer', cut ? `${count(cut)} ${cut === 1 ? 'was' : 'were'} cut short this week` : 'None was cut short this week', box('turns.turn_usd', 'A normal answer', caps.turn_usd), box('turns.turn_steps', 'Steps in a normal answer', caps.turn_steps, { unit: 'steps', max: 200 })),
+      row('A big job', 'It gets this when it is still getting somewhere', box('turns.big_job_usd', 'A big job', caps.big_job_usd), box('turns.big_job_steps', 'Steps in a big job', caps.big_job_steps, { unit: 'steps', max: 2000 })),
+    ], { says: 'An answer stops at its dollars or its steps, whichever comes first, and says so. A step is one thing it does, such as opening a file.' }),
     section('org', 'For the organization', [row('A month', 'Only a Platform admin changes this', a.platform ? orgBox : { kind: 'value', label: 'The organization, a month', text: limit(org) })]),
     section('edge', 'At a limit', [
       row('Tell the person when it resets', undefined, toggle('Tell the person when it resets', 'at_limit.say_reset', s.atLimit.say_reset, { fixed: !a.acts })),

@@ -995,9 +995,11 @@ features:
     - PUT /api/v1/admin/sprout/checks/:id
     - POST /api/v1/admin/sprout/checks/ask
     - PUT /api/v1/admin/sprout/everyone-else
+    - POST /api/v1/admin/sprout/holds
     - PUT /api/v1/admin/sprout/members
     - PUT /api/v1/admin/sprout/models/:value
     - PUT /api/v1/admin/sprout/models/for
+    - PUT /api/v1/admin/sprout/models/start
     - POST /api/v1/admin/sprout/notes
     - POST /api/v1/admin/sprout/people/:id/fresh
     - PUT /api/v1/admin/sprout/people/:id/setup
@@ -1012,6 +1014,7 @@ features:
     - PATCH /api/v1/admin/sprout/settings
     - POST /api/v1/admin/sprout/sites
     - DELETE /api/v1/admin/sprout/skills/:name
+    - PUT /api/v1/admin/sprout/skills/chief
     - POST /api/v1/admin/sprout/trials
     - POST /api/v1/admin/sprout/trials/:id/back
     - POST /api/v1/admin/sprout/trials/:id/give

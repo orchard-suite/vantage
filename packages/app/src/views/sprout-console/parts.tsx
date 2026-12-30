@@ -11,7 +11,7 @@ function RowPart({ p, roster }: { readonly p: P<'row'>; readonly roster: Roster 
   const o = useOpening(p.acts, roster);
   const words = (
     <div>
-      <b>{p.title}</b>
+      <b>{p.href && p.acts?.length ? <a href={p.href}>{p.title}</a> : p.title}</b>
       {p.says ? <small>{p.says}</small> : null}
     </div>
   );

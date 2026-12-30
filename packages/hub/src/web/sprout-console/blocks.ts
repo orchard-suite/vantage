@@ -22,14 +22,14 @@ export type Field =
   | { readonly kind: 'lines'; readonly id: string; readonly label: string; readonly value: readonly string[]; readonly rows?: number; readonly hint?: string }
   /** One person, found by name in the page's own list. */
   | { readonly kind: 'person'; readonly id: string; readonly label: string; readonly hint: string }
-  /** Teams, people, and waves, picked from the page's own list of them. */
+  /** Teams, people, waves, and spaces, picked from the page's own list of them. */
   | { readonly kind: 'who'; readonly id: string; readonly label: string; readonly value: readonly Who[]; readonly from: readonly WhoKind[]; /** What it says while nobody is picked. */ readonly none: string };
 
 export interface Who {
   readonly ref: string;
   readonly name: string;
 }
-export type WhoKind = 'wave' | 'team' | 'person';
+export type WhoKind = 'wave' | 'team' | 'person' | 'space';
 /** Everyone a page's forms may pick, once for the page. */
 export type Roster = Partial<Readonly<Record<WhoKind, readonly Who[]>>>;
 

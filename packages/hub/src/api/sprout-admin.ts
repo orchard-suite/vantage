@@ -23,6 +23,7 @@ import { sendReady, sendSignIn } from '../sprout/admin/tell.ts';
 import { AppRuleSchema, DAY } from '../sprout/rollout-settings.ts';
 import { changeSettings, dropWave, moveToWave, patchSproutSettings, putWave } from '../sprout/settings-patch.ts';
 import { sproutSettings } from '../sprout/settings.ts';
+import { writeChief } from '../sprout/skills/chief.ts';
 import { calledName } from '../sprout/skills/names.ts';
 import { liveSkills, retireSkill } from '../sprout/skills/store.ts';
 import { WEB_APP } from '../sprout/watch/act-name.ts';
@@ -40,6 +41,8 @@ const Day = z.union([z.literal(''), z.string().regex(DAY, 'a day, such as 2026-0
 
 const SettingsBody = z.object({ set: Bag.optional(), seat: Bag.optional() }).strict();
 const WaveBody = z.object({ name: z.string().trim().min(1, 'Name the wave.').max(80), who: Refs, starts: Day, pilot: z.boolean().default(false) }).strict();
+const HoldBody = z.object({ who: Refs.default([]), from: Day, to: Day, why: z.string().trim().min(1, 'Say what it is for.').max(300) }).strict();
+const ChiefBody = z.union([z.object({ use: z.string().max(130) }).strict(), z.object({ text: z.string().trim().min(1, 'Write what it is told.') }).strict()]);
 const RestBody = z.object({ when: z.enum(['now', 'day', 'never']), day: Day }).strict();
 const MembersBody = z.object({ who: Refs.min(1, 'Pick a team or a person.'), wave: z.string().trim().max(80) }).strict();
 const AppBody = z.object({ on: z.boolean().optional(), version: z.number().int().min(1).optional(), for: Refs.optional(), may: AppRuleSchema.shape.may.unwrap().optional() }).strict();
@@ -70,13 +73,25 @@ export function sproutAdminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     return c.json(await patchSproutSettings(ctx, p, set));
   });
 
-  doc('post', '/sites', 'Block a site by its host, with its subdomains', { body: { site: 'such as example.com' } });
+  doc('post', '/sites', 'Block a site by its host, with its subdomains, or add it to the only sites Sprout opens', { body: { site: 'such as example.com', list: 'block, or allow for the only sites it opens' } });
   app.post('/admin/sprout/sites', async (c) => {
     const p = acts(c);
-    const { site } = await body(c, z.object({ site: z.string().trim().min(1).max(300) }).strict());
+    const { site, list } = await body(c, z.object({ site: z.string().trim().min(1).max(300), list: z.enum(['allow', 'block']).default('block') }).strict());
     // People paste an address as often as a host.
     const host = site.toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/?#].*$/, '').replace(/:\d+$/, '');
-    return c.json(await changeSettings(ctx, p, (s) => void (s.web.block.includes(host) || s.web.block.push(host))));
+    return c.json(await changeSettings(ctx, p, (s) => void (s.web[list].includes(host) || s.web[list].push(host))));
+  });
+
+  doc('post', '/holds', 'Hold kept conversations from being deleted, one hold for each person named, or one for everyone; a Platform admin only', { body: { who: 'sign-in addresses, empty for everyone', from: 'the first day, or left out', to: 'the last day, or left out', why: 'the matter it is for' } });
+  app.post('/admin/sprout/holds', async (c) => {
+    const p = acts(c);
+    const { who, from, to, why } = await body(c, HoldBody);
+    if (from && to && from > to) throw badRequest('The first day is after the last.');
+    return c.json(await changeSettings(ctx, p, (s) => {
+      if (s.records?.mode !== 'records') throw conflict('Conversations are private here, so there is nothing to hold.');
+      const hold = { ...(from ? { from } : {}), ...(to ? { to } : {}), why };
+      s.records.holds.push(...(who.length ? who.map((person) => ({ person, ...hold })) : [hold]));
+    }));
   });
 
   doc('post', '/waves', 'Add a wave of people who get Sprout together', { body: { name: 'its name', who: 'team:<slug> or sign-in addresses', starts: 'its first day, or left out', pilot: 'true to try what is new first' } });
@@ -175,18 +190,20 @@ export function sproutAdminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     return c.json({ app: id, rule: (await sproutSettings(ctx.db, p.orgId)).apps[id] ?? null });
   });
 
-  doc('put', '/models/for', 'Set the model some people start on, and whether they are held to it; for nobody named, the one every chat starts on, tried on the pilot first where the rollout says so', { body: { was: 'whom the row named before, to change it', who: 'team:<slug> or sign-in addresses, empty for everyone, null to take the row away', model: 'the model', lock: 'true to hold them to it' } });
+  doc('put', '/models/start', 'Set the model every chat starts on, for whoever picked no other, tried on the pilot first where the rollout says so', { body: { model: 'the model' } });
+  app.put('/admin/sprout/models/start', async (c) => {
+    const p = acts(c);
+    const { model } = await body(c, z.object({ model: z.string().trim().min(1, 'Pick a model.').max(100) }).strict());
+    const pilot = await pilotFirst(ctx, p.orgId);
+    await (pilot ? tryModel : giveModel)(ctx, p, model);
+    return c.json({ ok: true, message: pilot ? 'The pilot starts on it now. Versions shows how it does.' : 'Every new chat starts on it now.' });
+  });
+  doc('put', '/models/for', 'Set the model some people start on, and whether they are held to it', { body: { was: 'whom the row named before, to change it', who: 'team:<slug> or sign-in addresses, null to take the row away', model: 'the model', lock: 'true to hold them to it' } });
   app.put('/admin/sprout/models/for', async (c) => {
     const p = acts(c);
     const { was, who, model, lock } = await body(c, ModelForBody);
-    if (who?.length === 0 && was.length) throw badRequest('Pick someone, or take it away.');
-    if (who?.length === 0 || (who && !model)) {
-      if (!model) throw badRequest('Pick a model.');
-      if (lock) throw badRequest('Pick who to hold to it. Nobody is held when it is for everyone.');
-      const pilot = await pilotFirst(ctx, p.orgId);
-      await (pilot ? tryModel : giveModel)(ctx, p, model);
-      return c.json({ ok: true, message: pilot ? 'The pilot starts on it now. Versions shows how it does.' : 'Every new chat starts on it now.' });
-    }
+    if (who?.length === 0) throw badRequest(was.length ? 'Pick someone, or take it away.' : 'Pick a team or a person.');
+    if (who && !model) throw badRequest('Pick a model.');
     return c.json(await changeSettings(ctx, p, (s) => {
       const gone = new Set([...was, ...(who ?? [])]);
       s.people = [...s.people.filter((x) => !gone.has(x.person)), ...(who ?? []).map((person) => ({ person, model: model!, lock }))];
@@ -203,6 +220,16 @@ export function sproutAdminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     return c.json(await patchSproutSettings(ctx, p, { models_off: on ? [...s.modelsOff].filter((m) => m !== value) : [...new Set([...s.modelsOff, value])] }));
   });
 
+  doc('put', '/skills/chief', "Set what the daily chief of staff follows: a skill of the organization's own, the words that come with Vantage, or new words, saved as the organization's own skill", { body: { use: 'a skill, such as estate:chief-of-staff, or empty for the one that comes with Vantage', text: 'or the words themselves' } });
+  app.put('/admin/sprout/skills/chief', async (c) => {
+    const p = acts(c);
+    const b = await body(c, ChiefBody);
+    const use = 'use' in b ? b.use : await writeChief(ctx, p, b.text);
+    return c.json(await changeSettings(ctx, p, (s) => {
+      if (use) s.skills.chief = use;
+      else delete s.skills.chief;
+    }));
+  });
   doc('delete', '/skills/:name', "Take a skill of the organization's or a space's away; its versions stay", { params: ['name'] });
   app.delete('/admin/sprout/skills/:name', async (c) => {
     const p = acts(c);

@@ -16,7 +16,7 @@ import { sproutHref } from '../sprout-paths.ts';
 import { sproutPages } from '../your-sprout.ts';
 import { link, pill, row, section, when, type Act, type Block, type Card, type ConsolePage, type Part } from './blocks.ts';
 import { count } from './facts.ts';
-import { API, type At, type Page } from './page-kit.ts';
+import { API, SETTINGS, type At, type Page } from './page-kit.ts';
 
 /** What one version changed from the one before it: the cards by name, or the words an admin wrote beside them. */
 function changed(now: LayerRow, was: LayerRow | undefined): string {
@@ -75,8 +75,11 @@ export const voicePage: Page = async ({ ctx, p, s, acts }) => {
         section(
           'personas',
           'Personas',
-          all.map((x) => row(says(x.name), `${x.teams.length ? `For ${x.teams.map((id) => name.get(id) ?? 'a space that is gone').join(', ')}` : 'For everyone'}${called.get(x.name)?.called ? `. Goes by ${called.get(x.name)!.called}.` : ''}`, x.active ? pill('In use', 'ok') : pill('Off', 'quiet'))),
-          { acts: [link(acts ? 'Add' : 'See them', sproutHref('voice/personas'))] },
+          [...when(
+            all.length > 1,
+            row(`A chat starts with ${says(s.persona)}`, 'For everyone who picked no other.', ...when<Act>(acts, { kind: 'form', label: 'Change', form: { method: 'PATCH', url: SETTINGS, into: 'set', fields: [{ kind: 'choice', id: 'persona', label: 'A chat starts with', value: s.persona, options: all.filter((x) => x.active || x.name === s.persona).map((x) => [x.name, says(x.name)] as const) }], save: 'Save' } })),
+          ), ...all.map((x): Part => ({ ...row(says(x.name), `${x.teams.length ? `For ${x.teams.map((id) => name.get(id) ?? 'a space that is gone').join(', ')}` : 'For everyone'}${called.get(x.name)?.called ? `. Goes by ${called.get(x.name)!.called}.` : ''}`, x.active ? pill('In use', 'ok') : pill('Off', 'quiet')), href: sproutHref('voice/personas') }) as Part)],
+          { acts: [link(acts ? 'Edit' : 'See them', sproutHref('voice/personas'))] },
         ),
         section('asked', 'What people are asked', [row('The Your Sprout form', `${pages} cards, and ${asked === 0 ? 'no questions' : asked === 1 ? '1 question' : `${asked} questions`} you added`, link(acts ? 'Edit' : 'See it', sproutHref('voice/form')))]),
       ],

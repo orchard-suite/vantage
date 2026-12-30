@@ -103,5 +103,5 @@ export const costPage: Page = async (a) => {
     section('made', 'What it made this month', most ? made.map((m) => bar(m.label, m.n, most, count(m.n))) : [{ kind: 'words', text: 'Nothing yet this month.', quiet: true }]),
     { kind: 'note', text: 'There is no "hours saved" here. Nobody can count that, so any number would be a guess.' },
   ];
-  return { title: 'Cost and value', says: each.people ? `${dollars(total)} this month for ${count(each.people)} ${each.people === 1 ? 'person' : 'people'}.` : 'Nobody used it yet this month.', acts: [link('Open Money', '/admin/money')], blocks };
+  return { title: 'Cost and value', says: each.people ? `${dollars(total)} this month for ${count(each.people)} ${each.people === 1 ? 'person' : 'people'}.` : 'Nobody used it yet this month.', acts: [link('Download the month', '/api/v1/admin/sprout-use.csv'), link('Open Money', '/admin/money')], blocks };
 };
