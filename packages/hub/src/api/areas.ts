@@ -8,6 +8,7 @@ import { body, principal } from './common.ts';
 import { MEMBERS_MAX, MemberSchema } from '../workspace-members.ts';
 import { areaAct, areasSeen, setAreaNames } from '../areas/space-area.ts';
 import { AreaDefinitionSchema } from '../areas/definitions.ts';
+import { ClearsSchema } from '../areas/clearance.ts';
 import { foldTwin } from '../areas/fold.ts';
 
 const AreaBody = z
@@ -45,10 +46,10 @@ export function areaRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json({ message: await setAreaNames(ctx, principal(c), names) });
   });
 
-  reg.add({ method: 'post', path: '/workspaces/:workspace/fold', summary: 'Fold a twin restricted space into another space as its area, at the same address, keeping every key and reader (VAN-2033). A Platform admin; dryRun says what it would do', tag: 'workspaces', params: ['workspace'], body: { into: 'the space it becomes an area of', area: "the area's name, from the estate's list", split: 'optional: [{ thing: a document slug or registry prefix, area: another area of into }]', dryRun: 'optional: true changes nothing' }, auth: 'admin', responses: { '200': 'what it did, or would do' } });
+  reg.add({ method: 'post', path: '/workspaces/:workspace/fold', summary: 'Fold a twin restricted space into another space as its area, at the same address, keeping every key and the people it cleared by hand (VAN-2033). A Platform admin; dryRun says what it would do', tag: 'workspaces', params: ['workspace'], body: { into: 'the space it becomes an area of', area: "the area's name, from the estate's list", split: 'optional: [{ thing: a document slug or registry prefix, area: another area of into }]', clears: 'optional: [{ area, members: [{ who, role: viewer|author }] }], who an area it fills clears, in place of the people cleared by hand', dryRun: 'optional: true changes nothing, and lists who each area would clear' }, auth: 'admin', responses: { '200': 'what it did, or would do' } });
   app.post('/workspaces/:workspace/fold', async (c) => {
-    const { into, area, split, dryRun } = await body(c, z.object({ into: z.string().min(1).max(64), area: z.string().min(1).max(40), split: z.array(z.object({ thing: z.string().min(1).max(120), area: z.string().min(1).max(40) }).strict()).max(500).optional(), dryRun: z.boolean().optional() }).strict());
-    return c.json({ message: await foldTwin(ctx, principal(c), { twin: c.req.param('workspace'), into, name: area, split, dryRun: dryRun === true }) });
+    const { into, area, split, clears, dryRun } = await body(c, z.object({ into: z.string().min(1).max(64), area: z.string().min(1).max(40), split: z.array(z.object({ thing: z.string().min(1).max(120), area: z.string().min(1).max(40) }).strict()).max(500).optional(), clears: ClearsSchema.optional(), dryRun: z.boolean().optional() }).strict());
+    return c.json({ message: await foldTwin(ctx, principal(c), { twin: c.req.param('workspace'), into, name: area, split, clears, dryRun: dryRun === true }) });
   });
 
   return app;
