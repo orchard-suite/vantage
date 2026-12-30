@@ -82,8 +82,8 @@ export function send<T = Record<string, unknown>>(method: string, url: string, b
 }
 
 /** Sends a file's bytes as they are and reads the answer; a refusal throws. */
-export function sendBytes<T>(url: string, bytes: Blob): Promise<T> {
-  return answer<T>(url, { method: 'POST', headers: writeHeaders({ 'content-type': 'application/octet-stream', accept: 'application/json' }), body: bytes });
+export function sendBytes<T>(url: string, bytes: Blob, type = 'application/octet-stream'): Promise<T> {
+  return answer<T>(url, { method: 'POST', headers: writeHeaders({ 'content-type': type, accept: 'application/json' }), body: bytes });
 }
 
 /** Sends form data, files and all, and reads the answer; a refusal throws. `extra` adds headers, as `send` does. */

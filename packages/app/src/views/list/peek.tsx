@@ -9,6 +9,7 @@ import { fetchPage, pageKey } from '../../lib/api.ts';
 import { typing } from '../../lib/keys.ts';
 import { navigate } from '../../lib/router.ts';
 import { Icon } from '../../kit/icon.tsx';
+import { AskedCase } from '../asked.tsx';
 import { ItemCase } from '../item.tsx';
 
 /** What the peek shows: the page's own view, read from its model. */
@@ -16,7 +17,8 @@ function PeekBody({ href }: { readonly href: string }) {
   const q = useQuery({ queryKey: pageKey(href), queryFn: ({ signal }) => fetchPage(href, signal), staleTime: 30_000, retry: false });
   if (q.isPending) return null;
   const f = q.data;
-  if (f?.kind === 'page' && f.model.view.kind === 'item') return <ItemCase m={f.model.view.item} />;
+  if (f?.kind === 'page' && f.model.view.kind === 'item') return <ItemCase m={f.model.view.item} ask={f.model.view.ask} />;
+  if (f?.kind === 'page' && f.model.view.kind === 'asked') return <AskedCase m={f.model.view.ask} />;
   return <p className="none-here">This did not load. Open it on its own page.</p>;
 }
 

@@ -8,12 +8,14 @@
  */
 import { useState, type FormEvent } from 'react';
 import type { TimelineModel, TlChange, TlRow } from '../../../hub/src/web/item-timeline-model.ts';
+import type { Audience } from '../../../hub/src/tracking/audience.ts';
 import type { TimelineBy } from '../../../hub/src/web/item-timeline.ts';
 import { whenText } from '../../../hub/src/day.ts';
 import { useWrite } from '../lib/write.ts';
 import { Segmented, WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { AgentFace, PersonFace, PersonName } from '../kit/marks.tsx';
+import { ReplyForm } from './item-reply.tsx';
 import { Time } from '../kit/time.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
@@ -54,7 +56,7 @@ function Face({ r }: { readonly r: Extract<TlRow, { kind: 'one' }> }) {
 }
 
 /** Edit or retract a note the reader may change (VAN-3006): its words in place, or a reason it goes. */
-function NoteFix({ api, note }: { readonly api: string; readonly note: { readonly id: number; readonly text: string } }) {
+function NoteFix({ api, note, audience }: { readonly api: string; readonly note: { readonly id: number; readonly text: string }; /** On a request read whole: who reads it now. */ readonly audience?: Audience | undefined }) {
   const edit = useWrite();
   const retract = useWrite();
   const at = `${api}/notes/${note.id}`;
@@ -88,6 +90,11 @@ function NoteFix({ api, note }: { readonly api: string; readonly note: { readonl
           Retract
         </button>
       </form>
+      {audience ? (
+        <button type="button" className="btn sm" disabled={edit.busy} onClick={() => void edit.run('PATCH', at, { audience: audience === 'public' ? 'team' : 'public' })}>
+          {audience === 'public' ? 'Keep it for the team' : 'Make it public'}
+        </button>
+      ) : null}
       <WriteError text={edit.error ?? retract.error} />
     </details>
   );
@@ -176,6 +183,7 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
           ) : null}
           {r.by === 'agent' || r.by === 'tracker' ? <span className={`tl-tag tl-by-${r.by}`}>{r.by}</span> : null}
           <Keyed className="tl-what" html={r.what.html} />
+          {r.audience ? <span className={r.audience === 'public' ? 'tl-tag tl-by-proof' : 'tl-tag'}>{r.audience === 'public' ? 'Public' : 'Team'}</span> : null}
           {r.spent ? <span className="tl-spent">{r.spent}</span> : null}
           {r.edited ? <span className="tl-ed">edited</span> : null}
           <Time at={r.at}>{whenText(r.at)}</Time>
@@ -193,6 +201,15 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
           </dl>
         ) : null}
         {r.text ? <div className="tl-text" dangerouslySetInnerHTML={{ __html: r.text.html }} /> : null}
+        {r.files?.length ? (
+          <p className="tl-pf">
+            {r.files.map((f) => (
+              <a key={f.id} href={`${api}/files/${encodeURIComponent(f.id)}`}>
+                {f.name}
+              </a>
+            ))}
+          </p>
+        ) : null}
         {r.proof.length ? (
           <p className="tl-pf">
             {r.proof.map((x, i) => (
@@ -203,14 +220,14 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
             ))}
           </p>
         ) : null}
-        {r.note ? <NoteFix api={api} note={r.note} /> : null}
+        {r.note ? <NoteFix api={api} note={r.note} audience={r.audience} /> : null}
       </div>
     </li>
   );
 }
 
 /** An item's activity, under the fold that names it. */
-export function Timeline({ t, api, notes, reach }: { readonly t: TimelineModel; readonly api: string; readonly notes: boolean; readonly reach?: string | undefined }) {
+export function Timeline({ t, api, notes, reach, audience }: { readonly t: TimelineModel; readonly api: string; readonly notes: boolean; readonly reach?: string | undefined; /** On a request: whether its box asks who a note is for, or writes as its asker. */ readonly audience?: 'asks' | 'own' | undefined }) {
   const [show, setShow] = useState<'all' | TimelineBy>('all');
   return (
     <section className="tl" aria-label="Activity">
@@ -219,7 +236,7 @@ export function Timeline({ t, api, notes, reach }: { readonly t: TimelineModel; 
           <Segmented label="Show" options={[{ label: 'All', value: 'all', pressed: show === 'all' }, ...t.kinds.map((b) => ({ label: WORD[b], value: b, pressed: show === b }))]} onPick={(v) => setShow(v as 'all' | TimelineBy)} />
         </div>
       ) : null}
-      {notes ? <NoteForm api={api} reach={reach} /> : null}
+      {notes && audience ? <ReplyForm api={api} notes={audience} reach={reach} /> : notes ? <NoteForm api={api} reach={reach} /> : null}
       <ol className="tl-list">
         {t.rows
           .filter((r) => show === 'all' || (r.kind === 'fold' ? 'agent' : r.by) === show)
