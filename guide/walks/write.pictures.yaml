@@ -68,6 +68,11 @@ pictures:
     size: {width: 1100, height: 700}
     steps: [{press: 'button "Next slide"'}, {press: 'button "Comment"'}, {press: css .v-slides-stage, at: [0.27, 0.5]}]
     of: css main
+  - name: deck-comment-whole
+    at: /w/beacon/how-a-price-change-reaches-a-shelf
+    size: {width: 1100, height: 700}
+    steps: [{press: 'button "Next slide"'}, {press: 'button "Comment"'}, {press: 'button "Whole slide"'}]
+    of: css main
   - name: deck-present
     at: /w/beacon/beacon-release-deck
     size: {width: 1100, height: 760}

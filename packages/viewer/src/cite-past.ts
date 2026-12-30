@@ -4,7 +4,7 @@
  * Pointing at one outlines its place on the slide, and pressing it opens the
  * comment.
  */
-import { anchorLabel, RESULT_SAYS, type Result } from '../../hub/src/page-comments/contract.ts';
+import { anchorLabel, RESULT_SAYS, slidePartName, type Result } from '../../hub/src/page-comments/contract.ts';
 import type { CiteMark } from './cite.ts';
 import { h } from './dom.ts';
 
@@ -47,7 +47,7 @@ export class PastMarks {
     b.type = 'button';
     b.dataset['key'] = m.key;
     if (m.result) b.dataset['result'] = m.result;
-    b.title = `${m.result ? `${RESULT_SAYS[m.result]}. ` : ''}${anchorLabel(m.anchor)}`;
+    b.title = `${m.result ? `${RESULT_SAYS[m.result]}. ` : ''}${m.anchor.kind === 'slide' ? slidePartName(m.anchor) : anchorLabel(m.anchor)}`;
     b.setAttribute('aria-label', `Comment ${m.n}. ${b.title}`);
     for (const on of ['pointerenter', 'focus']) b.addEventListener(on, () => this.host.peek(m.key));
     for (const off of ['pointerleave', 'blur']) b.addEventListener(off, () => this.host.peek(undefined));

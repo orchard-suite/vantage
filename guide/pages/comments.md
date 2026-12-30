@@ -9,7 +9,7 @@ There are two, and they do different things.
 
 ## Get something changed
 
-1. Select the words. On a slide, press **Comment** under it and then press a part of the slide.
+1. Select the words. On a slide, press **Comment** under it, then press a part of the slide or the **Whole slide** tab.
 2. Press **C**, and say what should be different.
 
    ![Words selected on a page, with a box to say what they should be](pictures/page-comment.webp)

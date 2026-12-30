@@ -249,19 +249,29 @@ export function around(parts: readonly Pick<Part, 'region'>[]): Region {
   return { x, y, w: Math.max(...parts.map((p) => p.region.x + p.region.w)) - x, h: Math.max(...parts.map((p) => p.region.y + p.region.h)) - y };
 }
 
+/** A whole slide, as a region of it. */
+export const WHOLE: Region = { x: 0, y: 0, w: 1, h: 1 };
+
+/** Which slide an anchor is on: its place, its id, and its neighbors, which find it again after the deck changes. */
+function slideOf(view: BundleView, slide: number): Pick<SlideAnchor, 'kind' | 'view' | 'slide' | 'id' | 'beside' | 'title'> {
+  const slides = view.deck!.slides;
+  const title = plain(slides[slide]?.title).slice(0, 300);
+  const id = slides[slide]?.id, before = slides[slide - 1]?.id, after = slides[slide + 1]?.id;
+  return { kind: 'slide', view: view.id, slide, ...(id ? { id, beside: { ...(before ? { before } : {}), ...(after ? { after } : {}) } } : {}), ...(title ? { title } : {}) };
+}
+
+/** What a comment on the slide itself points at. */
+export const wholeOf = (view: BundleView, slide: number): SlideAnchor => ({ ...slideOf(view, slide), whole: true, region: WHOLE, words: '' });
+
 /** What a comment on some parts, or on an area with none, points at. */
 export function anchorOf(view: BundleView, slide: number, picked: readonly Part[], area: Region | undefined, parts: readonly Part[]): SlideAnchor | undefined {
   const region = picked.length ? around(picked) : area;
   if (!region) return undefined;
   const said = picked.length ? picked : parts.filter((p) => !p.card && holds(region, p.region));
-  const title = plain(view.deck!.slides[slide]?.title).slice(0, 300);
   return {
-    kind: 'slide',
-    view: view.id,
-    slide,
+    ...slideOf(view, slide),
     region: tidy(region),
     words: said.map((p) => p.words).filter(Boolean).join(' ').slice(0, WORDS_MAX),
-    ...(title ? { title } : {}),
     ...(picked.length ? { parts: picked.map((p) => ({ name: p.name, region: tidy(p.region) })) } : {}),
   };
 }

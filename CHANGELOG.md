@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.80.3](https://github.com/orchard-suite/vantage/compare/v11.80.2...v11.80.3) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** let a comment take the whole slide ([eb51d22](https://github.com/orchard-suite/vantage/commit/eb51d220f912db2258a0efe16af133794da4fbce))
+
 ## [11.80.2](https://github.com/orchard-suite/vantage/compare/v11.80.1...v11.80.2) (2026-12-30)
 
 ### Bug Fixes

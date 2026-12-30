@@ -52,11 +52,18 @@ export interface SlidePart {
 /** The most parts of a slide one comment points at. */
 export const PARTS_PER_COMMENT = 24;
 
-/** A place on a deck's slide: the parts picked, or an area with none; the region that holds them all, as fractions of the slide; and the words drawn inside it. */
+/** A place on a deck's slide: the whole of it, the parts picked, or an area with none; the region that holds them all, as fractions of the slide; and the words drawn inside it. */
 export interface SlideAnchor {
   readonly kind: 'slide';
   readonly view: string;
+  /** Its place in the deck when it was picked, from 0. */
   readonly slide: number;
+  /** Its own id, which stays its own when slides are added, moved, or taken out. */
+  readonly id?: string | undefined;
+  /** The ids of the slides on either side of it then, none at an end: they find a slide whose new title gave it a new id. */
+  readonly beside?: { readonly before?: string | undefined; readonly after?: string | undefined } | undefined;
+  /** The slide itself, not something on it. */
+  readonly whole?: true | undefined;
   readonly region: Region;
   readonly words: string;
   /** The slide's own title. */
@@ -202,14 +209,23 @@ export const COMMENTS_ROOT = 'comments';
 const joined = (names: readonly string[]): string => `${names.slice(0, 3).join(' and ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`;
 
 /** A place on a slide by name: its parts, or an area of it. */
-export const slidePartName = (a: SlideAnchor): string => (a.parts?.length ? joined(a.parts.map((x) => x.name)) : 'An area of the slide');
+export const slidePartName = (a: SlideAnchor): string => (a.whole ? 'The whole slide' : a.parts?.length ? joined(a.parts.map((x) => x.name)) : 'An area of the slide');
 
-/** The slide a comment is on now, from 0: a deck's slides move as it is edited, so its slide is the nearest with the title it had; the place it had, when none has. */
-export function slideNow(titles: readonly string[], a: Pick<SlideAnchor, 'slide' | 'title'>): number {
-  const is = (t: string | undefined): boolean => (t ?? '').replace(/\s+/g, ' ').trim().slice(0, 300) === a.title;
-  if (!a.title || is(titles[a.slide])) return a.slide;
-  const at = titles.flatMap((t, i) => (is(t) ? [i] : []));
-  return at.sort((x, y) => Math.abs(x - a.slide) - Math.abs(y - a.slide))[0] ?? a.slide;
+/** Where a comment's slide is among a deck's slides now, from 0; undefined when it was taken out. */
+export function slideNow(a: Pick<SlideAnchor, 'slide' | 'id' | 'beside' | 'title'>, slides: readonly { readonly id: string; readonly title: string }[]): number | undefined {
+  // A comment that keeps no id finds its slide by title, the nearest when several share it; with none left, by its place.
+  if (a.id === undefined) {
+    const named = slides.flatMap((s, i) => (a.title && s.title.replace(/\s+/g, ' ').trim().slice(0, 300) === a.title ? [i] : []));
+    return named.sort((x, y) => Math.abs(x - a.slide) - Math.abs(y - a.slide))[0] ?? (a.slide < slides.length ? a.slide : undefined);
+  }
+  const ids = slides.map((s) => s.id);
+  const at = ids.indexOf(a.id);
+  if (at >= 0) return at;
+  // A slide with a new id still stands between the same two; where those two now touch, it is gone.
+  const { before, after } = a.beside ?? {};
+  const left = before === undefined ? -1 : ids.indexOf(before), right = after === undefined ? ids.length : ids.indexOf(after);
+  if (before === undefined || left >= 0) return left + 1 < ids.length && ids[left + 1] !== after ? left + 1 : undefined;
+  return right > 0 && ids[right - 1] !== before ? right - 1 : undefined;
 }
 
 /** What a part reads as in a list: the words, or the boxes, or the slide. */

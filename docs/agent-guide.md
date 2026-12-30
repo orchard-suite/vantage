@@ -3449,6 +3449,10 @@ batch's lines, one patch for every comment:
 - `Comment <n> work:` is what must be built, as one line of JSON.
 
 Any other line is what was sent, and a write that changes one is refused.
+A comment on **the whole slide** is about the slide itself, never its
+title: take it out, redo it, or add another beside it, as they say. A
+slide's number is its place when they wrote; its `id` finds it after you
+add, move, or take out a slide.
 What the person wrote decides which:
 
 - **Told to do it** ("do this", "change it to"): that is their word. Make a
