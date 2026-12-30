@@ -8,6 +8,8 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { findItem, findItemById, type Found } from '../tracking/access.ts';
+import { maybe } from '../db/db.ts';
+import { atWork } from '../tracking/go.ts';
 import { standsOf } from '../tracking/go-stands.ts';
 import { itemTurn } from '../tracking/item-turn.ts';
 import { relatedOf } from '../tracking/related.ts';
@@ -16,6 +18,8 @@ import { plainText } from '../decisions/lead.ts';
 export interface ParentTurn {
   /** Its parts the reader may see, and how many are done. */
   readonly parts: { readonly done: number; readonly total: number };
+  /** It has started, and nobody works it or anything under it now. */
+  readonly idle?: true;
   /** What it waits on the reader to do, as the turn says it: "answer its question". Absent when its move is someone else's. */
   readonly asks?: string;
   /** The ask of the question it waits on the reader to answer: its first paragraph, in its asker's words, as plain text. */
@@ -35,17 +39,27 @@ export const parentAsk = (cls: string, text: string): string | undefined => {
   return cls === 'not-started' && asks?.startsWith('start it') ? undefined : asks;
 };
 
+/** Whether a builder or a person works an item, or anything under it, now. */
+async function busyUnder(ctx: AppContext, id: string): Promise<boolean> {
+  return !!(await maybe(
+    ctx.dbRead,
+    `with recursive under (id) as (select $1::text union select c.id from items c join under u on c.parent_id = u.id)
+     select 1 from items i join under u on u.id = i.id where i.class in ('not-started', 'in-progress') and (jsonb_array_length(i.holders) > 0 or ${atWork('i')}) limit 1`,
+    [id],
+  ));
+}
+
 /** The parent's parts and what it asks of the reader; nothing when the reader may not read it. */
 export async function parentTurn(ctx: AppContext, p: Principal, id: string): Promise<ParentTurn | undefined> {
   const f = await findItemById(ctx, p, id).catch(() => undefined);
   if (!f) return undefined;
-  const [{ turn }, related] = await Promise.all([itemTurn(ctx, f.item, f.kind.definition), relatedOf(ctx, p, f, 0)]);
+  const [{ turn }, related, busy] = await Promise.all([itemTurn(ctx, f.item, f.kind.definition), relatedOf(ctx, p, f, 0), f.item.class === 'in-progress' ? busyUnder(ctx, id) : true]);
   const who = turn?.person?.who;
   const asks = f.item.class !== 'done' && turn && who?.kind === 'user' && who.id === p.userId ? parentAsk(f.item.class, turn.text) : undefined;
   const text = asks ? f.item.questions.find((q) => q.to.some((o) => o.kind === 'user' && o.id === p.userId))?.text ?? f.item.questions[0]?.text : undefined;
   // A question leads with its ask in bold, then what it does and its risk; the card quotes the ask.
   const question = text ? plainText(text.split(/\n\s*\n/)[0] ?? text) : undefined;
-  return { parts: { done: related.partsDone, total: related.partsTotal }, ...(asks ? { asks } : {}), ...(question ? { question } : {}) };
+  return { parts: { done: related.partsDone, total: related.partsTotal }, ...(busy ? {} : { idle: true as const }), ...(asks ? { asks } : {}), ...(question ? { question } : {}) };
 }
 
 /**

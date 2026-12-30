@@ -5797,6 +5797,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the step asks, or, once the step's own ask is behind it, whether the
   work can start; what stops the start sits in the card, in order
   (VAN-0024), with Start last, off until the steps above clear. The card
+  says In line only for work someone started, with what it starts after,
+  and then pushes no start; for a part nobody started it says it is not in
+  line, and for work in a plan nobody ran the plan leads (VAN-5084). It
   never says work is under way while nothing works it (VAN-5085): a run
   the reader started with Sprout counts only while its turn runs. Between
   turns it rests: the card says Paused, with when its last turn ended and
