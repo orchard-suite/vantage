@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.104.2](https://github.com/orchard-suite/vantage/compare/v11.104.1...v11.104.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** never leave a request with triage ([faf28f7](https://github.com/orchard-suite/vantage/commit/faf28f73bdcacb29419bc1994e3e5bdde5b45665))
+
 ## [11.104.1](https://github.com/orchard-suite/vantage/compare/v11.104.0...v11.104.1) (2026-12-30)
 
 ### Bug Fixes

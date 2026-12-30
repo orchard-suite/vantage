@@ -9122,7 +9122,9 @@ never fires a run (ORC-4007):
   hub sends each new request, and each one answered by its asker, to
   the agent; with `itself: false` a person sends one with the Triage
   button. Turning it off, removing it, or changing its trigger moves
-  every request still with it back to `new`, with a note. Beside its
+  every request still with it back to `new`, with a note. A request
+  its run left behind fires it again, or comes back
+  (guide#the-triage-job). Beside its
   own space, a triage run reads, never writes, every space that each
   asker of the requests waiting on it may open, short of a restricted
   one (VAN-3189), so it weighs a request against the program and
@@ -10783,6 +10785,17 @@ page.
 ### The triage job
 
 The triage job works each request sent to the space: duplicates, a question for the asker, or its type, priority, scope, owner, and size. It names the type before the request leaves triage. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/triage`.
+
+- **A refused write is fixed and sent again.** When the hub refuses one
+  of the agent's writes, the agent reads why, fixes it, and sends it
+  again in the same run.
+- **A request it cannot finish is handed back.** Before its run ends, the
+  agent moves it to `new` with a note of what it tried and what it needs.
+- **The hub catches what is left.** A request still in `triaging` when
+  its run ended goes to a new run within minutes. Once two runs got to
+  it and neither sorted it, it goes back to `new` with a note. When a
+  run is held back, as at the job's budget, what waits goes back to
+  `new` at once, with why.
 
 ### The program job
 
