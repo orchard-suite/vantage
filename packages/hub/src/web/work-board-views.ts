@@ -105,6 +105,8 @@ export interface BoardBar {
   readonly views: readonly { readonly label: string; readonly href: string }[];
   /** Who made the open view; absent on the whole board. */
   readonly said?: string;
+  /** What of a tracker's board the open view does not show, and why. */
+  readonly note?: string;
   /** Where an author saves the board as it stands as a view, and what it saves. */
   readonly save?: { readonly api: string; readonly now: { readonly query?: string; readonly lanes?: string; readonly props: readonly string[]; readonly order: string; readonly done?: string } };
   readonly remove?: { readonly url: string; readonly name: string };
@@ -120,6 +122,7 @@ export function boardBar(bv: BoardViews, href: (keep: { bv?: string; mine?: stri
     label: `View: ${a ? a.name : 'Whole board'}`,
     views,
     ...(a ? { said: `Made by ${a.byName}${a.opened ? `, last opened ${a.opened}` : ''}.` } : {}),
+    ...(a?.note ? { note: a.note } : {}),
     ...(bv.api ? { save: { api: bv.api, now: { ...(now.query ? { query: now.query } : {}), ...(now.lanes !== 'none' ? { lanes: now.lanes } : {}), props: now.props, order: now.order, ...(a?.done ? { done: a.done } : {}) } } } : {}),
     ...(bv.api && a && a.by !== SHIPPED_BY ? { remove: { url: `${bv.api}/views/${a.id}`, name: a.name } } : {}),
     ...(bv.remember ? { remember: bv.remember } : {}),

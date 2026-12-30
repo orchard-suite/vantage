@@ -13,11 +13,12 @@ import { SureMeter } from './conflict.tsx';
 import type { LineView } from '../../../hub/src/web/criteria-view.ts';
 import { useFileViewer } from '../kit/file-viewer.tsx';
 import { CritPicture, picturesOf } from './crit-picture.tsx';
+import { toWho } from '../../../hub/src/auth/address.ts';
 import { dayOf } from '../../../hub/src/day.ts';
 import { shortWhen } from '../../../hub/src/floor/words.ts';
 import { named } from '../lib/people.ts';
 import { Icon } from '../kit/icon.tsx';
-import { KeyChip } from '../kit/marks.tsx';
+import { KeyChip, PersonFace, PersonName } from '../kit/marks.tsx';
 import { FixAlsoList, FixCards, FixHeadline } from './conflict-fix.tsx';
 import { ProseBlock } from './desk-marks.tsx';
 import { Time } from '../kit/time.tsx';
@@ -46,10 +47,27 @@ function ItemHead({ i }: { readonly i: ItemView }) {
 
 /** The item a card is about, as a sheet of paper: its title, its first lines, where it stands, and the way to all of it. */
 export function ItemCard({ i }: { readonly i: ItemView }) {
-  const who = [i.owner ? `owner ${named(i.owner)}` : 'no owner', ...(i.holders.length ? [`${i.holders.map(named).join(', ')} on it`] : [])];
+  const a = i.asked;
+  const owner = a?.routed ? `Routed to ${a.routed === 'reader' ? 'you' : i.owner ? named(i.owner) : 'nobody yet'}${i.owner ? ' to decide' : ''}` : i.owner ? `owner ${named(i.owner)}` : 'no owner';
+  const who = [owner, ...(i.holders.length ? [`${i.holders.map(named).join(', ')} on it`] : [])];
   return (
     <section className="sg-card sg-paper">
       <p className="sg-t">{i.title}</p>
+      {a ? (
+        <Meta>
+          <span className="oi-from">
+            <PersonFace who={toWho(a.who)} size="sm" />
+            <span>
+              Filed by <PersonName who={a.who} />, {a.on}
+              {a.how ? `, ${a.how}` : ''}
+            </span>
+          </span>
+          {a.stands ? <span>{a.stands}</span> : null}
+        </Meta>
+      ) : null}
+      {i.excerpt && a?.words ? (
+        <p className="sg-whose">{a.words === 'theirs' ? `In the words of ${named(a.who)}` : 'Changed by someone else since'}</p>
+      ) : null}
       {i.excerpt ? <p className="sg-ex">{i.excerpt}</p> : null}
       <Meta>
         <span className="sg-pill">{i.state}</span>

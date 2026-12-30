@@ -43,7 +43,9 @@ When your request is done, the page shows your words beside what was made. If it
 
    ![One request, with the choices for answering it](pictures/request-page.webp)
 
-3. Choose one of three answers.
+3. Read the lines under the title. They say who asked, when, and how it came in. They also say if that person is a member of the space.
+4. Read what they need. It is under **In the words of**, with their name, so you know who "I" is.
+5. Choose one of three answers.
 
 | Your answer | How to give it |
 |---|---|
@@ -51,9 +53,26 @@ When your request is done, the page shows your words beside what was made. If it
 | It is a duplicate | Press **It is a duplicate** and name the first one. Now you can see how many people want it |
 | No | Press the three dots, then **Decline**, and say why |
 
+The page says **Routed to** you **to decide**, because the request came to you for an answer. In your [Inbox](view:inbox) and on the board, each request also says who it is from.
+
 The person who asked is told each time. Clear the list every few days. No answer is the worst answer.
 
 ---
+
+## See how a request came in {#how-it-came-in}
+
+The line with the person's name ends with how the request reached you:
+
+| It says | What happened |
+|---|---|
+| **in the app** | They filled in the form here |
+| **through their agent** | Their agent filed it for them. The line names the agent and the tool it used |
+| **by mail** | They sent an email |
+| **through** and the name of an app | They asked in that app |
+
+If someone changed the text later, the page says so above it. Then the words are no longer only the person's own.
+
+Older requests may say less, because Vantage did not keep all of this at first.
 
 ## Look for the problem under the request
 
@@ -77,6 +96,23 @@ It decides nothing. You still accept or decline.
 A request from someone outside the team has to be checked like this before you can accept it. A question or a problem report does not. The space's owner says [who counts as outside](#who-asks).
 
 A space can also have an agent that reads every request as it comes in. It sets the owner and the size, and marks duplicates. The space's owner turns it on under [Jobs](view:agents-alone).
+
+### Answer requests that share a need
+
+People often ask for different things because of one problem. The agent reads all the waiting requests first, and looks for that. When it finds some that belong together, you get one card in your [Inbox](view:inbox) for all of them.
+
+![Three requests on one card, with one need](pictures/request-set.webp)
+
+The card says the problem once. It names one piece of work that would fix it. Under that is each request, with the answer the agent would give.
+
+1. Read the problem and the work. You can change the work.
+2. Look at each request. Change its answer or its words if you do not agree.
+3. Untick a request that does not belong. It stays in your Inbox, on a card of its own.
+4. Press the button at the bottom. It sends every answer you left ticked.
+
+Each person gets their own answer, on their own request. The requests are never joined into one. If one answer cannot be sent, it stays on the card and says why. The others still go.
+
+Sometimes many people ask for something your team can already do in another way. Then the agent adds one note to the space's insights. It says which help page to write.
 
 When the agent is turned on, it also reads the requests that were already waiting. If it only reads a request when someone presses **Triage**, it takes just the waiting ones from people outside the space. A request the agent gave back stays with you.
 

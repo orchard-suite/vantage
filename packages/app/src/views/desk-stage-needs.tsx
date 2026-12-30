@@ -87,7 +87,7 @@ function Field({ i, value, set }: { readonly i: NeedInput; readonly value: strin
 const EXISTS = 'exists';
 
 /** The work a request becomes (VAN-3155): new work of a kind its space keeps, or work that exists, by its title or key. */
-function WorkField({ i, value, set }: { readonly i: Extract<NeedInput, { kind: 'work' }>; readonly value: string; readonly set: (v: string) => void }) {
+export function WorkField({ i, value, set }: { readonly i: Extract<NeedInput, { kind: 'work' }>; readonly value: string; readonly set: (v: string) => void }) {
   const [mode, setMode] = useState(value === '' || value.startsWith(NEW_WORK) ? value : EXISTS);
   const pick = (v: string): void => {
     setMode(v);

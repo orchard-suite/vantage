@@ -17,8 +17,9 @@ import { deskOf } from '../desk/held.ts';
 import { LANES, type Desk, type DeskRow, type Lane } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
 import { upkeepBatches } from '../desk/upkeep.ts';
-import { lineId, linesOf, lineSize, type Line } from '../desk/stack.ts';
+import { lineId, linesOf, lineSize, setAt, type Line } from '../desk/stack.ts';
 import { stackView } from './desk-stack.ts';
+import { setView } from './desk-set.ts';
 import { WORK_LIST } from './orchestrate-work-model.ts';
 import { openWork } from './orchestrate-work.ts';
 import { choicesOf, untilText } from '../desk/snooze.ts';
@@ -86,7 +87,7 @@ async function stageAt(ctx: AppContext, p: Principal, desk: Desk, m: Mine, lines
     const at = list.indexOf(line.stack.rows[0]!) + 1;
     const offered = [...new Set(line.stack.rows.flatMap((r) => spaceOf(r, workspaces)?.id ?? []))].map((id) => choicesOf(workspaces.find((w) => w.id === id)!.settings).map((c) => c.label));
     const snooze = (offered[0] ?? []).filter((c) => offered.every((o) => o.includes(c)));
-    return { stack: await stackView(ctx, p, line.stack), at, to: at + lineSize(line) - 1, of: list.length, snooze };
+    return { stack: line.stack.set ? await setView(ctx, p, line.stack, line.stack.set, m) : await stackView(ctx, p, line.stack), at, to: at + lineSize(line) - 1, of: list.length, snooze };
   }
   const { row } = line;
   try {
@@ -133,7 +134,7 @@ async function opened(ctx: AppContext, p: Principal, i: DeskAsk, admins: Promise
   const lane = named.lane ?? (tab === 'needs' ? LANES.find((l) => isAsk(l) && l === i.lane) : undefined);
   const list = linesOf(rowsOf(desk, tab, lane));
   // An open row that left the queue still asks for its stage, which says it no longer waits.
-  const stack = i.open ? linesOf(rowsOf(desk, 'needs')).find((l) => lineId(l) === i.open) : undefined;
+  const stack = i.open ? (linesOf(rowsOf(desk, 'needs')).find((l) => lineId(l) === i.open) ?? setAt(rowsOf(desk, 'needs'), i.open)) : undefined;
   const asked = i.open && !stack ? [...desk.rows, ...desk.mentioned].find((r) => r.id === i.open) : undefined;
   const open: Line | undefined = stack ?? (asked ? { row: asked } : undefined);
   // Updates and Snoozed open no card of their own: what happened shows until the reader opens a mention.

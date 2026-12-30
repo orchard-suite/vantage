@@ -14,6 +14,12 @@ import { send } from '../../lib/api.ts';
 import { useActs } from '../../lib/acts.tsx';
 
 const drops = (d: Group['drop']): readonly Drop[] => (d === undefined ? [] : 'move' in d || 'label' in d ? [d as Drop] : (d as readonly Drop[]));
+
+/** The changes a group stands for on a row of this kind: a board that shows several kinds moves each to its own state. */
+export const dropsFor = (d: Group['drop'], kind: string | undefined): readonly Drop[] => drops(d).filter((x) => !('move' in x) || x.kind === undefined || x.kind === kind);
+
+/** Whether a group takes no row of this kind: it holds states, and none is the kind's. */
+const refuses = (d: Group['drop'], kind: string | undefined): boolean => drops(d).some((x) => 'move' in x) && !dropsFor(d, kind).some((x) => 'move' in x);
 const item = (key: string): string => `/api/v1/items/${encodeURIComponent(key)}`;
 
 /** The calls a drop makes: each change the target stands for that the row's own group does not. */
@@ -45,7 +51,7 @@ export interface ListActs {
   /** Makes an item in a cell, with the cell's values. */
   readonly add: (drop: Group['drop']) => void;
   /** Asks the hub for each change a group stands for that the row's own group does not, as a drop does. */
-  readonly change: (key: string, from: Group['drop'], to: Group['drop']) => void;
+  readonly change: (r: ListRow, from: Group['drop'], to: Group['drop']) => void;
 }
 
 /**
@@ -63,12 +69,12 @@ export function rowKeyAct(l: ListActs, r: ListRow, key: string): (() => void) | 
   if (!l.src.author) return null;
   if ((key === '[' || key === ']') && shown && here) {
     const to = shown.groups[at + (key === '[' ? -1 : 1)];
-    return to?.drop ? () => l.change(r.key, here.drop, to.drop) : null;
+    return to?.drop ? () => l.change(r, here.drop, to.drop) : null;
   }
   const priority = l.src.groupings.find((g) => g.id === 'l-priority');
   if (priority && /^[0-5]$/.test(key)) {
     const to = key === '0' ? priority.groups.find((g) => g.id === '') : priority.groups[Number(key) - 1];
-    return to?.drop && to.id !== r.groups[priority.id] ? () => l.change(r.key, undefined, to.drop) : null;
+    return to?.drop && to.id !== r.groups[priority.id] ? () => l.change(r, undefined, to.drop) : null;
   }
   return null;
 }
@@ -98,7 +104,7 @@ export function useList(): ListActs {
 
 export function ListProvider({ src, d, peek, open, picked, pick, clear, say, children }: Pick<ListActs, 'src' | 'd' | 'peek' | 'open' | 'picked' | 'pick' | 'clear' | 'say'> & { readonly children: React.ReactNode }) {
   const { refresh, create } = useActs();
-  const dragged = useRef<{ key: string; from: readonly Drop[] } | null>(null);
+  const dragged = useRef<{ key: string; kind: string | undefined; from: readonly Drop[] } | null>(null);
   const [over, setOver] = useState<Over>(null);
   const [dragging, setDragging] = useState<string | null>(null);
 
@@ -113,6 +119,18 @@ export function ListProvider({ src, d, peek, open, picked, pick, clear, say, chi
       }
     },
     [refresh, say],
+  );
+
+  /** The changes a row of this kind takes from a group, said when the group has no place for it. */
+  const into = useCallback(
+    (key: string, kind: string | undefined, from: readonly Drop[], to: Group['drop']): (() => Promise<unknown>)[] => {
+      if (refuses(to, kind)) {
+        say(`${key} stays where it is: that column holds no state of its type.`);
+        return [];
+      }
+      return changes(key, from, dropsFor(to, kind));
+    },
+    [say],
   );
 
   const end = useCallback((): void => {
@@ -135,7 +153,7 @@ export function ListProvider({ src, d, peek, open, picked, pick, clear, say, chi
         ...(drag
           ? {
               onDragStart: (e: DragEvent) => {
-                dragged.current = { key: r.key, from: drops(at?.drop) };
+                dragged.current = { key: r.key, kind: r.groups['kind'], from: dropsFor(at?.drop, r.groups['kind']) };
                 setDragging(r.key);
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData('text/plain', r.key);
@@ -157,11 +175,13 @@ export function ListProvider({ src, d, peek, open, picked, pick, clear, say, chi
           e.stopPropagation();
           const place = pos(e) === 'before' ? { before: r.key } : { after: r.key };
           end();
-          void land([...changes(g.key, g.from, drops(at?.drop)), () => send('PUT', '/api/v1/items', { item: g.key, place })]);
+          const moves = into(g.key, g.kind, g.from, at?.drop);
+          // Two kinds share no order, so a card beside another kind's only moves.
+          void land(refuses(at?.drop, g.kind) || g.kind !== r.groups['kind'] ? moves : [...moves, () => send('PUT', '/api/v1/items', { item: g.key, place })]);
         },
       };
     },
-    [src.author, src.ranked, over, dragging, end, land],
+    [src.author, src.ranked, over, dragging, end, into, land],
   );
 
   const group = useCallback(
@@ -179,11 +199,11 @@ export function ListProvider({ src, d, peek, open, picked, pick, clear, say, chi
           if (!g) return;
           e.preventDefault();
           end();
-          void land(changes(g.key, g.from, drops(drop)));
+          void land(into(g.key, g.kind, g.from, drop));
         },
       };
     },
-    [over, end, land],
+    [over, end, into, land],
   );
 
   const add = useCallback(
@@ -192,7 +212,7 @@ export function ListProvider({ src, d, peek, open, picked, pick, clear, say, chi
       if (!a) return;
       const labels: Record<string, string> = {};
       let to: string | null = null;
-      for (const x of drops(drop)) {
+      for (const x of dropsFor(drop, a.kind)) {
         if ('move' in x) to = x.move;
         else if (x.value !== '') labels[x.label] = x.value;
       }
@@ -208,7 +228,7 @@ export function ListProvider({ src, d, peek, open, picked, pick, clear, say, chi
     [src.add, create, refresh, say],
   );
 
-  const change = useCallback((key: string, from: Group['drop'], to: Group['drop']): void => void land(changes(key, drops(from), drops(to))), [land]);
+  const change = useCallback((r: ListRow, from: Group['drop'], to: Group['drop']): void => void land(into(r.key, r.groups['kind'], dropsFor(from, r.groups['kind']), to)), [into, land]);
 
   const value = useMemo<ListActs>(() => ({ src, d, peek, open, picked, pick, clear, say, row, group, add, change }), [src, d, peek, open, picked, pick, clear, say, row, group, add, change]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

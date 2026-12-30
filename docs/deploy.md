@@ -797,6 +797,8 @@ it to a Teams channel as it is.
 The other way in: `POST /api/v1/events` takes one CloudEvent of type
 `vantage.request.filed` from a module app an admin registered for a
 request kind, and files the request, with its type, the labels that type asks, and its files, each swept for secrets first (a picture or a PDF needs the slide renderer, or it is deleted). An event may be 34 MB, so let the front door pass one that large.
+A forwarder that carries mail sets `by: mail` in its data, so the
+request says it came by mail.
 Its `source` must be `app:<client id>` of the app that signs the request; the forwarder that carries
 events from the broker to the hub is such an app, registered like any
 module. Route `/api/v1/events` around the front door with the rest of

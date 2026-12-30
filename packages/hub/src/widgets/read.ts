@@ -11,6 +11,7 @@ import type { Mine } from '../tracking/mine.ts';
 import { unansweredMentions } from '../desk/read.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { snoozeOf } from '../desk/snoozed-view.ts';
+import { setOf } from '../desk/stack.ts';
 import { stageOf } from '../desk/stage.ts';
 import { upkeepBatches } from '../desk/upkeep.ts';
 import { personalDay } from '../journal/store.ts';
@@ -31,7 +32,7 @@ import { find } from '../tracking/read.ts';
 import { personGoals } from '../tracking/my-goals.ts';
 import { cutNamed, cutsFor, MINE_CUT, placeGoals } from '../tracking/goals-place.ts';
 import { clockIn, dayStart, timeZone } from '../day.ts';
-import { daysLeftIn, questionsOf, todayGoal, todayRows, type AskLane, type TodayAgents, type TodayAsk, type TodayDelivery, type TodayGoal, type TodayJournal, type TodayGoals, type TodayProgram, type TodayRun, type WidgetData, type WidgetSlot } from '../web/today-model.ts';
+import { daysLeftIn, questionsOf, rankAsks, todayGoal, todayRows, type AskLane, type TodayAgents, type TodayAsk, type TodayDelivery, type TodayGoal, type TodayJournal, type TodayGoals, type TodayProgram, type TodayRun, type WidgetData, type WidgetSlot } from '../web/today-model.ts';
 import type { TodayPlace, WidgetKind, WidgetSize } from './kinds.ts';
 import { ORRERY_ROWS, pinnedItem, pinnedProgram } from './pinned.ts';
 import { pinnedAction, pinnedActions } from './orrery-actions.ts';
@@ -87,11 +88,15 @@ export function memo(): WidgetEnv['once'] {
 async function asksOf(env: WidgetEnv, n: number): Promise<TodayAsk[]> {
   const { ctx, p } = env;
   const { desk, mine } = await env.inbox();
+  const ranked = rankAsks(desk.rows);
   const top = todayRows(desk.rows, n);
   const [mentions, workspaces] = await Promise.all([top.some((r) => r.form === 'mention') ? unansweredMentions(ctx, p) : [], top.length ? accessibleWorkspaces(ctx.dbRead, p) : []]);
   return Promise.all(
     top.map(async (row): Promise<TodayAsk> => {
       const ask = { row, ...snoozeOf(row, workspaces) };
+      // One need is decided on its own card, so Today draws no act of one request alone.
+      const set = setOf(ranked, row);
+      if (set) return { ...ask, set: { id: set.id, need: set.head, keys: set.rows.map((r) => r.key) } };
       try {
         const s = await stageOf(ctx, p, row, mine, mentions, 'acts');
         return { ...ask, stage: s.form === 'question' ? { form: s.form, acts: s.acts, card: s.card } : { form: s.form, acts: s.acts } };

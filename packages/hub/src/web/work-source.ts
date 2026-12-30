@@ -304,7 +304,7 @@ export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], pr
       base: { group: 'created', order: 'created', props: base(['kind', 'asker', 'state', 'holder']), density: 'compact' },
       views: {
         // A copied tracker's cards say their type and parent, as the tracker's own board does.
-        board: { group: def ? 'state' : 'class', order: def ? 'rank' : 'updated', props: base([...(copied ? ['l-type', 'parent'] : []), 'l-size', 'l-priority', 'due', 'forecast', 'waits', 'failed', 'holder', 'age']), density: 'comfortable' },
+        board: { group: def ? 'state' : 'class', order: def ? 'rank' : 'updated', props: base([...(copied ? ['l-type', 'parent'] : []), 'l-size', 'l-priority', 'due', 'forecast', 'waits', 'failed', 'asker', 'holder', 'age']), density: 'comfortable' },
       },
     },
   };

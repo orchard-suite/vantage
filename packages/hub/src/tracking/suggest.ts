@@ -10,6 +10,8 @@
  * shows it as values filled in (`desk/needs.ts`), and the person changes
  * any of them or sends the move as it is. Because it changes nothing, it is
  * the work act under any delegation: a job that may not triage suggests.
+ * Suggestions on requests that share one need carry the set they are part
+ * of (`request-set.ts`), and the Inbox shows them as one card.
  */
 import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
@@ -27,6 +29,8 @@ import type { ItemState, LabelValue } from './state.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 import type { KindDef } from './kinds.ts';
 import { suggestionText } from './event-text.ts';
+import { othersIn, setFrom, type SetInput } from './request-set.ts';
+import type { RequestSet } from './request-set-shape.ts';
 
 /** One line of why, for each value. */
 export const WHY_MAX = 300;
@@ -46,6 +50,8 @@ export interface SuggestInput {
   readonly duplicate?: string | undefined;
   /** For a need it could not fill: what it would need to know. */
   readonly unsure?: string | undefined;
+  /** The requests it shares one need with: the need and the work, said once, or the request whose set it joins. */
+  readonly set?: SetInput | undefined;
 }
 
 /** A suggestion that stands, as the card and the text read it. */
@@ -55,11 +61,12 @@ export interface Suggestion {
   readonly why: Readonly<Record<string, string>>;
   readonly duplicate?: string;
   readonly unsure?: string;
+  readonly set?: RequestSet;
   readonly by: string;
   readonly at: string;
 }
 
-type Data = { readonly from: string; readonly to: string } & Pick<Suggestion, 'values' | 'why' | 'duplicate' | 'unsure'>;
+type Data = { readonly from: string; readonly to: string } & Pick<Suggestion, 'values' | 'why' | 'duplicate' | 'unsure' | 'set'>;
 
 /** The values a suggestion may fill: each need a move names, alternatives on their own, and a note, which every move takes. */
 const needNames = (needs: readonly string[] | undefined): string[] => [...new Set([...(needs ?? []).flatMap((n) => n.split('|')), 'note'])];
@@ -125,18 +132,27 @@ export async function suggest(ctx: AppContext, p: Principal, ref: string, input:
     if (w.length > WHY_MAX) throw badRequest(tooLong('why', w.length, `why.${need} is one line, at most ${WHY_MAX} characters`));
     why[need] = w;
   }
+  const set = input.set ? await setFrom(ctx.db, s, input.set, async (v) => String(await valueOf(ctx, p, def, s.workspaceId, 'work', v))) : undefined;
+  if (set && needs.includes('work')) {
+    // One need, one piece of work: a pick that becomes work takes the set's.
+    if (!set.work) throw badRequest(`${move.label ?? move.to} takes the work the set shares: name it once on the set, with work (an item that exists) or new (its title and kind)`);
+    if (values['work'] !== undefined && values['work'] !== set.work) throw badRequest(`the set's work is ${set.work}, and values.work names ${values['work']}; leave values.work out, or suggest ${s.key} apart from the set`);
+    values['work'] = set.work;
+    why['work'] ??= set.need;
+  }
   const stray = Object.keys(input.why ?? {}).filter((k) => !(k in values));
   if (stray.length) throw badRequest(`why names ${stray.join(', ')}, which has no value`);
   const duplicate = input.duplicate ? await keyIn(ctx.db, s.workspaceId, input.duplicate, 'duplicate') : undefined;
   if (duplicate === s.key) throw badRequest('an item is not a duplicate of itself');
   const unsure = input.unsure?.trim();
   if (unsure && unsure.length > UNSURE_MAX) throw badRequest(tooLong('text', unsure.length, `unsure is at most ${UNSURE_MAX} characters`));
-  if (!Object.keys(values).length && !duplicate && !unsure) throw badRequest('a suggestion fills a value, names a duplicate, or says what it is unsure of');
-  const data: Data = { from: s.state, to: move.to, values, why, ...(duplicate ? { duplicate } : {}), ...(unsure ? { unsure } : {}) };
+  if (!Object.keys(values).length && !duplicate && !unsure && !set) throw badRequest('a suggestion fills a value, names a duplicate, or says what it is unsure of');
+  const data: Data = { from: s.state, to: move.to, values, why, ...(duplicate ? { duplicate } : {}), ...(unsure ? { unsure } : {}), ...(set ? { set } : {}) };
+  const others = set ? await othersIn(ctx.db, s, set.id) : [];
   const members = await membersOf(ctx.db, p.orgId, def);
   return commit({ ctx, p, key }, s.id, async () => ({
     events: [{ id: s.id, data: { type: 'suggested', ...data } }],
-    line: `suggested for ${s.key}'s ${move.label ?? move.to}: ${suggestionText(data)}; it changes nothing, and stands until the item moves`,
+    line: `suggested for ${s.key}'s ${move.label ?? move.to}: ${suggestionText(data)}${set ? (others.length ? `; in one set with ${others.join(', ')}` : '; the first of its set: each other request joins with "set": {"with": "' + s.key + '"}') : ''}; it changes nothing, and stands until the item moves`,
     key: s.key,
     named: (x: ItemState) => namedBy(def, x, members),
   }));
@@ -148,7 +164,7 @@ export async function suggestionOn(db: Db, item: Pick<ItemState, 'id' | 'state'>
   if (!row || row.data.from !== item.state) return undefined;
   const by = row.agent_id ? ((await agentLabels(db, [row.agent_id])).get(row.agent_id) ?? 'an agent') : row.actor_id ? ((await personLabels(db, [row.actor_id])).get(row.actor_id) ?? 'someone') : 'the hub';
   const d = row.data;
-  return { to: d.to, values: d.values, why: d.why, ...(d.duplicate ? { duplicate: d.duplicate } : {}), ...(d.unsure ? { unsure: d.unsure } : {}), by, at: row.at.toISOString() };
+  return { to: d.to, values: d.values, why: d.why, ...(d.duplicate ? { duplicate: d.duplicate } : {}), ...(d.unsure ? { unsure: d.unsure } : {}), ...(d.set ? { set: d.set } : {}), by, at: row.at.toISOString() };
 }
 
 /** The card's line for the suggestion that stands, when one does. */
