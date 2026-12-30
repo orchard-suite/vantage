@@ -5,6 +5,7 @@
  * and its `reads` names a counted fact in the form a measure reads
  * (VAN-3085).
  */
+import type { KindLabel } from '@vantage/model';
 import { tooLong } from '@vantage/model/too-long';
 import { badRequest } from '../http.ts';
 import { isGoal, parseReads } from './goal.ts';
@@ -78,20 +79,24 @@ export function withRequired(def: Pick<KindDef, 'labels'>, labels: Readonly<Reco
 /** What ends a text label cut to fit. */
 export const CUT_MARK = ' … (cut)';
 
-/** Label values as a writer that must not fail keeps them: each checked alone, a text over the limit cut to fit with a mark, one the kind refuses left out. */
+/** Label values as a writer that must not fail keeps them: each checked alone, a text over the limit cut to fit with a mark, a choice written in another case as the kind spells it, one the kind refuses left out. */
 export interface FitLabels {
   readonly labels: Record<string, LabelValue>;
   readonly cut: readonly string[];
   readonly refused: readonly { readonly name: string; readonly value: LabelValue; readonly why: string }[];
 }
 
+/** A choice as the label spells it, whatever case the value came in. */
+const spelled = (l: KindLabel | undefined, value: LabelValue): LabelValue => (l?.type === 'choice' && typeof value === 'string' && !l.choices!.includes(value) ? (l.choices!.find((c) => c.toLowerCase() === value.toLowerCase()) ?? value) : value);
+
 export function fitLabels(def: KindDef, labels: Readonly<Record<string, LabelValue>>): FitLabels {
   const out: Record<string, LabelValue> = {};
   const cut: string[] = [];
   const refused: { name: string; value: LabelValue; why: string }[] = [];
   for (const [name, value] of Object.entries(labels)) {
-    const long = typeof value === 'string' && value.length > LABEL_TEXT_MAX && def.labels.find((l) => l.name === name)?.type === 'text';
-    const kept = long ? `${value.slice(0, LABEL_TEXT_MAX - CUT_MARK.length).trimEnd()}${CUT_MARK}` : value;
+    const label = def.labels.find((l) => l.name === name);
+    const long = typeof value === 'string' && value.length > LABEL_TEXT_MAX && label?.type === 'text';
+    const kept = long ? `${value.slice(0, LABEL_TEXT_MAX - CUT_MARK.length).trimEnd()}${CUT_MARK}` : spelled(label, value);
     try {
       const v = checkLabels(def, { [name]: kept })[name];
       if (v === null || v === undefined) continue;

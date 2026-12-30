@@ -25,7 +25,7 @@ import { keepHistory, readHistory } from './history.ts';
 import { missedPushes } from './forge-heard.ts';
 import { keepShipments } from '../tracking/shipped.ts';
 import { keepCommits } from '../analytics/commits.ts';
-import { keepMirrorLabels, mirrorTickets, settleStandard } from './mirror.ts';
+import { keepMirror, mirrorTickets, settleStandard } from './mirror.ts';
 import { fillMirror } from './mirror-fill.ts';
 import { applyTrackerSetup } from './mirror-setup.ts';
 import { mirrorWiki } from './wiki-mirror.ts';
@@ -74,9 +74,9 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     warnings.push(...mirrored.warnings, ...Object.entries(mirrored.unmapped).map(([what, values]) => `the mapping does not place ${what}: ${Object.keys(values).slice(0, 10).join(', ')}`));
     log.info('ingest.mirrored', { created: mirrored.created, changed: mirrored.changed, unchanged: mirrored.unchanged, left: mirrored.left, notes: mirrored.notes, files: mirrored.files, linked: mirrored.linked, missed: mirrored.missed.length });
   } else if (input.batch.setup) {
-    // A run that brought no ticket still declares the labels new to its mirror, so their fill starts however quiet the project.
-    const declared = await keepMirrorLabels(ctx, source).catch((err: unknown) => (warnings.push(`labels not declared: ${(err as Error).message}`), []));
-    if (declared.length) log.info('ingest.mirror.labels', { declared });
+    // A run that brought no ticket still declares the labels new to its mirror, so their fill starts, and gives its items their parents, however quiet the project.
+    const kept = await keepMirror(ctx, source).catch((err: unknown) => (warnings.push(`labels and parents not kept: ${(err as Error).message}`), undefined));
+    if (kept?.declared.length || kept?.linked) log.info('ingest.mirror.kept', { declared: kept.declared, linked: kept.linked });
   }
   if (input.batch.filled) {
     // A fill writes only the labels of the fields it read, onto items the mirror holds; it counts no ticket as new or changed.
