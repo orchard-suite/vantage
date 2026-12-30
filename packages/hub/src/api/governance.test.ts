@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bare, SAMPLE_YAML, world } from '../testing.ts';
+import { bare, fakeFetch, SAMPLE_YAML, world } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { createHubApp } from '../web/app.ts';
@@ -83,12 +83,40 @@ describe('publication approval', () => {
     }
   });
 
-  test('without approval a publication runs at once, and an admin can still stop one', async () => {
-    const t = await shop();
-    const base = `/api/v1/workspaces/${t.made.ws}/publications`;
-    const id = (await t.json(base, { method: 'POST', headers: t.made.grace, body: JSON.stringify({ name: 'Out', document: 'sample', formats: ['svg'], target: 'fs', config: { path: '/tmp/vantage-never' } }) })).body['id'] as string;
-    await t.json(`/api/v1/admin/publications/${id}/stop`, { method: 'POST', headers: t.made.ada });
-    expect((await t.json(`${base}/${id}/run`, { method: 'POST', headers: t.made.grace })).status).toBe(403);
+  test("with approvals off, an author still cannot send a stored key out, read the hub's own keys, or reach inside its network", async () => {
+    const out = fakeFetch([{ match: 'https://', json: {} }]);
+    const t = await shop({ fetch: out.fetch });
+    const { ada, grace, ws } = t.made;
+    const base = `/api/v1/workspaces/${ws}/publications`;
+    const make = (config: Record<string, unknown>) => t.json(base, { method: 'POST', headers: grace, body: JSON.stringify({ name: 'Out', document: 'sample', formats: ['svg'], target: 'webhook', config }) });
+    const run = (id: string) => t.json(`${base}/${id}/run`, { method: 'POST', headers: grace });
+    const last = async (id: string) => ((await t.json(`${base}/${id}/runs`, { headers: grace })).body['runs'] as { status: string; error: string | null }[])[0];
+    await t.json('/api/v1/secrets/shop-key', { method: 'PUT', headers: ada, body: JSON.stringify({ value: 'the-value' }) });
+    const worker = createWorker(t.ctx);
+
+    expect((await make({ url: 'https://hooks.shop.dev/in', secret: 'env:SESSION_SECRET' })).status).toBe(400);
+    const keyed = (await make({ url: 'https://hooks.shop.dev/in', secret: 'shop-key' })).body;
+    expect(keyed).toMatchObject({ held: true, approval: 'pending' });
+    const id = keyed['id'] as string;
+    expect((await run(id)).status).toBe(403);
+    // Taking a site down skips the approval, so it may not carry a key to a place no admin read.
+    await enqueue(t.ctx.db, { orgId: 'default', kind: 'publication-run', payload: { publicationId: id, act: 'dark' }, maxAttempts: 1 });
+    await worker.drain();
+    expect(await last(id)).toBeUndefined();
+
+    // An approval names what the admin read: one that changed since is refused.
+    const read = keyed['mark'] as string;
+    await t.json(`${base}/${id}`, { method: 'PUT', headers: grace, body: JSON.stringify({ name: 'Out', document: 'sample', formats: ['svg'], target: 'webhook', config: { url: 'https://elsewhere.dev/in', secret: 'shop-key' } }) });
+    expect((await t.json(`/api/v1/admin/publications/${id}/approve`, { method: 'POST', headers: ada, body: JSON.stringify({ mark: read }) })).status).toBe(409);
+
+    // A plain address needs no yes here, and reaches the internet alone.
+    const plain = (await make({ url: 'https://169.254.169.254/latest' })).body['id'] as string;
+    expect((await run(plain)).status).toBe(202);
+    await worker.drain();
+    expect((await last(plain))?.error).toContain('is not a public https address');
+    expect(out.calls).toEqual([]);
+    await t.json(`/api/v1/admin/publications/${plain}/stop`, { method: 'POST', headers: ada });
+    expect((await run(plain)).status).toBe(403);
   });
 });
 

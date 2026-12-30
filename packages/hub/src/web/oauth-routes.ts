@@ -14,7 +14,8 @@ import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import { ACCESS_SECONDS, allowedRedirect, exchangeCode, findClient, issueCode, refresh, registerClient, type OAuthClient, type TokenResult } from '../auth/oauth.ts';
 import { audit } from '../audit.ts';
 import { HttpError, unauthorized } from '../http.ts';
-import { clientAddress, createRateLimiter } from '../ratelimit.ts';
+import { createRateLimiter } from '../ratelimit.ts';
+import { addressKey } from '../guard/address.ts';
 import { messageHtml, oauthApproveHtml } from './html.ts';
 
 /** The one scope the hub grants: everything the person may do through /mcp. */
@@ -77,7 +78,7 @@ export function oauthRoutes(ctx: AppContext): Hono<HubEnv> {
   const issuer = ctx.config.PUBLIC_URL;
   const limiter = createRateLimiter(30, 60_000);
   const limit = (c: Context<HubEnv>): void => {
-    if (!limiter.allow(clientAddress(c.req.raw))) throw new HttpError(429, 'too many sign-in requests');
+    if (!limiter.allow(addressKey(c.get('address')))) throw new HttpError(429, 'too many sign-in requests');
   };
 
   const metadata = authorizationMetadata(issuer);
@@ -154,7 +155,8 @@ export function oauthRoutes(ctx: AppContext): Hono<HubEnv> {
       return tokenError(c, 'unsupported_grant_type', 'authorization_code or refresh_token');
     }
     if (!result.ok) {
-      ctx.log.warn('oauth.token.refused', { clientId, grantType: field('grant_type'), why: result.why });
+      ctx.log.warn('oauth.token.refused', { clientId, grantType: field('grant_type'), why: result.why, address: c.get('address'), ...result.reused });
+      c.set('refusal', result.reused ? { reason: 'refresh_reused' } : { reason: 'sign_in_code', tried: field('refresh_token') || field('code') });
       return tokenError(c, result.error, result.why, result.error === 'invalid_client' ? 401 : 400);
     }
     ctx.log.info('oauth.token.issued', { clientId, grantType: field('grant_type'), grantId: result.issued.grantId });

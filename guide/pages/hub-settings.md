@@ -101,13 +101,23 @@ Press **Hub settings** in the menu on the left.
 
 | Setting | What it does |
 |---|---|
-| **Connectors wait for an admin** | A new connection to another system does nothing until you approve it |
-| **Publications wait for an admin** | The same, for pages that are sent to other places |
+| **Connectors wait for an admin** | A new connection to another system does nothing until you approve it. Off, one that Vantage runs with its own keys still waits |
+| **Publications wait for an admin** | The same, for pages that are sent to other places. Off, one that carries a stored key still waits |
 | **Versions each document keeps** | How far back people can go. Older versions are cleared at night |
 | **Days a deleted space waits** | How long you can still bring it back |
 | **Listeners go on with sessions** | Agents on people's computers go on by themselves when an answer comes in |
 
 The list at the bottom, **Set by the deployment**, cannot be changed here. The people who installed Vantage set those.
+
+## When someone tries to break in {#guessing}
+
+Vantage counts wrong passcodes, wrong codes, and keys that open nothing. When it looks like somebody is guessing, every admin gets a message in the Inbox and by email. It says what was tried, and from where.
+
+1. Open the message. It takes you to **Changes**, where each one is written down.
+2. Read what was tried. Many different keys from one address is a program that guesses. One old key, again and again, is most often a script that somebody forgot.
+3. If a real person's key is in the list, open **Keys and secrets** and revoke it.
+
+Vantage slows a guesser down by itself, and closes a guest link that takes too many wrong passcodes. It blocks nobody by address, because a whole office can share one.
 
 ## Pin a space for everyone
 

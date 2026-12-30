@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, existsSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, existsSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gitTargetOver } from './targets/git.ts';
 import { ChecksFailed, defaultTargets, runPublication, PublicationSchema, type Artifact, type Logger, type Stamp } from './index.ts';
 
 const quiet: Logger = { debug() {}, info() {}, warn() {}, error() {} };
@@ -70,7 +71,7 @@ test('blob, SharePoint, and Teams targets send each artifact the way their servi
       return new Response('1', { status: 200 });
     }) as unknown as typeof fetch;
     const pub = PublicationSchema.parse({ id: 'p', document: 'harbor', formats: ['png'], target: 'teams', config: { webhook: 'hook' } });
-    await runPublication(pub, stamp, async () => [art('a.png')], defaultTargets(), ctx(fake));
+    await runPublication(pub, stamp, async () => [art('a.png')], defaultTargets(), { ...ctx(fake), secrets: async () => 'https://hooks.example/shop' });
     expect(body).toContain('Open live diagram');
     expect(body).toContain('v12');
   }
@@ -101,6 +102,38 @@ test('an unknown target or a bad config fails loudly, and a rejection is reporte
     expect(r.written).toEqual([]);
     expect(r.skipped.map((s) => s.reason)).toEqual(['upload session: 403 10000 Authentication error', 'upload session: 403 10000 Authentication error']);
   }
+});
+
+test('a git publication cannot run a command, name a place outside its repository, or write through a link that leads out', async () => {
+  const schema = defaultTargets().get('git')!.configSchema;
+  const good = { url: 'https://git.example/shop/docs.git', workdir: '/tmp/x' };
+  expect(schema.safeParse(good).success).toBe(true);
+  for (const bad of [{ url: '--upload-pack=touch /tmp/owned' }, { url: 'ext::sh -c id' }, { url: 'file:///srv/repo' }, { url: 'https://me:key@git.example/x' }, { branch: '--force' }, { branch: 'a..b' }, { branch: '+main:other' }, { path: '../up' }, { path: '/etc' }, { path: 'docs/.git/hooks' }]) {
+    expect([bad, schema.safeParse({ ...good, ...bad }).success]).toEqual([bad, false]);
+  }
+
+  const dir = mkdtempSync(join(tmpdir(), 'vantage-git-'));
+  const git = (cwd: string, ...args: string[]): string => {
+    const r = Bun.spawnSync(['git', '-c', 'user.name=shop', '-c', 'user.email=shop@example.com', ...args], { cwd });
+    if (r.exitCode !== 0) throw new Error(r.stderr.toString());
+    return r.stdout.toString();
+  };
+  git(dir, 'init', '-q', '--bare', '-b', 'main', 'remote.git');
+  git(dir, 'init', '-q', '-b', 'main', 'seed');
+  const outside = mkdtempSync(join(tmpdir(), 'vantage-out-'));
+  writeFileSync(join(dir, 'seed/readme.md'), 'docs');
+  symlinkSync(outside, join(dir, 'seed/linked'));
+  git(join(dir, 'seed'), 'add', '-A');
+  git(join(dir, 'seed'), 'commit', '-q', '-m', 'docs: start');
+  git(join(dir, 'seed'), 'push', '-q', join(dir, 'remote.git'), 'main');
+
+  const target = gitTargetOver(['file']);
+  const send = (path: string, files: Artifact[]) => target.publish({ ...ctx(), config: target.configSchema.parse({ url: `file://${dir}/remote.git`, workdir: join(dir, 'work'), path }) }, files);
+  expect((await send('diagrams', [art('harbor.context.png')])).written).toHaveLength(1);
+  expect(git(join(dir, 'remote.git'), 'show', 'main:diagrams/harbor.context.png')).toBe('data for harbor.context.png');
+  expect((await send('diagrams', [art('harbor.context.png')])).skipped).toEqual([{ artifact: 'harbor.context.png', reason: 'unchanged' }]);
+  await expect(send('linked', [art('harbor.context.png')])).rejects.toThrow('leads out of the repository');
+  expect(existsSync(join(outside, 'harbor.context.png'))).toBe(false);
 });
 
 type Call = { url: string; method: string; auth: string; body: unknown; metadata?: { assets: { config: Record<string, string> } } };

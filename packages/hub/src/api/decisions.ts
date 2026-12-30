@@ -10,7 +10,7 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, scopedDocumentById } from './common.ts';
-import { badRequest } from '../http.ts';
+import { badRequest, notFound } from '../http.ts';
 import { decisionHistory, documentDecisions, listDecisions, listRegistries, readDecision } from '../decisions/read.ts';
 import { createDecision, createRegistry, peekNextNumber, supersedeDecision, updateDecision, updateRegistry } from '../decisions/write.ts';
 import { importDecisions } from '../decisions/import-apply.ts';
@@ -130,7 +130,9 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
   reg.add({ method: 'post', path: '/conflicts/:n/rule', summary: "Settle a conflict between records in one act (VAN-3072): accept its pick, rule it not a conflict with a reason (never raised again), or decline the pick with a note and keep it open. Only a person who rules every one of its records; an agent never does", tag: 'decisions', params: ['n'], body: { accept: 'true to settle it as picked', note: 'optional with accept: for the history', none: 'or: why the records do not clash', decline: 'or: what is wrong with the pick' }, auth: 'viewer', responses: { '403': 'an agent, or a person who does not rule every record', '409': 'it is settled already, or a record changed under the pick' } });
   app.post('/conflicts/:n/rule', async (c) => {
     const p = principal(c);
-    return c.json(await settleConflict(ctx, p, Number(c.req.param('n')), await c.req.json(), p.surface));
+    const n = Number(c.req.param('n'));
+    if (!Number.isInteger(n) || n <= 0) throw notFound('conflict');
+    return c.json(await settleConflict(ctx, p, n, await c.req.json(), p.surface));
   });
 
   reg.add({ method: 'get', path: '/insights/finders', summary: "Each finder's score over the last days (VAN-3195): what it made, acted on, dismissed, ignored (open a week), ended by the hub because it no longer held, and open, in all and by the day each was made; off says when and why a finder was turned off or retired", tag: 'decisions', query: ['days'], auth: 'user' });

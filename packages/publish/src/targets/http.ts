@@ -115,6 +115,8 @@ export const teamsTarget: Target<z.output<typeof TeamsConfig>> = {
   configSchema: TeamsConfig,
   async publish(ctx, artifacts) {
     const url = await ctx.secrets(ctx.config.webhook);
+    // A failed fetch names its address, and this address is a secret's value.
+    if (!URL.canParse(url)) throw new Error(`the secret ${ctx.config.webhook} holds no address`);
     const first: Artifact | undefined = artifacts[0];
     ctx.log.info('publish start', { target: 'teams', artifacts: artifacts.length });
     return timed('teams', async () => {

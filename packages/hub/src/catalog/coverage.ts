@@ -273,6 +273,8 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   oauth_codes: none('secret'),
   oauth_grants: none('secret'),
   device_codes: none('secret'),
+  guess_counts: none('secret'),
+  ended_sessions: none('secret'),
   listener_keys: none('secret'),
   invites: none('secret'),
   observed_entities: none('elsewhere'),

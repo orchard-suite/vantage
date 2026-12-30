@@ -91,6 +91,12 @@ describe('status editions', () => {
     expect((await write(t.ctx, bob, [{ address: 'status/payments', text: mine.replace('watchers: []', 'watchers:\n  - bob@example.com') }], undefined, OPTS))[0]!.message).toContain('saved who watches status/payments@1');
     const published = await patch(t.ctx, a, [{ address: 'status/payments', old: 'A quiet week.', new: 'A good week.' }, { address: 'status/payments', old: 'state: draft', new: 'state: published' }], OPTS);
     expect(published[0]!.message).toContain('published status/payments@1');
+    // The space turns restricted: its work leaves an edition that was out already, for everyone it does not let in.
+    expect((await statusThing(t.ctx, bob, 'payments@1')).text).toContain('Pay page');
+    await t.ctx.db.query("update workspaces set kind = 'team', level = 'restricted' where scope = 'payments'");
+    const outside = (await statusThing(t.ctx, bob, 'payments@1')).text;
+    expect([outside.includes('Pay page'), outside.includes('ADA-2'), outside.includes('Runs cost'), /\d+ more are about restricted work/.test(outside), (await statusThing(t.ctx, a, 'payments@1')).text.includes('Pay page')]).toEqual([false, false, true, true, true]);
+    await t.ctx.db.query("update workspaces set kind = 'personal', level = null where scope = 'payments'");
     const told = await t.ctx.db.query<{ user_id: string | null; title: string }>("select user_id, title from notifications where kind = 'status' order by user_id nulls first");
     expect(told.map((n) => [n.user_id === bob.userId ? 'bob' : n.user_id === null ? 'workspace' : 'other', n.title])).toEqual([['workspace', 'Payments: status edition 1 is published'], ['bob', 'Payments: status edition 1 is published']]);
     const one = await read(t.ctx, a, ['status/payments@1']);

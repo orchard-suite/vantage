@@ -24,7 +24,8 @@ import { buildRecipe, darkSite, lessHeld, siteArtifacts, siteProducer, type Site
 import { lastLit, manifestById, manifestsOf, saveManifest, type ManifestRow, type SiteAct } from '../publishing/site-manifest.ts';
 import { bundleById } from '../bundles/repo.ts';
 import { notifyBundle } from '../bundles/notify.ts';
-import type { Producer, Stamp } from '@vantage/publish';
+import type { Producer, RunContext, Stamp } from '@vantage/publish';
+import { publicFetch } from '../guard/outbound.ts';
 import { secretResolver } from '../secrets.ts';
 import type { JobLog, JobRow } from './jobs.ts';
 import { hubPolicy } from '../hub-settings.ts';
@@ -45,14 +46,29 @@ export async function runPublicationJob(ctx: AppContext, job: JobRow, jlog: JobL
   const pub = await publicationById(ctx.db, publicationId);
   if (!pub) throw new Error(`publication ${publicationId} not found`);
   const act = siteActOf(job.payload['act']);
-  // A steward takes a site down, or a thing off it, even while an admin has it stopped; nothing new goes out.
-  const blocked = act === 'pull' || act === 'dark' ? undefined : blockedReason(pub, (await hubPolicy(ctx, pub.org_id)).PUBLICATION_APPROVAL);
+  // A steward takes a site down, or a thing off it, even while an admin has it stopped; nothing new goes out, and only to where an admin said it may.
+  const blocked = act === 'pull' || act === 'dark' ? (pub.held && !pub.cleared ? 'no admin has approved where this publication sends now' : undefined) : blockedReason(pub, (await hubPolicy(ctx, pub.org_id)).PUBLICATION_APPROVAL);
   if (blocked) {
     ctx.log.warn('publication.blocked', { publicationId: pub.id, approval: pub.approval, trigger });
     throw new Error(blocked);
   }
   const manifest = typeof job.payload['manifest'] === 'string' ? job.payload['manifest'] : undefined;
   return publish(ctx, pub, { trigger, jobId: job.id, who: String(job.payload['who'] ?? 'worker'), jlog, act, ...(manifest ? { manifest } : {}) });
+}
+
+/**
+ * What a run may reach. Where an admin approved exactly this destination: any
+ * address, with the stored secrets it names. Otherwise a public address, and
+ * no secret. Never the hub's own environment, which holds its keys.
+ */
+function reach(ctx: AppContext, pub: PublicationRow, log: AppContext['log']): Pick<RunContext, 'fetch' | 'secrets'> {
+  if (pub.cleared) return { fetch: ctx.fetch, secrets: secretResolver(ctx.db, ctx.config.SECRETS_KEY, pub.org_id, log, null) };
+  return {
+    fetch: publicFetch(ctx.fetch),
+    secrets: async (ref) => {
+      throw new Error(`secret ${ref} is read only once an admin approves this publication`);
+    },
+  };
 }
 
 const SITE_ACTS: readonly SiteAct[] = ['publish', 'pull', 'dark', 'back'];
@@ -89,7 +105,7 @@ export async function publish(ctx: AppContext, pub: PublicationRow, opts: Publis
   let result: PublishResult | undefined;
   let error: string | undefined;
   try {
-    result = await runPublication(toPublication(pub), stamp, producer, ctx.targets, { secrets: secretResolver(ctx.db, ctx.config.SECRETS_KEY, pub.org_id, log), log, now: () => new Date(), fetch: ctx.fetch, hub: ctx.config.PUBLIC_URL, checks: siteChecks(ctx), ...(unchecked ? { unchecked } : {}) });
+    result = await runPublication(toPublication(pub), stamp, producer, ctx.targets, { ...reach(ctx, pub, log), log, now: () => new Date(), hub: ctx.config.PUBLIC_URL, checks: siteChecks(ctx), ...(unchecked ? { unchecked } : {}) });
     if (after && result.written.length && !result.skipped.length) await after();
   } catch (err) {
     error = (err as Error).message;

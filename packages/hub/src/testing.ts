@@ -103,6 +103,9 @@ export async function connectorIssuer() {
 }
 
 export const TEST_ENV: Record<string, string> = {
+  // Off here, so a test that is not about approvals makes a connector that sends at once; a held one still waits.
+  PUBLICATION_APPROVAL: 'false',
+  CONNECTOR_APPROVAL: 'false',
   DATABASE_URL: 'pglite://memory',
   PUBLIC_URL: 'http://hub.test',
   AUTH_MODE: 'none',

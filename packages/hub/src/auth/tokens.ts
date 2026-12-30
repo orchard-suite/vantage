@@ -110,6 +110,12 @@ export async function tokenSignIn(db: Db, plaintext: string, beside?: () => void
   };
 }
 
+/** What became of a token that signs nobody in: whose it was and how it ended, or that nobody was ever given it. */
+export async function tokenFate(db: Db, plaintext: string): Promise<{ readonly fate: 'unknown' } | { readonly fate: 'revoked' | 'expired'; readonly tokenId: string; readonly userId: string | null }> {
+  const row = await maybe<{ id: string; user_id: string | null; revoked: boolean }>(db, 'select id, user_id, revoked_at is not null as revoked from tokens where hash = $1', [await sha256(plaintext)]);
+  return row ? { fate: row.revoked ? 'revoked' : 'expired', tokenId: row.id, userId: row.user_id } : { fate: 'unknown' };
+}
+
 export async function listTokens(db: Db, orgId: string, userId: string | null): Promise<TokenRow[]> {
   if (userId === null) return db.query<TokenRow>(SELECT + ' where org_id = $1 order by created_at desc', [orgId]);
   return db.query<TokenRow>(SELECT + ' where org_id = $1 and user_id = $2 order by created_at desc', [orgId, userId]);

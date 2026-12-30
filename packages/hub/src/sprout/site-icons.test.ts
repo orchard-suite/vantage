@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { fetchSiteIcon, isPublic } from './site-icons.ts';
+import { isPublic } from '../guard/outbound.ts';
+import { fetchSiteIcon } from './site-icons.ts';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0]);
 

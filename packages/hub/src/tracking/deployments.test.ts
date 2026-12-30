@@ -24,7 +24,7 @@ describe('deployments as delivery evidence', () => {
     const catalog = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Catalog', slug: 'catalog', connector: 'push', clientId: 'c-cat' }) });
     expect(git.status).toBe(201);
     // The hub's pool runs it, so the hub can queue its run when a deployment comes in.
-    await t.ctx.db.query('update sources set every_minutes = 60 where id = $1', [git.body['id'] as string]);
+    await t.ctx.db.query('update sources set every_minutes = 60, approval = \'approved\' where id = $1', [git.body['id'] as string]);
     const deployments = [
       { id: 'd1', repository: 'github.com/acme/shop', environment: 'Test', sha: sha('a'), at: '2026-11-02T09:00:00Z' },
       { id: 'd2', repository: 'github.com/acme/shop', environment: 'production', sha: sha('a'), at: '2026-11-03T09:00:00Z' },

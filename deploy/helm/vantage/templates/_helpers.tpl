@@ -109,7 +109,7 @@ app.kubernetes.io/component: {{ .component }}
 - name: PUBLICATION_APPROVAL
   value: {{ .Values.governance.publicationApproval | quote }}
 - name: CONNECTOR_APPROVAL
-  value: {{ .Values.governance.connectorApproval | default false | quote }}
+  value: {{ .Values.governance.connectorApproval | quote }}
 - name: GUEST_LINKS
   value: {{ .Values.governance.guestLinks | quote }}
 - name: BLOB_DRIVER

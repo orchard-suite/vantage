@@ -44,9 +44,13 @@ async function shop(env: Record<string, string> = {}) {
   const ada = t.made.ada;
   const a = await agent(t, ada);
   const base = '/api/v1/workspaces/shop/publications';
+  const root = await t.bearer('root', { admin: true });
   const site = async (dir: string, extra: Record<string, unknown> = {}) => {
     const body = { name: 'Guides site', bundle: 'guides', formats: ['site'], site: { url: 'https://docs.example.com' }, target: 'fs', config: { path: dir }, audience: 'public', ...extra };
-    return t.json(base, { method: 'POST', headers: ada, body: JSON.stringify(body) });
+    const made = await t.json(base, { method: 'POST', headers: ada, body: JSON.stringify(body) });
+    // A site goes nowhere before an admin says yes to where.
+    if (made.status === 201) expect((await t.json(`/api/v1/admin/publications/${made.body['id'] as string}/approve`, { method: 'POST', headers: root.headers })).status).toBe(200);
+    return made;
   };
   /** Runs a publication and answers its newest run. */
   const run = async (id: string): Promise<{ status: string; error: string | null }> => {

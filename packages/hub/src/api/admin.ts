@@ -12,7 +12,7 @@ import { emptyWords } from '../widgets/empty.ts';
 import { MODELS } from '../models/models.ts';
 import { lags } from '../models/model.ts';
 import { renameFor } from '../tracking/roster.ts';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { slug as slugOf } from '@vantage/model';
 import type { AppContext } from '../context.ts';
@@ -50,6 +50,14 @@ import { DEFAULT_WRITING, isDefault, writeWriting, writingSetting } from '../wri
 import { followsDeployment, hubPolicy, HubSettingsSchema, POLICY_KEYS, policyOf, settingsOf } from '../hub-settings.ts';
 import { hubSettingsTouches } from '../hub-settings-touches.ts';
 import { saveHubSettingsAs } from '../hub-settings-text.ts';
+
+const CHANGED_SINCE = 'it changed since you read it; read it again before you decide';
+
+/** The mark of what the admin read, when their press names one; the body is optional. */
+async function readMark(c: Context<HubEnv>): Promise<string | undefined> {
+  const sent = z.object({ mark: z.string().max(100).optional() }).safeParse(await c.req.json().catch(() => ({})));
+  return sent.success ? sent.data.mark : undefined;
+}
 
 export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -187,12 +195,12 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   });
 
   for (const [action, approval] of [['approve', 'approved'], ['stop', 'stopped']] as const) {
-    reg.add({ method: 'post', path: `/admin/publications/:publication/${action}`, summary: action === 'approve' ? 'Approve a publication so it may run; also lets a stopped one run again' : 'Stop a publication; it does not run again until an admin approves it', tag: 'admin', params: ['publication'], auth: 'admin' });
+    reg.add({ method: 'post', path: `/admin/publications/:publication/${action}`, summary: action === 'approve' ? 'Approve a publication so it may run; also lets a stopped one run again' : 'Stop a publication; it does not run again until an admin approves it', tag: 'admin', params: ['publication'], body: { mark: 'optional: the mark of the publication you read; one that changed since answers 409' }, auth: 'admin' });
     app.post(`/admin/publications/:publication/${action}`, async (c) => {
       const p = principal(c);
       const pub = await publicationById(ctx.db, c.req.param('publication'));
       if (!pub || pub.org_id !== p.orgId) throw notFound('publication');
-      await setApproval(ctx.db, pub.id, approval, p.userId);
+      if (!(await setApproval(ctx.db, pub.id, approval, p.userId, await readMark(c)))) throw conflict(CHANGED_SINCE);
       await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: `publication.${action}`, surface: p.surface, target: `publication:${pub.id}`, details: { before: pub.approval, target: pub.target, audience: pub.audience } });
       ctx.log.info(`admin.publication.${approval}`, { publicationId: pub.id, before: pub.approval });
       return c.json(publicationJson((await publicationById(ctx.db, pub.id))!));
@@ -208,12 +216,12 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   });
 
   for (const [action, approval] of [['approve', 'approved'], ['stop', 'stopped']] as const) {
-    reg.add({ method: 'post', path: `/admin/connectors/:connector/${action}`, summary: action === 'approve' ? 'Approve a connector so it may push; also lets a stopped one push again' : 'Stop a connector; it may not push until an admin approves it', tag: 'admin', params: ['connector'], auth: 'admin' });
+    reg.add({ method: 'post', path: `/admin/connectors/:connector/${action}`, summary: action === 'approve' ? 'Approve a connector so it may push; also lets a stopped one push again' : 'Stop a connector; it may not push until an admin approves it', tag: 'admin', params: ['connector'], body: { mark: 'optional: the mark of the connector you read; one that changed since answers 409' }, auth: 'admin' });
     app.post(`/admin/connectors/:connector/${action}`, async (c) => {
       const p = principal(c);
       const s = await sourceById(ctx.db, c.req.param('connector'));
       if (!s || s.org_id !== p.orgId) throw notFound('connector');
-      await setConnectorApproval(ctx.db, s.id, approval, p.userId);
+      if (!(await setConnectorApproval(ctx.db, s.id, approval, p.userId, await readMark(c)))) throw conflict(CHANGED_SINCE);
       await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: `connector.${action}`, surface: p.surface, target: `connector:${s.id}`, details: { before: s.approval, connector: s.connector, clientId: s.client_id, workspaceId: s.workspace_id } });
       ctx.log.info(`admin.connector.${approval}`, { connectorId: s.id, before: s.approval });
       return c.json(sourceJson((await sourceById(ctx.db, s.id))!, (await hubPolicy(ctx, p.orgId)).CONNECTOR_APPROVAL));

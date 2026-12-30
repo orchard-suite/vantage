@@ -33,6 +33,7 @@ describe('cron', () => {
     await ctx.db.query("insert into workspaces (id, org_id, kind, name, slug) values ('w1', $1, 'team', 'W', 'w')", [DEFAULT_ORG]);
     await ctx.db.query("insert into documents (id, org_id, workspace_id, name, slug) values ('d1', $1, 'w1', 'D', 'd')", [DEFAULT_ORG]);
     await ctx.db.query(`insert into publications (id, org_id, workspace_id, document_id, name, formats, target, config, trigger) values ('p1', $1, 'w1', 'd1', 'P', '["png"]', 'fs', '{"path":"/tmp/x"}', '{"kind":"schedule","cron":"30 3 * * *"}'), ('p2', $1, 'w1', 'd1', 'Q', '["png"]', 'fs', '{"path":"/tmp/x"}', '{"kind":"manual"}'), ('p3', $1, 'w1', 'd1', 'R', '["png"]', 'fs', '{"path":"/tmp/x"}', '{"kind":"schedule","cron":"nope"}')`, [DEFAULT_ORG]);
+    await ctx.db.query("update publications set approval = 'approved'");
     await ctx.db.query("insert into sources (id, org_id, workspace_id, name, slug, connector, client_id) values ('s1', $1, 'w1', 'Azure', 'azure', 'azure-resource-graph', 'client-1')", [DEFAULT_ORG]);
 
     const at = new Date('2026-10-28T03:30:10Z');
