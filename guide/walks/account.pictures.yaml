@@ -18,7 +18,8 @@ pictures:
   - {name: badge-about, at: /w/ada, size: {width: 1100, height: 1000}, of: css .pf-top, pad: 16, box: ['button "Save"'], steps: [{press: 'button "Write it"'}]}
   - {name: badge-all, at: '/w/ada?tab=badges', crop: {height: 760}}
   - {name: badge-part, at: '/w/ada?tab=badges', size: {width: 1100, height: 2000}, of: 'css .ab-part:has-text("Your day")', pad: 8, steps: [{press: 'css .ab-part:has-text("Your day") > button'}]}
-  - {name: badge-firsts, at: '/w/ada?tab=badges', size: {width: 1100, height: 2400}, of: 'css .ab-set >> nth=1', pad: 8, steps: [{press: 'button "Here, Look"'}]}
+  - {name: badge-firsts, at: '/w/ada?tab=badges', size: {width: 1100, height: 2400}, of: 'css .ab-set >> nth=1', pad: 8}
+  - {name: badge-card, at: '/w/ada?tab=badges', size: {width: 1100, height: 1400}, of: css .bc, pad: 60, steps: [{press: 'css .ab-part:has-text("Track work") > button'}, {press: 'css #badge-proof-positive .bd-open'}, {see: css .bc}]}
   - {name: badge-prestige, at: '/w/ada?tab=badges', size: {width: 1100, height: 2000}, of: css .bp-prestige, pad: 8, steps: [{press: 'css .ab-part:has-text("Track work") > button'}, {press: 'css #badge-proof-positive button.btn'}]}
   - {name: badge-news, at: /goals, of: css .bn, size: {width: 1100, height: 760}, pad: 40, headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com}, steps: [{see: css .bn, within: 10}]}
   - {name: badge-new, at: /w/bob, size: {width: 1100, height: 1200}, of: 'css section:has(.pf-fresh)', pad: 16, headers: {x-forwarded-user: bob, x-forwarded-email: bob@example.com, cookie: vt_pass=1}}

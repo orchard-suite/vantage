@@ -14,9 +14,11 @@ import { FIRSTS } from './firsts.ts';
 import { isMetal } from './ladder.ts';
 import type { BadgeState } from './read.ts';
 import { artOf, pinOf, type BadgeArt } from './shown.ts';
+import { doesOf } from './words.ts';
 
 export interface AdminBadge {
   readonly art: BadgeArt;
+  readonly does: string;
   /** How many people hold each level of the first round; one number for one earned once. */
   readonly holders: readonly number[];
 }
@@ -43,8 +45,8 @@ export async function adminBadges(db: Db, orgId: string): Promise<AdminBadges> {
     ...(org?.opened_at ? { openedAt: org.opened_at.toISOString() } : {}),
     people: org?.people ?? 0,
     waiting: waiting?.n ?? 0,
-    parts: [...PARTS, ACROSS].map((part) => ({ part: part as Part, badges: BADGES.filter((b) => b.part === part && !b.retired).map((b) => ({ art: artOf(b, isMetal(b) ? 3 : 1, 0), holders: of(b.id, isMetal(b) ? 3 : 1) })) })),
-    firsts: FIRSTS.map((f) => ({ art: pinOf(f, true), holders: of(f.id, 1) })),
+    parts: [...PARTS, ACROSS].map((part) => ({ part: part as Part, badges: BADGES.filter((b) => b.part === part && !b.retired).map((b) => ({ art: artOf(b, isMetal(b) ? 3 : 1, 0), does: doesOf(b), holders: of(b.id, isMetal(b) ? 3 : 1) })) })),
+    firsts: FIRSTS.map((f) => ({ art: pinOf(f, true), does: f.does, holders: of(f.id, 1) })),
   };
 }
 

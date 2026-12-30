@@ -1451,6 +1451,7 @@ features:
     - POST /api/v1/badges/did
     - GET /api/v1/badges/news
     - GET /api/v1/badges/try
+    - GET /api/v1/badges/:id/card
     - POST /api/v1/badges/told
     - POST /api/v1/badges/looked
     - PUT /api/v1/badges/picks

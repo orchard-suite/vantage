@@ -49,4 +49,6 @@ export function wonWords(badge: Badge, need: number): string {
   const did = didWords(whole.split('. ')[0]!.replace(/\.?$/, '.'));
   return need > 1 ? `${did} That makes ${comma(need)}.` : did;
 }
+/** The same badge to anyone but its holder: what it asks for, with the count they reached. */
+export const asksWords = (badge: Badge, need: number): string => counted(doesOf(badge), need);
 export const wonFirst = (f: First): string => f.won ?? didWords(f.does);

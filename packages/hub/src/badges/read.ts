@@ -10,8 +10,8 @@ import { readPrefs } from '../prefs/repo.ts';
 import { BADGES, type Badge } from './catalog.ts';
 import { FIRSTS } from './firsts.ts';
 import { RARE, RARE_FROM } from './settle.ts';
-import { byStanding, FOUNDER, pinOf, shownBadge, type BadgeArt, type ShownBadge, type Top } from './shown.ts';
-import { wonFirst, wonWords } from './words.ts';
+import { byStanding, FOUNDER, pinOf, shownBadge, type ShownBadge, type ToldBadge, type Top } from './shown.ts';
+import { asksWords, wonFirst, wonWords } from './words.ts';
 
 export type BadgeState = 'off' | 'practice' | 'opening' | 'on';
 /** How many a person picks to stand first, and how many the card over their face shows. */
@@ -64,7 +64,7 @@ export interface PersonBadges {
   readonly badges: readonly ShownBadge[];
   /** How many of the first ones they picked themselves; the rest of the showcase fills by the order. */
   readonly picked: number;
-  readonly firsts: readonly BadgeArt[];
+  readonly firsts: readonly ToldBadge[];
   /** Badges and firsts together. */
   readonly total: number;
 }
@@ -92,11 +92,11 @@ export async function badgesOf(db: Db, orgId: string, userId: string, o: { reado
   const kept = new Set(o.mine ? [] : hide.ids);
   const held = [...tops.flatMap((top) => (badgeOf.has(top.badge) ? [{ badge: badgeOf.get(top.badge)!, top }] : [])), ...(await graduates(db, tops, o.opens))].filter((h) => !kept.has(h.badge.id)).sort(byStanding(hub.people));
   const first = founder.filter((f) => !kept.has(f.id));
-  const shown = held.map(({ badge, top }) => shownBadge(badge, top, hub.people, isRare(top.holders, hub.people), wonWords(badge, top.need)));
+  const shown = held.map(({ badge, top }) => shownBadge(badge, top, hub.people, isRare(top.holders, hub.people), o.mine ? wonWords(badge, top.need) : asksWords(badge, top.need)));
   const picks = (row?.picks ?? []).flatMap((id) => shown.filter((s) => s.id === id)).slice(0, PICKS);
   const mark = new Set(picks.map((p) => p.id));
   const firsts = tops.flatMap((t) => (firstOf.has(t.badge) && !kept.has(t.badge) ? [{ f: firstOf.get(t.badge)!, t }] : [])).sort((a, b) => FIRSTS.indexOf(a.f) - FIRSTS.indexOf(b.f));
-  return { badges: [...first, ...picks, ...shown.filter((s) => !mark.has(s.id))], picked: picks.length, firsts: firsts.map(({ f }) => pinOf(f, true)), total: first.length + shown.length + firsts.length };
+  return { badges: [...first, ...picks, ...shown.filter((s) => !mark.has(s.id))], picked: picks.length, firsts: firsts.map(({ f }) => ({ ...pinOf(f, true), does: o.mine ? wonFirst(f) : f.does })), total: first.length + shown.length + firsts.length };
 }
 
 /** What a first's holder reads, by its id. */

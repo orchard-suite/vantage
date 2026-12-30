@@ -27,11 +27,14 @@ export interface BadgeArt {
   readonly stars: number;
 }
 
-export interface ShownBadge extends BadgeArt {
+/** A badge with what it is for, in a line. */
+export interface ToldBadge extends BadgeArt {
+  readonly does: string;
+}
+
+export interface ShownBadge extends ToldBadge {
   /** "Prestige 2, silver. The only one here". */
   readonly line: string;
-  /** What it was earned for, or how to. */
-  readonly does: string;
   /** The first here to reach this, or the only one here who has. */
   readonly mark?: 'first' | 'only';
   readonly rare?: true;
