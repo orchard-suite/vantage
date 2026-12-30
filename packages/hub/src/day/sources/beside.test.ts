@@ -46,7 +46,8 @@ describe('the asks and runs sources', () => {
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Tidy the cart', owner: 'me' }, 'p1');
     await claim(t.ctx, runner, 'SW-2', 60, 'c1');
     const runs = await runsSource.read(t.ctx, ada.principal, windowOf(), none);
-    expect(runs.activity.map((a) => [a.kind, a.title, a.run, a.key])).toEqual([['run', 'runner', 'working', 'SW-2']]);
+    // The day names a run by the work, never by the agent, and its claim is a moment on it.
+    expect(runs.activity.map((a) => [a.kind, a.title, a.run, a.key, a.piece?.moments?.map((x) => x.kind)])).toEqual([['run', 'Tidy the cart', 'working', 'SW-2', ['claimed']]]);
     const r = runs.activity[0]!;
     expect(Date.parse(r.end!)).toBeGreaterThanOrEqual(Date.parse(r.at));
     expect((await runsSource.read(t.ctx, bob.principal, windowOf(), none)).activity).toEqual([]);

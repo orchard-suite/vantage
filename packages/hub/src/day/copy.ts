@@ -10,6 +10,7 @@ import { maybe } from '../db/db.ts';
 import { WORK_CHANNEL } from '../db/tell.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Activity, SourceGap } from './activity.ts';
+import type { Line } from './phone.ts';
 
 /** A day someone asked for in the last half hour is read again once its copy is a minute old. */
 export const FRESH_MS = 60_000;
@@ -28,6 +29,7 @@ export interface LiveRead {
   readonly activity: readonly Activity[];
   readonly gap?: SourceGap;
   readonly signIn?: string;
+  readonly lines?: readonly Line[];
 }
 
 export interface DayCopy {

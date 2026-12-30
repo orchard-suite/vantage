@@ -110,8 +110,8 @@ export function Since({ since, acts, clock, open }: { readonly since: string; re
   const boss = mail.filter((a) => a.manager);
   const important = mail.filter((a) => a.important && !a.manager);
   const chats = saidRuns(after.filter((a) => a.kind === 'said-in'));
-  const made = after.filter((a) => a.kind === 'made');
-  const stuck = after.filter((a) => a.kind === 'run' && (a.run === 'waiting' || a.run === 'stopped'));
+  const made = after.filter((a) => a.kind === 'made' && !a.missed && !a.due);
+  const stuck = after.filter((a) => a.kind === 'run' && !a.job && (a.run === 'waiting' || a.run === 'stopped'));
   const link = (first: Activity | undefined, words: ReactNode, key: string) =>
     first ? (
       <button key={key} type="button" className="rb-sl" onClick={() => open(first.id)}>

@@ -18,8 +18,8 @@
  * no hour of it.
  *
  * Marks on a lane never cover each other: spans take the first row free
- * by their drawn width, mail stacks in a column, and pins of one kind that
- * crowd fold into one with their count. Pure: no clock, no page.
+ * by their drawn width, and pins of one kind that crowd fold into one with
+ * their count. Pure: no clock, no page.
  */
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import { DAY_MIN, WORK_FROM, WORK_TO } from './day-plot.ts';
@@ -231,28 +231,4 @@ export function pinsOf(things: readonly { readonly a: Activity; readonly x: numb
   }
   const xs = dodge(pins.map((p) => p.x), room, until);
   return pins.map((p, k) => ({ items: p.items, x: xs[k]! }));
-}
-
-/** Mail in columns of `room` pixels: each mail at its place, stacked on the ones before it in its column. */
-export interface Stacked {
-  readonly a: Activity;
-  readonly x: number;
-  /** Its place in its column, 0 nearest the line. */
-  readonly n: number;
-  /** The column's key, which the column's count and its list open by. */
-  readonly col: number;
-}
-
-export function columnsOf(mail: readonly { readonly a: Activity; readonly x: number }[], room: number): { marks: Stacked[]; columns: Map<number, Activity[]> } {
-  const columns = new Map<number, Activity[]>();
-  const marks = [...mail]
-    .sort((p, q) => p.x - q.x)
-    .map(({ a, x }) => {
-      const col = Math.round(x / room);
-      const list = columns.get(col) ?? [];
-      list.push(a);
-      columns.set(col, list);
-      return { a, x: col * room, n: list.length - 1, col };
-    });
-  return { marks, columns };
 }

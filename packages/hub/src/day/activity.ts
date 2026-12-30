@@ -10,13 +10,15 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { GateSaid } from '../live/gate.ts';
+import type { RunPiece } from '@vantage/layout/run-lane';
+import type { Line, PhoneCall } from './phone.ts';
 
 /**
  * The kinds a day holds: two of mail, two of Teams messages (a chat's or a channel's), two of talk, the work closed, the asks
  * that came to the person, their agents' runs (VAN-5057), the calendar entries that are no meeting (time off, a block of
- * focus), and what was made for them: a journal day, a job's delivery, a showcase.
+ * focus), what was made for them (a journal day, a job's delivery, a showcase), and a call to a queue they answer or run.
  */
-export type ActivityKind = 'mail-in' | 'mail-out' | 'said-in' | 'said-out' | 'meeting' | 'call' | 'closed' | 'asked' | 'run' | 'entry' | 'made';
+export type ActivityKind = 'mail-in' | 'mail-out' | 'said-in' | 'said-out' | 'meeting' | 'call' | 'closed' | 'asked' | 'run' | 'entry' | 'made' | 'phone';
 
 /** The kinds of the Comms lane: what came and went by mail and on Teams. */
 export const COMMS: readonly ActivityKind[] = ['mail-in', 'mail-out', 'said-in', 'said-out'];
@@ -69,8 +71,19 @@ export interface Activity {
   readonly byAgent?: boolean;
   /** An ask's lane: what the person is asked to do. */
   readonly lane?: 'approve' | 'answer' | 'decide' | 'do';
+  /** An open ask: what it asks in its own words, when its title is only its item's, and the page of what it is about. */
+  readonly asks?: string;
+  readonly page?: string;
+  /** An open ask an agent sent: how many agents stopped to wait for it, and how many items it holds up. */
+  readonly behind?: { readonly agents?: number; readonly items?: number };
+  /** A settled ask: the first run that took the item up after, so what the person's yes started. */
+  readonly started?: { readonly at: string; readonly key: string; readonly href: string };
   /** A run: how it stands, and its row on the agents' lane when two ran at once is the page's to work out. */
   readonly run?: 'working' | 'waiting' | 'stopped' | 'finished';
+  /** A run on an item: every run of its piece, what happened to it, and how it ended. None on a job's run, which is a tick. */
+  readonly piece?: RunPiece;
+  /** A run no person started: a job's or a routine's. */
+  readonly job?: boolean;
   /** A meeting or an entry: how it shows the person's time. */
   readonly show?: ShowAs;
   /** An entry that fills the whole day. */
@@ -88,8 +101,15 @@ export interface Activity {
   readonly photo?: string;
   /** A mail in that names the person in neither To nor Cc: it came through a list or a group. */
   readonly listed?: boolean;
-  /** A meeting the person declined. */
+  /** A mail in from a person that waits on this reader: they neither answered, deleted, nor archived it, and it is its conversation's newest. */
+  readonly owed?: boolean;
+  /** A meeting the person declined, or has not answered. */
   readonly declined?: boolean;
+  readonly unanswered?: boolean;
+  /** A meeting: the people in it from outside the organization, the first by name, and how many. */
+  readonly guests?: { readonly names: readonly string[]; readonly n: number };
+  /** A meeting that repeats: its series, by which its last sitting is found. */
+  readonly series?: string;
   /** A Teams message: the conversation it is in, which its card reads the words of, live: `chat:<chat>` or `post:<team>/<channel>/<first post>`. Its words are never kept. */
   readonly conv?: string;
   /** A Teams message in a channel: the team and channel, as "Team › Channel". None for a chat. */
@@ -112,9 +132,18 @@ export interface Activity {
   /** What was made for the person, and who made it. */
   readonly made?: MadeKind;
   readonly by?: string;
+  /** What was made: the one page its versions share, whether a person's press made it, and whether they have not opened it. */
+  readonly group?: string;
+  readonly hand?: boolean;
+  readonly unread?: boolean;
+  /** A job's page that was due and did not come, in plain words; or one still to come today, at `at`. */
+  readonly missed?: string;
+  readonly due?: boolean;
   /** A stretch of the journal's writing: how many times it was written, and each day's page when it wrote more than one. */
   readonly times?: number;
   readonly pages?: readonly { readonly title: string; readonly href: string; readonly times: number }[];
+  /** A call to a queue the person answers or runs. */
+  readonly phone?: PhoneCall;
 }
 
 /** The instants a day runs between, in the estate's calendar, and the day it is. */
@@ -155,13 +184,17 @@ export interface SourceTools {
 export interface SourceRead {
   readonly activity: readonly Activity[];
   readonly gap?: SourceGap;
+  /** The call queues the person answers or runs, quiet ones among them. */
+  readonly lines?: readonly Line[];
 }
 
 /** A source of activity: one file under `sources/`, with fixture tests. */
 export interface DaySource {
   readonly name: string;
-  /** Whether it reads through the person's tools at the gate; one that does not reads before the gate answers. */
+  /** Whether it reads another product, so the hub keeps a copy of it; one that does not reads before any of them answers. */
   readonly live: boolean;
+  /** A live source that reads as the person without their tools at the gate: a person with none of them switched on still has it. */
+  readonly own?: true;
   /** The kinds of activity it fills: a lane Today draws only while a source that fills it is connected. */
   readonly kinds: readonly ActivityKind[];
   read(ctx: AppContext, p: Principal, w: DayWindow, tools: SourceTools): Promise<SourceRead>;

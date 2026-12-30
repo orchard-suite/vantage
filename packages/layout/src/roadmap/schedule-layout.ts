@@ -10,7 +10,8 @@
  */
 import { RULES } from '../style.ts';
 import { fit } from './common.ts';
-import { HOUR, minutesText, scheduleSpan, startingWords, timeText, type ScheduleCard, type ScheduleData } from './schedule.ts';
+import { HOUR, minutesText } from './run-lane.ts';
+import { scheduleSpan, startingWords, timeText, type ScheduleCard, type ScheduleData } from './schedule.ts';
 import type { Mark, RoadmapLayout, SpanKind } from './types.ts';
 
 const R = RULES.roadmap;

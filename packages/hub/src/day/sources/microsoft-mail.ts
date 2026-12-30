@@ -8,6 +8,9 @@
  * forwarded it; and whether it was deleted, archived, or filed since. A
  * sent mail carries the same marks for whom it went to, and one that
  * answers a mail of the same day names it, and that mail names its answer.
+ * A mail a person wrote to the reader by name, the newest of its
+ * conversation, is still owed a reply until they answer, delete, or archive
+ * it; one from a list, a machine, or a calendar never is.
  *
  * Only the ids of the person's well-known folders are kept, in memory, so
  * a read costs no call to find them again. The organization's domains, the
@@ -25,12 +28,19 @@ const NAMED = 6;
 const KEPT = 256;
 /** Outlook's last verb on a mail (PidTagLastVerbExecuted): 102 reply, 103 reply all, 104 forward. */
 const VERB = 'Integer 0x1081';
+/** The header a mail sent to a list carries: a person writes none. */
+const LIST = 'String {00020386-0000-0000-C000-000000000046} Name List-Unsubscribe';
+/** Addresses nobody reads. */
+const NO_REPLY = /^(?:[^@]*[._+-])?(?:no|do-?not)[._-]?reply|^(?:notifications?|mailer-daemon|postmaster|bounces?|newsletter|marketing)[^@]*@/i;
+/** A mail an out of office sent by itself. */
+const AUTOMATIC = /^(?:automatic reply|auto(?:matic)?[- ]?reply|out of office)\b/i;
 const WELL_KNOWN = ['inbox', 'deleteditems', 'archive', 'sentitems', 'drafts', 'outbox', 'junkemail'] as const;
 type WellKnown = (typeof WELL_KNOWN)[number];
 
 export type Address = { readonly emailAddress?: { readonly name?: string; readonly address?: string } };
 interface Message {
   readonly id: string;
+  readonly '@odata.type'?: string;
   readonly subject?: string;
   readonly from?: Address;
   readonly toRecipients?: readonly Address[];
@@ -52,13 +62,23 @@ export const addressOf = (a: Address | undefined): string => a?.emailAddress?.ad
 export const utc = (t: string): string => new Date(/[zZ]|[+-]\d\d:\d\d$/.test(t) ? t : `${t}Z`).toISOString();
 const iso = (d: Date): string => d.toISOString();
 
+/** Graph answered a list with an error. */
+export class GraphRefused extends Error {
+  constructor(
+    readonly status: number,
+    path: string,
+  ) {
+    super(`Graph answered ${status} at ${path}`);
+  }
+}
+
 /** Every item of a list, following its next page a few times. */
 export async function all<T>(call: ProductCall, path: string, query: Record<string, string>): Promise<T[]> {
   const out: T[] = [];
   let at: { path: string; query: Record<string, string> } | undefined = { path, query };
   for (let page = 0; at && page < PAGES; page++) {
     const got = await call(at.path, at.query);
-    if (got.status >= 300) throw new Error(`Graph answered ${got.status} at ${at.path}`);
+    if (got.status >= 300) throw new GraphRefused(got.status, at.path);
     const list = got.body as List<T>;
     out.push(...(list.value ?? []));
     const next = list['@odata.nextLink'] ? new URL(list['@odata.nextLink']) : undefined;
@@ -71,7 +91,10 @@ export async function all<T>(call: ProductCall, path: string, query: Record<stri
 const foldersOf = new Map<string, ReadonlyMap<string, WellKnown>>();
 
 /** Forgets the folder ids the source keeps; a test starts clean with it. */
-export const forgetFolders = (): void => foldersOf.clear();
+export const forgetFolders = (): void => {
+  foldersOf.clear();
+  listsRefused = false;
+};
 
 /** Which well-known folder each folder id is. A folder the mailbox lacks, such as an archive never made, is left out. */
 export async function wellKnown(call: ProductCall, person: string | undefined): Promise<ReadonlyMap<string, WellKnown>> {
@@ -160,7 +183,7 @@ const MOVED: Partial<Record<WellKnown, MovedTo>> = { deleteditems: 'deleted', ar
 const NOT_IN: ReadonlySet<WellKnown> = new Set(['sentitems', 'drafts', 'outbox']);
 
 /** A mail with the conversation it is in, which the read uses to pair replies and then drops. */
-export type Threaded = Activity & { readonly thread?: string };
+export type Threaded = Activity & { readonly thread?: string; /** A person wrote it to the reader by name, so it asks for a reply. */ readonly wants?: boolean };
 
 /** What the read needs to mark each mail that came. */
 export interface MailMarks {
@@ -194,6 +217,10 @@ function cameOf(m: Message, marks: MailMarks, names: ReadonlyMap<string, string>
   const named = moved === 'filed' && m.parentFolderId ? (folder === 'junkemail' ? 'Junk Email' : names.get(m.parentFolderId)) : undefined;
   const outside = !!from && outsideOf(from, marks.domains);
   const sender = !outside && from ? marks.senders?.get(from) : undefined;
+  const listed = m.singleValueExtendedProperties?.some((p) => p.id?.toLowerCase() === LIST.toLowerCase() && p.value);
+  const machine = NO_REPLY.test(from) || AUTOMATIC.test(m.subject ?? '') || (m['@odata.type'] ?? '').startsWith('#microsoft.graph.eventMessage');
+  const person = sender?.person || (outside && m.inferenceClassification !== 'other');
+  const wants = person && !listed && !machine && !!marks.self?.size && (m.toRecipients ?? []).some((a) => marks.self!.has(addressOf(a)));
   return {
     id: `mail:${m.id}`,
     kind: 'mail-in',
@@ -211,17 +238,31 @@ function cameOf(m: Message, marks: MailMarks, names: ReadonlyMap<string, string>
     ...(moved ? { moved } : {}),
     ...(named ? { folder: named } : {}),
     ...(m.conversationId ? { thread: m.conversationId } : {}),
+    ...(wants ? { wants } : {}),
   };
 }
 
 const CAME = 'id,subject,from,toRecipients,ccRecipients,receivedDateTime,webLink,parentFolderId,importance,inferenceClassification,conversationId';
 
+/** Whether Graph refused to say which mail came from a list, beside the last verb; it then reads the verb alone. */
+let listsRefused = false;
+
 /** The mail that came in the window, wherever it sits now, with its marks; the inbox alone when the whole mailbox cannot be read. */
 export async function mailIn(call: ProductCall, w: DayWindow, marks: MailMarks): Promise<Threaded[]> {
   const window = `receivedDateTime ge ${iso(w.start)} and receivedDateTime lt ${iso(w.end)}`;
-  const query = { $filter: window, $select: CAME, $expand: `singleValueExtendedProperties($filter=id eq '${VERB}')`, $orderby: 'receivedDateTime desc', $top: '100' };
-  const everywhere = marks.folders.size ? await all<Message>(call, '/v1.0/me/messages', query).catch(() => undefined) : undefined;
-  const got = everywhere ?? (await all<Message>(call, '/v1.0/me/mailFolders/inbox/messages', query));
+  const read = async (path: string): Promise<Message[]> => {
+    const query = (ids: readonly string[]): Record<string, string> => ({ $filter: window, $select: CAME, $expand: `singleValueExtendedProperties($filter=${ids.map((id) => `id eq '${id}'`).join(' or ')})`, $orderby: 'receivedDateTime desc', $top: '100' });
+    if (listsRefused) return all<Message>(call, path, query([VERB]));
+    try {
+      return await all<Message>(call, path, query([VERB, LIST]));
+    } catch (err) {
+      if (!(err instanceof GraphRefused) || err.status !== 400) throw err;
+      listsRefused = true;
+      return all<Message>(call, path, query([VERB]));
+    }
+  };
+  const everywhere = marks.folders.size ? await read('/v1.0/me/messages').catch(() => undefined) : undefined;
+  const got = everywhere ?? (await read('/v1.0/me/mailFolders/inbox/messages'));
   const came = got.filter((m) => m.receivedDateTime && !NOT_IN.has(marks.folders.get(m.parentFolderId ?? '') ?? 'inbox'));
   const own = came.flatMap((m) => (m.parentFolderId && !marks.folders.has(m.parentFolderId) ? [m.parentFolderId] : []));
   // Only an organization whose domains were read tells inside from outside, so only it asks the directory.
@@ -263,19 +304,23 @@ export async function mailOut(call: ProductCall, w: DayWindow, marks: Pick<MailM
   });
 }
 
-/** Pairs each sent mail with the newest mail of its conversation that came before it, and drops the conversations. */
+/** Pairs each sent mail with the newest mail of its conversation that came before it, marks the mail still owed a reply, and drops the conversations. */
 export function pairReplies(came: readonly Threaded[], sent: readonly Threaded[]): { came: Activity[]; sent: Activity[] } {
   const answer = new Map<string, string>();
-  const out = sent.map(({ thread, ...s }): Activity => {
-    const to = thread ? came.filter((c) => c.thread === thread && Date.parse(c.at) <= Date.parse(s.at)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0] : undefined;
+  const at = (m: Activity): number => Date.parse(m.at);
+  const out = sent.map(({ thread, wants: _w, ...s }): Activity => {
+    const to = thread ? came.filter((c) => c.thread === thread && at(c) <= at(s)).sort((a, b) => at(b) - at(a))[0] : undefined;
     if (!to) return s;
     if (!answer.has(to.id)) answer.set(to.id, s.id);
     return { ...s, replyTo: to.id };
   });
+  const later = (c: Threaded): boolean => !!c.thread && (came.some((o) => o.id !== c.id && o.thread === c.thread && at(o) > at(c)) || sent.some((o) => o.thread === c.thread && at(o) >= at(c)));
   return {
-    came: came.map(({ thread: _t, ...c }): Activity => {
+    came: came.map((m): Activity => {
+      const { thread: _t, wants, ...c } = m;
       const a = answer.get(c.id);
-      return a ? { ...c, answer: a, answered: c.answered ?? 'replied' } : c;
+      const owed = wants && !a && !c.answered && c.moved !== 'deleted' && c.moved !== 'archived' && !later(m);
+      return { ...c, ...(a ? { answer: a, answered: c.answered ?? 'replied' } : {}), ...(owed ? { owed } : {}) };
     }),
     sent: out,
   };

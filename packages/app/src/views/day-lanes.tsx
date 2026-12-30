@@ -14,12 +14,13 @@ import { CROWD, DAY_LANES, changed, type DayLanes, type LaneName } from '../../.
 import { Icon } from '../kit/icon.tsx';
 import { Switch } from '../kit/controls.tsx';
 import { plural } from './day-bits.tsx';
+import { activityOf } from './day-plot.ts';
 
 /** The gap between the button and its card, and the least room the card keeps from the box's edge, in pixels. */
 const GAP = 8;
 const EDGE = 8;
 
-const NAME: Readonly<Record<LaneName, string>> = { comms: 'Comms', calendar: 'Calendar', work: 'Work', made: 'Made for you', agents: 'Agents' };
+const NAME: Readonly<Record<LaneName, string>> = { comms: 'Comms', calendar: 'Calendar', calls: 'Calls', work: 'Work', made: 'Made for you', agents: 'Agents' };
 
 /** What a lane shows, in two words. */
 export function laneWord(lanes: DayLanes, lane: LaneName): string {
@@ -188,6 +189,24 @@ function OtherPicks({ lane, m, set }: { readonly lane: Exclude<LaneName, 'comms'
           </div>
         </Group>
       </>
+    );
+  }
+  if (lane === 'calls') {
+    const k = l.calls;
+    const put = (name: keyof DayLanes['calls']) => (on: boolean) => set({ ...l, calls: { ...k, [name]: on } });
+    const heard = new Set(activityOf(m.fold.chapters).concat(m.fold.beside).flatMap((a) => (a.phone ? [a.phone.line] : [])));
+    const quiet = k.queues ? m.lines.filter((q) => q.owned && !heard.has(q.id)).map((q) => q.name) : [];
+    return (
+      <Group title="Shows">
+        <Chips
+          label="Calls shows"
+          items={[
+            ...(m.lines.some((q) => q.mine) ? [{ word: 'My calls', on: k.mine, set: put('mine') }, { word: 'Calls a teammate took', on: k.peers, set: put('peers') }] : []),
+            ...(m.lines.some((q) => q.owned) ? [{ word: 'Queues I run', on: k.queues, set: put('queues') }] : []),
+          ]}
+        />
+        {quiet.length ? <p className="lf-hid">{m.today ? 'No calls yet today' : 'No calls that day'}: {quiet.join(', ')}.</p> : null}
+      </Group>
     );
   }
   if (lane === 'work') {

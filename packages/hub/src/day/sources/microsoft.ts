@@ -8,7 +8,8 @@
  * The calendar holds two kinds: a meeting, which has a join link or other
  * people in it, and an entry, which has neither (time off, a block of
  * focus). Each says how it shows the person's time; a meeting says the app
- * it is joined on and its join link, and whether the person declined it.
+ * it is joined on and its join link, whether the person declined it or owes
+ * its organizer an answer, and who in it is from outside.
  * Which of them Today shows is the person's to pick (`../lanes.ts`).
  *
  * The only things kept are which meeting a join link names and which
@@ -25,9 +26,11 @@ export const POSTS_WITHIN_MS = 2 * 3_600_000;
 const EARLY_MS = 30 * 60_000;
 /** How many of a meeting's people its box can show a face for. */
 const FACES = 3;
+/** How many people from outside a meeting names. */
+const GUESTS = 3;
 const KEPT = 512;
 
-interface Event {
+export interface Event {
   readonly id: string;
   readonly subject?: string;
   readonly start?: { readonly dateTime: string };
@@ -45,6 +48,7 @@ interface Event {
   readonly location?: { readonly displayName?: string; readonly locationUri?: string } | null;
   readonly bodyPreview?: string;
   readonly webLink?: string;
+  readonly seriesMasterId?: string | null;
 }
 type List<T> = { readonly value?: readonly T[]; readonly '@odata.nextLink'?: string };
 
@@ -134,7 +138,7 @@ export async function transcriptOf(call: ProductCall, joinUrl: string, start: st
  */
 export async function calendar(call: ProductCall, w: DayWindow, now: number, self: Self, domains: ReadonlySet<string> = new Set()): Promise<Activity[]> {
   const mine = (a: Address | undefined): boolean => self.addresses.has(addressOf(a));
-  const got = (await all<Event>(call, '/v1.0/me/calendarView', { startDateTime: iso(w.start), endDateTime: iso(w.end), $select: 'id,subject,start,end,isAllDay,isCancelled,showAs,responseStatus,attendees,organizer,isOnlineMeeting,onlineMeetingProvider,onlineMeeting,onlineMeetingUrl,location,bodyPreview,webLink', $orderby: 'start/dateTime', $top: '100' })).filter(stands);
+  const got = (await all<Event>(call, '/v1.0/me/calendarView', { startDateTime: iso(w.start), endDateTime: iso(w.end), $select: 'id,subject,start,end,isAllDay,isCancelled,showAs,responseStatus,attendees,organizer,isOnlineMeeting,onlineMeetingProvider,onlineMeeting,onlineMeetingUrl,location,bodyPreview,webLink,seriesMasterId', $orderby: 'start/dateTime', $top: '100' })).filter(stands);
   // The addresses of the people each meeting shows a face for, by its id.
   const shown = new Map<string, string[]>();
   const out = await Promise.all(
@@ -146,7 +150,9 @@ export async function calendar(call: ProductCall, w: DayWindow, now: number, sel
       const join = joinOf(e);
       const others = (e.attendees ?? []).filter((a) => a.type !== 'resource' && !mine(a));
       const base = { id: `meeting:${e.id}`, at, end, title: e.subject || '(no title)', ...(show ? { show } : {}), ...(e.webLink ? { href: e.webLink } : {}) };
-      const declined = e.responseStatus?.response === 'declined';
+      const response = e.responseStatus?.response;
+      const declined = response === 'declined';
+      const unanswered = response === 'notResponded' || (response === 'none' && !!e.organizer && !mine(e.organizer));
       // An entry is the person's own time: one they declined holds none of it.
       if (declined && (allDay || show === 'oof' || (!join && !others.length))) return undefined;
       if (allDay || show === 'oof' || (!join && !others.length)) return { ...base, kind: 'entry', who: e.organizer && !mine(e.organizer) ? [nameOf(e.organizer)] : [], ...(allDay ? { allDay } : {}) };
@@ -154,7 +160,8 @@ export async function calendar(call: ProductCall, w: DayWindow, now: number, sel
       // A Teams meeting that has started may have a transcript; another app's never reaches Graph.
       const t = join?.joins === 'teams' && !declined && Date.parse(at) <= now ? await transcriptOf(call, join.join, at, end, now).catch(() => undefined) : undefined;
       shown.set(base.id, people.slice(0, FACES).map(addressOf));
-      return { ...base, kind: 'meeting', who: people.slice(0, 4).map(nameOf), people: people.length + 1, ...(join ?? {}), ...(declined ? { declined } : {}), ...(t ? { transcript: t.state, ...(t.ref ? { transcriptRef: t.ref } : {}) } : {}) };
+      const guests = people.filter((a) => outsideOf(addressOf(a), domains)).map(nameOf);
+      return { ...base, kind: 'meeting', who: people.slice(0, 4).map(nameOf), people: people.length + 1, ...(join ?? {}), ...(declined ? { declined } : {}), ...(unanswered ? { unanswered } : {}), ...(guests.length ? { guests: { names: guests.slice(0, GUESTS), n: guests.length } } : {}), ...(e.seriesMasterId ? { series: e.seriesMasterId } : {}), ...(t ? { transcript: t.state, ...(t.ref ? { transcriptRef: t.ref } : {}) } : {}) };
     }),
   );
   const meetings = out.filter((a) => a !== undefined);

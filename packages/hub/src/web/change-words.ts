@@ -91,6 +91,8 @@ const VERBS: Readonly<Record<string, string>> = {
   'day.read_as': 'read the day of',
   'transcript.read_as': 'opened a transcript of',
   'said.read_as': 'read Teams messages of',
+  'call.read_as': 'read a queue call of',
+  'meeting.read_as': 'read a past meeting of',
   'sprout.settings.save': "changed Sprout's settings",
   'sprout.instructions.save': "changed Sprout's instructions",
   'sprout.persona.set': 'set a Sprout persona',

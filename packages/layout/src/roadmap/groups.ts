@@ -13,7 +13,8 @@
 import { runOf, standingOf, workLeft, type Standing } from './initiatives.ts';
 import { startingWords, type ScheduleCard, type ScheduleData, type ScheduleProgram, type ScheduleStream, type Starting } from './schedule.ts';
 
-export { manned, minutesText, startingWords } from './schedule.ts';
+export { minutesText } from './run-lane.ts';
+export { manned, startingWords } from './schedule.ts';
 export { waitsOutside, waitedBy, type Crossing } from './initiatives.ts';
 
 export const GROUPS = ['you', 'building', 'ready', 'waiting', 'shipped'] as const;

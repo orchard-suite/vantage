@@ -13,7 +13,8 @@ import type { Principal } from '../auth/principal.ts';
 import { dayOf, dayText, timeZone } from '../day.ts';
 import type { ActivityKind } from './activity.ts';
 import { foldDay, type DayFold } from './fold.ts';
-import { readDay, SOURCES, windowOf, type DayGap } from './read.ts';
+import { readDay, SOURCES, toldGaps, windowOf, type DayGap } from './read.ts';
+import type { Line } from './phone.ts';
 import { readPulse } from './pulse.ts';
 import type { DayPulse } from './pulse-model.ts';
 import { laneFilter, type DayHidden, type DayLanes } from './lanes.ts';
@@ -35,6 +36,8 @@ export interface DayModel {
   readonly own: boolean;
   readonly fold: DayFold;
   readonly gaps: readonly DayGap[];
+  /** The call queues the person answers or runs, quiet ones among them; none before the whole day is read. */
+  readonly lines: readonly Line[];
   /** The kinds the day can see: Today draws a lane only for these. */
   readonly sees: readonly ActivityKind[];
   /** How busy the person's agents were, minute by minute (VANW-1378); none when they made nothing that day, or hid it. */
@@ -123,7 +126,8 @@ export async function dayModel(ctx: AppContext, p: Principal, day: string = dayO
     at: read.at,
     own,
     fold: foldDay(shown.activity, Date.now()),
-    gaps: read.gaps,
+    gaps: toldGaps(read.gaps),
+    lines: read.lines,
     sees: seenBy(read.gaps, asked.map((s) => s.name), reached),
     ...(pulse && lanes.agents.pulse ? { pulse } : {}),
     lanes,

@@ -1302,18 +1302,37 @@ export interface IndexTarget {
   never guessed. A small dot when sorted into
   Other, an amber halo from the person's manager, a red corner when
   marked important, struck through when deleted or archived since, and
-  an arc from a reply to the mail it answers. A Work lane: each ask as a
-  span from when it came to when the person settled it (approved,
-  declined, or answered), still open to now while it waits, and each
-  item closed as a pin. A Made for you lane: the person's journal, one
-  mark for each hour it was written in, with how many times; each
+  an arc from a reply to the mail it answers, with how long the answer
+  took. A mail a real person wrote to them trails a dashed line to now
+  until they reply, archive it, or delete it. The lane is as tall as its
+  busiest moment. A Calls lane, for a person who answers or runs a call
+  queue the estate's catalog holds (`DAY_CALLS`): their own phone on
+  top, each call as long as the talk, and under it what the team owes,
+  each missed call with a line until someone reaches the caller, for four
+  days at most. One who runs queues has a line for each: a tick for each
+  call, a ring for each one missed, and the stretch where calls rang no
+  one. It names a gap in cover, never a person, and it ranks nobody.
+  Where the catalog knows no name for a number, the person says who it
+  was, through the catalog's own action. A Work lane: each ask as a
+  line as long as it sat, from when it came to when the person settled it
+  (approved, declined, or answered), in from the left edge when it came
+  before, still open to now while it waits, with the agents that wait
+  behind it and the work a yes started; and each item closed as a pin,
+  green for the person's own and grey for their agents'. A Made for you
+  lane: one mark for each page, its versions as ticks that end in the
+  newest: the person's journal; each
   delivery of a job that ran for them or for a space they are an admin
-  of, one per run, which opens what it made and names the space a page
-  is for (VAN-5071); and each showcase on an item they own. The journal
+  of, which opens what it made and names the space a page
+  is for (VAN-5071), hollow when made by hand; each showcase on an item
+  they own; a job that did not run, in red; and what is due next. A dot
+  marks one not opened yet. The journal
   job's runs are never deliveries: the journal's marks are what they did.
   Pins of one kind that crowd each other, closes among them, fold into
-  one with their count, at their own time, and its card lists each. An Agents lane of each run that worked for the person, three rows
-  at most with the live ones first: the one lane of runs (VAN-5059 point 8, VANW-1517) that
+  one with their count, at their own time, and its card lists each. An Agents lane of each piece of work the person's agents did, named by
+  the work, tall where an agent worked and thin where it was only open, with how it
+  ended, three rows at most with what needs the person first, the chats with no
+  item as one small line, and the job runs as one strip of ticks. No lane
+  or card of the timeline shows what a thing cost. It is the one lane of runs (VAN-5059 point 8, VANW-1517) that
   Builders' open shipped column, an item's runs, and the `runs` widget kind draw too, from one
   layout (`runLane`), one drawer, and one reading of a run's span (`laneRunOf`). Each kind keeps its color, and a
   lane shows only while a source fills it. Each lane's name is one line:
@@ -1334,7 +1353,8 @@ export interface IndexTarget {
   declined; and hiding meetings over 20 people. Work picks asks waiting,
   asks settled, and closes; asks by what they ask; and closes by the
   person's agents. Made for you picks the journal, job reports, and
-  showcases. Agents picks the busy line, and every run or only those that
+  showcases. Calls picks the person's own calls, those a teammate took, and
+  the queues they run. Agents picks the busy line, and every run or only those that
   need the person. The picks are one preference that follows the person
   (`day.lanes`), and the day an agent reads follows them too. A lane of a source read
   through the person's tools shows only once a read found that source

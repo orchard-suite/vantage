@@ -38,11 +38,34 @@ Each row is one kind of thing:
 |---|---|
 | Calendar | Meetings, calls, and time you blocked |
 | Comms | Mail and chats, in and out |
+| Calls | Calls to a queue you answer. Most people do not have this row |
 | Work | What waited for you, what you answered, and what was finished |
 | Made for you | Pages and reports your agents wrote |
-| Agents | When your agents worked |
+| Agents | The work your agents did, by its name |
 
-A number on a mark says how many things it holds, such as 10 journal entries in one hour. Point at a mark to see what it is. Press it to read it. Press **Key** to see what each shape and color means.
+The small line under a row's name says what needs you, such as **1 not answered**. A number on a mark says how many things it holds. Point at a mark to see what it is. Press it to read it. Press **Key** to see what each shape and color means.
+
+## See what still needs you
+
+A line that runs to the blue line is still open. A line that stops is done.
+
+| Row | What stays open |
+|---|---|
+| Calendar | A meeting that says **Reply?**. You have not said if you will come |
+| Comms | A mail from a person that you have not answered. Reply, archive it, or delete it, and the line stops |
+| Work | A question or an approval that waits for you. The line is as long as it has waited |
+| Agents | Amber work. An agent stopped to ask you something |
+| Made for you | A blue dot. You have not opened that page yet |
+
+Something that began before today comes in from the left edge, with the day it came.
+
+## See how it turned out
+
+- **Calendar** names your free time. Stripes show where two meetings overlap. An amber ring is a person from outside. A small box under a meeting counts what came while you talked.
+- **Comms** says how long your answer took, such as **after 38 min**.
+- **Work** shows a green check for what you closed, and a gray robot for what your agents closed. A dashed line from a check leads to the work your yes started.
+- **Made for you** has one mark for each page. Small ticks before it are its earlier versions. A red mark is a page that was due and was not made.
+- **Agents** is tall where an agent worked, and thin where it only stayed open. The end of a line says what happened, such as **shipped**. Press a count under the name, such as **2 done**, to see all of them.
 
 ## Answer what waits, without leaving the page
 
@@ -57,6 +80,38 @@ A number on a mark says how many things it holds, such as 10 journal entries in 
 Short ones have their buttons on the row, such as **Approve** and **Decline**. Press one and the row is done.
 
 ---
+
+## Follow the calls to your queue
+
+If you answer a call queue, or run one, your day has a **Calls** row.
+
+![The Calls row, and a line for each queue](pictures/today-calls.webp)
+
+The top line is your phone. A filled mark is a call you took, and its bar is as long as you talked. A gray ring is a call that rang you and that a teammate took.
+
+The bottom line is what your team owes. A red mark is a missed call. Its line runs until someone on the team reaches the caller, for up to four days. A green mark ends it: someone called them, someone wrote to them, or they called again and got through. So before you call back, look for the green mark.
+
+| Mark | What it means |
+|---|---|
+| Dashed red ring | The call rang no one |
+| Red ring with a microphone | They left a voicemail |
+| Red number | This number called more than once in two days |
+
+Press a call to see who it was, who talked with them last, and what else is open for them. **Call back** starts the call.
+
+## Say who called
+
+1. Press a call that says **Who?**.
+2. Press **Who was this?** and pick the right one. **Find another** searches for one that is not in the list.
+3. Press **Save**. The other calls from that number get the name too.
+
+## See gaps in a queue you run
+
+Each queue you run has its own line. A small tick is a call someone took. A red ring is a missed one, and a green dot is where that caller was reached.
+
+Red stripes mark a time when calls came and rang no one, with how many. That is a time to put someone on the queue.
+
+Calls can be up to an hour behind the phones.
 
 ## Read the panels under your day
 
@@ -134,6 +189,7 @@ Press **Today** at the top left. The menu lists your own dashboards and the ones
 
 - Meetings, mail, and chats show only when your organization connected them, and only after you sign in to them once.
 - Your day is private. No one else can open it, and that includes your manager and an admin.
+- The Calls row shows only when your organization connected its phones, and only if you answer a queue or run one.
 - Vantage does not send mail from this page. Ask [Sprout](view:sprout) to write a draft, and send it yourself.
 
 ```quiz
@@ -144,13 +200,13 @@ Press **Today** at the top left. The menu lists your own dashboards and the ones
     - 'The next meeting'
   why: 'Work on the left of it has happened. Meetings on the right are still to come.'
   part: 'Read your day by the hour'
-- ask: 'One count is missing from the line under the date. What does that mean?'
-  right: 'It is zero'
+- ask: 'A line runs from a mail to the blue line. What makes it stop?'
+  right: 'Answer the mail, archive it, or delete it'
   wrong:
-    - 'It is hidden by an admin'
-    - 'It is still being counted'
-  why: 'A count that is zero is left out, so what you see is what matters now.'
-  part: 'Read the line under the date'
+    - 'Open the mail and read it'
+    - 'Move the mail to a folder'
+  why: 'The line means that a person still waits for your answer. A mail in a folder still waits.'
+  part: 'See what still needs you'
 - ask: 'Who can open your Today page?'
   right: 'Only you'
   wrong:

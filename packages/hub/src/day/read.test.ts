@@ -79,7 +79,7 @@ describe("a person's day", () => {
     expect(day.day).toBe(dayOf());
     expect(day.activity.map((a) => [a.kind, a.title]).sort()).toEqual([['mail-in', SUBJECT], ['meeting', 'Comet standup']]);
     // Mail reads; tools that read no Teams chat or channel say so for Teams alone.
-    expect(day.gaps).toEqual([{ source: 'teams', gap: 'unreached' }, { source: 'channels', gap: 'unreached' }]);
+    expect(day.gaps).toEqual([{ source: 'teams', gap: 'unreached' }, { source: 'channels', gap: 'unreached' }, { source: 'calls', gap: 'off' }]);
     expect(called.some((c) => c.tool === 'mail.draft' || c.tool === 'ledger.balance')).toBe(false);
     // A path is tried on each read once, then goes straight to the one that reached it.
     const sent = called.filter((c) => c.path === '/v1.0/me/mailFolders/sentitems/messages');

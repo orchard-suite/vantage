@@ -21,6 +21,7 @@ import { forbidden } from '../http.ts';
 import { eventOf, keyed, runKeys, runOfEvent } from '../models/event-keys.ts';
 import type { EventData } from '../tracking/state.ts';
 import { planLines, undoPlan, undoRun } from '../tracking/undo.ts';
+import { runStand, unrun } from '../jobs/run-state.ts';
 import { INBOX } from '../web/desk-model.ts';
 import { deskRun, runsBetween, undoAct, type Act, type DeskRun } from './acts.ts';
 
@@ -50,6 +51,8 @@ export interface Delivery {
   readonly fresh: boolean;
   /** The workspace a workspace job ran for, by name; null for the reader's own job. */
   readonly space: string | null;
+  /** A person pressed for it. */
+  readonly hand: boolean;
   /** Shown to an admin viewing as its person, it made something in an area that protects (VAN-2023): what it was stays its person's, and only that it ran, when, and how much it made shows. */
   readonly kept: boolean;
 }
@@ -135,7 +138,7 @@ export async function deliveriesOf(ctx: Pick<AppContext, 'db'>, p: Principal, ru
     const kept = Boolean(p.viewAs) && (Boolean(r.report) || things.some((t) => hides(t.href)) || r.moves.some((a) => hides(a.href)));
     const shown = kept ? things.map((t): Thing => (t.kind === 'report' || hides(t.href) ? { kind: t.kind, title: KEPT, href: '' } : t)) : things;
     const acts = r.moves.filter((a) => a.open).map((a) => (kept && hides(a.href) ? { ...a, title: KEPT, href: '' } : a));
-    out.push({ run: r.run, template: r.template, at: r.at, state: r.state, things: shown, acts, moved: r.moves.length, words: deliveryWords(things, r.moves.length), fresh: Boolean(r.fresh) && !looked.has(r.run), space: r.space, kept });
+    out.push({ run: r.run, template: r.template, at: r.at, state: r.state, things: shown, acts, moved: r.moves.length, words: deliveryWords(things, r.moves.length), fresh: Boolean(r.fresh) && !looked.has(r.run), space: r.space, hand: r.hand, kept });
   }
   return out.sort((a, b) => b.at.getTime() - a.at.getTime());
 }
@@ -163,14 +166,30 @@ export const isJournal = (href: string): boolean => href.includes('?tab=journal'
 /** A run that only wrote the journal: the journal shows what it did, so it is no delivery beside it. */
 const onlyJournal = (d: Delivery): boolean => d.things.length > 0 && d.things.every((t) => isJournal(t.href)) && !d.acts.length;
 
-/**
- * The reader's deliveries of runs between two instants, newest first: what the day's Made for you lane, Today's
- * Delivered, and the journal's day read (VAN-5071). The journal's own writing is never one of them, whatever else the
- * journal job's run noted on the way: it has marks of its own.
- */
-export async function deliveredBetween(ctx: AppContext, p: Principal, start: Date, end: Date, limit: number): Promise<Delivery[]> {
-  return (await deliveriesOf(ctx, p, await runsBetween(ctx, p, start, end, limit))).filter((d) => !onlyJournal(d));
+/** What a stretch of the reader's days made: the deliveries, newest first, and each run they expected something of that ended with nothing, when no later run of its job made up for it. */
+export interface MadeBetween {
+  readonly delivered: readonly Delivery[];
+  readonly missed: readonly DeskRun[];
 }
+
+/**
+ * The reader's deliveries of runs between two instants, and what did not come: what the day's Made for you lane
+ * reads (VAN-5071). The journal's own writing is never one of them, whatever else the journal job's run noted on the
+ * way: it has marks of its own.
+ */
+export async function madeBetween(ctx: AppContext, p: Principal, start: Date, end: Date, limit: number): Promise<MadeBetween> {
+  const runs = await runsBetween(ctx, p, start, end, limit);
+  const all = await deliveriesOf(ctx, p, runs);
+  const same = (a: { template: string; space: string | null }, b: { template: string; space: string | null }): boolean => a.template === b.template && a.space === b.space;
+  const missed = runs.filter((r) => {
+    const s = runStand(r.state);
+    return (r.hand || r.timed) && (s === 'failed' || unrun(s)) && !all.some((d) => d.run === r.run || (same(d, r) && d.at > r.at)) && !runs.some((o) => same(o, r) && o.at > r.at);
+  });
+  return { delivered: all.filter((d) => !onlyJournal(d)), missed };
+}
+
+/** The deliveries alone: what Today's Delivered and the journal's day read. */
+export const deliveredBetween = async (ctx: AppContext, p: Principal, start: Date, end: Date, limit: number): Promise<readonly Delivery[]> => (await madeBetween(ctx, p, start, end, limit)).delivered;
 
 /** A delivery as one mark: the one thing it made, which opens that thing, else what it made in words (\"made a page, 3 moves\"), which open the delivery in the Inbox. */
 export function deliveryMark(d: Pick<Delivery, 'run' | 'template' | 'things' | 'words'>): { readonly title: string; readonly href: string } {

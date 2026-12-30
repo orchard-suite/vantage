@@ -7,7 +7,8 @@ import type { RunsShown } from '../../../hub/src/web/item-model.ts';
 import { renderSchedule } from '../../../viewer/src/roadmap/schedule.ts';
 import { withDom } from '../testing/dom.ts';
 import { drawIn } from '../testing/frame.tsx';
-import { agentsLane, runsOf, type LaneIn } from '../views/day-marks.tsx';
+import { agentsLane } from '../views/day-agents.tsx';
+import type { LaneIn } from '../views/day-lane.ts';
 import { Runs } from '../views/item-runs.tsx';
 import { RunsWidget } from '../widgets/instruments.tsx';
 
@@ -40,10 +41,10 @@ describe('one lane of runs', () => {
 
   test('Today, Builders, an item, and the Runs widget draw the same runs as the same marks', () => {
     const span = Date.parse(TO) - Date.parse(FROM);
-    const width = 480;
-    const l: LaneIn = { x: (m) => (m / (span / 60_000)) * width, min: (at) => (Date.parse(at) - Date.parse(FROM)) / 60_000, nowAt: undefined, now: undefined, width, mark: () => ({}), clock: (at) => at, photos: new Map() };
+    const width = ROOM;
+    const l: LaneIn = { x: (m) => (m / (span / 60_000)) * width, min: (at) => (Date.parse(at) - Date.parse(FROM)) / 60_000, nowAt: undefined, now: undefined, width, mark: () => ({}), clock: (at) => at, date: (at) => at, weekday: (at) => at, early: () => false, photos: new Map() };
     const acts: Activity[] = RUNS.map((r) => ({ id: r.id, kind: 'run', at: r.start, end: r.end, title: r.title, who: [], key: r.key!, href: r.href!, run: r.state }));
-    const today = marks(drawIn(<>{agentsLane({ runs: runsOf(acts, l), of: acts, pulse: [], l })}</>).container);
+    const today = marks(drawIn(<>{agentsLane({ runs: acts, made: [], pulse: undefined, l })}</>).container);
 
     const shop = SCHEDULE_FIXTURE.programs[0]!;
     const data: ScheduleData = { ...SCHEDULE_FIXTURE, now: TO, programs: [{ ...shop, lanes: shop.lanes.map((x, i) => (i ? x : { ...x, today: RUNS })) }] };
@@ -55,11 +56,14 @@ describe('one lane of runs', () => {
 
     expect(today).toEqual([
       [
-        ['run:b', 'stopped', '4px', 'shop on laptop-2 on SW-2, stopped before it finished', 0.25, 0.5],
-        ['run:c', 'working', '22px', 'yard on build-box on SW-3, working', 0.5, 0.5],
-        ['run:a', 'finished', '40px', 'shop on laptop-1 on SW-1, done', 0, 0.25],
+        ['run:c', 'working', '4px', 'yard on build-box on SW-3, working', 0.5, 0.5],
+        ['run:b', 'stopped', '28px', 'shop on laptop-2 on SW-2, stopped before it finished', 0.25, 0.5],
+        ['run:a', 'finished', '4px', 'shop on laptop-1 on SW-1, done', 0, 0.25],
       ],
     ]);
-    for (const other of [builders, item, widget]) expect(other).toEqual(today);
+    for (const other of [item, widget]) expect(other).toEqual(today);
+    // The Builders card is narrower, so words that share a row on a wide lane take one more there; all else is the same.
+    const unrowed = (lanes: unknown[]) => (lanes as unknown[][][]).map((lane) => lane.map((m) => m.toSpliced(2, 1)));
+    expect(unrowed(builders)).toEqual(unrowed(today));
   });
 });

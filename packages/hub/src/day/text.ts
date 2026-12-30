@@ -13,7 +13,8 @@ import { badRequest } from '../http.ts';
 import { clockIn, dayOf, timeZone } from '../day.ts';
 import type { Activity, SourceGap } from './activity.ts';
 import { foldDay, saidRuns, topSenders, type Chapter, type DayFold, type Group } from './fold.ts';
-import { readDay, type DayGap } from './read.ts';
+import { readDay, toldGaps, type DayGap } from './read.ts';
+import { reachedText } from './phone.ts';
 import { laneFilter } from './lanes.ts';
 import { lanesOf } from './model.ts';
 import { readTranscript, transcriptText } from './transcript.ts';
@@ -44,10 +45,13 @@ const TEAMS_WORDS = (what: string): Readonly<Record<SourceGap, string>> => ({
   waiting: `${what} are paused: a new version of your tools waits for an admin to turn it on`,
   failed: `${what} could not be read just now`,
 });
-const SOURCE_WORDS: Readonly<Record<string, Readonly<Record<SourceGap, string>>>> = { teams: TEAMS_WORDS('Teams chats and calls'), channels: TEAMS_WORDS('Teams channels') };
+const SOURCE_WORDS: Readonly<Record<string, Readonly<Record<SourceGap, string>>>> = { teams: TEAMS_WORDS('Teams chats and calls'), channels: TEAMS_WORDS('Teams channels'), calls: { 'sign-in': '', off: '', unreached: '', waiting: '', failed: 'the calls to your queues could not be read just now' } };
 
 /** A gap in the words a person reads; a Teams gap the whole of Microsoft 365 shares is told once, by mail's. */
-const gapNotes = (gaps: readonly DayGap[]): string[] => gaps.filter((g) => !SOURCE_WORDS[g.source] || !gaps.some((o) => o.source === 'microsoft' && o.gap === g.gap)).map((g) => (SOURCE_WORDS[g.source] ?? GAP_WORDS)[g.gap]);
+const gapNotes = (all: readonly DayGap[]): string[] => {
+  const gaps = toldGaps(all);
+  return gaps.filter((g) => !SOURCE_WORDS[g.source] || !gaps.some((o) => o.source === 'microsoft' && o.gap === g.gap)).map((g) => (SOURCE_WORDS[g.source] ?? GAP_WORDS)[g.gap]);
+};
 
 const SHOW_WORDS: Readonly<Record<NonNullable<Activity['show']>, string>> = { free: 'free', tentative: 'tentative', busy: 'busy', oof: 'out of office', elsewhere: 'working elsewhere' };
 const APP_WORDS: Readonly<Record<NonNullable<Activity['joins']>, string>> = { teams: 'Teams', zoom: 'Zoom', meet: 'Google Meet', webex: 'Webex', link: 'a meeting link' };
@@ -61,6 +65,7 @@ export function mailMarks(a: Activity, subjects: ReadonlyMap<string, string>): s
     a.alert ? 'an alert' : '',
     a.important ? 'marked important' : '',
     a.other ? 'in Other' : '',
+    a.owed ? 'they still wait for your answer' : '',
     a.answer ? 'you replied today' : a.answered ? `you ${a.answered} to it` : '',
     a.moved ? `${MOVED_WORDS[a.moved]}${a.folder ? ` to ${a.folder}` : ''}` : '',
     a.replyTo && subjects.has(a.replyTo) ? `replying to "${subjects.get(a.replyTo)}"` : '',
@@ -100,7 +105,7 @@ function chapterText(c: Chapter, ref: string, base: string, justEnded: string | 
   return [`## ${hm(c.at)} to ${hm(c.end)}, mail and work`, '', ...[...c.in, ...c.out, ...c.closed].sort((x, y) => Date.parse(x.at) - Date.parse(y.at)).map((g) => groupLine(g, ref, base, subjects)), ''];
 }
 
-const countLine = (f: DayFold): string => `${plural(f.counts.in, 'mail')} in, ${f.counts.out} sent, ${f.counts.saidIn || f.counts.saidOut ? `${plural(f.counts.saidIn, 'Teams chat')} came, ${f.counts.saidOut} written, ` : ''}${plural(f.counts.talks, 'conversation')} (${lengthText(f.counts.talkMinutes)}), ${plural(f.counts.closed, 'item')} closed, ${plural(f.counts.asked, 'ask')} came to you and still wait, ${f.counts.settled} settled, ${plural(f.counts.runs, 'agent run')}, ${f.counts.made} made for you`;
+const countLine = (f: DayFold): string => `${plural(f.counts.in, 'mail')} in${f.counts.owed ? ` (${f.counts.owed} not answered)` : ''}, ${f.counts.out} sent, ${f.counts.saidIn || f.counts.saidOut ? `${plural(f.counts.saidIn, 'Teams chat')} came, ${f.counts.saidOut} written, ` : ''}${plural(f.counts.talks, 'conversation')} (${lengthText(f.counts.talkMinutes)}), ${plural(f.counts.closed, 'item')} closed, ${f.counts.asked === 1 ? '1 ask waits' : `${f.counts.asked} asks wait`} on you, ${f.counts.settled} settled, ${plural(f.counts.runs, 'piece')} of work by your agents, ${plural(f.counts.jobs, 'job run')}, ${f.counts.made} made for you${f.counts.missed ? `, ${f.counts.missed} that did not run` : ''}${f.counts.took || f.counts.callsOwed ? `, ${plural(f.counts.took, 'queue call')} taken, ${plural(f.counts.callsOwed, 'caller')} owed a call back` : ''}`;
 
 /** The subject of each mail of the day, by id, so a reply names what it answers. */
 const subjectsOf = (activity: readonly Activity[]): Map<string, string> => new Map(activity.filter((a) => a.kind === 'mail-in').map((a) => [a.id, a.title]));
@@ -115,18 +120,40 @@ function saidLine(g: Group, base: string): string {
   return `- ${hm(g.at)}${n > 1 ? ` to ${hm(g.end)}` : ''} ${who}${n > 1 ? `, ${n} messages` : ''}${marks.length ? ` (${marks.join(', ')})` : ''}${link(a, base)}`;
 }
 
-/** The lanes beside the chapters: Teams, the calendar's entries, the asks settled, and what was made, each a short list. */
-function besideText(f: DayFold, base: string): string[] {
+/** A time as the day tells it: the clock alone for one of its own, with the date for one from before. */
+const since = (at: string, day: string): string => {
+  const c = clockIn(timeZone(), Date.parse(at));
+  return c.day === day ? c.clock : `${c.day} ${c.clock}`;
+};
+
+const STAND: Readonly<Record<NonNullable<Activity['run']>, string>> = { waiting: 'waits on you', working: 'at work', stopped: 'stopped', finished: 'done' };
+
+/** A call to a queue: who it was, who took it, or that they are still owed a call. */
+function callLine(a: Activity, day: string, base: string): string {
+  const c = a.phone!;
+  const talk = c.minutes ? `, ${c.minutes} min` : '';
+  const what = c.how === 'took' ? `you took it${talk}` : c.how === 'peer' ? `${c.by ?? 'a teammate'} took it${talk}` : `missed, ${c.rang ? 'rang someone' : 'rang no one'}${c.voicemail ? ', left a voicemail' : ''}; ${c.reached ? `${reachedText(c.reached)}${c.reached.at ? ` at ${since(c.reached.at, day)}` : ''}` : c.owed ? 'still owed a call back' : 'nobody reached them'}`;
+  return `- ${since(a.at, day)} ${a.title} on ${c.lineName}: ${what}${c.again ? ` (call ${c.again} in two days)` : ''}${link(a, base)}`;
+}
+
+/** The lanes beside the chapters: Teams, the calendar's entries, the asks that wait and those settled, the agents' work, the calls to queues, and what was made, each a short list. */
+function besideText(f: DayFold, day: string, base: string): string[] {
   const said = saidRuns(f.beside.filter((a) => a.kind === 'said-in' || a.kind === 'said-out'));
   const entries = f.beside.filter((a) => a.kind === 'entry');
   const settled = f.beside.filter((a) => a.kind === 'asked' && a.settled);
+  const waits = f.beside.filter((a) => a.kind === 'asked' && !a.settled);
+  const work = f.beside.filter((a) => a.kind === 'run' && !a.job);
+  const calls = f.beside.filter((a) => a.kind === 'phone');
   const made = f.beside.filter((a) => a.kind === 'made');
   const when = (a: Activity): string => (a.allDay ? 'all day' : `${hm(a.at)} to ${hm(a.end ?? a.at)}`);
   return [
     ...(said.length ? ['## Teams', '', ...said.map((g) => saidLine(g, base)), ''] : []),
     ...(entries.length ? ['## On your calendar, not meetings', '', ...entries.map((a) => `- ${when(a)} ${a.title}${a.show ? `, ${SHOW_WORDS[a.show]}` : ''}${link(a, base)}`), ''] : []),
-    ...(settled.length ? ['## Asks you settled', '', ...settled.map((a) => `- ${a.key} ${a.title}: came ${hm(a.at)}, ${a.settled} ${hm(a.end ?? a.at)} after ${span(a.at, a.end ?? a.at)}${link(a, base)}`), ''] : []),
-    ...(made.length ? ['## Made for you', '', ...made.map((a) => `- ${hm(a.at)} ${a.made}: ${a.title}${a.by ? `, by ${a.by}` : ''}${link(a, base)}`), ''] : []),
+    ...(waits.length ? ['## Asks that wait on you', '', ...waits.map((a) => `- ${a.key ? `${a.key} ` : ''}${a.title}: came ${since(a.at, day)}${a.behind?.agents ? ', and an agent waits' : ''}${a.behind?.items ? `, and holds up ${plural(a.behind.items, 'item')}` : ''}${link(a, base)}`), ''] : []),
+    ...(settled.length ? ['## Asks you settled', '', ...settled.map((a) => `- ${a.key} ${a.title}: came ${since(a.at, day)}, ${a.settled} ${hm(a.end ?? a.at)} after ${span(a.at, a.end ?? a.at)}${a.started ? `, and it started ${a.started.key}` : ''}${link(a, base)}`), ''] : []),
+    ...(calls.length ? ['## Calls to your queues', '', ...calls.map((a) => callLine(a, day, base)), ''] : []),
+    ...(work.length ? ["## Your agents' work", '', ...work.map((a) => `- ${hm(a.at)} to ${hm(a.end ?? a.at)} ${a.key ? `${a.key} ` : ''}${a.title}: ${STAND[a.run ?? 'finished']}${link(a, base)}`), ''] : []),
+    ...(made.length ? ['## Made for you', '', ...made.map((a) => (a.due ? `- ${hm(a.at)} ${a.title} is due` : `- ${hm(a.at)} ${a.made}: ${a.title}${a.missed ? ` did not run: ${a.missed}` : a.by ? `, by ${a.by}` : ''}${link(a, base)}`)), ''] : []),
   ];
 }
 
@@ -151,7 +178,7 @@ export async function yourDayThing(ctx: AppContext, p: Principal, day: string | 
   const gaps = [...gapNotes(read.gaps).map((g) => `Note: ${g}.`), ...hiddenLine(hidden)];
   const subjects = subjectsOf(read.activity);
   const body = fold.chapters.length ? fold.chapters.flatMap((c) => chapterText(c, ref, base, fold.justEnded, subjects)) : ['Nothing yet.'];
-  const text = [`# Your day, ${read.day}`, '', `${countLine(fold)}. Read at ${hm(read.at)}; it reads again each time you ask.`, ...gaps, '', ...body, ...besideText(fold, base)].join('\n');
+  const text = [`# Your day, ${read.day}`, '', `${countLine(fold)}. Read at ${hm(read.at)}; it reads again each time you ask.`, ...gaps, '', ...body, ...besideText(fold, read.day, base)].join('\n');
   return { address: ref, version: read.at, text };
 }
 

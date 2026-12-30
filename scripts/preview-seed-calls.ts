@@ -1,0 +1,170 @@
+/**
+ * The preview hub's call queues (VAN-3157): a stand-in for the catalog's
+ * calls, stores, their people, their screens, and their tickets, so Ada's
+ * day has a Calls lane with every way a call can go. Ada answers the
+ * Payments and Orders lines and runs them, and runs the Web and Returns
+ * lines too: the Web line had half an hour when its calls rang no one, and
+ * the Returns line had no call today. Naming a caller keeps the answer
+ * while the preview runs. The times count back from the moment it starts.
+ */
+type Thing = { readonly blueprint: string; readonly key: string; readonly title: string; readonly fields: Record<string, unknown>; readonly relations: Record<string, { readonly blueprint: string; readonly key: string; readonly title: string }[]> };
+type Filter = { readonly and?: readonly Filter[]; readonly or?: readonly Filter[]; readonly relation?: string; readonly target?: string; readonly field?: string; readonly op?: string; readonly value?: unknown; readonly search?: string };
+
+const CATALOG = 'https://catalog.example.com';
+/** Ada, as the catalog knows her. */
+const ME = 'ada@example.com';
+
+/** The setting the preview's hub reads its calls by. */
+export const CALLS_ENV = {
+  DAY_CALLS: JSON.stringify({
+    call: 'queue_call',
+    queue: 'call_queue',
+    customer: { kind: 'store', relation: 'store', said: 'confirmed_store', noun: 'store' },
+    contact: { kind: 'store_contact', relation: 'contact', customer: 'store' },
+    none: 'no_store',
+    name: 'name_caller',
+    facts: [
+      { label: 'Its screen went offline', icon: 'monitor', bad: true, kind: 'screen', filter: { and: [{ relation: 'store', target: '{customer}' }, { field: 'connection', op: 'eq', value: 'offline' }] }, at: 'since', teams: ['support'] },
+      { label: 'Open ticket', icon: 'flag', title: 'summary', kind: 'ticket', filter: { and: [{ relation: 'store', target: '{customer}' }, { field: 'status', op: 'neq', value: 'done' }] }, at: 'created_at' },
+    ],
+  }),
+} as const;
+
+const T0 = Date.now();
+const DAY = 1440;
+const at = (min: number): string => new Date(T0 + min * 60_000).toISOString();
+const ref = (blueprint: string, key: string, title: string) => ({ blueprint, key, title });
+const person = (name: string) => ref('person', `${name.toLowerCase()}@example.com`, `${name} Example`);
+const team = ref('team', 'support', 'Support');
+
+const queue = (key: string, title: string, answers: readonly string[]): Thing => ({ blueprint: 'call_queue', key, title, fields: {}, relations: { agents: answers.map(person), owner: [person('Ada')], team: [team] } });
+const QUEUES = [queue('payments', 'Payments line', ['Ada', 'Bob']), queue('orders', 'Orders line', ['Ada', 'Bob', 'Cy']), queue('web', 'Web line', ['Dee', 'Eve']), queue('returns', 'Returns line', ['Dee'])];
+
+const HOOLI = '+13125550142';
+const NUMBERS: Readonly<Record<string, string>> = { globex: '+13125550101', umbrella: '+13125550103', acme: '+13125550104', 'initech-east': '+13125550106', 'hooli-north': HOOLI, 'hooli-south': '+13125550145' };
+const STORES: Readonly<Record<string, string>> = { globex: 'Globex', umbrella: 'Umbrella', acme: 'Acme', 'initech-east': 'Initech, East store', 'hooli-north': 'Hooli, North store', 'hooli-south': 'Hooli, South store' };
+const store = (key: string) => ref('store', key, STORES[key]!);
+const contact = (key: string, name: string, of: string, email: string, phones: readonly string[]): Thing => ({ blueprint: 'store_contact', key, title: name, fields: { emails: [email], phones }, relations: { store: [store(of)] } });
+
+interface Made {
+  readonly min: number;
+  readonly line?: string;
+  readonly from?: string;
+  /** The number, when nobody knows whose it is. */
+  readonly number?: string;
+  readonly by?: string;
+  readonly talk?: number;
+  readonly rang?: readonly string[];
+  readonly voicemail?: true;
+  readonly back?: { readonly min?: number; readonly how: 'called_back' | 'emailed' | 'caller_returned'; readonly by?: string; readonly talk?: number };
+  readonly open?: boolean;
+}
+
+const BOTH = ['Ada', 'Bob'] as const;
+const busy = (line: string, by: string, mins: readonly number[]): Made[] => mins.map((min, i) => ({ min, line, by, talk: 90 + ((i * 137) % 420), number: `+1312555${String(110 + ((i * 7) % 30)).padStart(4, '0')}`, rang: [by] }));
+const CALLS: readonly Made[] = [
+  // Ada's own afternoon: taken, taken by a teammate, and a number nobody knows.
+  { min: -304, from: 'globex', by: 'Ada', talk: 360, rang: BOTH },
+  { min: -244, number: '+13125550149', by: 'Bob', talk: 240, rang: BOTH },
+  { min: -192, from: 'umbrella', by: 'Ada', talk: 720, rang: BOTH },
+  { min: -122, line: 'orders', number: HOOLI, by: 'Ada', talk: 130, rang: BOTH },
+  { min: -50, from: 'acme', by: 'Ada', talk: 240, rang: BOTH },
+  // What the team owes: carried in and mailed back, called back by a teammate, and one still owed.
+  { min: -DAY - 400, number: '+13125550146', rang: BOTH, back: { min: -274, how: 'emailed' } },
+  { min: -214, number: '+13125550147', rang: BOTH, back: { min: -182, how: 'called_back', by: 'Bob', talk: 420 } },
+  { min: -108, line: 'orders', from: 'initech-east', voicemail: true, open: true },
+  // Earlier days, so a card knows who talked with them last.
+  { min: -DAY * 1.1, from: 'umbrella', by: 'Bob', talk: 200, rang: BOTH },
+  { min: -DAY * 2 - 160, line: 'orders', from: 'initech-east', by: 'Bob', talk: 540, rang: BOTH },
+  { min: -DAY * 9, line: 'orders', number: HOOLI, by: 'Bob', talk: 540, rang: BOTH },
+  // The lines Ada runs, through the day.
+  ...busy('payments', 'Bob', [-800, -760, -728, -690, -660, -600, -540, -480, -420]),
+  { min: -640, from: 'hooli-south', rang: ['Bob'], back: { min: -598, how: 'called_back', by: 'Bob', talk: 300 } },
+  ...busy('orders', 'Cy', [-770, -700, -668, -575, -500, -455, -430]),
+  { min: -480, line: 'orders', number: '+13125550148', rang: ['Cy'], back: { min: -410, how: 'called_back', by: 'Cy', talk: 0 } },
+  ...busy('web', 'Dee', [-520, -450, -394, -330]),
+  { min: -812, line: 'web', number: '+13125550151', back: { min: -760, how: 'called_back', by: 'Dee', talk: 180 } },
+  { min: -806, line: 'web', number: '+13125550152', open: true },
+  { min: -798, line: 'web', number: '+13125550153', back: { min: -705, how: 'caller_returned', by: 'Dee', talk: 260 } },
+  { min: -789, line: 'web', number: '+13125550154', open: true },
+];
+
+const callOf = (c: Made, i: number): Thing => {
+  const line = QUEUES.find((q) => q.key === (c.line ?? 'payments'))!;
+  const missed = !c.by;
+  return {
+    blueprint: 'queue_call',
+    key: `call-${i}`,
+    title: `Call ${i}`,
+    fields: {
+      started_at: at(c.min),
+      ...(missed ? {} : { answered_at: at(c.min + 0.2) }),
+      ended_at: at(c.min + (c.talk ?? 40) / 60),
+      ...(missed ? { outcome: 'unanswered', callback: c.open ? 'open' : c.back?.how } : { outcome: 'answered', talk_seconds: c.talk }),
+      caller_number: c.number ?? NUMBERS[c.from!],
+      ...(c.voicemail ? { voicemail: 'left' } : {}),
+      ...(c.back?.min !== undefined ? { returned_at: at(c.back.min) } : {}),
+      ...(c.back?.talk !== undefined ? { returned_talk_seconds: c.back.talk } : {}),
+      no_store: false,
+    },
+    relations: { queue: [ref('call_queue', line.key, line.title)], agents: c.by ? [person(c.by)] : [], rang: (c.rang ?? []).map(person), returned_by: c.back?.by ? [person(c.back.by)] : [], store: c.from ? [store(c.from)] : [], contact: c.from === 'initech-east' ? [ref('store_contact', 'fay-initech', 'Fay Sample')] : [] },
+  };
+};
+
+const THINGS: Thing[] = [
+  ...QUEUES,
+  ...CALLS.map(callOf),
+  ...Object.keys(STORES).map((k): Thing => ({ blueprint: 'store', key: k, title: STORES[k]!, fields: { phones: [NUMBERS[k]], shared_phones: k === 'hooli-south' ? [HOOLI] : [] }, relations: {} })),
+  contact('fay-initech', 'Fay Sample', 'initech-east', 'hal@globex.example', [NUMBERS['initech-east']!]),
+  contact('gus-hooli', 'Gus Sample', 'hooli-north', 'gus@hooli.example', [NUMBERS['hooli-north']!]),
+  contact('eve-hooli', 'Eve Sample', 'hooli-north', 'eve@hooli.example', [NUMBERS['hooli-north']!]),
+  { blueprint: 'screen', key: 'screen-7', title: 'Showroom screen', fields: { connection: 'offline', since: at(-185) }, relations: { store: [store('initech-east')] } },
+  { blueprint: 'ticket', key: 'TICKET-41', title: 'Screen is dark', fields: { summary: 'screen is dark', status: 'open', created_at: at(-DAY * 4) }, relations: { store: [store('initech-east')] } },
+];
+
+const same = (o: { blueprint: string; key: string }, target: string): boolean => (target === '@me' ? o.key === ME : target === o.key || target === `${o.blueprint}:${o.key}`);
+function holds(t: Thing, f: Filter): boolean {
+  if (f.and) return f.and.every((x) => holds(t, x));
+  if (f.or) return f.or.some((x) => holds(t, x));
+  if (f.search !== undefined) return t.title.toLowerCase().includes(f.search.toLowerCase());
+  if (f.relation) return (t.relations[f.relation] ?? []).some((o) => f.op === 'exists' || same(o, f.target ?? ''));
+  const v = t.fields[f.field ?? ''];
+  if (f.op === 'contains') return Array.isArray(v) && v.includes(f.value);
+  if (f.op === 'neq') return v !== f.value;
+  if (f.op === 'gte') return String(v) >= String(f.value);
+  if (f.op === 'lt') return String(v) < String(f.value);
+  return v === f.value;
+}
+
+/** A stand-in for the catalog's calls and what a call's card reads; anything else goes to the next stand-in. */
+export function callsEndpoint(next: typeof fetch): typeof fetch {
+  const kinds = new Set(THINGS.map((t) => t.blueprint));
+  return Object.assign(
+    async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
+      if (url.origin !== CATALOG) return next(input, init);
+      const kind = url.searchParams.get('blueprint') ?? '';
+      if (url.pathname === '/v1/entities' && kinds.has(kind)) {
+        const filter = JSON.parse(url.searchParams.get('filter') ?? '{"and":[]}') as Filter;
+        const sort = url.searchParams.get('sort');
+        const found = THINGS.filter((t) => t.blueprint === kind && holds(t, filter));
+        if (sort) found.sort((a, b) => String(b.fields[sort.slice(1)]).localeCompare(String(a.fields[sort.slice(1)])));
+        return Response.json({ entities: found.slice(0, Number(url.searchParams.get('limit') ?? 20)), total: found.length });
+      }
+      const one = /^\/v1\/entities\/([^/]+)\/([^/]+)$/.exec(url.pathname);
+      if (one && kinds.has(one[1]!)) {
+        const t = THINGS.find((x) => x.blueprint === one[1] && x.key === decodeURIComponent(one[2]!));
+        return t ? Response.json(t) : Response.json({ error: 'not found' }, { status: 404 });
+      }
+      if (url.pathname === '/v1/actions/name_caller') return Response.json({ id: 'name_caller', title: 'Name a caller', blueprint: 'queue_call', inputs: {} });
+      if (url.pathname === '/v1/actions/name_caller/run') {
+        const asked = JSON.parse(String(init?.body ?? '{}')) as { entity: { key: string }; inputs: { customer?: string; none?: boolean } };
+        const number = THINGS.find((t) => t.key === asked.entity.key)?.fields['caller_number'];
+        for (const t of THINGS) if (t.blueprint === 'queue_call' && t.fields['caller_number'] === number) asked.inputs.customer ? (t.relations['confirmed_store'] = [store(asked.inputs.customer)]) : (t.fields['no_store'] = true);
+        return Response.json({ id: 'run-named', state: 'succeeded', summary: asked.inputs.customer ? `Kept: this number is ${STORES[asked.inputs.customer]}` : 'Kept: this number is no store' });
+      }
+      return next(input, init);
+    },
+    { preconnect: () => undefined },
+  );
+}

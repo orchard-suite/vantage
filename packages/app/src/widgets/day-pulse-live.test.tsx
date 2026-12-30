@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { DayModel } from '../../../hub/src/day/model.ts';
 import { DAY_LANES } from '../../../hub/src/day/lanes.ts';
 import { minuteOf } from '../../../hub/src/day/pulse-model.ts';
+import { foldDay } from '../../../hub/src/day/fold.ts';
 import { dayOf } from '../../../hub/src/day.ts';
 import { hearPerson } from '../lib/person-stream.ts';
 import { PERSON_EVENTS_PATH } from '../../../hub/src/web/app-paths.ts';
@@ -50,12 +51,13 @@ const model: DayModel = {
   zone: 'UTC',
   at: new Date(now).toISOString(),
   own: false,
-  fold: { chapters: [], beside: [], counts: { in: 0, out: 0, saidIn: 0, saidOut: 0, talks: 0, talkMinutes: 0, closed: 0, asked: 0, settled: 0, runs: 0, made: 0 } },
+  fold: { chapters: [], beside: [], counts: foldDay([], now).counts },
   gaps: [],
+  lines: [],
   sees: ['run'],
   lanes: DAY_LANES,
   hidden: { bots: [], alerts: 0 },
-  pulse: { bins: [[NOW - 20, 3, [0]]], sources: [SOURCE] },
+  pulse: { bins: [[NOW - 20, 3, [0], [3]]], sources: [SOURCE] },
 };
 
 let reads = 0;
@@ -98,7 +100,7 @@ describe("today's agents lane", () => {
     expect(opened.filter((s) => !s.closed)).toHaveLength(1);
     const stream = opened.find((s) => !s.closed)!;
     expect(stream.url).toBe(PERSON_EVENTS_PATH);
-    act(() => stream.say('pulse', { bins: [[NOW, 5, [0]]], sources: [SOURCE] }));
+    act(() => stream.say('pulse', { bins: [[NOW, 5, [0], [5]]], sources: [SOURCE] }));
     expect(bars()).toHaveLength(2);
     expect(bars()[1]).toContain('5 agent events');
     await settle();

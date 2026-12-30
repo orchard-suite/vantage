@@ -61,6 +61,8 @@ export type Chapter = TalkChapter | GapChapter;
 
 export interface DayCounts {
   readonly in: number;
+  /** Of those, the ones a person still waits on an answer to. */
+  readonly owed: number;
   readonly out: number;
   /** Teams chats that came and that the person wrote, each a run of messages (`saidRuns`). */
   readonly saidIn: number;
@@ -71,14 +73,20 @@ export interface DayCounts {
   /** The asks that still wait, and those the person settled in the day. */
   readonly asked: number;
   readonly settled: number;
+  /** The pieces of work the person's agents had in hand, and the runs of jobs. */
   readonly runs: number;
-  /** What was made for the person: journal stretches, job reports, showcases. */
+  readonly jobs: number;
+  /** What was made for the person: journal stretches, job reports, showcases; and the pages they expected that did not come. */
   readonly made: number;
+  readonly missed: number;
+  /** The calls to a queue the person took, and the callers their queues still owe. */
+  readonly took: number;
+  readonly callsOwed: number;
 }
 
 export interface DayFold {
   readonly chapters: readonly Chapter[];
-  /** The asks, the agents' runs, the calendar's entries, and what was made, in time order: they sit on lanes of their own, never in a chapter. */
+  /** The asks, the agents' runs, the calendar's entries, what was made, and the calls to queues, in time order: they sit on lanes of their own, never in a chapter. */
   readonly beside: readonly Activity[];
   readonly counts: DayCounts;
   /** The conversation that ended last before now: the transcript a person most likely came for. */
@@ -174,7 +182,7 @@ export function foldDay(activity: readonly Activity[], now: number): DayFold {
   return {
     chapters,
     beside: sorted.filter((a) => !CHAPTERED.includes(a.kind)),
-    counts: { in: count('mail-in'), out: count('mail-out'), saidIn: saidRuns(activity.filter((a) => a.kind === 'said-in')).length, saidOut: saidRuns(activity.filter((a) => a.kind === 'said-out')).length, talks: talks.length, talkMinutes: Math.round(talks.reduce((s, t) => s + Math.max(0, minutes(t.at, endOf(t))), 0)), closed: count('closed'), asked: activity.filter((a) => a.kind === 'asked' && !a.settled).length, settled: activity.filter((a) => a.kind === 'asked' && a.settled).length, runs: count('run'), made: count('made') },
+    counts: { in: count('mail-in'), owed: activity.filter((a) => a.owed).length, out: count('mail-out'), saidIn: saidRuns(activity.filter((a) => a.kind === 'said-in')).length, saidOut: saidRuns(activity.filter((a) => a.kind === 'said-out')).length, talks: talks.length, talkMinutes: Math.round(talks.reduce((s, t) => s + Math.max(0, minutes(t.at, endOf(t))), 0)), closed: count('closed'), asked: activity.filter((a) => a.kind === 'asked' && !a.settled).length, settled: activity.filter((a) => a.kind === 'asked' && a.settled).length, runs: activity.filter((a) => a.kind === 'run' && !a.job).length, jobs: activity.filter((a) => a.kind === 'run' && a.job).length, made: activity.filter((a) => a.kind === 'made' && !a.missed && !a.due).length, missed: activity.filter((a) => a.missed).length, took: activity.filter((a) => a.phone?.how === 'took').length, callsOwed: activity.filter((a) => a.phone?.owed).length },
     ...(ended ? { justEnded: ended.id } : {}),
   };
 }
