@@ -6,13 +6,16 @@
  * for the turn before it, or is still on its way to the hub, says so. The
  * files sent with it show above its words. One the conversation can go
  * back to before carries Edit from here. A quote of an answer shows as
- * a card that leads back to it, with its comment under it.
+ * a card that leads back to it, with its comment under it, and a link to
+ * another conversation as that conversation's title.
  */
 import { memo, useState, type ReactNode } from 'react';
 import { findRevealRef } from '../find/markdown-find-context.ts';
 import { commentsIn, personWords } from '../../../../hub/src/page-comments/contract.ts';
 import { SentComments } from '../../frame/comments/sent-message.tsx';
 import { collectQuotes, quotesToPlainText } from '../../../../hub/src/sprout/quotes.ts';
+import { chatLinksHere, chatPath } from '../lib/chat-link.ts';
+import { MarkdownConversationLink } from '../markdown/conversation-link.tsx';
 import { QuoteEmbed } from '../quote/quote-chip.tsx';
 import { AttachmentTiles } from '../composer/attachment-strip.tsx';
 import { Button } from '../ui/button.tsx';
@@ -33,21 +36,32 @@ const LEAF = <span className="grid" aria-hidden dangerouslySetInnerHTML={{ __htm
 
 const DELIVERY_NOTE: Readonly<Record<Delivery, string | null>> = { sent: null, sending: 'Sending' };
 
-/** The words with each quote as its card; the space that only set a quote apart from the words goes. */
-function withQuotes(text: string): ReactNode {
-  const quotes = collectQuotes(text);
-  if (quotes.length === 0) return text;
+/** The words with each linked conversation as its title. */
+function withChats(text: string, at: number): ReactNode[] {
   const parts: ReactNode[] = [];
   let cursor = 0;
-  for (const match of quotes) {
+  for (const link of chatLinksHere(text)) {
+    if (link.start > cursor) parts.push(text.slice(cursor, link.start));
+    parts.push(<MarkdownConversationLink key={at + link.start} id={link.id} href={chatPath(link.id)} label={link.title ?? null} />);
+    cursor = link.end;
+  }
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return parts;
+}
+
+/** The words with each quote as its card, and each linked conversation as its title; the space that only set a quote apart from the words goes. */
+function drawn(text: string): ReactNode {
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const match of collectQuotes(text)) {
     const before = text.slice(cursor, match.start).replace(cursor === 0 ? /\s+$/ : /^[ \t]*\n?|\s+$/g, '');
-    if (before) parts.push(before);
+    if (before) parts.push(...withChats(before, cursor));
     const rest = text.slice(match.end);
     parts.push(<QuoteEmbed key={match.start} quote={match.quote} leading={text.slice(0, match.start).trim() === ''} trailing={rest.trim() === ''} />);
     cursor = match.end;
   }
-  const after = text.slice(cursor).replace(/^[ \t]*\n?/, '');
-  if (after.trim()) parts.push(after);
+  const after = cursor === 0 ? text : text.slice(cursor).replace(/^[ \t]*\n?/, '');
+  if (after.trim()) parts.push(...withChats(after, cursor));
   return parts;
 }
 
@@ -64,7 +78,7 @@ const MessageBody = memo(function MessageBody({ text }: { readonly text: string 
       {hasBody ? (
         <div ref={revealRef} className={cn('relative', collapsed && 'max-h-44 overflow-hidden mask-b-from-[calc(100%-1.75rem)]')} data-thread-find-text="true" data-thread-find-fold={collapsed ? '' : undefined} data-user-message-body="true" data-user-message-collapsed={collapsed ? 'true' : 'false'} data-user-message-collapsible={tallEnough ? 'true' : 'false'}>
           <div ref={ref} className="whitespace-pre-wrap break-words">
-            {withQuotes(text)}
+            {drawn(text)}
           </div>
         </div>
       ) : null}

@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { whenText } from '../../../../hub/src/day.ts';
 import type { CutTurn } from '../../../../hub/src/sprout/cut.ts';
 import type { TurnLimit } from '../../../../hub/src/sprout/contract.ts';
-import { quotesToPlainText } from '../../../../hub/src/sprout/quotes.ts';
+import { plainWords } from '../../../../hub/src/sprout/chat-links.ts';
 import { cutAsk, rests, type Conversation } from '../state/conversation.ts';
 import { CustomSnoozeDialog, resolveSnoozePresets, SnoozeMenuItems } from '../list/snooze-menu.tsx';
 import { Button } from '../ui/button.tsx';
@@ -92,7 +92,7 @@ function limitCardItem(input: LimitCardInput): ComposerBannerStackItem {
 
 const ASK_MAX = 80;
 const short = (text: string): string => {
-  const line = quotesToPlainText(text).replace(/\s+/g, ' ').trim();
+  const line = plainWords(text).replace(/\s+/g, ' ').trim();
   return line.length > ASK_MAX ? `${line.slice(0, ASK_MAX - 1).trimEnd()}…` : line;
 };
 

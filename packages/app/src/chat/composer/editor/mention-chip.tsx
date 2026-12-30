@@ -5,7 +5,8 @@
  */
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 
-const CHIP_NODE_SELECTION_CLASS_NAME =
+/** What every chip in the box shares: it shows a selection over itself, and gives the line its height. */
+export const CHIP_NODE_SELECTION_CLASS_NAME =
   "relative inline-flex min-w-0 max-w-full select-none items-baseline data-[composer-chip-selected]:after:pointer-events-none data-[composer-chip-selected]:after:absolute data-[composer-chip-selected]:after:inset-0 data-[composer-chip-selected]:after:rounded-s data-[composer-chip-selected]:after:bg-[Highlight] data-[composer-chip-selected]:after:opacity-30 data-[composer-chip-selected]:after:content-['']";
 
 /** A mention's chip, in the box and in the folded box's one-line preview. */

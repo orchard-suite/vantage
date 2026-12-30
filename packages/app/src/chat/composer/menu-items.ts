@@ -3,7 +3,7 @@
  * What the menu over the box offers. A `/` word lists Sprout's commands;
  * an `@` word searches the hub for a thing to mention: a space, an item, a
  * record, or a document, found as the palette finds it, and the person's own
- * conversations, whose titles match, to add as context. Sprout has no files,
+ * conversations, whose titles match, to link in the words. Sprout has no files,
  * skills, pull requests, or second models, so T3's path, `$skill`, `#123`,
  * and model lists are not built here.
  */
@@ -32,7 +32,7 @@ export function conversationItems(list: readonly ConversationSummary[], query: s
   return list
     .filter((c) => c.id !== exclude && c.title.trim() !== '' && c.title.toLowerCase().includes(q))
     .slice(0, CONVERSATIONS_OFFERED)
-    .map((c) => ({ id: `conversation:${c.id}`, type: 'conversation', conversation: c, label: c.title.trim(), description: 'Conversation, added as its transcript' }));
+    .map((c) => ({ id: `conversation:${c.id}`, type: 'conversation', conversation: c, label: c.title.trim(), description: 'Conversation' }));
 }
 
 /** The address a hit is mentioned by: an item's or a record's key, a document's `space/document`, or a space's slug. */

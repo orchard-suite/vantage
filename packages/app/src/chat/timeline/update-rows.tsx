@@ -5,8 +5,9 @@
  * which ends in when, how long, and what it read. The chat's own rows.
  */
 import { use, useState, type ReactNode } from 'react';
+import { plainWords } from '../../../../hub/src/sprout/chat-links.ts';
 import { UnsnoozeButton } from '../../views/snooze-menu.tsx';
-import { ChevronRightIcon } from '../ui/icons.tsx';
+import { ChatsIcon, ChevronRightIcon } from '../ui/icons.tsx';
 import { cn } from '../ui/cn.ts';
 import { OpenThingCtx } from './made-row.tsx';
 import { MessageCopyButton } from './message-copy-button.tsx';
@@ -25,8 +26,8 @@ const MARKS: Record<UpdateTone, { readonly circle: string; readonly word: string
   was: { circle: 'bg-sunken text-muted', word: 'text-ink', path: CHECK },
   // The hands of a clock.
   later: { circle: 'bg-sunken text-muted', word: 'text-ink', path: 'M8 4v4.5l2.8 1.6' },
-  // Two arrows past each other.
-  chat: { circle: 'bg-accent-soft text-accent-ink', word: 'text-ink', path: 'M4 6h8M9.5 3.5 12 6 9.5 8.5M12 10.5H4M6.5 8 4 10.5 6.5 13' },
+  // Drawn as the mark of chats that talk.
+  chat: { circle: 'bg-accent-soft text-accent-ink', word: 'text-ink', path: '' },
 };
 
 /** The mark a line opens with: a diamond for what waits on the person, the same wherever it waits. */
@@ -34,9 +35,13 @@ export function UpdateMark({ tone }: { readonly tone: UpdateTone }) {
   const { circle, path } = MARKS[tone];
   return (
     <span aria-hidden="true" className={cn('mt-px grid size-4.5 shrink-0 place-items-center rounded-full', circle)}>
-      <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        {tone === 'ask' ? <path d="M8 2 14 8 8 14 2 8Z" fill="currentColor" stroke="none" /> : <path d={path} />}
-      </svg>
+      {tone === 'chat' ? (
+        <ChatsIcon className="size-3" />
+      ) : (
+        <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          {tone === 'ask' ? <path d="M8 2 14 8 8 14 2 8Z" fill="currentColor" stroke="none" /> : <path d={path} />}
+        </svg>
+      )}
     </span>
   );
 }
@@ -74,7 +79,7 @@ export function UpdateRow({ row, onToggle }: { readonly row: TimelineRowOf<'upda
   return row.snoozed ? <SnoozedLine item={row.snoozed}>{drawn}</SnoozedLine> : drawn;
 }
 
-/** A line about a message between two chats, with the way to the other chat beside it. */
+/** A line about a message to another chat, with the way to that chat beside it. */
 function ChatLine({ href, title, children }: { readonly href: string; readonly title: string; readonly children: ReactNode }) {
   return (
     <div className="flex items-start gap-2">
@@ -89,7 +94,7 @@ function ChatLine({ href, title, children }: { readonly href: string; readonly t
 /** A message this chat sent another: one line, whose words open in full. */
 export function ToldRow({ at, title, says, href }: { readonly at: string; readonly title: string; readonly says: string; readonly href: string }) {
   const [open, setOpen] = useState(false);
-  return <UpdateRow row={{ kind: 'update', id: `told:${href}`, at, tone: 'chat', word: 'Told', title, says, href, opens: 'told', expanded: open }} onToggle={() => setOpen((was) => !was)} />;
+  return <UpdateRow row={{ kind: 'update', id: `told:${href}`, at, tone: 'chat', word: 'Told', title, says: plainWords(says), href, opens: 'told', expanded: open }} onToggle={() => setOpen((was) => !was)} />;
 }
 
 /** The line of a question the reader snoozed, with the press that brings it back beside it. */

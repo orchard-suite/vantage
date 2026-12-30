@@ -42,6 +42,7 @@ import { readTimelinePosition } from './timeline-scroll-anchoring.ts';
 import { AttemptFoldRow, TurnFoldRow } from './turn-fold-row.tsx';
 import { HtmlRenderTimelineRow, SentMessageTimelineRow } from './shown-rows.tsx';
 import { MadeRow, ReadRow } from './made-row.tsx';
+import { ChatMessageRow } from './chat-message-row.tsx';
 import { CheckedInRow, UpdateFootRow, UpdateRow } from './update-rows.tsx';
 import { updateFold, type Asked } from './news-rows.ts';
 import { useQuoteReveal } from './use-quote-reveal.ts';
@@ -165,6 +166,8 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
       return <ReadRow row={row} />;
     case 'update':
       return <UpdateRow row={row} onToggle={(fold) => onToggleFold(fold, row.id)} />;
+    case 'chat-message':
+      return <ChatMessageRow row={row} />;
     case 'checked-in':
       return <CheckedInRow row={row} onToggle={(fold) => onToggleFold(fold, row.id)} />;
     case 'update-foot':

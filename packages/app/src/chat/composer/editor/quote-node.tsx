@@ -12,6 +12,7 @@ import { createContext, use, useRef, type KeyboardEvent as ReactKeyboardEvent } 
 import { serializeQuote, withQuoteComment, type Quote } from '../../../../../hub/src/sprout/quotes.ts';
 import { QuoteChip } from '../../quote/quote-chip.tsx';
 import type { QuoteSourceAnchor } from '../../quote/text-selection.ts';
+import { CHIP_NODE_SELECTION_CLASS_NAME } from './mention-chip.tsx';
 
 export const QUOTE_NODE = 'composer-citation';
 
@@ -36,9 +37,6 @@ export interface QuoteCommentActions {
 }
 
 export const QuoteCommentContext = createContext<QuoteCommentActions>({ openComment: null, onOpenChange: () => {}, onSubmitAndSend: () => false });
-
-const CHIP_NODE_SELECTION_CLASS_NAME =
-  "relative inline-flex min-w-0 max-w-full select-none items-baseline data-[composer-chip-selected]:after:pointer-events-none data-[composer-chip-selected]:after:absolute data-[composer-chip-selected]:after:inset-0 data-[composer-chip-selected]:after:rounded-s data-[composer-chip-selected]:after:bg-[Highlight] data-[composer-chip-selected]:after:opacity-30 data-[composer-chip-selected]:after:content-['']";
 
 function QuoteNodeView({ node, editor, getPos }: NodeViewProps) {
   const actions = use(QuoteCommentContext);

@@ -14,7 +14,7 @@ import { personPrincipal } from '../models/desk.ts';
 import { linksFor } from '../text/links.ts';
 import { stateWords } from '../tracking/event-text.ts';
 import { answerParts } from './journal-turn.ts';
-import { quotesToPlainText } from './quotes.ts';
+import { plainWords } from './chat-links.ts';
 
 /** The most one message carries, and the most once a person mostly leaves them. */
 const MOST = 2;
@@ -108,7 +108,7 @@ export async function oldItemsTold(ctx: AppContext, tx: Db, at: { readonly id: s
     [message, at.id, zone],
   );
   if (!q) return undefined;
-  const text = quotesToPlainText(q.text).slice(0, WORDS_FROM);
+  const text = plainWords(q.text).slice(0, WORDS_FROM);
   const old = await tx.query<Open>(OLD, [at.org_id, at.user_id, q.day, message]);
   if (!old.length) return undefined;
   const said = (await tx.query<{ words: string[] }>("select tsvector_to_array(to_tsvector('english', $1)) as words", [text]))[0]!.words;

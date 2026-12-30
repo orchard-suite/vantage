@@ -7,6 +7,7 @@
  */
 import { useState } from 'react';
 import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
+import { copyChatLink } from '../lib/chat-link.ts';
 import { Button } from '../ui/button.tsx';
 import { AlertDialog, AlertDialogClose, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogPopup, AlertDialogTitle } from '../ui/dialog.tsx';
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuSub, MenuSubPopup, MenuSubTrigger } from '../ui/menu.tsx';
@@ -80,6 +81,16 @@ export function ListMenu({ at, onClose, onAct, onRename }: { readonly at: MenuTa
         {allSettled ? <MenuItem onClick={() => act({ kind: 'unsettle' })}>{counted('Un-settle', n)}</MenuItem> : <MenuItem onClick={() => act({ kind: 'settle' })}>{counted('Settle', n)}</MenuItem>}
         {anyNew ? <MenuItem onClick={() => act({ kind: 'seen' })}>{counted('Mark read', n)}</MenuItem> : <MenuItem onClick={() => act({ kind: 'unread' })}>{counted('Mark unread', n)}</MenuItem>}
         {targets.every((t) => moves(t.conversation)) ? <MenuItem onClick={() => act({ kind: 'pick-space' })}>{counted('Move to space…', n)}</MenuItem> : null}
+        {n === 1 ? (
+          <MenuItem
+            onClick={() => {
+              onClose();
+              void copyChatLink(targets[0]!.conversation);
+            }}
+          >
+            Copy link
+          </MenuItem>
+        ) : null}
         <MenuSeparator />
         <MenuItem variant="destructive" onClick={() => act({ kind: 'delete' })}>
           {counted('Delete', n)}

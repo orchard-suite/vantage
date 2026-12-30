@@ -55,9 +55,13 @@ You may have many chats open at once, each with its own work. When one changes s
 - Chats in the **same space** message each other.
 - Chats in **different spaces** go through your chief of staff. It knows them all, and passes the message on.
 
-![A line in a chat that says another chat sent a message](pictures/chat-message.webp)
+![A message from another chat, with the answer under it](pictures/chat-message.webp)
 
-You see one line in each chat: **Told** the other one, or **From** the other one. Press the line to read the message. Press **Open chat** to go there.
+A message from another chat sits on the right, where your own messages do. It shows the name of the chat that sent it, and the first words. Press it to read all of it. What Sprout did about it is right under it.
+
+The chat that sent it shows one line: **Told**, and the name of the other chat. Press **Open chat** in either one to go to the other.
+
+You can point one chat at another yourself. Copy its link and paste it into your message: [Show it another conversation](guide:sprout#link-a-chat).
 
 **Your yes stays yours.** A chat cannot say "they approved it" and be believed. It must link to the place where you said it, and Vantage puts your real words under the message.
 

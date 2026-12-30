@@ -16,7 +16,7 @@ export type { ActOutcome, HeldAct, VoiceLine } from './held-shape.ts';
 export type { MadeThing, Source, TurnLink } from './turn-things-shape.ts';
 export type { AskedQuestion } from './asked-shape.ts';
 export type { NewsLine } from '../tracking/wake-words.ts';
-export { attachmentPath, forkPath, pagePath, questionsPath, rowsPath, rowsSavePath, SPROUT_API, transcriptPath } from './paths.ts';
+export { attachmentPath, forkPath, pagePath, questionsPath, rowsPath, rowsSavePath, SPROUT_API } from './paths.ts';
 import { readPoints, type GoPoints } from '../go/acts.ts';
 import { isNews, type NewsLine } from '../tracking/wake-words.ts';
 

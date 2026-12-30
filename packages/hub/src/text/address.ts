@@ -18,6 +18,7 @@
  */
 import { PREFIX_PATTERN, isUlid } from '@vantage/model';
 import { badRequest } from '../http.ts';
+import { chatOfLink } from '../sprout/chat-links.ts';
 
 /** The roots of the addresses Sprout's own text layer answers: its settings, its instruction layers, its skills, writing voices, a person's comments on pages, and their open chats (sprout/text.ts). */
 const SPROUT_ROOTS = ['sprout', 'instructions', 'skills', 'voice', 'comments', 'chats'] as const;
@@ -184,6 +185,9 @@ export function parseAddress(text: string | undefined): Address {
   const raw = (text ?? '').trim();
   if (raw === '' || raw === '/') return { kind: 'root' };
   if (raw.startsWith('?')) return { kind: 'ask', text: raw.slice(1).trim() };
+  // A person pastes a chat's web address; it is read where every chat is.
+  const chat = chatOfLink(raw);
+  if (chat) return { kind: 'sprout', path: `chats/${chat}` };
   const hash = raw.indexOf('#');
   const head = (hash < 0 ? raw : raw.slice(0, hash)).replace(/^\/+|\/+$/g, '');
   const part = hash < 0 ? undefined : raw.slice(hash + 1).trim() || undefined;

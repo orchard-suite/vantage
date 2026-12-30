@@ -9,6 +9,7 @@ import { Fragment, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { restorePastedMarkdownLinks } from '../../markdown/clipboard-paste.ts';
+import { pastedChatLink } from '../../lib/chat-link.ts';
 import { pastedMentionQueryLength } from '../composer-logic.ts';
 import { collapseShownMarkdownSource } from '../markdown-source.ts';
 import { collectComposerPromptInlineTokens } from '../mentions.ts';
@@ -34,7 +35,8 @@ export function readPastedPlainText(clipboardData: Pick<DataTransfer, 'getData'>
 export function readPastedComposerClipboard(clipboardData: Pick<DataTransfer, 'getData'>, plainTextOnly = false): PastedComposerClipboard {
   const plain = readPastedPlainText(clipboardData);
   if (plainTextOnly || !plain) return { text: plain };
-  return { text: restorePastedMarkdownLinks(plain, clipboardData.getData('text/html')) };
+  const html = clipboardData.getData('text/html');
+  return { text: pastedChatLink(plain, html) ?? restorePastedMarkdownLinks(plain, html) };
 }
 
 /** Inserts a paste at the selection; `newLineAt` puts it on a fresh line at that block boundary, in the same undo step. */
