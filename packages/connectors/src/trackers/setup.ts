@@ -7,10 +7,13 @@
  * milestone (VAN-3071), and each shared dashboard a dashboard of the
  * mirror's space (`dashboards.ts`). With them come the custom fields the
  * mapping reads, by id and name, as boards' filters name them. It keeps
- * the tracker's own names; the hub decides what each becomes.
+ * the tracker's own names; the hub decides what each becomes. About once a
+ * day it also carries what the team uses in the tracker (`uses`), for the
+ * move report.
  */
 import { z } from 'zod';
 import { SetupDashboardsSchema } from './dashboards.ts';
+import { TrackerUsesSchema } from './uses.ts';
 
 /** The most statuses, boards, and columns of one board a setup carries. */
 export const SETUP_STATUSES_MAX = 300;
@@ -118,6 +121,7 @@ export const TrackerSetupSchema = z
       .max(SETUP_FIELDS_MAX)
       .optional()
       .describe("The custom fields the mapping reads, each by its id and its name on the site, so a mapping that names a field by its id reads a filter that names it by its name"),
+    uses: TrackerUsesSchema.optional().describe('What the team uses in the tracker, on a run that read it (about once a day)'),
     versions: z
       .object({
         list: z.array(SetupVersionSchema).max(SETUP_VERSIONS_MAX),
