@@ -2504,7 +2504,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `people`, `people/<space>` | everyone here by team, or who runs a space and who works in it: each person's role, the spaces they run and build in, what to ask them, and their first badges. Read it to learn who to ask (help: badges) |
 | `people/<address>`, `people/@me` | a person's page as its reader may see it: their role, team, and office, who they report to, who they lead or work beside, where to write to them, what to ask them, what they run and build in, what they did lately, and their badges. `people/@me` is your own person's, with the badges close to landing and what to try next. An agent only reads it: a badge comes from the work itself, and only a person presses prestige (help: badges) |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
-| `hub` | the Control room for every system role (guide#system-roles): the hub as a map of what comes in, what it does, what goes out, and who runs it, each box with one number and a health; the traffic between them; what needs an admin, worst first; and the week's changes by people, with the restore call where one undoes it. `hub#needs-an-admin` reads one section |
+| `hub` | the Control room for every system role (guide#system-roles), as sections: `hub#who-has-what` (each tool, how many hold it, use it, and miss it), `hub#people` (each person by team: what they hold, open, and cost), `hub#money`, `hub#use`, `hub#what-fails`, `hub#what-runs`, `hub#needs-an-admin` (worst first), and `hub#changed-by-people` with the call that undoes one. For a reader who may not see numbers about a person, the counts are the hub's together (guide#who-has-what) |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
 | `hub/settings` | the hub's own settings, which every system role reads and a System admin changes: whether connectors and publications wait for an admin, how many versions each document keeps, and how long a deleted space waits for its purge (guide#hub-settings) |
 | `analytics-grants` | who reads numbers about people in each space and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
@@ -7888,20 +7888,19 @@ seat:
 
 #### Running Sprout {#running-sprout}
 
-An admin runs all of this in one section, Admin, Sprout
-(`/admin/sprout`). Each page is text too, so you can answer from it:
-`vantage_read admin/sprout` says how Sprout is doing and what needs an
-admin, and `admin/sprout/<page>` is one page of it. Every system role
-reads them, and a System admin or a Platform admin changes what they hold.
+How Sprout is doing is in the Control room with everything else: who has
+it, who uses it, what it costs, what fails, and what waits on an admin
+(`vantage_read hub`, guide#who-has-what). What is set for everyone, and
+what is read up close, has a page of its own under Admin, and each page is
+text too: `admin/sprout/<page>`. Every system role reads them, and a
+System admin or a Platform admin changes what they hold.
 
 | Page | What it answers |
 |---|---|
-| `adoption` | who has Sprout, who uses it, and who stopped, as groups |
 | `answers` | thumbs, what people turned Sprout back on, drafts kept, the organization's own checks |
 | `failures` | what breaks, worst first; `failures/<id>` is one problem and the ways to fix it |
 | `service` | each part day by day, how long the first word takes, and what is open now |
-| `cost` | the month by person, team, and model, the daily chief of staff beside every other chat, and the bought seat |
-| `people` | the waves people get Sprout in, and what the next wave still lacks |
+| `people` | the waves people get Sprout in, what the next wave still lacks, and what is left to set up |
 | `voice` | who the organization is and how Sprout talks; `voice/card/<id>` is one card |
 | `apps` | each app, what Sprout may do there and for whom, and new versions that wait |
 | `agents` | each agent and skill, who has it, and how it does |
@@ -13329,6 +13328,31 @@ Platform admin grants every role, and Org reader. Set one with
 `"platform"`, or `null`. A System admin who disables a person leaves
 their personal space with them; the Control room asks a Platform
 admin to take it, from the person's page.
+
+### Who has what {#who-has-what}
+
+`hub` answers it for the whole organization (VAN-5048): each tool with how
+many hold it, use it, and miss what most of their team has, and each person
+with the tools they hold, the spaces they open, what they cost, and when
+they last used AI. Read a section, never the whole: `hub#who-has-what` for
+the tools, `hub#people` for one name.
+
+- One thing whole: `GET /api/v1/admin/pane/person/<id>`,
+  `/api/v1/admin/pane/tool/<id>`, or `/api/v1/admin/pane/part/<part>`.
+- What someone holds comes from the estate's Toolshed; the hub keeps no list
+  of its own. Where that Toolshed takes changes, a Platform admin gives a
+  tool or takes it back: `POST /api/v1/admin/tools` with `{"who":
+  ["user:<id>", "team:<slug>"], "give": ["mail"]}`, or `"take"` with tool
+  ids or `"all"`. A team the sign-in directory keeps is given it as that
+  group, so whoever joins it later has it too. A program on a computer comes
+  with a pack, so only such a team can be given one. The person has it from
+  their next conversation, and `POST /api/v1/admin/tools/undo/<change>` puts
+  one act back.
+- What each person used, cost, and failed at is shown only to a reader who
+  may see numbers about a person (guide#analytics). Anyone else gets the
+  hub's counts together, and `hub` says so.
+- To send a person there, link `/hub?team=<id>`, `/hub?person=<id>`,
+  `/hub?tool=<id>`, or `/hub?list=gap`: the page opens narrowed to it.
 
 ### Org readers
 
