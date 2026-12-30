@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.95.3](https://github.com/orchard-suite/vantage/compare/v11.95.2...v11.95.3) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep the page up as a sheet closes ([93b0b19](https://github.com/orchard-suite/vantage/commit/93b0b19a3a812adfbd9be799c25bc52ab9034c6b))
+
 ## [11.95.2](https://github.com/orchard-suite/vantage/compare/v11.95.1...v11.95.2) (2026-12-30)
 
 ### Bug Fixes
