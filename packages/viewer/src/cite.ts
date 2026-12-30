@@ -6,11 +6,14 @@
  * parts of the slide, or the slide itself (cite-pick.ts). The reader's comments come back as numbered
  * marks drawn in the picture itself, so they move with it; a mark opens its
  * comment in the app, and the app lights a mark for a comment opened there.
+ * A finished comment leaves its slide for the bar under it (cite-past.ts),
+ * and is drawn on the slide again only while it is lit or pointed at.
  */
-import { slideNow, type BoxAnchor, type LineAnchor, type SlideAnchor } from '../../hub/src/page-comments/contract.ts';
+import { slideNow, type BoxAnchor, type LineAnchor, type Region, type Result, type SlideAnchor } from '../../hub/src/page-comments/contract.ts';
 import type { App } from './app.ts';
 import type { BundleView } from './bundle.ts';
 import { partsOfSlide } from './cite-parts.ts';
+import { isOver, PastMarks } from './cite-past.ts';
 import { DRAG_MIN, pickOnSlide, type Picking } from './cite-pick.ts';
 import { h } from './dom.ts';
 import { atEnd } from './life.ts';
@@ -46,7 +49,7 @@ export interface CiteMark {
   readonly n: number;
   readonly anchor: BoxAnchor | LineAnchor | SlideAnchor;
   /** A sent comment's result; none for one not sent. */
-  readonly result?: string | undefined;
+  readonly result?: Result | undefined;
 }
 
 export interface CiteControl {
@@ -55,6 +58,12 @@ export interface CiteControl {
   slideMode(on: boolean): boolean;
   /** Lights one comment's part and dims the others', turning a deck to its slide; none lights nothing. */
   light(key: string | undefined): void;
+}
+
+function outline(r: Region, round: number): SVGRectElement {
+  const el = document.createElementNS(SVG, 'rect');
+  for (const [k, v] of [['x', r.x], ['y', r.y], ['width', r.w], ['height', r.h], ['rx', round]] as const) el.setAttribute(k, String(v));
+  return el;
 }
 
 function markGroup(m: CiteMark, x: number, y: number, r: number, host: CiteHost): SVGGElement {
@@ -108,6 +117,8 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
   let picking: Picking | undefined;
   let pickingOn = 0;
   let lit: string | undefined;
+  /** The lit comment whose slide the deck has yet to turn to: its marks, or the deck, may come after it is lit. */
+  let turning: string | undefined;
   let line: Element | undefined;
   const unpick = (): void => {
     line?.classList.remove('v-picked');
@@ -150,15 +161,61 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
     return view?.deck && view.kind === 'deck' && ground && over ? { view, over, ground, slide: app.slides.index } : undefined;
   };
 
+  type Shown = NonNullable<ReturnType<typeof shownDeck>>;
   /** The slide a comment is on now, wherever the deck has moved it. */
-  const slideFor = (a: CiteMark['anchor'], view: BundleView): number | undefined => (a.kind === 'slide' && a.view === view.id && view.deck ? slideNow(a, view.deck.slides.map((s) => s.id)) : undefined);
+  const slideFor = (a: CiteMark['anchor'], view: BundleView): number | undefined => (a.kind === 'slide' && a.view === view.id && view.deck ? slideNow(a, view.deck.slides) : undefined);
+
+  /** The outline of what a comment on a slide points at, in the slide's own units. */
+  const regionOf = (deck: Shown, m: CiteMark, a: SlideAnchor): SVGGElement => {
+    const W = deck.view.width, H = deck.view.deck!.slideHeight;
+    // The whole slide's outline sits just inside its edge, where the frame does not cut it.
+    const edge = W * 0.0015;
+    const g = document.createElementNS(SVG, 'g');
+    g.setAttribute('class', 'v-cregion');
+    if (m.result) g.dataset['result'] = m.result;
+    for (const r of a.parts?.length ? a.parts.map((x) => x.region) : [a.region]) {
+      const el = outline(a.whole ? { x: edge, y: edge, w: W - edge * 2, h: H - edge * 2 } : { x: r.x * W, y: r.y * H, w: r.w * W, h: r.h * H }, W * 0.006);
+      if (!a.whole && !a.parts?.length) el.setAttribute('class', 'area');
+      g.append(el);
+    }
+    return g;
+  };
+
+  /** The finished comment pointed at in the bar, and its outline on the slide while it is. */
+  let peeked: string | undefined;
+  let peekedAt: SVGGElement | undefined;
+  const drawPeek = (): void => {
+    peekedAt?.remove();
+    peekedAt = undefined;
+    const deck = shownDeck();
+    const m = marks.find((x) => x.key === peeked);
+    if (!deck || m?.anchor.kind !== 'slide' || peeked === lit) return;
+    peekedAt = regionOf(deck, m, m.anchor);
+    deck.over.append(peekedAt);
+  };
+  const past = new PastMarks({
+    open: host.open,
+    peek: (key) => {
+      peeked = key;
+      drawPeek();
+    },
+  });
 
   /** Draws the marks that belong to what is on the stage now: boxes and lines in the diagram, regions on the slide shown. */
   const draw = (): void => {
     for (const g of app.root.querySelectorAll('.v-cmark, .v-cregion')) g.remove();
     const view = app.context.drawn;
-    if (!view || !marks.length) return;
     const deck = shownDeck();
+    const turnTo = deck && turning !== undefined ? marks.find((m) => m.key === turning)?.anchor : undefined;
+    if (deck && turnTo?.kind === 'slide' && turnTo.view === deck.view.id) {
+      turning = undefined;
+      const to = slideFor(turnTo, deck.view) ?? deck.slide;
+      // Turning redraws, through the same watch as any other turn.
+      if (to !== deck.slide) return app.slides.goTo(String(to + 1));
+    }
+    const onSlide = deck ? marks.filter((m) => slideFor(m.anchor, deck.view) === deck.slide) : [];
+    past.show(onSlide.filter((m) => isOver(m.result)), lit);
+    if (!view || !marks.length) return;
     // Comments on the same part share its corner: each mark sits beside the last, never over it.
     const corners = new Map<string, CiteMark[]>();
     for (const m of marks) corners.set(cornerOf(m.anchor), [...(corners.get(cornerOf(m.anchor)) ?? []), m]);
@@ -170,28 +227,16 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
     const litLast = (list: readonly CiteMark[]): CiteMark[] => [...list].sort((a, b) => Number(a.key === lit) - Number(b.key === lit));
     /** Lit, dim beside a lit one, or neither when nothing on show is lit. */
     const standOf = (m: CiteMark, shown: readonly CiteMark[]): string | undefined => (shown.some((x) => x.key === lit) ? String(m.key === lit) : undefined);
-    const outline = (r: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }, round: number): SVGRectElement => {
-      const el = document.createElementNS(SVG, 'rect');
-      for (const [k, v] of [['x', r.x], ['y', r.y], ['width', r.w], ['height', r.h], ['rx', round]] as const) el.setAttribute(k, String(v));
-      return el;
-    };
     if (deck) {
       const W = deck.view.width, H = deck.view.deck!.slideHeight;
-      const here = marks.filter((m) => slideFor(m.anchor, deck.view) === deck.slide);
+      const here = onSlide.filter((m) => !isOver(m.result) || m.key === lit);
       // Every outline first, then every mark, so no outline runs through a number.
-      // The whole slide's outline and number sit just inside its edge, where the frame does not cut them.
-      const R = W * 0.014, EDGE = W * 0.0015;
+      // The whole slide's number sits just inside its edge, where the frame does not cut it.
+      const R = W * 0.014;
       const outlines: SVGGElement[] = [], numbers: SVGGElement[] = [];
       for (const m of litLast(here)) {
         const a = m.anchor as SlideAnchor;
-        const g = document.createElementNS(SVG, 'g');
-        g.setAttribute('class', 'v-cregion');
-        if (m.result) g.dataset['result'] = m.result;
-        for (const r of a.parts?.length ? a.parts.map((x) => x.region) : [a.region]) {
-          const el = outline(a.whole ? { x: EDGE, y: EDGE, w: W - EDGE * 2, h: H - EDGE * 2 } : { x: r.x * W, y: r.y * H, w: r.w * W, h: r.h * H }, W * 0.006);
-          if (!a.whole && !a.parts?.length) el.setAttribute('class', 'area');
-          g.append(el);
-        }
+        const g = regionOf(deck, m, a);
         const mark = a.whole ? markAt(m, W - R * 1.6, R * 1.6, R) : markAt(m, (a.region.x + a.region.w) * W, a.region.y * H, R);
         const stand = standOf(m, here);
         if (stand) g.dataset['lit'] = mark.dataset['lit'] = stand;
@@ -199,6 +244,7 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
         numbers.push(mark);
       }
       deck.over.append(...outlines, ...numbers);
+      drawPeek();
       return;
     }
     const svg = app.root.querySelector<SVGSVGElement>('.v-stage > svg');
@@ -240,7 +286,7 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
   const watch = new MutationObserver((records) => {
     // A slide that turns under comment mode ends it: what was picked is no longer in sight.
     if (picking && app.slides.index !== pickingOn) leave();
-    if (records.every((r) => [...r.addedNodes, ...r.removedNodes].every((n) => n instanceof Element && (n.classList.contains('v-cmark') || n.classList.contains('v-cregion'))))) return;
+    if (records.every((r) => [...r.addedNodes, ...r.removedNodes].every((n) => n instanceof Element && (n.classList.contains('v-cmark') || n.classList.contains('v-cregion') || n.classList.contains('v-cpast-n'))))) return;
     redraw();
   });
   watch.observe(app.main, { childList: true, subtree: true });
@@ -267,11 +313,7 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
   };
 
   const light = (key: string | undefined): void => {
-    lit = key;
-    const a = marks.find((m) => m.key === key)?.anchor;
-    const deck = shownDeck();
-    const at = a && deck ? slideFor(a, deck.view) : undefined;
-    if (at !== undefined && app.slides.index !== at) app.slides.goTo(String(at + 1));
+    lit = turning = key;
     redraw();
   };
 
@@ -282,7 +324,7 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
     b.type = 'button';
     b.title = 'Comment on the slide, or a part of it  C';
     b.addEventListener('click', () => slideMode(!picking));
-    bar.append(b);
+    bar.append(b, past.el);
   }
 
   const typing = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));

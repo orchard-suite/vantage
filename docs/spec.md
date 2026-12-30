@@ -2559,7 +2559,11 @@ export interface IndexTarget {
   outline, never a fill, and takes every part it covers, and Shift adds or
   takes away. A press where no part is, the Whole slide tab on its top edge,
   or C again picks the slide itself. A comment keeps its slide by the
-  slide's id, so it stays on it as others come and go. Sprout writes each comment's result (open, changed, answered,
+  slide's id, so it stays on it as others come and go; one sent before ids
+  were kept finds it by its title. A finished comment (changed or answered)
+  leaves its slide: its number sits in the bar under the slide, where
+  pointing at it outlines the part and a press opens it. Sprout writes each
+  comment's result (open, changed, answered,
   needs-you) and answer at `comments/<batch>`. A comment that orders
   something built has its work filed, started, and tied to it
   (`comment_items`); one that only asked offers the work with Start

@@ -121,15 +121,19 @@ describe('comments on a page', () => {
 });
 
 test('a comment stays on its own slide when others are taken out, added, or renamed, and on none once its slide is gone', () => {
+  const deck = (ids: readonly string[]) => ids.map((id) => ({ id, title: `Slide ${id}` }));
   const c = { slide: 2, id: 'c', beside: { before: 'b', after: 'd' } };
-  expect(slideNow(c, ['b', 'c', 'd'])).toBe(1);
-  expect(slideNow(c, ['a', 'x', 'b', 'c', 'd'])).toBe(3);
-  expect(slideNow(c, ['a', 'b', 'renamed', 'd'])).toBe(2);
-  expect(slideNow(c, ['a', 'x', 'renamed', 'd'])).toBe(2);
-  expect(slideNow(c, ['a', 'b', 'd'])).toBeUndefined();
-  expect(slideNow({ slide: 0, id: 'a', beside: { after: 'b' } }, ['b', 'c'])).toBeUndefined();
-  expect(slideNow({ slide: 2, id: 'c', beside: { before: 'b' } }, ['a', 'b'])).toBeUndefined();
-  expect(slideNow({ slide: 1 }, ['a', 'b'])).toBe(1);
+  expect(slideNow(c, deck(['b', 'c', 'd']))).toBe(1);
+  expect(slideNow(c, deck(['a', 'x', 'b', 'c', 'd']))).toBe(3);
+  expect(slideNow(c, deck(['a', 'b', 'renamed', 'd']))).toBe(2);
+  expect(slideNow(c, deck(['a', 'x', 'renamed', 'd']))).toBe(2);
+  expect(slideNow(c, deck(['a', 'b', 'd']))).toBeUndefined();
+  expect(slideNow({ slide: 0, id: 'a', beside: { after: 'b' } }, deck(['b', 'c']))).toBeUndefined();
+  expect(slideNow({ slide: 2, id: 'c', beside: { before: 'b' } }, deck(['a', 'b']))).toBeUndefined();
+  expect(slideNow({ slide: 1 }, deck(['a', 'b']))).toBe(1);
+  // Comments sent before ids were kept have only the title.
+  expect(slideNow({ slide: 1, title: 'Slide b' }, deck(['b', 'a', 'c']))).toBe(0);
+  expect(slideNow({ slide: 1, title: 'Slide gone' }, deck(['a', 'x', 'c']))).toBe(1);
 });
 
 /** A person whose builders open on their laptop, and two comments they sent: an order and a question. */

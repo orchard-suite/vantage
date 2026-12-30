@@ -31,6 +31,8 @@ A good first request names the reader: "Explain our release process in five slid
 
 Sprout changes those parts and leaves the rest alone.
 
+When a comment is finished, its number moves off the slide and into the bar under it, so you see the new slide clean. Point at a number to see where the comment was. Press it to read what came of it.
+
 ### Comment on the whole slide
 
 Use this to drop a slide, redo it, or ask for another one like it.

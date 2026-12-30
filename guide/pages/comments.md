@@ -56,7 +56,7 @@ Each comment then shows what became of it:
 
 | It says | What happened |
 |---|---|
-| Changed | It is done. The line says what changed. |
+| Done | The change is made. The line says what changed. |
 | Answered | You asked something, and here is the answer. |
 | Needs you | Sprout has a question, or offers to start some work. |
 | Work | It takes more than a small change. An item was made, and the comment shows how far it is. |

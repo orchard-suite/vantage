@@ -212,8 +212,13 @@ const joined = (names: readonly string[]): string => `${names.slice(0, 3).join('
 export const slidePartName = (a: SlideAnchor): string => (a.whole ? 'The whole slide' : a.parts?.length ? joined(a.parts.map((x) => x.name)) : 'An area of the slide');
 
 /** Where a comment's slide is among a deck's slides now, from 0; undefined when it was taken out. */
-export function slideNow(a: Pick<SlideAnchor, 'slide' | 'id' | 'beside'>, ids: readonly string[]): number | undefined {
-  if (a.id === undefined) return a.slide < ids.length ? a.slide : undefined;
+export function slideNow(a: Pick<SlideAnchor, 'slide' | 'id' | 'beside' | 'title'>, slides: readonly { readonly id: string; readonly title: string }[]): number | undefined {
+  // A comment that keeps no id finds its slide by title, the nearest when several share it; with none left, by its place.
+  if (a.id === undefined) {
+    const named = slides.flatMap((s, i) => (a.title && s.title.replace(/\s+/g, ' ').trim().slice(0, 300) === a.title ? [i] : []));
+    return named.sort((x, y) => Math.abs(x - a.slide) - Math.abs(y - a.slide))[0] ?? (a.slide < slides.length ? a.slide : undefined);
+  }
+  const ids = slides.map((s) => s.id);
   const at = ids.indexOf(a.id);
   if (at >= 0) return at;
   // A slide with a new id still stands between the same two; where those two now touch, it is gone.

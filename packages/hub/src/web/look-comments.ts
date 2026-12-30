@@ -63,5 +63,15 @@ export const COMMENTS_CSS = `
 .v-cite-crop .v-slide-plane>svg{display:block;width:100%;height:100%}
 .v-cite-crop .v-slide-live{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none}
 .v-cite-btn{margin-left:6px}
+.v-cpast{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.v-cpast[data-none]{visibility:hidden}
+.v-cpast-h{color:var(--muted);font-size:var(--fs-s)}
+.v-cpast-row{display:flex;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.v-cpast .v-cpast-n{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--panel);font:var(--w-medium) var(--fs-xs)/1 var(--font);cursor:pointer;position:relative;z-index:0}
+.v-cpast-n::before{content:'';position:absolute;inset:4px;z-index:-1;border-radius:var(--r-pill);background:var(--muted)}
+.v-cpast-n[data-result=changed]::before{background:var(--ok-ink)}
+.v-cpast .v-cpast-n:hover{background:var(--hover)}
+.v-cpast .v-cpast-n[aria-pressed=true]{background:var(--accent-soft)}
+.v-cpast-n:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .dcite{position:fixed;z-index:60}
 `;
