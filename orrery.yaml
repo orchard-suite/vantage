@@ -793,6 +793,7 @@ features:
     api:
     - GET /api/v1/kinds/:kind/roadmap
     - GET /api/v1/roadmap
+    - GET /api/v1/roadmap/levels
 - id: goals
   title: Goals
   domain: programs

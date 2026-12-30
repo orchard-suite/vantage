@@ -62,7 +62,7 @@ export const FRAME_STYLES = `
 .v-framed .v-tools .v-dock-btn{position:relative}
 .v-framed .v-tools .v-dock-btn .v-count{position:absolute;top:-5px;right:-5px;min-width:16px;height:16px;padding:0 4px;box-shadow:0 0 0 2px var(--panel)}
 .v-framed .v-panel{top:60px}
-.v-framed .v-read,.v-framed .v-ov,.v-framed .v-diffview{top:56px}
+.v-framed .v-read,.v-framed .v-ov,.v-framed .v-diffview,.v-framed .v-rm-pane{top:56px}
 }
 @container vdoc (max-width:1460px){
 .v-framed.v-dock-shown .v-tools .v-btn-label{display:none}

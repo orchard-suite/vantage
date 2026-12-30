@@ -9,14 +9,19 @@
  * mounts it as lanes to put items in order. It reads from a source, draws
  * again when told something moved, opens an item in a sheet, and on
  * Builders a drag steers the work. Initiatives and Timeline's sheet open
- * the start sheet, which starts an initiative whole (VAN-5063).
+ * the start sheet, which starts an initiative whole (VAN-5063). A level
+ * bar on top of every look moves it up and down the tree of parts, and
+ * the timeline goes back as far as its finished work does (VAN-3051).
  */
-import type { RoadmapLook } from '@vantage/model';
 import { isOpen, type RoadmapData, type RoadmapItem, type ScheduleData } from '@vantage/layout/core';
 import { h } from '../dom.ts';
 import { alertEl } from '../editor/alert.ts';
 import { recall, remember } from '../storage.ts';
 import { fillCardSheet } from './card-sheet.ts';
+import { Earlier, type Placed } from './earlier.ts';
+import { History } from './history.ts';
+import { LevelBar } from './level-bar.ts';
+import { Shelves } from './shelf.ts';
 import { installDrag, type Drop } from './drag.ts';
 import { LookBar, type BarLook } from './look-bar.ts';
 import { nudgeText } from './moves.ts';
@@ -31,45 +36,16 @@ import { renderFlow } from './flow.ts';
 import { renderLanes } from './lanes.ts';
 import { renderCapacity, renderFlight, renderPulse } from './flight.ts';
 import { renderPath } from './path.ts';
+import { keepFocus } from './focus.ts';
+import { seg } from './seg.ts';
 import { fillSheet, type SheetMoves } from './sheet.ts';
 import { syncPicks, type Picks } from './pick.ts';
-import type { Place, RoadmapSource } from './source.ts';
+import type { Narrowed, Place, RoadmapSource } from './source.ts';
+import type { SurfaceLook, SurfaceOptions } from './surface-options.ts';
 import { RM_CSS } from './styles.ts';
-import { renderTimeline, scaleFor, SCALES, type Scale } from './timeline.ts';
+import { dayWidth, renderTimeline, scaleFor, SCALES, type Scale } from './timeline.ts';
 
-/** What the surface draws: a roadmap look, or on Orchestrate the running plan, which the page draws itself. */
-export type SurfaceLook = RoadmapLook | 'plan';
-
-export interface SurfaceOptions {
-  /** The title in the bar: the view's, or the kind's name. */
-  readonly title?: string;
-  /** What it opens on: the schedule, the ranked list, the timeline, one initiative's path, the flow of waits, or a lineup's lanes; in the plan look the page draws the running plan, and the surface only its bar. */
-  readonly look: SurfaceLook;
-  /** Told when the reader switches the look, so a page can keep it in its address. */
-  readonly onLook?: (look: BarLook) => void;
-  /** The initiative a path follows, or the one the timeline opens on. */
-  readonly outcome?: string;
-  /** The page's picks: each open card, row, and bar carries a box for its acts on many items. */
-  readonly picks?: Picks;
-  /** A view of a list (VAN-3168): the list's tabs switch the look, so the bar shows no switch, and Ranked shows only this kind's items. */
-  readonly view?: { readonly kind?: string };
-  /** Told when the reader opens an initiative's path or goes back, so a page can keep it in its address. */
-  readonly onOutcome?: (key: string | undefined) => void;
-  /** On a map, the place opened to its initiatives (VAN-3126). */
-  readonly place?: string;
-  /** Told when the reader opens a place or goes back to every place. */
-  readonly onPlace?: (id: string | undefined) => void;
-  /** A page's own bar: the look bar joins it, so the page spends one row on controls. */
-  readonly barAt?: HTMLElement;
-  /** What the find opens on: words a key or a title holds, or a query in the words every list bar takes (VAN-3042). */
-  readonly find?: string;
-  /** Told when the reader changes the find, so a page can keep it in its address. */
-  readonly onFind?: (text: string | undefined) => void;
-  /** An item whose start sheet opens once the schedule is read: an initiative whole, a part from the top of its initiative (VAN-5063). */
-  readonly start?: string;
-  /** Told when that sheet closes, so a page can drop the start from its address and a reload opens no sheet. */
-  readonly onStarted?: () => void;
-}
+export type { SurfaceLook, SurfaceOptions };
 
 function css(): void {
   if (document.getElementById('rm-css')) return;
@@ -117,6 +93,14 @@ export class RoadmapSurface {
   /** On a map, the place opened to its initiatives. */
   private opened: string | undefined;
   private readonly shelves = new Set<string>();
+  /** The level bar, and the kind it narrows this to. */
+  private readonly levels: LevelBar;
+  private level: string | undefined;
+  /** The finished work read, and how far back the timeline goes. */
+  private readonly history: History;
+  private readonly earlier: Earlier;
+  private placed: Placed | undefined;
+  private readonly shipped: Shelves | undefined;
   private reading = 0;
   private openKey: string | undefined;
   /** What the last draw showed: a draw of the same thing is a newer copy, and keeps the reader's place. */
@@ -142,7 +126,9 @@ export class RoadmapSurface {
     // A panel over the page that keeps the page in reach: a dialog that is not modal.
     this.sheet.setAttribute('role', 'dialog');
     this.sheet.setAttribute('aria-label', 'Item');
-    this.look = opts.look;
+    this.level = opts.level;
+    this.look = opts.level && opts.look !== 'flow' ? 'timeline' : opts.look;
+    this.levels = new LevelBar(source, { level: opts.level, flow: this.look === 'flow', pick: (level) => this.at(level) });
     const nudge = async (run: string, key: string): Promise<string | undefined> => (source.steer ? source.steer.nudge(run, nudgeText(key)) : 'This page cannot steer a builder.');
     this.bar = source.schedule && this.look !== 'lanes' && this.look !== 'flow' ? new LookBar({ look: (id) => this.switchTo(id), filter: (program, words) => void this.filter(program, words), nudge }, this.barLook(), { switch: !opts.view }) : undefined;
     const picks = opts.picks;
@@ -150,13 +136,23 @@ export class RoadmapSurface {
     if (this.bar && opts.barAt) this.bar.joinInto(opts.barAt);
     if (opts.find) (this.bar?.find(opts.find), void this.filter(undefined, opts.find));
     if (opts.start) void this.start(opts.start);
-    this.el.append(...(this.bar && !opts.barAt ? [this.bar.el] : []), this.error, stage, this.sheet);
-    this.outcome = opts.look === 'timeline' ? opts.outcome : undefined;
+    this.el.append(...(this.bar && !opts.barAt ? [this.bar.el] : []), this.levels.el, this.error, stage, this.sheet);
+    this.outcome = this.look === 'timeline' ? opts.outcome : undefined;
     if (typeof matchMedia === 'function') {
       const phone = matchMedia(PHONE);
       this.phone = phone.matches;
       phone.addEventListener('change', () => ((this.phone = phone.matches), this.draw()));
     }
+    this.history = new History(source, () => this.narrowed());
+    this.earlier = new Earlier({
+      body: this.body,
+      data: () => this.data,
+      placed: () => this.placed,
+      ...(source.past ? { read: async () => void (this.data = (await this.history.more()) ?? this.data) } : {}),
+      draw: (back) => this.draw(back),
+      say: (text) => this.say(text),
+    });
+    if (source.shipped) this.shipped = new Shelves((epic, past) => source.shipped!(epic, past), () => this.draw(), (text) => this.say(text));
     const steer = source.steer;
     if (steer) {
       const self = this;
@@ -179,6 +175,7 @@ export class RoadmapSurface {
     this.shut = true;
     this.reading++;
     this.unwatch?.();
+    this.earlier.close();
     this.bar?.close();
     if (this.opts.barAt) this.bar?.el.remove();
   }
@@ -204,6 +201,8 @@ export class RoadmapSurface {
   private switchTo(id: BarLook): void {
     if (id === this.barLook() && this.look !== 'path') return;
     this.look = id;
+    // Only the timeline and the flow draw a lower level; any other look draws the whole roadmap.
+    if (id !== 'timeline' && this.level) this.setLevel(undefined);
     this.outcome = undefined;
     this.drawnAs = undefined;
     this.closeSheet();
@@ -214,9 +213,57 @@ export class RoadmapSurface {
     void this.load();
   }
 
+  /** The kind it is narrowed to. */
+  get levelAt(): string | undefined {
+    return this.level;
+  }
+
+  /** Goes to a level: the kind's items among those here and all below them, or every level with none. */
+  at(level: string | undefined): void {
+    if (level === this.level) return;
+    this.setLevel(level);
+    this.outcome = undefined;
+    this.opts.onOutcome?.(undefined);
+    if (level && this.look !== 'flow' && this.look !== 'timeline') {
+      this.look = 'timeline';
+      this.bar?.show('timeline');
+      this.opts.onLook?.('timeline');
+    }
+    this.closeSheet();
+    this.body.scrollTo(0, 0);
+    void this.load();
+  }
+
+  /** Changes which items are read, so nothing of the last ones stays. */
+  private setLevel(level: string | undefined): void {
+    this.level = level;
+    this.data = undefined;
+    this.scale = undefined;
+    this.drawnAs = undefined;
+    this.history.reset();
+    this.earlier.reset();
+    this.levels.show(level);
+    this.opts.onLevel?.(level);
+  }
+
+  private narrowed(): Narrowed {
+    return { ...(this.opened ? { place: this.opened } : {}), ...(this.level ? { level: this.level } : {}) };
+  }
+
+  /** Reads the finished parts an epic's path misses, when the past held stops short of them. */
+  private async fill(epic: string): Promise<void> {
+    try {
+      const data = await this.history.fill(epic);
+      if (data) ((this.data = data), this.draw());
+    } catch (err) {
+      this.say(err instanceof Error ? err.message : 'The earlier parts could not be read.');
+    }
+  }
+
   /** Reads what the look draws and draws it; a read that a newer one overtook is dropped. */
   async load(): Promise<void> {
     const n = ++this.reading;
+    if (this.look !== 'plan') void this.levels.read();
     try {
       // The plan look's rows are the page's; the bar still reads the schedule, so what waits on the reader reads the same in every look.
       if (this.look === 'plan') {
@@ -236,9 +283,9 @@ export class RoadmapSurface {
         this.sched = d;
         this.bar?.read(d, this.barLook());
       } else {
-        const data = await this.source.read(this.opened);
+        const data = await this.source.read(this.narrowed());
         if (n !== this.reading) return;
-        this.data = data;
+        this.data = this.history.take(data);
         this.bar?.readNow();
       }
       this.error.replaceChildren();
@@ -253,16 +300,26 @@ export class RoadmapSurface {
     this.error.replaceChildren(alertEl('bad', [text]));
   }
 
-  private draw(): void {
+  /** Draws what it holds; `back` moves a timeline's reader that many days into the past. */
+  private draw(back = 0): void {
     if (this.look === 'plan') return;
     if (this.scheduled()) return this.drawSchedule();
     this.dock.hidden = true;
     const data = this.data;
     if (!data) return;
     const timeline = (this.look === 'timeline' || this.look === 'schedule' || this.look === 'ranked' || this.look === 'initiatives') && this.outcome === undefined;
-    if (timeline) this.scale ??= scaleFor(data);
+    if (timeline) {
+      this.scale ??= scaleFor(data);
+      this.earlier.open(data, dayWidth(this.scale));
+    }
+    const shown = this.outcome ?? (this.look === 'path' ? this.opts.outcome : undefined);
+    if (shown) void this.fill(shown);
     const as = `${this.outcome}\n${this.opened}\n${this.scale}`;
     const keep = as === this.drawnAs || !timeline ? { left: this.body.scrollLeft, top: this.body.scrollTop } : undefined;
+    // The day at the left edge stays there when days come in before it.
+    const first = keep && timeline && this.placed ? this.placed.start + keep.left / this.placed.day - back : undefined;
+    this.placed = undefined;
+    const focus = keepFocus(this.body);
     this.drawnAs = as;
     this.bar?.explain(undefined);
     const item = (k: string): void => this.item(k);
@@ -270,25 +327,31 @@ export class RoadmapSurface {
       this.look === 'flow' && this.outcome === undefined
         ? renderFlow({ data, item })
         : this.look === 'lanes'
-        ? renderLanes({ data, item, shelves: this.shelves, ...this.pickOf(), place: (k, place) => void this.place(k, place), redraw: () => this.draw() })
+        ? renderLanes({ data, item, shelves: this.shelves, ...this.pickOf(), place: (k, place) => void this.place(k, place), redraw: () => this.draw(), ...(data.past && this.source.past ? { earlier: { show: () => void this.earlier.page(), busy: this.earlier.busy } } : {}) })
         : timeline
-          ? renderTimeline({ data, item, ...this.pickOf(), scale: this.scale ?? scaleFor(data), ...(keep ? { at: keep.left } : {}), open: (k) => this.follow(k), ...(data.byPlace ? { openPlace: (id: string) => void this.openPlace(id) } : {}), zoom: (step) => this.zoom(step), date: (k, s, e) => void this.date(k, s, e), scales: this.seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
+          ? renderTimeline({ data, item, ...this.pickOf(), scale: this.scale ?? scaleFor(data), ...(this.earlier.since !== undefined ? { since: this.earlier.since } : {}), kept: keep !== undefined, placed: (at) => (this.placed = at), earlier: { has: (start) => this.earlier.has(data, start), show: () => void this.earlier.near(true), busy: this.earlier.busy }, open: (k) => this.follow(k), ...(data.byPlace ? { openPlace: (id: string) => void this.openPlace(id) } : {}), zoom: (step) => this.zoom(step), date: (k, s, e) => void this.date(k, s, e), scales: seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
           : renderPath({ data, item, ...((this.outcome ?? this.opts.outcome) ? { outcome: (this.outcome ?? this.opts.outcome)! } : {}), ...(this.look !== 'path' ? { back: () => this.follow(undefined) } : {}) });
     // An opened place keeps its way back to every place above its initiatives.
     const lane = this.opened !== undefined && timeline ? data.lanes.find((l) => l.id === this.opened) : undefined;
     // What is in flight comes first, in every look (VAN-3164).
     this.body.replaceChildren(...(this.opened !== undefined && timeline ? [this.placeBar(lane?.text ?? this.opened)] : []), ...(data.inFlight ? [renderFlight(data.inFlight, data.next ?? [], item)] : []), ...(data.capacity ? [renderCapacity(data.capacity)] : []), ...(data.pulse ? [renderPulse(data.pulse)] : []), content);
-    if (keep) Object.assign(this.body, { scrollLeft: keep.left, scrollTop: keep.top });
+    const now = this.placed as Placed | undefined;
+    if (keep) Object.assign(this.body, { scrollLeft: first !== undefined && now ? Math.max(0, Math.round((first - now.start) * now.day)) : keep.left, scrollTop: keep.top });
+    focus?.();
+    if (timeline) requestAnimationFrame(() => void this.earlier.near());
     if (this.openKey) this.item(this.openKey);
   }
 
   /** Builders, Initiatives, or Ranked, under the reader's move, keeping where the reader scrolled. */
   private drawSchedule(): void {
     const d = this.sched;
+    this.placed = undefined;
     if (!d) return;
     const as = `${this.look}\n${this.phone}`;
     const keep = as === this.drawnAs ? { left: this.body.scrollLeft, top: this.body.scrollTop } : undefined;
     this.drawnAs = as;
+    const focus = keepFocus(this.body);
+    const shelf = this.body.querySelector('.in-shipped')?.scrollTop ?? 0;
     const kind = this.opts.view?.kind;
     const order = this.source.steer ? { place: (k: string, place: Place) => void this.place(k, place) } : {};
     const hand = this.source.steer ? { hand: (d: Exclude<Drop, { kind: 'refused' }>) => void this.drop(d) } : {};
@@ -297,18 +360,21 @@ export class RoadmapSurface {
     const host = { data: d, ...shipped, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), ...(kind ? { kind } : {}), ...this.pickOf(), ...order, ...hand, phone: this.phone, now: Date.parse(d.now), open: (k: string) => this.card(k) };
     if (this.look === 'initiatives') {
       this.bar?.explain(INITIATIVES_HELP);
-      const lines = { data: d, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), ...(this.lineOpen ? { opened: this.lineOpen } : {}), toggle: (k: string) => ((this.lineOpen = this.lineOpen === k ? undefined : k), this.drawSchedule()), group: groupOf(recall(GROUP_KEY)), regroup: (g: InitiativesGroup) => (remember(GROUP_KEY, g), this.drawSchedule()) };
+      const lines = { data: d, ...(this.shipped ? { shelf: { of: (k: string) => this.shipped!.of(k), open: (k: string) => void this.shipped!.open(k) } } : {}), ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), ...(this.lineOpen ? { opened: this.lineOpen } : {}), toggle: (k: string) => ((this.lineOpen = this.lineOpen === k ? undefined : k), this.drawSchedule()), group: groupOf(recall(GROUP_KEY)), regroup: (g: InitiativesGroup) => (remember(GROUP_KEY, g), this.drawSchedule()) };
       this.body.replaceChildren(renderInitiatives(this.source.steer ? { ...lines, start: (p: string, k: string, upTo?: string) => this.startSheet(p, k, upTo) } : lines));
     } else {
       this.bar?.explain(scheduleLegend(d, this.look === 'ranked'));
       this.body.replaceChildren(this.look === 'ranked' ? renderRanked(host) : renderSchedule(host));
     }
+    const list = this.body.querySelector('.in-shipped');
+    if (list) list.scrollTop = shelf;
     const docked = this.look === 'schedule' && !this.phone ? renderDock(host) : undefined;
     const dockTop = keep ? this.dock.scrollTop : 0;
     this.dock.replaceChildren(...(docked ? [docked] : []));
     this.dock.hidden = !docked;
     this.dock.scrollTop = dockTop;
     if (keep) Object.assign(this.body, { scrollLeft: keep.left, scrollTop: keep.top });
+    focus?.();
     if (this.openKey) this.card(this.openKey);
   }
 
@@ -462,6 +528,8 @@ export class RoadmapSurface {
   /** Opens a place of a map to its initiatives, or goes back to every place. */
   private async openPlace(id: string | undefined): Promise<void> {
     this.opened = id;
+    this.history.reset();
+    this.earlier.reset();
     this.outcome = undefined;
     this.scale = undefined;
     this.opts.onPlace?.(id);
@@ -481,20 +549,6 @@ export class RoadmapSurface {
     return bar;
   }
 
-  private seg<T extends string>(label: string, options: readonly { readonly id: T; readonly text: string }[], on: T, pick: (id: T) => void): HTMLElement {
-    const seg = h('div', 'rm-seg');
-    seg.setAttribute('role', 'group');
-    seg.setAttribute('aria-label', label);
-    for (const o of options) {
-      const b = h('button', undefined, o.text);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', String(o.id === on));
-      b.addEventListener('click', () => pick(o.id));
-      seg.appendChild(b);
-    }
-    return seg;
-  }
-
   private item(key: string): void {
     const i = this.data?.items.find((x) => x.key === key);
     if (!i || !this.data) return this.closeSheet();
@@ -504,7 +558,7 @@ export class RoadmapSurface {
     this.sheet.setAttribute('aria-label', 'Item');
     fillSheet(this.sheet, i, this.data, () => this.closeSheet(), this.movesOf(i));
     // An initiative starts whole from its sheet too (VAN-3180 point 7).
-    if (this.source.steer && this.source.schedule && isOpen(i) && !i.parent && i.parts.total > i.parts.done) {
+    if (this.source.steer && this.source.schedule && isOpen(i) && !this.data.items.some((x) => x.key === i.parent) && i.parts.total > i.parts.done) {
       const go = h('button', 'sc-act primary rm-start', 'Start');
       go.type = 'button';
       go.addEventListener('click', () => void this.startFrom(i.key));

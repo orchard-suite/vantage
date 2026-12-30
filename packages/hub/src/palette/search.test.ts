@@ -10,8 +10,6 @@ describe('the palette search', () => {
   let ada: { headers: Record<string, string> };
   let sam: { headers: Record<string, string> };
   const ask = async (q: string, headers = ada.headers): Promise<PaletteAnswer> => (await t.json(`/api/v1/palette?q=${encodeURIComponent(q)}`, { headers })).body as unknown as PaletteAnswer;
-  /** The documents answered from the reader's spaces. Vantage's own guide is everyone's to open, and its words change with every page. */
-  const docsOf = (a: PaletteAnswer): string[] => a.docs.filter((d) => d.where !== 'Vantage guide').map((d) => d.title);
   const write = async (headers: Record<string, string>, method: string, path: string, body: unknown): Promise<Record<string, unknown>> => {
     const r = await t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...headers }, body: JSON.stringify(body) });
     if (r.status >= 300) throw new Error(`${path}: ${JSON.stringify(r.body)}`);
@@ -53,7 +51,7 @@ describe('the palette search', () => {
     expect(a.spaces[0]!.filter).toBe('workspace: beacon');
     // A kind's setup is never a document (VAN-3068).
     expect(a.docs.map((d) => d.title)).not.toContain('Beacon map');
-    expect(docsOf(await ask('picture'))).toEqual(['Shop picture']);
+    expect((await ask('picture')).docs.map((d) => d.title)).toEqual(['Shop picture']);
     expect((await ask('filler')).items.length).toBe(5);
     expect((await ask('feed')).records.map((r) => r.key)).toEqual(['BEA-3001']);
     const people = await ask('sample');
@@ -72,9 +70,9 @@ describe('the palette search', () => {
 
   test('never answers what the reader may not open', async () => {
     const a = await ask('shop picture');
-    expect(docsOf(a)).toEqual(['Shop picture']);
+    expect(a.docs.filter((d) => d.where !== 'Vantage guide').map((d) => d.title)).toEqual(['Shop picture']);
     expect((await ask('hidden')).spaces).toEqual([]);
-    expect(docsOf(await ask('secret', sam.headers))).toEqual(['Secret shop picture']);
+    expect((await ask('secret', sam.headers)).docs.filter((d) => d.where !== 'Vantage guide').map((d) => d.title)).toEqual(['Secret shop picture']);
   });
 
   test('nothing typed answers nothing, and a percent sign matches only itself', async () => {

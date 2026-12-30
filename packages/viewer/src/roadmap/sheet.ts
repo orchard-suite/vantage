@@ -4,7 +4,7 @@
  * the roadmap on a wide screen and from the bottom on a phone. The item's
  * page is one link away, and so is each part's.
  */
-import { finishWords, proofWords, shortDay, type RoadmapData, type RoadmapItem } from '@vantage/layout/core';
+import { dayIn, finishWords, proofWords, shortDay, type RoadmapData, type RoadmapItem } from '@vantage/layout/core';
 import { h } from '../dom.ts';
 import { plansWords } from './lanes.ts';
 
@@ -43,7 +43,7 @@ export function fillSheet(sheet: HTMLElement, i: RoadmapItem, data: RoadmapData,
   if (i.run) facts.push(['Working', i.run]);
   if (i.owner) facts.push(['Owner', i.owner]);
   if (i.began) facts.push(['Began', shortDay(i.began)]);
-  if (i.ended) facts.push(['Finished', `${shortDay(i.ended)}, by ${SOURCE[i.endedBy ?? 'proof']}${i.awaitsProof ? '; the proof it names has not certified it yet' : ''}`]);
+  if (i.ended) facts.push(['Finished', `${dayIn(i.ended, data.today)}, by ${SOURCE[i.endedBy ?? 'proof']}${i.awaitsProof ? '; the proof it names has not certified it yet' : ''}`]);
   if (i.forecast && !i.ended) facts.push(['Forecast', `50% by ${shortDay(i.forecast.p50)}, 85% by ${shortDay(i.forecast.p85)}`]);
   else if (!i.ended) facts.push(['Forecast', finishWords(i)]);
   if (i.planned?.start || i.planned?.end) facts.push(['Plan', [i.planned.start, i.planned.end].filter(Boolean).map((d) => shortDay(d!)).join(' to ')]);
@@ -74,6 +74,12 @@ export function fillSheet(sheet: HTMLElement, i: RoadmapItem, data: RoadmapData,
   if (i.url) {
     const a = h('a', 'rm-open', `Open ${i.key}`);
     a.href = i.url;
+    sheet.appendChild(a);
+  }
+  // An item with parts has a level of its own (VAN-3051).
+  if (i.url && i.parts.total) {
+    const a = h('a', 'rm-open', 'Open its parts');
+    a.href = `${i.url}/parts`;
     sheet.appendChild(a);
   }
   sheet.hidden = false;

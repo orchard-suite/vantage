@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.122.0](https://github.com/orchard-suite/vantage/compare/v11.121.0...v11.122.0) (2026-12-30)
+
+### Features
+
+* **vantage:** add roadmap levels and past work ([ed57162](https://github.com/orchard-suite/vantage/commit/ed5716276f08d5ddb1a0b465c3e0eb3f24718fa1))
+
 ## [11.121.0](https://github.com/orchard-suite/vantage/compare/v11.120.1...v11.121.0) (2026-12-30)
 
 ### Features

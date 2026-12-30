@@ -10,6 +10,19 @@ export const RM_CSS = `
 .rm-seg button{height:24px;padding:0 9px;font-size:var(--fs-xs);border:0;border-radius:var(--r-pill);background:none;color:var(--ink2);font:inherit;font-weight:590;cursor:pointer}
 .rm-seg button[aria-pressed=true]{background:var(--panel);color:var(--accent-ink);box-shadow:var(--shadow)}
 .rm-said:not(:empty){padding:8px 16px}
+.rm-levels{flex:none;display:flex;align-items:center;gap:8px 14px;box-sizing:border-box;min-height:40px;padding:6px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.rm-levels:empty{display:none}
+.rm-lv-trail{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden}
+.rm-lv-trail>*{flex:0 1 auto;min-width:32px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm-lv-trail a{color:var(--ink2);text-decoration:none}.rm-lv-trail a:hover{color:var(--ink);text-decoration:underline}
+.rm-lv-trail i{flex:none;min-width:0;color:var(--faint);font-style:normal}
+.rm-lv-trail b{font-weight:650}
+.rm-lv-kinds{flex:0 1 auto;min-width:96px;overflow-x:auto;scrollbar-width:none}
+.rm-lv-kinds button{flex:none;white-space:nowrap}
+.rm-lv-trail a:focus-visible,.rm-lv-kinds button:focus-visible,.rm-menu summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:var(--r-s)}
+.rm-levels .rm-menu-list{top:30px;bottom:auto;left:0;right:auto;z-index:8}
+.rm-levels .rm-lv-into .rm-menu-list{left:auto;right:0}
+.rm-levels a.rm-chip{text-decoration:none;cursor:pointer;box-sizing:border-box}
 .rm-stage{flex:1;min-height:0;display:flex}
 .rm-body{flex:1;min-width:0;min-height:0;overflow:auto;container-type:inline-size;-webkit-overflow-scrolling:touch}
 .rm-dock{flex:none;width:340px;overflow:auto;border-left:1px solid var(--line);background:var(--panel)}
@@ -97,7 +110,8 @@ button.rm-tl-head{cursor:pointer}button.rm-tl-head:hover{background:var(--hover)
 .rm-span:hover{border-color:var(--hue)}
 .rm-span:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .rm-span>span{position:relative;padding:0 4px;margin:0 -4px;border-radius:var(--r-s);background:color-mix(in srgb,var(--panel) 82%,transparent)}
-.rm-span.done{overflow:hidden}
+.rm-span.done{overflow:hidden;opacity:.62}
+.rm-span.done:hover,.rm-span.done:focus-visible{opacity:1}
 .rm-span.done>span{overflow:hidden;text-overflow:ellipsis;background:none}
 .rm-span-solid,.rm-span-window{position:absolute;top:0;bottom:0;border-radius:inherit;pointer-events:none}
 .rm-span-solid{background:color-mix(in srgb,var(--hue) 38%,transparent)}
@@ -132,6 +146,7 @@ i.rm-gap{position:relative;flex:0 0 auto;width:8px;height:8px;border-radius:var(
 .rm-gaps-one>*:last-child{overflow:hidden;text-overflow:ellipsis;color:inherit}
 .rm-tl-foot{grid-column:1 / -1;padding:10px 0;color:var(--muted);font-size:var(--fs-xs)}
 .rm-tl-foot>span{position:sticky;left:16px;z-index:2}
+.rm-nav .rm-tl-earlier{flex:none;height:24px;padding:0 10px;font-size:var(--fs-xs)}
 .rm-tl-foot.risk{color:var(--bad-ink);font-weight:590}
 
 .rm-flow{width:max-content;min-width:100%;padding:8px 0 24px}
@@ -192,6 +207,9 @@ i.rm-gap{position:relative;flex:0 0 auto;width:8px;height:8px;border-radius:var(
   .rm-cols{grid-auto-columns:100%;gap:0;padding:8px 0;overflow-x:auto;scroll-snap-type:x mandatory;min-width:0;scrollbar-width:none}
   .rm-col{scroll-snap-align:start;box-sizing:border-box;margin:0;border:0;padding:4px 12px;background:none}
   .rm-col h3{display:none}
+  .rm-levels{gap:8px;padding:6px 12px}
+  .rm-lv-trail>*:not(:nth-last-child(3)):not(:nth-last-child(2)):not(:last-child){display:none}
+  .rm-lv-kinds{flex:1 1 auto}.rm-lv-kinds button{height:30px}
   .rm-tl{--rm-name:minmax(132px,150px)}
   .rm-tl-head{padding:8px 10px 8px 12px}
   .rm-path{width:auto;padding:12px 16px 24px}
