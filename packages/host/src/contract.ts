@@ -33,11 +33,12 @@ export const HOST_CONTRACT = 1;
  * `secrets`: the agent asks its person for a secret on a card.
  * `model`, `effort`, `persona`: the picks a conversation takes before its first message. A start or a resume on a person's machine names the first two, and the host runs that model, never another in its place.
  * `worktree`: a start or a resume names the repository the conversation builds in (`repository`), and the host runs it in a worktree of that repository made for it alone.
+ * `names`: a start or a resume says which mark leads the conversation's name (`mark`), a `rename` changes either, and the host tells a name its person gave it there (`NamedFrame`).
  * `hold`: a send keeps its conversation in its person's list on the host until the hub settles it (`settle`), and a turn that ends says whether work it left goes on (`running`).
  */
-export type Ability = 'files' | 'limits' | 'rewind' | 'fork' | 'grow' | 'secrets' | 'model' | 'effort' | 'persona' | 'worktree' | 'hold';
+export type Ability = 'files' | 'limits' | 'rewind' | 'fork' | 'grow' | 'secrets' | 'model' | 'effort' | 'persona' | 'worktree' | 'hold' | 'names';
 
-export const ABILITIES: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'grow', 'secrets', 'model', 'effort', 'persona', 'worktree', 'hold'];
+export const ABILITIES: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'grow', 'secrets', 'model', 'effort', 'persona', 'worktree', 'hold', 'names'];
 
 /**
  * Why a host refuses a command.
@@ -66,6 +67,8 @@ interface Opens extends Named {
   readonly person: string;
   /** What the conversation is called where its person sees it on the host. */
   readonly name: string;
+  /** The emoji that leads its name there, to a host that named `names`: what kind of conversation it is, as its person's list on the hub shows it. */
+  readonly mark?: string;
   /** The agent template it runs on, by name, where the host runs more than one: the shared host. A host that runs one agent leaves it be. */
   readonly template?: string;
   /** The repository the conversation builds in, as `host/owner/name`, to a host that named `worktree`: the host runs it in a worktree of its own, cut from the default branch as the forge holds it, and keeps that worktree for a resume. A host that holds no copy of the repository runs the conversation where it runs any other. */
@@ -94,6 +97,8 @@ export type Command =
   | (Named & { readonly do: 'stream'; readonly after: number })
   /** The hub is through with a conversation it held, until it sends to it again: the host may put it away from its person's list, as it does any other that rests. It need not be open. Only to a host that named `hold`. */
   | (Named & { readonly do: 'settle' })
+  /** The conversation is called `name` now, led by `mark`. It need not be open. Only to a host that named `names`. */
+  | (Named & { readonly do: 'rename'; readonly name: string; readonly mark: string })
   /** Ends the session's process. What the host keeps of it stays, for a resume. */
   | (Named & { readonly do: 'stop' });
 
@@ -133,7 +138,7 @@ export interface ResumeFrom {
 }
 
 /** Each field of a command that only a host that named an ability is sent, by verb. */
-const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { start: { repository: 'worktree', model: 'model', effort: 'effort' }, send: { files: 'files', limits: 'limits', hold: 'hold' }, resume: { from: 'rewind', repository: 'worktree', model: 'model', effort: 'effort' } };
+const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { start: { mark: 'names', repository: 'worktree', model: 'model', effort: 'effort' }, send: { files: 'files', limits: 'limits', hold: 'hold' }, resume: { mark: 'names', from: 'rewind', repository: 'worktree', model: 'model', effort: 'effort' } };
 
 /** A command as a host that names `can` takes it: each field it did not name an ability for is left out. */
 export function fitTo<C extends { readonly do: Verb }>(command: C, can: readonly Ability[]): C {
@@ -148,7 +153,7 @@ export function fitTo<C extends { readonly do: Verb }>(command: C, can: readonly
 /** How a turn id the host made begins: a turn the agent began itself. */
 export const OWN_TURN = 'own_';
 
-export const VERBS: readonly Verb[] = ['start', 'send', 'steer', 'answer', 'interrupt', 'stream', 'resume', 'settle', 'stop'];
+export const VERBS: readonly Verb[] = ['start', 'send', 'steer', 'answer', 'interrupt', 'stream', 'resume', 'settle', 'rename', 'stop'];
 
 /** A host's answer to one command. */
 export type Reply =
@@ -313,7 +318,16 @@ export interface Hello {
   readonly holds?: readonly string[];
 }
 
-export type FromHost = Hello | Reply | EventFrame | RoomFrame;
+/**
+ * Its person named a conversation themself, where they see it on the host.
+ * `name` carries no mark. It is no event, since the conversation need not
+ * be open. A host tells it only of a conversation the hub gave a mark.
+ */
+export interface NamedFrame {
+  readonly named: { readonly conversation: string; readonly name: string };
+}
+
+export type FromHost = Hello | Reply | EventFrame | RoomFrame | NamedFrame;
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -337,9 +351,9 @@ function commandFits(o: Fields): boolean {
   if (!filled(o, 'id') || !filled(o, 'conversation')) return false;
   switch (o['do']) {
     case 'start':
-      return filled(o, 'person') && str(o, 'name');
+      return filled(o, 'person') && str(o, 'name') && (o['mark'] === undefined || filled(o, 'mark'));
     case 'resume':
-      return filled(o, 'person') && str(o, 'name') && filled(o, 'session') && (o['from'] === undefined || isFrom(o['from']));
+      return filled(o, 'person') && str(o, 'name') && filled(o, 'session') && (o['mark'] === undefined || filled(o, 'mark')) && (o['from'] === undefined || isFrom(o['from']));
     case 'send':
       return filled(o, 'turn') && filled(o, 'message') && str(o, 'words') && (o['files'] === undefined || (Array.isArray(o['files']) && o['files'].every(isFile))) && (o['limits'] === undefined || isLimits(o['limits'])) && (o['hold'] === undefined || o['hold'] === true);
     case 'steer':
@@ -348,6 +362,8 @@ function commandFits(o: Fields): boolean {
       return filled(o, 'call') && isAnswer(o['answer']);
     case 'stream':
       return count(o, 'after');
+    case 'rename':
+      return filled(o, 'name') && filled(o, 'mark');
     case 'interrupt':
     case 'settle':
     case 'stop':
@@ -463,6 +479,7 @@ export function parseFromHost(line: string): FromHost | undefined {
     const room = roomOf(o['room']);
     return room && { room };
   }
+  if ('named' in o) return isObject(o['named']) && filled(o['named'], 'conversation') && filled(o['named'], 'name') ? (o as unknown as NamedFrame) : undefined;
   if (!filled(o, 'conversation') || !count(o, 'n') || o['n'] === 0 || !isObject(o['event'])) return undefined;
   if (o['from'] !== undefined && !(count(o, 'from') && (o['from'] as number) >= 1 && (o['from'] as number) <= (o['n'] as number))) return undefined;
   const e = o['event'];
@@ -492,6 +509,7 @@ export const isHello = (f: FromHost): f is Hello => 'hello' in f;
 export const isReply = (f: FromHost): f is Reply => 're' in f;
 export const isEvent = (f: FromHost): f is EventFrame => 'n' in f;
 export const isRoom = (f: FromHost): f is RoomFrame => 'room' in f;
+export const isNamed = (f: FromHost): f is NamedFrame => 'named' in f;
 
 /** A frame as its line on the wire. */
 export const encode = (f: Command | FromHost): string => JSON.stringify(f);

@@ -349,6 +349,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       ...(plan ? { plan, run: runSheet(plan.schedule, f.item.key, card.holders[0]) } : {}),
       go: f.item.class === 'done' || f.item.class === 'parked' ? undefined : await goLeadOf(ctx, p, f),
       questionKind: f.caller.role === 'author' ? questionOffer(taskKindIn(await kindsIn(ctx.db, p.orgId, [f.item.workspaceId]))) : undefined,
+      fenced: f.caller.fenced ? { approves: !!card.plan?.ready && openMoves(f.kind.definition, f.item, { ...f.caller, fenced: undefined }, members).some((o) => o.to === card.plan?.to) } : undefined,
       stops: await stopsFor(ctx, p, f),
       ...(f.caller.role === 'author' && f.item.class !== 'done' && f.item.class !== 'parked' ? { noteReach: (await outcomeOf(ctx, f, { type: 'noted' }, 'note')).before } : {}),
       scopeText: await scopeWords(ctx, p.orgId, f.item.scope),

@@ -239,6 +239,7 @@ export class ReferenceHost {
         return out({ re: c.id, ok: true, session: kept.session, at: 0 });
       }
       if (c.do === 'settle') return this.o.can?.includes('hold') ? out({ re: c.id, ok: true }) : refuse(c.id, 'bad-frame', 'This host keeps no conversation in view for the hub.');
+      if (c.do === 'rename') return this.o.can?.includes('names') ? out({ re: c.id, ok: true }) : refuse(c.id, 'bad-frame', 'This host shows no names.');
       if (!at) return refuse(c.id, 'no-conversation', 'That conversation is not open on this host.');
       if (c.do === 'send') {
         if (at.took.has(c.turn) && this.o.flaw !== 'runs-a-turn-twice') return out({ re: c.id, ok: true });

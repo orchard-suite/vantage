@@ -21,7 +21,7 @@ afterEach(async () => {
 test("a builder's turn is its hold on the item: one that ends early starts again in the same chat, told why and what is left, a second goes to its person, and one that asks or waits is let rest and put away", async () => {
   const h = (bench = await hostBench());
   const { db } = h.t.ctx;
-  const line = h.connect(ANA, { can: ['hold'], laterMs: 400 });
+  const line = h.connect(ANA, { can: ['hold', 'names'], laterMs: 400 });
   await until(async () => (await h.call(ANA, SPROUT_HOSTS_API)).body['hosts'] as SproutHost[], (x) => x[0]?.agent !== undefined);
   const p = (await personPrincipal(db, h.key(ANA).userId))!;
   const at = async () => (await findItem(h.t.ctx, p, ITEM.key)).item;
@@ -41,6 +41,7 @@ test("a builder's turn is its hold on the item: one that ends early starts again
   expect((await chat()).length).toBe(1);
   expect(line.down.filter((d) => d.do === 'send').map((d) => d.do === 'send' && d.hold)).toEqual([true, true]);
   expect(line.down.some((d) => d.do === 'settle')).toBe(false);
+  expect(line.down[0]).toMatchObject({ do: 'start', name: `${ITEM.key}: ${ITEM.title}`, mark: '🤖' });
   // Twice with nothing gained: its person is asked, on the item, and only now the chat may be put away.
   await hows(2);
   await pass();

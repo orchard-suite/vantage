@@ -11,7 +11,7 @@ import type { Role } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
 import { classOf, rootOf, stateOf, type KindDef } from './kinds.ts';
 import type { Ground } from './ground.ts';
-import { agentWorker, type EventData, type ItemState } from './state.ts';
+import { agentWorker, type Claim, type EventData, type ItemState } from './state.ts';
 import type { Named } from './store.ts';
 import { isOwner } from './owner.ts';
 import { ACT_WORDS, DELEGATIONS, type PolicyAct, type Standing } from './standing.ts';
@@ -47,6 +47,8 @@ export interface Caller {
   readonly jobs?: readonly JobAct[];
   /** For an agent: a delegation in force that gives it the item was granted by the item's owner, so it holds the owner's role there (VAN-2010, VAN-3071). */
   readonly forOwner?: true;
+  /** The live claim that keeps the caller from moving the item (tracking/fence.ts): no move is open to them until it ends. */
+  readonly fenced?: Claim | undefined;
   /** Who does each step in the item's space (`steps` in its settings, VAN-3135): a move marked with a step takes the gates its level asks for. */
   readonly steps?: SomeLevels;
 }
@@ -363,8 +365,9 @@ function offShelf(def: KindDef, move: LifecycleMove, item: ItemState): boolean {
   return !back || back === move.to || !def.moves.some((m) => m.from === move.from && m.to === back);
 }
 
-/** The moves open to this caller from where the item stands. */
+/** The moves open to this caller from where the item stands: none while another's run holds it (VAN-3064). */
 export function openMoves(def: KindDef, item: ItemState, caller: Caller, members: Members): MoveOption[] {
+  if (caller.fenced) return [];
   return shapedMoves(def, caller).filter((m) => m.from === item.state && mayMake(m, item, caller, members) && offShelf(def, m, item)).map((m) => option(def, m, item, needsOf(def, m, item, caller, members)));
 }
 

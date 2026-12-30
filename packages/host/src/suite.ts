@@ -426,6 +426,18 @@ export const CASES: readonly Case[] = [
     },
   ],
   [
+    'a host that named names takes a marked start, and a rename of a conversation that is closed',
+    async (t) => {
+      if (!t.can('names')) return;
+      const c = t.fresh();
+      const started = await t.bench.ask({ do: 'start', conversation: c, person: t.o.person, name: 'The till', mark: '🌱' });
+      expect(started.ok, `a start with a mark was refused: ${started.ok ? '' : `${started.why}: ${started.says}`}`);
+      await t.bench.ask({ do: 'stop', conversation: c });
+      const renamed = await t.bench.ask({ do: 'rename', conversation: c, name: 'The counter', mark: '🌱' });
+      expect(renamed.ok, `a rename of a closed conversation was refused: ${renamed.ok ? '' : `${renamed.why}: ${renamed.says}`}`);
+    },
+  ],
+  [
     'a frame that is no command is refused',
     async (t) => {
       refused(await t.bench.raw(JSON.stringify({ do: 'dance', id: 'bad_verb', conversation: t.fresh() }), 'bad_verb'), 'bad-frame', 'a verb the contract does not have');

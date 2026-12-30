@@ -54,6 +54,7 @@ A host names what it can do beyond those verbs with `can`, by name:
 | `secrets` | The agent asks its person for a secret on a card. |
 | `model`, `effort`, `persona` | The picks a conversation takes before its first message. A start or a resume on a person's machine names the model and the effort. |
 | `worktree` | A start or a resume names the repository the conversation builds in (`repository`), and the host runs it in a worktree of that repository made for it alone. |
+| `names` | A start or a resume says which emoji leads the conversation's name (`mark`), a `rename` changes either, and the host tells a name its person gave it there (see What a conversation is called). |
 | `hold` | A conversation stays in its person's list until the hub settles it, and a turn's end says whether work it left goes on (see An item's builder). |
 
 `{"hello": 1, "agent": "claude-code", "person": "", "can": ["model", "effort", "persona"]}`.
@@ -97,14 +98,15 @@ Each command has `do`, an `id` of its own, and the `conversation`.
 
 | `do` | More fields | What the host does |
 |---|---|---|
-| `start` | `person`, `name`, `template`, `model`, `effort`, `repository` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
-| `resume` | `person`, `name`, `session`, `template`, `model`, `effort`, `from`, `repository` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. `from`, to a host that named `rewind`, goes on from an earlier point instead (see Going back). |
+| `start` | `person`, `name`, `mark`, `template`, `model`, `effort`, `repository` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
+| `resume` | `person`, `name`, `mark`, `session`, `template`, `model`, `effort`, `from`, `repository` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. `from`, to a host that named `rewind`, goes on from an earlier point instead (see Going back). |
 | `send` | `turn`, `message`, `words`, `files`, `limits`, `hold` | Hands the agent one message, with the files it carries, to a host that named `files`, what its turn may take, to one that named `limits`, and `hold: true` for an item's builder, to one that named `hold`. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
 | `steer` | `turn`, `message`, `words` | Hands the agent one more message of its person's during the turn named, which it reads as an instruction between its steps, as on the person's own machine (ORC-0077 point 12). The turn goes on with it. A steer the host took already is answered as taken. |
 | `answer` | `call`, `answer` | The person's answer to the question the agent asked in `call` (an `asked` event). The turn goes on with it. |
 | `interrupt` | | Stops the turn under way. The session stays open. |
 | `stream` | `after` | Sends again every event after place `after`, then goes on live. |
 | `settle` | | To a host that named `hold`: the hub is through with a conversation it held, until it sends to it again. The conversation need not be open. |
+| `rename` | `name`, `mark` | To a host that named `names`: the conversation is called `name` now, led by `mark`. The conversation need not be open. |
 | `stop` | | Ends the session's process and closes the conversation. What the host keeps of the session stays, for a resume. |
 
 `template`, on a shared host alone, is the agent template the conversation
@@ -337,6 +339,24 @@ the host, where the host has such a list, even while it rests: the hub
 may wake it at any moment. `settle` ends that: the item closed, waits, or
 asks, and the host may put the conversation away as it does any other
 that rests. The next send with `hold` brings it back.
+
+## What a conversation is called
+
+A host with a list of its own shows each conversation in it, beside those
+its person started there. `name` is the conversation's title on the hub,
+word for word, and `mark` the emoji of its kind: 💼 the chief of staff, 🤖
+an item's builder, 💭 a step that shapes an item, 🌱 any other chat. The
+hub's own list shows the same two, so a chat reads alike in both.
+
+The title is one, and either side may change it. A person who renames the
+conversation on the hub has a `rename` sent to its host. One who renames it
+on the host has the host tell the hub, in a frame of its own that is no
+event, since the conversation need not be open:
+`{"named": {"conversation": "conv-1", "name": "The till"}}`. `name` carries
+no mark. The hub takes it as the title and answers with a `rename`, which
+puts the mark back. A host tells only a name its person typed, never one
+the hub gave, and only of a conversation the hub gave a mark. A host that
+did not name `names` is sent the name alone.
 
 ## A push from a sandbox
 

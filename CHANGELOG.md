@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.89.3](https://github.com/orchard-suite/vantage/compare/v11.89.2...v11.89.3) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** name a chat alike here and on a mac ([d18c923](https://github.com/orchard-suite/vantage/commit/d18c92394caf958139ad4b8f84b7d76892b3a6dd))
+
+## [11.89.2](https://github.com/orchard-suite/vantage/compare/v11.89.1...v11.89.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** offer no move an agent's run bars ([138892d](https://github.com/orchard-suite/vantage/commit/138892ddc490671aa79af1ff15c905c607a2d83c))
+
 ## [11.89.1](https://github.com/orchard-suite/vantage/compare/v11.89.0...v11.89.1) (2026-12-30)
 
 ### Bug Fixes
