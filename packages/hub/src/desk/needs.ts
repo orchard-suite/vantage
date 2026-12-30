@@ -188,7 +188,7 @@ async function withHeld(ctx: AppContext, f: Found, i: NeedInput): Promise<NeedIn
   return { ...i, value };
 }
 
-/** What the move to `to` asks for, as a card or a form shows it: each need the item does not meet, then the fields the move's form shows, filled in with what the item holds. Nothing to ask, no answer. */
+/** What the move to `to` asks for, as a card or a form shows it: the fields the move's form shows and each need the item does not meet, filled in with what the item holds. Nothing to ask, no answer. */
 export async function needsOf(ctx: AppContext, f: Found, to: string, members: Members, ground: Ground): Promise<ActNeeds | undefined> {
   const def = f.kind.definition;
   // A pair proof and a person both draw is the person's move here: proof makes its own.
@@ -205,7 +205,14 @@ export async function needsOf(ctx: AppContext, f: Found, to: string, members: Me
   const elsewhere: PageNeed[] = [];
   let note = false;
   const must = moveNeeds(def, move, f.item, f.caller, members);
-  for (const n of [...unmet, ...shown.filter((x) => x !== 'note')]) {
+  // A form's own fields stand in the order the kind names them, each other need after.
+  const named = asked(move, []);
+  const at = (n: string): number => {
+    const i = named.findIndex((x) => n.split('|').includes(x));
+    return i < 0 ? named.length : i;
+  };
+  const all = [...unmet, ...shown.filter((x) => x !== 'note')].sort((a, b) => at(a) - at(b));
+  for (const n of all) {
     const need = unmet.includes(n);
     const got = await inputOf(ctx, f, n);
     const i = typeof got === 'object' && 'kind' in got ? { ...(await withHeld(ctx, f, got)), ...(need || must.includes(n) ? {} : { optional: true as const }) } : got;
