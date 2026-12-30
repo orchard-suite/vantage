@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.82.0](https://github.com/orchard-suite/vantage/compare/v11.81.4...v11.82.0) (2026-12-30)
+
+### Features
+
+* **vantage:** show what runs on each Sprout node ([7a022ed](https://github.com/orchard-suite/vantage/commit/7a022ed664abe4cd4154ee6054566b8e42f63335))
+
 ## [11.81.4](https://github.com/orchard-suite/vantage/compare/v11.81.3...v11.81.4) (2026-12-30)
 
 ### Bug Fixes
