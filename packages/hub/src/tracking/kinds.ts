@@ -10,7 +10,7 @@ import { byId, once } from '../load/loader.ts';
 import { kinds, requestOrg, spaces } from '../shared/facts.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE_KINDS, BUILT_IN_ROLES, parseDocumentText, type BaseKind, type CheckpointBlock, type Document, type KindCheck, type KindLabel, type LifecycleMove, type LifecycleState, type StateClass } from '@vantage/model';
+import { BASE_KINDS, BUILT_IN_ROLES, parseDocumentText, type BaseKind, type CheckpointBlock, type Document, type KindCheck, type KindLabel, type LifecycleMove, type LifecycleState, type ProofAct, type StateClass } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
@@ -18,7 +18,9 @@ import { applyChanges, withFree } from './kind-changes.ts';
 import { wholeOf } from './kind-whole.ts';
 import { LINK_RELS } from './state.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
-import { laySteps, type SomeLevels } from './steps.ts';
+import { laySteps, type KindMove, type SomeLevels } from './steps.ts';
+import { byPeople, drawnMoves, withProof } from './proof-shows.ts';
+import { checkTypes, layTypes, typeLabel, type RequestType } from './request-types.ts';
 import { scaledRoot, withScale } from './size-scale.ts';
 
 /** A kind as the hub enforces it: the kind block with its base laid under it and its lifecycle read out of the view. */
@@ -30,6 +32,8 @@ export interface KindDef {
   readonly baseId?: string;
   /** The shipped kind its chain of bases ends at; absent for a kind that builds on none. */
   readonly root?: BaseKind;
+  /** The first shipped kind down its chain of bases, whatever the kinds between change: `people-work`, whose own chain ends at `work-item`. */
+  readonly stands?: BaseKind;
   /** The system that keeps the content; absent when the hub does, and then an item has a body. */
   readonly owner?: string;
   readonly labels: readonly KindLabel[];
@@ -41,7 +45,7 @@ export interface KindDef {
   /** Where the lifecycle is drawn: a view in the kind's document, a shipped kind's, or the document of the kind it builds on. `changed` is a kind that lays changes of its own over what its base draws there (VAN-3179). */
   readonly drawnIn: { readonly view: string; readonly shipped?: BaseKind; readonly kind?: string; readonly changed?: true };
   readonly states: readonly LifecycleState[];
-  readonly moves: readonly LifecycleMove[];
+  readonly moves: readonly KindMove[];
   /** Its lifecycle binds the kinds built on it (VAN-3071): they keep its states, classes, gates, and proof moves. */
   readonly binding?: true;
   /** Any card goes anywhere (VAN-3154): `moves` holds a free move, marked `free`, for every pair the lifecycle draws none for. */
@@ -52,6 +56,8 @@ export interface KindDef {
   readonly restate?: Readonly<Record<string, string>>;
   /** Each old label the kind no longer has, to the label its items' value moves to, or `drop` (VAN-3085). */
   readonly relabel?: Readonly<Record<string, string>>;
+  /** The types of request it takes, on a kind built on request (VAN-3155): its own list, or its base's. */
+  readonly types?: readonly RequestType[];
   /** A goal kind's own settings (VAN-3108), laid over its base's; the hub's defaults fill what neither names. */
   readonly goals?: GoalKindSettings;
   /** Who does each step of its work (VAN-3135), at the stricter of its own and its base's levels; the space's setting lays over it the same way. */
@@ -64,6 +70,14 @@ export interface KindDef {
   readonly safePlace?: string;
   /** Named checks a stage's evidence may name (VAN-3063), laid over its base's. */
   readonly checks?: Readonly<Record<string, KindCheck>>;
+  /** Proof is shown beside its items and moves none of them (VAN-3170); absent, proof moves them as its lifecycle draws. */
+  readonly proof?: 'shows';
+  /** While proof only shows: the moves as its lifecycle draws them, where `moves` differs. A kind built on it, and the kind once moving is on, take these. */
+  readonly drawn?: readonly LifecycleMove[];
+  /** On a list the hub ships, which has no file to say it: what its owner chose its proof does. */
+  readonly chosen?: ProofAct;
+  /** When its owner turned moving on (VAN-3170): proof from before then moves nothing. Registration keeps it. */
+  readonly movesSince?: string;
 }
 
 /** What a goal kind may tailor (VAN-3108, VAN-3161, VAN-5054): its review categories, whether personal goals roll up into it, its words for a goal by shape, and its checkpoints, or the review months read as two of them. */
@@ -122,6 +136,11 @@ export function rootOf(def: Pick<KindDef, 'base' | 'root'>): BaseKind | undefine
   return def.root ?? (def.base !== undefined && isShipped(def.base) ? def.base : undefined);
 }
 
+/** The first shipped kind down a kind's chain of bases; a definition saved before it carried one says it by its base or by where its steps are drawn. */
+export function standsOn(def: Pick<KindDef, 'base' | 'stands' | 'drawnIn'>): BaseKind | undefined {
+  return def.stands ?? (def.base !== undefined && isShipped(def.base) ? def.base : def.drawnIn.shipped);
+}
+
 /** Whether a kind's items line up as epics and their parts: the program's order of its epics (VAN-3211). */
 export const linesUp = (def: Pick<KindDef, 'base' | 'root'>): boolean => rootOf(def) === 'roadmap-item';
 
@@ -174,16 +193,19 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
   // A kind adds its labels, roles, and parts to its base's; a label or a role it names again takes the base's place, and a label the base requires stays required.
   // The horizon is worked out from plans and is never a label (VAN-3211): a kind that still names one drops it.
   const ownLabels = (k.labels ?? []).filter((l) => l.name !== 'horizon').map((l) => (l.type === 'choice' && !l.required && base?.labels.some((b) => b.name === l.name && b.required) ? { ...l, required: true as const } : l));
-  const laid = [...(base?.labels ?? []).filter((b) => !ownLabels.some((l) => l.name === b.name)), ...ownLabels];
-  // Every item carries the day it starts and the day it is due (VAN-3140), whether or not its kind names them.
-  const labels = [...laid, ...DAY_LABELS.filter((d) => !laid.some((l) => l.name === d.name))];
+  const merged = [...(base?.labels ?? []).filter((b) => !ownLabels.some((l) => l.name === b.name)), ...ownLabels];
   const roles = { ...(base?.roles ?? {}), ...(k.roles ?? {}) };
   const parts = [...new Set([...(base?.parts ?? []), ...(k.parts ?? [])])];
   // A shipped kind may itself build on another, as the delivery paths build on roadmap-item: the root is where the chain ends.
   const root = k.base === undefined ? undefined : isShipped(k.base) ? (base?.root ?? k.base) : base?.root;
+  const stands = k.base === undefined ? undefined : isShipped(k.base) ? k.base : standsOn(base!);
+  const types = layTypes(k, root ?? shipped, base?.types);
+  const laid = k.types ? typeLabel(merged, types!) : merged;
+  // Every item carries the day it starts and the day it is due (VAN-3140), whether or not its kind names them.
+  const labels = [...laid, ...DAY_LABELS.filter((d) => !laid.some((l) => l.name === d.name))];
   const drawnIn: KindDef['drawnIn'] = whole ? { view: k.lifecycle! } : { ...followed(k.base!, base!), ...(k.changes ? { changed: true as const } : {}) };
   // Agent work sizes on one scale of agent time, whatever sizes the kind names (VAN-3174); people work keeps its own.
-  const sized = scaledRoot(root, shipped === 'people-work' || k.base === 'people-work' || drawnIn.shipped === 'people-work') ? withScale(labels) : labels;
+  const sized = scaledRoot(root, (shipped ?? stands) === 'people-work') ? withScale(labels) : labels;
   const staleDays = k.stale_days ?? base?.staleDays;
   const template = k.template ?? base?.template;
   const safePlace = k.safe_place ?? base?.safePlace;
@@ -201,6 +223,7 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
     name: k.name,
     ...(k.base ? { base: k.base } : {}),
     ...(root ? { root } : {}),
+    ...(stands ? { stands } : {}),
     ...(k.owner ? { owner: k.owner } : {}),
     labels: sized,
     roles,
@@ -208,12 +231,13 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
     partIds: base?.partIds ?? [],
     drawnIn,
     states,
-    moves: [...(own ? (whole?.free ? withFree(whole.states, whole.moves) : own.moves) : base!.moves)],
+    moves: [...(own ? (whole?.free ? withFree(whole.states, whole.moves) : own.moves) : drawnMoves(base!))],
     ...(base?.binding || own?.binding ? { binding: true as const } : {}),
     ...((own ? own.free : base?.free) ? { free: true as const } : {}),
     ...(staleDays !== undefined ? { staleDays } : {}),
     ...(k.restate && Object.keys(k.restate).length ? { restate: k.restate } : {}),
     ...(k.relabel && Object.keys(k.relabel).length ? { relabel: k.relabel } : {}),
+    ...(types ? { types } : {}),
     ...(goals ? { goals } : {}),
     ...(steps ? { steps } : {}),
     ...(Object.keys(stepRules).length ? { stepRules } : {}),
@@ -222,11 +246,14 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
     ...(Object.keys(checks).length ? { checks } : {}),
   };
   checkKind(def);
+  if (k.types) checkTypes(def);
   // A kind that draws its own lifecycle over a binding one keeps what binds it.
-  if (own && base?.binding) checkBinding(def, base);
+  if (own && base?.binding) checkBinding(def, { ...base, moves: drawnMoves(base) });
   checkRestate(def);
   checkRelabel(def);
-  return def;
+  // Steps of its own that give proof a move say it moves, whatever its base says (VAN-3170); a move it leaves as its base has it says nothing.
+  const proof = k.proof ?? ((k.changes ? k.changes.moves : own?.moves)?.some((m) => m.who?.includes('proof')) ? undefined : base?.proof);
+  return proof === 'shows' ? byPeople(def) : def;
 }
 
 /** Where a kind that draws no lifecycle of its own finds its base's: the shipped kind's, the kind its base follows, or its base, when that draws or changes one. */
@@ -476,14 +503,14 @@ export function kindSlug(kind: Pick<KindRow, 'address'>): string {
   return kind.address.slice(kind.address.indexOf('/') + 1);
 }
 
-/** Whether a kind is on the base for people's work (VAN-3154): it builds on it, or follows its lifecycle through another kind. */
-export const onPeopleWork = (def: Pick<KindDef, 'base' | 'drawnIn'>): boolean => def.base === 'people-work' || def.drawnIn.shipped === 'people-work';
+/** Whether a kind is on the base for people's work (VAN-3154), by itself or through the kinds it builds on. */
+export const onPeopleWork = (def: Pick<KindDef, 'base' | 'stands' | 'drawnIn'>): boolean => standsOn(def) === 'people-work';
 
 /** Whether a kind sizes its items on the one scale of agent time (VAN-3174). */
-export const onScale = (def: Pick<KindDef, 'base' | 'root' | 'drawnIn'>): boolean => scaledRoot(rootOf(def), onPeopleWork(def));
+export const onScale = (def: Pick<KindDef, 'base' | 'root' | 'stands' | 'drawnIn'>): boolean => scaledRoot(rootOf(def), onPeopleWork(def));
 
 /** What a kind calls an item's owner and its asker: Assignee and Reporter on the base for people's work, as a tracker says them (VAN-3154). */
-export function roleWords(def: Pick<KindDef, 'base' | 'drawnIn'> | undefined): { readonly owner: string; readonly asker: string } {
+export function roleWords(def: Pick<KindDef, 'base' | 'stands' | 'drawnIn'> | undefined): { readonly owner: string; readonly asker: string } {
   return def && onPeopleWork(def) ? { owner: 'Assignee', asker: 'Reporter' } : { owner: 'Owner', asker: 'Asker' };
 }
 
@@ -499,13 +526,14 @@ export function partsOf(def: Pick<KindDef, 'base' | 'root'>, selfId: string, ids
   return [...out];
 }
 
-/** A list the hub ships (VAN-3144), as it enforces it: the shipped kind under the list's own name, its parts read for the kind of that id. */
-export function builtinDef(base: BaseKind, name: string, id?: string): KindDef {
+/** A list the hub ships (VAN-3144), as it enforces it: the shipped kind under the list's own name, its parts read for the kind of that id, and its proof doing what its owner chose. */
+export function builtinDef(base: BaseKind, name: string, id?: string, chosen?: ProofAct): KindDef {
   const shipped = shippedDef(base);
   const root = shipped.root ?? base;
-  const def: KindDef = { ...shipped, name, base, root, partIds: id ? partsOf({ base, root }, id, []) : [], drawnIn: { view: shipped.drawnIn.view, shipped: base } };
+  const def: KindDef = { ...shipped, name, base, root, stands: base, partIds: id ? partsOf({ base, root }, id, []) : [], drawnIn: { view: shipped.drawnIn.view, shipped: base } };
   // A built-in kind of agent work sizes on the scale as a kind built on its base does (VAN-3174).
-  return onScale(def) ? { ...def, labels: withScale(def.labels) } : def;
+  const sized = onScale(def) ? { ...def, labels: withScale(def.labels) } : def;
+  return chosen ? { ...withProof(sized, chosen), chosen } : sized;
 }
 
 /** The ids of the kinds these names mean, in a space when a name is a bare slug; a name that means no kind is left out. */

@@ -4,12 +4,13 @@
  * for), a record's comments with their replies, the binding word as a
  * chip, and who signed a record into being.
  */
-import { WriteError } from './controls.tsx';
+import { KeptNote, WriteError } from './controls.tsx';
 import { useState, type FormEvent } from 'react';
 import type { CommentLine, CommentsView } from '../../../hub/src/web/record-page.ts';
 import type { Approver } from '../../../hub/src/web/records-page.ts';
 import type { DiffLine } from '../../../hub/src/web/record-view.ts';
 import type { RulingSuggestion } from '../../../hub/src/decisions/types.ts';
+import { useDraft } from '../lib/draft.ts';
 import { useWrite } from '../lib/write.ts';
 import { Icon } from './icon.tsx';
 import { PersonFace, PersonName } from './marks.tsx';
@@ -43,11 +44,12 @@ export const Diff = ({ lines, label = 'What the revision changes' }: { readonly 
 export function Ruling({ refKey, forOwner = false, suggested, drop = false }: { readonly refKey: string; readonly forOwner?: boolean; readonly suggested?: RulingSuggestion | undefined; /** The reader's own revision came back to them: it is dropped, never accepted. */ readonly drop?: boolean }) {
   const w = useWrite();
   const declines = suggested?.ruling === 'decline';
-  const [note, setNote] = useState(declines ? suggested.note : '');
+  const [note, setNote] = useDraft(`decline:${refKey}`, declines ? suggested.note : '');
+  const [open] = useState(() => declines || note !== '');
   const owner = forOwner ? { forOwner: true } : {};
   const decline = (e: FormEvent): void => {
     e.preventDefault();
-    void w.run('POST', ruleUrl(refKey), { decline: note, ...owner });
+    void w.run('POST', ruleUrl(refKey), { decline: note, ...owner }).then((ok) => ok && setNote(''));
   };
   const accept = (): void => void w.run('POST', ruleUrl(refKey), { accept: true, ...(suggested?.ruling === 'accept' ? { note: suggested.note } : {}), ...owner });
   return (
@@ -63,13 +65,14 @@ export function Ruling({ refKey, forOwner = false, suggested, drop = false }: { 
           Accept
         </button>
       )}
-      <details className="dec-decline" open={declines} onToggle={(e) => e.currentTarget.open && e.currentTarget.querySelector('input')?.focus()}>
+      <details className="dec-decline" open={open} onToggle={(e) => e.currentTarget.open && e.currentTarget.querySelector('input')?.focus()}>
         <summary className="btn sm">{drop ? 'Drop it' : 'Decline'}</summary>
         <form className="dec-ruling" onSubmit={decline}>
           <input className="field" name="note" maxLength={4000} placeholder={drop ? 'Why it is dropped' : 'Why it is declined'} aria-label={`Why ${refKey} is ${drop ? 'dropped' : 'declined'}`} required value={note} onChange={(e) => setNote(e.target.value)} />
           <button className={`btn sm${declines ? ' primary' : ''}`} disabled={w.busy}>
             {drop ? 'Drop it' : 'Decline it'}
           </button>
+          <KeptNote error={w.error} text={note} />
         </form>
       </details>
       <WriteError text={w.error} />

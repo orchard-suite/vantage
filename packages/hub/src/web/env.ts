@@ -15,6 +15,8 @@ export interface HubVariables {
   refusedSignIn?: RefusedSignIn;
   /** Why this call is refused, set where the status alone does not say; `tried` is the code it sent. */
   refusal?: { readonly reason: Refusal; readonly tried?: string };
+  /** The feed position a page is read at, which its answer says (SEEN_HEADER). */
+  seen?: number;
 }
 
 /** What the server hands each call: the address its connection came from. */

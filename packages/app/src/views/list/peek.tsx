@@ -7,6 +7,7 @@ import { useEffect, type RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchPage, pageKey } from '../../lib/api.ts';
 import { typing } from '../../lib/keys.ts';
+import { SeenContext, useShown } from '../../lib/seen.ts';
 import { navigate } from '../../lib/router.ts';
 import { Icon } from '../../kit/icon.tsx';
 import { ItemCase } from '../item.tsx';
@@ -14,9 +15,16 @@ import { ItemCase } from '../item.tsx';
 /** What the peek shows: the page's own view, read from its model. */
 function PeekBody({ href }: { readonly href: string }) {
   const q = useQuery({ queryKey: pageKey(href), queryFn: ({ signal }) => fetchPage(href, signal), staleTime: 30_000, retry: false });
-  if (q.isPending) return null;
   const f = q.data;
-  if (f?.kind === 'page' && f.model.view.kind === 'item') return <ItemCase m={f.model.view.item} />;
+  const seen = f?.kind === 'page' ? f.seen : undefined;
+  useShown(seen);
+  if (q.isPending) return null;
+  if (f?.kind === 'page' && f.model.view.kind === 'item')
+    return (
+      <SeenContext value={seen}>
+        <ItemCase m={f.model.view.item} />
+      </SeenContext>
+    );
   return <p className="none-here">This did not load. Open it on its own page.</p>;
 }
 

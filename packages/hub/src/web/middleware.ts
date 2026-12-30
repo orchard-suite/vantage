@@ -24,6 +24,8 @@ import { GIVEN_UP_WORDS, givenUp, TRY_AGAIN_S } from '../db/lanes.ts';
 import { isPageRequest, pageError } from './page-errors.ts';
 import { callerOf, currentWork, within } from '../load/work.ts';
 import { asCall } from '../areas/mark.ts';
+import { PAGE_HEADER, SEEN_HEADER } from './app-paths.ts';
+import { feedBound } from '../tracking/feed.ts';
 import { cookieHeader, readCookie } from '../auth/session.ts';
 import { savedFacts } from '../tracking/item-facts.ts';
 
@@ -160,12 +162,37 @@ export function csp(nonce: string, opts: { embedIn?: readonly string[]; frames?:
   ].join('; ');
 }
 
+/**
+ * The place in the item feed a page is about to be read at: every change up
+ * to it is on the page, so a write pressed there is checked against only
+ * what came after (tracking/seen.ts). A page that reads a replica has seen
+ * no more than the replica holds.
+ */
+async function pageSeen(ctx: AppContext): Promise<number> {
+  if (!ctx.config.DATABASE_READ_URL) return feedBound(ctx.db);
+  const [bound, held] = await Promise.all([feedBound(ctx.db), ctx.dbRead.query<{ n: string | null }>('select max(position)::text as n from item_events')]);
+  return Math.min(bound, Number(held[0]?.n ?? 0));
+}
+
+/** The place a write says its page was read at, or none. */
+function toldSeen(c: Context<HubEnv>): number | undefined {
+  const told = Number(c.req.header(SEEN_HEADER) || NaN);
+  return Number.isSafeInteger(told) && told >= 0 ? told : undefined;
+}
+
 export function authMiddleware(ctx: AppContext): MiddlewareHandler<HubEnv> {
   return async (c, next) => {
     const surface = surfaceOf(c.req.path);
     const log = ctx.log.child({ requestId: c.get('requestId') });
-    const { principal, csrf, doorPhoto, refused } = await authenticate(ctx.db, ctx.config, log, c.req.raw, surface, ctx.issuerTokens, ctx.connectorTokens);
+    // A page's place in the feed is read in the sign-in's own trip, and before the page reads anything.
+    const page = c.req.method === 'GET' && (c.req.header(PAGE_HEADER) === '1' || isPageRequest(c));
+    let reading: Promise<number> | undefined;
+    const read = (): Promise<number> => (reading ??= pageSeen(ctx));
+    const { principal: signedIn, csrf, doorPhoto, refused } = await authenticate(ctx.db, ctx.config, log, c.req.raw, surface, ctx.issuerTokens, ctx.connectorTokens, page ? () => void read().catch(() => undefined) : undefined);
+    const seen = !page ? toldSeen(c) : signedIn && (await read());
+    const principal = signedIn && !page && seen !== undefined ? { ...signedIn, seen } : signedIn;
     if (principal) c.set('principal', principal);
+    if (page && principal && seen !== undefined) c.set('seen', seen);
     if (refused) c.set('refusedSignIn', refused);
     if (principal && doorPhoto !== undefined && ctx.config.PROXY_PHOTO_URL) void followDoorPhoto(ctx.db, ctx.blob, log, ctx.config.PROXY_PHOTO_URL, { orgId: principal.orgId, userId: principal.userId }, doorPhoto);
     if (csrf) c.set('csrf', csrf);
@@ -174,6 +201,7 @@ export function authMiddleware(ctx: AppContext): MiddlewareHandler<HubEnv> {
     if (work) ctx.load.ask(work, callerOf(principal), principal?.orgId, { method: c.req.method, path: c.req.path });
     // Every audit row this request writes names the caller's agent and run (VAN-2009).
     await calledBy(principal, () => asCall(`${c.req.method} ${c.req.path}`, next));
+    if (c.get('seen') !== undefined && c.req.header(PAGE_HEADER) === '1') c.res.headers.set(SEEN_HEADER, String(c.get('seen')));
   };
 }
 

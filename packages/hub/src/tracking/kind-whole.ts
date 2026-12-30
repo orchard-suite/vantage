@@ -9,6 +9,7 @@
 import { Document as YamlDocument, isMap, isSeq, parseDocument } from 'yaml';
 import { parseDocumentText, type Document, type KindChanges } from '@vantage/model';
 import type { KindDef } from './kinds.ts';
+import { asDrawn } from './proof-shows.ts';
 import { applyChanges, changesFrom, layActors, type Lifecycle } from './kind-changes.ts';
 
 /** The lifecycle a kind's file draws whole, as a view of its own. */
@@ -21,7 +22,7 @@ export function wholeOf(doc: Document): Lifecycle | undefined {
 export function stepsOf(yaml: string, base: KindDef | undefined): Lifecycle | undefined {
   const doc = parseDocumentText(yaml, 'kind.vantage.yaml').document;
   if (!doc?.kind) return undefined;
-  return doc.kind.changes && base ? applyChanges(doc.kind.name, doc.kind.changes, base) : (wholeOf(doc) ?? base);
+  return doc.kind.changes && base ? applyChanges(doc.kind.name, doc.kind.changes, base) : (wholeOf(doc) ?? (base && asDrawn(base)));
 }
 
 /** Lines a person reads and edits: each state and move on one line. */

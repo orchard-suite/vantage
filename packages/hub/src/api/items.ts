@@ -24,9 +24,10 @@ import { bodyOf, cardOf, changes, describeKind, find, get, history, kindsFor, no
 import { DUE_FILTERS, type DueFilter } from '../tracking/due.ts';
 import { FACTS, factNamed } from '../tracking/facts.ts';
 import { detach } from '../tracking/detach.ts';
-import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
+import { actorOf, attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { abort } from '../tracking/abort.ts';
 import { putOrStart, startAnswer, startsWork } from '../tracking/start.ts';
+import { refuseStart } from '../tracking/seen.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
 import { ask, ASK_SHAPE, withdrawQuestion } from '../tracking/questions.ts';
 import { Picture } from '../page-comments/picture.ts';
@@ -256,6 +257,8 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   app.get('/items/:item/moves', async (c) => {
     const p = principal(c);
     const f = await findItem(ctx, p, item(c));
+    // A page about to start it says where it was read: the start is refused here, before it asks anything.
+    await refuseStart(ctx.db, p, actorOf(p), f.item);
     const start = startsWork(f) ? { start: await startAnswer(ctx, p, f) } : {};
     return c.json({ item: f.item.key, state: f.item.state, moves: openMoves(f.kind.definition, f.item, f.caller, await membersOf(ctx.db, p.orgId, f.kind.definition)), ...start });
   });
@@ -415,7 +418,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   app.post('/items/batch', async (c) => {
     const p = principal(c);
     const { actions } = await body(c, BatchBody);
-    const results: { status: string; key?: string; line: string }[] = [];
+    const results: { status: string; key?: string; line: string; moved?: string }[] = [];
     for (const a of actions) {
       try {
         const { verb, key, ...rest } = a;
@@ -462,7 +465,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
         void verb;
         results.push({ status: r.status, key: r.key, line: r.line });
       } catch (err) {
-        results.push({ status: 'refused', line: `${'item' in a ? a.item : (a.kind ?? 'put')}: ${err instanceof HttpError ? err.message : (err as Error).message}` });
+        results.push({ status: 'refused', line: `${'item' in a ? a.item : (a.kind ?? 'put')}: ${err instanceof HttpError ? err.message : (err as Error).message}`, ...(err instanceof HttpError && err.details?.['moved'] ? { moved: err.message } : {}) });
       }
     }
     return c.json({ results });

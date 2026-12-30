@@ -4,11 +4,13 @@
  * and who may make each (VAN-3175), and the boards its people look at. The
  * hub makes the statuses and moves the mirror kind's lifecycle and each
  * board a shared view of that kind's board (VAN-3101), and each version a
- * milestone (VAN-3071). With them come the custom fields the mapping reads,
- * by id and name, as boards' filters name them. It keeps the tracker's own
- * names; the hub decides what each becomes.
+ * milestone (VAN-3071), and each shared dashboard a dashboard of the
+ * mirror's space (`dashboards.ts`). With them come the custom fields the
+ * mapping reads, by id and name, as boards' filters name them. It keeps
+ * the tracker's own names; the hub decides what each becomes.
  */
 import { z } from 'zod';
+import { SetupDashboardsSchema } from './dashboards.ts';
 
 /** The most statuses, boards, and columns of one board a setup carries. */
 export const SETUP_STATUSES_MAX = 300;
@@ -112,7 +114,7 @@ export const TrackerSetupSchema = z
     workflows_unread: z.string().min(1).max(500).optional().describe('Why the workflows, or those of some ticket types, were not read'),
     boards: z.array(SetupBoardSchema).max(SETUP_BOARDS_MAX),
     fields: z
-      .array(z.object({ id: z.string().min(1).max(100), name: z.string().min(1).max(300) }).strict())
+      .array(z.object({ id: z.string().min(1).max(100), name: z.string().min(1).max(300), several: z.literal(true).optional().describe('One ticket holds several of its values') }).strict())
       .max(SETUP_FIELDS_MAX)
       .optional()
       .describe("The custom fields the mapping reads, each by its id and its name on the site, so a mapping that names a field by its id reads a filter that names it by its name"),
@@ -124,6 +126,7 @@ export const TrackerSetupSchema = z
       .strict()
       .optional()
       .describe("The project's versions, each a milestone in the mirror's space"),
+    dashboards: SetupDashboardsSchema.optional().describe("The tracker's shared dashboards with a tile on the project, each a dashboard in the mirror's space"),
   })
   .strict();
 

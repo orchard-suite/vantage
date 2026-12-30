@@ -48,6 +48,7 @@ export interface ItemRow {
   readonly waiter: Waiter | null;
   readonly answer: AnswerFor | null;
   readonly failed: Failed | null;
+  readonly reached: ItemState['reached'];
   readonly showcase: ItemState['showcase'];
   readonly live: LiveRun | null;
   readonly owner_kind: 'user' | 'team' | null;
@@ -155,6 +156,7 @@ function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
     waiter: row.waiter,
     answer: row.answer ?? null,
     failed: row.failed ?? null,
+    reached: row.reached ?? null,
     showcase: row.showcase ?? null,
     owner: row.owner_kind && row.owner_id ? { kind: row.owner_kind, id: row.owner_id } : null,
     delegate: row.delegated_by ? { agentId: row.delegated_agent, userId: row.delegated_user, by: row.delegated_by } : null,

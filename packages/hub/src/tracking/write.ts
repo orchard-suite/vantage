@@ -40,7 +40,7 @@ import { planned, refuseOpenClose } from './plans.ts';
 import { checkTags, spaceTags, tagEvent } from './tags.ts';
 import { ownership } from './ownership.ts';
 import { checkDates } from './dates.ts';
-import { checkLabels, goalLabels, needsLabels, withRequired } from './labels.ts';
+import { checkLabels, goalLabels, mergeLabels, needsLabels, withRequired } from './labels.ts';
 import { afterWrite } from './write-after.ts';
 import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
@@ -51,6 +51,7 @@ import { checkedEvent } from './plan-refresh.ts';
 import { landPictures } from './answer-pictures.ts';
 import { acceptProposal } from './proposal-accept.ts';
 import { isRequest } from './risk.ts';
+import { holdApp, holdFiler, typeOwner } from './request-filing.ts';
 import { requireFiles } from '../filers.ts';
 import { actOnInsights } from '../insights/insight.ts';
 import { settleProposals } from './proposal-settle.ts';
@@ -74,6 +75,7 @@ import { meantState } from './move-word.ts';
 import { shapeLines } from './roadmap-shape.ts';
 import { stillAsked } from './still-asked.ts';
 import { indexItem } from '../decisions/citations.ts';
+import { refuseMovedOn, refuseOverSeen } from './seen.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -162,6 +164,8 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     await refuseLocked(tx, c.p, before?.workspaceId, before, locks);
     const out = await act(tx, before);
     await fence(tx, c.p, before, out.events);
+    // A press on a page that is behind is refused when what it rests on changed since that page was read.
+    await refuseOverSeen(tx, c.p, actorOf(c.p), before, out.events);
     await refuseLockedWork(tx, c.p, before, out.events);
     // Any call the claiming run makes on its item renews the claim in its row once half of it has run, so no model spends a turn on a heartbeat (VAN-3121).
     if (before?.claim && claimedBy(before.claim, c.p)) await beatClaims(tx, { orgId: c.p.orgId, userId: c.p.userId, run: runOf(c.p), minutes: CLAIM_MINUTES, item: before.id, within: CLAIM_MINUTES / 2 });
@@ -300,13 +304,12 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const app = await requireApp(ctx, p);
     if (!(await appKindIds(ctx.db, app)).includes(kind.id)) throw forbidden(`app ${app.name} works ${app.kinds.join(', ') || 'no kinds'}, not ${kind.address}`);
     if (input.asker && isRequest(kind.definition)) await requireFiles(ctx.db, p, kind.workspace_id, { asker: input.asker });
+    if (!p.mirror) holdApp(kind, input.labels);
   } else {
     const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id);
     if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.address} item needs the author role in the space that holds the kind`);
     if (!ws) await requireFiles(ctx.db, p, kind.workspace_id);
-    // A label map with nothing in it sets nothing, as the text write sends for a request with no labels.
-    const set = (['labels', 'tags', 'parent', 'place', 'plan', 'owner', 'scope', 'delegate', 'revision', 'waits'] as const).filter((k) => input[k] !== undefined && !(k === 'labels' && !Object.keys(input.labels!).length));
-    if (ws?.role !== 'author' && set.length) throw forbidden(`a ${kind.address} request is filed with its title and body; its ${set.join(', ')} are set in triage`);
+    if (ws?.role !== 'author') holdFiler(kind, input);
   }
   if (!input.title?.trim()) throw badRequest('a new item needs a title');
   const def = kind.definition;
@@ -326,7 +329,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const brought = isRequest(def) && input.ref && !p.module ? await intakeAsker(ctx, p.orgId, kind.workspace_id, input.ref) : undefined;
   const askerId = p.module ? (input.asker ?? null) : (brought ?? p.userId);
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, askerId);
-  const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (rootOf(def) === 'plan' && !p.module ? { kind: 'user' as const, id: p.userId } : at.owner);
+  const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (rootOf(def) === 'plan' && !p.module ? { kind: 'user' as const, id: p.userId } : ((p.mirror ? undefined : await typeOwner(ctx.db, p.orgId, def, labels)) ?? at.owner));
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, workspaceId: kind.workspace_id, owner }, input.delegate) : null;
   // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.
   const plan = isProposal(def) ? await planOfProposal(ctx, p, input.body ?? '') : undefined;
@@ -418,16 +421,6 @@ export async function against(tx: Db, ids: readonly string[]): Promise<EventData
   return { type: 'against', items };
 }
 
-/** Labels as they stand once a change lands: a null takes one away. */
-function mergeLabels(before: Readonly<Record<string, LabelValue>>, change: Readonly<Record<string, LabelValue | null>>): Record<string, LabelValue> {
-  const out: Record<string, LabelValue> = { ...before };
-  for (const [k, v] of Object.entries(change)) {
-    if (v === null) delete out[k];
-    else out[k] = v;
-  }
-  return out;
-}
-
 /** The events a placement makes: a rank for each unranked item shown before it, then the item's own. */
 export function placedEvents(id: string, p: Placement): { id: string; data: EventData }[] {
   return [...p.peers.map((x) => ({ id: x.id, data: { type: 'placed' as const, rank: x.rank } })), { id, data: { type: 'placed', rank: p.rank } }];
@@ -474,6 +467,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   const read = isProposal(def) ? await checkedEvent(ctx, p, blockIn((await bodyOf(ctx, f.item)) ?? ''), f.item.id) : [];
   const moved = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
+    await refuseMovedOn(tx, p, actorOf(p), s, input.to);
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}`, key: s.key, named: (x) => namedBy(def, x, members) };
     await refuseFenced(tx, p, s);
     const gate = checkMove(def, s, input.to, f.caller, members, { ...input, ground });

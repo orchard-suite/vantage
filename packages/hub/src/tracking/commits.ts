@@ -27,6 +27,7 @@ import type { Appended } from './notify-items.ts';
 import { carrierTarget, commitPrefix, commitTarget, releaseTarget, verifiedTarget, type CommitProof } from './commit-target.ts';
 import { dependents, rework, tellReworked, waitsOnYes } from './worked.ts';
 import { hasDeliveryPath } from './delivery.ts';
+import { showsProof } from './proof-shows.ts';
 import { inService } from '../in-service.ts';
 import { itemTransaction, lockItems } from './feed.ts';
 import { criteriaOf, lineHow } from './criteria.ts';
@@ -104,7 +105,7 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
         const prefix = commitPrefix(c.repository, c.sha);
         if (!s.links.some((l) => l.rel === 'proof' && l.target.startsWith(prefix))) {
           const line = `${s.key} has commit ${c.repository}@${c.sha.slice(0, 8)} as proof`;
-          s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'linked', rel: 'proof', target: commitTarget(c) }, actor: HUB, key: undefined, answer: line, named });
+          s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'linked', rel: 'proof', target: commitTarget(c), ...(c.closes ? { closes: true as const } : {}) }, actor: HUB, key: undefined, answer: line, named });
           linked.push(line);
           if (!touched.includes(id)) touched.push(id);
           // A commit from a beating run claims the item for that run when nobody holds it (VAN-5035), so its work happens under a claim.
@@ -112,7 +113,8 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
           // Its Handoff line is the builder's word to whoever builds next: the item's next run, and the builder of each item that waits on it (VAN-3211).
           if (c.handoff) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'noted', text: c.handoff, to: NEXT_ROUND }, actor: HUB, key: undefined, answer: `${s.key}: commit ${c.repository}@${c.sha.slice(0, 8)} left a handoff`, named });
           // The Done when lines it says it meets are ticked with it as evidence, once, when it is first linked (VAN-3128); a closing commit meets every code line still open.
-          const closes = !!c.closes && !(await waitsOnYes(tx, s));
+          // Where proof only shows, its word is shown and changes nothing (VAN-3170).
+          const closes = !!c.closes && !showsProof(kind.definition) && !(await waitsOnYes(tx, s));
           if (c.meets?.length || closes) {
             const ticked = await tickLines(tx, s, { ...c, closes }, named, orgId);
             s = ticked.state;

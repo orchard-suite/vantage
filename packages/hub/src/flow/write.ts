@@ -9,7 +9,7 @@
  */
 import { isMap, isSeq, parseDocument, stringify, type Document as YamlDocument } from 'yaml';
 import { lifecycleOf, TEMPLATE_BASE, type FlowSpec, type Template } from './shape.ts';
-import type { LifecycleMove, LifecycleState } from '@vantage/model';
+import type { LifecycleMove, LifecycleState, ProofAct } from '@vantage/model';
 import { lifecycleFrom, type LifecycleEdit } from './lifecycle-edit.ts';
 import type { KindDef } from '../tracking/kinds.ts';
 import { layActors, type Lifecycle } from '../tracking/kind-changes.ts';
@@ -92,6 +92,14 @@ export function withFlow(yaml: string, spec: FlowSpec, base: KindDef | undefined
 export function withLifecycle(yaml: string, edit: LifecycleEdit, base: KindDef | undefined): string {
   const { doc, before } = read(yaml, base);
   laySteps(doc, base, { ...lifecycleFrom(edit, before), free: before.free, binding: before.binding }, {});
+  return doc.toString({ lineWidth: 0 });
+}
+
+/** The document's YAML with what proof does to the kind's items set (VAN-3170): `kind.proof` moves them or shows beside them. */
+export function withProofAct(yaml: string, act: ProofAct): string {
+  const doc = parseDocument(yaml);
+  if (!doc.has('kind')) throw new Error('this document holds no kind');
+  doc.setIn(['kind', 'proof'], act);
   return doc.toString({ lineWidth: 0 });
 }
 

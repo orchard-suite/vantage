@@ -12,6 +12,7 @@
  * past its install's budget, or the organization's cap, holds back and
  * keeps why. What a fire sends is its own outbox (runner.ts).
  */
+import { natureOf } from '../tracking/request-types.ts';
 import { afterHeld, itemsBeforeJob, itemsWithJob, jobOfState, namesJob, sendToJob } from './triage.ts';
 import { isShipped, kindById, kindIds, type KindDef } from '../tracking/kinds.ts';
 import type { AppContext } from '../context.ts';
@@ -216,7 +217,7 @@ export async function jobPass(ctx: AppContext, orgId: string, now = new Date()):
  * answered in the space, so the sending is a hit too; an item it gave back
  * stays with people. An item filed by someone outside the space's team is
  * sent to it either way, to be aligned before anyone accepts it (VAN-3148),
- * and so is one whose type is set to a change, which starts its weighing
+ * and so is one whose type is set to one that asks for a change, which starts its weighing
  * (VAN-3155); one its asker answers back after a decline stays with people
  * (VAN-3149).
  */
@@ -227,7 +228,7 @@ async function triageHits<E extends { item_id: string; kind_id: string; type: st
     if (!def || !namesJob(def)) continue;
     // An answer to a question the agent asked brings the item back to it where it still sits with the agent (VAN-3137).
     if ((e.type === 'moved' && e.to && jobOfState(def, e.to) === 'triage') || (e.type === 'answered' && jobOfState(def, e.state) === 'triage')) hits.push(e);
-    else if (i.trigger.on === 'triage' && isOn(i) && ((i.trigger.itself && (e.type === 'created' || e.type === 'answered')) || ((e.type === 'created' || (e.type === 'changed' && e.typed === 'change')) && (await fromOutside(ctx.db, e.item_id)))) && (await sendToJob(ctx.db, orgId, e.item_id, 'triage'))) hits.push(e);
+    else if (i.trigger.on === 'triage' && isOn(i) && ((i.trigger.itself && (e.type === 'created' || e.type === 'answered')) || ((e.type === 'created' || (e.type === 'changed' && !!e.typed && natureOf(def, e.typed) === 'change')) && (await fromOutside(ctx.db, e.item_id)))) && (await sendToJob(ctx.db, orgId, e.item_id, 'triage'))) hits.push(e);
   }
   return hits;
 }

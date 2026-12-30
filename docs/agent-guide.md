@@ -4446,6 +4446,21 @@ views: []
   label one of their moves needs, is refused, naming the types and the
   items it would strand. A base keeps its type block while a type builds
   on it.
+- `proof` says what a commit, a branch, a release, and a deployment do to
+  the type's items (VAN-3170). `moves`, what a type does that says
+  nothing, lets them make each move the lifecycle gives to proof.
+  `shows` links them to the items and moves nothing: people make every
+  move, a commit's closing word included. The item then says how far its
+  code got beside its own state (`code: Released since 2026-11-01; the
+  item is behind it`): the furthest stage of the lifecycle whose evidence
+  every commit meets, or landed and released where the lifecycle names
+  no evidence. An item that stands apart from its code is a `code-gap`
+  insight (guide#insights), and blocks nothing. `people-work` shows, and
+  so does every type a tracker's mirror fills. The leads of the space set
+  it on the type's flow page, or with `PUT /api/v1/kinds/<kind>/proof`
+  and `{"proof": "moves", "expectedVersion": "<version>"}` (no version
+  for a list the hub ships). Turned on, proof moves an item from where it
+  stands when new proof lands; what landed before moves nothing.
 - Every type has two days the hub reads (VAN-3140), whether or not its
   file names them: `start`, the day work on it may begin, and `due`, the
   day it should be done. Set both in one write, as `YYYY-MM-DD` labels:
@@ -5039,13 +5054,16 @@ no repository, moved onto this base when it shipped.
 | `todo` | not started | planned, and nobody has started it (To do) |
 | `in-progress` | in progress | someone said they are on it; it stays when nobody holds it, since the base draws no `work stops` |
 | `review` | in progress | shown only where the space has an agent or a person check: `approve`, the check step, takes it to `done`; `send back` returns it |
-| `done` | done | at proof, a person moves a card here on their word, graded attested; with a Done when, the hub moves it once every line is met |
+| `done` | done | at proof, a person moves a card here on their word, graded attested; the hub moves none, unless a lead lets proof move the list's cards |
 | `canceled` | parked | not doing it; a duplicate is canceled with a `duplicates` link |
 
 - Its lifecycle is `free`: anyone who writes the space moves a card from
   any state to any other with no note, by drag, by key, or through the
   API. At `agent` or `person`, `done` is reached only by `approve` from
   `review`, by someone who did not work it where self approval is off.
+- Its proof only shows (`proof: shows`, VAN-3170): code that lands is
+  linked and shown beside the card, and people move the card. A lead of
+  the space turns moving on for the list.
 - Its fields are a ticket's: `tags` (text), `estimate` (a number), and
   the root's `type` (story, bug, task), `size`, `priority` (highest,
   high, medium, low, lowest), `start`, and `due`. A subtask is a part; an
@@ -9383,10 +9401,12 @@ kind: { name: Payments risks, base: risk }
   `realized`, which needs a `became` link to the item or
   `incident:<id>` it turned into.
 - A request is a program's front door. The space's members and the
-  filers it names file one, with a title and a body: at `/request/<space>` on the hub (the
-  Work tab links it), with a `vantage_write` to the type's list, or a module's
-  put. Only someone who writes the space sets its labels, owner, or
-  scope when filing.
+  filers it names file one, with a title, a body, and which type of
+  request it is: at `/request/<space>` on the hub (the
+  Work tab links it), with a `vantage_write` to the request list, or a module's
+  put. Someone who only files sets the `type` label and the labels that
+  type asks (guide#types-of-request); only someone who writes the space
+  sets its other labels, its owner, or its scope when filing.
 - A filer (VAN-2027) is a role a space gives like any member's, with
   `vantage_workspaces {"action": "members", "slug": "shop", "members":
   [{"who": "lead@example.com", "role": "filer"}]}`: a person, a
@@ -9407,8 +9427,9 @@ kind: { name: Payments risks, base: risk }
   a lane that is weighed is aligned first (VAN-3148, guide#alignment),
   so the hub refuses to accept it until an alignment that fits stands
   on it. By default only the lane `Outside` is weighed, and a person who
-  only reads the space is in it. A question or a problem report (its `type`
-  label) asks for no change, so it needs no alignment. Its lifecycle:
+  only reads the space is in it. A request whose type is a question or a
+  problem by nature (guide#types-of-request) asks for no change, so it
+  needs no alignment. Its lifecycle:
   `new`, `triaging` (with the triage agent), `triaged`, `accepted`
   (under way), `resolved`, `declined`, `duplicate`, and `withdrawn`.
 - A request stays open until its asker has what they asked for
@@ -9459,8 +9480,8 @@ kind: { name: Payments risks, base: risk }
   again. A person then makes only the decision, accept or
   decline, from the agent's pick. The work a request becomes links
   `came-from` it, and then the request may be `accepted`. An outside
-  asker who changes a request's type to a change sends it to triage
-  again.
+  asker who changes a request's type to one that asks for a change
+  sends it to triage again.
 - Under a standing delegation every change to a request is the `triage`
   act and accepting one is `file`; every change to a risk is the `risk`
   act. Either type may be a base for an estate's own.
@@ -9469,6 +9490,60 @@ kind: { name: Payments risks, base: risk }
   first, and its requests nobody triaged (new, with or without a question to the asker),
   oldest first. A module or the estate's broker files a request through
   the event door (guide#events-on-the-broker).
+
+### Types of request
+
+A space keeps one request list, and its kind block says which types of
+request it takes (VAN-3155). Never make a list for each. The shipped
+`request` takes three: `question`, `problem`, and `change`. A space with
+other asks lists its own:
+
+```yaml
+title: Shop requests
+kind:
+  name: Shop requests
+  base: request
+  labels:
+    - { name: store, type: choice, title: Store, choices: [north, south] }
+    - { name: needed, type: date, title: Needed by, hint: The day you need it. }
+  types:
+    - { name: question, nature: question, hint: You want an answer. }
+    - { name: broken-till, title: A broken till, nature: problem, asks: [store] }
+    - name: access
+      title: A key to a store
+      hint: You start in a store, or you change stores.
+      nature: change
+      asks: [store, needed]
+      owner: team:store-ops
+      open: true
+views: []
+```
+
+- `name` is what the `type` label holds. `title` is how people read it,
+  and `hint` (up to 120 characters) tells an asker when to pick it.
+- `nature` is `question`, `problem`, or `change`: an answer, a fix, or
+  something new. Only a change is weighed (guide#alignment), whatever
+  its type is called.
+- `asks` names the labels its form asks, in order. Each is a label the
+  kind has, and what the label takes is set on the label. A choice with
+  `required: true` is one every type asks.
+- `owner` is who owns a new request of the type: a person by email, or
+  `team:<slug>`. An owner named in the write wins. With neither, the
+  scope's steward owns it, as any item. A name nobody here has is
+  refused as the file is saved.
+- `open: true` marks its requests as open for others to see. A type that
+  does not say is private. Nothing shows a request to more people yet:
+  the kind only keeps the answer.
+- The list takes the place of the base's whole list, so name each type
+  the space takes. Leave the `type` label out: its values are the types'
+  names. A type taken away while requests hold it needs its requests
+  given another type first.
+- The request page shows the types as a catalog and asks the picked
+  type's labels, and only those.
+- An agent files the same way, and reads the types in the list's outline:
+  `labels: { type: access, store: north }`. Sent by someone who only
+  files, any other field is refused, and the refusal names what the type
+  asks. A request with no type is filed, and weighed as a change is.
 
 ### Unknowns
 
@@ -12142,6 +12217,13 @@ views: []
   - `wait-rise`: asks and approvals on a scope waited, at the median,
     twice as long in the week under way as over the four weeks before,
     with at least three waits this week;
+  - `code-gap`: items of a type whose proof only shows stand apart from
+    their code (VAN-3170): the code got further than the item, the item
+    says more than its code, or it is done and names no code where most
+    of the type's finished work does. An item gets a week to be moved, or
+    two days once a commit said it is done. One card for each space, low
+    severity; it blocks nothing, files nothing, and ends on its own once
+    they agree;
   - `card-misses`: names the writer with the most missed cards in the
     last seven days, two or more (VAN-0014). A miss is a card its reader
     could not act on as written: they pressed Explain, they left it for
@@ -12853,8 +12935,10 @@ program's agent on the event that needs it, not on a clock.
   it, and nothing else is taken. `type` is `vantage.request.filed`, and
   `data` is `{ title, body, scope, asker, kind, labels }`: the asker is a
   person of the hub by email, `kind` is needed only when the app works more
-  than one request type, and `labels` are any of the labels the type
-  declares, checked as a put checks them. The request is filed by the app,
+  than one request list, and `labels` hold the request's `type` and the
+  labels that type asks (guide#types-of-request). A label the type does
+  not ask is refused. An app that names no type may send any label the
+  list has, checked as a put checks them. The request is filed by the app,
   for the asker, who must be a member or a filer of the space (VAN-2027);
   the same event sent twice files one.
 - **A tracker's change reaches a mirror the same way.** An event of type
@@ -13248,6 +13332,22 @@ to that link.
   that shipped stays. A mirror made before the hub read versions owes one
   full read, so every ticket links its own. Versions Jira refuses, or past
   the newest 5,000, are named in `setup.notCarried`.
+- **Dashboards.** Once a day, and on a full read, a run reads each
+  dashboard shared with the connection that has a tile on the project, its
+  tiles, and the filter behind each (VAN-3175 point 7). Each is a dashboard
+  of the mirror's space, its tiles in Jira's order. The filter behind a tile
+  is a saved query shared in the space, its JQL translated as a board's is.
+  A tile that lists tickets is a table over that query, with the columns it
+  showed. A tile that counts them (pie chart, issue statistics, two
+  dimensional, heat map) is a panel whose `source` names the items it
+  counts and how it groups them, and whose `view` names the chart. A filter
+  over several projects keeps this project's part, and its panel says so.
+  Jira alone changes these while the mirror is live; at cutover they are
+  the space's own. `setup.notCarried` names each tile with no form here and
+  why, each column the mirror does not carry, and each dashboard whose
+  owner has left Jira. A dashboard its owner keeps private is in no list
+  Jira gives, an admin's sign-in included, and the report says that too:
+  its owner shares it, and the next day's read brings it.
 - **People.** Every person a ticket names is a person in the hub
   (VAN-3090). One the mapping or their email names is that person. One
   nobody holds becomes a pending person, shown by their Jira name and
@@ -13280,6 +13380,10 @@ to that link.
 - **Sister.** A mirror sits under one native space, where the team
   works from now on: `"action": "sister"`. The Spaces panel lists it after its sister, and
   the sister lists its mirrors.
+- **Code.** The mirror writes `proof: shows` in the types it fills that
+  name no `proof` (VAN-3170): a commit that names a ticket is linked and
+  shown beside it, and moves nothing, while the tracker holds the tickets
+  and after the cutover. From then a lead of the space may turn moving on.
 - **Cutover.** `"action": "cutover"` stops the connector. Every item
   keeps its Jira key and link, and the space takes writes at once.
   A cut-over space is armed again with the same `"action": "mirror"`

@@ -14,6 +14,24 @@ import { showcasePage } from './preview-seed-showcases.ts';
 type Call = (headers: Record<string, string>, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
 type Person = { readonly headers: Record<string, string>; readonly email: string };
 
+/** The requests Beacon takes: a list of its own, each type with its form (VAN-3155). */
+const BEACON_REQUESTS = `title: Beacon requests
+kind:
+  prefix: REQ
+  name: Beacon requests
+  base: request
+  labels:
+    - { name: dock, type: choice, title: Dock, choices: [north, south], hint: Where it happens. }
+    - { name: needed, type: date, title: Needed by, hint: The first day you cannot do without it. }
+    - { name: parcels, type: number, title: Parcels a week, min: 1 }
+  types:
+    - { name: question, title: A question, nature: question, hint: You want to know how something works. }
+    - { name: problem, title: Something is broken, nature: problem, hint: It worked before and now it does not., asks: [dock] }
+    - { name: label, title: Something new on a label, nature: change, hint: "A label should show more, or look another way.", asks: [parcels, needed] }
+    - { name: scanner, title: A scanner, nature: change, hint: "You need one, or you need one replaced.", asks: [dock, needed] }
+views: []
+`;
+
 /** Each picture: a desktop's or a phone's, and how many rows it holds, so two of one screen differ. */
 const PICTURES = { 'inbox-before': ['wide', 9], 'inbox-after': ['wide', 6], 'inbox-drawn': ['wide', 5], 'work-before': ['wide', 8], 'work-after': ['wide', 11], 'map-after': ['wide', 3], 'inboxm-after': ['phone', 7], 'goalsm-after': ['phone', 10] } as const;
 type PictureName = keyof typeof PICTURES;
@@ -101,7 +119,7 @@ export async function seedReviewWork(t: TestApp, call: Call, ada: Person, sam: P
   const spend = await put({ kind: 'BCN', title: 'The digest says who wrote each line' });
 
   // A person asked for one of them, and it names their request.
-  await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Beacon requests', yaml: 'title: Beacon requests\nkind: { prefix: REQ, name: Beacon requests, base: request }\nviews: []\n' });
+  await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Beacon requests', yaml: BEACON_REQUESTS });
   const { key: ask } = (await call(ada.headers, 'PUT', '/items', { kind: 'REQ', title: 'I cannot tell which rows are bugs', body: 'In the Work table I cannot tell which rows are bugs, so I open each one. Show the type and the size.', labels: { type: 'problem' } })) as { key: string };
   await call(ada.headers, 'POST', `/items/${ask}/links`, { rel: 'proof', target: types });
   await call(ada.headers, 'PUT', '/items', { item: ask, owner: sam.email });

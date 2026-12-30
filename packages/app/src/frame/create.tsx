@@ -11,7 +11,6 @@
 import { WriteError } from '../kit/controls.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { docYaml, type CreateSpace } from '../../../hub/src/web/create-model.ts';
-import { typeWord } from '../../../hub/src/tracking/kind-words.ts';
 import { PROJECT_STARTERS, type ProjectStarter } from '../../../hub/src/tracking/project-starters.ts';
 import { Icon } from '../kit/icon.tsx';
 import { Seal, SpaceTile } from '../kit/marks.tsx';
@@ -79,14 +78,14 @@ function Pick({ label, list, cur, space, onPick }: { readonly label: string; rea
 }
 
 /** Where a project, an item, a record, or a document lands once made; null when whoever asked for it stays where they are. */
-async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; reg: string; cat: string; as: string; who: 'self' | 'agent'; agent: string | undefined; starter: ProjectStarter; labels: Readonly<Record<string, string>>; made: CreateOpen['made']; key: string }): Promise<string | null> {
+async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; /** It is a request, which goes to its type's owner, never to whoever asks (VAN-3155). */ asks: boolean; reg: string; cat: string; as: string; who: 'self' | 'agent'; agent: string | undefined; starter: ProjectStarter; labels: Readonly<Record<string, string>>; made: CreateOpen['made']; key: string }): Promise<string | null> {
   const ws = encodeURIComponent(o.space);
   if (o.form === 'project') {
     const j = await send<{ space: string; kinds: { kind: string }[] }>('POST', '/api/v1/projects', { name: o.title, starter: o.starter, ...(o.space ? { space: o.space } : {}) });
     return `/w/${encodeURIComponent(j.space)}?tab=work&kind=${encodeURIComponent((j.kinds[0]?.kind ?? '').replace(/^[^/]*\//, ''))}`;
   }
   if (o.form === 'item') {
-    const j = await send<{ key?: string; line?: string }>('PUT', '/api/v1/items', { kind: o.kind, title: o.title, owner: 'me', ...(Object.keys(o.labels).length ? { labels: o.labels } : {}), ...(o.desc ? { body: o.desc } : {}), ...(o.who === 'agent' && o.agent ? { delegate: o.agent } : {}) }, { 'idempotency-key': o.key });
+    const j = await send<{ key?: string; line?: string }>('PUT', '/api/v1/items', { kind: o.kind, title: o.title, ...(o.asks ? {} : { owner: 'me' }), ...(Object.keys(o.labels).length ? { labels: o.labels } : {}), ...(o.desc ? { body: o.desc } : {}), ...(o.who === 'agent' && o.agent ? { delegate: o.agent } : {}) }, { 'idempotency-key': o.key });
     if (!j.key) throw new Error(j.line ?? 'Could not save. Try again.');
     if (o.made) {
       await o.made(j.key);
@@ -146,10 +145,12 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   const k = kindRow?.address ?? '';
   // Work says what it is before it is made (VAN-3211): the person picks, and nothing is picked for them.
   const types = form === 'item' ? kindRow?.types : undefined;
-  const typed = types?.includes(type) ? type : undefined;
+  const typed = types?.find((t) => t.name === type);
   // Hand to an agent shows only where a delegation covers the kind, so an agent will start (VAN-5043).
   const starts = kindRow?.starts;
   const handing = who === 'agent' && !!starts;
+  // A request goes to whoever answers for its type, unless its asker takes it on with their agent (VAN-3155).
+  const asks = kindRow?.job === 'request' && !handing;
   const r = s.registries.find((x) => x.prefix === reg) ?? s.registries[0];
   const cats: Keyed[] = r ? r.categories.map((c) => ({ value: String(c.digit), code: String(c.digit), name: c.name })) : [];
   const c = cats.find((x) => x.value === cat)?.value ?? cats[0]?.value ?? '';
@@ -177,7 +178,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
     setBusy(true);
     setSay(null);
     key.current ??= crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`;
-    make({ form, title: t, desc: desc.trim(), space, kind: k, reg: r?.prefix ?? '', cat: c, as: held?.kind ?? '', who: handing ? 'agent' : 'self', agent: starts?.agent, starter, labels: { ...(open?.labels ?? {}), ...(typed ? { type: typed } : {}) }, made: open?.made, key: key.current })
+    make({ form, title: t, desc: desc.trim(), space, kind: k, asks, reg: r?.prefix ?? '', cat: c, as: held?.kind ?? '', who: handing ? 'agent' : 'self', agent: starts?.agent, starter, labels: { ...(open?.labels ?? {}), ...(typed ? { type: typed.name } : {}) }, made: open?.made, key: key.current })
       .then((href) => {
         setTitle('');
         setDesc('');
@@ -245,11 +246,19 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
           {types ? (
             <div className="whoseg" id="create-type" role="group" aria-label="What it is">
               {types.map((t) => (
-                <button key={t} type="button" aria-pressed={typed === t} onClick={() => setType(t)}>
-                  {typeWord(t)}
+                <button key={t.name} type="button" aria-pressed={typed === t} onClick={() => setType(t.name)}>
+                  {t.text}
                 </button>
               ))}
             </div>
+          ) : null}
+          {typed?.asks ? (
+            <span className="f-hint">
+              {typed.text} asks a few things more.{' '}
+              <a className="link" href={`/request/${encodeURIComponent(s.slug)}`} onClick={onClose}>
+                Fill in its form
+              </a>
+            </span>
           ) : null}
           {form === 'record' ? <Pick label="decision registries" list={s.registries.map((x) => ({ value: x.prefix, code: x.prefix, name: x.name }))} cur={r?.prefix ?? ''} space={s.name} onPick={setReg} /> : null}
           {form === 'record' && r ? <Pick label="categories" list={cats} cur={c} space={s.name} onPick={setCat} /> : null}
@@ -262,7 +271,8 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
               <b>Who does it</b>
               <div className="whoseg" role="group" aria-label="Who does it">
                 <button type="button" aria-pressed={who === 'self'} onClick={() => setWho('self')}>
-                  <Icon name="user" size={14} />I do it
+                  <Icon name="user" size={14} />
+                  {kindRow?.job === 'request' ? 'The team' : 'I do it'}
                 </button>
                 <button type="button" aria-pressed={who === 'agent'} onClick={() => setWho('agent')}>
                   <Icon name="floor" size={14} />
@@ -270,7 +280,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
                 </button>
               </div>
             </div>
-            <p className="f-hint">{who === 'agent' ? `You own it. ${starts.name} picks it up and starts.` : 'You own it. Nobody works on it until someone picks it up.'}</p>
+            <p className="f-hint">{who === 'agent' ? `You own it. ${starts.name} picks it up and starts.` : asks ? 'It goes to whoever answers for these requests.' : 'You own it. Nobody works on it until someone picks it up.'}</p>
           </div>
         ) : null}
         {form === 'item' && s.starters.length ? (

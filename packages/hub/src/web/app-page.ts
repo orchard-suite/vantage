@@ -98,5 +98,5 @@ export async function sendPage(ctx: AppContext, c: Context<HubEnv>, answer: Page
   const frame = await frameModel(ctx, p, c.get('csrf'), desk);
   const theme = readerTheme(p);
   // The app moves between pages under the policy of the page it opened at, so every page may show a file's preview.
-  return c.html(appShellHtml({ title: model.title, nonce: c.get('nonce'), ...(theme === 'light' || theme === 'dark' ? { theme } : {}), boot: { page: model, frame } }), 200, { vary: PAGE_HEADER, 'content-security-policy': csp(c.get('nonce'), { frames: ctx.config.SPROUT_FILES_PREVIEWS, images: [FILE_ICONS] }) });
+  return c.html(appShellHtml({ title: model.title, nonce: c.get('nonce'), ...(theme === 'light' || theme === 'dark' ? { theme } : {}), boot: { page: model, frame, ...(c.get('seen') !== undefined ? { seen: c.get('seen') } : {}) } }), 200, { vary: PAGE_HEADER, 'content-security-policy': csp(c.get('nonce'), { frames: ctx.config.SPROUT_FILES_PREVIEWS, images: [FILE_ICONS] }) });
 }

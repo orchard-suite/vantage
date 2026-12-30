@@ -4438,6 +4438,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   ship in and `relates` to those it was found in, by the version's id; the
   milestones number in a series of their own until the cutover, so none takes a
   ticket's number; and a mirror that first learns of versions owes a full read.
+  Each dashboard shared with the connection that shows the project is a
+  dashboard of the mirror's space (VAN-3175 point 7, VAN-5058 point 7): a tile
+  that lists tickets is a panel over a saved query made from its Jira filter, a
+  tile that counts them is a panel that names its source and its chart, and the
+  tracker alone changes either while the mirror is live. A tile with no form
+  here, and a dashboard whose owner is gone, are named in what did not come
+  across; a dashboard a person keeps private cannot be read, and the report
+  says so.
   What does not come across is kept on the mirror (`setup`) and shown with it. What the
   mapping cannot place stays listed until the mapping changes. While it mirrors,
   each item carries `source` (the system and key), `read only in Vantage:
@@ -4822,6 +4830,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   holds stays in progress. The owner reads as Assignee and the asker as
   Reporter on every surface for this base. A tracker import with no
   mapping lands here, each tracker state on the state that says the same.
+- **A kind says what proof does to its items (VAN-3170).** On a kind
+  whose proof moves, commits, releases, and deployments make the moves
+  its lifecycle gives to proof. On one whose proof shows, they are linked
+  and move nothing: people make every move, and the item names the
+  furthest stage its code reached beside its own state. An item behind or
+  ahead of its code is counted in one insight for the space, which blocks
+  nothing. `people-work` shows, and so does a kind a mirror fills, before
+  and after its cutover. The space's leads set it, one kind at a time;
+  turned on, proof from then on moves an item from where it stands, and
+  nothing is moved for the past.
 - **Each step shows whether its work is done (VAN-5043).** The hub works
   out on each read whether an item is shaped, from the needs its approval
   names, and says what is missing and who wrote it; the item's text, its
@@ -6800,8 +6818,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   open, mitigating, accepted, closed, realized. A request is filed by
   the space's members and the filers it names (VAN-2027: a filer
   files and opens nothing else; the organization's filer row, which a
-  space gets with its first request kind, is the open door), with its title and body, from
-  `/request/<space>`, the verbs, or a module; triage names its scope,
+  space gets with its first request kind, is the open door), with its title, its body, its type, and the labels that type asks, from
+  `/request/<space>`, the verbs, or a module. The types are a list in
+  the kind block (`types`: a name, a nature, the labels its form asks,
+  an owner, and whether its requests are open); the shipped kind lists a
+  question, a problem, and a change, a kind with its own list takes
+  that one in its place, and a new request takes its type's owner. Triage names its scope,
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, triaging, waiting, triaged,
@@ -7891,6 +7913,20 @@ same anchors the page draws).
   the app draws a newer release's answer when that shape is the one it was
   built for. Where a release changed the shape, the page keeps what it
   shows, says it stopped updating, and shuts an answer already sent.
+- A press on a page that is behind never acts on something its reader did
+  not see. Each page the app reads says where in the item feed it was read
+  (`x-vantage-seen`), a page that stopped updating keeps the place it was
+  read at, and every write the app sends says that place back. The hub
+  checks it in the write's own transaction against what others did to the
+  thing since. A move, an approval, or a start is refused when the item
+  took another step or its text was rewritten; an edit is refused when
+  someone else wrote the same field; a ruling is refused when its record
+  changed. A note, a claim, or a person's own change stops nothing. The
+  refusal is a 409 whose details hold the words to show and `moved: true`.
+  No button is shut for being on an old page: the refusal is one line at
+  the card's foot, with a Reload where the page stopped updating, and a
+  note being typed is kept in the browser across that reload. A call that
+  names no place, such as an agent's or a script's, is taken as before.
 - Configuration by environment variables, validated at start with a schema;
   the process refuses to start on a missing or malformed value.
 

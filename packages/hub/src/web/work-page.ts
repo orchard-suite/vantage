@@ -213,5 +213,7 @@ export const WORK_CSS = `
 .work-move .field,.dec-ruling .field{height:30px;min-width:min(220px,100%)}
 .work-note{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin:0 0 14px}
 .work-note .field{width:100%;max-width:640px}
+.rq-types{width:100%;max-width:960px;margin:0 0 6px;padding:0;border:0}
+.rq-types legend{padding:0;margin:0 0 8px}
 
 `;

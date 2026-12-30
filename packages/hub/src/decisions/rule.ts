@@ -28,6 +28,7 @@ import { openToNamed } from '../in-service.ts';
 import { approvalCount, approvedBy, headRevision } from './approvals.ts';
 import { authorityOf, backWith, layerWords, mustRule, ownerOf, RULED, WAITING_SQL, waits, type Authority, type Ruled } from './authority.ts';
 import { markClash } from './revision.ts';
+import { refuseRewritten } from './seen.ts';
 import { carry } from './carry.ts';
 import { contentText } from './revision-text.ts';
 import { overrides } from '../roles.ts';
@@ -190,6 +191,7 @@ export async function ruleDecision(ctx: AppContext, p: Principal, ref: string, i
   const fromAsk = answer.success ? choiceRuling(at, row.ask, answer.data) : undefined;
   const asked = fromAsk?.said;
   const ruling: Ruling = fromAsk ? fromAsk.ruling : parsed!.data!;
+  await refuseRewritten(ctx.db, p, row);
   if (!waits(row)) throw new HttpError(409, `${at} is ${row.status}, not proposed; only a proposed record, or an accepted one whose promotion or revision waits, is accepted or declined`);
   const accept = 'accept' in ruling;
   const authority = (await authorityOf(ctx.db, p.orgId, [row])).get(row.id)!;
