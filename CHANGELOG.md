@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.101.0](https://github.com/orchard-suite/vantage/compare/v11.100.1...v11.101.0) (2026-12-30)
+
+### Features
+
+* **vantage:** hold a given tool at once, and show what waits ([27c5e09](https://github.com/orchard-suite/vantage/commit/27c5e099b198d5a93df53de83685c0642900bc8d))
+
 ## [11.100.1](https://github.com/orchard-suite/vantage/compare/v11.100.0...v11.100.1) (2026-12-30)
 
 ### Bug Fixes
