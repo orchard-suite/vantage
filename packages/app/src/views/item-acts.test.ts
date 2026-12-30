@@ -93,10 +93,32 @@ describe('what a person can do with an item', () => {
     // Started already, and held only by a builder's work or a limit: it says so, and offers no second start.
     const go = { by: 'you', at: '2026-12-28T12:23:00Z', says: 'It runs on your machine.' };
     const line = item({ ...ready, go, ahead: { warnings: [], queue: { limit: 'builders', why: 'All 10 builders are busy. It goes first in line.' }, go: { label: 'Start when a builder is free' } } }).card;
-    expect([line.say, line.say2, line.bar.filter((b) => b.kind === 'start' || b.kind === 'after')]).toEqual(['It is in line. It starts by itself when its turn comes.', 'You started it. All 10 builders are busy.', []]);
-    const root = { id: 'i:SW-7', html: 'Read the price feed', dot: 'work', key: 'SW-7' } as const;
+    expect([line.say, line.say2, line.bar.filter((b) => b.kind === 'start' || b.kind === 'after')]).toEqual(['Nothing to do. It starts by itself when a builder is free.', 'You started it. All 10 builders are busy.', []]);
+    const root = { id: 'w:SW-7', html: 'Read the price feed', dot: 'work', key: 'SW-7' } as const;
     const held = item({ cls: 'not-started', ...planned, ...blockers({ ready: false, steps: [root] }), builds: true, go, ahead: { warnings: [], go: { label: 'Start after SW-7' } } }).card;
-    expect([held.at, held.say2, held.bar.filter((b) => b.kind === 'start' || b.kind === 'after')]).toEqual(['blocked', 'You started it. It starts by itself when that is done.', []]);
+    expect([held.at, held.pill.word, held.say, held.say2, held.bar]).toEqual(['in-line', 'In line', 'Nothing to do. It starts by itself after SW-7.', 'You started it.', [{ kind: 'start', label: 'Start ahead of its turn', tone: 'ghost', waits: true, now: true, bare: true }]]);
+  });
+
+  test('a card never says a part is in line when nobody started it, and never pushes a start past a line or a plan', () => {
+    const ready = { cls: 'not-started', builds: true, ...planned, start: { picks: [pick], default: pick }, ahead: { warnings: [], go: { label: 'Start' } } } as const;
+    const handout = { title: 'Prices', href: '/w/shop/work/SW-2' };
+    const part = item({ ...ready, ...blockers({ handout }) }).card;
+    expect([part.pill.word, part.say, part.html2, part.bar.filter(tone('primary')).map((b) => b.kind)]).toEqual(['Ready', 'Ready to start. It is not in line yet.', 'It waits until you start it, or start all of <a href="/w/shop/work/SW-2">Prices</a>.', ['start']]);
+    // In a plan nobody has run: the plan leads, what it waits on still shows, and only one button is the main one.
+    const root = { id: 'w:SW-7', html: 'Read the price feed', dot: 'go', key: 'SW-7', yours: true, start: { key: 'SW-7', api: '/api/v1/items/SW-7' } } as const;
+    const draftPlan = { key: 'SWP-1', title: 'Faster checkout', url: '/w/shop/work/SWP-1' };
+    const drafted = item({ ...ready, ...blockers({ handout, steps: [root] }), draftPlan }).card;
+    expect([drafted.pill.word, drafted.rows.map((r) => [r.key, r.start?.tone]), drafted.bar]).toEqual(['In a plan', [['SW-7', 'plain']], [{ kind: 'link', href: draftPlan.url, label: 'Open the plan', tone: 'primary' }, { kind: 'start', label: 'Start only this one', tone: 'ghost', waits: true, bare: true }]]);
+    // The plan runs: it is in line behind that work, and nothing asks the reader to start either.
+    const go = { by: 'you', at: '2026-12-28T12:23:00Z', says: 'It is about to start.', plan: draftPlan };
+    const line = item({ ...ready, ...blockers({ handout, steps: [root] }), go, ahead: { warnings: [], go: { label: 'Start after SW-7' } } }).card;
+    expect([line.say, line.html2, line.rows, line.todo, line.bar.filter(tone('primary'))]).toEqual(['Nothing to do. It starts by itself after SW-7.', 'You started it with the plan <a href="/w/shop/work/SWP-1">Faster checkout</a>.', [], 'Nothing right now.', []]);
+    // Started past that work already: there is nothing left to go past.
+    const past = item({ ...ready, ...blockers({ steps: [root] }), go: { ...go, past: true }, ahead: { warnings: [], go: { label: 'Start after SW-7' } } }).card;
+    expect([past.say, past.bar.map((b) => b.kind)]).toEqual(['Nothing to do. It starts by itself when its turn comes.', ['link']]);
+    // An answer in the way is still the reader's move, in line or not.
+    const answer = { ...root, id: 'q:SW-7', dot: 'ask' } as const;
+    expect(item({ ...ready, ...blockers({ steps: [answer] }), go, ahead: { warnings: [], go: { label: 'Start after SW-7' } } }).card.at).toBe('blocked');
   });
 
   test('an agent that stopped to wait on a person is never said to be working, and the way to its conversation is on the card, beside an approval too (VAN-5085)', () => {
