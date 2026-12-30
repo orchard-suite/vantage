@@ -100,10 +100,10 @@ export function DoneLines({ api, rows, author }: { readonly api: string; readonl
         <li key={x.n} className={x.met ? 'met' : undefined}>
           <i aria-label={x.met ? 'Met' : 'Open'} role="img" />
           <span>
-            {x.text}
+            <span dangerouslySetInnerHTML={{ __html: x.line.html }} />
             {x.met ? (
               <small>
-                {x.met}
+                <span dangerouslySetInnerHTML={{ __html: x.met.html }} />
                 {author ? <Reopen api={api} n={x.n} /> : null}
               </small>
             ) : null}

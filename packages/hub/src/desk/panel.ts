@@ -4,6 +4,8 @@
  * Floor's own read, never a second count. Shipped work is to look at,
  * never to act on: nothing here waits on the reader.
  */
+import { lineProse } from '../web/criteria-view.ts';
+import type { Prose } from '../web/desk-stage-model.ts';
 import { itemHref } from '../web/item-href.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -37,8 +39,8 @@ export interface Space {
 /** A line of a shipped item's Done when, with what proved it: a commit, a check, a note, or a picture (VAN-3135); null while it is open. */
 export interface ShippedLine {
   readonly n: number;
-  readonly text: string;
-  readonly evidence: string | null;
+  readonly line: Prose;
+  readonly evidence: Prose | null;
   readonly picture?: { readonly name: string; readonly src: string };
 }
 
@@ -123,7 +125,7 @@ async function linesOf(ctx: AppContext, rows: readonly { readonly id: string; re
       criteriaOf(s.bodyId ? (bodies.get(s.bodyId) ?? '') : '', s.ticks).map((c) => {
         const src = c.tick ? pictureSrc(s.key, c.tick.evidence) : undefined;
         const e = c.tick?.evidence;
-        return { n: c.n, text: c.text, evidence: e ? evidenceText(e) : null, ...(src && e && 'name' in e ? { picture: { name: e.name, src } } : {}) };
+        return { n: c.n, line: lineProse(c.md ?? c.text), evidence: e ? lineProse(evidenceText(e)) : null, ...(src && e && 'name' in e ? { picture: { name: e.name, src } } : {}) };
       }),
     ]),
   );

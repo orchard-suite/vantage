@@ -57,7 +57,7 @@ export function ItemWidget({ data, size }: { readonly data: PinnedItem | Unread;
             {data.criteria.map((c, i) => (
               <li key={i} className={c.met ? 'met' : undefined}>
                 <Icon name={c.met ? 'check' : 'minus'} size={13} />
-                <span>{c.text}</span>
+                <span dangerouslySetInnerHTML={{ __html: c.line.html }} />
               </li>
             ))}
           </ul>
