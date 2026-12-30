@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.74.0](https://github.com/orchard-suite/vantage/compare/v11.73.4...v11.74.0) (2026-12-30)
+
+### Features
+
+* **vantage:** read the feature a commit names ([a107e3d](https://github.com/orchard-suite/vantage/commit/a107e3d974699a203fa82e1051f99baa95b0e30e))
+* **vantage:** ask for an item with each new feature ([32dbe5a](https://github.com/orchard-suite/vantage/commit/32dbe5a035d41aa9d84f9e69b87f44127ae32f23))
+* **vantage:** pick which work needs an item ([43895d8](https://github.com/orchard-suite/vantage/commit/43895d86453d4aa5e93d7d15238dd1b1165402ca))
+* **vantage:** check a branch names its items ([c441237](https://github.com/orchard-suite/vantage/commit/c4412374a847345ccbdfbfa34d19db436d9d738e))
+* **vantage:** say where each commit was made ([2f97ed9](https://github.com/orchard-suite/vantage/commit/2f97ed9ea03c2e2f0bd209b7d10ae41a0f7ed894))
+
 ## [11.73.4](https://github.com/orchard-suite/vantage/compare/v11.73.3...v11.73.4) (2026-12-29)
 
 ### Bug Fixes
