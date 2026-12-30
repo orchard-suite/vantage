@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.122.1](https://github.com/orchard-suite/vantage/compare/v11.122.0...v11.122.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** report fields a new item goes without ([bbb8573](https://github.com/orchard-suite/vantage/commit/bbb857311bb9584188d433910e7cb5cdf5d6a682))
+
 ## [11.122.0](https://github.com/orchard-suite/vantage/compare/v11.121.0...v11.122.0) (2026-12-30)
 
 ### Features
