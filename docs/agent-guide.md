@@ -13399,6 +13399,22 @@ to that link.
   that shipped stays. A mirror made before the hub read versions owes one
   full read, so every ticket links its own. Versions Jira refuses, or past
   the newest 5,000, are named in `setup.notCarried`.
+- **Dashboards.** Once a day, and on a full read, a run reads each
+  dashboard shared with the connection that has a tile on the project, its
+  tiles, and the filter behind each (VAN-3175 point 7). Each is a dashboard
+  of the mirror's space, its tiles in Jira's order. The filter behind a tile
+  is a saved query shared in the space, its JQL translated as a board's is.
+  A tile that lists tickets is a table over that query, with the columns it
+  showed. A tile that counts them (pie chart, issue statistics, two
+  dimensional, heat map) is a panel whose `source` names the items it
+  counts and how it groups them, and whose `view` names the chart. A filter
+  over several projects keeps this project's part, and its panel says so.
+  Jira alone changes these while the mirror is live; at cutover they are
+  the space's own. `setup.notCarried` names each tile with no form here and
+  why, each column the mirror does not carry, and each dashboard whose
+  owner has left Jira. A dashboard its owner keeps private is in no list
+  Jira gives, an admin's sign-in included, and the report says that too:
+  its owner shares it, and the next day's read brings it.
 - **People.** Every person a ticket names is a person in the hub
   (VAN-3090). One the mapping or their email names is that person. One
   nobody holds becomes a pending person, shown by their Jira name and

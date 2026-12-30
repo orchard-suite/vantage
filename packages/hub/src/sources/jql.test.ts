@@ -26,6 +26,8 @@ describe('a board filter as a query (VAN-3052)', () => {
   test("one person's items say so, as the reader or by the mapping's person", () => {
     expect(jqlQuery('project = BCN AND assignee = currentUser() ORDER BY Rank ASC', at)).toEqual(q('owner: me', true));
     expect(jqlQuery('project = BCN and assignee = "acct-ada"', at)).toEqual(q('owner: ada@example.com', true));
+    // Jira's != leaves out the tickets with nobody, as `is not` would.
+    expect(jqlQuery('project = BCN AND assignee != currentUser()', at)).toEqual(q('-owner: me -owner: none'));
     expect(jqlQuery('project = BCN AND assignee = currentUser() AND status != QA', at)).toEqual(q('owner: me -state: qa'));
   });
 
@@ -41,7 +43,7 @@ describe('a board filter as a query (VAN-3052)', () => {
     expect(r).toEqual(q('(label: "program=Beacon Retail" or label: program=Internal or label: project_number=P7634M or label: priority=high)'));
     expect(parseQuery((r as { query: string }).query).any).toHaveLength(1);
     expect(jqlQuery('project = BCN AND ("Client Program[Dropdown]" = Internal OR status = QA)', at)).toEqual(q('(label: program=Internal or state: qa)'));
-    expect(jqlQuery('"Client Program" not in (Internal, Other) AND "Project Number" is not EMPTY', at)).toEqual(q('-label: program=Internal -label: program=Other label: project_number=*'));
+    expect(jqlQuery('"Client Program" not in (Internal, Other) AND "Project Number" is not EMPTY', at)).toEqual(q('-label: program=Internal -label: program=Other label: program=* label: project_number=*'));
   });
 
   test("a filter that reaches other projects keeps this project's part and names the rest", () => {

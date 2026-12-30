@@ -17,9 +17,13 @@
 /** What the translation needs of the mirror: its project and how it names states, people, and the fields it keeps as labels. */
 export interface JqlPlace {
   readonly project: string;
+  /** The project's other names in a filter: its id and its name. */
+  readonly alias?: readonly string[];
   /** A status by its name, lower case, to the state it maps to. */
   readonly states: ReadonlyMap<string, string>;
-  /** Each of Jira's status categories (not-started, in-progress, done) to the states of the statuses it files there, whatever class the mapping gave them. */
+  /** Statuses, lower case, that no state clause tells apart from another's. */
+  readonly unclear?: ReadonlySet<string>;
+  /** Each of Jira's status categories (not-started, in-progress, done) to the states of the statuses it files there, whatever class the mapping gave them; a category missing here is one no state clause tells apart. */
   readonly categories?: ReadonlyMap<string, readonly string[]>;
   /** A Jira account id to the person's email, or null when the mapping leaves them out. */
   readonly people: Readonly<Record<string, string | null>>;
@@ -215,8 +219,9 @@ class Reader {
     switch (field) {
       case 'project': {
         if (op === 'is' || op === 'is not') return stop(`its project clause says ${say}`);
-        const mine = values.some((v) => v.toLowerCase() === this.at.project.toLowerCase());
-        for (const v of values) if (v.toLowerCase() !== this.at.project.toLowerCase()) this.others.add(v);
+        const names = new Set([this.at.project, ...(this.at.alias ?? [])].map((n) => n.toLowerCase()));
+        const mine = values.some((v) => names.has(v.toLowerCase()));
+        for (const v of values) if (!names.has(v.toLowerCase())) this.others.add(v);
         return not ? !mine : mine;
       }
       case 'assignee': {
@@ -226,11 +231,13 @@ class Reader {
         const who = v.toLowerCase() === 'currentuser()' ? 'me' : this.at.people[v];
         if (!who) return stop(`its assignee ${v} is nobody the mirror maps`);
         if (!not) this.persons++;
-        return `${not ? '-' : ''}owner: ${who}`;
+        // Jira's != leaves out a ticket whose field is empty.
+        return not ? `-owner: ${who} -owner: none` : `owner: ${who}`;
       }
       case 'status': {
         const ids = values.map((v) => this.at.states.get(v.toLowerCase()));
         const missing = values.find((_, i) => ids[i] === undefined);
+        if (missing !== undefined && this.at.unclear?.has(missing.toLowerCase())) return stop(`its status ${missing} shares a state here with another status`);
         if (missing !== undefined) return stop(`its status ${missing} is not a state of the kind`);
         return `${not ? '-' : ''}state: ${[...new Set(ids)].join(',')}`;
       }
@@ -238,6 +245,8 @@ class Reader {
         const classes = values.map((v) => CATEGORIES[v.toLowerCase()]);
         if (classes.some((x) => x === undefined)) return stop(`its status category ${values.join(', ')} is not one Jira has`);
         // Jira's own category, as its statuses: Done's holds Canceled, whatever class the mapping gave it.
+        const unclear = values.find((_, i) => !this.at.categories?.has(classes[i]!));
+        if (unclear !== undefined) return stop(`its status category ${unclear} shares a state here with a status of another`);
         const ids = [...new Set(classes.flatMap((c) => this.at.categories?.get(c!) ?? []))];
         if (!ids.length) return not;
         return `${not ? '-' : ''}state: ${ids.join(',')}`;
@@ -274,7 +283,7 @@ class Reader {
         }
         if (!['=', '!=', 'in', 'not in'].includes(op)) return stop(`its clause ${say} asks for more or less than a value, which this reading does not follow`);
         const each = values.map((v) => `label: ${quoted(`${l.label}=${l.values?.[v] ?? v}`)}`);
-        return not ? each.map((x) => `-${x}`).join(' ') : anyOf(each);
+        return not ? [...each.map((x) => `-${x}`), `label: ${l.label}=*`].join(' ') : anyOf(each);
       }
     }
   }

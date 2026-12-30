@@ -3,8 +3,9 @@
  * each issue type's workflow holds, with the category Jira files each in,
  * the moves each workflow allows (`jira-workflows.ts`), every board on the
  * project with its columns, their limits, and its filter's JQL, every
- * version with its dates and whether it was released or archived, and the
- * custom fields the run reads by id and name. A board whose filter this
+ * version with its dates and whether it was released or archived, the
+ * shared dashboards that show it (`jira-dashboards.ts`), and the custom
+ * fields the run reads by id and name. A board whose filter this
  * account may not read keeps its columns and says why its filter is
  * missing, and workflows or versions it may not read are said, never a
  * failed setup. It reads only.
@@ -14,6 +15,7 @@ import { jiraHeaders, jiraSite } from '../connectors/jira/client.ts';
 import { jiraAutomations } from './jira-rules.ts';
 import type { JiraSource } from './jira.ts';
 import type { ExtraFields } from './jira-fields.ts';
+import { jiraDashboards } from './jira-dashboards.ts';
 import { readJiraWorkflows } from './jira-workflows.ts';
 import { SETUP_BOARDS_MAX, SETUP_COLUMNS_MAX, SETUP_FIELDS_MAX, SETUP_VERSIONS_MAX, VERSION_DESCRIPTION_MAX, type SetupBoard, type SetupStatus, type SetupVersion, type TrackerSetup } from './setup.ts';
 
@@ -98,8 +100,8 @@ async function versionsOf(ctx: ConnectorContext<JiraSource>, base: string, h: Re
   }
 }
 
-/** The project's statuses, workflows, boards, versions, and automation rules. */
-export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?: ExtraFields): Promise<TrackerSetup> {
+/** The project's statuses, workflows, boards, versions, automation rules, and the shared dashboards that show it; `fresh` reads the dashboards again however new the last read is. */
+export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?: ExtraFields, fresh = false): Promise<TrackerSetup> {
   const ctx = jiraSite(given);
   const base = ctx.config.url.replace(/\/$/, '');
   const h = await jiraHeaders(ctx, ctx.config);
@@ -118,8 +120,9 @@ export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?:
   for (const b of listed.slice(0, SETUP_BOARDS_MAX)) boards.push(await boardOf(ctx, base, h, b));
   const versions = await versionsOf(ctx, base, h, project);
   const automations = await jiraAutomations(ctx, base, h, statuses, new Map(types.flatMap((t) => (t.id ? [[t.id, t.name] as const] : []))));
+  const dashboards = await jiraDashboards(given, fresh);
   // The custom fields the run already resolved, so a filter that names one by its name finds the field the mapping names by its id.
-  const fields = (extra?.read ?? []).filter((f) => f.id.startsWith('customfield_')).slice(0, SETUP_FIELDS_MAX).map((f) => ({ id: f.id, name: f.name.slice(0, 300) }));
-  ctx.log.info('jira setup read', { project: ctx.config.project, statuses: statuses.length, workflows: workflows?.length ?? 0, ...(unread ? { workflowsUnread: unread } : {}), boards: boards.length, fields: fields.length, versions: versions.list.length, rules: automations.list.length, ...(automations.unread ? { rulesUnread: automations.unread } : {}), ...(versions.unread ? { versionsUnread: versions.unread } : {}) });
-  return { statuses, ...(workflows ? { workflows } : {}), ...(unread ? { workflows_unread: unread } : {}), boards, versions, automations, ...(fields.length ? { fields } : {}) };
+  const fields = (extra?.read ?? []).filter((f) => f.id.startsWith('customfield_')).slice(0, SETUP_FIELDS_MAX).map((f) => ({ id: f.id, name: f.name.slice(0, 300), ...(f.type === 'array' ? { several: true as const } : {}) }));
+  ctx.log.info('jira setup read', { project: ctx.config.project, statuses: statuses.length, workflows: workflows?.length ?? 0, ...(unread ? { workflowsUnread: unread } : {}), boards: boards.length, fields: fields.length, versions: versions.list.length, ...(versions.unread ? { versionsUnread: versions.unread } : {}), dashboards: dashboards.list.length, rules: automations.list.length, ...(automations.unread ? { rulesUnread: automations.unread } : {}) });
+  return { statuses, ...(workflows ? { workflows } : {}), ...(unread ? { workflows_unread: unread } : {}), boards, versions, dashboards, automations, ...(fields.length ? { fields } : {}) };
 }

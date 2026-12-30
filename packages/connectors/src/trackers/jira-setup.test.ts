@@ -9,12 +9,27 @@ import { TrackerSetupSchema } from './setup.ts';
 const dir = `${import.meta.dir}/fixtures`;
 const config = JiraSourceSchema.parse({ url: 'https://example.atlassian.net', project: 'BCN', email: 'ada@example.com', token: 'https://vault.example.com/secrets/jira' });
 
+const gadget = (id: number, kind: string, title: string, row: number, column = 0) => ({ id, title, moduleKey: `com.atlassian.jira.gadgets:${kind}`, position: { row, column } });
+const settings = (dashboard: number, tile: number, value: Record<string, unknown>) => ({ match: `/dashboard/${dashboard}/items/${tile}/properties/config`, json: { key: 'config', value } });
+/** Four shared dashboards, one of nobody's, and one private to the account that reads: 20 shows the project, 21 is a person's who left, 22 shows another project, 23 does not open. */
+const DASHBOARD_ROUTES = [
+  { match: /\/dashboard\/search\?.*startAt=0&/, json: { isLast: false, values: [{ id: '20', name: 'Beacon week', owner: { accountId: 'acct-ada', active: true }, sharePermissions: [{ type: 'loggedin' }] }, { id: '21', name: 'Old numbers', owner: { accountId: 'acct-gone', active: false }, sharePermissions: [{ type: 'global' }] }, { id: '24', name: 'My own', owner: { accountId: 'acct-bot', active: true }, sharePermissions: [] }] } },
+  { match: /\/dashboard\/search\?.*startAt=3&/, json: { isLast: true, values: [{ id: '22', name: 'Shop week', owner: { accountId: 'acct-ada', active: true }, sharePermissions: [{ type: 'loggedin' }] }, { id: '23', name: 'Locked', owner: { accountId: 'acct-ada', active: true }, sharePermissions: [{ type: 'group' }] }] } },
+  { match: /\/dashboard\/20\/gadget$/, json: { gadgets: [gadget(1, 'filter-results-gadget', 'Open work', 0), { ...gadget(2, '', 'By status', 0, 1), moduleKey: undefined, uri: 'rest/gadgets/1.0/g/com.atlassian.jira.gadgets:pie-chart-gadget/gadgets/piechart-gadget.xml' }, gadget(3, 'bubble-chart-gadget', 'Bubbles', 1)] } },
+  settings(20, 1, { filterId: 'filter-100', columnNames: 'issuekey|summary', num: 10, isConfigured: true, refresh: '15' }),
+  settings(20, 2, { projectOrFilterId: 'project-10000', statType: 'statuses' }),
+  { match: /\/dashboard\/21\/gadget$/, json: { gadgets: [gadget(4, 'stats-gadget', 'Numbers', 0)] } },
+  settings(21, 4, { projectOrFilterId: 'filter-100', statType: 'assignees', includeResolvedIssues: false }),
+  { match: /\/dashboard\/22\/gadget$/, json: { gadgets: [gadget(5, 'stats-gadget', 'Numbers', 0)] } },
+  settings(22, 5, { projectOrFilterId: 'project-10001', statType: 'assignees' }),
+  { match: /\/dashboard\/23\/gadget$/, json: { errorMessages: ['no'] }, status: 403 },
+];
+
 /** Jira's setup routes; `refused` answers the project's statuses with that status, `workflows` its workflows, and `versions` its versions. */
 export function setupRoutes(o: { refused?: number; workflows?: number; versions?: number } = {}) {
   return [
-    { match: /\/project\/BCN$/, json: { id: '10', key: 'BCN' } },
     o.workflows ? { match: /\/api\/3\/workflows$/, json: { errorMessages: ['no'] }, status: o.workflows } : { match: /\/api\/3\/workflows$/, file: 'jira-workflows.json' },
-    { match: /\/project\/BCN\/role$/, json: { 'QA leads': 'https://example.atlassian.net/rest/api/3/project/10/role/10100' } },
+    { match: /\/project\/BCN\/role$/, json: { 'QA leads': 'https://example.atlassian.net/rest/api/3/project/10000/role/10100' } },
     { match: /\/group\/bulk\?/, json: { values: [{ groupId: 'g-qa', name: 'qa-team' }] } },
     { match: /\/field\/search\?/, json: { values: [] } },
     o.refused ? { match: /\/project\/BCN\/statuses$/, json: { errorMessages: ['no'] }, status: o.refused } : { match: /\/project\/BCN\/statuses$/, file: 'jira-project-statuses.json' },
@@ -22,6 +37,8 @@ export function setupRoutes(o: { refused?: number; workflows?: number; versions?
     { match: /\/agile\/1\.0\/board\?projectKeyOrId=BCN/, file: 'jira-boards.json' },
     ...[1, 2, 3, 4].map((id) => ({ match: new RegExp(`/agile/1\\.0/board/${id}/configuration$`), file: `jira-board-${id}-configuration.json` })),
     { match: /\/filter\/102$/, json: { errorMessages: ['The filter is private'] }, status: 403 },
+    { match: /\/project\/BCN$/, json: { id: '10000', key: 'BCN', name: 'Beacon' } },
+    ...DASHBOARD_ROUTES,
     ...['100', '101', '103'].map((id) => ({ match: new RegExp(`/filter/${id}$`), file: `jira-filter-${id}.json` })),
   ];
 }
@@ -121,7 +138,7 @@ describe('jira setup reader (VAN-3052)', () => {
     };
     const { f, setup } = await read();
     // One call for every type, and one more for the type whose statuses no workflow of the answer holds exactly.
-    expect(f.calls.filter((c) => c.url.endsWith('/rest/api/3/workflows')).map((c) => JSON.parse(c.body!) as unknown)).toEqual([['1', '2'], ['2']].map((of) => ({ projectAndIssueTypes: of.map((issueTypeId) => ({ projectId: '10', issueTypeId })) })));
+    expect(f.calls.filter((c) => c.url.endsWith('/rest/api/3/workflows')).map((c) => JSON.parse(c.body!) as unknown)).toEqual([['1', '2'], ['2']].map((of) => ({ projectAndIssueTypes: of.map((issueTypeId) => ({ projectId: '10000', issueTypeId })) })));
     expect(setup.workflows!.map((w) => [w.name, w.types])).toEqual([['BCN delivery', ['Task', 'Bug']]]);
     const moves = setup.workflows![0]!.transitions;
     // The move that makes a ticket is no move; one with no status to leave comes from any.
