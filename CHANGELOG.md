@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.81.3](https://github.com/orchard-suite/vantage/compare/v11.81.2...v11.81.3) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** press only what nothing covers ([d62a32d](https://github.com/orchard-suite/vantage/commit/d62a32dd313c25f1083c78a4e3545ff3e3ecf3ad))
+
 ## [11.81.2](https://github.com/orchard-suite/vantage/compare/v11.81.1...v11.81.2) (2026-12-30)
 
 ### Bug Fixes
