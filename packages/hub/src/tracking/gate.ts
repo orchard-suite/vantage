@@ -43,6 +43,8 @@ export interface Caller {
   readonly automation?: true;
   /** A job's agent, signed in by its template's token (VAN-3106): it judges and proposes, and never approves (VAN-3111). */
   readonly job?: true;
+  /** A rule of a kind (VAN-3176): it holds the author role in its space, never approves, and never makes a move for people only or a review. */
+  readonly rule?: true;
   /** What the jobs installed and on in the item's space do (VAN-3134): a move or a state marked with one is open only where it is here. */
   readonly jobs?: readonly JobAct[];
   /** For an agent: a delegation in force that gives it the item was granted by the item's owner, so it holds the owner's role there (VAN-2010, VAN-3071). */
@@ -79,6 +81,7 @@ const offAt = (move: LifecycleMove): string => (move.self_approve === false ? 't
  */
 export function approvalBar(move: ShapedMove, item: ItemState, caller: Caller): string | undefined {
   if (!move.approval) return undefined;
+  if (caller.rule) return `a rule never approves ${item.key}; a person in the role does`;
   if (caller.job) return `a job never approves ${item.key}; a person in the role does`;
   // The plan at the agent level: a run under a standing delegation approves it as the agent its person handed the work (VAN-3135).
   if (caller.background && !(move.byStanding && caller.standing)) return `a background run never approves ${item.key}; its person or someone else in the role does`;
@@ -97,6 +100,7 @@ export function approvalBar(move: ShapedMove, item: ItemState, caller: Caller): 
  * unless the move or the workspace turns self approval off.
  */
 export function reviewBar(move: ShapedMove, item: ItemState, caller: Caller): string | undefined {
+  if (caller.rule && (move.agentsOnly || move.independent)) return `${move.label ?? 'this move'} checks the work, and a rule never makes it`;
   // The check at the agent level (VAN-3135): an agent that never held the item, told apart by identity, even when it acts for the same person.
   if (move.agentsOnly) {
     if (!caller.agent) return `${move.label ?? 'this move'} is the check, and this space has a second agent check built work: an agent that never held ${item.key} makes it, never a person`;
@@ -336,7 +340,7 @@ export const jobHere = (move: Pick<LifecycleMove, 'job'>, caller: { readonly job
 export function mayMake(move: ShapedMove, item: ItemState, caller: Caller, members: Members): boolean {
   if (!jobHere(move, caller)) return false;
   if (approvalBar(move, item, caller)) return false;
-  if (peopleOnly(move, item.labels) && caller.agent) return false;
+  if (peopleOnly(move, item.labels) && (caller.agent || caller.rule)) return false;
   if (move.agents && !caller.agent) return false;
   if (reviewBar(move, item, caller)) return false;
   return (move.who ?? ['author']).some((w) => holds(w, item, caller, members));
@@ -400,6 +404,7 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (bar) return refuse(`${move.label ?? 'this move'} is an approval, and ${bar}`, 'Someone else has to approve this.');
   const review = reviewBar(move, item, caller);
   if (review) return refuse(review, move.agentsOnly ? 'A second agent has to check this.' : caller.agent ? 'A person has to review this.' : 'Someone who did not work on it has to review it.');
+  if (peopleOnly(move, item.labels) && caller.rule) return refuse(`${move.label ?? 'this move'} is for people only; a rule never makes it (VAN-3176)`, 'Only a person can do this.');
   if (peopleOnly(move, item.labels) && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it. Stage it for your person to confirm in one press: {"item": "${item.key}", "suggest": {"move": "${to}", "values": {"note": "<what you would say>"}, "why": {"note": "<why>"}}} (guide#the-triage-job)`, 'Only a person can do this.');
   if (move.agents && !caller.agent) return refuse(`${move.label ?? 'this move'} is for agents only; a person never makes it. An agent acting for someone who may make it does (VAN-3063)`, 'Only an agent can do this.');
   if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${(move.who ?? ['author']).join(' or ')}`, "You can't make this move.");

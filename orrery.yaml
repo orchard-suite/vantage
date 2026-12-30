@@ -574,6 +574,15 @@ features:
     - POST /api/v1/workspaces/:workspace/kinds
     pages: [/admin/flows, /w/:workspace/flow/new, /w/:workspace/flow/:address]
     jobs: [rekey, kind-rework]
+- id: rules
+  title: Rules that run by themselves
+  domain: work
+  status: released
+  surfaces:
+    api:
+    - POST /api/v1/items/:item/rule
+    - POST /api/v1/kinds/:kind/rules/:rule/start
+    jobs: [rules]
 - id: queries
   title: Saved queries
   domain: work

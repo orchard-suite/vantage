@@ -230,6 +230,8 @@ export interface ItemModel {
   /** Its owner may say what is wrong with it now that it shipped (VAN-3135). */
   readonly feedback?: true;
   readonly stamp?: { readonly starter: boolean; readonly open: string };
+  /** The buttons its kind's rules put on it (VAN-3176): each runs that rule on this item. */
+  readonly presses?: readonly { readonly id: string; readonly words: string; readonly name: string }[];
   /** Find proof: the route that reads the reader's mail and Teams for a message that proves the item (VAN-3207). */
   readonly findProof?: string;
   /** Whether a person asked for a showcase of it, and whether the reader may. */
@@ -542,6 +544,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.chart !== undefined ? { chart: { actions: [{ verb: 'put', item: c.key, delegate: true, key: `chart-${c.key}-${m.chart}-d` }, { verb: 'note', item: c.key, text: CHART_NOTE, to: 'next', key: `chart-${c.key}-${m.chart}-n` }] } } : {}),
     ...(m.findsProof ? { findProof: `/api/v1/day/proof?item=${encodeURIComponent(c.key)}` } : {}),
     ...(m.showcaseAsk ? { showcaseAsk: m.showcaseAsk } : {}),
+    ...(m.presses?.length ? { presses: m.presses } : {}),
     ...(m.stamp ? { stamp: { starter: m.stamp.starter, open: `/w/${encodeURIComponent(r.workspace)}/work/` } } : {}),
     ...(r.partsTotal && !r.chain.length && !c.goal ? { epic: true as const } : {}),
     ...(m.run ? { run: m.run } : {}),

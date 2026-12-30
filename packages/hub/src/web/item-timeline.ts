@@ -23,6 +23,7 @@ import { ownerKey, ownerLabels } from '../tracking/owner.ts';
 import { linkText } from '../tracking/links.ts';
 import { spendOnItem, type Spent } from '../tracking/spend.ts';
 import { trackerName } from '../tracking/mirrored.ts';
+import { RULE_SURFACE } from '../tracking/rules.ts';
 import { noteText, withNote } from '../tracking/note-sql.ts';
 
 /** An event whose note was retracted: what it did stays, its words go. */
@@ -46,8 +47,8 @@ function linkedText(rel: LinkRel, target: string): string {
   return `linked it to ${target}`;
 }
 
-/** Who wrote an entry: a person, an agent for a person, the hub acting on proof, or a tracker's mirror. */
-export type TimelineBy = 'person' | 'agent' | 'proof' | 'tracker';
+/** Who wrote an entry: a person, an agent for a person, the hub acting on proof, a tracker's mirror, or a rule of the item's kind (VAN-3176). */
+export type TimelineBy = 'person' | 'agent' | 'proof' | 'tracker' | 'rule';
 
 export interface FieldChange {
   readonly field: string;
@@ -61,7 +62,7 @@ export interface TimelineEntry {
   readonly by: TimelineBy;
   /** The person's address, the agent's label, or "Proof". */
   readonly who: string;
-  /** For an agent: the person it acts for. */
+  /** For an agent: the person it acts for; for a rule, who pressed its button. */
   readonly for?: string;
   /** For a tracker's entry: which tracker, for its mark. */
   readonly tracker?: string;
@@ -97,6 +98,8 @@ export interface RawEvent {
   readonly agent?: string;
   /** Set when a tracker's mirror wrote it: the tracker. */
   readonly tracker?: string;
+  /** A rule of the item's kind made it, and who pressed its button, when someone did. */
+  readonly rule?: { readonly pressed?: string | undefined };
   /** Each link's target as a person reads it, by target. */
   readonly target?: string;
   /** The agent run that made it. */
@@ -159,9 +162,9 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
     const d = gone ? withoutNote(e.data) : withNote(e.data, e.position !== undefined ? edits.get(e.position) : undefined);
     const words = noteText(d);
     const mark: Partial<Pick<TimelineEntry, 'note'>> = !gone && e.position !== undefined && words !== undefined ? { note: { id: e.position, text: words, edited: edits.has(e.position), may: may(e.position) } } : {};
-    const by: TimelineBy = e.tracker ? 'tracker' : e.agent ? 'agent' : e.actor ? 'person' : 'proof';
+    const by: TimelineBy = e.tracker ? 'tracker' : e.rule ? 'rule' : e.agent ? 'agent' : e.actor ? 'person' : 'proof';
     const who = e.tracker ? trackerName(e.tracker) : (e.agent ?? e.actor ?? 'Vantage');
-    const base = { at: e.at, by, who, ...(e.agent && e.actor ? { for: e.actor } : {}), ...(e.tracker ? { tracker: e.tracker } : {}), ...(e.agent && e.run ? { run: e.run } : {}) };
+    const base = { at: e.at, by, who, ...(e.agent && e.actor ? { for: e.actor } : e.rule?.pressed ? { for: e.rule.pressed } : {}), ...(e.tracker ? { tracker: e.tracker } : {}), ...(e.agent && e.run ? { run: e.run } : {}) };
     const push = (what: string, changes: FieldChange[] = [], extra: Partial<Pick<TimelineEntry, 'text' | 'proof'>> = {}): void => {
       out.push({ ...base, what, changes, ...extra, ...mark });
     };
@@ -384,6 +387,7 @@ function peopleIn(d: EventData): (string | null)[] {
 const TIMELINE_MAX = 500;
 
 interface HistoryRow extends RoundRow {
+  readonly surface: string | null;
   readonly agent_id: string | null;
   readonly run: string | null;
 }
@@ -392,7 +396,7 @@ interface HistoryRow extends RoundRow {
 function historyOf(ctx: AppContext, f: Found): Promise<HistoryRow[]> {
   return once(`item history\n${f.item.id}\n${f.caller.userId}`, ['item_events', 'items', 'item_rows'], async () =>
     ctx.dbRead.query<HistoryRow>(
-      `select * from (select at, actor_id, agent_id, data, position, run from item_events e where item_id = $1 and ${TIME_SEEN('e', 2)} order by position desc limit ${TIMELINE_MAX}) e order by position`,
+      `select * from (select at, actor_id, agent_id, data, position, run, surface from item_events e where item_id = $1 and ${TIME_SEEN('e', 2)} order by position desc limit ${TIMELINE_MAX}) e order by position`,
       [f.item.id, await timeSeenBy(ctx.dbRead, { orgId: f.item.orgId, userId: f.caller.userId, teamIds: f.caller.teamIds, estate: f.caller.estate === true })],
     ),
   );
@@ -400,6 +404,14 @@ function historyOf(ctx: AppContext, f: Found): Promise<HistoryRow[]> {
 
 /** The item's history where its page holds all of it, for the page's other lists; none for one longer than a page folds. */
 export const wholeHistory = async (ctx: AppContext, f: Found): Promise<readonly RoundRow[] | undefined> => (f.item.events <= TIMELINE_MAX ? historyOf(ctx, f) : undefined);
+
+/** Who pressed the button that started each of these runs of a rule, by run; a run an event or a time started has nobody. */
+async function pressedBy(ctx: AppContext, runs: readonly string[]): Promise<Map<string, string>> {
+  if (!runs.length) return new Map();
+  const rows = await ctx.dbRead.query<{ id: string; by: string }>("select id, cause ->> 'by' as by from rule_runs where id = any($1::text[]) and cause ? 'press'", [[...new Set(runs)]]);
+  const names = await people(ctx, rows.map((r) => r.by));
+  return new Map(rows.map((r) => [r.id, names.get(r.by) ?? 'a person']));
+}
 
 /** An item's timeline from its log, oldest first. */
 export async function timelineOf(ctx: AppContext, f: Found, reader?: NoteChanger): Promise<{ entries: TimelineEntry[]; older: number }> {
@@ -412,6 +424,7 @@ export async function timelineOf(ctx: AppContext, f: Found, reader?: NoteChanger
     agentLabels(ctx.dbRead, rows.map((r) => r.agent_id)),
     ownerLabels(ctx.dbRead, rows.map((r) => (r.data.type === 'created' || r.data.type === 'assigned' || r.data.type === 'mirrored' ? (r.data.owner ?? null) : null))),
   ]);
+  const pressed = await pressedBy(ctx, rows.flatMap((r) => (r.surface?.startsWith(RULE_SURFACE) ? [r.surface.slice(RULE_SURFACE.length)] : [])));
   const targets = new Map<string, string>();
   for (const r of rows) {
     if ((r.data.type === 'linked' || r.data.type === 'unlinked') && !targets.has(r.data.target)) targets.set(r.data.target, await linkText(ctx, r.data.rel as LinkRel, r.data.target).catch(() => r.data.type === 'linked' || r.data.type === 'unlinked' ? r.data.target : ''));
@@ -423,6 +436,7 @@ export async function timelineOf(ctx: AppContext, f: Found, reader?: NoteChanger
     position: Number(r.position),
     data: r.data,
     ...(tracker && r.actor_id?.startsWith('connector:') ? { tracker } : r.actor_id ? { actor: names.get(r.actor_id) ?? 'a person' } : {}),
+    ...(r.surface?.startsWith(RULE_SURFACE) ? { rule: { pressed: pressed.get(r.surface.slice(RULE_SURFACE.length)) } } : {}),
     ...(r.agent_id ? { agent: agents.get(r.agent_id) ?? 'an agent' } : {}),
     ...(r.data.type === 'linked' || r.data.type === 'unlinked' ? { target: targets.get(r.data.target) ?? r.data.target } : {}),
     ...(r.agent_id && r.run ? { run: r.run } : {}),

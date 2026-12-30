@@ -84,7 +84,7 @@ const stewardedSql = (scopes: string): string =>
 
 /** The scopes a person stewards, with every scope under each; an automation token or an app stewards none. */
 async function stewardedBy(ctx: AppContext, p: Principal): Promise<string[]> {
-  if (p.token?.kind === 'automation' || p.module || p.connector) return [];
+  if (p.token?.kind === 'automation' || p.module || p.rule || p.connector) return [];
   return once(`stewards\n${p.orgId}\n${p.userId}`, ['scopes', 'person_addresses', 'teams'], async () => {
     const led = [...(await stewardsOf(ctx.db, p.orgId))].filter(([, o]) => isOwner(o, p)).map(([id]) => id);
     if (!led.length) return [];
@@ -95,7 +95,7 @@ async function stewardedBy(ctx: AppContext, p: Principal): Promise<string[]> {
 
 /** Whether a person manages anyone the catalog names (VAN-3094); an automation token or an app reads as no manager. */
 async function managesAnyone(ctx: AppContext, p: Principal): Promise<boolean> {
-  if (p.token?.kind === 'automation' || p.module || p.connector) return false;
+  if (p.token?.kind === 'automation' || p.module || p.rule || p.connector) return false;
   return (await reportsOf(ctx.db, p.orgId, p.userId)).length > 0;
 }
 
@@ -245,7 +245,7 @@ async function foundItem(ctx: AppContext, p: Principal, ref: string, item: ItemS
   const steps = spaceSteps(ws?.steps);
   const locked = ws && workspaceLock(ws) !== undefined && p.mirror?.workspaceId !== ws.id ? await lockedItemText(ctx.db, ws, item) : undefined;
   const fenced = await fencing(ctx.db, p, item);
-  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(fenced ? { fenced } : {}), ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled || pieced ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfOff ? { selfApproveOff: true as const } : {}), ...(p.background ? { background: true as const } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(p.token?.kind === 'automation' ? { automation: true as const } : {}), ...(installsReach(p) ? { job: true as const } : {}), ...(jobs.length ? { jobs } : {}), ...(steps ? { steps } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}) };
+  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(fenced ? { fenced } : {}), ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled || pieced ? 'viewer' : undefined), agent: isAgent(p), ...(p.rule ? { rule: true as const } : {}), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfOff ? { selfApproveOff: true as const } : {}), ...(p.background ? { background: true as const } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(p.token?.kind === 'automation' ? { automation: true as const } : {}), ...(installsReach(p) ? { job: true as const } : {}), ...(jobs.length ? { jobs } : {}), ...(steps ? { steps } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}) };
 }
 
 type ItemSpace = { on: boolean | null; id: string; slug: string; read_only: boolean; disabled_at: Date | null; mirror_live: boolean; jobs: JobAct[] | null; steps: unknown };

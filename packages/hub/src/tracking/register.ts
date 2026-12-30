@@ -22,6 +22,7 @@ import { ONE_PER_SPACE } from './kind-words.ts';
 import { checkTiers } from './tiers.ts';
 import { legacyCode } from './codes.ts';
 import { renameKinds } from './roster.ts';
+import { filedKind, ruleNames, ruleProblems } from './rules.ts';
 import { openDoor } from '../filers.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { append, HUB, stateById, type Actor } from './store.ts';
@@ -203,6 +204,25 @@ async function relayDependents(tx: Db, orgId: string, base: Pick<KindRow, 'id' |
   for (const d of await dependentsOf(tx, orgId, base.id)) await relayOne(tx, orgId, base, d, problems, actor, versionId, depth);
 }
 
+/** Refuses a kind whose rules do not stand: on its own states and fields, and on the kinds they file into (VAN-3176). */
+async function checkRules(tx: Db, orgId: string, address: string, def: KindDef): Promise<void> {
+  if (!def.rules?.length) return;
+  const problems = ruleProblems(def);
+  for (const r of def.rules) {
+    for (const f of ruleNames(r).files) {
+      const at = filedKind(address, f.kind);
+      const kind = at === address ? { definition: def } : await maybe<Pick<KindRow, 'definition'>>(tx, 'select definition from item_kinds where org_id = $1 and address = $2', [orgId, at]);
+      if (at.slice(0, at.indexOf('/')) !== address.slice(0, address.indexOf('/'))) problems.push(`rule ${r.id} (${r.name}): it files into ${at}, in another space; a rule works the items of its own space`);
+      else if (!kind) problems.push(`rule ${r.id} (${r.name}): it files into ${at}, and there is no such kind`);
+      else {
+        const lost = f.labels.filter((l) => !kind.definition.labels.some((x) => x.name === l));
+        if (lost.length) problems.push(`rule ${r.id} (${r.name}): it sets field ${lost.join(', ')}, which ${at} does not have`);
+      }
+    }
+  }
+  if (problems.length) throw badRequest(`nothing was saved: ${problems.join('; ')} (guide#rules)`);
+}
+
 /** Lays one kind over its base again, and the kinds built on it; what that would strand goes into `problems`. Answers whether its definition changed. */
 async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'id' | 'definition'> | ShippedBase, d: KindRow & { yaml: string }, problems: string[], actor: Actor, versionId: string, depth: number): Promise<boolean> {
   let def: KindDef;
@@ -223,6 +243,7 @@ async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'id' | 'defin
   problems.push(...(await stranded(tx, d, def, restate)), ...(await strandedLabels(tx, d, def, relabel)));
   // A board, a list's default, or a saved query that names what the base takes away from it breaks with it (VAN-3179).
   problems.push(...(await setupBreaks(tx, { kind: d, space: await spaceOf(tx, d), before: d.definition, after: def })).map((b) => `kind ${d.address}: ${brokenLine(b)}`));
+  problems.push(...ruleProblems(def).map((x) => `kind ${d.address}: ${x}`));
   if (!problems.length) {
     await restateItems(tx, orgId, d, def, restate, actor, versionId);
     await relabelItems(tx, orgId, d, def, relabel, actor, versionId);
@@ -322,6 +343,7 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
     // Setup that names a state or a field this save takes away breaks with it, so the save is refused and names each piece (VAN-3179 point 6).
     const breaks = await setupBreaks(tx, { kind: existing, space: await spaceOf(tx, existing), before: existing.definition, after: def });
     if (breaks.length) throw badRequest(breaksRefusal(address, breaks), { breaks });
+    await checkRules(tx, input.orgId, address, def);
     await tx.query('update item_kinds set address = $2, name = $3, definition = $4, version_id = $5, workspace_id = $6, updated_at = now() where id = $1', [existing.id, address, def.name, JSON.stringify(def), input.versionId, input.workspaceId]);
     // A changed roster or lifecycle names the kind's items again, so who sees them follows the file.
     if (items && (JSON.stringify(existing.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(existing.definition.moves) !== JSON.stringify(def.moves))) await renameKinds(tx, input.orgId, [existing.id]);
@@ -335,6 +357,7 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
     if (existing.address !== address) await resolveWaiting(tx, input.orgId);
     return { ...existing, address, name: def.name, definition: def, version_id: input.versionId, workspace_id: input.workspaceId };
   }
+  await checkRules(tx, input.orgId, address, def);
   await tx.query('insert into item_kinds (id, org_id, workspace_id, document_id, address, name, definition, version_id) values ($1, $2, $3, $4, $5, $6, $7, $8)', [id, input.orgId, input.workspaceId, input.documentId, address, def.name, JSON.stringify(def), input.versionId]);
   if (block?.prefix) await legacyCode(tx, input.orgId, input.workspaceId, id, block.prefix);
   await resolveWaiting(tx, input.orgId);

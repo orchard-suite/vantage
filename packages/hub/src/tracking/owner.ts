@@ -30,6 +30,8 @@ import { underSql } from './item-facts.ts';
 export async function ownerOf(db: Db, p: Principal, who: string): Promise<Owner> {
   const w = who.trim();
   if (w === 'me') return { kind: 'user', id: p.userId };
+  // A rule gives an item to its asker or to who started it, whom it knows by id (VAN-3176).
+  if (p.rule && w.startsWith('user:')) return { kind: 'user', id: w.slice(5) };
   const found = await namedOwner(db, p.orgId, w);
   if (!found) throw new HttpError(404, w.startsWith('team:') ? `no team ${w.slice(5)} in this organization` : `no person ${w} in this organization; name an owner as me, an email, or team:<slug>`);
   return found;

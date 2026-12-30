@@ -32,7 +32,7 @@ import { answered, append, beatClaims, PendingStates, stateById, type Actor, typ
 import { agentWorker, CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, findItems, requireAuthor, requireAuthorOrAsker, requireNotManaged, type Found } from './access.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
-import { appKindIds, requireApp, requirePerson } from './apps.ts';
+import { appActor, appKindIds, requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
 import { takeOn } from './take-on.ts';
 import { placement, type Place, type Placement } from './rank.ts';
@@ -85,8 +85,8 @@ export interface WriteAnswer {
 }
 
 export function actorOf(p: Principal): Actor {
-  if (p.mirror) return { userId: `connector:${p.mirror.sourceId}`, kind: 'app', agentId: null, surface: `app:connector:${p.mirror.sourceId}` };
-  if (p.module) return { userId: `app:${p.module.clientId}`, kind: 'app', agentId: null, surface: `app:${p.module.clientId}` };
+  const app = appActor(p);
+  if (app) return app;
   // A person who acted through a module's client is the actor, and the module is where it came from. An agent acts for its person, and both are recorded.
   // An agent's act names its run (VAN-3074): the one it sent, else its agent's own; a person's own act names none.
   // A person is only a person's own sign-in: a key with no agent, or an issuer bearer from no named client, is a token, since a script holds one as easily as a person.
@@ -248,7 +248,7 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
   // What the hub said of the title it kept, when it reworded the agent's.
   const heard = { said: '' };
   const a = await putItem(ctx, p, input, key, heard);
-  return a.status === 'done' && !p.mirror && !p.module && !input.copied ? { ...a, line: `${a.line}${heard.said}${await readsHard(ctx, p, a.key, heard.said ? { ...input, title: undefined } : input)}` } : a;
+  return a.status === 'done' && !p.mirror && !p.module && !p.rule && !input.copied ? { ...a, line: `${a.line}${heard.said}${await readsHard(ctx, p, a.key, heard.said ? { ...input, title: undefined } : input)}` } : a;
 }
 
 async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined, heard: { said: string }): Promise<WriteAnswer> {
@@ -324,9 +324,9 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const waits = await findItems(ctx, p, input.waits ?? []);
   const members = await membersOf(ctx.db, p.orgId, def);
   const brought = isRequest(def) && input.ref && !p.module ? await intakeAsker(ctx, p.orgId, kind.workspace_id, input.ref) : undefined;
-  const askerId = p.module ? (input.asker ?? null) : (brought ?? p.userId);
+  const askerId = p.module || p.rule ? (input.asker ?? null) : (brought ?? p.userId);
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, askerId);
-  const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (rootOf(def) === 'plan' && !p.module ? { kind: 'user' as const, id: p.userId } : at.owner);
+  const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (rootOf(def) === 'plan' && !p.module && !p.rule ? { kind: 'user' as const, id: p.userId } : at.owner);
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, workspaceId: kind.workspace_id, owner }, input.delegate) : null;
   // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.
   const plan = isProposal(def) ? await planOfProposal(ctx, p, input.body ?? '') : undefined;
@@ -336,7 +336,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const { series, number, key: itemKey } = await mint(tx, kind);
     const bodyId = input.body !== undefined ? await saveBody(tx, p.orgId, id, input.body) : null;
     // Work its own team files is taken on by its filing (VAN-3214); what a tracker's mirror brings keeps the state its tracker gives it.
-    const { state: start, tookOn } = startOf(def, !p.mirror && (await filedByTeam(tx, kind.workspace_id, askerId)));
+    const { state: start, tookOn } = startOf(def, !p.mirror && (!!p.rule || (await filedByTeam(tx, kind.workspace_id, askerId))));
     const placed = input.place && input.plan === undefined ? await placement(tx, kind, { id, key: itemKey }, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
       { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },

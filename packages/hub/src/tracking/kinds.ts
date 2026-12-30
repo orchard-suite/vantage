@@ -10,12 +10,13 @@ import { byId, once } from '../load/loader.ts';
 import { kinds, requestOrg, spaces } from '../shared/facts.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE_KINDS, BUILT_IN_ROLES, MOVE_ACTORS, parseDocumentText, type BaseKind, type CheckpointBlock, type Document, type KindCheck, type KindLabel, type LifecycleMove, type LifecycleState, type StateClass } from '@vantage/model';
+import { BASE_KINDS, BUILT_IN_ROLES, MOVE_ACTORS, parseDocumentText, type BaseKind, type CheckpointBlock, type Document, type KindCheck, type KindLabel, type KindRule, type LifecycleMove, type LifecycleState, type StateClass } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
 import { LINK_RELS } from './state.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
+import { layRules } from './rules.ts';
 import { laySteps, type SomeLevels } from './steps.ts';
 import { scaledRoot, withScale } from './size-scale.ts';
 
@@ -62,6 +63,8 @@ export interface KindDef {
   readonly safePlace?: string;
   /** Named checks a stage's evidence may name (VAN-3063), laid over its base's. */
   readonly checks?: Readonly<Record<string, KindCheck>>;
+  /** What the hub does by itself for its items (VAN-3176), laid over its base's by id. */
+  readonly rules?: readonly KindRule[];
 }
 
 /** What a goal kind may tailor (VAN-3108, VAN-3161, VAN-5054): its review categories, whether personal goals roll up into it, its words for a goal by shape, and its checkpoints, or the review months read as two of them. */
@@ -220,6 +223,7 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
   const staleDays = k.stale_days ?? base?.staleDays;
   const template = k.template ?? base?.template;
   const safePlace = k.safe_place ?? base?.safePlace;
+  const rules = layRules(base?.rules, k.rules);
   const checks = { ...(base?.checks ?? {}), ...(k.checks ?? {}) };
   if (k.goals && root !== 'goal') throw badRequest(`kind ${k.name} has a goals block, which only a kind built on goal takes (guide#goals)`);
   const goals = layGoals(base?.goals, k.goals);
@@ -253,6 +257,7 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
     ...(template ? { template } : {}),
     ...(safePlace ? { safePlace } : {}),
     ...(Object.keys(checks).length ? { checks } : {}),
+    ...(rules.length ? { rules } : {}),
   };
   checkKind(def);
   // A kind that draws its own lifecycle over a binding one keeps what binds it.

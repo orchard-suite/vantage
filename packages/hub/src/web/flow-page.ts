@@ -48,6 +48,15 @@ export interface FlowPageModel {
   readonly actions?: MoveActions | undefined;
   /** The kind document's saved versions, for an author to put one back. */
   readonly versions?: FlowVersions | undefined;
+  /** The rules the kind holds (VAN-3176), each with how it stands. */
+  readonly kindRules?: FlowRules['list'] | undefined;
+}
+
+/** A kind's rules as its flow page lists them; a lead turns a stopped one on again. */
+export interface FlowRules {
+  readonly address: string;
+  readonly lead: boolean;
+  readonly list: readonly { readonly id: string; readonly name: string; readonly says: string; readonly stands: string; readonly state: 'on' | 'off' | 'stopped'; readonly copied?: true }[];
 }
 
 /** What a kind builds on (VAN-3179 point 3): its name, its flow page when the reader may open it, whether the kind draws its own steps, and each change against it. */
@@ -129,6 +138,8 @@ export interface FlowView {
   readonly leads?: string;
   /** Sprout's work at each step a person does with it (VAN-5043 point 7). */
   readonly sprout?: SproutStepsModel;
+  /** The rules the kind holds (VAN-3176), for a kind that has any. */
+  readonly kindRules?: FlowRules;
   /** The saved versions an author may put back. */
   readonly versions?: FlowVersions;
 }
@@ -215,6 +226,7 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
           },
         }
       : {}),
+    ...(m.kindRules?.length ? { kindRules: { address: k.address, lead: m.lead, list: m.kindRules } } : {}),
     ...(m.author && m.versions && m.versions.list.length > 1 ? { versions: m.versions } : {}),
     ...(steps.length ? { sprout: { address: k.address, version: k.document_id ? (m.version ?? null) : null, author: m.lead, steps } } : {}),
   };
@@ -257,6 +269,11 @@ export const FLOW_CSS = `
 .fl-versions ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-width:820px}
 .fl-versions li{display:grid;grid-template-columns:minmax(120px,160px) minmax(0,1fr) auto;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
 .fl-versions li span{color:var(--muted);font-size:var(--fs-s)}
+.fl-kind-rules ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;max-width:820px}
+.fl-kind-rules li{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0}
+.fl-kind-rules li p{margin:4px 0;overflow-wrap:anywhere}
+.fl-kind-rules .pill{margin-left:8px}
+.fl-kind-rules small{color:var(--muted);font-size:var(--fs-s);overflow-wrap:anywhere}
 .fl-new{display:flex;flex-direction:column;gap:12px;max-width:640px}
 .fl-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
 .fl-pick{display:flex;gap:10px;border:1px solid var(--line);border-radius:var(--r-m);padding:12px;background:var(--panel);cursor:pointer}
