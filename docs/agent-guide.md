@@ -10943,6 +10943,13 @@ The triage job works each request sent to the space: duplicates, a question for 
   itself, it is sent the requests already in `new`, and again those the
   hub gave back when it was turned off. One it handed back itself stays
   with people.
+- **Requests that share a need are read together.** Before it works one,
+  the agent reads every request that waits on it and the same askers'
+  other open requests. Where several come from one need, they are a set
+  (guide#requests-that-share-a-need).
+- **A habit is an insight.** Where people ask again and again for what
+  the hub already does another way, the agent raises one insight on the
+  space that names the requests and the help page to write.
 - **A refused write is fixed and sent again.** When the hub refuses one
   of the agent's writes, the agent reads why, fixes it, and sends it
   again in the same run.
@@ -10953,6 +10960,38 @@ The triage job works each request sent to the space: duplicates, a question for 
   it and neither sorted it, it goes back to `new` with a note. When a
   run is held back, as at the job's budget, what waits goes back to
   `new` at once, with why.
+
+### Requests that share a need
+
+Several people often ask for different fixes to one need. A set says the
+need once, and the owner answers every request in it with one press. A
+set is a fact on the suggestions, never an item: each request keeps its
+own page, its own pick, and its own answer.
+
+```json
+{"actions": [
+  {"item": "REQ-6", "suggest": {"move": "accept", "values": {"note": "Yes. You will see it on the order. REQ-7 needs the same."}, "set": {"need": "Nobody outside the packing room can see when an order is packed.", "new": {"title": "Tell everyone when an order is packed", "kind": "shop/shop-work"}}}},
+  {"item": "REQ-7", "suggest": {"move": "accept", "values": {"note": "Yes. The desk will see it on the order. REQ-6 needs the same."}, "set": {"with": "REQ-6"}}}
+]}
+```
+
+- The first suggestion says the `need` and one piece of work: `item`, the
+  open item the set widens, or `new`, the title and type of an item to
+  file. Each other one says `with`, the key of a request in the set, and
+  takes the need and the work from it.
+- Each `note` is that asker's own answer. It says the need, and it names
+  the other requests.
+- The requests are of one space. Any mix of picks works: accept one,
+  decline another.
+- The owner's Inbox shows one card: the need, the work, and each request
+  with its pick. They may change a pick or take a request out before they
+  press. The press files the new item once, links each accepted request
+  to the work, and moves each request by the gate, as itself. A pick the
+  hub refuses stays on the card with why, and the rest go.
+- A new suggestion with no `set` takes a request out of its set. A set of
+  one is a plain card.
+- Make a set only where one piece of work meets the need of every
+  request in it. A shared word, screen, or asker is not a shared need.
 
 ### The program job
 

@@ -28,9 +28,10 @@ export function alignedText(d: Pick<Aligned, 'verdict' | 'brief' | 'line'>): str
 }
 
 /** A suggestion in one line: each value, then the repeat, then what it could not tell (VANR-391). */
-export function suggestionText(d: { readonly values: Readonly<Record<string, string | number>>; readonly duplicate?: string | undefined; readonly unsure?: string | undefined }): string {
-  const parts = Object.entries(d.values).filter(([need]) => need !== 'note').map(([need, v]) => `${need.replace(/^(label|link):/, '')} ${v}`);
-  return [parts.join(', '), d.duplicate ? `looks like a repeat of ${d.duplicate}` : '', d.unsure ? `unsure: ${d.unsure}` : ''].filter(Boolean).join('; ');
+export function suggestionText(d: { readonly values: Readonly<Record<string, string | number>>; readonly duplicate?: string | undefined; readonly unsure?: string | undefined; readonly set?: { readonly need: string; readonly title?: string | undefined } | undefined }): string {
+  const said = (v: string | number): string | number => (typeof v === 'string' && v.startsWith('new:') ? `${d.set?.title ? `"${d.set.title}", ` : ''}new in ${v.slice(4)}` : v);
+  const parts = Object.entries(d.values).filter(([need]) => need !== 'note').map(([need, v]) => `${need.replace(/^(label|link):/, '')} ${said(v)}`);
+  return [parts.join(', '), d.duplicate ? `looks like a repeat of ${d.duplicate}` : '', d.unsure ? `unsure: ${d.unsure}` : '', d.set ? `shares one need: ${d.set.need}` : ''].filter(Boolean).join('; ');
 }
 
 /** A state as a person reads it: its id with spaces for dashes. */

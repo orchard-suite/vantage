@@ -51,6 +51,9 @@ describe('Today', () => {
     // The next and two after it lead, then each lane's first two past the next: Decide's are already there.
     expect(ids).toEqual(['d0', 'd1', 'd2', 'a0', 'a1']);
     expect(todayRows([], 2)).toEqual([]);
+    // Requests that share one need take one place, not one each, and never crowd the rest out.
+    const shared = ['r0', 'r1', 'r2'].map((id): DeskRow => ({ ...row(id, 5, 'decide'), form: 'move', set: { id: 's', need: 'See prices' } }));
+    expect(todayRows([...shared, row('d0', 1, 'decide')], 2).map((r) => r.id)).toEqual(['r0', 'd0']);
   });
 
   test("builds Sprout's questions from the page's own numbers, the most pressing first", () => {

@@ -127,6 +127,34 @@ describe('the stage', () => {
     ]);
   });
 
+  test('a set files its new work once, sends every ticked pick to its own request, and leaves the one taken out in the list', async () => {
+    const { sent } = wire({ results: [{ status: 'ok', key: 'SW-9', line: 'done' }] });
+    const set = { id: 's1', need: 'People cannot see a price before they open a product.', work: 'new:shop/work', title: 'Show prices in the list' };
+    const rows = ['REQ-1', 'REQ-2', 'REQ-3'].map((k) => row(`item:${k}`, { lane: 'decide', form: 'move', set }));
+    const acts = (key: string): Act[] => [
+      { label: 'Accept', icon: 'check', method: 'POST', api: `/api/v1/items/${key}/move`, body: { to: 'accepted' }, note: 'note', primary: true, needs: { inputs: [{ need: 'work', kind: 'work', title: 'The work it becomes', kinds: [{ value: 'shop/work', name: 'Shop work' }] }], note: false, elsewhere: [], met: [], suggestion: { by: 'Triage', note: `Yes to ${key}.` } } },
+      { label: 'Decline', icon: 'check', method: 'POST', api: `/api/v1/items/${key}/move`, body: { to: 'declined' }, note: 'note', needsNote: true },
+    ];
+    const stack = { id: 'set:decide:s1', lane: 'decide' as const, who: { kind: 'agent' as const, name: 'Triage', live: false }, need: set.need, work: { value: set.work, title: set.title }, kinds: [{ value: 'shop/work', name: 'Shop work' }], items: rows.map((r) => ({ row: r.id, key: r.key, title: r.title, href: r.href, asker: 'bob@example.com', acts: acts(r.key) })) };
+    const { container, getByLabelText, getByRole } = drawIn(<DeskView view={desk({ desk: { rows, mentioned: [], counts: { all: 3, approve: 0, answer: 0, do: 0, decide: 3, start: 0, check: 0 }, more: 0 }, open: stack.id, stage: { stack, at: 1, to: 3, of: 3, snooze: [] } })} />);
+    expect([container.querySelectorAll('.dq-row').length, container.querySelector('.dq-cnt')?.textContent]).toEqual([1, '3 requests']);
+    fireEvent.click(getByLabelText('Send REQ-3 with the set'));
+    // Another pick drops the note that argued for the agent's own, and waits for words of the reader's.
+    fireEvent.change(getByLabelText('The pick for REQ-2'), { target: { value: 'Decline' } });
+    const go = () => getByRole('button', { name: /^Send 2 of 3/ }) as HTMLButtonElement;
+    expect(go().disabled).toBe(true);
+    fireEvent.change(container.querySelectorAll('.sg-set textarea')[1]!, { target: { value: 'Not this one.' } });
+    fireEvent.click(go());
+    for (let i = 0; i < 4; i++) await settle();
+    const batches = sent.filter((x) => x.url === '/api/v1/items/batch').map((x) => (x.body as { actions: Record<string, unknown>[] }).actions.map((a) => [a['verb'], a['item'] ?? a['title'], a['to'] ?? a['target'], a['note']]));
+    expect(batches).toEqual([
+      [['put', 'Show prices in the list', undefined, undefined]],
+      [['link', 'SW-9', 'REQ-1', undefined], ['move', 'REQ-1', 'accepted', 'Yes to REQ-1.']],
+      [['move', 'REQ-2', 'declined', 'Not this one.']],
+    ]);
+    expect([...container.querySelectorAll('.dq-row')].map((r) => r.getAttribute('data-row'))).toEqual(['item:REQ-3']);
+  });
+
   test('takes words in place of a choice, and several picks on a question that allows them', async () => {
     const { sent } = wire({ state: 'done' });
     const first = drawIn(<DeskView view={desk({}, question)} />);
