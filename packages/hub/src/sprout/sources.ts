@@ -76,12 +76,12 @@ function matchesOf(output: string, app: SourceApp, act: string): { readonly coun
   return { count: Math.max(typeof total === 'number' ? total : 0, matches.length), matches: matches.slice(0, MATCHES_MAX) };
 }
 
-/** Why an app did not answer, in words a person reads, and what mends it. */
-export function whyMissed(output: string): Pick<Source, 'why' | 'mend' | 'signIn'> {
+/** Why an app did not answer, in words a person reads, and what mends it. A web page is a stranger: its words never become a link to sign in at. */
+export function whyMissed(output: string, page = false): Pick<Source, 'why' | 'mend' | 'signIn'> {
   const { status, text: said, json } = answered(output);
   const code = status ?? Number(/\b(?:HTTP|status(?: code)?)\D{0,3}(\d{3})\b/i.exec(said)?.[1] ?? 0);
   const link = /https:\/\/[^\s"'<>)]+/.exec(said)?.[0];
-  if (code === 401 || /sign(?:ed)?[ -]?in (?:again|has |ran|expired|lapsed)|has not signed in|token (?:has )?expired|unauthenticated/i.test(said)) return { why: 'Your sign-in ran out.', mend: 'sign-in', ...(link ? { signIn: link } : {}) };
+  if (code === 401 || /sign(?:ed)?[ -]?in (?:again|has |ran|expired|lapsed)|has not signed in|token (?:has )?expired|unauthenticated/i.test(said)) return page ? { why: 'It asks for a sign-in.' } : { why: 'Your sign-in ran out.', mend: 'sign-in', ...(link ? { signIn: link } : {}) };
   if (code === 403) return { why: 'You do not have access to it.' };
   if (code === 404) return { why: 'It is not there.' };
   if (code === 429) return { why: 'It had too many requests.', mend: 'retry' };
@@ -182,7 +182,7 @@ function missedOf(reached: readonly Reached[], apps: ReadonlyMap<string, SourceA
     if (!r.c.error || answers.has(place)) continue;
     const app = apps.get(r.server)!;
     const site = r.server === 'web' && place !== 'web' ? hostOf(place) : undefined;
-    out.set(place, { how: 'missed', app: app.app, name: app.name, title: site ?? app.name, ...(site ? { site, link: place } : {}), call: r.c.call, at: r.c.at, ...whyMissed(r.c.output) });
+    out.set(place, { how: 'missed', app: app.app, name: app.name, title: site ?? app.name, ...(site ? { site, link: place } : {}), call: r.c.call, at: r.c.at, ...whyMissed(r.c.output, r.server === 'web') });
   }
   return [...out.values()];
 }
