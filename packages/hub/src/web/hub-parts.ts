@@ -11,7 +11,7 @@ import type { HubFacts } from './hub-facts.ts';
 import type { HubBox, Need, Room } from './hub-parts-shape.ts';
 import { plural } from './library.ts';
 import { dayName } from './money-days.ts';
-import { ADMIN_LINKS, type AdminPage } from './settings-model.ts';
+import { adminRoom, CONTROL_ROOM, type AdminPage } from './settings-model.ts';
 
 /** How many lines Needs an admin holds. */
 const NEEDS_SHOWN = 8;
@@ -24,8 +24,10 @@ const daysSince = (iso: string, now: number): number => Math.max(0, Math.floor((
 const ago = (days: number): string => (days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);
 
 /** The page that holds the rest of a part's work, named as Admin names it. */
-const ROOMS = new Map(ADMIN_LINKS.map(([page, label, , href]): [AdminPage, Room] => [page, { label, href, page }]));
-const room = (page: AdminPage): Room => ROOMS.get(page) ?? { label: 'Control room', href: paneHref(), page };
+const room = (page: AdminPage): Room => {
+  const { label, href } = adminRoom(page) ?? CONTROL_ROOM;
+  return { label, href, page };
+};
 
 function comesIn(f: HubFacts, now: number): HubBox[] {
   const c = f.connectors;

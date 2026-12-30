@@ -2,27 +2,28 @@
  * The Preferences nav beside every preferences page (VAN-5017, VAN-5075
  * point 5): Your Sprout first, where the hub runs one (VAN-5096), Your account and the spaces the reader owns, with the open
  * page's own sections under its line. An admin page carries Admin's nav in
- * its place (VAN-5075 point 6): the Control room, then what is set for
- * everyone (VAN-5048). Where there is no room beside the page, Admin's nav
- * is one list to pick a page from.
+ * its place (VAN-5075 point 6): every admin page in one flat list, with what
+ * waits on each. Where there is no room beside the page, it is one list to
+ * pick a page from.
  */
-import { createContext, Fragment, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Refused, send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 import { useActs } from '../lib/acts.tsx';
-import { ACCOUNT_LINKS, ADMIN_SETUP, CONTROL_ROOM, sameOn, spaceSettingsHref, type SettingsNavModel, type SettingsOn, YOUR_SPROUT } from '../../../hub/src/web/settings-model.ts';
+import { ACCOUNT_LINKS, ADMIN_MENU, type AdminLine, CONTROL_ROOM, sameOn, spaceSettingsHref, type SettingsNavModel, type SettingsOn, YOUR_SPROUT } from '../../../hub/src/web/settings-model.ts';
 import { useFrame } from '../lib/frame.ts';
 import { SproutFace } from '../frame/sprout-face.tsx';
 import { Icon } from './icon.tsx';
 import { SpaceTile } from './marks.tsx';
 import { GuideMark, type GuideAt } from '../frame/guide-dock.tsx';
 
-function Line({ href, lead, label, on }: { readonly href: string; readonly lead: ReactNode; readonly label: string; readonly on: boolean }) {
+function Line({ href, lead, label, on, tail }: { readonly href: string; readonly lead: ReactNode; readonly label: string; readonly on: boolean; readonly tail?: ReactNode }) {
   return (
     <a className="st-nv" href={href} {...(on ? { 'aria-current': 'page' as const } : {})}>
       {lead}
       <span className="t">{label}</span>
+      {tail}
     </a>
   );
 }
@@ -39,31 +40,26 @@ function Sections({ nav }: { readonly nav: SettingsNavModel }) {
   ) : null;
 }
 
-/** The line an admin page is, or is under. */
-const adminAt = (nav: SettingsNavModel): string | undefined => {
-  if (sameOn({ admin: 'control' }, nav.on)) return CONTROL_ROOM.href;
-  const at = nav.at ?? '';
-  return ADMIN_SETUP.flatMap((g) => g.links).find((l) => at === l.href || at.startsWith(`${l.href}/`))?.href;
-};
-
-/** Every line of Admin's nav in one list, in place of it where there is no room beside the page. */
-function AdminPick({ at }: { readonly at: string | undefined }) {
+/** Every line of Admin's menu in one list, in place of it where there is no room beside the page. */
+function AdminPick({ nav }: { readonly nav: SettingsNavModel }) {
+  const option = (l: AdminLine): ReactNode => (
+    <option key={l.href} value={l.href}>
+      {l.label}
+      {nav.counts?.[l.href] ? ` (${nav.counts[l.href]!.n})` : ''}
+    </option>
+  );
   return (
     <div className="st-pagepick">
-      <select className="field" aria-label="Admin page" value={at ?? ''} onChange={(e) => navigate(e.target.value)}>
-        {at ? null : (
+      <select className="field" aria-label="Admin page" value={nav.at ?? ''} onChange={(e) => navigate(e.target.value)}>
+        {nav.at ? null : (
           <option value="" disabled hidden>
             Pick a page
           </option>
         )}
-        <option value={CONTROL_ROOM.href}>{CONTROL_ROOM.label}</option>
-        {ADMIN_SETUP.map((g) => (
+        {option(CONTROL_ROOM)}
+        {ADMIN_MENU.map((g) => (
           <optgroup key={g.title} label={g.title}>
-            {g.links.map((l) => (
-              <option key={l.href} value={l.href}>
-                {l.label}
-              </option>
-            ))}
+            {g.lines.map(option)}
           </optgroup>
         ))}
       </select>
@@ -71,24 +67,50 @@ function AdminPick({ at }: { readonly at: string | undefined }) {
   );
 }
 
-/** Admin's nav, beside every admin page but the Control room: the way back to it, then what is set for everyone (VAN-5048). */
-function AdminNav({ nav, at }: { readonly nav: SettingsNavModel; readonly at: string | undefined }) {
+/** How far the reader had scrolled Admin's menu, so it stands still as they go from page to page. */
+let menuTop = 0;
+
+/** Admin's menu, beside every admin page: the Control room, then every other page, none folded (VAN-5075 point 6). */
+function AdminNav({ nav }: { readonly nav: SettingsNavModel }) {
+  const box = useRef<HTMLElement>(null);
+  // On a short screen the open page's line is brought into view, and nothing else moves.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.scrollTop = menuTop;
+    const on = el.querySelector('[aria-current=page]')?.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (on && on.bottom > r.bottom) el.scrollTop += on.bottom - r.bottom + 8;
+    else if (on && on.top < r.top) el.scrollTop -= r.top - on.top + 8;
+  }, [nav.at]);
+  const line = (l: AdminLine): ReactNode => {
+    const count = nav.counts?.[l.href];
+    return (
+      <Line
+        key={l.href}
+        href={l.href}
+        lead={<Icon name={l.icon} size={14} />}
+        label={l.label}
+        on={nav.at === l.href}
+        {...(count
+          ? {
+              tail: (
+                <b className="st-ct" title={count.says}>
+                  {count.n}
+                </b>
+              ),
+            }
+          : {})}
+      />
+    );
+  };
   return (
-    <nav className="st-nav" aria-label="Admin">
-      <div className="st-title">
-        <Icon name="shield" size={16} />
-        Admin
-      </div>
-      <Line href={CONTROL_ROOM.href} lead={<Icon name={CONTROL_ROOM.icon} size={14} />} label={CONTROL_ROOM.label} on={at === CONTROL_ROOM.href} />
-      {ADMIN_SETUP.map((g) => (
+    <nav ref={box} className="st-nav" aria-label="Admin" onScroll={(e) => (menuTop = e.currentTarget.scrollTop)}>
+      {line(CONTROL_ROOM)}
+      {ADMIN_MENU.map((g) => (
         <Fragment key={g.title}>
           <div className="st-sg">{g.title}</div>
-          {g.links.map((l) => (
-            <Fragment key={l.href}>
-              <Line href={l.href} lead={<Icon name={l.icon} size={14} />} label={l.label} on={at === l.href} />
-              {at === l.href ? <Sections nav={nav} /> : null}
-            </Fragment>
-          ))}
+          {g.lines.map(line)}
         </Fragment>
       ))}
     </nav>
@@ -102,8 +124,8 @@ export function SettingsNav({ nav }: { readonly nav: SettingsNavModel }) {
   if ('admin' in nav.on)
     return (
       <>
-        <AdminPick at={adminAt(nav)} />
-        <AdminNav nav={nav} at={adminAt(nav)} />
+        <AdminPick nav={nav} />
+        <AdminNav nav={nav} />
       </>
     );
   return (
@@ -160,11 +182,12 @@ export const ReadsOnly = createContext(false);
  */
 export function SettingsShell({ nav, asks = false, children }: { readonly nav: SettingsNavModel; readonly asks?: boolean; readonly children: ReactNode }) {
   const menu = 'account' in nav.on && nav.on.account === 'menu';
-  // The Control room is the one page of Admin's own work, so it takes the whole width (VAN-5048).
-  const alone = sameOn({ admin: 'control' }, nav.on);
+  const admin = 'admin' in nav.on;
+  // The Control room is the one page of Admin's own work, so it takes all the width beside the menu (VAN-5048).
+  const room = sameOn({ admin: 'control' }, nav.on);
   return (
-    <div className={`sett${menu ? ' st-menu-page' : ''}${alone ? ' alone' : ''}`}>
-      {alone ? null : <SettingsNav nav={nav} />}
+    <div className={`sett${menu ? ' st-menu-page' : ''}${admin ? ' adm-menu' : ''}${room ? ' room' : ''}`}>
+      <SettingsNav nav={nav} />
       <div className={`st-body${nav.wide ? ' wide' : ''}`}>
         {nav.reads ? (
           <>

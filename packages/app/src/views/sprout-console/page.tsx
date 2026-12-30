@@ -8,6 +8,7 @@ import type { Block, Roster } from '../../../../hub/src/web/sprout-console/block
 import type { ViewOf } from '../../../../hub/src/web/views.ts';
 import { AgentFace, PageHeader } from '../../kit/marks.tsx';
 import { navigate } from '../../lib/router.ts';
+import { SproutTabs } from '../sprout-tabs.tsx';
 import { Leaf } from '../your-sprout.tsx';
 import { Pill, useOpening } from './acts.tsx';
 import { OrgCardView } from './org-card.tsx';
@@ -143,7 +144,8 @@ export function SproutConsoleView({ view: m }: { readonly view: ViewOf<'sprout-c
   useAgain(m.again);
   return (
     <div className="scn" ref={at} onPointerMove={move} onPointerLeave={leave}>
-      <PageHeader title={m.title} sub={[m.says]} {...(m.above ? { above: <a href={m.above.href}>{m.above.label}</a> } : {})} {...(m.leaf ? { lead: <Leaf size={38} /> } : {})} {...(head.acts ? { actions: head.acts } : {})} />
+      {m.tab ? <SproutTabs at={m.tab} /> : null}
+      <PageHeader title={m.title} sub={[m.says]} {...(m.leaf ? { lead: <Leaf size={38} /> } : {})} {...(head.acts ? { actions: head.acts } : {})} />
       {head.under ? <div className="scn-sec">{head.under}</div> : null}
       <HotBoxes>
         {m.blocks.map((b, i) => (

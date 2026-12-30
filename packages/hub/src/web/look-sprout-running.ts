@@ -72,10 +72,6 @@ export const SPROUT_RUNNING_CSS = `
 .rn-own{min-width:0}
 .rn-own small{display:block;margin:2px 0 6px;color:var(--muted);font-size:var(--fs-s)}
 .rn-own p{margin:6px 0;color:var(--ink2);font-size:var(--fs-s)}
-@media (min-width:641px){.scn>.phead.above>.pacts{grid-row:1}}
-@media (max-width:640px){.scn>.phead.above>.pacts{grid-row:3}}
-.scn>.phead .pabove a{color:var(--accent);text-decoration:none}
-.scn>.phead .pabove a:hover{text-decoration:underline}
 @container main (max-width:560px){
 .rn-tight{display:none}
 .rn-racks{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:236px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-left:14px}

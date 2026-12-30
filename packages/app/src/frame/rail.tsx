@@ -25,7 +25,7 @@ import type { FrameModel } from '../lib/frame.ts';
 import { SPROUT_NAME, SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
 import { SproutFace } from './sprout-face.tsx';
 import { RAIL_NEEDS } from '../../../hub/src/widgets/needs.ts';
-import { ADMIN_SETUP, CONTROL_ROOM } from '../../../hub/src/web/settings-model.ts';
+import { ADMIN_MENU, CONTROL_ROOM } from '../../../hub/src/web/settings-model.ts';
 import type { RecentThing } from '../../../hub/src/web/recent-model.ts';
 import { RailTip, RailTips } from './rail-tip.tsx';
 import { Recent, useMoreBelow } from './recent.tsx';
@@ -126,7 +126,7 @@ export function ThemePick({ theme, onChange }: { readonly theme: ReaderTheme; re
   );
 }
 
-/** Admin from the reader's menu: a press opens the Control room, and the list beside it what is set for everyone (VAN-5075 point 6). */
+/** Admin from the reader's menu: a press opens the Control room, and the list beside it is Admin's menu (VAN-5075 point 6). */
 function AdminItem({ go }: { readonly go: () => void }) {
   return (
     <div className="me-sub">
@@ -140,10 +140,10 @@ function AdminItem({ go }: { readonly go: () => void }) {
           <Icon name={CONTROL_ROOM.icon} size={15} />
           {CONTROL_ROOM.label}
         </a>
-        {ADMIN_SETUP.map((g) => (
+        {ADMIN_MENU.map((g) => (
           <div key={g.title} role="group" aria-label={g.title}>
             <div className="group caps">{g.title}</div>
-            {g.links.map((l) => (
+            {g.lines.map((l) => (
               <a key={l.href} role="menuitem" href={l.href} onClick={go}>
                 <Icon name={l.icon} size={15} />
                 {l.label}

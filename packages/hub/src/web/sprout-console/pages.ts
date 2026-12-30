@@ -36,8 +36,6 @@ export interface FoundPage {
   readonly page: ConsolePage;
   /** The page it is, or is under. */
   readonly on: SproutPage;
-  /** It is one thing under that page: a problem, a card, a person. */
-  readonly under: boolean;
   /** What the way back calls it, where its title is its page's own. */
   readonly crumb?: string;
 }
@@ -48,10 +46,10 @@ export async function consolePage(a: At, path: string): Promise<FoundPage> {
   const on = SPROUT_PAGES.find((x) => x === first);
   if (!on) throw notFound('that page of Sprout');
   const id = rest.at(-1) ?? '';
-  if (!rest.length) return { page: await PAGE[on](a), on, under: false };
-  if (on === 'failures' && rest.length === 1) return { page: await problemPage(a, id), on, under: true };
-  if (on === 'service' && rest.length === 1 && id === 'running') return { page: await runningPage(a), on, under: true };
-  if (on === 'help' && rest.length === 1) return { ...(await personHelp(a, id)), on, under: true };
-  if (on === 'voice' && rest.length === 2 && rest[0] === 'card') return { page: await orgCardPage(a, id), on, under: true };
+  if (!rest.length) return { page: await PAGE[on](a), on };
+  if (on === 'failures' && rest.length === 1) return { page: await problemPage(a, id), on };
+  if (on === 'service' && rest.length === 1 && id === 'running') return { page: await runningPage(a), on };
+  if (on === 'help' && rest.length === 1) return { ...(await personHelp(a, id)), on };
+  if (on === 'voice' && rest.length === 2 && rest[0] === 'card') return { page: await orgCardPage(a, id), on };
   throw notFound('that page of Sprout');
 }

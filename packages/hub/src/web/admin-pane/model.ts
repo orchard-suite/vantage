@@ -24,7 +24,6 @@ import { hubFacts } from '../hub-facts.ts';
 import { hubBoxes, hubNeeds } from '../hub-parts.ts';
 import { readsPeople } from '../friction-room-data.ts';
 import { dayName, fullMonth, monthDays, whole } from '../money-days.ts';
-import { ADMIN_SETUP } from '../settings-model.ts';
 import { setupNeed } from '../sprout-console/setup.ts';
 import { appTitles, countsIn, lastDays, quietOnes } from '../sprout-console/facts.ts';
 import { timeOf } from '../sprout-console/trouble.ts';
@@ -254,7 +253,6 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     ...(seesUse ? {} : { everybody: await everybody(ctx, orgId, spent.days, held) }),
     gives,
     says: saysOf(held, spent, seesUse),
-    setup: ADMIN_SETUP.map((g) => ({ title: g.title, links: g.links.map(({ label, href }) => ({ label, href })) })),
   };
 }
 

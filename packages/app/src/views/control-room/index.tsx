@@ -130,18 +130,6 @@ export function ControlRoomView({ view: m }: { readonly view: PaneModel }) {
               </button>
             ))}
           </PopButton>
-          <PopButton label="Set up">
-            {m.setup.map((g) => (
-              <div key={g.title} role="group" aria-label={g.title}>
-                <div className="pg">{g.title}</div>
-                {g.links.map((l) => (
-                  <a key={l.href} href={l.href}>
-                    {l.label}
-                  </a>
-                ))}
-              </div>
-            ))}
-          </PopButton>
         </div>
       </div>
       <ScopeLine x={x} go={go} />

@@ -1,7 +1,7 @@
 /**
  * Answers a preferences or admin page: its view, beside its nav
  * (settings-model.ts), with Preferences first in the breadcrumb. An admin
- * page's breadcrumb runs Admin, its room, then any steps past it.
+ * page's breadcrumb runs Admin, its line in the menu, then any steps past it.
  */
 import type { DeskCount } from './rail-badges.ts';
 import type { Context } from 'hono';
@@ -12,7 +12,8 @@ import type { View } from './views.ts';
 import { memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
 import { sendPage, type Crumb, type PageAction } from './app-page.ts';
 import { can, ROLE_WORDS, ROOM_ROLES } from '../roles.ts';
-import { ADMIN_LINKS, type AdminPage, type SettingsNavModel, type SettingsOn, type SettingsSection } from './settings-model.ts';
+import { adminCounts } from './admin-counts.ts';
+import { adminLineAt, CONTROL_ROOM, type AdminCount, type AdminPage, type SettingsNavModel, type SettingsOn, type SettingsSection } from './settings-model.ts';
 
 /** How many owned spaces the nav names before it says how many more. */
 const NAV_SPACES = 6;
@@ -32,7 +33,7 @@ export interface SettingsPlace {
   readonly reads?: string;
 }
 
-export function settingsNavModel(workspaces: readonly AccessibleWorkspace[], p: Pick<Principal, 'userId'>, o: SettingsPlace, at?: string): SettingsNavModel {
+export function settingsNavModel(workspaces: readonly AccessibleWorkspace[], p: Pick<Principal, 'userId'>, o: SettingsPlace, admin?: { readonly at?: string; readonly counts: Readonly<Record<string, AdminCount>> }): SettingsNavModel {
   const owned = ownedTeamSpaces(workspaces, p.userId);
   const shown = owned.slice(0, NAV_SPACES).map((w) => ({ slug: w.slug, name: w.name }));
   const open = 'space' in o.on ? o.on.space : undefined;
@@ -40,32 +41,34 @@ export function settingsNavModel(workspaces: readonly AccessibleWorkspace[], p: 
     const w = owned.find((x) => x.slug === open) ?? o.space;
     if (w) shown.push({ slug: w.slug, name: w.name });
   }
-  return { on: o.on, sections: o.sections ?? [], spaces: shown, more: owned.length - Math.min(owned.length, NAV_SPACES), wide: o.wide ?? false, ...(o.reads ? { reads: o.reads } : {}), ...('admin' in o.on && at ? { at } : {}) };
+  return { on: o.on, sections: o.sections ?? [], spaces: shown, more: owned.length - Math.min(owned.length, NAV_SPACES), wide: o.wide ?? false, ...(o.reads ? { reads: o.reads } : {}), ...admin };
 }
 
 export interface SettingsPage extends SettingsPlace {
   readonly title: string;
-  /** The steps after Settings; by default the title alone. */
+  /** The steps after Preferences, by default the title alone; on an admin page, the steps past its line in the menu. */
   readonly crumbs?: readonly Crumb[];
   readonly actions?: readonly PageAction[];
   readonly view: View;
 }
 
 export async function sendSettings(ctx: AppContext, c: Context<HubEnv>, p: Principal, o: SettingsPage, desk?: DeskCount): Promise<Response> {
-  const settings = settingsNavModel(await memberWorkspaces(ctx.db, p), p, o, c.req.path);
+  const [spaces, counts] = await Promise.all([memberWorkspaces(ctx.db, p), 'admin' in o.on ? adminCounts(ctx, p) : undefined]);
+  const line = adminLineAt(c.req.path);
+  const settings = settingsNavModel(spaces, p, o, counts ? { counts, ...(line ? { at: line.href } : {}) } : undefined);
   const menu = 'account' in o.on && o.on.account === 'menu';
   // An admin page's trail starts at Admin (adminCrumbs); every other page's at Preferences.
-  const crumbs: Crumb[] = menu ? [{ label: 'Preferences' }] : 'admin' in o.on ? [...(o.crumbs ?? [ADMIN_CRUMB, { label: o.title }])] : [{ label: 'Preferences', href: '/settings' }, ...(o.crumbs ?? [{ label: o.title }])];
+  const crumbs: Crumb[] = menu ? [{ label: 'Preferences' }] : 'admin' in o.on ? adminCrumbs(c.req.path, o.crumbs) : [{ label: 'Preferences', href: '/settings' }, ...(o.crumbs ?? [{ label: o.title }])];
   return sendPage(ctx, c, { title: o.title, place: { kind: 'admin' in o.on ? 'admin' : 'account' }, crumbs, ...(o.actions ? { actions: o.actions } : {}), settings, view: o.view }, desk);
 }
 
 /** The first step of every admin page's breadcrumb: Admin, which opens on the Control room. */
-export const ADMIN_CRUMB: Crumb = { label: 'Admin', href: '/hub' };
+export const ADMIN_CRUMB: Crumb = { label: 'Admin', href: CONTROL_ROOM.href };
 
-/** An admin room's breadcrumb: Admin, its room where it has a page of its own, then the steps past it, such as a space. */
-export function adminCrumbs(on: AdminPage, past: readonly Crumb[] = []): Crumb[] {
-  const section = ADMIN_LINKS.find(([page]) => page === on);
-  return [ADMIN_CRUMB, ...(section ? [past.length ? { label: section[1], href: section[3] } : { label: section[1] }] : []), ...past];
+/** An admin page's breadcrumb: Admin, the page's line in the menu, then the steps past it, such as a space. */
+export function adminCrumbs(path: string, past: readonly Crumb[] = []): Crumb[] {
+  const line = adminLineAt(path);
+  return [ADMIN_CRUMB, ...(line ? [past.length ? { label: line.label, href: line.href } : { label: line.label }] : []), ...past];
 }
 
 /** What an admin room says to a reader who reads it and acts in none of it (VAN-2034). */
@@ -73,4 +76,4 @@ export const readsOnly = (on: AdminPage): string => `You read this room. A ${ROL
 
 /** Answers an admin page under its section, wide; a reader who does not act in the room gets it read only. */
 export const sendAdmin = (ctx: AppContext, c: Context<HubEnv>, p: Principal, on: AdminPage, title: string, view: View, past: readonly Crumb[] = []): Promise<Response> =>
-  sendSettings(ctx, c, p, { title, on: { admin: on }, crumbs: adminCrumbs(on, past), wide: true, view, ...(can(p, on, 'act') ? {} : { reads: readsOnly(on) }) });
+  sendSettings(ctx, c, p, { title, on: { admin: on }, crumbs: past, wide: true, view, ...(can(p, on, 'act') ? {} : { reads: readsOnly(on) }) });

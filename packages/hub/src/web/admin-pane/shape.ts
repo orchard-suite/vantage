@@ -170,8 +170,6 @@ export interface PaneModel {
   readonly gives: boolean;
   /** What could not be read, in words. */
   readonly says: readonly string[];
-  /** Where each thing that is set for everyone is set. */
-  readonly setup: readonly { readonly title: string; readonly links: readonly { readonly label: string; readonly href: string }[] }[];
 }
 
 /** One line of a sheet. `mark` is the state its dot shows. */

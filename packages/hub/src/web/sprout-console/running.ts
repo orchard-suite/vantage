@@ -182,7 +182,7 @@ export const runningPage: Page = async (a): Promise<ConsolePage> => {
   const now = Date.now();
   const [found, computers, today, spaces] = await Promise.all([roomFacts(a), computersNow(ctx.dbRead, p.orgId), slotsSince(ctx.dbRead, p.orgId, dayStart(now)), accessibleWorkspaces(ctx.dbRead, p)]);
   const own: readonly Block[] = when(computers.length, section('computers', 'On people’s own computers', [{ kind: 'computers', computers: computers.map((c) => computer(c, now)) }], { says: 'These chats take no room on the nodes. Tender tells how each computer is doing.' }));
-  const page = { title: 'Running now', says: '', above: { label: 'Service', href: sproutHref('service') }, again: AGAIN_S };
+  const page = { title: 'Running now', says: '', again: AGAIN_S };
   if (!found) return { ...page, acts: [], blocks: [s.sharedHost ? { kind: 'note', by: 'Graft', text: 'Graft has not told what it runs yet. A Graft that can tells every 30 seconds.' } : { kind: 'note', text: 'No chat runs on a server here, so there are no nodes to show.' }, ...own] };
   const { kept, facts: f } = found;
   const open = new Set(spaces.map((w) => w.id));

@@ -91,7 +91,7 @@ export const HUB_CSS = `
 .op .g thead th button{position:absolute;z-index:1;left:50%;bottom:7px;transform-origin:0 100%;transform:rotate(-52deg) translateY(4px);white-space:nowrap;font:500 12.5px/1.2 var(--font);color:var(--ink2)}
 .op .g thead th button:hover{color:var(--accent-ink);text-decoration:underline}
 .op .g thead th.on button{color:var(--accent-ink);font-weight:640}
-.op .g thead th.bt,.op .g thead th.nm{padding:0 6px 8px;font:500 12px/1.2 var(--font);color:var(--muted);text-align:right;min-width:64px}
+.op .g thead th.bt,.op .g thead th.nm{padding:0 6px 8px;font:500 12px/1.2 var(--font);color:var(--muted);text-align:right}
 .op .g thead th.nm{text-align:left;padding-left:2px}
 .op .g .nm{position:sticky;left:0;z-index:2;background:var(--panel);text-align:left;width:196px;min-width:196px}
 .op .g .nm>div{display:flex;align-items:center;gap:6px;min-width:0;padding-right:8px}
@@ -107,6 +107,16 @@ export const HUB_CSS = `
 .op .g tbody tr:hover :is(td,th){background:var(--hover)}
 .op .g :is(tr,tr:hover)>.on:is(td,th){background:var(--accent-soft)}
 .op .g td.bt{text-align:right;padding:0 6px;font-variant-numeric:tabular-nums}
+.op .g{--f:80px;--l:92px;--s:76px;--u:74px}
+.op .g.few{--f:0px}
+.op .g .bt{position:sticky;z-index:2;background:var(--panel);right:0}
+.op .g .bt.f{min-width:var(--f)}
+.op .g .bt.l{min-width:var(--l);right:var(--f)}
+.op .g .bt.s{min-width:var(--s);right:calc(var(--f) + var(--l))}
+.op .g .bt.u{min-width:var(--u);right:calc(var(--f) + var(--l) + var(--s))}
+.op .g .bt:is(.u,.rest),.op .g.few .bt.s{box-shadow:-1px 0 0 var(--line2)}
+.op .g thead .bt:is(.u,.s){box-shadow:none}
+.op .g thead .bt.u::before,.op .g.few thead .bt.s::before{content:"";position:absolute;left:-1px;bottom:0;width:1px;height:42px;background:var(--line2)}
 .op .g td .c{display:block;width:100%;padding:6px 0;text-align:center}
 .op .g td .c:hover .mk{box-shadow:0 0 0 2px var(--accent)}
 .op .hbar{display:block;margin:4px auto 0;width:28px;height:5px;border-radius:var(--r-2xs);background:var(--line);position:relative;overflow:hidden}
@@ -157,6 +167,7 @@ export const HUB_CSS = `
 .op .whole a{padding:3px 0;color:var(--accent-ink);font-weight:510;text-decoration:none}
 .op .whole a:hover{text-decoration:underline}
 @container (min-width:1340px){.op .pane{grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto 1fr}.op .bside{grid-column:2;grid-row:1/3}.op .brest{grid-column:1}.op .base{grid-column:1/-1}.op .bside{border-top:1px solid var(--line2);padding-top:12px;margin:0}.op .bside .bpans{margin-top:0;grid-template-columns:1fr}.op .bside .bpan:first-child{border-top:0;padding-top:0}}
+@container (max-width:640px){.op .g .bt{position:static}.op .g .bt:is(.u,.rest),.op .g.few .bt.s{box-shadow:none}.op .g thead .bt::before{content:none!important}}
 @container (max-width:760px){.op .bpans{grid-template-columns:minmax(0,1fr)}.op .runs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.op .say{font-size:25px}.op .g .nm{width:150px;min-width:150px}.op .g tr.p .who{padding-left:24px}.op .runs{grid-template-columns:1fr}.op .chg{grid-template-columns:minmax(0,1fr) auto}.op .chg .mut{grid-column:1/-1}.op .scope .fi{flex:1 1 100%;height:42px}.op .gridhead .legend{margin-left:0}.op .g tr.p :is(td,th){height:42px}.op .hb{grid-template-columns:minmax(0,120px) minmax(30px,1fr) auto}}
 .op .g.d thead th{height:44px}

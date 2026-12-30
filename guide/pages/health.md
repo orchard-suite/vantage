@@ -29,7 +29,7 @@ Nobody can change this list or take a line out of it.
 
 ## Bring back a space that was deleted {#restore}
 
-1. Press **Admin**, then **Data lifecycle**.
+1. Press **Admin**, then **What is kept**.
 2. Find it under **Archived and deleted spaces**.
 3. Press **Restore**.
 
