@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.105.1](https://github.com/orchard-suite/vantage/compare/v11.105.0...v11.105.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** triage takes what already waits ([10ec88a](https://github.com/orchard-suite/vantage/commit/10ec88a6809f20f5fe63ac3dc2627af9fa8f1809))
+
 ## [11.105.0](https://github.com/orchard-suite/vantage/compare/v11.104.2...v11.105.0) (2026-12-30)
 
 ### Features
