@@ -6,12 +6,15 @@ import type { AppContext } from '../context.ts';
 import type { HttpError } from '../http.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
-import { move, note, put } from '../tracking/write.ts';
+import { link, move, note, put } from '../tracking/write.ts';
 import { claim, finish } from '../tracking/work.ts';
+import { ask } from '../tracking/questions.ts';
+import { setTurn } from '../tracking/rest.ts';
 import { beat, endRun } from '../tracking/liveness.ts';
 import { resumeRun, steerRun, stopRun } from './control.ts';
-import { floorGroups, floorRuns, spendOf } from './read.ts';
-import { restartOf } from '../web/floor-day.ts';
+import { floorCounts, floorGroups, floorRuns, liveOn, spendOf } from './read.ts';
+import { laneState, restartOf } from '../web/floor-day.ts';
+import { runStatus } from './words.ts';
 import { agentCards, agentWhole } from './agents.ts';
 
 const WORK = `title: Shop work
@@ -125,6 +128,42 @@ describe('the Floor reads runs by where they stand', () => {
     await endRun(t.ctx, b);
     expect(await runOf('run-b')).toMatchObject({ state: 'finished', stop: null, item: { key: 'AUTH-4' }, next: { key: 'AUTH-4', who: 'the hub' } });
     expect(await lapsed()).toHaveLength(1);
+  });
+});
+
+describe('an open session whose turn ended waits on its person only with work in hand or a question open', () => {
+  test('finished with nothing asked, it is done everywhere; holding work, it waits; asked, it waits after it lets go and after it closes; waiting on the hub, it is idle', async () => {
+    const { t, me, run } = await seeded();
+    const stand = async (id: string) => {
+      const r = (await floorRuns(t.ctx, me.principal)).find((x) => x.id === id)!;
+      return { lane: laneState(r), says: runStatus(r, me.principal.userId).text, key: r.item?.key };
+    };
+    const a = run('run-a');
+    await beat(t.ctx, a, undefined);
+    await claim(t.ctx, a, 'AUTH-1', undefined, 'c1');
+    await setTurn(t.ctx, a, 'run-a', 'person');
+    expect(await stand('run-a')).toEqual({ lane: 'waits', says: 'waits on you', key: 'AUTH-1' });
+    await finish(t.ctx, a, 'AUTH-1', { run: { summary: 'The prices are cached.', proof: ['commit 4242abc'] } }, 'f1');
+    await setTurn(t.ctx, a, 'run-a', 'person');
+    expect(await stand('run-a')).toEqual({ lane: 'finished', says: 'finished', key: 'AUTH-1' });
+    expect(await liveOn(t.ctx, me.principal, ['AUTH-1'], ['run-a'])).toEqual([]);
+
+    const b = run('run-b');
+    await beat(t.ctx, b, undefined);
+    await claim(t.ctx, b, 'AUTH-2', undefined, 'c2');
+    await ask(t.ctx, b, 'AUTH-2', '**How large is the cache?**', 'a1', { asks: 'choice', choices: [{ pick: true, because: 'It is the safer path.', label: 'Small', line: 'Fits the shop today.' }, { label: 'Large', line: 'Room for the sale.' }], header: 'Cache size', why: 'The work waits on it.' });
+    await setTurn(t.ctx, b, 'run-b', 'person');
+    expect(await stand('run-b')).toEqual({ lane: 'waits', says: 'waits on you', key: 'AUTH-2' });
+    await endRun(t.ctx, b);
+    expect(await stand('run-b')).toEqual({ lane: 'waits', says: 'waits on you', key: 'AUTH-2' });
+
+    const c = run('run-c');
+    await beat(t.ctx, c, undefined);
+    await claim(t.ctx, c, 'AUTH-3', undefined, 'c3');
+    await link(t.ctx, c, 'AUTH-3', { rel: 'waits-on', target: 'AUTH-2' }, 'l1');
+    await setTurn(t.ctx, c, 'run-c', 'person');
+    expect((await stand('run-c')).lane).toBe('idle');
+    expect(await floorCounts(t.ctx, me.principal, new Date(Date.now() - 3_600_000), 'UTC', 'state')).toEqual([{ key: 'finished', n: 1 }, { key: 'working', n: 2 }]);
   });
 });
 
