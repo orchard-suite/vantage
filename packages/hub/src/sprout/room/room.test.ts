@@ -59,3 +59,25 @@ test("only the shared host's own line tells of the room, and the page names who 
   expect(text).toContain('Sprout chat');
   expect(text).not.toContain('surprise party');
 });
+
+test('nodes the host may not read are said to be not told, never no nodes, no warm box, or a person who waits', async () => {
+  const h = (bench = await hostBench({ shared: true }));
+  const since = new Date(Date.now() - 10 * 60_000).toISOString();
+  const { node: _a, ...person } = box('a', 'n1', CHAT, { since });
+  const { node: _w, ...spare } = box('w', 'n1', CHAT, { since, kind: 'spare' });
+  const tell = async (r: Room): Promise<unknown> => h.call(h.runtime!, '/api/v1/shared-host/frames', 'POST', { lines: [JSON.stringify({ room: r })] });
+  const page = async (path: string): Promise<string> => JSON.stringify((await pageModel(h.t, path, ANA, 'sprout-console')).view);
+
+  await tell(room([person, spare], { nodes: [], unread: ['nodes', 'scale'] }));
+  const text = await page('/admin/sprout/service/running');
+  expect(text).toContain('"label":"Nodes","value":"Not told"');
+  expect(text).toContain('"label":"Warm boxes","value":"1"');
+  expect(text).not.toMatch(/Waiting|Waits for one|0 run|Steady|None is ready/);
+  expect(await page('/admin/sprout/service')).not.toContain('0 of 0');
+  expect(await h.t.ctx.db.query('select 1 from sprout_room_slots')).toEqual([]);
+
+  // The same boxes where the nodes were read: the person waits.
+  await tell(room([person, spare]));
+  expect(await page('/admin/sprout/service/running')).toMatch(/Waits for one/);
+  expect(await h.t.ctx.db.query('select waited from sprout_room_slots')).toEqual([{ waited: 1 }]);
+});

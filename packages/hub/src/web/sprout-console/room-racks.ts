@@ -116,7 +116,7 @@ export function rack(f: Facts, n: RoomNode): Rack {
     gauges: gauges(n),
     heads: heads(n),
     bricks,
-    ...(fm >= LINE ? { free: { memory: `${gb(left.memory)} free`, ...(fc >= 4 ? { cpu: `${one(left.cpu)} free` } : {}), at: [100 - fm, 100 - fc] } } : {}),
+    ...(fm >= LINE && n.otherMemory !== undefined ? { free: { memory: `${gb(left.memory)} free`, ...(fc >= 4 ? { cpu: `${one(left.cpu)} free` } : {}), at: [100 - fm, 100 - fc] } } : {}),
     ...roomWords(f, n),
   };
 }
@@ -141,9 +141,10 @@ export function ghost(f: Facts, now: number): Rack | undefined {
     return { ...base, pill: { text: 'Starting', tone: 'warn' }, ghost: { lead: `On its way${scale.since ? ` for ${ran(Math.max(60_000, now - Date.parse(scale.since)))}` : ''}.` }, bricks: waits.map((b) => brick(f, like, b, at, true)), ...words };
   }
   if (scale.state === 'refused') return { ...base, pill: { text: 'Refused', tone: 'bad' }, ghost: { lead: 'The cloud gave no new node.' }, bricks: [], says: 'The cluster tries again by itself. A new box that has no room waits until then.' };
+  const off = { ...base, pill: { text: 'Not started', tone: 'quiet' as const }, bricks: [] };
+  if (!room.nodes.some((n) => n.ready && freeOn(room, n))) return { ...off, ghost: { lead: 'What starts it is not known.' } };
   const [b, c] = [f.builder && nextNode(room, f.builder, AHEAD), f.chat && nextNode(room, f.chat, AHEAD)];
   const [next, noun] = b ? [b, 'builder'] : [c, 'chat'];
-  const off = { ...base, pill: { text: 'Not started', tone: 'quiet' as const }, bricks: [] };
   if (!next) return { ...off, ghost: { lead: 'Nothing near starts it.' }, says: `The nodes that run have room for the next ${AHEAD} starts.` };
   const lead = `The ${NTH[next.nth] ?? `${next.nth}th`} ${next.nth > 1 ? 'new ' : ''}${noun} starts it.`;
   const says =
