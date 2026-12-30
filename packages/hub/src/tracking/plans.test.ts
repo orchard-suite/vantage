@@ -517,19 +517,59 @@ describe('a plan', () => {
     await link(ctx, w.p, price, { rel: 'waits-on', target: scale }, 'e-w');
     const started = async (): Promise<string[]> =>
       (await ctx.db.query<{ key: string }>("select t.key from items t join items e on e.id = t.parent_id or e.id = t.id where e.key = $1 and t.go is not null order by t.key", [epic])).map((r) => r.key);
-    // Its person's Start gives each part a go, never the epic.
-    expect((await startItem(ctx, w.p, epic, false, 'e-s1', 'Weigh the baskets')).line).toBe(`${epic} is an epic, so its work starts, never the epic: 2 of its 3 open parts start now, each with a builder of its own, and one starts as what it waits on ships`);
+    const plans = async (): Promise<string[][]> => {
+      const all = await ctx.db.query<{ key: string; title: string; state: string }>("select i.key, i.title, i.state from items i join item_kinds k on k.id = i.kind_id where k.root = 'plan' and i.key <> $1 order by i.created_at, i.key", [w.plan]);
+      return Promise.all(all.map(async (x) => [x.title, x.state, ...(await w.inPlan(x.key)).sort()]));
+    };
+    const named = async (at: number): Promise<string> => (await ctx.db.query<{ key: string }>("select i.key from items i join item_kinds k on k.id = i.kind_id where k.root = 'plan' and i.key <> $1 order by i.created_at, i.key", [w.plan]))[at]!.key;
+    const EPIC = 'Baskets weigh themselves';
+    // Its person's Start gives each part a go, never the epic, and runs them as a plan named as the epic is. A part in a draft of other work leaves it, and that draft never runs.
+    await put(ctx, w.p, { item: w.one, plan: w.plan }, 'e-mix-1');
+    await put(ctx, w.p, { item: price, plan: w.plan }, 'e-mix-2');
+    const line = (await startItem(ctx, w.p, epic, false, 'e-s1', 'Weigh the baskets')).line;
+    const own = await named(0);
+    expect(line).toBe(`${epic} is an epic, so its work starts, never the epic: 2 of its 3 open parts start now, each with a builder of its own, and one starts as what it waits on ships; it runs as the plan ${own} (${EPIC}), and its review comes when all of it is done`);
     expect(await started()).toEqual([scale, show, price].sort());
-    // Started again, it finds nothing left to start, and a part filed later goes out by the same start.
+    expect(await plans()).toEqual([[EPIC, 'running', ...[scale, show, price].sort()]]);
+    expect([(await findItem(ctx, w.p, w.plan)).item.state, await w.inPlan(w.plan)]).toEqual(['draft', [w.one]]);
+    // The goes are the plan's from the start, so its run gives no part a second one.
+    await goPass(ctx, w.p.orgId);
+    const gos = await ctx.db.query<{ n: number; plan: string }>("select (select count(*)::int from item_events e where e.item_id = t.id and e.type = 'go') as n, pl.key as plan from items t join items pl on pl.id = t.go ->> 'plan' where t.key = any($1::text[])", [[scale, show, price]]);
+    expect(gos).toEqual([1, 2, 3].map(() => ({ n: 1, plan: own })));
+    // Started again, it finds nothing left to start, and a part filed later joins the plan that runs.
     expect((await startItem(ctx, w.p, epic, false, 'e-s2')).line).toBe(`unchanged: every open part of ${epic} is started already`);
     const late = await part('Print the weight');
-    expect((await startItem(ctx, w.p, epic, false, 'e-s3')).line).toBe(`${epic} is an epic, so its work starts, never the epic: 1 of its 1 open part starts now, each with a builder of its own`);
+    expect((await startItem(ctx, w.p, epic, false, 'e-s3')).line).toContain(`1 of its 1 open part starts now, each with a builder of its own; it runs as the plan ${own}`);
     expect(await started()).toEqual([scale, show, price, late].sort());
-    // A part its owner set aside stays aside, and one whose start was paused starts again.
+    // A part its owner set aside stays aside, and one whose start was paused starts again where it is.
     const shelved = await part('Sing the weight');
     await ctx.db.query("update item_rows set state = 'aside' where key = $1", [shelved]);
     await ctx.db.query("update item_rows set go = go || '{\"paused\": true}' where key = $1", [late]);
     expect((await startItem(ctx, w.p, epic, false, 'e-s4')).line).toContain('1 of its 1 open part starts now');
     expect(await started()).toEqual([scale, show, price, late].sort());
+    expect(await plans()).toEqual([[EPIC, 'running', ...[scale, show, price, late].sort()]]);
+    // An agent its person asked never adds to the plan that runs, so what it starts later runs as a plan of its own.
+    const asked = await part('Weigh a crate');
+    await startItem(ctx, w.session, epic, false, 'e-s5');
+    expect((await plans())[1]).toEqual([EPIC, 'running', asked]);
+    // A draft its person filled from the epic is the plan that runs, with what else they put in it.
+    const two = await part('Weigh a pallet');
+    const draft = (await put(ctx, w.p, { kind: `${w.own.slug}/plans`, title: 'Heavy things', labels: { from: `epic:${epic}` } }, 'e-d')).key;
+    await put(ctx, w.p, { item: two, plan: draft }, 'e-d1');
+    await put(ctx, w.p, { item: w.three, plan: draft }, 'e-d2');
+    expect((await startItem(ctx, w.p, epic, false, 'e-s6')).line).toContain(`it runs as the plan ${draft} (Heavy things)`);
+    expect((await plans())[2]).toEqual(['Heavy things', 'running', ...[two, w.three].sort()]);
+    // Its last work done, that plan finishes and asks its owner for the review.
+    await goPass(ctx, w.p.orgId);
+    await move(ctx, w.p, two, { to: 'declined', note: 'Not needed now.' }, 'e-r1');
+    await move(ctx, w.p, w.three, { to: 'done' }, 'e-r2');
+    // One pass finishes it, and the next reads that finish.
+    for (let i = 0; i < 2; i++) await goPass(ctx, w.p.orgId);
+    const over = (await findItem(ctx, w.p, draft)).item;
+    expect([over.class, over.review !== null && !over.review.ended]).toEqual(['done', true]);
+    // An agent working by itself starts nothing, and leaves no plan behind.
+    await part('Weigh a truck');
+    expect(await w.refusal(startItem(ctx, { ...w.session, background: { kind: 'routine', ref: 'x' } }, epic, false, 'e-s7'))).toContain('only a person starts work');
+    expect((await plans()).length).toBe(3);
   });
 });

@@ -5382,6 +5382,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (`go-kept`), so its history says who changed what. A start of an epic
   gives each open part no go holds yet a go in its place, and each free
   part starts with a builder of its own: an epic is never a builder's.
+  Those parts run as a plan (`tracking/epic-plan.ts`), so the epic's work
+  ends in a review: a part in a running plan stays there, and the rest go
+  in the starter's own open plan for the epic, or a new one named as the
+  epic is, in the epic's space where they write it, else in their own.
+  The start runs that plan in the act that gives the goes.
   Starting builders is a right of its own in each space (VAN-2045,
   `starters.ts`): the space's owner, an area's steward, and a Platform
   admin have it, and the owner or a Platform admin gives it to an author

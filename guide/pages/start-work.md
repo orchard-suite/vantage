@@ -20,12 +20,18 @@ After you press Start:
 
 ## Start an epic {#start-an-epic}
 
-Open the epic and press **Start**. If it needs work from other epics first, you see how much.
+Open the epic and press **Start**. Its open parts start as one [plan](view:plans), with the same name as the epic. When all of them are done, you get a [review](view:plans#review-a-sprint-that-ended) with pictures of what changed.
+
+If it needs work from other epics first, you see how much.
 
 ![An epic that needs six parts of two other epics before it can finish](pictures/start-epic.webp)
 
 - **Start all** also starts the parts it needs, in the right order. This is usually what you want.
 - **Only its** starts only the parts of this epic. Some of them then wait until somebody starts the rest.
+
+If you already made a plan from this epic, **Start** runs that plan. Parts that are in a running plan stay there.
+
+A part you add to the epic later does not start by itself. Press **Start** on the epic again, and it joins the plan.
 
 ## Start many items
 
@@ -45,7 +51,7 @@ You do not have to work out which goes first. An item that waits for another sta
 
 The box at the top names what to start next: a plan that is ready, or an epic that is in no plan.
 
-Each row under it is one agent, with its item and how long it has worked. **Walk-ins** are items that were started outside a plan.
+Each row under it is one agent, with its item and how long it has worked. **Walk-ins** are items that were started one at a time, outside a plan. They get no review at the end.
 
 Further down is **Needs you**. These have stopped, and no agent is on them.
 

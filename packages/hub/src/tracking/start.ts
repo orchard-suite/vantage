@@ -24,9 +24,9 @@
  * start before (its tries, a pause) is gone, and the check starts it. A
  * start in a running plan places the item first among the plan's work no
  * builder holds, and its go is the plan's. A start of an epic gives each
- * open part its go in its place. A person's abort pauses its go. A start
- * of a running sprint is its Start again: every open item of it gets a
- * fresh go (plan-stop.ts).
+ * open part its go in its place, and runs them as a plan (epic-plan.ts).
+ * A person's abort pauses its go. A start of a running sprint is its
+ * Start again: every open item of it gets a fresh go (plan-stop.ts).
  */
 import { startingWords, type Starting } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
@@ -38,12 +38,13 @@ import { plainText } from '../decisions/lead.ts';
 import { money } from '../web/spend-words.ts';
 import { itemUrl } from '../web/work-views.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
-import { isPlan } from './plans.ts';
+import { isPlan, planName } from './plans.ts';
 import { pausePlan } from './plan-stop.ts';
 import { standings, type Standing } from './budget.ts';
 import { itemTransaction } from './feed.ts';
 import { inPersonsConversation } from './filing.ts';
 import { epicWork, type EpicPart } from './epic-work.ts';
+import { planEpic, runEpicPlan } from './epic-plan.ts';
 import { buildersAtWork, buildersStanding } from './fuse.ts';
 import { builderTakes, fromLabel, goStands, MACHINE, seatOf, type GoGiven } from './go.ts';
 import { unheard } from './go-wake.ts';
@@ -382,11 +383,15 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
       return { status: 'done', line: `${s.key} tries again the ${failed.length === 1 ? 'part that' : `${failed.length} parts that`} could not start${await waiting(failed)}`, key: s.key };
     }
     if (!fresh.length) return { status: 'unchanged', line: `unchanged: every open part of ${s.key} is started already`, key: s.key };
-    await itemTransaction(ctx.db, async (tx) => {
+    // An agent working by itself starts nothing, so it is refused below with no plan made.
+    const planId = person ? await planEpic(ctx, p, s, work, key) : undefined;
+    const ran = await itemTransaction(ctx.db, async (tx) => {
+      const ran = planId ? await runEpicPlan(tx, p, planId, s) : undefined;
       for (const w of fresh) await giveGo(tx, p.orgId, w.id, given(await planOf(tx, w.id), false), actor);
+      return ran;
     });
     const left = parts.length - work.length;
-    const others = `${await waiting(fresh)}${left ? `; ${left} ${left === 1 ? 'is' : 'are'} not yours to start` : ''}`;
+    const others = `${await waiting(fresh)}${left ? `; ${left} ${left === 1 ? 'is' : 'are'} not yours to start` : ''}${ran ? `; it runs as the plan ${planName(ran)}, and its review comes when all of it is done` : ''}`;
     const mine = fresh.filter((w) => reach.get(w.id) === 'starts');
     if (!mine.length) return { status: 'done', line: `${s.key} is an epic, so its work is asked for, never the epic${others}`, key: s.key };
     const asked = mine.filter((w) => w.asked).length;
