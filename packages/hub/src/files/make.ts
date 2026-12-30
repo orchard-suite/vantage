@@ -12,6 +12,7 @@ import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { staysIn } from '../areas/area.ts';
 import { copyInputs, hubProducer } from '../publishing/producer.ts';
+import { wordsFile } from '../publishing/words.ts';
 import { parseAddress, type Address } from '../text/address.ts';
 import { requireDocumentAt, type DocumentAt } from '../text/things.ts';
 import type { VersionRow } from '../documents/repo.ts';
@@ -73,26 +74,11 @@ export async function deckPptx(ctx: AppContext, p: Principal, s: Source): Promis
   return bytes;
 }
 
-/** The longest a page may take to print. */
-const PRINT_MS = 60_000;
-
-/** A page of HTML printed to a PDF by the renderer beside the hub. */
-async function printed(ctx: AppContext, html: string): Promise<Uint8Array> {
-  const renderer = ctx.config.SLIDE_RENDERER_URL;
-  if (!renderer) throw new HttpError(503, 'this hub has no renderer to print a PDF with: make a Word file, .docx, in its place, or ask an admin to turn the renderer on');
-  const res = await ctx.fetch(`${renderer}/print?first=1`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ html, path: 'page.html', files: {} }), signal: AbortSignal.timeout(PRINT_MS) }).catch((err: unknown) => {
-    throw new HttpError(503, `the PDF could not be printed: ${(err as Error).message}`);
-  });
-  if (!res.ok) throw new HttpError(503, `the PDF could not be printed: the renderer answered ${res.status}`);
-  return new Uint8Array(await res.arrayBuffer());
-}
-
 /** A page of words as a Word file or a PDF; a diagram as a PDF of its pictures. */
 async function pageFile(ctx: AppContext, p: Principal, s: Source, kind: 'word' | 'pdf'): Promise<Uint8Array> {
   const { narrowed: _, ...drawn } = await copyInputs(ctx, { document: s.at.doc, version: s.at.head, reader: p });
-  const out = await ctx.render.run('pageCopy', { ...drawn, ...(s.page !== undefined ? { page: s.page } : {}), hub: ctx.config.PUBLIC_URL, as: kind === 'word' ? 'word' : 'html' });
-  if ('word' in out) return out.word;
-  if ('html' in out) return printed(ctx, out.html);
+  const words = await wordsFile(ctx, { ...drawn, ...(s.page !== undefined ? { page: s.page } : {}) }, kind);
+  if (words) return words;
   if (kind === 'pdf' && s.page === undefined && s.at.doc.form !== 'deck') {
     const { bytes } = await produced(ctx, p, s, 'pdf');
     if (bytes) return bytes;
