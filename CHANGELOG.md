@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.103.1](https://github.com/orchard-suite/vantage/compare/v11.103.0...v11.103.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep a late check from undoing a start ([df6bc90](https://github.com/orchard-suite/vantage/commit/df6bc900d6d6b90078562f7d17eb3167b553bc73))
+
 ## [11.103.0](https://github.com/orchard-suite/vantage/compare/v11.102.1...v11.103.0) (2026-12-30)
 
 ### Features
