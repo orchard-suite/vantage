@@ -4429,7 +4429,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   a status the base names takes its state, the kind names the base and only
   what its workflow changes from it, every move free, and a workflow several projects
   share is one kind (`tracker-flow-<id>`) each project's kind builds on; the
-  setup names each workflow's base and what fits it poorly; the mirror's own
+  setup names each workflow's base and what fits it poorly; each move takes
+  the fields the tracker needs and shows on it and the ones it sets, and the
+  kind requires the fields a new ticket needs, where the mapping places them,
+  with the rest listed by name (VAN-3175 point 5); the mirror's own
   board views give way to a new workflow, and a person's view that names a
   state it drops holds it back; the
   mapping maps each status to its own state with one full read owed, and each
@@ -4762,7 +4765,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   their items is in or a label one of them needs (VAN-3025). A lifecycle is a
   view of kind `lifecycle`: states in four classes (not started, in
   progress, done, parked), and moves that name who may make them and what
-  they need. One gate refuses every move the view does not draw. A parent
+  they need. A move also names the fields its form shows, the labels it
+  sets or clears, and whether it hands the item to its asker or its mover
+  (VAN-3175 point 5); values sent with a move count for what it needs, and
+  land with it in one write. One gate refuses every move the view does not draw. A parent
   state can be worked out from its parts. A state can have a page, and
   the view shows a live count per state. The hub ships work item,
   roadmap item, and milestone (VAN-3015).
@@ -4831,7 +4837,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and `estimate` beside the root's `type`, `size`, `priority`, `start`,
   and `due`. Type (story, bug, task) is on the work item itself, so
   every type of work carries it, and it is required: no new item is
-  made without one and nobody clears it (VAN-3211). It carries `feature` and
+  made without one and nobody clears it (VAN-3211). A kind may require any
+  label of a new item the same way, whatever the label's type. It carries `feature` and
   `domain` as well; the roadmap item carries all three as well: the catalog keys of the features it changes, or of a domain
   while no feature fits (VAN-3211, ORC-1030). The hub keeps no list of
   domains and features; each page that names one reads it live from the

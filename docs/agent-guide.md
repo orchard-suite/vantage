@@ -4401,14 +4401,18 @@ views: []
   flat values the hub shows, sorts, and filters; a nested value or a
   document is never a label. A type's labels and roles add to its base's;
   a label it names again takes the base label's place.
-- A choice marked `required: true` is one every new item names and
-  nobody clears (VAN-3211): a write that leaves it out is refused with
-  the values, and a proposal that makes an item is checked when it is
-  written. The shipped `work-item` and `roadmap-item` require `type`, so
+- A label marked `required: true` is one every new item names and
+  nobody clears (VAN-3211), whatever its type: a choice, a text, a
+  number, money, or a date (VAN-3175). A write that leaves it out is
+  refused with the label, and with the values of a choice; a proposal
+  that makes an item is checked when it is written, and the New item
+  dialog asks for each. The shipped `work-item` and `roadmap-item` require `type`, so
   every type built on them does, whatever values it lists. An import, a
   mirror, or a copy that brings none takes the last choice, a split's
   pieces and a promoted criterion take the type of the item they came
   from, and an item that becomes a type that requires one takes the last.
+  A label that is no choice has no last value, so there it stays unset
+  until someone sets it: the hub never makes a value up.
 - A label holds one value. A plain word an item carries, such as
   `performance`, is a tag its space keeps, never a label
   (guide#tags).
@@ -4829,6 +4833,26 @@ views:
   guide#alignment); a lifecycle need not name it. Needs joined by `|`
   ask for any one of them: `note|link:decision` is met by a note or by a
   decision link. A refusal names every need the move lacks at once.
+  A value sent with the move counts: `{"item": "SW-12", "move": "done",
+  "note": "...", "labels": {"client": "Acme"}, "owner": "@me"}` fills
+  the fields and moves the item in one write, or does neither.
+- `form` is the fields the move asks a person for, in order: `note`,
+  `owner`, `scope`, or `label:<name>` (VAN-3175). The board opens them
+  as the card is dropped, and the item page as its button is pressed,
+  each with the value it holds now. One the move also `needs` must be
+  filled; the rest may be left. A move that needs a field its form leaves
+  out asks for it too. `GET /items/SW-12/moves?to=done` gives one move's
+  fields with their values.
+- `set` is the labels the move writes, by name, with `null` to clear
+  one, and `owner` is who answers for the item after it: `asker`
+  (whoever asked for it), `actor` (whoever makes the move), or `none`.
+  Both land with the move, whoever makes it, over a value sent with it.
+  A move the hub makes on proof has no actor, so `actor` keeps the
+  owner. A type's own read (`shop/work/bugs`) says what each move needs,
+  asks, and sets. A kind that sets a label it lacks, or a value the label does
+  not take, is refused when it is saved:
+  `{ from: doing, to: done, needs: [label:client], form: [label:client,
+  note], set: { blocked: null }, owner: asker }`.
 - `approval: true`: an approval (VAN-2031). A job's agent and a
   background run never make it. Anyone else in the move's role makes it,
   on their own submission and their agents' too, and an agent in a
@@ -13421,7 +13445,22 @@ to that link.
   asks for several at once, the narrowest stands. Jira's permission sets
   are not carried. `setup.notCarried` lists each who with the role it
   became, and each condition, check, action, trigger, and form no move
-  carries, by workflow and move. Reading workflows takes Administer Jira
+  carries, by workflow and move.
+  A move also takes what Jira asks and does on it (VAN-3175 point 5): a
+  field its check wants filled is a `needs`, a field on its screen is in
+  its `form`, a field its action sets or clears is a `set`, and an
+  assignee set to the reporter, to whoever moves it, or to nobody is its
+  `owner`. A field a new ticket must have is a `required` label of the
+  type; a ticket that comes without one stays as Jira has it. Only a
+  field the mapping places on a label, the owner, or the scope comes
+  across, so a field left out is listed with its name: map it, and the
+  next run carries it. A rule that names a person's account, copies
+  between tickets, or runs an app's own code is listed too. Where two
+  moves become one, it needs and sets only what both do, asks for what
+  either shows, and the rest is listed. What a space's lead adds to a
+  move or a label stays through every run; what the mirror put there goes
+  when Jira drops it. Reading screens takes Administer Jira, as workflows
+  do. Reading workflows takes Administer Jira
   on the connector's account (Administer projects for a workflow of the
   project's own); without it the setup says why, and the type keeps the
   moves of the last read, or stays free when there was none. A workflow

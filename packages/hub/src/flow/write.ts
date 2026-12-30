@@ -50,6 +50,9 @@ function read(yaml: string, base: KindDef | undefined): { readonly doc: YamlDocu
   return { doc, before };
 }
 
+/** What the one move between two states asks for and sets, which a stage editor never shows and so keeps. */
+const asksOf = (was: readonly LifecycleMove[]): Pick<LifecycleMove, 'form' | 'set' | 'owner'> => (was.length === 1 ? { ...(was[0]!.form ? { form: was[0]!.form } : {}), ...(was[0]!.set ? { set: was[0]!.set } : {}), ...(was[0]!.owner ? { owner: was[0]!.owner } : {}) } : {});
+
 /** A path's steps with what the stage editor does not show kept as the kind had it: a state's page or limit, the shelf, and the moves among the states before delivery. */
 function keepUnseen(spec: FlowSpec, before: Lifecycle): Lifecycle {
   const written = lifecycleOf(spec, before.states);
@@ -62,7 +65,7 @@ function keepUnseen(spec: FlowSpec, before: Lifecycle): Lifecycle {
   const drawn = before.moves.filter((m) => !m.free);
   const says = (m: LifecycleMove): string => JSON.stringify([[...(m.who ?? ['author'])].sort(), !!m.approval, m.self_approve !== false, [...(m.needs ?? [])].sort()]);
   const texts = (m: LifecycleMove, of: readonly LifecycleState[]): string => of.filter((s) => s.id === m.to).map((s) => s.text).join();
-  const moves = written.moves.map((m) => drawn.find((x) => x.from === m.from && x.to === m.to && says(x) === says(layActors(m)) && texts(m, states) === texts(m, before.states)) ?? m);
+  const moves = written.moves.map((m) => drawn.find((x) => x.from === m.from && x.to === m.to && says(x) === says(layActors(m)) && texts(m, states) === texts(m, before.states)) ?? { ...asksOf(drawn.filter((x) => x.from === m.from && x.to === m.to)), ...m });
   const stage = new Set(spec.stages.map((s) => s.id));
   const open = (id: string): boolean => !stage.has(id) && states.some((s) => s.id === id);
   moves.push(...drawn.filter((m) => open(m.from) && open(m.to) && !moves.some((x) => x.from === m.from && x.to === m.to)));

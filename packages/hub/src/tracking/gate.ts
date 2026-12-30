@@ -11,6 +11,10 @@ import type { Role } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
 import { classOf, rootOf, stateOf, type KindDef } from './kinds.ts';
 import type { Ground } from './ground.ts';
+import { asksNote, keyed, met, needWords, type Given } from './gate-needs.ts';
+import { asked, setsWords } from './move-form.ts';
+export { asksNote, unticked, type Given } from './gate-needs.ts';
+export { asksFields } from './move-form.ts';
 import { agentWorker, type Claim, type EventData, type ItemState } from './state.ts';
 import type { Named } from './store.ts';
 import { isOwner } from './owner.ts';
@@ -152,15 +156,10 @@ export interface MoveOption {
   readonly toClass?: ItemState['class'];
   /** It goes to the state the kind keeps work set aside in (the shelf). */
   readonly aside?: true;
-}
-
-export interface Given {
-  readonly note?: string | undefined;
-  readonly revision?: string | undefined;
-  /** The day the mover attests the work was done, YYYY-MM-DD (VAN-3038). */
-  readonly on?: string | undefined;
-  /** What the item stands on (VAN-0007): its criteria, the unknowns it waits on, and whether it is stale. */
-  readonly ground: Ground;
+  /** The fields to ask for with it, in order: its form's, and each it needs (move-fields.ts). */
+  readonly form?: readonly string[];
+  /** What the move itself sets on the item, in words. */
+  readonly sets?: string;
 }
 
 /**
@@ -178,61 +177,11 @@ export function attests(def: KindDef, move: LifecycleMove): boolean {
 
 const DAY_TEXT = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Whether a move asks for a note, alone or as one of the needs any one of which meets it. */
-export const asksNote = (needs: readonly string[] | undefined): boolean => (needs ?? []).some((n) => n.split('|').includes('note'));
-
 /** Whether a move is for people only on this item: always, or where one of its labels holds a value the move names ({ by: [talk] }). */
 export function peopleOnly(move: LifecycleMove, labels: Readonly<Record<string, unknown>>): boolean {
   if (typeof move.people !== 'object') return !!move.people;
   return Object.entries(move.people).some(([label, values]) => labels[label] !== undefined && values.includes(String(labels[label])));
 }
-
-/** One need as a refusal says it, and the line for a person. */
-function needWords(n: string, ground: Ground): { readonly why: string; readonly say: string } {
-  if (n.startsWith('label:')) return { why: `label ${n.slice(6)} set first`, say: `Set ${n.slice(6)} first.` };
-  if (n.startsWith('link:')) return { why: `a ${n.slice(5)} link first`, say: 'Add the link it needs first.' };
-  if (n === 'answered') return { why: `everything it waits on approved, answered, done, or dropped first (${ground.unknowns.join(', ')})`, say: 'Answer what it waits on first.' };
-  if (n === 'aligned' && ground.alignment) return { why: "its alignment to change first: it was weighed against its program's lines and goes against one (VAN-3151, read <key>#alignment), so its owner rules, then it is weighed again as it then reads", say: 'It goes against a line. Its owner rules first.' };
-  const words: Readonly<Record<string, { why: string; say: string }>> = {
-    note: { why: 'a note', say: 'Add a note first.' },
-    revision: { why: 'the content revision it is about', say: 'Add the version first.' },
-    owner: { why: 'an owner named first (owner: me, an email, or team:<slug>)', say: 'Set an owner first.' },
-    scope: { why: 'a scope named first (scope: <id> from the scope tree)', say: 'Set an area first.' },
-    criteria: { why: 'a Done when list first: the bullets under a "## Done when" heading in its body are its criteria', say: 'Say what done looks like first.' },
-    aligned: { why: 'an alignment first (VAN-3148): its asker\'s lane in this space is weighed (guide#lanes), so it is weighed against what the program wrote down before this move; guide#alignment says how, and vantage_item {"actions":[{"item":"<key>","align":{"verdict":"fits","brief":"..."}}]} writes it', say: 'Align it first.' },
-    work: { why: 'the work it became named first (VAN-3155): file work that links came-from it, or link what exists as its proof (an item, ticket:<connector>#<key>, a commit, or a release)', say: 'Name the work it becomes first.' },
-    cited: { why: 'an alignment against a quoted line first (VAN-3149): a decline an agent makes alone quotes the line and names its record, with align and line', say: 'Quote the line it goes against first.' },
-    proof: { why: 'its proof linked first: a commit that names it, or a proof link to what shows it done (an item, ticket:<connector>#<key>, a check, or a release)', say: 'Link its proof first.' },
-    ticked: { why: `every line of its Done when ticked with its evidence first (VAN-3135); not yet: ${unticked(ground).join('; ')}`, say: 'Tick every line with its evidence first.' },
-  };
-  return words[n] ?? { why: n, say: `Add ${n} first.` };
-}
-
-/** A need's words with the item's key in the calls they name. */
-const keyed = (w: { readonly why: string; readonly say: string }, key: string): { readonly why: string; readonly say: string } => ({ why: w.why.replaceAll('<key>', key), say: w.say });
-
-/** Whether one need, never a choice of several, is met by the item and what the mover gives. */
-function met(n: string, item: ItemState, given: Given): boolean {
-  if (n === 'note') return !!given.note?.trim();
-  if (n === 'revision') return !!given.revision?.trim();
-  if (n === 'owner') return !!item.owner;
-  if (n === 'scope') return !!item.scope;
-  if (n.startsWith('label:')) return item.labels[n.slice(6)] !== undefined;
-  if (n.startsWith('link:')) return item.links.some((l) => l.rel === n.slice(5));
-  if (n === 'criteria') return given.ground.criteria > 0;
-  if (n === 'ticked') return unticked(given.ground).length === 0;
-  if (n === 'proof') return item.links.some((l) => l.rel === 'proof');
-  if (n === 'answered') return given.ground.unknowns.length === 0;
-  // Weighed and it fits; unweighed, only an ask from inside the team passes (VAN-3148).
-  if (n === 'aligned') return given.ground.alignment ? given.ground.alignment.verdict === 'fits' : !given.ground.outside;
-  // The work a request became (VAN-3155): an item that came from it, or what it names as proof.
-  if (n === 'work') return given.ground.became > 0 || item.links.some((l) => l.rel === 'proof');
-  if (n === 'cited') return given.ground.alignment?.verdict === 'against' && given.ground.alignment.cited;
-  return true;
-}
-
-/** The open lines of a Done when that hold up a check (VAN-3135): every one not marked as waiting on a person, as `n. words`. */
-export const unticked = (ground: Pick<Ground, 'open'>): string[] => [...ground.open];
 
 /** Resolves the roles a kind declares to the people (by email) and teams (by slug) the organization has. */
 export async function membersOf(db: Db, orgId: string, def: KindDef): Promise<Members> {
@@ -355,7 +304,9 @@ export function worksBy(def: KindDef, item: ItemState, caller: Caller, members: 
 
 const option = (def: KindDef, m: LifecycleMove, item: ItemState, needs: readonly string[]): MoveOption => {
   const to = stateOf(def, m.to);
-  return { to: m.to, toText: to?.text ?? m.to, label: m.label ?? `to ${m.to}`, needs: [...needs], approval: !!m.approval, people: peopleOnly(m, item.labels), agents: !!m.agents, independent: !!m.independent, ...(to ? { toClass: to.class } : {}), ...(to?.aside ? { aside: true as const } : {}) };
+  const form = asked(m, needs);
+  const sets = setsWords(m);
+  return { to: m.to, toText: to?.text ?? m.to, label: m.label ?? `to ${m.to}`, needs: [...needs], approval: !!m.approval, people: peopleOnly(m, item.labels), agents: !!m.agents, independent: !!m.independent, ...(to ? { toClass: to.class } : {}), ...(to?.aside ? { aside: true as const } : {}), ...(form.length ? { form } : {}), ...(sets ? { sets } : {}) };
 };
 
 /**
@@ -380,9 +331,11 @@ export function openMoves(def: KindDef, item: ItemState, caller: Caller, members
   return shapedMoves(def, caller).filter((m) => m.from === item.state && mayMake(m, item, caller, members) && offShelf(def, m, item)).map((m) => option(def, m, item, needsOf(def, m, item, caller, members)));
 }
 
-/** How a move reads in one line: `finish → done`, with what it needs. */
+/** How a move reads in one line: `finish → done`, with what it needs, what else its form asks for, and what it sets. */
 export function moveText(o: MoveOption): string {
-  return `${o.label} → ${o.to}${o.needs.length ? ` (needs ${o.needs.join(', ')})` : ''}`;
+  const asks = (o.form ?? []).filter((f) => !o.needs.some((n) => n.split('|').includes(f)));
+  const says = [...(o.needs.length ? [`needs ${o.needs.join(', ')}`] : []), ...(asks.length ? [`asks for ${asks.join(', ')}`] : []), ...(o.sets ? [o.sets] : [])];
+  return `${o.label} → ${o.to}${says.length ? ` (${says.join('; ')})` : ''}`;
 }
 
 export type GateAnswer = { readonly ok: true; readonly move: LifecycleMove } | { readonly ok: false; readonly why: string; readonly open: readonly MoveOption[]; /** The refusal in one short line for a person; `why` keeps the detail an agent needs. */ readonly say: string; /** The rule that closed the move, without the moves open instead. */ readonly reason: string };

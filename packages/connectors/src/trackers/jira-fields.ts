@@ -12,6 +12,43 @@
 import { fetchJson, type ConnectorContext } from '../connector.ts';
 import type { TicketPerson, TicketValue } from './ticket.ts';
 
+/**
+ * Each field a Jira ticket carries, by the name the mapping knows it by, and
+ * the shape of its value. A field with several values (Labels, Components,
+ * the versions) is a choice with every value, in Jira's order; a time field
+ * is a period, read from Jira's seconds.
+ */
+export const JIRA_FIELDS = {
+  Status: 'choice',
+  'Issue Type': 'choice',
+  Priority: 'choice',
+  Assignee: 'people',
+  Labels: 'choice',
+  Components: 'choice',
+  'Fix Versions': 'choice',
+  'Affects Versions': 'choice',
+  'Due Date': 'date',
+  'Original Estimate': 'period',
+  'Remaining Estimate': 'period',
+  'Time Spent': 'period',
+} as const satisfies Readonly<Record<string, TicketValue['type']>>;
+
+/** Jira's own id of each field it always carries, as a read that asks for only some of them names it. */
+export const JIRA_FIELD_IDS: Readonly<Record<keyof typeof JIRA_FIELDS, string>> = {
+  Status: 'status',
+  'Issue Type': 'issuetype',
+  Priority: 'priority',
+  Assignee: 'assignee',
+  Labels: 'labels',
+  Components: 'components',
+  'Fix Versions': 'fixVersions',
+  'Affects Versions': 'versions',
+  'Due Date': 'duedate',
+  'Original Estimate': 'timeoriginalestimate',
+  'Remaining Estimate': 'timeestimate',
+  'Time Spent': 'timespent',
+};
+
 /** One field the site has, as its field list gives it. */
 interface SiteField {
   readonly id: string;

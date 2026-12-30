@@ -16,7 +16,7 @@ import { reachOf } from '../tracking/access.ts';
 import { kindNamed, type KindRow } from '../tracking/kinds.ts';
 import { compileQuery } from '../tracking/query-compile.ts';
 import type { FindQuery } from '../tracking/where.ts';
-import type { Group, Grouping, ListSource, Mark } from './list/model.ts';
+import { moveDrop, type Group, type Grouping, type ListSource, type Mark } from './list/model.ts';
 
 /** One kind's place in one column: its states there, in the board's order. */
 interface Held {
@@ -112,7 +112,7 @@ export function foldSpan(src: ListSource, span: BoardSpan, counts: SpanCounts, d
     const mark: Mark = { kind: 'ring', cls: states[0]!.class };
     const n = counts[c.id];
     const note = words.length > 1 ? `Holds ${words.join(', ')}` : states.every((s) => s.class === 'done') ? doneNote : undefined;
-    return { id: c.id, text: c.name, mark, ...(n ? { count: n.shown } : {}), ...(c.limit !== undefined && n ? { limit: { most: c.limit, now: n.all } } : {}), ...(note ? { note } : {}), drop: c.held.map((h) => ({ move: h.states[0]!, kind: h.kind.address })), ...(states.every((s) => s.class === 'parked') ? { folded: true } : {}) };
+    return { id: c.id, text: c.name, mark, ...(n ? { count: n.shown } : {}), ...(c.limit !== undefined && n ? { limit: { most: c.limit, now: n.all } } : {}), ...(note ? { note } : {}), drop: c.held.map((h) => moveDrop(h.kind.definition, h.states[0]!, h.kind.address)), ...(states.every((s) => s.class === 'parked') ? { folded: true } : {}) };
   });
   return {
     ...src,

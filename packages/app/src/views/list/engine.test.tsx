@@ -77,5 +77,25 @@ describe('the board', () => {
     ]);
   });
 
+  test('a card dropped where its move asks for a field opens the form, sends the value with the move, and stays put when the form is closed (VAN-3175)', async () => {
+    const base = source();
+    const src = { ...base, groupings: base.groupings.map((g) => ({ ...g, groups: g.groups.map((x) => (x.id === 'doing' ? { ...x, drop: { move: 'doing', asks: true as const } } : x)) })) };
+    const ask = { inputs: [{ need: 'label:refund', kind: 'label', name: 'refund', title: 'Refund', type: 'number' }], elsewhere: [] };
+    const sent = wire((url) => (url.includes('/moves?') ? { item: 'SW-1', title: 'A cracked cup', moves: [{ to: 'doing', toText: 'Doing', label: 'start' }], ask } : { results: [{ status: 'done', key: 'SW-1', line: 'SW-1 moved' }] }));
+    const { container, refreshed } = draw(src, display());
+    const drop = async () => {
+      drag(container, 'SW-1', container.querySelector('[data-col="doing"]')!);
+      await settle();
+      return container.querySelector<HTMLDialogElement>('.mv-dlg')!;
+    };
+    fireEvent.click((await drop()).querySelector('.btn.ghost:not(.sm)')!);
+    await settle();
+    expect(sent.filter((x) => x.method !== 'GET')).toEqual([]);
+    const form = await drop();
+    fireEvent.change(form.querySelector('input.field')!, { target: { value: '12' } });
+    fireEvent.submit(form.querySelector('form')!);
+    await settle();
+    expect(sent.filter((x) => x.method !== 'GET')).toMatchObject([{ url: '/api/v1/items/batch', body: { actions: [{ verb: 'move', item: 'SW-1', to: 'doing', labels: { refund: '12' } }] } }]);
+    expect(refreshed()).toBeGreaterThan(0);
+  });
 });
-
