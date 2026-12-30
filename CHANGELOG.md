@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.101.1](https://github.com/orchard-suite/vantage/compare/v11.101.0...v11.101.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** draw links in done when lines ([8d0e100](https://github.com/orchard-suite/vantage/commit/8d0e100247621dea59ca6cf788853fae4c7c0aab))
+
 ## [11.101.0](https://github.com/orchard-suite/vantage/compare/v11.100.1...v11.101.0) (2026-12-30)
 
 ### Features
