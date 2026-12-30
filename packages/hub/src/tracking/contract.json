@@ -1,6 +1,27 @@
 [
   {
     "method": "post",
+    "path": "/items/:item/rule",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "rule"
+    ]
+  },
+  {
+    "method": "post",
+    "path": "/kinds/:kind/rules/:rule/start",
+    "params": [
+      "kind",
+      "rule"
+    ],
+    "query": [],
+    "body": []
+  },
+  {
+    "method": "post",
     "path": "/items/command",
     "params": [],
     "query": [],
@@ -164,7 +185,9 @@
     "params": [
       "item"
     ],
-    "query": [],
+    "query": [
+      "to"
+    ],
     "body": []
   },
   {
@@ -230,6 +253,9 @@
     "query": [],
     "body": [
       "to",
+      "labels",
+      "owner",
+      "scope",
       "note",
       "revision",
       "on",

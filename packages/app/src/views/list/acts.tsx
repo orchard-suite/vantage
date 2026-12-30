@@ -12,6 +12,7 @@ import type { Display } from '../../../../hub/src/web/list/display.ts';
 import type { Drop, Group, ListRow, ListSource } from '../../../../hub/src/web/list/model.ts';
 import { send } from '../../lib/api.ts';
 import { useActs } from '../../lib/acts.tsx';
+import { useMoveForm } from '../../widgets/move-form.tsx';
 
 const drops = (d: Group['drop']): readonly Drop[] => (d === undefined ? [] : 'move' in d || 'label' in d ? [d as Drop] : (d as readonly Drop[]));
 
@@ -22,12 +23,12 @@ export const dropsFor = (d: Group['drop'], kind: string | undefined): readonly D
 const refuses = (d: Group['drop'], kind: string | undefined): boolean => drops(d).some((x) => 'move' in x) && !dropsFor(d, kind).some((x) => 'move' in x);
 const item = (key: string): string => `/api/v1/items/${encodeURIComponent(key)}`;
 
-/** The calls a drop makes: each change the target stands for that the row's own group does not. */
-function changes(key: string, from: readonly Drop[], to: readonly Drop[]): (() => Promise<unknown>)[] {
+/** The calls a drop makes: each change the target stands for that the row's own group does not. A move whose kind asks for values opens its form, through `move`; it answers false when the person closes that form, and the rest is left. */
+function changes(key: string, from: readonly Drop[], to: readonly Drop[], move: (key: string, to: string) => Promise<boolean>): (() => Promise<unknown>)[] {
   const had = new Set(from.map((d) => JSON.stringify(d)));
   return to
     .filter((d) => !had.has(JSON.stringify(d)))
-    .map((d) => ('move' in d ? () => send('POST', `${item(key)}/move`, { to: d.move }) : () => send('PUT', '/api/v1/items', { item: key, labels: { [d.label]: d.value === '' ? null : d.value } })));
+    .map((d) => ('move' in d ? () => (d.asks ? move(key, d.move) : send('POST', `${item(key)}/move`, { to: d.move })) : () => send('PUT', '/api/v1/items', { item: key, labels: { [d.label]: d.value === '' ? null : d.value } })));
 }
 
 /** Where a dragged row would land: before or after a row, or on a group. */
@@ -107,12 +108,17 @@ export function ListProvider({ src, d, peek, open, picked, pick, clear, say, chi
   const dragged = useRef<{ key: string; kind: string | undefined; from: readonly Drop[] } | null>(null);
   const [over, setOver] = useState<Over>(null);
   const [dragging, setDragging] = useState<string | null>(null);
+  const { move, form } = useMoveForm();
 
   const land = useCallback(
     async (calls: (() => Promise<unknown>)[]): Promise<void> => {
       if (!calls.length) return;
       try {
-        for (const c of calls) await c();
+        for (const [i, c] of calls.entries())
+          if ((await c()) === false) {
+            if (i) await refresh();
+            return;
+          }
         await refresh();
       } catch (e) {
         say(e instanceof Error ? e.message : 'That did not land.');
@@ -128,9 +134,9 @@ export function ListProvider({ src, d, peek, open, picked, pick, clear, say, chi
         say(`${key} stays where it is: that column holds no state of its type.`);
         return [];
       }
-      return changes(key, from, dropsFor(to, kind));
+      return changes(key, from, dropsFor(to, kind), move);
     },
-    [say],
+    [say, move],
   );
 
   const end = useCallback((): void => {
@@ -211,25 +217,30 @@ export function ListProvider({ src, d, peek, open, picked, pick, clear, say, chi
       const a = src.add;
       if (!a) return;
       const labels: Record<string, string> = {};
-      let to: string | null = null;
+      let to: Extract<Drop, { move: string }> | null = null;
       for (const x of dropsFor(drop, a.kind)) {
-        if ('move' in x) to = x.move;
+        if ('move' in x) to = x;
         else if (x.value !== '') labels[x.label] = x.value;
       }
       const made = async (key: string): Promise<void> => {
-        if (to && to !== a.start) {
-          const at = to;
-          await send('POST', `${item(key)}/move`, { to: at }).catch((e: unknown) => say(`${key} was made in ${a.start}; it did not move to ${at}: ${e instanceof Error ? e.message : 'refused'}`));
+        if (to && to.move !== a.start) {
+          const at = to.move;
+          await (to.asks ? move(key, at) : send('POST', `${item(key)}/move`, { to: at })).catch((e: unknown) => say(`${key} was made in ${a.start}; it did not move to ${at}: ${e instanceof Error ? e.message : 'refused'}`));
         }
         await refresh();
       };
       create({ form: 'item', space: a.kind.slice(0, a.kind.indexOf('/')), kind: a.kind, labels, made });
     },
-    [src.add, create, refresh, say],
+    [src.add, create, refresh, say, move],
   );
 
   const change = useCallback((r: ListRow, from: Group['drop'], to: Group['drop']): void => void land(into(r.key, r.groups['kind'], dropsFor(from, r.groups['kind']), to)), [into, land]);
 
   const value = useMemo<ListActs>(() => ({ src, d, peek, open, picked, pick, clear, say, row, group, add, change }), [src, d, peek, open, picked, pick, clear, say, row, group, add, change]);
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      {form}
+    </Ctx.Provider>
+  );
 }

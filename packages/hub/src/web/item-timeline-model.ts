@@ -135,6 +135,6 @@ export function timelineModel(entries: readonly TimelineEntry[], older: number, 
       rows.push({ kind: 'fold', who: run[0]!.e.who, first: run[run.length - 1]!.e.at, last: run[0]!.e.at, says: foldSays(oldest), steps: oldest.map((e) => ({ what: { html: keyedHtml(e.what, keys, true) }, changes: e.changes.map((c) => changeOf(c, keys, me, states)) })) });
     }
   }
-  const kinds = (['person', 'agent', 'proof', 'tracker'] as const).filter((b) => entries.some((e) => e.by === b));
+  const kinds = (['person', 'agent', 'proof', 'rule', 'tracker'] as const).filter((b) => entries.some((e) => e.by === b));
   return { rows, total: entries.length, older, kinds };
 }

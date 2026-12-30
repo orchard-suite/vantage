@@ -2,6 +2,48 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.122.0](https://github.com/orchard-suite/vantage/compare/v11.121.0...v11.122.0) (2026-12-30)
+
+### Features
+
+* **vantage:** add roadmap levels and past work ([ed57162](https://github.com/orchard-suite/vantage/commit/ed5716276f08d5ddb1a0b465c3e0eb3f24718fa1))
+
+## [11.121.0](https://github.com/orchard-suite/vantage/compare/v11.120.1...v11.121.0) (2026-12-30)
+
+### Features
+
+* **vantage:** run a kind's rules in the hub ([aad159f](https://github.com/orchard-suite/vantage/commit/aad159f4c18b2c450c43713908167708d0ec4439))
+* **vantage:** copy a tracker's rules with its work ([a5e81ba](https://github.com/orchard-suite/vantage/commit/a5e81bae4a90f5a1e5811caf00bd8d899ec58cf5))
+* **vantage:** say a kind's rules in plain words ([91c3d21](https://github.com/orchard-suite/vantage/commit/91c3d210bf8122999726079b8791cd2ec43dd3c0))
+* **vantage:** name a rule's acts where they show ([21ba748](https://github.com/orchard-suite/vantage/commit/21ba7486c1d0d63720ca4a9087d261f07873876e))
+
+### Bug Fixes
+
+* **vantage:** read an item in as few trips as before ([5be99fb](https://github.com/orchard-suite/vantage/commit/5be99fb6f37ec920f1ff6e980c0367eb49d732a9))
+
+## [11.120.1](https://github.com/orchard-suite/vantage/compare/v11.120.0...v11.120.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** zoom a slide by pinch, not turn it ([e1221ed](https://github.com/orchard-suite/vantage/commit/e1221ed81537faa42db3e9d575eed363befa1873))
+
+## [11.120.0](https://github.com/orchard-suite/vantage/compare/v11.119.0...v11.120.0) (2026-12-30)
+
+### Features
+
+* **vantage:** let a move ask for and set fields ([b069a56](https://github.com/orchard-suite/vantage/commit/b069a566a26c0d5d992b406a3dcca49aad79b775))
+* **vantage:** carry a tracker's asks and sets ([a8aba9d](https://github.com/orchard-suite/vantage/commit/a8aba9dcc3b5892163dac54fabcfb5d80e7e7e21))
+* **vantage:** keep a form's fields in order ([2c26353](https://github.com/orchard-suite/vantage/commit/2c263530cbb86fba6e3f73ae0b8f1bb6c633bb4b))
+* **vantage:** let moves ask for and set fields ([6a7cfa5](https://github.com/orchard-suite/vantage/commit/6a7cfa56aa4452b8a78c5ccee3e800b5b163d3aa))
+
+## [11.119.0](https://github.com/orchard-suite/vantage/compare/v11.118.0...v11.119.0) (2026-12-30)
+
+### Features
+
+* **vantage:** name each kind of masked secret ([64f52ca](https://github.com/orchard-suite/vantage/commit/64f52ca8691d770effa2af516850944f90e5ffb6))
+* **vantage:** read words in a picture or a PDF ([fa8b364](https://github.com/orchard-suite/vantage/commit/fa8b3648d3ea077b2065451dba35f64716cfc8c8))
+* **vantage:** sweep app feedback for secrets ([ae5ee4f](https://github.com/orchard-suite/vantage/commit/ae5ee4fdb77d846a661ea1871662318d459f7b90))
+
 ## [11.118.0](https://github.com/orchard-suite/vantage/compare/v11.117.0...v11.118.0) (2026-12-30)
 
 ### Features

@@ -65,6 +65,7 @@ import { EPIC_RUNS, seedEpics } from './preview-seed-epic.ts';
 import { seedBadges } from './preview-seed-badges.ts';
 import { seedInsights } from './preview-seed-insights.ts';
 import { seedOrder } from './preview-seed-order.ts';
+import { seedReturns } from './preview-seed-returns.ts';
 import { approvalsEndpoint } from './preview-seed-approvals.ts';
 import { holdStage, seedStage, type Stage } from './preview-agent.ts';
 import { findChrome } from '../packages/renderer/src/index.ts';
@@ -174,7 +175,13 @@ async function seed(t: TestApp): Promise<Stage> {
   // A roadmap kind with items in every state, owned and held by people and agents. It walks the work item's states, so a move below can put an item in each of them.
   const shippedWork = await Bun.file(new URL('../packages/hub/kinds/work-item.vantage.yaml', import.meta.url)).text();
   const workStates = shippedWork.slice(shippedWork.indexOf('views:'));
-  const kindYaml = `title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: roadmap-item, lifecycle: lifecycle, labels: [{ name: size, type: choice, title: Size, choices: [S, M, L, XL] }], parts: [BCD] }\n${workStates}`;
+  // Rules the hub runs (VAN-3176): on a move, on a time, and one a person presses.
+  const rules = JSON.stringify([
+    { id: 'free-waiting', name: 'Tell the work that waited', when: { on: 'moved', to: 'done' }, do: [{ on: 'waits', note: '{key} is done, so this can start.' }] },
+    { id: 'chase-quiet', name: 'Chase work that went quiet', when: { at: '0 9 * * 1', find: 'state: doing -updated: -14d' }, do: [{ tell: { who: 'owner', say: '{key} has not moved in two weeks' } }] },
+    { id: 'second-look', name: 'Ask for a second look', when: { press: 'Ask for a second look' }, if: 'state: doing', do: [{ file: { title: 'Look at {title}', set: { size: 'S' }, link: 'relates' } }, { note: 'Asked for a second look.' }] },
+  ]);
+  const kindYaml = `title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: roadmap-item, lifecycle: lifecycle, labels: [{ name: size, type: choice, title: Size, choices: [S, M, L, XL] }], parts: [BCD], rules: ${rules} }\n${workStates}`;
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon roadmap kind', yaml: asChanges(kindYaml, shippedDef('roadmap-item')) });
   await call(t, sam.headers, 'POST', `/workspaces/${payments.slug}/documents`, { name: 'Payments work kind', yaml: 'title: Payments work\nkind: { prefix: PAY, name: Payments work, base: work-item }\nviews: []\n' });
   const owners = [ada, sam, bob, cy, ada, dee];
@@ -423,6 +430,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedEpics(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage, payments.slug);
   await seedDepartment(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage('run-teams'), technology.slug);
   await seedOrder((h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
+  await seedReturns((h, m, path, b) => call(t, h, m, path, b), ada, sam);
   beats.push(...EPIC_RUNS.map((r) => vantage(r)));
   // Work that has sat a while, so the Work tab's ages read as a real space's do: a spread of days in its state, some past a week.
   await t.ctx.db.query("update item_rows set state_since = now() - make_interval(days => (abs(hashtext(key)) % 21)) where class in ('in-progress', 'not-started')");
@@ -467,6 +475,8 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedPlaces(t.ctx.db, DEFAULT_ORG);
   await seedRoom(t, { ada: ada.id, sam: sam.id, cy: cy.id, dee: dee.id });
   await seedBadges(t, DEFAULT_ORG, { ada: ada.id, sam: sam.id, bob: bob.id, cy: cy.id, dee: dee.id, eve: eve.id, fay: fay.id });
+  // A rule Ada pressed, so an item's activity shows what it did.
+  await call(t, ada.headers, 'POST', `/items/${keys[17]!}/rule`, { rule: 'second-look' });
   return stage;
 }
 

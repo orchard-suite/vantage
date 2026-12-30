@@ -10,7 +10,7 @@ import { byId, once } from '../load/loader.ts';
 import { kinds, requestOrg, spaces } from '../shared/facts.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE_KINDS, BUILT_IN_ROLES, parseDocumentText, type BaseKind, type CheckpointBlock, type Document, type KindCheck, type KindLabel, type LifecycleMove, type LifecycleState, type ProofAct, type StateClass } from '@vantage/model';
+import { BASE_KINDS, BUILT_IN_ROLES, parseDocumentText, type BaseKind, type CheckpointBlock, type Document, type KindCheck, type KindLabel, type KindRule, type LifecycleMove, type LifecycleState, type ProofAct, type StateClass } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
@@ -18,10 +18,12 @@ import { applyChanges, withFree } from './kind-changes.ts';
 import { wholeOf } from './kind-whole.ts';
 import { LINK_RELS } from './state.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
+import { layRules } from './rules.ts';
 import { laySteps, type KindMove, type SomeLevels } from './steps.ts';
 import { byPeople, drawnMoves, withProof } from './proof-shows.ts';
 import { checkTypes, layTypes, typeLabel, type RequestType } from './request-types.ts';
 import { scaledRoot, withScale } from './size-scale.ts';
+import { checkMoveFields } from './move-form.ts';
 
 /** A kind as the hub enforces it: the kind block with its base laid under it and its lifecycle read out of the view. */
 export interface KindDef {
@@ -70,6 +72,8 @@ export interface KindDef {
   readonly safePlace?: string;
   /** Named checks a stage's evidence may name (VAN-3063), laid over its base's. */
   readonly checks?: Readonly<Record<string, KindCheck>>;
+  /** What the hub does by itself for its items (VAN-3176), laid over its base's by id. */
+  readonly rules?: readonly KindRule[];
   /** Proof is shown beside its items and moves none of them (VAN-3170); absent, proof moves them as its lifecycle draws. */
   readonly proof?: 'shows';
   /** While proof only shows: the moves as its lifecycle draws them, where `moves` differs. A kind built on it, and the kind once moving is on, take these. */
@@ -192,7 +196,7 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
   if (!own && !base) throw badRequest(`kind ${k.name} names no lifecycle; name a lifecycle view with lifecycle: <view id>, or build on a shipped kind with base: work-item`);
   // A kind adds its labels, roles, and parts to its base's; a label or a role it names again takes the base's place, and a label the base requires stays required.
   // The horizon is worked out from plans and is never a label (VAN-3211): a kind that still names one drops it.
-  const ownLabels = (k.labels ?? []).filter((l) => l.name !== 'horizon').map((l) => (l.type === 'choice' && !l.required && base?.labels.some((b) => b.name === l.name && b.required) ? { ...l, required: true as const } : l));
+  const ownLabels = (k.labels ?? []).filter((l) => l.name !== 'horizon').map((l) => (!l.required && base?.labels.some((b) => b.name === l.name && b.type === l.type && b.required) ? { ...l, required: true as const } : l));
   const merged = [...(base?.labels ?? []).filter((b) => !ownLabels.some((l) => l.name === b.name)), ...ownLabels];
   const roles = { ...(base?.roles ?? {}), ...(k.roles ?? {}) };
   const parts = [...new Set([...(base?.parts ?? []), ...(k.parts ?? [])])];
@@ -209,6 +213,7 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
   const staleDays = k.stale_days ?? base?.staleDays;
   const template = k.template ?? base?.template;
   const safePlace = k.safe_place ?? base?.safePlace;
+  const rules = layRules(base?.rules, k.rules);
   const checks = { ...(base?.checks ?? {}), ...(k.checks ?? {}) };
   if (k.goals && root !== 'goal') throw badRequest(`kind ${k.name} has a goals block, which only a kind built on goal takes (guide#goals)`);
   const goals = layGoals(base?.goals, k.goals);
@@ -244,16 +249,18 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
     ...(template ? { template } : {}),
     ...(safePlace ? { safePlace } : {}),
     ...(Object.keys(checks).length ? { checks } : {}),
+    ...(rules.length ? { rules } : {}),
   };
   checkKind(def);
   if (k.types) checkTypes(def);
+  const laidOut = { ...def, moves: checkMoveFields(def) };
   // A kind that draws its own lifecycle over a binding one keeps what binds it.
   if (own && base?.binding) checkBinding(def, { ...base, moves: drawnMoves(base) });
   checkRestate(def);
   checkRelabel(def);
   // Steps of its own that give proof a move say it moves, whatever its base says (VAN-3170); a move it leaves as its base has it says nothing.
   const proof = k.proof ?? ((k.changes ? k.changes.moves : own?.moves)?.some((m) => m.who?.includes('proof')) ? undefined : base?.proof);
-  return proof === 'shows' ? byPeople(def) : def;
+  return proof === 'shows' ? byPeople(laidOut) : laidOut;
 }
 
 /** Where a kind that draws no lifecycle of its own finds its base's: the shipped kind's, the kind its base follows, or its base, when that draws or changes one. */

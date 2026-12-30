@@ -13,6 +13,7 @@
 | Filter | [Saved view](view:lists) | You can put it on a dashboard or inside a page. |
 | Dashboard | [Dashboard](view:dashboards) | A copy that follows Jira brings the shared ones along. |
 | JQL | [Query](view:lists) | The words are close to plain English: `owner: @me state: open`. |
+| Automation rule | [Rule](view:kinds#let-a-rule-do-the-next-step) | It works inside Vantage. It sends no email and calls no other system. |
 | Confluence page | [Page](view:pages) | It is in the same space as the work, and each can link to the other. |
 
 ## Three habits that change
@@ -47,6 +48,8 @@ Items have a key like an issue does, such as `BCN-10`. Press the **/** key on an
 | Linked issues | [Links](view:items#link-it-to-other-things): **Blocked by**, **Duplicates**, and **Relates to**. |
 | Sub-task | A line of **Done when**, or an item under the item when it needs its own owner. |
 | Resolution | The last stage says it: shipped, or not done, with a reason. |
+| A field a new ticket must have | A field a [new item](view:kinds#ask-for-fields-on-a-move) must have. |
+| Transition screen | The [form of a move](view:kinds#ask-for-fields-on-a-move). It opens when you drop the card. |
 | Watchers | Press the three dots on the item, then **Watch**. |
 
 ## Words Jira does not have

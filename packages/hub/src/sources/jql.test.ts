@@ -39,6 +39,8 @@ describe('a board filter as a query (VAN-3052)', () => {
     expect(jqlQuery('assignee in (acct-ada, acct-gone, acct-new)', at)).toEqual({ ...q('owner: ada@example.com'), partly: ['2 of the 3 people it names, whom the mirror does not map'] });
     expect(jqlQuery('assignee in (acct-gone, acct-new)', at)).toEqual({ problem: 'it names 2 people, none of them anyone the mirror maps' });
     expect(jqlQuery('assignee in (acct-ada, EMPTY)', at)).toEqual({ problem: 'it asks who has no assignee (assignee in acct-ada, EMPTY), and an item here keeps the last person its ticket named' });
+    // A rule asks it of items the hub keeps, where no owner means nobody.
+    expect(jqlQuery('assignee is EMPTY', { ...at, live: true })).toEqual(q('owner: none'));
     expect(jqlQuery('assignee in membersOf("jira-users")', at)).toMatchObject({ problem: expect.stringContaining('membersOf') });
   });
 

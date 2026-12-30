@@ -55,6 +55,30 @@ You cannot remove a stage that still has work in it. Move the work first.
 
 A move can also ask for something first, such as a note, a size, or a **Done when** list.
 
+## Let a rule do the next step
+
+A rule is a small step Vantage does by itself. It uses no AI. For example: when the last part is done, close the item above it.
+
+Open **How it flows** and scroll to **Rules**.
+
+![The rules of a kind of work, with how often each one ran](pictures/kinds-rules.webp)
+
+Each rule says what starts it, what it does, and when it last ran. Three things can start one:
+
+| What starts it | Example |
+|---|---|
+| Something happens to an item | It is made, it moves, a field changes, or someone writes a note |
+| A time | Every Monday at 9 |
+| A person | Someone presses a button in the item's menu, under the three dots |
+
+A rule can move an item, change its fields or its owner, write a note, make a new item, or tell people in Vantage. It cannot send an email or call another system.
+
+To add or change one, ask your agent: "When every part of an item is done, close it." A lead of the space says yes.
+
+- What a rule did is in the item's activity, under the rule's name.
+- A rule that fails five times in a row stops, and the leads are told why. Fix the cause, then press **Turn on again** beside the rule.
+- You cannot remove a stage or a field that a rule uses. Change the rule first.
+
 ## Choose what code does to a card {#when-code-lands}
 
 A team that codes names its cards in its commits. Vantage always links the code to the card. You choose what else happens, for each kind.
@@ -75,6 +99,23 @@ The Work list of a space and boards that came from Jira start on **Show it besid
 A card may fall behind its code, or run ahead of it. The card says so, and after a few days Vantage names all such cards in one [insight](view:insights). Nothing is blocked.
 
 When you turn on **Move the card**, nothing moves for code that landed before. Cards move from where they are when new code lands.
+
+## Ask for fields on a move
+
+A move can do more than change the stage. Ask your agent to set it up, in your own words. For example: "In Bug, going to Done must have a client. Ask for a note too, and give the item back to whoever asked for it."
+
+| A move can | What people see |
+|---|---|
+| Need a field | The item does not move until the field is filled |
+| Show a form | The fields open when someone drops the card or presses the button. Each shows the value it has now |
+| Set or clear a field | It changes as the item moves, and nobody has to do it |
+| Hand the item on | It goes to whoever asked for it, or to whoever made the move |
+
+![The form that opens when a card is dropped on Done](pictures/kinds-form.webp)
+
+A kind can also name fields that every new item needs. The **New item** window then asks for them, and does not make the item without them.
+
+The flow editor keeps all of this when you change the stages.
 
 ## Choose who does each step
 

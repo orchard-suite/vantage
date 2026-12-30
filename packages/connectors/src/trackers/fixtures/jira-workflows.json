@@ -65,7 +65,21 @@
      "links": [],
      "toStatusReference": "ref-10000",
      "actions": [],
-     "validators": [],
+     "validators": [
+      {
+       "ruleKey": "system:check-permission-validator",
+       "parameters": {
+        "permissionKey": "CREATE_ISSUES"
+       }
+      },
+      {
+       "ruleKey": "system:validate-field-value",
+       "parameters": {
+        "ruleType": "fieldRequired",
+        "fieldsRequired": "components"
+       }
+      }
+     ],
      "triggers": []
     },
     {
@@ -94,7 +108,22 @@
       }
      ],
      "toStatusReference": "ref-3",
-     "actions": [],
+     "actions": [
+      {
+       "ruleKey": "system:change-assignee",
+       "parameters": {
+        "type": "to-current-user"
+       }
+      },
+      {
+       "ruleKey": "system:update-field",
+       "parameters": {
+        "field": "priority",
+        "value": "2",
+        "mode": "replace"
+       }
+      }
+     ],
      "validators": [],
      "triggers": [],
      "conditions": {
@@ -165,7 +194,40 @@
       }
      ],
      "toStatusReference": "ref-10004",
-     "actions": [],
+     "actions": [
+      {
+       "ruleKey": "system:copy-value-from-other-field",
+       "parameters": {
+        "sourceFieldKey": "reporter",
+        "targetFieldKey": "assignee",
+        "issueSource": "SAME"
+       }
+      },
+      {
+       "ruleKey": "system:update-field",
+       "parameters": {
+        "field": "duedate",
+        "value": "",
+        "mode": "replace"
+       }
+      },
+      {
+       "ruleKey": "system:update-field",
+       "parameters": {
+        "field": "labels",
+        "value": "shipped",
+        "mode": "append"
+       }
+      },
+      {
+       "ruleKey": "system:update-field",
+       "parameters": {
+        "field": "reporter",
+        "value": "acct-ada",
+        "mode": "replace"
+       }
+      }
+     ],
      "validators": [
       {
        "ruleKey": "system:check-permission-validator",

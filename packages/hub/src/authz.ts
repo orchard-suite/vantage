@@ -208,8 +208,15 @@ function rankedWorkspaces(db: Db, p: Principal): Promise<readonly (WorkspaceRow 
 /** Whether a workspace is an area that protects what it holds: a person's own, or a space's Legal or Security (VAN-2025, VAN-2033). */
 export const protects = (ws: Pick<WorkspaceRow, 'area_of' | 'level'>): boolean => ws.area_of !== null && ws.level === RESTRICTED;
 
+/** The one space a rule's acts reach (VAN-3176): its kind's, as an author, and as a viewer while the space is locked. */
+async function ruleSpace(db: Db, workspaceId: string): Promise<AccessibleWorkspace[]> {
+  const w = await maybe<WorkspaceRow & { mirror_live: boolean }>(db, 'select w.*, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live from workspaces w where w.id = $1 and w.disabled_at is null', [workspaceId]);
+  return w ? [{ ...w, granted: 'author', role: workspaceLock(w) ? 'viewer' : 'author' }] : [];
+}
+
 async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean; listing: boolean }): Promise<AccessibleWorkspace[]> {
   if (p.connector) return [];
+  if (p.rule) return ruleSpace(db, p.rule.workspaceId);
   // Reaching every workspace keeps rank 0 ones, which an org reader opens as a viewer.
   const keepAll = opts.reach || installsReach(p);
   const rows = (await rankedWorkspaces(db, p)).filter((r) => keepAll || Number(r.rank) > 0);
