@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.79.0](https://github.com/orchard-suite/vantage/compare/v11.78.1...v11.79.0) (2026-12-30)
+
+### Features
+
+* **vantage:** ask for a showcase on an item ([8212fa1](https://github.com/orchard-suite/vantage/commit/8212fa14b921497fc6100c0580ce2ae213599101))
+
 ## [11.78.1](https://github.com/orchard-suite/vantage/compare/v11.78.0...v11.78.1) (2026-12-30)
 
 ### Bug Fixes
