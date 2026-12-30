@@ -6472,7 +6472,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   nothing, so it waits to be started. Every board lists
   what is in flight first, by stream, then how fast the type fills and
   empties: items filed in each of the last four weeks, and how long the
-  ones closed lately lived (VAN-3186, `tracking/pulse.ts`). Work becomes `now` only in a plan a person runs (VAN-3211): an agent proposes a plan change, and only a person runs a plan or, once it runs, adds to it. One function answers what is next
+  ones closed lately lived (VAN-3186, `tracking/pulse.ts`). A scope states its committed `hours` a week at `steering`, and a roadmap says what each such owner holds in now against them, from the measured time of its items' sizes, with unsized and unmeasured items counted apart (VAN-3050, `steering/capacity.ts`). Work becomes `now` only in a plan a person runs (VAN-3211): an agent proposes a plan change, and only a person runs a plan or, once it runs, adds to it. One function answers what is next
   (`tracking/next.ts`): outcomes by horizon then place, parts by place,
   an item with open parts never next, and an item held, blocked, or
   asked skipped with why; for a program, the next
