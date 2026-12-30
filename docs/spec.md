@@ -2054,12 +2054,13 @@ export interface IndexTarget {
     key, each a person's by email or an app's; that is Used. Reported is
     what agent runs sent the hub, read live (VAN-3200). The total is Used,
     and what was never reported is the use on days its person reported
-    nothing. A chart shows each day in up to three parts: reported to the
+    nothing. A chart shows each day as one bar in up to three shades: reported to the
     hub, seen only by what a person's computer sent Tally
     (`/v1/agents/people`), and used with nothing reported, with the month's
     pace under it. The counts are never added: the gateway's is the total,
     and a day where computers sent more than the gateway counted is said in
-    a line. Apps' keys sit apart, since no person stands behind them. The
+    a line. Apps' keys sit apart, since no person stands behind them.
+    Every limit is one press away (`/admin/money/limits`). The
     same month is cut by person, space, model, and job, and beside them the
     bought seats. A person is matched to a member by email, else by name. A
     gateway or a computer read that fails keeps its last good count and
