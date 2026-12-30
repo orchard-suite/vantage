@@ -4,19 +4,24 @@ import { fateOf } from './lives.ts';
 import { metricOf, turnsOf, type Day } from './read.ts';
 import { frictionText } from './text.ts';
 
-const day = (d: string, filed: number, sameDay = 0): Day => ({ day: d, cards: null, typed: 0, chat: null, items: {}, steps: {}, stepsEnded: {}, stepsSeen: {}, filed, sameDay, runs: { finished: 0, stopped: 0, restarted: 0, sentBack: 0 }, raw: {} });
-const days = [day('2026-12-10', 30), day('2026-12-11', 30), day('2026-12-12', 30), day('2026-12-13', 30), day('2026-12-14', 60), day('2026-12-15', 60), day('2026-12-16', 1)];
+const day = (d: string, filed: number, sameDay = 0): Day => ({ day: d, cards: null, typed: 0, chat: null, items: {}, steps: {}, stepsEnded: {}, stepsSeen: {}, filed, sameDay, changes: { made: 0, named: 0 }, runs: { finished: 0, stopped: 0, restarted: 0, sentBack: 0 }, raw: {} });
+/** Seven days by their steps asked, with more filed on the later ones. */
+const days = [30, 30, 30, 30, 60, 60, 1].map((n, i) => ({ ...day(`2026-12-${10 + i}`, n, n), steps: { body: n } }));
 
 describe('a number that turns the wrong way after a release', () => {
   test('names the release when the days after are worse by more than a fifth', () => {
     const t = turnsOf(days, [{ version: '7.19.0', at: '', day: '2026-12-13' }], '2026-12-16');
-    expect(t.map((x) => [x.metric, x.versions, x.before, x.after])).toEqual([['filed', ['7.19.0'], 30, 60]]);
+    expect(t.map((x) => [x.metric, x.versions, x.before, x.after])).toEqual([['steps', ['7.19.0'], 30, 60]]);
+  });
+  test('fewer changes that name their work is a turn, and more items filed is none', () => {
+    const named = days.map((d, i) => ({ ...d, steps: {}, changes: { made: 10, named: i < 4 ? 9 : 5 } }));
+    expect(turnsOf(named, [{ version: '7.19.0', at: '', day: '2026-12-13' }], '2026-12-16').map((x) => x.metric)).toEqual(['named']);
   });
   test('never judges today, which is not over', () => {
     expect(turnsOf(days, [{ version: '7.19.1', at: '', day: '2026-12-15' }], '2026-12-16')).toEqual([]);
   });
   test('a number that got better is no turn', () => {
-    expect(turnsOf([...days].reverse().map((d, i) => ({ ...d, day: days[i]!.day })), [{ version: '7.19.0', at: '', day: '2026-12-13' }], '2026-12-17').filter((x) => x.metric === 'filed')).toEqual([]);
+    expect(turnsOf([...days].reverse().map((d, i) => ({ ...d, day: days[i]!.day })), [{ version: '7.19.0', at: '', day: '2026-12-13' }], '2026-12-17').filter((x) => x.metric === 'steps')).toEqual([]);
   });
 });
 

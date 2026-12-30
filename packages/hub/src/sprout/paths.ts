@@ -11,8 +11,6 @@ export const pagePath = (conversationId: string, call: string): string => `${SPR
 
 /** Where a conversation is forked after one of its turns: a POST makes the copy, or a side chat beside it. */
 export const forkPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/fork`;
-/** Where a conversation is read whole as Markdown, for another conversation to take in. */
-export const transcriptPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/transcript`;
 
 /** Where the questions a conversation put before its person are read, as they stand now (asked.ts). */
 export const questionsPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/questions`;
@@ -24,9 +22,6 @@ export const newsPath = (conversationId: string): string => `${SPROUT_API}/${enc
 export const rowsPath = (conversationId: string, calls: readonly string[]): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/rows.xlsx?${calls.map((c) => `call=${encodeURIComponent(c)}`).join('&')}`;
 /** Where that Excel file is saved into the person's own files. */
 export const rowsSavePath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/rows/save`;
-
-/** Where a person's own thumbs on a conversation's answers are read, by turn, and set. */
-export const ratingsPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/ratings`;
 
 /** Where a person at a limit asks the admins for more. */
 export const askMorePath = '/api/sprout/ask-more';

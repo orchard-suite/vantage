@@ -3,7 +3,7 @@
  * their order, into what the chat draws. Every event makes a new value and
  * leaves the last one whole, so a reader holding one never sees it change.
  */
-import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, MadeThing, PageRef, QueueWait, SproutAttachment, Todo, Tokens, ToolCard, ToolResult, ToolStep, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, MadeThing, PageRef, QueueWait, Rating, SproutAttachment, Todo, Tokens, ToolCard, ToolResult, ToolStep, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import type { OfferCard, OfferEnd } from '../../../../hub/src/sprout/offer-shape.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { personaLine, SPROUT_NAME, type NewsLine } from '../../../../hub/src/sprout/contract.ts';
@@ -68,6 +68,8 @@ export interface Turn {
   readonly ended?: { readonly at: string; readonly outcome: TurnOutcome; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly limit?: TurnLimit; readonly resumable?: true; readonly point?: string };
   /** What the turn rested on and named, once the hub kept it (turn.things). */
   readonly things?: TurnThings;
+  /** The person's thumb under its answer. */
+  readonly rating?: Rating;
   /** It turned out to be a big job and moved to a bigger budget of `usd`; `costUsd` is what it had spent by then. */
   readonly grew?: { readonly usd: number; readonly costUsd?: number };
 }
@@ -265,6 +267,8 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, todos: e.todos };
     case 'turn.things':
       return { ...c, ...at, turns: swapLast(c.turns, (t) => t.id === e.turn, (t) => ({ ...t, things: { sources: e.sources, links: e.links, asks: e.asks } })) };
+    case 'rated':
+      return { ...c, ...at, turns: swapLast(c.turns, (t) => t.id === e.turn, ({ rating: _was, ...t }) => ({ ...t, ...(e.rating ? { rating: e.rating } : {}) })) };
     case 'task.started':
       return { ...c, ...at, tasks: [...without(c.tasks, e.task), { id: e.task, description: e.description, background: e.background, startedAt: e.at, ...(e.call ? { call: e.call } : {}) }] };
     case 'task.ended':

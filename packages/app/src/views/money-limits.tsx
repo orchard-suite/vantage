@@ -8,6 +8,7 @@
 import { useState, type ReactNode } from 'react';
 import type { LimitId, LimitRow, LimitsModel } from '../../../hub/src/web/money.ts';
 import { send } from '../lib/api.ts';
+import { Usd, usdOf, usdText } from '../kit/usd.tsx';
 import { useActs } from '../lib/acts.tsx';
 
 type Call = readonly [method: string, url: string, body?: unknown];
@@ -153,6 +154,96 @@ function HouseEdit({ m, close }: { readonly m: LimitsModel; readonly close: () =
   );
 }
 
+const usual = (s: string): string => usdText(usdOf(s)) || 'No limit';
+
+/** Every workspace's limits for builders in one table, beside what each really used; an empty box takes the first line's. */
+function SpacesEdit({ m, close }: { readonly m: LimitsModel; readonly close: () => void }) {
+  const t = m.spaces;
+  const start = (): Readonly<Record<string, { readonly day: string; readonly month: string }>> => Object.fromEntries([['*', { day: usdText(t.every.day), month: usdText(t.every.month) }], ...t.lines.map((l) => [l.slug, { day: usdText(l.day), month: usdText(l.monthly) }] as const)]);
+  const [was] = useState(start);
+  const [now, setNow] = useState(start);
+  const { busy, save } = useSave();
+  const every = now['*']!;
+  const ok = (): void => {
+    const spaces = Object.entries(now).flatMap(([space, v]) => {
+      const w = was[space]!;
+      const [day, month] = [usdOf(v.day), usdOf(v.month)];
+      const change = { ...(day !== undefined && day !== usdOf(w.day) ? { day } : {}), ...(month !== undefined && month !== usdOf(w.month) ? { month } : {}) };
+      return Object.keys(change).length ? [{ space, ...change }] : [];
+    });
+    void save(spaces.length ? [['PUT', '/api/v1/admin/limits', { spaces }]] : []).then((saved) => saved && close());
+  };
+  const box = (space: string, name: string, span: 'day' | 'month', none: string): ReactNode => (
+    <Usd label={`${name}, a ${span}`} value={now[space]![span]} none={none} set={(v) => setNow((s) => ({ ...s, [space]: { ...s[space]!, [span]: v } }))} />
+  );
+  const boxes = (space: string, name: string, day: string, month: string): ReactNode => (
+    <>
+      <td className="b" data-l="A day">
+        {box(space, name, 'day', day)}
+      </td>
+      <td className="b" data-l="A month">
+        {box(space, name, 'month', month)}
+      </td>
+    </>
+  );
+  const use = (u: { readonly normal: string; readonly busiest: string; readonly month: string }): ReactNode => (
+    <>
+      <td data-l="Normal day">{u.normal}</td>
+      <td data-l="Busiest day">{u.busiest}</td>
+      <td data-l="This month">{u.month}</td>
+    </>
+  );
+  return (
+    <Shell
+      name="Builder spend, each space"
+      cancel={close}
+      busy={busy}
+      ok={ok}
+      rows={
+        <table className="mn-spaces">
+          <thead>
+            <tr>
+              <th>Space</th>
+              <th>Normal day</th>
+              <th>Busiest day</th>
+              <th>This month</th>
+              <th>A day</th>
+              <th>A month</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">
+                <b>Every space</b>
+              </th>
+              {use({ normal: '', busiest: '', month: '' })}
+              {boxes('*', 'Every space', 'No limit', 'No limit')}
+            </tr>
+            {t.lines.map((l) => (
+              <tr key={l.slug}>
+                <th scope="row">{l.name}</th>
+                {use(l)}
+                {boxes(l.slug, l.name, usual(every.day), usual(every.month))}
+              </tr>
+            ))}
+            {t.none ? (
+              <tr>
+                <th scope="row">
+                  In no space
+                  <small>Only the company limit covers it.</small>
+                </th>
+                {use(t.none)}
+                <td />
+                <td />
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      }
+    />
+  );
+}
+
 function PeopleEdit({ m, close }: { readonly m: LimitsModel; readonly close: () => void }) {
   const { own, set, add } = useOwn(m.people.map((p) => ({ id: p.id, name: p.name, line: `$${p.amount.toLocaleString('en-US')} a month`, a: String(p.amount), b: '', blocked: false, state: 'same' as const })));
   const { busy, save } = useSave();
@@ -236,6 +327,7 @@ function BuildersEdit({ m, close }: { readonly m: LimitsModel; readonly close: (
 
 const EDITORS: Record<LimitId, (p: { readonly m: LimitsModel; readonly close: () => void }) => ReactNode> = {
   house: HouseEdit,
+  spaces: SpacesEdit,
   people: PeopleEdit,
   'ai-person': AiPersonEdit,
   'ai-org': AiOrgEdit,

@@ -2,10 +2,12 @@
  * What a turn that ran on a host keeps when it ends (ORC-0063 point 12):
  * its use, with its tool calls counted from the calls the conversation
  * shows and the limit that cut it, its counters, the line its person's
- * journal job takes, and the things it rests on. A turn on the shared host
- * spends the hub's model allowance, so it is kept with its cost and counted;
- * a turn on a person's own machine spends their own sign-in, so it is kept
- * at no cost, for the counts of who uses Sprout and what failed for them.
+ * journal job takes, and the things it rests on. A chat's turn counts on its
+ * person's allowance whichever computer ran it (purse.ts). A builder's on
+ * the shared host is kept as its run's; one on a person's own machine
+ * reports its own spend there, so its turn is kept here at no cost, for the
+ * counts of what failed. The journal and the counters of a turn on a
+ * person's machine are its session's there.
  */
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
@@ -15,7 +17,9 @@ import type { TurnLimit } from './contract.ts';
 import { runRoom } from './run-budget.ts';
 import { journalSproutTurn } from './journal-turn.ts';
 import { purseOf, reportBuilder, type Payer } from './purse.ts';
+import { countedAsChat } from '../tracking/spend-place.ts';
 import { ToolTally } from './tool-tally.ts';
+import { noteNamed } from './old-items.ts';
 import { keepTurnThings } from './turn-things.ts';
 import { countTurn, recordTurn, type TurnEnd } from './usage.ts';
 import { describeTurn } from './watch/describe.ts';
@@ -30,7 +34,7 @@ export interface HostedEnd {
   readonly userId: string;
   readonly conversationId: string;
   readonly turn: string;
-  /** Its use, where the hub pays for it: a turn on the shared host. */
+  /** Its use, for the counters and the journal: a turn on the shared host. */
   readonly use?: TurnEnd;
   /** The message its person sent, which the journal takes with the answer: none for one the agent began itself. */
   readonly message?: string;
@@ -59,31 +63,35 @@ async function tally(tx: Db, conversationId: string, turn: string): Promise<Tool
 }
 
 /** The limit that cut the turn: a cost limit is the run's own budget where that had the least left (run-budget.ts), or what pays for it (purse.ts) where less of that was left than the turn may cost, which is a big job's cap once it grew. */
-async function limitOf(ctx: Pick<AppContext, 'config'>, tx: Db, at: Payer & { readonly id: string }, e: Ended): Promise<Pick<HostedEnd, 'limit' | 'resetsAt'>> {
+async function limitOf(ctx: Pick<AppContext, 'config'>, tx: Db, at: Payer & { readonly id: string }, e: Ended, shared: boolean): Promise<Pick<HostedEnd, 'limit' | 'resetsAt'>> {
   if (e.limit !== 'cost') return e.limit ? { limit: e.limit } : {};
   const purse = await purseOf(ctx, tx, at);
   const caps = await hubPolicy({ db: tx, config: ctx.config }, at.org_id);
   const grew = await maybe(tx, "select 1 as grew from sprout_events where conversation_id = $1 and body->>'kind' = 'turn.grew' and body->>'turn' = $2 limit 1", [at.id, e.turn]);
-  const most = grew ? Math.max(caps.SPROUT_TURN_USD, caps.SPROUT_BIG_JOB_USD) : caps.SPROUT_TURN_USD;
+  // The hub's caps on a turn hold the shared host alone.
+  const most = !shared ? Infinity : grew ? Math.max(caps.SPROUT_TURN_USD, caps.SPROUT_BIG_JOB_USD) : caps.SPROUT_TURN_USD;
   // This turn's own cost is not in what was spent yet, so what is left now is what it was let to spend.
   const run = (await runRoom(tx, at.id))?.left ?? Infinity;
   // The budget its person gave the run is said first where it is the least: more of it is one press away.
-  if (run <= most && run <= purse.usd) return { limit: 'budget' };
+  if (run < Infinity && run <= most && run <= purse.usd) return { limit: 'budget' };
   if (purse.usd >= most) return { limit: 'cost' };
   return { limit: 'allowance', ...(purse.resetsAt ? { resetsAt: purse.resetsAt.toISOString() } : {}) };
 }
 
 /** Keeps the turn's use in the host's transaction, and answers what is kept after it, with the limit that cut it. `shared` is a turn on the shared host. */
-export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, at: Payer & { readonly id: string }, e: Ended, shared: boolean): Promise<HostedEnd> {
+export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, at: Payer & { readonly id: string; readonly job_run?: string | null }, e: Ended, shared: boolean): Promise<HostedEnd> {
   const sent = await maybe<{ id: string; waited_ms: number | null; resumes: string | null }>(
     tx,
     `select q.id, q.resumes, (extract(epoch from (select min(s.at) from sprout_events s where s.conversation_id = q.conversation_id and s.body->>'kind' = 'turn.started' and s.body->>'turn' = $2) - q.created_at) * 1000)::int as waited_ms
        from sprout_queue q where q.conversation_id = $1 and q.turn = $2 and q.steered is null`,
     [at.id, e.turn],
   );
-  const cut = await limitOf(ctx, tx, at, e);
+  const cut = await limitOf(ctx, tx, at, e, shared);
   const { limit } = cut;
   const base = { userId: at.user_id, conversationId: at.id, turn: e.turn, ...(sent ? { message: sent.id } : {}), ...cut };
+  const chat = at.works !== 'start' && !at.job_run;
+  // A builder on its person's own machine reports what it spent there itself.
+  const paidHere = shared || chat;
   const [t, did, ranOn] = [await tally(tx, at.id, e.turn), await describeTurn(tx, at.id, e.turn), await turnRanOn(tx, at.org_id, at.user_id, at.id)];
   const use: TurnEnd = {
     orgId: at.org_id,
@@ -91,8 +99,8 @@ export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, 
     conversationId: at.id,
     model: e.model,
     outcome: e.outcome,
-    tokens: shared ? e.tokens : NO_TOKENS,
-    costUsd: shared ? e.costUsd : 0,
+    tokens: paidHere ? e.tokens : NO_TOKENS,
+    costUsd: paidHere ? e.costUsd : 0,
     ms: e.ms,
     tools: t.calls,
     toolErrors: t.errors,
@@ -110,8 +118,13 @@ export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, 
     ...(e.outcome === 'failed' ? { why: deadWhy(e.error, limit) } : {}),
   };
   await recordTurn(tx, use);
-  if (shared && at.works === 'start') await reportBuilder(tx, at);
-  return shared ? { ...base, use } : base;
+  if (!shared) {
+    // A chat's session on that machine reports what it spent too: the turn kept here is the one that counts.
+    if (chat) await countedAsChat(tx, at.org_id, at.id, new Date(Date.now() - e.ms));
+    return base;
+  }
+  if (at.works === 'start') await reportBuilder(tx, at);
+  return { ...base, use };
 }
 
 const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
@@ -130,5 +143,6 @@ export async function settleHostedTurn(ctx: AppContext, end: HostedEnd): Promise
     // A turn that was stopped or failed still holds what its person asked and what was done by then.
     if (end.message) await journalSproutTurn(ctx, { orgId: end.use.orgId, userId: end.userId, conversationId: end.conversationId, turn: end.turn, message: end.message });
   }
+  if (end.message) await noteNamed(ctx, { conversationId: end.conversationId, turn: end.turn, message: end.message });
   await keepTurnThings(ctx, { userId: end.userId, conversationId: end.conversationId, turn: end.turn });
 }

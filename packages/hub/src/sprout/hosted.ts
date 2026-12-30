@@ -23,7 +23,7 @@ import { onLine, startOf, whose, whoseArgs, type Order } from './hosted-line.ts'
 import { actsWaiting } from './act-store.ts';
 import { hasSecret } from '../secrets.ts';
 import { titleFrom } from './instructions.ts';
-import { quotesToPlainText } from './quotes.ts';
+import { plainWords } from './chat-links.ts';
 import { append, appendIn, enqueue, finishMessage, RUNNING, waitingAsk, type Owner } from './store.ts';
 import { answerWords, askOfCall, closedAsk } from './hosted-asks.ts';
 import { isChatNews } from '../tracking/wake-words.ts';
@@ -199,7 +199,7 @@ async function step(o: Sending, at: Hosted): Promise<void> {
   await tx.query("update sprout_queue set state = 'taken', turn = $2 where id = $1", [next.id, turn]);
   await appendIn(tx, at.id, [
     ...(next.steered !== null ? [] : [{ ...sentOf(next), ...(next.fresh ? { fresh: true as const } : {}), ...(next.page ? { page: next.page } : {}), ...(next.resumes ? { resumes: next.resumes } : {}), ...(next.attachments?.length ? { attachments: next.attachments } : {}) }]),
-    ...(at.title ? [] : [{ kind: 'titled' as const, title: titleFrom(quotesToPlainText(next.text) || next.points?.subject || next.attachments?.map((a) => a.name).join(', ') || '') }]),
+    ...(at.title ? [] : [{ kind: 'titled' as const, title: titleFrom(plainWords(next.text) || next.points?.subject || next.attachments?.map((a) => a.name).join(', ') || '') }]),
     { kind: 'state', state: 'working' },
   ]);
   await put(tx, at, { do: 'send', conversation: at.id, turn, message: next.id, ...(await handedTo(o, at, { ...next, resumes: from })) });
@@ -442,7 +442,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
             if (!e.running && e.outcome !== 'stopped' && (await holdsAt(tx, at))) rests = e.outcome === 'failed' && e.error ? { why: e.error } : {};
             await untime(tx, at);
             {
-              // A turn on the shared host is kept: a person's spends the hub's model allowance, a builder's what agents may spend, and a job's is its run's, which the Jobs room meters against its install's budget. One on a person's machine spends their own sign-in.
+              // A chat's turn counts on its person's allowance wherever it ran, a builder's on what agents may spend, and a job's is its run's, which the Jobs room meters against its install's budget.
               const end = await recordHostedTurn(ctx, tx, at, e, key.userId === undefined);
               ended.push(end);
               // A limit cut its builder's turn, which no person did: it rests, and its item says which limit. One that spent the budget its person gave it says nothing here: the check asks them whether it goes on.

@@ -2,6 +2,115 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.76.0](https://github.com/orchard-suite/vantage/compare/v11.75.0...v11.76.0) (2026-12-30)
+
+### Features
+
+* **vantage:** paste one chat's link into another ([23752f6](https://github.com/orchard-suite/vantage/commit/23752f64230e060a5080648a62fcf27eac33ce5c))
+
+## [11.75.0](https://github.com/orchard-suite/vantage/compare/v11.74.2...v11.75.0) (2026-12-30)
+
+### Features
+
+* **vantage:** count the trail, not the filing ([bebd420](https://github.com/orchard-suite/vantage/commit/bebd420d9101e2d44f721e6abc1ca364847ffbb2))
+
+## [11.74.2](https://github.com/orchard-suite/vantage/compare/v11.74.1...v11.74.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** say what the map's colors mean ([3e93e61](https://github.com/orchard-suite/vantage/commit/3e93e61c1d8440b7ba22f175b603b040e043ccb8))
+
+## [11.74.1](https://github.com/orchard-suite/vantage/compare/v11.74.0...v11.74.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** save an agent's write and say what is owed ([040ba45](https://github.com/orchard-suite/vantage/commit/040ba453a7dd55cf6f6e11d014c1367c72641db0))
+
+## [11.74.0](https://github.com/orchard-suite/vantage/compare/v11.73.4...v11.74.0) (2026-12-30)
+
+### Features
+
+* **vantage:** read the feature a commit names ([a107e3d](https://github.com/orchard-suite/vantage/commit/a107e3d974699a203fa82e1051f99baa95b0e30e))
+* **vantage:** ask for an item with each new feature ([32dbe5a](https://github.com/orchard-suite/vantage/commit/32dbe5a035d41aa9d84f9e69b87f44127ae32f23))
+* **vantage:** pick which work needs an item ([43895d8](https://github.com/orchard-suite/vantage/commit/43895d86453d4aa5e93d7d15238dd1b1165402ca))
+* **vantage:** check a branch names its items ([c441237](https://github.com/orchard-suite/vantage/commit/c4412374a847345ccbdfbfa34d19db436d9d738e))
+* **vantage:** say where each commit was made ([2f97ed9](https://github.com/orchard-suite/vantage/commit/2f97ed9ea03c2e2f0bd209b7d10ae41a0f7ed894))
+
+## [11.73.4](https://github.com/orchard-suite/vantage/compare/v11.73.3...v11.73.4) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** show the old item in its guide picture ([e5bbbaa](https://github.com/orchard-suite/vantage/commit/e5bbbaa4cbcbce21129f30e09784d78571968293))
+
+## [11.73.3](https://github.com/orchard-suite/vantage/compare/v11.73.2...v11.73.3) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** run each timed read once per hub ([5a4b60f](https://github.com/orchard-suite/vantage/commit/5a4b60f5d853684dbe0fef046f11e1043c7533c1))
+
+## [11.73.2](https://github.com/orchard-suite/vantage/compare/v11.73.1...v11.73.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** press where a moving thing rests ([a5f2428](https://github.com/orchard-suite/vantage/commit/a5f2428fb8cdd2b7d82ef4dff8b576e16ad98423))
+* **vantage:** keep badge news off guide tasks ([d5da7fa](https://github.com/orchard-suite/vantage/commit/d5da7fac8aaabfe6075fbd7d9cc9d78185841306))
+
+## [11.73.1](https://github.com/orchard-suite/vantage/compare/v11.73.0...v11.73.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** open badges once, by one worker ([06964ea](https://github.com/orchard-suite/vantage/commit/06964eabc0d9343c2eb6c8a0c05c69032ad450dc))
+
+## [11.73.0](https://github.com/orchard-suite/vantage/compare/v11.72.0...v11.73.0) (2026-12-29)
+
+### Features
+
+* **vantage:** split sprout use by the daily chief ([5832c08](https://github.com/orchard-suite/vantage/commit/5832c0801860065a1e0cb3da415a8000859e3564))
+* **vantage:** bring a person's old work back up ([d976203](https://github.com/orchard-suite/vantage/commit/d97620313507b878ad5fae808b10a6c14895ef97))
+* **vantage:** count what people correct sprout on ([e279018](https://github.com/orchard-suite/vantage/commit/e279018e4e0543fa27e391e9bc34830a9d3b96d5))
+
+## [11.72.0](https://github.com/orchard-suite/vantage/compare/v11.71.0...v11.72.0) (2026-12-29)
+
+### Features
+
+* **vantage:** show sprout's cost as money in orrery ([926ce44](https://github.com/orchard-suite/vantage/commit/926ce440ccf5b403eb813113590698f093966c8c))
+
+## [11.71.0](https://github.com/orchard-suite/vantage/compare/v11.70.1...v11.71.0) (2026-12-29)
+
+### Features
+
+* **vantage:** name people in the spend table ([ba21b8f](https://github.com/orchard-suite/vantage/commit/ba21b8fccf6264bd96c08d64d0a7d3eabe6d1f51))
+
+## [11.70.1](https://github.com/orchard-suite/vantage/compare/v11.70.0...v11.70.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** wake a chief of staff once per start ([b98907c](https://github.com/orchard-suite/vantage/commit/b98907c5428a8ea5762d1d320b319bb1baf47902))
+
+## [11.70.0](https://github.com/orchard-suite/vantage/compare/v11.69.0...v11.70.0) (2026-12-29)
+
+### Features
+
+* **vantage:** publish ai spend by week as a table ([1d23176](https://github.com/orchard-suite/vantage/commit/1d231761716a08ab1a9a5cd8bac07ec3e3eb0a72))
+
+## [11.69.0](https://github.com/orchard-suite/vantage/compare/v11.68.0...v11.69.0) (2026-12-29)
+
+### Features
+
+* **vantage:** show what ai cost on analytics ([c9d8fd7](https://github.com/orchard-suite/vantage/commit/c9d8fd77a8f2035c0588a99f8fec9882a7fdd192))
+
+## [11.68.0](https://github.com/orchard-suite/vantage/compare/v11.67.0...v11.68.0) (2026-12-29)
+
+### Features
+
+* **vantage:** ask for a prompt's blanks at launch ([9dba825](https://github.com/orchard-suite/vantage/commit/9dba8256fa660586c71dcbddbcbc5aebc2e9c6ff))
+
+## [11.67.0](https://github.com/orchard-suite/vantage/compare/v11.66.0...v11.67.0) (2026-12-29)
+
+### Features
+
+* **vantage:** add builder limits for each space ([b616cfd](https://github.com/orchard-suite/vantage/commit/b616cfd586c50039fea61052d5f4c07774ec45b3))
+
 ## [11.66.0](https://github.com/orchard-suite/vantage/compare/v11.65.0...v11.66.0) (2026-12-29)
 
 ### Features

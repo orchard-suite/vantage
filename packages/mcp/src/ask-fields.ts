@@ -13,6 +13,9 @@ export type FieldKind = (typeof FIELD_KINDS)[number];
 /** The most fields one question asks. */
 export const FIELDS_MAX = 8;
 
+/** The longest a choice's line or a pick's reason may be: what it does and what it costs, in a sentence or two. */
+export const CHOICE_LINE_MAX = 300;
+
 /** The longest value one field takes. */
 export const FIELD_VALUE_MAX = 2_000;
 

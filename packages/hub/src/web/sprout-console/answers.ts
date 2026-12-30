@@ -1,15 +1,15 @@
-/** Whether what Sprout says is any good: thumbs and why, what became of its drafts, the organization's own checks, and notes people chose to send. */
-import { timeZone } from '../../day.ts';
+/** Whether what Sprout says is any good: the thumbs, what people turned it back on, what became of its drafts, and the organization's own checks. */
+import { dayOf, timeZone } from '../../day.ts';
 import { gapsIn } from '../../sprout/gaps.ts';
 import { checksOf, ranWhen, type Check } from '../../sprout/watch/checks.ts';
-import { RATED_WORDS, type RatedWhy } from '../../sprout/watch/ratings-shape.ts';
-import { sentNotes } from '../../sprout/watch/ratings.ts';
+import { thumbsIn, turnedBackIn } from '../../sprout/corrections-read.ts';
 import { dayWords } from '../../sprout/rollout.ts';
 import { sproutConfigured } from '../../sprout/credential.ts';
-import { bar, row, section, when, type Act, type Block, type Field, type Part, type Stat } from './blocks.ts';
+import { bar, link, row, section, when, type Act, type Block, type Field, type Part, type Stat } from './blocks.ts';
 import { draftsIn, settled } from './drafts.ts';
 import { count, countsIn, FEW, lastDays, share, versus } from './facts.ts';
 import { API, periods, type Page } from './page-kit.ts';
+import { timeOf } from './trouble.ts';
 
 const none = (text: string): Part[] => [{ kind: 'words', text, quiet: true }];
 
@@ -40,16 +40,16 @@ export const answersPage: Page = async (a) => {
   const month = a.period === 'month';
   const n = month ? 30 : 7;
   const span = lastDays(n);
-  const [now, was, drafts, checks, notes, missing] = await Promise.all([countsIn(db, p.orgId, span), countsIn(db, p.orgId, lastDays(n, 1)), draftsIn(db, p.orgId, span), checksOf(db, p.orgId), sentNotes(db, p.orgId, FEW), gapsIn(db, p.orgId, span, timeZone())]);
-  const up = now.n('rated', 'up');
-  const why = now.all('rated').filter((t) => t.key.startsWith('down|')).map((t) => ({ label: RATED_WORDS[t.key.slice(5) as RatedWhy] ?? 'Something else', n: t.n })).filter((x) => x.n > 0);
-  const down = why.reduce((t, x) => t + x.n, 0);
+  const [now, was, drafts, checks, thumbs, back, missing] = await Promise.all([countsIn(db, p.orgId, span), countsIn(db, p.orgId, lastDays(n, 1)), draftsIn(db, p.orgId, span), checksOf(db, p.orgId), thumbsIn(db, p.orgId, timeOf(span)), turnedBackIn(db, p.orgId, timeOf(span), FEW), gapsIn(db, p.orgId, span, timeZone())]);
+  const up = thumbs.reduce((t, x) => t + (x.rating === 'up' ? x.n : 0), 0);
+  const rated = thumbs.reduce((t, x) => t + x.n, 0);
+  const kinds = back.kinds.slice(0, FEW);
   const ran = checks.filter((c) => c.last?.state === 'passed' || c.last?.state === 'failed');
   const failed = ran.filter((c) => c.last!.state === 'failed');
   const done = settled(drafts);
   const word = month ? 'month' : 'week';
   const stats: Stat[] = [
-    { label: 'Thumbs up', value: count(up), says: up + down ? `of ${count(up + down)} ratings` : 'Nobody gave one yet' },
+    { label: 'Thumbs up', value: count(up), says: rated ? `of ${count(rated)} ratings` : 'Nobody gave one yet' },
     lessStat('Asked again right away', now.n('again'), now.answers(), was.n('again'), was.answers()),
     lessStat('Stopped part way', now.n('turn', 'stopped'), now.answers(), was.n('turn', 'stopped'), was.answers()),
     checks.length ? { label: 'Your own checks', value: ran.length ? `${ran.length - failed.length} of ${ran.length}` : 'Not yet', says: failed.length ? `${failed.length === 1 ? 'One' : failed.length} failed ${ranWhen(failed[0]!.last!)}` : ran.length ? 'All of them passed' : 'Asked tonight', ...(ran.length ? { tone: failed.length ? ('bad' as const) : ('ok' as const) } : {}) } : { label: 'Your own checks', value: 'None', says: 'Add a question below' },
@@ -60,7 +60,7 @@ export const answersPage: Page = async (a) => {
     {
       kind: 'pair',
       parts: [
-        section('why', 'Why people said no', down ? why.map((x) => bar(x.label, x.n, why[0]!.n, count(x.n))) : none(`No thumbs down this ${word}.`), down ? { says: `${count(down)} ${down === 1 ? 'thumb' : 'thumbs'} down, one reason each.` } : {}),
+        section('why', 'What people turned back', kinds.length ? kinds.map((x) => bar(x.label, x.n, kinds[0]!.n, count(x.n))) : none(back.answers ? 'The kinds show here a few minutes after people write again.' : `Nobody turned an answer back this ${word}.`), back.answers ? { says: `${count(back.answers)} ${back.answers === 1 ? 'answer' : 'answers'}, by a thumb down or in what they wrote next. Nobody is asked why.` } : {}),
         section('drafts', done ? `What became of ${count(done)} ${done === 1 ? 'draft' : 'drafts'}` : 'What became of its drafts', done ? [bar('Kept as written', drafts.kept, done, share(drafts.kept, done)), bar('Changed, then used', drafts.changed, done, share(drafts.changed, done)), bar('Thrown away', drafts.thrown, done, share(drafts.thrown, done))] : none(`Nobody sent or dropped a draft this ${word}.`)),
       ],
     },
@@ -68,7 +68,7 @@ export const answersPage: Page = async (a) => {
       says: 'Questions you know the answer to. Sprout is asked each night, and you hear when an answer goes wrong.',
       ...(a.acts ? { acts: [...when(ran.length, { kind: 'call' as const, label: 'Ask them now', method: 'POST' as const, url: `${API}/checks/ask`, done: 'Asking. Each answer shows here in a few minutes.' }), add] } : {}),
     }),
-    section('notes', 'Notes people sent you', notes.length ? notes.map((x) => row(`"${x.note}"`, `${x.team ? `${/team$/i.test(x.team) ? x.team : `${x.team} team`}, ` : ''}${dayWords(x.day)}. The note is all you get, never the chat.`, ...when<Act>(a.acts, { kind: 'form', label: 'Turn into a check', form: { method: 'POST', url: `${API}/notes/${x.id}/check`, fields: checkFields({ ask: '', must: '' }), save: 'Add the check' } }, { kind: 'call', label: 'Done', quiet: true, method: 'POST', url: `${API}/notes/${x.id}/done` }))) : none('No notes wait. A person may send one with a thumb down.')),
+    section('wanted', 'What they wanted instead', back.said.length ? back.said.map((x) => row(x.said, `${x.label ? `${x.label}. ` : ''}${dayWords(dayOf(x.at))}.`, ...when<Act>(a.acts, { kind: 'form', label: 'Turn into a check', form: { method: 'POST', url: `${API}/checks`, fields: checkFields({ ask: '', must: '' }), save: 'Add the check', done: 'Added. Sprout is asked it in a few minutes, then each night.' } }))) : none(`Nothing yet this ${word}.`), { says: "Vantage writes each line itself, with no name and none of the person's words. You never get the chat.", acts: [link('Open Friction', '/admin/friction')] }),
     // What people wanted that no agent here makes, so an admin sees what is worth building next (ORC-0069 point 10).
     ...when(missing.length, section('missing', 'Asked for, and nothing here makes it', missing.map((g) => bar(g.makes, g.times, missing[0]!.times, count(g.times))), { says: 'Counted by the kind of thing alone, never by who asked or their words.' })),
   ];

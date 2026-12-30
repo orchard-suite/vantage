@@ -38,7 +38,7 @@ export const judges = (ctx: Pick<AppContext, 'ai' | 'config'>): boolean => !!ctx
 const Words = z.string().trim().min(1);
 const CountedSchema = z.union([
   z.object({ from: z.literal('score'), metric: z.enum(Object.keys(METRICS) as [keyof typeof METRICS, ...(keyof typeof METRICS)[]]) }).strict(),
-  z.object({ from: z.literal('score'), measure: Words, part: z.string().optional() }).strict(),
+  z.object({ from: z.literal('score'), measure: Words, part: z.string().optional(), of: Words.optional() }).strict(),
   z.object({ from: z.literal('history'), event: z.string().regex(/^[a-z][a-z-]*$/), where: z.record(z.string(), z.coerce.string()).optional(), whose: z.enum(['to', 'by']) }).strict(),
   z.object({ from: z.literal('judge'), of: z.enum(['steps', 'questions']), question: Words.max(600) }).strict(),
   z.object({ from: z.literal('load'), of: z.enum(LOAD_KINDS), name: Words.max(200), number: z.enum(LOAD_NUMBERS) }).strict(),
@@ -151,7 +151,7 @@ async function checkCounted(ctx: AppContext, p: Principal, c: Counted): Promise<
     await requireWorkspace(ctx.db, p, c.space, 'viewer');
     if (!(await readNow(ctx.db, p.orgId, c)).length) throw badRequest(`${c.reads} in ${c.space} reads no number now; name a number a connector there has read, as catalog:svc-orders#open_incidents`);
   }
-  if (c.from === 'score' && 'measure' in c && !measures().includes(c.measure)) throw badRequest(`the score keeps no measure ${c.measure}; it keeps ${measures().join(', ')}, or count from one of its ten numbers with metric: ${Object.keys(METRICS).join(', ')}`);
+  if (c.from === 'score' && 'measure' in c && !measures().includes(c.measure)) throw badRequest(`the score keeps no measure ${c.measure}; it keeps ${measures().join(', ')}, or count from one of its own numbers with metric: ${Object.keys(METRICS).join(', ')}`);
 }
 
 /** The last day a watched number is watched: the one named, else WATCH_DAYS from today, or for good on `never`. A point of any other count is kept for good. */

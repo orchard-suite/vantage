@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { loadModelFromText } from '@vantage/model';
 import { renderDoc } from './doc.ts';
 import { promptFence } from './doc-prompt.ts';
+import { promptBlanks, promptParts, promptText } from './prompt-blanks.ts';
 import { docDiagnostics } from './doc-pages.ts';
 import { MapAssetSource, type AssetSource } from './hrefs.ts';
 import { bundleOf } from './bundle.ts';
@@ -78,4 +79,22 @@ test('a prompt hides no words from the reader who sends it: unseen characters go
   // What a message copies as a prompt reads back as the same words, fences and all.
   const words = 'Run this:\n````md\n```sh\nls\n```\n````';
   expect(renderDoc('guide', promptFence(words)).prompts[0]?.words).toBe(words);
+});
+
+test('a blank in a prompt is asked for once and filled in everywhere, and braces that are not a blank go as they were written', () => {
+  const words = 'Look at {{Person}} for {{ time_span : last week | last month }}. Ask {{person: person}} about {{Project: its number}}.';
+  const parts = promptParts(words);
+  expect(promptBlanks(parts)).toEqual([
+    { key: 'person', name: 'Person', asks: 'person', choices: [] },
+    { key: 'time span', name: 'Time span', asks: 'choice', choices: ['last week', 'last month'] },
+    { key: 'project', name: 'Project', asks: 'words', choices: [], hint: 'Its number' },
+  ]);
+  // What a reader types is never read for blanks of its own.
+  expect(promptText(parts, (b) => (b.key === 'person' ? '{{Project}}' : b.name))).toBe('Look at {{Project}} for Time span. Ask {{Project}} about Project.');
+  for (const plain of ['image: {{ .Values.image }}', '{{}} {{1}} {{a\nb}}', '{ {Person} }']) expect(promptParts(plain)).toEqual([{ text: plain }]);
+  expect(promptParts('Write \\{{Person}} here')).toEqual([{ text: 'Write {{Person}} here' }]);
+  // A sent message that holds one copies as those words, never as a blank.
+  const sent = 'Fill {{Person}} and \\{{Person}} in';
+  expect(promptParts(renderDoc('guide', promptFence(sent)).prompts[0]!.words)).toEqual([{ text: sent }]);
+  expect(renderDoc('guide', '```prompt\nAsk {{Person: "><b>}}\n```').html).toContain('Ask <span class="v-blank" data-blank="{{Person: &quot;&gt;&lt;b&gt;}}">Person</span></div>');
 });

@@ -5,7 +5,7 @@
  * docs/pages.md are the contract; the contract test holds this file to it.
  */
 import { badRequest } from '../http.ts';
-import { nearest } from '../text/change.ts';
+import { nearest } from '../text/edit-text.ts';
 import { journalRevision } from './store.ts';
 
 /** One passage to replace: its old text, found once, and the new. */

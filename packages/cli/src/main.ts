@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-/** The vantage command: render, import, lint, film, serve, schema, icons, mcp, login, logout, left, listen, host, bundle, theme, init, connector run, connector pool. */
+/** The vantage command: render, import, lint, film, serve, schema, icons, mcp, login, logout, left, listen, host, unfiled, bundle, theme, init, connector run, connector pool. */
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { formatDiagnostic, type RoadmapLook } from '@vantage/model';
@@ -14,6 +14,7 @@ import { BUNDLE_HELP, bundleCommand } from './bundle.ts';
 import { listen } from './listen.ts';
 import { HOST_HELP, hostCommand } from './host.ts';
 import { FILM_HELP, filmCommand } from './film.ts';
+import { UNFILED_HELP, unfiledCommand } from './unfiled.ts';
 import { THEME_HELP, themeCommand } from './theme.ts';
 
 interface Args {
@@ -67,6 +68,7 @@ ${FILM_HELP}
                   resumed. A T3 Code thread resumes by t3 thread send, a terminal Claude Code session by claude
                   --resume. Only an admin turns it off, on the hub.
 ${HOST_HELP}
+${UNFILED_HELP}
 ${BUNDLE_HELP}
 ${THEME_HELP}
   init <file>     Write a starter document
@@ -288,6 +290,13 @@ async function main(argv: string[]): Promise<number> {
       });
       console.log(JSON.stringify(out));
       return 0;
+    }
+    case 'unfiled': {
+      const link = readHubLink();
+      const space = str('space');
+      if (!link) return fail('unfiled asks a hub: sign in first with vantage login <url>');
+      if (!space) return fail('unfiled needs --space <slug>, the space whose rule the repository follows');
+      return unfiledCommand(restOf(link), space, str('range') ?? 'origin/main..HEAD');
     }
     case 'bundle': {
       const link = readHubLink();

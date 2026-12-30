@@ -1,23 +1,20 @@
 /**
  * What a person tells the hub about Sprout from their own chat (VAN-5021
- * point 19): a thumb on an answer, and an ask for more at a limit; and what
- * the organization says to them on their first day.
+ * point 19), an ask for more at a limit, and what the organization says to
+ * them on their first day.
  */
 import { Hono, type Context } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { HubEnv } from '../web/env.ts';
-import { body } from '../api/common.ts';
 import { dayOf } from '../day.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import { askForMore } from './admin/asks.ts';
 import type { FirstDay } from './paths.ts';
-import { askMorePath, firstDayPath, SPROUT_API } from './paths.ts';
+import { askMorePath, firstDayPath } from './paths.ts';
 import { TRY_DEFAULT } from './rollout-settings.ts';
 import { sproutSettings } from './settings.ts';
-import { ownConversation } from './store.ts';
-import { rate, ratingsOf, RatingSchema } from './watch/ratings.ts';
 
 function person(c: Context<HubEnv>): Principal {
   const p = c.get('principal');
@@ -28,18 +25,6 @@ function person(c: Context<HubEnv>): Principal {
 
 export function sproutSayRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
-
-  app.get(`${SPROUT_API}/:id/ratings`, async (c) => {
-    const p = person(c);
-    const row = await ownConversation(ctx.db, p, c.req.param('id'));
-    return c.json(await ratingsOf(ctx.db, row.id, p.userId));
-  });
-  app.post(`${SPROUT_API}/:id/ratings`, async (c) => {
-    const p = person(c);
-    const row = await ownConversation(ctx.db, p, c.req.param('id'));
-    await rate(ctx, { orgId: p.orgId, userId: p.userId, conversationId: row.id }, await body(c, RatingSchema));
-    return c.json(await ratingsOf(ctx.db, row.id, p.userId));
-  });
 
   // The organization's note until the person's first answer, and the things to try until their first day is over.
   app.get(firstDayPath, async (c) => {

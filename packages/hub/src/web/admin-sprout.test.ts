@@ -71,6 +71,24 @@ describe("Sprout's admin page", () => {
     expect((await t.json('/api/v1/admin/sprout/settings', { method: 'PATCH', headers: reader.headers, body: JSON.stringify({ set: { 'web.on': true } }) })).status).toBe(403);
   });
 
+  test("a chief of staff's turns are told apart from every other chat's, in the page and the export, though the chat is deleted", async () => {
+    const t = await hub();
+    const { admin, owner } = t.made;
+    for (let i = 0; i < 5; i++) {
+      const who = { orgId: owner.orgId, userId: (await t.bearer(`chief${i}`)).principal.userId };
+      const chief = (await createConversation(t.ctx.db, who, 'claude-test', SHARED_HOST)).id;
+      await t.ctx.db.query('update sprout_conversation_rows set day = current_date where id = $1', [chief]);
+      const turn = { ...who, model: 'claude-test', outcome: 'done' as const, tokens: { input: 5, output: 5, cacheRead: 0, cacheWrite: 0 } };
+      await recordTurn(t.ctx.db, { ...turn, conversationId: chief, costUsd: 2 });
+      await recordTurn(t.ctx.db, { ...turn, conversationId: (await createConversation(t.ctx.db, who, 'claude-test', SHARED_HOST)).id, costUsd: 1 });
+      await deleteConversations(t.ctx.db, who, [chief]);
+    }
+    const page = JSON.stringify((await pageModel(t, '/admin/sprout/cost', admin, 'sprout-console')).view);
+    expect(page).toContain('$10.00, 5 answers');
+    expect(page).toContain('8 answers');
+    expect(await (await t.app.request('/api/v1/admin/sprout-use.csv', { headers: admin })).text()).toMatch(/,chief,1,/);
+  });
+
   test('reads no conversation: the numbers outlive the conversations they came from', async () => {
     const t = await hub();
     const { admin, owner, conversation } = t.made;

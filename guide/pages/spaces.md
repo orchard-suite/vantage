@@ -90,6 +90,16 @@ A space's owner, and the people the owner names as leads, also choose:
 
 Anyone else who can edit the space can suggest a change to these. It then waits for a lead to say yes.
 
+## See what building may cost {#builder-limits}
+
+**Builder limits**, in the space's settings, shows what agents may spend to build here in a day and in a month, and how much of it is used.
+
+![The builder limits of a space, with what is used](pictures/space-builders.webp)
+
+At a limit, no new agent starts. The work goes on by itself when the limit starts again. If it cannot wait, ask an admin to raise it. An admin does that here, or for [every space at once](view:sprout-admin#space-limits).
+
+Chats with Sprout do not count here. They count for the person who chats.
+
 ```quiz
 - ask: 'You change a space''s key code from BCN to SEA. What happens to a link with BCN-10?'
   right: 'It still works'

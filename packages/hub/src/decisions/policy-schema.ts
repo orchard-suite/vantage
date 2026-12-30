@@ -29,10 +29,15 @@ const FIELDS = {
 export const PolicyFieldsSchema = z.object(FIELDS).strict();
 export type PolicyFields = z.output<typeof PolicyFieldsSchema>;
 
+/** What work gets an item in a space (VAN-3201): every new feature, or every change. */
+export const WORK_RULES = ['features', 'all'] as const;
+export type WorkRule = (typeof WORK_RULES)[number];
+
 export const PolicySchema = z
   .object({
     ...FIELDS,
     lines: PolicyFieldsSchema.optional().describe('The same fields for a record that sets or changes a position in a standard'),
+    work: z.enum(WORK_RULES).optional().describe('What work gets an item: features, where every new feature has one and a quick fix names its feature; or all, where every change has one'),
     locked: z.boolean().optional().describe('Every layer under this one takes its policy and sets none of its own'),
   })
   .strict();

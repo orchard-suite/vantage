@@ -22,6 +22,7 @@ import type { Conversation } from '../state/conversation.ts';
 import type { PendingSend } from '../thread/chat-view.logic.ts';
 import { cn } from '../ui/cn.ts';
 import { SharedTooltipProvider } from '../ui/shared-tooltip.tsx';
+import { RateCtx, type OnRate } from './rating-controls.tsx';
 import { TimelineRewindCtx, type TimelineRewind } from './rewind-controls.tsx';
 import { FailureRow, WorkingRow } from './activity-rows.tsx';
 import { AssistantMessageRow, AssistantMetaTimelineRow } from './assistant-message-row.tsx';
@@ -42,6 +43,7 @@ import { readTimelinePosition } from './timeline-scroll-anchoring.ts';
 import { AttemptFoldRow, TurnFoldRow } from './turn-fold-row.tsx';
 import { HtmlRenderTimelineRow, SentMessageTimelineRow } from './shown-rows.tsx';
 import { MadeRow, ReadRow } from './made-row.tsx';
+import { ChatMessageRow } from './chat-message-row.tsx';
 import { CheckedInRow, UpdateFootRow, UpdateRow } from './update-rows.tsx';
 import { updateFold, type Asked } from './news-rows.ts';
 import { useQuoteReveal } from './use-quote-reveal.ts';
@@ -91,6 +93,8 @@ export interface MessagesTimelineProps {
   readonly onAskInSideChat?: ((quote: Quote) => boolean) | undefined;
   /** Goes back to before a message, or forks after a turn; without it neither button shows. */
   readonly rewind?: TimelineRewind | undefined;
+  /** Keeps the person's thumb on an answer; without it no thumb shows. */
+  readonly onRate?: OnRate | undefined;
   /** What follows the rows at the conversation's end: the messages that wait in the queue. */
   /** Find in the conversation, while its bar is open. */
   readonly find?: TimelineFind | null;
@@ -152,7 +156,7 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
     case 'message':
       return row.role === 'user' ? <UserMessageRow row={row} /> : <AssistantMessageRow row={row} conversationId={conversationId} />;
     case 'assistant-meta':
-      return <AssistantMetaTimelineRow row={row} conversationId={conversationId} />;
+      return <AssistantMetaTimelineRow row={row} />;
     case 'sent-message':
       return <SentMessageTimelineRow row={row} conversationId={conversationId} />;
     case 'html-render':
@@ -163,6 +167,8 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
       return <ReadRow row={row} />;
     case 'update':
       return <UpdateRow row={row} onToggle={(fold) => onToggleFold(fold, row.id)} />;
+    case 'chat-message':
+      return <ChatMessageRow row={row} />;
     case 'checked-in':
       return <CheckedInRow row={row} onToggle={(fold) => onToggleFold(fold, row.id)} />;
     case 'update-foot':
@@ -231,7 +237,7 @@ const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleFold, con
   );
 });
 
-export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onOffer, onTune, onSecret, onStop, onCite, onAskInSideChat, rewind, footer, find = null, view = DEFAULT_CHAT_VIEW, asked, chief = false }: MessagesTimelineProps) {
+export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onOffer, onTune, onSecret, onStop, onCite, onAskInSideChat, rewind, onRate, footer, find = null, view = DEFAULT_CHAT_VIEW, asked, chief = false }: MessagesTimelineProps) {
   const [openedBefore, setOpened] = useState<Opened>(() => openedIn(conversationId));
   let opened = openedBefore;
   if (opened.conversation !== conversationId) {
@@ -298,9 +304,11 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
                 <SecretAskCtx value={onSecret ?? null}>
                   <WorkLogCtx value={workLog}>
                     <TimelineRewindCtx value={rewind ?? null}>
-                      {rows.map((row) => (
-                        <TimelineRowShell key={row.id} row={row} onToggleFold={toggleFold} conversationId={conversationId} />
-                      ))}
+                      <RateCtx value={onRate ?? null}>
+                        {rows.map((row) => (
+                          <TimelineRowShell key={row.id} row={row} onToggleFold={toggleFold} conversationId={conversationId} />
+                        ))}
+                      </RateCtx>
                     </TimelineRewindCtx>
                   </WorkLogCtx>
                 </SecretAskCtx>

@@ -20,6 +20,7 @@ import { refreshFacts } from './count.ts';
 import { personReach, readsEstate } from '../authz.ts';
 import { factsWhere, personWhere, zoomOf, type Zoom } from './read.ts';
 import { sharedScopes } from './sharing.ts';
+import { NO_SPACE, SPEND_TABLES } from './spend-tables.ts';
 
 /** What one tool call carries (Orrery's dataset contract); a table stays under it with room to spare. */
 export const TABLE_BYTES = 60_000;
@@ -52,6 +53,8 @@ export interface TableDef {
   readonly sql: (where: string, person: string) => string;
   /** Whether its rows name a person, so the sharing and the reader's reach decide that column. */
   readonly byPerson?: true;
+  /** Whether it holds facts that stand on no workspace, which a reader of the whole estate alone reads. */
+  readonly noSpace?: true;
 }
 
 const H = 3_600_000;
@@ -117,6 +120,7 @@ export const TABLES: readonly TableDef[] = [
       from work_facts f left join scopes s on s.org_id = f.org_id and s.id = f.scope
       where f.day >= $1::date and f.day < $2::date and f.fact in ('ask', 'approval') and ${where} group by 1, 2 order by 1 desc, 2`,
   },
+  ...SPEND_TABLES,
 ];
 
 const DAY_MS = 86_400_000;
@@ -136,14 +140,15 @@ export async function tableOf(ctx: AppContext, p: Principal, id: string, opts: {
   const zoom: Zoom = await zoomOf(ctx, p, opts.zoom ?? (readsEstate(p) ? 'estate' : '~'));
   await refreshFacts(ctx.db, p.orgId);
   const thisWeek = weekStart(dayOf());
-  const w = factsWhere(p, zoom, { mine: false }, 3);
+  const all = def.noSpace && !zoom.scope && zoom.kind === 'estate' ? { ...zoom, workspaces: [...zoom.workspaces, NO_SPACE] } : zoom;
+  const w = factsWhere(p, all, { mine: false }, 3);
   const shared = 3 + w.params.length;
   const pw = def.byPerson ? personWhere(await personReach(ctx.dbRead, p, zoom.workspaces), shared + 1) : undefined;
   const person = pw ? `(f.scope = any($${shared}::text[]) and ${pw.sql})` : 'false';
   const extra = pw ? [await sharedScopes(ctx.dbRead, p.orgId), ...pw.params] : [];
   const rows = await ctx.dbRead.query<Record<string, unknown>>(def.sql(w.sql, person), [addDays(thisWeek, -7 * (asked - 1)), addDays(thisWeek, 7), ...w.params, ...extra]);
   const cells = rows.map((r) => def.columns.map((c) => cellOf(c, r[c.id])));
-  // Newest weeks first, as many as fit. The week is every table's first column.
+  // Newest first, as many as fit. The week, or the day, is every table's first column.
   const out: Cell[][] = [];
   let bytes = JSON.stringify({ columns: def.columns, rows: [] }).length;
   let kept = 0;

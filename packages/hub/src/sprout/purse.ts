@@ -1,10 +1,11 @@
 /**
- * What pays for a conversation on the shared host. A chat spends its
+ * What pays for a conversation. A chat spends its
  * person's allowance for Sprout (revise/limits.ts). A builder, the
  * conversation an item's start opened, spends what the house and its
- * person may spend on agents (VAN-3200), as a builder on a person's machine
- * does: a day of chats never leaves a builder short, and a builder never
- * uses up its person's chats. A job spends its install's budget (jobs/room.ts).
+ * person may spend on agents (VAN-3200), and what its item's workspace may
+ * spend on building (tracking/space-budget.ts): a day of chats never leaves
+ * a builder short, and a builder never uses up its person's chats. Which
+ * computer either runs on changes nothing. A job spends its install's budget (jobs/room.ts).
  *
  * The shared host runs no report of its own for a builder, so the hub
  * keeps one for it as each turn ends: every read of what agents spent, the
@@ -17,6 +18,7 @@ import { HttpError } from '../http.ts';
 import { allowance, left, refusal, resetsAt } from '../revise/limits.ts';
 import { reachedText, standings, windowStart, type Standing } from '../tracking/budget.ts';
 import { SPROUT_AGENT } from './agent.ts';
+import { placeRun } from '../tracking/spend-place.ts';
 import { hostedRun, keepHostedRun } from './hosted-run.ts';
 import { sproutSettings } from './settings.ts';
 
@@ -24,6 +26,8 @@ import { sproutSettings } from './settings.ts';
 export interface Payer {
   readonly org_id: string;
   readonly user_id: string;
+  /** The conversation, for the item its builder works; none for one still to come. */
+  readonly id?: string | undefined;
   /** How it works its item: `start` is a builder. */
   readonly works?: string | null | undefined;
 }
@@ -51,14 +55,15 @@ const room = (s: Standing): number => Math.max(0, s.budget.amount - s.spent);
 async function builderPurse(db: Db, at: Payer, now: Date): Promise<Purse> {
   // A person an admin turned the model off for runs nothing on it, a builder neither.
   if (await maybe(db, 'select 1 as off from ai_user_limits where org_id = $1 and user_id = $2 and blocked', [at.org_id, at.user_id])) return { usd: 0, refusal: new HttpError(403, 'an admin turned the model off for you') };
-  const money = (await standings(db, at.org_id, [{ person: at.user_id }, { house: true }], now)).filter((s) => s.budget.measure === 'money' && (s.budget.currency ?? 'USD') === 'USD');
+  const item = at.id === undefined ? undefined : await maybe<{ space: string }>(db, 'select i.workspace_id as space from sprout_conversation_rows c join items i on i.id = c.item_id where c.id = $1', [at.id]);
+  const money = (await standings(db, at.org_id, [{ person: at.user_id }, ...(item ? [{ space: item.space }] : []), { house: true }], now)).filter((s) => s.budget.measure === 'money' && (s.budget.currency ?? 'USD') === 'USD');
   if (!money.length) return { usd: Infinity };
   const tight = money.reduce((a, b) => (room(b) < room(a) ? b : a));
-  const whose = 'house' in tight.budget.subject ? "the house's agents have reached their limit" : 'your agents have reached the limit an admin set for them';
+  const whose = 'house' in tight.budget.subject ? "the house's agents have reached their limit" : 'space' in tight.budget.subject ? "this space's builders have reached their limit" : 'your agents have reached the limit an admin set for them';
   return { usd: room(tight), resetsAt: windowEnd(tight), ...(tight.reached ? { refusal: new HttpError(429, `${whose}, ${reachedText(tight)}`) } : {}) };
 }
 
-/** What a person's own conversation on the shared host may still spend, and from which limit. */
+/** What a person's own conversation may still spend, and from which limit. */
 export async function purseOf(ctx: Pick<AppContext, 'config'>, db: Db, at: Payer, now = new Date()): Promise<Purse> {
   if (at.works === 'start') return builderPurse(db, at, now);
   const [a, { atLimit }] = await Promise.all([allowance(db, ctx.config, at.org_id, at.user_id, now), sproutSettings(db, at.org_id)]);
@@ -77,4 +82,5 @@ export async function reportBuilder(tx: Db, at: { readonly id: string; readonly 
      having count(*) > 0`,
     [at.org_id, hostedRun(at.id)],
   );
+  await placeRun(tx, at.org_id, hostedRun(at.id));
 }

@@ -230,9 +230,8 @@ a record each.
   rejected.
 - **Related**: records this one leans on, as `SHOP-2001`, or `ADR-2001` for
   one in the same registry. A record whose text says `unproven:` has a
-  Design nobody has run. Build on its Decision alone and say so in the
-  header, `builds: { SHOP-2001: decision }`; a record that needs its
-  Design stays `proposed` until work proves it.
+  Design nobody has run. Build on its Decision alone; a record that needs
+  its Design stays `proposed` until work proves it.
 - **Governs**: the boxes and views it decides about, one line each:
   `workspace/document box node-id`. Find ids in the document's outline.
   Every record that governs a system links to its boxes.
@@ -259,20 +258,18 @@ a record each.
 - **What it changes**: a record never amends another. A change to what
   another record says is a patch to that record (the hub refuses
   `amends:`); a 180 is a supersede; a record it only touches goes in
-  `related:`. Where the registry keeps a spine, the hub hands you
-  the accepted records on the record's seams that it does not name, and
-  refuses the write until you name those it changes. Read each one's
-  Decision. Name the ones it changes, and add `changes: none` to the
-  header to say it changes none of the rest. A clash you cannot settle
-  by naming goes to `conflicts` (step 6, below). A record that replaces a name
+  `related:`. Where the registry keeps a spine, the write's answer hands
+  you the accepted records on the record's seams that it does not name.
+  Read each one's Decision. Patch the ones it changes, and owe nothing
+  for the rest. A clash you cannot settle by naming goes to `conflicts` (step 6, below). A record that replaces a name
   says so in `retires:` (`guide#decision-records-in-a-hub`).
 - **What it shakes.** A change to what a record decides, or its
   acceptance, can make work that rests on it wrong: approved work, and
   planned work when an accepted record supersedes the record it rests
   on. Your read of the record ends with those items, each with its
   link, and the read that lists every one (`?rests-on: SHOP-2001 state:
-  open`); a write that marks none is refused with the same list. Read
-  each one's card and body before you write. Mark each in the header of
+  open`). A write that marks none saves, and that work goes stale until
+  you answer for it. Read each one's card and body before you write. Mark each in the header of
   the write that changes the record, the first time:
   `touches: { SW-12: holds }` when it still holds, or `reshape` to send
   it back to be shaped. Tell your person what you
@@ -291,19 +288,20 @@ a record each.
 Fill every section. Plain words, short sentences. No em dashes or en
 dashes. Never name a person anywhere but the decision makers.
 
-## 5. File the work it owes, when it waits
+## 5. File the work it owes
 
 Work your person told you to build, or agreed to, is built in this
-conversation, and you file nothing for it: the record and your commits
-are its books (VAN-3193). Only work that waits goes on a roadmap, in the
-same pass as the record. File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run that was handed its work, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve or one proposal (VAN-3201). Without your person's
+conversation. A new feature gets its item first, linked to the record,
+and your commits name it; the hub keeps the rest of its books (VAN-3193).
+Work that waits goes on a roadmap, in the same pass as the record. In a conversation your person opened, their word to build a feature is their word to file its item, and you file it (guide#what-work-needs-an-item); file, promote, or split any other work item only when they tell you to. When you work by yourself (a run that was handed its work, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve or one proposal (VAN-3201). Without your person's
 word, the one item of step 3 is one proposal to `<space>/work/proposals`
 (guide#delegations-and-proposals).
 
 1. **Ask what it owes.** Something to build, change, take out, or play,
    now or later. A record that only writes down what already stands owes
    nothing; say so in your answer. What this conversation builds now
-   gets no item.
+   goes in the work type, never the roadmap, when it is a feature
+   (`guide#what-work-needs-an-item`).
 2. **Find the roadmap.** The program's `vantage.yaml` names its types:
    `roadmap` (epics, such as `SHOPR`) and `work` (parts of them, such
    as `SHOPW`). Where it names neither, the estate's settings or the

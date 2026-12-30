@@ -166,13 +166,13 @@ async function placeFor(ctx: AppContext, p: Principal, o: Owner, machine: string
   return { host: SHARED_HOST, template };
 }
 
-/** Holds a conversation's place to being one that runs a message now: what pays for it on the shared host (purse.ts) has some left, or the machine is still theirs. */
-export async function mayRun(ctx: AppContext, o: Owner, host: string, works?: string | null): Promise<void> {
+/** Holds a conversation's place to being one that runs a message now: what pays for it (purse.ts) has some left, and a machine of its person's is still theirs. */
+export async function mayRun(ctx: AppContext, o: Owner, host: string, works?: string | null, id?: string): Promise<void> {
   if (!works) await started(ctx, o);
   // A machine its person took away, or the estate turned off, runs nothing more: the message is refused, never left to wait for good.
-  if (host !== SHARED_HOST) return heldHost(ctx.db, { ...o, machine: host });
-  // The shared host spends the hub's model: a person past a limit is told now, not after the sandbox opens.
-  const { refusal } = await purseOf(ctx, ctx.db, { org_id: o.orgId, user_id: o.userId, works });
+  if (host !== SHARED_HOST) await heldHost(ctx.db, { ...o, machine: host });
+  // A limit follows the person and the space, whichever computer runs it, and it is told now, not after the turn opens.
+  const { refusal } = await purseOf(ctx, ctx.db, { org_id: o.orgId, user_id: o.userId, works, id });
   if (refusal) throw refusal;
 }
 

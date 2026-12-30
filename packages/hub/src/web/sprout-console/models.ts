@@ -1,4 +1,5 @@
 /** What does the thinking, for whom, beside your own numbers for each model; and where a chat runs. */
+import { thumbsIn } from '../../sprout/corrections-read.ts';
 import { readModels } from '../../sprout/models.ts';
 import { chatsOn } from '../../sprout/settings.ts';
 import { agentTemplates } from '../../templates/store.ts';
@@ -7,6 +8,7 @@ import { link, pill, row, section, when, type Act, type Block, type Cell, type F
 import { modelWord } from './cost.ts';
 import { count, countsIn, dollars, lastDays, seconds, share, type Counts } from './facts.ts';
 import { API, roster, SETTINGS, toggle, type At, type Page } from './page-kit.ts';
+import { timeOf } from './trouble.ts';
 
 /** Fewest thumbs before a share of them says anything of a model. */
 const THUMBS = 5;
@@ -17,12 +19,12 @@ interface Pickable {
 }
 
 /** A model's own answers: the counts keep the id it ran as, and the picker names it by its family. */
-function numbersOf(counts: Counts, model: Pickable): { readonly first?: number; readonly usd?: number; readonly up?: string } {
+function numbersOf(counts: Counts, rated: Awaited<ReturnType<typeof thumbsIn>>, model: Pickable): { readonly first?: number; readonly usd?: number; readonly up?: string } {
   const is = (id: string): boolean => id === model.value || modelWord(id) === modelWord(model.value);
   const ran = counts.all('model').filter((t) => is(t.key));
   const n = ran.reduce((s, t) => s + t.n, 0);
-  const thumbs = counts.all('rated-model').filter((t) => is(t.key.split('|')[0]!));
-  const up = thumbs.filter((t) => t.key.endsWith('|up')).reduce((s, t) => s + t.n, 0);
+  const thumbs = rated.filter((t) => t.model !== null && is(t.model));
+  const up = thumbs.filter((t) => t.rating === 'up').reduce((s, t) => s + t.n, 0);
   const all = thumbs.reduce((s, t) => s + t.n, 0);
   const most = [...ran].sort((a, b) => b.n - a.n)[0];
   const first = most ? counts.time('ms-model', 0.5, `${most.key}|`) : undefined;
@@ -52,7 +54,7 @@ async function setGroups({ ctx, p, s }: At): Promise<readonly { readonly model: 
 export const modelsPage: Page = async (a) => {
   const { ctx, p, s } = a;
   const db = ctx.dbRead;
-  const [kept, counts, groups, templates] = await Promise.all([readModels(ctx)(), countsIn(db, p.orgId, lastDays(30)), setGroups(a), agentTemplates(db, p.orgId)]);
+  const [kept, counts, rated, groups, templates] = await Promise.all([readModels(ctx)(), countsIn(db, p.orgId, lastDays(30)), thumbsIn(db, p.orgId, timeOf(lastDays(30))), setGroups(a), agentTemplates(db, p.orgId)]);
   const offered: Pickable[] = kept.models.filter((m) => m.value !== 'default').map((m) => ({ value: m.value, name: m.name }));
   // A list that cannot be read still shows the one chats start on.
   if (!offered.some((m) => m.value === s.model)) offered.unshift({ value: s.model, name: modelWord(s.model) });
@@ -62,7 +64,7 @@ export const modelsPage: Page = async (a) => {
     kind: 'table',
     head: [{ text: 'Model' }, { text: 'First word', n: true }, { text: 'Cost an answer', n: true }, { text: 'Thumbs up', n: true }, { text: '' }],
     rows: offered.map((m): Cell[] => {
-      const n = numbersOf(counts, m);
+      const n = numbersOf(counts, rated, m);
       const start = m.value === s.model;
       const url = `${API}/models/${encodeURIComponent(m.value)}`;
       return [

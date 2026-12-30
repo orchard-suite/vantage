@@ -88,6 +88,15 @@ export const MONEY_CSS = `
 .mn-own li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 0;border-bottom:1px solid var(--line)}
 .mn-own .mn-who{flex:1 1 160px}
 .mn-own .v{font-variant-numeric:tabular-nums;color:var(--ink2)}
+.mn-spaces{width:100%;border-collapse:collapse;font-size:var(--fs-m);margin:0 0 12px}
+.mn-spaces th,.mn-spaces td{padding:7px 8px 7px 0;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.mn-spaces th{font-weight:var(--w-medium)}
+.mn-spaces th:first-child{text-align:left}
+.mn-spaces thead th{color:var(--muted);font-size:var(--fs-s);padding-top:0}
+.mn-spaces small{display:block;color:var(--muted);font-size:var(--fs-s);font-weight:400}
+.mn-spaces td.b{width:96px;padding-right:0;padding-left:8px}
+.mn-open .mn-spaces .usd{width:100%;box-sizing:border-box;padding:5px 8px;text-align:right}
+.mn-spaces .usd[aria-invalid]{border-color:var(--bad-line)}
 .mn-acts{display:flex;gap:8px;flex-wrap:wrap}
 .mn-acts .sp{flex:1}
 .mn-tabs{display:flex;gap:2px;background:var(--raise);border:1px solid var(--line);border-radius:var(--r-m);padding:2px}
@@ -179,6 +188,13 @@ export const MONEY_CSS = `
 .mj-cron small,.mj-sched{font-size:13px;color:var(--ink2)}
 .mn-foot{color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:12px;margin:0}
 @media (max-width:760px){
+.mn-spaces thead{display:none}
+.mn-spaces tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.mn-spaces tbody th{grid-column:1/-1;padding:0;border:0}
+.mn-spaces td{padding:0;border:0;text-align:left}
+.mn-spaces td:empty{display:none}
+.mn-spaces td::before{content:attr(data-l);display:block;color:var(--muted);font-size:var(--fs-s)}
+.mn-spaces td.b{width:auto;padding:0}
 .mj-table:not(.mj-latest){display:none}
 .mj-list{display:block}
 .mj-mv{grid-template-columns:minmax(0,1fr);gap:6px}

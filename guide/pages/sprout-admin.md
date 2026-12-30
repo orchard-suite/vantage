@@ -131,11 +131,28 @@ A conversation keeps the tools it started with. A change counts from the next co
 
 A person who gets to the limit sees when it starts again. When **Let them ask you for more** is on, they can press **Ask for more**. You find it under **They ask for more**, and you give them a limit of their own or say not now. Nothing they made is lost.
 
+The limit is for the person, not for a computer. Every chat counts, on any computer. Small helpers count too, such as **Explain**.
+
 Agents that build things have a limit of their own. It is in **Admin**, then **Money**. Chats never use up the builders' limit, and builders never use up a person's limit for chats.
 
 ![The limits on the Money page](pictures/money-limits.webp)
 
 Press **Change** beside a line. You can give one person a lower limit than the others. **Builders at once** says how many agents may build at the same time.
+
+### Give each space its own limit {#space-limits}
+
+Each space can have a limit for the agents that build in it. This keeps one busy program from using the money of the others.
+
+1. Beside **Builder spend, each space**, press **Change**.
+2. In **Every space**, write what a space may spend in a day and in a month. A space with no limit of its own gets this.
+3. Beside a space that needs more or less, write its own limit.
+4. Press **Save**.
+
+![The limits of each space, beside what it spends](pictures/money-spaces.webp)
+
+**Normal day** and **Busiest day** show what the space really spends. Set a limit above its busiest day, so normal work never stops.
+
+At the limit, no new agent starts building in that space. An agent at work finishes its step and waits. The work goes on by itself the next day or month, or when you raise the limit.
 
 ---
 
@@ -151,6 +168,8 @@ You see groups, never a list of names. A team with fewer than 5 people is not sh
 
 ![What it costs, by team and by model](pictures/sa-cost.webp)
 
+It also sets the daily [chief of staff](view:chief-of-staff) beside every other chat. It says how many old items the chief brought back up, and how many of those people then acted on.
+
 **Money** shows all AI in the organization, also the agents on people's own computers.
 
 ![What was used this month](pictures/money-used.webp)
@@ -159,11 +178,13 @@ The grey part was used but never reported to Vantage. Vantage cannot stop that p
 
 ## See if the answers are good {#answers}
 
-Under each answer, a person can press a thumb up or a thumb down. A thumb down asks for a reason, and they may send you a note.
+Under each answer, a person can press a thumb up or a thumb down. It asks them nothing. When they write next that the answer was wrong, Vantage notes what was wrong and what they wanted.
 
 ![What people said of the answers](pictures/sa-answers.webp)
 
-You get the reason and the note. You never get the chat.
+**What people turned back** puts the ones that are alike together. **What they wanted instead** shows the newest. Vantage writes each line itself, with no name. You never get the chat. To see more, or to have one fixed, open [Friction](view:friction).
+
+Press **Turn into a check** to have Sprout asked the same thing each night.
 
 **Your own checks** are questions you know the answer to. Press **Add a question**, and write what the answer must have in it. Sprout is asked each night, and you hear when an answer goes wrong.
 

@@ -16,7 +16,7 @@ import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
 import { SLIDE_LAYOUTS, type SlideBullet, type SlideChart, type SlideColumn, type SlideContent, type SlideFigure, type SlideLayoutName, type SlideStat, type SlideTable } from '@vantage/layout';
 import { anchorSlug } from '../doc.ts';
-import { promptOf } from '../doc-prompt.ts';
+import { promptOf, promptRead } from '../doc-prompt.ts';
 import { BLOCKS, fillBlock, type BlockKind, type DeckSets, type FilledBlocks } from './blocks.ts';
 
 /** A problem with the deck's text itself, before any slide is placed. */
@@ -165,7 +165,7 @@ function readBody(tokens: readonly Token[], nameOf: (id: string) => string | und
       const kind = BLOCKS.find((b) => b === info);
       const prompt = promptOf(info, t.content);
       // A room cannot press a button, so a prompt for Sprout is words set apart, as a quote is.
-      if (prompt) quote.push(`${prompt.title ? `${prompt.title}: ` : ''}${prompt.words.replace(/\s*\n\s*/g, ' ')}`);
+      if (prompt) quote.push(`${prompt.title ? `${prompt.title}: ` : ''}${promptRead(prompt).replace(/\s*\n\s*/g, ' ')}`);
       else if (!kind) problems.push({ line: at, code: 'deck-block', message: `a slide draws no ${info || 'plain'} code block; blocks a slide draws: ${BLOCKS.join(', ')}` });
       else if (drawn.has(kind) && kind !== 'stats') problems.push({ line: at, code: 'deck-block', message: `a slide shows one ${kind}; move the next one to a slide of its own` });
       else {

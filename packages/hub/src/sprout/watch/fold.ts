@@ -41,8 +41,6 @@ interface TurnRow {
 export type What =
   | 'turn' | 'dead' | 'limit' | 'usd' | 'model' | 'from' | 'again' | 'outside' | 'place' | 'did' | 'tokens'
   | 'act' | 'job-act' | 'job-turn'
-  /** A person's thumb: `up`, or `down` with its reason; and the thumbs of each model. */
-  | 'rated' | 'rated-model'
   /** The most at once in the day: chats open, and people waiting for a place. */
   | 'peak'
   | 'ms-first' | 'ms-place' | 'ms-machine' | 'ms-setup' | 'ms-think' | 'ms-model';
@@ -72,7 +70,7 @@ function countsOf(t: TurnRow): [What, string, number, number][] {
     ...(t.asked_from ? [['from', t.asked_from, 1, 0] as [What, string, number, number]] : []),
     ...(t.again ? [['again', 'again', 1, 0] as [What, string, number, number]] : []),
     ...(acts.some(([k]) => !k.startsWith(`${HUB_APP}/`)) ? [['outside', 'outside', 1, 0] as [What, string, number, number]] : []),
-    ...(t.place === 'shared' ? ([['tokens', 'read', 1, t.cache_read_tokens], ['tokens', 'fresh', 1, t.input_tokens + t.cache_write_tokens]] as [What, string, number, number][]) : []),
+    ...(t.input_tokens + t.cache_read_tokens + t.cache_write_tokens > 0 ? ([['tokens', 'read', 1, t.cache_read_tokens], ['tokens', 'fresh', 1, t.input_tokens + t.cache_write_tokens]] as [What, string, number, number][]) : []),
     ...[...did].filter(([, n]) => n > 0).map(([k, n]): [What, string, number, number] => ['did', k, n, 0]),
     ...acts.map(([k, c]): [What, string, number, number] => ['act', k, c.calls, c.errors]),
     ...ms('ms-first', t.first_ms),

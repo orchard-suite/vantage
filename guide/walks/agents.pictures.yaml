@@ -6,6 +6,7 @@ pictures:
   # Sprout
   - {name: sprout-open, at: /w/beacon/beacon-handbook, size: {width: 1300, height: 760}, box: ['css [data-rail=sprout]'], steps: [{press: 'css [data-rail=sprout]'}, {press: 'css button:has-text("Chief of staff")'}, {press: 'css [role=dialog] :text("Slides for the store managers"), [role=menu] :text("Slides for the store managers"), .dk-menu :text("Slides for the store managers") >> nth=0'}]}
   - {name: sprout-answer, at: /sprout, size: {width: 1300, height: 960}, crop: {x: 644, y: 42, height: 420}, marks: [{after: 'text "Worked for 48s"'}, {after: 'css a:has-text("How a price change reaches a shelf") >> nth=0'}, {after: 'text "The second slide says who to call..."'}], steps: [{press: 'text "Slides for the store managers"'}, {show: 'text "Worked for 48s"'}]}
+  - {name: sprout-thumbs, at: /sprout, crop: {x: 644, y: 190, height: 150}, box: ['css button[aria-label="Good answer"] >> nth=0', 'css button[aria-label="Bad answer"] >> nth=0'], steps: [{press: 'text "Slides for the store managers"'}, {show: 'css button[aria-label="Bad answer"] >> nth=0'}, {show: 'text "Every shelf label shows it..."'}]}
   - {name: sprout-steps, at: /sprout, crop: {x: 644, y: 42, height: 330}, steps: [{press: 'text "Slides for the store managers"'}, {press: 'text "Worked for 48s"'}, {press: 'text "Searched 1 time..."'}]}
   - {name: sprout-asks, at: /sprout, crop: {x: 644, y: 560, height: 300}, steps: [{press: 'text "A plan for the label bugs"'}]}
   - {name: sprout-send, at: /sprout, crop: {x: 644, y: 440, height: 300}, box: ['css button:text-is("Send")'], steps: [{press: 'text "Slides for the store managers"'}]}
@@ -18,12 +19,14 @@ pictures:
   - {name: sprout-plus, at: /sprout, crop: {x: 322, y: 134, width: 324, height: 210}, box: ['css [data-space=beacon] button[aria-label="New conversation in Beacon"]'], steps: [{show: 'css [data-space=beacon]'}]}
   - {name: sprout-about, at: /sprout, crop: {x: 322, y: 134, width: 620, height: 240}, steps: [{show: 'text "A breaking release gets its..."'}]}
   - {name: sprout-row, at: /sprout, crop: {x: 322, y: 360, width: 324, height: 130}, marks: [{above: 'css li:has-text("A plan for the label bugs") [aria-label="Snooze conversation"]'}, {above: 'css li:has-text("A plan for the label bugs") [aria-label="Settle"]'}], steps: [{show: 'text "A plan for the label bugs"'}]}
-  - {name: sprout-menu, at: /sprout, crop: {x: 644, y: 42, height: 160}, steps: [{press: 'text "Slides for the store managers"'}, {press: 'css button[aria-label^="Conversation actions"]'}]}
+  - {name: sprout-menu, at: /sprout, crop: {x: 644, y: 42, height: 190}, steps: [{press: 'text "Slides for the store managers"'}, {press: 'css button[aria-label^="Conversation actions"]'}]}
+  - {name: sprout-link, at: /sprout, crop: {x: 644, y: 660, height: 200}, steps: [{press: 'text "The winter price list"'}, {type: 'Use the plan from @label', into: 'css [contenteditable=true]'}, {press: 'css [role=option]:has-text("A plan for the label bugs")'}]}
   - {name: sprout-slash, at: /sprout, crop: {x: 644, y: 270, height: 290}, steps: [{press: 'css [contenteditable=true]'}, {key: /}]}
   - {name: sprout-where, at: /sprout, crop: {x: 644, y: 320, height: 260}, steps: [{press: 'css button[data-chat-runs-on]'}]}
   - {name: sprout-passage, at: /w/beacon/beacon-handbook, size: {width: 1100, height: 700}, of: css main, crop: {x: 110, y: 60, width: 800, height: 420}, steps: [{select: 'text "The Platform team owns Beacon..."'}]}
   - {name: prompt-block, at: /w/comet/comet-runbook, size: {width: 1100, height: 700}, of: 'css .v-prompt', pad: 12, box: ['css .v-prompt-go']}
   - {name: prompt-pick, at: /w/comet/comet-runbook, size: {width: 1100, height: 900}, of: 'css dialog[open]', steps: [{press: 'css .v-prompt-go'}]}
+  - {name: prompt-fill, at: /w/comet/comet-runbook, size: {width: 1100, height: 900}, of: 'css dialog[open]', box: ['css dialog[open] .fill'], steps: [{press: 'css .v-prompt-go >> nth=1'}, {press: 'css dialog[open] .chip:has-text("this week")'}]}
   - {name: prompt-copy, at: /sprout, size: {width: 1300, height: 1300}, crop: {x: 644, y: 42, height: 190}, box: ['css [aria-label="Copy as a prompt for a page"] >> nth=0'], steps: [{press: 'text "Slides for the store managers"'}, {show: 'css [aria-label="Copy as a prompt for a page"] >> nth=0'}]}
   # Your Sprout
   - {name: tune-open, at: /sprout, crop: {x: 644, y: 0, height: 90}, box: ['css a:text-is("Tune")']}
@@ -52,6 +55,7 @@ pictures:
   # The chief of staff
   - {name: chief-open, at: /sprout, crop: {x: 322, y: 42, width: 324, height: 260}, box: ['css a[aria-label^="Chief of staff"] >> nth=0']}
   - {name: chief-chat, at: /sprout, crop: {x: 644, y: 42, height: 818}, steps: [{press: 'text "Chief of staff"'}]}
+  - {name: chief-old, at: /sprout, size: {width: 1300, height: 1100}, crop: {x: 644, y: 340, height: 330}, steps: [{press: 'text "Chief of staff"'}, {see: 'text "Not sure what a step means..."', within: 10}, {show: 'text "Your own BCN-9..."'}]}
   - {name: chief-snooze, at: /sprout, crop: {x: 644, y: 42, height: 818}, box: ['css [data-snooze-ask] >> nth=1'], steps: [{press: 'text "Chief of staff"'}, {press: 'css [data-snooze-ask] >> nth=1'}]}
   - {name: chief-dock, at: /w/beacon/beacon-handbook, crop: {x: 910, y: 0, width: 390, height: 560}, steps: [{press: 'css [data-rail=sprout]'}, {press: 'css button:has-text("Chief of staff")'}]}
   - {name: chat-message, at: /sprout, crop: {x: 644, y: 42, height: 620}, steps: [{press: 'text "The winter price list"'}]}
@@ -73,3 +77,4 @@ pictures:
   - {name: friction-top, at: /friction, size: {width: 1100, height: 1300}, of: css main, crop: {height: 560}}
   - {name: friction-points, at: /friction, size: {width: 1100, height: 2400}, of: css main, crop: {y: 610, height: 560}}
   - {name: friction-kinds, at: /friction, size: {width: 1100, height: 2400}, of: 'css section:has(> h2:has-text("Each kind of card"))', pad: 12}
+  - {name: friction-corrections, at: /admin/friction, size: {width: 1300, height: 2400}, of: 'css #corrections', pad: 12, steps: [{press: 'css #corrections summary >> nth=0'}]}

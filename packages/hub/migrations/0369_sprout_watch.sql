@@ -1,10 +1,8 @@
 -- What the Sprout section of Admin counts (VAN-5021 point 19): what each
 -- answer took, which acts it called and which failed, and how long each
 -- part of its start took. Names, kinds, and counts only: never a word of
--- what a person asked or Sprout said. A turn on a person's own machine is
--- kept here too, at no cost to the hub, so everyone who uses Sprout counts;
--- ai_use stays what the hub pays for.
--- locks: orgs, users, teams, tool_switches, sprout_conversation_rows, sprout_turn_rows, sprout_turns, ai_use, sprout_layers, sprout_act_counts, person_pref_versions
+-- what a person asked or Sprout said.
+-- locks: orgs, users, teams, tool_switches, sprout_conversation_rows, sprout_turn_rows, sprout_turns, sprout_layers, sprout_act_counts, person_pref_versions
 alter table sprout_turn_rows
   add column turn text,
   -- 'own' is a turn on the person's own machine.
@@ -25,18 +23,6 @@ alter table sprout_turn_rows
   -- It is in the day's counts.
   add column counted boolean not null default false;
 create or replace view sprout_turns as select * from sprout_turn_rows where run is null;
-create or replace view ai_use as
-  select org_id, requested_by as user_id, model, kind, state = 'accepted' as accepted,
-         input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, created_at, cost_usd
-    from revisions
-  union all
-  select org_id, user_id, model, 'sprout', false,
-         input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, created_at, cost_usd
-    from sprout_turns where place = 'shared'
-  union all
-  select org_id, user_id, model, 'ask', false,
-         input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, created_at, cost_usd
-    from ai_asks;
 create unique index sprout_turn_rows_turn on sprout_turn_rows (conversation_id, turn) where turn is not null;
 create index sprout_turn_rows_uncounted on sprout_turn_rows (org_id, created_at) where not counted;
 create index sprout_turn_rows_time on sprout_turn_rows (org_id, created_at);
@@ -128,26 +114,6 @@ create table sprout_trials (
 );
 create unique index sprout_trials_on on sprout_trials (org_id, kind, name) where state = 'on';
 create index sprout_trials_org on sprout_trials (org_id, started_at desc);
-
--- What a person said of an answer: a thumb, one reason when it was down, and
--- a note they chose to send. An admin reads the note, never the answer.
-create table sprout_ratings (
-  id text primary key,
-  org_id text not null references orgs(id),
-  conversation_id text references sprout_conversation_rows(id) on delete set null,
-  turn text not null,
-  user_id text not null references users(id),
-  up boolean not null,
-  why text check (why in ('wrong', 'unfinished', 'long', 'tool', 'other')),
-  note text,
-  model text,
-  trials text[] not null default '{}',
-  at timestamptz not null default now(),
-  -- An admin made a check of the note, or put it away.
-  done_at timestamptz
-);
-create unique index sprout_ratings_turn on sprout_ratings (conversation_id, turn);
-create index sprout_ratings_notes on sprout_ratings (org_id, at) where note is not null and done_at is null;
 
 -- Questions an admin knows the answer to. Sprout is asked each one at
 -- night, as the person who added it, and a model holds the answer against

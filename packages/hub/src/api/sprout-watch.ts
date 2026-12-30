@@ -1,7 +1,7 @@
 /**
  * What an admin does with what the Sprout section of Admin shows (VAN-5021
  * point 19): give a version to everyone or go back, act on a problem, keep
- * the questions asked each night, and answer people's notes.
+ * the questions asked each night, and tell a group something.
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -16,7 +16,6 @@ import { sproutSettings } from '../sprout/settings.ts';
 import { addCheck, askAgain, changeCheck, CheckSchema, dropCheck } from '../sprout/watch/checks.ts';
 import { backFrom, sayState, sendToOwner, turnOff } from '../sprout/watch/problem-acts.ts';
 import { problemOf } from '../sprout/watch/problems.ts';
-import { noteDone } from '../sprout/watch/ratings.ts';
 import { giveAgent, giveTrial, goBack, goBackRules, tryAgent, tryTools } from '../sprout/watch/trials-act.ts';
 import { quietOnes } from '../web/sprout-console/adoption.ts';
 import { undoChange } from '../web/sprout-console/changes.ts';
@@ -132,18 +131,6 @@ export function sproutWatchRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     const reached = await tellEach(ctx, p.orgId, ids, problem ? 'About something that failed in Sprout' : 'A tip about Sprout', { text });
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.note.send', surface: p.surface, target: 'sprout/note', details: { to, reached } });
     return c.json({ reached, message: `Sprout told ${people(reached)}${reached === ids.length ? '' : ` of ${people(ids.length)}. The rest take no notices from this hub`}.` });
-  });
-  doc('post', '/notes/:id/done', 'Put away a note a person sent with a thumb down', { params: ['id'] });
-  app.post('/admin/sprout/notes/:id/done', async (c) => {
-    await noteDone(ctx.db, acts(c).orgId, c.req.param('id'));
-    return c.json(OK);
-  });
-  doc('post', '/notes/:id/check', 'Turn a note into a question Sprout is asked each night', { params: ['id'], body: CHECK });
-  app.post('/admin/sprout/notes/:id/check', async (c) => {
-    const p = acts(c);
-    const check = await body(c, CheckSchema);
-    await noteDone(ctx.db, p.orgId, c.req.param('id'));
-    return c.json({ id: await addCheck(ctx.db, p.orgId, p.userId, check) }, 201);
   });
 
   return app;

@@ -14,6 +14,7 @@ import type { Db } from '../db/db.ts';
 import { isAgent, type Principal } from '../auth/principal.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { CITATION_TOKEN } from './citations.ts';
+import type { Tell } from '../tracking/shaken.ts';
 import { placedByIds, placedByRef, refOf, type PlacedRow, type RegistryRow } from './repo.ts';
 
 const GUIDE = '(guide#a-records-two-parts)';
@@ -229,11 +230,11 @@ export interface Leaning {
 }
 
 /**
- * Refuses an agent's write that leaves a record in force while it leans on a record whose Design nobody has run,
- * unless the write says it builds on that record's Decision alone (`builds: { SHOP-2001: decision }`).
- * Answers what the history adds when it does.
+ * What an agent's record in force builds on where it leans on a record whose Design nobody has run: that record's
+ * Decision alone, for the Design binds nobody until work proves it (VAN-0015). Answers what the history adds, and tells
+ * the writer when the write did not say so itself (`builds: { SHOP-2001: decision }`).
  */
-export async function checkBuilds(db: Db, p: Pick<Principal, 'agent' | 'surface' | 'orgId'>, w: Leaning, builds: Readonly<Record<string, 'decision'>> | undefined): Promise<string> {
+export async function buildsOn(db: Db, p: Pick<Principal, 'agent' | 'surface' | 'orgId'>, w: Leaning, builds: Readonly<Record<string, 'decision'>> | undefined, tell: Tell): Promise<string> {
   if (!isAgent(p) || !w.accepted) return '';
   const ids = new Set(w.related);
   for (const m of w.prose.matchAll(CITATION_TOKEN)) {
@@ -247,11 +248,7 @@ export async function checkBuilds(db: Db, p: Pick<Principal, 'agent' | 'surface'
   const leaning = rows.filter((r) => unproven.has(r.id));
   if (!leaning.length) return '';
   const answered = new Set(Object.keys(builds ?? {}).map((k) => k.trim().toUpperCase()));
-  const open = leaning.filter((r) => !answered.has(refOf(r).toUpperCase()));
-  if (open.length) {
-    const first = open[0]!;
-    const all = open.map((r) => refOf(r));
-    throw badRequest(`${w.ref} leans on ${all.join(', ')}, and ${unproven.get(first.id)!.replace('its Design', `${refOf(first)}'s Design`)}. No record builds on a Design until work proves it (VAN-0015); the Decision binds now. If ${w.ref} builds on the Decision alone, say so in its header: builds: { ${all.map((r) => `${r}: decision`).join(', ')} }. If it builds on the Design, write it proposed: it waits until an item that follows ${refOf(first)} is done ${GUIDE}`);
-  }
+  const open = leaning.filter((r) => !answered.has(refOf(r).toUpperCase())).map((r) => refOf(r));
+  if (open.length) tell(`${w.ref} builds on the Decision alone of ${open.join(', ')}: nobody has run ${open.length === 1 ? 'its Design' : 'their Designs'}, so nothing rests on ${open.length === 1 ? 'it' : 'them'} yet. If it needs a Design, set it to status: proposed until an item that follows that record is done ${GUIDE}`);
   return ` (builds on the Decision alone of ${leaning.map((r) => refOf(r)).join(', ')})`;
 }

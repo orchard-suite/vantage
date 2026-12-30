@@ -148,6 +148,38 @@ export function FrictionRoomView({ view: v }: { readonly view: Room }) {
         )}
       </Box>
       <Points points={v.points} whose="Each number is everyone's summed; each person sees only their own." />
+      {v.corrections ? (
+        <Box id="corrections" title="What people correct Sprout on">
+          <p className="runs-note">{v.corrections.line}</p>
+          {v.corrections.rows.length ? (
+            <Table
+              head={['Kind', 'Times', '30 days before', 'Thumbs down']}
+              nums={[1, 2, 3]}
+              more={(n) => plural(n, 'kind', 'kinds')}
+              rows={v.corrections.rows.map((k) => [
+                k.said.length ? (
+                  <details className="fr-latest">
+                    <summary>{k.what}</summary>
+                    {k.said.map((s) => (
+                      <p key={s} className="runs-note">
+                        {s}
+                      </p>
+                    ))}
+                  </details>
+                ) : (
+                  k.what
+                ),
+                k.times,
+                k.before,
+                k.downs,
+              ])}
+            />
+          ) : (
+            <p className="runs-empty">Nothing people wrote groups into a kind yet.</p>
+          )}
+          <p className="runs-note">Vantage writes each line itself, with no name and no quote. It never says who.</p>
+        </Box>
+      ) : null}
       <Box title={v.chart.title}>
         <Chart kind={v.chart.kind} data={v.chart.data} height={CHART_HEIGHT} label={v.chart.title} />
         {v.chart.turned.map((t) => (

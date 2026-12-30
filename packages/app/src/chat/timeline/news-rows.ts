@@ -7,8 +7,9 @@
  * after it, the line that it was asked once the person talked past it, and
  * the line that it was answered. One on an item the person snoozed is a line
  * that says when it comes back, wherever it stood. A wake with nothing new is one quiet line.
- * A message from another of the person's chats is a line in any conversation; one that
- * reached a turn under way stands where it came, and the turn goes on around it.
+ * A message from another of the person's chats is a row of its own in any conversation
+ * (chat-message-row.tsx), and what this one says back follows it as any answer does; one
+ * that reached a turn under way stands where it came, and the turn goes on around it.
  *
  * In any other conversation an answer keeps the cards of what it names
  * that waits on the person, under the newest answer that names it.
@@ -40,7 +41,7 @@ export interface UpdateRow {
   readonly word: string;
   readonly title: string;
   readonly says?: string;
-  /** The page of the chat a message came from. */
+  /** The page of the chat a message went to. */
   readonly href?: string;
   /** The question on this line that still waits on the person. */
   readonly waits?: string;
@@ -78,7 +79,20 @@ export interface UpdateFootRow {
   readonly fork?: string;
 }
 
-export type NewsRow = UpdateRow | CheckedInRow | UpdateFootRow;
+/** A message from another of the person's chats. */
+export interface ChatMessageRow {
+  readonly kind: 'chat-message';
+  readonly id: string;
+  readonly at: string;
+  /** The chat it came from, and its page. */
+  readonly title: string;
+  readonly href: string;
+  readonly says: string;
+  /** It began a turn; without it, it reached one under way. */
+  readonly starts?: true;
+}
+
+export type NewsRow = UpdateRow | CheckedInRow | UpdateFootRow | ChatMessageRow;
 
 /** Where the hub spoke in the conversation: a wake with its news, or a message with none, which only ends the wake before it. */
 export interface HubMark {
@@ -130,7 +144,8 @@ export function standingOf(conversation: Conversation, asked: Asked | undefined,
   messages.forEach((e, i) => {
     if (e.news) wakes.set(e.id, conversation.turns.filter((t) => t.seq > e.seq && t.seq < (messages[i + 1]?.seq ?? Infinity)));
   });
-  const woken = new Set([...wakes.values()].flatMap((turns) => turns.map((t) => t.id)));
+  // A turn another chat began stands in the talk as any turn does.
+  const woken = new Set(messages.filter((e) => !isChatNews(e.news)).flatMap((e) => (wakes.get(e.id) ?? []).map((t) => t.id)));
   /** The place a question is drawn at: the first that asked it in a chief of staff's conversation, else the newest. */
   const homeOf = (q: AskedQuestion): string | undefined => (chief ? q.places[0] : q.places.at(-1));
   const card = (place: string, questions: readonly AskedQuestion[]): AsksRow => ({ kind: 'turn-asks', id: `turn-asks:${place}`, questions });
@@ -161,10 +176,7 @@ export function standingOf(conversation: Conversation, asked: Asked | undefined,
       const out: { row: UpdateRow; card?: AsksRow }[] = [];
       const shown = new Set<string>();
       for (const n of mark.news ?? []) {
-        if (n.what === 'chat') {
-          out.push({ row: { kind: 'update', id: `update:${mark.id}:chat`, at: mark.at, tone: 'chat', word: 'From', title: n.title, href: `${SPROUT_PAGE}/${encodeURIComponent(n.key)}`, ...(n.says ? { says: n.says } : {}) } });
-          continue;
-        }
+        if (n.what === 'chat') continue;
         const id = `update:${mark.id}:${n.what}:${n.key}${n.question ? `:${n.question}` : ''}`;
         const q = n.question || n.what === 'asks' || n.what === 'needs' ? (list.find((x) => x.id === (n.question ?? moveId(mark.id, n.key))) ?? list.find((x) => x.key === n.key && x.places.includes(mark.id))) : undefined;
         if (n.what === 'shipped' || n.what === 'stopped') out.push({ row: { kind: 'update', id, at: mark.at, tone: n.what === 'shipped' ? 'ok' : 'bad', word: n.what === 'shipped' ? 'Shipped' : 'Stopped', title: n.title, ...(n.says ? { says: n.says } : {}) } });
@@ -253,27 +265,38 @@ function wakeRows(mark: HubMark, rows: readonly TimelineRow[], { standing, opene
 
 /** Whether a message from another chat started no turn of its own: it reached one under way, or its turn has yet to begin. */
 const joined = (mark: HubMark, standing: Standing): boolean => isChatNews(mark.news) && !standing.turnsOf(mark).length;
-const joinedLines = (mark: HubMark, standing: Standing): TimelineRow[] => standing.lines(mark, []).map(({ row }) => ({ ...row, last: true as const }));
+
+/** What another chat said, as its row. */
+const chatRows = (mark: HubMark, starts: boolean): ChatMessageRow[] =>
+  (mark.news ?? []).flatMap((n) => (n.what === 'chat' ? [{ kind: 'chat-message' as const, id: `chat-message:${mark.id}`, at: mark.at, title: n.title, href: `${SPROUT_PAGE}/${encodeURIComponent(n.key)}`, says: n.says ?? '', ...(starts ? { starts: true as const } : {}) }] : []));
+
+/** Whether a row is the agent's word that it has nothing to say. */
+const saysNothing = (row: TimelineRow): boolean => ((row.kind === 'message' && row.role === 'assistant') || row.kind === 'assistant-meta') && NOTHING.test(row.text.trim());
 
 /** The rows with each wake drawn as its lines, and the hub's own marks taken out. */
 export function newsRows(rows: readonly MarkedRow[], input: NewsInput): TimelineRow[] {
   const out: TimelineRow[] = [];
+  let answersChat = false;
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index]!;
     if (row.kind !== 'hub-mark') {
-      out.push(row);
+      if (endsWake(row)) answersChat = false;
+      if (!(answersChat && saysNothing(row))) out.push(row);
       continue;
     }
     if (!row.news) continue;
-    if (joined(row, input.standing)) {
-      out.push(...joinedLines(row, input.standing));
+    if (isChatNews(row.news)) {
+      const starts = !joined(row, input.standing);
+      answersChat ||= starts;
+      out.push(...chatRows(row, starts));
       continue;
     }
+    answersChat = false;
     const mine: TimelineRow[] = [];
-    // A message that reached this wake's turn keeps its line, after the wake's own.
+    // A message that reached this wake's turn stands after the wake's own lines.
     const heard: TimelineRow[] = [];
     for (let next = rows[index + 1]; next && (next.kind === 'hub-mark' ? joined(next, input.standing) : !endsWake(next)); next = rows[index + 1]) {
-      if (next.kind === 'hub-mark') heard.push(...joinedLines(next, input.standing));
+      if (next.kind === 'hub-mark') heard.push(...chatRows(next, false));
       else mine.push(next);
       index += 1;
     }

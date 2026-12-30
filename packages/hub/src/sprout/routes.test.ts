@@ -381,19 +381,6 @@ describe("Sprout's routes", () => {
     expect(await h.t.ctx.blob.list(`sprout/${c.id}/`)).toEqual([]);
   });
 
-  test('a conversation reads whole as Markdown for its owner alone, and one too long for a text file is refused', async () => {
-    const h = await hub();
-    const c = await h.open(ADA);
-    await append(h.t.ctx.db, c.id, [{ kind: 'sent', id: 'm1', text: 'What does the shop charge?' }, { kind: 'text', turn: 't1', block: 0, delta: 'Four coins.' }]);
-    const url = `${SPROUT_API}/${c.id}/transcript`;
-    const read = await h.app.request(url, { headers: { ...ADA, origin: h.origin } });
-    expect([read.status, read.headers.get('content-type')]).toEqual([200, 'text/markdown; charset=utf-8']);
-    expect(await read.text()).toContain('## You\n\nWhat does the shop charge?\n\n## Sprout\n\nFour coins.\n');
-    expect((await h.app.request(url, { headers: { ...GRACE, origin: h.origin } })).status).toBe(404);
-    await append(h.t.ctx.db, c.id, [{ kind: 'text', turn: 't1', block: 0, delta: 'x'.repeat(ATTACHMENT_MAX_BYTES.text) }]);
-    expect((await h.app.request(url, { headers: { ...ADA, origin: h.origin } })).status).toBe(413);
-  });
-
   test('a page Sprout drew is served from its call to its owner alone, sandboxed and reaching nothing outside itself', async () => {
     const h = await hub();
     const c = await h.open(ADA);

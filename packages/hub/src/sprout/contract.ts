@@ -16,7 +16,7 @@ export type { ActOutcome, HeldAct, VoiceLine } from './held-shape.ts';
 export type { MadeThing, Source, TurnLink } from './turn-things-shape.ts';
 export type { AskedQuestion } from './asked-shape.ts';
 export type { NewsLine } from '../tracking/wake-words.ts';
-export { attachmentPath, forkPath, pagePath, questionsPath, rowsPath, rowsSavePath, SPROUT_API, transcriptPath } from './paths.ts';
+export { attachmentPath, forkPath, pagePath, questionsPath, rowsPath, rowsSavePath, SPROUT_API } from './paths.ts';
 import { readPoints, type GoPoints } from '../go/acts.ts';
 import { isNews, type NewsLine } from '../tracking/wake-words.ts';
 
@@ -98,6 +98,10 @@ export interface Answer {
 }
 
 export type TurnOutcome = 'done' | 'stopped' | 'failed';
+
+/** The thumb a person pressed under an answer. */
+export const RATINGS = ['up', 'down'] as const;
+export type Rating = (typeof RATINGS)[number];
 
 /** Why a turn moved to another engine copy: its copy was told to stop, or its copy was lost. */
 export type TurnMove = 'stopping' | 'lost';
@@ -202,6 +206,8 @@ export type EventBody =
       /** Where Claude Code's session stood at the turn's end, so a person can go back to it. */
       readonly point?: string;
     }
+  /** The thumb the person pressed under the turn's answer, or took back (null). Nothing answers it, and Sprout never reads it. */
+  | { readonly kind: 'rated'; readonly turn: string; readonly rating: Rating | null }
   /** The person asked the hub to resume the turn a limit cut short (cut.ts) at a time, or took that back (null). */
   | { readonly kind: 'resume.set'; readonly turn: string; readonly until: string | null }
   /** The person put away the turn a limit cut short: it waits for them no more. */
@@ -271,6 +277,8 @@ export type Send =
   | { readonly type: 'resume.later'; readonly turn: string; readonly on: boolean }
   /** Puts away the turn a limit cut short. */
   | { readonly type: 'resume.drop'; readonly turn: string }
+  /** The person's thumb under an answer; null takes it back. */
+  | { readonly type: 'rate'; readonly turn: string; readonly rating: Rating | null }
   | { readonly type: 'model'; readonly model: string }
   /** The persona the conversation follows from its next turn. */
   | { readonly type: 'persona'; readonly persona: string }
@@ -366,6 +374,7 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'turn.moved',
   'turn.grew',
   'turn.ended',
+  'rated',
   'resume.set',
   'resume.dropped',
   'rewound',
@@ -475,6 +484,8 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'turn') && num(o, 'usd') && num(o, 'steps') && (o['costUsd'] === undefined || num(o, 'costUsd'));
     case 'turn.ended':
       return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && (o['limit'] === undefined || ['steps', 'cost', 'allowance', 'budget'].includes(String(o['limit']))) && (o['resumable'] === undefined || o['resumable'] === true) && optStr(o, 'point') && optStr(o, 'resetsAt');
+    case 'rated':
+      return str(o, 'turn') && (o['rating'] === null || RATINGS.includes(o['rating'] as Rating));
     case 'resume.set':
       return str(o, 'turn') && (o['until'] === null || str(o, 'until'));
     case 'resume.dropped':

@@ -6,7 +6,7 @@
  * the draft in the word's place, or runs the command it names.
  */
 import { useId, useState } from 'react';
-import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
+import { chatSource } from '../lib/chat-link.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { composerSuggestionOptionId } from './command-menu.tsx';
 import { collapseExpandedComposerCursor, detectComposerTrigger, extendReplacementRangeForTrailingSpace, replaceTextRange, type ComposerTrigger } from './composer-logic.ts';
@@ -26,10 +26,8 @@ export interface ComposerMenuInput {
   readonly sideChatDisabledReason: string | null;
   readonly onModel: () => void;
   readonly onFreshSession: () => void;
-  /** The conversation the box is in, which the menu never offers as context. */
+  /** The conversation the box is in, which the menu never offers. */
   readonly conversationId: string | null;
-  /** Adds a picked conversation to the message as context. */
-  readonly onConversation: (conversation: ConversationSummary) => void;
 }
 
 const searchKeyOf = (trigger: ComposerTrigger | null): string | null => (trigger ? `${trigger.kind}:${trigger.query}` : null);
@@ -61,11 +59,7 @@ export function useComposerMenu(input: ComposerMenuInput) {
   const select = useStableCallback((item: ComposerCommandItem): void => {
     if (!trigger) return;
     if (item.type === 'mention') return replace(trigger, `${mentionSource(item.address)} `);
-    if (item.type === 'conversation') {
-      replace(trigger, '', false);
-      input.onConversation(item.conversation);
-      return;
-    }
+    if (item.type === 'conversation') return replace(trigger, `${chatSource(item.conversation)} `);
     if (item.command === 'model') {
       replace(trigger, '', false);
       input.onModel();

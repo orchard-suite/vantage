@@ -8,6 +8,7 @@
  */
 import { stringify } from 'yaml';
 import { parseHeader } from './header.ts';
+import { dayOf } from '../day.ts';
 import { badRequest } from '../http.ts';
 import { marksOf as touchesOf, type Marks } from '../tracking/footing.ts';
 import { InheritSchema, PositionSchema, RetireSchema, type Retire, type Alternative, type Decision, type DecisionCreate, type DecisionPatch, type DecisionStatus, type GovernsInput, type InheritInput, type Position } from '../decisions/types.ts';
@@ -152,6 +153,9 @@ export function recordText(d: Decision, url?: string): string {
   ];
   return `---\n${stringify(header, { lineWidth: 0 })}---\n\n${body.join('\n')}\n`;
 }
+
+/** The header's fields an edit by old text never means while the words stand elsewhere: those the hub keeps, then its person's own words. */
+export const KEPT_RECORD = { hub: ['record', 'id', 'url', 'promotion', 'revision', 'waits_on', 'accepted', 'words', 'unproven', 'challenges', 'refined_by', 'departed_by'], quoted: ['said'] } as const;
 
 /** A blank record an agent fills in, for a registry's outline. */
 export const RECORD_TEMPLATE = `---
@@ -387,14 +391,14 @@ export function changedFields(current: RecordFields, next: RecordFields): Decisi
 export function createInput(f: RecordFields): DecisionCreate {
   if (!Number.isInteger(f.category)) throw badRequest("a new record's header names its category, a digit: category: 3");
   if (f.status !== 'proposed' && f.status !== 'accepted') throw badRequest('a new record is proposed or accepted');
-  if (!f.decidedOn) throw badRequest("a new record's header names the day it was decided: decided: YYYY-MM-DD");
   for (const [k, key, kept] of BACK) if (f[k].length) throw badRequest(`${key} is kept by the records that name this one, in their ${kept}; a new record has none`);
   if (f.supersedes !== undefined || f.supersededBy !== undefined) throw badRequest('a new record that replaces another is written with vantage_tool vantage_decision_supersede; an existing one names its successor with superseded_by');
   return {
     category: f.category,
     title: f.title,
     status: f.status,
-    decidedOn: f.decidedOn,
+    // A record written with no day was decided the day it is written.
+    decidedOn: f.decidedOn ?? dayOf(),
     ...(f.updatedOn ? { updatedOn: f.updatedOn } : {}),
     deciders: [...f.deciders],
     ...(f.authors.length ? { authors: [...f.authors] } : {}),

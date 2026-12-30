@@ -167,13 +167,9 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
     for (const m of MODELS) {
       const n = answers * m.share;
       add('model', m.id, n, n * m.usd * 0.9);
-      add('rated-model', `${m.id}|up`, n * 0.1 * (m.up / 100));
-      add('rated-model', `${m.id}|down`, n * 0.1 * (1 - m.up / 100));
       for (const x of SPREAD) add('ms-model', `${m.id}|${bucketOf(m.first * x)}`, n / SPREAD.length, (n / SPREAD.length) * m.first * x);
     }
     for (const [what, typical] of [['ms-first', d === 20 ? 14_000 : 4100], ['ms-place', 200], ['ms-machine', 1100], ['ms-setup', 400], ['ms-think', 2400]] as const) for (const x of SPREAD) add(what, String(bucketOf(typical * x)), answers / SPREAD.length, (answers / SPREAD.length) * typical * x);
-    add('rated', 'up', answers * 0.099);
-    for (const [why, share] of [['wrong', 0.0052], ['unfinished', 0.0038], ['long', 0.0033], ['tool', 0.0024]] as const) add('rated', `down|${why}`, answers * share);
     add('limit', 'day', d % 3 === 0 ? 1 : 0);
     add('peak', 'open', 22 * of);
     add('peak', 'model-limit', 38);
@@ -197,6 +193,12 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
     `insert into sprout_turn_rows (id, org_id, user_id, conversation_id, model, outcome, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, created_at, counted)
      select 'trn_paid-' || row_number() over (), $1, "user", talk, 'claude-opus-5-5', 'done', 900, 400, 0, 0, usd, least(day::date + time '18:00', now() - interval '4 days'), true from jsonb_to_recordset($2::jsonb) as c("user" text, talk text, day text, usd float8)`,
     [orgId, JSON.stringify(people.map((x) => ({ ...x, talk: paid.get(x.user) })))],
+  );
+  // The thumbs under them, most of them up.
+  await db.query(
+    `insert into sprout_corrections (conversation_id, turn, org_id, user_id, at, rating, rated_at)
+     select 'cnv_rated', 'turn-' || i, $1, $2, now() - make_interval(hours => i * 2), case when i % 11 = 0 then 'down' else 'up' end, now() from generate_series(1, 340) i`,
+    [orgId, dee.id],
   );
   // What became of what it wrote for people to send.
   await db.query(
@@ -230,7 +232,7 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
     await db.query("insert into sprout_check_runs (id, org_id, check_id, day, state, says, started_at, ended_at) values ('ckr_' || md5($3), $1, $2, $4::date, $5, $6, $7, $7)", [orgId, made[0]!.id, ask, today, state, says, new Date(dayStart(new Date()).getTime() + 2 * 3_600_000)]);
   }
 
-  // A model the pilot tries, with answers on both sides of it, and a note somebody sent.
+  // A model the pilot tries, with answers on both sides of it.
   const trial = await startTrial(db, orgId, ada.id, { kind: 'model', name: '', new: { model: 'sonnet' }, was: { model: 'opus' } });
   await db.query("update sprout_trials set started_at = now() - interval '3 days' where id = $1", [trial]);
   for (const [team, n, tried] of [['Pilot', 60, true], ['Web', 60, false]] as const) {
@@ -238,7 +240,8 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
     const c = await createConversation(db, { orgId, userId: user }, '', SHARED_HOST);
     for (let i = 0; i < n; i++) await recordTurn(db, { orgId, userId: user, conversationId: c.id, turn: `turn-${i}`, model: tried ? 'claude-sonnet-5-5' : 'claude-opus-5-5', outcome: i % (tried ? 60 : 30) === 7 ? 'failed' : 'done', tokens: { input: 900, output: 400, cacheRead: 90_000, cacheWrite: 0 }, costUsd: tried ? 0.1 : 0.09, tools: 3, toolErrors: i % 20 === 0 ? 1 : 0, ranOn: tried ? { trials: [trial] } : {} });
     await db.query("update sprout_turn_rows set counted = true, first_ms = $2, created_at = now() - interval '1 day' where conversation_id = $1", [c.id, tried ? 3800 : 4100]);
-    if (!tried) await db.query("insert into sprout_ratings (id, org_id, conversation_id, turn, user_id, up, why, note, model, at) values ('rat_preview', $1, $2, 'turn-1', $3, false, 'wrong', 'It keeps giving me last year''s price list.', 'claude-opus-5-5', now() - interval '2 days')", [orgId, c.id, user]);
+    // Most of them liked, which is each model's own share of thumbs.
+    await db.query("insert into sprout_corrections (conversation_id, turn, org_id, user_id, at, rating, rated_at) select $1, 'turn-' || i, $2, $3, now() - interval '1 day', case when i % $4 = 0 then 'down' else 'up' end, now() from generate_series(0, 41) i", [c.id, orgId, user, tried ? 6 : 9]);
   }
   await db.query("insert into sprout_limit_asks (id, org_id, user_id) values ('ask_preview', $1, $2)", [orgId, who.get('Web')![1]]);
 }

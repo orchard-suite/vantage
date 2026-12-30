@@ -70,7 +70,7 @@ function tiles(s: Score, finders: Finders | null): FrictionTile[] {
       ? { n: 'not counted', what: 'questions in chat per 100 messages you typed', note: `${rate(h.itemRate)} on items` }
       : { n: rate(h.chatRate), what: 'questions in chat per 100 messages you typed', note: `${rate(h.itemRate)} on items, ${week}` },
     { n: `${h.steps}`, what: 'steps asked of you', note: week },
-    { n: `${h.filedToday}`, what: 'items filed today', note: `${share(h.sameDay, h.filed)} of ${h.filed} closed the same day, ${week}` },
+    { n: `${h.filedToday}`, what: 'items filed today', note: `${h.filed} in ${week}; ${share(h.changes.named, h.changes.made)} of changes name an item or a feature` },
     finders ? { n: share(acted, verdicts), what: 'of findings acted on', note: `${verdicts} findings judged, the last ${s.days.length} days` } : { n: 'not counted', what: 'of findings acted on', note: 'the finders could not be read' },
     { n: `${h.runs.stopped + h.runs.sentBack + h.runs.restarted}`, what: "times your agents' work stopped, was sent back, or started again", note: `${h.runs.finished} finished, ${week}` },
   ];
@@ -127,7 +127,13 @@ function charts(s: Score): FrictionChart[] {
       title: 'Items filed, and closed the day they were filed',
       kind: 'stacked-bars',
       data: { labels, series: [series('Closed the same day', s.days, (d) => d.sameDay), series('Still open or closed later', s.days, (d) => d.filed - d.sameDay)] },
-      turned: turnedOf(s, ['filed', 'sameDayShare']),
+      turned: [],
+    },
+    {
+      title: 'Changes your agents made, by whether they name an item or a feature',
+      kind: 'stacked-bars',
+      data: { labels, series: [series('Name one', s.days, (d) => d.changes.named), series('Name neither', s.days, (d) => d.changes.made - d.changes.named)] },
+      turned: turnedOf(s, ['named']),
     },
     {
       title: "How your agents' work ended",

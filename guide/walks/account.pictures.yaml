@@ -22,6 +22,6 @@ pictures:
   - {name: badge-prestige, at: '/w/ada?tab=badges', size: {width: 1100, height: 2000}, of: css .bp-prestige, pad: 8, steps: [{press: 'css .ab-part:has-text("Track work") > button'}, {press: 'css #badge-proof-positive button.btn'}]}
   - {name: badge-news, at: /goals, of: css .bn, size: {width: 1100, height: 760}, pad: 40, headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com}, steps: [{see: css .bn, within: 10}]}
   - {name: badge-new, at: /w/bob, size: {width: 1100, height: 1200}, of: 'css section:has(.pf-fresh)', pad: 16, headers: {x-forwarded-user: bob, x-forwarded-email: bob@example.com, cookie: vt_pass=1}}
-  - {name: badge-setting, at: /settings/notifications, size: {width: 1100, height: 2400}, of: 'css #n-badges', pad: 8}
+  - {name: badge-setting, at: /settings/notifications, size: {width: 1100, height: 2400}, of: 'css #n-badges', pad: 8, headers: {x-forwarded-user: dee, x-forwarded-email: dee@example.com}}
   - {name: badge-own, at: /w/ada, size: {width: 1100, height: 2400}, of: css .pf-own, pad: 8}
   - {name: badge-admin, at: /admin/badges, crop: {height: 640}}

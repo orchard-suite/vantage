@@ -92,6 +92,37 @@ Do not delete anything.
 ```
 ````
 
+### Ask the reader for a name or a date {#blanks-in-a-prompt}
+
+One prompt can work for many people or projects. Leave a blank where the words change, and each reader fills it in before the prompt goes. A blank is a name between two pairs of braces:
+
+````
+```prompt Find why someone cannot sign in
+Look at the times {{Person: person}} tried to sign in to Comet {{When: today | this week}}.
+Tell me why each one failed, in plain words.
+Do not change what {{Person}} can open.
+```
+````
+
+![The form a reader fills in](pictures/prompt-fill.webp)
+
+What you write after the name says how the reader is asked:
+
+| Write this | The reader gets |
+|---|---|
+| `{{Project}}` | A field to type in |
+| `{{Project: its name or number}}` | The same field, with your hint in it |
+| `{{When: today \| this week}}` | A button for each choice |
+| `{{Person: person}}` | A field that shows people as they type |
+
+Use the same name again, and the reader is asked once. Both places are filled in. You only have to say how to ask the first time.
+
+A reader has to fill in every blank. So make a blank only for what the prompt cannot work without.
+
+To show two braces as they are, put a backslash before them: `\{{Person}}`.
+
+### What makes a prompt good {#a-good-prompt}
+
 Three things make a prompt good:
 
 - It says what to look at by name. The reader's Sprout does not know what you were thinking of.

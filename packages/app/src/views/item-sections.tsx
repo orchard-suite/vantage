@@ -12,6 +12,7 @@ import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import type { InsightActs } from '../../../hub/src/web/insight-view.ts';
 import { whenText } from '../../../hub/src/day.ts';
 import { useWrite } from '../lib/write.ts';
+import { useActs } from '../lib/acts.tsx';
 import { navigate } from '../lib/router.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -91,6 +92,7 @@ export function Standing({ s }: { readonly s: Of<'standing'> }) {
 
 /** An insight's acts: a stale reference's update or keep, or follow up in the item it is about, or nothing to do. */
 function InsightActsView({ a }: { readonly a: InsightActs }) {
+  const { create } = useActs();
   const yes = useWrite();
   const no = useWrite();
   const then = a.kind === 'stale' && a.next ? () => navigate(a.next!.href) : undefined;
@@ -107,6 +109,11 @@ function InsightActsView({ a }: { readonly a: InsightActs }) {
           <button className="btn sm primary" type="button" disabled={yes.busy} onClick={() => void yes.run('POST', `/api/v1/items/${encodeURIComponent(a.about!)}/links`, { rel: 'came-from', target: a.key })}>
             <Icon name="check" size={14} />
             {`Follow up in ${a.about}`}
+          </button>
+        ) : a.work ? (
+          <button className="btn sm primary" type="button" onClick={() => create({ form: 'item', title: a.work!.title, desc: a.work!.desc, made: async (key) => void (await yes.run('POST', `/api/v1/items/${encodeURIComponent(key)}/links`, { rel: 'came-from', target: a.key })) })}>
+            <Icon name="plus" size={14} />
+            Make it a work item
           </button>
         ) : null}
         <details className="dec-decline">

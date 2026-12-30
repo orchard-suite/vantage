@@ -4,17 +4,17 @@
  * and seams, each citing the records that decided it. A seam is a bullet
  * that starts with a bold name, or a row of a table; the records it cites
  * sit on it. At a record write, the hub hands the writer the records on
- * the seams it touches and refuses the write until it names those it
- * changes or says it changes none. The hub reads no meaning here: it
- * groups records by where the spine cites them, and agents judge.
+ * the seams it touches that the write does not name, beside the save. The
+ * hub reads no meaning here: it groups records by where the spine cites
+ * them, and agents judge.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
-import { badRequest } from '../http.ts';
 import { documentBySlug, headVersion } from '../documents/repo.ts';
 import { CITATION_TOKEN, pageBytes } from '../decisions/citations.ts';
 import { refOf, type PlacedRow } from '../decisions/repo.ts';
 import { resolveRecords } from '../identity/records.ts';
+import type { Tell } from '../tracking/shaken.ts';
 
 /** The document in a registry's workspace that holds its spine. */
 export const SPINE = 'spine';
@@ -146,19 +146,16 @@ export async function seamNeighbours(ctx: AppContext, db: Db, orgId: string, wor
 }
 
 /**
- * The write-time check (VAN-3072): a record that touches seams of its
- * spine names each accepted record on them it changes, in related or
- * supersedes, or says `changes: none` for the rest. Refused
- * otherwise, with the records to read.
+ * What a record's writer hears at the write (VAN-3072): the accepted
+ * records on the seams it touches that it does not name in related or
+ * supersedes, to read for a clash. Nothing when `changes: none` says the
+ * writer read them already.
  */
-export async function checkSeams(ctx: AppContext, orgId: string, workspaceId: string, w: SeamWrite, changes: 'none' | undefined): Promise<void> {
+export async function tellSeams(ctx: AppContext, orgId: string, workspaceId: string, w: SeamWrite, changes: 'none' | undefined, tell: Tell): Promise<void> {
   if (changes === 'none') return;
   const { seams, records } = await seamNeighbours(ctx, ctx.db, orgId, workspaceId, w);
   if (!records.length) return;
   const list = records.map((r) => `${refOf(r)} ${r.title}`).join('; ');
   const on = seams.map((s) => `"${s.name}"`).join(', ');
-  throw badRequest(
-    `${w.ref} touches the seam${seams.length === 1 ? '' : 's'} ${on} of the spine, where these accepted records sit and ${w.ref} names none of them: ${list}. Read each (vantage_read <ref>#decision). Change each one ${w.ref} changes in place with vantage_patch and name it in related (a reversal supersedes it), and add changes: none to its header to say it changes none of the rest. A clash you cannot settle by naming is a conflict: vantage_write to conflicts (guide#conflicts-between-records).`,
-    { seams: seams.map((s) => s.name), records: records.map(refOf) },
-  );
+  tell(`${w.ref} sits on the seam${seams.length === 1 ? '' : 's'} ${on} of the spine beside accepted records it does not name: ${list}. Read the Decision of each it could change (vantage_read <ref>#decision). Patch one it changes in place now, and name it in related; a clash you cannot settle so is a conflict (guide#conflicts-between-records)`);
 }

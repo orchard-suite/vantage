@@ -8,6 +8,7 @@ import { GOALS } from '../../sprout/watch/incidents.ts';
 import { checksOf } from '../../sprout/watch/checks.ts';
 import { closedProblems } from '../../sprout/watch/problems.ts';
 import { nowOf } from '../../sprout/watch/peaks.ts';
+import { thumbsIn } from '../../sprout/corrections-read.ts';
 import { switches } from '../../live/switches.ts';
 import { sproutHref } from '../sprout-paths.ts';
 import { row, section, when, type Act, type Block, type Stat } from './blocks.ts';
@@ -15,7 +16,7 @@ import { costEach, count, countsIn, dollars, lastDays, peopleUse, seconds, share
 import { draftsIn, settled } from './drafts.ts';
 import type { At, Page } from './page-kit.ts';
 import { sproutNeeds } from './needs.ts';
-import { failsIn, grave, troubleIn } from './trouble.ts';
+import { failsIn, grave, timeOf, troubleIn } from './trouble.ts';
 
 export const PRIVATE_NOTE = 'Nobody here can open a conversation. These pages count what happened. They never show what was said.';
 
@@ -45,7 +46,7 @@ export const homePage: Page = async (a) => {
   const db = ctx.dbRead;
   const first = dayOf(monthStart());
   const [week, before] = [lastDays(7), lastDays(7, 1)];
-  const [now, folk, used, needs, closed, fails, steps, busy, drafts, month] = await Promise.all([
+  const [now, folk, used, needs, closed, fails, steps, busy, drafts, month, thumbs] = await Promise.all([
     countsIn(db, p.orgId, week),
     peopleUse(db, p.orgId, s),
     usedIn(db, p.orgId, [before, week]),
@@ -56,6 +57,7 @@ export const homePage: Page = async (a) => {
     nowOf(db, p.orgId).then((m) => m.get(p.orgId)),
     draftsIn(db, p.orgId, week),
     countsIn(db, p.orgId, { from: first, to: dayOf() }),
+    thumbsIn(db, p.orgId, timeOf(week)),
   ]);
   const trouble = await troubleIn(db, p.orgId, now, fails);
   const has = folk.filter((u) => u.has);
@@ -64,8 +66,8 @@ export const homePage: Page = async (a) => {
   const calls = now.calls();
   const past = fails.reduce((t, f) => t + f.past, 0);
   const troubled = new Set(trouble.filter(grave).map((x) => x.app)).size;
-  const up = now.n('rated', 'up');
-  const down = now.n('rated') - up;
+  const up = thumbs.reduce((t, x) => t + (x.rating === 'up' ? x.n : 0), 0);
+  const down = thumbs.reduce((t, x) => t + x.n, 0) - up;
   const sent = now.n('did', 'drafted');
   const done = steps.filter((x) => x.done).length;
   const left = steps.find((x) => !x.done);

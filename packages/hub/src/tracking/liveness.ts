@@ -16,6 +16,7 @@ import { SPROUT_AGENT } from '../sprout/agent.ts';
 import { SHARED_HOST } from '../sprout/hosts.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
+import { placeRun } from './spend-place.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { backgroundOf, HOSTED_RUN, runOf, type Principal } from '../auth/principal.ts';
@@ -72,6 +73,9 @@ export interface MadeCommit {
   readonly sha: string;
   readonly message: string;
   readonly files: readonly string[];
+  /** Where it was made, and the space the repository's pointer names. */
+  readonly repository?: string | undefined;
+  readonly workspace?: string | undefined;
 }
 
 /** Keeps the commits a session says it made (VANW-1426). */
@@ -85,14 +89,16 @@ export async function keepCommits(db: Db, at: { readonly orgId: string; readonly
   const rows = kept.map((sha) => {
     const m = told.get(sha);
     const names = namedKeys({ message: m?.message ?? '' });
-    return { sha, work: names.work, closes: names.closes, screens: (m?.files ?? []).filter(drawsScreen) };
+    return { sha, work: names.work, closes: names.closes, screens: (m?.files ?? []).filter(drawsScreen), title: m?.message.split('\n')[0]?.slice(0, 500) ?? null, features: names.features, repository: m?.repository ?? null, space: m?.workspace ?? null };
   });
   await db.query(
-    `insert into run_commits (org_id, run_id, sha, work, closes, screens)
-     select $1, $2, r.sha, r.work, r.closes, r.screens from jsonb_to_recordset($3::jsonb) as r(sha text, work text[], closes text[], screens text[])
+    `insert into run_commits (org_id, run_id, sha, work, closes, screens, title, features, repository, space)
+     select $1, $2, r.sha, r.work, r.closes, r.screens, r.title, r.features, r.repository, r.space from jsonb_to_recordset($3::jsonb) as r(sha text, work text[], closes text[], screens text[], title text, features text[], repository text, space text)
      on conflict do nothing`,
     [at.orgId, at.run, JSON.stringify(rows)],
   );
+  // An item one names may say what the run's spend was for.
+  if (rows.some((r) => r.work.length)) await placeRun(db, at.orgId, at.run);
   return { kept: kept.length };
 }
 

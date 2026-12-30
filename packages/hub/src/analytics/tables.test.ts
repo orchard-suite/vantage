@@ -99,3 +99,29 @@ describe('analytics tables', () => {
     expect(kept).toBeGreaterThan(3);
   });
 });
+
+describe('what AI cost, as tables', () => {
+  test('building stands on the space that pays and talking on none; a member never reads the spend of a space they cannot open, or what stands on none', async () => {
+    const t = await shipping();
+    const { ada, boss } = t.made;
+    const spent = (run: string, kind: string, usd: number, space: string | null) =>
+      t.ctx.db.query("insert into run_spend (org_id, run, usage, tokens, usd, spent, kind, workspace_id, paid) select $1, $2, '[]', 1, $3, $3, $4, (select id from workspaces where slug = $5), 'subscription'", [boss.principal.orgId, run, usd, kind, space]);
+    await spent('run-ada', 'building', 30, ada.principal.subject);
+    await spent('run-bob', 'building', 12, 'bob');
+    // Another report of bob's run, the same day: nobody's space.
+    await Bun.sleep(1);
+    await spent('run-bob', 'talking', 5, null);
+    const rows = async (h: Record<string, string>, id: string): Promise<unknown[][]> => (await t.json(`/api/v1/analytics/tables/${id}`, { headers: h })).body['rows'] as unknown[][];
+    const estate = await token(t, boss, 'estate');
+    expect((await rows(estate, 'vantage_spend_weekly')).map((r) => [r[1], r[3], r[4], r[5], r[6], r[7], r[8], r[9]])).toEqual([
+      ['building', null, 30, 0, 1, 'Not shown by name', 30, 0],
+      ['building', null, 12, 0, 1, 'Not shown by name', 12, 0],
+      ['talking', null, 5, 0, 1, 'Not shown by name', 0, 5],
+    ]);
+    expect((await rows(estate, 'vantage_spend_daily')).map((r) => r.slice(1))).toEqual([[42, 5, 47]]);
+    expect((await rows(estate, 'vantage_spend_totals')).map((r) => r.slice(1))).toEqual([[42, 5, 47, 10.6]]);
+    const mine = await token(t, ada);
+    expect((await rows(mine, 'vantage_spend_weekly')).map((r) => [r[1], r[4]])).toEqual([['building', 30]]);
+    expect((await rows(mine, 'vantage_spend_daily')).map((r) => r.slice(1))).toEqual([[30, 0, 30]]);
+  });
+});

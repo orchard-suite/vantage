@@ -12,6 +12,8 @@ import { actWords, dayFrom, type Counts, type Span } from './facts.ts';
 
 /** The moment a day of the hub begins. */
 export const startOf = (day: string): Date => dayStart(new Date(`${day}T12:00:00Z`));
+/** The time a span covers, from its first day's start to its last day's end. */
+export const timeOf = (s: Span): { readonly from: Date; readonly to: Date } => ({ from: startOf(s.from), to: startOf(dayFrom(s.to, 1)) });
 
 export interface ActFails {
   readonly app: string;

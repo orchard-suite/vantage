@@ -40,8 +40,8 @@ import { seedPlans } from './preview-seed-plans.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
 import { seedStepChats } from './preview-seed-chats.ts';
 import { seedChats } from './preview-seed-guide-chats.ts';
-import { seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
 import { seedSproutAdmin } from './preview-seed-sprout-admin.ts';
+import { seedCorrections, seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
 import { seedYourSprout } from './preview-seed-your-sprout.ts';
 import { seedWakes } from './preview-seed-wakes.ts';
 import { reviewYaml, seedPack } from './preview-seed-pack.ts';
@@ -360,6 +360,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedChats(t, { orgId: DEFAULT_ORG, userId: ada.id });
   await seedComments(t, (m, path, b) => call(t, ada.headers, m, path, b), { orgId: DEFAULT_ORG, userId: ada.id }, beacon.slug);
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
+  await seedCorrections(t, [ada, sam, bob, cy]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
   // Only a person signed in changes these, so they go as the browser's own calls do, never on her token.
   const press = (m: string, path: string, b?: unknown): Promise<Record<string, unknown>> => call(t, { 'x-forwarded-user': READER.subject, 'x-forwarded-email': READER.email, origin: `http://localhost:${port}` }, m, path, b);
@@ -434,7 +435,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedPictures(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob }, vantage, payments.slug);
   // Nine people on the AI gateway this month, and Ada's and Cy's agent runs (Money).
   const gateway = { ada, bob, cy, dee, sam, ...Object.fromEntries(await Promise.all(['eve', 'fay', 'gus', 'hal'].map(async (s) => [s, await person(t, s, `${s[0]!.toUpperCase()}${s.slice(1)}`)] as const))) };
-  await seedMoney(t, (h, m, path, b) => call(t, h, m, path, b), gateway, { ada: comets, cy: await agentFor(t, cy.id, 'cy-agent', 'cy-mac') });
+  await seedMoney(t, (h, m, path, b) => call(t, h, m, path, b), gateway, { ada: comets, cy: await agentFor(t, cy.id, 'cy-agent', 'cy-mac') }, { busy: payments.slug, calm: platform.slug, admin: ada.headers });
   await seedInsights((h, m, path, b) => call(t, h, m, path, b), ada, beacon.slug, { trouble: keys[8]!, size: keys[9]! });
   await seedGuide(t, (m, path, b) => call(t, ada.headers, m, path, b), ada.principal, beacon.slug, keys.slice(6, 10));
   // What the guide's films need that no page above holds.

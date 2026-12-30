@@ -38,6 +38,20 @@ For the last kind, Sprout reads this guide first. Its answer fits the version of
 
 If something is wrong, say so in the box: "The second slide is too long. Two lines at most." It changes the same slides. It does not start over.
 
+### Say if it was good {#thumbs}
+
+Under each answer are two thumbs.
+
+![A thumbs up and a thumbs down under an answer](pictures/sprout-thumbs.webp)
+
+- Press **Good answer** when it helped.
+- Press **Bad answer** when it did not. Then go on, or write what you wanted.
+- Press the same thumb again to take it back.
+
+It asks you nothing more, and you never have to press one.
+
+When you say that an answer was wrong, Vantage keeps one short sentence about it: what was wrong, and what you wanted. It has no name in it, and none of your own words. The people who run Vantage see which problems come up most, and fix those first. They never see who, and they never see your conversation.
+
 ## Answer when it asks
 
 Sprout stops when it needs you to choose.
@@ -137,9 +151,27 @@ You do not have to wait for it to finish.
 | A file or a picture | Press the paperclip, drag it in, or paste it |
 | Part of a page | Select the words and press **Ask Sprout** |
 | An item, a page, or a person | Type `@` and pick it from the list |
+| Another conversation | [Copy its link](#link-a-chat) and paste it |
 | An answer it gave before | Select part of the answer and comment on it |
 
 ![Words selected on a page, with Ask Sprout above them](pictures/sprout-passage.webp)
+
+## Show it another conversation {#link-a-chat}
+
+You worked something out in one conversation, and now you need it in another. You do not have to say it all again. Paste a link to it.
+
+1. In the list, right-click the conversation you want to show. On a phone, open it and press its name at the top.
+2. Press **Copy link**.
+3. Open the other conversation and paste. The link turns into the name of the conversation.
+4. Write your question around it, and send.
+
+![A message with the name of another conversation in it](pictures/sprout-link.webp)
+
+Sprout can read that conversation now, and answers from what is in it. Press the name to open it yourself.
+
+There are two more ways to put one in your message. Type `@` and pick it from the list, or drag it from the list onto the message box.
+
+The link works only for you. If you send it to somebody else, they cannot open your conversation.
 
 ## Run a prompt from a page {#run-a-prompt}
 
@@ -153,6 +185,23 @@ Some pages have a prompt in them: words that someone wrote for Sprout, ready to 
 3. Pick a space. Sprout starts a new conversation there and sends the prompt.
 
    ![The list of spaces to send a prompt to](pictures/prompt-pick.webp)
+
+### Fill in a prompt that has blanks {#fill-in-a-prompt}
+
+Some prompts work for any person, project, or week. They have blanks in them. In the page, a blank is a green word, such as **Person**.
+
+1. Press **Open in Sprout**. You see a field for each blank.
+2. Fill in each one. The prompt at the top changes as you type, so you can read what Sprout gets.
+
+   ![A prompt with a field for each blank](pictures/prompt-fill.webp)
+
+3. Pick a space, and it goes.
+
+Some fields give you buttons to choose from. A field for a person shows people as you type. You can also type a name that is not in the list.
+
+You cannot send a prompt while a blank is empty. If you pick a space too soon, nothing goes, and the empty field is marked.
+
+### What happens next {#after-a-prompt}
 
 The conversation opens beside the page. It is yours, and only you can read it, as with any other.
 
@@ -257,7 +306,7 @@ Point at a conversation to get two buttons, and a card with its whole name and t
 
 The list that opens from the name at the top of the Sprout panel has the same two buttons. It stays open, so you can put away one after another.
 
-To keep a conversation at the top of the list, right-click it and press **Pin**. The same menu can rename it, mark it unread, or delete it.
+To keep a conversation at the top of the list, right-click it and press **Pin**. The same menu can rename it, copy its link, mark it unread, or delete it.
 
 To move a conversation to another space, right-click it and press **Move to space**. A conversation about an item, a page, or a file stays in the space of that thing.
 

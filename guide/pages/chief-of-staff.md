@@ -34,6 +34,20 @@ It never has to guess which item you mean. If it is not sure, it asks.
 
 ---
 
+## Old work comes back when you talk about it {#old-work}
+
+You may have open work that you forgot. When you write about something, your chief of staff looks for open work of yours about the same thing that has not moved for a week. If it fits, it says so inside its answer.
+
+![An answer that names an old item of yours](pictures/chief-old.webp)
+
+- It names two at most, and each one at most once a day.
+- It only looks at your own open work.
+- You do not have to answer. If you leave most of them alone, it brings up fewer.
+
+Do you want it done or gone? Say "Start it" or "Drop it" right there.
+
+---
+
 ## Your chats can talk to each other
 
 You may have many chats open at once, each with its own work. When one changes something another needs to know, it tells it. You do not have to copy words from one to the other.
@@ -41,9 +55,13 @@ You may have many chats open at once, each with its own work. When one changes s
 - Chats in the **same space** message each other.
 - Chats in **different spaces** go through your chief of staff. It knows them all, and passes the message on.
 
-![A line in a chat that says another chat sent a message](pictures/chat-message.webp)
+![A message from another chat, with the answer under it](pictures/chat-message.webp)
 
-You see one line in each chat: **Told** the other one, or **From** the other one. Press the line to read the message. Press **Open chat** to go there.
+A message from another chat sits on the right, where your own messages do. It shows the name of the chat that sent it, and the first words. Press it to read all of it. What Sprout did about it is right under it.
+
+The chat that sent it shows one line: **Told**, and the name of the other chat. Press **Open chat** in either one to go to the other.
+
+You can point one chat at another yourself. Copy its link and paste it into your message: [Show it another conversation](guide:sprout#link-a-chat).
 
 **Your yes stays yours.** A chat cannot say "they approved it" and be believed. It must link to the place where you said it, and Vantage puts your real words under the message.
 

@@ -48,6 +48,7 @@ export function policyLine(p: Policy | null): string {
     p.agents !== undefined ? `agents rule: ${p.agents ? 'yes' : 'no'}` : '',
     p.escalate_days ? `escalates after ${p.escalate_days} days` : '',
     p.lines ? `lines: ${[p.lines.rulers ? p.lines.rulers.join(', ') : '', p.lines.needs ? `needs ${p.lines.needs}` : ''].filter(Boolean).join(', ')}` : '',
+    p.work ? `items for ${p.work === 'all' ? 'every change' : 'every new feature'}` : '',
     p.locked ? 'locked' : '',
   ];
   return parts.filter(Boolean).join(' · ');

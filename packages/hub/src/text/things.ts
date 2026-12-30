@@ -55,6 +55,7 @@ import { hubThing } from '../web/hub-text.ts';
 import { consoleThing } from '../web/sprout-console/text.ts';
 import { wakesThing } from '../tracking/wakes-text.ts';
 import { frictionThing } from '../friction/text.ts';
+import { featuresThing, featureThing } from '../catalog/feature-text.ts';
 import { pointsText, pointThing } from '../friction/point-text.ts';
 import { frictionRoomOf } from '../web/friction-room-data.ts';
 import { frictionRoomText } from '../web/friction-room-text.ts';
@@ -290,6 +291,10 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { ...(await frictionThing(ctx, p, can(p, 'friction', 'read') ? frictionRoomText(await frictionRoomOf(ctx, p)) : undefined)), kind: 'markdown' };
     case 'friction-points':
       return { address: 'friction/points', version: String(Date.now()), text: await pointsText(ctx, p), kind: 'markdown' };
+    case 'features':
+      return { ...(await featuresThing(ctx, p)), kind: 'markdown' };
+    case 'feature':
+      return { ...(await featureThing(ctx, p, a.key)), kind: 'markdown' };
     case 'friction-point':
       return { ...(await pointThing(ctx, p, a.slug)), kind: 'yaml' };
     case 'hub-settings':

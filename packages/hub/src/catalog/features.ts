@@ -147,6 +147,35 @@ export async function featureKeysOf(ctx: AppContext, orgId: string, program: str
   return got.rows.map((x) => x.key);
 }
 
+/** Every feature and domain key the catalog holds, read as the hub itself. */
+export interface Places {
+  readonly features: readonly string[];
+  readonly domains: readonly string[];
+}
+
+/** How long the hub keeps the keys: a feature a landing just declared is named within it. */
+const PLACES_MS = 5 * 60_000;
+const places = new WeakMap<object, Map<string, { readonly at: number; readonly keys: Places }>>();
+
+/** The keys a commit or a write may name (VAN-3201); none when the hub reads no catalog or it does not answer. */
+export async function allPlaces(ctx: AppContext, orgId: string): Promise<Places | undefined> {
+  const setting = catalogAsk(ctx.config);
+  if (!setting) return undefined;
+  const held = places.get(ctx.config) ?? new Map<string, { readonly at: number; readonly keys: Places }>();
+  places.set(ctx.config, held);
+  const was = held.get(orgId);
+  if (was && Date.now() - was.at < PLACES_MS) return was.keys;
+  const read = async (kind: string): Promise<string[]> => Rows.parse(await catalogCall(ctx, orgId, setting, 'POST', `/v1/query?limit=${MOST}`, { sources: [{ blueprint: kind }], columns: ['$key'] })).rows.map((x) => x.key);
+  try {
+    const [features, domains] = await Promise.all([read(FEATURE_KIND), read(DOMAIN_KIND)]);
+    held.set(orgId, { at: Date.now(), keys: { features, domains } });
+    return { features, domains };
+  } catch (e) {
+    ctx.log.warn('catalog.places', { error: e instanceof Error ? e.message : String(e) });
+    return was?.keys;
+  }
+}
+
 /** The catalog key of the program a space serves: its program, else its own scope when that is one. A scope id may carry its kind (`program:beacon`); the key never does. */
 export function programKey(ws: { readonly program?: string | null; readonly scope?: string | null }): string | undefined {
   const kind = 'program:';

@@ -474,6 +474,14 @@ features:
     tools: [vantage_exceptions_import]
     jobs: [exception-end]
 # Tracked work
+- id: filing
+  title: Work that needs an item
+  domain: work
+  status: released
+  surfaces:
+    api:
+    - POST /api/v1/workspaces/:workspace/unfiled
+    commands: [vantage unfiled]
 - id: items
   title: Items
   domain: work
@@ -865,13 +873,10 @@ features:
     - GET /api/sprout/conversations/:id/offer
     - GET /api/sprout/conversations/:id/pages/:call
     - GET /api/sprout/conversations/:id/questions
-    - GET /api/sprout/conversations/:id/ratings
-    - POST /api/sprout/conversations/:id/ratings
     - GET /api/sprout/conversations/:id/rows.xlsx
     - POST /api/sprout/conversations/:id/rows/save
     - POST /api/sprout/conversations/:id/secret
     - POST /api/sprout/conversations/:id/send
-    - GET /api/sprout/conversations/:id/transcript
     - GET /api/sprout/events
     - GET /api/sprout/first-day
     - GET /api/sprout/models
@@ -986,8 +991,6 @@ features:
     - PUT /api/v1/admin/sprout/models/:value
     - PUT /api/v1/admin/sprout/models/for
     - POST /api/v1/admin/sprout/notes
-    - POST /api/v1/admin/sprout/notes/:id/check
-    - POST /api/v1/admin/sprout/notes/:id/done
     - POST /api/v1/admin/sprout/people/:id/fresh
     - PUT /api/v1/admin/sprout/people/:id/setup
     - POST /api/v1/admin/sprout/people/:id/signin

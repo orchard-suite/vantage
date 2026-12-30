@@ -17,15 +17,16 @@ import { estimateHigh } from './estimate-high.ts';
 import { unusedSetup } from './unused-setup.ts';
 import { cardMisses } from './card-misses.ts';
 import { gradeLow } from './grade-low.ts';
+import { sproutCorrections } from './sprout-corrections.ts';
 
-const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] }, grades: [], frictionWorse: [] };
+const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] }, grades: [], frictionWorse: [], corrections: [] };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
     expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(DETECTORS.length);
-    expect(DETECTORS.length).toBe(20);
+    expect(DETECTORS.length).toBe(21);
     // A person's load is a fact shown to them, never an insight (VAN-3088).
     expect(DETECTORS.map((d) => d.id)).not.toContain('owner-load');
   });
@@ -202,5 +203,16 @@ describe('detectors', () => {
     expect(await fp('a', 2)).toBe(await fp('a', 4));
     expect(await fp('a', 2)).not.toBe(await fp('a', 5));
     expect(await fp('a', 2)).not.toBe(await fp('b', 2));
+  });
+
+  test('sprout-corrections: one card for the heaviest kind alone, back when it climbs a step, and passed over while its fix is open', () => {
+    const kind = (id: string, times: number, x: object = {}) => ({ id, label: 'Answers longer than the question needs', times, before: 0, downs: 0, dealt: null, since: times, working: false, said: ['It wrote a page where one line was wanted.'], ...x });
+    const found = (...corrections: ReturnType<typeof kind>[]) => sproutCorrections.detect({ ...NONE, corrections });
+    expect(found(kind('a', 1))).toEqual([]);
+    expect(found(kind('a', 9, { working: true }), kind('b', 2))).toMatchObject([{ subject: 'sprout:b' }]);
+    expect(found(kind('a', 9, { dealt: '2026-11-20', since: 1 }))).toEqual([]);
+    expect(found(kind('a', 9, { downs: 2 }), kind('b', 8))).toMatchObject([{ subject: 'sprout:a', title: 'People keep correcting Sprout: Answers longer than the question needs', severity: 'medium' }]);
+    expect(found(kind('a', 9))[0]!.facts).toEqual(found(kind('a', 6))[0]!.facts);
+    expect(found(kind('a', 10))[0]!.facts).not.toEqual(found(kind('a', 9))[0]!.facts);
   });
 });

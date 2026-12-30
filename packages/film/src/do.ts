@@ -14,6 +14,8 @@ const WAY = { steps: 24, stepMs: 16 } as const;
 
 /** How often a thing is looked at until it stands still, for up to three seconds. */
 const STILL = { looks: 30, apartMs: 100 } as const;
+/** How often the hand goes after a thing that moved on its way there. */
+const REACHES = 5;
 
 /** Moves a browser's clock by this many milliseconds, for an app whose own clock was moved the same way. It runs on from there. */
 export const atClock = (context: BrowserContext, by: number): Promise<unknown> => context.addInitScript((off) => {
@@ -50,10 +52,15 @@ export class Hand {
     // Something that stays put, such as a list's head, may cover it where it stopped: the middle of the page is clear of those.
     const clear = (): Promise<boolean> => l.evaluate((e, [x, y]) => { const b = e.getBoundingClientRect(); const on = document.elementFromPoint(b.x + b.width * x, b.y + b.height * y); return on !== null && (e.contains(on) || on.contains(e)); }, at ?? ([0.5, 0.5] as const));
     if (!(await clear())) await l.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-    const box = await this.still(l);
-    if (!box) throw new Error('it has no place on the screen');
-    // A wide row is pressed near its start, where its words are.
-    await this.move(box.x + (at ? box.width * at[0] : Math.min(box.width / 2, 160)), box.y + box.height * (at?.[1] ?? 0.5));
+    for (let i = 0; i < REACHES; i++) {
+      const box = await this.still(l);
+      if (!box) throw new Error('it has no place on the screen');
+      // A wide row is pressed near its start, where its words are.
+      await this.move(box.x + (at ? box.width * at[0] : Math.min(box.width / 2, 160)), box.y + box.height * (at?.[1] ?? 0.5));
+      // The page may have moved it on the way: a list that grew above it puts another row under the hand.
+      const now = await l.boundingBox();
+      if (now && now.x === box.x && now.y === box.y) return;
+    }
   }
   /** Where a thing is once it stands still: a page that scrolls on by itself carries it out from under a press. */
   private async still(l: Locator): Promise<Awaited<ReturnType<Locator['boundingBox']>>> {
@@ -83,7 +90,8 @@ export class Hand {
   }
   async press(): Promise<void> {
     await this.page.mouse.down();
-    await this.page.waitForTimeout(90);
+    // A watcher sees a film's press; a picture's holds nothing, so the page has no time to move under it.
+    if (this.travels) await this.page.waitForTimeout(90);
     await this.page.mouse.up();
   }
   /** Takes hold of a thing near its top and moves it to the top of another, and lets go unless `held`. */

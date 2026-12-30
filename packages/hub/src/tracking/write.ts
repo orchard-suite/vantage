@@ -11,7 +11,7 @@ import { tooLong } from '@vantage/model/too-long';
 import { queueGrant } from '../jobs/grant.ts';
 import { pinOf } from './footing-read.ts';
 import type { Marks } from './footing.ts';
-import { applyMarks, requireMarks } from './shaken.ts';
+import { applyMarks, shakenWork } from './shaken.ts';
 import { bodyOf } from './read.ts';
 import { orphanHint } from './facts.ts';
 import type { AppContext } from '../context.ts';
@@ -277,12 +277,13 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
       if (more.length) throw badRequest(`change ${found.item.key}'s kind alone, then its ${more.join(', ')}: its labels and states are the new kind's`);
       return rekind(ctx, p, found, next, key, input.why);
     }
-    // A new body for an item approved work rests on marks each item it shakes (VAN-3111).
+    // Whoever gives a new body to an item approved work rests on hears what it shakes (VAN-3111).
+    const told: string[] = [];
     const grounds = input.edits || (input.body !== undefined && input.body !== (await bodyOf(ctx, found.item))) ? [{ kind: 'item' as const, id: found.item.id, key: found.item.key }] : [];
-    const shaken = grounds.length || input.touches ? await requireMarks(ctx, p, `${found.item.key}'s new text`, grounds, input.touches) : [];
+    const shaken = grounds.length || input.touches ? await shakenWork(ctx, p, `${found.item.key}'s new text`, grounds, input.touches, (l) => told.push(l)) : [];
     const a = await afterWrite(ctx, p, await change(ctx, p, found, input, key), input.labels, false);
     if (shaken.length && a.status === 'done') await applyMarks(ctx, p, shaken, input.touches, grounds, `${found.item.key}'s text changed`);
-    return a;
+    return told.length && a.status === 'done' ? { ...a, line: [a.line, ...told].join('\n') } : a;
   }
   if (input.touches) throw badRequest('a new item makes no approved work stale; touches goes on a change to an item that work rests on');
   if (!input.kind) throw badRequest('a new item names its kind by its address (kind: shop/work); to change one, name it (item: VAN-12)');

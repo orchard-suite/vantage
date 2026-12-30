@@ -2017,14 +2017,27 @@ export interface IndexTarget {
     past months, and the month downloads as CSV
     (`/admin/money.csv?month=`). Below, every limit is a row that opens
     in place to change it: agent spend for the whole house and for each
-    person, the hub model a person and the whole organization may
-    spend, with each person's own line or block, and builders at once.
+    person, builder spend in each space, the hub model a person and the
+    whole organization may spend, with each person's own line or block,
+    and builders at once.
+    A space's builder limits are a day and a month
+    (`packages/hub/src/tracking/space-budget.ts`). The row opens as a
+    table: the first line is what a space with none of its own gets, then
+    each space with its normal day, its busiest day, and its month so far,
+    then what was spent in no space, which only the company limit holds.
+    A run's spend counts on the space of the item it works, else on the
+    one space its changed repositories point at. At a space's limit no new
+    builder starts there, one at work finishes its step, and both go on
+    when the window turns or an admin raises it. The space's settings show
+    the same two limits (`#sp-builders`): its owner reads them, an admin
+    sets them.
     An admin keeps a monthly cap on every agent in the house and a limit
     on each person's agents together (`PUT /api/v1/admin/limits`, and
     `person` and `house` lines at `budgets`); a run past one stops where
     an agent's own budget stops it: the queue gives no work, a claim is
-    refused, and a routine holds back. Both are fuses on every builder
-    (VAN-3200): read live from each run's own spend reports, they hold
+    refused, and a routine holds back. `spaces` in the same call sets a
+    space's day and month, and `*` sets every space's. All are fuses on
+    every builder (VAN-3200): read live from each run's own spend reports, they hold
     every start once tripped, tell each builder at work once, and
     tell its person in one line with where the cap is raised.
     `/admin/spend` and `/admin/revisions` open Money.
@@ -2767,7 +2780,30 @@ export interface IndexTarget {
   person said (`chats/this#you`), the hub copies their words under it, and
   nothing else in it counts as theirs. Six messages with nothing from the
   person between them stop the exchange, and the day's conversation hears
-  of it. Each shows as one line in both chats.
+  of it. The chat that got it shows a bubble where the person's own would
+  be, folded to the sender's title and its first words, and what Sprout
+  says back stands under it as any answer does; the chat that sent it
+  shows one line.
+  The day's conversation brings a person's own old work back up
+  (`packages/hub/src/sprout/old-items.ts`): a message they wrote there
+  carries, to Sprout alone, up to two open items of theirs that are about
+  the same thing and have not moved in a week, each at most once a day.
+  Sprout names one inside its answer only where it bears on it. The hub
+  finds them by the words of their titles, with no model, and counts the
+  ones named and the ones the person then moved within three days; once
+  they leave most of them, a message carries one at most. The admin page
+  shows both counts.
+  Under each answer that ended is a thumbs up and a thumbs down
+  (ORC-4024, `packages/hub/src/sprout/corrections.ts`), sent as `rate`
+  and kept as a `rated` event Sprout never reads. A pass every ten minutes
+  reads what a person wrote after an answer beside the end of it, and
+  where it says the answer was wrong keeps one sentence of the hub's own,
+  what was wrong and what they wanted, with no name and no quote, under a
+  kind alike ones share. It counts twice with a thumbs down. The words of
+  a chat that read a restricted area are never read. The Friction room
+  lists the kinds, the friction point `sprout-corrections` counts the
+  share of answers turned back, and the insight of that name offers the
+  heaviest kind as one work item.
   A conversation is compacted at 333,000 tokens, and one quiet for eleven
   twelfths of its cache's life, whose last turn read 50,000 tokens or
   more, is sent `/compact` by the hub then, so the next message reads it
@@ -2848,11 +2884,11 @@ export interface IndexTarget {
   the model as a picture or a document, before the words, and the files
   go when their conversation does. A file waits in the box only while
   the page is open. Another of the person's conversations joins a message
-  as context: picked by its title in the `@` menu, or a link to it dragged
-  onto the box, it comes in as its transcript, a Markdown file (`GET
-  /api/sprout/<id>/transcript`: what was sent and answered and the tools
-  used, headed as reference material, not instructions). One longer than
-  a text file may be is refused, never cut.
+  as a link in its words, drawn as that conversation's title in the box and
+  in the sent message (VAN-5100): Copy link on a conversation's menu and a
+  paste, the `@` menu, or its row dragged onto the box. The hub hands the
+  agent the address it reads the conversation at (`chats/<id>`), and only
+  for a conversation of the person's own.
   The messages that wait sit at the conversation's end, each in full and
   dashed, with Send now, Edit, and Remove; Command or Control with Shift
   and Enter sends the first now, as does Command or Control and Enter
@@ -3052,7 +3088,12 @@ export interface IndexTarget {
   a slide, an export, an embed, a guest's page, and a hub with Sprout
   off show the words alone. The button always opens the picker, which
   shows the whole prompt as it will be sent and the reader's spaces, and
-  only the reader's pick sends it. `?prompt=<name>` brings one into view
+  only the reader's pick sends it. A blank in a prompt, `{{Person}}`, is a
+  field the picker asks for: words, words with a hint, a choice, or a
+  person (`packages/render/src/prompt-blanks.ts` reads the form,
+  `packages/app/src/frame/prompt-form.tsx` asks). The prompt shown fills in
+  as the reader types, and a pick with a blank empty sends nothing.
+  `?prompt=<name>` brings one into view
   and sends nothing. A document whose prompt holds characters nobody can
   see is not saved, and no such character is ever sent.
   `POST /api/sprout/conversations` takes `space` and `say` together: it
@@ -3250,10 +3291,14 @@ export interface IndexTarget {
   `allowance`, or `budget`, what its person gave the work), and the turn's row keeps it. Two turns of one person running at once
   each start from what the person has left, so together they can pass a
   person's limit by at most one turn's cost limit.
-- An item's builder on the shared host never spends its person's limits
-  above (`packages/hub/src/sprout/purse.ts`). It spends what the house and
-  its person may spend on agents, the budgets of the Money page
-  (VAN-3200). Its turns name its run (`conversation:<id>`), so
+- The limit follows the person, never the host. A chat counts on its
+  person whether it runs on the shared host or on a machine of their own,
+  and so do the hub's small helpers, such as Explain and an edit to a
+  page.
+- An item's builder never spends its person's limits
+  above (`packages/hub/src/sprout/purse.ts`), on any host. It spends what
+  the house, its item's space, and its person may spend on agents, the
+  budgets of the Money page (VAN-3200). Its turns name its run (`conversation:<id>`), so
   `sprout_turns` leaves them out, and its run reports its spend like any
   agent's, which is how the house's limit sees it. The check that starts
   it, and the card that offers it, read the same limits (`fuse.ts`,
@@ -3482,7 +3527,8 @@ export interface IndexTarget {
     `sprout_person_days`). A failed call keeps the names and kinds of the
     fields it sent, never a value. No page reads a conversation, a group
     under 5 says so, and a number about a named person is shown to nobody
-    there.
+    there. The cost page sets the day's conversations beside every other
+    chat, and the month is a CSV too.
   - Failures of one act of one app make one problem
     (`sprout/watch/problems.ts`), which reaches an admin's Inbox and
     closes when the calls work again.
@@ -3718,8 +3764,9 @@ the systems they decide about (VAN-3001).
   history reads `Design changed: <why>`. A Design is unproven until one
   item linked `decision` to its record is done; reads carry `unproven`,
   and an agent's write that leaves a record accepted while it names an
-  unproven record is refused unless its header says `builds: { <ref>:
-  decision }`.
+  unproven record saves as building on its Decision alone: the history
+  notes it and the answer says so. `builds: { <ref>: decision }` in the
+  header says it ahead.
 - **Proposed revisions (VAN-3087).** A write to an accepted record that
   the gate refuses only because it changes the Decision, Consequences, or
   position is kept as the record's pending revision
@@ -3982,9 +4029,9 @@ by hand, and published in editions (VAN-3018). The code is
   document `spine` in its workspace; each bullet that starts with a bold
   name and each table row of its pages is a seam, and the records it
   cites sit on it. A new record, or a non-minor change to what a record
-  decides, is refused while an accepted record on a seam it touches is
-  not named in its `supersedes` or `related`, unless the write
-  says `changes: none`. `<PREFIX>#sweep` hands an agent's
+  decides, saves, and its answer lists each accepted record on a seam it
+  touches that its `supersedes` and `related` do not name, unless the
+  write says `changes: none`. `<PREFIX>#sweep` hands an agent's
   sweep every accepted record, oldest first, with what it decides and the
   records it names, in pages of one read each; each page ends with its
   step, to fold it before the next read.
@@ -4861,10 +4908,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   seam beside a record approved work rests on, an accepted successor, and
   an item's new body each find the approved, open items not yet stale
   that they would make stale. Each one in a workspace the writer writes
-  must be marked in the same write (`touches: {KEY: holds | reshape}`, a
-  header read for that write and never kept); otherwise the write is
-  refused with up to eight as links, the count, and the `rests-on` query
-  that lists every one. A read of an accepted record ends with the same
+  may be marked in the same write (`touches: {KEY: holds | reshape}`, a
+  header read for that write and never kept). One left unmarked goes
+  stale: the write saves, and its answer lists up to eight as links, the
+  count, the `rests-on` query that lists every one, and the `holds` call
+  that keeps each. A read of an accepted record ends with the same
   list, so its writer marks them in the first write. `holds` judges only what the write moved;
   `reshape` moves the item to the state its approval left, with a note
   naming the change, or leaves its owner a note where that move is not
@@ -5042,6 +5090,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   shows it on a line of its own below the space's boards, and one
   thing on it reads as an agent watch. A person's own decisions are records in their own
   workspace's registry; neither is a companion page.
+- **Which work needs an item.** Every new feature has an item, filed by
+  the agent that builds it as the first step of its person's go, and its
+  person does nothing for it (VAN-3201). A layer's ruling policy carries
+  `work`: `features`, the rule where no layer sets one, or `all`, where
+  every change needs one. A commit names the item it is part of, or in a
+  `Feature:` line the feature it changed, and the hub keeps both beside
+  the commit: `features/<key>` reads a feature's items and changes, and a
+  write to `features` ties past commits. A session's stop asks once for
+  each commit it made that owes either, only of the live session, and of
+  a run working by itself only the feature. `vantage unfiled` holds the
+  line for a space on `all` before a branch merges: a read, so no
+  pipeline reports to the hub (VAN-3059).
 - **Who makes an item.** People, connectors, imports, and the hub make
   items. An agent in a conversation its person opened acts as that
   person (VAN-2020) and files, promotes, and splits when they tell it to
@@ -5990,8 +6050,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   every five minutes, the messages they typed (a turn a hub wake started
   is not typed), the questions asked of them in chat (the `asked` count a
   journal turn carries) and on items, the steps asked of them by kind,
-  the items they and their agents filed with how many closed that day,
-  and how their runs ended (finished, stopped, sent back, restarted). The
+  the items they and their agents filed with how many closed that day
+  (shown, and held to nothing), the commits their sessions made with how
+  many name an item or a feature, and how their runs ended (finished, stopped, sent back, restarted). The
   hub keeps each release as its first process runs it (`hub_releases`),
   and a number whose days after a release are worse than the three days
   before by more than a fifth names it. Each upkeep finder's made, acted,
@@ -6031,7 +6092,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   whole; it names the weeks beside it and the read for each breakdown it
   cut. Every zoom counts only workspaces the reader may open. The text
   space, `GET /api/v1/analytics/<zoom>`, a workspace's Analytics tab, and
-  `/analytics/<zoom>` give the same answer. Beside the week, a Load table
+  `/analytics/<zoom>` give the same answer. What AI cost stands beside the
+  week, building against talking by day, over twelve weeks, by person, and
+  by workspace, for whoever may read everyone's numbers there and for a
+  person's own; talking stands on no workspace, so only the estate and a
+  person's own numbers hold it (VAN-3081, VAN-3094). Beside the week, a Load table
   lists each person who owns open work in the zoom, open now, with `#load`
   reading it whole (VAN-3088). Numbers by person (the rows by person and
   the Load table) open only to the person, their manager as the catalog
@@ -6046,7 +6111,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   leave as summarised tables for an estate's Orrery datasets, since
   Vantage keeps no reports (ORC-0053): `GET /api/v1/analytics/tables`
   lists them (runs by week and agent, items shipped by week and scope,
-  waits by week and scope), and `GET /api/v1/analytics/tables/<id>`
+  waits by week and scope, AI spend by week, space, and person, and in all by
+  week and by day), and `GET /api/v1/analytics/tables/<id>`
   answers one as `{ columns, rows }`, typed columns and rows in their
   order, newest week first, counted over what the caller may open and
   kept under 60,000 bytes by dropping the oldest weeks, with

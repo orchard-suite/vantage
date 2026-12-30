@@ -42,7 +42,7 @@ export interface TurnUse {
   readonly persona?: { readonly name: string; readonly version: number };
   /** The turn, by its id in the conversation. */
   readonly turn?: string;
-  /** It ran on the person's own machine, at no cost to the hub. */
+  /** It ran on the person's own machine. */
   readonly own?: boolean;
   /** Why it died, as a kind, when it failed. */
   readonly why?: DeadWhy;
@@ -56,12 +56,13 @@ export async function recordTurn(db: Db, t: TurnUse): Promise<void> {
   const kept = await db.query<{ run: string | null }>(
     // The workspace is the one its person started the conversation in, else the one whose page the turn's message came from.
     // A job's turn names its run, so the run stays counted after its conversation goes (ORC-0062 point 9). A builder's names its own (purse.ts): neither is its person's use.
-    `insert into sprout_turn_rows (id, org_id, user_id, conversation_id, model, outcome, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, limit_hit, resumed, outside, tools, tool_errors, tool_names, waited_ms, persona, persona_version, workspace_id, run,
+    `insert into sprout_turn_rows (id, org_id, user_id, conversation_id, model, outcome, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, limit_hit, resumed, outside, tools, tool_errors, tool_names, waited_ms, persona, persona_version, workspace_id, run, chief,
        turn, place, why, first_ms, parts, asked_from, acts, ran_on, again)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $15, $16, $17, $19, $18, $20, $21,
        coalesce((select in_space from sprout_conversation_rows where id = $4), (select w.id from sprout_queue q join workspaces w on w.org_id = $2 and w.slug = substring(q.page->>'href' from '/w/([^/?#]+)')
         where q.id = $14 and q.conversation_id = $4)),
        (select coalesce(job_run, case when works = 'start' then '${HOSTED_RUN}' || id end) from sprout_conversation_rows where id = $4),
+       coalesce((select day is not null from sprout_conversation_rows where id = $4), false),
        $22, $23, $24, $25, $26, $27, $28, $29, $30)
      on conflict (conversation_id, turn) where turn is not null do nothing returning run`,
     [`trn_${randomId()}`, t.orgId, t.userId, t.conversationId, t.model, t.outcome, t.tokens.input, t.tokens.output, t.tokens.cacheRead, t.tokens.cacheWrite, t.costUsd, t.limit ?? null, t.resumed ?? false, t.message ?? null, t.outside ?? false, t.tools ?? 0, t.toolErrors ?? 0, t.waitedMs ?? null, JSON.stringify(t.toolNames ?? {}), t.persona?.name ?? null, t.persona?.version ?? null,

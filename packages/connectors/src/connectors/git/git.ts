@@ -223,7 +223,7 @@ export const gitConnector: Connector<GitConfig> = {
         if (!c) {
           const d = await reader.commit(sha);
           const named = namedKeys({ message: d.message, pulls: await reader.pulls(d.sha) });
-          c = { sha: d.sha, ...(d.at ? { at: new Date(d.at).toISOString() } : {}), ...(d.author ? { author: d.author } : {}), title: d.message.split('\n')[0]!.slice(0, 500), files: d.files.slice(0, 300).map((f) => ({ path: f.path, ...(cut(f.patch) !== undefined ? { patch: cut(f.patch)! } : {}) })), work: named.work, ...(named.closes.length ? { closes: named.closes } : {}), ...(named.meets.length ? { meets: named.meets } : {}), ...(named.handoff ? { handoff: named.handoff } : {}), read: READ };
+          c = { sha: d.sha, ...(d.at ? { at: new Date(d.at).toISOString() } : {}), ...(d.author ? { author: d.author } : {}), title: d.message.split('\n')[0]!.slice(0, 500), files: d.files.slice(0, 300).map((f) => ({ path: f.path, ...(cut(f.patch) !== undefined ? { patch: cut(f.patch)! } : {}) })), work: named.work, ...(named.closes.length ? { closes: named.closes } : {}), ...(named.meets.length ? { meets: named.meets } : {}), ...(named.features.length ? { features: named.features } : {}), ...(named.handoff ? { handoff: named.handoff } : {}), read: READ };
           read++;
         }
         if (ofKinds(c.work, config.delivery?.kinds).length) named++;

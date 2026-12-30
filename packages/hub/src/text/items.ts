@@ -40,7 +40,7 @@ import { put } from '../tracking/write.ts';
 import { listAddress, RECORD, WORK, type Address } from './address.ts';
 import { PERSONAL, personalWorkspace } from './workspace-at.ts';
 import { permanentAddress } from '../identity/permanent.ts';
-import { COMPUTED, WRITING_TOPIC, itemTemplate, itemText, parseItemText, refuseFixed } from './item-text.ts';
+import { COMPUTED, WRITING_TOPIC, itemTemplate, itemText, parseItemText, refuseFixed, withFields } from './item-text.ts';
 import type { TextThing } from './things.ts';
 import { boardLink, itemLink, titledLink, workspaceSlug } from './links.ts';
 import { pathPart } from '../tracking/path.ts';
@@ -417,6 +417,7 @@ export interface ItemChange {
  */
 export async function commitItem(ctx: AppContext, p: Principal, target: { create: true; prefix: string } | { create: false; key: string }, text: string, base: string | undefined, read?: string): Promise<ItemChange> {
   const key = randomId();
+  text = withFields(text, target.create ? undefined : (await itemThing(ctx, p, target.key)).text);
   let next = parseItemText(text);
   const touches = next.touches;
   if (target.create) {

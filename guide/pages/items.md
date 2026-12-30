@@ -52,6 +52,23 @@ Do it here first. Then do it in your own space.
 
 The left ones tell you when to stop. The right ones never end.
 
+## Which work needs an item {#which-work-needs-an-item}
+
+You do not have to make items for the work you ask an agent to do. When you tell an agent to build something new, it writes the item first, with your reasons in it. Then it builds. You approve nothing, and you tidy nothing.
+
+Each space has one of two rules:
+
+| The rule | A new feature | A quick fix |
+|---|---|---|
+| Every new feature | Gets an item | Gets none. It names the feature it fixed |
+| Every change | Gets an item | Gets an item |
+
+The first one is on unless somebody changed it. An admin picks the other for one space, or for everything below one level, on [the page that says who approves](view:ruling#who-may-rule). Pick **Every change** for a space that must show why each change was made.
+
+![The setting, with its box drawn round it](pictures/rule-work.webp)
+
+A feature then has its whole story in one place: why it was made, and each change to it since.
+
 ## Press the next step
 
 The blue button in the box is the next thing to do. It changes as the work goes on. It may say **Start**, or **Open the conversation**, or ask you a question.

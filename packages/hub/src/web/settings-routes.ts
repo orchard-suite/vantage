@@ -38,6 +38,7 @@ import { ownedTeamSpaces, sendSettings } from './settings-send.ts';
 import { jobsData } from './jobs-data.ts';
 import { jobActsIn } from '../jobs/triage.ts';
 import { levelsOf, spaceSteps } from '../tracking/steps.ts';
+import { builderLimits } from './builder-limits.ts';
 import { spaceSections, spaceSettingsModel } from './space-settings.ts';
 import { layerVersions, workspaceLayer } from '../sprout/layers.ts';
 import { hubPolicy } from '../hub-settings.ts';
@@ -112,7 +113,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     const author = workspace.granted === 'author';
     const kinds = await kindsIn(ctx.dbRead, p.orgId, [workspace.id]);
     const owner = isWorkspaceOwner(p, workspace);
-    const [workspaces, sources, publications, members, invites, activity, setup, authority, source, scope, program, ownerPerson, scopes, jobs, layer] = await Promise.all([
+    const [workspaces, sources, publications, members, invites, activity, setup, authority, source, scope, program, ownerPerson, scopes, jobs, layer, builders] = await Promise.all([
       memberWorkspaces(ctx.db, p),
       workspaceSources(ctx, workspace),
       workspacePublications(ctx.db, workspace),
@@ -128,6 +129,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       owner ? scopesState(ctx, p).then((s) => s.scopes.map((x) => ({ id: x.id, name: x.name, kind: x.kind }))) : Promise.resolve([]),
       jobActsIn(ctx.dbRead, [workspace.id]),
       layerVersions(ctx.dbRead, p.orgId, workspaceLayer(workspace.id), 5).then((rows) => rows.find((r) => r.state === 'live')),
+      workspace.kind !== 'area' && (owner || can(p, 'money', 'read')) ? builderLimits(ctx, p, workspace) : Promise.resolve(undefined),
     ]);
     ctx.log.debug('settings.space', { userId: p.userId, workspace: workspace.slug, owner });
     const code = await spaceCode(ctx.dbRead, workspace.id);
@@ -149,6 +151,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       triage: (jobs.get(workspace.id) ?? []).includes('triage'),
       levels: levelsOf(undefined, spaceSteps(workspace.settings)),
       ...(layer ? { sprout: { text: layer.text, version: layer.version, at: layer.created_at, by: layer.author } } : {}),
+      ...(builders ? { builders } : {}),
       ...(ownerPerson ? { ownerPerson } : {}),
       ...(members ? { members } : {}),
       ...(invites ? { invites } : {}),

@@ -13,6 +13,7 @@
  * transaction, which wakes the workers once when it commits.
  */
 import type { AppContext } from '../context.ts';
+import { placeUnplaced } from '../tracking/spend-place.ts';
 import { dueDropOrgs } from '../tracking/step-secret.ts';
 import { cronMatches, cronProblem, minuteKey, parseCron } from './cron.ts';
 import { enqueue } from './jobs.ts';
@@ -119,6 +120,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (ctx.drop) for (const orgId of await dueDropOrgs(ctx.db, at)) await enqueue(ctx.db, { orgId, kind: 'secret-sweep', payload: {}, dedupeKey: `secret-sweep:${orgId}` });
   // The net under the check: all started work is worked out again, so a start nothing took up is tried again.
   if (cronMatches(NET_CRON, at)) for (const orgId of await goOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'go-pass', payload: { net: true }, dedupeKey: `go-net:${orgId}` });
+  // What a run's spend was for is worked out as it reports; a run nothing placed yet, such as one from before the hub did, is placed here.
+  if (cronMatches(NET_CRON, at)) await placeUnplaced(ctx.db);
   // A proving space nobody uses any more, or whose item closed, is wiped.
   if (cronMatches(NET_CRON, at)) for (const home of await provingHomes(ctx.db)) await enqueue(ctx.db, { orgId: home, kind: 'proving-sweep', payload: {}, dedupeKey: `proving-sweep:${home}` });
   // The net under a step's check (VAN-3188): each step that looks at this hub is looked at again, for the change nothing told of.

@@ -114,7 +114,7 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
   // One of the admins' own checks is asked as a person asks, by its author, under the trial it tries.
   const check = r.job_run ? await checkOf(ctx.db, r.org_id, r.job_run) : undefined;
   const job = r.job_run && !check ? await sharedJob(ctx, r.org_id, r.job_run) : undefined;
-  const budget = job ? job.budget_usd : Math.min((await purseOf(ctx, ctx.db, r)).usd, (await runRoom(ctx.db, id))?.left ?? Infinity);
+  const budget = job ? job.budget_usd : Math.min((await purseOf(ctx, ctx.db, { ...r, id })).usd, (await runRoom(ctx.db, id))?.left ?? Infinity);
   const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
   const stack = person ? await personStack(ctx, person, { persona: r.persona, ...(r.in_space ? { space: r.in_space } : {}), ...(check ? { trials: check.trials } : {}) }) : undefined;

@@ -15,6 +15,7 @@ import { PageHeader, PersonLine } from '../kit/marks.tsx';
 import { Segmented } from '../kit/controls.tsx';
 import { Time } from '../kit/time.tsx';
 import { CallButton, CallForm, Note, Row, Sec, useCall, type Again } from '../kit/settings.tsx';
+import { BuildersSec, LimitReached } from './space-builders.tsx';
 import { SpaceSproutSec } from './space-sprout.tsx';
 import { ACTIVITY_COLS, AuthoritySec, ConnectorsSec, KindsSec, MembersSec, PublicationsSec } from './space-settings-parts.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
@@ -448,10 +449,12 @@ export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
     <>
       <PageHeader tile={{ form: 'space', name: m.name, slug: m.slug }} title={m.name} sub={[m.sub]} />
       {m.lock ? <Lock l={m.lock} /> : null}
+      {m.builders?.full ? <LimitReached b={m.builders} /> : null}
       <General m={m} />
       {m.members ? <MembersSec slug={m.slug} m={m.members} /> : null}
       {m.kinds ? <KindsSec slug={m.slug} k={m.kinds} /> : null}
       {m.steps ? <StepsSec slug={m.slug} s={m.steps} /> : null}
+      {m.builders ? <BuildersSec slug={m.slug} b={m.builders} /> : null}
       {m.sprout ? <SpaceSproutSec key={m.sprout.version} s={m.sprout} /> : null}
       {m.voice ? (
         <Sec id="sp-voice" title="Publishing voice">

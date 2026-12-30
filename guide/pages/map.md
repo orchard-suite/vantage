@@ -7,7 +7,19 @@
 
 Each large box is a program. Each tile in it is an epic. The more open work an epic has, the larger its tile. Work that belongs to no epic has a tile of its own, called **In no epic**.
 
-Under **State**, blue shows where to start: up to three epics in each program that can start whole today. They are the same ones you see when you [open the program](#order). An epic that someone started and nobody works on now keeps its own color, with a blue edge.
+Under **State**, blue shows where to start: up to three epics in each program that can start whole today. They are the same ones you see when you [open the program](#order).
+
+The line at the foot of the map says what each color means. Under **State**:
+
+| Color | What it means |
+|---|---|
+| Gray | **Not started** |
+| Green | **Being built**: somebody works on it now |
+| Brown | **Stopped**: someone started it, and nobody works on it now |
+| Blue | **Start here**: it can start whole today |
+| Brown with a blue edge | **Pick up again**: it stopped, and it is a good one to go on with now |
+
+A tile with room for words says the same, such as **Pick up again: 5 parts, 1 stopped**.
 
 ## See what is in a tile
 
@@ -80,7 +92,9 @@ Under **Color by**, choose what the color tells you.
 | **Friction** | How often agents hit a problem there in the last 30 days | Work that is unclear or broken |
 | **Done by** | When its plan is likely done | What finishes this week, and what has no date |
 
-Point at a color's name to read what it means.
+The line at the foot of the map changes with your choice, and says what each color means. In every choice but **State**, a blue edge marks the epics to start.
+
+Point at a choice's name to read what it shows.
 
 The bar at the bottom of a tile is all its open work. Green is the part that somebody builds now. Blue is the part that is in a plan but has not started. The rest has no color.
 
@@ -109,12 +123,12 @@ An item that is already in another plan stays there. The bar says how many it le
 Use it to see where the work is. It does not say who is slow, because it does not know how hard the work is.
 
 ```quiz
-- ask: 'What does a large tile on the map mean?'
-  right: 'That epic has a lot of open work'
+- ask: 'A brown tile on the map has a blue edge. What does it mean?'
+  right: 'Work on it stopped, and it is a good one to pick up again'
   wrong:
-    - 'That epic is late'
-    - 'That epic has many people'
-  why: 'The more open work, the larger the tile.'
+    - 'It is late'
+    - 'Somebody is building it now'
+  why: 'Brown means someone started it and nobody works on it now. Blue marks where to start.'
   part: 'Open the map'
 - ask: 'You point at a tile and see many blue lines. What does it tell you?'
   right: 'Much other work is free once it is done'

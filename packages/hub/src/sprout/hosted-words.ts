@@ -3,14 +3,18 @@
  * point 3): the words as Sprout reads them, in the order a person's own
  * words go to their agent. What the conversation was opened from goes
  * once, before the first words, and what was said before goes ahead of
- * it to a session new to the conversation; how each card it left ended since
- * (GRF-2014); how the work agents do for them stands (runs-told.ts); the person's words, with what they quoted bound to its
- * comment and what a door handed in after them; then, for a resumed turn,
- * what the turn cut short had done. The page the person is on heads the
- * words on every host, and the day where they are on the shared host; a
- * person's own machine tells its agent the time itself. A host that cannot
- * put a question to its person has its agent told to ask in words. The files the person sent go beside the words, by their path at
- * the hub, and what the turn may take goes with them.
+ * it to a session new to the conversation; how each card it left ended
+ * since (GRF-2014); how the work agents do for them stands (runs-
+ * told.ts); in the daily chief's chat, their old open work on the same
+ * thing (old-items.ts); the person's words, with what they quoted bound
+ * to its comment, each chat they linked as an address the agent can read,
+ * and what a door handed in after them; then, for a
+ * resumed turn, what the turn cut short had done. The page the person
+ * is on heads the words on every host, and the day where they are on
+ * the shared host; a person's own machine tells its agent the time
+ * itself. A host that cannot put a question to its person has its agent
+ * told to ask in words. The files the person sent go beside the words,
+ * by their path at the hub, and what the turn may take goes with them.
  */
 import type { HostFile, TurnLimits } from '@vantage/host/contract';
 import type { AppContext } from '../context.ts';
@@ -22,6 +26,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import { aboutText, openedFrom, untoldAbout } from './about.ts';
 import { untoldActs } from './act-store.ts';
 import { untoldOffers } from './offer-told.ts';
+import { oldItemsTold } from './old-items.ts';
 import { runsTold } from './runs-told.ts';
 import { runRoom } from './run-budget.ts';
 import { untoldSpace } from './space.ts';
@@ -29,6 +34,8 @@ import { cannotAt } from './hosts.ts';
 import type { PageRef, SproutAttachment } from './contract.ts';
 import { titleFrom, withPlace, zoneOf } from './instructions.ts';
 import { expandQuotesForModel, quotesToPlainText } from './quotes.ts';
+import { plainWords } from './chat-links.ts';
+import { linkedChats } from './chat-text.ts';
 import { purseOf } from './purse.ts';
 import { askOf } from './resume.ts';
 import { resumeText, turnSoFar } from './takeover.ts';
@@ -62,7 +69,7 @@ export const sharedFilePath = (conversationId: string, file: string): string => 
 export async function hostName(db: Db, at: { readonly id: string; readonly title: string }, text: string): Promise<string> {
   const from = await openedFrom(db, at.id);
   if (from) return from.title.slice(0, 200);
-  return `Vantage: ${at.title || titleFrom(quotesToPlainText(text)) || 'a conversation'}`.slice(0, 200);
+  return `Vantage: ${at.title || titleFrom(plainWords(text)) || 'a conversation'}`.slice(0, 200);
 }
 
 /** The conversation a message is handed in. */
@@ -82,14 +89,19 @@ const zoneAt = async (ctx: AppContext, tx: Db, at: HandedIn, m: Handed): Promise
 /** The words for a message. `shared` is a conversation on the shared host, which runs Sprout: its words read as Sprout's own always have. `past` is what was said before, for a session that knows none of it (hosted-recall.ts). */
 export async function wordsFor(ctx: AppContext, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string): Promise<string> {
   const [about, space, told, offers] = [await untoldAbout(tx, at.id), await untoldSpace(tx, at.id), await untoldActs(tx, at.id), await untoldOffers(tx, at.id)];
-  const read = (x: Pick<Handed, 'text' | 'points'>): string => withPoints(shared ? expandQuotesForModel(x.text) : quotesToPlainText(x.text), x.points);
+  const read = async (x: Pick<Handed, 'text' | 'points'>): Promise<string> => {
+    const linked = await linkedChats(tx, at, x.text);
+    return withPoints([shared ? expandQuotesForModel(linked.text) : quotesToPlainText(linked.text), linked.note ?? ''].filter(Boolean).join('\n\n'), x.points);
+  };
   const from = m.resumes ? await askOf(tx, at.id, m.resumes) : undefined;
   // A person who pressed Resume wrote nothing: the message is the one that turn answers. One who told Sprout to keep going wrote their own, which goes after it.
-  const own = from && m.text !== from.ask.text ? read(m) : undefined;
-  const said = from ? resumeText(read(from.ask), await turnSoFar(tx, at.id, from.turns), own) : read(m);
+  const own = from && m.text !== from.ask.text ? await read(m) : undefined;
+  const said = from ? resumeText(await read(from.ask), await turnSoFar(tx, at.id, from.turns), own) : await read(m);
   // A run that builds an item has its own work to tell of, and a job has no person who asks.
   const runs = at.job_run === null && at.works !== 'start' ? await runsTold(ctx, tx, at, m.id, await zoneAt(ctx, tx, at, m)) : undefined;
-  const text = [past ?? '', about ? aboutText(about) : '', space ?? '', told ?? '', offers ?? '', runs ?? '', said].filter((x) => x).join('\n\n');
+  // Old work of theirs on the same thing goes with a message to their daily chief alone.
+  const old = at.job_run === null && at.works !== 'start' ? await oldItemsTold(ctx, tx, at, m.id, await zoneAt(ctx, tx, at, m)) : undefined;
+  const text = [past ?? '', about ? aboutText(about) : '', space ?? '', told ?? '', offers ?? '', runs ?? '', old ?? '', said].filter((x) => x).join('\n\n');
   // A job's brief is its first words: no person looks at a page for it.
   if (at.job_run !== null) return text;
   const inWords = (await cannotAt(tx, at)).includes('answer');
@@ -102,18 +114,23 @@ export function filesOf(conversationId: string, m: Handed): HostFile[] {
   return (m.attachments ?? []).map((a) => ({ name: a.name, type: a.mimeType, size: a.size, path: sharedFilePath(conversationId, a.id) }));
 }
 
+/** More steps than a turn takes: a person's own machine is held to money alone. */
+const ANY_STEPS = 1_000_000;
+
 /**
- * What one turn on the shared host may take (ORC-0063 point 6): the hub's
+ * What one turn may take (ORC-0063 point 6): the hub's
  * caps on every turn, and never more than what pays for it has left
  * (purse.ts). A turn that nears them and still gets somewhere moves to a big
  * job's caps by itself (`more`), within the same money left. A run whose
  * person gave it a budget gets no more than what is left of that either
- * (run-budget.ts). A job's turn is held to its install's budget by its host, and a
- * person's own machine spends their own sign-in, so neither names any.
+ * (run-budget.ts). A person's own machine holds a turn to the money left
+ * alone: a limit follows the person and the space, and the hub's caps guard
+ * the shared host. A job's turn is held to its install's budget by its host.
  */
 export async function limitsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, shared: boolean): Promise<TurnLimits | undefined> {
-  if (!shared || at.job_run !== null) return undefined;
+  if (at.job_run !== null) return undefined;
   const room = Math.min((await purseOf(ctx, tx, at)).usd, (await runRoom(tx, at.id))?.left ?? Infinity);
+  if (!shared) return Number.isFinite(room) ? { usd: room, steps: ANY_STEPS } : undefined;
   const caps = await hubPolicy({ db: tx, config: ctx.config }, at.org_id);
   const first = { usd: Math.min(caps.SPROUT_TURN_USD, room), steps: caps.SPROUT_TURN_STEPS };
   const more = { usd: Math.min(Math.max(caps.SPROUT_BIG_JOB_USD, caps.SPROUT_TURN_USD), room), steps: Math.max(caps.SPROUT_BIG_JOB_STEPS, caps.SPROUT_TURN_STEPS) };

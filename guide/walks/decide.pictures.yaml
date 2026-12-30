@@ -23,6 +23,7 @@ pictures:
   - {name: rule-better, at: /conflicts/6, size: {width: 1100, height: 1300}, of: css .cf-page, pad: 12, crop: {height: 440}}
   - {name: rule-better-acts, at: /conflicts/6, size: {width: 1100, height: 1300}, of: css .cf-dock, pad: 12}
   - {name: rule-policy, at: /admin/governance, size: {width: 1100, height: 1200}, crop: {height: 640}}
+  - {name: rule-work, at: /admin/governance, size: {width: 1100, height: 1400}, of: 'css .gov-tree li:first-child form.pol-form', pad: 14, steps: [{press: 'css .gov-tree li:first-child summary'}], box: ['css .gov-tree li:first-child label:has(select[name=work])']}
   # Standards
   - {name: standard-open, at: /w/platform, of: css .spaces, crop: {y: 500, height: 260}, box: ["css nav a:has-text('Standard')"]}
   - {name: standard-page, at: /w/platform/standard, crop: {x: 12, y: 12, width: 620, height: 380}}

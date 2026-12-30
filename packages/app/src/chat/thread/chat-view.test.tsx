@@ -324,6 +324,10 @@ describe('the chat page', () => {
     const notes = { id: `${'b'.repeat(64)}.md`, name: 'notes.md', mimeType: 'text/markdown', size: 8 };
     f.last().sends(...events([...answered('m1', 'Draw the shop', 't1', 'p1'), ...answered('m2', 'Read the dock notes', 't2', 'p2', [notes])]));
     await nextFrame();
+    // A thumb goes with its answer's turn, and the hub's word of it marks it pressed.
+    fireEvent.click(page().getAllByRole('button', { name: 'Bad answer' })[0]!);
+    await settle();
+    expect(h.calls.splice(0)).toEqual(['rate c1 t1 down']);
     const edits = page().getAllByRole('button', { name: 'Edit from here' });
     expect(edits).toHaveLength(2);
     fireEvent.click(edits[1]!);

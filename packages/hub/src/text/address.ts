@@ -18,12 +18,13 @@
  */
 import { PREFIX_PATTERN, isUlid } from '@vantage/model';
 import { badRequest } from '../http.ts';
+import { chatOfLink } from '../sprout/chat-links.ts';
 
 /** The roots of the addresses Sprout's own text layer answers: its settings, its instruction layers, its skills, writing voices, a person's comments on pages, and their open chats (sprout/text.ts). */
 const SPROUT_ROOTS = ['sprout', 'instructions', 'skills', 'voice', 'comments', 'chats'] as const;
 
 /** Every first word of an address the hub claims for itself: no workspace takes one as its slug, or its address would mean the hub's thing. */
-export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'help', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'timesheet', 'admin', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals', 'people']);
+export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'help', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'features', 'timesheet', 'admin', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals', 'people']);
 const isSproutAddress = (head: string): boolean => SPROUT_ROOTS.some((root) => head === root || head.startsWith(`${root}/`));
 
 /** The windows the load is read over, by the address's last step. */
@@ -109,6 +110,9 @@ export type Address =
   /** The friction points (VAN-3196): `friction/points` lists them, `friction/points/<slug>` is one, which a write adds or changes. */
   | { readonly kind: 'friction-points' }
   | { readonly kind: 'friction-point'; readonly slug: string }
+  /** What changed each feature (VAN-3201): `features` counts them, and a write there ties past commits; `features/<key>` is one, with its items and its changes. */
+  | { readonly kind: 'features'; readonly part?: string }
+  | { readonly kind: 'feature'; readonly key: string; readonly part?: string }
   | { readonly kind: 'hub-settings'; readonly part?: string }
   /** The organization's time settings (VAN-3095): expected hours, categories, and each program's charge lines. */
   | { readonly kind: 'time'; readonly part?: string }
@@ -183,6 +187,9 @@ export function parseAddress(text: string | undefined): Address {
   const raw = (text ?? '').trim();
   if (raw === '' || raw === '/') return { kind: 'root' };
   if (raw.startsWith('?')) return { kind: 'ask', text: raw.slice(1).trim() };
+  // A person pastes a chat's web address; it is read where every chat is.
+  const chat = chatOfLink(raw);
+  if (chat) return { kind: 'sprout', path: `chats/${chat}` };
   const hash = raw.indexOf('#');
   const head = (hash < 0 ? raw : raw.slice(0, hash)).replace(/^\/+|\/+$/g, '');
   const part = hash < 0 ? undefined : raw.slice(hash + 1).trim() || undefined;
@@ -208,6 +215,8 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'admin/sprout' || head.startsWith('admin/sprout/')) return { kind: 'sprout-console', address: head, ...withPart };
   if (head === 'wakes') return { kind: 'wakes', ...withPart };
   if (head === 'friction') return { kind: 'friction', ...withPart };
+  if (head === 'features') return { kind: 'features', ...withPart };
+  if (head.startsWith('features/')) return { kind: 'feature', key: head.slice('features/'.length), ...withPart };
   if (head === 'friction/points') return { kind: 'friction-points' };
   if (head.startsWith('friction/points/') && head.length > 'friction/points/'.length) return { kind: 'friction-point', slug: head.slice('friction/points/'.length) };
   if (head === LOAD_BUDGETS) return { kind: 'load-budgets', ...withPart };
@@ -376,6 +385,10 @@ export function thingAddress(a: Address): string {
       return 'wakes';
     case 'friction':
       return 'friction';
+    case 'features':
+      return 'features';
+    case 'feature':
+      return `features/${a.key}`;
     case 'friction-points':
       return 'friction/points';
     case 'friction-point':

@@ -819,9 +819,10 @@ or without the template, is told Sprout is off for them and which admins
 to ask.
 
 What an admin holds Sprout back from in an app, and an older version of a
-hub's own tool that a person still has, are kept by the runtime, which reads
-both with the person's switches (`docs/host-contract.md`). Graft does so
-from version 22.32.0. An older one gives every tool in full, at its newest
+person's tools that is still switched on, are kept by the runtime. It reads
+the first with the conversation (`docs/host-contract.md`), and the second
+with the switch (`/api/v1/switches/<template>?person=`), whose answer names
+the version and its mark. Graft does both from version 22.32.0. An older one gives every tool in full, at its newest
 version.
 
 ## Jobs an agent runtime runs

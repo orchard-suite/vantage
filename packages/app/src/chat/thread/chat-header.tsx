@@ -6,6 +6,7 @@
  */
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { copyChatLink } from '../lib/chat-link.ts';
 import { ChevronDownIcon } from '../ui/icons.tsx';
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from '../ui/menu.tsx';
 import { toastManager } from '../ui/toast.tsx';
@@ -144,6 +145,7 @@ export function ChatHeader({ conversationId, title, onRename, onNew, onDelete, c
             }}
           >
             <MenuItem onClick={startRename}>Rename</MenuItem>
+            <MenuItem onClick={() => void copyChatLink({ id: conversationId, title })}>Copy link</MenuItem>
             <MenuItem onClick={onNew}>New conversation</MenuItem>
             <MenuSeparator />
             <MenuItem

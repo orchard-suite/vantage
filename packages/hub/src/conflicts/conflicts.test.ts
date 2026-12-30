@@ -6,7 +6,8 @@ import { seamBlocks } from './seams.ts';
 import { paged } from './sweep.ts';
 import { fileRecordConflict } from './records.ts';
 import { conflictsWaitingOn } from './waiting.ts';
-import type { Decision } from '../decisions/types.ts';
+import type { Decision, DecisionCreate } from '../decisions/types.ts';
+import { createDecision } from '../decisions/write.ts';
 import { ASK } from '../decisions/test-kit.ts';
 
 const BASE = { category: 3, deciders: ['maintainers@example.com'], decidedOn: '2026-11-01', context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
@@ -76,18 +77,21 @@ describe('conflicts between records', () => {
     expect(blocks[0]!.text).toContain('ARC-3002');
   });
 
-  test('a write that touches a seam names the records on it it changes, or says it changes none', async () => {
+  test('a write that touches a seam saves, and hands its writer the records on it that it does not name', async () => {
     const touching = { ...BASE, title: 'Feed reads are paged', decision: 'Reading the feed of ARC-3001 is paged.' };
-    const refused = await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: me.headers, body: JSON.stringify(touching) });
-    expect(refused.status).toBe(400);
-    expect(String(refused.body['error'] ?? refused.body['message'])).toContain('ARC-3002 Item events go to the broker');
-    expect(String(refused.body['error'] ?? refused.body['message'])).toContain('"Events leave the hub"');
-    expect((await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...touching, changes: 'none' }) })).status).toBe(201);
-    expect((await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...touching, title: 'Feed reads are capped', related: ['ARC-3001', 'ARC-3002'] }) })).status).toBe(201);
-    // A change to what an accepted record decides is checked the same way; a wording fix is not.
-    const edit = await bot.attempt('vantage_patch', { edits: [{ address: 'ARC-3003', old: 'No rule depends', new: 'No rule ever depends' }] });
-    expect(edit.text).toContain('ARC-3004 Size weighs the forecast');
-    expect(await bot.call('vantage_patch', { minor: true, edits: [{ address: 'ARC-3003', old: 'No rule depends', new: 'No rule ever depends' }] })).toContain('saved ARC-3003');
+    const told = async (extra: Partial<typeof BASE> & Record<string, unknown>): Promise<string> => {
+      const lines: string[] = [];
+      await createDecision(t.ctx, (await t.bearer('ada')).principal, 'ARC', { ...touching, ...extra } as DecisionCreate, {}, (l) => lines.push(l));
+      return lines.join('\n');
+    };
+    const beside = await told({});
+    expect(beside).toContain('ARC-3002 Item events go to the broker');
+    expect(beside).toContain('"Events leave the hub"');
+    expect(await told({ title: 'Feed reads are counted', changes: 'none' })).toBe('');
+    expect(await told({ title: 'Feed reads are capped', related: ['ARC-3001', 'ARC-3002'] })).toBe('');
+    // A change to what an accepted record decides is answered the same way; a wording fix is not.
+    expect(await bot.call('vantage_patch', { message: 'Labels never decide', edits: [{ address: 'ARC-3003', old: 'No rule depends', new: 'No rule ever depends' }] })).toContain('ARC-3004 Size weighs the forecast');
+    expect(await bot.call('vantage_patch', { minor: true, edits: [{ address: 'ARC-3003', old: 'Why it was needed.', new: 'Why it is needed.' }] })).not.toContain('ARC-3004 Size');
     // A question on the spine is not a seam: it puts no two records together.
     expect((await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, title: 'Questions are open', decision: 'A plain bullet citing nothing on a seam.' }) })).status).toBe(201);
   });

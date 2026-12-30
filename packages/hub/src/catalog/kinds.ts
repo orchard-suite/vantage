@@ -8,7 +8,7 @@
  * estate's kind for people, a relation to it sits beside the field, and the
  * estate's relation rule fills it from the field (`offered`).
  */
-import { GROUP, PREFIX, inventory, rel, scope, url, type Blueprint, type RelationDef } from './kinds-base.ts';
+import { GROUP, PREFIX, USD, inventory, rel, scope, url, type Blueprint, type RelationDef } from './kinds-base.ts';
 import { HUB_BLUEPRINTS } from './kinds-hub.ts';
 
 export { GROUP, PREFIX, type Blueprint, type FieldDef, type FieldType, type RelationDef } from './kinds-base.ts';
@@ -358,9 +358,9 @@ export const BLUEPRINTS: readonly Blueprint[] = [
       output_tokens: { type: 'number', title: 'Tokens out' },
       cache_read_tokens: { type: 'number', title: 'Cache reads', description: 'Input read from the cache, billed at a tenth or so' },
       cache_write_tokens: { type: 'number', title: 'Cache writes' },
-      cost_usd: { type: 'number', title: 'Cost, US dollars' },
+      cost_usd: { type: 'number', title: 'Cost, US dollars', format: USD },
       cost_per_turn_usd: { type: 'number', title: 'Cost a turn, US dollars', description: 'The cost over the turns, for a row that counts turns' },
-      cache_saved_usd: { type: 'number', title: 'Cache saved, US dollars', description: "What reading the cache saved over fresh input, less what writing it cost over fresh input, at the hub's prices" },
+      cache_saved_usd: { type: 'number', title: 'Cache saved, US dollars', description: "What reading the cache saved over fresh input, less what writing it cost over fresh input, at the hub's prices", format: USD },
       wait_seconds: { type: 'number', title: 'Wait, average seconds', description: 'How long a message waited for its turn to start, on average' },
       wait_seconds_max: { type: 'number', title: 'Wait, longest seconds' },
       cut_short: { type: 'number', title: 'Turns cut short', description: 'Turns a step or cost limit ended before they finished' },

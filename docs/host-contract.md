@@ -418,9 +418,13 @@ ORC-0080). The hub runs no conversation of its own: a person with no place
 for one is told Sprout is off for them. Graft reads each one back before it opens a sandbox
 for it (`GET /api/v1/sprout/shared/<conversation>`): its person, whether it
 still runs there, which copy of its template runs (`template`: its
-`version` and `mark`, or `why` none does), and what its person may still
-spend. Each turn there
-counts against its person's model allowance.
+`version` and `mark`, or `why` none does), what its person may still
+spend, and what an admin holds Sprout back from in an app (`apps`: each
+app's name to `none`, `read`, or `change`; an app that is not named is not
+held). Graft gives the session none of a `none` app's tools, only the ones
+that read of a `read` one, and none that reach another person of a
+`change` one. Each turn there counts against its person's model
+allowance, as a chat on their own machine does.
 
 A job the hub fires runs there too, as a conversation (ORC-0077 point 1),
 while the runtime holds the shared host's line and the job's template is

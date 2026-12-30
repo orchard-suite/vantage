@@ -12,10 +12,10 @@ The numbers at the top are about you and your agents:
 - **Cards that truly need you.** The line under it says how many others there were.
 - **Questions** you were asked, for each 100 messages you typed.
 - **Steps asked of you.** Things an agent could not do by itself.
-- **Items filed today**, and how many of them were closed the same day.
+- **Items filed today**, and how much of what your agents changed names its item or its feature.
 - **Times your agents' work stopped** or was sent back.
 
-For all of these, lower is better.
+Lower is better, with one exception. More items filed is not worse: each one says why something was made. And the more changes that name their work, the better.
 
 ## Find the worst one
 
@@ -74,6 +74,17 @@ Ask Sprout: "Set the target for steps asked of me to 2 a day." The table then sh
 - Next to each kind of card is a link to the setting that makes it.
 - Each kind of notice can be turned on or off there.
 
+### See what people correct Sprout on {#corrections}
+
+People press a thumbs down under an answer, or write that it was wrong. Vantage puts the ones that are alike together.
+
+![What people correct Sprout on, by kind](pictures/friction-corrections.webp)
+
+- **Times** is how often it came up in the last 30 days. **30 days before** says if it gets better.
+- Press a kind to read what was wrong and what people wanted. Vantage writes each line itself. It never says who.
+
+You get one card in your Inbox, for the kind that comes up most. Press **Make it a work item** on it to have it fixed. Nothing is made until you press. If the same kind goes on after the fix, the card comes back.
+
 ```quiz
 - ask: 'What is friction?'
   right: 'Anything that took your time and should not have'
@@ -86,7 +97,7 @@ Ask Sprout: "Set the target for steps asked of me to 2 a day." The table then sh
   wrong:
     - 'The high ones'
     - 'The ones that never change'
-  why: 'For all of them, lower is better.'
+  why: 'Lower is better for all but items filed.'
   part: 'Open it'
 - ask: 'A number says "Missing". What does that mean?'
   right: 'Nothing was counted'

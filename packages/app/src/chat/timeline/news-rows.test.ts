@@ -103,3 +103,22 @@ describe('what the hub woke the conversation with', () => {
     expect(lines(rowsOf(twice, { questions: [{ ...open, places: ['m2', 'm3'] }] }))).toEqual(['Asks you Pick the units', 'Shipped Show the prices']);
   });
 });
+
+describe('a message from another chat', () => {
+  const CHAT: NewsLine = { what: 'chat', key: 'cnv_x', title: 'Prices', says: 'The table moved.', step: 1 };
+
+  test('stands as its own row with the answer in plain sight under it, and an answer that says nothing is left out', () => {
+    const at = (words: string) => rowsOf([...talk(1), ...wake(2, [CHAT], words)], { tools: 'hideAll' });
+    const answered = at('I moved the import to the new table.');
+    expect(answered.filter((r) => r.kind === 'chat-message').map((r) => r.kind === 'chat-message' && [r.title, r.says, r.href])).toEqual([['Prices', 'The table moved.', '/sprout/cnv_x']]);
+    expect(answered.at(-1)).toMatchObject({ kind: 'message', role: 'assistant', text: 'I moved the import to the new table.' });
+    expect(answered.some((r) => r.kind === 'update' || r.kind === 'checked-in')).toBe(false);
+    expect(at('Nothing to add.').some((r) => r.kind === 'message' && r.text === 'Nothing to add.')).toBe(false);
+  });
+
+  test('one that reaches a turn under way hides nothing that turn says', () => {
+    const rows = rowsOf([{ kind: 'sent', id: 'm1', text: 'What is left?' }, ...started(1), { kind: 'sent', id: 'm2', text: 'Vantage: a message', hub: true, news: [CHAT] }, reply(1, 'Two items.'), ...end('t1')]);
+    expect(kinds(rows)).toContain('chat-message');
+    expect(rows.some((r) => r.kind === 'message' && r.role === 'assistant' && r.text === 'Two items.')).toBe(true);
+  });
+});

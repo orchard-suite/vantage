@@ -8,10 +8,10 @@
  */
 import type { RefObject } from 'react';
 import type { QueuedRunsControlHandle } from '../composer/queued-runs-control.tsx';
+import { copyChatLink } from '../lib/chat-link.ts';
 import { isEditableFocused } from '../keys/editable.ts';
 import type { ShortcutContext } from '../keys/shortcut.ts';
 import { isSideChatShortcutTarget, useChatShortcuts, type ChatShortcutCommands } from '../keys/use-chat-shortcuts.ts';
-import { toastManager } from '../ui/toast.tsx';
 import type { ChatComposerHandle } from '../composer/chat-composer.tsx';
 
 export interface ThreadCommandsInput {
@@ -23,6 +23,8 @@ export interface ThreadCommandsInput {
   readonly queue: RefObject<QueuedRunsControlHandle | null>;
   /** The conversation shown; none on the new chat. */
   readonly shown: string | null;
+  /** What the conversation shown is called. */
+  readonly title: string;
   readonly turnRunning: boolean;
   /** Whether the box holds nothing to send, and nothing else owns it. */
   readonly composerEmpty: () => boolean;
@@ -51,19 +53,11 @@ export function threadShortcutContext(input: Pick<ThreadCommandsInput, 'embedded
   };
 }
 
-async function copyLink(link: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(link);
-  } catch {
-    toastManager.add({ type: 'error', title: 'The link was not copied', description: 'The browser kept the clipboard closed.' });
-  }
-}
-
 export function useThreadCommands(input: ThreadCommandsInput): void {
   const commands: ChatShortcutCommands = {
     'thread.copyReference': ({ event }) => {
       if (input.shown === null || !input.addressOf) return false;
-      if (!event.repeat) void copyLink(new URL(input.addressOf(input.shown), window.location.href).href);
+      if (!event.repeat) void copyChatLink({ id: input.shown, title: input.title });
     },
     'chat.find': () => input.find.open(),
     'chat.new': ({ event }) => {

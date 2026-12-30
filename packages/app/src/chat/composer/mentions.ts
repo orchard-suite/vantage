@@ -5,16 +5,19 @@
  * citation, a workspace and document), written `@ADDRESS`, or `@"an
  * address"` when it holds a space, and becomes a chip once whitespace
  * follows it, as T3's `@path` does. A quote is a `[Sprout quote](...)` link
- * to a passage of one of Sprout's answers, and is a chip at once. Sprout has
+ * to a passage of one of Sprout's answers, and is a chip at once, as is a
+ * link to one of the person's conversations. Sprout has
  * no files, skills, context references, or second models, so T3's file
  * links, `$skill`, and model tokens are not read here.
  */
 import { collectQuotes, type Quote } from '../../../../hub/src/sprout/quotes.ts';
+import { chatLinksHere } from '../lib/chat-link.ts';
 
 export type ComposerPromptSegment =
   | { readonly type: 'text'; text: string }
   | { readonly type: 'mention'; readonly address: string; readonly source: string }
-  | { readonly type: 'citation'; readonly quote: Quote; readonly source: string };
+  | { readonly type: 'citation'; readonly quote: Quote; readonly source: string }
+  | { readonly type: 'chat'; readonly id: string; readonly title: string; readonly source: string };
 
 export interface MentionToken {
   readonly type: 'mention';
@@ -32,7 +35,17 @@ export interface QuoteToken {
   readonly end: number;
 }
 
-export type InlineToken = MentionToken | QuoteToken;
+export interface ChatToken {
+  readonly type: 'chat';
+  readonly id: string;
+  /** The title the link was written with; empty for a bare address. */
+  readonly title: string;
+  readonly source: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+export type InlineToken = MentionToken | QuoteToken | ChatToken;
 
 const MENTION_TOKEN_REGEX = /(^|\s)@(?:"((?:\\.|[^"\\])*)"|([^\s@"]+))(?=\s)/g;
 
@@ -52,13 +65,15 @@ function stripTrailingMentionPunctuation(path: string): string {
   return path.slice(0, end);
 }
 
-/** The mentions in the text, each once whitespace confirms it, and its quotes, in order. */
+/** The mentions in the text, each once whitespace confirms it, and its quotes and linked conversations, in order. */
 export function collectComposerPromptInlineTokens(text: string): InlineToken[] {
   const mentions = collectMentions(text);
-  const quotes = collectQuotes(text);
-  if (quotes.length === 0) return mentions;
+  const links: InlineToken[] = [
+    ...collectQuotes(text).map((match) => ({ type: 'citation' as const, quote: match.quote, source: match.source, start: match.start, end: match.end })),
+    ...chatLinksHere(text).map((link) => ({ type: 'chat' as const, id: link.id, title: link.title ?? '', source: link.source, start: link.start, end: link.end })),
+  ];
+  if (links.length === 0) return mentions;
   // An unfinished @ mention can otherwise consume the start of a link label.
-  const links: QuoteToken[] = quotes.map((match) => ({ type: 'citation', quote: match.quote, source: match.source, start: match.start, end: match.end }));
   return [...mentions.filter((token) => !links.some((link) => token.start < link.end && token.end > link.start)), ...links].sort((left, right) => left.start - right.start);
 }
 
@@ -111,7 +126,9 @@ export function splitPromptIntoComposerSegments(prompt: string): ComposerPromptS
   for (const match of collectComposerPromptInlineTokens(prompt)) {
     if (match.start < cursor) continue;
     if (match.start > cursor) pushTextSegment(segments, prompt.slice(cursor, match.start));
-    segments.push(match.type === 'citation' ? { type: 'citation', quote: match.quote, source: match.source } : { type: 'mention', address: match.value, source: match.source });
+    if (match.type === 'citation') segments.push({ type: 'citation', quote: match.quote, source: match.source });
+    else if (match.type === 'chat') segments.push({ type: 'chat', id: match.id, title: match.title, source: match.source });
+    else segments.push({ type: 'mention', address: match.value, source: match.source });
     cursor = match.end;
   }
   if (cursor < prompt.length) pushTextSegment(segments, prompt.slice(cursor));

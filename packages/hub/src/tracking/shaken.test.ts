@@ -16,17 +16,18 @@ import { link, put } from './write.ts';
 const NEW_RULE = { decision: 'Orders go through a queue now.', message: 'orders queue first' };
 
 describe('a record change that shakes approved work', () => {
-  test('is refused until the writer marks each item, naming them and the read for all; a minor fix asks nothing', async () => {
+  test('lands, and tells its writer each item it left unmarked and each mark that did nothing; a minor fix asks nothing', async () => {
     const s = await approved();
     await updateDecision(s.t.ctx, s.p, s.one.ref, { decision: 'Only the Shop API writes orders, always.', minor: true });
-    const no = await refusal(updateDecision(s.t.ctx, s.p, s.one.ref, NEW_RULE));
-    expect(no.status).toBe(400);
-    // Planned work on the record is asked about beside approved work (VAN-0025).
-    expect(no.message).toContain('2 open items rest on, approved or planned: AUTH-1');
-    expect(no.message).toContain('AUTH-2 Cache the prices');
-    expect((await s.item()).footing).not.toBeNull();
-    const stray = await refusal(updateDecision(s.t.ctx, s.p, s.one.ref, { ...NEW_RULE, touches: { 'AUTH-1': 'holds', 'AUTH-2': 'holds', 'AUTH-9': 'holds' } }));
-    expect(stray.status).toBe(400);
+    expect(await s.stale()).toEqual([]);
+    const told: string[] = [];
+    await updateDecision(s.t.ctx, s.p, s.one.ref, { ...NEW_RULE, touches: { 'AUTH-9': 'holds' } }, 'author', { tell: (l) => told.push(l) });
+    expect(told[0]).toContain('the mark on AUTH-9 did nothing');
+    // Approved work is out of date until it is judged; planned work on the record is named beside it (VAN-0025).
+    expect(told[1]).toContain('[AUTH-2 (Cache the prices)]');
+    expect(told[1]).toContain('"item": "AUTH-2", "holds"');
+    expect(told[2]).toContain('[AUTH-1 (');
+    expect(await s.stale()).toEqual(['AUTH-2']);
   });
 
   test('holds lands the change and keeps the item offered; reshape sends it back to be shaped; a ruling marks nothing and leaves it stale', async () => {
@@ -65,10 +66,10 @@ describe('a record change that shakes approved work', () => {
 
   test('the text form carries the marks in the record header, and the answer says what they did', async () => {
     const s = await approved();
-    const edit = { address: s.one.ref, old: 'Only the Shop API writes orders.', new: 'Orders go through a queue now.' };
-    const [no] = await patch(s.t.ctx, s.p, [edit], { surface: 'mcp', message: 'orders queue first' });
-    expect(no!.status).toBe('refused');
-    expect(no!.message).toContain('touches: { AUTH-1: holds }');
+    const [open] = await patch(s.t.ctx, s.p, [{ address: s.two.ref, op: 'set', path: 'decision', value: 'Prices are cached for five minutes.' }], { surface: 'mcp' });
+    expect([open!.status, open!.message.split('\n').length]).toEqual(['saved', 2]);
+    expect(await s.stale()).toEqual(['AUTH-2']);
+    await holds(s.t.ctx, s.p, 'AUTH-2', {}, 't1');
     const { text, version } = await readThing(s.t.ctx, s.p, parseAddress(s.one.ref));
     const marked = text.replace('Only the Shop API writes orders.', 'Orders go through a queue now.').replace(/^status: (.*)$/m, 'status: $1\ntouches: { AUTH-1: holds, AUTH-2: reshape }');
     const [ok] = await write(s.t.ctx, s.p, [{ address: s.one.ref, text: marked, base: version }], undefined, { surface: 'mcp', message: 'orders queue first' });
@@ -81,27 +82,28 @@ describe('a record change that shakes approved work', () => {
     const third = await s.create({ title: 'Refunds go through the Shop API', status: 'proposed' });
     const page = `# The spine\n\n- **Orders** sit on [[decision:${s.one.ref}]] and [[decision:${third.ref}]].\n`;
     expect((await s.t.json(`/api/v1/workspaces/${s.ws.slug}/documents`, { method: 'POST', headers: s.me.headers, body: JSON.stringify({ name: 'spine', yaml: SPINE, pages: { 'pages/spine.md': page } }) })).status).toBe(201);
-    const no = await refusal(updateDecision(s.t.ctx, s.p, third.ref, { status: 'accepted', changes: 'none' }));
-    expect(no.message).toContain('AUTH-2');
-    await updateDecision(s.t.ctx, s.p, third.ref, { status: 'accepted', changes: 'none', touches: { 'AUTH-2': 'holds' } });
-    expect(await s.stale()).toEqual([]);
+    const told: string[] = [];
+    await updateDecision(s.t.ctx, s.p, third.ref, { status: 'accepted', changes: 'none' }, 'author', { tell: (l) => told.push(l) });
+    expect(told.join()).toContain('AUTH-2');
+    expect(await s.stale()).toEqual(['AUTH-2']);
   });
 
   test('an accepted successor shakes the work on the record it replaces', async () => {
     const s = await approved();
     const next = { ...RECORD, title: 'Orders go through a queue', status: 'accepted' as const, reverses: RECORD.decision };
-    const no = await refusal(supersedeDecision(s.t.ctx, s.p, s.two.ref, next));
-    expect(no.message).toContain('AUTH-2');
-    await supersedeDecision(s.t.ctx, s.p, s.two.ref, { ...next, touches: { 'AUTH-2': 'holds' } });
-    expect(await s.stale()).toEqual([]);
+    const told: string[] = [];
+    await supersedeDecision(s.t.ctx, s.p, s.two.ref, next, (l) => told.push(l));
+    expect(told.join()).toContain('AUTH-2');
+    expect(await s.stale()).toEqual(['AUTH-2']);
   });
 });
 
 describe("an item's new text", () => {
   test('asks about the parts approved under it, through a put and through its text', async () => {
     const s = await approved();
-    const no = await refusal(put(s.t.ctx, s.p, { item: 'AUTH-1', body: 'Done when a price shows at once.' }, 'b1'));
-    expect(no.message).toContain('AUTH-2');
+    expect((await put(s.t.ctx, s.p, { item: 'AUTH-1', body: 'Done when a price shows fast.' }, 'b1')).line).toContain('"item": "AUTH-2", "holds"');
+    expect(await s.stale()).toEqual(['AUTH-2']);
+    await holds(s.t.ctx, s.p, 'AUTH-2', {}, 'b1h');
     await put(s.t.ctx, s.p, { item: 'AUTH-1', title: 'Prices load faster' }, 'b2');
     expect(await s.stale()).toEqual([]);
     await put(s.t.ctx, s.p, { item: 'AUTH-1', body: 'Done when a price shows at once.', touches: { 'AUTH-2': 'holds' } }, 'b3');
