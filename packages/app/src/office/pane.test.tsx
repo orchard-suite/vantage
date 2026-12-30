@@ -1,4 +1,4 @@
-/** Sprout's pane in Word, PowerPoint, and Teams signs the person in through the app's own window, keeps the session, and shows the dock (VAN-5030 points 3 and 4). */
+/** Sprout's pane in Word, PowerPoint, and Outlook signs the person in through the app's own window, keeps the session, and shows the dock (VAN-5030 points 3 and 4). */
 import { withDom } from '../testing/dom.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
@@ -87,7 +87,7 @@ describe("Sprout's Office pane", () => {
     await settle();
     expect(keptSession(storage)).toBeUndefined();
     fireEvent.click(v.getByRole('button', { name: 'Sign in' }));
-    v.getByText('Open Sprout inside Word, PowerPoint, Outlook, or Teams to sign in.');
+    v.getByText('Open Sprout inside Word, Excel, PowerPoint, or Outlook to sign in.');
   });
 
 

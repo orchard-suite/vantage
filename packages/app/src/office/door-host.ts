@@ -1,20 +1,17 @@
 /**
- * The app a door sits in (VAN-5030 point 4): Word, PowerPoint, Outlook, or
- * Teams.
- * Each opens a sign-in window of its own on the hub and hands back the
- * person's session; the pane does the rest the same way in every one.
+ * The app a door sits in (VAN-5030 point 4): Word, Excel, PowerPoint, or
+ * Outlook. Each opens a sign-in window of its own on the hub and hands back
+ * the person's session; the pane does the rest the same way in every one.
  */
 import type { DoorDeed } from '../../../hub/src/badges/did.ts';
 import type { GoPoints } from '../../../hub/src/go/acts.ts';
 import type { OfficeReads } from '../../../hub/src/web/app-paths.ts';
 import type { PaneSignIn } from '../../../hub/src/web/office-routes.ts';
-import { TEAMS_SIGN_IN_PATH } from '../../../office/src/teams.ts';
 import { openInBrowser, type OfficeApi } from './office-host.ts';
 import type { Starters } from '../chat/thread/starters.tsx';
 import { followMail } from './mail.ts';
 import { outlookStarters } from './starters.ts';
-import { readHandBack, signInWithDialog } from './sign-in.ts';
-import type { TeamsApi } from './teams-host.ts';
+import { signInWithDialog } from './sign-in.ts';
 
 export interface DoorHost {
   /** The first of the person's badges that asking here earns. */
@@ -45,13 +42,4 @@ export function officeDoor(office: OfficeApi, host: string | null): DoorHost {
     return p?.kind === 'one' ? p.mail : undefined;
   };
   return { ...base, invite: 'Sign in to your hub to ask Sprout about your mail.', open, onOpen: follow.onChange, starters: (reads) => outlookStarters(open(), reads) };
-}
-
-export function teamsDoor(teams: TeamsApi): DoorHost {
-  return {
-    deed: 'in-teams',
-    invite: 'Sign in to your hub to ask Sprout.',
-    signIn: async (origin) => readHandBack(await teams.authentication.authenticate({ url: `${origin}${TEAMS_SIGN_IN_PATH}`, width: 480, height: 640 })),
-    openOutside: (href) => void window.open(href, '_blank', 'noopener'),
-  };
 }

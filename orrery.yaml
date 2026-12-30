@@ -899,13 +899,13 @@ features:
     - POST /api/v1/sprout/shared/:id/tools/:call/progress
     pages: [/sprout, /sprout/:id]
 - id: sprout-office
-  title: Sprout in Office and Teams
+  title: Sprout in Office
   domain: sprout
   status: released
   surfaces:
     api:
     - GET /api/office/reads
-    pages: [/office/manifest.xml, /office/outlook.xml, /teams/sprout.zip, /office/pane, /office/send, /office/commands, /teams/tab, /office/signed-in, /teams/signed-in]
+    pages: [/office/manifest.xml, /office/outlook.xml, /office/pane, /office/send, /office/commands, /office/signed-in]
 - id: your-sprout
   title: Your Sprout
   domain: sprout

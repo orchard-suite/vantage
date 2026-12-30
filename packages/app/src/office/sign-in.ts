@@ -1,7 +1,7 @@
 /**
  * How the pane signs the person in (VAN-5030 point 3): a window of the
- * app's own (Office's dialog here, Teams' in door-host.ts) opens the hub's sign-in, and its last page hands back the
- * person's session. The pane keeps it in its own storage, so the next time
+ * app's own (Office's dialog) opens the hub's sign-in, and its last page
+ * hands back the person's session. The pane keeps it in its own storage, so the next time
  * it opens the person is in; a session the hub no longer takes is dropped.
  */
 import type { PaneSignIn } from '../../../hub/src/web/office-routes.ts';
@@ -26,7 +26,7 @@ export function keepSession(s: PaneSignIn | undefined, storage: Storage = localS
 }
 
 /** What a sign-in window sent back, as the person's session; anything else is a refusal. */
-export function readHandBack(message: string | undefined): PaneSignIn {
+function readHandBack(message: string | undefined): PaneSignIn {
   try {
     const got = JSON.parse(message ?? '') as Partial<PaneSignIn>;
     if (typeof got.session === 'string' && typeof got.csrf === 'string') return { session: got.session, csrf: got.csrf };

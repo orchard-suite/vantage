@@ -1,6 +1,6 @@
 /**
  * The Outlook add-in that puts Sprout beside a mail (VAN-5030 point 4, the
- * third door). Its entry is Vantage, with two buttons under it. Sprout
+ * second door). Its entry is Vantage, with two buttons under it. Sprout
  * opens the same pane as Word and PowerPoint, signed in through the same
  * dialog. Send to Chief of Staff opens the hub's front door for the email
  * in the person's browser (VAN-5076), and signs in to nothing itself. Like
