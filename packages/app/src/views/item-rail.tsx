@@ -349,7 +349,7 @@ export function Rail({ m }: { readonly m: ItemModel }) {
               <Fact label="Forecast">
                 <span id="forecast" data-review={f.review || undefined}>
                   {f.head}
-                  {f.sub ? `. ${f.sub}` : ''}
+                  {f.sub ? `${f.review ? '; ' : ', '}${f.sub}` : ''}
                 </span>
                 <span className="oi-basis" dangerouslySetInnerHTML={{ __html: f.basis.html }} />
               </Fact>
