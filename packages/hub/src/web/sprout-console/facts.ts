@@ -142,14 +142,12 @@ export async function usedIn(db: Db, orgId: string, spans: readonly Span[]): Pro
 
 /** The app of each template, by the name people know it. */
 export async function appTitles(db: Db, orgId: string): Promise<(app: string) => string> {
-  const by = new Map((await agentTemplates(db, orgId)).map((t) => [t.name, t.title.replace(/ tools$/i, '')]));
+  const by = new Map((await agentTemplates(db, orgId)).map((t) => [t.name, capital(t.title.replace(/ tools$/i, ''))]));
   return (app) => (app === HUB_APP ? 'Vantage' : app === WEB_APP ? 'The web' : (by.get(app) ?? sentence(app)));
 }
 
-const sentence = (s: string): string => {
-  const said = s.replace(/[_-]+/g, ' ').trim();
-  return said.charAt(0).toUpperCase() + said.slice(1);
-};
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+const sentence = (s: string): string => capital(s.replace(/[_-]+/g, ' ').trim());
 
 const VERB: Readonly<Record<string, string>> = { GET: 'read', POST: 'add', PUT: 'change', PATCH: 'change', DELETE: 'delete' };
 /** Words that say an act by themselves: a path that ends in one needs no verb before it. */

@@ -82,8 +82,8 @@ export const HUB_CSS = `
 .op .scope .chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink)}
 .op .pane{display:grid;grid-template-columns:minmax(0,1fr);gap:0 36px}
 .op .gridbox{border-top:1px solid var(--line2);min-width:0}
-.op .gh{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 0 0}
-.op .gh .legend{margin-left:auto}
+.op .gridhead{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 0 0}
+.op .gridhead .legend{margin-left:auto}
 .op .scr{overflow-x:auto;overscroll-behavior-x:contain;margin-top:4px}
 .op .g{border-collapse:separate;border-spacing:0;width:100%}
 .op .g th,.op .g td{padding:0;text-align:center;font-weight:400;border-bottom:1px solid var(--line);height:42px}
@@ -158,7 +158,7 @@ export const HUB_CSS = `
 .op .whole a:hover{text-decoration:underline}
 @container (min-width:1340px){.op .pane{grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto 1fr}.op .bside{grid-column:2;grid-row:1/3}.op .brest{grid-column:1}.op .base{grid-column:1/-1}.op .bside{border-top:1px solid var(--line2);padding-top:12px;margin:0}.op .bside .bpans{margin-top:0;grid-template-columns:1fr}.op .bside .bpan:first-child{border-top:0;padding-top:0}}
 @container (max-width:760px){.op .bpans{grid-template-columns:minmax(0,1fr)}.op .runs{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:640px){.op .say{font-size:25px}.op .g .nm{width:150px;min-width:150px}.op .g tr.p .who{padding-left:24px}.op .runs{grid-template-columns:1fr}.op .chg{grid-template-columns:minmax(0,1fr) auto}.op .chg .mut{grid-column:1/-1}.op .scope .fi{flex:1 1 100%;height:42px}.op .gh .legend{margin-left:0}.op .g tr.p :is(td,th){height:42px}.op .hb{grid-template-columns:minmax(0,120px) minmax(30px,1fr) auto}}
+@media (max-width:640px){.op .say{font-size:25px}.op .g .nm{width:150px;min-width:150px}.op .g tr.p .who{padding-left:24px}.op .runs{grid-template-columns:1fr}.op .chg{grid-template-columns:minmax(0,1fr) auto}.op .chg .mut{grid-column:1/-1}.op .scope .fi{flex:1 1 100%;height:42px}.op .gridhead .legend{margin-left:0}.op .g tr.p :is(td,th){height:42px}.op .hb{grid-template-columns:minmax(0,120px) minmax(30px,1fr) auto}}
 .op .g.d thead th{height:44px}
 .op .g thead .day{min-width:19px;padding-bottom:8px;font-size:12px;color:var(--muted)}
 .op .g td.bt,.op .g th.bt{white-space:nowrap}

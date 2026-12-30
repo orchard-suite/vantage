@@ -246,7 +246,7 @@ export function Grid({ x, go }: { readonly x: Shown; readonly go: Go }) {
 
   return (
     <>
-      <div className="gh">
+      <div className="gridhead">
         <h2>Who has what</h2>
         <div className="seg" role="group" aria-label="What the columns are">
           {ACROSS.map(([k, name]) => (
