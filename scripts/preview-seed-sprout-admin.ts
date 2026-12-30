@@ -33,6 +33,9 @@ const TEAMS = [
   { name: 'Warehouse', slug: 'warehouse-team', size: 40, days: 0, share: 0 },
 ] as const;
 
+/** The shop's own people, whose chats the guide's films and pictures show: they have had Sprout from the first day. */
+const SHOP = ['ada', 'sam', 'bob', 'cy'].map((n) => `${n}@example.com`);
+
 const MODELS = [
   { id: 'claude-opus-5-5', share: 0.45, usd: 0.14, first: 4600, up: 90 },
   { id: 'claude-sonnet-5-5', share: 0.45, usd: 0.06, first: 3200, up: 85 },
@@ -91,7 +94,7 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
   }
 
   for (const wave of [
-    { name: 'Pilot', starts: back(57), pilot: true, who: ['team:sprout-pilot'] },
+    { name: 'Pilot', starts: back(57), pilot: true, who: ['team:sprout-pilot', ...SHOP] },
     { name: 'Web and Payments', starts: back(28), pilot: false, who: ['team:web-team', 'team:payments-team'] },
     { name: 'Finance and Warehouse', starts: dayFrom(today, 14), pilot: false, who: ['team:finance-team', 'team:warehouse-team'] },
   ]) await press('POST', '/admin/sprout/waves', wave);
