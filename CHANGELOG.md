@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.94.1](https://github.com/orchard-suite/vantage/compare/v11.94.0...v11.94.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** say who an approval lets in, and why ([32ba50a](https://github.com/orchard-suite/vantage/commit/32ba50a710ec0abf3ac2035ec574f2cfb2afb384))
+* **vantage:** open an approval's edit with no motion ([e37b35f](https://github.com/orchard-suite/vantage/commit/e37b35f01b31c6e08fba376219df578ae6af64b5))
+
 ## [11.94.0](https://github.com/orchard-suite/vantage/compare/v11.93.2...v11.94.0) (2026-12-30)
 
 ### Features
