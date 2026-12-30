@@ -37,7 +37,7 @@ They are in three groups:
 
 | Group | Starts as | What is in it |
 |---|---|---|
-| Needs an admin | Inbox and email | Something failed to publish. Someone asks to read something you look after. |
+| Needs an admin | Inbox and email | Something failed to publish. Someone may be guessing at a key or a passcode. Someone asks to read something you look after. |
 | In your Inbox | Inbox only | You are given an item, someone asks or mentions you, an item is late, an agent stopped, a request you sent got an answer, and more. |
 | Starts off | Off | A diagram no longer matches the real system. |
 

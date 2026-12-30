@@ -51,9 +51,11 @@ governance:
   # everyone, or granted: only admins and the people an admin lets make team workspaces.
   teamWorkspaces: everyone
   # true: a publication runs only once an admin approves it on the Admin page.
-  publicationApproval: false
+  # One that carries a stored key waits for an admin either way.
+  publicationApproval: true
   # true: a connector's pushes are taken only once an admin approves it on the Admin page.
-  connectorApproval: false
+  # One the shared pool runs waits for an admin either way.
+  connectorApproval: true
   # false: no guest links anywhere on the hub; people export a copy to share outside.
   guestLinks: true
 

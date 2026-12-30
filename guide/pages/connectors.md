@@ -16,7 +16,7 @@ Ask Sprout or your agent, in the space where you want it:
 Connect our Azure subscription to Beacon, and read it every hour.
 ```
 
-It asks you what it needs to know, such as the address and which part to read. Your organization may want an admin to approve a new connector. Then it waits until one says yes.
+It asks you what it needs to know, such as the address and which part to read. A new connector waits until an admin says yes. An admin can turn that off for the ones that you run yourself, but never for one that Vantage runs with its own keys.
 
 | It can read | You get |
 |---|---|
