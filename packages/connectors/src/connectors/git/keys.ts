@@ -17,6 +17,10 @@
  * know (VAN-3211): its words to the end of their paragraph, read from the
  * commit's own message only.
  *
+ * A `Feature:` line names the features the commit changes (VAN-3201), each
+ * by its id in the repository's own list (`Feature: cart`) or its whole
+ * key, or `none` when no feature fits. A word with a space in it names none.
+ *
  * Closing words, as each forge documents them for closing issues:
  * GitHub's "Linking a pull request to an issue" (close, closes, closed,
  * fix, fixes, fixed, resolve, resolves, resolved) and GitLab's default
@@ -33,6 +37,8 @@ export interface NamedKeys {
   readonly closes: string[];
   /** The Done when lines a `Meets:` line names, each as `KEY#n` (VAN-3128). */
   readonly meets: string[];
+  /** The features a `Feature:` line names, as written: an id, a whole key, or `none` (VAN-3201). */
+  readonly features: string[];
   /** What a `Handoff:` line leaves for the next builder (VAN-3211), on one line, cut to `HANDOFF_MAX`. */
   readonly handoff?: string;
 }
@@ -59,6 +65,10 @@ const IN_BRANCH = new RegExp(`(?<![A-Za-z0-9_])${KEY}(?![A-Za-z0-9_]|-\\d)`, 'gi
 const MEETS_LINE = /^meets:[ \t]*(.*)$/gim;
 const MEETS_ONE = new RegExp(`^#?(${KEY})#(\\d{1,3})$`);
 
+// A Feature line: ids or keys joined by commas.
+const FEATURE_LINE = /^features?:[ \t]*(\S.*)$/gim;
+const FEATURE_ONE = /^[a-z0-9][a-z0-9._/-]{0,199}$/i;
+
 // A Handoff line: its words, and the lines after it up to a blank line or the next trailer.
 const HANDOFF_LINE = /^handoff:[ \t]*(.+(?:\n(?![ \t]*\n)(?![A-Za-z][A-Za-z-]*:[ \t]).+)*)/im;
 /** The longest handoff a commit carries: a run's handoff is as long. */
@@ -75,6 +85,7 @@ export function namedKeys(src: KeySources): NamedKeys {
   const work: string[] = [];
   const closes: string[] = [];
   const meets: string[] = [];
+  const features: string[] = [];
   const add = (list: string[], keys: readonly string[]): void => {
     for (const k of keys) if (!list.includes(k) && list.length < MAX) list.push(k);
   };
@@ -95,6 +106,7 @@ export function namedKeys(src: KeySources): NamedKeys {
         add(meets, [`${one[1]}#${Number(one[2])}`]);
       }
     }
+    for (const m of t.matchAll(FEATURE_LINE)) add(features, m[1]!.split(',').map((x) => x.trim()).filter((x) => FEATURE_ONE.test(x)));
   };
   read(src.message);
   for (const p of src.pulls ?? []) {
@@ -103,5 +115,5 @@ export function namedKeys(src: KeySources): NamedKeys {
     add(work, keysIn(p.branch.replace(/[/_]/g, ' '), IN_BRANCH));
   }
   const handoff = HANDOFF_LINE.exec(src.message.replace(/\r\n/g, '\n'))?.[1]?.replace(/\s+/g, ' ').trim().slice(0, HANDOFF_MAX);
-  return { work, closes: closes.filter((k) => work.includes(k)), meets, ...(handoff && work.length ? { handoff } : {}) };
+  return { work, closes: closes.filter((k) => work.includes(k)), meets, features, ...(handoff && work.length ? { handoff } : {}) };
 }
