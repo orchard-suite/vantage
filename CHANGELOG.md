@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.76.1](https://github.com/orchard-suite/vantage/compare/v11.76.0...v11.76.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** color work stopped on an answer ([8359bfd](https://github.com/orchard-suite/vantage/commit/8359bfd136669dffc95c99c981d7c530981864a5))
+
 ## [11.76.0](https://github.com/orchard-suite/vantage/compare/v11.75.0...v11.76.0) (2026-12-30)
 
 ### Features
