@@ -10,7 +10,7 @@
 import type { Db } from '../db/db.ts';
 import { spaces as heldSpaces } from '../shared/facts.ts';
 import { teamsNamed } from '../tracking/owner.ts';
-import { isProgram, treeOf } from '../steering/rules.ts';
+import { isProgram, isProgramKind, treeOf } from '../steering/rules.ts';
 import { scopeRows } from './repo.ts';
 
 /** What of an item says who owns its work. */
@@ -31,6 +31,12 @@ export interface Owners {
   /** The scope that owns an item's work; undefined when no scope does. */
   readonly of: (at: OwnedAt) => Owning | undefined;
   readonly byId: ReadonlyMap<string, Owning>;
+}
+
+/** The scopes work may be shared among, by name: the teams, then the programs. */
+export function sharersOf(o: Owners): { readonly id: string; readonly name: string }[] {
+  const named = (is: (s: Owning) => boolean) => [...o.byId.values()].filter(is).map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  return [...named((s) => isTeam(s.kind)), ...named((s) => isProgramKind(s.kind))];
 }
 
 const isTeam = (kind: string | undefined): boolean => kind?.trim().toLowerCase() === 'team';

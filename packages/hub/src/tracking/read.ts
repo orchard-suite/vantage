@@ -4,6 +4,7 @@
  * files are parts read in pages. A list is asked for by field and by page,
  * filled after the access check in its own query, and answers its total.
  */
+import { teamsOn, type TeamRow } from './team-shares.ts';
 import type { Mover } from './mover.ts';
 import { EDITED, NOTE_EVENT, RESTATED, UNRETRACTED, withNote } from './note-sql.ts';
 import { readerOf } from '../authz.ts';
@@ -102,7 +103,7 @@ export interface Card {
   readonly watching: boolean;
   readonly labels: Readonly<Record<string, LabelValue>>;
   /** Its tags (VAN-3219), from its space's list. */
-  readonly tags: readonly string[];
+  readonly tags: readonly string[]; /** The share of it each team was given, in percent by scope, and each team on it with what it spent (VAN-3050). */ readonly shares: ItemState['shares']; readonly teams?: readonly TeamRow[];
   readonly ref: string | null;
   /** The tracker ticket it came from (VAN-3076), and whether a live mirror still writes it. */
   readonly source?: ItemSource;
@@ -246,12 +247,12 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     moneyOf(ctx, p, item, def),
   ]);
   const { owner, asker, holders, claim, criteria, talking } = said;
-  const [mover, milestone, goal, proposal, out] = await Promise.all([
+  const [mover, milestone, goal, proposal, out, teams] = await Promise.all([
     turn ? moverLine(ctx, turn.mover) : undefined,
     isMilestone(def) ? rollupOf(ctx.db, item, forecast.range) : undefined,
     isGoal(def) ? goalOf(ctx, p, item) : undefined,
     isProposal(def) ? bodyOf(ctx, item).then((body) => proposalView(ctx, p, item, body)) : undefined,
-    source || isRequest(def) ? keptOut(ctx.db, item.id) : undefined,
+    source || isRequest(def) ? keptOut(ctx.db, item.id) : undefined, forecast.outlook?.teams || Object.keys(item.shares).length || related.partsTotal ? teamsOn(ctx, item, forecast.outlook?.teams ?? []) : undefined,
   ]);
   return {
     key: item.key,
@@ -277,7 +278,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     watchers: item.watchers.map((w) => who.get(w) ?? 'a person'),
     watching: item.watchers.includes(f.caller.userId),
     labels: item.labels,
-    tags: item.tags,
+    tags: item.tags, shares: item.shares, ...(teams ? { teams } : {}),
     ref: item.ref,
     ...(source ? { source } : {}),
     ...(mirrorFields(source) ? { mirrored: mirrorFields(source)! } : {}),
@@ -308,8 +309,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     runs: item.runs,
     ...(span ? { span } : {}),
     ...(partDays ? { partDays } : {}),
-    ...(milestone ? { milestone } : {}),
-    ...(goal ? { goal } : {}),
+    ...(milestone ? { milestone } : {}), ...(goal ? { goal } : {}),
     ...(forecast.line ? { forecast: forecast.line } : {}),
     ...(forecast.outlook ? { outlook: forecast.outlook } : {}),
     ...(money ? { money } : {}),

@@ -37,6 +37,7 @@
       "query",
       "toward",
       "title",
+      "lanes",
       "level",
       "past"
     ],
@@ -174,6 +175,7 @@
       "due",
       "query",
       "fact",
+      "lanes",
       "level",
       "past"
     ],
@@ -202,6 +204,7 @@
       "title",
       "labels",
       "tags",
+      "shares",
       "revision",
       "body",
       "edits",

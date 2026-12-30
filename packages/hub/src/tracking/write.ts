@@ -3,6 +3,8 @@
  * Each commits alone, in one transaction that locks only its items' rows (VAN-3120), appends one event, and answers one line.
  * A write sent twice with the same key answers the first line again and changes nothing.
  */
+import { sharesEvent, type Shares } from './shares.ts';
+import { checkShares } from './team-shares.ts';
 import { cameNow } from './came-in.ts';
 import { intakeAsker } from './intake-asker.ts';
 import { kindToFile } from './projects.ts';
@@ -217,6 +219,7 @@ export interface PutInput {
   readonly place?: Place | undefined;
   /** The plan it is in (VAN-3211), by key or name; null takes it out, to the backlog. */ readonly plan?: string | null | undefined;
   /** Its tags (VAN-3219), the whole set, from its space's list; an empty list takes them all off. */ readonly tags?: readonly string[] | undefined;
+  /** The share of it each team is given (VAN-3050), the whole set, in percent by scope; an empty map takes them all off. */ readonly shares?: Shares | undefined;
   /** Who answers for it (VAN-3024): me, a person by email, or team:<slug>; null leaves it with nobody. A new item with none takes its scope's steward, then the person who asked for it, then its space's owner. */
   readonly owner?: string | null | undefined;
   /** The scope it serves, from the scope tree; null serves its workspace's. A new item with none serves its workspace's. */
@@ -325,6 +328,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.
   const plan = isProposal(def) ? await planOfProposal(ctx, p, input.body ?? '') : undefined;
   const tagged = input.tags ? tagEvent([], checkTags(await spaceTags(ctx.db, kind.workspace_id), input.tags, [])) : undefined;
+  const allocated = input.shares ? sharesEvent({}, await checkShares(ctx.db, p.orgId, def, kind.address, input.shares)) : undefined;
   const id = randomId();
   const made = await commit({ ctx, p, key, ...(input.copied ? { brought: true as const } : {}) }, undefined, async (tx) => {
     const { series, number, key: itemKey } = await mint(tx, kind);
@@ -335,7 +339,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const events: { id: string; data: EventData }[] = [
       { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), came: cameNow(actor, { mailed: input.mailed, brought: !!brought }), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
-      ...(tagged ? [{ id, data: tagged }] : []),
+      ...[tagged, allocated].flatMap((data) => (data ? [{ id, data }] : [])),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
       ...waits.map((target) => ({ id, data: { type: 'linked' as const, rel: 'waits-on' as const, target } })),
       ...(placed ? placedEvents(id, placed) : []),
@@ -363,6 +367,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
   const members = await membersOf(ctx.db, p.orgId, def);
   const owner = input.owner === undefined ? undefined : input.owner === null ? null : input.owner === STEWARD ? await scopeSteward(ctx, p, f) : await ownerOf(ctx.db, p, input.owner);
   const scope = input.scope === undefined ? undefined : input.scope === null ? null : await checkScope(ctx.db, p.orgId, input.scope);
+  const shares = input.shares ? await checkShares(ctx.db, p.orgId, def, f.kind.address, input.shares) : undefined;
   const tagList = input.tags ? await spaceTags(ctx.db, f.item.workspaceId) : undefined;
   let plan: string[] | undefined;
   if (isProposal(def) && (input.body !== undefined || input.edits)) {
@@ -386,7 +391,8 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     const events: Pending[] = [];
     if (Object.keys(set).length) events.push({ id: s.id, data: { type: 'changed', ...set } });
     const tagged = tagList && tagEvent(s.tags, checkTags(tagList, input.tags, s.tags));
-    if (tagged) events.push({ id: s.id, data: tagged });
+    const allocated = shares && sharesEvent(s.shares, shares);
+    for (const data of [tagged, allocated]) if (data) events.push({ id: s.id, data });
     if (plan && set.bodyId) events.push({ id: s.id, data: await against(tx, plan) });
     const who = ownership(s, owner, scope, input.delegate === undefined ? undefined : await delegationOf(tx, p, { key: s.key, workspaceId: s.workspaceId, owner: owner === undefined ? s.owner : owner }, input.delegate), onlyDelegates(input));
     events.push(...who.events);
@@ -400,7 +406,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     const placed = input.place && input.plan === undefined ? await placement(tx, f.kind, s, input.place) : undefined;
     if (placed) events.push(...placedEvents(s.id, placed));
     const inPlan = await planned(tx, ctx, p, def, s, input, events);
-    const what = [...Object.keys(set).map((k) => (k === 'bodyId' ? 'body' : k)), ...(tagged ? ['tags'] : []), ...who.what, ...(parent !== undefined && parent !== oldParent ? ['parent'] : []), ...(placed ? [`placed ${placed.words}`] : []), ...inPlan];
+    const what = [...Object.keys(set).map((k) => (k === 'bodyId' ? 'body' : k)), ...(tagged ? ['tags'] : []), ...(allocated ? ['shares'] : []), ...who.what, ...(parent !== undefined && parent !== oldParent ? ['parent'] : []), ...(placed ? [`placed ${placed.words}`] : []), ...inPlan];
     return { events, line: what.length ? `saved ${s.key} (${what.join(', ')})` : `unchanged: ${s.key}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }

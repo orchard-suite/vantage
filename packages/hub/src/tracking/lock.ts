@@ -150,7 +150,7 @@ export async function lockSays(db: Db, l: Lock): Promise<string> {
 
 /** The changes a lock refuses: every one that starts, takes, edits, moves, or plans the item. Talk, a proof, and a let go still land. */
 const HELD: ReadonlySet<EventData['type']> = new Set<EventData['type']>([
-  'changed', 'moved', 'rechecked', 'stood', 'ticked', 'unticked', 'rekinded', 'relocated', 'graded', 'claimed', 'held', 'discarded', 'placed', 'tagged', 'planned', 'linked', 'unlinked', 'split', 'merged', 'assigned', 'delegated', 'scoped', 'go', 'go-off',
+  'changed', 'moved', 'rechecked', 'stood', 'ticked', 'unticked', 'rekinded', 'relocated', 'graded', 'claimed', 'held', 'discarded', 'placed', 'tagged', 'allocated', 'planned', 'linked', 'unlinked', 'split', 'merged', 'assigned', 'delegated', 'scoped', 'go', 'go-off',
 ]);
 
 /** Whether the caller is the agent that holds the lock: its job's run, its conversation, or its session on its person's machine. */

@@ -75,11 +75,11 @@ function basisSourceSentence(b: Basis, names: ReadonlyMap<string, string>): stri
   return `Based on how long ${b.n} past item${b.n === 1 ? '' : 's'}${whose}${size} took.`;
 }
 
+/** What a team's own forecast rests on: its history, or that it has none yet and what stands in for it. */
+export const teamPace = (t: TeamPart): string => (t.measured ? `from its ${t.n} finished items` : t.hours !== undefined ? `no history yet, so from the ${t.hours} hours a week it states` : `no history yet (${freshText(t.n)}), so from like work done elsewhere`);
+
 /** One team's work under a parent, and what its forecast rests on. */
-export function teamPartText(t: TeamPart, names: ReadonlyMap<string, string>): string {
-  const from = t.measured ? `from its ${t.n} finished items` : t.hours !== undefined ? `no history yet, so from the ${t.hours} hours a week it states` : `no history yet (${freshText(t.n)}), so from like work done elsewhere`;
-  return `${teamName(t.scope, names)}: ${times(t.parts, 'open part')}, ${from}`;
-}
+export const teamPartText = (t: TeamPart, names: ReadonlyMap<string, string>): string => `${teamName(t.scope, names)}: ${times(t.parts, 'open part')}, ${teamPace(t)}`;
 
 /** Where an item's lane comes from, in words: its owner's width, and whether anyone has handed its line out. */
 export function laneText(f: Pick<ItemForecast, 'lane' | 'line' | 'laneBy' | 'scope'>, names: ReadonlyMap<string, string>): string {

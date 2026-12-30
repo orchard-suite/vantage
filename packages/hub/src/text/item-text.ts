@@ -6,6 +6,8 @@
  * the holders, the delegation, and the links are actions, so a write that changes them is refused with the
  * action that does.
  */
+import { sharesInOrder, type Shares } from '../tracking/shares.ts';
+import { spentLines } from '../tracking/team-shares.ts';
 import { stringify } from 'yaml';
 import { parseHeader } from './header.ts';
 import { badRequest } from '../http.ts';
@@ -34,6 +36,8 @@ export interface ItemFields {
   readonly labels: Readonly<Record<string, LabelValue>>;
   /** Its tags (VAN-3219); an absent field is none. */
   readonly tags: readonly string[];
+  /** The share of it each team is given, in percent by scope (VAN-3050); an absent field is none. */
+  readonly shares: Shares;
   readonly parent: string | undefined;
   /** The plan it is in, by key or name (VAN-3211); `none` and an absent field leave it in the backlog. */
   readonly plan: string | undefined;
@@ -104,6 +108,7 @@ const FIXED: Readonly<Record<string, string>> = {
   asks: 'an open question is answered by its person on the item; your side takes one back with vantage_item {"actions":[{"item":"<key>","withdraw":{"note":"why"}}]}, or rewords it with ask and reword',
   'next turn': "the next turn is the hub's, worked out from who holds it, the approval or question it waits on, its waits, its open lines, and whether it is delegated (VAN-3129); claim it, link a wait, delegate it, or change its Done when to move it",
   mover: "who moves next is the hub's, folded from its next turn and what it holds (ORC-4026): a run, a person's machine, a person, or a queue, since when; nobody is a fault the check that carries orders mends or raises. Act on the item to change it",
+  spent: "what each team spent is the hub's, read from its runs' own time on the item and all below it (VAN-3050); shares sets what each is meant to do",
   forecast: "a forecast is the hub's, from measured flow and the waits; it never sets an item's dates. vantage_read <key>#forecast says why",
   showcase: 'a showcase is a verdict on a done item (VAN-3143): vantage_item {"actions":[{"item":"<key>","showcase":{"file":"showcase.html","sentence":"..."}}]} names its page, {"none":"why"} says it gets none, {"ask":"who it is for"} marks an item for one, and false takes a page away',
   code: "how far an item's code got is the hub's, read from its commits, releases, and deployments; name the item in a commit to link it. On this kind people move the items (VAN-3170)",
@@ -139,6 +144,8 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.inPlan?.horizon ? { horizon: `${c.inPlan.horizon}, ${HORIZON_WHY[c.inPlan.horizon]}` } : {}),
     ...(Object.keys(c.labels).length ? { labels: { ...c.labels } } : {}),
     ...(c.tags.length ? { tags: [...c.tags] } : {}),
+    ...(Object.keys(c.shares).length ? { shares: sharesInOrder(c.shares) } : {}),
+    ...(c.teams ? { spent: spentLines(c.teams) } : {}),
     ...(c.parent ? { parent: c.parent } : {}),
     ...(c.inPlan?.plan ? { plan: c.inPlan.plan.key, planned: planPlaceLine(c.inPlan.plan) } : {}),
     ...(c.inPlan?.carried ? { carried: `${carriedText(c.inPlan.carried)}, unfinished when its sprint ended` } : {}),
@@ -193,7 +200,7 @@ export const KEPT_ITEM = { hub: Object.keys(FIXED), quoted: [] } as const;
 export function withFields(text: string, current?: string): string {
   const t = text.replace(/\r\n/g, '\n').replace(/^\s+(?=---\n)/, '');
   if (t.startsWith('---\n')) return t;
-  if (/^(title|labels|parent|tags):[\s\S]*?\n---(\n|$)/.test(t)) return `---\n${t}`;
+  if (/^(title|labels|parent|tags|shares):[\s\S]*?\n---(\n|$)/.test(t)) return `---\n${t}`;
   const head = current === undefined ? undefined : /^---\n[\s\S]*?\n---\n/.exec(current)?.[0];
   if (head) return `${head}\n${t}`;
   const title = /^#\s+(.+?)\s*\n/.exec(t);
@@ -211,9 +218,9 @@ export function parseItemText(text: string): ItemFields {
   }
   if (typeof head !== 'object' || Array.isArray(head)) throw badRequest("the item's fields are a YAML map");
   // The live run and the conversations on it show while they work it, and a write never sets them, so a copy read then still writes.
-  const known = new Set(['title', 'labels', 'tags', 'parent', 'plan', 'owner', 'assignee', 'scope', 'claim', 'conversation', 'touches', ...Object.keys(FIXED)]);
+  const known = new Set(['title', 'labels', 'tags', 'shares', 'parent', 'plan', 'owner', 'assignee', 'scope', 'claim', 'conversation', 'touches', ...Object.keys(FIXED)]);
   const stray = Object.keys(head).filter((k) => !known.has(k));
-  if (stray.length) throw badRequest(`an item has no field ${stray.join(', ')}; its fields: title, labels, tags, parent, plan, owner (assignee), scope`);
+  if (stray.length) throw badRequest(`an item has no field ${stray.join(', ')}; its fields: title, labels, tags, shares, parent, plan, owner (assignee), scope`);
   if (head['owner'] !== undefined && head['assignee'] !== undefined) throw badRequest('an item names its owner once: owner, or assignee on the base for people\'s work');
   const owner = head['owner'] ?? head['assignee'];
   const labels = head['labels'] ?? {};
@@ -226,6 +233,7 @@ export function parseItemText(text: string): ItemFields {
     title: typeof head['title'] === 'string' ? head['title'] : head['title'] === undefined ? undefined : String(head['title']),
     labels: labels as Record<string, LabelValue>,
     tags: (Array.isArray(tags) ? (tags as string[]) : String(tags).split(',')).map((t) => t.trim().toLowerCase()).filter(Boolean),
+    shares: (head['shares'] ?? {}) as Shares,
     parent: typeof head['parent'] === 'string' ? head['parent'] : undefined,
     plan: typeof head['plan'] === 'string' ? head['plan'] : undefined,
     owner: typeof owner === 'string' ? owner : undefined,
@@ -238,7 +246,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'code', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon']);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'spent', 'money', 'proof', 'code', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon']);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {
