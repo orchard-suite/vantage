@@ -7,6 +7,7 @@ import { fitTo } from '@vantage/host/contract';
 import { maybe, type Db } from '../db/db.ts';
 import { canAt } from './hosts.ts';
 import type { MarkState } from './fact-marks.ts';
+import { cutLeft } from './hosted-cut.ts';
 import { hostLine, lineOf, type Order } from './hosted-line.ts';
 
 export interface Hosted {
@@ -53,12 +54,13 @@ export async function lock(tx: Db, id: string, cap: number): Promise<Hosted | un
   );
 }
 
-/** Changes the conversation's row, and the copy the step holds. */
+/** Changes the conversation's row, and the copy the step holds. However it closes, nothing runs in it any more: what its agent left running ends with it. */
 export async function keep(tx: Db, at: Hosted, change: Partial<Pick<Hosted, 'state' | 'session' | 'n' | 'turn' | 'held' | 'recall' | 'in_view' | 'marks'>>): Promise<void> {
   const keys = Object.keys(change) as (keyof typeof change)[];
   if (keys.length === 0) return;
   Object.assign(at, change);
   await tx.query(`update sprout_hosted set ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')} where conversation_id = $1`, [at.id, ...keys.map((k) => (k === 'marks' && change.marks ? JSON.stringify(change.marks) : change[k]))]);
+  if (change.state === 'closed') await cutLeft(tx, at.id);
 }
 
 /** Puts a command on its way to the conversation's host, with only what the host named it can do. A send its host holds, and the hub's word that it is through, say whether the host keeps the conversation in view. */

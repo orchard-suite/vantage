@@ -181,9 +181,9 @@ export type EventBody =
   | { readonly kind: 'todos'; readonly turn: string; readonly todos: readonly Todo[] }
   /** What an ended turn rests on and names, kept by the hub once it ends (VANW-151): the things it read or found, each key its words name with its title and page, and the keys among them that wait on the person, whose own cards show under the answer. */
   | { readonly kind: 'turn.things'; readonly turn: string; readonly sources: readonly Source[]; readonly links: Readonly<Record<string, TurnLink>>; readonly asks: readonly string[]; readonly marks?: readonly HeldMark[] }
-  /** A subagent or background task, and its end. */
-  | { readonly kind: 'task.started'; readonly task: string; readonly description: string; readonly call?: string; readonly background: boolean }
-  | { readonly kind: 'task.ended'; readonly task: string; readonly status: 'completed' | 'failed' | 'stopped'; readonly summary: string }
+  /** A subagent or background task, and its end. `link` opens a subagent's own conversation, where its host keeps it one. `cut`: it stopped because the session it ran in ended, as the hub wrote down. */
+  | { readonly kind: 'task.started'; readonly task: string; readonly description: string; readonly call?: string; readonly background: boolean; readonly link?: string }
+  | { readonly kind: 'task.ended'; readonly task: string; readonly status: 'completed' | 'failed' | 'stopped'; readonly summary: string; readonly cut?: true }
   | { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number }
   /** In a chat from when the hub ran chats itself (VAN-5033, retired): the engine copy that ran the turn stopped, or died, and another went on with it (point 7). `stopping`: the copy was told to stop and handed the turn over, so Sprout goes on from where it was. `lost`: the copy died, so Sprout begins the answer again. */
   | { readonly kind: 'turn.moved'; readonly turn: string; readonly why: TurnMove }
@@ -474,9 +474,9 @@ function bodyFits(o: Fields): boolean {
     case 'todos':
       return str(o, 'turn') && Array.isArray(o['todos']) && o['todos'].every((t: unknown) => isObject(t) && str(t, 'content') && str(t, 'activeForm') && ['pending', 'in_progress', 'completed'].includes(String(t['status'])));
     case 'task.started':
-      return str(o, 'task') && str(o, 'description') && optStr(o, 'call') && typeof o['background'] === 'boolean';
+      return str(o, 'task') && str(o, 'description') && optStr(o, 'call') && typeof o['background'] === 'boolean' && optStr(o, 'link');
     case 'task.ended':
-      return str(o, 'task') && str(o, 'summary') && ['completed', 'failed', 'stopped'].includes(String(o['status']));
+      return str(o, 'task') && str(o, 'summary') && ['completed', 'failed', 'stopped'].includes(String(o['status'])) && (o['cut'] === undefined || o['cut'] === true);
     case 'compacted':
       return (o['trigger'] === 'manual' || o['trigger'] === 'auto') && num(o, 'before') && (o['after'] === undefined || num(o, 'after'));
     case 'turn.moved':

@@ -51,6 +51,10 @@ export async function seedChats(t: TestApp, owner: Owner, space: string): Promis
     { kind: 'sent', id: 'msg_trn_prices_2', text: 'Vantage: a message from another chat.', hub: true, news: [{ what: 'chat', key: choice, title: 'A plan for the label bugs', says: 'Does an old label with no size keep its old price?', step: 1 }] },
     { kind: 'state', state: 'working' },
     { kind: 'turn.started', turn: 'trn_prices_2', model: 'claude-sonnet' },
+    // Two agents it started: one at work, one done, each with a conversation of its own.
+    { kind: 'task.started', task: 'agent-prices-1', description: 'Read last winter\'s prices', background: false, link: 't3code://threads/shop/last-winter' },
+    { kind: 'task.ended', task: 'agent-prices-1', status: 'completed', summary: 'Read.' },
+    { kind: 'task.started', task: 'agent-prices-2', description: 'Check each label size', background: false, link: 't3code://threads/shop/label-sizes' },
     { kind: 'tool.started', turn: 'trn_prices_2', call: 'prices-2', name: 'mcp__vantage__vantage_write', input: { address: `chats/${choice}` } },
     { kind: 'tool.ended', call: 'prices-2', output: 'saved', error: false, made: [{ verb: 'created', address: `chats/${choice}`, title: 'A plan for the label bugs', link: `/sprout/${choice}`, says: 'Yes. An empty size means the price stays as it was.' }] },
     { kind: 'text', turn: 'trn_prices_2', block: 1, delta: 'Answered: an old label keeps its price.' },

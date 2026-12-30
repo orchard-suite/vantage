@@ -36,5 +36,11 @@ describe('the relations of a conversation', () => {
     expect(r.previous.map(relationStatusLabel)).toEqual(['Failed']);
   });
 
+  it('follow no link of an agent but to T3 Code or the web', () => {
+    const links = ['t3code://threads/env/thread-1', 'https://shop.example/chat/1', 'javascript:alert(1)', 'file:///etc/hosts'];
+    const r = threadRelationships('c1', LIST, links.map((link, i) => ({ ...task(`a${i}`, 'Count the till'), link })));
+    expect(r.active.map((x) => (x.kind === 'agent' ? x.link : ''))).toEqual([links[0], links[1], undefined, undefined]);
+  });
+
 });
 

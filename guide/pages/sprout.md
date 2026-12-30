@@ -161,6 +161,16 @@ Press a step to see all of it. Do this when an answer surprises you. Most of the
 
 Sprout acts as you. It can open only what you can open, and it can change only what you can change. It can never approve something for you.
 
+### See the agents it started {#its-agents}
+
+Sprout can hand a piece of work to another agent. The card beside the conversation lists each one under **Lineage**, with **Running**, **Done**, **Failed**, or **Stopped**. The finished ones are under **Previous agents**.
+
+![Two agents a conversation started, one of them done](pictures/sprout-agents.webp)
+
+If the agent has a conversation in T3 Code, press its row to open it there. Any other agent works inside this conversation, so its row opens nothing.
+
+An agent in T3 Code works on when your computer's connection to Vantage starts again. The answer comes here when it is done. **Stopped** means that the work was cut off. Sprout is told what was lost, and goes on from there.
+
 ## Change what it does while it works
 
 You do not have to wait for it to finish.

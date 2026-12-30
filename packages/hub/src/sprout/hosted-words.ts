@@ -3,7 +3,8 @@
  * point 3): the words as Sprout reads them, in the order a person's own
  * words go to their agent. What the conversation was opened from goes
  * once, before the first words, and what was said before goes ahead of
- * it to a session new to the conversation; how each card it left ended
+ * it to a session new to the conversation, as does the work its last
+ * session took with it (hosted-cut.ts); how each card it left ended
  * since (GRF-2014); how the work agents do for them stands (runs-
  * told.ts); in the daily chief's chat, their old open work on the same
  * thing (old-items.ts); the person's words, with what they quoted bound
@@ -31,6 +32,7 @@ import { runsTold } from './runs-told.ts';
 import { runRoom } from './run-budget.ts';
 import { untoldSpace } from './space.ts';
 import { cannotAt } from './hosts.ts';
+import { CUT_OPENING, cutWords } from './hosted-cut.ts';
 import type { PageRef, SproutAttachment } from './contract.ts';
 import { withPlace, zoneOf } from './instructions.ts';
 import { expandQuotesForModel, quotesToPlainText } from './quotes.ts';
@@ -88,7 +90,9 @@ export async function wordsFor(ctx: AppContext, tx: Db, at: HandedIn, m: Handed,
   const runs = at.job_run === null && at.works !== 'start' ? await runsTold(ctx, tx, at, m.id, await zoneAt(ctx, tx, at, m)) : undefined;
   // Old work of theirs on the same thing goes with a message to their daily chief alone.
   const old = at.job_run === null && at.works !== 'start' ? await oldItemsTold(ctx, tx, at, m.id, await zoneAt(ctx, tx, at, m)) : undefined;
-  const text = [past ?? '', about ? aboutText(about) : '', space ?? '', told ?? '', offers ?? '', runs ?? '', old ?? '', said].filter((x) => x).join('\n\n');
+  // Work its last session took with it is told first, once.
+  const cut = m.text.startsWith(CUT_OPENING) ? undefined : await cutWords(tx, at.id);
+  const text = [past ?? '', cut ?? '', about ? aboutText(about) : '', space ?? '', told ?? '', offers ?? '', runs ?? '', old ?? '', said].filter((x) => x).join('\n\n');
   // A job's brief is its first words: no person looks at a page for it.
   if (at.job_run !== null) return text;
   const inWords = (await cannotAt(tx, at)).includes('answer');

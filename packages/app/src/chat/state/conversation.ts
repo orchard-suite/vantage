@@ -99,6 +99,8 @@ export interface Task {
   readonly background: boolean;
   readonly startedAt: string;
   readonly call?: string;
+  /** Opens a subagent's own conversation, where its host keeps it one. */
+  readonly link?: string;
   readonly ended?: { readonly at: string; readonly status: 'completed' | 'failed' | 'stopped'; readonly summary: string };
 }
 
@@ -273,7 +275,7 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
     case 'rated':
       return { ...c, ...at, turns: swapLast(c.turns, (t) => t.id === e.turn, ({ rating: _was, ...t }) => ({ ...t, ...(e.rating ? { rating: e.rating } : {}) })) };
     case 'task.started':
-      return { ...c, ...at, tasks: [...without(c.tasks, e.task), { id: e.task, description: e.description, background: e.background, startedAt: e.at, ...(e.call ? { call: e.call } : {}) }] };
+      return { ...c, ...at, tasks: [...without(c.tasks, e.task), { id: e.task, description: e.description, background: e.background, startedAt: e.at, ...(e.call ? { call: e.call } : {}), ...(e.link ? { link: e.link } : {}) }] };
     case 'task.ended':
       return { ...c, ...at, tasks: swapLast(c.tasks, (t) => t.id === e.task, (t) => ({ ...t, ended: { at: e.at, status: e.status, summary: e.summary } })) };
     case 'compacted': {

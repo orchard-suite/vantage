@@ -530,7 +530,7 @@ describe('the shared host', () => {
     expect((await h.call(h.runtime!, '/api/v1/shared-host/frames', 'POST', { lines: [hello] })).status).toBe(200);
     expect(h.ended(await h.when(lost.id, (e) => h.ended(e).length === 1))[0]).toMatchObject({ outcome: 'failed', error: 'The shared host started again before this turn ended.' });
     expect(h.ended(await h.events(kept.id))).toEqual([]);
-    expect(await waits(kept.id)).toEqual(before);
+    expect((await waits(kept.id)).slice(0, before.length)).toEqual(before);
     // The line is back: the stop reaches the turn it held, which ends as stopped, not lost.
     line.mend();
     expect(h.ended(await h.when(kept.id, (e) => h.ended(e).length === 1))[0]).toMatchObject({ outcome: 'stopped' });

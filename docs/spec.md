@@ -2722,9 +2722,16 @@ export interface IndexTarget {
   says the sandbox is being set up, or the agent is starting on the
   machine, in place of "Working"; once the host says it is open, the
   agent's work shows as it comes.
-  A runner that starts again holds nothing open: a turn that was under
-  way reads as failed, and the next message resumes the session the
-  runner kept. A builder a Start opened never rests by itself
+  A T3 Code thread outlives the runner that follows it: a runner that
+  ends lets go of the thread and never stops it, and the next one names
+  it in its hello and tells what was said since, so a turn, a command,
+  or an agent under way goes on through a restart, with no limit on how
+  long. An agent in a thread of its own is a row in the conversation's
+  lineage that opens it. Where the work lives in the host itself, a host
+  that starts again holds nothing open: a turn that was under way reads
+  as failed, the work left running reads as stopped, never as running,
+  and the chat wakes once in the session the host kept, told what was
+  cut off (`sprout/hosted-cut.ts`). A builder a Start opened never rests by itself
   (VAN-3131): when its turn ends and its item is neither done, waiting,
   nor asking, the hub lets go of the item for it (`rested`, with why)
   and starts it again in the same conversation, told why it stopped and
