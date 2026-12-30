@@ -144,8 +144,8 @@ async function toStart(ctx: AppContext, p: Principal): Promise<Row[]> {
 
 import { holding } from '../tracking/held.ts';
 
-/** What the Desk's queue is folded from, beside the reader's own work and the names of their spaces. */
-export type DeskParts = Omit<DeskInput, 'mine' | 'names'>;
+/** What the Desk's queue is folded from, beside the reader's own work their address, and the names of their spaces. */
+export type DeskParts = Omit<DeskInput, 'mine' | 'names' | 'me'>;
 
 /** The work each ruling that waits on the reader holds (VAN-0025), by the row's ref: a record's citation, or `conflict:<n>`. */
 async function holdingRulings(ctx: AppContext, p: Principal, m: Mine): Promise<Map<string, string[]>> {
@@ -171,9 +171,12 @@ export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly 
   return { parts: { proposals, proposalAsks, insights, tasks, carried, mentions, orphan: orphan.rows, closes, freed, weights, questions, since, plans, gates, holds: held, started, sets }, mine: m };
 }
 
+/** The reader as an item names who filed it. */
+export const meOf = async (ctx: AppContext, p: Principal): Promise<string | undefined> => (await people(ctx, [p.userId])).get(p.userId);
+
 /** The reader's Desk read from its sources, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */
 export async function readDesk(ctx: AppContext, p: Principal, names: (slug: string) => string, opts: { readonly elsewhere?: boolean } = {}): Promise<{ desk: Desk; mine: Mine }> {
   const { parts, mine: work } = await deskParts(ctx, p, opts);
   const m = await snoozeMine(ctx, p, work, parts);
-  return { desk: deskQueue({ ...snoozeParts(parts, m), mine: m, names }), mine: m };
+  return { desk: deskQueue({ ...snoozeParts(parts, m), mine: m, me: await meOf(ctx, p), names }), mine: m };
 }

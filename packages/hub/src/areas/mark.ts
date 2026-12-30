@@ -48,6 +48,9 @@ export function asCall<T>(name: string, fn: () => T): T {
   return calls.run(name.length > READ_CHARS ? `${name.slice(0, READ_CHARS - 3)}...` : name, fn);
 }
 
+/** The hub tool the call in hand is, by name (`vantage_write`); undefined for a call that is no tool's, such as a page's own. */
+export const calledTool = (): string | undefined => calls.getStore()?.match(/^(?:vantage_tool )?(vantage_\w+)/)?.[1];
+
 /** Marks the run when what it opens, to read or to write, is an area that protects, keeping the first call that touched it. */
 export async function markRead(db: Db, p: Principal, ws: Pick<WorkspaceRow, 'id' | 'area_of' | 'level' | 'slug'>): Promise<void> {
   if (!ws.area_of || ws.level !== RESTRICTED || !marks(p)) return;

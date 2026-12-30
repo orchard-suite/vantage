@@ -37,17 +37,26 @@ export function OwnerFact({ m }: { readonly m: ItemModel }) {
   const w = useWrite();
   const [open, setOpen] = useState(false);
   const who = m.owner ? <PersonLine who={toWho(m.owner)} me={m.me} /> : <Nobody />;
-  if (!m.assign?.owner) return <Fact label="Owner">{who}</Fact>;
+  const label = m.filing?.routed && !m.filing.mine ? 'Routed to' : 'Owner';
+  const decide = m.filing?.routed === 'to-decide' && !m.filing.mine && m.owner ? <span className="role">to decide</span> : null;
+  if (!m.assign?.owner)
+    return (
+      <Fact label={label}>
+        {who}
+        {decide}
+      </Fact>
+    );
   const set = (owner: string | null): void => void w.run('PUT', '/api/v1/items', { item: m.key, owner }).then((ok) => ok && setOpen(false));
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     set(personIn(e));
   };
   return (
-    <Fact label="Owner">
+    <Fact label={label}>
       <button type="button" className="it-fact-btn" aria-expanded={open} aria-label="Change the owner" onClick={() => setOpen(!open)}>
         {who}
       </button>
+      {decide}
       {open ? (
         <form className="work-move it-note it-assign" onSubmit={submit} aria-label="Owner">
           <PersonField label="The new owner" />

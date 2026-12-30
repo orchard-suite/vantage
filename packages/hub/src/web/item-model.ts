@@ -15,6 +15,7 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import { choicesOf, untilText } from '../desk/snooze.ts';
 import type { KeyLinks } from '@vantage/model';
 import type { Card } from '../tracking/read.ts';
+import type { Filing } from '../tracking/came-words.ts';
 import { asksNote, type MoveOption } from '../tracking/gate.ts';
 import { codeModel, type CodeModel } from './item-code.ts';
 import { calendarDay, dayText, whenText } from '../day.ts';
@@ -143,6 +144,7 @@ export interface ItemModel {
   readonly partOf?: { readonly above: readonly ChainStep[]; readonly parent: ParentRef };
   /** Who asked for it, when someone did. */
   readonly asker?: string;
+  /** For a request, or an item someone else filed: how it came in, how its asker stands here, whose words it holds, and whether its owner has it to decide (VAN-5039). */ readonly filing?: Filing;
   /** For its asker, once the work it became shipped: their words, as HTML, beside what they got (VAN-3211). */
   readonly got?: AskedGot & { readonly words: string };
   /** The day it was filed, as a person says it. */
@@ -465,7 +467,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(ws && r.partsTotal ? { plan: partsHref(ws.slug, c.key) } : {}),
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.idle ? { idle: true as const } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}), ...(m.parent?.question ? { question: m.parent.question } : {}) } } } : {}),
-    ...(c.asker ? { asker: c.asker } : {}),
+    ...(c.asker ? { asker: c.asker, ...(c.filing ? { filing: c.filing } : {}) } : {}),
     ...(m.from ? { from: m.from } : {}),
     ...(m.got ? { got: { ...m.got, words: workBody(c.key, m.body, m.keys).lead?.html ?? `<p>${keyedHtml(c.title, m.keys)}</p>` } } : {}),
     filed: dayText(c.filed),

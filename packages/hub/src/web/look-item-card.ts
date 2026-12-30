@@ -139,6 +139,9 @@ export const ITEM_CARD_CSS = `
 /* A part of the page with its heading open: Parts, Done when. */
 .oi-lead{margin-top:26px}
 .oi-lead>h2{margin:0 0 8px;font:600 13px/1 var(--font);letter-spacing:.02em;color:var(--ink)}
+/* Whose words the body holds, over them, when someone else wrote it. */
+.item-case .oi-whose{margin:0 0 8px;font:var(--w-medium) var(--fs-s)/1.4 var(--font);letter-spacing:0;color:var(--muted)}
+.oi-from{display:inline-flex;align-items:center;gap:6px}
 .oi-lead>.rec-body{max-width:none;font-size:15px;line-height:1.5;color:var(--ink2)}
 .oi-lead>.rec-body>:first-child{margin-top:0}
 .oi-lead>.rec-body>:last-child{margin-bottom:0}

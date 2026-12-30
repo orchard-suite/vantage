@@ -7,6 +7,7 @@
  * and what proves it. Prose a person wrote comes as `Prose`, rendered and
  * escaped by the hub. Pure, so the page in the browser reads it.
  */
+import type { AskedFor } from '../tracking/came-words.ts';
 import type { Act, ChangeCard, Ends } from '../desk/stage.ts';
 import type { AskCard } from '../tracking/questions.ts';
 import type { FixAlso, FixCard, FixPart } from './conflict-fix.ts';
@@ -55,6 +56,8 @@ export interface ItemView {
   readonly excerpt: string;
   readonly done: readonly LineView[];
   readonly history: HistoryView | null;
+  /** Who asked for it, when the reader did not file it (VAN-5039). */
+  readonly asked?: AskedFor;
 }
 
 /** A record's whole case on its card (VANW-1179): its sections as prose, what it rests on, and the notes left on it. */

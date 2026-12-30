@@ -24,7 +24,7 @@ function history(h: RunHistory | null): HistoryView | null {
 }
 
 function item(i: ItemFacts): ItemView {
-  return { key: i.key, title: i.title, state: i.state, href: i.href, owner: i.owner, holders: i.holders, excerpt: i.excerpt, done: i.done.map((c) => lineView(i.key, c)), history: history(i.history) };
+  return { key: i.key, title: i.title, state: i.state, href: i.href, owner: i.owner, holders: i.holders, excerpt: i.excerpt, done: i.done.map((c) => lineView(i.key, c)), history: history(i.history), ...(i.asked ? { asked: i.asked } : {}) };
 }
 
 /** A record's case with its prose rendered: an empty section is none, so the card leaves it out. */

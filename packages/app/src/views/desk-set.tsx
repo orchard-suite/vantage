@@ -6,6 +6,7 @@
  * and keeps its own card. One press sends every ticked pick, each to its own
  * request; one the hub refuses stays here with why. On a desktop, a sends.
  */
+import { named } from '../lib/people.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { NeedValues, SetItem, SetView } from '../../../hub/src/web/desk-stage-model.ts';
 import { lacks, ownNeeds, pickedOf, sendSet, takesWork, type SetPick, type SetSent, type SetWork } from '../../../hub/src/web/desk-set-model.ts';
@@ -87,7 +88,7 @@ function SetRow({ i, m, set, was, why, busy, onOpen }: { readonly i: SetItem; re
       <span>
         <span className="tt">{i.title}</span>
         <span className="mm">
-          <KeyChip k={i.key} href={i.href} /> {i.asker ? `asked by ${i.asker}` : null}
+          <KeyChip k={i.key} href={i.href} /> {i.asker ? `asked by ${named(i.asker)}` : null}
         </span>
       </span>
       {was ? (
@@ -107,7 +108,7 @@ function SetRow({ i, m, set, was, why, busy, onOpen }: { readonly i: SetItem; re
       {was ? null : m.on && act ? (
         <div className="sg-set-more">
           <label className="sg-note">
-            <span className="sg-nl">{`${i.asker ? `What ${i.asker} reads` : 'A note'}${act.needsNote ? ' (needed)' : ''}`}</span>
+            <span className="sg-nl">{`${i.asker ? `What ${named(i.asker)} reads` : 'A note'}${act.needsNote ? ' (needed)' : ''}`}</span>
             <textarea className="field" rows={2} maxLength={4000} value={m.note} disabled={busy} onChange={(e) => set({ ...m, note: e.target.value })} />
           </label>
           <NeedFields acts={[ownNeeds(act)]} vals={m.vals} set={(need, v) => set({ ...m, vals: { ...m.vals, [need]: v } })} />

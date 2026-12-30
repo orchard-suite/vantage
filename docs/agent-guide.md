@@ -9420,6 +9420,16 @@ kind: { name: Payments risks, base: risk }
 - An asker adds a note, and attaches a file, to their own request, even
   when they cannot write its space (VAN-3155 point 12). Nothing else on
   it is theirs to change but the moves its lifecycle gives them.
+- A request, and any item someone other than the reader filed, names who
+  asked before its owner (VAN-5039): on its page their name, their face,
+  how they stand in the space, when they filed it, and how it came in.
+  The filing event keeps the way in, so nobody sends it: the app, an
+  agent and the tool it called, mail, another app, or a script. Its text
+  says the same: `came in: through their agent <name>, with
+  vantage_write, on <day>; the body is the asker's own words`. Read "I"
+  in that body as the asker, never as the person you act for. A request
+  nobody has decided reads as routed to its owner to decide. An Inbox
+  row and a board card say who it is from.
 - A request's card says how its asker stands, worked out when it is
   read: `asker stands: member`, `filer`, or `neither` (their way in was
   taken away after they filed). That says who may file. What a request
@@ -12990,9 +13000,11 @@ program's agent on the event that needs it, not on a clock.
   `/api/v1/events`, signed in as a module app an admin registered for a
   request type. Its `source` is `app:<client id>` of the app that sends
   it, and nothing else is taken. `type` is `vantage.request.filed`, and
-  `data` is `{ title, body, scope, asker, kind, labels }`: the asker is a
-  person of the hub by email, `kind` is needed only when the app works more
-  than one request list, and `labels` hold the request's `type` and the
+  `data` is `{ title, body, scope, asker, by, kind, labels }`: the asker is
+  a person of the hub by email, `by` is `mail` when they sent it as mail
+  and is left out otherwise, so the page says how it came in, `kind` is
+  needed only when the app works more than one request list, and `labels`
+  hold the request's `type` and the
   labels that type asks (guide#types-of-request). A label the type does
   not ask is refused. An app that names no type may send any label the
   list has, checked as a put checks them. The request is filed by the app,
