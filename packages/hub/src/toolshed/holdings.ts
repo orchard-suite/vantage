@@ -122,6 +122,7 @@ async function ask(ctx: AppContext, method: 'GET' | 'POST', path: string, body?:
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (res.ok) return res.json();
+  if (res.status === 404) throw new HttpError(502, 'It is an older Toolshed than this hub needs: update it.');
   const said = ((await res.json().catch(() => ({}))) as { readonly error?: unknown }).error;
   throw new HttpError(res.status === 403 || res.status === 409 || res.status === 422 ? 409 : 502, res.status === 403 ? 'This hub may read the Toolshed and change nothing there: its token is a viewer’s.' : typeof said === 'string' ? said : `Toolshed answered ${res.status}`);
 }

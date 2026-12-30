@@ -273,7 +273,7 @@ function overSaid(o: { readonly day: string; readonly sent: number; readonly use
 
 function saysOf(held: Held, spent: Spent, seesUse: boolean): string[] {
   return [
-    ...(held.shed.state === 'off' ? ['This hub reads no Toolshed, so the tools here are the ones Sprout itself opens.'] : held.shed.state === 'failed' ? [held.shed.coming ? 'Who holds which tool is still being read. Look again in a minute.' : 'The Toolshed does not answer, so who holds which tool is not all here.'] : held.shed.error ? ['The Toolshed did not answer just now, so this is what it said before.'] : []),
+    ...(held.shed.state === 'off' ? ['This hub reads no Toolshed, so the tools here are the ones Sprout itself opens.'] : held.shed.state === 'failed' ? [held.shed.coming ? 'Who holds which tool is still being read. Look again in a minute.' : 'The Toolshed could not be read, so who holds which tool is not all here.'] : held.shed.error ? ['The Toolshed did not answer just now, so this is what it said before.'] : []),
     ...(spent.gateway.state === 'off' ? ['This hub reads no AI gateway, so its money is only what agents reported.'] : []),
     ...(spent.computers.state === 'failed' ? ['What people’s computers sent Tally could not be read, so the money leaves it out.'] : []),
     ...(held.computers ? ['What people used on their own computers could not be read.'] : []),

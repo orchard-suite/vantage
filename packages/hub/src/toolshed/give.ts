@@ -71,7 +71,7 @@ export async function giveTools(ctx: AppContext, p: Principal, ask: GiveAsk): Pr
   const [whom, folk, title] = await Promise.all([subjects(ctx, p.orgId, ask.who), people(ctx.db, p.orgId), appTitles(ctx.db, p.orgId)]);
   const read = await holdingsOf(ctx, [...folk.byId.values()].flatMap((u) => (u.email ? [u.email] : [])));
   if (read.state === 'off') throw conflict('This hub reads no Toolshed, so it cannot give or take a tool.');
-  if (read.state === 'failed') throw conflict(`The Toolshed does not answer. ${read.error}`);
+  if (read.state === 'failed') throw conflict(`The Toolshed could not be read. ${read.error}`);
   const { holds } = read;
   if (!holds.changes) throw conflict('The Toolshed has nowhere to write a change, so change it there.');
   const asked: Asked[] = [];

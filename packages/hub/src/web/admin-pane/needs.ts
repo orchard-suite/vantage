@@ -73,7 +73,7 @@ export function needsOf(o: NeedsAsk): PaneNeed[] {
   if (u.runs) out.push({ id: 'unstacked', tone: 'warn', title: `${plural(u.runs, 'agent session')} started without instructions`, detail: `${plural(u.people, 'person', 'people')} ran agents this month that never asked for what they must follow.`, act: partAct('agents', 'Look') });
   const s = o.spent.silent;
   if (g.state !== 'read' && s.people) out.push({ id: 'silent', tone: 'warn', title: `${s.people} of ${plural(s.of, 'person', 'people')} ran agents and sent no cost`, detail: 'Their agents’ work reaches the hub, but what it cost never does.', act: { label: 'How to fix it', href: CONNECT } });
-  if (o.held.shed.state === 'failed' && !o.held.shed.coming) out.push({ id: 'toolshed', tone: 'bad', title: 'The Toolshed does not answer', detail: `Who holds which tool is not all here. ${o.held.shed.error}` });
+  if (o.held.shed.state === 'failed' && !o.held.shed.coming) out.push({ id: 'toolshed', tone: 'bad', title: 'The Toolshed could not be read', detail: `Who holds which tool is not all here. ${o.held.shed.error}` });
   if (o.setup) out.push(o.setup);
   const loud = (n: PaneNeed): number => (n.person ? sum(o.people.find((p) => p.id === n.person)?.spend ?? []) : 0);
   return out.sort((a, b) => RANK[a.tone] - RANK[b.tone] || loud(b) - loud(a)).slice(0, SHOWN);
