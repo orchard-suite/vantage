@@ -69,10 +69,11 @@ agent's own model, and one that names no `persona` its own persona.
 Each side passes over what it does not know, so a hub and a host of
 different releases still run a conversation together. A host takes a
 command with a field it does not know and does what it knows of it. The
-hub passes over a name in `can` or `cannot` that it does not know, and an
+hub passes over a name in `can` or `cannot` that it does not know, and
+keeps it, so a newer hub knows it with no new hello. It passes over an
 event of a kind it does not know, whose place it keeps, so the next event
-is no gap. So does an event of a kind it knows that does not fit: the hub
-shows nothing of it and hears what follows. A session that ended has ended
+is no gap. An event of a kind it knows that does not fit keeps its place
+too: the hub shows nothing of it and hears what follows. A session that ended has ended
 whatever else its event says. The suite holds a host to events that fit.
 A frame's text may hold any character a tool wrote. The hub's database
 keeps no U+0000 and no half of a surrogate pair, so the hub keeps U+FFFD in
