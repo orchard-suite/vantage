@@ -36,7 +36,17 @@ export function familyFor(name: string): string {
 
 const FAMILY_HELPERS = FAMILIES.map((f) => `.fam-${f}{--f-fill:var(--${f}-fill);--f-stroke:var(--${f}-stroke);--f-text:var(--${f}-text)}`).join('');
 
+/**
+ * A finger that rests on a control, or slides a little, still presses it.
+ * Without this a touch browser takes the press for the start of a text
+ * selection and sends no click, so the press is lost with nothing said.
+ * `:where` adds no weight, so a grip or a canvas that names its own
+ * touch-action keeps it. A link keeps its long-press preview.
+ */
+const PRESSES = '@media (any-pointer:coarse){:where(button,summary,label,.btn,[role=button],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=tab],[role=option],[role=switch]){-webkit-user-select:none;user-select:none;touch-action:manipulation}:where(button,summary,[role=button]){-webkit-touch-callout:none}}';
+
 const PARTS = `
+${PRESSES}
 .caps{font:var(--caps);letter-spacing:var(--caps-track);color:var(--faint)}
 .mono{font-family:var(--mono)}
 .display{font-family:var(--display);letter-spacing:-.01em;font-weight:400}
