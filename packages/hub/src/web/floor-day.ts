@@ -14,7 +14,7 @@
  */
 import { userWho, type Who } from '../auth/address.ts';
 import { instantOf, wallOf } from '../day.ts';
-import type { FloorRun } from '../floor/read.ts';
+import { endOf, type FloorRun } from '../floor/read.ts';
 import type { RunMark, RunSpan } from '../floor/spans.ts';
 import { agentName, runHref, runStatus, shortWhen } from '../floor/words.ts';
 import { tookText } from '../tracking/took.ts';
@@ -125,7 +125,7 @@ export function restartOf(r: FloorRun): Restart | null {
 export const laneState = (r: FloorRun): LaneState => (r.state === 'working' ? (r.asks || r.waits ? 'waits' : r.claimed ? 'working' : 'idle') : r.state);
 
 /** A run belongs on a day's line: it started before the day ended, and it works now or was heard since the day began. */
-export const ranOn = (r: FloorRun, from: Date, to: Date): boolean => Date.parse(r.started) < to.getTime() && (r.state === 'working' || Date.parse(r.heard) >= from.getTime());
+export const ranOn = (r: FloorRun, from: Date, to: Date): boolean => Date.parse(r.started) < to.getTime() && (r.state === 'working' || Date.parse(endOf(r)) >= from.getTime());
 
 /** The first instant after the estate's day that starts at `day`. */
 export const dayEnd = (day: Date): Date => instantOf(wallOf(day).getTime() + 24 * HOUR);
@@ -138,7 +138,7 @@ function statusOf(r: FloorRun, state: LaneState, reader: string, now: number): s
   if (state === 'working') return `working ${tookText(Math.max(0, now - Date.parse(r.started)))}`;
   if (state === 'idle') return `open ${tookText(Math.max(0, now - Date.parse(r.started)))}, holds no item`;
   if (state === 'stopped') return `${runStatus(r, reader).text} ${shortWhen(r.stop?.at ?? r.heard)}${r.stop?.handedBack ? `, handed back ${shortWhen(r.stop.handedBack)}` : ''}`;
-  return `finished ${shortWhen(r.heard)}${r.next ? `; ${r.next.key} waits on ${r.next.who}` : ''}`;
+  return `finished ${shortWhen(endOf(r))}${r.next ? `; ${r.next.key} waits on ${r.next.who}` : ''}`;
 }
 
 /** The least gap between two holds of one item that draws as two bars; a release and a claim again inside it are one stretch of work. */
@@ -184,8 +184,9 @@ export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], ma
     .map((r) => ({ r, state: laneState(r) }))
     .sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.r.started.localeCompare(b.r.started))
     .map(({ r, state }): DayRow => {
-      const live = r.state === 'working';
-      const end = live ? Math.min(now, t1) : Date.parse(r.heard);
+      // A run whose session closed on a question still waits, and its line ends where the session did.
+      const live = r.state === 'working' && (r.live || r.claimed);
+      const end = live ? Math.min(now, t1) : Date.parse(endOf(r));
       const own = spans.filter((s) => s.run === r.id);
       // A session's line is the item it is about; a job's is the job, whatever it touched.
       const title = r.job ? r.name : (r.item?.title ?? r.name);
@@ -211,7 +212,7 @@ export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], ma
         claimed: r.claimed,
         resume: !!r.stop?.resumable,
         restart: state === 'stopped' ? restartOf(r) : null,
-        words: `${agentName(r.agent)} on ${r.item?.key ?? title}, ${shortWhen(r.started)} to ${live ? 'now' : shortWhen(r.heard)}, ${status}`,
+        words: `${agentName(r.agent)} on ${r.item?.key ?? title}, ${shortWhen(r.started)} to ${live ? 'now' : shortWhen(endOf(r))}, ${status}`,
       };
     });
   const next = ahead && now >= t0 && now < t1 ? dayNext(ahead.next, { t1, share }, now, ahead.plan) : undefined;

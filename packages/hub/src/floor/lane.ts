@@ -25,7 +25,7 @@ export function laneRunOf(r: FloorRun, w: LaneWindow, now: number = Date.now()):
   const started = Date.parse(r.started);
   const from = Math.max(started, w.start);
   // A run that stopped ends at its last act, not when its session was last heard or marked stopped.
-  const to = r.state === 'working' ? end : Math.min(Date.parse(r.state === 'stopped' ? (r.last?.at ?? r.ended ?? r.started) : (r.ended ?? r.heard)), w.end);
+  const to = r.state === 'working' && (r.live || r.claimed) ? end : Math.min(Date.parse(r.state === 'stopped' ? (r.last?.at ?? r.ended ?? r.started) : (r.ended ?? r.heard)), w.end);
   if (from >= w.end || to < w.start) return null;
   const state: LaneRunState = r.state === 'working' ? (r.waits || r.asks ? 'waiting' : 'working') : r.state;
   return {
