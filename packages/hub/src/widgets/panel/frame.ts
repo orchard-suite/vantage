@@ -59,12 +59,16 @@ export interface FrameRow {
   readonly under?: string;
   /** Why it has no limit where the rows beside it do, said in place of its bar (`meters`). */
   readonly says?: string;
+  /** Its bar is striped: money or work counted, whose use nobody told. */
+  readonly hatch?: boolean;
 }
 
 /** A series a source names itself, in its order and its own color. */
 export interface FrameSeries {
   readonly name: string;
   readonly paint: string;
+  /** Drawn striped: a part known by its size alone. */
+  readonly hatch?: boolean;
 }
 
 export interface Frame {
@@ -78,6 +82,8 @@ export interface Frame {
   readonly series?: readonly FrameSeries[];
   /** What a stop's tip is titled, by the stop, where that is more than its label. */
   readonly said?: Readonly<Record<string, string>>;
+  /** Each stack of its chart says what it adds up to, over it. */
+  readonly totals?: boolean;
   /** What the rows add up to is called, where the source says they are all of it (`meters`). */
   readonly total?: string;
 }

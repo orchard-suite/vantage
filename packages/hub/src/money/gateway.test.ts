@@ -2,6 +2,7 @@
 import { expect, test } from 'bun:test';
 import { testContext } from '../testing.ts';
 import { gatewayRead } from './gateway.ts';
+import { unreported } from './gateway-spend.ts';
 
 const MONTH = '2026-12';
 const KEYS = { month: MONTH, read: '2026-12-17T14:00:00.000Z', keys: [{ key: 'dev--ada--max', person: 'Ada@Example.com', cost: 40, days: [{ day: '2026-12-16', cost: 15 }, { day: '2026-12-17', cost: 25 }] }] };
@@ -35,6 +36,13 @@ test('a gateway read that fails keeps the last good count with its error, and on
 test('a gateway address with no token starts the hub and reads as failed, never as no gateway', async () => {
   const ctx = await testContext({ env: { TALLY_URL: 'https://tally.example.com' } });
   expect(await gatewayRead(ctx, MONTH)).toEqual({ state: 'failed', error: 'The hub has TALLY_URL but no TALLY_TOKEN.' });
+});
+
+test("what nobody reported adds up to the month's gap, though a report came a day late, and is never under zero", () => {
+  const days = (o: Record<string, number>) => new Map(Object.entries(o));
+  const blank = unreported(days({ '2026-12-01': 100, '2026-12-02': 20, '2026-12-03': 40 }), days({ '2026-12-01': 60, '2026-12-02': 50 }));
+  expect([...blank]).toEqual([['2026-12-01', 25], ['2026-12-03', 25]]);
+  expect(unreported(days({ '2026-12-01': 30 }), days({ '2026-12-02': 31 })).size).toBe(0);
 });
 
 test('a Tally that counts no gateway reads as no gateway, never as a failure', async () => {

@@ -2,11 +2,13 @@
  * What agents may spend building in a workspace, a day and a month, on any
  * computer: its own limit, else the one every workspace gets. It counts
  * building alone, on the workspace each report was placed on
- * (spend-place.ts); a person's chats count on their own allowance
+ * (spend-place.ts), and beside an AI gateway only what was paid by the
+ * token (money/ai-spend.ts); a person's chats count on their own allowance
  * (revise/limits.ts) and never here.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
+import { counted } from '../money/ai-spend.ts';
 import { dayOf, dayStart, monthStart, timeZone } from '../day.ts';
 import { budgetsOn, tellAtWork, tellReached, windowStart, type Budget, type Standing } from './budget.ts';
 import { NOT_BUILDERS } from './go.ts';
@@ -16,7 +18,7 @@ export const SPACE_SPANS = ['day', 'month'] as const;
 export type SpaceSpan = (typeof SPACE_SPANS)[number];
 
 /** SQL: a report (`x`) counts on a workspace's limit. */
-export const BUILT = "x.kind = 'building' and x.workspace_id is not null";
+export const BUILT = `x.kind = 'building' and x.workspace_id is not null and ${counted('x')}`;
 
 /** What was spent building in each workspace today and this month, in US dollars. */
 export async function builtInSpaces(db: Db, orgId: string, now = new Date()): Promise<ReadonlyMap<string, Record<SpaceSpan, number>>> {
@@ -104,7 +106,7 @@ export async function spaceUse(db: Db, orgId: string, only?: string, now = new D
   const rows = await db.query<{ id: string | null; name: string | null; slug: string | null; day: string; usd: string; this_month: string }>(
     `select x.workspace_id as id, w.name, w.slug, to_char(x.at at time zone $3, 'YYYY-MM-DD') as day, sum(x.spent) as usd, coalesce(sum(x.spent) filter (where x.at >= $4), 0) as this_month
        from run_spend x left join workspaces w on w.id = x.workspace_id
-      where x.org_id = $1 and x.at >= $2 and x.kind = 'building' and ($5::text is null or x.workspace_id = $5)
+      where x.org_id = $1 and x.at >= $2 and x.kind = 'building' and ${counted('x')} and ($5::text is null or x.workspace_id = $5)
       group by 1, 2, 3, 4`,
     [orgId, back < month ? back : month, timeZone(), month, only ?? null],
   );

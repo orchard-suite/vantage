@@ -1,6 +1,7 @@
 /** A panel's rows as bars beside their limits or as parts of all, each row that holds others opening to show them; and one bar split in its parts (VAN-5072). */
 import { Fragment, useState, type ReactElement } from 'react';
 import type { Meter, Meters, Share } from '../../../hub/src/widgets/panel/meters.ts';
+import { Swatch } from './chart.tsx';
 import { Tooltip, TooltipPopup, TooltipTrigger } from '../chat/ui/tooltip.tsx';
 
 function Tipped({ tip, children }: { readonly tip: string; readonly children: ReactElement }) {
@@ -19,7 +20,7 @@ function Line({ r, inner, open, toggle }: { readonly r: Meter; readonly inner?: 
         {toggle ? <i className="pn-m-chev" aria-hidden="true" /> : null}
         {r.name}
       </span>
-      {r.bar === undefined ? <span className="pn-m-says">{r.says}</span> : <span className="pn-m-bar"><i style={{ width: `${r.bar}%` }} /></span>}
+      {r.bar === undefined ? <span className="pn-m-says">{r.says}</span> : <span className="pn-m-bar"><i className={r.hatch ? 'pn-hatch' : undefined} style={{ width: `${r.bar}%` }} /></span>}
       <span className="pn-m-n">{r.text}</span>
       <span className="pn-m-by">{r.beside}</span>
     </>
@@ -78,7 +79,7 @@ export function ShareBar({ s }: { readonly s: Share }) {
         {s.parts.map((p) =>
           p.part > 0 ? (
             <Tipped key={p.name} tip={`${p.name}: ${p.text}, ${p.part}%`}>
-              <i style={{ flexGrow: p.part, background: p.paint }} />
+              <i className={p.hatch ? 'pn-hatch' : undefined} style={{ flexGrow: p.part, ...(p.hatch ? { color: p.paint } : { background: p.paint }) }} />
             </Tipped>
           ) : null,
         )}
@@ -86,7 +87,7 @@ export function ShareBar({ s }: { readonly s: Share }) {
       <ul>
         {s.parts.map((p) => (
           <li key={p.name}>
-            <i style={{ background: p.paint }} />
+            <Swatch paint={p.paint} hatch={p.hatch} />
             {p.name} <b>{p.text}</b>, {p.part}%
           </li>
         ))}

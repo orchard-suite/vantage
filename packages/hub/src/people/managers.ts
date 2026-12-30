@@ -74,6 +74,34 @@ export function rolesInModel(model: ObservedModel, people: PeopleSetting, fields
   });
 }
 
+/** Each present person of the kind whose team, by the relation the setting names, is one of the tree's scopes: their addresses and that scope. */
+export function placesInModel(model: ObservedModel, people: PeopleSetting, fields: readonly string[], scopes: ReadonlySet<string>): { person: string[]; scope: string }[] {
+  if (!people.team) return [];
+  const present = new Map(Object.values(model.entities).filter((e) => e.missingSince === undefined && (e.type === people.kind || e.tags.includes(people.kind))).map((e) => [e.id, e]));
+  return Object.values(model.relations).flatMap((r) => {
+    const from = r.missingSince === undefined && r.label === people.team && scopes.has(r.to) ? present.get(r.from) : undefined;
+    return from ? [{ person: addressesOf(from.facts, fields), scope: r.to }] : [];
+  });
+}
+
+/** Replaces where the organization's people work, by every address of theirs, those the hub does not know too: a gateway may know them by one. Answers how many people it kept. */
+export async function replacePlaces(db: Db, orgId: string, found: readonly { person: readonly string[]; scope: string }[]): Promise<number> {
+  const known = await peopleByAddress(db, orgId, found.flatMap((x) => x.person));
+  const rows = new Map(found.flatMap((x) => {
+    const user = x.person.map((a) => known.get(a)).find((id) => id !== undefined) ?? null;
+    return x.person.map((address) => [address, { user, scope: x.scope }] as const);
+  }));
+  await db.transaction(async (tx) => {
+    await tx.query('delete from person_places where org_id = $1 and address <> all($2::text[])', [orgId, [...rows.keys()]]);
+    await tx.query(
+      `insert into person_places as p (org_id, address, user_id, scope) select $1, * from unnest($2::text[], $3::text[], $4::text[])
+         on conflict (org_id, address) do update set user_id = excluded.user_id, scope = excluded.scope where (p.user_id, p.scope) is distinct from (excluded.user_id, excluded.scope)`,
+      [orgId, [...rows.keys()], [...rows.values()].map((r) => r.user), [...rows.values()].map((r) => r.scope)],
+    );
+  });
+  return found.length;
+}
+
 /** Replaces what the organization's people do, and their teams, with the ones whose person the hub knows; answers how many it kept. */
 export async function replaceRoles(db: Db, orgId: string, found: readonly { person: readonly string[]; role?: string; team?: string }[]): Promise<number> {
   const known = await peopleByAddress(db, orgId, found.flatMap((x) => x.person));

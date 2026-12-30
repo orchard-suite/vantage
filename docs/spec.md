@@ -2037,8 +2037,9 @@ export interface IndexTarget {
     an agent's own budget stops it: the queue gives no work, a claim is
     refused, and a routine holds back. `spaces` in the same call sets a
     space's day and month, and `*` sets every space's. All are fuses on
-    every builder (VAN-3200): read live from each run's own spend reports, they hold
-    every start once tripped, tell each builder at work once, and
+    every builder (VAN-3200): read live from each run's own spend reports
+    (beside an AI gateway a space's counts none of what ran on a
+    subscription), they hold every start once tripped, tell each builder at work once, and
     tell its person in one line with where the cap is raised.
     `/admin/spend` and `/admin/revisions` open Money.
     Money's Jobs tab (`/admin/money?tab=jobs`) reads the same job runs

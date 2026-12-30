@@ -13,6 +13,8 @@ export interface ChartSeries {
   readonly values: readonly (number | null)[];
   /** Its own color, a CSS color, in place of the next in the chart's order, so a legend means the same thing every day. */
   readonly paint?: string;
+  /** Drawn striped, for a part known by its size alone. */
+  readonly hatch?: boolean;
 }
 
 export interface ChartData {
@@ -30,6 +32,8 @@ export interface ChartData {
   readonly decimals?: number;
   /** A tip reads each number in full, not shortened, and leaves out a series with nothing there. */
   readonly exact?: boolean;
+  /** Each stacked bar says what it adds up to, over it, where the number has room. */
+  readonly totals?: boolean;
   /** What each stop's tip is titled, in place of its label. */
   readonly tips?: readonly string[];
 }

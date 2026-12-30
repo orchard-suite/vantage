@@ -1569,6 +1569,7 @@ features:
     - GET /api/v1/admin/ai-usage.csv
     - PUT /api/v1/admin/limits
     pages: [/admin/money, /admin/money/jobs.csv, /admin/money/jobs/:job, /admin/money.csv, /admin/spend, /admin/revisions]
+    jobs: [gateway-read]
 - id: health
   title: Health and load
   domain: administration

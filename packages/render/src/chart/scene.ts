@@ -13,7 +13,7 @@ export type Paint = string;
 /** What a mark says when the reader points at it. */
 export interface Tip {
   readonly title: string;
-  readonly rows: readonly { readonly name: string; readonly paint: Paint; readonly value: string }[];
+  readonly rows: readonly { readonly name: string; readonly paint: Paint; readonly hatch?: boolean; readonly value: string }[];
 }
 
 export type Shape =
@@ -31,6 +31,7 @@ export interface Column {
 export interface LegendEntry {
   readonly name: string;
   readonly paint: Paint;
+  readonly hatch?: boolean;
   /** What it adds up to, where the chart says so beside its name (a pie's share). */
   readonly value?: string;
 }
@@ -44,6 +45,17 @@ export interface Scene {
   /** The plot's top and bottom, where a hover line runs. */
   readonly plot?: { readonly top: number; readonly bottom: number };
   readonly columns?: readonly Column[];
+}
+
+/** A box drawn striped: its edge, and slanted lines cut to it. */
+export function hatchPath(x: number, y: number, w: number, h: number, step: number): string {
+  if (w <= 1 || h <= 1) return '';
+  const [l, t, r, b] = [x + 0.5, y + 0.5, x + w - 0.5, y + h - 0.5];
+  const n = (v: number): string => v.toFixed(1);
+  const lines: string[] = [];
+  // Each line rises to the right: x + y holds along it.
+  for (let c = l + t + step; c < r + b; c += step) lines.push(`M${n(Math.max(l, c - b))},${n(Math.min(b, c - l))}L${n(Math.min(r, c - t))},${n(Math.max(t, c - r))}`);
+  return `M${n(l)},${n(t)}H${n(r)}V${n(b)}H${n(l)}Z${lines.join('')}`;
 }
 
 export const INK: Paint = 'var(--ink)';
