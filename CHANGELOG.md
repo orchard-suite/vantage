@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.93.1](https://github.com/orchard-suite/vantage/compare/v11.93.0...v11.93.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** let the load test cross an hour ([16b97a0](https://github.com/orchard-suite/vantage/commit/16b97a0a0b97cb92543398cadea051416248a4c3))
+
 ## [11.93.0](https://github.com/orchard-suite/vantage/compare/v11.92.3...v11.93.0) (2026-12-30)
 
 ### Features
