@@ -57,7 +57,7 @@ export const daysSince = (day: string | undefined, today: string): number | unde
 /** How a tile stands on what the reader colors by, and the words for it: an epic's, a place's loose work, or one item's own. */
 function face(lens: Lens, sum: WorkSum, n: Names, p: OrchestratePage, today: string, of: { readonly epic?: string; readonly item?: WorkRow }): { readonly tone: Tone; readonly says: string } {
   const e = of.epic === undefined ? undefined : p.work?.epics.find((x) => x.key === of.epic);
-  if (lens === 'state') return { tone: sum.building ? 'build' : sum.rest ? 'rest' : 'none', says: of.item ? '' : sum.building ? `${sum.building} building` : sum.rest ? `${sum.rest} stopped` : '' };
+  if (lens === 'state') return { tone: sum.building ? 'build' : sum.stopped ? 'rest' : 'none', says: of.item ? '' : sum.building ? `${sum.building} building` : sum.stopped ? `${sum.stopped} stopped` : '' };
   if (lens === 'sitting') {
     // An epic sits since work in it last shipped; an item, since it last changed.
     const days = of.item ? daysSince(of.item.moved, today) : e?.age;

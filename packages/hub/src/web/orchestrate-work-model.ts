@@ -131,6 +131,8 @@ export interface WorkSum {
   readonly building: number;
   /** Started, and nobody is on it. */
   readonly rest: number;
+  /** Started, and stopped now: nobody is on it, or it waits on the reader's answer. */
+  readonly stopped: number;
   readonly waiting: number;
   readonly snags: number;
   /** In a plan, and nobody is building it now: apart from `building`, so the two never count one item twice. */

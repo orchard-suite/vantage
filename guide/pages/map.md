@@ -15,7 +15,7 @@ The line at the foot of the map says what each color means. Under **State**:
 |---|---|
 | Gray | **Not started** |
 | Green | **Being built**: somebody works on it now |
-| Brown | **Stopped**: someone started it, and nobody works on it now |
+| Brown | **Stopped**: someone started it, and now nobody works on it or it waits for your answer |
 | Blue | **Start here**: it can start whole today |
 | Brown with a blue edge | **Pick up again**: it stopped, and it is a good one to go on with now |
 
