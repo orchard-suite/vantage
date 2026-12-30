@@ -5,7 +5,7 @@ import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
-import { findItem } from './access.ts';
+import { findItem, findReadable } from './access.ts';
 import { get } from './read.ts';
 import { hold, link, move, put } from './write.ts';
 import { align } from './align.ts';
@@ -105,7 +105,7 @@ describe('requests', () => {
     await put(t.ctx, carol.principal, { kind: 'REQ', title: 'Export the ledger', body: 'Finance needs it monthly.' }, 'q1');
     expect((await refusal(put(t.ctx, carol.principal, { kind: 'REQ', title: 'Big', labels: { size: 'large' } }, 'q2'))).message).toContain('its label size is set in triage');
     expect((await refusal(put(t.ctx, carol.principal, { kind: 'SW', title: 'Not a request' }, 'q3'))).message).toContain('needs the author role');
-    expect((await findItem(t.ctx, carol.principal, 'ADA-1')).item.askerId).toBe(carol.principal.userId);
+    expect((await findReadable(t.ctx, carol.principal, 'ADA-1')).item.askerId).toBe(carol.principal.userId);
   });
 
   test('a space keeps one kind for each front door and inbox; a second is refused, naming the one it has', async () => {

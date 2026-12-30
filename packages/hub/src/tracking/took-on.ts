@@ -11,7 +11,7 @@ import { askedOutside } from './align-read.ts';
 import { itemTransaction } from './feed.ts';
 import { kindAct, membersOf, namedBy } from './gate.ts';
 import { isInbox } from './triage-states.ts';
-import { kindById, startState, stateOf, type KindDef } from './kinds.ts';
+import { kindById, rootOf, startState, stateOf, type KindDef } from './kinds.ts';
 import { append, HUB, stateById } from './store.ts';
 import type { ItemState } from './state.ts';
 
@@ -35,6 +35,11 @@ export function startOf(def: KindDef, byTeam: boolean): { readonly state: Lifecy
 /** Whether a new item's asker files as one of its space's team: they write the space, and their lane is not weighed, read now. */
 export async function filedByTeam(db: Db, workspaceId: string, askerId: string | null): Promise<boolean> {
   return !!askerId && (await takesOn(db, workspaceId, askerId));
+}
+
+/** Who may own an item for having asked for it: anyone, and on a request only one of its team, since a person outside it reads the public view alone and cannot answer it (VAN-3155). */
+export async function askerWhoOwns(db: Db, def: KindDef, workspaceId: string, askerId: string | null): Promise<string | null> {
+  return rootOf(def) !== 'request' || (await filedByTeam(db, workspaceId, askerId)) ? askerId : null;
 }
 
 /** Where one item moves on to from its inbox, when its team filed it and it never left; read under the item's lock when `lock` says so. */

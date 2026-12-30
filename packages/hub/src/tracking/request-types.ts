@@ -62,6 +62,9 @@ export function checkTypes(def: KindDef): void {
 /** The type a request is, by its `type` label; undefined while it has none. */
 export const typeNamed = (def: Pick<KindDef, 'types'>, name: unknown): RequestType | undefined => def.types?.find((t) => t.name === name);
 
+/** Whether a request is open to everyone who may file in its space: it was filed or made open, and its type is open now. One whose type is not named is private. */
+export const isOpen = (def: Pick<KindDef, 'types'>, item: { readonly open: boolean; readonly labels: Readonly<Record<string, unknown>> }): boolean => item.open && typeNamed(def, item.labels['type'])?.open === true;
+
 /** A type as people read it. */
 export function typeTitle(t: Pick<RequestType, 'name' | 'title'>): string {
   if (t.title) return t.title;

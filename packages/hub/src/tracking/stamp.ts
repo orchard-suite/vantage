@@ -68,7 +68,7 @@ export async function planUnder(ctx: AppContext, p: Principal, root: Found): Pro
   let hidden = 0;
   for (const r of rows.slice(1)) {
     if (seen.has(r.id) || !r.parent || !seen.has(r.parent)) continue;
-    const f = await findItem(ctx, p, r.key, reach).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err)));
+    const f = await findItem(ctx, p, r.key, reach).catch((err: unknown) => (err instanceof HttpError && (err.status === 404 || err.status === 403) ? undefined : Promise.reject(err)));
     if (!f) {
       hidden++;
       continue;

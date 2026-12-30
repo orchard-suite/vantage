@@ -80,9 +80,9 @@ describe('the live run on an item', () => {
 
   test('a note to the run goes to the one working it, or waits for the next round; the broker carries its addressee', async () => {
     const { t, ada, runtime, broker } = await seeded();
-    expect((await note(t.ctx, ada.principal, 'ADA-1', 'Use the new logo.', 'n1', undefined, 'run')).line).toBe('noted on ADA-1, for the next round');
+    expect((await note(t.ctx, ada.principal, 'ADA-1', 'Use the new logo.', 'n1', { to: 'run' })).line).toBe('noted on ADA-1, for the next round');
     await reportRun(t.ctx, runtime, 'ADA-1', { event: 'started', run: 'g-7', runtime: 'graft', trigger: 'person' }, 'r1');
-    expect((await note(t.ctx, ada.principal, 'ADA-1', 'And the blue one.', 'n2', undefined, 'run')).line).toBe('noted on ADA-1, to run g-7');
+    expect((await note(t.ctx, ada.principal, 'ADA-1', 'And the blue one.', 'n2', { to: 'run' })).line).toBe('noted on ADA-1, to run g-7');
     await note(t.ctx, ada.principal, 'ADA-1', 'A plain note.', 'n3');
     expect((await broker()).filter((e) => e.type === 'vantage.item.noted').map((e) => e.data['to'] ?? null)).toEqual(['next', 'g-7', null]);
   });

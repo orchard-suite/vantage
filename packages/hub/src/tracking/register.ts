@@ -25,7 +25,7 @@ import { wholeRefusal } from './kind-whole.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
 import { checkTiers } from './tiers.ts';
 import { legacyCode } from './codes.ts';
-import { renameKinds } from './roster.ts';
+import { namesDiffer, renameKinds } from './roster.ts';
 import { filedKind, ruleNames, ruleProblems } from './rules.ts';
 import { openDoor } from '../filers.ts';
 import { membersOf, namedBy } from './gate.ts';
@@ -265,7 +265,7 @@ async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'id' | 'defin
   }
   if (canonical(def) === canonical(d.definition)) return false;
   await tx.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [d.id, JSON.stringify(def)]);
-  if (JSON.stringify(d.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await renameKinds(tx, orgId, [d.id]);
+  if (namesDiffer(d.definition, def)) await renameKinds(tx, orgId, [d.id]);
   if (proofChanged(d.definition, def) || JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await reworkLater(tx, orgId, d.id);
   // The kinds on this one move by what moved it, as well as by its own word.
   await relayDependents(tx, orgId, { id: d.id, definition: { ...def, restate } }, problems, actor, versionId, depth + 1);
@@ -368,8 +368,8 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
     if (breaks.length) throw badRequest(breaksRefusal(address, breaks), { breaks });
     await checkRules(tx, input.orgId, address, def);
     await tx.query('update item_kinds set address = $2, name = $3, definition = $4, version_id = $5, workspace_id = $6, updated_at = now() where id = $1', [existing.id, address, def.name, JSON.stringify(def), input.versionId, input.workspaceId]);
-    // A changed roster or lifecycle names the kind's items again, so who sees them follows the file.
-    if (items && (JSON.stringify(existing.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(existing.definition.moves) !== JSON.stringify(def.moves))) await renameKinds(tx, input.orgId, [existing.id]);
+    // A changed roster, lifecycle, or open type names the kind's items again, so who sees them follows the file.
+    if (items && namesDiffer(existing.definition, def)) await renameKinds(tx, input.orgId, [existing.id]);
     if (items && (proofChanged(existing.definition, def) || JSON.stringify(existing.definition.moves) !== JSON.stringify(def.moves))) await reworkLater(tx, input.orgId, existing.id);
     await restateItems(tx, input.orgId, existing, def, def.restate ?? {}, actor, input.versionId);
     await relabelItems(tx, input.orgId, existing, def, def.relabel ?? {}, actor, input.versionId);

@@ -89,7 +89,7 @@ export async function sweepFile(ctx: AppContext, job: Pick<JobRow, 'org_id' | 'p
     return say(verdict.why, verdict.kinds);
   }
   const { keep, type, masked } = verdict;
-  await attachTo(ctx, p, held.item, { name: held.name, contentType: type, body: keep, ...(masked ? { masked } : {}) }, sweptKey(held.file));
+  await attachTo(ctx, p, held.item, { name: held.name, contentType: type, body: keep, asked: true, ...(masked ? { masked } : {}) }, sweptKey(held.file));
   await ctx.blob.delete(key);
   say(masked ? 'masked' : 'kept', masked?.kinds);
 }

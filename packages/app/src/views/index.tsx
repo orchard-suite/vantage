@@ -20,6 +20,7 @@ import { JournalView } from './journal.tsx';
 import { AnalyticsView } from './analytics.tsx';
 import { FrictionView } from './friction.tsx';
 import { FrictionPersonView, FrictionRoomView } from './friction-room.tsx';
+import { AskedView } from './asked.tsx';
 import { ItemView } from './item.tsx';
 import { WorkView } from './work.tsx';
 import { SpaceWorkView } from './space-work.tsx';
@@ -111,6 +112,7 @@ const VIEWS: Views = {
   analytics: AnalyticsView,
   friction: FrictionView,
   item: ItemView,
+  asked: AskedView,
   work: WorkView,
   'space-work': SpaceWorkView,
   text: TextPageView,

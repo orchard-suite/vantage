@@ -12,12 +12,12 @@ import type { Elsewhere } from '../catalog/ask.ts';
 import { waitingElsewhere } from '../catalog/waits.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { reachOf, visibleWhere } from './access.ts';
+import { publicWhere, reachOf, visibleWhere } from './access.ts';
 import { find, type Row } from './read.ts';
 import { GO_OPEN } from './go.ts';
 import { membersOf, selfApprovalOffIn, type Members } from './gate.ts';
 import { awaitsTriage } from './triage-states.ts';
-import { kindById, type KindRow } from './kinds.ts';
+import { kindById, stateOf, type KindRow } from './kinds.ts';
 import { itemTurn } from './item-turn.ts';
 import { allAtOnce } from './turn-reads.ts';
 import { turnIsReaders, type Turn } from './turn.ts';
@@ -174,7 +174,17 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
       order by i.updated_at desc limit ${WAITS_PAGE}`,
     [p.orgId, p.userId, [...p.teamIds], ...vis.params],
   );
-  const ids = [...(await scan(false, OWN_SCAN)), ...(await scan(true, INSIGHT_SCAN)), ...reviews];
+  // A request the person reads in public alone waits on them by its question or a move of theirs, never by what its team does next (VAN-3155).
+  const pub = publicWhere(await reachOf(ctx, p), 2, false);
+  const publicly = new Set(
+    (
+      await ctx.dbRead.query<{ id: string }>(
+        `select i.id from items i where i.org_id = $1 and i.class <> 'done' and ${pub.sql} and not ${visibleWhere(await reachOf(ctx, p), 2 + pub.params.length).sql} order by i.updated_at desc limit ${WAIT_SCAN}`,
+        [p.orgId, ...pub.params, ...vis.params],
+      )
+    ).map((r) => r.id),
+  );
+  const ids = [...(await scan(false, OWN_SCAN)), ...(await scan(true, INSIGHT_SCAN)), ...reviews, ...[...publicly].map((id) => ({ id }))];
   const kinds = new Map<string, { kind: KindRow; members: Members } | undefined>();
   let address: Promise<string | null> | undefined;
   const email = (): Promise<string | null> => (address ??= maybe<{ email: string | null }>(ctx.dbRead, 'select email from users where id = $1', [p.userId]).then((r) => r?.email ?? null));
@@ -203,8 +213,20 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
     if (!k) continue;
     const def = k.kind.definition;
     // Triage is an agent's job (VAN-3134): an item that waits on triage in a kind that names no job waits on no person (VANR-392).
-    if (awaitsTriage(def, item.state)) continue;
+    if (awaitsTriage(def, item.state) && !(publicly.has(item.id) && item.questions.some((q) => asksReader(q, p)))) continue;
     const moves = waitsOn(def, item, p, k.members, selfOff.has(item.workspaceId), jobs.get(item.workspaceId), steps.get(item.id));
+    if (publicly.has(item.id)) {
+      const theirs = moves.length > 0 && (item.questions.some((q) => asksReader(q, p)) || movesReader((await itemTurn(ctx, item, def, reads)).turn?.mover ?? { kind: 'nobody', fault: 'unowned', since: item.stateSince }, p));
+      if (theirs) {
+        asks.push(item.key);
+        why[item.key] = moves;
+      } else if (item.askerId === p.userId && item.owner) {
+        // Whoever answers for it holds it, in the state the public view shows; who works it for them is the team's.
+        const mover = item.owner.kind === 'team' ? { kind: 'queue' as const, who: `team:${item.owner.id}`, since: item.stateSince } : { kind: 'person' as const, who: item.owner.id, since: item.stateSince };
+        held.push({ key: item.key, mover, line: stateOf(def, item.state)?.text ?? item.state, since: item.stateSince });
+      }
+      continue;
+    }
     const approves = def.moves.some((m) => m.from === item.state && (m.approval || m.step === 'check') && moves.includes(m.label ?? ''));
     const owns = item.owner ? (item.owner.kind === 'user' ? item.owner.id === p.userId : p.teamIds.includes(item.owner.id)) : false;
     if (isInsight(def)) {
@@ -274,7 +296,7 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opt
   const inOrder = async (keys: readonly string[], n: number): Promise<MineList> => {
     if (!keys.length) return { rows: [], total: 0 };
     const at = new Map(keys.map((k, i) => [k, i]));
-    const read = await find(ctx, p, { keys: [...keys], limit: Math.min(keys.length, 100) });
+    const read = await find(ctx, p, { keys: [...keys], publicly: true, limit: Math.min(keys.length, 100) });
     return { rows: [...read.rows].sort((a, b) => at.get(a.key)! - at.get(b.key)!).slice(0, n), total: Math.max(read.total, keys.length) };
   };
   const waitRows = await inOrder(askKeys, asks);
@@ -285,7 +307,7 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opt
   const conflicts = { ...(await conflictsWaitingOn(ctx, p, asks)), news: await conflictsSettledAlone(ctx, p) };
   const unasked = await unaskedOf(ctx, p, WAIT_SCAN);
   const waiting = { rows: waitRows.rows, total: askKeys.length, why: w.why, approvals: w.approvals, records, conflicts, insights: await insightGroups(ctx, p, w.insights), ...(unasked.length ? { unasked } : {}) };
-  const watched = await list(await find(ctx, p, { watcher: 'me', ...page }));
+  const watched = await list(await find(ctx, p, { watcher: 'me', publicly: true, ...page }));
   // What is due among the person's own: owned, held, or watched, overdue first.
   const theirs = [...new Set([...owned.rows, ...(await find(ctx, p, { holder: 'me', open: true, limit: 100 })).rows, ...watched.rows].map((r) => r.key))];
   const overdue = theirs.length ? await find(ctx, p, { keys: theirs, due: 'overdue', limit }) : { rows: [], total: 0 };

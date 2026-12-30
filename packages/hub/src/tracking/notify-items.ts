@@ -29,7 +29,8 @@ import { kindById, rootOf } from './kinds.ts';
 import { isWorked, readProof } from './worked.ts';
 import { citedOn } from './align-read.ts';
 import { addDays, newlyDue } from './due.ts';
-import { clip, dueNotice, noticesOf, ownerPeople, teamsNamed, type AskedFrom, type Notice } from './notices.ts';
+import { clip, dueNotice, ownerPeople, teamsNamed, type AskedFrom, type Notice } from './notices.ts';
+import { quietSpaces, readersNotices, wholeAmong } from './public-notices.ts';
 import type { Actor } from './store.ts';
 import type { EventData, ItemState } from './state.ts';
 import { peopleByAddress } from '../auth/people.ts';
@@ -125,7 +126,8 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const decider = a.data.type === 'moved' && (a.before?.class === 'parked' || a.before?.class === 'done') && a.after.askerId ? await deciderOf(ctx.db, a.after.id, a.data.from) : undefined;
       const asked = a.data.type === 'moved' && a.after.class === 'done' && a.before?.class !== 'done' ? await askedFrom(ctx.db, a.after) : [];
       const shipped = a.data.type === 'moved' && by.kind === 'system' && a.after.class === 'done' && a.before?.class !== 'done' && rootOf(def) === 'request' ? await shippedFor(ctx.db, a.after) : [];
-      const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, mentioned, ...(scopeName ? { scopeName } : {}), ...(decider ? { decider } : {}), ...(asked.length ? { asked } : {}), ...(shipped.length ? { shipped } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
+      const quiet = asked.length > 0 && (await quietSpaces(ctx.db, [a.after.workspaceId])).size > 0;
+      const notices = await readersNotices(ctx.db, { def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, mentioned, ...(scopeName ? { scopeName } : {}), ...(decider ? { decider } : {}), ...(asked.length ? { asked, ...(quiet ? { quiet: true as const } : {}) } : {}), ...(shipped.length ? { shipped } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
       deliveries.push(...(await sendNotices(ctx, a.after, notices)));
     }
   } catch (err) {
@@ -157,7 +159,11 @@ export async function duePass(ctx: AppContext, orgId: string, since: string, tod
   const found = await newlyDue(ctx.db, orgId, since, { today, soonDays: ctx.config.DUE_SOON_DAYS });
   for (const d of found) {
     const teams = await teamPeople(ctx.db, d.owner?.kind === 'team' ? [d.owner.id] : []);
-    await sendNotices(ctx, { orgId, workspaceId: d.workspaceId, key: d.key }, [dueNotice({ id: d.id, key: d.key, title: d.title, owner: d.owner, holders: d.holders, watchers: d.watchers }, d.status, d.due, teams)]);
+    const notice = dueNotice({ id: d.id, key: d.key, title: d.title, owner: d.owner, holders: d.holders, watchers: d.watchers }, d.status, d.due, teams);
+    // When a request is due is its team's to know, and its public view never says it.
+    const def = (await kindById(ctx.db, d.kindId))?.definition;
+    const whole = def ? await wholeAmong(ctx.db, def, d, notice.to) : new Set(notice.to);
+    await sendNotices(ctx, { orgId, workspaceId: d.workspaceId, key: d.key }, [{ ...notice, to: notice.to.filter((u) => whole.has(u)) }]);
   }
   ctx.log.info('item.due.pass', { orgId, since, today, found: found.length });
   return found.length;
@@ -182,13 +188,17 @@ const STOPPED_TEXT: Record<'exited' | 'lost' | 'lapsed', (by: string, at: string
  * lapsed claim, and a session that exited with work open, send it as it
  * happens.
  */
-export async function noticeUnfinished(ctx: AppContext, s: Pick<ItemState, 'id' | 'orgId' | 'workspaceId' | 'key' | 'title' | 'owner' | 'watchers'>, claim: NonNullable<ItemState['claim']>, how: 'exited' | 'lost' | 'lapsed', at: string): Promise<void> {
+export async function noticeUnfinished(ctx: AppContext, s: Pick<ItemState, 'id' | 'orgId' | 'workspaceId' | 'key' | 'title' | 'kindId' | 'owner' | 'watchers'>, claim: NonNullable<ItemState['claim']>, how: 'exited' | 'lost' | 'lapsed', at: string): Promise<void> {
   try {
     const teams = await teamPeople(ctx.db, s.owner?.kind === 'team' ? [s.owner.id] : []);
     const agent = claim.agentId ? (await agentLabels(ctx.db, [claim.agentId])).get(claim.agentId) : undefined;
+    const def = (await kindById(ctx.db, s.kindId))?.definition;
+    const people = [...new Set([claim.userId, ...ownerPeople(s.owner, teams), ...s.watchers])];
+    // A run is its team's to know of.
+    const whole = def ? await wholeAmong(ctx.db, def, s, people) : new Set(people);
     const notice: Notice = {
       kind: 'lapsed',
-      to: [...new Set([claim.userId, ...ownerPeople(s.owner, teams), ...s.watchers])],
+      to: people.filter((u) => whole.has(u)),
       title: `An agent stopped on ${s.key}: ${clip(s.title, 120)}`,
       text: `${STOPPED_TEXT[how](agent ?? 'The agent', clockOf(at))} Its agent can pick it up again soon; if not, another one will.`,
       once: `lapsed:${s.id}:${claim.run}:${claim.until}`,
@@ -203,8 +213,10 @@ export async function noticeUnfinished(ctx: AppContext, s: Pick<ItemState, 'id' 
 async function shippedFor(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promise<string[]> {
   const proof = await readProof(db, item, true);
   const done = proof.items.filter((i) => i.class === 'done').map((i) => i.key);
-  const titled = new Map((await db.query<{ key: string; title: string }>('select key, title from items where key = any($1::text[])', [done])).map((r) => [r.key, r.title]));
-  return done.map((k) => (titled.has(k) ? `${k} ${clip(titled.get(k)!, 80)}` : k));
+  const rows = new Map((await db.query<{ key: string; title: string; workspace_id: string }>('select key, title, workspace_id from items where key = any($1::text[])', [done])).map((r) => [r.key, r]));
+  const quiet = await quietSpaces(db, [...rows.values()].map((r) => r.workspace_id));
+  const named = done.filter((k) => !quiet.has(rows.get(k)?.workspace_id ?? '')).map((k) => (rows.has(k) ? `${k} ${clip(rows.get(k)!.title, 80)}` : k));
+  return named.length === done.length ? named : [...named, 'work in a space of its own'];
 }
 
 /** The requests an item came from, each with its asker: only a request that closed when it was accepted, since one that waits on its work hears from its own resolve (VAN-3155). */

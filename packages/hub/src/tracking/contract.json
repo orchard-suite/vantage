@@ -327,6 +327,8 @@
     "query": [],
     "body": [
       "text",
+      "audience",
+      "files",
       "from",
       "to"
     ]
@@ -340,7 +342,8 @@
     ],
     "query": [],
     "body": [
-      "text"
+      "text",
+      "audience"
     ]
   },
   {

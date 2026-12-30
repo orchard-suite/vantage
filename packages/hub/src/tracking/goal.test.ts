@@ -194,9 +194,9 @@ describe('goals', () => {
     const { t, ada } = await seeded();
     const a = ada.principal;
     await put(t.ctx, a, { kind: 'DEPT', title: 'Hire two', labels: { year: 2027 } }, 'd1');
-    expect((await refusal(note(t.ctx, a, 'ADA-1', 'Interviewed.', 'n0', 'not a link'))).message).toContain('http or https');
-    await note(t.ctx, a, 'ADA-1', 'One offer out.', 'n1', 'https://example.com/day/1');
-    await note(t.ctx, a, 'ADA-1', 'Two offers out.', 'n2', 'https://example.com/day/1');
+    expect((await refusal(note(t.ctx, a, 'ADA-1', 'Interviewed.', 'n0', { from: 'not a link' }))).message).toContain('http or https');
+    await note(t.ctx, a, 'ADA-1', 'One offer out.', 'n1', { from: 'https://example.com/day/1' });
+    await note(t.ctx, a, 'ADA-1', 'Two offers out.', 'n2', { from: 'https://example.com/day/1' });
     await note(t.ctx, a, 'ADA-1', 'Said by hand.', 'n3');
     const notes = (await readText(t.ctx, a, ['ADA-1#notes'])).text;
     expect(notes).toContain('Two offers out.\n\nFrom https://example.com/day/1');
@@ -227,9 +227,9 @@ describe('goals', () => {
     // Another note from that day on the goal it names is answered unchanged, so the day's own lines stand; a goal it does not name takes one.
     const from = /(https?:\/\/\S+\?tab=journal&day=2027-03-02)/.exec(notes)![1]!;
     await put(t.ctx, a, { kind: 'DEPT', title: 'Ship the catalog', labels: { year: 2027 } }, 'd2');
-    expect(await note(t.ctx, a, 'ADA-1', 'The day served hiring.', 'j1', from)).toMatchObject({ status: 'unchanged', line: 'ADA-1: the day names it by key, so its own note stands; nothing noted' });
+    expect(await note(t.ctx, a, 'ADA-1', 'The day served hiring.', 'j1', { from })).toMatchObject({ status: 'unchanged', line: 'ADA-1: the day names it by key, so its own note stands; nothing noted' });
     expect((await readText(t.ctx, a, ['ADA-1#notes'])).text).toContain('- Sent two offers for ADA-1.');
-    expect((await note(t.ctx, a, 'ADA-2', 'The offers need the catalog entry.', 'j2', from)).status).toBe('done');
+    expect((await note(t.ctx, a, 'ADA-2', 'The offers need the catalog entry.', 'j2', { from })).status).toBe('done');
   });
 
   test("a source measure follows its connector's counted fact", async () => {

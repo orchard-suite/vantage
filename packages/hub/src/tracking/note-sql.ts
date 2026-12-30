@@ -13,6 +13,9 @@ export const UNRETRACTED = (e: string, among?: string): string =>
 /** SQL: the words the newest edit gave note `e`, or null when nobody edited it. */
 export const EDITED = (e: string): string => `(select x.data ->> 'text' from item_events x where x.item_id = ${e}.item_id and x.type = 'note-edited' and (x.data ->> 'note')::bigint = ${e}.position order by x.position desc limit 1)`;
 
+/** SQL: who the newest change made note `e` for, or null when it stands as it was written (VAN-3155). */
+export const AUDIENCE_NOW = (e: string): string => `(select x.data ->> 'audience' from item_events x where x.item_id = ${e}.item_id and x.type = 'note-audience' and (x.data ->> 'note')::bigint = ${e}.position order by x.position desc limit 1)`;
+
 /** SQL: note `e` is from a place that noted the item again later: the newer note says it now (VAN-3085), and the history keeps both. */
 export const RESTATED = "(e.type = 'noted' and e.data ? 'from' and exists (select 1 from item_events n where n.item_id = e.item_id and n.type = 'noted' and n.data ->> 'from' = e.data ->> 'from' and n.position > e.position))";
 
