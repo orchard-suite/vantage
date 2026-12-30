@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.81.0](https://github.com/orchard-suite/vantage/compare/v11.80.10...v11.81.0) (2026-12-30)
+
+### Features
+
+* **vantage:** add people lists and link every name ([2be290b](https://github.com/orchard-suite/vantage/commit/2be290b9a969e2edd7419d51107de4ef47a62b48))
+
 ## [11.80.10](https://github.com/orchard-suite/vantage/compare/v11.80.9...v11.80.10) (2026-12-30)
 
 ### Bug Fixes
