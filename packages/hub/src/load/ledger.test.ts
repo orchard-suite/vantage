@@ -135,13 +135,15 @@ describe('work on the hub\'s own clock', () => {
     const { ctx } = await bare();
     // The test's own statements run as a loop too, so only the hub's could land under no name.
     const asked = <T extends object>(sql: string): Promise<T[]> => ctx.load.loop('test', () => ctx.db.query<T>(sql));
+    // The pass may cross the top of an hour, so its hour and the next are both read.
+    const hour = new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS).toISOString();
     await ctx.load.ledger.flush();
     await asked('delete from load_hours');
     await createWorker(ctx).tick();
     await ctx.load.ledger.flush();
     const stacks = (await asked<{ name: string }>("select name from load_hours where kind = 'stack'")).map((r) => r.name.split('\t'));
     expect(stacks.filter(([, work]) => work === BACKGROUND)).toEqual([]);
-    const flame = await loadFlame(ctx, await loadView(ctx, DEFAULT_ORG, 24), 'db', new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS).toISOString());
+    const flame = await loadFlame(ctx, await loadView(ctx, DEFAULT_ORG, 24), 'db', hour, 2);
     const claim = flame.areas.find((a) => a.area === 'loops')?.works.find((w) => w.name === 'loop:claim');
     expect(claim?.lines.some((l) => l.what.includes('jobs'))).toBe(true);
   });
