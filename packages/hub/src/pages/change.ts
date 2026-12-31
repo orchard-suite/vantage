@@ -8,6 +8,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest, conflict, HttpError } from '../http.ts';
+import { loadStored } from '../documents/model.ts';
 import { readPage } from '../documents/pages.ts';
 import type { VersionRow } from '../documents/repo.ts';
 import { parseAddress } from '../text/address.ts';
@@ -19,7 +20,7 @@ import { pageState } from './read.ts';
 
 export type PageChange = Extract<Change, { do: 'page' }>;
 
-/** One swap of exact words, in the page it names. */
+/** One swap of exact words, in the page it names: its file, or its view's id where the document holds the page's words itself. */
 export interface PageEdit {
   readonly in: string;
   readonly old: string;
@@ -35,9 +36,11 @@ export interface PageResolved {
   readonly why: readonly string[];
 }
 
-/** The page file an edit names: its own, or the document's only page. */
-function fileOf(head: VersionRow, address: string, named: string | undefined): string {
-  const pages = pagePaths(head);
+/** The pages whose words the document holds itself, by their view's id. */
+const heldTexts = (head: VersionRow): Map<string, string> => new Map((loadStored(head.yaml, head.imports).document?.views ?? []).flatMap((v): [string, string][] => (v.kind === 'doc' && v.text !== undefined ? [[v.id, v.text]] : [])));
+
+/** The page an edit names: its own, or the document's only page. */
+function pageOf(pages: readonly string[], address: string, named: string | undefined): string {
   if (named !== undefined ? pages.includes(named) : pages.length === 1) return named ?? pages[0]!;
   throw badRequest(named === undefined ? `${address} holds ${pages.length} pages, so each edit names its own with in: ${pages.slice(0, 8).join(', ')}` : `${address} has no page ${named}; its pages: ${pages.slice(0, 8).join(', ')}`);
 }
@@ -51,10 +54,11 @@ export async function resolvePageChange(ctx: AppContext, p: Principal, c: PageCh
   const at = { workspace: ws, document: doc };
   const state = await pageState(ctx, p, at);
   if (!state) throw badRequest(`${address} holds no page; change a diagram with vantage_patch`);
-  const texts = new Map<string, string>();
+  const texts = heldTexts(head);
+  const pages = [...pagePaths(head), ...texts.keys()];
   const edits: PageEdit[] = [];
   for (const e of c.edits) {
-    const file = fileOf(head, address, e.in);
+    const file = pageOf(pages, address, e.in);
     const text = texts.get(file) ?? (await readPage(ctx, head, file)) ?? '';
     const n = text.split(e.old).length - 1;
     if (n !== 1) throw badRequest(`${address}/${file} ${n ? `says it ${n} times` : 'no longer says'}: ${e.old.slice(0, 120)}${n ? '; quote enough around it that it is there once' : ''}`);
@@ -76,7 +80,17 @@ export function pageChangeLine(id: string, r: PageResolved): string {
 export async function applyPageChange(ctx: AppContext, p: Principal, id: string, r: PageResolved, proposal: string): Promise<string> {
   if (r.at.workspace.role !== 'author') throw new HttpError(403, `change ${id}: only someone who may write ${r.address} accepts a change to it`);
   if (r.edits.length) {
-    const results = await patch(ctx, p, r.edits.map((e) => ({ address: `${r.address}/${e.in}`, old: e.old, new: e.new })), { surface: p.surface, message: `Accepted ${proposal}` });
+    const { head } = await requireDocumentAt(ctx, p, { workspace: r.at.workspace.slug, document: r.at.document.slug }, 'author');
+    // Words the document holds itself are set whole at their view: how its YAML wraps them is not the proposal's to quote.
+    const held = heldTexts(head);
+    const files = r.edits.filter((e) => !held.has(e.in)).map((e) => ({ address: `${r.address}/${e.in}`, old: e.old, new: e.new }));
+    const views = [...new Set(r.edits.filter((e) => held.has(e.in)).map((e) => e.in))].map((id) => ({
+      address: r.address,
+      op: 'set' as const,
+      path: `views.${id}.text`,
+      value: r.edits.filter((e) => e.in === id).reduce((text, e) => text.replace(e.old, () => e.new), held.get(id)!),
+    }));
+    const results = await patch(ctx, p, [...files, ...views], { surface: p.surface, message: `Accepted ${proposal}` });
     const bad = results.find((x) => x.status !== 'saved' && x.status !== 'unchanged');
     if (bad) throw conflict(`change ${id}: ${bad.message}`);
   }

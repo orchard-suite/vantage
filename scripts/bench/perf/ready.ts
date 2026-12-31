@@ -105,8 +105,8 @@ export async function subjects(hub: BenchHub, m: Manifest, people: readonly stri
 
 /**
  * Counts the facts the Analytics page reads up to the log, as the hub's
- * own passes do through each day: on a new hub the first reader waits
- * while its whole history is counted.
+ * own passes do through each day, so a run never measures the count of a
+ * new hub's whole history.
  */
 export async function countFacts(db: Db): Promise<void> {
   for (const org of await db.query<{ id: string }>('select id from orgs')) await refreshFacts(db, org.id);

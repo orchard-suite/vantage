@@ -11,7 +11,11 @@ pictures:
     size: {width: 1300, height: 900}
     steps: [{press: 'text "More" in css .spaces'}]
     of: css .spaces
-    crop: {y: 300, height: 480}
+    crop: {y: 300, height: 510}
+  - name: space-activity
+    at: /w/beacon/activity
+    of: css main
+    crop: {height: 480}
   - name: space-new
     at: /w/beacon
     size: {width: 1300, height: 900}
@@ -33,6 +37,11 @@ pictures:
     at: /settings/spaces/beacon
     of: 'css #sp-access'
     pad: 10
+  - name: space-everyone
+    at: '/library?space=stores-everyone'
+    size: {width: 1300, height: 900}
+    crop: {height: 560}
+    headers: {x-forwarded-user: eve, x-forwarded-email: eve@example.com, cookie: vt_pass=1}
   - name: space-builders
     at: /settings/spaces/payments
     size: {width: 1300, height: 2400}

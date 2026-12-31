@@ -75,6 +75,9 @@ export interface Actor {
   readonly agent?: string | undefined;
 }
 
+/** SQL for whether a comment is open: neither it nor the thread it answers in is settled. `c` names its row. */
+export const OPEN = (c: string): string => `(${c}.resolved_at is null and not exists (select 1 from comments root where root.id = ${c}.reply_to and root.resolved_at is not null))`;
+
 export async function listComments(db: Db, subject: CommentSubject, opts: { view?: string | undefined; open?: boolean | undefined } = {}): Promise<CommentRow[]> {
   const params: unknown[] = [subject.id];
   let where = `${column(subject)} = $1`;
@@ -82,7 +85,8 @@ export async function listComments(db: Db, subject: CommentSubject, opts: { view
     params.push(opts.view);
     where += ` and view_id = $${params.length}`;
   }
-  if (opts.open) where += ' and resolved_at is null';
+  // A reply is open while its thread is: only the first comment is ever settled.
+  if (opts.open) where += ` and ${OPEN('comments')}`;
   return db.query<CommentRow>(`select * from comments where ${where} order by created_at`, params);
 }
 

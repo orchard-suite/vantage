@@ -670,7 +670,8 @@ VAN-3110). Its form is read from what it holds:
   needs the same way.
 - One page, one document. A guide of ten pages is ten documents in one
   folder. Folders nest, and they are the only way to group pages: a
-  space's outline names the folder each document sits in. A page
+  space's outline lists its documents in the order people gave the tree,
+  each with the folder it sits in. A page
   links another as `[the runbook](view:runbook>runbook)`.
 - A deck is a document of its own: one talk, for one audience. It embeds
   the diagram's views with `![](view:map>seam)`.
@@ -2428,7 +2429,8 @@ keeper, in its space's insights: one that says each reason. With
    the item.
 2. Write one proposal with a change `do: page`: `page` is the document,
    and `edits` swaps exact words, each with `old`, `new`, and `in`, the
-   page's file where the document holds more than one. No edits says the
+   page's file, or its view's id where the document holds the words itself,
+   when there is more than one. No edits says the
    page is right as it stands. Its `evidence` names the commits, records,
    and items that made the page stale.
 3. Link the proposal `came-from` the item.
@@ -8068,8 +8070,9 @@ item, items that came back after they shipped (a move out of a done
 state), how long asks and approvals waited (an approval is a move its
 lifecycle marks `approval`), what run records cost, and commits that
 landed on a repository's default branch (VAN-3098). The facts are
-kept counted, not counted again on every read: the hub recounts the days
-new events fall on, and the nightly net the last five weeks. The
+kept counted, not counted again on a read: the worker recounts the days
+new events fall on within seconds, so a read right after a write may not
+hold it yet, and the nightly net the last five weeks. The
 analytics view, the insight detectors, and the dataset tables read the
 same rows, so a chart and an insight never disagree.
 
@@ -15446,6 +15449,23 @@ team's own scope (VAN-3075).
   document of its own, linked from where it stood). `vantage_access`
   `restrict` and `open` only say so. To keep a thing out of every bundle,
   mark it sensitive.
+- **A space's Everyone area** is the one area wider than its space: the
+  whole organization reads it, and the space's authors write it. Use it
+  for the few things of a closed space that everyone should read, such as
+  how to ask the team for help; a space most people should read is
+  `general` instead. The space's owner or an org admin opens it
+  (`vantage_workspaces` action `area`, `area: "Everyone"`, with no
+  `members`, `replace`, or `steward`). An author moves a thing in by its
+  usual move, saying why the whole organization should read it:
+  `vantage_move` to `<space>-everyone` with `message`, or the work verb
+  `area` with `why` (`{"item": "SW-12", "area": "Everyone", "why":
+  "..."}`). It takes no `as`. A move in that says no why, comes from a
+  background run, carries a sensitive mark, or comes from a restricted
+  space or a Legal or Security area is refused. Move a thing there only
+  when your person asks for it: everyone reads it at once. Any author of
+  the space moves it back. It marks no run. It is still an area, so a
+  guest link, a publication, an export, or a bundle never takes a thing
+  from it.
 - **A twin restricted space folds into its space**, never kept beside
   it: `vantage_workspaces` action `fold`, `slug` the twin, `into` the
   space, `area` the area it becomes (Legal), and `split` for what goes

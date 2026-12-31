@@ -22,6 +22,15 @@ describe('space page', () => {
     expect((await t.app.request('/w/nope', { headers: me })).status).toBe(404);
   });
 
+  test('an old link to the Activity tab opens the section, which a viewer reads and an outsider does not', async () => {
+    const t = await space();
+    const { viewer, ws } = t.made;
+    const to = (await t.app.request(`/w/${ws}?tab=activity`, { headers: viewer, redirect: 'manual' })).headers.get('location');
+    expect(to).toBe(`/w/${ws}/activity`);
+    expect((await pageModel(t, to!, viewer, 'space-activity')).view.lines.map((l) => l.verb)).toContain('saved a new version of');
+    expect((await t.app.request(to!, { headers: (await t.bearer('outsider')).headers })).status).toBe(403);
+  });
+
   test('a viewer reads the settings with no members and no run buttons', async () => {
     const t = await space();
     const { me, viewer, ws } = t.made;

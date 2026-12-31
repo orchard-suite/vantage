@@ -3,7 +3,9 @@
  * (VAN-2033). It keeps its kind, its key, its history, and its
  * links: only the workspace it sits in changes, as one event, so the one
  * workspace check decides who reads it from then on. Anyone the area
- * clears moves an item in; only its steward moves one out, saying why.
+ * clears moves an item in; only its steward moves one out, saying why. Into
+ * the space's Everyone area any author of the space moves one, saying why,
+ * and any author brings it back.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -28,7 +30,7 @@ export async function relocate(ctx: AppContext, p: Principal, ref: string, area:
   // The mover writes where it goes: this checks they are cleared there, and fences a marked run.
   const to = await requireWorkspaceById(ctx.db, p, named.id, 'author');
   const mover = { userId: p.userId, inSession: inSession(p), why, as: said.as };
-  const exit = await mayGo(ctx.db, p.orgId, mover, f.item.key, here, to);
+  const exit = await mayGo(ctx.db, p.orgId, mover, { label: f.item.key }, here, to);
   if (to.kind === 'area' && to.owner_user_id !== null) throw badRequest(`${to.slug} is a person's own area; an item of ${space.slug} goes only into an area of its space`);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   const answer = await commit({ ctx, p, key }, f.item.id, async () => ({

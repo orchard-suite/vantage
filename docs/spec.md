@@ -880,7 +880,13 @@ export interface IndexTarget {
   hash, and each document as drawn, by the hash of what it was drawn
   from, so the next send draws only what changed and sends the whole
   site; the destination takes only the files it lacks, and the send
-  takes effect at once. A steward acts on the site through the same
+  takes effect at once. The site carries each document's page as text
+  too, at the page's own address with `.md`: a page of words as Markdown,
+  a picture as its boxes and relations, a deck as its slides, and
+  `llms.txt` at the root lists them all by workspace with a summary each.
+  The text is written from the drawing the page shows, so it holds
+  nothing the page does not, its links open other texts of the site or
+  read as words, and it passes the same checks. A steward acts on the site through the same
   verb, from the bundle's page, `vantage_bundle`, or `vantage bundle`:
   `site` shows each site, its sends, and its holds; `pull` takes a
   workspace, a document, or a page off every site at once and holds it
@@ -1082,6 +1088,30 @@ export interface IndexTarget {
   twin leaves the scope tree. The old address answers
   with the area for the cleared and with nothing for anyone else. An
   agent folds only with `dryRun`.
+- A space's Everyone area (VAN-2033 point 11): one area is wider than its
+  space, for the few things a closed space lets the whole organization
+  read. Its owner or an org admin opens it by the same doors (`area`, or
+  `PUT .../areas/Everyone`), with no members and no steward: a space has
+  at most one, and the estate's definitions never name it. It is an area
+  row at level `general`. Its access is grants, so the one workspace
+  check decides it as it decides every space: `everyone_area_sync`
+  writes a viewer grant for the organization, and an author grant for
+  each author of its space and for its owner, and triggers keep them in
+  step in the transaction that changes the space's. Nobody grants, hands
+  over, or relevels it by hand. A reader outside the space opens the area
+  and sees the space's name in the area's (Shop (Everyone)), and
+  nothing else of the space: no link to it, no count, no parent. An
+  author moves a thing in from a space that is not restricted, by the
+  move's usual doors, in their own session and saying why (`message`, or
+  `why` on the verb); the audit keeps `area.in` with who, why, and where
+  it came from. A thing marked sensitive, or one in a restricted space or
+  another area, is refused, and so is marking a thing that is in it. A
+  type of work never goes in. A new thing written straight into it asks
+  nothing. Any author of the space takes a thing back. It marks no run,
+  since it protects nothing, but it is an area still: no guest link,
+  publication, export, bundle, or outside search index takes a thing from
+  it. An archive, a restore, a delete, or a rename of a space carries its
+  areas with it.
 - Roles: org admin (everything), org reader, workspace author, workspace
   viewer, and a flag an admin sets on a person: may make team workspaces.
   An org reader (VAN-3081) opens every workspace but another person's own
@@ -1981,10 +2011,12 @@ export interface IndexTarget {
     connect an agent, and the sign-in ID. `/account` redirects here.
   - A space's settings (`/settings/spaces/:slug`): its name, scope,
     program, and level, its members and invites (authors), its kinds of
-    work, connectors, publications, journal, Authority, source and
-    access, and activity. The workspace page's old tabs
-    (`?tab=members|connectors|publications|settings|activity`) redirect
-    to their section.
+    work, connectors, publications, journal, Authority, and source and
+    access. The workspace page's old tabs
+    (`?tab=members|connectors|publications|settings`) redirect
+    to their section. What happened in a space is a section of the space,
+    Activity (`/w/:slug/activity`), one line in the Spaces panel; its old
+    links (`?tab=activity`, and `#sp-activity` in the settings) open it.
   - First run: a person meets Today, as everyone does (VAN-5066); a
     space that holds nothing yet opens on what it can hold, each with its
     next move.
@@ -6683,9 +6715,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person's catalog entry lists in the scope setting's `gitIdentities`
   fields). Commits show in the totals and each day as context; a
   person's own count shows in the rows by person only to those who may
-  read numbers about them (VAN-3094). No lines changed are kept. A day is recounted whole from the log: the hub recounts the
-  days of events written since its mark, and today, before a read and
-  before the detectors run; the nightly net recounts the last five weeks.
+  read numbers about them (VAN-3094). No lines changed are kept. A day is recounted whole from the log: the worker recounts the
+  days of events written since its mark, and today, a few seconds after
+  they are written and before the detectors run, and a read never counts
+  (VAN-3123); the nightly net recounts the last five weeks.
   `analytics/<zoom>` answers a week of them for a workspace, a scope with
   every scope under it, `~` (every workspace the reader belongs to), or
   `estate` (every workspace, for org admins and org readers), with `#mine` for the

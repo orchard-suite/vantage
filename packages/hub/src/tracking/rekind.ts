@@ -96,7 +96,7 @@ async function across(ctx: AppContext, p: Principal, f: Found, kind: KindRow, me
   const on = sendsOn(f.item, f.kind, kind);
   const to = on ? (await workspaceById(ctx.db, kind.workspace_id))! : await requireWorkspaceById(ctx.db, p, kind.workspace_id, 'author');
   if (on) await maySendTo(ctx, p, to, f.item);
-  const exit = await mayGo(ctx.db, p.orgId, { userId: p.userId, inSession: inSession(p), why }, f.item.key, here, to);
+  const exit = await mayGo(ctx.db, p.orgId, { userId: p.userId, inSession: inSession(p), why }, { label: f.item.key }, here, to);
   const kept = new Set((await spaceTags(ctx.db, to.id)).map((t) => t.name));
   const answer = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;

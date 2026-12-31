@@ -15,6 +15,7 @@ A space is a home for one team, one program, or one person. Everything they writ
 | Goals | What it wants to reach |
 | Records | Its [decisions](view:decisions) |
 | Docs | Its pages, slides, and diagrams |
+| Activity | What changed in it, and who did it |
 | More | The rest, such as its jobs and its settings |
 
 A number beside a line is how much is in it.
@@ -26,6 +27,14 @@ A number beside a line is how much is in it.
 The colored word at the top says how the space is doing. The large card under it is the one thing that helps most right now. Press its button to do it.
 
 Below that are things that are stuck, things to decide, and things to tidy up. The numbers on the right count the last two weeks.
+
+## See what changed
+
+Press **Activity** in the space's menu.
+
+![The Activity of a space, newest first](pictures/space-activity.webp)
+
+Each line says who did what, and when. It covers saves, comments, publishing, and who was let in. The newest is at the top. When an agent did it, the line names the agent and the person it worked for.
 
 ## Make a space
 

@@ -2,6 +2,62 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.161.0](https://github.com/orchard-suite/vantage/compare/v11.160.2...v11.161.0) (2026-12-31)
+
+### Features
+
+* **vantage:** send a site's pages as text for agents ([2a85b43](https://github.com/orchard-suite/vantage/commit/2a85b430c3e6da9941537a31fa4dd289a1892cd9))
+
+## [11.160.2](https://github.com/orchard-suite/vantage/compare/v11.160.1...v11.160.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** count work facts in the worker ([f2a334d](https://github.com/orchard-suite/vantage/commit/f2a334dd85472fe1fc63355f4d054790eea5266d))
+
+## [11.160.1](https://github.com/orchard-suite/vantage/compare/v11.160.0...v11.160.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** hold space layers and read finds in one trip ([0ee3dbf](https://github.com/orchard-suite/vantage/commit/0ee3dbfef4d149495a7b0c53a8f114fe474be6be))
+* **vantage:** count a search in one trip ([02cdbcf](https://github.com/orchard-suite/vantage/commit/02cdbcf77dc0047a44bac4dca0bb6c2712497462))
+
+## [11.160.0](https://github.com/orchard-suite/vantage/compare/v11.159.3...v11.160.0) (2026-12-31)
+
+### Features
+
+* **vantage:** open an Everyone area in a space ([1483cce](https://github.com/orchard-suite/vantage/commit/1483ccea15fedbc3a11a4d18e5c5e136171c5f64))
+* **vantage:** name the Everyone area on the item verb ([8b88d83](https://github.com/orchard-suite/vantage/commit/8b88d837f3e8efbb1023825f300515d2de9522b8))
+* **vantage:** say who reads an area when sharing ([1800279](https://github.com/orchard-suite/vantage/commit/1800279e645542e4036d1f95f0d599a5087e9e1f))
+* **vantage:** say who reads an Everyone area ([a63fe4c](https://github.com/orchard-suite/vantage/commit/a63fe4c70866e80d8d2491937f84333682f48f41))
+
+### Bug Fixes
+
+* **vantage:** keep areas out of bundles ([95ced9d](https://github.com/orchard-suite/vantage/commit/95ced9db0d044778b451cf38e1f38899c1d559b1))
+
+## [11.159.3](https://github.com/orchard-suite/vantage/compare/v11.159.2...v11.159.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** sign and settle sprout's replies ([3573e89](https://github.com/orchard-suite/vantage/commit/3573e89a516c5cf6a8d5b31b3789f84de4663552))
+
+## [11.159.2](https://github.com/orchard-suite/vantage/compare/v11.159.1...v11.159.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** outline a space in its tree order ([b39c741](https://github.com/orchard-suite/vantage/commit/b39c74152f9851426e374363b073d397ce841d20))
+
+## [11.159.1](https://github.com/orchard-suite/vantage/compare/v11.159.0...v11.159.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** propose changes to a page's own text ([9d9ea34](https://github.com/orchard-suite/vantage/commit/9d9ea34735169355ffe9d88c1eada0463d738c82))
+
+## [11.159.0](https://github.com/orchard-suite/vantage/compare/v11.158.0...v11.159.0) (2026-12-31)
+
+### Features
+
+* **vantage:** open a space's activity from its menu ([edace24](https://github.com/orchard-suite/vantage/commit/edace24afec72bdbe94af9aa56ded8c5d98009c7))
+
 ## [11.158.0](https://github.com/orchard-suite/vantage/compare/v11.157.0...v11.158.0) (2026-12-31)
 
 ### Features

@@ -11,6 +11,7 @@ import { write } from '../text/change.ts';
 import { readThing } from '../text/things.ts';
 import { parseAddress } from '../text/address.ts';
 import { managersInModel, replaceManagers } from '../people/managers.ts';
+import { countPass } from './count.ts';
 import { analyticsOf, lensOf, zoomOf } from './read.ts';
 import { analyticsText } from './text.ts';
 import { tableOf } from './tables.ts';
@@ -44,6 +45,7 @@ const payments = world(async (t) => {
   await claim(t.ctx, agent, 'ADA-2', undefined, 'c');
   await move(t.ctx, agent, 'ADA-2', { to: 'doing' }, 'd');
   await finish(t.ctx, agent, 'ADA-2', { move: 'done', run: { summary: 'Done.', proof: ['commit abc1234'] } }, 'f');
+  await countPass(t.ctx.db);
   return { ada, bob, carol, a, b };
 });
 

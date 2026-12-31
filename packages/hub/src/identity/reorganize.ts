@@ -210,7 +210,7 @@ async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<st
     held.add(number);
     reserved.set(to.id, held);
     // A record that crosses into or out of an area passes the same check a move of it alone does (VAN-2033).
-    const exit = await crossing(ctx.db, p.orgId, { userId: p.userId, inSession: inSession(p), why, as: s.as }, refOf(row), row.workspace_id, to.workspace_id);
+    const exit = await crossing(ctx.db, p.orgId, { userId: p.userId, inSession: inSession(p), why, as: s.as }, { label: refOf(row) }, row.workspace_id, to.workspace_id);
     return { kind: 'record', row, workspace: toWorkspace, exit, m: { fromRegistry: from.id, fromPrefix: from.prefix, fromNumber: row.number, toRegistry: to.id, toPrefix: to.prefix, toNumber: number } };
   }
   if (found.thing.kind === 'document') {
@@ -222,7 +222,7 @@ async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<st
     requireDelete(p, from, doc.created_by);
     const to = s.workspace ? await requireWorkspace(ctx.db, p, s.workspace, 'author') : from;
     // Judged before anything moves, so a refused document stops the whole plan; the move itself keeps the audit.
-    await crossing(ctx.db, p.orgId, { userId: p.userId, inSession: inSession(p), why, as: s.as }, `${from.slug}/${doc.slug}`, from.id, to.id);
+    await crossing(ctx.db, p.orgId, { userId: p.userId, inSession: inSession(p), why, as: s.as }, { label: `${from.slug}/${doc.slug}`, document: doc.id }, from.id, to.id);
     const slug = s.slug ?? doc.slug;
     if (slugOf(slug) !== slug || slug === JOURNAL) throw badRequest(`${slug} is not a slug a document can take`);
     // A document that changes workspace lands at its top, unless the step names a folder there.

@@ -41,6 +41,11 @@ export function treeOf<R extends TreeRow>(rows: readonly R[]): TreeNode<R>[] {
   return at(null);
 }
 
+/** Every row of a tree as one list, from the top down, each folder followed by what it holds. */
+export function readDown<R extends TreeRow>(nodes: readonly TreeNode<R>[]): TreeNode<R>[] {
+  return nodes.flatMap((n) => [n, ...readDown<R>(n.children ?? [])]);
+}
+
 /** The order of a folder's things once `thing` goes just before `before`, or last for null. */
 export function orderWith(rows: readonly TreeRow[], thing: TreeKey, parent: string | null, before: TreeKey | null): TreeKey[] {
   const keys = siblings(rows, parent).map((r) => r.key).filter((k) => k !== thing);

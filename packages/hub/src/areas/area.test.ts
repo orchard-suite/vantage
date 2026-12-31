@@ -79,7 +79,7 @@ describe('restricted areas', () => {
     const grant = await t.json(`/api/v1/workspaces/${slug}/grants`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: cy.principal.userId }) });
     expect(grant.status).toBe(403);
     expect(String(grant.body['error'])).toContain('restricted area');
-    const ws = (await t.ctx.db.query<{ level: string; settings: Record<string, unknown> }>('select level, settings from workspaces where id = $1', [area.id]))[0]!;
+    const ws = (await t.ctx.db.query<{ level: string; area_of: string; settings: Record<string, unknown> }>('select level, area_of, settings from workspaces where id = $1', [area.id]))[0]!;
     expect(guestLinksAllowed({ GUEST_LINKS: true }, ws)).toBe(false);
     const pub = await t.json(`/api/v1/workspaces/${slug}/publications`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Out', document: 'private-plan', formats: ['svg'], target: 'download', config: {}, trigger: { kind: 'manual' } }) });
     expect(pub.status).toBe(403);

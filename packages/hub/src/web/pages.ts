@@ -19,6 +19,7 @@ import { mirrorView } from '../workspace-mirror.ts';
 import type { Principal } from '../auth/principal.ts';
 import { adminRoutes } from './admin-routes.ts';
 import { SETTINGS_TABS, settingsRoutes } from './settings-routes.ts';
+import { spaceActivityHref } from './space-words.ts';
 import { yourSproutPages } from './your-sprout-routes.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { headVersion } from '../documents/repo.ts';
@@ -207,9 +208,10 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const workspace = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
-    // Members, connectors, publications, settings, and activity are the space's settings now (VAN-5017).
+    // Members, connectors, publications, and settings are the space's settings now (VAN-5017).
     const moved = SETTINGS_TABS[c.req.query('tab') ?? ''];
     if (moved) return c.redirect(`/settings/spaces/${encodeURIComponent(workspace.slug)}#${moved}`, 301);
+    if (c.req.query('tab') === 'activity') return c.redirect(spaceActivityHref(workspace.slug), 301);
     const workspaces = await memberWorkspaces(ctx.db, p);
     // An admin may open a workspace nobody shared with them; it stays out of their sidebar.
     const visiting = !workspaces.some((w) => w.id === workspace.id);

@@ -8,14 +8,15 @@
  */
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
-import { RESTRICTED, requireWorkspace, workspaceBySlug, type AccessibleWorkspace, type WorkspaceRow } from '../authz.ts';
+import { requireWorkspace, workspaceBySlug, type AccessibleWorkspace, type WorkspaceRow } from '../authz.ts';
+import { mayLeaveSql } from '../areas/area.ts';
 import { HttpError } from '../http.ts';
 import { liveWorkspace } from '../in-service.ts';
 
 type Reader = Pick<Principal, 'userId' | 'teamIds'>;
 
-/** A space that may share a dashboard: live, not restricted, and not marked sensitive. */
-const SHARES = (w: string): string => `${liveWorkspace(w)} and ${w}.level is distinct from '${RESTRICTED}' and not exists (select 1 from sensitive_marks s where s.target_kind = 'workspace' and s.target_id = ${w}.id)`;
+/** A space that may share a dashboard: live, neither restricted nor an area, and not marked sensitive. */
+const SHARES = (w: string): string => `${liveWorkspace(w)} and ${mayLeaveSql(w)} and not exists (select 1 from sensitive_marks s where s.target_kind = 'workspace' and s.target_id = ${w}.id)`;
 
 /** Whether a bundle the reader reads holds this dashboard of a space that may share it. */
 async function bundleHoldsDashboard(db: Db, p: Reader, workspaceId: string, slug: string): Promise<boolean> {

@@ -8,9 +8,10 @@ import { decksToWrite, isDeckFormat, renderDrawio, renderPdf, renderVsdx, writeD
 import { layoutGoals, layoutRoadmap, layoutView, type Layout } from '@vantage/layout';
 import { isLiveView, pictureViews, type ResolvedDeckView } from '@vantage/model';
 import type { LiveItems } from '@vantage/mcp';
-import { declaredSize, drawGoals, drawRoadmap, linkSvgText, PictureTooLargeError, pngSize, renderPng, renderSvg, standaloneHtml, type Png, type ThemeName, type TitleBlock } from '@vantage/render';
+import { declaredSize, drawGoals, drawRoadmap, linkSvgText, PictureTooLargeError, pngSize, renderPng, renderSvg, siteWords, standaloneHtml, type Png, type ThemeName, type TitleBlock } from '@vantage/render';
 import type { ObservedModel } from '@vantage/connectors';
 import { bundleFor, loadOverlaid, type ImportMap } from '../documents/model.ts';
+import { sanitizeBundle } from '../sanitize.ts';
 import { resourcesFrom, type ResourceData } from './resources.ts';
 
 /** The scale an exported PNG is drawn at, when the pixel budget allows. */
@@ -101,8 +102,8 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
   };
   for (const format of input.formats) {
     if (format === 'site') {
-      // A page of a bundle's site carries the bundle the viewer reads, and asks the hub for nothing (VAN-3089).
-      files.push(make('site', undefined, enc.encode(JSON.stringify({ ...bundleFor(model, { theme, diagnostics, ...res }), stamp }))));
+      // A page of a bundle's site carries the bundle the viewer reads and the words an agent reads, and asks the hub for nothing (VAN-3089).
+      files.push(make('site', undefined, enc.encode(JSON.stringify({ ...bundleFor(model, { theme, diagnostics, ...res }), stamp, words: sanitizeBundle(siteWords(model, res)) }))));
       rendered++;
       continue;
     }

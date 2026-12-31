@@ -6,7 +6,7 @@
  * a reply; and Settle. Settled, it folds behind the line on what came of it.
  */
 import { useState, type ReactNode } from 'react';
-import { agentShort, aiOf, type AgentShown } from '../../../../hub/src/auth/agent-shown.ts';
+import { agentShort, type AgentShown } from '../../../../hub/src/auth/agent-shown.ts';
 import { userWho, type Who } from '../../../../hub/src/auth/address.ts';
 import { clockOf } from '../../../../hub/src/day.ts';
 import type { SharedComment } from '../../../../hub/src/page-comments/threads.ts';
@@ -19,7 +19,7 @@ import { SproutFace } from '../sprout-face.tsx';
 import { AgentMark, PersonFace, PersonName } from '../../kit/marks.tsx';
 import { Time } from '../../kit/time.tsx';
 import { MentionBox, NOTHING_WRITTEN, written } from './mention-box.tsx';
-import { cameOf, partOf, pieces, plain, useSharedActs, waitsOnSprout, type SharedOn, type SharedThread } from './shared.ts';
+import { cameOf, partOf, pieces, plain, sproutOn, useSharedActs, type SharedOn, type SharedThread } from './shared.ts';
 
 /** Runs one act at a time and keeps the words of the one that failed. */
 function useAct(): { readonly busy: boolean; readonly problem: string | null; readonly run: (f: () => Promise<void>) => Promise<boolean> } {
@@ -119,19 +119,16 @@ function EditCard({ on, c, canEdit }: { readonly on: SharedOn; readonly c: Share
 /** The name Sprout's comments carry beside the person it wrote for. */
 const SPROUT = 'sprout';
 
-function shownAgent(agent: string, who: Who): AgentShown {
-  const ai = aiOf(agent);
-  return { label: agent, ...(typeof who === 'string' ? {} : { person: who }), ...(ai ? { ai } : {}) };
-}
+const shownAgent = (c: SharedComment, who: Who): AgentShown => ({ label: 'an agent', ...(typeof who === 'string' ? {} : { person: who }), ...c.by });
 
 function Said({ on, c, canEdit }: { readonly on: SharedOn; readonly c: SharedComment; readonly canEdit: boolean }) {
   const who = userWho(c.author, c.authorLabel ?? 'Someone');
   return (
     <div className="grid grid-cols-[24px_minmax(0,1fr)] gap-x-2" id={`c-${c.id}`}>
-      {!c.agent ? <PersonFace who={who} size="sm" /> : c.agent === SPROUT ? <SproutFace state="resting" size={22} /> : <AgentMark a={shownAgent(c.agent, who)} size="sm" />}
+      {!c.agent ? <PersonFace who={who} size="sm" /> : c.agent === SPROUT ? <SproutFace state="resting" size={22} /> : <AgentMark a={shownAgent(c, who)} size="sm" />}
       <div className="min-w-0">
         <div className="flex min-h-6 flex-wrap items-center gap-x-1.5 text-s text-muted">
-          <b className="font-medium text-ink">{!c.agent ? <PersonName who={who} /> : c.agent === SPROUT ? 'Sprout' : agentShort(shownAgent(c.agent, who))}</b>
+          <b className="font-medium text-ink">{!c.agent ? <PersonName who={who} /> : c.agent === SPROUT ? 'Sprout' : agentShort(shownAgent(c, who))}</b>
           {c.agent ? <span>for {c.authorLabel ?? 'someone'}</span> : null}
           <Time at={c.createdAt} title={clockOf(new Date(c.createdAt))}>
             {ago(c.createdAt)}
@@ -219,6 +216,24 @@ function Foot({ on, t }: { readonly on: SharedOn; readonly t: SharedThread }) {
   );
 }
 
+/** Sprout was called and has not answered here: it is on its way, or it stopped, and the person who asked can open its chat. */
+function SproutStands({ s }: { readonly s: SharedComment['sprout'] }) {
+  if (!s) return null;
+  return (
+    <p className="m-0 mt-2 text-s text-muted">
+      {s.coming ? 'Sprout is reading. Its answer comes here.' : 'Sprout stopped without an answer here.'}
+      {!s.coming && s.chat ? (
+        <>
+          {' '}
+          <a href={s.chat} className="text-accent-ink">
+            See why in your chat
+          </a>
+        </>
+      ) : null}
+    </p>
+  );
+}
+
 /** A thread, open. `gone` says the part it is on is no longer there. */
 export function Thread({ on, t, canEdit, gone = t.root.place === 'changed', onShow }: { readonly on: SharedOn; readonly t: SharedThread; readonly canEdit: boolean; readonly gone?: boolean; readonly onShow?: (() => void) | undefined }) {
   return (
@@ -229,7 +244,7 @@ export function Thread({ on, t, canEdit, gone = t.root.place === 'changed', onSh
           <Said key={c.id} on={on} c={c} canEdit={canEdit && !t.root.resolvedAt} />
         ))}
       </div>
-      {waitsOnSprout(t) ? <p className="m-0 mt-2 text-s text-muted">Sprout is reading. Its answer comes here.</p> : null}
+      <SproutStands s={sproutOn(t)} />
       {t.root.resolvedAt ? <Reopen on={on} t={t} /> : <Foot on={on} t={t} />}
     </div>
   );

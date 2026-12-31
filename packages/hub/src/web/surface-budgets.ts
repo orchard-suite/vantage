@@ -132,7 +132,7 @@ export const BUDGETS: Readonly<Record<string, Budgets>> = {
   comments: at(2),
   'item-history': at(3),
   'mcp-read': at(9),
-  'mcp-find': at(27),
+  'mcp-find': at(20),
   'mcp-patch': at(35),
   'mcp-read-journal': at(2),
   'api-mine': at(3),

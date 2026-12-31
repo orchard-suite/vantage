@@ -14,6 +14,7 @@ import type { DayField, History, Series } from './view-days.ts';
 import type { LoadView, Timed } from './view.ts';
 import { AREAS, isPerson, type Area } from './work.ts';
 import { kindOf } from '../db/shares.ts';
+import { COUNTS_MODEL } from '../analytics/count.ts';
 
 /** Fewer calls than this say nothing about how long a call takes. */
 const TIMED_MIN = 20;
@@ -206,7 +207,7 @@ export function checksOf(v: View, h: History): Check[] {
     ]);
   }
   for (const m of v.models ?? []) {
-    const behind = (): Advice => ({ title: 'Behind the feed', seen: `${m.model} has not read ${count(m.behind)} changes yet; the oldest has waited ${took(m.seconds * 1000)}.`, why: 'A page that reads it shows what was true before those changes, or waits for it to catch up.', fixes: [`See the fold ${m.model} pass under Loops for how long a pass takes.`, 'Read the hub log for model.fold.failed.'] });
+    const behind = (): Advice => ({ title: 'Behind the feed', seen: `${m.model} has not read ${count(m.behind)} changes yet; the oldest has waited ${took(m.seconds * 1000)}.`, why: 'A page that reads it shows what was true before those changes, or waits for it to catch up.', fixes: m.model === COUNTS_MODEL ? ['See the work counts pass under Loops for how long a pass takes.', 'Read the hub log for counts.pass.failed.'] : [`See the fold ${m.model} pass under Loops for how long a pass takes.`, 'Read the hub log for model.fold.failed.'] });
     add('loops', `model:${m.model}`, { kind: 'model', label: `Read model ${m.model}` }, [
       { label: 'Behind the feed', unit: 'ms', value: m.seconds * 1000, budget: MODEL_LAG_MS, say: behind },
       { label: 'Changes off the feed waiting', unit: 'count', value: m.waiting, budget: FACTS_WAITING, say: () => ({ title: 'Changes off the feed waiting', seen: `${count(m.waiting ?? 0)} changes to records, runs, kinds, spaces, or access, or claims and start days that came due, wait for ${m.model} to read them.`, why: 'Until it reads them, a page shows an item as ready, held, or under a scope it no longer is.', fixes: ['See the facts pass under Loops for how long a pass takes.', 'Read the hub log for facts.pass.failed.'] }) },

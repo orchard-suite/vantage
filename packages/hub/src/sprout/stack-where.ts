@@ -14,6 +14,7 @@ import type { Principal } from '../auth/principal.ts';
 import { HOSTED_RUN } from '../auth/principal.ts';
 import { markedRun } from '../areas/mark.ts';
 import type { Db } from '../db/db.ts';
+import { shared } from '../shared/held.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { liveLayer, workspaceLayer } from './layers.ts';
 import type { StackPart } from './stack-text.ts';
@@ -33,6 +34,9 @@ async function placesOf(db: Db, ws: Place): Promise<Place[]> {
   return space ? [space, ws] : [ws];
 }
 
+/** A place's live layer. Every call that touches a space asks for it, and it changes only as somebody saves one, so the process holds it. */
+const placeLayer = (db: Db, orgId: string, id: string): ReturnType<typeof liveLayer> => shared(db, orgId, ['layers'], `place layer\n${id}`, () => liveLayer(db, orgId, workspaceLayer(id)));
+
 /** The layers of a place, its space's first: those that say something and `reader` may open. A job reads those of the place it is installed in, as no reader. */
 export async function whereParts(ctx: Pick<AppContext, 'db'>, orgId: string, workspaceId: string, reader: Principal | undefined): Promise<WherePart[]> {
   const ws = await workspaceById(ctx.db, workspaceId);
@@ -41,7 +45,7 @@ export async function whereParts(ctx: Pick<AppContext, 'db'>, orgId: string, wor
   for (const at of await placesOf(ctx.db, ws)) {
     // A space the reader may not open says nothing: its words are its owners' to show.
     if (reader && !(await workspaceRole(ctx.db, reader, at.id))) continue;
-    const live = await liveLayer(ctx.db, orgId, workspaceLayer(at.id));
+    const live = await placeLayer(ctx.db, orgId, at.id);
     if (live.text.trim()) out.push({ layer: at.kind === 'area' ? 'area' : 'space', name: at.slug, version: String(live.version), text: live.text.trim(), workspaceId: at.id });
   }
   return out;
