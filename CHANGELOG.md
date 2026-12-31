@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.2](https://github.com/orchard-suite/vantage/compare/v11.184.1...v11.184.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** name where a computer's tools come from ([6804410](https://github.com/orchard-suite/vantage/commit/6804410eaf2fc396c9ee8ccba4f77f698993b22f))
+
 ## [11.184.1](https://github.com/orchard-suite/vantage/compare/v11.184.0...v11.184.1) (2026-12-31)
 
 ### Bug Fixes
