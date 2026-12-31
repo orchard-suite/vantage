@@ -10,6 +10,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { scopeNamed } from '../scopes/repo.ts';
 import { people, spaces } from '../shared/facts.ts';
+import { spaceMail } from '../tracking/space-mail.ts';
 import type { AskPlace, RequestDoor } from '../tracking/request-door.ts';
 import type { KindDef } from '../tracking/kinds.ts';
 import { approverLabels, typeTitle, type RequestType } from '../tracking/request-types.ts';
@@ -58,6 +59,8 @@ export interface RequestForm {
   readonly person?: string;
   /** The reader is on the space's team, so they may file for another person. */
   readonly team?: true;
+  /** Where it takes requests by mail too (VAN-3155). */
+  readonly mail?: string;
 }
 
 /** The page: one space's door, or the door with no space, where the words say which (VAN-3155 point 6). */
@@ -102,5 +105,6 @@ export async function requestForm(ctx: AppContext, p: Principal, { kind, mine }:
   const owner = at?.kind === 'personal' && at.owner_user_id ? (await people(ctx.db, p.orgId)).byId.get(at.owner_user_id) : undefined;
   const person = at?.kind === 'personal' ? (owner?.displayName ?? owner?.email ?? at.name) : undefined;
   const scope = at?.scope ? ((await scopeNamed(ctx.db, p.orgId, at.scope))?.name ?? at.scope) : null;
-  return { asks: { address: kind.address, name: kind.name }, workspace: at?.slug ?? '', scope, types: askedTypes(kind.definition, !!person), ...(person ? { person } : {}), ...(mine?.role === 'author' && !person ? { team: true as const } : {}) };
+  const mail = await spaceMail(ctx, kind.workspace_id);
+  return { asks: { address: kind.address, name: kind.name }, workspace: at?.slug ?? '', scope, types: askedTypes(kind.definition, !!person), ...(person ? { person } : {}), ...(mine?.role === 'author' && !person ? { team: true as const } : {}), ...(mail ? { mail } : {}) };
 }

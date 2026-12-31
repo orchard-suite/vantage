@@ -22,6 +22,8 @@ Did the team send you a link? It opens their own form, with the team already set
 
 You do not need to be a member of the space. By default, everyone in the organization can ask.
 
+Does the form show an email address at the bottom? You can write to that instead. The subject of your email becomes the title, and the rest says why. Files come along. Send it from the email address you use for Vantage.
+
 ### How Vantage finds the team {#which-team}
 
 Vantage looks for three things in your words, in this order:
@@ -161,6 +163,24 @@ Each email is about one step. It says only what you can read on the page. Notes 
 If the team has a question for you, it comes to your [Inbox](view:inbox). Answer it there.
 
 ![A request as the person who sent it sees it, with the work it became and the box to write back](pictures/request-asked.webp)
+
+### Answer from your email {#answer-by-email}
+
+You do not have to open Vantage to answer. Just reply to the email.
+
+- Did the team ask you something? Your reply is your answer.
+- Did they only tell you something? Your reply is added to **What was said**, where the team sees it.
+- Add a file or a picture to your reply, and it goes on the request too.
+
+Reply from the email address you use for Vantage. Write your words at the top. Vantage leaves out the old email below them.
+
+A reply never closes or approves a request. To do that, open it and press the button.
+
+If you pressed **Stop hearing about this request**, replies to its old emails no longer reach the team.
+
+You can answer in chat the same way, if your organization sends you these messages there.
+
+> This works if your admin turned it on. If a reply does not get through, open the request and write there.
 
 ### See everything you asked for {#your-requests}
 
@@ -441,6 +461,27 @@ From then on:
 The space's owner and Platform admins can change it. Pick **None** to stop. The document stays where it is, and people outside the space can no longer open it.
 
 Give each page a title in the words people use when they ask, such as "When a delivery is late". The form looks at the title first, then at the headings, then at the rest.
+
+## Take requests by email {#by-email}
+
+Some people would rather write an email than fill in a form. Give your space its own address, and each email to it becomes a request.
+
+1. Ask your admin which addresses reach the mailbox that Vantage reads.
+2. Open the space's **Settings**, then **Requests by mail**.
+3. Type the address, such as `desk+shop@example.com`, and press **Save**.
+
+![The address of a space, in its settings](pictures/space-mail.webp)
+
+From then on:
+
+- The request form shows the address.
+- An email to it lands in **Incoming**, from the person who sent it, with its files. The page says it came **by mail**.
+- Someone who may not ask your team gets an email that says whom to ask.
+- An email from someone Vantage does not know, or that may be a fake, gets no answer. So does one a machine sent, such as an out of office reply.
+
+Each space needs its own address. An email does not say which type of request it is, so pick the type when you answer it.
+
+The space's owner and Platform admins can change the address. To end it, press **Stop** beside **Stop taking mail**. Don't see **Requests by mail**? Your admin has not turned it on.
 
 ## Choose what people can ask for {#types}
 
