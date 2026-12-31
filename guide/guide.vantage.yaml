@@ -10,7 +10,7 @@ guide:
   parts:
     - {name: 'Start here', art: start, line: 'What Vantage is, and how to get around.', pages: [what-vantage-is, the-pieces, one-day, from-jira, find-your-way]}
     - {name: 'Your day', art: day, line: 'The pages you open every morning.', pages: [today, inbox, notifications, time, dashboards, journal]}
-    - {name: 'Write and share', art: write, line: 'Spaces, and everything people write in them.', pages: [spaces, who-can-open, library, pages, decks, diagrams, comments, versions, share, import-export, guides]}
+    - {name: 'Write and share', art: write, line: 'Spaces, and everything people write in them.', pages: [spaces, who-can-open, library, pages, decks, diagrams, whiteboards, comments, versions, share, import-export, guides]}
     - {name: 'Track work', art: track, line: 'One piece of work, from an ask to proof it is done.', pages: [items, proof, questions, epics, lists, approvals, kinds, showcases, move-work-in]}
     - {name: 'Plan and run a program', art: plan, line: 'Many pieces of work, in an order, with a date.', pages: [programs, plans, work-list, start-work, forecasts, roadmap, map, goals, insights, analytics, requests]}
     - {name: 'Decide', art: decide, line: 'What was decided, and the rules it made.', pages: [decisions, ruling, standards]}
@@ -168,6 +168,12 @@ views:
     file: pages/diagrams.md
     features: [new-diagram, editor, viewer, checks, icons]
     was: [new-diagram, editor, viewer, checks, icons]
+  - id: whiteboards
+    kind: doc
+    title: 'Whiteboards'
+    line: 'A whiteboard is a place to think with others, with notes you move by hand. This page explains how to start one, turn its notes into work, and turn it into a diagram.'
+    file: pages/whiteboards.md
+    features: [whiteboards]
   - id: comments
     kind: doc
     title: 'Comments'

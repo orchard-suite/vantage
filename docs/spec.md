@@ -167,7 +167,7 @@ These are built in the first phase they can apply to and never deferred.
 ## The engine (packages model, layout, render)
 
 Present: model with types, relations, views (relation, sequence, flow,
-walkthrough, page, timeline, doc, deck, and the two a hub draws from its
+walkthrough, page, timeline, doc, deck, board, and the two a hub draws from its
 items, roadmap and goals), story layer (facts, value, bullets, size, note, frames,
 gestures, layers, paths, annotations, highlights, legend), compositor,
 orthogonal router, labels, metrics, explore, SVG, PNG, standalone HTML.
@@ -301,6 +301,21 @@ line of a standard. The page keeps the thing's own id in the link index,
 so a rename never breaks it. The browser asks for the embeds after the
 page has drawn (`POST /documents/:id/embeds`), and the hub draws each for
 the reader who asks: one they may not open says only that.
+
+A whiteboard is a view of kind `board` in a document of its own (VAN-3056):
+notes, shapes, words, pictures, embeds, and arrows, each at the place a
+person or an agent gave it. The layout engine never runs on one; the
+renderer draws the marks where the text says. A hand's changes travel as
+acts, each naming the marks it touches (`POST /documents/:id/board`). The
+hub lays them on the board as it stands and saves a version, so two people's
+acts both stand and none is refused as stale. The browser draws each act at
+once, keeps it over whatever arrives, and sends it a moment later. A mark's
+id is a thing's name like a box's, so comments, links, and items hold it.
+`/board/items` files notes as items of a kind, linked both ways, and the
+note shows the item's live state; `/board/diagram` makes a laid out diagram
+of chosen marks and embeds it on the board. Agents write the board as text
+and take both acts by `vantage_board`. An embed is asked for by the browser
+after the board has drawn, as on a page, so an export draws its name.
 
 Every document that holds a page has a row in `page_keep`: its owner,
 whether that owner's agents may propose its changes, how many days a

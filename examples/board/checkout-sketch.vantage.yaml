@@ -1,0 +1,29 @@
+title: Checkout Sketch
+description: What a team put on the board when card payments got slow.
+views:
+  - id: board
+    title: Why is checkout slow?
+    question: What do we know about slow checkouts, and what do we try first?
+    kind: board
+    marks:
+      - { id: seen-title, text: What we see, heading: true, at: [0, 0] }
+      - { id: slow-card, note: "Card payments take 9 seconds at noon", at: [0, 56], color: amber }
+      - { id: retries, note: "Shoppers press Pay twice, so some orders show up two times", at: [0, 196], color: amber }
+      - { id: support, note: "Support counts 14 calls a day about it", at: [0, 336], color: pink }
+      - { id: flow-title, text: How we think it flows, heading: true, at: [300, 0] }
+      - { id: shopper, shape: pill, text: Shopper, at: [310, 92], size: [130, 64], color: slate }
+      - { id: checkout, shape: rounded, text: Checkout, at: [540, 80] }
+      - { id: enough, shape: diamond, text: "Card says yes?", at: [780, 60], size: [190, 128], color: violet }
+      - { id: orders, shape: cylinder, text: Orders, at: [560, 270], size: [130, 104], color: emerald }
+      - { id: gateway, shape: ellipse, text: Payments provider, at: [784, 270], size: [184, 104], color: red }
+      - { id: try-title, text: What we try, heading: true, at: [1060, 0] }
+      - { id: queue-it, note: "Take the order first, charge the card after", at: [1060, 56], color: emerald }
+      - { id: one-key, note: "Give each Pay press one key, so a second press changes nothing", at: [1060, 196], color: emerald }
+      - { id: why, text: "Words with no paper behind them say why: the provider answers slowly only when the shop is busy.", at: [540, 420], size: [430, 48] }
+    arrows:
+      - { from: shopper, to: checkout, label: pays }
+      - { from: checkout, to: enough }
+      - { from: enough, to: gateway, label: asks }
+      - { from: gateway, to: enough, label: 9 seconds }
+      - { from: checkout, to: orders, label: writes }
+      - { from: queue-it, to: enough, color: emerald }

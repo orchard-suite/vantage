@@ -1,6 +1,6 @@
 # Vantage examples
 
-Three made-up diagram sets. `shop` is the toy that shows every view kind,
+Made-up diagram sets. `shop` is the toy that shows every view kind,
 `harbor` is the toy that shows every story primitive, and `requests` is a
 kind of tracked item with a lifecycle of its own. Each view answers one
 question; the picker reads as an arc: Context, then requests and platform,
@@ -83,6 +83,11 @@ bun packages/cli/src/main.ts render examples/goals/goals.vantage.yaml --items ex
 | View | Question |
 |---|---|
 | The shop's goals (goals) | Which goals carry the shop's promise to shoppers, and how far along is each? |
+
+## board
+
+`examples/board/checkout-sketch.vantage.yaml`. A whiteboard: notes, shapes,
+and arrows placed by hand, which the engine draws where they are.
 
 ## Authoring rules used here
 
