@@ -69,14 +69,14 @@ export async function boxCited(ctx: AppContext, at: Place, id: string): Promise<
   if (!node) throw badRequest(`node ${id} not found in this document`);
   const gone = boxAndInside(model, id);
   const [elsewhere, pages, comments] = await Promise.all([
-    linkedToPart(ctx, at.p, at.document.org_id, { doc: at.document.id, refs: [...gone.keys()] }),
+    linkedToPart(ctx, at.p, { doc: at.document.id, refs: [...gone.keys()] }),
     pagesNaming(ctx, at, model, gone),
     listComments(ctx.db, onDocument(at.document.id), { open: true }),
   ]);
   const links = await linksFor(ctx, at.p, elsewhere.sources.filter((s) => s.kind === 'record' || s.kind === 'item').map((s) => s.address));
   let unseen = 0;
   const rows = elsewhere.sources.flatMap((s): CitedRow[] => {
-    if (s.document) return [{ text: s.document.name, sub: 'a document', href: documentUrl(s.document.workspace, s.document.slug, s.document.view) }];
+    if (s.kind === 'document' || s.kind === 'day') return [{ text: s.title, sub: s.kind === 'day' ? 'a day of your journal' : 'a document', href: s.url }];
     const l = links.get(s.address);
     if (!l) return (unseen++, []);
     return [{ text: `${s.address} (${l.title})`, sub: s.kind === 'record' ? 'a decision record' : 'a work item', href: l.url }];

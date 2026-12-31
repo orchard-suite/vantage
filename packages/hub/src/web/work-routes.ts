@@ -4,6 +4,7 @@
  * person named on an item sees the same item an agent or a module would,
  * and a person who may not see it is answered as if it did not exist.
  */
+import { namedIn, namedList } from '../identity/linked.ts';
 import { ownersOf, sharersOf } from '../scopes/owning.ts';
 import { requestForm } from './request-model.ts';
 import { spaceTags } from '../tracking/tags.ts';
@@ -301,7 +302,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const builds = buildsFor(p, f);
     // An open item with open parts: its own schedule, which its page groups them by.
     const split = card.related.partsDone < card.related.partsTotal && !card.goal && card.class !== 'done' && card.class !== 'parked';
-    const [tl, files, body, working, locked, ahead, plan, from, waits] = await Promise.all([timelineOf(ctx, f, p), removableFiles(ctx, p, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author'), itemLock(ctx, p, f), builds ? startAhead(ctx, p, f) : undefined, split ? itemPlan(ctx, p, f) : undefined, commentShown(ctx, p, f.item.id), runsWait(ctx.dbRead, p, [f.item.id])]);
+    const [tl, files, body, working, locked, ahead, plan, from, waits, named] = await Promise.all([timelineOf(ctx, f, p), removableFiles(ctx, p, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author'), itemLock(ctx, p, f), builds ? startAhead(ctx, p, f) : undefined, split ? itemPlan(ctx, p, f) : undefined, commentShown(ctx, p, f.item.id), runsWait(ctx.dbRead, p, [f.item.id]), namedIn(ctx, p, p.orgId, f.item.id).then((n) => namedList(ctx, p, n.sources, f.item.workspaceId))]);
     // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on. One laid from changes has no view to open; its flow page draws it.
     const drawn = f.kind.definition.drawnIn;
     const drawer = drawn.kind ? await kindNamed(ctx.db, p.orgId, drawn.kind, f.kind.address.slice(0, f.kind.address.indexOf('/'))) : undefined;
@@ -408,7 +409,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     };
     const side = await requestSide(ctx, p, f, moves, card.jobs ?? []);
     const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: f.kind.name, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(f.kind))}` }, { label: card.key }] : [{ label: card.key }];
-    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.address}`, crumbs, ...(workspace ? { recent: { kind: 'item' as const, id: f.item.id, label: card.key, title: card.title, href: itemHref(workspace.slug, card.key), space: workspace.slug, at: new Date().toISOString() } } : {}), ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcasePath(ws?.slug ?? c.req.param('workspace'), f.item.key) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page), ...(side ? { ask: side } : {}) } });
+    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.address}`, crumbs, ...(workspace ? { recent: { kind: 'item' as const, id: f.item.id, label: card.key, title: card.title, href: itemHref(workspace.slug, card.key), space: workspace.slug, at: new Date().toISOString() } } : {}), ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcasePath(ws?.slug ?? c.req.param('workspace'), f.item.key) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page), ...(side ? { ask: side } : {}), ...(named.in.length ? { named } : {}) } });
   });
 
   // A person's pack for one round of a checkpoint (VAN-3161), at their own workspace: theirs, or their manager's to read.

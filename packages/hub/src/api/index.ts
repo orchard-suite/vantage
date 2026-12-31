@@ -92,6 +92,7 @@ import { stackRoutes } from './stack.ts';
 import { yourSproutRoutes } from './your-sprout.ts';
 import { displayRoutes } from './displays.ts';
 import { paletteRoutes } from './palette.ts';
+import { linkedRoutes } from './linked.ts';
 import { thingRoutes } from './things.ts';
 
 export const API_VERSION = '2.19.0';
@@ -133,6 +134,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', secretRoutes(ctx, reg));
   app.route('/', transferRoutes(ctx, reg));
   app.route('/', thingRoutes(ctx, reg));
+  app.route('/', linkedRoutes(ctx, reg));
   app.route('/', iconRoutes(ctx, reg));
   app.route('/', shareRoutes(ctx, reg));
   app.route('/', previewRoutes(ctx, reg));

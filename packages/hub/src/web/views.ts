@@ -82,6 +82,7 @@ import type { GuideView } from './guide-model.ts';
 import type { GuideCover } from './guide-routes.ts';
 import type { PeoplePage } from './people-page.ts';
 import type { BadgesPage, PersonPage } from './profile-page.ts';
+import type { NamedList } from '../identity/linked.ts';
 import type { Asked } from '../tracking/asked.ts';
 import type { StakeholderPage } from './stakeholder-page.ts';
 import type { AdminBadgesModel } from './admin-badges.ts';
@@ -100,7 +101,7 @@ export type View =
   | ({ readonly kind: 'journal'; readonly head: SpaceHead } & JournalModel)
   | { readonly kind: 'friction'; readonly friction: FrictionModel }
   | { readonly kind: 'analytics'; readonly head?: SpaceHead; readonly work?: WorkHeadModel; readonly title?: string; readonly analytics?: AnalyticsModel }
-  | { readonly kind: 'item'; readonly item: ItemModel; readonly ask?: RequestSide }
+  | { readonly kind: 'item'; readonly item: ItemModel; readonly ask?: RequestSide; /** What names it. */ readonly named?: NamedList }
   /** A request, or a roadmap item for a stakeholder, as its public view shows it (VAN-3155). */
   | { readonly kind: 'asked'; readonly ask: PublicItemModel }
   /** A space as its stakeholder opens it (VAN-3155). */
@@ -163,7 +164,7 @@ export type View =
   | ({ readonly kind: 'admin-sprout' } & AdminSproutModel)
   | ({ readonly kind: 'sprout-console'; /** The tabs it leads. */ readonly tab?: SproutTabbed } & ConsolePage)
   | ({ readonly kind: 'records' } & RecordsView)
-  | ({ readonly kind: 'record' } & RecordView)
+  | ({ readonly kind: 'record'; /** What names it and does not cite it. */ readonly named?: NamedList } & RecordView)
   | ({ readonly kind: 'doc' } & DocView)
   | ({ readonly kind: 'new' } & NewView)
   | ({ readonly kind: 'standard' } & StandardView)
