@@ -1,6 +1,6 @@
 /**
  * The sites that saved text links to (VANW-7790). A save that names a site
- * the hub keeps nothing for queues one job, in its own transaction, that
+ * the hub keeps nothing new for queues one job, in its own transaction, that
  * fetches the site's icon: at the save, so no site ever learns from the hub
  * that somebody read a link to it.
  */
@@ -15,20 +15,22 @@ const A_JOB = 50;
 /** How many sites a job fetches at once. */
 const AT_ONCE = 5;
 
-/** SQL: whether the hub needs not ask a site again: it keeps its icon, or it found none in the last week. */
+/** SQL: whether the hub has an answer to show for a site: its icon however old, or that it had none in the last week. */
 export const KEPT = "(type is not null or fetched_at > now() - interval '7 days')";
+/** SQL: whether that answer is new enough not to ask the site again. An older icon shows until the next save that links the site brings a new one. */
+const FRESH = "fetched_at > now() - case when type is null then interval '7 days' else interval '90 days' end";
 
-/** Queues the icons of the sites named that the hub keeps nothing for. It locks no site's row, so no two saves wait on each other. */
+/** Queues the icons of the sites named that the hub keeps nothing new for. It locks no site's row, so no two saves wait on each other. */
 export async function askSites(db: Db, orgId: string, sites: readonly string[]): Promise<void> {
   if (!sites.length) return;
-  const kept = new Set((await db.query<{ host: string }>(`select host from sprout_site_icons where host = any($1::text[]) and ${KEPT}`, [sites])).map((r) => r.host));
+  const kept = new Set((await db.query<{ host: string }>(`select host from sprout_site_icons where host = any($1::text[]) and ${FRESH}`, [sites])).map((r) => r.host));
   const left = sites.filter((s) => !kept.has(s));
   for (let i = 0; i < left.length; i += A_JOB) await enqueue(db, { orgId, kind: 'site-icons', payload: { sites: left.slice(i, i + A_JOB) } });
 }
 
-/** Fetches and keeps the icon of each site not kept by now; a site with none is kept as one with none. */
+/** Fetches and keeps the icon of each site with none new by now; a site with none is kept as one with none. */
 export async function keepSites(ctx: AppContext, sites: readonly string[]): Promise<void> {
-  const kept = new Set((await ctx.db.query<{ host: string }>(`select host from sprout_site_icons where host = any($1::text[]) and ${KEPT}`, [sites])).map((r) => r.host));
+  const kept = new Set((await ctx.db.query<{ host: string }>(`select host from sprout_site_icons where host = any($1::text[]) and ${FRESH}`, [sites])).map((r) => r.host));
   const left = sites.filter((s) => !kept.has(s) && HOST.test(s));
   for (let i = 0; i < left.length; i += AT_ONCE) {
     await Promise.all(
