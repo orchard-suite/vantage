@@ -88,7 +88,8 @@ import { packModel } from './goal-pack-view.ts';
 import { packOf } from '../tracking/goal-pack.ts';
 import { roundYear } from '../tracking/goal-checkpoint.ts';
 import { dayOf } from '../day.ts';
-import { approvalModel } from './approval-model.ts';
+import { approvalModel, sourceName } from './approval-model.ts';
+import { whyAsked } from './approval-work.ts';
 import { keptApproval } from '../catalog/waits.ts';
 import { keysIn, type RoadmapLook } from '@vantage/model';
 import { linksFor } from '../text/links.ts';
@@ -155,7 +156,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!p) throw unauthorized();
     const key = c.req.query('key') ?? '';
     const found = key ? await keptApproval(ctx, p, key) : undefined;
-    return sendPage(ctx, c, { title: found?.title ?? 'Approval', place: { kind: 'inbox' }, crumbs: [{ label: 'Inbox', href: '/inbox' }, { label: found?.source ?? 'Approval' }], view: { kind: 'approval', approval: approvalModel(found) } });
+    return sendPage(ctx, c, { title: found?.title ?? 'Approval', place: { kind: 'inbox' }, crumbs: [{ label: 'Inbox', href: '/inbox' }, { label: found ? sourceName(found.source) : 'Approval' }], view: { kind: 'approval', approval: approvalModel(found, found && (await whyAsked(ctx, p, found))) } });
   });
 
   // A saved query opened by its link (VAN-3042): its items as the person who opens it may see them, drawn as the Work list.

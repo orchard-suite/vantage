@@ -1,7 +1,8 @@
 /**
  * The preview hub's approvals from another system (preview-hub.ts wires it):
- * the catalog answers what waits on Ada with four infrastructure applies, each
- * a plan the way an apply's run says it. One gives one grant, one makes
+ * the catalog answers what waits on Ada with five infrastructure applies, each
+ * a plan the way an apply's run says it. One names the work it is for, which
+ * the seed files, and does something of every sort; one gives one grant, one makes
  * several changes, one is long enough that its groups fold, and one is an
  * older run that says its plan only by Terraform names. The Inbox draws each
  * as its approval card. The catalog's address and token are the jobs seed's.
@@ -25,9 +26,17 @@ function grant(act: 'add' | 'remove' | 'replace', name: string, who: Thing, role
 
 const wholePlan = (lines: number): string => ['Terraform will perform the following actions:', ...Array.from({ length: lines - 2 }, (_, i) => `  # line ${i + 1} of the plan`), `Plan: 2 to add, 0 to change, 1 to destroy.`].join('\n');
 
+/** What the catalog tells first of a run whose asker said what it is for. */
+interface About {
+  readonly why: string;
+  readonly asker: string;
+  readonly work: string;
+}
+
 /** The facts an apply's run carries, as the catalog writes them, around its plan. */
-function parts(planned: unknown, planLines: number) {
+function parts(planned: unknown, planLines: number, about?: About) {
   return [
+    ...(about ? [{ title: 'Why', value: about.why }, { title: 'Asked by', value: about.asker }, ...(about.work ? [{ title: 'Work', value: about.work }] : [])] : []),
     { title: 'Environment', value: 'prod' },
     { title: 'Operation', value: 'apply' },
     { title: 'Commit', value: '4242abcd1001' },
@@ -69,16 +78,29 @@ const LONG = {
 
 const OLDER = { items: SEVERAL.items.map(({ act, kind, name, code }) => ({ act, kind, name, code })) };
 
+const FOR_WORK = {
+  where: { name: 'prod', live: true },
+  edits: [{ title: 'infra/cache.tf', says: 'the size of the sign-in cache, and its private path' }, { title: 'infra/web.tf', says: 'how many copies run, and the keys they may read' }],
+  items: [
+    { act: 'remove', kind: 'azurerm_storage_account', name: 'exports_old', title: 'shopexportsold', icon: 'azure_storage_accounts', about: 'Storage account' },
+    { act: 'replace', kind: 'azurerm_redis_cache', name: 'sessions', title: 'shop-sessions', icon: 'azure_cache_redis', about: 'Redis cache', parts: [{ name: 'sku_name', title: 'size', how: 'replaces', was: 'Basic', now: 'Premium' }] },
+    { act: 'add', kind: 'azurerm_role_assignment', name: 'web_reads_keys', access: { who: { title: 'shop-web', icon: 'azure_app_services', about: 'App service' }, can: 'read the secrets in', on: { title: 'shop-keys', icon: 'azure_key_vaults', about: 'Key vault' }, role: 'Key Vault Secrets User' } },
+    { act: 'change', kind: 'azurerm_linux_web_app', name: 'web', title: 'shop-web', icon: 'azure_app_services', about: 'App service', parts: [{ name: 'worker_count', title: 'copies kept running', was: '1', now: '3' }] },
+    { act: 'add', kind: 'azurerm_private_endpoint', name: 'sessions', title: 'shop-sessions-link', icon: 'azure_private_link', about: 'Private endpoint' },
+    { act: 'add', kind: 'azurerm_private_dns_a_record', name: 'sessions', title: 'shop-sessions.internal', icon: 'dns', about: 'Private DNS record' },
+  ],
+};
+
 const ACTIONS = [
   { id: 'approve_in_inbox', title: 'Approve', description: 'Approve it as yourself', approval: false, inputs: {} },
   { id: 'decline_in_inbox', title: 'Decline', description: '', approval: false, inputs: {} },
 ];
 
-function row(n: number, title: string, planned: unknown, planLines: number, min: number) {
+function row(n: number, title: string, planned: unknown, planLines: number, min: number, about?: About) {
   return {
     key: `orrery/run/r${n}`,
     title,
-    fields: { source: 'orrery', kind: 'action run', decision: 'pending', reason: title, reason_parts: parts(planned, planLines), url: `${WEB}/actions/runs/r${n}`, requested_by: 'cy@example.com', requested_at: ago(min) },
+    fields: { source: 'orrery', kind: 'action run', decision: 'pending', reason: title, reason_parts: parts(planned, planLines, about), url: `${WEB}/actions/runs/r${n}`, requested_by: 'cy@example.com', requested_at: ago(min) },
     requester: 'cy@example.com',
     updatedAt: ago(min),
     actions: ACTIONS,
@@ -91,6 +113,20 @@ const ROWS = [
   row(103, 'Apply shop infrastructure on acme/shop-infra', LONG, 407, 120),
   row(104, 'Apply shop infrastructure on acme/shop-infra', OLDER, 54, 600),
 ];
+
+type Call = (headers: Record<string, string>, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
+
+/** Files the work one apply is for: a part of a bigger one, with the record that decided it. The apply waits once its work has a key. */
+export async function seedApprovals(call: Call, ada: { readonly headers: Record<string, string>; readonly email: string }, space: string): Promise<void> {
+  await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Shop work kind', yaml: 'title: Shop work\nkind: { prefix: SHOP, name: Shop work, base: agentic-work, parts: [SHOP] }\nviews: []\n' });
+  await call(ada.headers, 'POST', `/workspaces/${space}/registries`, { prefix: 'SHD', name: 'Shop decisions' });
+  const file = async (title: string, more: Record<string, unknown> = {}): Promise<string> => ((await call(ada.headers, 'PUT', '/items', { kind: 'SHOP', title, owner: ada.email, ...more })) as { key: string }).key;
+  const sale = await file('The shop holds up on a sale day', { body: 'The spring sale brings the most shoppers of the year. The shop must stay up, and keep them signed in, all day.' });
+  const work = await file('Shoppers stay signed in on busy days', { parent: sale, body: 'On busy days in November, the sign-in cache filled up, and shoppers were signed out while they were buying. Sign-ins get a cache of their own, one that can grow, before the spring sale.' });
+  const { decision } = (await call(ada.headers, 'POST', '/registries/SHD/decisions', { title: 'Sign-ins live in a cache of their own', status: 'accepted', context: 'A full cache signed shoppers out.', decision: 'Sign-ins are kept in a cache of their own.', category: 2, consequences: '### Benefits\n\nA busy day signs nobody out.\n\n### Costs\n\nOne more cache to look after.', alternatives: [{ option: 'A bigger shared cache', rejected: 'It fills up again.' }], deciders: [ada.email], decidedOn: '2026-12-06', updatedOn: '2026-12-06' })) as { decision: { ref: string } };
+  await call(ada.headers, 'POST', `/items/${work}/links`, { rel: 'decision', target: decision.ref });
+  ROWS.unshift(row(100, 'Apply infrastructure on shop', FOR_WORK, 88, 6, { why: 'Give sign-ins a cache that can grow before the spring sale', asker: `claude, for ${ada.email}`, work }));
+}
 
 /** The catalog's answer to what waits on a person; anything else goes on to `next`. */
 export function approvalsEndpoint(next: typeof fetch): typeof fetch {

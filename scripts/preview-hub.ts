@@ -70,7 +70,7 @@ import { seedOrder } from './preview-seed-order.ts';
 import { seedReturns } from './preview-seed-returns.ts';
 import { seedMirror } from './preview-seed-mirror.ts';
 import { deskEndpoint, seedDesk } from './preview-seed-desk.ts';
-import { approvalsEndpoint } from './preview-seed-approvals.ts';
+import { approvalsEndpoint, seedApprovals } from './preview-seed-approvals.ts';
 import { holdStage, seedStage, type Stage } from './preview-agent.ts';
 import { findChrome } from '../packages/renderer/src/index.ts';
 import { serve as serveRenderer } from '../packages/renderer/src/server.ts';
@@ -491,6 +491,7 @@ async function seed(t: TestApp): Promise<Stage> {
   const [own] = await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [cy.id]);
   await seedOwnDesk((h, m, path, b) => call(t, h, m, path, b), own!.slug, cy, dee);
   await seedMirror(t, (h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
+  await seedApprovals((h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
   return stage;
 }
 
