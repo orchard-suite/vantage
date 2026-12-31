@@ -470,6 +470,8 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
     case 'noted':
     case 'note-edited':
     case 'note-retracted':
+    case 'note-settled':
+    case 'note-reopened':
     case 'note-audience':
     case 'joined':
     case 'measured':

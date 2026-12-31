@@ -1,13 +1,13 @@
 /** The viewer's client for the hub: every call carries the session's CSRF token and the expected version. */
 import type { RoadmapData } from '@vantage/layout/core';
+import type { NoteRow } from '../../hub/src/web/notes-model.ts';
 import type { BundleHub, BundleView } from './bundle.ts';
 import type { SteerAction } from './steer-actions.ts';
 import type { LinkedAnswer } from './linked.ts';
 import type { DraftDiagnostic } from './editor/marks.ts';
-import type { SharedComments } from '../../hub/src/page-comments/threads.ts';
 import type { KeyLink } from '@vantage/model/keys';
 
-/** Someone who can read the document, so a comment can mention them. */
+/** Someone who reacted. */
 export interface HubPerson {
   readonly id: string;
   readonly label: string;
@@ -255,16 +255,13 @@ export class HubClient {
     return this.call<SaveResponse>('/restore', { version, expectedVersion: this.version });
   }
 
-  comments(): Promise<SharedComments & { counts: OpenCounts }> {
+  notes(): Promise<{ notes: NoteRow[]; counts: OpenCounts }> {
     return this.call('/comments');
   }
 
-  addComment(view: string, targets: readonly string[], text: string): Promise<unknown> {
-    return this.call('/comments', { text, view, targets });
-  }
-
-  people(): Promise<{ people: HubPerson[] }> {
-    return this.call('/people');
+  /** Where the document's notes are written. */
+  get commentsUrl(): string {
+    return `${this.base}/comments`;
   }
 
   reactions(): Promise<{ reactions: BoxReactions[] }> {
@@ -400,7 +397,7 @@ async function refused(res: Response): Promise<HubError> {
   return new HubError(res.status, typeof json['error'] === 'string' ? json['error'] : `request failed (${res.status})`, undefined);
 }
 
-/** A short relative time for history and comments: "just now", "5m ago", "3d ago", or the date. */
+/** A short relative time for history: "just now", "5m ago", "3d ago", or the date. */
 export function ago(iso: string, now = Date.now()): string {
   const ms = now - new Date(iso).getTime();
   const m = Math.round(ms / 60_000);

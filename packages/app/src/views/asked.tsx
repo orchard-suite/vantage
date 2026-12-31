@@ -3,7 +3,7 @@
  * point 11): its asker, a person it asks, a watcher, and while it is open
  * everyone who may file in its space. Its card says where it stands, what
  * it became, and what the reader may do; under it are the words asked, the
- * box that writes back, and what was said. public-item.ts lays it out, and
+ * box that writes back, and its notes. public-item.ts lays it out, and
  * nothing here reads anything else of the item. A roadmap item draws here
  * too, for a stakeholder of its space (point 13).
  */
@@ -14,6 +14,7 @@ import { toWho } from '../../../hub/src/auth/address.ts';
 import { named } from '../lib/people.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
+import { Notes, useSince } from '../kit/notes.tsx';
 import { useFileViewer } from '../kit/file-viewer.tsx';
 import { KeyChip, PageHeader, PersonLine, Ring } from '../kit/marks.tsx';
 import { Files } from './item-files.tsx';
@@ -21,8 +22,6 @@ import { AskedBy, JoinButton } from './item-askers.tsx';
 import { Fact } from './item-lead.tsx';
 import { OwnRequestActs } from './item-own.tsx';
 import { ItemQuestion } from './item-question.tsx';
-import { ReplyForm } from './item-reply.tsx';
-import { Timeline } from './item-timeline.tsx';
 
 /** The look of the state's mark, by how far along it is. */
 const LOOK: Readonly<Record<PublicItemModel['cls'], string>> = { 'not-started': 'plain', 'in-progress': 'work', done: 'done', parked: 'plain' };
@@ -137,6 +136,7 @@ function Card({ m }: { readonly m: PublicItemModel }) {
 /** A request as the public reads it; a peek draws it too. */
 export function AskedCase({ m }: { readonly m: PublicItemModel }) {
   const { onClick, viewer } = useFileViewer(m.files.flatMap((f) => (f.preview ? [{ name: f.name, href: f.href, preview: f.preview }] : [])));
+  const since = useSince(m.key, m.notes.since);
   const none = <span className="none">Nobody yet</span>;
   return (
     <>
@@ -151,10 +151,9 @@ export function AskedCase({ m }: { readonly m: PublicItemModel }) {
               </section>
             ) : null}
             {m.own ? <OwnRequestActs key={`${m.own.title}-${m.own.open}`} own={m.own} /> : null}
-            <section className="oi-lead" aria-label="What was said">
-              <h2>What was said</h2>
-              {m.asking?.mine ? <ReplyForm api={m.api} notes="own" /> : null}
-              <Timeline t={m.timeline} api={m.api} notes={false} />
+            <section className="oi-lead" id="notes" aria-label="Notes">
+              <h2>Notes</h2>
+              <Notes m={m.notes} since={since} />
             </section>
           </div>
           <aside className="oi-side" aria-label="Its facts">

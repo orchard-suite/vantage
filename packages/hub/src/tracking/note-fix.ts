@@ -26,7 +26,8 @@ import { publicLog } from './public-log.ts';
 import { publicNotes, readerOfPublic } from './public-view.ts';
 import { isRequest } from './risk.ts';
 import { NOTE_MAX, type EventData, type ItemState } from './state.ts';
-import { AUDIENCE_NOW, EDITED, NOTE_EVENT, noteText, UNRETRACTED } from './note-sql.ts';
+import { namedOthers } from './note-names.ts';
+import { AUDIENCE_NOW, EDITED, NEWER, NOTE_EVENT, noteText, UNRETRACTED } from './note-sql.ts';
 import { embedsOf } from './note-write.ts';
 import { actorOf, commit, repeat, type WriteAnswer } from './write.ts';
 
@@ -38,18 +39,25 @@ interface Target {
   /** The files it names now. */
   readonly files: readonly NoteFile[];
   readonly retracted: boolean;
+  /** The newer note that took its place, by id. */
+  readonly newer: number | null;
 }
 
-const noNote = (s: Pick<ItemState, 'key'>, id: number): HttpError => new HttpError(404, `${s.key} has no note ${id}; vantage_read ${s.key}#notes names each note's id`);
+export const noNote = (s: Pick<ItemState, 'key'>, id: number): HttpError => new HttpError(404, `${s.key} has no note ${id}; vantage_read ${s.key}#notes names each note's id`);
 
-async function targetOf(tx: Db, s: ItemState, id: number): Promise<Target> {
-  const row = await maybe<{ position: string; actor_id: string | null; data: EventData; edited: string | null; files: NoteFile[] | null; retracted: boolean }>(
+export async function targetOf(tx: Db, s: ItemState, id: number): Promise<Target> {
+  const row = await maybe<{ position: string; actor_id: string | null; data: EventData; edited: string | null; files: NoteFile[] | null; retracted: boolean; newer: string | null }>(
     tx,
-    `select e.position, e.actor_id, e.data, ${EDITED('e')} as edited, (select x.data -> 'files' from item_events x where x.item_id = e.item_id and x.type = 'note-edited' and (x.data ->> 'note')::bigint = e.position and x.data ? 'files' order by x.position desc limit 1) as files, not ${UNRETRACTED('e')} as retracted from item_events e where e.item_id = $1 and e.position = $2 and ${NOTE_EVENT('e')}`,
+    `select e.position, e.actor_id, e.data, ${EDITED('e')} as edited, (select x.data -> 'files' from item_events x where x.item_id = e.item_id and x.type = 'note-edited' and (x.data ->> 'note')::bigint = e.position and x.data ? 'files' order by x.position desc limit 1) as files, not ${UNRETRACTED('e')} as retracted, ${NEWER('e')} as newer from item_events e where e.item_id = $1 and e.position = $2 and ${NOTE_EVENT('e')}`,
     [s.id, id],
   );
   if (!row) throw noNote(s, id);
-  return { position: Number(row.position), actorId: row.actor_id, data: row.data, text: row.edited ?? noteText(row.data) ?? '', files: row.files ?? (row.data.type === 'noted' ? (row.data.files ?? []) : []), retracted: row.retracted };
+  return { position: Number(row.position), actorId: row.actor_id, data: row.data, text: row.edited ?? noteText(row.data) ?? '', files: row.files ?? (row.data.type === 'noted' ? (row.data.files ?? []) : []), retracted: row.retracted, newer: row.newer === null ? null : Number(row.newer) };
+}
+
+/** Refuses a change to a note a newer one took the place of: the newer one is what the page says now. */
+function requireStands(s: ItemState, n: Target): void {
+  if (n.newer !== null) throw new HttpError(409, `note ${n.newer} on ${s.key} took the place of note ${n.position}; change that one`);
 }
 
 /** Who asks to change a note. */
@@ -63,7 +71,7 @@ export async function mayChangeNote(db: Db, p: NoteChanger, f: Pick<Found, 'item
   return (await workspaceById(db, f.kind.workspace_id))?.owner_user_id === p.userId;
 }
 
-async function requireChange(ctx: AppContext, tx: Db, p: Principal, f: Found, t: Target, verb: 'edit' | 'retract'): Promise<void> {
+export async function requireChange(ctx: AppContext, tx: Db, p: Principal, f: Found, t: Target, verb: 'edit' | 'retract' | 'replace'): Promise<void> {
   // A note a public reader is not shown is one they cannot name.
   if (f.publicly && !publicNotes(await publicLog(tx, f.item, readerOfPublic(f))).some((e) => e.position === t.position)) throw noNote(f.item, t.position);
   const said = t.data.type === 'noted' ? (t.data.said?.by ?? null) : null;
@@ -108,17 +116,19 @@ export async function editNote(ctx: AppContext, p: Principal, ref: string, input
   if (t === '') throw badRequest('an edited note has text; to take a note back, retract it');
   if (t !== undefined && t.length > NOTE_MAX) throw badRequest(tooLong('note', t.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   const { f, named } = await found(ctx, p, ref);
+  const names = t === undefined ? [] : await namedOthers(ctx.db, p, f.item.workspaceId, t);
   return commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {
     const s = before!;
     const n = await targetOf(tx, s, input.id);
     await requireChange(ctx, tx, p, f, n, 'edit');
     if (n.retracted) throw new HttpError(409, `note ${n.position} on ${s.key} is retracted; write a new note instead`);
+    requireStands(s, n);
     const words = t !== undefined && t !== n.text;
     const who = input.audience ? await audienceChange(tx, f, s, n, input.audience) : undefined;
     if (!words && !who) return { events: [], line: `unchanged: note ${n.position} on ${s.key} already says that`, key: s.key, named };
     // Who it is for goes first where it turns to the team, and last where it turns public, so a feed between the two never shows the wrong words.
     const files = words ? await filesAfter(ctx, f, n, t) : undefined;
-    const edit = words ? [{ id: s.id, data: { type: 'note-edited' as const, note: n.position, text: t, was: n.text, ...(files ? { files } : {}) } }] : [];
+    const edit = words ? [{ id: s.id, data: { type: 'note-edited' as const, note: n.position, text: t, was: n.text, ...(names.length ? { names } : {}), ...(files ? { files } : {}) } }] : [];
     const turn = who ? [{ id: s.id, data: who }] : [];
     const said = [...(words ? [`edited note ${n.position} on ${s.key}; its history keeps what it said before`] : []), ...(who ? [`note ${n.position} on ${s.key} is ${who.audience === 'public' ? 'public now: whoever reads it in public reads this too' : 'for the team now'}`] : [])];
     return { events: who?.audience === 'team' ? [...turn, ...edit] : [...edit, ...turn], line: said.join('; '), key: s.key, named };
@@ -137,6 +147,7 @@ export async function retractNote(ctx: AppContext, p: Principal, ref: string, in
     const n = await targetOf(tx, s, input.id);
     await requireChange(ctx, tx, p, f, n, 'retract');
     if (n.retracted) return { events: [], line: `unchanged: note ${n.position} on ${s.key} is already retracted`, key: s.key, named };
+    requireStands(s, n);
     return { events: [{ id: s.id, data: { type: 'note-retracted', note: n.position, ...(reason ? { reason } : {}) } }], line: `retracted note ${n.position} on ${s.key}; it leaves the notes and the counts, and its history line stays`, key: s.key, named };
   });
 }

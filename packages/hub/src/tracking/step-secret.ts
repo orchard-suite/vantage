@@ -15,7 +15,7 @@ import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { findReadable, requireNotManaged, requireNotStake } from './access.ts';
-import { STEP_DONE } from './question-shape.ts';
+import { SECRET_TYPED, STEP_DONE } from './question-shape.ts';
 import { answerQuestion, asks, mayAnswer } from './questions.ts';
 import { repeat, type WriteAnswer } from './write.ts';
 
@@ -47,7 +47,7 @@ export async function storeSecret(ctx: AppContext, p: Principal, ref: string, in
   const id = `sd_${ulid().toLowerCase()}`;
   const kept = await ctx.drop.put({ name, value: input.value, reader: reader.object_id, expires });
   await ctx.db.query('insert into secret_drops (id, org_id, item_id, question, typed_by, reader, name, access, expires_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)', [id, p.orgId, f.item.id, q.id, p.userId, reader.id, name, kept.access ?? null, expires]);
-  const text = `I typed the secret. It is at ${kept.ref}, and only ${reader.name} can read it, until ${expires.toISOString()}. ${kept.how} Never print it, and never write it into a file, a note, or a reply.`;
+  const text = `${SECRET_TYPED} It is at ${kept.ref}, and only ${reader.name} can read it, until ${expires.toISOString()}. ${kept.how} Never print it, and never write it into a file, a note, or a reply.`;
   try {
     const answer = await answerQuestion(ctx, p, ref, { question: q.id, option: STEP_DONE, text }, key);
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'secret.drop', surface: p.surface, target: `item:${f.item.key}`, details: { drop: id, reader: reader.id, minutes } });

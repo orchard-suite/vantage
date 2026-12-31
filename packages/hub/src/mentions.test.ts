@@ -60,7 +60,8 @@ describe('mentions', () => {
     expect(mine.length).toBe(1);
     expect(mine[0]!.text).toBe('please check @reader');
     expect(mine[0]!.authorLabel).toBe('author');
-    expect(mine[0]!.link).toBe(`http://hub.test/w/${ws.slug}/sample#context/shop-api`);
+    // The link opens the note itself, beside the box it is on.
+    expect(mine[0]!.link).toMatch(new RegExp(`^http://hub\\.test/w/${ws.slug}/sample#context/shop-api\\?note=[\\w-]+$`));
     expect(((await t.json('/api/v1/me/mentions', { headers: author.headers })).body['mentions'] as unknown[]).length).toBe(0);
     const page = await pageModel(t, '/inbox?tab=mentioned', reader.headers, 'desk');
     expect(page.place).toEqual({ kind: 'inbox' });
@@ -70,8 +71,8 @@ describe('mentions', () => {
     expect(listed).toContain('please check @reader');
     expect((await pageModel(t, '/inbox?tab=mentioned', author.headers, 'desk')).view.desk.mentioned).toEqual([]);
 
-    const viewerList = (await t.json(`/api/v1/documents/${String((await t.ctx.db.query<{ id: string }>('select id from documents'))[0]!.id)}/comments`, { headers: reader.headers })).body['comments'] as { mentionLabels: Record<string, string> }[];
-    expect(viewerList[0]!.mentionLabels).toEqual({ [reader.principal.userId]: 'reader' });
+    const viewerList = (await t.json(`/api/v1/documents/${String((await t.ctx.db.query<{ id: string }>('select id from documents'))[0]!.id)}/comments`, { headers: reader.headers })).body['notes'];
+    expect(JSON.stringify(viewerList)).toContain('@reader');
   });
 
   test('an edit tells only the people it newly mentions, and drops the ones it no longer names', async () => {

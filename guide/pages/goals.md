@@ -65,7 +65,7 @@ A goal that has goals under it is worked out from them. Each one counts by its *
 - Shares under one goal should add up to 100. Vantage tells you when they do not.
 - The owner's own work can have a share too.
 
-To change a share, ask Sprout: "Make BCN-98 count for 40 percent of this goal."
+To change a share, ask Sprout: "Make BCN-101 count for 40 percent of this goal."
 
 A goal can also have a **weight**. That is how much it counts in its owner's yearly review. It has nothing to do with shares.
 

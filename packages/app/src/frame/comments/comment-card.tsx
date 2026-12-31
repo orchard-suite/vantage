@@ -13,7 +13,7 @@ import { Button } from '../../chat/ui/button.tsx';
 import { cn } from '../../chat/ui/cn.ts';
 import { Icon } from '../../kit/icon.tsx';
 import { MentionBox, written, type Writing } from './mention-box.tsx';
-import { useSharedActs, type NewShared, type SharedOn } from './shared.ts';
+import { usePost, type NewShared, type SharedOn } from './shared.ts';
 import { PictureButton, PictureRow, usePictures } from './pictures.tsx';
 
 export interface CommentWords {
@@ -76,7 +76,6 @@ function ReaderChoice({ value, onChange, held }: { readonly value: Reader; reado
   );
 }
 
-const NOWHERE: SharedOn = { kind: 'document', api: '' };
 const NO_NAMES: Writing['picked'] = new Map();
 
 export function CommentCard({ quote, head, start, saveLabel = 'Comment', pictureLabel = 'Picture', onSave, onCancel, onRemove, everyone }: { readonly quote: string; /** What the comment is on, drawn in place of its words. */ readonly head?: ReactNode; readonly start?: CommentWords | undefined; readonly saveLabel?: string; /** What adding a picture is called: a phone's camera, or a file. */ readonly pictureLabel?: string; readonly onSave: (w: CommentWords) => void; readonly onCancel: () => void; readonly onRemove?: (() => void) | undefined; /** Present where everyone who reads the page may read the comment too. */ readonly everyone?: Everyone | undefined }) {
@@ -85,7 +84,7 @@ export function CommentCard({ quote, head, start, saveLabel = 'Comment', picture
   const box = useRef<HTMLTextAreaElement>(null);
   const [picked, setPicked] = useState(NO_NAMES);
   const [reader, setReader] = useState<Reader>(everyone && !start ? lastReader : 'sprout');
-  const { post } = useSharedActs(everyone?.on ?? NOWHERE);
+  const post = usePost();
   const [posting, setPosting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const shares = everyone !== undefined && reader === 'everyone' && !pics.all.length;
@@ -103,7 +102,7 @@ export function CommentCard({ quote, head, start, saveLabel = 'Comment', picture
     setPosting(true);
     setProblem(null);
     try {
-      await post({ ...everyone.part, text: written({ text: body, picked }) });
+      await post(everyone.on, { ...everyone.part, text: written({ text: body, picked }) });
       everyone.posted();
     } catch (e) {
       setProblem(e instanceof Error ? e.message : 'The comment did not post.');

@@ -58,7 +58,7 @@ Pages, slides, and diagrams have the same six buttons at the top right. A page y
 
 ![The six buttons at the top right of a document, numbered](pictures/doc-tools.webp)
 
-1. [Comments](view:comments), with the [history](view:versions) of the document
+1. [Notes](view:comments), with the [history](view:versions) of the document
 2. [Export](view:import-export): save it as a file
 3. Edit the text that the document is made from
 4. Present it on the whole screen
@@ -325,6 +325,18 @@ Point at a link that leaves to read the site's name.
 You do nothing to get the icons. Write a link the usual way, `[the words](https://the-address)`. Vantage gets the site's icon when the page is saved, so a site never learns who reads your page.
 
 It works the same on every page, work item, and decision, and in what Sprout writes.
+
+## Look at a file before you open it {#file-links}
+
+A page can link to a Word, Excel, or PowerPoint file in OneDrive or SharePoint. You can see the file without leaving the page. Your organization must have connected Microsoft 365.
+
+1. Rest the pointer on the link. On a phone, tap it.
+2. A card opens. It shows the file's name, its type, where it lives, and a preview.
+3. Press **Open in Word**, or the app the card names, to work in the file.
+
+To add such a link, copy it from the file's **Share** button in Microsoft 365 and paste it into your page.
+
+You see the file as yourself. If you cannot open it in Microsoft 365, the card says so and shows no preview. Ask whoever wrote the link to share the file with you.
 
 ## Share a page but keep parts of it private
 

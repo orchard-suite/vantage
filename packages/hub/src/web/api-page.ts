@@ -31,7 +31,7 @@ const GROUPS: readonly (readonly [tag: string, title: string, blurb: string])[] 
   ['artifacts', 'Pictures', 'The SVG, PNG, and HTML drawn from each version.'],
   ['export', 'Export', 'Download a diagram as a picture, a PDF, or a file another tool opens.'],
   ['steer', 'Steering', 'Nudge the layout of a view, the way the viewer does.'],
-  ['comments', 'Comments', 'Talk about a view or a box, mention the people who should see it, and resolve it when done.'],
+  ['comments', 'Notes', 'Say something about a view or a box, mention the people who should see it, and settle it with what came of it.'],
   ['reactions', 'Reactions', 'Thumbs up, looks wrong, and questions on boxes, for review sessions.'],
   ['recordings', 'Voice walkthroughs', 'Audio an author recorded over a walkthrough or a path, with the moment each step was shown.'],
   ['guest-links', 'Sharing', 'Links that let someone without an account see a diagram.'],

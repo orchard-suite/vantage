@@ -160,11 +160,10 @@ export const ITEM_CARD_CSS = `
 .rp-part>summary::-webkit-details-marker{display:none}
 .rp-part>summary b{font:600 13px/1 var(--font);letter-spacing:.02em}
 .rp-part>.oi-checks{margin:0 0 12px}
-.rp-part>.item-say{margin:12px 0}
+.rp-part>.nt{margin:12px 0}
+.rp-part .nt-say{margin:0}
 .rp-part>.nw-quiet{margin:12px 0}
 /* A note to the builder: one line, until the person writes in it. */
-.item-say.one-line .field{min-height:0;max-height:14em;field-sizing:content;resize:none}
-.item-say.one-line:not(:focus-within):has(.field:placeholder-shown)>:is(.btn,.work-note-reach){display:none}
 /* A part of the page with its heading open: Parts, Done when. */
 .oi-lead{margin-top:20px}
 .oi-lead>h2{margin:0 0 8px;font:600 13px/1 var(--font);letter-spacing:.02em;color:var(--ink)}
@@ -258,6 +257,8 @@ a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .oi-links li{display:flex;align-items:flex-start;gap:9px;padding:6px 0;color:var(--ink2);font-size:13.5px;line-height:20px}
 .oi-links li>.ring{margin-top:3px}
 .oi-links .oi-key{flex:none;margin:0;font-size:12px;line-height:20px}
+/* A link with no title, such as one to a commit, is all its row says, so it wraps in it. */
+.oi-links .oi-key:not(:has(+.oi-lt)){flex:0 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .oi-lt{min-width:0;overflow-wrap:anywhere}
 .oi-links .oi-m{margin-left:auto;padding-left:8px;font-size:12.5px}
 .oi-side>.oi-add{padding:8px 0}

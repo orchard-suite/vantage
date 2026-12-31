@@ -6,6 +6,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { fileLinkId } from '../../../hub/src/files/link.ts';
 import { siteIconPath } from '../../../hub/src/sites/paths.ts';
 import { keepLinksMarked, siteName } from './link-marks.ts';
 
@@ -29,13 +30,20 @@ type Shown = Away | Chip;
 
 const chipOf = (t: EventTarget | null): HTMLAnchorElement | null => ((t as Element | null)?.closest?.('a.key[data-card-title],a[data-away]') as HTMLAnchorElement | null) ?? null;
 
-export function HoverCards() {
+const NONE: readonly string[] = [];
+
+/** `files` are the stores whose links open a card of their own (frame/file-link-cards.tsx). */
+export function HoverCards({ files = NONE }: { readonly files?: readonly string[] | undefined }) {
   // Mounted wherever the hub's words are read, so the links in them are marked from here.
   useLayoutEffect(() => keepLinksMarked(document.body, location.origin), []);
   const [shown, setShown] = useState<Shown | null>(null);
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let timer = 0;
+    const chipAt = (t: EventTarget | null): HTMLAnchorElement | null => {
+      const a = chipOf(t);
+      return a && files.length && fileLinkId(a.href, files) ? null : a;
+    };
     const hide = (): void => {
       clearTimeout(timer);
       setShown(null);
@@ -52,14 +60,14 @@ export function HoverCards() {
       }, REST_MS);
     };
     const over = (e: MouseEvent): void => {
-      const a = chipOf(e.target);
+      const a = chipAt(e.target);
       if (a) show(a);
     };
     const out = (e: MouseEvent): void => {
-      if (chipOf(e.target)) hide();
+      if (chipAt(e.target)) hide();
     };
     const focus = (e: FocusEvent): void => {
-      const a = chipOf(e.target);
+      const a = chipAt(e.target);
       if (a) show(a);
       else hide();
     };
@@ -74,7 +82,7 @@ export function HoverCards() {
       document.removeEventListener('focusin', focus);
       document.removeEventListener('scroll', hide, true);
     };
-  }, []);
+  }, [files]);
   // Beside the chip, kept inside the window: under it, or above it when there is no room below.
   useLayoutEffect(() => {
     const el = card.current;

@@ -6,12 +6,12 @@
 2. **What is happening**, in one line, and the button for the next step.
 3. **What the work is**, and why it matters.
 4. [Done when](view:proof): the list of what must be true at the end.
-5. **Activity**: everything that has happened to it.
+5. [Notes](view:comments): what people and agents said, with what is still open first. **History**, under them, is everything that happened to the item.
 6. **The facts**: who answers for it, who works on it, its size, and when it will likely be done.
 
 ![From an ask to the proof that it is done](view:slides-an-item)
 
-Every item also has a **key**, here `PAY-100`. Say the key to a teammate, or type it in search, to get to the item.
+Every item also has a **key**, here `PAY-101`. Say the key to a teammate, or type it in search, to get to the item.
 
 ## Have it summed up
 
@@ -270,7 +270,7 @@ One problem opens the item again. With more than one, each becomes a new item.
 
 ## Who can change an item
 
-Anyone who can edit the space. Someone who can only view can read it, comment on it, and watch it.
+Anyone who can edit the space. Someone who can only view can read it, write notes on it, and watch it.
 
 ```quiz
 - ask: 'Which title tells you when to stop?'

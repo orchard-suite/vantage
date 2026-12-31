@@ -56,14 +56,14 @@ practices:
     steps:
       - {press: 'text "Shop API"', say: 'Press the box named Shop API.'}
   - name: comment-on-a-diagram
-    title: Leave a comment
+    title: Leave a note
     at: /w/beacon/beacon-map
     done: Everyone who opens this can read it, and answer.
     yours: {label: Find a document of yours, href: /library}
     steps:
       - {press: css .v-dock-btn, say: 'Press the first button at the top right.'}
-      - {type: 'Does this one still talk to the till?', into: css .v-dock .v-text, say: 'Press the box. We type a question for you.'}
-      - {press: 'button "Add this comment"', say: 'Press Comment.'}
+      - {type: 'Does this one still talk to the till?', into: css .v-dock textarea, say: 'Press the box. We type a question for you.'}
+      - {press: 'css .v-dock .nt-foot .btn', say: 'Press Add note.'}
   - name: see-the-history
     title: See who changed what
     at: /w/beacon/beacon-handbook
