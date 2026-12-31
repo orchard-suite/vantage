@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.168.1](https://github.com/orchard-suite/vantage/compare/v11.168.0...v11.168.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** keep estate facts in the save's write ([772b423](https://github.com/orchard-suite/vantage/commit/772b423ef5aed5c682af25e18a5beaa4dea8ed3c))
+
 ## [11.168.0](https://github.com/orchard-suite/vantage/compare/v11.167.1...v11.168.0) (2026-12-31)
 
 ### Features
