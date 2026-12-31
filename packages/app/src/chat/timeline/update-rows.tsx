@@ -21,7 +21,7 @@ import { useAskedAgain } from './use-asked.ts';
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from './timestamp-format.ts';
 
 const CHECK = 'M3.5 8.5 6.5 11.5 12.5 4.5';
-const MARKS: Record<UpdateTone, { readonly circle: string; readonly word: string; readonly path: string }> = {
+export const MARKS: Record<UpdateTone, { readonly circle: string; readonly word: string; readonly path: string }> = {
   ok: { circle: 'bg-ok-bg text-ok-ink', word: 'text-ok-ink', path: CHECK },
   bad: { circle: 'bg-bad-bg text-bad-ink', word: 'text-bad-ink', path: 'M8 3.5v5.5M8 12.2v.1' },
   ask: { circle: 'text-mark', word: 'text-mark', path: '' },

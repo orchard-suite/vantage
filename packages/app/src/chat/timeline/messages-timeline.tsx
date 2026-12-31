@@ -9,7 +9,7 @@
  * conversation where they left it, with what they had opened.
  */
 import { TurnAsksRow } from './turn-asks-row.tsx';
-import { memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import type { Quote } from '../../../../hub/src/sprout/quotes.ts';
 import { useQuoteRequest } from '../quote/quote-link.ts';
 import { QuoteSelectionToolbar } from '../quote/selection-toolbar.tsx';
@@ -42,7 +42,9 @@ import { ThreadNow } from './status-line.tsx';
 import { readTimelinePosition } from './timeline-scroll-anchoring.ts';
 import { AttemptFoldRow, TurnFoldRow } from './turn-fold-row.tsx';
 import { HtmlRenderTimelineRow, SentMessageTimelineRow } from './shown-rows.tsx';
-import { MadeRow } from './made-row.tsx';
+import { MadeChips, MadeRow } from './made-row.tsx';
+import { UpdatePill, UpdatesRow } from './updates-row.tsx';
+import { NewUpdateCtx, useNewUpdate } from './use-new-update.ts';
 import { SourcesLine } from './sources-line.tsx';
 import { ChatMessageRow } from './chat-message-row.tsx';
 import { CheckedInRow, UpdateFootRow, UpdateRow } from './update-rows.tsx';
@@ -139,12 +141,12 @@ function spacing(row: TimelineRow): string {
   if (row.last === 'near' && row.under) return 'mb-1.5';
   if (row.last === true) return row.under ? 'mb-5' : 'pb-5';
   if (row.under) return row.kind === 'update-foot' ? 'pb-0.5' : row.kind === 'message' ? 'pb-2' : 'pb-1';
-  if (row.kind === 'update' || row.kind === 'checked-in') return 'pb-0.5';
+  if (row.kind === 'update' || row.kind === 'updates' || row.kind === 'checked-in') return 'pb-0.5';
   if (row.kind === 'turn-fold' || row.kind === 'working') return 'pb-1.5';
   // The rows of the work log own their trailing space: a group spans several of them.
   if (row.kind === 'work' || row.kind === 'work-live' || row.kind === 'work-toggle') return '';
   if (row.kind === 'viewed-images') return 'pt-1 pb-4';
-  if (row.kind === 'ask' || row.kind === 'tool-card' || row.kind === 'thinking' || row.kind === 'attempt-fold' || row.kind === 'sent-message' || row.kind === 'html-render' || row.kind === 'made' || row.kind === 'read' || row.kind === 'turn-asks') return 'pb-2';
+  if (row.kind === 'ask' || row.kind === 'tool-card' || row.kind === 'thinking' || row.kind === 'attempt-fold' || row.kind === 'sent-message' || row.kind === 'html-render' || row.kind === 'made' || row.kind === 'made-things' || row.kind === 'read' || row.kind === 'turn-asks') return 'pb-2';
   if (row.kind === 'message' && row.role === 'user') return row.groupedWithNext ? 'pb-1' : 'pb-4';
   if (row.kind === 'message' && !row.showMeta) return 'pb-2';
   return 'pb-4';
@@ -165,10 +167,14 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
       return <HtmlRenderTimelineRow row={row} conversationId={conversationId} />;
     case 'made':
       return <MadeRow row={row} />;
+    case 'made-things':
+      return <MadeChips things={row.things} />;
     case 'read':
       return <SourcesLine sources={row.sources} />;
     case 'update':
       return <UpdateRow row={row} onToggle={(fold) => onToggleFold(fold, row.id)} />;
+    case 'updates':
+      return <UpdatesRow row={row} onToggle={(fold) => onToggleFold(fold, row.id)} />;
     case 'chat-message':
       return <ChatMessageRow row={row} />;
     case 'checked-in':
@@ -261,8 +267,16 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
   const run = useMemo(() => timelineRun(conversation), [conversation]);
   const disclosures = useMemo<TimelineDisclosures>(() => ({ turns: expandedTurns, workGroups: expandedWorkGroups, workGroupState }), [expandedTurns, expandedWorkGroups, workGroupState]);
 
-  const { follower, scroller, column, spacer } = useTimelineFollow({ threadKey: conversationId, hydrated: !loading && conversation !== undefined, working: conversation?.state === 'working', rows, run, endInset, disclosures }, onShowScrollToEndChange);
+  const [away, setAway] = useState(false);
+  const { follower, scroller, column, spacer } = useTimelineFollow({ threadKey: conversationId, hydrated: !loading && conversation !== undefined, working: conversation?.state === 'working', rows, run, endInset, disclosures }, setAway);
   useImperativeHandle(ref, () => follower, [follower]);
+
+  const { fresh, seen } = useNewUpdate({ conversationId, conversation, loading, rows });
+  // The pill stands where the way back to the end does, and leads there.
+  const pill = away ? fresh : null;
+  const offersEnd = away && !pill;
+  const showEnd = useStableCallback(onShowScrollToEndChange);
+  useEffect(() => showEnd(offersEnd), [offersEnd, showEnd]);
 
   const reopen = (change: (was: Opened) => Pick<Opened, 'turns' | 'groups'>): void =>
     setOpened((was) => {
@@ -284,7 +298,16 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
     if (scroller.current) forwardWheelToTimeline(event, scroller.current);
   });
   // A quote's link opens the turn its answer folds in, and the line a wake's words fold behind, then shows the quoted words.
-  const openTurn = useStableCallback((turn: string): void => reopen((was) => ({ turns: new Set([...was.turns, turn, updateFold(turn)]), groups: was.groups })));
+  const openTurn = useStableCallback((turn: string): void => {
+    const fold = updateFold(turn);
+    const around = rows.flatMap((row) => (row.kind === 'updates' && row.folds.includes(fold) ? [row.opens] : []));
+    reopen((was) => ({ turns: new Set([...was.turns, turn, fold, ...around]), groups: was.groups }));
+  });
+  const goToUpdate = (row: string): void => {
+    seen();
+    if (row.startsWith('updates:')) reopen((was) => ({ turns: new Set([...was.turns, row]), groups: was.groups }));
+    follower.jumpToRow(row, TIMELINE_MINIMAP_TARGET_OFFSET);
+  };
   const request = useQuoteRequest();
   useQuoteReveal({ request, conversationId, conversation, loading, scroller, openTurn, releaseFollow: follower.releaseFollow });
   useWorkReveal({ conversationId, loading: loading || conversation === undefined, rows, quoted: request !== null, jumpToRow: (id) => follower.jumpToRow(id, TIMELINE_MINIMAP_TARGET_OFFSET) });
@@ -309,9 +332,11 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
                   <WorkLogCtx value={workLog}>
                     <TimelineRewindCtx value={rewind ?? null}>
                       <RateCtx value={onRate ?? null}>
-                        {rows.map((row) => (
-                          <TimelineRowShell key={row.id} row={row} onToggleFold={toggleFold} conversationId={conversationId} />
-                        ))}
+                        <NewUpdateCtx value={fresh?.update.id ?? null}>
+                          {rows.map((row) => (
+                            <TimelineRowShell key={row.id} row={row} onToggleFold={toggleFold} conversationId={conversationId} />
+                          ))}
+                        </NewUpdateCtx>
                       </RateCtx>
                     </TimelineRewindCtx>
                   </WorkLogCtx>
@@ -328,6 +353,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
           </div>
         </SharedTooltipProvider>
       </div>
+      {pill ? <UpdatePill update={pill.update} bottom={endInset + 4} onGo={() => goToUpdate(pill.row)} /> : null}
       <QuoteSelectionToolbar viewport={viewport} onCite={onCite} onAskInSideChat={onAskInSideChat} />
       <SharedTooltipProvider>
         <TimelineMinimap {...minimap} onWheel={forwardMinimapWheel} onSelect={(item) => follower.jumpToRow(item.id, TIMELINE_MINIMAP_TARGET_OFFSET)} />

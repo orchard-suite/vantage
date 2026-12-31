@@ -3072,21 +3072,23 @@ export interface IndexTarget {
   passage, found again by its words after an edit; when the words are
   gone, the chip says the passage changed and shows what was quoted. A
   thing Sprout made or changed (a diagram, a deck, a page, a record)
-  shows in the conversation as a card under the steps that made it,
+  shows in the conversation as a small chip, by the step that made it
+  while the turn works and under the answer once it ends (VAN-5041 point 15),
   read from what the hub noted it wrote for the conversation while the
   step ran (VAN-5042 point 11): each store that saves a document, a
   record, or a file notes it, so a write through any tool or a plain call
   to the API, and an answer too long to come back whole, each get their
-  card. A call from the shared host names its conversation as its run
+  chip. A call from the shared host names its conversation as its run
   (`conversation:<id>`), and a call from the person's own machine names its
   session, which the hub ties to the conversation whose host opened it.
   Either way the hub takes it only when the conversation is the caller's
-  own. The card shows its title and its link, never its text. Open moves the page beside the
+  own. The chip says New or Changed and its title, and links to it, never
+  its text; two show, and the rest wait behind a count. A press moves the page beside the
   dock to the thing, drawn by its own page, and the full-screen view
   moves into the dock to do it. The next change the person asks for
-  lands on the same thing, which redraws in place. A document's card
+  lands on the same thing, which redraws in place. A document's chip
   takes Undo while the version Sprout saved is still the newest: it
-  saves the version before as a new one. A document's card is dragged
+  saves the version before as a new one. A document's chip is dragged
   to a space in the Spaces panel, or to a folder of the Docs, to keep
   it there; its old address still finds it. The dock opens on the person's
   conversation for today, their chief of staff (VAN-5042 point 5): the
@@ -3138,7 +3140,8 @@ export interface IndexTarget {
   twelfths of its cache's life, whose last turn read 50,000 tokens or
   more, is sent `/compact` by the hub then, so the next message reads it
   short; the chat shows that compaction as the hub's, never as a message
-  of the person's. The rail has a Sprout place that opens
+  of the person's. A compaction the hub made in a turn that folds is said
+  on the fold's line, and shows in its place when the fold opens. The rail has a Sprout place that opens
   the dock; the dock goes full screen to `/sprout`. Sprout's face, two leaves on a stem, is drawn for each state
   (resting, opened, turned to a thing handed over, working, done, failed)
   and moves once when its state changes. None of it shows while a diagram
@@ -6153,7 +6156,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `Shipped`, `Stopped`, `Asks you`, or `Needs you` with the item's
   title, the full card under a question, and the turn's words and steps
   folded behind the line. A wake with nothing new is one quiet line that
-  says how long it took. A question is news once, by its id, whatever
+  says how long it took. Two or more such lines between two messages share
+  one (`chat/timeline/update-fold.ts`) that counts them by kind, what
+  stopped first, and opens to each; a question that still waits, or is
+  snoozed, keeps its own line. A new one is named on that line for six
+  seconds, or on a pill over the message box while the reader is higher up. A question is news once, by its id, whatever
   its wording. Its card sits in the talk until the person sends their
   next message; then a strip over the message box holds it until they
   answer or snooze it, its place keeps `Asked you` (a step's keeps `Needs you`),

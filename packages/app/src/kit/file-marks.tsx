@@ -10,7 +10,7 @@ import { fileIcon, homeIcon } from '../../../hub/src/files/icons.ts';
 import { Icon } from './icon.tsx';
 
 /** A file's type, by its name. */
-export function FileMark({ name, size = 32 }: { readonly name: string; readonly size?: 20 | 24 | 32 }) {
+export function FileMark({ name, size = 32 }: { readonly name: string; readonly size?: 16 | 20 | 24 | 32 }) {
   const src = fileIcon(name);
   const [missing, setMissing] = useState<string>();
   return (
