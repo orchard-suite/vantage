@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.5](https://github.com/orchard-suite/vantage/compare/v11.184.4...v11.184.5) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** give long tool names their room ([2d42bea](https://github.com/orchard-suite/vantage/commit/2d42bea48592bd45d63bf7db99b7891b871b5d86))
+
 ## [11.184.4](https://github.com/orchard-suite/vantage/compare/v11.184.3...v11.184.4) (2026-12-31)
 
 ### Bug Fixes
