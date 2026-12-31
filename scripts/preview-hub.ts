@@ -488,13 +488,13 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedHolds(t, (h, m, path, b) => call(t, h, m, path, b), ada, { done: sam.email, open: bob.email, late: cy.email }, ember.slug);
   await seedTargets(t, (m, path, b) => call(t, ada.headers, m, path, b), ada.principal, beacon.slug);
   await seedShared(t, (h, m, path, b) => call(t, h, m, path, b), { ada, sam, bob }, beacon);
+  await seedApprovals((h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
   // A rule Ada pressed, so an item's activity shows what it did.
   await call(t, ada.headers, 'POST', `/items/${keys[17]!}/rule`, { rule: 'second-look' });
   await seedStakeholder((h, m, path, b) => call(t, h, m, path, b), sam, bob, [cy, dee]);
   await seedRequestList((h, m, path, b) => call(t, h, m, path, b), sam, bob, eve);
   const [own] = await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [cy.id]);
   await seedOwnDesk((h, m, path, b) => call(t, h, m, path, b), own!.slug, cy, dee);
-  await seedApprovals((h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
   await seedPages(t, (m, path, b) => call(t, ada.headers, m, path, b), beacon.slug);
   await seedPageFacts((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { ada: ada.email, bob: bob.email, cy: cy.email });
   await seedMirror(t, (h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
