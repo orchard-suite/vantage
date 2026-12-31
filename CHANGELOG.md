@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.182.4](https://github.com/orchard-suite/vantage/compare/v11.182.3...v11.182.4) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** keep links to work that moved in ([ba1ee44](https://github.com/orchard-suite/vantage/commit/ba1ee44cb58762da8405fc7c83e63c9e8c1d6f00))
+* **vantage:** take mail from people never met ([6333957](https://github.com/orchard-suite/vantage/commit/633395771e30379ac3b34fb0bf307f0582a48eb7))
+* **vantage:** say who may ask by mail ([7c885de](https://github.com/orchard-suite/vantage/commit/7c885de02f5e381b5197449ba0a43a6c675ee61f))
+
 ## [11.182.3](https://github.com/orchard-suite/vantage/compare/v11.182.2...v11.182.3) (2026-12-31)
 
 ### Bug Fixes
