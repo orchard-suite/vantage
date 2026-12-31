@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.178.0](https://github.com/orchard-suite/vantage/compare/v11.177.2...v11.178.0) (2026-12-31)
+
+### Features
+
+* **vantage:** sprout beside other apps' pages ([167d95f](https://github.com/orchard-suite/vantage/commit/167d95ffe6cfb4267227cec07226ea9d48851ecd))
+
 ## [11.177.2](https://github.com/orchard-suite/vantage/compare/v11.177.1...v11.177.2) (2026-12-31)
 
 ### Bug Fixes
