@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.3](https://github.com/orchard-suite/vantage/compare/v11.184.2...v11.184.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** keep a page's title in whole words ([f59953f](https://github.com/orchard-suite/vantage/commit/f59953f88a39fc3602f5556ca87537069e09049b))
+* **vantage:** refuse a guide picture of a fault ([49dd8a1](https://github.com/orchard-suite/vantage/commit/49dd8a1caa9477b2e0ee12700aadeb4b601ebbff))
+
 ## [11.184.2](https://github.com/orchard-suite/vantage/compare/v11.184.1...v11.184.2) (2026-12-31)
 
 ### Bug Fixes
