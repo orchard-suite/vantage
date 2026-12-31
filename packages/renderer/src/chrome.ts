@@ -82,6 +82,8 @@ export const BROWSER_ARGS: readonly string[] = [
   '--no-default-browser-check',
   '--hide-scrollbars',
   '--mute-audio',
+  // No search button: on a Mac it sits in the person's menu bar, one for each browser, even a headless one.
+  '--disable-features=OmniboxEverywhere',
   // Its log on stderr, so a draw that fails says what Chromium was doing.
   '--enable-logging=stderr',
   // No keychain or password store: a draw keeps no secrets, and on a Mac its own HOME has no keychain to find.
