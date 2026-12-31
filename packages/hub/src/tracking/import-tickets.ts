@@ -283,7 +283,7 @@ export async function importTickets(ctx: AppContext, caller: Principal, given: T
           const events: { id: string; data: EventData }[] = [
             { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: t.key, title, state: stateId, class: classOf(def, stateId)!, askerId, labels, revision: null, bodyId, owner: owner ? { kind: owner.kind, id: owner.id } : (at.steward ?? { kind: 'user', id: askerId }), scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, ...(t.resolved ? { closed: t.resolved } : {}), ...(t.updated ? { updated: t.updated } : {}) } } },
             ...holders.map((userId) => ({ id, data: { type: 'held' as const, userId } })),
-            ...(asker?.kind === 'user' && followed(def, stateId) ? [{ id, data: { type: 'watched' as const, userId: asker.id } }] : []),
+            ...(asker?.kind === 'user' && followed(def, stateId) ? [{ id, data: { type: 'watched' as const, userId: asker.id, asked: true as const } }] : []),
             ...said.map((s) => ({ id, data: { type: 'noted' as const, text: s.text, said: { by: s.by, name: s.name, at: s.at }, ...(s.audience === 'public' ? { audience: s.audience } : {}) } })),
             ...tracked.map((h) => ({ id, data: { type: 'tracked' as const, said: h.said, changes: h.changes } })),
             ...(hub.connector ? [{ id, data: { type: 'linked' as const, rel: 'came-from' as const, target: keptTicket(hub.connector, t.key) } }] : []),

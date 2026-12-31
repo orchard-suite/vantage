@@ -4535,7 +4535,8 @@ views: []
   to `due`, and each is sent once per item and date. A person picks the
   types they hear in their Notifications settings. A notice a job's run
   causes reaches the inbox only, unless its person picked email for
-  `job` (VAN-6006, `guide#jobs`).
+  `job` (VAN-6006, `guide#jobs`), or it is a step of a request they
+  follow (guide#what-an-asker-hears).
 - A type with items keeps every state an item is in. It lives in its
   document's space, and moves with it (`vantage_move`); its items
   then take the new space's code and numbers, and their old keys still
@@ -5981,7 +5982,9 @@ the item that replaced it.
   that cell's label, then moved to its state through the gate.
 - `{"item": "SW-12", "watch": true}` watches the item for your person:
   they hear its questions, its answers, its due dates, a lapsed run, and
-  a move its proof made, without holding it. `"watch": false` stops. A watch is an event on the
+  a move its proof made, without holding it. `"watch": false` stops. A
+  request's asker watches it from its filing, and hears each public step
+  by email (guide#what-an-asker-hears). A watch is an event on the
   item, like a hold, and anyone who may see the item may watch it. The
   card lists its `watchers`. Over HTTP it is `POST /items/SW-12/hold`
   with `{"watch": true}`, and `release` with the same to stop.
@@ -9562,11 +9565,13 @@ for it (VAN-6006):
   when it names the run (`x-vantage-run`) and its install
   (`x-vantage-run-kind: routine:<install>`), and the hub fired that run.
   A space's own notice it causes is stored and never sent to
-  Dispatch.
+  Dispatch. A step of a request is the one exception: whoever follows the
+  request hears it as they hear any other (guide#what-an-asker-hears).
 - A person opts in to job email by picking email for `job` ("A job of
   yours finished") under News in their Notifications settings. Then the
   run's notices reach them by email as each type allows. Nobody else gets
-  email from a job, so turning a job on for many people sends no mail.
+  email from a job but the people who follow a request it works, so
+  turning a job on for many people sends them no mail.
 
 A template's agent signs in with an automation token an admin makes with
 `workspace: installs`: it reaches each space its template is
@@ -9667,8 +9672,8 @@ kind: { name: Payments risks, base: risk }
   dropped, the hub asks the request's owner what becomes of it. A
   person may resolve one with a note (a question answered, a problem
   that needed no change), and the asker may withdraw their own with a
-  note. The asker hears when it is accepted, resolved, declined, or
-  marked a duplicate, with what it became; they may answer a resolve
+  note. The asker hears each public step (guide#what-an-asker-hears);
+  they may answer a resolve
   or a decline back to `new` with a note. A question on a request goes
   to the person who filed it, in whatever state it stands (VAN-3137).
 - With no triage agent installed in the space, nothing of triage shows
@@ -9744,6 +9749,31 @@ note, or with a move that carries one:
 - `note_edit` with `audience` changes who reads a note, as an event the
   history keeps. The asker's words and the answer they were given stay
   public. Notes from before audiences are the team's.
+
+#### What an asker hears
+
+A request's asker watches it from the moment it is filed, whoever or
+whatever filed it for them. They, and everyone else who watches it, are
+told each public step, on its own: it was taken on, a public reply, a
+question and its answer, resolved, declined, a duplicate, withdrawn, open
+again, and each piece of the work it became that is done. A move of
+triage says nothing. So:
+
+- A `public` note is an email to the asker. Write it as one: whole, in
+  plain words, and one where one will do.
+- A `team` note tells nobody who reads only the public view, even one it
+  names. A note made public later is told then.
+- Each notice holds only what the public view shows: no key of the work,
+  and no title of work in a restricted or a personal space.
+- It goes by email and to their Inbox. A person turns the email down for
+  every request in Settings, Notifications (`request`), and the space's own
+  list of kinds never does it for them. A person the hub knows only by an
+  address is mailed too.
+- One request alone stops with `{"item": "REQ-4", "watch": false}`,
+  **Stop watching** on its page, or the stop link in each email, which
+  needs no sign-in.
+- What the asker writes, answers, takes back, or answers back tells the
+  request's owner and whoever holds it. You need not pass it on.
 
 **Open or private.** The type says which (`open: true`,
 guide#types-of-request). The asker of a type that is open files with

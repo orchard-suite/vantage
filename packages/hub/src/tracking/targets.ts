@@ -19,7 +19,7 @@ import { workspaceById } from '../workspace-by-id.ts';
 import { SOLVED, SOLVED_HEAD } from './hub-questions.ts';
 import { kindById, rootOf, type KindDef } from './kinds.ts';
 import { itemLanes, spaceLanes } from './lanes.ts';
-import { tellsAsker } from './notices.ts';
+import { movesStep } from './request-steps.ts';
 import { natureOf } from './request-types.ts';
 import { writerSql } from './sql-rules.ts';
 import type { EventData, ItemState } from './state.ts';
@@ -103,7 +103,7 @@ function courseOf(def: KindDef, askerId: string, events: readonly TargetEvent[])
       if (teamsWord && !gone.has(e.position)) words.add(e.position);
       answers = d.audience === 'public' && words.has(e.position);
     } else if (d.type === 'note-audience') answers = d.audience === 'public' && words.has(d.note);
-    if (d.type === 'moved' && e.actorId !== askerId && tellsAsker(def, d, cls, e.actorKind === 'system')) answers = true;
+    if (d.type === 'moved' && e.actorId !== askerId && (movesStep(def, d, cls) || (d.audience === 'public' && !!d.note && e.actorKind !== 'system'))) answers = true;
     if (d.type === 'asked' && d.to.some((o) => o.kind === 'user' && o.id === askerId)) {
       // The hub's own answer is not a wait on its asker: until they say it solved it, the team still owes one.
       if (e.actorKind === 'system' && d.header === SOLVED_HEAD) solved.add(d.id);

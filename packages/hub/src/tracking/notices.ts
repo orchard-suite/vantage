@@ -11,7 +11,7 @@
 import { valuesLine } from '@vantage/mcp';
 import { BUILT_IN_ROLES, type JobAct } from '@vantage/model';
 import { rootOf, stateOf, takesBack, type KindDef } from './kinds.ts';
-import { jobHere, namesWork, personBarred, shapedMoves, type Members } from './gate.ts';
+import { jobHere, personBarred, shapedMoves, type Members } from './gate.ts';
 import { movesOnFirst } from './triage-states.ts';
 import type { SomeLevels } from './steps.ts';
 import { dueOf } from './due.ts';
@@ -36,6 +36,8 @@ export interface Notice {
   readonly ask?: NoticeAsk;
   /** The part of the item's page it opens, by the id of the act that waits there; a question's own opens its card. */
   readonly at?: string;
+  /** The request, by id, each of its people follows: told to someone who never signed in too, with the way to stop (VAN-3155). */
+  readonly follows?: string;
   /** The item it links to, when that is another than the event's: a request, for the work it became. */
   readonly about?: { readonly key: string; readonly workspaceId: string };
 }
@@ -50,7 +52,7 @@ export interface NoticeInput {
   /** The people in each team the item or its roles name, by team id. */
   readonly teams: ReadonlyMap<string, readonly string[]>;
   /** Who made the event: their person, whether they made it themselves or an agent did for them, and whether the hub made it on the item's proof. */
-  readonly actor: { readonly userId: string | null; readonly person: boolean; readonly hub?: boolean; readonly label: string };
+  readonly actor: { readonly userId: string | null; readonly person: boolean; readonly hub?: boolean; readonly label: string; /** The person alone, with no word of an agent that acted for them. */ readonly name?: string };
   /** The people the event's note mentions, by user id. */
   readonly mentioned?: readonly string[];
   /** The name of the item's scope in the tree, for words a person reads; the scope's id when the tree does not name it. */
@@ -67,20 +69,8 @@ export interface NoticeInput {
   readonly line?: CitedLine;
   /** For a request its asker answered back: the person who made the move that parked it, or the person their agent acted for. */
   readonly decider?: string;
-  /** For work that just finished: the requests it came from, each with its asker (VAN-3149). */
-  readonly asked?: readonly AskedFrom[];
-  /** The finished work is in a restricted space, or a person's own: whoever asked is told it is done, never what it is (VAN-3155 point 12). */
-  readonly quiet?: true;
-  /** For a request its proof resolved: the work it became that is done, as `KEY title` (VAN-3155). */
+  /** For a request its proof resolved: the work it became that is done, by title (VAN-3155). */
   readonly shipped?: readonly string[];
-}
-
-/** A request an item came from, and who asked it. */
-export interface AskedFrom {
-  readonly key: string;
-  readonly workspaceId: string;
-  readonly title: string;
-  readonly askerId: string;
 }
 
 /** The longest text a notice carries, so a card shows it whole. */
@@ -121,17 +111,16 @@ export function dueNotice(item: Pick<ItemState, 'id' | 'key' | 'title' | 'owner'
 /**
  * The moves out of an item's state that wait on a person (VAN-6007), the one
  * list the Desk and a waiting notice both read: none on a done item, and
- * never a move that only takes work back (VANR-398) or an asker's withdraw;
- * a move on comes before
+ * never a move that only takes work back (VANR-398); a move on comes before
  * a move that parks it.
  */
 function movesThatWait(def: KindDef, item: ItemState, jobs: readonly JobAct[] | undefined, steps: SomeLevels | undefined): ReturnType<typeof shapedMoves> {
   if (item.class === 'done') return [];
-  return movesOnFirst(def, shapedMoves(def, { ...(steps ? { steps } : {}) }).filter((x) => x.from === item.state && jobHere(x, { jobs }) && !takesBack(def, x) && !withdraws(def, x)));
+  return movesOnFirst(def, shapedMoves(def, { ...(steps ? { steps } : {}) }).filter((x) => x.from === item.state && jobHere(x, { jobs }) && !takesBack(def, x)));
 }
 
-/** Whether a move is the asker's way out, a withdraw that parks what they asked (VAN-3155): theirs to make, never a wait on them. */
-const withdraws = (def: KindDef, m: { readonly to: string; readonly who?: readonly string[] | undefined }): boolean => (m.who ?? []).length > 0 && (m.who ?? []).every((w) => w === 'asker') && stateOf(def, m.to)?.class === 'parked';
+/** Whether a move waits on its asker: never one that parks what they asked, a withdraw or a repeat they say it is (VAN-3155), which is theirs to make and nobody waits for it. */
+const waitsOnAsker = (def: KindDef, m: { readonly to: string }): boolean => stateOf(def, m.to)?.class !== 'parked';
 
 /** The people each move that waits names, by its roles: the owner, the asker, and the kind's own roles, less those it bars (VAN-2031). */
 function waitingFor(input: NoticeInput): Map<string, string[]> {
@@ -141,8 +130,9 @@ function waitingFor(input: NoticeInput): Map<string, string[]> {
     const who = new Set<string>();
     for (const role of m.who ?? []) {
       if (role === 'owner') ownerPeople(after.owner, teams).forEach((u) => who.add(u));
-      else if (role === 'asker' && after.askerId) who.add(after.askerId);
-      else if (!BUILT_IN_ROLES.includes(role)) {
+      else if (role === 'asker') {
+        if (after.askerId && waitsOnAsker(def, m)) who.add(after.askerId);
+      } else if (!BUILT_IN_ROLES.includes(role)) {
         const r = members.get(role);
         r?.users.forEach((u) => who.add(u));
         r?.teams.forEach((t) => (teams.get(t) ?? []).forEach((u) => who.add(u)));
@@ -172,7 +162,7 @@ export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId
   for (const m of movesThatWait(def, item, jobs, steps)) {
     const named = (m.who ?? []).some((role) => {
       if (role === 'owner') return mineOwner;
-      if (role === 'asker') return item.askerId === caller.userId;
+      if (role === 'asker') return item.askerId === caller.userId && waitsOnAsker(def, m);
       if (BUILT_IN_ROLES.includes(role)) return false;
       const r = members.get(role);
       return !!r && (r.users.has(caller.userId) || caller.teamIds.some((t) => r.teams.has(t)));
@@ -183,56 +173,12 @@ export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId
   return out;
 }
 
-type Move = Extract<EventData, { type: 'moved' }>;
-
-/** The kind's move an event made: of two between the same states, the hub's is the one proof makes. */
-const madeBy = (def: KindDef, d: Move, hub: boolean): KindDef['moves'][number] | undefined => {
-  const pair = def.moves.filter((m) => m.from === d.from && m.to === d.to);
-  return pair.find((m) => !!m.who?.includes('proof') === hub) ?? pair[0];
-};
-
-/** Whether a move is the asker's to make: a withdraw, or an answer back. */
-const askersOwn = (def: KindDef, d: Move, hub: boolean): boolean => !!madeBy(def, d, hub)?.who?.includes('asker');
-
-/** Whether a move on a request tells its asker what became of it: it closes it, or takes it on as named work. Its first is a first answer (targets.ts). */
-export function tellsAsker(def: KindDef, d: Move, from: ItemState['class'] | undefined, hub: boolean): boolean {
-  if (from === d.class || askersOwn(def, d, hub)) return false;
-  const move = madeBy(def, d, hub);
-  return d.class === 'done' || d.class === 'parked' || (!!move && namesWork(move));
-}
-
-/**
- * A request's asker hears what became of it (VAN-3149, VAN-3155): the move
- * that takes it on, naming its work, and the move that resolves or parks
- * it, with its note, what shipped when its proof resolved it, the line it
- * was declined on when its alignment quotes one, and the move that answers
- * back where the kind gives its asker one. Their own move tells them
- * nothing, and an answer back reaches whoever closed it and its owner.
- */
-function decided({ def, before, after, data, actor, line, teams, decider, shipped }: NoticeInput): Notice[] {
-  if (data.type !== 'moved' || rootOf(def) !== 'request' || !after.askerId || before?.class === after.class) return [];
-  if (askersOwn(def, data, !!actor.hub)) {
-    if (before?.class !== 'parked' && before?.class !== 'done') return [];
-    const to = [...new Set([...(decider ? [decider] : []), ...ownerPeople(after.owner, teams)])].filter((u) => u !== actor.userId);
-    return to.length ? [{ kind: 'waiting', to, title: `${after.key} was answered back: ${clip(after.title, 120)}`, text: clip(`${actor.label} answered the ${stateOf(def, data.from)?.text.toLowerCase() ?? data.from} with what it missed.${data.note ? ` ${data.note}` : ''}`) }] : [];
-  }
-  if (!tellsAsker(def, data, before?.class, !!actor.hub)) return [];
-  const into = stateOf(def, data.to)?.text ?? data.to;
-  const back = def.moves.find((m) => m.from === data.to && m.who?.includes('asker'));
-  const cited = after.class === 'parked' && line ? ` It goes against a line of ${line.ref}: "${line.quote}"${/[.!?]$/.test(line.quote) ? '' : '.'}` : '';
-  const done = shipped?.length ? ` What it became is done: ${shipped.join('; ')}.` : '';
-  const more = back ? ` You can ${back.label ?? 'move it back'} with what it missed, and its owner reads that.` : '';
-  return [{ kind: 'request', to: [after.askerId], title: `${after.key} is ${into.toLowerCase()}: ${clip(after.title, 120)}`, text: clip(`${actor.label} moved your request to ${into}.${done}${cited}${actor.hub ? '' : data.note ? ` ${data.note}` : ''}${more}`) }];
-}
-
-/**
- * A request's asker hears when the work it became is done (VAN-3149): the
- * request closed when it was accepted, and the work that came from it is
- * where it stands after that.
- */
-function finished({ before, after, data, asked, quiet }: NoticeInput): Notice[] {
-  if (data.type !== 'moved' || after.class !== 'done' || before?.class === 'done' || !asked?.length) return [];
-  return asked.map((r) => ({ kind: 'request' as const, to: [r.askerId], title: `${r.key} is done: ${clip(r.title, 120)}`, text: quiet ? 'The work your request became is done.' : clip(`${after.key}, the work your request became, is done: ${after.title}.`), once: `asked-done:${r.key}:${after.key}`, about: { key: r.key, workspaceId: r.workspaceId } }));
+/** A request its asker answered back waits on whoever closed it, and on its owner (VAN-3155). */
+function answeredBack({ def, before, after, data, actor, teams, decider }: NoticeInput): Notice[] {
+  if (data.type !== 'moved' || rootOf(def) !== 'request' || !after.askerId || actor.userId !== after.askerId) return [];
+  if ((before?.class !== 'parked' && before?.class !== 'done') || after.class === 'parked' || after.class === 'done') return [];
+  const to = [...new Set([...(decider ? [decider] : []), ...ownerPeople(after.owner, teams)])].filter((u) => u !== actor.userId);
+  return to.length ? [{ kind: 'waiting', to, title: `${after.key} was answered back: ${clip(after.title, 120)}`, text: clip(`${actor.label} answered the ${stateOf(def, data.from)?.text.toLowerCase() ?? data.from} with what it missed.${data.note ? ` ${data.note}` : ''}`) }] : [];
 }
 
 /**
@@ -248,14 +194,13 @@ function ended({ def, before, after, data, actor }: NoticeInput): Notice[] {
   return [{ kind: 'ended', to: [after.go.by], title: `${after.key} ${after.class === 'done' ? 'is done' : 'stopped'}: ${clip(after.title, 120)}`, text: clip(`The work you started ended in ${into}.${data.note ? ` ${data.note}` : ''}`) }];
 }
 
-/** A public note on a request reaches the other side (VAN-3155): its asker's words go to its owner and holders, and a reply to the asker goes to them. A note for the team tells only the people it names. */
-function replied({ def, after, data, actor, teams }: NoticeInput): Notice[] {
-  if (data.type !== 'noted' || data.audience !== 'public' || rootOf(def) !== 'request' || !after.askerId) return [];
-  const title = clip(after.title, 120);
-  const files = data.files?.length ? ` ${data.files.length === 1 ? 'A file is' : `${data.files.length} files are`} with it.` : '';
-  const text = clip(`${data.text}${files}`);
-  if (actor.userId === after.askerId) return [{ kind: 'request', to: [...ownerPeople(after.owner, teams), ...after.holders], title: `The asker wrote on ${after.key}: ${title}`, text }];
-  return [{ kind: 'request', to: [after.askerId], title: `${actor.label} replied on ${after.key}: ${title}`, text }];
+/** A note's words, and how many files came with it. */
+export const notePart = (d: Extract<EventData, { type: 'noted' }>): string => `${d.text}${d.files?.length ? ` ${d.files.length === 1 ? 'A file is' : `${d.files.length} files are`} with it.` : ''}`;
+
+/** What an answer says: the pick, the words, the values, and how many pictures. */
+export function answerWords(before: ItemState | undefined, d: Extract<EventData, { type: 'answered' }>): string {
+  const q = before?.questions.find((x) => x.id === d.asked);
+  return [d.answer ?? d.picks?.join(', '), d.text, d.values ? valuesLine(q?.fields, d.values) : undefined, d.files?.length ? (d.files.length === 1 ? 'a picture is on it' : `${d.files.length} pictures are on it`) : undefined, d.verify ? `now check it yourself: ${d.verify}` : undefined].filter(Boolean).join(': ');
 }
 
 function eventNotices(input: NoticeInput): Notice[] {
@@ -305,14 +250,7 @@ function eventNotices(input: NoticeInput): Notice[] {
       // A due day comes from `due`, or a goal's quarter in its year (VAN-3085).
       if (data.labels && ['due', 'quarter', 'year'].some((l) => data.labels![l] !== undefined && data.labels![l] !== null)) due();
       break;
-    case 'noted': {
-      const told = replied(input);
-      out.push(...told);
-      const heard = new Set(told.flatMap((n) => n.to));
-      const named = (input.mentioned ?? []).filter((u) => !heard.has(u));
-      if (named.length) out.push({ kind: 'mention', to: named, title: `${by} mentioned you on ${k}: ${title}`, text: clip(data.text) });
-      break;
-    }
+    case 'noted':
     case 'note-edited':
       mention(data.text);
       break;
@@ -326,7 +264,7 @@ function eventNotices(input: NoticeInput): Notice[] {
     case 'answered': {
       // An answer tells whoever asked, the item's holders, and its watchers, so the work goes on.
       const q = before?.questions.find((x) => x.id === data.asked);
-      const said = [data.answer ?? data.picks?.join(', '), data.text, data.values ? valuesLine(q?.fields, data.values) : undefined, data.files?.length ? (data.files.length === 1 ? 'a picture is on it' : `${data.files.length} pictures are on it`) : undefined, data.verify ? `now check it yourself: ${data.verify}` : undefined].filter(Boolean).join(': ');
+      const said = answerWords(before, data);
       out.push({ kind: 'answered', to: [...(q?.by ? [q.by] : []), ...after.holders, ...(after.claim ? [after.claim.userId] : []), ...after.watchers], title: data.answer === STEP_FOUND ? `The hub found a step done on ${k}: ${title}` : `${by} answered on ${k}: ${title}`, text: clip(data.answer === STEP_FOUND ? (data.text ?? STEP_FOUND) : said || 'The question on it is answered.') });
       if (data.text) mention(data.text);
       break;
@@ -354,8 +292,7 @@ function eventNotices(input: NoticeInput): Notice[] {
       } else out.push(...waiting('moved it to', data.note));
       // One notice to a person: whoever a waiting move already told hears no second one.
       const heard = new Set(out.filter((n) => n.kind === 'waiting').flatMap((n) => n.to));
-      out.push(...decided(input).flatMap((n) => (n.kind === 'waiting' ? (n.to.some((u) => !heard.has(u)) ? [{ ...n, to: n.to.filter((u) => !heard.has(u)) }] : []) : [n])));
-      out.push(...finished(input));
+      out.push(...answeredBack(input).flatMap((n) => (n.kind === 'waiting' ? (n.to.some((u) => !heard.has(u)) ? [{ ...n, to: n.to.filter((u) => !heard.has(u)) }] : []) : [n])));
       // The end of their own start stands for the news that it shipped; a move that waits on them stands for the end.
       const over = ended(input).filter((n) => !n.to.some((u) => heard.has(u)));
       const by = new Set(over.flatMap((n) => n.to));
