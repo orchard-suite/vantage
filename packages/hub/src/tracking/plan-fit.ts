@@ -12,12 +12,14 @@
  *   already planned for them (the time system), over the same days, for
  *   each person who owns people's work in the plan.
  */
+import { hoursText } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { expectedOn, timeSetting, type TimeSetting } from '../time/settings.ts';
 import { plannedOf } from '../time/planned.ts';
 import { kindById } from './kinds.ts';
-import { sizeTimesIn, SIZE_SAMPLE } from './sizes.ts';
+import { SIZE_SAMPLE } from './size-scale.ts';
+import { sizeTimesIn } from './sizes.ts';
 import { NOT_BUILDERS } from './go.ts';
 import { buildersLimit } from './fuse.ts';
 import { addDays } from './plan-run.ts';
@@ -96,13 +98,6 @@ export async function fitOf(ctx: AppContext, p: Principal, plan: { readonly scop
   }
   const pace = days.length ? perDay + free / days.length : perDay;
   return { need, have: free + builders.hours, ...(owners.length ? { people: free } : {}), builders, days: days.length, ...(pace > 0 ? { pace } : {}), ...counts };
-}
-
-/** Hours to the half hour, as a person says them: 25½, ½, 3. */
-export function hoursText(h: number): string {
-  const half = Math.round(h * 2) / 2;
-  const whole = Math.floor(half);
-  return half - whole ? `${whole || ''}½` : String(whole);
 }
 
 /** The fit as its line: whether it fits, its hours, and where they come from. */

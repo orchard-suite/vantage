@@ -7,6 +7,7 @@ const at = (daysAgo: number): string => new Date(Date.parse(TODAY) - daysAgo * 8
 
 /** An item made `made` days ago, under way `start` days ago, done `end` days ago. */
 const log = (key: string, made: number, start: number | null, end: number, owner: string | null = 'user:ada', agent?: string): ItemLog => ({
+  id: key.toLowerCase(),
   key,
   kind: key.split('-')[0]!,
   owner,
@@ -38,6 +39,8 @@ describe('cycle time', () => {
       { at: at(4), type: 'moved', class: 'done' },
     ]);
     expect(c).toEqual({ start: at(10), end: at(4) });
+    // Proof that certifies finished work a day later never makes it look slower.
+    expect(cycleOf([{ at: at(10), type: 'moved', class: 'in-progress' }, { at: at(4), type: 'moved', class: 'done' }, { at: at(1), type: 'moved', class: 'done' }])).toEqual({ start: at(10), end: at(4) });
   });
 
   test('an item not done at the end of its log has no cycle; one done with no start counts only as done', () => {

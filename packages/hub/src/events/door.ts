@@ -72,6 +72,8 @@ const RequestData = z
     scope: z.string().min(1).max(200),
     /** The person who asks, by their email: the one signed in to the app, as its server knows them. */
     asker: z.email(),
+    /** The person they ask for, by their email, when it is not themselves (VAN-3155): they are its asker, and the item says who filed it. */
+    for: z.email().optional(),
     /** How they asked, when it was not in the app that sends this: by mail. The item's page says it (VAN-5039). */
     by: z.literal('mail').optional(),
     /** The request kind to file into, by prefix; needed only when the app works more than one. */
@@ -186,7 +188,7 @@ export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Pr
   }
   if (event.type !== REQUEST_EVENT) throw badRequest(`the event door takes type ${REQUEST_EVENT}, ${WAITS_EVENT}, ${RUNS_EVENT}, ${TRACKER_EVENT}, ${FORGE_EVENT}, ${THINGS_EVENT}, or ${ENTITIES_EVENT}, not ${event.type}`);
   const data = RequestData.safeParse(event.data);
-  if (!data.success) throw badRequest(`a ${REQUEST_EVENT} event's data is { title, body, scope, asker, by, kind, labels, files }: ${data.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
+  if (!data.success) throw badRequest(`a ${REQUEST_EVENT} event's data is { title, body, scope, asker, for, by, kind, labels, files }: ${data.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
   const d = data.data;
   const kinds = [];
   const works = await appKindIds(ctx.db, app);
@@ -204,7 +206,7 @@ export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Pr
   const asker = await personVouched(ctx.db, p.orgId, d.asker);
   if (!asker || asker.disabled) throw new HttpError(422, `${d.asker} asks for nothing here: ${asker ? 'their account is disabled' : 'it is no address the hub reads'}`);
   const filing = `event:${event.source}:${event.id}`.slice(0, 200);
-  const answer = await put(ctx, p, { kind: kinds[0]!.address, title: words.title, copied: true, ...(words.body !== undefined ? { body: words.body } : {}), ...(words.labels ? { labels: words.labels } : {}), scope, asker: asker.userId, ...(d.by === 'mail' ? { mailed: true } : {}) }, filing);
+  const answer = await put(ctx, p, { kind: kinds[0]!.address, title: words.title, copied: true, ...(words.body !== undefined ? { body: words.body } : {}), ...(words.labels ? { labels: words.labels } : {}), scope, asker: asker.userId, ...(d.for !== undefined ? { for: d.for } : {}), ...(d.by === 'mail' ? { mailed: true } : {}) }, filing);
   // Each step after the filing is done once for an event, so one sent again finishes what the first did not.
   if (words.count || files.length) {
     const item = await maybe<{ item_id: string }>(ctx.db, 'select item_id from item_event_keys where org_id = $1 and key = $2', [p.orgId, filing]);

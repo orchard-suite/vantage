@@ -105,7 +105,7 @@ export async function steerRun(ctx: AppContext, p: Principal, id: string, text: 
     (await maybe<{ key: string }>(ctx.db, `select i.key from ${keyed('$1', "'run:' || $2::text")} k join items i on i.id = k.item_id order by k.position desc limit 1`, [p.orgId, id]));
   if (!on) throw badRequest(`run ${id} has touched no item to leave a note on`);
   // The note is addressed to the run, so the broker carries it to the runtime as well as the run's next beat (VAN-3065).
-  const r = await note(ctx, p, on.key, words, undefined, undefined, id);
+  const r = await note(ctx, p, on.key, words, undefined, { to: id });
   ctx.log.info('run.steer', { run: id, item: on.key });
   return r;
 }

@@ -14,7 +14,7 @@ import type { MentionItem } from '../mentions.ts';
 import type { RunRecord } from '../tracking/state.ts';
 import type { Position, RulingSuggestion } from '../decisions/types.ts';
 import type { ConflictView } from '../web/conflict-page.ts';
-import { findItem, type Found } from '../tracking/access.ts';
+import { findItem, findReadable, type Found } from '../tracking/access.ts';
 import { askedFor } from '../tracking/came-in.ts';
 import type { AskedFor } from '../tracking/came-words.ts';
 import { bodyOf, people } from '../tracking/read.ts';
@@ -52,6 +52,7 @@ import { groundOf } from '../tracking/ground.ts';
 import { newestEvent } from '../tracking/newest-event.ts';
 import { FATE_TEXT, workOfRevision } from '../tracking/ruling-work.ts';
 import { needsOf, type ActNeeds } from './needs.ts';
+import { publicAsk } from './public-stage.ts';
 import { repeatOf, type Repeat } from './repeats.ts';
 import { closedMoves, otherEndOf, outcomeOf, type ActEffect, type Closed, type OtherEnd, type Outcome } from './other-end.ts';
 
@@ -240,8 +241,10 @@ export async function questionsOf(ctx: AppContext, who: Principal | { readonly u
   const open = [...f.item.questions].reverse();
   const mine = open.filter((q) => asks(q, who));
   const steps = mine.filter((q) => q.step);
-  const others = open.filter((q) => !mine.includes(q) && !q.gate && (!mine.length || mayAnswer(f, q, who)));
+  const others = open.filter((q) => !mine.includes(q) && !q.gate && !q.approval && (!mine.length || mayAnswer(f, q, who)));
   const cards = [...mine.filter((q) => !q.step || q === steps[0]).map((q) => (q.step ? f.item.questions.filter((x) => steps.includes(x)) : [q])), ...others.map((q) => [q])];
+  // Only approvers are asked, and the reader is none of them: the item's own card says whom it waits for (item-acts.ts).
+  if (!cards.length && open.every((q) => q.approval)) return [];
   // Only a start's yes is open, and it asks someone else: the card says that it waits.
   if (!cards.length) return [(await questionOf(ctx, who, f)).card];
   return Promise.all(cards.map(async (questions) => (await questionOf(ctx, who, { ...f, item: { ...f.item, questions } })).card));
@@ -250,7 +253,7 @@ export async function questionsOf(ctx: AppContext, who: Principal | { readonly u
 /** A question's card with where its answer goes and what the answer starts, as the Inbox and an agent's panel draw it whole. */
 export async function askCardOf(ctx: AppContext, f: Found, key: string, card: QuestionCard): Promise<AskCard> {
   const outcome = card.id ? await outcomeOf(ctx, f, { type: 'answered' }, 'answer') : undefined;
-  return { ...card, id: card.id || null, api: itemApi(key, 'answer'), ...(card.id && !card.start ? { pictures: true as const } : {}), ...(outcome ? { outcome } : {}) };
+  return { ...card, id: card.id || null, api: itemApi(key, 'answer'), ...(card.id && !card.start && !('kind' in card) ? { pictures: true as const } : {}), ...(outcome ? { outcome } : {}) };
 }
 
 /** The newest note on an item: what an agent that let go says is left (VAN-5024). */
@@ -323,9 +326,18 @@ async function insightStage(ctx: AppContext, p: Principal, row: DeskRow, x: Extr
   return { form: 'insight', row, lead, seen, about, acts };
 }
 
+/** The stage of a request its reader sees in public alone: the question it puts to them, or the moves their row names. */
+async function publicItemStage(ctx: AppContext, p: Principal, f: Found, row: DeskRow, why: readonly string[]): Promise<BareStage> {
+  const a = await publicAsk(ctx, p, f, row.href);
+  if (a.card) return { form: 'question', row, card: a.card, by: row.who, at: row.at, item: a.item, note: null, acts: [], ...a.ends };
+  const acts = a.moves.filter((m) => why.includes(m.label)).map((m, i) => ({ ...moveAct(itemApi(row.key, 'move'), m, { label: m.label[0]!.toUpperCase() + m.label.slice(1), icon: 'check', ...(i === 0 ? { key: 'a' as const, primary: true } : {}) }), result: `to ${m.toText}` }));
+  return { form: 'move', row, item: a.item, moves: acts.map((x) => x.label), acts, repeat: null, opening: false, ...a.ends };
+}
+
 /** An item's stage; `why` is what the item waits on the reader to do (Mine's waiting). */
 async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: readonly string[], x: Extras): Promise<BareStage> {
-  const f = await findItem(ctx, p, row.key);
+  const f = await findReadable(ctx, p, row.key);
+  if (f.publicly) return publicItemStage(ctx, p, f, row, why);
   const item = await x.facts(f, row.href);
   // No card offers triage itself: it is an agent's job, and no space has the agent yet (VANR-392).
   const moves = (await movesOf(ctx, p, f)).filter((m) => !isTriageMove(f.kind.definition, { from: f.item.state, to: m.to }));

@@ -56,11 +56,12 @@
   ],
   "/api/issues/2-103/links?$top=2&$skip=2": [],
   "/api/issues/2-102/comments?$top=2&$skip=0": [
-    { "id": "4-1", "text": "Looks good.", "created": 1767398400000, "author": { "login": "ada", "email": "ada@example.com", "fullName": "Ada Example" } },
-    { "id": "4-2", "text": "Moved from CMT.", "created": 1767484800000, "author": { "login": "login_change_handler_1001", "fullName": "Login change" } }
+    { "id": "4-1", "text": "Looks good.", "created": 1767398400000, "visibility": { "$type": "UnlimitedVisibility" }, "author": { "login": "ada", "email": "ada@example.com", "fullName": "Ada Example" } },
+    { "id": "4-2", "text": "Moved from CMT.", "created": 1767484800000, "visibility": { "$type": "LimitedVisibility" }, "author": { "login": "login_change_handler_1001", "fullName": "Login change" } }
   ],
   "/api/issues/2-102/comments?$top=2&$skip=2": [
-    { "id": "4-3", "text": "", "created": 1767571200000, "deleted": true, "author": { "login": "bob" } }
+    { "id": "4-3", "text": "", "created": 1767571200000, "deleted": true, "author": { "login": "bob" } },
+    { "id": "4-4", "text": "Hidden from this token.", "created": 1767571200000, "visibility": null, "author": { "login": "bob" } }
   ],
   "/api/issues/2-102/attachments?$top=2&$skip=0": [
     { "id": "5-1", "name": "form.png", "url": "/api/files/5-1?sign=test", "size": 4, "mimeType": "image/png" }

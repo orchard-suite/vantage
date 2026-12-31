@@ -31,8 +31,10 @@ import { listNotifications, NotificationSettingsSchema } from '../notify/notify.
 import { listReviews } from '../worker/review.ts';
 import { levelOf } from '../scopes/level.ts';
 import { alone } from '../areas/area.ts';
-import { setRole } from '../workspace-members.ts';
+import { MemberSchema, setRole } from '../workspace-members.ts';
+import { isFilerRole } from '../filers.ts';
 import { keptLanes, lanesAnswer } from '../tracking/lanes.ts';
+import { queueTargets } from '../tracking/target-queue.ts';
 import { startProject } from '../tracking/projects.ts';
 import { PROJECT_STARTERS, type ProjectStarter } from '../tracking/project-starters.ts';
 
@@ -56,7 +58,7 @@ const Settings = z
     notifications: NotificationSettingsSchema.optional(),
     /** Who does each step of the space's work (VAN-3135): plan agent|person, check proof|agent|person; only its owner and Platform admins change it. */
     steps: StepLevelsSchema.optional(),
-    /** The groups of people who ask it for work, highest first, each with who is in it and its gate (VAN-3155); only its owner and Platform admins change them; null brings back the three every space starts with. */
+    /** The groups of people who ask it for work, highest first, each with who is in it, its gate, and the working hours it promises an answer and a resolve in (VAN-3155); only its owner and Platform admins change them; null brings back the three every space starts with. */
     lanes: LanesSchema.nullable().optional(),
     /** The snooze choices its items offer (VAN-3141), replacing the hub's; a picked day is always offered too. Only its owner and Platform admins change it; null brings back the hub's. */
     snooze: SnoozeChoicesSchema.nullable().optional(),
@@ -95,13 +97,13 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
   reg.add({ method: 'get', path: '/workspaces/:workspace', summary: "One space (`~` is the caller's own personal one), with its owner's email, its leads (VAN-3179: the people who change its kinds and boards, its owner first), its starters (the people and teams who may start builders in it, its owner first), the address of the standard that binds it (standard/<scope>, VAN-5007), its level and work kind (VAN-2015); authors also see its grants, each set by hand or kept by the scope tree", tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
   app.get('/workspaces/:workspace', async (c) => {
     const ws = await workspaceAt(ctx, principal(c), c.req.param('workspace'), 'viewer');
-    const grants = ws.granted === 'author' ? await ctx.db.query("select id, role, subject_kind, subject_id, origin, via, starts, created_at from grants where workspace_id = $1 union all select id, 'filer', subject_kind, subject_id, 'hand', null, false, created_at from filers where workspace_id = $1 order by created_at", [ws.id]) : undefined;
+    const grants = ws.granted === 'author' ? await ctx.db.query("select id, role, subject_kind, subject_id, origin, via, starts, created_at from grants where workspace_id = $1 union all select id, role, subject_kind, subject_id, 'hand', null, false, created_at from filers where workspace_id = $1 order by created_at", [ws.id]) : undefined;
     const standard = `${STANDARD}/${scopeName(await bindingOf(ctx.db, principal(c).orgId, ws.id))}`;
     const owner = ws.owner_user_id ? await maybe<{ email: string | null }>(ctx.db, 'select email from users where id = $1', [ws.owner_user_id]) : undefined;
     return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, owner: owner?.email ?? null, leads: (await leadsOf(ctx.db, ws)).map((l) => l.email).filter((e): e is string => !!e), starters: await startersIn(ctx.db, ws.id), settings: ws.settings, level: levelOf(ws.level), workKind: ws.work_kind, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(await mirrorFacts(ctx, ws)), ...(grants ? { grants } : {}) });
   });
 
-  reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a space or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal, who does each step of its work, its lanes). Only the space owner and Platform admins change deleteDiagrams, journal, steps, and lanes', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'steps: { plan: agent|person, check: proof|agent|person } (who approves the plan and who checks built work, VAN-3135; proof and agent are the defaults, and a kind may turn one up), lanes: [{ name, holders: [email | team:<slug> | writers | managers | filers | org], gate: { weigh: true|false, plan: agent|person, check: proof|agent|person } }] the whole list of the space\'s groups of askers, highest first (VAN-3155), or null for the three every space starts with, retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team space), journalMemberWriters and journalTokenWriters: off|on (who writes a team journal, VAN-2030; its owner and Platform admins only), journalBackgroundWriters: off|on (a personal space, its owner only), snooze: [{label, hours | days | weekday}] the snooze choices its items offer (VAN-3141), or null for the hub defaults, its owner and Platform admins only, tags: [{name, hint}] the whole list of tags its items may carry (VAN-3219), its leads only, status: { word: on track|watch|at risk, story } how it is going, shown atop its Overview (VAN-5044), null on either for the drafted one, its owner and Platform admins only, notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or a Platform admin' } });
+  reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a space or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal, who does each step of its work, its lanes). Only the space owner and Platform admins change deleteDiagrams, journal, steps, and lanes', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'steps: { plan: agent|person, check: proof|agent|person } (who approves the plan and who checks built work, VAN-3135; proof and agent are the defaults, and a kind may turn one up), lanes: [{ name, holders: [email | team:<slug> | writers | managers | stakeholders | filers | org], gate: { weigh: true|false, plan: agent|person, check: proof|agent|person }, targets: { answer: hours, resolve: hours } }] (targets: how fast the team promises a first answer and a resolve, in working hours) the whole list of the space\'s groups of askers, highest first (VAN-3155), or null for the three every space starts with, retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team space), journalMemberWriters and journalTokenWriters: off|on (who writes a team journal, VAN-2030; its owner and Platform admins only), journalBackgroundWriters: off|on (a personal space, its owner only), snooze: [{label, hours | days | weekday}] the snooze choices its items offer (VAN-3141), or null for the hub defaults, its owner and Platform admins only, tags: [{name, hint}] the whole list of tags its items may carry (VAN-3219), its leads only, status: { word: on track|watch|at risk, story } how it is going, shown atop its Overview (VAN-5044), null on either for the drafted one, its owner and Platform admins only, notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or a Platform admin' } });
   app.patch('/workspaces/:workspace', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
@@ -137,13 +139,15 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     if (snooze === null) delete settings['snooze'];
     else if (snooze !== undefined) settings['snooze'] = snooze;
     await ctx.db.query('update workspaces set name = $2, settings = $3 where id = $1', [ws.id, input.name ?? ws.name, JSON.stringify(settings)]);
+    // A promise that moved moves when each open request runs out of time.
+    if (lanes !== undefined) await queueTargets(ctx.db, p.orgId, ws.id);
     // Let write, the journal job takes up the turns that waited while its writes would have been refused.
     if (input.settings?.journalBackgroundWriters === 'on' && ws.settings['journalBackgroundWriters'] !== 'on') await turnsSaved(ctx, p.orgId, p.userId);
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'workspace.update', surface: p.surface, target: `workspace:${ws.id}`, details: { name: input.name ?? null, settings: input.settings ?? null } });
     return c.json({ id: ws.id, slug: ws.slug, name: input.name ?? ws.name, settings });
   });
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace/lanes', summary: "A space's lanes, highest first: its groups of askers, each with who is in it and its gate (VAN-3155). With person, the lane that person enters there now and that lane's gate, which a product reads before it asks for them. A person reads the lanes of a space they read, and their own lane where they may ask; a module's app reads both for its own space and each space a kind of its lives in", tag: 'workspaces', params: ['workspace'], query: ['person'], auth: 'user', responses: { '200': '{ lanes } or, with person, { person, lane, gate: { weigh, plan, check } }', '400': 'a person who has not signed in', '404': 'no such space, or not one the caller may ask about' } });
+  reg.add({ method: 'get', path: '/workspaces/:workspace/lanes', summary: "A space's lanes, highest first: its groups of askers, each with who is in it, its gate, and the working hours it promises an answer and a resolve in (VAN-3155). With person, the lane that person enters there now and that lane's gate, which a product reads before it asks for them. A person reads the lanes of a space they read, and their own lane where they may ask; a module's app reads both for its own space and each space a kind of its lives in", tag: 'workspaces', params: ['workspace'], query: ['person'], auth: 'user', responses: { '200': '{ lanes } or, with person, { person, lane, gate: { weigh, plan, check }, targets: { answer, resolve } }', '400': 'a person who has not signed in', '404': 'no such space, or not one the caller may ask about' } });
   app.get('/workspaces/:workspace/lanes', async (c) => c.json(await lanesAnswer(ctx, principal(c), c.req.param('workspace'), c.req.query('person'))));
 
   reg.add({ method: 'post', path: '/workspaces/:workspace/archive', summary: 'Archive a team space: kept whole and read-only, out of every list, search, and answer for everyone until a Platform admin restores it (VAN-3077). Its owner and Platform admins only', tag: 'workspaces', params: ['workspace'], auth: 'author', responses: { '200': 'archived', '403': 'not the owner or a Platform admin' } });
@@ -196,17 +200,17 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ reviews: rows.map((r) => ({ id: r.id, startedAt: r.started_at, finishedAt: r.finished_at, documents: r.documents, errors: r.errors, scoreDelta: r.score_delta, driftDelta: r.drift_delta, changed: r.summary.changed, summary: r.summary.documents })) });
   });
 
-  reg.add({ method: 'post', path: '/workspaces/:workspace/grants', summary: 'Grant filer, viewer, or author to a user, a team, or the org; the grant is hand-set, and the scope tree never takes it back (VAN-2015). A filer files requests into the space and opens nothing else in it (VAN-2027)', tag: 'workspaces', params: ['workspace'], body: { role: 'filer|viewer|author', subjectKind: 'user|team|org', subjectId: 'user id, team id, or org id' }, auth: 'author', responses: { '201': 'created' } });
+  reg.add({ method: 'post', path: '/workspaces/:workspace/grants', summary: 'Grant filer, stakeholder, viewer, or author to a user, a team, or the org; the grant is hand-set, and the scope tree never takes it back (VAN-2015). A filer files requests into the space and opens nothing else in it (VAN-2027); a stakeholder also reads its open requests and its roadmap in the public view (VAN-3155)', tag: 'workspaces', params: ['workspace'], body: { role: 'filer|stakeholder|viewer|author', subjectKind: 'user|team|org', subjectId: 'user id, team id, or org id' }, auth: 'author', responses: { '201': 'created' } });
   app.post('/workspaces/:workspace/grants', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author', { over: 'membership' });
     alone(ws);
-    const input = await body(c, z.object({ role: z.enum(['filer', 'viewer', 'author']), subjectKind: z.enum(['user', 'team', 'org']), subjectId: z.string().min(1) }));
+    const input = await body(c, z.object({ role: MemberSchema.shape.role, subjectKind: z.enum(['user', 'team', 'org']), subjectId: z.string().min(1) }));
     const exists = input.subjectKind === 'org' ? input.subjectId === p.orgId : await maybe(ctx.db, `select id from ${input.subjectKind === 'user' ? 'users' : 'teams'} where id = $1 and org_id = $2`, [input.subjectId, p.orgId]);
     if (!exists) throw badRequest(`${input.subjectKind} ${input.subjectId} not found`);
     await ctx.db.transaction((tx) => setRole(tx, ws, input.subjectKind, input.subjectId, input.role));
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'grant.set', surface: p.surface, target: `workspace:${ws.id}`, details: { ...input } });
-    const row = await maybe<{ id: string }>(ctx.db, `select id from ${input.role === 'filer' ? 'filers' : 'grants'} where workspace_id = $1 and subject_kind = $2 and subject_id = $3`, [ws.id, input.subjectKind, input.subjectId]);
+    const row = await maybe<{ id: string }>(ctx.db, `select id from ${isFilerRole(input.role) ? 'filers' : 'grants'} where workspace_id = $1 and subject_kind = $2 and subject_id = $3`, [ws.id, input.subjectKind, input.subjectId]);
     return c.json({ id: row!.id, ...input }, 201);
   });
 

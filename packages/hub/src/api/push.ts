@@ -19,7 +19,8 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body } from './common.ts';
 import { badRequest, forbidden, notFound, unauthorized, HttpError } from '../http.ts';
-import { clientAddress, createRateLimiter } from '../ratelimit.ts';
+import { createRateLimiter } from '../ratelimit.ts';
+import { addressKey } from '../guard/address.ts';
 import { connectorBlocked, connectorsForClient, sourceById, type SourceRow } from '../sources/repo.ts';
 import { recordFailedRun } from '../sources/ingest.ts';
 import { enqueue, jobById } from '../worker/jobs.ts';
@@ -87,8 +88,8 @@ export function pushRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
       ctx.log.info('push.blocked', { connectorId: source.id, reason: blocked });
       throw forbidden(blocked);
     }
-    const address = clientAddress(c.req.raw);
-    if (!limiter.allow(`client:${clientId}:${source.id}`) || !limiter.allow(`addr:${address}`)) {
+    const address = c.get('address');
+    if (!limiter.allow(`client:${clientId}:${source.id}`) || !limiter.allow(`addr:${addressKey(address)}`)) {
       ctx.log.warn('push.ratelimited', { connectorId: source.id, clientId, address });
       throw new HttpError(429, 'push rate limit exceeded');
     }

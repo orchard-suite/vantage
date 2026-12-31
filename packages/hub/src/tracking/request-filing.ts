@@ -2,18 +2,21 @@
  * What a request may be filed with (VAN-3155). Someone who asks sets its
  * title, its body, its type, and the labels that type asks; the rest is
  * set in triage. An app that names a type for the person it files for is
- * held to that type's labels too. A new request takes its type's owner.
+ * held to that type's labels too. A new request takes its type's owner,
+ * and one whose type lets the asker name an approver names a person who can
+ * be one.
  */
+import { APPROVER_LABEL } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { badRequest, forbidden } from '../http.ts';
 import type { KindDef, KindRow } from './kinds.ts';
 import { namedOwner } from './owner.ts';
 import type { PutInput } from './write.ts';
 import type { LabelValue, Owner } from './state.ts';
-import { typeNamed, type RequestType } from './request-types.ts';
+import { approverLabels, typeNamed, type RequestType } from './request-types.ts';
 
 /** What triage sets, and an asker never does. */
-const TRIAGED = ['tags', 'parent', 'place', 'plan', 'owner', 'scope', 'delegate', 'revision', 'waits'] as const satisfies readonly (keyof PutInput)[];
+const TRIAGED = ['tags', 'shares', 'parent', 'place', 'plan', 'owner', 'scope', 'delegate', 'revision', 'waits'] as const satisfies readonly (keyof PutInput)[];
 
 const listed = (names: readonly string[]): string => names.join(', ');
 
@@ -48,9 +51,28 @@ export async function typeOwner(db: Db, orgId: string, def: KindDef, labels: Rea
   return named ? namedOwner(db, orgId, named) : undefined;
 }
 
-/** Refuses a kind one of whose types names an owner the organization does not have, as its file is saved. */
+/**
+ * Holds the approver an asker names to a person who can answer: someone in
+ * the organization, and never the asker. `set` is what this write says; on
+ * a change, only a label it touches is judged.
+ */
+export async function checkNamedApprovers(db: Db, orgId: string, def: KindDef, labels: Readonly<Record<string, LabelValue | null>>, askerId: string | null, set: Readonly<Record<string, unknown>> = { type: true }): Promise<void> {
+  const type = typeNamed(def, labels['type']);
+  if (!type) return;
+  for (const name of approverLabels(type)) {
+    if (set['type'] === undefined && set[name] === undefined) continue;
+    const said = String(labels[name] ?? '').trim();
+    if (!said) throw badRequest(`a request of type ${type.name} names who approves it: put their email in the label ${name}`);
+    const who = said.startsWith('team:') ? undefined : await namedOwner(db, orgId, said);
+    if (!who) throw badRequest(`the label ${name} names who approves this request, and this organization has no person ${said}; name them by email`);
+    if (who.id === askerId) throw badRequest(`the label ${name} names who approves this request, and nobody approves their own; name someone else`);
+  }
+}
+
+/** Refuses a kind one of whose types names an owner or an approver the organization does not have, as its file is saved. */
 export async function checkTypeOwners(db: Db, orgId: string, def: KindDef): Promise<void> {
   for (const t of def.types ?? []) {
-    if (t.owner && !(await namedOwner(db, orgId, t.owner))) throw badRequest(`type ${t.name} of kind ${def.name} names ${t.owner} as its owner, and this organization has no such ${t.owner.startsWith('team:') ? 'team' : 'person'}`);
+    const named = [...(t.owner ? [{ who: t.owner, as: 'its owner' }] : []), ...(t.approvers ?? []).filter((a) => !a.startsWith(APPROVER_LABEL)).map((who) => ({ who, as: 'an approver' }))];
+    for (const { who, as } of named) if (!(await namedOwner(db, orgId, who))) throw badRequest(`type ${t.name} of kind ${def.name} names ${who} as ${as}, and this organization has no such ${who.startsWith('team:') ? 'team' : 'person'}`);
   }
 }

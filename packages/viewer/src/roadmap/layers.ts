@@ -9,6 +9,7 @@ import { menu } from './menu.ts';
 
 export const LAYERS = [
   { id: 'waits', text: 'Wait lines' },
+  { id: 'load', text: 'Team load' },
   { id: 'milestones', text: 'Milestones' },
   { id: 'agents', text: 'Agents at work' },
   { id: 'yours', text: 'Waits on you' },

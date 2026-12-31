@@ -229,6 +229,9 @@ function MeMenu({ frame, on }: { readonly frame: FrameModel; readonly on: RailPl
   );
 }
 
+/** What the home page is called: Today, or Requests for a reader whose home is what they asked (VAN-3155 point 14). */
+const homeName = (facts: FrameModel['shell']['facts']): string => (facts.asker ? 'Requests' : 'Today');
+
 /** The places a reader may keep off the rail. */
 type Optional = 'inbox' | 'orchestrate' | 'goals' | 'library';
 
@@ -263,8 +266,8 @@ export function Rail({ frame, on, sprout, spaces, recent, path }: { readonly fra
   return (
     <RailTips>
       <nav className="rail" aria-label="Main">
-        <a className="logo" href={RAIL.today} aria-label="Vantage, Today" dangerouslySetInnerHTML={{ __html: MARK }} />
-        <RailLink place="today" icon="home" label="Today" on={on} />
+        <a className="logo" href={RAIL.today} aria-label={`Vantage, ${homeName(frame.shell.facts)}`} dangerouslySetInnerHTML={{ __html: MARK }} />
+        <RailLink place="today" icon="home" label={homeName(frame.shell.facts)} on={on} />
         {shown('inbox') ? <RailLink place="inbox" icon="inbox" label="Inbox" on={on} badge={badges.inbox} says="wait on you" /> : null}
         {lower.length ? (
           <div className="rail-more rail-scroll" ref={more}>
@@ -372,7 +375,7 @@ export function TabBar({ me, on, shell, sprout, hub, creates, onPanel, onCreate 
   );
   return (
     <nav className="tabbar" aria-label="Main">
-      {tab('today', 'home', 'Today')}
+      {tab('today', 'home', homeName(shell.facts))}
       {tab('inbox', 'inbox', 'Inbox', badges.inbox)}
       {away ? null : tab('orchestrate', 'road', 'Orchestrate', badges.agents)}
       {sprout}

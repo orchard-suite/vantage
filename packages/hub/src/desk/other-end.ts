@@ -7,6 +7,7 @@
  * what the hub will do when the act lands, so a card never promises work
  * that will not happen.
  */
+import { askersMoving } from '../tracking/asker-shape.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -151,7 +152,7 @@ export async function outcomeOf(ctx: AppContext, f: Found, e: ActEffect, what: '
   // A move says what the item becomes, who works next, and whether it comes back to the reader (VANR-392).
   const s = f.item;
   const def = f.kind.definition;
-  const ahead = aheadOf({ ...def, moves: shapedMoves(def, f.caller) }, e.to, (role) => (role === 'owner' && isOwner(s.owner, f.caller)) || (role === 'asker' && s.askerId === f.caller.userId));
+  const ahead = aheadOf({ ...def, moves: shapedMoves(def, f.caller) }, e.to, (role) => (role === 'owner' && isOwner(s.owner, f.caller)) || (role === 'asker' && askersMoving(s).includes(f.caller.userId)));
   const who = ahead.kind === 'proof' && o.reach !== 'run' ? [] : [o.before];
   return { ...o, before: [becomes(def, s.key, e.to), ...who, aheadLine(def, s.key, ahead)].join(' ') };
 }
@@ -171,6 +172,8 @@ async function answerGoes(ctx: AppContext, f: Found, word: string): Promise<Outc
   if (!q) return undefined;
   // A yes starts the work, and Not now takes the start back (tracking/start-asks.ts).
   if (q.gate) return { reach: 'queue', before: `Yes starts ${q.gate.items.length === 1 ? s.key : `${s.key} and ${q.gate.items.length - 1} more`} in your name. A builder takes ${q.gate.items.length === 1 ? 'it' : 'each'} as soon as one is free.`, after: `Answered. If you said yes, a builder takes ${q.gate.items.length === 1 ? s.key : 'each'} as soon as one is free.` };
+  // An approver's yes is read by the accept, and their no declines the request (tracking/approvals.ts).
+  if (q.approval) return { reach: 'queue', before: `Approve lets the team accept ${s.key} once every approver has said yes. Decline turns it down now, and whoever asked reads your reason.`, after: `Answered. ${s.key} says so to the team and to whoever asked.` };
   // The Sprout conversation that asked hears it as its next message (sprout/answer-back.ts).
   const chat = await chatThatAsked(ctx.dbRead, s, q);
   if (chat?.left) return { reach: 'run', before: `${word} is kept for the Sprout chat that asked. It goes on with ${s.key} once its other ${chat.left === 1 ? 'question is' : `${chat.left} questions are`} answered.`, after: `Kept. Sprout goes on with ${s.key} once the rest is answered.` };
@@ -255,7 +258,7 @@ export function closedMoves(def: KindDef, item: ItemState, caller: Caller, membe
   const out: Closed[] = [];
   for (const m of shapedMoves(def, caller).filter((x) => x.from === item.state)) {
     if (!mayMake({ ...m, approval: false }, item, caller, members)) continue;
-    const gate = checkMove(def, item, m.to, caller, members, { note: 'a note', ground });
+    const gate = checkMove(def, item, m.to, caller, members, { note: 'a note', ground, starts: true });
     if (!gate.ok) out.push({ label: m.label ?? `to ${m.to}`, why: gate.reason });
   }
   return out;

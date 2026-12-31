@@ -14,7 +14,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { accessibleWorkspaces } from '../authz.ts';
-import { reachOf, visibleWhere } from '../tracking/access.ts';
+import { reachOf, publicWhere, visibleWhere } from '../tracking/access.ts';
 import { refOf } from '../decisions/repo.ts';
 import { resolveRecords } from '../identity/records.ts';
 import { termsNamed, termTitle, visibleTerms, type TermWorkspace } from '../glossary/reach.ts';
@@ -104,7 +104,10 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
       if (!reach) return '';
       const v = visibleWhere(reach, params.length + 1);
       params.push(...v.params);
-      return ` and ${v.sql}`;
+      // The title of a request is on its public view, so whoever reads that has it here.
+      const open = publicWhere(reach, params.length + 1, true);
+      params.push(...open.params);
+      return ` and (${v.sql} or ${open.sql})`;
     };
     // A key typed in text names its item for good (VAN-3144): one the item held once links to it, and the hover says its key now.
     const params: unknown[] = [orgId, [...typed.keys()]];

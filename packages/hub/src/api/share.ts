@@ -19,7 +19,7 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, scopedDocumentById, who } from './common.ts';
 import { headVersion } from '../documents/repo.ts';
 import { hubProducer } from '../publishing/producer.ts';
-import { createGuestLink, guestLinksAllowed, listGuestLinks, publicGuestLink, revokeGuestLink } from '../guest.ts';
+import { createGuestLink, guestLinksAllowed, listGuestLinks, publicGuestLink, revokeGuestLink, PASSCODE_MIN } from '../guest.ts';
 import { saveDocument } from '../documents/save.ts';
 import { REFUSED, REFUSES } from '../documents/check.ts';
 import { storeAssets } from '../documents/assets.ts';
@@ -125,11 +125,11 @@ export function shareRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     });
   });
 
-  reg.add({ method: 'post', path: `${DOC}/guest-links`, summary: 'Create a guest link by document id', tag: 'guest-links', params: ['id'], body: { expiresInHours: 'default 168', passcode: 'optional', view: 'optional view id' }, auth: 'author', responses: { '201': 'created with url' } });
+  reg.add({ method: 'post', path: `${DOC}/guest-links`, summary: 'Create a guest link by document id', tag: 'guest-links', params: ['id'], body: { expiresInHours: 'default 168', passcode: `optional, ${PASSCODE_MIN} characters or more`, view: 'optional view id' }, auth: 'author', responses: { '201': 'created with url' } });
   app.post(`${DOC}/guest-links`, async (c) => {
     const { p, workspace, document } = await scopedDocumentById(ctx, c, 'author');
     if (!guestLinksAllowed(ctx.config, workspace)) throw forbidden(ctx.config.GUEST_LINKS ? 'guest links are disabled for this space' : 'guest links are turned off on this hub');
-    const input = await body(c, z.object({ expiresInHours: z.number().min(1).max(24 * 365).default(168), passcode: z.string().min(4).max(100).optional(), view: z.string().optional() }));
+    const input = await body(c, z.object({ expiresInHours: z.number().min(1).max(24 * 365).default(168), passcode: z.string().min(PASSCODE_MIN).max(100).optional(), view: z.string().optional() }));
     const { row, token } = await createGuestLink(ctx.db, ctx.log, ctx.config.SESSION_SECRET, { orgId: p.orgId, documentId: document.id, viewId: input.view, createdBy: p.userId, expiresAt: new Date(Date.now() + input.expiresInHours * 3_600_000), passcode: input.passcode }, p.surface);
     return c.json({ ...publicGuestLink(row), url: `${ctx.config.PUBLIC_URL}/g/${token}` }, 201);
   });

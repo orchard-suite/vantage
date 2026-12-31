@@ -4,7 +4,9 @@
  * says to write one, with two of its lines met and an agent on it, and
  * three asks from outside that wait in the space's request queue, the
  * first of them weighed, a style, and a story to talk over. A finished item
- * carries a note and a script, to open and copy.
+ * carries a note and a script, to open and copy. A request Bob sent to a
+ * space he does not open shows what its asker reads; as a stakeholder of
+ * it, he opens it on its queue and its roadmap.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
@@ -84,8 +86,8 @@ views:
       - { title: The store prints it, highlight: [printer] }
 `;
 
-export async function seedPictures(t: TestApp, call: Call, people: { readonly ada: Person; readonly bob: Person }, agent: (run: string) => Headers, bobs: (run: string) => Headers, space: string): Promise<void> {
-  const { ada, bob } = people;
+export async function seedPictures(t: TestApp, call: Call, people: { readonly ada: Person; readonly bob: Person; readonly sam: Person }, agent: (run: string) => Headers, bobs: (run: string) => Headers, space: string): Promise<void> {
+  const { ada, bob, sam } = people;
   const { key } = (await call(ada.headers, 'PUT', '/items', { kind: 'PRC', title: 'The label shows the new address when a customer moves', owner: ada.email, body: BODY, labels: { size: 'S' } })) as { key: string };
   await t.ctx.db.query("update item_rows set state = 'building', class = 'in-progress' where org_id = $1 and key = $2", [DEFAULT_ORG, key]);
   const run = agent('run-pictures');
@@ -107,4 +109,64 @@ export async function seedPictures(t: TestApp, call: Call, people: { readonly ad
   }
   await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Shop style', yaml: STYLE });
   await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Follow a label', yaml: TOUR });
+  await seedAsked(call, bob, sam);
+}
+
+/** What the stores team is asked for: something to buy waits for Cy, and for the manager its asker names. */
+const STORE_TYPES = `  labels: [{ name: manager, type: text, title: Your manager }, { name: cost, type: number, title: What it costs }]
+  types:
+    - { name: question, title: Question, nature: question, hint: You want an answer. }
+    - { name: change, title: Change, nature: change, open: true, hint: "You want something new, or something that works another way." }
+    - { name: buy, title: Something to buy, nature: change, hint: "You need a thing for your store that costs money.", asks: [manager, cost], approvers: [cy@example.com, "label:manager"] }
+`;
+
+/** Bob asks the stores team for something. He only files there, so his page is the request's public view, and Sam's is the whole of it. */
+async function seedAsked(call: Call, bob: Person, sam: Person): Promise<void> {
+  const { slug } = (await call(sam.headers, 'POST', '/workspaces', { name: 'Stores' })) as { slug: string };
+  for (const [name, base, prefix] of [['Stores requests', 'request', 'STO'], ['Stores work', 'work-item', 'STW']] as const) await call(sam.headers, 'POST', `/workspaces/${slug}/documents`, { name, yaml: `title: ${name}\nkind:\n  prefix: ${prefix}\n  name: ${name}\n  base: ${base}\n${base === 'request' ? STORE_TYPES : ''}views: []\n` });
+  const { key } = (await call(bob.headers, 'PUT', '/items', { kind: 'STO', title: 'Shelf labels in a larger print', labels: { type: 'change' }, body: 'Shoppers over sixty ask our clerks to read the price for them. It happens many times a day, most of all in the evening.' })) as { key: string };
+  await call(sam.headers, 'POST', `/items/${key}/notes`, { text: 'The old printers cannot do this. Check how many stores still have one.', audience: 'team' });
+  await call(sam.headers, 'POST', `/items/${key}/notes`, { text: 'We can do this. Do you need it on every shelf, or only on food?', audience: 'public' });
+  await call(bob.headers, 'POST', `/items/${key}/notes`, { text: 'Only on food, to start.' });
+  const work = (await call(sam.headers, 'PUT', '/items', { kind: 'STW', title: 'Food shelves get labels in a larger print' })) as { key: string };
+  await call(sam.headers, 'POST', `/items/${key}/links`, { rel: 'proof', target: work.key });
+  await call(sam.headers, 'POST', `/items/${key}/align`, { verdict: 'fits', brief: 'Clerks in two other stores say the same.' });
+  await call(sam.headers, 'POST', `/items/${key}/move`, { to: 'accepted' });
+  await call(sam.headers, 'POST', `/items/${key}/askers`, { person: 'dee@example.com' });
+  await call(bob.headers, 'PUT', '/items', { kind: 'STO', title: 'A second card reader for the till', labels: { type: 'buy', manager: 'dee@example.com', cost: 240 }, body: 'On Saturdays the line at the till reaches the door. One reader is not enough.' });
+}
+
+/** What the stores team is asked for and what it plans, as Bob opens it: a stakeholder reads both and changes neither (VAN-3155). */
+export async function seedStakeholder(call: Call, sam: Person, bob: Person, others: readonly Person[]): Promise<void> {
+  const file = async (who: Person, kind: string, title: string, more: Record<string, unknown> = {}): Promise<string> => ((await call(who.headers, 'PUT', '/items', { kind, title, ...more })) as { key: string }).key;
+  for (const [name, base, prefix] of [['Stores roadmap', 'roadmap-item', 'STR'], ['Stores plans', 'plan', 'STP']] as const) await call(sam.headers, 'POST', '/workspaces/stores/documents', { name, yaml: `title: ${name}\nkind: { prefix: ${prefix}, name: ${name}, base: ${base} }\nviews: []\n` });
+  await call(sam.headers, 'PUT', '/workspaces/stores/members', { members: [{ who: bob.email, role: 'stakeholder' }] });
+  const [cy, dee] = [others[0]!, others[1]!];
+  const asks = [
+    await file(cy, 'STO', 'Tell the store when a delivery is late', { labels: { type: 'change' }, body: 'We learn of it when the truck does not come.' }),
+    await file(dee, 'STO', 'Count the stock without closing the store', { labels: { type: 'change' }, body: 'We close for a morning each month to count.' }),
+    await file(cy, 'STO', 'Let two clerks share one till', { labels: { type: 'change' }, body: 'At noon one of them waits.' }),
+  ];
+  const road = async (title: string, body: string): Promise<string> => file(sam, 'STR', title, { body, owner: sam.email });
+  const late = await road('A store knows of a late delivery an hour before', 'The truck reports where it is, and the store gets a message.');
+  const count = await road('Stock is counted while the store is open', 'Clerks scan one shelf at a time.');
+  await road('Every store prints its own price labels', 'No store waits for the weekly box.');
+  for (const [ask, item] of [[asks[0]!, late], [asks[1]!, count]] as const) await call(sam.headers, 'POST', `/items/${ask}/links`, { rel: 'proof', target: item });
+  const plans = [await file(sam, 'STP', 'This month'), await file(sam, 'STP', 'Next month')];
+  await call(sam.headers, 'PUT', '/items', { item: late, plan: plans[0]! });
+  await call(sam.headers, 'PUT', '/items', { item: count, plan: plans[1]! });
+  await call(sam.headers, 'POST', `/items/${plans[0]!}/move`, { to: 'running' });
+}
+
+/** What Bob asked, for his one list of it: a draft he has not sent, one he sent and the request it became, one that is closed, and one he joined (VAN-3155 point 14). Eve writes in no space, so the list is her home. */
+export async function seedRequestList(call: Call, sam: Person, bob: Person, eve: Person): Promise<void> {
+  const draft = (who: Person, id: string, title: string, body: string): Promise<unknown> => call(who.headers, 'PUT', `/me/request-drafts/${id}`, { kind: 'STO', title, body, labels: { type: 'change' } });
+  await draft(bob, 'draft-stock-room-key', 'Lend the stock room key by phone', 'The night clerk drives in to open one door.');
+  await draft(bob, 'draft-late-till', 'Close the till later on Friday', 'The last hour is our best one.');
+  await call(bob.headers, 'POST', '/me/request-drafts/draft-late-till/send', {});
+  const { key } = (await call(bob.headers, 'PUT', '/items', { kind: 'STO', title: 'Print receipts on both sides', labels: { type: 'change' } })) as { key: string };
+  await call(sam.headers, 'POST', `/items/${key}/move`, { to: 'declined', note: 'The printers we have print on one side only.' });
+  await call(bob.headers, 'POST', '/items/STO-4/askers', {});
+  const mine = (await call(eve.headers, 'PUT', '/items', { kind: 'STO', title: 'A bell at the back door', labels: { type: 'change' }, body: 'Drivers wait in the rain.' })) as { key: string };
+  await call(sam.headers, 'POST', `/items/${mine.key}/notes`, { text: 'We fit it with the new lock next week.', audience: 'public' });
 }

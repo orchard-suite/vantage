@@ -45,6 +45,7 @@ import { leasesAt, leasesText } from '../leases/lease.ts';
 import { documentLink, recordLink, titledLink } from './links.ts';
 import { RECORD_TEMPLATE } from './record-text.ts';
 import { itemOutline, kindOutline, placeAddress } from './items.ts';
+import { findReadable } from '../tracking/access.ts';
 import { kindsFor } from '../tracking/read.ts';
 import { scopeLines, scopesOutline } from '../scopes/outline.ts';
 import { profileLines } from '../scopes/workspace-profile.ts';
@@ -73,8 +74,7 @@ import { shippedJob, shippedJobsOutline, shippedJobText } from '../jobs/shipped.
 import { readBudgets } from '../tracking/budget-text.ts';
 import { scopeOutline } from '../scopes/profile.ts';
 import { dayOf } from '../day.ts';
-import { mineText } from '../tracking/mine.ts';
-import { openWork } from '../desk/held.ts';
+import { mineAt } from './mine-text.ts';
 import { statusOutline } from '../status/write.ts';
 import { programThing } from '../program/thing.ts';
 import { runsThing } from '../tracking/runs-text.ts';
@@ -319,13 +319,20 @@ async function withLinks(ctx: AppContext, p: Principal, address: string, out: st
   return [out.trimEnd(), `id: x/${found.thing.id}`, ...linkedLines(await linkedFrom(ctx, p, found.thing))].join('\n');
 }
 
+/** An item's outline, with what links to it; the public view of a request names no link its team made. */
+async function itemOutlined(ctx: AppContext, p: Principal, key: string): Promise<string> {
+  const f = await findReadable(ctx, p, key);
+  const text = fit((await itemOutline(ctx, p, key)).split('\n'), `vantage_read ${key}`);
+  return f.publicly ? text : withLinks(ctx, p, key, text);
+}
+
 export async function outline(ctx: AppContext, p: Principal, given: Address): Promise<string> {
   const a = await placeAddress(ctx, p, given);
   switch (a.kind) {
     case 'kind':
       return fit((await kindOutline(ctx, p, a.prefix, a.part)).split('\n'), `vantage_outline ${listAddress(a.prefix)}#<state>`);
     case 'item':
-      return withLinks(ctx, p, a.key, fit((await itemOutline(ctx, p, a.key)).split('\n'), `vantage_read ${a.key}`));
+      return itemOutlined(ctx, p, a.key);
     case 'root':
       return root(ctx, p);
     case 'guide':
@@ -444,7 +451,7 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
     case 'dashboard':
       return fit((await dashboardOutline(ctx, p, a.workspace, a.slug)).split('\n'), `vantage_read ${a.workspace}/dashboards/${a.slug}`);
     case 'mine':
-      return fit(mineText(await openWork(ctx, p), ctx.config.PUBLIC_URL).split('\n'), 'GET /api/v1/items?list=mine');
+      return fit((await mineAt(ctx, p, a.part)).split('\n'), a.part === undefined ? 'GET /api/v1/items?list=mine' : `vantage_read @me#${a.part}`);
     case 'workspace':
       if (a.part && DOCUMENTS_PART.test(a.part)) return workspace(ctx, p, a.workspace, Number(DOCUMENTS_PART.exec(a.part)![1] ?? 1));
       if (a.part && UNUSED_PART.test(a.part)) return fit((await workspaceUnused(ctx, p, a.workspace, a.part)).split('\n'), `vantage_read ${a.workspace}#unused`);

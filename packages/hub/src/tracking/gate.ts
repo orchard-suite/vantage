@@ -4,11 +4,13 @@
  * with that same list, so a refusal and the way forward cannot disagree.
  * A lifecycle that does not draw a move makes it impossible.
  */
+import { askersMoving } from './asker-shape.ts';
 import { BUILT_IN_ROLES, type JobAct, type LifecycleMove } from '@vantage/model';
 import { workspaceById } from '../workspace-by-id.ts';
 import type { Db } from '../db/db.ts';
 import type { Role } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
+import { stakeholderText } from '../filers.ts';
 import { classOf, rootOf, stateOf, type KindDef } from './kinds.ts';
 import type { Ground } from './ground.ts';
 import { asksNote, keyed, met, needWords, type Given } from './gate-needs.ts';
@@ -16,12 +18,13 @@ import { asked, setsWords } from './move-form.ts';
 export { asksNote, unticked, type Given } from './gate-needs.ts';
 export { asksFields } from './move-form.ts';
 import { agentWorker, type Claim, type EventData, type ItemState } from './state.ts';
-import type { Named } from './store.ts';
 import { isOwner } from './owner.ts';
 import { ACT_WORDS, DELEGATIONS, type PolicyAct, type Standing } from './standing.ts';
 import { levelsOf, openAtCheck, shapeMove, type ShapedMove, type SomeLevels } from './steps.ts';
 import { closeOnProof, isProofClose } from './proof-close.ts';
+import { byAction, typeNamed } from './request-types.ts';
 import { isInbox, isTriageMove } from './triage-states.ts';
+export { namedBy } from './named.ts';
 import type { Members } from './role-members.ts';
 
 export { membersOf, type Members } from './role-members.ts';
@@ -34,6 +37,8 @@ export interface Caller {
   readonly teamIds: readonly string[];
   /** Their role in the item's workspace; undefined when they see it only because it names them. */
   readonly role: Role | undefined;
+  /** The item's space, by name, when they are its stakeholder and nothing more there (VAN-3155 point 13): what a refusal names. */
+  readonly stakes?: string;
   /** An agent acting for the person (VAN-2009): it holds the person's roles, and never makes a move for people only. */
   readonly agent: boolean;
   /** For an agent: the standing delegation in force that gives it the item (VAN-2010), when one does. */
@@ -192,7 +197,7 @@ function holds(who: string, item: ItemState, caller: Caller, members: Members): 
     case 'holder':
       return item.holders.includes(caller.userId) || standsIn(item, caller);
     case 'asker':
-      return item.askerId === caller.userId;
+      return askersMoving(item).includes(caller.userId);
     case 'owner':
       return isOwner(item.owner, caller) || caller.forOwner === true;
     case 'job':
@@ -231,9 +236,16 @@ function closesForHolder(def: KindDef, move: LifecycleMove, item: ItemState, cal
   return who.includes('holder') && !who.some((w) => w !== 'holder' && holds(w, item, caller, members));
 }
 
-/** What a move needs from this caller: its own needs, and a note when they close it for its holder. */
+/**
+ * A move's own needs on this item. Accepting a request whose type an action
+ * fulfils (VAN-3163 point 6) names no work: the hub starts the action, and
+ * its run is the work, so the need is `action`, which the hub alone meets.
+ */
+export const ownNeeds = (def: KindDef, move: Pick<LifecycleMove, 'needs'>, item: Pick<ItemState, 'labels'>): readonly string[] => (namesWork(move) && byAction(def, item.labels) ? (move.needs ?? []).map((n) => (n.split('|').includes('work') ? 'action' : n)) : (move.needs ?? []));
+
+/** What a move needs from this caller: its own needs, and a note when they close it for its holder. What the hub does itself is nothing they are asked for. */
 function needsOf(def: KindDef, move: LifecycleMove, item: ItemState, caller: Caller, members: Members): readonly string[] {
-  const needs = move.needs ?? [];
+  const needs = ownNeeds(def, move, item).filter((n) => n !== 'action');
   return closesForHolder(def, move, item, caller, members) && !asksNote(needs) ? [...needs, 'note'] : needs;
 }
 
@@ -246,7 +258,7 @@ export function unmetNeeds(def: KindDef, move: LifecycleMove, item: ItemState, c
 }
 
 /** Every need of a move for this mover, met or not, with the hub's own: what a card lists beside a move. */
-export const moveNeeds = (def: KindDef, move: LifecycleMove, item: ItemState, caller: Caller, members: Members): readonly string[] => weighed(def, move, needsOf(def, move, item, caller, members));
+export const moveNeeds = (def: KindDef, move: LifecycleMove, item: ItemState, caller: Caller, members: Members): readonly string[] => weighed(def, move, item, needsOf(def, move, item, caller, members));
 
 /**
  * Whether the hub weighs a move (VAN-3148, VAN-3151), whatever its kind
@@ -262,8 +274,12 @@ export function weighs(def: KindDef, move: LifecycleMove): boolean {
 /** Whether a move is the one that makes a request work: it needs the work named (VAN-3155). */
 export const namesWork = (move: Pick<LifecycleMove, 'needs'>): boolean => (move.needs ?? []).some((n) => n.split('|').includes('work'));
 
-/** A move's needs with the hub's own: a move it weighs needs the item aligned. An item asked from inside and never weighed meets it, so only a refusal and what a move still lacks name it. */
-export const weighed = (def: KindDef, move: LifecycleMove, needs: readonly string[] = move.needs ?? []): readonly string[] => (weighs(def, move) && !needs.includes('aligned') ? [...needs, 'aligned'] : needs);
+/** A move's needs with the hub's own: a move it weighs needs the item aligned, and the accept of a request whose type names approvers needs it approved (VAN-3155 point 8). An item asked from inside and never weighed meets the first, so only a refusal and what a move still lacks name it. */
+export const weighed = (def: KindDef, move: LifecycleMove, item: Pick<ItemState, 'labels'>, needs: readonly string[] = move.needs ?? []): readonly string[] => [
+  ...needs,
+  ...(weighs(def, move) && !needs.includes('aligned') ? ['aligned'] : []),
+  ...(namesWork(move) && typeNamed(def, item.labels['type'])?.approvers ? ['approved'] : []),
+];
 
 /** Whether a move a job must be installed for is open in the item's space: nothing of it shows where none is (VAN-3134). */
 export const jobHere = (move: Pick<LifecycleMove, 'job'>, caller: { readonly jobs?: readonly JobAct[] | undefined }): boolean => !move.job || (caller.jobs ?? []).includes(move.job);
@@ -345,10 +361,10 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (peopleOnly(move, item.labels) && caller.rule) return refuse(`${move.label ?? 'this move'} is for people only; a rule never makes it (VAN-3176)`, 'Only a person can do this.');
   if (peopleOnly(move, item.labels) && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it. Stage it for your person to confirm in one press: {"item": "${item.key}", "suggest": {"move": "${to}", "values": {"note": "<what you would say>"}, "why": {"note": "<why>"}}} (guide#the-triage-job)`, 'Only a person can do this.');
   if (move.agents && !caller.agent) return refuse(`${move.label ?? 'this move'} is for agents only; a person never makes it. An agent acting for someone who may make it does (VAN-3063)`, 'Only an agent can do this.');
-  if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${makers(move)}`, move.who?.includes('lead') ? 'Only a lead of this space can make this move.' : "You can't make this move.");
+  if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${makers(move)}${caller.stakes ? `; ${stakeholderText(caller.stakes)}` : ''}`, move.who?.includes('lead') ? 'Only a lead of this space can make this move.' : "You can't make this move.");
   if (closesForHolder(def, move, item, caller, members) && !given.note?.trim()) return refuse(`nobody holds ${item.key}, so you ${move.label ?? 'close'} it for its holder as its owner, and that needs a note that says why it is done (VAN-3117)`, 'Say why it is done.');
   // Every need it lacks, named at once, so one answer says all that is missing.
-  const lacks = weighed(def, move).filter((n) => !n.split('|').some((x) => met(x, item, given))).map((n) => {
+  const lacks = weighed(def, move, given.filled ?? item, ownNeeds(def, move, given.filled ?? item)).filter((n) => !n.split('|').some((x) => met(x, item, given))).map((n) => {
     const choices = n.split('|');
     if (choices.length === 1) return keyed(needWords(n, given.ground), item.key);
     // A choice of needs reads as one: a note or a decision link first.
@@ -384,24 +400,6 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
  */
 export function passes(def: KindDef, move: LifecycleMove): boolean {
   return !!move.independent || move.step === 'check' || (classOf(def, move.to) === 'done' && !(move.who ?? []).includes('proof'));
-}
-
-/** Who an item names: its asker, its owner, the person whose agent it is delegated to, its holders, the people and teams an open question asks (VAN-3137), and the people and teams a role on a move out of its state resolves to. */
-export function namedBy(def: KindDef, item: ItemState, members: Members): Named[] {
-  const out: Named[] = [];
-  if (item.askerId) out.push({ kind: 'user', id: item.askerId, why: 'asker' });
-  if (item.owner) out.push({ kind: item.owner.kind, id: item.owner.id, why: 'owner' });
-  if (item.delegate?.userId) out.push({ kind: 'user', id: item.delegate.userId, why: 'delegate' });
-  for (const h of item.holders) out.push({ kind: 'user', id: h, why: 'holder' });
-  for (const q of item.questions) for (const o of q.to) out.push({ kind: o.kind, id: o.id, why: 'asked' });
-  for (const m of def.moves.filter((x) => x.from === item.state)) {
-    for (const role of (m.who ?? []).filter((w) => !BUILT_IN_ROLES.includes(w))) {
-      const r = members.get(role);
-      r?.users.forEach((id) => out.push({ kind: 'user', id, why: `role:${role}` }));
-      r?.teams.forEach((id) => out.push({ kind: 'team', id, why: `role:${role}` }));
-    }
-  }
-  return out;
 }
 
 /**
@@ -472,6 +470,8 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
     case 'noted':
     case 'note-edited':
     case 'note-retracted':
+    case 'note-audience':
+    case 'joined':
     case 'measured':
     case 'attested':
     case 'confidence':
@@ -501,6 +501,7 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
       return [];
     case 'discarded':
     case 'restored':
+    case 'opened':
       return ['edit'];
     default:
       return ['work'];

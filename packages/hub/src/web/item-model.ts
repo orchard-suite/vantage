@@ -50,8 +50,9 @@ import { forecastOf, type ItemForecast } from './item-forecast.ts';
 import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
 import { goesOn, splitOf, type Split } from './item-epic.ts';
+import { itemTeams, type ItemTeams } from './item-teams.ts';
 import type { GoLead } from './item-go.ts';
-import { sideOf } from './item-side.ts';
+import { kindSaid, sideOf } from './item-side.ts';
 import { trackOf, type TrackStep } from './item-track.ts';
 import type { ItemLock } from './item-lock.ts';
 import { oneCard, type OneCard } from './item-acts.ts';
@@ -165,6 +166,8 @@ export interface ItemModel {
   readonly weighs?: true;
   /** It is a request from someone who does not write its space, in its work type's inbox: the one place the card asks whether to do it (VAN-3214). */
   readonly incoming?: true;
+  /** Whose yes a request still waits for, in whole sentences. */
+  readonly approval?: string;
   /** The person who moves it next, when that is not the reader, and whether their move is a check of the work. */
   readonly mover?: { readonly name: string; readonly checks: boolean };
   /** Its design, where its step is to shape one (VAN-5043): whether it has what its approval needs, what it lacks, who wrote it, and the state its approval takes it to. */
@@ -180,6 +183,7 @@ export interface ItemModel {
   readonly track?: readonly TrackStep[];
   /** How it stands in its look, for its card to say: certified, building, paused, on someone's word, or dropped; none for a planned item. */
   readonly hero?: Hero;
+  /** The work that carries it, for a request (VAN-3211). */ readonly behind?: Card['behind'];
   readonly owner: string | null;
   /** Who works on it now. */
   readonly holders: readonly string[];
@@ -247,6 +251,7 @@ export interface ItemModel {
   readonly findProof?: string;
   /** Whether a person asked for a showcase of it, and whether the reader may. */
   readonly showcaseAsk?: NonNullable<ItemPageModel['showcaseAsk']>;
+  /** The teams that work on its parts, each with its share, its spend, and its pace (VAN-3050). */ readonly teams?: ItemTeams;
   /** An epic: work made of smaller parts, with no item above it. Its page says so by its title and its card. */
   readonly epic?: true;
   /** Its run sheet, when it has open parts (VAN-3181). */
@@ -413,7 +418,7 @@ function newestSays(entries: ItemPageModel['timeline'], me: string | undefined):
 /** When it should be done, or when it ended, in the few words the side column has room for. */
 function whenOf(c: Card, m: ItemPageModel, forecast: ItemForecast | undefined, dropped: boolean, starts: boolean): ItemModel['when'] {
   if (c.class === 'done' || c.class === 'parked') return { label: cap(c.stateText), text: cap(dayText(c.since)) };
-  const waits = m.agents?.runs.question ? (m.agents.runs.question.step ? 'No date while it waits on your step' : 'No date while it waits on your answer') : dropped ? 'No date while what it waits on is set aside' : m.blockers?.steps.length && c.class === 'not-started' && !starts ? 'No date while it is blocked' : undefined;
+  const waits = m.agents?.runs.question ? (m.agents.runs.question.step ? 'No date while it waits on your step' : 'No date while it waits on your answer') : m.approval ? 'No date while it waits for approval' : dropped ? 'No date while what it waits on is set aside' : m.blockers?.steps.length && c.class === 'not-started' && !starts ? 'No date while it is blocked' : undefined;
   return { label: 'Done by', text: waits ?? forecast?.head ?? 'No date yet' };
 }
 
@@ -447,7 +452,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const ask = myStep(m)?.ask;
   // The reader approves it when a move open to them takes it to a done state.
   const approves = m.moves.some((o) => m.lifecycle.states.find((x) => x.id === o.to)?.class === 'done');
-  const forecast = forecastOf(c, m.keys, approves);
+  const forecast = forecastOf(c, m.keys, approves), teams = itemTeams(c, m.sharers);
   const heroed = c.goal || m.insight ? undefined : heroOf(c, m.evidence ?? [], { total: partsTotal, done: c.goal ? 0 : r.partsDone }, m.me, !!m.findsProof);
   // The move that brought it to the state it stands in: who made it, and the note it carried.
   const came = [...m.timeline].reverse().find((e) => e.changes.some((x) => x.field === 'State' && x.to === c.state));
@@ -465,8 +470,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     cls: c.class,
     api,
     ...(ws ? { href: itemUrl(ws.slug, c.key) } : {}),
-    // A tracker's copy says its type as the tracker does: its list's name says nothing of it.
-    kind: (c.source?.live && label('type')) || c.kindName,
+    kind: kindSaid(c),
     ...(flow ? { flow } : {}),
     ...(ws && r.partsTotal ? { plan: partsHref(ws.slug, c.key) } : {}),
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
@@ -479,6 +483,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(came && came.by === 'person' ? { sinceBy: came.who } : {}),
     ...(c.resume ? { resume: c.resume.agent } : {}),
     ...(m.incoming ? { incoming: true as const } : {}),
+    ...(m.approval ? { approval: m.approval } : {}),
     ...(m.weighs ? { weighs: true as const } : {}),
     ...(c.lane ? { lane: c.lane } : {}),
     ...(m.mover ? { mover: m.mover } : {}),
@@ -490,7 +495,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.waits ? { waits: m.waits } : {}),
     ...(shaped.sendBack ? { sendBack: shaped.sendBack } : {}),
     ...(trackOf(m.lifecycle) ? { track: trackOf(m.lifecycle)! } : {}),
-    ...(hero ? { hero } : {}),
+    ...(hero ? { hero } : {}), ...(c.behind ? { behind: c.behind } : {}),
     owner: c.owner,
     holders: c.holders,
     ...(horizon ? { horizon } : {}),
@@ -544,7 +549,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
           },
         }
       : {}),
-    ...(m.charting ? { charting: true as const } : {}),
+    ...(teams ? { teams } : {}), ...(m.charting ? { charting: true as const } : {}),
     ...(m.feedback ? { feedback: true as const } : {}),
     ...(m.chart !== undefined ? { chart: { actions: [{ verb: 'put', item: c.key, delegate: true, key: `chart-${c.key}-${m.chart}-d` }, { verb: 'note', item: c.key, text: CHART_NOTE, to: 'next', key: `chart-${c.key}-${m.chart}-n` }] } } : {}),
     ...(m.findsProof ? { findProof: `/api/v1/day/proof?item=${encodeURIComponent(c.key)}` } : {}),

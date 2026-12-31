@@ -51,11 +51,14 @@ export const INBOX_CSS = `
 .inbox[data-view=focus] .ib-split{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;grid-template-areas:"tabs" "pane" "list";overflow:auto}
 .inbox[data-view=list] .ib-split{grid-template-columns:minmax(0,1fr);grid-template-areas:"tabs" "list"}
 .inbox[data-view=list] .ib-pane{display:none}
-.inbox[data-view=focus] :is(.ib-tabs,.ib-list),.inbox[data-view=list] :is(.ib-tabs,.ib-list){border-right:0}
+/* Your requests open on their own pages, so the list has the page to itself in every view. */
+.inbox[data-tab=requests] .ib-views{display:none}
+.inbox[data-tab=requests] .ib-split{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"tabs" "list"}
+.inbox:is([data-view=focus],[data-view=list],[data-tab=requests]) :is(.ib-tabs,.ib-list){border-right:0}
 .inbox[data-view=focus] :is(.ib-list,.ib-pane){overflow:visible}
-.inbox[data-view=focus] .ib-tabs,.inbox[data-view=list] .ib-tabs{--side:max(18px,calc((100% - 780px) / 2))}
-.inbox[data-view=focus] .ib-list,.inbox[data-view=list] .ib-list{padding-left:max(18px,calc((100% - 780px) / 2));padding-right:max(18px,calc((100% - 780px) / 2))}
-.inbox[data-view=focus] .ib-list{border-top:1px solid var(--line)}
+.inbox:is([data-view=focus],[data-view=list],[data-tab=requests]) .ib-tabs{--side:max(18px,calc((100% - 780px) / 2))}
+.inbox:is([data-view=focus],[data-view=list],[data-tab=requests]) .ib-list{padding-left:max(18px,calc((100% - 780px) / 2));padding-right:max(18px,calc((100% - 780px) / 2))}
+.inbox[data-view=focus]:not([data-tab=requests]) .ib-list{border-top:1px solid var(--line)}
 @container main (max-width:899px){
 .wrap:has(>.inbox){flex:none}
 .inbox{height:auto}

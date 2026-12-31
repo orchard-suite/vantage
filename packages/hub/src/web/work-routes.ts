@@ -4,6 +4,7 @@
  * person named on an item sees the same item an agent or a module would,
  * and a person who may not see it is answered as if it did not exist.
  */
+import { ownersOf, sharersOf } from '../scopes/owning.ts';
 import { askedTypes } from './request-model.ts';
 import { spaceTags } from '../tracking/tags.ts';
 import { askedGot } from '../review/asked.ts';
@@ -38,7 +39,7 @@ import { spaceName } from './library.ts';
 import { documentHome } from '../shared/facts.ts';
 import { stateRead } from '../tracking/state-read.ts';
 import { turnsAhead } from '../tracking/turn-reads.ts';
-import { findItem, notesAsAsker, type Found } from '../tracking/access.ts';
+import { findItem, findReadable, notesAsAsker, type Found } from '../tracking/access.ts';
 import { claimHolds } from '../tracking/liveness.ts';
 import { scoreOf } from '../friction/read.ts';
 import { findersOf } from '../friction/finders.ts';
@@ -60,11 +61,13 @@ import { relatedOf } from '../tracking/related.ts';
 import { CHART_NOTE, partsModel } from './item-tree.ts';
 import { planPageOf } from './plan-page.ts';
 import { isPlan } from '../tracking/plans.ts';
-import { classOf, jobKindOf, kindNamed, kindSlug, kindsIn, rootOf, type KindRow, linesUp } from '../tracking/kinds.ts';
+import { classOf, kindNamed, kindSlug, kindsIn, rootOf, type KindRow, linesUp } from '../tracking/kinds.ts';
 import { taskKindIn } from '../tracking/projects.ts';
 import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
-import { requireFiles } from '../filers.ts';
+import { requestDoor } from '../tracking/request-door.ts';
+import { draftFor } from '../tracking/request-drafts.ts';
+import { publicItem, requestSide } from './public-item.ts';
 import { itemUrl } from './work-page.ts';
 import { draftPlanOf, goLeadOf } from './item-go.ts';
 import type { ItemPageModel } from './item-page.ts';
@@ -100,6 +103,7 @@ import { frontierOf } from '../tracking/frontier.ts';
 import { stepsOf } from '../forecast/steps.ts';
 import { itemPlan } from '../tracking/schedule.ts';
 import { runSheet } from './item-run.ts';
+import { approvalOn, approvalSays } from '../tracking/approval-read.ts';
 import { askedOutside } from '../tracking/align-read.ts';
 import { levelOf, shownStates } from '../tracking/steps.ts';
 import type { KindSetup } from './space-settings-parts.ts';
@@ -180,14 +184,14 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/request/:at', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    const named = c.req.param('at');
-    const kind = (await kindNamed(ctx.db, p.orgId, named)) ?? (await jobKindOf(ctx.db, p.orgId, { slug: named }, 'request'));
-    if (!kind || !isRequest(kind.definition)) throw new HttpError(404, `no space or kind of request ${named}`);
-    // Its members and the filers it names file here (VAN-2027); anyone else is told whom to ask.
-    if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.id === kind.workspace_id)) await requireFiles(ctx.db, p, kind.workspace_id);
+    const { kind, mine } = await requestDoor(ctx, p, c.req.param('at'));
+    // A draft the reader kept fills the form (VAN-3155 point 14); one already sent opens the request it became.
+    const kept = c.req.query('draft');
+    const draft = kept ? await draftFor(ctx, p, kept) : undefined;
+    if (draft && 'key' in draft) return c.redirect(itemHref(draft.workspace, draft.key));
     const at = await maybe<{ slug: string; scope: string | null }>(ctx.db, 'select slug, scope from workspaces where id = $1', [kind.workspace_id]);
     const scope = at?.scope ? ((await scopeNamed(ctx.db, p.orgId, at.scope))?.name ?? at.scope) : null;
-    return sendPage(ctx, c, { title: kind.name, place: { kind: 'work' }, crumbs: [{ label: kind.name }], view: { kind: 'request', asks: { address: kind.address, name: kind.name }, workspace: at?.slug ?? '', scope, types: askedTypes(kind.definition) } });
+    return sendPage(ctx, c, { title: kind.name, place: { kind: 'work' }, crumbs: [{ label: kind.name }], view: { kind: 'request', asks: { address: kind.address, name: kind.name }, workspace: at?.slug ?? '', scope, types: askedTypes(kind.definition), ...(draft && draft.kind === kind.address ? { draft } : {}), ...(mine?.role === 'author' ? { team: true as const } : {}) } });
   });
 
   // A scope's status update (VAN-3031), as the text space answers it.
@@ -254,10 +258,16 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/w/:workspace/work/:key', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    const f = await findItem(ctx, p, c.req.param('key'));
+    const f = await findReadable(ctx, p, c.req.param('key'));
     const ws = await workspaceById(ctx.db, f.item.workspaceId);
     // An item is read from the workspace that holds its kind, under the key it has now; an old or hand-made link is sent there (VAN-3144).
     if (ws && (ws.slug !== c.req.param('workspace') || f.item.key !== c.req.param('key'))) return c.redirect(itemUrl(ws.slug, f.item.key));
+    // Who reads an item in public alone reads its public view (VAN-3155), a page of its own that asks nothing else of the item. A stakeholder's crumbs lead back to the space's queue.
+    if (f.publicly) {
+      const ask = await publicItem(ctx, p, f);
+      const staked = f.caller.stakes && ws ? { label: f.caller.stakes, href: `/w/${encodeURIComponent(ws.slug)}` } : undefined;
+      return sendPage(ctx, c, { title: `${ask.key} ${ask.title}`, place: staked ? { kind: 'workspace', slug: ws!.slug } : { kind: 'other' }, crumbs: [...(staked ? [staked] : []), { label: f.kind.name }, { label: ask.key }], view: { kind: 'asked', ask } });
+    }
     // A plan opens on its work (VAN-3211); its item page, with its history and its fields, is `?as=item`.
     if (isPlan(f.kind.definition) && c.req.query('as') !== 'item') {
       const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
@@ -319,6 +329,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       // A state the space's check hides (In review at proof, VAN-3154) is left off the path, unless the item stands in it.
       lifecycle: { states: def.states.filter((s) => shown.has(s.id) || s.id === f.item.state).map((s) => ({ id: s.id, text: s.text ?? s.id, class: s.class, ...(s.rest || s.aside ? { side: true as const } : {}), ...(isInbox(def, s.id) ? { inbox: true as const } : {}) })), at: f.item.state },
       incoming: incoming || undefined,
+      approval: approvalSays(await approvalOn(ctx.dbRead, f.item)),
       weighs: (incoming && (await askedOutside(ctx.dbRead, f.item.id))) || undefined,
       mover: card.moving?.kind === 'person' && card.moving.who !== p.userId ? { name: (await people(ctx, [card.moving.who])).get(card.moving.who) ?? 'Someone else', checks: def.moves.some((x) => x.from === f.item.state && x.step === 'check') } : undefined,
       timeline: tl.entries,
@@ -342,6 +353,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       // A goal takes a goal of any kind as a part (VAN-3085); its own kind is the one to offer.
       placed: def.labels.some((l) => l.name === 'feature') ? { edit: f.caller.role === 'author' && !card.mirrored } : undefined,
       choices: f.caller.role === 'author' && !card.mirrored ? def.labels.flatMap((l) => (l.type === 'choice' && l.choices?.length ? [{ name: l.name, title: l.title ?? l.name, choices: l.choices, ...(l.hints ? { hints: l.hints } : {}) }] : [])) : undefined,
+      sharers: f.caller.role === 'author' && !card.mirrored && !f.locked && !card.goal && (card.related.partsTotal || Object.keys(card.shares).length) ? sharersOf(await ownersOf(ctx.dbRead, p.orgId)) : undefined,
       tags: await spaceTags(ctx.db, f.item.workspaceId),
       partKinds: card.goal ? [f.kind.address, ...f.kind.definition.parts] : f.kind.definition.parts,
       // An outcome being charted waits on its unknowns before it has parts; its frontier starts with them.
@@ -388,8 +400,9 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
           }
         : {}),
     };
+    const side = await requestSide(ctx, p, f, moves);
     const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: f.kind.name, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(f.kind))}` }, { label: card.key }] : [{ label: card.key }];
-    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.address}`, crumbs, ...(workspace ? { recent: { kind: 'item' as const, id: f.item.id, label: card.key, title: card.title, href: itemHref(workspace.slug, card.key), space: workspace.slug, at: new Date().toISOString() } } : {}), ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcasePath(ws?.slug ?? c.req.param('workspace'), f.item.key) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page) } });
+    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.address}`, crumbs, ...(workspace ? { recent: { kind: 'item' as const, id: f.item.id, label: card.key, title: card.title, href: itemHref(workspace.slug, card.key), space: workspace.slug, at: new Date().toISOString() } } : {}), ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcasePath(ws?.slug ?? c.req.param('workspace'), f.item.key) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page), ...(side ? { ask: side } : {}) } });
   });
 
   // A person's pack for one round of a checkpoint (VAN-3161), at their own workspace: theirs, or their manager's to read.

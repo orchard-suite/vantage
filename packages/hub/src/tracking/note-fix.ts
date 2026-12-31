@@ -3,10 +3,12 @@
  * in place: an edit is a `note-edited` event that names the note by its
  * event's position and keeps what it said before, and a retraction is a
  * `note-retracted` event that takes it out of the notes, the item page,
- * and every count. The history keeps both, with who made them. The note's
+ * and every count. On a request, who a note is for changes the same way,
+ * by a `note-audience` event (VAN-3155). The history keeps all three, with who made them. The note's
  * author, the item's owner, the owner of its kind's workspace, or a Platform
  * admin may change a note; anyone else is refused.
  */
+import { isAsker } from './asker-shape.ts';
 import { overrides } from '../roles.ts';
 import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
@@ -15,11 +17,16 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
-import { findItem, requireNotManaged, type Found } from './access.ts';
+import { findReadable, requireNotManaged, requireNotStake, type Found } from './access.ts';
 import { membersOf, namedBy } from './gate.ts';
+import { answersAsker } from './audience-rule.ts';
+import type { Audience, AudienceEvent } from './audience.ts';
 import { isOwner } from './owner.ts';
+import { publicLog } from './public-log.ts';
+import { publicNotes, readerOfPublic } from './public-view.ts';
+import { isRequest } from './risk.ts';
 import { NOTE_MAX, type EventData, type ItemState } from './state.ts';
-import { EDITED, NOTE_EVENT, noteText, UNRETRACTED } from './note-sql.ts';
+import { AUDIENCE_NOW, EDITED, NOTE_EVENT, noteText, UNRETRACTED } from './note-sql.ts';
 import { actorOf, commit, repeat, type WriteAnswer } from './write.ts';
 
 interface Target {
@@ -30,13 +37,15 @@ interface Target {
   readonly retracted: boolean;
 }
 
+const noNote = (s: Pick<ItemState, 'key'>, id: number): HttpError => new HttpError(404, `${s.key} has no note ${id}; vantage_read ${s.key}#notes names each note's id`);
+
 async function targetOf(tx: Db, s: ItemState, id: number): Promise<Target> {
   const row = await maybe<{ position: string; actor_id: string | null; data: EventData; edited: string | null; retracted: boolean }>(
     tx,
     `select e.position, e.actor_id, e.data, ${EDITED('e')} as edited, not ${UNRETRACTED('e')} as retracted from item_events e where e.item_id = $1 and e.position = $2 and ${NOTE_EVENT('e')}`,
     [s.id, id],
   );
-  if (!row) throw new HttpError(404, `${s.key} has no note ${id}; vantage_read ${s.key}#notes names each note's id`);
+  if (!row) throw noNote(s, id);
   return { position: Number(row.position), actorId: row.actor_id, data: row.data, text: row.edited ?? noteText(row.data) ?? '', retracted: row.retracted };
 }
 
@@ -51,7 +60,9 @@ export async function mayChangeNote(db: Db, p: NoteChanger, f: Pick<Found, 'item
   return (await workspaceById(db, f.kind.workspace_id))?.owner_user_id === p.userId;
 }
 
-async function requireChange(tx: Db, p: Principal, f: Found, t: Target, verb: 'edit' | 'retract'): Promise<void> {
+async function requireChange(ctx: AppContext, tx: Db, p: Principal, f: Found, t: Target, verb: 'edit' | 'retract'): Promise<void> {
+  // A note a public reader is not shown is one they cannot name.
+  if (f.publicly && !publicNotes(await publicLog(tx, f.item, readerOfPublic(f))).some((e) => e.position === t.position)) throw noNote(f.item, t.position);
   const said = t.data.type === 'noted' ? (t.data.said?.by ?? null) : null;
   if (await mayChangeNote(tx, p, f, { actorId: t.actorId, said })) return;
   // An app acts as itself: it changes only the notes it wrote.
@@ -60,28 +71,45 @@ async function requireChange(tx: Db, p: Principal, f: Found, t: Target, verb: 'e
 }
 
 async function found(ctx: AppContext, p: Principal, ref: string): Promise<{ f: Found; named: (s: ItemState) => ReturnType<typeof namedBy> }> {
-  const f = await findItem(ctx, p, ref);
+  const f = await findReadable(ctx, p, ref);
   requireNotManaged(f);
+  requireNotStake(f);
   if (f.locked) throw forbidden(f.locked);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   return { f, named: (x) => namedBy(f.kind.definition, x, members) };
 }
 
-/** Changes a note's words; the history keeps what it said before. */
-export async function editNote(ctx: AppContext, p: Principal, ref: string, input: { readonly id: number; readonly text: string }, key: string | undefined): Promise<WriteAnswer> {
+/** The event that changes who a note on a request is for, or none when it is for them already. The asker's own words, and the note that answered them, stay public. */
+async function audienceChange(tx: Db, f: Found, s: ItemState, n: Target, audience: Audience): Promise<Extract<AudienceEvent, { type: 'note-audience' }> | undefined> {
+  if (n.data.type !== 'noted' && n.data.type !== 'moved') throw badRequest(`note ${n.position} on ${s.key} is a proof its team wrote, and stays with the team`);
+  const last = await maybe<{ audience: Audience | null }>(tx, `select ${AUDIENCE_NOW('e')} as audience from item_events e where e.item_id = $1 and e.position = $2`, [s.id, n.position]);
+  if ((last?.audience ?? n.data.audience ?? 'team') === audience) return undefined;
+  if (audience === 'team' && n.data.audience === 'public' && (isAsker(s, n.actorId) || (n.data.type === 'moved' && answersAsker(f.kind.definition, n.data.from, n.data.to)))) throw badRequest(`note ${n.position} on ${s.key} stays public: it is an asker's own, or the answer they were given. Retract it to take it back`);
+  return { type: 'note-audience', note: n.position, audience };
+}
+
+/** Changes a note's words, or on a request who it is for; the history keeps what it said before, and who made it public. */
+export async function editNote(ctx: AppContext, p: Principal, ref: string, input: { readonly id: number; readonly text?: string | undefined; readonly audience?: Audience | undefined }, key: string | undefined): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
-  const t = input.text.trim();
-  if (!t) throw badRequest('an edited note has text; to take a note back, retract it');
-  if (t.length > NOTE_MAX) throw badRequest(tooLong('note', t.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
+  const t = input.text?.trim();
+  if (t === undefined && !input.audience) throw badRequest('an edit of a note gives its new text, who it is for, or both');
+  if (t === '') throw badRequest('an edited note has text; to take a note back, retract it');
+  if (t !== undefined && t.length > NOTE_MAX) throw badRequest(tooLong('note', t.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   const { f, named } = await found(ctx, p, ref);
-  return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+  return commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {
     const s = before!;
     const n = await targetOf(tx, s, input.id);
-    await requireChange(tx, p, f, n, 'edit');
+    await requireChange(ctx, tx, p, f, n, 'edit');
     if (n.retracted) throw new HttpError(409, `note ${n.position} on ${s.key} is retracted; write a new note instead`);
-    if (n.text === t) return { events: [], line: `unchanged: note ${n.position} on ${s.key} already says that`, key: s.key, named };
-    return { events: [{ id: s.id, data: { type: 'note-edited', note: n.position, text: t, was: n.text } }], line: `edited note ${n.position} on ${s.key}; its history keeps what it said before`, key: s.key, named };
+    const words = t !== undefined && t !== n.text;
+    const who = input.audience ? await audienceChange(tx, f, s, n, input.audience) : undefined;
+    if (!words && !who) return { events: [], line: `unchanged: note ${n.position} on ${s.key} already says that`, key: s.key, named };
+    // Who it is for goes first where it turns to the team, and last where it turns public, so a feed between the two never shows the wrong words.
+    const edit = words ? [{ id: s.id, data: { type: 'note-edited' as const, note: n.position, text: t, was: n.text } }] : [];
+    const turn = who ? [{ id: s.id, data: who }] : [];
+    const said = [...(words ? [`edited note ${n.position} on ${s.key}; its history keeps what it said before`] : []), ...(who ? [`note ${n.position} on ${s.key} is ${who.audience === 'public' ? 'public now: whoever reads it in public reads this too' : 'for the team now'}`] : [])];
+    return { events: who?.audience === 'team' ? [...turn, ...edit] : [...edit, ...turn], line: said.join('; '), key: s.key, named };
   });
 }
 
@@ -92,10 +120,10 @@ export async function retractNote(ctx: AppContext, p: Principal, ref: string, in
   const reason = input.reason?.trim();
   if (reason && reason.length > NOTE_MAX) throw badRequest(tooLong('reason', reason.length, `a reason is at most ${NOTE_MAX} characters`));
   const { f, named } = await found(ctx, p, ref);
-  return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+  return commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {
     const s = before!;
     const n = await targetOf(tx, s, input.id);
-    await requireChange(tx, p, f, n, 'retract');
+    await requireChange(ctx, tx, p, f, n, 'retract');
     if (n.retracted) return { events: [], line: `unchanged: note ${n.position} on ${s.key} is already retracted`, key: s.key, named };
     return { events: [{ id: s.id, data: { type: 'note-retracted', note: n.position, ...(reason ? { reason } : {}) } }], line: `retracted note ${n.position} on ${s.key}; it leaves the notes and the counts, and its history line stays`, key: s.key, named };
   });

@@ -24,6 +24,7 @@ import { LIST_SEPARATOR, type ItemState, type LinkRel } from './state.ts';
 import type { Sort } from './query.ts';
 import { personByAddress } from '../auth/people.ts';
 import { RUN_GONE_SQL } from './liveness.ts';
+import { publicArm } from './public-rows.ts';
 import { ITEM_GROUND } from './sql-rules.ts';
 
 /** What `rests-on:` names: a record by its citation, else an item by its key. */
@@ -120,6 +121,8 @@ export interface FindQuery {
   readonly any?: readonly FindQuery[];
   /** Items these people own, hold, or asked for, or these teams own, by id (VAN-3126). */
   readonly involves?: { readonly users: readonly string[]; readonly teams: readonly string[] };
+  /** Take in the requests whose public view alone the reader reads (VAN-3155), each marked `public`: only a list that shows such a row as it is asks for them. */
+  readonly publicly?: boolean;
   /** Only the discarded items (VAN-3109), read from `item_rows`: every other read leaves them out. */
   readonly discarded?: boolean;
   /**
@@ -183,7 +186,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   const person = async (who: string): Promise<string> => (who === 'me' ? p.userId : (await personByAddress(ctx.db, p.orgId, who)) ?? '-');
   if (q.holder === 'none') where.push("i.holders = '[]'::jsonb");
   else if (q.holder) add((n) => `i.holders ? $${n}`, await person(q.holder));
-  if (q.asker) add((n) => `i.asker_id = $${n}`, await person(q.asker));
+  if (q.asker) add((n) => `(i.asker_id = $${n} or i.askers ? $${n})`, await person(q.asker));
   if (q.ref) {
     const prefix = q.ref.endsWith('*');
     add((n) => (prefix ? `starts_with(i.ref, $${n})` : `i.ref = $${n}`), prefix ? q.ref.slice(0, -1) : q.ref);
@@ -370,7 +373,7 @@ function musts(q: FindQuery): FindQuery[] {
  * what the caller may see, over `items i join item_kinds k`, with `$1` the
  * caller's organization. A list, a count, and a roadmap narrow the same way.
  */
-export async function itemWhere(ctx: AppContext, p: Principal, q: FindQuery, wide: Reach): Promise<{ where: string[]; params: unknown[] }> {
+export async function itemWhere(ctx: AppContext, p: Principal, q: FindQuery, wide: Reach): Promise<{ where: string[]; params: unknown[]; /** Whether the reader reads the row whole, when the list holds public rows too. */ whole?: string }> {
   // Estate reach opens the place a query names; a query across the hub reads as its person's own (VAN-3132).
   const reach = namesPlace(q) ? wide : blended(wide);
   const params: unknown[] = [p.orgId];
@@ -379,6 +382,7 @@ export async function itemWhere(ctx: AppContext, p: Principal, q: FindQuery, wid
   const where = ['i.org_id = $1', ...(await conditions(ctx, p, q, reach, params, spaces ? { spaces } : {}))];
   const vis = visibleWhere(reach, params.length + 1);
   params.push(...vis.params);
-  where.push(vis.sql);
-  return { where, params };
+  const pub = publicArm(reach, q, params);
+  where.push(pub ? `(${vis.sql} or ${pub})` : vis.sql);
+  return { where, params, ...(pub ? { whole: vis.sql } : {}) };
 }

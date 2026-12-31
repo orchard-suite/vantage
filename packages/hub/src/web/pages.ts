@@ -47,6 +47,7 @@ import { libraryRoutes } from './library-routes.ts';
 import { docRoutes } from './doc-page.ts';
 import { guideRoutes } from './guide-routes.ts';
 import { profileRoutes } from './profile-page.ts';
+import { stakeholderRoutes } from './stakeholder-page.ts';
 import { kindAmong, kindNamed, kindsIn } from '../tracking/kinds.ts';
 import { workRoutes } from './work-routes.ts';
 import { workTabModel } from './work-model.ts';
@@ -84,7 +85,9 @@ import { bundleResponse, fileResponse, headBundle, viewEntryResponse, viewKitRes
 import { createRateLimiter } from '../ratelimit.ts';
 import { HttpError, notFound, unauthorized } from '../http.ts';
 import { listMentions, userLabels } from '../mentions.ts';
-import { checkPasscode, resolveGuestLink } from '../guest.ts';
+import { checkPasscode, closeGuessed, PASSCODE_TRIES, resolveGuestLink } from '../guest.ts';
+import { guess, waitWords } from '../guard/guesses.ts';
+import { addressKey } from '../guard/address.ts';
 import { cookieHeader, readCookie } from '../auth/session.ts';
 import { open, seal } from '../crypto.ts';
 import { cardPicture } from './card-picture.ts';
@@ -95,6 +98,8 @@ import { ADMIN_CRUMB } from './settings-send.ts';
 import { overrides } from '../roles.ts';
 import { buildersHref } from '../floor/words.ts';
 import { people, whoNamed } from '../shared/facts.ts';
+import { askedBy } from '../tracking/asked.ts';
+import { factsOf } from '../widgets/applies.ts';
 /** The looks that were Work's Plan, as a link named them: Orchestrate's now (VAN-3180). */
 const PLAN_LOOK: ReadonlySet<string> = new Set(['initiatives', 'schedule', 'builders', 'timeline', 'path']);
 
@@ -134,6 +139,11 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     // Mentions are the Inbox's now, and an old Desk address names a row or a tab of it.
     if (show === 'mentions') return c.redirect('/inbox?tab=mentioned', 301);
     if (c.req.query('open') || c.req.query('tab') || c.req.query('part')) return c.redirect(`${INBOX}?${new URL(c.req.url).searchParams}`, 301);
+    // A person who asks and writes in no space but their own opens what they asked (VAN-3155 point 14); Today stays one press away.
+    if (show !== 'today' && (await factsOf(ctx, p)).asker) {
+      const list = await askedBy(ctx, p, Number(c.req.query('page')) || 1);
+      return sendPage(ctx, c, { title: 'Your requests', place: { kind: 'home' }, crumbs: [{ label: 'Your requests' }], view: { kind: 'your-requests', ...list } });
+    }
     // A first visit meets Today too: what does not apply to the reader yet is left off, and what is empty says how it fills (VAN-5066).
     const today = await todayModel(ctx, p, { workspaces, widgets: prefs['today.widgets'], hiddenTabs: prefs['dashboards.hidden'] });
     return sendPage(ctx, c, { title: 'Today', place: { kind: 'home' }, crumbs: [{ label: 'Today' }], view: { kind: 'today', ...today } }, { asks: today.counts.asks, upkeep: today.counts.upkeep });
@@ -193,6 +203,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
 
   // A person's own space opens on their page (VAN-5102); its Overview is a tab there.
   app.route('/', profileRoutes(ctx));
+  // A space opens for its stakeholder on its queue and its roadmap (VAN-3155).
+  app.route('/', stakeholderRoutes(ctx));
 
   app.get('/w/:workspace', async (c) => {
     const p = c.get('principal');
@@ -408,7 +420,10 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.get('/g/:token', async (c) => {
     const token = c.req.param('token');
     const guest = await resolveGuestLink(ctx.db, ctx.config, token);
-    if (!guest) return c.html(messageHtml('Link unavailable', 'This guest link is unknown, expired, or revoked.', c.get('nonce')), 404);
+    if (!guest) {
+      c.set('refusal', { reason: 'guest_link', tried: token });
+      return c.html(messageHtml('Link unavailable', 'This guest link is unknown, expired, or revoked.', c.get('nonce')), 404);
+    }
     if (guest.passcode_hash) {
       const unlocked = await open(ctx.config.SESSION_SECRET, readCookie(c.req.header('cookie'), GUEST_COOKIE) ?? '');
       if (unlocked !== guest.id) return c.html(passcodeHtml(`/g/${token}`, c.get('nonce'), false));
@@ -418,12 +433,21 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
 
   app.post('/g/:token', async (c) => {
     const token = c.req.param('token');
+    const address = c.get('address');
+    if (!guestLimiter.allow(`passcode:${addressKey(address)}`)) throw new HttpError(429, 'too many guest requests');
     const guest = await resolveGuestLink(ctx.db, ctx.config, token);
-    if (!guest) throw notFound('guest link');
+    if (!guest) {
+      c.set('refusal', { reason: 'guest_link', tried: token });
+      throw notFound('guest link');
+    }
     const form = await c.req.parseBody();
     const passcode = typeof form['passcode'] === 'string' ? form['passcode'] : undefined;
-    if (!(await checkPasscode(guest, passcode))) {
-      ctx.log.warn('guest.passcode.wrong', { guestLinkId: guest.id });
+    const g = guest.passcode_hash ? await guess(ctx.db, 'passcode', guest.id, () => checkPasscode(guest, passcode)) : undefined;
+    if (g && g.verdict !== 'right') {
+      c.set('refusal', { reason: 'passcode' });
+      ctx.log.warn('guest.passcode.wrong', { guestLinkId: guest.id, address, verdict: g.verdict, total: g.total });
+      if (g.total >= PASSCODE_TRIES && (await closeGuessed(ctx, guest, g.total))) await c.get('watch').linkClosed({ id: guest.id, orgId: guest.org_id }, address, g.total);
+      if (g.verdict === 'wait') return c.html(passcodeHtml(`/g/${token}`, c.get('nonce'), true, waitWords(g.wait)), 429, { 'retry-after': String(g.wait) });
       return c.html(passcodeHtml(`/g/${token}`, c.get('nonce'), true), 403);
     }
     const cookie = cookieHeader(GUEST_COOKIE, await seal(ctx.config.SESSION_SECRET, guest.id), { maxAge: 3600, secure });

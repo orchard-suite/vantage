@@ -64,7 +64,7 @@ function PolicyForm({ m }: { readonly m: Model }) {
   };
   return (
     <>
-      <Sec id="approvals" title="Approvals" lead="While one is on, a new or changed connector or publication sends nothing until an admin approves it in Connectors and drift.">
+      <Sec id="approvals" title="Approvals" lead="While one is on, a new or changed connector or publication sends nothing until an admin approves it in Connectors and drift. One that carries a key, or that Vantage runs itself, always waits.">
         <Row label="Connectors wait for an admin" small={<Was now={s.approvals.connectors} deployment={d.approvals.connectors} />}>
           <Switch on={s.approvals.connectors} label="Connectors wait for an admin" onFlip={(on) => edit((x) => ({ ...x, approvals: { ...x.approvals, connectors: on } }))} />
         </Row>

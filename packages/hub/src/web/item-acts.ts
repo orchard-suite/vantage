@@ -425,10 +425,22 @@ export function oneCard(m: ItemFacts): OneCard {
       if (left && m.run) return { at: 'rests', pill: ['Paused', 'plain'], say: `Paused. ${m.run.done ? `${m.run.done} of its ${m.run.total} parts ${m.run.done === 1 ? 'is' : 'are'} done` : `None of its ${m.run.total} parts is done`}, and nobody is on it now.`, say2: `${last}Resume runs its ${plural(left, 'open part')}.${m.run.free ? ` ${m.run.free} can start now.` : ''}`, bar: [start('Resume', 'primary'), talk('plain')], ends: m.author ? 'done' : 'none' };
       return { at: 'rests', pill: ['Paused', 'plain'], say: 'Paused. Nobody is on it now.', say2: `${last}Resume tells that conversation to carry on.`, bar: [{ kind: 'start', label: 'Resume', tone: 'primary', waits: false, own: true }, talk('plain')], ends: m.author ? 'done' : 'none' };
     }
+    // 15a2. A request its work carries: an action's run by its name, any other work by its key.
+    if (m.behind && m.cls === 'in-progress') {
+      const { key, text, href, stage } = m.behind;
+      const say = stage ? 'The work it became carries it from here.' : `${key ?? 'Its action'} is running.`;
+      const at = stage && key ? `${key}: ${text}. ` : '';
+      return { at: 'on-work', pill: [m.state.text, 'work'], say, say2: `${at}This request is resolved when ${stage ? 'that is done' : 'it finishes'}.`, ...under, bar: [href ? { kind: 'link', href, label: stage ? `Open ${key}` : 'Open it in Orrery', tone: 'plain' } : undefined], ends: byClass };
+    }
     // 15b. Started, and nobody is on it now.
     if (h?.look === 'paused') {
       const again = floor?.state === 'stopped' && floor.stop?.resumable && (!m.ahead?.ask || floor.person.id === m.reader) ? ({ kind: 'resume', run: floor.id, label: 'Start again', tone: 'primary' } as const) : start('Start again', 'primary');
       return { at: 'paused', pill: ['Paused', 'plain'], say: 'Started, then paused. Nobody is on it now.', say2: `${h.line}${m.resume ? ` ${m.resume} can pick it up again.` : ''}`, ...under, bar: [again, elsewhere, again ? undefined : mv(onMv, 'primary')], ends: byClass };
+    }
+    // 16b. Its approvers have to say yes before the team may take it on (VAN-3155 point 8). The accept stays on the card, and its form says whose yes it lacks.
+    if (m.approval) {
+      const filed = m.asker ? ` Asked by ${you(m.asker)}, ${m.filed}.` : '';
+      return { at: 'approval', pill: ['Waiting', 'plain'], say: 'It waits for approval.', say2: `${named(m.approval)}${filed}`, bar: moves.filter((o) => !o.done || o.way !== 'on').map((o) => mv(o, 'plain')), ends: 'none' };
     }
     // 17. A request the team did not file: the one place that asks whether to do it (VAN-3214).
     if (m.incoming) {

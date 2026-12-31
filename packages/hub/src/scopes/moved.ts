@@ -25,6 +25,7 @@ import { lockItems } from '../tracking/feed.ts';
 import { membersOf, namedBy, type Members } from '../tracking/gate.ts';
 import { kindById, type KindDef } from '../tracking/kinds.ts';
 import { appendStanding, standingById } from '../tracking/standing.ts';
+import type { Shares } from '../tracking/shares.ts';
 import { append, HUB, stateById } from '../tracking/store.ts';
 
 /**
@@ -42,12 +43,13 @@ export type Place =
   /** A JSON list of objects, one of whose fields holds the id; `when` narrows which objects name a scope. */
   | { readonly table: string; readonly column: string; readonly field: string; readonly when?: Readonly<Record<string, string>>; readonly pair?: true }
   /** A row folded from a log of events: the hub writes the move as one more event, so the log and the row still agree. */
-  | { readonly table: string; readonly column: string; readonly events: 'item' | 'delegation' };
+  | { readonly table: string; readonly column: string; readonly events: 'item' | 'shares' | 'delegation' };
 
 export const PLACES: readonly Place[] = [
   { table: 'workspaces', column: 'scope' },
   { table: 'workspaces', column: 'program' },
   { table: 'item_rows', column: 'scope', events: 'item' },
+  { table: 'item_rows', column: 'shares', events: 'shares' },
   { table: 'time_log', column: 'scope' },
   { table: 'friction_points', column: 'scope' },
   { table: 'work_facts', column: 'scope' },
@@ -101,7 +103,7 @@ function pairMoved(key: string, from: string, to: string): string {
 
 /** Moves one place from `from` to `to`; answers the rows moved and the rows that stayed because the new id holds its own. */
 async function movePlace(tx: Db, orgId: string, p: Place, from: string, to: string): Promise<{ moved: number; stayed: number }> {
-  if ('events' in p) return { moved: p.events === 'item' ? await moveItems(tx, orgId, from, to) : await moveDelegations(tx, orgId, from, to), stayed: 0 };
+  if ('events' in p) return { moved: p.events === 'delegation' ? await moveDelegations(tx, orgId, from, to) : await moveItems(tx, orgId, from, to, p.events), stayed: 0 };
   const total = await moveValue(tx, orgId, p, from, to);
   if (!('pair' in p) || !p.pair) return total;
   const t = q(p.table);
@@ -147,23 +149,29 @@ async function moveValue(tx: Db, orgId: string, p: Exclude<Place, { events: unkn
   return { moved: rows[0]?.moved ?? 0, stayed: rows[0]?.stayed ?? 0 };
 }
 
-/** Each item that names the scope takes the new id as a `scoped` event of the hub's; one thrown away keeps what it held. */
-async function moveItems(tx: Db, orgId: string, from: string, to: string): Promise<number> {
-  const ids = (await tx.query<{ id: string }>('select id from items where org_id = $1 and scope = $2 order by id', [orgId, from])).map((r) => r.id);
+/** The shares with the scope's own under its new id; two scopes that became one hold both of theirs. */
+function sharesMoved(s: Shares, from: string, to: string): Shares {
+  const { [from]: mine = 0, ...rest } = s;
+  return { ...rest, [to]: (rest[to] ?? 0) + mine };
+}
+
+/** Each item that names the scope, as what it serves or among its teams' shares, takes the new id as an event of the hub's; one thrown away keeps what it held. */
+async function moveItems(tx: Db, orgId: string, from: string, to: string, what: 'item' | 'shares'): Promise<number> {
+  const ids = (await tx.query<{ id: string }>(`select id from items where org_id = $1 and ${what === 'item' ? 'scope = $2' : 'shares ? $2'} order by id`, [orgId, from])).map((r) => r.id);
   if (!ids.length) return 0;
   await lockItems(tx, ids);
   const kinds = new Map<string, { def: KindDef; members: Members } | undefined>();
   let moved = 0;
   for (const id of ids) {
     const before = await stateById(tx, id, true);
-    if (!before || before.scope !== from) continue;
+    if (!before || (what === 'item' ? before.scope !== from : !(from in before.shares))) continue;
     if (!kinds.has(before.kindId)) {
       const kind = await kindById(tx, before.kindId);
       kinds.set(before.kindId, kind ? { def: kind.definition, members: await membersOf(tx, orgId, kind.definition) } : undefined);
     }
     const kind = kinds.get(before.kindId);
     if (!kind) continue;
-    await append(tx, { orgId, itemId: id, before, data: { type: 'scoped', scope: to }, actor: HUB, key: undefined, answer: `${before.key}: the catalog reads its scope ${from} as ${to} now`, named: (x) => namedBy(kind.def, x, kind.members) });
+    await append(tx, { orgId, itemId: id, before, data: what === 'item' ? { type: 'scoped', scope: to } : { type: 'allocated', shares: sharesMoved(before.shares, from, to) }, actor: HUB, key: undefined, answer: `${before.key}: the catalog reads its scope ${from} as ${to} now`, named: (x) => namedBy(kind.def, x, kind.members) });
     moved += 1;
   }
   return moved;

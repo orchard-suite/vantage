@@ -4,7 +4,9 @@
  */
 import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import type { JiraSource } from './jira.ts';
-import type { Unread, UseThing } from './uses.ts';
+import { USE_THINGS_MAX, type Unread, type UseThing } from './uses.ts';
+
+const PAGE = 50;
 
 /** One read's sign-in, project, and time. */
 export interface UsesRead {
@@ -50,4 +52,26 @@ export interface Held {
   readonly things: readonly UseThing[];
   readonly more?: number;
   readonly unread?: Unread;
+}
+
+interface Page<T> {
+  readonly values?: readonly T[];
+  readonly isLast?: boolean;
+  readonly isLastPage?: boolean;
+  readonly total?: number;
+}
+
+/** Every value of a paged list, at most `max`; `start` is what the list calls where a page begins, and `size` how many it holds. */
+export async function pages<T>(r: UsesRead, path: string, o: { readonly start?: string; readonly size?: string; readonly max?: number } = {}): Promise<{ list: T[]; more: number }> {
+  const { start = 'startAt', size = 'maxResults', max = USE_THINGS_MAX } = o;
+  const list: T[] = [];
+  let total = 0;
+  for (;;) {
+    const page = await ask<Page<T>>(r, `${path}${path.includes('?') ? '&' : '?'}${start}=${list.length}&${size}=${PAGE}`);
+    const values = page.values ?? [];
+    list.push(...values);
+    total = Math.max(page.total ?? 0, list.length);
+    if (!values.length || (page.isLast ?? page.isLastPage ?? true)) return { list: list.slice(0, max), more: Math.max(0, list.length - max) };
+    if (list.length >= max) return { list: list.slice(0, max), more: Math.max(1, total - max) };
+  }
 }

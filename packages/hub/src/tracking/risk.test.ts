@@ -5,7 +5,7 @@ import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
-import { findItem } from './access.ts';
+import { findItem, findReadable } from './access.ts';
 import { get } from './read.ts';
 import { hold, link, move, put } from './write.ts';
 import { align } from './align.ts';
@@ -105,7 +105,7 @@ describe('requests', () => {
     await put(t.ctx, carol.principal, { kind: 'REQ', title: 'Export the ledger', body: 'Finance needs it monthly.' }, 'q1');
     expect((await refusal(put(t.ctx, carol.principal, { kind: 'REQ', title: 'Big', labels: { size: 'large' } }, 'q2'))).message).toContain('its label size is set in triage');
     expect((await refusal(put(t.ctx, carol.principal, { kind: 'SW', title: 'Not a request' }, 'q3'))).message).toContain('needs the author role');
-    expect((await findItem(t.ctx, carol.principal, 'ADA-1')).item.askerId).toBe(carol.principal.userId);
+    expect((await findReadable(t.ctx, carol.principal, 'ADA-1')).item.askerId).toBe(carol.principal.userId);
   });
 
   test('a space keeps one kind for each front door and inbox; a second is refused, naming the one it has', async () => {
@@ -132,7 +132,7 @@ describe('requests', () => {
     await move(t.ctx, bot, 'ADA-2', { to: 'duplicate' }, 't4');
     // Unclear, it asks the asker, who hears the question.
     await ask(t.ctx, bot, 'ADA-3', 'Refund to the card or to store credit?', 't5', { header: 'A question', why: 'The work waits on it.', words: true, asks: 'yours' });
-    const told = await t.ctx.db.query<{ kind: string }>("select kind from notifications where user_id = $1 and kind = 'question'", [carol.principal.userId]);
+    const told = await t.ctx.db.query<{ kind: string }>("select kind from notifications where user_id = $1 and kind = 'request' and title like '%asks you on ADA-3%'", [carol.principal.userId]);
     expect(told.length).toBe(1);
     // Its asker is outside the team, so accepting waits for an alignment, which the agent writes (VAN-3148).
     expect((await refusal(move(t.ctx, bot, 'ADA-1', { to: 'accepted', note: 'Planned.' }, 't6a'))).message).toContain('and an alignment first (VAN-3148)');
@@ -163,7 +163,7 @@ describe('requests', () => {
       return c && 'card' in c ? c.card : undefined;
     };
     expect((await card(theirs))?.stateText).toBe('Backlog');
-    expect((await card(work))?.askedBy).toHaveLength(2);
+    expect((await card(work))?.askedBy?.who).toHaveLength(2);
     await hold(t.ctx, a, work, 'me', 'j7');
     await move(t.ctx, a, work, { to: 'doing' }, 'j8');
     expect([(await card(theirs))?.stateText, (await card(mine))?.stateText]).toEqual(['Building', 'Building']);

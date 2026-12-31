@@ -135,8 +135,8 @@ These are built in the first phase they can apply to and never deferred.
    chains, and every event carries the workspace's label for Dispatch
    subscriptions. A mention, an item's notice, and drift are addressed to
    one person each. Every kind lands in the person's inbox; email starts
-   only for what an admin must handle, and drift starts off (VAN-6003,
-   VAN-6007).
+   only for a request's steps (VAN-3155) and what an admin must handle,
+   and drift starts off (VAN-6003, VAN-6007).
 9. **Layout regression tests.** Golden renders of every example set compared
    in CI. A layout change that alters a golden fails the build unless the
    golden is updated in the same commit.
@@ -151,8 +151,15 @@ These are built in the first phase they can apply to and never deferred.
     is deleted on departure. A team workspace's owner or an org admin hands
     it to another person who has signed in and is not disabled; the old
     owner keeps it as an author.
-14. **Rate limits.** Guest links and the push endpoint are rate limited per
-    token and per address.
+14. **Shut doors and counted guesses.** Every route asks for a sign-in
+    unless `guard/doors.ts` lists it, and a test walks every route. A
+    secret short enough to guess (a guest link's passcode, a device's code)
+    is counted in the database before it is judged, so many tries at once,
+    from many addresses or on many pods, get no more than one after
+    another. Guest links and the push endpoint are also rate limited per
+    token and per address, and the address is the one the hub's own proxy
+    saw, never one the caller wrote. Someone who seems to be guessing is
+    told to every admin.
 15. **Stateless pods.** No local disk that matters, sessions in signed
     cookies, live fan-out through Postgres LISTEN and NOTIFY.
 
@@ -692,7 +699,7 @@ export interface IndexTarget {
 - **Web**: the viewer across every set the reader may see, the picker across
   workspaces, search, the steer panel, comments, versions and diff,
   publications, connectors, mappings, workspace administration.
-- **API**: REST under `/api/v1`, OpenAPI published at `/api/v1/openapi.json` and readable at `/api`. Everything the web does. `GET /api/v1/guide` answers the authoring guide, so a writer over HTTP reads the same language agents get from `vantage_guide`.
+- **API**: REST under `/api/v1`, OpenAPI published at `/api/v1/openapi.json`, to people who are signed in, and readable at `/api`. Everything the web does. `GET /api/v1/guide` answers the authoring guide, so a writer over HTTP reads the same language agents get from `vantage_guide`.
 - **MCP**: `/mcp` streamable HTTP with OAuth. The local tools plus workspace
   tools: list, read, save, edit, render, explore, history, diff, comments,
   people to mention, mentions, reactions, publish, search, connectors
@@ -1238,8 +1245,8 @@ export interface IndexTarget {
   someone else moves next, is work, not an ask, and lives in
   Orchestrate's Work tab. Started work, a request, a follow-up, a question, and
   an approval are rows, never parts of their own. Its tabs are Needs you,
-  Upkeep, Updates, and Snoozed, each with its count; an admin also has
-  Admin.
+  Upkeep, Updates, Your requests, and Snoozed, each with its count; an
+  admin also has Admin.
   Upkeep (what the hub found to
   tidy: shipped and unclosed, runs that stopped,
   what Vantage noticed, and due soon) shows as
@@ -1767,15 +1774,19 @@ export interface IndexTarget {
   diagram's versions, comments, guest links, publications, and voice
   walkthroughs (their audio too) with it and cannot be undone; the audit log keeps it in the workspace's activity.
 - Guest links: signed URL to one set or one view, with expiry, optional
-  passcode, revocation, and an org policy that allows or forbids them:
+  passcode (six characters or more, typed on the page and never read from
+  an address; after 30 wrong ones the link closes), revocation, and an org policy that allows or forbids them:
   `GUEST_LINKS=false` makes none and opens none anywhere on the hub; a
   workspace may also turn them off for itself.
 - Sign-in: `SIGN_IN_GROUPS` admits only people in one of the named groups,
   for an issuer that also signs in outsiders (an organization's invited
   guests).
-- Publications: with approvals on (Hub settings, from `PUBLICATION_APPROVAL`) a publication runs only once an
+- Publications: with approvals on, as they are unless Hub settings or `PUBLICATION_APPROVAL` says no, a publication runs only once an
   admin approves it, and a change to what it sends or where takes the
-  approval back, unless an org admin made the change (VAN-2028). An admin may stop any publication; a stopped one never
+  approval back, unless an org admin made the change (VAN-2028). One that carries a stored key waits for an admin
+  whatever the setting says, and so does a connector the shared pool runs:
+  each makes the hub use its own keys on an address an author typed.
+  An admin may stop any publication; a stopped one never
   runs until an admin approves it again. Every run path (manual, MCP,
   on-save, schedule, and the job itself) asks the same rule. Exports by
   hand are not publications and need no approval.
@@ -1783,7 +1794,7 @@ export interface IndexTarget {
   remove it; its readers see it and what it observed; nobody else does. A
   second workspace that wants the same data adds its own connector, which
   may use the same name and the same OAuth app; the two never share an
-  observed model. With approvals on (Hub settings, from `CONNECTOR_APPROVAL`) a connector's pushes are
+  observed model. With approvals on, as they are unless Hub settings or `CONNECTOR_APPROVAL` says no, a connector's pushes are
   refused until an admin approves it, and a change to its kind, client, or
   settings takes the approval back, unless an org admin made the change
   (VAN-2028). One that waits is a row on every org admin's Desk, under
@@ -4450,6 +4461,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   ship in and `relates` to those it was found in, by the version's id; the
   milestones number in a series of their own until the cutover, so none takes a
   ticket's number; and a mirror that first learns of versions owes a full read.
+  A service project mirrors into a request kind (VAN-3155 point 18): each
+  ticket type and request type is one of its types, a request filed for a
+  caller has the caller as its asker, the `approvers` label names who approves
+  it, the desk's timed targets are its lanes' targets in working hours, and each
+  queue is a shared view. A customer's contact details are never a label: a
+  restricted space keeps them beside the item, out of search and of the history,
+  any other leaves them in the tracker, and a mirror that wrote them as labels
+  is swept. The desk opens to the organization when its space takes over.
   The project's automation rules are rules of the mirror's kind (VAN-3176), run
   by the hub from the cutover; one with a step that has no form here is not
   written, and a step that reaches outside is named for the estate to build as
@@ -4915,7 +4934,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Desk's other end, and the catalog row read it; nobody is a fault
   (orphan, unowned), counted by space on the catalog's workspace row,
   and the check that carries started work gives it an owner by rule (its
-  scope's steward, then the person who asked for it, then its space's
+  scope's steward, then the person who asked for it, except for a request
+  from outside its space, then its space's
   owner) or, when no rule names one, picks one of the space's people
   itself and asks nobody, in the same pass (VAN-3186), except on an item a
   tracker mirrors, whose owner is set in the tracker; it withdraws its
@@ -5070,7 +5090,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **Lanes.** A space's owner or an org admin names its groups of askers
   in `settings.lanes`, highest first (VAN-3155 points 1 to 3): each a
   name, its holders (people, teams, the space's writers, its owner's
-  managers up the org tree, its filers, or the organization), and its
+  managers up the org tree, its stakeholders, its filers, or the
+  organization), and its
   gate (whether a change is weighed on arrival, and the least its plan
   and its check take). A space that names none has three: its team, its
   owner's managers, and everyone else, who alone are weighed; a person
@@ -5082,6 +5103,25 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   request's lane, and the lane's levels are laid with the kind's and the
   space's, the strictest holding. Who may file and who may accept are
   not a lane's to say.
+- **Targets.** A lane may name a first answer and a resolve, in working
+  hours (`targets: {answer, resolve}`, VAN-3155 point 16). Working time
+  is the day `time` names (`workday`), on each weekday that expects
+  hours, less the days off of a connected time system's calendar. One
+  fold over a request's own events says how each target stands, each
+  time it is read, and nothing of it is kept: the first public word from
+  a person on the team, or the first move its asker is told of, answers
+  it; the hub's own answer does only when the asker confirms it; closing
+  it resolves it; and the clock stands still while a question waits on
+  the asker. A change has no resolve target, and shows the forecast of
+  the work it became. Each open request with a target has one delayed
+  job (`target-notice`), which works the target out again when it fires,
+  tells whoever works the request, else its owner, else the space's
+  owner, when a quarter of the time is left and when none is, and sets
+  the next. The daily pass sets any that is missing. The queue sorts by
+  the nearest target, with what waits on the asker apart. A kind's
+  `#targets` part counts targets met and missed by lane and type, and
+  the counter `vantage.request.targets` counts each as it is met or
+  missed. Only readers of the whole request learn any of it.
 - **Facts the hub works out.** Backlog (a state not started that an
   approval leads to, in no plan, with no go and no milestone), stale (approved,
   open, and something its approval pinned moved since, VAN-3111), quiet
@@ -5489,7 +5529,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (`tracking/plan-review.ts`), read from history alone: the work it held
   the moment it started is its promise, then what joined and left while
   it ran, what shipped, what moved on, and where its time went (built,
-  waiting on an answer, waiting on other work). A plan that closed
+  waiting on an answer, waiting on other work). A sprint, running or
+  finished, draws its burndown and its velocity
+  (`tracking/plan-burndown.ts`), read from the same events and kept
+  nowhere: the work left at the end of each day, and what each of
+  the last finished sprints in its list shipped, six at most, in measured hours
+  when every item has a size and in items when one has none. A reader's
+  charts count only the work they may see. Neither feeds the forecast. A plan that closed
   without running promised nothing: its review says it never ran and
   lists its work as still in progress outside any sprint and as shipped
   outside it. Stop asks first, and says what stops and what is kept.
@@ -5974,7 +6020,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person on one channel (VAN-6003): email, the inbox alone, or off. While an
   organization names who its notices reach, anyone else hears nothing, and a
   workspace's list reaches only its people on that list (VAN-6004). Email
-  starts only for what an admin must handle (VAN-6007): a failed
+  starts only for a step of a request they follow (VAN-3155) and for what
+  an admin must handle (VAN-6007): a failed
   publication and a request to read a bundle they steward. Every other
   kind starts in the inbox: a move that waits on them, a question, a
   mention, overdue work, being given an item, a delegation, an answer, due
@@ -5984,10 +6031,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   off: a reader who turns it on hears it alone, only when a document's
   disagreements with its sources change. A person changes any kind's
   channel in their Notifications settings (`PUT /me/notifications`); a workspace's
-  settings still choose the kinds it sends and its routes. A job's run
+  settings still choose the kinds it sends and its routes, save `request`,
+  which its list never governs. A job's run
   (VAN-6006) tells its person, or each admin of its workspace, once as it ends
   (`job`, in the inbox); every notice a run causes reaches the inbox
-  only, and email only for a person who picked email for `job`. A notice
+  only, and email only for a person who picked email for `job`, or a step
+  of a request to whoever follows it. A notice
   carries a title, a text of at most 280 characters a Teams card shows
   whole, a link to the item, and the item's key as a label.
 - **Roadmaps.** A roadmap item names its outcome, who owes it, its place
@@ -6073,7 +6122,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   date to set its plan, every open milestone red when its path passes
   it, live `waits-on` lines red when the upstream's forecast passes the
   downstream's planned start, and a navigator that moves and zooms it.
-  An export draws the same.
+  An export draws the same. Its lanes read by any field instead
+  (VAN-3050): by scope, one lane per team that owns the work, over the
+  items a query names, with each team's hours by week from its items'
+  forecasts against the hours a week it states, marked where they pass
+  it, and `waits-on` lines from lane to lane. A parent holds a share per
+  team, a plan and never a state, shown on its page against the agent
+  time each team spent, read from events.
   Every look has a level bar (VAN-3051): the parents above through
   `part-of`, the types below at any depth, and the items one step down
   with parts of their own. A type narrows the roadmap to its items under
@@ -6110,6 +6165,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   item. An imported item
   keeps the ticket's dates: it reached its state when the ticket closed
   (or, still open, when it was opened), and began when it was opened.
+  A help desk project comes in as a space's requests: the reporter is the
+  asker, a comment is public only when the tracker says its asker may read
+  it, a closed ticket is resolved, and the asker of an open one watches
+  it, told nothing by the import (VAN-3155).
   Each item keeps when work on it began, its first move into an
   in-progress state. Old work with no machine proof is reported done with
   the day it was done (`on`, no later than today, on the report-done move
@@ -6875,17 +6934,60 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   or incident it became (a move may need `link:<rel>`). Its lifecycle is
   open, mitigating, accepted, closed, realized. A request is filed by
   the space's members and the filers it names (VAN-2027: a filer
-  files and opens nothing else; the organization's filer row, which a
-  space gets with its first request kind, is the open door), with its title, its body, its type, and the labels that type asks, from
+  files, reads requests in public, and opens nothing else; the organization's filer row, which a
+  space gets with its first request kind, is the open door), and by its
+  stakeholders. A stakeholder (VAN-3155 point 13) stands on the filers'
+  roster, never among the grants: they also read the space's open requests
+  and every item of its roadmap in the public view, and no note, document,
+  or other kind, and every write but filing and watching is refused by
+  name. The managers of a team space's owner are its stakeholders unless
+  the space gives them more or is restricted, and the space opens for one
+  on its queue, then its roadmap. A request comes with its title, its body, its type, and the labels that type asks, from
   `/request/<space>`, the verbs, or a module. The types are a list in
   the kind block (`types`: a name, a nature, the labels its form asks,
   an owner, and whether its requests are open); the shipped kind lists a
   question, a problem, and a change, a kind with its own list takes
-  that one in its place, and a new request takes its type's owner. Triage names its scope,
+  that one in its place, and a new request takes its type's owner. A type
+  may name its approvers (`approvers`: people, teams, or `label:<name>`,
+  the person its asker names on the form; VAN-3155 point 8). The hub asks
+  each one question, approve or decline, in `tracking/approvals.ts`; the
+  accept needs every yes (the `approved` need, worked out from the type
+  and the answers in `tracking/approval-read.ts`, never a state), for the
+  words they read; a decline declines the request with its reason as the
+  public note; and nobody approves their own. Triage names its scope,
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, triaging, waiting, triaged,
-  accepted, resolved, declined, duplicate, withdrawn. A request stays
+  accepted, resolved, declined, duplicate, withdrawn. A request is read
+  whole, in public, or not at all (VAN-3155 points 10 to 12), which one
+  function answers (`findReadable` in `tracking/access.ts`; `findItem`
+  answers the whole alone and refuses a public reader). The space's
+  people, its owner, and its holders read it whole. Everyone who asked for
+  it, a person it asks, its approvers, a watcher, and while it is open everyone who may file there
+  read its public view: `tracking/public-view.ts` and
+  `tracking/public-log.ts` build it from a list of what is shown, and
+  every way out (the page, the API, the text, the change feed, a list, a
+  search, a notice, Sprout) draws from them, so a new field or event is
+  hidden until it is listed. The work it became shows its title and
+  state, and in a restricted or a personal space its state alone. A type
+  says whether its requests are open, private when it does not say; its
+  asker may keep one private, and only they open it again. Each note on a
+  request carries its audience, the team's unless its writer says public;
+  the asker's words, the note on a resolve or a decline, and a question
+  to the asker are always public, and a note's audience changes only by a
+  `note-audience` event. A file follows its note. The asker may add a
+  note with files, change their title and words, and mark it a duplicate
+  of one they can read. An asker from outside the space is never its
+  owner by default, since an owner reads it whole. A request has one first
+  asker and any number after (VAN-3155 point 3), each a `joined` event that
+  `tracking/asker-join.ts` writes: a person who may file there joins an
+  open one, an asker or the team adds one, a merge or a duplicate moves
+  them to the request that stays, and someone who writes the space files
+  one for another person, which keeps who filed it. Its lane, its words,
+  its privacy, and its withdraw stay the first asker's. Work counts the
+  people who asked for the requests it came from, each once, by lane,
+  worked out from its links (`tracking/asker-read.ts`), and a list sorts
+  by that count. A request stays
   open until its asker has what they asked for (VAN-3155): accepting
   needs its work (the `work` need: an item that came from it, or a
   `proof` link to work that exists, an item or another hub's item read
@@ -6895,7 +6997,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `tracking/ended.ts` or, for another hub's item, by the connector from
   `GET /items/<item>/ended`; the open question is reworded as those
   change, and withdrawn once work is open again), and
-  a person may resolve it with a note. While it waits on its work it has
+  a person may resolve it with a note. A type that says
+  `fulfilled_by: action` names no work (VAN-3163, `tracking/fulfil.ts`):
+  its accept starts the one Orrery action bound to the type, as the
+  person who accepts and once for each accept, and the hub links the run
+  as the request's proof in the same act. The binding is an `on` entry of
+  the action, read and written on the kind's flow page
+  (`flow/type-actions.ts`) and never kept here; none or several refuses
+  the accept, saying where to set it. The request reads Under way until
+  the run ends: a good end resolves it with a public note of what was
+  done, and any other leaves it open and tells its agents or asks its
+  owner why. While it waits on its work it has
   no status of its own (VAN-3211, `tracking/request-status.ts`): its
   card, its row, and its stage line read the work's stage, the least far
   along of its pieces (Backlog, In a plan, Building, Shipped,
@@ -6949,7 +7061,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   when its alignment quotes the line (the need `cited`, VAN-3149); the
   asker is told what became of their request, with the line, and may
   answer back, which returns it to new and tells whoever declined it
-  (or the person their agent acts for) and its owner, not the agent. Once accepted, the asker hears again when the work it became (an item that links `came-from` it) is done, with the request's link (ORC-0077 point 11). A kind's `#declines` part counts its declined items by the
+  (or the person their agent acts for) and its owner, not the agent.
+  Each asker watches the request from its filing or their joining (`tracking/store.ts`),
+  and may stop. Its watchers are told each public step
+  (`tracking/request-steps.ts`): taken on, a reply, a question and its
+  answer, resolved, declined, a duplicate, withdrawn, open again, and each
+  piece of the work it became that is done. Each is a `request` notice
+  built from the event's public form, so a team note tells them nothing.
+  It goes by email by default, also to a person who never signed in, with
+  a signed link that ends that one watch and does nothing else
+  (`tracking/unfollow.ts`). A word the asker adds tells its owner and its
+  holders. `vantage.request.notices` counts those emails, sent and failed.
+  A kind's `#declines` part counts its declined items by the
   line each quotes.
 - **Goals.** The hub ships `goal`, a kind a workspace builds on. A goal
   has a year or a period, a weight (its owner's review weight, in
@@ -7133,7 +7256,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   over 90 days, or since the organization first tracked work when that
   is sooner, with the 50th and 85th percentiles. Each open work item
   and milestone gets a forecast range by Monte Carlo over those cycle
-  times, with `waits-on` chains, parts, and each owner's lane (stated
+  times, its own team's first (VAN-3050): each part of a parent draws
+  from the scope that owns it, a team with too little history counts on
+  the hours a week it states, and the parent says which teams have none.
+  It weighs `waits-on` chains, parts, and each lane (stated
   capacity where the estate gives it, else measured; a measured lane
   finishes no faster than its measured pace). A milestone whose
   85th percentile passes its date is at risk. The critical path to each
@@ -7149,7 +7275,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   same-kind `came-from` copies, three or more finished in the last 365
   days; `<key>#steps` and a starter's page show each step's runs; the
   proposal diff reads them before and after; the item page and the
-  timeline show the range (VAN-3030).
+  timeline show the range (VAN-3030). Every forecast shows how often its
+  85 percent day held (VAN-3055): the job plays the forecast of each item
+  and milestone again as of the moment work on it began, from the events
+  up to then (`forecast/replay.ts`), and judges it the day after its 85
+  percent day, per scope and kind, with work that has parts apart from
+  single pieces, over 90 days (`forecast/holds.ts`).
+  One that holds under 70 times in 100 says so, and names how many misses
+  had work added after or waited on late work. The played rows
+  (`forecast_replays`) may be thrown away; the job makes them again.
 - **Insights.** A shipped kind, `insight` (VAN-3032): a finding with its
   evidence by address, a scope, an owner (the scope's steward), a
   severity, and a fingerprint of its facts. Detectors are plugin files in
@@ -7157,7 +7291,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   facts the hub gathers (waits on outside tickets, agents' runs, and from the counted facts run spend, items
   that came back, and waits per scope and week, the forecast's
   milestones, work under way, refused standard editions, what each
-  size of a kind took in run records, and roadmap health: each kind with a
+  size of a kind took in run records, work under way older than the 85th
+  percentile of its scope's finished cycle time for its kind (VAN-3055),
+  and roadmap health: each kind with a
   horizon and its open items, the records that owe work, and the records
   on no seam of the spine) with fixture tests. Roadmap health (VAN-3067)
   is nine detectors, each ending its own card once the roadmap no longer
@@ -7203,7 +7339,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   owner, the steward, and each serving workspace's notification `to`
   through the event desk, and every saved edition is an event on the
   estate's broker, a published one with its words and facts. A published
-  edition is fixed.
+  edition is fixed. A fact about a thing in a restricted space shows only
+  to a reader who may open it; anyone else reads how many are kept from
+  them, and none goes out with the event.
 - **The program read.** One scope's card at `program/<scope>`, read with
   outline and read and never written (VAN-0003, VAN-5002): its outcome
   and owner, the roadmap by horizon, milestones with forecasts, the
@@ -7256,7 +7394,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and a review of their own work), their agents' live runs, what they own and is not
   done, what of theirs (owned, held, or watched) is overdue or due soon,
   what they watch, the notices the hub sent them, and their load in one
-  line (VAN-3088). With `CATALOG_ASK`
+  line (VAN-3088). What they asked for, filed or joined, in every space is
+  one read beside it (`tracking/asked.ts`, VAN-3155 point 14): open first,
+  each row built from the request's public view alone, even where the
+  reader opens the space whole, a question on one answered in its row, and
+  the drafts they keep (`request_drafts`, private to them, sent once as an
+  ordinary filing, and shown for 30 days as the request each became). The
+  Inbox draws it as Your requests, it is the whole home of a person who
+  writes in no space but their own (`Facts.asker`), and an agent and
+  Sprout read it at `@me#requests`. With `CATALOG_ASK`
   set, what waits on them in the estate's approvals inbox from other
   systems joins Waits on you, decided on the Desk's stage by running the
   record's own row action for them, so the owning system's rules decide
@@ -7667,7 +7813,8 @@ timesheet in the time system's own shape (`packages/hub/src/time/`).
   write of time off an item recounts its days. Analytics reads leave
   `time` out until numbers by person open by the analytics grant
   (VAN-3094).
-- **Settings** at `time` (`orgs.settings.time`): expected hours per
+- **Settings** at `time` (`orgs.settings.time`): when a working day runs
+  (`workday`, 09:00 to 17:00 by default), expected hours per
   weekday (8:00 Monday to Friday by default), categories, and each
   scope's charge lines by period, with the time system's keys (project,
   task, code, project id, service item), and one blended rate an hour

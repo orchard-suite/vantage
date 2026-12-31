@@ -5,7 +5,8 @@
  * base: the statuses the base has no place for, and the base's states the
  * workflow leaves out. A class the mapping chose stands. The nearest base
  * is the work base (VAN-3154 point 1) that keeps the most statuses as its
- * own; a binding base never fits, since a tracker's moves do not keep its
+ * own, and a service desk's kind lands on the request base alone (VAN-3155
+ * point 18); a binding base never fits, since a tracker's moves do not keep its
  * gates. A workflow that is the base as it
  * stands draws no lifecycle of its own.
  */
@@ -68,19 +69,22 @@ function landOn(base: BaseKind, def: KindDef, w: Workflow, chose: ReadonlySet<st
   return { base, states, moves, idOf, matched, diff: kindDiff(def, { states, moves: moves ?? drawnMoves(def), labels: def.labels }) };
 }
 
+/** The base a service desk's kind lands on. */
+export const DESK_BASES: readonly BaseKind[] = ['request'];
+
 /**
- * The workflow on the nearest work base: the one that keeps the most of
+ * The workflow on the nearest of the bases, a team's work bases unless it is a desk's: the one that keeps the most of
  * its statuses as its own states, then leaves out the fewest of its own.
  */
-export function nearestBase(w: Workflow, chose: ReadonlySet<string>): Landing {
+export function nearestBase(w: Workflow, chose: ReadonlySet<string>, bases: readonly BaseKind[] = WORK_BASES): Landing {
   let best: Landing | undefined;
-  for (const base of WORK_BASES) {
+  for (const base of bases) {
     const def = shippedDef(base);
     if (def.binding) continue;
     const l = landOn(base, def, w, chose);
     if (!best || l.matched > best.matched || (l.matched === best.matched && l.diff.left.length < best.diff.left.length)) best = l;
   }
-  if (!best) throw new Error(`no work base fits a tracker's workflow: ${WORK_BASES.join(', ')}`);
+  if (!best) throw new Error(`no work base fits a tracker's workflow: ${bases.join(', ')}`);
   return best;
 }
 

@@ -20,6 +20,8 @@ import { JournalView } from './journal.tsx';
 import { AnalyticsView } from './analytics.tsx';
 import { FrictionView } from './friction.tsx';
 import { FrictionPersonView, FrictionRoomView } from './friction-room.tsx';
+import { AskedView } from './asked.tsx';
+import { StakeholderView } from './stakeholder.tsx';
 import { ItemView } from './item.tsx';
 import { WorkView } from './work.tsx';
 import { SpaceWorkView } from './space-work.tsx';
@@ -89,6 +91,7 @@ import { SproutConsoleView } from './sprout-console/page.tsx';
 import { FilesView } from './files.tsx';
 import { FileView } from './file.tsx';
 import { GoView } from './go.tsx';
+import { YourRequestsView } from './your-requests.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -111,6 +114,9 @@ const VIEWS: Views = {
   analytics: AnalyticsView,
   friction: FrictionView,
   item: ItemView,
+  asked: AskedView,
+  stakeholder: StakeholderView,
+  'your-requests': YourRequestsView,
   work: WorkView,
   'space-work': SpaceWorkView,
   text: TextPageView,

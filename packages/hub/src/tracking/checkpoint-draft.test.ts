@@ -53,7 +53,7 @@ describe('what a job drafts a round from (VAN-3161)', () => {
     const git = await t.json(`/api/v1/workspaces/${team}/connectors`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop code', slug: 'shop-code', connector: 'git', config: { forge: 'github', token: 'secret:gh', repositories: ['acme/shop'] }, clientId: 'c-git' }) });
     expect(git.status).toBe(201);
     // The hub's pool runs it, so the hub can queue its run.
-    await t.ctx.db.query('update sources set every_minutes = 60 where id = $1', [git.body['id'] as string]);
+    await t.ctx.db.query('update sources set every_minutes = 60, approval = \'approved\' where id = $1', [git.body['id'] as string]);
     await goal('Deploy every day', { weight: 40, baseline: 0, target: 200, measure: 'source', reads: 'shop-code:acme-shop#deployments' }, 'g2');
     const runs = async (): Promise<unknown[]> => (await t.ctx.db.query<{ payload: unknown }>("select payload from jobs where kind = 'connector-run' order by created_at")).map((r) => r.payload);
     // The day before the round opens, nothing is read.
@@ -121,7 +121,7 @@ describe('what a job drafts a round from (VAN-3161)', () => {
     const { t, a, ship, goal, text } = await seeded(year);
     await measure(t.ctx, a, ship, { value: 40, note: 'Two teams ship daily.' }, 'm1');
     await note(t.ctx, a, ship, 'The release train moved to twice a day.', 'n1');
-    await note(t.ctx, a, ship, 'For the next run only.', 'n2', undefined, 'next');
+    await note(t.ctx, a, ship, 'For the next run only.', 'n2', { to: 'next' });
     await measure(t.ctx, a, ship, { value: 60, note: 'Three teams ship daily.' }, 'm2');
     const part = await text(`${ship}#checkpoint.mid-year:${year}`);
     const lines = part.split('\n').filter((l) => /^ {2}\d{4}-\d{2}-\d{2} /.test(l)).map((l) => l.trim().slice(11));

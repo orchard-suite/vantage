@@ -99,6 +99,7 @@ export const WORKLIST_CSS = `
 .wl-r .wl-t{padding:5px 8px;color:var(--ink);line-height:19px;text-wrap:pretty;overflow-wrap:anywhere}
 .wl-t a.t{color:inherit;text-decoration:none}
 .wl-t small{display:block;color:var(--muted);font-size:var(--fs-s);line-height:17px}
+.wl-t small .late{color:var(--bad-ink)}
 .wl-c{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wl-c.late{color:var(--bad-ink)}
 .wl-c a{color:inherit}

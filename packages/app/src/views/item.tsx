@@ -13,6 +13,7 @@
  */
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
+import type { RequestSide } from '../../../hub/src/web/public-item.ts';
 import { toWho } from '../../../hub/src/auth/address.ts';
 import { Icon } from '../kit/icon.tsx';
 import { useFileViewer } from '../kit/file-viewer.tsx';
@@ -26,11 +27,13 @@ import { ItemSummary } from './item-summary.tsx';
 import { Fold } from './item-fold.tsx';
 import { DoneWhen } from './item-done-when.tsx';
 import { Parts } from './item-parts.tsx';
+import { ItemTeams } from './item-teams.tsx';
 import { EpicAbout, EpicMark } from './item-epic.tsx';
 import { Runs } from './item-runs.tsx';
 import { MyChats } from './item-chats.tsx';
 import { Alignment, Frontier, Insight, Standing, Steps } from './item-sections.tsx';
 import { Files } from './item-files.tsx';
+import { OwnRequestActs } from './item-own.tsx';
 import { GoalSection } from './item-goal.tsx';
 import { Timeline } from './item-timeline.tsx';
 import { ParentLine } from './item-lead.tsx';
@@ -59,8 +62,10 @@ function sub(m: ItemModel) {
         <>
           {m.filing && !m.filing.mine ? <PersonFace who={toWho(m.asker)} size="sm" /> : null}
           <span>
-            Filed by <PersonName who={m.asker}>{m.me && toWho(m.asker) === m.me ? 'you' : undefined}</PersonName>, {m.filed}
+            Filed by {m.filing?.filedBy ? <><PersonName who={m.filing.filedBy}>{m.me && toWho(m.filing.filedBy) === m.me ? 'you' : undefined}</PersonName> for </> : null}
+            <PersonName who={m.asker}>{m.me && toWho(m.asker) === m.me ? 'you' : undefined}</PersonName>, {m.filed}
             {m.filing?.how ? `, ${m.filing.how}` : ''}
+            {m.filing?.unmet ? '. They never signed in, so they hear by mail' : ''}
           </span>
         </>
       ) : (
@@ -123,7 +128,7 @@ function Lead({ m }: { readonly m: ItemModel }) {
 const anchorOf = (id: string): string => id.replace(':', '-');
 
 /** The page of one item; a peek draws it too. */
-export function ItemCase({ m }: { readonly m: ItemModel }) {
+export function ItemCase({ m, ask }: { readonly m: ItemModel; readonly ask?: RequestSide | undefined }) {
   const title = useTitle(m);
   const { onClick, viewer } = useFileViewer(m.files.flatMap((f) => (f.preview ? [{ name: f.name, href: f.href, preview: f.preview }] : [])));
   const runs = m.agents?.runs;
@@ -161,9 +166,11 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
             {m.from ? <CameFrom f={m.from} /> : null}
             {/* A request that shipped says its words on its card, beside what they got. */}
             {m.got || epic ? null : <Lead m={m} />}
+            {ask?.own ? <OwnRequestActs key={`${ask.own.title}-${ask.own.open}`} own={ask.own} /> : null}
             {m.parts || m.got ? null : unwritten}
             {m.goal ? <GoalSection g={m.goal} /> : null}
             <Parts m={m} />
+            <ItemTeams m={m} />
             {epic && (work?.lead || holds.length) ? (
               <EpicAbout lead={work?.lead?.html} whose={<Whose m={m} />} holds={holds}>
                 {written}
@@ -202,11 +209,11 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
               {/* The agent's runs sit in the activity, newest heard first, never as a card of their own. */}
               <Fold id="activity" title="Activity" n={m.timeline.total} right={m.folds.activity} lead={<MyChats itemKey={m.key} />}>
                 {runs ? <Runs p={runs} /> : null}
-                <Timeline t={m.timeline} api={m.api} notes={!!m.notes} reach={m.noteReach} />
+                <Timeline t={m.timeline} api={m.api} notes={!!m.notes || ask?.notes === 'own'} reach={m.noteReach} audience={ask?.notes} />
               </Fold>
             </div>
           </div>
-          <Rail m={m} />
+          <Rail m={m} asking={ask?.asking} />
         </div>
       </div>
       {viewer}
@@ -215,5 +222,5 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
 }
 
 export function ItemView({ view: v }: { readonly view: ViewOf<'item'> }) {
-  return <ItemCase m={v.item} />;
+  return <ItemCase m={v.item} ask={v.ask} />;
 }

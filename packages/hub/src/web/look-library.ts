@@ -1,7 +1,8 @@
 /** The Library (library-page.ts), the search page (search-page.ts), and a document inside the frame (doc-page.ts). Every color is a token. */
 import { BUNDLE_CSS } from './bundle-page.ts';
+import { STAKE_CSS } from './stakeholder-page.ts';
 
-export const LIBRARY_CSS = `${BUNDLE_CSS}
+export const LIBRARY_CSS = `${BUNDLE_CSS}${STAKE_CSS}
 .libpage,.searchpage{display:flex;flex-direction:column;gap:20px;min-width:0}
 .sfilters{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
 .sfilters .vt-seg{flex-wrap:wrap}

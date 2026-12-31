@@ -22,6 +22,7 @@ import type { WorkView } from './work-page.ts';
 import type { SpaceWorkView } from './space-work.ts';
 import type { TextPageModel } from './text-page.ts';
 import type { QueryPage } from './query-page.ts';
+import type { PublicItemModel, RequestSide } from './public-item.ts';
 import type { RequestModel } from './request-model.ts';
 import type { ApprovalModel } from './approval-model.ts';
 import type { PartsModel } from './item-tree.ts';
@@ -81,6 +82,8 @@ import type { GuideView } from './guide-model.ts';
 import type { GuideCover } from './guide-routes.ts';
 import type { PeoplePage } from './people-page.ts';
 import type { BadgesPage, PersonPage } from './profile-page.ts';
+import type { Asked } from '../tracking/asked.ts';
+import type { StakeholderPage } from './stakeholder-page.ts';
 import type { AdminBadgesModel } from './admin-badges.ts';
 
 export type View =
@@ -97,7 +100,13 @@ export type View =
   | ({ readonly kind: 'journal'; readonly head: SpaceHead } & JournalModel)
   | { readonly kind: 'friction'; readonly friction: FrictionModel }
   | { readonly kind: 'analytics'; readonly head?: SpaceHead; readonly work?: WorkHeadModel; readonly title?: string; readonly analytics?: AnalyticsModel }
-  | { readonly kind: 'item'; readonly item: ItemModel }
+  | { readonly kind: 'item'; readonly item: ItemModel; readonly ask?: RequestSide }
+  /** A request, or a roadmap item for a stakeholder, as its public view shows it (VAN-3155). */
+  | { readonly kind: 'asked'; readonly ask: PublicItemModel }
+  /** A space as its stakeholder opens it (VAN-3155). */
+  | ({ readonly kind: 'stakeholder' } & StakeholderPage)
+  /** Everything a person asked for, the home of one who writes in no space (VAN-3155 point 14). */
+  | ({ readonly kind: 'your-requests' } & Asked)
   | { readonly kind: 'work'; readonly head: SpaceHead; readonly work: WorkView }
   | ({ readonly kind: 'space-work' } & SpaceWorkView)
   | ({ readonly kind: 'text' } & TextPageModel)

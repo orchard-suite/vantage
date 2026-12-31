@@ -13,7 +13,7 @@ import { requireDecision } from '../decisions/read.ts';
 import { loadStored } from '../documents/model.ts';
 import { documentAt } from '../text/things.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
-import { ITEM_KEY, OWNER_KEY, findItem, type Found } from './access.ts';
+import { ITEM_KEY, OWNER_KEY, findItem, findReadable, type Found } from './access.ts';
 import type { Discarded, LinkRel } from './state.ts';
 import { stateRead } from './state-read.ts';
 import { discardedMark } from './discarded.ts';
@@ -37,6 +37,14 @@ export const ITEM_RELS: readonly LinkRel[] = ['came-from', 'part-of', 'waits-on'
 
 /** An incident on the estate's event desk, as a realized risk names what it became. */
 const INCIDENT = /^incident:[\w.-]{1,100}$/;
+
+/** The request a person says theirs repeats (VAN-3155 point 12): one they may read, whole or in public. */
+export async function repeatedBy(ctx: AppContext, p: Principal, f: Found, target: string): Promise<string> {
+  const other = await findReadable(ctx, p, target.trim());
+  if (other.item.id === f.item.id) throw badRequest(`${f.item.key} cannot repeat itself`);
+  if (rootOf(other.kind.definition) !== 'request') throw badRequest(`${other.item.key} is a ${other.kind.name}, not a request; a request repeats another request`);
+  return other.item.id;
+}
 
 /** The form a link target is kept in, from the words a caller gave. */
 export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: LinkRel, target: string): Promise<string> {

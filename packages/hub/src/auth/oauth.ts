@@ -65,7 +65,8 @@ export interface Issued {
   readonly grantId: string;
 }
 
-export type TokenResult = { readonly ok: true; readonly issued: Issued } | { readonly ok: false; readonly error: 'invalid_grant' | 'invalid_client'; readonly why: string };
+/** `reused` says the token was good once and was spent already: its app sent it twice, or someone else holds a copy. */
+export type TokenResult = { readonly ok: true; readonly issued: Issued } | { readonly ok: false; readonly error: 'invalid_grant' | 'invalid_client'; readonly why: string; readonly reused?: { readonly grantId: string; readonly userId: string } };
 
 async function s256(verifier: string): Promise<string> {
   return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
@@ -108,12 +109,15 @@ export async function exchangeCode(db: Db, a: { code: string; clientId: string; 
 export async function refresh(db: Db, a: { refreshToken: string; clientId: string }): Promise<TokenResult> {
   const next = newToken('vrt');
   const rows = await db.query<{ id: string; org_id: string; user_id: string; client_id: string; agent_id: string | null }>(
-    `update oauth_grants set refresh_hash = $2, refresh_expires_at = now() + ($3 || ' days')::interval, last_used_at = now()
+    `update oauth_grants set refresh_hash = $2, spent_hash = $1, refresh_expires_at = now() + ($3 || ' days')::interval, last_used_at = now()
       where refresh_hash = $1 and revoked_at is null and refresh_expires_at > now() returning id, org_id, user_id, client_id, agent_id`,
     [await sha256(a.refreshToken), await sha256(next), String(REFRESH_DAYS)],
   );
   const grant = rows[0];
-  if (!grant) return { ok: false, error: 'invalid_grant', why: 'refresh token unknown, spent, revoked, or expired' };
+  if (!grant) {
+    const spent = await maybe<{ id: string; user_id: string }>(db, 'select id, user_id from oauth_grants where spent_hash = $1 and revoked_at is null', [await sha256(a.refreshToken)]);
+    return { ok: false, error: 'invalid_grant', why: 'refresh token unknown, spent, revoked, or expired', ...(spent ? { reused: { grantId: spent.id, userId: spent.user_id } } : {}) };
+  }
   if (grant.client_id !== a.clientId) {
     await revokeGrant(db, grant.org_id, grant.id, null);
     return { ok: false, error: 'invalid_grant', why: 'refresh token presented by another client; the grant is revoked' };

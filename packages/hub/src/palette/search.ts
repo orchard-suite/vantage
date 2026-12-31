@@ -102,12 +102,18 @@ async function itemHits(ctx: AppContext, p: Principal, rows: readonly Row[], ids
 /** The items a typed query names, the first `each` of them, or the hub's words for why it cannot read it. */
 async function queryHits(ctx: AppContext, p: Principal, text: string, each: number, ids: readonly string[], names: ReadonlyMap<string, string>): Promise<PaletteQuery> {
   try {
-    const a = await runQuery(ctx, p, text, { limit: each });
+    const a = await runQuery(ctx, p, text, { publicly: true, limit: each });
     const kinds = new Set(a.rows.map((r) => r.kindName));
     return { total: a.total, rows: await itemHits(ctx, p, a.rows, ids, names), ...(kinds.size === 1 ? { kind: [...kinds][0]! } : {}) };
   } catch (err) {
     return { total: 0, rows: [], error: err instanceof Error ? err.message : 'That query does not read.' };
   }
+}
+
+/** The items a typed name finds: what the reader reads whole, the newest change first, then the requests they read in public, whose changes are their team's to know. */
+async function typedItems(ctx: AppContext, p: Principal, typed: string, limit: number): Promise<readonly Row[]> {
+  const [whole, shown] = await Promise.all([find(ctx, p, { typed, limit, sort: { by: 'updated', desc: true } }), find(ctx, p, { typed, publicly: true, limit, sort: { by: 'created', desc: true } })]);
+  return [...whole.rows, ...shown.rows.filter((r) => r.public)].slice(0, limit);
 }
 
 /** What `typed` finds, `each` of every kind at most: a few for the palette, more for the search page. */
@@ -131,7 +137,7 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
 
   const [own, items, records, docs, people, themes] = await Promise.all([
     orgHits(ctx, p, q, GUIDE_EACH),
-    find(ctx, p, { typed: q, limit: each, sort: { by: 'updated', desc: true } }).then((r) => r.rows),
+    typedItems(ctx, p, q, each),
     ids.length
       ? ctx.dbRead.query<{ prefix: string; number: number; title: string; status: string; wslug: string }>(
           `select r.prefix, d.number, d.title, d.status, w.slug as wslug

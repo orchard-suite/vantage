@@ -7,7 +7,7 @@
  * lane's work takes for its plan and its check is laid with the space's and
  * the kind's, and the stricter holds (`stepsFor`).
  */
-import { DEFAULT_LANES, LANE_GROUPS, LanesSchema, type Lane, type LaneGate, type LaneGroup } from '@vantage/model';
+import { DEFAULT_LANES, LANE_GROUPS, LanesSchema, type Lane, type LaneGate, type LaneGroup, type LaneTargets } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { subjectOf } from '../auth/subjects.ts';
@@ -104,9 +104,10 @@ export interface LaneView {
   readonly name: string;
   readonly holders: readonly HolderView[];
   readonly gate: LaneGate;
+  readonly targets?: LaneTargets;
 }
 
-const GROUP_WORDS: Readonly<Record<LaneGroup, string>> = { writers: 'its owner and writers', managers: "its owner's managers", filers: 'the people it lets ask', org: 'everyone in the organization' };
+const GROUP_WORDS: Readonly<Record<LaneGroup, string>> = { writers: 'its owner and writers', managers: "its owner's managers", stakeholders: 'its stakeholders', filers: 'the people it lets ask', org: 'everyone in the organization' };
 
 /** A space's lanes with each holder's name. */
 export async function lanesView(db: Db, settings: unknown): Promise<LaneView[]> {
@@ -120,7 +121,7 @@ export async function lanesView(db: Db, settings: unknown): Promise<LaneView[]> 
       )
     : [];
   const named = new Map(rows.map((r) => [r.id, { ref: r.ref, name: r.name }]));
-  return lanes.map((l) => ({ name: l.name, gate: l.gate, holders: l.holders.flatMap((h) => (isGroup(h) ? [{ ref: h, name: GROUP_WORDS[h] }] : named.has(h) ? [named.get(h)!] : [])) }));
+  return lanes.map((l) => ({ name: l.name, gate: l.gate, ...(l.targets ? { targets: l.targets } : {}), holders: l.holders.flatMap((h) => (isGroup(h) ? [{ ref: h, name: GROUP_WORDS[h] }] : named.has(h) ? [named.get(h)!] : [])) }));
 }
 
 const PLAN_WORDS = { agent: 'an agent approves the plan', person: 'a person approves the plan' } as const;
@@ -129,9 +130,14 @@ const CHECK_WORDS = { proof: 'proof checks its work', agent: 'a second agent che
 /** What a lane's gate asks, in a few words. */
 export const gateText = (g: LaneGate): string => [g.weigh ? 'weighed before an accept' : 'not weighed', ...(g.plan ? [PLAN_WORDS[g.plan]] : []), ...(g.check ? [CHECK_WORDS[g.check]] : [])].join(', ');
 
+const hoursText = (n: number): string => `${n} working ${n === 1 ? 'hour' : 'hours'}`;
+
+/** What a lane promises its askers, in a few words; empty when it promises nothing. */
+export const promiseText = (t: LaneTargets | undefined): string => [...(t?.answer !== undefined ? [`first answer in ${hoursText(t.answer)}`] : []), ...(t?.resolve !== undefined ? [`resolved in ${hoursText(t.resolve)}`] : [])].join(', ');
+
 /** A space's lanes in one line, highest first, as its outline says them. */
 export function lanesText(lanes: readonly LaneView[]): string {
-  return lanes.map((l, i) => `${l.name} (${[...l.holders.map((h) => (isGroup(h.ref) ? h.name : h.ref)), ...(i === lanes.length - 1 ? ['everyone else'] : [])].join(', ') || 'nobody'}; ${gateText(l.gate)})`).join(' > ');
+  return lanes.map((l, i) => `${l.name} (${[...l.holders.map((h) => (isGroup(h.ref) ? h.name : h.ref)), ...(i === lanes.length - 1 ? ['everyone else'] : [])].join(', ') || 'nobody'}; ${[gateText(l.gate), promiseText(l.targets)].filter(Boolean).join('; ')})`).join(' > ');
 }
 
 /** Which lane a person enters in a space, and its gate: what a product asks before it files for them. */
@@ -139,6 +145,7 @@ export interface PersonLane {
   readonly person: string;
   readonly lane: string;
   readonly gate: LaneGate;
+  readonly targets?: LaneTargets;
 }
 
 /**
@@ -168,5 +175,5 @@ export async function lanesAnswer(ctx: AppContext, p: Principal, slug: string, p
   } else id = await at();
   const lane = await laneOf(ctx.db, id, who);
   if (!lane) throw forbidden('that space is gone');
-  return { person, lane: lane.name, gate: lane.gate };
+  return { person, lane: lane.name, gate: lane.gate, ...(lane.targets ? { targets: lane.targets } : {}) };
 }

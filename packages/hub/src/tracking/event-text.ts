@@ -3,6 +3,8 @@
  * run's events, the Desk, and the Floor: one wording wherever an event is
  * told. The item's timeline shares the words here.
  */
+import type { JoinedEvent } from './asker-shape.ts';
+import { sharesText } from './shares.ts';
 import type { EventData, LinkRel, ReleaseHow, RunAct, RunOutcome } from './state.ts';
 import { NEXT_ROUND } from './state.ts';
 import { STEP_FOUND, stepOfCheck } from './question-shape.ts';
@@ -53,6 +55,12 @@ export const DONE: Readonly<Record<Grade, string>> = { proven: 'confirmed it is 
 /** How a person's act on an agent's try reads. */
 export const RUN_ACTED: Readonly<Record<RunAct, string>> = { retry: 'retried', refine: 'changed and retried', withdraw: 'withdrawn' };
 
+/** What opening a request, or making it private again, says it did (VAN-3155). */
+export const openedText = (open: boolean): string => (open ? 'opened it to everyone who may file here' : 'made it private');
+
+/** What it says when one more person asks for a request (VAN-3155), named where the reader may know them. */
+export const joinedText = (d: Pick<JoinedEvent, 'how'>, who = 'a person'): string => (!d.how ? 'joined it: they ask for it too' : d.how === 'added' ? `added ${who} as someone who asks for it` : `brought in ${who}, who asked for it on a request joined to this one`);
+
 /** How each end of an agent's try reads. */
 export const RUN_ENDED: Readonly<Record<RunOutcome, string>> = { done: 'done', failed: 'failed', waiting: 'waiting for a person', aborted: 'stopped', budget: 'out of budget' };
 
@@ -87,7 +95,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'stood':
       return `said it stands however ${d.name} is ruled${d.note ? `: ${line(d.note)}` : ''}`;
     case 'mirrored': {
-      const parts = [d.title !== undefined ? 'title' : '', d.labels ? 'labels' : '', d.owner !== undefined ? 'owner' : '', d.askerId !== undefined ? 'who asked' : '', d.bodyId ? 'description' : ''].filter(Boolean);
+      const parts = [d.title !== undefined ? 'title' : '', d.labels ? 'labels' : '', d.owner !== undefined ? 'owner' : '', d.askerId !== undefined ? 'who asked' : '', d.bodyId ? 'description' : '', d.contacts ? 'contact details' : ''].filter(Boolean);
       if (d.state === undefined && !parts.length && d.tracked) return `read when its tracker last changed it: ${d.tracked.slice(0, 10)}`;
       return `updated from its tracker${d.state !== undefined ? `, now ${stateWords(d.state)}` : ''}${parts.length ? `: ${parts.join(', ')}` : ''}`;
     }
@@ -115,13 +123,19 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'released':
       return d.how ? `${RELEASED[d.how]}${d.note ? `: ${d.note}` : ''}` : 'stopped working on it';
     case 'watched':
-      return 'started watching it';
+      return d.asked ? 'set its asker to hear each step' : 'started watching it';
     case 'unwatched':
       return 'stopped watching it';
     case 'noted':
       return `${d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : 'added a note'}: ${line(d.text)}${d.from ? ` (from ${d.from})` : ''}`;
     case 'note-edited':
-      return `edited note ${d.note}: ${line(d.text)} (it said: ${line(d.was)})`;
+      return `edited note ${d.note}: ${line(d.text)}${d.was ? ` (it said: ${line(d.was)})` : ''}`;
+    case 'note-audience':
+      return d.audience === 'public' ? `made note ${d.note} public` : `kept note ${d.note} for the team`;
+    case 'opened':
+      return openedText(d.open);
+    case 'joined':
+      return joinedText(d);
     case 'suggested':
       return `suggested for the move to ${stateWords(d.to)}: ${line(suggestionText(d))}`;
     case 'aligned':
@@ -145,7 +159,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'attached':
       return `attached ${d.name}`;
     case 'detached':
-      return `removed ${d.name}: ${line(d.note)}`;
+      return `removed ${d.name}${d.note ? `: ${line(d.note)}` : ''}`;
     case 'showcased':
       if (d.verdict === 'asked') return `asked for a showcase${d.audience ? `, for ${line(d.audience)}` : ''}`;
       if (d.verdict === 'unasked') return 'took back the ask for a showcase';
@@ -154,6 +168,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return d.rank === null ? 'took it out of the list order' : 'moved it in the list';
     case 'tagged':
       return taggedText(d);
+    case 'allocated':
+      return sharesText(d.shares);
     case 'planned':
       return d.moved ? `moved it in ${d.named}` : d.was ? `moved it from ${d.was} to ${d.named}` : d.plan ? `put it in ${d.named}` : `took it out of ${d.named}`;
     case 'linked':

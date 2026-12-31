@@ -8,14 +8,17 @@ import type { RoadmapData, RoadmapLevels, ScheduleData } from '@vantage/layout/c
 /** An item's place among its kind in its lane, as the put verb takes it. */
 export type Place = 'first' | 'last' | { readonly before: string } | { readonly after: string };
 
-/** What a read is narrowed to: a map's place opened, or one kind among the items and all below them (VAN-3051). */
+/** What a read is narrowed to: a map's place opened, or one kind among the items and all below them (VAN-3051); and the field its lanes are read by (VAN-3050). */
 export interface Narrowed {
   readonly place?: string;
   readonly level?: string;
+  readonly lanes?: string;
 }
 
 export interface RoadmapSource {
   read(at?: Narrowed): Promise<RoadmapData>;
+  /** Its lanes may be read by a field. */
+  readonly laned?: true;
   /** The levels around it, for its level bar; absent where the mount stands outside the tree of parts. */
   levels?(): Promise<RoadmapLevels>;
   /** Finished work alone, a page at a time: `newest`, or the `past.next` of the read before; of one parent's own parts when `parent` names it. */
@@ -143,10 +146,11 @@ export function hubSource(api: string, prefix: string, query: Readonly<Record<st
   const where = prefix ? { kind: prefix } : space ? { space, mode: 'everything' } : undefined;
   return {
     ...(where ? { schedule: () => readSchedule(api, where), steer: steeringOf(api, csrf) } : {}),
-    read: ({ level } = {}) => readItems({ ...query, level: level ?? '' }),
+    laned: true,
+    read: ({ level, lanes } = {}) => readItems({ ...query, level: level ?? '', lanes: lanes ?? '' }),
     levels: () => readJson(`${api}/roadmap/levels`, { kind: prefix, query: query['query'] ?? '' }, 'The levels'),
-    past(cursor, { level, parent } = {}) {
-      if (!parent) return readItems({ ...query, level: level ?? '', past: cursor });
+    past(cursor, { level, parent, lanes } = {}) {
+      if (!parent) return readItems({ ...query, level: level ?? '', lanes: lanes ?? '', past: cursor });
       // One parent's parts of a kind: they are below what is drawn because the parent is.
       if (level) return readJson(`${api}/roadmap`, { query: `kind: ${level} parent: ${parent}`, past: cursor }, 'The parts');
       return readItems({ ...query, query: both(query['query'], `parent: ${parent}`), past: cursor });

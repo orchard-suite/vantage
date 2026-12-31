@@ -3,6 +3,8 @@
  * publications, who holds a role in it, and what happened
  * in it lately (from the audit log).
  */
+import type { MemberRole } from './space-words.ts';
+import { stakeholdersIn } from '../filers.ts';
 import { FOLDER_SEP, folderPaths, folderTree, foldersOf } from '../documents/folders.ts';
 import { hiddenFolders } from '../documents/folder-moves.ts';
 import type { Reader } from '../access/narrowing.ts';
@@ -24,7 +26,7 @@ export interface Member {
   readonly kind: 'user' | 'team' | 'org';
   readonly name: string;
   readonly detail: string;
-  readonly role: 'filer' | 'viewer' | 'author';
+  readonly role: MemberRole;
   /** Where the grant came from: set by hand, or kept by the scope tree's sync, with why (VAN-2015). */
   readonly origin?: { readonly from: 'hand' } | { readonly from: 'tree'; readonly via: string };
   /** The workspace's owner: one row, whether or not they also hold a grant. */
@@ -33,6 +35,8 @@ export interface Member {
   readonly starts?: true;
   /** How a members call names them: a person's email or team:<slug>; none for the organization or a person known by no email. */
   readonly who?: string;
+  /** A stakeholder nobody named: they manage the space's owner (VAN-3155). */
+  readonly manages?: true;
 }
 
 export interface WorkspaceSource {
@@ -65,19 +69,19 @@ export interface Activity {
 
 const isEmail = (a: string | null): a is string => a !== null && /^[^\s@:]+@[^\s@:]+$/.test(a);
 
-/** Who holds a role in the workspace, its owner first and once, then authors, then viewers, then filers (VAN-2027). */
-export async function workspaceMembers(db: Db, ws: AccessibleWorkspace): Promise<Member[]> {
+/** Who holds a role in the workspace, its owner first and once, then authors, then viewers, then the stakeholders (VAN-3155) and the filers (VAN-2027) it names. */
+async function heldBy(db: Db, ws: AccessibleWorkspace): Promise<Member[]> {
   const rows = await db.query<{ grant_id: string; subject_id: string; kind: Member['kind']; role: Member['role']; name: string | null; detail: string | null; email: string | null; origin: 'hand' | 'tree'; via: string | null; starts: boolean }>(
     `select g.id as grant_id, g.subject_id, g.subject_kind as kind, g.role, g.origin, g.via, g.starts,
             coalesce(u.display_name, u.subject, t.name, o.name) as name,
             coalesce(u.email, t.slug, o.id) as detail,
             coalesce(u.email, (select min(a.address) from person_addresses a where a.user_id = u.id and a.address like '%@%' and a.address not like '%:%')) as email
        from (select id, subject_id, subject_kind, role, origin, via, starts from grants where workspace_id = $1
-             union all select id, subject_id, subject_kind, 'filer', 'hand', null, false from filers where workspace_id = $1) g
+             union all select id, subject_id, subject_kind, role, 'hand', null, false from filers where workspace_id = $1) g
        left join users u on g.subject_kind = 'user' and u.id = g.subject_id
        left join teams t on g.subject_kind = 'team' and t.id = g.subject_id
        left join orgs o on g.subject_kind = 'org' and o.id = g.subject_id
-      order by (g.role = 'author') desc, (g.role = 'filer'), g.subject_kind desc, name`,
+      order by (g.role = 'author') desc, (g.role = 'filer'), (g.role = 'stakeholder'), g.subject_kind desc, name`,
     [ws.id],
   );
   const whoOf = (r: (typeof rows)[number]): string | undefined => (r.kind === 'team' && r.detail ? `team:${r.detail}` : r.kind === 'user' && isEmail(r.email) ? r.email : undefined);
@@ -91,6 +95,17 @@ export async function workspaceMembers(db: Db, ws: AccessibleWorkspace): Promise
   // An owner holds author by owning it, with or without a grant of their own.
   const owner = await db.query<{ name: string | null; email: string | null }>('select coalesce(display_name, subject) as name, email from users where id = $1', [ws.owner_user_id]);
   return owner[0] ? [{ kind: 'user', role: 'author', subject: ws.owner_user_id, name: owner[0].name ?? 'Owner', detail: owner[0].email ?? 'owner', ...(isEmail(owner[0].email) ? { who: owner[0].email } : {}), owner: true }, ...members] : members;
+}
+
+/** The members of a space, with the managers of its owner who are stakeholders though nobody named them, among its stakeholders. */
+export async function workspaceMembers(db: Db, ws: AccessibleWorkspace): Promise<Member[]> {
+  const [held, stakes] = await Promise.all([heldBy(db, ws), stakeholdersIn(db, ws.org_id, ws.id)]);
+  const ids = stakes.filter((s) => s.manages).map((s) => s.id);
+  if (!ids.length) return held;
+  const rows = await db.query<{ id: string; name: string; email: string | null }>('select id, coalesce(display_name, email, subject) as name, email from users where id = any($1::text[]) order by 2', [ids]);
+  const managers = rows.map((r): Member => ({ subject: r.id, kind: 'user', role: 'stakeholder', name: r.name, detail: r.email ?? '', ...(isEmail(r.email) ? { who: r.email } : {}), manages: true }));
+  const at = held.findIndex((m) => m.role === 'filer');
+  return at < 0 ? [...held, ...managers] : [...held.slice(0, at), ...managers, ...held.slice(at)];
 }
 
 export async function workspaceSources(ctx: Pick<AppContext, 'db' | 'connectors' | 'config'>, ws: AccessibleWorkspace, now = new Date()): Promise<WorkspaceSource[]> {
@@ -176,7 +191,7 @@ export async function workspaceFolders(db: Db, ws: AccessibleWorkspace, p: Reade
 export interface PendingInvite {
   readonly id: string;
   readonly email: string;
-  readonly role: 'filer' | 'viewer' | 'author';
+  readonly role: MemberRole;
   readonly at: Date;
 }
 

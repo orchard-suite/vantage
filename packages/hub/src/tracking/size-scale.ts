@@ -86,3 +86,19 @@ export function sizeWords(value: string): string[] {
   const old = band ? Object.keys(OLD_SIZES).find((w) => OLD_SIZES[w] === band) : undefined;
   return [...new Set([value, ...(band ? [band] : []), ...(old ? [old] : [])])];
 }
+
+/** How far back finished work counts toward what a size means now. */
+export const SIZE_DAYS = 90;
+/** How many finished items of a size it takes before what they took says anything. */
+export const SIZE_SAMPLE = 5;
+/** How many times its real time a kind's estimates may run, at the median, before an insight says they run high. */
+export const ESTIMATE_HIGH = 2;
+
+/** Whether a kind's estimates run high: a median past ESTIMATE_HIGH, on enough items to say so. */
+export const estimatesHigh = (scored: number, ratio: number): boolean => scored >= SIZE_SAMPLE && ratio > ESTIMATE_HIGH;
+
+/** Whether most of a size's finished items took more than one run, on enough of them to say so. */
+export const overruns = (finished: number, over: number): boolean => finished >= SIZE_SAMPLE && over * 2 > finished;
+
+/** An estimate over its real time, in words: "2.1 times". */
+export const timesText = (ratio: number): string => `${(Math.round(ratio * 10) / 10).toFixed(1)} times`;

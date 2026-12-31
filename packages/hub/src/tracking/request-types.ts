@@ -5,8 +5,9 @@
  * base's. The `type` label holds the one a request is, so its values are
  * the list's names.
  */
-import { REQUEST_NATURES, type Document, type KindLabel, type RequestNature } from '@vantage/model';
+import { APPROVER_LABEL, REQUEST_NATURES, type Document, type KindLabel, type RequestNature } from '@vantage/model';
 import { badRequest } from '../http.ts';
+import { typeSaid } from './kind-words.ts';
 import type { KindDef } from './kinds.ts';
 
 export interface RequestType {
@@ -18,8 +19,12 @@ export interface RequestType {
   readonly asks: readonly string[];
   /** Who owns a new one: a person by email, or `team:<slug>`. */
   readonly owner?: string;
+  /** Who approves one before it may be accepted: a person by email, `team:<slug>`, or `label:<name>` for the person the asker names there. */
+  readonly approvers?: readonly string[];
   /** Its requests are open; private when absent. */
   readonly open?: true;
+  /** Accepting one starts an action in the catalog that does the work (VAN-3163 point 6). Which action is the catalog's to say. */
+  readonly fulfilledBy?: 'action';
 }
 
 type Block = NonNullable<Document['kind']>;
@@ -30,7 +35,7 @@ export function layTypes(k: Block, root: string | undefined, base: readonly Requ
   if (k.types) {
     if (root !== 'request') throw badRequest(`kind ${k.name} lists types, which only a kind built on request takes (guide#types-of-request)`);
     if (own) throw badRequest(`kind ${k.name} lists its types and a label named type; leave the label out, its values are the types' names`);
-    return k.types.map((t) => ({ name: t.name, ...(t.title ? { title: t.title } : {}), ...(t.hint ? { hint: t.hint } : {}), nature: t.nature, asks: t.asks ?? [], ...(t.owner ? { owner: t.owner } : {}), ...(t.open ? { open: true as const } : {}) }));
+    return k.types.map((t) => ({ name: t.name, ...(t.title ? { title: t.title } : {}), ...(t.hint ? { hint: t.hint } : {}), nature: t.nature, asks: t.asks ?? [], ...(t.owner ? { owner: t.owner } : {}), ...(t.approvers ? { approvers: t.approvers } : {}), ...(t.open ? { open: true as const } : {}), ...(t.fulfilled_by ? { fulfilledBy: t.fulfilled_by } : {}) }));
   }
   if (!own || !base) return base;
   // A type label written before types were a list: a value its base knows is that type, and any other is weighed, as a change is.
@@ -45,6 +50,22 @@ export function typeLabel(labels: readonly KindLabel[], types: readonly RequestT
   return labels.some((l) => l.name === 'type') ? labels.map((l) => (l.name === 'type' ? label : l)) : [...labels, label];
 }
 
+/** The labels of a type that hold an approver its asker names. */
+export const approverLabels = (t: Pick<RequestType, 'approvers'>): string[] => (t.approvers ?? []).flatMap((a) => (a.startsWith(APPROVER_LABEL) ? [a.slice(APPROVER_LABEL.length)] : []));
+
+/** What a type's approvers must hold to: each named once, one the asker names in a text label the type asks, and a lifecycle an approval holds something up in. */
+function checkApprovers(def: KindDef, t: RequestType): void {
+  if (!t.approvers) return;
+  if (new Set(t.approvers).size !== t.approvers.length) throw badRequest(`type ${t.name} names an approver twice`);
+  for (const n of approverLabels(t)) {
+    if (!t.asks.includes(n)) throw badRequest(`type ${t.name} takes its approver from the label ${n}, which it does not ask; add ${n} to its asks`);
+    if (def.labels.find((l) => l.name === n)?.type !== 'text') throw badRequest(`type ${t.name} takes its approver from the label ${n}, which holds no person's email; make ${n} a text label`);
+  }
+  const accepts = def.moves.filter((m) => (m.needs ?? []).some((n) => n.split('|').includes('work')));
+  if (!accepts.length) throw badRequest(`type ${t.name} names approvers, and no move of kind ${def.name} needs the work named, so nothing would wait for them; keep the accept its base draws`);
+  if (accepts.some((m) => !def.moves.some((d) => d.from === m.from && d.label === 'decline'))) throw badRequest(`type ${t.name} names approvers, and kind ${def.name} draws no decline beside its accept for an approver's no; keep the decline its base draws`);
+}
+
 /** What a kind's own list must hold to: each type named once, and each asking labels the kind has, with every label a new item must carry among them. */
 export function checkTypes(def: KindDef): void {
   const types = def.types ?? [];
@@ -56,17 +77,22 @@ export function checkTypes(def: KindDef): void {
     if (new Set(t.asks).size !== t.asks.length) throw badRequest(`type ${t.name} asks a label twice`);
     const owed = def.labels.filter((l) => l.required && l.name !== 'type' && !t.asks.includes(l.name)).map((l) => l.name);
     if (owed.length) throw badRequest(`every new ${def.name} names ${owed.join(', ')}, and type ${t.name} does not ask ${owed.length === 1 ? 'it' : 'them'}, so nobody could file one; add ${owed.length === 1 ? 'it' : 'them'} to its asks`);
+    checkApprovers(def, t);
   }
 }
 
 /** The type a request is, by its `type` label; undefined while it has none. */
 export const typeNamed = (def: Pick<KindDef, 'types'>, name: unknown): RequestType | undefined => def.types?.find((t) => t.name === name);
 
+/** Whether accepting a request with these labels starts an action in the catalog, by its type. */
+export const byAction = (def: Pick<KindDef, 'types'>, labels: Readonly<Record<string, unknown>>): boolean => typeNamed(def, labels['type'])?.fulfilledBy === 'action';
+
+/** Whether a request is open to everyone who may file in its space: it was filed or made open, and its type is open now. One whose type is not named is private. */
+export const isOpen = (def: Pick<KindDef, 'types'>, item: { readonly open: boolean; readonly labels: Readonly<Record<string, unknown>> }): boolean => item.open && typeNamed(def, item.labels['type'])?.open === true;
+
 /** A type as people read it. */
 export function typeTitle(t: Pick<RequestType, 'name' | 'title'>): string {
-  if (t.title) return t.title;
-  const words = t.name.replace(/[-_]+/g, ' ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return t.title ?? typeSaid(t.name);
 }
 
 /** What sort of ask an item is, by its kind's list. One of a kind with no list is what its type label says, and anything else is a change. */
@@ -74,5 +100,5 @@ export function natureOf(def: Pick<KindDef, 'types'> | undefined, type: unknown)
   return (def && typeNamed(def, type)?.nature) ?? (def?.types ? undefined : REQUEST_NATURES.find((n) => n === type)) ?? 'change';
 }
 
-/** A type on one line of its kind's outline: what it is, what it asks, who owns it, and whether it is open. */
-export const typeLine = (t: RequestType): string => `  ${t.name}${t.title ? ` "${t.title}"` : ''} (${t.nature}, ${t.open ? 'open' : 'private'}): asks ${t.asks.length ? t.asks.join(', ') : 'no labels'}${t.owner ? `; ${t.owner} owns a new one` : ''}${t.hint ? `. ${t.hint}` : ''}`;
+/** A type on one line of its kind's outline: what it is, what it asks, who owns it, who approves it, and whether it is open. */
+export const typeLine = (t: RequestType): string => `  ${t.name}${t.title ? ` "${t.title}"` : ''} (${t.nature}, ${t.open ? 'open' : 'private'}): asks ${t.asks.length ? t.asks.join(', ') : 'no labels'}${t.owner ? `; ${t.owner} owns a new one` : ''}${t.approvers ? `; waits for ${t.approvers.map((a) => (a.startsWith(APPROVER_LABEL) ? `the person named in ${a.slice(APPROVER_LABEL.length)}` : a)).join(', ')} to approve it` : ''}${t.fulfilledBy ? '; accepting one starts its action' : ''}${t.hint ? `. ${t.hint}` : ''}`;

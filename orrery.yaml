@@ -571,6 +571,7 @@ features:
     - POST /api/v1/kinds/:kind/flow/preview
     - PUT /api/v1/kinds/:kind/proof
     - PUT /api/v1/kinds/:kind/sprout/:state
+    - PUT /api/v1/kinds/:kind/types/:type/action
     - PUT /api/v1/workspaces/:workspace/code
     - POST /api/v1/workspaces/:workspace/kinds
     pages: [/admin/flows, /w/:workspace/flow/new, /w/:workspace/flow/:address]
@@ -842,10 +843,14 @@ features:
     api:
     - GET /api/v1/intake
     - POST /api/v1/items/:item/align
+    - POST /api/v1/items/:item/askers
     - POST /api/v1/items/:item/suggest
+    - PUT /api/v1/me/request-drafts/:id
+    - DELETE /api/v1/me/request-drafts/:id
+    - POST /api/v1/me/request-drafts/:id/send
     - GET /api/v1/workspaces/:workspace/lanes
     pages: [/request/:at]
-    jobs: [job-intake]
+    jobs: [job-intake, target-notice]
 - id: insights
   title: Insights
   domain: programs
@@ -1502,7 +1507,8 @@ features:
     - GET /api/v1/me/notifications
     - PUT /api/v1/me/notifications
     - GET /api/v1/workspaces/:workspace/notifications
-    pages: [/settings/notifications]
+    - POST /unfollow/:token
+    pages: [/settings/notifications, "/unfollow/:token"]
     jobs: [due-notices, run-notice]
 - id: tokens
   title: Tokens and the API

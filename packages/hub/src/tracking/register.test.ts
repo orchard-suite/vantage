@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { headVersionOf, world } from '../testing.ts';
 import { silentLogger } from '../log.ts';
 import { kindNamed } from './kinds.ts';
-import { relayKinds } from './register.ts';
+import { claimKinds } from './kind-layer.ts';
+import { relayKinds, relayShipped } from './register.ts';
 import { convertWhole } from './kind-convert.ts';
 import { link, move, put } from './write.ts';
 
@@ -200,6 +201,22 @@ kind:
     expect((await s.def('CW')).labels.map((l) => l.name)).toContain('risk');
     expect((await s.def('TW')).labels.map((l) => l.name)).toContain('risk');
     expect(await relayKinds(s.t.ctx.db, silentLogger)).toBe(0);
+  });
+
+  test('a release that is rolling out keeps its kinds: a process of the one before it lays nothing over them, and one taken back to does', async () => {
+    const s = await seeded();
+    expect((await s.save(s.ada, s.adaWs, CW)).status).toBe(201);
+    const { db, log } = s.t.ctx;
+    const newer = async (): Promise<void> => void (await db.query("update item_kinds set definition = jsonb_set(definition, '{states,0,text}', '\"From the next release\"'::jsonb) where document_id is not null"));
+    const first = async (): Promise<string> => (await s.def('CW')).states[0]!.text;
+    const at = (minute: number): Date => new Date(Date.UTC(2026, 0, 1, 9, minute));
+    await claimKinds(db, at(5), '99.0.0');
+    await claimKinds(db, at(1));
+    await newer();
+    expect([await relayKinds(db, silentLogger), await relayShipped(db, log), await first()]).toEqual([0, 0, 'From the next release']);
+    await claimKinds(db, at(9));
+    expect(await relayKinds(db, silentLogger)).toBeGreaterThan(0);
+    expect(await first()).toBe('Open');
   });
 
   test('a change that drops a state an item of a dependent kind is in is refused, naming the kind and the item', async () => {

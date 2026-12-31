@@ -1832,6 +1832,21 @@ document's view. The bar is for people: an agent reads the tree as
   the whole range, shaded by how much work stands in each week: press or
   drag on it to move, and its buttons zoom between the scales. An export
   draws the same, with the undated work named under the lanes.
+  The Lanes menu reads its lanes by another field (VAN-3050): `lanes:
+  scope` is a lane per team, or any field or label of the items (`owner`,
+  `plan`, `state`, `kind`, `workspace`, `size`). A team here is the scope
+  that owns the work: the team that owns the item, else the nearest team
+  at or above its scope or its space's, else the nearest program. Only
+  the work itself is drawn, never a parent beside its parts, and a wait
+  on a parent is drawn to its parts, so a line crosses from one team's
+  lane to another's. Under each team's bars stands its load: the hours
+  its open items need in each week from today, spread over the days
+  their forecasts give them, against the hours a week it states
+  (`hours`, guide#steering-a-department) as a line, red over it. Its head says in how
+  many weeks it is over. A team that states no hours says so. Items with
+  no size, or a size too seldom timed, are counted apart, never guessed.
+  Read the same as data at `GET /roadmap?query=under:SW-12&lanes=scope`
+  (`lanes`, and `load` by week).
 - `path`: one epic as a line of stops, its parts in the order they
   land: done ones first, then the open ones by their 85% day. The line is
   travelled up to the first stop not done, marked You are here, and ends
@@ -1860,6 +1875,7 @@ cache"). Fill it when you write the item.
     title: Platform plan
     of: PLAN          # the kind; by default the one this document defines; leave it out with a query to draw across kinds
     look: schedule    # where it opens: schedule (default), initiatives, ranked, timeline, path, or flow
+    lanes: scope      # the timeline's lanes by a field: scope for a lane per team with its load, or owner, plan, state, size, any label; opens the timeline
     toward: PLAN-30   # with look: path, the epic to follow; else the first one with parts
     query: "label: team=north state: open"   # optional: the item query that narrows it (guide#queries)
 ```
@@ -2355,7 +2371,9 @@ never in a plan; its work is.
 
 #### Sprint {#word-sprint}
 
-A plan with a start and an end. It closes itself the day after its end.
+A plan with a start and an end. One with a cadence closes itself the day
+after its end; one without stays open until its work is done. Its page
+shows a burndown and its velocity (guide#plans).
 
 #### Cadence {#word-cadence}
 
@@ -4517,7 +4535,8 @@ views: []
   to `due`, and each is sent once per item and date. A person picks the
   types they hear in their Notifications settings. A notice a job's run
   causes reaches the inbox only, unless its person picked email for
-  `job` (VAN-6006, `guide#jobs`).
+  `job` (VAN-6006, `guide#jobs`), or it is a step of a request they
+  follow (guide#what-an-asker-hears).
 - A type with items keeps every state an item is in. It lives in its
   document's space, and moves with it (`vantage_move`); its items
   then take the new space's code and numbers, and their old keys still
@@ -5309,7 +5328,8 @@ names them, else the last. A space that names none has three:
   the levels of guide#who-does-each-step. The strictest of the lane, the
   space, and the type holds, so a lane never lowers one.
 - A holder is a person's email, `team:<slug>`, or a word: `writers`,
-  `managers`, `filers`, or `org`. A sign-in group is a team. The last
+  `managers`, `stakeholders` (guide#stakeholders), `filers`, or `org`. A
+  sign-in group is a team. The last
   lane may name nobody, since it takes everyone the others leave.
 - Only the space's owner or a Platform admin sets them, whole, on its
   settings page under Who asks or with `PATCH /api/v1/workspaces/<slug>`:
@@ -5324,6 +5344,7 @@ names them, else the last. A space that names none has three:
 
   `"lanes": null` goes back to the three above. The space's outline
   prints its lanes in one line.
+- `targets` is what the lane promises its askers (guide#targets).
 - The lane is worked out each time it is read, and never kept on an
   item: a person who joins the team is in the team's lane at once, for
   what they asked before too. A request's card says it, `lane: Managers`.
@@ -5335,9 +5356,50 @@ names them, else the last. A space that names none has three:
   already done, like any other.
 - A product that files for people asks the hub which lane a person
   would enter: `GET /api/v1/workspaces/<slug>/lanes?person=<email>`
-  answers `{person, lane, gate}`, to a module's app for its own space
+  answers `{person, lane, gate, targets}`, to a module's app for its own space
   and each space a type of its lives in, and to a person who reads the
   space. Without `person` it lists the lanes.
+
+#### Targets
+
+A lane may promise its askers how fast the team answers and resolves
+(VAN-3155 point 16). Each promise is in working hours, and a lane sets
+either, both, or neither:
+
+```json
+{"name": "Managers", "holders": ["managers"], "gate": {"weigh": false}, "targets": {"answer": 4, "resolve": 16}}
+```
+
+- **Working hours.** The organization's settings at `time` say when a
+  working day runs (`workday: { from: 09:00, to: 17:00 }` unless set)
+  and which weekdays expect hours. A day off comes from the calendar of
+  the time system, where one is connected. Nights, weekends, and days
+  off count for nothing.
+- **First answer** (`answer`). It is met by the first public word from a
+  person on the team, or by the first move the asker is told of. An
+  agent's note never meets it. An answer the hub wrote meets it only
+  when the asker says it solved it.
+- **Resolve** (`resolve`). It holds for a question and a problem, and is
+  met when the request is closed. A change has none: its card says when
+  the work it became is likely done.
+- **The clock stops** while a question waits on the asker, and while the
+  request is closed. It goes on from there when they answer, or when it
+  opens again.
+- **The team is told** when a quarter of the time is left, and when it
+  has passed: whoever holds the request, else its owner, else the
+  space's owner. The asker is never told, and never sees a target.
+- **The queue.** One request type lists the nearest target first to a
+  person who works in its space, and what waits on its asker after that.
+  Each row ends with its lane and its time left:
+  `lane Managers  first answer 3h 20m left`. `sort: target` asks for
+  that order in any query. A card says it on its `targets:` line.
+- `REQ#targets` counts the targets met, missed, and still open, by lane
+  and type, for requests filed in the last 90 days. A request counts in
+  the lane its asker is in now.
+
+A target is worked out each time it is read, from the lane as it stands,
+and never kept: change a promise, and every open request follows it. To
+page someone when a target is missed is not a lane's to do.
 
 #### Pictures as proof
 
@@ -5576,6 +5638,8 @@ the item that replaced it.
   or at its link: name it to them, never act on it.
   Over HTTP it is `GET /items?list=mine` (those under `elsewhere`);
   people read the same in their Inbox, with the notices the hub sent them.
+  It also holds what they asked for, in every space, the open ones first
+  (guide#how-their-requests-are-going).
   A worker keeps it from the feed, so it can be a moment behind another's
   change, never behind your own: under your run header your read waits
   for what your run wrote.
@@ -5601,6 +5665,8 @@ the item that replaced it.
   to for each later class, one that needs no note first. A record's are
   Proposed, then Accepted, its last. Read many in one call, and copy each
   line whole into a list of what your work touched.
+  A sprint's `SW-40#burndown` is its work left each day and what the
+  last finished sprints shipped (guide#plans).
   A parent's `SW-12#frontier` is where its shaping stands (VAN-0007): the
   open parts under it, at any depth, and the open items they and it wait
   on (an unknown, most often), split three ways. An epic still being
@@ -5693,6 +5759,16 @@ the item that replaced it.
   - A price change shows within a minute.
   ```
 
+- A parent several teams work on may hold a share for each (VAN-3050):
+  `shares: { orders: 60, payments: 40 }` in its text, whole percents by
+  scope id that add up to at most 100. A share is a plan and never a
+  state: it moves nothing and holds nothing back. The text's `spent:`
+  lines, which nobody writes, and the page's Teams section show it
+  against the agent time each team's runs took on the item and all below
+  it. A run counts for the team that owned the work when it ended, so
+  work that changes hands keeps its past hours where they were spent. An
+  item whose type takes no parts refuses shares. Over HTTP, `PUT /items`
+  with `shares` sets the whole set, and `{}` clears it.
 - Name a `parent` only when the new item is a piece of that parent's
   change, so finishing it moves the parent toward done. A concern that
   cuts across work (performance, security, cost) is a tag, never a
@@ -5896,7 +5972,8 @@ the item that replaced it.
   [{"name": "Working", "states": ["doing", "review"]}, ...]}`, and removes it with
   `DELETE`. A link opens a view with `bv=<id>` (`bv=all` for the whole
   board) and the reader's own items with `mine=1`. To slice items for
-  yourself, use a query, not a view. A view's column may carry its own
+  yourself, use a query, not a view. A view with `"lanes": "plan"` gives
+  each sprint a swimlane, in the order of their keys. A view's column may carry its own
   `limit` across its states. Every board of a type ships with one view
   first, `to-do-in-progress-done`, its states folded by class into To
   do, In progress, Done, and Set aside, and it opens on it until a
@@ -5908,7 +5985,9 @@ the item that replaced it.
   that cell's label, then moved to its state through the gate.
 - `{"item": "SW-12", "watch": true}` watches the item for your person:
   they hear its questions, its answers, its due dates, a lapsed run, and
-  a move its proof made, without holding it. `"watch": false` stops. A watch is an event on the
+  a move its proof made, without holding it. `"watch": false` stops. A
+  request's asker watches it from its filing, and hears each public step
+  by email (guide#what-an-asker-hears). A watch is an event on the
   item, like a hold, and anyone who may see the item may watch it. The
   card lists its `watchers`. Over HTTP it is `POST /items/SW-12/hold`
   with `{"watch": true}`, and `release` with the same to stop.
@@ -6013,7 +6092,7 @@ them makes alternatives, and parentheses group them:
 | `class` | a class |
 | `owner` | `me`, an email, `team:<slug>`, or `none` |
 | `holder` | `me`, an email, or `none` |
-| `asker`, `watcher`, `working` | `me` or an email; `working` is a live run of that person's agents |
+| `asker`, `watcher`, `working` | `me` or an email; `asker` finds a request by anyone who asked for it, first or later; `working` is a live run of that person's agents |
 | `ref` | the key an item keeps from where it came from, such as another hub's request: `ref: OPS-12`, or `ref: OPS-*` for every key that starts `OPS-` |
 | `agent` | `any`, `none`, or an agent's name: the items an agent works now under a live claim, or holds to resume |
 | `scope` | a scope, with every scope under it |
@@ -6038,15 +6117,17 @@ them makes alternatives, and parentheses group them:
 | `workspace`, `space` | the spaces that keep the items, by slug; `~` is your own space. A name no space has is refused, never answered as no items |
 
 The answer is shaped by four more: `sort:` (`rank`, the type's order and
-the default for one type; `updated`, newest first and the default across
+the default for one type, which for a request type is the nearest target first; `updated`, newest first and the default across
 types; `plan`, the order a person gave the work of a plan and the
 default when the query names one; `created`; `age`, longest in its
-state first; `key`; `forecast`, soonest first; `lineup`, the order of the lineup of the scope `scope:`
+state first; `key`; `forecast`, soonest first; `target`, requests by the
+nearest target of their lane (guide#targets); `asked`, what the most
+people asked for first (guide#who-asks-for-a-request); `lineup`, the order of the lineup of the scope `scope:`
 names, each lined-up item before its parts and the rest after, newest
 first (guide#steering-a-department); `-` before one turns it round),
 `columns:` (any of
 `parent`, `epic`, `plan`, `parts`, `waits-on`, `toward`, `decision`, `relates`, `duplicates`,
-`came-from` (an item's key, or a ticket as `connector#KEY`), `proof`, `owner`, `scope`, `asker`, `ref`, `created`, `moved`, `forecast`),
+`came-from` (an item's key, or a ticket as `connector#KEY`), `proof`, `owner`, `scope`, `asker`, `asked`, `ref`, `created`, `moved`, `forecast`),
 `limit:` (at
 most 100, 40 by default), and `page:`.
 
@@ -6627,7 +6708,8 @@ leaves `#notes`, the item page, and every count; its history line stays.
 A note a move carried is retracted the same way, and the move stays. Over
 HTTP: `PATCH /items/SW-12/notes/4821` with `{"text"}`, and `POST
 /items/SW-12/notes/4821/retract` with `{"reason"}`. On the item's page, a
-note you may change has Edit or retract under it.
+note you may change has Edit or retract under it. On a request each note
+also says who reads it (guide#who-reads-a-request).
 
 ### Agents on items
 
@@ -6711,7 +6793,8 @@ note you may change has Edit or retract under it.
   none of). The check that carries started work reads the mover of each item a
   write touched and mends a fault in the same pass. An unowned item takes
   the owner a rule names: its scope's steward, then the person who asked
-  for it, then its space's owner, then the one person its space has.
+  for it (never for a request from outside its space, whose owner would
+  read it whole), then its space's owner, then the one person its space has.
   When no rule picks one, the hub picks one of the space's people itself,
   the last to change the item first, and asks nobody: whoever it picked
   gives the item to its real owner if it is not theirs (VAN-3186). Shipped work whose
@@ -8216,7 +8299,9 @@ person, an item, and a day is the one that counts, and 0 takes it back.
 It joins the daily counts on the day it names. An agent may read and fill
 its person's week; no agent's own work is ever logged as time.
 
-- `vantage_read time` is the organization's settings, as YAML: the hours
+- `vantage_read time` is the organization's settings, as YAML: when a
+  working day runs, by the hub's clock (`workday`, 09:00 to 17:00 unless
+  set; a lane's targets count these hours, guide#targets), the hours
   each weekday expects (`expected`, 8 Monday to Friday unless set), the
   categories time off an item logs to (meetings, leave, administration,
   each with an optional charge line of its own), and `charge-lines`, each
@@ -9484,11 +9569,13 @@ for it (VAN-6006):
   when it names the run (`x-vantage-run`) and its install
   (`x-vantage-run-kind: routine:<install>`), and the hub fired that run.
   A space's own notice it causes is stored and never sent to
-  Dispatch.
+  Dispatch. A step of a request is the one exception: whoever follows the
+  request hears it as they hear any other (guide#what-an-asker-hears).
 - A person opts in to job email by picking email for `job` ("A job of
   yours finished") under News in their Notifications settings. Then the
   run's notices reach them by email as each type allows. Nobody else gets
-  email from a job, so turning a job on for many people sends no mail.
+  email from a job but the people who follow a request it works, so
+  turning a job on for many people sends them no mail.
 
 A template's agent signs in with an automation token an admin makes with
 `workspace: installs`: it reaches each space its template is
@@ -9521,8 +9608,8 @@ kind: { name: Payments risks, base: risk }
   `accepted` (its owner carries it, a person's move), `closed`, and
   `realized`, which needs a `became` link to the item or
   `incident:<id>` it turned into.
-- A request is a program's front door. The space's members and the
-  filers it names file one, with a title, a body, and which type of
+- A request is a program's front door. The space's members, its
+  stakeholders, and the filers it names file one, with a title, a body, and which type of
   request it is: at `/request/<space>` on the hub (the
   Work tab links it), with a `vantage_write` to the request list, or a module's
   put. Someone who only files sets the `type` label and the labels that
@@ -9532,15 +9619,17 @@ kind: { name: Payments risks, base: risk }
   `vantage_workspaces {"action": "members", "slug": "shop", "members":
   [{"who": "lead@example.com", "role": "filer"}]}`: a person, a
   `team:<slug>`, or a `group:<name>`. A filer files requests into the
-  space and opens nothing else in it: they see only the requests they
-  asked. A subject holds one role, so naming a member a filer takes
-  their grant away. A space gets the organization as a filer with its
+  space and opens nothing else in it: they read the public view of the
+  requests they asked and of the open ones (guide#who-reads-a-request).
+  A subject holds one role, so naming a member a filer takes
+  their grant away. The next role up is `stakeholder`
+  (guide#stakeholders), who also reads the roadmap. A space gets the organization as a filer with its
   first request type; that row is the open door, and removing it on the
   Members page closes the door to everyone who is not a member or a
   named filer. A refusal names whom to ask.
-- An asker adds a note, and attaches a file, to their own request, even
-  when they cannot write its space (VAN-3155 point 12). Nothing else on
-  it is theirs to change but the moves its lifecycle gives them.
+- A request filed from outside its space is never owned by its asker by
+  default, since an owner reads the whole of it: with no owner named by
+  its type, the scope's steward or the space's owner takes it.
 - A request, and any item someone other than the reader filed, names who
   asked before its owner (VAN-5039): on its page their name, their face,
   how they stand in the space, when they filed it, and how it came in.
@@ -9552,8 +9641,8 @@ kind: { name: Payments risks, base: risk }
   nobody has decided reads as routed to its owner to decide. An Inbox
   row and a board card say who it is from.
 - A request's card says how its asker stands, worked out when it is
-  read: `asker stands: member`, `filer`, or `neither` (their way in was
-  taken away after they filed). That says who may file. What a request
+  read: `asker stands: member`, `stakeholder`, `filer`, or `neither`
+  (their way in was taken away after they filed). That says who may file. What a request
   waits for is its lane's word, `lane: Managers` (guide#lanes): one from
   a lane that is weighed is aligned first (VAN-3148, guide#alignment),
   so the hub refuses to accept it until an alignment that fits stands
@@ -9570,7 +9659,9 @@ kind: { name: Payments risks, base: risk }
   kept on another hub. On the card the accept offers File it as new work
   or Name work that exists. The hub resolves an accepted request by its
   proof, once all of that work is done; a ticket on another hub closes
-  only once the release running here carries it. While it waits on its
+  only once the release running here carries it. A type fulfilled by an
+  action names no work: the accept starts it
+  (guide#requests-an-action-fulfils). While it waits on its
   work, a request has no status of its own (VAN-3211): its card, its
   row, and its `#stage` read the work's stage, the least far along of
   its pieces: `Backlog`, `In a plan`, `Building`, or `Shipped`. Many
@@ -9589,8 +9680,8 @@ kind: { name: Payments risks, base: risk }
   dropped, the hub asks the request's owner what becomes of it. A
   person may resolve one with a note (a question answered, a problem
   that needed no change), and the asker may withdraw their own with a
-  note. The asker hears when it is accepted, resolved, declined, or
-  marked a duplicate, with what it became; they may answer a resolve
+  note. The asker hears each public step (guide#what-an-asker-hears);
+  they may answer a resolve
   or a decline back to `new` with a note. A question on a request goes
   to the person who filed it, in whatever state it stands (VAN-3137).
 - With no triage agent installed in the space, nothing of triage shows
@@ -9621,6 +9712,196 @@ kind: { name: Payments risks, base: risk }
   first, and its requests nobody triaged (new, with or without a question to the asker),
   oldest first. A module or the estate's broker files a request through
   the event door (guide#events-on-the-broker).
+
+### Who reads a request
+
+A request is read whole, in public, or not at all (VAN-3155 points 10 to
+12), the same on the page, in the text, over the API, in a list, in a
+search, in a notice, and through Sprout.
+
+- **Whole:** the people who open its space, its owner, and its holders.
+  Each note is marked `public` or `team`.
+- **In public:** everyone who asked for it, a person a question on
+  it was put to, an approver (guide#approvers-of-a-request), a watcher, and, while the
+  request is open, everyone who may file in its space, its stakeholders
+  among them.
+- **Not at all:** everyone else. No list or search holds it, and its key
+  answers as one that does not exist.
+
+The public view is its title, its body, the plain state, the type and
+the labels that type asks, how many people asked for it, its owner, who works it, the public notes and
+their files, what was asked of its asker, who must still approve it,
+the line it was declined against, and the work it became. Work in a restricted space, or in a
+person's own, shows its state alone. Its text says `view: public`, and
+the parts it has are `#notes`, `#history`, `#links`, `#files`, and
+`#stage`. The alignment, the runs, the triage agent's analysis, the
+suggestion, and the body from `## For the agent` on are always the
+team's. Whatever an item gains later is hidden until it is listed.
+
+**Every note on a request says who it is for.** Send `audience` with a
+note, or with a move that carries one:
+
+```json
+{"item": "REQ-4", "note": "It ships with the next price update.", "audience": "public"}
+{"item": "REQ-4", "note": "The export job times out past 10,000 rows."}
+{"item": "REQ-4", "note": "The page it will look like.", "audience": "public", "files": ["<file id>"]}
+{"item": "REQ-4", "note_edit": {"id": 4821, "audience": "team"}}
+```
+
+- Left out, a note is the team's. `public` is a reply the asker is told
+  of: write it to them, and never put a team fact in it.
+- Always public, whatever is sent: the asker's own words, the note on a
+  resolve or a decline, and a question put to the asker. Write those for
+  the asker to read.
+- A file follows its note: name its id in the note's `files`. A file no
+  public note names is the team's.
+- `note_edit` with `audience` changes who reads a note, as an event the
+  history keeps. The asker's words and the answer they were given stay
+  public. Notes from before audiences are the team's.
+
+#### What an asker hears
+
+A request's asker watches it from the moment it is filed, whoever or
+whatever filed it for them, and each person who asks for it later from
+the moment they join (guide#who-asks-for-a-request). They, and everyone else who watches it, are
+told each public step, on its own: it was taken on, a public reply, a
+question and its answer, resolved, declined, a duplicate, withdrawn, open
+again, and each piece of the work it became that is done. A move of
+triage says nothing. So:
+
+- A `public` note is an email to the asker. Write it as one: whole, in
+  plain words, and one where one will do.
+- A `team` note tells nobody who reads only the public view, even one it
+  names. A note made public later is told then.
+- Each notice holds only what the public view shows: no key of the work,
+  and no title of work in a restricted or a personal space.
+- It goes by email and to their Inbox. A person turns the email down for
+  every request in Settings, Notifications (`request`), and the space's own
+  list of kinds never does it for them. A person the hub knows only by an
+  address is mailed too.
+- One request alone stops with `{"item": "REQ-4", "watch": false}`,
+  **Stop watching** on its page, or the stop link in each email, which
+  needs no sign-in.
+- What the asker writes, answers, takes back, or answers back tells the
+  request's owner and whoever holds it. You need not pass it on.
+
+**Open or private.** The type says which (`open: true`,
+guide#types-of-request). The asker of a type that is open files with
+`"private": true`, or sends it later; only they send `"private": false`
+again, never the team, and never a person who joined later.
+
+**What an asker does on their own request**, though they write nothing
+else in its space: add a note with files (its owner and holders are
+told), change its title and words (the history keeps both; the part for
+the agent stays as it was), make it private or open, withdraw it, answer
+back, and close it as a repeat of another request they can read: link
+`duplicates` to it, then move to `duplicate`. A person who joined later
+adds notes with files and may stop watching; the rest stays the first
+asker's.
+
+### How their requests are going
+
+When your person asks how their requests are going, read
+`vantage_read @me#requests`. It is everything they asked for, filed or
+joined, in every space, 20 a page (`@me#requests:2` is the next): open
+ones first, newest first in each half. Each line has the plain state, the
+space, the latest public note, and a question that waits on them, with its
+choices. It ends with the drafts they have not sent, and the ones they
+sent lately with the request each became. `@me` shows its first 8.
+
+- Every line is the request's public view (guide#who-reads-a-request),
+  even where your person opens the space whole. For the team's side of
+  one, read its own key.
+- Your person answers the question; you never do. Put it to them in their
+  words, with the link.
+- They read the same list in the Inbox's **Your requests** tab
+  (`/inbox?tab=requests`), and a person who writes in no space but their
+  own has it as their home page. Over HTTP it is
+  `GET /api/v1/items?list=asked&page=1`.
+- A draft is private to the person who wrote it, and only they send it.
+  Over HTTP: `PUT /api/v1/me/request-drafts/<id>` with an id you make and
+  the kind, title, body, and labels a request takes keeps one,
+  `POST .../send` files it once however often it is sent, and `DELETE`
+  removes it.
+
+### Who asks for a request
+
+One request may have many askers (VAN-3155 point 3): the first, whose
+words it holds, and each person who joined it or was added. All of them
+watch it, read its public view, write public notes on it, and hear each
+step. Before you file a request for your person, search the space's open
+ones; when one asks for the same thing, join it.
+
+```json
+{"item": "REQ-4", "join": true}
+{"item": "REQ-4", "join": "bob@example.com"}
+```
+
+- `join: true` makes the caller an asker. They must be able to read the
+  request, it must be open (guide#types-of-request) and not closed, and
+  they must be someone who may file in its space.
+- `join: "<email>"` adds another person who may file there. Any asker
+  may, and so may anyone who writes the space. On a private request only
+  its first asker does. An asker names a person the hub knows; the team
+  may also name an address it has not met, where the whole organization
+  may file.
+- Joining twice changes nothing. Over HTTP it is
+  `POST /api/v1/items/REQ-4/askers`, with `{"person": "<email>"}` to add
+  someone; an empty body joins the caller.
+- **File one for someone else** with `for: <email>` in a new request's
+  header, on `PUT /api/v1/items`, or with the switch on the form. Only
+  someone who writes the space may. That person is the asker: it is in
+  their lane, it is theirs to withdraw, and they are told it was filed
+  for them. It says who filed it.
+- A first asker who never signed in is said to the team, in the text and
+  on the page: they hear of the request by mail alone.
+- Merging one request into another, or closing one as a duplicate, moves
+  its askers to the one that stays. A public line there says so and how
+  many ask for it now, so everyone who follows it is told.
+- The request stays in its first asker's lane, whoever joins.
+- Other readers are told how many asked, never who. The team reads each
+  name.
+
+**Work says who asked for it.** The card of an item that came from
+requests has `askedBy`: each person once, however many of its requests
+they asked for, and how many are in each lane. It is worked out from its
+`came-from` links each time it is read. `sort: asked` puts the work the
+most people asked for first, and the column `asked` prints the count:
+
+```text
+kind: SW state: open sort: asked columns: asked
+```
+
+### Stakeholders
+
+A space's roles rank filer, stakeholder, viewer, author (VAN-3155 point
+13). A stakeholder is a person who has a stake in a space's work and no
+part in it:
+
+- They file requests, join them, and watch them, as a filer does.
+- They read every open request of the space, and every item of its
+  roadmap, in the public view (guide#who-reads-a-request). A private
+  request stays private. A roadmap item's public view says how many
+  people asked for it and whether it is planned for now, next, or later.
+- They read no team note, no document, no record, and no other type of
+  item, and they change nothing. Every other write is refused, and the
+  refusal says they are a stakeholder. On their own request they keep
+  what any asker may do.
+- Name one like any member: `vantage_workspaces {"action": "members",
+  "slug": "shop", "members": [{"who": "lead@example.com", "role":
+  "stakeholder"}]}`. It is no grant: nothing that reads a space's grants
+  meets one, and the scope tree never makes or takes one. A subject holds
+  one role, so naming them anything else ends it.
+- The managers of the space's owner, however far up, are its
+  stakeholders with nobody naming them, unless the space gives them more.
+  A restricted space and a person's own space take only whom they name.
+- The space opens for them on its requests, their own first, then its
+  roadmap. List what they may read with `vantage_find` or the outline of
+  the space's request list or roadmap.
+
+A person you act for who is a stakeholder may ask you what a space is
+doing: read the item, and answer from its public view. To have something
+changed, file a request.
 
 ### Types of request
 
@@ -9662,9 +9943,23 @@ views: []
   `team:<slug>`. An owner named in the write wins. With neither, the
   scope's steward owns it, as any item. A name nobody here has is
   refused as the file is saved.
-- `open: true` marks its requests as open for others to see. A type that
-  does not say is private. Nothing shows a request to more people yet:
-  the kind only keeps the answer.
+- `approvers` names who must say yes before the team may accept a request
+  of the type (guide#approvers-of-a-request).
+- `open: true` lets everyone who may file in the space read its
+  requests' public view (guide#who-reads-a-request). A type that does not
+  say is private. The shipped `change` is open; `question` and `problem`
+  are private.
+- `fulfilled_by: action` says an action in Orrery does what the type
+  asks for (VAN-3163), such as a reset of someone's access. Accepting
+  such a request starts the action, and no work is named. The kind never
+  says which action: that binding lives in Orrery, as an `on` entry of
+  the action that names the event `vantage.request.accept` with
+  `where: {kind, type}`. The type's owner or a lead of the space picks it
+  on the kind's flow page, under Requests an action fulfils, or with
+  `PUT /api/v1/kinds/<space:kind>/types/<type>/action`
+  `{"action": "<id>"}`; `null` takes it away. An action that runs on one
+  thing in the catalog, or that requires an input no request of the kind
+  carries, is refused. See guide#requests-an-action-fulfils.
 - The list takes the place of the base's whole list, so name each type
   the space takes. Leave the `type` label out: its values are the types'
   names. A type taken away while requests hold it needs its requests
@@ -9675,6 +9970,83 @@ views: []
   `labels: { type: access, store: north }`. Sent by someone who only
   files, any other field is refused, and the refusal names what the type
   asks. A request with no type is filed, and weighed as a change is.
+
+### Requests an action fulfils {#requests-an-action-fulfils}
+
+A request whose type says `fulfilled_by: action` is worked by a run of
+the action bound to its type (VAN-3163):
+
+- Accept it as any request: `{"item": "DESK-4", "move": "accepted"}`,
+  with no `work`. The gate judges the accept first, so a refused accept
+  starts nothing. Then the hub asks Orrery for the run, as the person who
+  accepts, so the action's own approval and access hold. It sends the
+  request's key as `item`, the accept's id as `event`, the `kind`, and
+  each of the request's labels whose name is an input's (a dash and an
+  underscore are the same). A label the action requires and the request
+  lacks refuses the accept, naming the label: send it with the move, in
+  `labels`.
+- With no action bound to the type, or more than one, the accept is
+  refused, and the refusal names the page that sets it.
+- When Orrery does not answer, the request stays as it was. Accept it
+  again: the event is the same, so the action still runs once.
+- The hub links the run as the request's `proof`. The request reads
+  `Under way`, with a link to the run, until it ends. Nobody holds it,
+  and there is nothing to build.
+- Ended well, the request is resolved, with a public note that names what
+  was done, and its asker hears. Ended any other way (failed, declined,
+  cancelled, sent back), the request stays open. On one delegated to
+  agents, the next run gets a note with the reason; on any other, its
+  owner is asked, and Start it again starts a new run. An accept sent
+  again does the same.
+- A type with approvers (guide#approvers-of-a-request) starts its action
+  only once each has said yes. Starting it again needs their yes to the
+  request as it reads then, so one whose words changed asks them again.
+- The hub never calls the system the action changes, and holds none of
+  its credentials.
+
+### Approvers of a request
+
+A type may name who approves its requests before the team takes one on,
+such as access to a system or money to spend (VAN-3155 point 8):
+
+```yaml
+labels:
+  - { name: manager, type: text, title: Your manager }
+  - { name: cost, type: number, title: What it costs }
+types:
+  - name: spend
+    title: Something to buy
+    nature: change
+    asks: [manager, cost]
+    approvers: [cy@example.com, team:legal, "label:manager"]
+```
+
+- An approver is a person by email, a team as `team:<slug>`, whose one
+  yes from any member is enough, or `label:<name>`: the person the asker
+  names on the form. That label is one the type asks, of type `text`. The
+  form then asks for a person, and takes the email of one who is here.
+- When a request of the type arrives, the hub asks each approver one
+  question, Approve or Decline, and tells them. One person who is two of the approvers
+  answers once. They read the request's public view and nothing else in
+  the space (guide#who-reads-a-request). Once they answer they follow the
+  request, so they hear what became of it, and may stop.
+- The accept needs every yes. Until then it is refused, and the refusal
+  names who is still to answer. The asker's page and the text say the
+  same: `It waits for cy@example.com and team:legal to approve it.`
+- A decline needs a reason. It declines the request at once, and the
+  reason is the public note its asker reads. The asker may answer back,
+  which opens it again: whoever declined is asked again, and a yes
+  already given stands.
+- A yes holds for the words its approver read. Change the title, the
+  public words, or a label the form asked, and everyone is asked again.
+  Text from `## For the agent` on changes nothing for them.
+- Nobody approves their own request. A team the asker is in is asked
+  through its other members. Where the asker is the only approver, the
+  request waits until its type is given another one.
+- Only the person asked answers, on their own page. An agent never
+  answers for them, and the team cannot take the question back. A change
+  to the type's `approvers` reaches the requests that are open.
+- There is one round. A second round is not something a type can say.
 
 ### Unknowns
 
@@ -9912,6 +10284,15 @@ is the backlog.
   says it never ran, and lists its work as still in progress outside
   any sprint and as shipped outside it, never as its own. The page's
   Stop asks first; Put it away asks nothing, since Bring it back undoes it.
+- A sprint that runs, or ran, draws two charts on its page, read from the
+  items' events alone (VAN-3044): its burndown, the work left at the end
+  of each day beside an even pace that rests on days off, and its
+  velocity, what each of the last finished sprints in the same list
+  shipped, six at most, itself among them once it ends. They count agent time when every item in them has a size,
+  and items when one has none; the text says which. `SW-40#burndown` is
+  the same as text: read it before you say how a sprint goes. Neither is
+  a forecast: an item's likely day comes from measured flow, and a
+  sprint's dates never change it. A plan with no dates has none.
 - A running sprint is one line on Today (each the reader owns or has
   open work in, three at most, the rest in Orchestrate) and on its
   space's Overview: its name, space, day, a bar of its groups, how
@@ -11035,7 +11416,8 @@ request to `new`. Whoever declined it hears the answer, with the
 asker's words: the person, or the person their agent acts for, and the
 request's owner when it has one. The agent is not sent it again. `REQ#declines` counts a type's declined items by the line each
 quotes, the most hit first. A line that is hit often may be a line to
-change.
+change. `REQ#targets` counts the first answers and resolves met and missed
+(guide#targets).
 
 Where a space has no triage agent, a person weighs an outside request:
 with their own agent, or with Align it with Sprout on the request's
@@ -11672,7 +12054,9 @@ decide the run once, where it is (ORC-1019).
 - Link it, then let go: `{"item": "SW-12", "link": {"rel": "waits-on",
   "target": "run:orrery#635b22f5194e"}}`, the id the run's page or
   `infra apply` names. A run is only ever waited on; any other link to
-  one is refused, and so is a question whose words link to one.
+  one is refused, and so is a question whose words link to one. The hub
+  alone links a run as proof, on a request its action fulfils
+  (guide#requests-an-action-fulfils).
 - The item is blocked, and out of the queue, until the run ends, and
   the hub never finishes it before then, whatever landed or was
   released. Once the run ended well, it is done when every line is met.
@@ -12131,6 +12515,8 @@ with its count, and a box at the top of the same menu finds words or
 takes an item query (guide#queries); a query is what a view stores, so an
 agent's `query=` link opens the same rows with the same filters. Group
 gathers the rows, by what can start, epic, plan, day filed, and more.
+Requests opens in two groups, what waits on the team and what waits on
+the asker, with the nearest target first (guide#targets).
 Display holds the order, the row size, and the columns, and Vantage keeps
 each choice for the view it was made in. The lineup is one of the orders,
 where a row is dragged to its place. A row opens its item beside the
@@ -12269,13 +12655,16 @@ anyone for an estimate.
   lane finishes; flow and forecasts leave them out.
 - **An item's forecast.** Every open work item gets a range, `50% by
   2026-12-04, 85% by 2026-12-18`, from a Monte Carlo over the cycle times
-  of work like it: its owner's when they have five or more, else its
-  type's, else all work. It starts once everything it `waits-on` has
+  of work like it: its team's when that team has five or more, else the
+  hours a week the team states against what work of its size measures,
+  else its owner's, its type's, or all work, and the basis says the team
+  has no history yet (VAN-3050). It starts once everything it `waits-on` has
   finished and a slot in its lane is free. An item in a line of the
   lineup (guide#the-one-order) takes its place in the lineup's order,
   and holds nothing back (VAN-3211). A line nobody has handed out yet
   counts as if it were handed out today, and the forecast says so. All
-  work queues in its owner's lane in its kind, which works as many items at
+  work queues in its team's lane in its kind, or its owner's where the
+  team has no history, which works as many items at
   once as the estate states, or as its flow measures (finished per day
   times the mean cycle time, at least one). A measured lane never
   finishes work faster than it did: each item holds its slot for at
@@ -12283,11 +12672,22 @@ anyone for an estimate.
   waits finishes later at each link even when cycle times measure near
   zero. An item under way
   draws only from the cycle times longer than its age. A parent finishes
-  with its last part. An open outside ticket it waits on has no known
+  with its last part, each part at its own team's pace, and its
+  `#forecast` lists the teams with what each one's rests on. An open outside ticket it waits on has no known
   finish, so it is counted from today and named. The card's `forecast`
   line says the range and where it came from; `vantage_read SW-12#forecast`
   says its lane and what it waits on. Every step before it, across
   programs, in the order they run, is its path (guide#the-path).
+- **How often a forecast holds** stands beside it (VAN-3055). The hub
+  plays each past forecast again, as of the moment work on the item or
+  toward the milestone began, from the events up to then, and judges it
+  once its 85 percent day has passed. `#forecast` says `forecasts like
+  this held their 85 percent day 17 of 20 times`, over the last 90 days,
+  for that scope and type, with work that has parts counted apart from
+  single pieces; the card's line says it short. Under 70 in 100 it says `too rarely` and names why where the events show it: work added
+  after the forecast, or a wait that ended later than its own forecast
+  said. Before you promise a date that holds too rarely, say so. With
+  fewer than five judged, it says there are too few.
 - **Size weighs the draw.** An item with a `size` (a choice label) draws
   from finished items of its size when five or more finished, and
   otherwise from all the cycle times of its basis, each scaled by its
@@ -12380,6 +12780,13 @@ views: []
     more than one run. A size promises one sitting; its act is to split
     items of that size, or change what the size means there. It ends
     on its own once the share falls back;
+  - `aging-work`: items under way longer than 85 percent of the items of
+    their scope and type that finished in the last 90 days took, ten or
+    more of them (VAN-3055). One insight names each item with the day it
+    began and the day it passed that number of days. Items with parts are
+    held against finished items with parts; one that waits only on its
+    proof is left out. Its act is to finish, split, unblock, or drop each.
+    It ends on its own once none is past the line;
   - `spend-rise`: the week under way's run cost on a scope is more than
     half again the mean of the four weeks before, and more than any of
     them;
@@ -13131,7 +13538,8 @@ program's agent on the event that needs it, not on a clock.
   labels that type asks (guide#types-of-request). A label the type does
   not ask is refused. An app that names no type may send any label the
   list has, checked as a put checks them. The request is filed by the app,
-  for the asker, who must be a member or a filer of the space (VAN-2027);
+  for the asker, who must be a member, a stakeholder, or a filer of the
+  space (VAN-2027);
   the same event sent twice files one.
 - **Feedback typed in an app carries its page and version as labels.** Give
   the space's request list a type that asks for them, and the app sends
@@ -13334,6 +13742,50 @@ schedule is only a bridge while a team waits to move.
 - A type whose items are done only by proof (a roadmap item) never comes
   in shipped: map its done to `reported`, and its parts ship it, or to
   `~` to leave it in the old tracker.
+- **A help desk project from YouTrack** comes in as a space's requests:
+  import it into a type whose base is `request`. Then:
+
+  - The ticket's reporter is the request's asker, found by email. One who
+    never signed in here is held a place until they do.
+  - A comment anyone on the ticket may read is a public note, which the
+    asker reads. One limited to some people or groups is a team note. When
+    the tracker does not say, it is a team note, and the dry run counts it
+    under `comments kept for the team`. Files come in for the team alone.
+  - A ticket the tracker marks resolved comes in `resolved`, whatever open
+    state its own state maps to, and also when the mapping names none. Map
+    a state to `declined`, `duplicate`, or `withdrawn` to end it that way,
+    or to `~` to leave it behind. An open ticket takes the state its
+    fields map to.
+  - The asker of a request still open watches it. The import tells nobody;
+    what the team does next does. Each request is private, and links back
+    to its ticket.
+  - Name who answers for unassigned tickets in `defaults.owner`. With no
+    assignee, no default, and no steward, a request is its asker's.
+  - An open ticket mapped to `new` is one the space's triage agent may
+    take. Map it to `triaged` to keep it with the people who had it.
+
+  ```json
+  {"reader": "youtrack", "kind": "ASK",
+   "source": {"url": "https://tracker.example.com", "project": "HELP"},
+   "tokenFile": "/home/ada/.config/youtrack.token",
+   "mapping": "/home/ada/work/help-import.yaml"}
+  ```
+
+  ```yaml
+  connector: youtrack
+  state: State
+  states:
+    ASK: { New: new, In Progress: triaged, Won't fix: declined }
+  owner: Assignee
+  labels:
+    Priority: ~
+  defaults: { owner: team:support }
+  ```
+
+  Read the dry run's `notes 40 (28 public, 12 for the team)` before the
+  real run: a public note is one the asker reads. The token must see the
+  team's comments, or they stay behind unseen. Only the YouTrack reader
+  says who may read a comment; from any other, each is a team note.
 - Running it again makes nothing twice: a ticket an item already came
   from, by its key or a key it had before it moved, is kept as it is, a
   ticket left out stays out, and a second dry run answers nothing to
@@ -13527,6 +13979,49 @@ to that link.
   poorly, and the shared base it builds on (`workflow of shop-jira/shop:
   lands on people-work; what fits it poorly: adds QA; leaves out In
   review`).
+- **Service desks.** A Jira service project mirrors into a request type,
+  one that builds on `request` (VAN-3155 point 18), with no setting: the
+  run reads that the project is a desk.
+  - *Its types.* Each ticket type placed there and each of the desk's
+    request types is one of its request types (guide#types-of-request), two
+    of one name one type. A ticket is its request type, else its ticket
+    type, in the `type` label. Jira never says what sort of ask a type is,
+    so the words of its name say it: a problem, a question, else a change.
+  - *Its asker.* A request staff filed for a caller is asked by the
+    caller: the picked person or the email in the desk's own caller field
+    (Caller, Requested for, On behalf of, Contact email, and the like).
+    Otherwise its reporter asks. Name another field with
+    `asker: <field>`, or keep the reporter with `asker: ~`. A caller
+    known by a name alone is no person: the name is a contact detail.
+  - *Its approvers.* The `approvers` text label names whoever its open
+    approval waits on, else its last one, else the people in the desk's
+    Approvers field. While mirrored it only names them: Jira decides.
+  - *Its targets.* The desk's timed targets are its lanes' targets for the
+    first answer and the resolve, in working hours: the goal most of the
+    newest 100 tickets carry. A clock that runs day and night counts a day
+    as the organization's working day. A target the space's owner set
+    stays. A mirrored request's times are read from Jira's own dates. A
+    target that times a step inside the work has no form here.
+  - *Its queues.* Each queue is a shared view of the desk (`View:
+    <queue>`), its query translated as a board's filter is, with columns
+    for to do, in progress, and done.
+  - *Contact details.* A desk's field that holds a customer's email,
+    phone, address, or name is never a label, whatever the mapping says of
+    its label. In a space whose level is `restricted` its value is kept
+    beside the item (`contact:` in the item's text, rows on its page),
+    never in search, a list, or the history, which says only that it
+    changed. In any other space it stays in Jira. Lowering the level drops
+    what was kept; making a space `restricted` owes a full read that
+    brings it. The hub knows such a field by its name or by its values; the
+    mapping has the last word: `contacts: { Site phone: true, Till number:
+    false }`. A mirror that wrote one as a label before is swept: the label
+    leaves the type, the items, and their history. Text a person typed in
+    a title, a body, or a comment comes across as it is.
+  - *What it does not bring.* `setup.notCarried` and the move report name
+    each queue, target, and part Jira would not show, with the reach that
+    opens it: `Service Desk Team, on this project`. Nobody files a request
+    in a live mirror; the desk opens to the organization at the cutover,
+    and the hub times its open requests from then.
 - **Moves and who makes them.** The type draws only the moves Jira's
   workflow allows (VAN-3175). A transition from any status is a move from
   each of the others; two between the same two statuses are one move, for
@@ -13551,7 +14046,8 @@ to that link.
   type; a ticket that comes without one stays as Jira has it. Only a
   field the mapping places on a label, the owner, or the scope comes
   across, so a field left out is listed with its name: map it, and the
-  next run carries it. A rule that names a person's account, copies
+  next run carries it. The move report names each field a new ticket must
+  have and a new item here need not. A rule that names a person's account, copies
   between tickets, or runs an app's own code is listed too. Where two
   moves become one, it needs and sets only what both do, asks for what
   either shows, and the rest is listed. What a space's lead adds to a
@@ -13841,7 +14337,7 @@ owner or a Platform admin gives it, on the Members page or with
 `vantage_workspaces {"action": "starters", "slug": "shop", "starters": ["ada@example.com", "team:floor"]}`,
 with `"remove": true` to take it back (`PUT
 /api/v1/workspaces/<ws>/starters` with `add` and `remove`). It takes an
-author by name, a person or a team: a viewer, a filer, and a grant to
+author by name, a person or a team: a viewer, a stakeholder, a filer, and a grant to
 the whole organization never hold it, and it ends when its holder stops
 being an author. A person's agent starts what its person may.
 

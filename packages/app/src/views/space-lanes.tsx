@@ -20,6 +20,7 @@ type Gate = Lane['gate'];
 const WORDS = [
   { ref: 'writers', label: 'The owner and everyone who can edit' },
   { ref: 'managers', label: "The owner's managers" },
+  { ref: 'stakeholders', label: 'Stakeholders' },
   { ref: 'filers', label: 'Everyone who can file requests' },
   { ref: 'org', label: 'Everyone in the organization' },
 ] as const;
@@ -31,7 +32,15 @@ const NO_MORE = 'As this space says';
 
 const low = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 
-/** One group as its row says it: who is in it, then what its requests need. */
+const hours = (n: number): string => `${n} working ${n === 1 ? 'hour' : 'hours'}`;
+
+/** What the group is promised, in one sentence; nothing where it is promised nothing. */
+function promised(t: Lane['targets']): string[] {
+  const parts = [...(t?.answer !== undefined ? [`a first answer in ${hours(t.answer)}`] : []), ...(t?.resolve !== undefined ? [`a resolve in ${hours(t.resolve)}`] : [])];
+  return parts.length ? [`Promised ${parts.join(' and ')}.`] : [];
+}
+
+/** One group as its row says it: who is in it, what its requests need, then what it is promised. */
 function said(l: Lane, last: boolean): string {
   // A person or a team is said by name; the hub's own words read on in one sentence.
   const names = [...l.holders.map((h) => wordOf(h.ref) ?? h.name), ...(last ? ['Everyone else'] : [])];
@@ -41,11 +50,12 @@ function said(l: Lane, last: boolean): string {
     l.gate.weigh ? 'Each request is checked against the program before anyone accepts it.' : 'A request goes straight to a yes or a no.',
     ...(l.gate.plan ? [`Design approved by ${low(PLAN[l.gate.plan])}.`] : []),
     ...(l.gate.check ? [`Built work checked by ${low(CHECK[l.gate.check])}.`] : []),
+    ...promised(l.targets),
   ].join(' ');
 }
 
 /** The list as the hub takes it. */
-const sent = (list: readonly Lane[]) => list.map((l) => ({ name: l.name, holders: l.holders.map((h) => h.ref), gate: l.gate }));
+const sent = (list: readonly Lane[]) => list.map((l) => ({ name: l.name, holders: l.holders.map((h) => h.ref), gate: l.gate, ...(l.targets ? { targets: l.targets } : {}) }));
 
 const EMPTY: Lane = { name: '', holders: [], gate: { weigh: true } };
 
@@ -55,6 +65,9 @@ function Edit({ lane, first, last, only, busy, save, close, up, remove }: { read
   const [groups, setGroups] = useState<readonly string[]>(lane.holders.map((h) => h.ref).filter((r) => wordOf(r)));
   const [people, setPeople] = useState(lane.holders.map((h) => h.ref).filter((r) => !wordOf(r)).join(', '));
   const [gate, setGate] = useState<Gate>(lane.gate);
+  const [answer, setAnswer] = useState(String(lane.targets?.answer ?? ''));
+  const [resolve, setResolve] = useState(String(lane.targets?.resolve ?? ''));
+  const targets = { ...(answer ? { answer: Number(answer) } : {}), ...(resolve ? { resolve: Number(resolve) } : {}) };
   const refs = [...groups, ...people.split(/[\s,;]+/).filter(Boolean)];
   const level = <K extends 'plan' | 'check'>(k: K, v: string): void => {
     const { [k]: _, ...rest } = gate;
@@ -70,12 +83,17 @@ function Edit({ lane, first, last, only, busy, save, close, up, remove }: { read
       ))}
     </select>
   );
+  const within = (id: string, label: string, small: string, value: string, set: (v: string) => void) => (
+    <Row label={<label htmlFor={id}>{label}</label>} small={small}>
+      <input className="field" id={id} type="number" min="0" step="any" inputMode="decimal" value={value} placeholder="No promise" onChange={(e) => set(e.target.value)} />
+    </Row>
+  );
   return (
     <form
       aria-label={lane.name ? `Edit ${lane.name}` : 'Add a group'}
       onSubmit={(e) => {
         e.preventDefault();
-        save({ name: name.trim(), holders: refs.map((ref) => ({ ref, name: ref })), gate });
+        save({ name: name.trim(), holders: refs.map((ref) => ({ ref, name: ref })), gate, ...(answer || resolve ? { targets } : {}) });
       }}
     >
       <Row label={<label htmlFor="ln-name">Name</label>} small="What this space calls the group.">
@@ -110,6 +128,8 @@ function Edit({ lane, first, last, only, busy, save, close, up, remove }: { read
       <Row label="Built work checked by" small="For work that came from this group. The stricter of this and the space's own setting holds.">
         {pick('check', CHECK, 'Built work checked by')}
       </Row>
+      {within('ln-answer', 'First answer within', "Working hours until a person here answers. The team is told when a quarter is left, and when it is late.", answer, setAnswer)}
+      {within('ln-resolve', 'Resolved within', 'Working hours until a question or a problem is closed. A change shows when its work is expected instead.', resolve, setResolve)}
       <Row label="">
         {up && !first ? (
           <button className="btn sm" type="button" disabled={busy} onClick={up}>

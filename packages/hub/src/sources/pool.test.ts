@@ -25,7 +25,14 @@ async function setup(env: Record<string, string> = {}) {
   const author = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!;
   const make = (body: Record<string, unknown>) => t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: author.headers, body: JSON.stringify(body) });
-  return { t, author, ws, make };
+  const admin = (await t.bearer('admin', { admin: true })).headers;
+  /** One the pool runs waits for an admin on every hub, so a run needs the admin's yes first. */
+  const made = async (body: Record<string, unknown>): Promise<string> => {
+    const id = (await make(body)).body['id'] as string;
+    expect((await t.json(`/api/v1/admin/connectors/${id}/approve`, { method: 'POST', headers: admin })).status).toBe(200);
+    return id;
+  };
+  return { t, author, ws, make, made };
 }
 
 const queuedRuns = async (t: TestApp) => t.ctx.db.query<{ id: string; state: string }>("select id, state from all_jobs where kind = 'connector-run' order by created_at");
@@ -38,7 +45,8 @@ describe('connector pool', () => {
     expect((await make({ name: 'Fast', connector: 'groups', config: { rg: 'x' }, clientId: 'a', every: 2 })).body['error']).toContain('at most every 5 minutes');
     const made = await make({ name: 'Groups', connector: 'groups', config: { rg: 'x' }, clientId: 'a', every: 10 });
     expect(made.status).toBe(201);
-    expect(made.body).toMatchObject({ every: 10 });
+    // The pool runs it inside the hub's network, so it waits for an admin even here, where approvals are off.
+    expect(made.body).toMatchObject({ every: 10, held: true, blocked: 'this connector is waiting for an admin to approve it' });
     expect(typeof made.body['nextRunAt']).toBe('string');
     await t.ctx.db.close();
   });
@@ -53,9 +61,9 @@ describe('connector pool', () => {
   });
 
   test('runs a connector now once however often it is asked, for authors only, and leaves it to the pool', async () => {
-    const { t, author, ws, make } = await setup();
-    const id = (await make({ name: 'Groups', connector: 'groups', config: { rg: 'x' }, clientId: 'app-1', every: 10 })).body['id'] as string;
-    const own = (await make({ name: 'Own', connector: 'groups', config: { rg: 'y' }, clientId: 'app-2' })).body['id'] as string;
+    const { t, author, ws, made } = await setup();
+    const id = await made({ name: 'Groups', connector: 'groups', config: { rg: 'x' }, clientId: 'app-1', every: 10 });
+    const own = await made({ name: 'Own', connector: 'groups', config: { rg: 'y' }, clientId: 'app-2' });
     const run = (c: string, headers = author.headers) => t.json(`/api/v1/workspaces/${ws.slug}/connectors/${c}/run`, { method: 'POST', headers });
 
     const first = await run(id);
@@ -75,8 +83,8 @@ describe('connector pool', () => {
   });
 
   test('leases runs only to the pool, keeps the lease, closes it, and drops a run whose connector was paused', async () => {
-    const { t, author, ws, make } = await setup();
-    const id = (await make({ name: 'Groups', connector: 'groups', config: { rg: 'x' }, clientId: 'app-1', every: 10 })).body['id'] as string;
+    const { t, author, ws, made } = await setup();
+    const id = await made({ name: 'Groups', connector: 'groups', config: { rg: 'x' }, clientId: 'app-1', every: 10 });
     const pool = await t.pool();
     const lease = (headers: Record<string, string>) => t.json('/api/v1/connector-pool/lease', { method: 'POST', headers, body: JSON.stringify({ worker: 'w1' }) });
     expect((await lease(pool)).status).toBe(204);
@@ -105,9 +113,9 @@ describe('connector pool', () => {
   });
 
   test('the scheduler queues a connector in its due minute and no other', async () => {
-    const { t, make } = await setup();
-    const made = await make({ name: 'Groups', connector: 'groups', config: { rg: 'x' }, clientId: 'app-1', every: 10 });
-    const due = nextRunAt({ id: made.body['id'] as string, every_minutes: 10 }, new Date('2026-10-28T03:00:00Z'))!;
+    const { t, made } = await setup();
+    const id = await made({ name: 'Groups', connector: 'groups', config: { rg: 'x' }, clientId: 'app-1', every: 10 });
+    const due = nextRunAt({ id, every_minutes: 10 }, new Date('2026-10-28T03:00:00Z'))!;
     expect((await scheduleDue(t.ctx, new Date(due.getTime() - 60_000))).connectors).toBe(0);
     expect((await scheduleDue(t.ctx, due)).connectors).toBe(1);
     expect((await scheduleDue(t.ctx, new Date(due.getTime() + 10_000))).duplicates).toBe(1);
@@ -116,8 +124,8 @@ describe('connector pool', () => {
   });
 
   test('a pool runner leases a run and runs it as the connector\'s own app, which pushes what it found', async () => {
-    const { t, author, ws, make } = await setup();
-    const id = (await make({ name: 'Groups', slug: 'groups', connector: 'groups', config: { rg: 'prod' }, clientId: 'app-1', every: 10 })).body['id'] as string;
+    const { t, author, ws, made } = await setup();
+    const id = await made({ name: 'Groups', slug: 'groups', connector: 'groups', config: { rg: 'prod' }, clientId: 'app-1', every: 10 });
     await t.json(`/api/v1/workspaces/${ws.slug}/connectors/${id}/run`, { method: 'POST', headers: author.headers });
 
     const dir = mkdtempSync(join(tmpdir(), 'vantage-pool-'));
@@ -148,9 +156,9 @@ describe('connector pool', () => {
   });
 
   test('a pooled run that fails before it pushes leaves one failed run with its error, whether or not the runner could report it', async () => {
-    const { t, author, ws, make } = await setup();
-    const signIn = (await make({ name: 'Refused', slug: 'refused', connector: 'groups', config: { rg: 'prod' }, clientId: 'app-refused', every: 10 })).body['id'] as string;
-    const badConfig = (await make({ name: 'Bad', slug: 'bad', connector: 'groups', config: { rg: 'prod' }, clientId: 'app-bad', every: 10 })).body['id'] as string;
+    const { t, author, ws, made } = await setup();
+    const signIn = await made({ name: 'Refused', slug: 'refused', connector: 'groups', config: { rg: 'prod' }, clientId: 'app-refused', every: 10 });
+    const badConfig = await made({ name: 'Bad', slug: 'bad', connector: 'groups', config: { rg: 'prod' }, clientId: 'app-bad', every: 10 });
     // The pool's registry reads a config its kind refuses: the runner signs in, then reports the failure itself.
     const strict: Connector<{ rg: number }> = { id: 'groups', configSchema: z.object({ rg: z.number() }).strict(), async *discover() {} };
 

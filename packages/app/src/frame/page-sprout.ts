@@ -59,17 +59,21 @@ export const DECLARATIONS: Declarations = {
   desk: (v) => {
     const open = v.desk.rows.find((r) => r.id === v.open);
     const cards = v.desk.rows.slice(0, 8).map((r): PageThing => ({ kind: 'card', title: r.title, address: r.key }));
-    return { things: [{ kind: 'desk', title: 'Inbox' }, ...(open ? [{ kind: 'open card', title: open.title, address: open.key }] : []), ...cards].slice(0, 12), acts: READS };
+    const mine = v.requests.list?.rows.slice(0, 8).map((r): PageThing => ({ kind: 'item', title: r.title, address: r.key })) ?? [];
+    return { things: [{ kind: 'desk', title: 'Inbox' }, ...mine, ...(open ? [{ kind: 'open card', title: open.title, address: open.key }] : []), ...cards].slice(0, 12), acts: READS };
   },
   today: (v) => ({ things: [{ kind: 'today', title: 'Today' }, ...todayAsks(v).map((a): PageThing => ({ kind: 'card', title: a.row.title, address: a.row.key }))].slice(0, 12), acts: READS }),
   dashboard: (v) => ({ things: [{ kind: 'dashboard', title: v.board.name, address: `${v.board.workspace}/dashboards/${v.board.slug}` }, ...v.board.widgets.flatMap((w): PageThing[] => (w.kind === 'item' && w.ref ? [{ kind: 'item', title: w.ref, address: w.ref }] : []))].slice(0, 12), acts: READS }),
   doc: (v, title) => ({ things: [{ kind: 'diagram', title, address: v.file }], acts: READS }),
   text: (v) => ({ things: [{ kind: 'document page', title: v.title, address: v.ref }], acts: READS }),
   record: (v) => ({ things: [{ kind: 'record', title: v.title, address: v.ref }], acts: READS }),
+  asked: (v) => ({ things: [{ kind: 'item', title: v.ask.title, address: v.ask.key }], acts: READS }),
   item: (v) => ({ things: [{ kind: 'item', title: v.item.title, address: v.item.key }], acts: READS }),
   work: (v) => ({ things: [{ kind: 'work list', title: v.work.head.title, address: v.head.slug }], acts: ['go', 'panel', 'filter'], filters: workFilters(v) }),
   'space-work': (v) => ({ things: [{ kind: 'work list', title: `${v.head.name}: Work`, address: v.head.slug }], acts: ['go', 'panel', 'filter'], filters: listViews(v.page) }),
   bundle: (v) => ({ things: [{ kind: 'bundle', title: v.name, address: v.slug }, ...v.documents.slice(0, 8).map((d): PageThing => ({ kind: 'document', title: d.name, address: d.address }))], acts: READS }),
+  stakeholder: (v) => ({ things: [{ kind: 'workspace', title: v.name, address: v.slug }], acts: READS }),
+  'your-requests': (v) => ({ things: [{ kind: 'requests', title: 'Your requests', address: '@me#requests' }, ...v.rows.slice(0, 8).map((r): PageThing => ({ kind: 'item', title: r.title, address: r.key }))], acts: READS }),
   library: page('library'),
   search: page('search'),
   room: page('workspace'),

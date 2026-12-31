@@ -49,7 +49,7 @@ export function driftRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const role = await workspaceRole(ctx.db, p, doc.workspace_id);
     if (!role) {
       ctx.log.info('document.denied', { documentId: doc.id, userId: p.userId });
-      throw await closedAnswer(ctx.db, doc.workspace_id, 'the document');
+      throw await closedAnswer(ctx.db, doc.workspace_id, 'the document', p);
     }
     return { doc, head: await headVersion(ctx.db, doc) };
   };

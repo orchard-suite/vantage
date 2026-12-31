@@ -5,7 +5,9 @@
  * kind's prefix; patch and write change its title, labels, parent, plan, owner, scope, and body
  * through the same put every other door calls.
  */
+import { queueWords, targetsLine, targetsPart } from '../tracking/request-queue.ts';
 import { typeLine } from '../tracking/request-types.ts';
+import { isRequest } from '../tracking/risk.ts';
 import { hasHorizon, HORIZONS } from '../tracking/horizon.ts';
 import { pulseOf, pulseWords } from '../tracking/pulse.ts';
 import { codeRow } from '../tracking/codes.ts';
@@ -33,7 +35,7 @@ import { factMeaning, factNamed, factsOf, type Fact } from '../tracking/facts.ts
 import { rollupText } from '../tracking/milestone.ts';
 import { goalText, isGoal } from '../tracking/goal.ts';
 import { proposalText } from '../tracking/proposal.ts';
-import { findItem } from '../tracking/access.ts';
+import { findItem, findReadable } from '../tracking/access.ts';
 import { startText } from '../sprout/item-start.ts';
 import { proofShotText, shotText } from '../tracking/showcase-shape.ts';
 import { attestedText, bodyOf, cardOf, describeKind, filesOf, kindsFor, find as findItems, history, notes, type Row } from '../tracking/read.ts';
@@ -49,12 +51,14 @@ import { boardLink, itemLink, titledLink, workspaceSlug } from './links.ts';
 import { pathPart } from '../tracking/path.ts';
 import { forecastPart, kindCriticalPath, kindFlow } from '../forecast/read.ts';
 import { mergeRewrite } from './item-merge.ts';
+import { filersOutline, publicLinks, publicOutline, publicThing } from './public-text.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { linksText, partsText } from './item-related.ts';
 import { mirrorOfWorkspace } from '../sources/mirror.ts';
 import { linePart, measurePart, towardPart } from './goal-text.ts';
 import { CHECKPOINT_PART, checkpointPart } from './pack-text.ts';
 import { trackerName } from '../tracking/mirrored.ts';
+import { burndownPart } from '../tracking/plan-burndown.ts';
 import { frontierOf, frontierText } from '../tracking/frontier.ts';
 import { criteriaOf, criteriaText } from '../tracking/criteria.ts';
 import { alignmentOn, alignmentText, declinesByLine, declinesText } from '../tracking/align.ts';
@@ -126,13 +130,16 @@ export async function itemAtList(ctx: AppContext, p: Principal, a: Address, text
 
 /** An item's whole text, with its position as its version. */
 export async function itemThing(ctx: AppContext, p: Principal, key: string): Promise<TextThing> {
-  const f = await findItem(ctx, p, key);
+  const f = await findReadable(ctx, p, key);
+  if (f.publicly) return publicThing(ctx, p, f);
   const card = await cardOf(ctx, p, f);
   const link = itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), f.item.key);
   return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link), kind: 'markdown', link, name: titledLink(card.key, card.title, link) };
 }
 
-const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'line', 'footing', 'frontier', 'criteria', 'steps', 'templates', 'alignment', 'path'] as const;
+const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'line', 'footing', 'frontier', 'criteria', 'steps', 'templates', 'alignment', 'path', 'burndown'] as const;
+
+const PUBLIC_PARTS: ReadonlySet<string> = new Set(['notes', 'history', 'links', 'files']);
 
 /** The most parts one `#parts` read lists. */
 const PARTS_MAX = 500;
@@ -141,11 +148,13 @@ const PARTS_MAX = 500;
 export async function itemPart(ctx: AppContext, p: Principal, key: string, part: string): Promise<string | undefined> {
   const round = CHECKPOINT_PART.exec(part);
   if (round) return checkpointPart(ctx, p, await findItem(ctx, p, key), round[1]!, round[2]);
-  const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward|line|footing|frontier|criteria|steps|templates|alignment|path)(?:<(\d+))?$/.exec(part);
+  const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward|line|footing|frontier|criteria|steps|templates|alignment|path|burndown)(?:<(\d+))?$/.exec(part);
   if (!m) return undefined;
-  const f = await findItem(ctx, p, key);
+  const part_ = m[1] as (typeof PARTS)[number];
+  // The parts a request's public view has; every other is read by those who read the item whole.
+  const f = await (PUBLIC_PARTS.has(part_) ? findReadable : findItem)(ctx, p, key);
   const before = m[2] ? Number(m[2]) : undefined;
-  switch (m[1] as (typeof PARTS)[number]) {
+  switch (part_) {
     case 'notes': {
       const r = await notes(ctx, f, before ? { before } : {});
       return [`${f.item.key} notes: ${r.total}, newest first`, ...r.lines, ...(r.next ? [`more: vantage_read ${f.item.key}#notes<${r.next}`] : [])].join('\n\n');
@@ -159,6 +168,7 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
     case 'parts':
       return partsText(f.item.key, await relatedOf(ctx, p, f, PARTS_MAX));
     case 'links':
+      if (f.publicly) return publicLinks(ctx, p, f);
       return linksText(f.item.key, await relatedOf(ctx, p, f, 0));
     case 'diff': {
       const c = await cardOf(ctx, p, f);
@@ -169,6 +179,8 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
       return forecastPart(ctx, p, f);
     case 'path':
       return pathPart(ctx, p, f);
+    case 'burndown':
+      return burndownPart(ctx, p, f.item);
     case 'measure':
       return measurePart(ctx, p, f, before);
     case 'toward':
@@ -189,7 +201,7 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
       return criteriaText(f.item.key, criteriaOf(await bodyOf(ctx, f.item), f.item.ticks));
     case 'files': {
       const files = await filesOf(ctx, f);
-      const proved = new Map(f.item.ticks.flatMap((t) => ('picture' in t.evidence ? [[t.evidence.picture, t] as const] : [])));
+      const proved = new Map((f.publicly ? [] : f.item.ticks).flatMap((t) => ('picture' in t.evidence ? [[t.evidence.picture, t] as const] : [])));
       const lines = proved.size ? criteriaOf(await bodyOf(ctx, f.item), f.item.ticks) : [];
       const picture = (x: (typeof files)[number]): string => {
         if (x.shot) return `  ${shotText(x.shot)}`;
@@ -213,10 +225,11 @@ async function footingPart(ctx: AppContext, p: Principal, item: ItemState): Prom
   return [head, 'moved since:', ...m.moved.map((x) => `  ${x.name} ${x.change}${x.url ? ` ${x.url}` : ''}`), ...(m.hidden ? [`  ${m.hidden} more where you cannot open`] : []), ...diffs.map((d) => `\n${d}`)].join('\n');
 }
 
-export const rowLine = (ctx: Pick<AppContext, 'config'>, r: Row): string => `  ${titledLink(r.key, r.title, itemLink(ctx, r.workspace, r.key))}  ${r.state}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${r.attested ? `  ${attestedText(r.attested)}` : r.grade ? `  done, ${r.grade}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.tags.length ? `  tags ${r.tags.join(', ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}${r.exposure !== undefined ? `  exposure ${r.exposure}` : ''}`;
+export const rowLine = (ctx: Pick<AppContext, 'config'>, r: Row): string => `  ${titledLink(r.key, r.title, itemLink(ctx, r.workspace, r.key))}  ${r.state}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${r.attested ? `  ${attestedText(r.attested)}` : r.grade ? `  done, ${r.grade}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.tags.length ? `  tags ${r.tags.join(', ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}${r.exposure !== undefined ? `  exposure ${r.exposure}` : ''}${r.queue ? queueWords(r.queue) : ''}`;
 
 /** The order a kind's rows come in, in words, as `find` sorts one kind. */
 function orderWords(def: KindDef): string {
+  if (isRequest(def)) return 'the nearest target first, then in their place, then newest first';
   return horizonOf(def) ? 'by horizon, then in their place, then newest first' : 'in their place, then newest first';
 }
 
@@ -225,13 +238,15 @@ const DUE_PARTS: Readonly<Record<string, DueFilter>> = { overdue: 'overdue', 'du
 
 /** A kind's outline: its states with live counts, its labels, how many are overdue and due soon, the facts the hub works out (VAN-3071), and its items as rows in the kind's order. A part names a state, a class, a fact (backlog, stale, quiet, blocked, orphan, unproven, freed), a label choice, overdue or due-soon, or `labels` for when each label applies. */
 export async function kindOutline(ctx: AppContext, p: Principal, prefix: string, part: string | undefined): Promise<string> {
-  const { kind, counts } = await describeKind(ctx, p, prefix);
+  const { kind, counts, outside } = await describeKind(ctx, p, prefix);
+  if (outside) return filersOutline(ctx, p, kind, counts, part);
   const def = kind.definition;
   if (part === 'flow') return kindFlow(ctx, kind);
   if (part === 'critical-path') return kindCriticalPath(ctx, p, kind);
   // What an agent names the list by: `<space>/work/<kind>`.
   const at = listAddress(kind.address);
   if (part === 'sizes') return sizesText(at, def, await sizesOf(ctx, p, kind));
+  if (part === 'targets' && isRequest(def)) return targetsPart(ctx.dbRead, p.orgId, at, kind.id);
   if (part === 'declines') return declinesText(at, await declinesByLine(ctx.dbRead, [kind.workspace_id], kind.id));
   if (part === 'labels' && !def.states.some((s) => s.id === part)) return labelsPart(at, kind.address, def.labels, await spaceTags(ctx.db, kind.workspace_id));
   if (part === 'next-up') return [`${at}#next-up: each item free to start, by running epic, in the lineup (guide#the-one-order)`, ...nextLines(ctx, await programNext(ctx.dbRead, p.orgId, [kind.id]), '  nothing may start now')].join('\n');
@@ -284,6 +299,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
         ...(goal ? [`years: ${at}#${new Date().getUTCFullYear()} lists one year's goals (a year label, or a period that reaches into it); <key>#measure its measures, <key>#toward what works toward it, <key>#parts its children`] : []),
         `flow and forecast: ${at}#flow (cycle time and throughput, by owner and agent), ${at}#critical-path (to each milestone, with slack), <key>#forecast (one item)`,
         ...(def.labels.some((l) => l.name === 'size') ? [`sizes: ${at}#sizes (what each size took in runs, and open items past one run)`] : []),
+          ...(isRequest(def) ? [`targets: ${at}#targets (first answers and resolves met and missed, by lane and type)`] : []),
           ...(def.states.some((st) => st.class === 'parked') ? [`declines: ${at}#declines (its declined items by the line each quotes, most hit first)`] : []),
         ]
       : []),
@@ -309,7 +325,8 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
 
 /** An item's outline: its card's fields, its body's headings, and the parts with their sizes. */
 export async function itemOutline(ctx: AppContext, p: Principal, key: string): Promise<string> {
-  const f = await findItem(ctx, p, key);
+  const f = await findReadable(ctx, p, key);
+  if (f.publicly) return publicOutline(ctx, p, f);
   const c = await cardOf(ctx, p, f);
   const body = await bodyOf(ctx, f.item);
   const hs = c.hasBody ? headingOutline(body) : [];
@@ -318,6 +335,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
   return [
     `${c.key}: ${c.title}  version ${c.version}  ${c.kind} ${c.kindName}`,
     `${c.state} (${c.stateText}) since ${c.since}; asked by ${c.asker ?? 'nobody'}${c.lane ? ` (lane: ${c.lane})` : ''}; owner ${c.owner ?? 'none'}; held by ${c.holders.join(', ') || 'nobody'}`,
+    ...(c.targets ? [`targets: ${targetsLine(c.targets)} (guide#targets)`] : []),
     ...(c.delegated ? [`delegated ${c.delegated}`] : []),
     ...(c.claim ? [`working now: ${c.claim}`] : []),
     ...(c.talking ? [`in a conversation now: ${talkingText(c.talking, c.stateText)}`] : []),
@@ -375,7 +393,7 @@ async function haysOf(ctx: AppContext, p: Principal, rows: readonly { readonly k
  * and `total` is all of them.
  */
 export async function indexedItemHays(ctx: AppContext, p: Principal, query: string | undefined, limit: number, workspaces?: readonly string[]): Promise<{ hays: ItemHay[]; total: number }> {
-  const found = await findItems(ctx, p, { ...(query === undefined ? {} : { q: query }), limit, ...(workspaces ? { workspaces } : {}) });
+  const found = await findItems(ctx, p, { ...(query === undefined ? {} : { q: query }), publicly: true, limit, ...(workspaces ? { workspaces } : {}) });
   return { hays: await haysOf(ctx, p, found.rows), total: found.total };
 }
 
@@ -389,7 +407,7 @@ export async function itemHays(ctx: AppContext, p: Principal, prefix: string, qu
   const m = part === undefined ? undefined : /^page-(\d{1,5})$/.exec(part);
   if (part !== undefined && !m) throw badRequest(`a find in a kind takes a page as its part, ${listAddress(prefix)}#page-2; to narrow by state or label, query it: vantage_outline "?kind: ${prefix} state: doing ${regex ? '' : query}"`);
   const page = Math.max(1, Number(m?.[1] ?? 1));
-  const at = { kinds: [prefix], limit: FIND_PAGE, offset: (page - 1) * FIND_PAGE };
+  const at = { kinds: [prefix], publicly: true, limit: FIND_PAGE, offset: (page - 1) * FIND_PAGE };
   // Words look first among the items the search index says hold them, so a large kind is not read a page at a time; a pattern, or words the index does not find, read the kind in its order.
   const indexed = regex ? undefined : await findItems(ctx, p, { ...at, q: query });
   const byIndex = indexed !== undefined && indexed.total > 0;
@@ -432,16 +450,18 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
     if (touches) throw badRequest('a new item makes no approved work stale; touches goes on a change to an item that work rests on');
     const kind = await kindToFile(ctx, p, target.prefix);
     if (!kind) throw new HttpError(404, `no kind ${target.prefix}; ${await listsHere(ctx, p, target.prefix)}`);
-    const r = await put(ctx, p, { kind: kind.address, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.tags.length ? { tags: next.tags } : {}), ...(next.parent ? { parent: next.parent } : {}), ...(next.plan && next.plan !== 'none' ? { plan: next.plan } : {}), ...(next.owner ? { owner: next.owner === 'none' ? null : next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
+    const r = await put(ctx, p, { kind: kind.address, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.private !== undefined ? { private: next.private } : {}), ...(next.for !== undefined ? { for: next.for } : {}), ...(next.tags.length ? { tags: next.tags } : {}), ...(Object.keys(next.shares ?? {}).length ? { shares: next.shares } : {}), ...(next.parent ? { parent: next.parent } : {}), ...(next.plan && next.plan !== 'none' ? { plan: next.plan } : {}), ...(next.owner ? { owner: next.owner === 'none' ? null : next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
     const v = await itemThing(ctx, p, r.key);
     const title = next.title?.trim();
     const message = v.link && title ? r.line.replace(`${r.key}: ${title}`, titledLink(r.key, title, v.link)) : r.line;
     return { address: r.key, status: 'created', version: v.version, message, ...(v.link ? { link: v.link } : {}) };
   }
   const current = await itemThing(ctx, p, target.key);
-  const f = await findItem(ctx, p, current.address);
+  const f = await findReadable(ctx, p, current.address);
   let merged = '';
   if (base !== undefined && base !== current.version) {
+    // A public reader's words are merged with nothing: what changed since may be the team's.
+    if (f.publicly) return { address: current.address, status: 'conflict', version: current.version, ...(current.link ? { link: current.link } : {}), message: `conflict: ${current.address} changed since version ${base}; it is version ${current.version} now. Read it again and write from that text, or patch it as it stands` };
     // Written from an older version: only what the writer changed since lands (VAN-3066).
     const m = await mergeRewrite(ctx, p, f, base, current.text, text);
     if (!m.merge.ok) return { address: current.address, status: 'conflict', version: current.version, ...(current.link ? { link: current.link } : {}), message: `conflict: ${current.address} changed since version ${base} where you changed it too (${m.merge.conflicts.join(', ')}); it is version ${current.version} now. Read it again and write from that text, or patch it as it stands`, ...(m.merge.preview ? { preview: m.merge.preview } : {}) };
@@ -462,11 +482,14 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
       ...(next.title !== undefined && next.title !== before.title ? { title: next.title } : {}),
       labels,
       ...(next.tags.join() !== before.tags.join() ? { tags: next.tags } : {}),
+      ...(JSON.stringify(next.shares) !== JSON.stringify(before.shares) ? { shares: next.shares } : {}),
       ...(next.parent !== undefined && next.parent !== before.parent ? { parent: next.parent } : {}),
       ...(next.plan !== before.plan ? { plan: next.plan === undefined || next.plan === 'none' ? null : next.plan } : {}),
       ...(next.owner !== before.owner ? { owner: next.owner === undefined || next.owner === 'none' ? null : next.owner } : {}),
       ...(next.scope !== before.scope ? { scope: next.scope ?? null } : {}),
       ...(!f.kind.definition.owner && next.body !== before.body ? { body: next.body } : {}),
+      ...(next.private !== undefined && next.private !== before.private ? { private: next.private } : {}),
+      ...(next.for !== undefined ? { for: next.for } : {}),
       ...(touches ? { touches } : {}),
     },
     key,

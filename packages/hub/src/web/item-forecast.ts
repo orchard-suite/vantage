@@ -1,7 +1,7 @@
 /**
  * When an item should be done, as its page leads with it (VAN-5044): a
  * heading in words, its range from today to the day it almost surely
- * lands, and what the range rests on. An item in review is done when it is
+ * lands, what the range rests on, and how often such a day held (VAN-3055). An item in review is done when it is
  * approved, so its heading says that, and its range is what happens only
  * if it is sent back; it counts from no work it waits on, since that work
  * is behind it.
@@ -57,6 +57,7 @@ export function forecastOf(c: Card, keys: KeyLinks, approves: boolean, today: st
   const basis = o.fromParts ? escapeHtml(named(o.basis)).replace(/(\d+ open parts?)/, '<a href="#parts">$1</a>') + sets : escapeHtml(named(o.basis));
   // A line nobody handed out runs nothing yet; the range counts as if it were handed out today (VAN-3182).
   const handed = o.notHandedOut ? ' Nobody has handed out its line yet, so this counts as if it starts today.' : '';
-  if (review) return { head: approves ? 'Done when you approve it' : 'Done when it is approved', sub: `if sent back, ${words}`, ...range, basis: { html: `${basis}${after}${handed}` }, review: true };
-  return { head: o.p50 === o.p85 ? `Almost surely by ${surelyText}` : `Likely ${likelyText}`, ...(o.p50 === o.p85 ? {} : { sub: `almost surely by ${surelyText}` }), ...range, basis: { html: `${basis}${after}${handed}` }, review: false };
+  const holds = o.holds ? ` ${escapeHtml(o.holds)}` : '';
+  if (review) return { head: approves ? 'Done when you approve it' : 'Done when it is approved', sub: `if sent back, ${words}`, ...range, basis: { html: `${basis}${after}${handed}${holds}` }, review: true };
+  return { head: o.p50 === o.p85 ? `Almost surely by ${surelyText}` : `Likely ${likelyText}`, ...(o.p50 === o.p85 ? {} : { sub: `almost surely by ${surelyText}` }), ...range, basis: { html: `${basis}${after}${handed}${holds}` }, review: false };
 }

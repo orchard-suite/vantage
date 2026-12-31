@@ -18,7 +18,7 @@ import { recordAt, requireDocumentAt } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { itemThing, placeAddress } from './items.ts';
 import { find as findItems } from '../tracking/read.ts';
-import { findItem } from '../tracking/access.ts';
+import { findReadable } from '../tracking/access.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import { standardThing } from '../standards/text.ts';
 
@@ -61,7 +61,7 @@ const itemPath = (kind: string, key: string, title: string): string => `work/${k
 async function kindThings(ctx: AppContext, p: Principal, name: string): Promise<Listed[]> {
   // A kind named by an old code still lays its items out under its address.
   const kind = (await kindNamed(ctx.db, p.orgId, name))?.address ?? name;
-  const page = await findItems(ctx, p, { kinds: [kind], limit: 100 });
+  const page = await findItems(ctx, p, { kinds: [kind], publicly: true, limit: 100 });
   const out: Listed[] = [];
   for (const r of page.rows) {
     const t = await itemThing(ctx, p, r.key);
@@ -78,7 +78,7 @@ export async function listThings(ctx: AppContext, p: Principal, given: Address):
     case 'item': {
       const t = await itemThing(ctx, p, a.key);
       const title = /^title: (.*)$/m.exec(t.text)?.[1] ?? 'item';
-      const { kind } = await findItem(ctx, p, t.address);
+      const { kind } = await findReadable(ctx, p, t.address);
       return [{ address: t.address, path: itemPath(kind.address, t.address, title), version: t.version, hash: await sha256(t.text) }];
     }
     case 'document':

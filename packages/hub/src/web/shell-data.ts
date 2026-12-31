@@ -19,6 +19,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { beyondWorkspaces, memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
 import { jobCounts } from '../jobs/install.ts';
+import { stakeSpaces } from '../filers.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { jobOf, kindsIn, rootOf } from '../tracking/kinds.ts';
@@ -150,6 +151,8 @@ export interface ShellNav {
   readonly scopes: readonly ShellScope[];
   /** Every space the panel lists, by slug: the reader's own and those estate reach opens beyond them (VAN-3203). */
   readonly spaces: Readonly<Record<string, ShellSpace>>;
+  /** The spaces the reader is a stakeholder of and nothing more (VAN-3155), which the panel lists apart; absent when there are none. */
+  readonly stakes?: readonly { readonly slug: string; readonly name: string }[];
   /** The rail's badges: what waits on the reader, and their agents at work (rail-badges.ts). */
   readonly badges: RailBadges;
   /** What applies to the reader yet, which the rail and each widget judge their need by (VAN-5066 point 2). */
@@ -206,7 +209,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
   // The spaces estate reach opens beyond the reader's own (VAN-3203) draw in the panel too, so their lines and scopes come along; nothing of the reader's own reads them.
   const listed = [...workspaces, ...beyond];
   const read = readPrefs(ctx.dbRead, p.userId);
-  const [scopes, prefs, kinds, registries, starred, badges, facts, empty, defs, recent, jobs, written] = await Promise.all([
+  const [scopes, prefs, kinds, registries, starred, badges, facts, empty, defs, recent, jobs, written, stakes] = await Promise.all([
     readerScopes(ctx, p.orgId, listed),
     read,
     kindsIn(ctx.dbRead, p.orgId, listed.map((w) => w.id)),
@@ -219,6 +222,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
     recentThings(ctx, p.userId, workspaces, !p.viewAs),
     jobCounts(ctx.dbRead, p.orgId, p.userId, workspaces.map((w) => w.id)),
     writtenToday(ctx, workspaces.filter(keepsJournal)),
+    stakeSpaces(ctx.dbRead, p, listed.map((w) => w.id)),
   ]);
   const authored = new Set(workspaces.filter((w) => w.role === 'author').map((w) => w.id));
   const org = orgSpace(listed, scopes);
@@ -259,7 +263,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
       ),
     ]),
   );
-  return { prefs: pagePrefs(prefs), starred, scopes, spaces, badges, facts, empty, recent };
+  return { prefs: pagePrefs(prefs), starred, scopes, spaces, ...(stakes.length ? { stakes } : {}), badges, facts, empty, recent };
 }
 
 /** The journals among `spaces` that have a page for the hub's today. */

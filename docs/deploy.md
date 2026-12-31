@@ -26,8 +26,10 @@ malformed value stops the process with the variable named.
 | `SIGN_IN_GROUPS` | Optional, comma separated; only people in one of these groups (the OIDC groups claim, or the front door's groups header) may sign in |
 | `PROXY_PHOTO_URL` | Optional, with `AUTH_MODE=proxy`: where the front door serves a person's photo by the name it sends in `X-Forwarded-Photo`. See "Behind a front door" |
 | `TEAM_WORKSPACES` | `everyone` (default) or `granted`: only admins and the people an admin lets make team workspaces |
-| `PUBLICATION_APPROVAL` | `true` runs a publication only once an admin approves it, and again after someone who is not an org admin changes where it sends; default `false`. An admin may set it in Hub settings, which then wins; this is the default |
-| `CONNECTOR_APPROVAL` | `true` takes a connector's pushes only once an admin approves it, and again after someone who is not an org admin changes its kind, app, or settings; default `false`. An admin may set it in Hub settings, which then wins; this is the default |
+| `PUBLICATION_APPROVAL` | `true`, the default, runs a publication only once an admin approves it, and again after someone who is not an org admin changes where it sends. `false` lets one run at once, except one that carries a stored key: that always waits (Keeping a hub inside the organization). An admin may set it in Hub settings, which then wins; this is the default |
+| `CONNECTOR_APPROVAL` | `true`, the default, takes a connector's pushes only once an admin approves it, and again after someone who is not an org admin changes its kind, app, or settings. `false` takes them at once, except from one the shared pool runs: that always waits. An admin may set it in Hub settings, which then wins; this is the default |
+| `TRUSTED_HOPS` | How many proxies you run between the internet and the hub, each adding the address it was called from to the end of `X-Forwarded-For`; default `1`. The hub reads a caller's address that many from the end and believes nothing before it, since a caller may write that part. `0` reads the connection itself, for a hub with no proxy. Every `request.end` line carries the `address` it read: when they are all the same, or all inside your network, the number is wrong |
+| `TRUSTED_ADDRESS_HEADER` | The header your edge sets to the caller's address, over anything the caller sent, such as `Cf-Connecting-Ip` behind Cloudflare. Read before `TRUSTED_HOPS`; use it when a proxy between the edge and the hub drops `X-Forwarded-For`. Name one only when callers from the internet can reach the hub no other way, since a caller who goes around the edge may write it |
 | `CONNECTOR_ISSUER` | Optional; the issuer that signs connectors' app-only tokens. Default `OIDC_ISSUER`. A hub in proxy mode sets it to let connectors sign in (see "Connectors") |
 | `CONNECTOR_AUDIENCE` | Optional; the audience a connector's token must name. Default `OIDC_API_AUDIENCE`, else `api://<OIDC_CLIENT_ID>` |
 | `CONNECTOR_ROLE` | The app role a connector's token must carry; default `Vantage.Connector` |
@@ -368,9 +370,31 @@ chart they are `auth.signInGroups` and the `governance` block.
 |---|---|---|
 | Only our people sign in | `SIGN_IN_GROUPS` | The issuer signs a person in; the hub then refuses anyone in none of the named groups, and makes no account for them |
 | Team workspaces stay few | `TEAM_WORKSPACES=granted` | Everyone still gets a personal workspace. Admins make team workspaces from the sidebar, and give the right to others on a person's page in the admin console |
-| Nothing leaves on its own | `PUBLICATION_APPROVAL=true` | Authors set publications up; each one runs only after an admin approves it on the Desk or the Admin page, and again after a non-admin changes its destination |
-| Nothing comes in on its own | `CONNECTOR_APPROVAL=true` | Authors add connectors to their workspace; each one's pushes are refused until an admin approves it on the Desk or the Admin page, and again after a non-admin changes its app or what it reads |
+| Nothing leaves on its own | `PUBLICATION_APPROVAL=true` (the default) | Authors set publications up; each one runs only after an admin approves it on the Desk or the Admin page, and again after a non-admin changes its destination |
+| Nothing comes in on its own | `CONNECTOR_APPROVAL=true` (the default) | Authors add connectors to their workspace; each one's pushes are refused until an admin approves it on the Desk or the Admin page, and again after a non-admin changes its app or what it reads |
+| A stored key goes only where an admin said | No setting: it always holds | A publication that carries a stored key, and a connector the shared pool runs, wait for an admin with the two settings above off too. Either one makes the hub use its own keys on an address an author typed |
 | No guest links | `GUEST_LINKS=false` | Nobody makes a link for people without an account. To show a diagram outside, a person exports a copy |
+
+## What stops a stranger
+
+Every route asks for a sign-in unless it is on one list
+(`packages/hub/src/guard/doors.ts`), and a test walks every route the hub
+has to hold that true. What can still be guessed is counted, in the
+database, so every pod shares one count:
+
+| What a stranger could guess | What stops it |
+|---|---|
+| A guest link's passcode | Five tries are free. Each wrong one after that makes everyone at that link wait, from a minute up to an hour. After 30 wrong ones the link closes for good, and its maker and the admins are told |
+| The short code a device shows | Eight letters, good for fifteen minutes, taken only from someone signed in, and counted for each person |
+| A token, or a session | Too long to guess. An address that tries many different ones reaches the admins |
+
+A wrong guess is counted before it is judged, so a thousand sent at once
+get no more tries than one after another. Nobody is locked out by address:
+an office shares one, and a guesser has many.
+
+When the hub believes someone is guessing it tells every admin, in the
+Inbox and by email, once for each kind in six hours. Admins find each one
+under **Admin**, then **Changes**.
 
 The first person to sign in becomes the admin; sign in first yourself.
 Admins see every publication across the organization on the admin
@@ -604,7 +628,7 @@ For each connector:
 2. An author adds the connector to the workspace:
    `POST /api/v1/workspaces/<ws>/connectors` with `name`, `connector` (the
    kind), `config`, `clientId` (the app's client id), and `every` (minutes
-   between runs in the pool). With `CONNECTOR_APPROVAL`, it waits on
+   between runs in the pool). It waits on
    every org admin's Desk until one approves it. That is all; the pool runs it.
 3. Only a connector with no interval (a `kubectl` one, or one you run from
    a pipeline) runs on a schedule of its own, with the same image:
@@ -689,11 +713,15 @@ Each notification is one event, `POST <DISPATCH_URL>/v1/events`:
 | `vantage.item.question` | An item, or the run of one, asks a person something | info | That person's email alone |
 | `vantage.item.waiting` | An item waits on a person's move | info | That person's email alone |
 | `vantage.item.ended` | Work a person started is done or parked | info | That person's email alone |
+| `vantage.item.request` | A request a person follows took a public step, or its asker wrote on one they own or hold | info | That person's email alone |
 
 Every other kind of item notice is a `vantage.item.<kind>` event of the
 same shape. A question's event also holds a `brief`, the question and its
 choices in full, and, where one press can answer it, `actions`: a button
-for each choice.
+for each choice. A step of a request carries a second link, which stops
+that request's notices with no sign-in, so the front door must let
+`/unfollow/` past (below). A person who never signed in is mailed of a
+request they asked for, and of nothing else.
 
 To let a person answer in Teams, Dispatch's bot must call this hub as
 them. Register the client the bot's OAuth connection signs in with as a
@@ -715,7 +743,7 @@ all; `to` addresses them directly. A workspace sets it under
 | Setting | What it holds |
 |---|---|
 | `to` | Up to 20 of `{"person": "<email>"}`, `{"group": "<slug>"}`, `{"chain": "<slug>"}`; groups and chains are Dispatch's |
-| `kinds` | The kinds the workspace sends, such as `review`, `publication-failed`, `status`; default only the kinds that ask someone to act, so `publication-failed` |
+| `kinds` | The kinds the workspace sends, such as `review`, `publication-failed`, `status`; default only the kinds that ask someone to act, so `publication-failed`. `request` is not its to turn off: each person does that alone |
 
 A workspace stores every notification either way; `kinds` only decides
 what it sends to Dispatch.
@@ -729,7 +757,8 @@ again; nothing held back is sent later. `GET /api/v1/admin/notices` reads it.
 
 Each person picks a channel per kind under "What you hear" on the
 Notifications settings (`PUT /me/notifications`): email, the inbox alone, or off
-(VAN-6003). Email starts only for what an admin must handle (VAN-6007):
+(VAN-6003). Email starts only for a step of a request they follow
+(VAN-3155) and for what an admin must handle (VAN-6007):
 a failed publication and a request to read a bundle they steward. The
 rest starts in the inbox, the moves and questions that wait on them and
 the end of work they started among it, since the Desk shows those; a refused act is news too: the agent
@@ -1202,6 +1231,7 @@ is asked again after ten minutes.
 | `/api/v1/uploads/` and below | An agent's shell sends one file to the upload address a refusal of a path gave it (`curl -T`), with no bearer: the address is signed, takes one file, and lasts an hour |
 | `/api/v1/connector/` and below | Connector runners; only connectors' app tokens from the issuer |
 | `/api/v1/connector-pool/` and below | The shared pool; only the pool app's token from the issuer |
+| `/unfollow/` and below | The stop link in a request's email, for people who may have no sign-in: the address is signed, ends one person's watch of one request, and shows nothing |
 | `/healthz`, `/readyz` | Health checks |
 | Any path, with `Authorization: Session` | Sprout's pane inside Word, Excel, PowerPoint, and Outlook, which carries the person's own hub session there; the hub opens it itself, and signs in no one when it does not open |
 | `/office/pane`, `/office/send`, `/office/commands`, `/office/manifest.xml`, `/office/outlook.xml`, `/icon-192.png`, `/icon-512.png`, `/app/` and below, `/app.css`, `/telemetry.js`, `/api/telemetry` | The pane's pages, its Office and Outlook manifests, their icons, the app's built files, and the browser's telemetry, which hold no one's data; `/office/signed-in`, where the app's window signs the person in, stays behind the door |
@@ -1247,6 +1277,26 @@ sent, cancelled, failed) and `via` (hub, gate). The log keeps each as
 act would send; `sprout.act.retry` is a Send that could not be tried and
 left its card waiting, `sprout.act.send.failed` one that broke, and
 `live.act.answered` the runtime hearing a yes or a no.
+
+Three counters say who tries to get in, and who should not have:
+
+| Metric | By |
+| --- | --- |
+| `vantage.auth` | `outcome` (ok, refused, expired, revoked), `surface` (api, mcp, browser): one for each caller that showed a key or a session |
+| `vantage.refusals` | `reason` (unsigned, forbidden, limited, cross_site, passcode, guest_link, device_code, sign_in_code, refresh_reused, stop_link): one for each request the hub turned away |
+| `vantage.abuse.suspected` | `kind` (keys, passcode, probing): one each time the hub believes someone is guessing |
+
+`vantage.request.notices` counts the emails that told someone a step of a
+request, by `outcome` (sent, failed). The log keeps each as
+`notify.person.end`, and `item.unfollow` each press of a stop link.
+
+The log keeps each refused key as `auth.refused`, with the address, the
+surface, why, and whose key it was when it was a real one that had ended,
+never the key. It keeps each guesser as `abuse.suspected`, and so does the
+audit log. Alert on three things: any `vantage.abuse.suspected`; refused
+sign-ins at ten times the day's own rate for five minutes; and an
+`auth.refused` whose outcome is `revoked`, because somebody still holds a
+key that was taken away.
 
 A conversation on a host (a person's machine, or the shared host) times
 its start from the person's ask: `vantage.sprout.host.ready` until the

@@ -10,7 +10,7 @@ import { searchDocuments } from '../search.ts';
 import { COMMENT_TARGETS, commentOn, deleteComment, listComments, onDocument, onRecord, publicComment, resolveComment } from '../comments.ts';
 import { documentReaders, editComment, postComment, recordMentionScope } from '../mentions.ts';
 import { mentionScope } from './review.ts';
-import { createGuestLink, guestLinksAllowed, listGuestLinks, publicGuestLink, revokeGuestLink } from '../guest.ts';
+import { createGuestLink, guestLinksAllowed, listGuestLinks, publicGuestLink, revokeGuestLink, PASSCODE_MIN } from '../guest.ts';
 import { listAudit } from '../audit.ts';
 import { requireWorkspace } from '../authz.ts';
 import { requireRoom } from '../roles.ts';
@@ -129,11 +129,11 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.json({ guestLinks: (await listGuestLinks(ctx.db, document.id)).map(publicGuestLink) });
   });
 
-  reg.add({ method: 'post', path: `${DOC}/guest-links`, summary: 'Create a signed guest link with expiry and optional passcode and view', tag: 'guest-links', params: ['workspace', 'doc'], body: { expiresInHours: 'default 168', passcode: 'optional', view: 'optional view id to limit to' }, auth: 'author', responses: { '201': 'created with url' } });
+  reg.add({ method: 'post', path: `${DOC}/guest-links`, summary: 'Create a signed guest link with expiry and optional passcode and view', tag: 'guest-links', params: ['workspace', 'doc'], body: { expiresInHours: 'default 168', passcode: `optional, ${PASSCODE_MIN} characters or more`, view: 'optional view id to limit to' }, auth: 'author', responses: { '201': 'created with url' } });
   app.post(`${DOC}/guest-links`, async (c) => {
     const { p, workspace, document } = await scopedDocument(ctx, c, 'author');
     if (!guestLinksAllowed(ctx.config, workspace)) throw forbidden(ctx.config.GUEST_LINKS ? 'guest links are disabled for this space' : 'guest links are turned off on this hub');
-    const input = await body(c, z.object({ expiresInHours: z.number().min(1).max(24 * 365).default(168), passcode: z.string().min(4).max(100).optional(), view: z.string().optional() }));
+    const input = await body(c, z.object({ expiresInHours: z.number().min(1).max(24 * 365).default(168), passcode: z.string().min(PASSCODE_MIN).max(100).optional(), view: z.string().optional() }));
     const { row, token } = await createGuestLink(ctx.db, ctx.log, ctx.config.SESSION_SECRET, { orgId: p.orgId, documentId: document.id, viewId: input.view, createdBy: p.userId, expiresAt: new Date(Date.now() + input.expiresInHours * 3_600_000), passcode: input.passcode }, p.surface);
     return c.json({ ...publicGuestLink(row), url: `${ctx.config.PUBLIC_URL}/g/${token}` }, 201);
   });

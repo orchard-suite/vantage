@@ -38,6 +38,27 @@ Nobody types an estimate. The day is worked out from four things, all measured f
 
 It is worked out again every time something changes.
 
+When several teams work on one epic, each part is worked out from what its own team finished. A team that has finished too little work says **no history yet**, and the page says what was used instead.
+
+## See how often it is right
+
+A forecast also says how it has done so far. Press **More details** on an item and read the words under **Forecast**.
+
+![The forecast of an item, with how often forecasts like it held](pictures/forecast-holds.webp)
+
+| It says | What it means |
+|---|---|
+| Held its 85 percent day 17 of 20 times | You can lean on the **Almost surely by** day |
+| **Too rarely to lean on** | Under 70 in 100 were done by that day. Add some days before you promise it |
+| **Too few** to say | Fewer than five forecasts like it have come due |
+
+It counts the last 90 days, for the same team and the same kind of work. Work with parts, such as an epic, is counted apart from single items. The 85 percent day is the one it calls **Almost surely by**.
+
+When a forecast is right too rarely, it says why, if the history shows it:
+
+- **Work was added after the forecast.** Put new work in a new item, or read the new day before you promise it.
+- **It waited on work that came late.** Look at that work first. It is what moves the day.
+
 ## Make it earlier
 
 1. Open the program's page. When a date is at risk, a card says so. Press **See the path**.

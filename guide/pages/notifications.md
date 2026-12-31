@@ -37,8 +37,8 @@ They are in three groups:
 
 | Group | Starts as | What is in it |
 |---|---|---|
-| Needs an admin | Inbox and email | Something failed to publish. Someone asks to read something you look after. |
-| In your Inbox | Inbox only | You are given an item, someone asks or mentions you, an item is late, an agent stopped, a request you sent got an answer, and more. |
+| In your email | Inbox and email | A request you asked for or follow moves or gets a reply. Something failed to publish. Someone may be guessing at a key or a passcode. Someone asks to read something you look after. |
+| In your Inbox | Inbox only | You are given an item, someone asks or mentions you, an item is late, an agent stopped, and more. |
 | Starts off | Off | A diagram no longer matches the real system. |
 
 ## Which ones to send by email
@@ -49,6 +49,8 @@ Most people turn on email for these four and leave the rest:
 - **An item needs you**
 - **An agent stopped before it finished**
 - **Work you started ended**
+
+Email is already on for [a request you sent](view:requests), so you hear each step. To stop it for one request, press **Stop hearing about this request** in the email.
 
 A [job](view:agents-alone) of yours never emails you until you turn on **A job of yours finished, with its report**.
 

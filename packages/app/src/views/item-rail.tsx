@@ -7,12 +7,14 @@
  */
 import { useState, type FormEvent } from 'react';
 import type { ItemModel, Prop } from '../../../hub/src/web/item-model.ts';
+import type { Asking } from '../../../hub/src/web/public-item.ts';
 import type { LinkGroup } from '../../../hub/src/tracking/related.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { AgentFace, Nobody, PersonFace, PersonLine, Ring } from '../kit/marks.tsx';
 import { HoldersFact, OwnerFact } from './item-assign.tsx';
+import { AskedBy } from './item-askers.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
 import { Delegation } from './item-runs.tsx';
 import { Fact, GoFact } from './item-lead.tsx';
@@ -25,7 +27,7 @@ import { toWho } from '../../../hub/src/auth/address.ts';
 const SHOWN = 5;
 
 /** The side rows the rail's own facts already say. */
-const SAID = new Set(['Owner', 'Assignee', 'Working on it', 'Asked by', 'Filed by', 'Reporter', 'State', 'Size', 'Horizon', 'When']);
+const SAID = new Set(['Owner', 'Assignee', 'Working on it', 'Asked by', 'Also asked', 'Filed by', 'Reporter', 'State', 'Size', 'Horizon', 'When']);
 
 /** The day it starts and the day it is due (VAN-3140): one fact, and for a reader who may set them, one form that sends both. */
 function Days({ m }: { readonly m: ItemModel }) {
@@ -294,7 +296,7 @@ function AddLink({ k }: { readonly k: string }) {
 }
 
 /** The side column: the facts a reader asks first, the rest in a fold, and its links. */
-export function Rail({ m }: { readonly m: ItemModel }) {
+export function Rail({ m, asking }: { readonly m: ItemModel; readonly asking?: Asking | undefined }) {
   const ended = m.cls === 'done' || m.cls === 'parked';
   const choice = (name: string) => m.choices.find((c) => c.name === name);
   const size = choice('size');
@@ -317,6 +319,7 @@ export function Rail({ m }: { readonly m: ItemModel }) {
   return (
     <aside className="oi-side" aria-label="Its facts">
       <dl className="ic-facts">
+        {asking ? <AskedBy a={asking} /> : null}
         <OwnerFact m={m} />
         <HoldersFact m={m} />
         {m.go ? <GoFact g={m.go} /> : null}
@@ -349,7 +352,7 @@ export function Rail({ m }: { readonly m: ItemModel }) {
               <Fact label="Forecast">
                 <span id="forecast" data-review={f.review || undefined}>
                   {f.head}
-                  {f.sub ? `. ${f.sub}` : ''}
+                  {f.sub ? `${f.review ? '; ' : ', '}${f.sub}` : ''}
                 </span>
                 <span className="oi-basis" dangerouslySetInnerHTML={{ __html: f.basis.html }} />
               </Fact>

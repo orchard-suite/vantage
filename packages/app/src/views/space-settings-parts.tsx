@@ -97,7 +97,7 @@ export function MembersSec({ slug, m }: { readonly slug: string; readonly m: Mem
   return (
     <Sec id="sp-members" title="Members" count={plural(m.count, 'member')}>
       {m.team ? <Invite slug={slug} roles={m.roles} /> : <Note>This is a personal space. Make a team space to work with other people.</Note>}
-      {m.door ? <Note>Members file requests here. So does anyone who can file requests, and that role opens nothing else in this space.{m.door.orgFiles ? ' Everyone in the organization can file now: remove that row to close the door to them.' : ''}</Note> : null}
+      {m.door ? <Note>Members file requests here. So does anyone who can file requests, and that role opens nothing else in this space. A stakeholder also reads the open requests and the roadmap, and the owner's managers are stakeholders.{m.door.orgFiles ? ' Everyone in the organization can file now: remove that row to close the door to them.' : ''}</Note> : null}
       <div className="st-tbl" style={MEMBER_COLS}>
         <div className="st-tr h">
           <span>Member</span>
@@ -276,7 +276,7 @@ export function PublicationsSec({ p }: { readonly p: NonNullable<Space['publicat
   );
 }
 
-const AUDIENCE_ROLE = { owner: 'Owner', author: 'Author', viewer: 'Viewer' } as const;
+const AUDIENCE_ROLE = { owner: 'Owner', author: 'Author', viewer: 'Viewer', stakeholder: 'Stakeholder' } as const;
 
 export function AuthoritySec({ a }: { readonly a: NonNullable<Space['authority']> }) {
   return (
@@ -322,6 +322,6 @@ export function AuthoritySec({ a }: { readonly a: NonNullable<Space['authority']
   );
 }
 
-const MEMBER_COLS = cols('minmax(0,2fr) minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 112px');
+const MEMBER_COLS = cols('minmax(0,2fr) minmax(0,1.4fr) 152px minmax(0,.8fr) 84px');
 
 export const ACTIVITY_COLS = cols('minmax(0,1fr) auto');

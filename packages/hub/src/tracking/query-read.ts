@@ -8,8 +8,10 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
 import { forecastOf } from '../forecast/plan.ts';
+import { holdOf, holdShort } from '../forecast/holds.ts';
 import { reachOf, visibleWhere, type Reach } from './access.ts';
 import { find, FIND_LIMIT, proofLine, type Row } from './read.ts';
+import { ASKED_COUNT } from './asker-read.ts';
 import { linkText } from './links.ts';
 import { compileQuery } from './query-compile.ts';
 import { queryText, type Column, type ParsedQuery } from './query.ts';
@@ -45,10 +47,10 @@ const TICKET = /^ticket:([^:]+):(.+)$/;
 async function columnsOf(ctx: AppContext, p: Principal, reach: Reach, keys: readonly string[], columns: readonly Column[]): Promise<Map<string, Record<string, string>>> {
   const out = new Map<string, Record<string, string>>(keys.map((k) => [k, {}]));
   if (!keys.length || !columns.length) return out;
-  const items = await ctx.dbRead.query<{ id: string; key: string; links: { rel: string; target: string }[]; parent: string | null; top: string | null; plan: string | null; scope: string | null; asker: string | null; ref: string | null; created_at: Date; state_since: Date; parts_done: number; parts: number }>(
+  const items = await ctx.dbRead.query<{ id: string; key: string; links: { rel: string; target: string }[]; parent: string | null; top: string | null; plan: string | null; scope: string | null; asker: string | null; ref: string | null; asked: number | null; created_at: Date; state_since: Date; parts_done: number; parts: number }>(
     `select i.id, i.key, coalesce((select jsonb_agg(jsonb_build_object('rel', l.rel, 'target', l.target)) from item_links l where l.item_id = i.id), '[]'::jsonb) as links,
             i.parent_id as parent, i.plan_id as plan, ${columns.includes('epic') ? TOP_OF : 'null::text'} as top, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope,
-            (select coalesce(u.email, u.display_name) from users u where u.id = i.asker_id) as asker, i.ref, i.created_at, i.state_since,
+            (select coalesce(u.email, u.display_name) from users u where u.id = i.asker_id) as asker, i.ref, ${columns.includes('asked') ? ASKED_COUNT : 'null::int'} as asked, i.created_at, i.state_since,
             (select count(*)::int from items c where c.parent_id = i.id and c.class = 'done') as parts_done, (select count(*)::int from items c where c.parent_id = i.id) as parts
        from items i where i.org_id = $1 and i.key = any($2::text[])`,
     [p.orgId, [...keys]],
@@ -77,12 +79,13 @@ async function columnsOf(ctx: AppContext, p: Principal, reach: Reach, keys: read
       else if (col === 'proof') c[col] = await proofLine(ctx.dbRead, { id: i.id, links: i.links.map((l) => ({ rel: l.rel as LinkRel, target: l.target })) });
       else if (col === 'scope') c[col] = i.scope ?? 'none';
       else if (col === 'asker') c[col] = i.asker ?? 'nobody';
+      else if (col === 'asked') c[col] = i.asked ? String(i.asked) : 'none';
       else if (col === 'ref') c[col] = i.ref ?? 'none';
       else if (col === 'created') c[col] = dayOf(i.created_at);
       else if (col === 'moved') c[col] = dayOf(i.state_since);
       else if (col === 'forecast') {
         const f = fc?.items[i.id];
-        c[col] = f ? `50% by ${f.p50}, 85% by ${f.p85}` : 'none';
+        c[col] = f ? [`50% by ${f.p50}, 85% by ${f.p85}`, ...(fc ? [holdShort(holdOf(fc, f))] : [])].filter(Boolean).join('; ') : 'none';
       }
     }
   }
@@ -94,17 +97,17 @@ async function columnsOf(ctx: AppContext, p: Principal, reach: Reach, keys: read
  * next page's query. `within` narrows it further, as a surface that shows
  * one kind does; it is never widened.
  */
-export async function runQuery(ctx: AppContext, p: Principal, text: string, opts: { within?: FindQuery; page?: number; limit?: number } = {}): Promise<QueryAnswer> {
+export async function runQuery(ctx: AppContext, p: Principal, text: string, opts: { within?: FindQuery; page?: number; limit?: number; /** Take in the requests the reader reads in public, each row marked so. */ publicly?: boolean } = {}): Promise<QueryAnswer> {
   const reach = await reachOf(ctx, p);
   const { parsed, find: q } = await compileQuery(ctx, p, reach, text);
   const limit = Math.min(opts.limit ?? parsed.limit ?? QUERY_PAGE, FIND_LIMIT);
   const page = opts.page ?? parsed.page ?? 1;
   const within: FindQuery = opts.within ? { ...opts.within, not: [...(opts.within.not ?? []), { not: [q] }] } : q;
-  const r = await find(ctx, p, { ...within, ...(q.sort ? { sort: q.sort } : {}), limit, offset: (page - 1) * limit }, reach);
+  const r = await find(ctx, p, { ...within, ...(opts.publicly ? { publicly: true } : {}), ...(q.sort ? { sort: q.sort } : {}), limit, offset: (page - 1) * limit }, reach);
   const pages = Math.max(1, Math.ceil(r.total / limit));
   const want = parsed.columns;
-  const extra = await columnsOf(ctx, p, reach, r.rows.map((x) => x.key), want.filter((c) => c !== 'owner'));
-  const rows = r.rows.map((x) => (want.length ? { ...x, columns: { ...extra.get(x.key), ...(want.includes('owner') ? { owner: x.owner ?? 'none' } : {}) } } : x));
+  const extra = await columnsOf(ctx, p, reach, r.rows.filter((x) => !x.public).map((x) => x.key), want.filter((c) => c !== 'owner'));
+  const rows = r.rows.map((x) => (want.length ? { ...x, columns: { ...(x.public && want.includes('created') ? { created: x.created } : {}), ...(x.public && want.includes('moved') ? { moved: x.updated } : {}), ...extra.get(x.key), ...(want.includes('owner') ? { owner: x.owner ?? 'none' } : {}) } } : x));
   return { query: queryText(parsed, { page }), parsed, rows, total: r.total, page, pages, ...(page < pages ? { next: queryText(parsed, { page: page + 1 }) } : {}), ...(r.counts ? { counts: r.counts } : {}), ...(r.facets ? { facets: r.facets } : {}) };
 }
 
@@ -113,10 +116,16 @@ export async function columnsFor(ctx: AppContext, p: Principal, keys: readonly s
   return columnsOf(ctx, p, await reachOf(ctx, p), keys, columns);
 }
 
-/** Each item's forecast finish by key, the median and the 85th percentile days, for the items the forecast holds. */
-export async function forecastsFor(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<Map<string, { p50: string; p85: string }>> {
+/** Each item's forecast finish by key, the median and the 85th percentile days and how often such days held, for the items the forecast holds. */
+export async function forecastsFor(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<Map<string, { p50: string; p85: string; held?: string }>> {
   if (!keys.length) return new Map();
   const ids = await ctx.dbRead.query<{ id: string; key: string }>('select id, key from items where org_id = $1 and key = any($2::text[])', [p.orgId, [...keys]]);
   const fc = await forecastOf(ctx.db, p.orgId);
-  return new Map(ids.flatMap((i) => (fc.items[i.id] ? [[i.key, { p50: fc.items[i.id]!.p50, p85: fc.items[i.id]!.p85 }] as const] : [])));
+  return new Map(
+    ids.flatMap((i) => {
+      const f = fc.items[i.id];
+      const held = holdShort(holdOf(fc, f));
+      return f ? [[i.key, { p50: f.p50, p85: f.p85, ...(held ? { held } : {}) }] as const] : [];
+    }),
+  );
 }

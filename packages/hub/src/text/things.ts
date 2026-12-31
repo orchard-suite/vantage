@@ -16,8 +16,7 @@ import { fileThing } from '../files/files.ts';
 import { personThing } from '../people/text.ts';
 import { yourDayThing } from '../day/text.ts';
 import { STALE, staleOf } from './stale.ts';
-import { mineText } from '../tracking/mine.ts';
-import { openWork } from '../desk/held.ts';
+import { mineAt } from './mine-text.ts';
 import type { AppContext } from '../context.ts';
 import { guideDoor, type Principal, type Role } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -247,7 +246,7 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     case 'dashboard':
       return dashboardThing(ctx, p, a.workspace, a.slug);
     case 'mine':
-      return { address: MINE, version: String(Date.now()), text: mineText(await openWork(ctx, p), ctx.config.PUBLIC_URL), kind: 'markdown' };
+      return { address: MINE, version: String(Date.now()), text: await mineAt(ctx, p), kind: 'markdown' };
     case 'document': {
       const { ws, doc, head } = await requireDocumentAt(ctx, p, a, 'viewer');
       const n = await readerNarrowing(ctx.db, p, doc);

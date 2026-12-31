@@ -1,7 +1,9 @@
 /**
  * Guest links: a signed id in the URL, an expiry, an optional passcode,
  * revocation, and an audit line for every open. The signature is checked
- * before the database is asked, so unknown ids cost nothing. GUEST_LINKS
+ * before the database is asked, so unknown ids cost nothing. A passcode's
+ * tries are counted (guard/guesses.ts), and a link that took PASSCODE_TRIES
+ * wrong ones in its life closes and tells its maker. GUEST_LINKS
  * false turns them off across the hub: none are made and none open.
  */
 import type { Db } from './db/db.ts';
@@ -11,8 +13,15 @@ import { audit, type Surface } from './audit.ts';
 import type { Logger } from './log.ts';
 import { HttpError } from './http.ts';
 import type { Config } from './config.ts';
+import type { AppContext } from './context.ts';
+import { notifyPerson } from './notify/notify.ts';
 import { inService } from './in-service.ts';
 import { mayLeave, type Leveled } from './areas/area.ts';
+
+/** The fewest characters a passcode may have: a million ways at the least, against the wrong tries a link takes before it closes. */
+export const PASSCODE_MIN = 6;
+/** Wrong tries a link takes in all: room for a crowd's typing mistakes, and nothing for a script. */
+export const PASSCODE_TRIES = 30;
 
 export interface GuestLinkRow {
   readonly id: string;
@@ -74,6 +83,18 @@ export async function checkPasscode(row: GuestLinkRow, passcode: string | undefi
   if (!row.passcode_hash) return true;
   if (!passcode) return false;
   return (await sha256(`${row.id}:${passcode}`)) === row.passcode_hash;
+}
+
+/** Closes a link whose passcode is being guessed, and tells its maker. True for the one call that closed it. */
+export async function closeGuessed(ctx: AppContext, row: GuestLinkRow, tries: number): Promise<boolean> {
+  const closed = await ctx.db.query('update guest_links set revoked_at = now() where id = $1 and revoked_at is null returning id', [row.id]);
+  if (!closed.length) return false;
+  await audit(ctx.db, ctx.log, { orgId: row.org_id, who: 'system', what: 'guest_link.revoke', surface: 'guest', target: `document:${row.document_id}`, details: { guestLinkId: row.id, why: 'too many wrong passcodes', tries } });
+  if (row.created_by) {
+    const place = await maybe<{ name: string; slug: string; workspace: string; workspace_id: string }>(ctx.db, 'select d.name, d.slug, w.slug as workspace, w.id as workspace_id from documents d join workspaces w on w.id = d.workspace_id where d.id = $1', [row.document_id]);
+    if (place) await notifyPerson(ctx, { orgId: row.org_id, workspaceId: place.workspace_id, userId: row.created_by, kind: 'security', title: `Your guest link to ${place.name} is closed`, body: `It took ${tries} wrong passcodes, so someone may have been guessing. None of those tries opened it. If your guest still needs it, make a new link with a longer passcode.`, link: `${ctx.config.PUBLIC_URL}/w/${encodeURIComponent(place.workspace)}/${encodeURIComponent(place.slug)}`, once: `security:link:${row.id}` });
+  }
+  return true;
 }
 
 /** Records one open: the counter and the audit line. */

@@ -17,7 +17,7 @@ import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { addDays } from '../tracking/due.ts';
 import { DATE_WAIT } from '../tracking/facts.ts';
-import { findItem } from '../tracking/access.ts';
+import { findReadable } from '../tracking/access.ts';
 import { requirePerson } from '../tracking/apps.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { once } from '../load/loader.ts';
@@ -45,8 +45,8 @@ export const SNOOZE_CHOICES: readonly SnoozeChoice[] = [
   { label: 'Next week', weekday: 1 },
 ];
 
-/** What wakes a snoozed item early: a question to the person, a task given to them or a move it waits on them for, a mention, a run that stopped, or the item going overdue. */
-export const WAKES: ReadonlySet<ItemNoticeKind> = new Set(['question', 'assigned', 'waiting', 'mention', 'lapsed', 'overdue']);
+/** What wakes a snoozed item early: a question to the person, a task given to them or a move it waits on them for, a mention, a run that stopped, the item going overdue, or its time to answer running out. */
+export const WAKES: ReadonlySet<ItemNoticeKind> = new Set(['question', 'assigned', 'waiting', 'mention', 'lapsed', 'overdue', 'target']);
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** A day and a minute; one that names no zone reads on the hub's clock. */
@@ -120,7 +120,7 @@ async function tellPages(ctx: AppContext, p: Principal, itemId: string): Promise
 /** Takes the item off the caller's Desk and lists until `when`: a choice of its workspace's, a day, or a minute. */
 export async function snooze(ctx: AppContext, p: Principal, ref: string, when: string): Promise<SnoozeAnswer> {
   requirePerson(p, 'snoozing an item');
-  const f = await findItem(ctx, p, ref);
+  const f = await findReadable(ctx, p, ref);
   if (f.item.class === 'done' || f.item.class === 'parked') throw badRequest(`${f.item.key} is closed; only open work snoozes`);
   const settings = (await ctx.db.query<{ settings: unknown }>('select settings from workspaces where id = $1', [f.item.workspaceId]))[0]?.settings;
   const until = untilOf(when, choicesOf(settings));
@@ -137,7 +137,7 @@ export async function snooze(ctx: AppContext, p: Principal, ref: string, when: s
 /** Brings the item back to the caller's Desk now; one that snoozed itself stays until the day it would have come back. */
 export async function unsnooze(ctx: AppContext, p: Principal, ref: string): Promise<SnoozeAnswer> {
   requirePerson(p, 'unsnoozing an item');
-  const f = await findItem(ctx, p, ref);
+  const f = await findReadable(ctx, p, ref);
   const gone = await ctx.db.query('delete from item_snoozes where user_id = $1 and item_id = $2 and not awake and until > now() returning 1', [p.userId, f.item.id]);
   // One that snoozed itself stays awake until the day it would have come back; a task that follows its work, for a year.
   const self = (await snoozedFor(ctx.db, p, [f.item.key])).get(f.item.key);

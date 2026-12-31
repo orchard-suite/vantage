@@ -129,6 +129,17 @@ export const declareLabels = async (ctx: AppContext, p: Principal, kind: KindRow
 export const requireLabels = async (ctx: AppContext, p: Principal, kind: KindRow, on: readonly string[], off: readonly string[]): Promise<void> =>
   void (await declare(ctx, p, kind, { labels: [], types: [], parts: [], staleDays: undefined, shows: false, must: { on: kind.definition.labels.filter((l) => on.includes(l.name)).map((l) => ({ ...l, required: true })), off } }));
 
+/** Takes labels off a kind that its own document names and no item holds any more. */
+export async function dropLabels(ctx: AppContext, p: Principal, kind: KindRow, names: readonly string[]): Promise<void> {
+  const { text, block, save } = await opened(ctx, p, kind);
+  const labels = block.get('labels');
+  if (!isSeq(labels)) return;
+  const kept = labels.items.filter((l) => !(isMap(l) && names.includes(String(l.get('name')))));
+  if (kept.length === labels.items.length) return;
+  labels.items = kept;
+  await save(text, `${names.join(', ')}: a customer's contact details are no label`);
+}
+
 /** The kinds of the mirror's workspace the mapping places tickets into: its own kind and each its type field names there. */
 export async function placedKinds(ctx: AppContext, workspaceId: string, home: KindRow, m: Mapping): Promise<KindRow[]> {
   const out = new Map([[home.address, home]]);
@@ -172,6 +183,21 @@ function offerTypes(text: YamlDocument, own: YAMLMap | undefined, types: readonl
   return { added };
 }
 
+/** A kind's own document as the mirror edits it, and how it saves the text it made of it. */
+async function opened(ctx: AppContext, p: Principal, kind: KindRow): Promise<{ readonly text: YamlDocument; readonly block: YAMLMap; readonly save: (text: YamlDocument, message: string) => Promise<void> }> {
+  const doc = kind.document_id ? await documentById(ctx.db, kind.document_id) : undefined;
+  const head = doc ? await headVersion(ctx.db, doc) : undefined;
+  if (!doc || !head) throw new HttpError(409, `kind ${kind.address}'s document is gone`);
+  const text = parseDocument(head.yaml);
+  const block = text.get('kind');
+  if (!isMap(block)) throw new HttpError(409, `kind ${kind.address}'s document has no kind block`);
+  const save = async (next: YamlDocument, message: string): Promise<void> => {
+    const r = await saveDocument(ctx, { orgId: kind.org_id, workspaceId: kind.workspace_id, documentId: doc.id, yaml: next.toString(), expectedVersionId: head.id, message, authorUserId: p.userId.startsWith('connector:') ? null : p.userId, writer: p, who: p.userId, surface: p.surface });
+    if (r.status === 'conflict') throw new HttpError(409, `kind ${kind.address} changed while the mirror declared its labels; put the mirror again`);
+  };
+  return { text, block, save };
+}
+
 /**
  * Adds what the kind lacks to its own document, keeping the rest of its text
  * as it was; answers what it changed, as `tags (text)`. A label the document
@@ -179,12 +205,7 @@ function offerTypes(text: YamlDocument, own: YAMLMap | undefined, types: readonl
  * names, as another type, takes the base's place.
  */
 async function declare(ctx: AppContext, p: Principal, kind: KindRow, lacks: Lacks): Promise<string[]> {
-  const doc = kind.document_id ? await documentById(ctx.db, kind.document_id) : undefined;
-  const head = doc ? await headVersion(ctx.db, doc) : undefined;
-  if (!doc || !head) throw new HttpError(409, `kind ${kind.address}'s document is gone`);
-  const text = parseDocument(head.yaml);
-  const block = text.get('kind');
-  if (!isMap(block)) throw new HttpError(409, `kind ${kind.address}'s document has no kind block`);
+  const { text, block, save } = await opened(ctx, p, kind);
   const own = labelNodes(block);
   const { added: types, label: typed } = offerTypes(text, own.get(TYPE_LABEL), lacks.types);
   const labels = [...[...lacks.labels, ...(lacks.must?.on ?? [])].filter((l) => !own.has(l.name)), ...(typed ? [typed] : [])];
@@ -201,13 +222,9 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, lacks: Lack
   for (const k of lacks.parts) text.addIn(['kind', 'parts'], k);
   if (days !== undefined) block.set('stale_days', days);
   if (shows) block.set('proof', 'shows');
-  const r = await saveDocument(ctx, {
-    orgId: kind.org_id,
-    workspaceId: kind.workspace_id,
-    documentId: doc.id,
-    yaml: text.toString(),
-    expectedVersionId: head.id,
-    message: [
+  await save(
+    text,
+    [
       ...(labels.length ? [`labels the mirror fills: ${labels.map((l) => l.name).join(', ')}`] : []),
       ...(types.length ? [`types its tickets have: ${types.join(', ')}`] : []),
       ...(lacks.parts.length ? [`takes ${lacks.parts.join(', ')} as parts, as its tracker does`] : []),
@@ -216,12 +233,7 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, lacks: Lack
       ...(off.length ? [`a new item no longer needs ${off.join(', ')}, as its tracker stopped asking`] : []),
       ...(shows ? ['code that lands shows beside its cards, and its people move them'] : []),
     ].join('; '),
-    authorUserId: p.userId.startsWith('connector:') ? null : p.userId,
-    writer: p,
-    who: p.userId,
-    surface: p.surface,
-  });
-  if (r.status === 'conflict') throw new HttpError(409, `kind ${kind.address} changed while the mirror declared its labels; put the mirror again`);
+  );
   return [
     ...labels.map((l) => `${l.name} (${l === typed ? types.join(', ') : l.type})`),
     ...(types.length && !typed ? [`${TYPE_LABEL} (${types.join(', ')})`] : []),
@@ -256,7 +268,8 @@ export async function declareMirrorLabels(ctx: AppContext, p: Principal, workspa
     const lacks: Lacks = {
       // A label the kind has as the mapping fills it stays; one it lacks, or has from its base as another type, is declared.
       labels: wanted.filter((l) => has(l.name)?.type !== l.type),
-      types: keepsTypes(m) ? typesFor(m, kind, home, tickets).filter((t) => !has(TYPE_LABEL)?.choices?.includes(t)) : [],
+      // A kind that lists types of request takes them from its service desk's setup (mirror-desk.ts).
+      types: keepsTypes(m) && !kind.definition.types ? typesFor(m, kind, home, tickets).filter((t) => !has(TYPE_LABEL)?.choices?.includes(t)) : [],
       parts: nests ? placed.filter((k) => !takesPart(kind, k)).map(kindSlug) : [],
       staleDays: days === kind.definition.staleDays ? undefined : days,
       // A tracker's kind is moved by its people, while it is mirrored and after its cutover.

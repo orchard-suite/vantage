@@ -5,13 +5,14 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { findItem } from '../tracking/access.ts';
+import { findReadable } from '../tracking/access.ts';
 import { people } from '../tracking/item-turn.ts';
 import { rowFacts } from '../tracking/row-facts.ts';
 import { itemStanding, recordStanding, standingText } from '../tracking/stages.ts';
 import { itemLink, recordLink, titledLink, workspaceSlug } from './links.ts';
+import { publicStage } from './public-text.ts';
 import { recordAt } from './things.ts';
-import { requestStage } from '../tracking/request-status.ts';
+import { requestWork } from '../tracking/request-status.ts';
 import { STAGE_WORDS, WORK_STAGES } from '../tracking/work-behind.ts';
 
 /** The part name, on an item and on a record. */
@@ -27,13 +28,15 @@ async function typeWordOf(ctx: AppContext, p: Principal, key: string): Promise<s
 
 /** An item's stage line: its link, `Work item` with its type, and where it stands on its kind's path. */
 export async function itemStage(ctx: AppContext, p: Principal, key: string): Promise<string> {
-  const { item, kind } = await findItem(ctx, p, key);
+  const f = await findReadable(ctx, p, key);
+  if (f.publicly) return publicStage(ctx, p, f);
+  const { item, kind } = f;
   const claim = item.claim && Date.parse(item.claim.until) > Date.now() ? item.claim : null;
   const other = item.holders.find((h) => h !== p.userId);
   const named = other ? (await people(ctx, [other])).get(other) : undefined;
   const holding = { agent: !!claim?.agentId, you: item.holders.includes(p.userId), ...(named ? { person: named } : {}) };
   // A request that waits on its work stands where that work does (VAN-3211).
-  const stage = await requestStage(ctx, p, kind.definition, item);
+  const stage = (await requestWork(ctx, p, kind.definition, item))?.stage;
   const at = stage ? WORK_STAGES.indexOf(stage) : -1;
   const standing = stage
     ? { state: STAGE_WORDS[stage], words: 'as its work stands', stages: WORK_STAGES.map((s, i) => ({ name: STAGE_WORDS[s], mark: i < at || stage === 'shipped' ? ('done' as const) : i === at ? ('now' as const) : ('next' as const) })) }

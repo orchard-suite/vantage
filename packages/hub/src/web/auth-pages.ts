@@ -1,7 +1,7 @@
 /**
  * The pages a reader meets before the app: sign in, a guest link's
- * passcode, approving an agent's device or connecting an app, and short messages (a link that
- * no longer works, a sign-in that failed). They are brand surfaces: the
+ * passcode, approving an agent's device or connecting an app, a mail's stop link, and
+ * short messages (a link that no longer works, a sign-in that failed). They are brand surfaces: the
  * blueprint field with the logo's shapes on one side, the task on the
  * other. On a phone only the task shows.
  */
@@ -31,20 +31,44 @@ ${error ? alert(error) : ''}
 <p class="auth-note">Connecting an agent? It signs in from its own machine, once, and shows up under Tokens and connections. Got a guest link? Open it directly; no account needed.</p>`, nonce);
 }
 
-export function passcodeHtml(action: string, nonce: string, wrong: boolean): string {
+/** `wait` is how long until the next try, in words, once too many were wrong. */
+export function passcodeHtml(action: string, nonce: string, wrong: boolean, wait?: string): string {
+  if (wait) {
+    return frame('Passcode', `<span class="auth-tile" aria-hidden="true">${MARK}</span>
+<div><h1>Too many wrong passcodes</h1><p class="lede">This link takes no more tries for ${wait}. Check the passcode with the person who shared it, then try again.</p></div>
+<a class="btn lg" href="${escapeHtml(action)}">Back to the link</a>`, nonce);
+  }
   return frame('Passcode', `<span class="auth-tile" aria-hidden="true">${MARK}</span>
 <div><h1>Someone shared a diagram with you</h1><p class="lede">This link asks for a passcode. The person who shared it should have sent it separately.</p></div>
 <form method="post" action="${escapeHtml(action)}"><label for="passcode">Passcode</label><input class="field code" id="passcode" type="password" name="passcode" autocomplete="off" autofocus required${wrong ? ' aria-invalid="true" aria-describedby="pc-error"' : ''}>${wrong ? `<span class="f-error" id="pc-error" role="alert">${ico('error', 13)}That passcode did not match. Check for a typo and try again.</span>` : ''}<button class="btn primary lg">Open the diagram</button></form>
 <p class="auth-note">You can look and walk through. Editing needs an account.</p>`, nonce);
 }
 
-export function deviceApproveHtml(nonce: string, state: 'form' | 'approved' | 'unknown', code = ''): string {
-  if (state === 'approved') {
+/** What a device says about itself; the hub cannot check it, so the page says whose word it is. */
+export interface AskingDevice {
+  readonly name: string;
+  readonly client: string | null;
+  readonly host: string | null;
+}
+
+export type DevicePage = { readonly state: 'form' | 'unknown' | 'approved' } | { readonly state: 'asks'; readonly code: string; readonly device: AskingDevice } | { readonly state: 'wait'; readonly wait: string };
+
+export function deviceApproveHtml(nonce: string, p: DevicePage): string {
+  if (p.state === 'approved') {
     return frame('Approved', `<span class="auth-tile" aria-hidden="true">${MARK}</span><div><h1>Device approved</h1><p class="lede">You can close this tab. The device gets its token the next time it checks in.</p></div>`, nonce);
   }
-  return frame('Approve a device', `<div><h1>Approve a device</h1><p class="lede">Enter the code the device shows. Approving gives it a token that acts as you.</p></div>
-${state === 'unknown' ? alert('That code is unknown or expired. Start again on the device.') : ''}
-<form method="post" action="/auth/device/approve"><label for="code">Code</label><input class="field code" id="code" name="code" value="${escapeHtml(code)}" autocomplete="off" autofocus required><button class="btn primary lg">Approve</button></form>`, nonce);
+  if (p.state === 'wait') {
+    return frame('Too many codes', `<div><h1>Too many wrong codes</h1><p class="lede">Wait ${p.wait}, start again on the device, and enter the new code.</p></div><a class="btn lg" href="/">Go to your Inbox</a>`, nonce);
+  }
+  if (p.state === 'asks') {
+    const who = p.device.client ?? p.device.name;
+    return frame('Approve a device', `<div><h1>Let ${escapeHtml(who)} act as you?</h1><p class="lede">It says it is <b>${escapeHtml(p.device.name)}</b>${p.device.host ? ` on <b>${escapeHtml(p.device.host)}</b>` : ''}. It can read and change everything you can, until you disconnect it under Settings, Tokens and connections.</p></div>
+<p class="auth-note">Only approve it if you started this just now and it shows the code <b>${escapeHtml(p.code)}</b>. If someone sent you this link, close the page.</p>
+<form method="post" action="/auth/device/approve"><input type="hidden" name="code" value="${escapeHtml(p.code)}"><button class="btn primary lg">Approve</button></form>`, nonce);
+  }
+  return frame('Approve a device', `<div><h1>Approve a device</h1><p class="lede">Enter the code the device shows. You see what asks before you approve it.</p></div>
+${p.state === 'unknown' ? alert('That code is unknown or expired. Start again on the device.') : ''}
+<form method="get" action="/auth/device/approve"><label for="code">Code</label><input class="field code" id="code" name="code" autocomplete="off" autofocus required><button class="btn primary lg">Continue</button></form>`, nonce);
 }
 
 /** An agent asks to act as the reader: who it is, where the answer goes, and what it may do. Allow and Deny post the request back. */
@@ -58,4 +82,10 @@ export function oauthApproveHtml(nonce: string, a: { clientName: string; redirec
 
 export function messageHtml(title: string, text: string, nonce: string): string {
   return frame(title, `<div><h1>${escapeHtml(title)}</h1><p class="lede">${escapeHtml(text)}</p></div><a class="btn lg" href="/">Go to your Inbox</a>`, nonce);
+}
+
+/** A mail's stop link as it opens: it presses itself, so one press in the mail is enough, and a mail scanner that only fetches the link stops nothing. */
+export function unfollowHtml(nonce: string): string {
+  return frame('Stop hearing about a request', `<div><h1>Stop hearing about this request?</h1><p class="lede">You get no more email or Inbox notices about it. The request itself goes on.</p></div>
+<form method="post" id="stop"><button class="btn primary lg">Stop these notices</button></form><script nonce="${nonce}">document.getElementById('stop').submit()</script>`, nonce);
 }

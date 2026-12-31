@@ -12,7 +12,7 @@ import type { SetupBoard, TrackerSetup } from '@vantage/connectors';
 import { trackerAddress } from '../auth/people.ts';
 import type { Db } from '../db/db.ts';
 import { parseMapping } from '../tracking/import-map.ts';
-import { namedIn, type JqlPlace } from './jql.ts';
+import { namedIn, type JqlLabel, type JqlPlace } from './jql.ts';
 import { SITE_ITEMS, siteOf } from './mirror-links.ts';
 import type { MirrorRow } from './mirror.ts';
 import type { Workflow } from './mirror-workflow.ts';
@@ -27,7 +27,7 @@ export interface KeptPlace {
   /** A status by its name, in lower case, to the state it maps to. */
   readonly states: Readonly<Record<string, string>>;
   readonly categories: Readonly<Record<string, readonly string[]>>;
-  readonly labels: Readonly<Record<string, { readonly label: string; readonly values?: Readonly<Record<string, string>> | undefined }>>;
+  readonly labels: Readonly<Record<string, JqlLabel>>;
 }
 
 /** One type of a mirror as a board's filter is read against it. */

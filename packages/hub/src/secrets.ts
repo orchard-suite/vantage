@@ -48,12 +48,18 @@ export type SecretResolver = (ref: string) => Promise<string>;
  * A resolver for one organization. A reference is the secret name; an
  * `env:NAME` reference reads the worker's environment instead, for
  * credentials that arrive through workload identity or an external
- * secret mount. The resolver logs the reference and the outcome, never
- * the value.
+ * secret mount. That environment holds the hub's own keys, so only a
+ * setting of the deployment may name one: what a person of the hub writes
+ * is resolved with `env` null, which refuses it. The resolver logs the
+ * reference and the outcome, never the value.
  */
-export function secretResolver(db: Db, key: string, orgId: string, log: Logger, env: Record<string, string | undefined> = process.env): SecretResolver {
+export function secretResolver(db: Db, key: string, orgId: string, log: Logger, env: Record<string, string | undefined> | null = process.env): SecretResolver {
   return async (ref) => {
     if (ref.startsWith('env:')) {
+      if (!env) {
+        log.warn('secret.resolve', { ref, kind: 'env', refused: true });
+        throw new Error(`secret ${ref} is the hub's own environment, which only the hub's own settings may read; store the value and name it instead`);
+      }
       const name = ref.slice(4);
       const value = env[name];
       log.debug('secret.resolve', { ref, kind: 'env', found: value !== undefined });

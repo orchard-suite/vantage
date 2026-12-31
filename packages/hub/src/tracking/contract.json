@@ -37,6 +37,7 @@
       "query",
       "toward",
       "title",
+      "lanes",
       "level",
       "past"
     ],
@@ -174,6 +175,7 @@
       "due",
       "query",
       "fact",
+      "lanes",
       "level",
       "past"
     ],
@@ -202,6 +204,7 @@
       "title",
       "labels",
       "tags",
+      "shares",
       "revision",
       "body",
       "edits",
@@ -209,6 +212,7 @@
       "parent",
       "place",
       "plan",
+      "for",
       "owner",
       "scope",
       "delegate",
@@ -324,6 +328,8 @@
     "query": [],
     "body": [
       "text",
+      "audience",
+      "files",
       "from",
       "to"
     ]
@@ -337,7 +343,8 @@
     ],
     "query": [],
     "body": [
-      "text"
+      "text",
+      "audience"
     ]
   },
   {
@@ -786,6 +793,7 @@
       "offset",
       "count",
       "list",
+      "page",
       "fields",
       "query"
     ],
@@ -851,6 +859,51 @@
       "limit",
       "kinds"
     ],
+    "body": []
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/askers",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "person"
+    ]
+  },
+  {
+    "method": "put",
+    "path": "/me/request-drafts/:id",
+    "params": [
+      "id"
+    ],
+    "query": [],
+    "body": [
+      "kind",
+      "title",
+      "body",
+      "labels",
+      "private",
+      "for"
+    ]
+  },
+  {
+    "method": "post",
+    "path": "/me/request-drafts/:id/send",
+    "params": [
+      "id"
+    ],
+    "query": [],
+    "body": []
+  },
+  {
+    "method": "delete",
+    "path": "/me/request-drafts/:id",
+    "params": [
+      "id"
+    ],
+    "query": [],
     "body": []
   },
   {

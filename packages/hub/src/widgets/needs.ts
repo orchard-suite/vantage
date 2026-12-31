@@ -5,8 +5,8 @@
  */
 import type { Need } from './kinds.ts';
 
-/** A person's facts: an agent works for them, they hold work, they lead a program, they may see a goal this year. */
-export type Facts = Readonly<Record<Exclude<Need, 'always'>, boolean>>;
+/** A person's facts: an agent works for them, they hold work, they lead a program, they may see a goal this year; and `asker`, they ask other spaces for things and write in none but their own, so what they asked is their home (VAN-3155 point 14). */
+export type Facts = Readonly<Record<Exclude<Need, 'always'>, boolean>> & { readonly asker?: true };
 
 /** Whether a need is met by a person's facts. */
 export const meets = (need: Need, f: Facts): boolean => need === 'always' || f[need];

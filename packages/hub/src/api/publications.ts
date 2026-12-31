@@ -6,7 +6,9 @@
  * secrets by reference and is validated against the target's schema. With
  * PUBLICATION_APPROVAL a publication runs only once an admin approves it,
  * and a change to what it sends or where takes the approval back, unless
- * a Platform admin made it (VAN-2028).
+ * a Platform admin made it (VAN-2028). One that carries a secret, or goes
+ * anywhere but a plain web address, waits for an admin on every hub, and
+ * none may name the hub's own environment.
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -24,7 +26,7 @@ import { badRequest, forbidden, notFound } from '../http.ts';
 import { shownDocument } from '../access/narrowing.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { cronProblem } from '../worker/cron.ts';
-import { blockedReason, destinationChanged, listPublicationRuns, listPublications, publicationById, type PublicationRow } from '../publishing/repo.ts';
+import { blockedReason, clearDestination, destinationChanged, listPublicationRuns, listPublications, publicationById, type PublicationRow } from '../publishing/repo.ts';
 import { bundleBySlug, stewards } from '../bundles/repo.ts';
 import { approvalAfterEdit } from '../auth/edit-approval.ts';
 import { hubPolicy } from '../hub-settings.ts';
@@ -48,7 +50,7 @@ const PublicationBody = z
   .strict();
 
 export function publicationJson(p: PublicationRow, documentSlug?: string): Record<string, unknown> {
-  return { id: p.id, name: p.name, workspaceId: p.workspace_id, documentId: p.document_id, ...(documentSlug ? { document: documentSlug } : {}), bundleId: p.bundle_id, site: p.site, views: p.views, formats: p.formats, target: p.target, config: p.config, trigger: p.trigger, audience: p.audience, theme: p.theme, titleBlock: p.title_block, enabled: p.enabled, approval: p.approval, approvalAt: p.approval_at, createdBy: p.created_by, lastRun: p.last_run, createdAt: p.created_at, updatedAt: p.updated_at };
+  return { id: p.id, name: p.name, workspaceId: p.workspace_id, documentId: p.document_id, ...(documentSlug ? { document: documentSlug } : {}), bundleId: p.bundle_id, site: p.site, views: p.views, formats: p.formats, target: p.target, config: p.config, trigger: p.trigger, audience: p.audience, theme: p.theme, titleBlock: p.title_block, enabled: p.enabled, approval: p.approval, held: p.held, mark: p.mark, approvalAt: p.approval_at, createdBy: p.created_by, lastRun: p.last_run, createdAt: p.created_at, updatedAt: p.updated_at };
 }
 
 export function publicationRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
@@ -64,6 +66,8 @@ export function publicationRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     if (!target) throw badRequest(`unknown target ${input.target}`, { known: ctx.targets.list().map((t) => t.id) });
     const parsed = target.configSchema.safeParse(input.config);
     if (!parsed.success) throw badRequest('invalid target config', { issues: parsed.error.issues.map((i) => `${i.path.join('.') || 'config'}: ${i.message}`) });
+    const own = Object.entries(input.config).find(([, v]) => typeof v === 'string' && v.startsWith('env:'));
+    if (own) throw badRequest(`config.${own[0]} names the hub's own environment (${String(own[1])}), which a publication never reads; store the value as a secret and name it`);
     if (input.trigger.kind === 'schedule') {
       const problem = cronProblem(input.trigger.cron);
       if (problem) throw badRequest(`invalid schedule: ${problem}`);
@@ -133,6 +137,7 @@ export function publicationRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     const moved = destinationChanged(pub, { document_id: from.document_id, bundle_id: from.bundle_id, site, views: input.views ?? null, formats: input.formats, target: input.target, config: input.config, trigger: input.trigger, audience: input.audience });
     const { approval, kept } = approvalAfterEdit(p, pub.approval, moved);
     await ctx.db.query('update publications set document_id = $2, bundle_id = $14, site = $15, name = $3, views = $4, formats = $5, target = $6, config = $7, trigger = $8, audience = $9, theme = $10, title_block = $11, enabled = $12, approval = $13, changed_by = $16, updated_at = now() where id = $1', [pub.id, from.document_id, input.name, input.views ? JSON.stringify(input.views) : null, JSON.stringify(input.formats), input.target, JSON.stringify(input.config), JSON.stringify(input.trigger), input.audience, input.theme ?? null, input.titleBlock, input.enabled, approval, from.bundle_id, site ? JSON.stringify(site) : null, p.userId]);
+    if (approval === 'approved') await clearDestination(ctx.db, pub.id);
     if (approval !== pub.approval) ctx.log.info('publication.approval.reset', { publicationId: pub.id });
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'publication.update', surface: p.surface, target: `publication:${pub.id}`, details: { target: input.target, trigger: input.trigger.kind, enabled: input.enabled, approval, ...(kept ? { approvalKept: 'a Platform admin made the change' } : {}) } });
     return c.json(publicationJson((await publicationById(ctx.db, pub.id))!, from.slug));

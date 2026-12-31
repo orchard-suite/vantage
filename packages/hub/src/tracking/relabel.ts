@@ -20,14 +20,14 @@ import { lockItems } from './feed.ts';
 /** The most keys a refusal names; the rest are counted. */
 const NAMED_MAX = 5;
 
-/** Each label a kind's items hold that `def` no longer has and its relabel map does not place, and each value a rename would carry into a label that refuses it, as a line naming the items. */
-export async function strandedLabels(tx: Db, kind: Pick<KindRow, 'id' | 'address'>, def: KindDef, relabel: Readonly<Record<string, string>> = {}): Promise<string[]> {
-  const have = def.labels.map((l) => l.name);
+/** Each label a kind has, that its items hold, that `def` no longer has and its relabel map does not place, and each value a rename would carry into a label that refuses it, as a line naming the items. A label the hub itself keeps on an item, such as a checkpoint's ask, was never the kind's to lose. */
+export async function strandedLabels(tx: Db, kind: Pick<KindRow, 'id' | 'address' | 'definition'>, def: KindDef, relabel: Readonly<Record<string, string>> = {}): Promise<string[]> {
+  const lost = [...new Set([...kind.definition.labels.map((l) => l.name), ...Object.keys(relabel)])].filter((n) => !def.labels.some((l) => l.name === n));
   const rows = await tx.query<{ label: string; n: number; keys: string[] }>(
     `select l.label, count(*)::int as n, (array_agg(i.key order by i.number))[1:$3] as keys
        from items i, jsonb_object_keys(i.labels) as l(label)
-      where i.kind_id = $1 and not (l.label = any($2::text[])) group by l.label order by l.label`,
-    [kind.id, have, NAMED_MAX],
+      where i.kind_id = $1 and l.label = any($2::text[]) group by l.label order by l.label`,
+    [kind.id, lost, NAMED_MAX],
   );
   const named = (r: { n: number; keys: string[] }): string => `${r.keys.join(', ')}${Number(r.n) > r.keys.length ? `, and ${Number(r.n) - r.keys.length} more` : ''}`;
   const out: string[] = [];

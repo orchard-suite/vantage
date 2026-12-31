@@ -21,14 +21,8 @@ import type { KindDef } from './kinds.ts';
 import { tookText } from './runs-text.ts';
 import { CLAIM_BEGAN, RUN_ENDED } from './began.ts';
 import { onScale } from './kinds.ts';
-import { bandText, SIZE_BANDS, SIZES, type Size } from './size-scale.ts';
+import { bandText, estimatesHigh, overruns, SIZE_BANDS, SIZE_DAYS, SIZE_SAMPLE, SIZES, timesText, type Size } from './size-scale.ts';
 
-/** How far back finished work counts toward what a size means now. */
-export const SIZE_DAYS = 90;
-/** How many finished items of a size it takes before what they took says anything. */
-export const SIZE_SAMPLE = 5;
-/** How many times its real time a kind's estimates may run, at the median, before an insight says they run high. */
-export const ESTIMATE_HIGH = 2;
 /** The most open items over one run a read names. */
 const OPEN_ROWS = 20;
 
@@ -55,12 +49,6 @@ export interface SizeRow {
   readonly band: { readonly below: number; readonly within: number; readonly above: number } | null;
   readonly open: readonly { readonly key: string; readonly title: string; readonly state: string; readonly runs: number }[];
 }
-
-/** Whether a kind's estimates run high: a median past ESTIMATE_HIGH, on enough items to say so. */
-export const estimatesHigh = (scored: number, ratio: number): boolean => scored >= SIZE_SAMPLE && ratio > ESTIMATE_HIGH;
-
-/** Whether most of a size's finished items took more than one run, on enough of them to say so. */
-export const overruns = (finished: number, over: number): boolean => finished >= SIZE_SAMPLE && over * 2 > finished;
 
 /**
  * A select of one run record `e`'s sitting: its time, as `seconds`, what
@@ -234,6 +222,3 @@ export function sizesText(prefix: string, def: KindDef, rows: readonly SizeRow[]
 
 /** A time's median and 85th percentile and its count, in words: "12 m, 85% within 30 m (7". */
 const spreadText = (t: Spread): string => `${tookText(t.median * 1000)}, 85% within ${tookText(t.p85 * 1000)} (${t.timed}`;
-
-/** An estimate over its real time, in words: "2.1 times". */
-export const timesText = (ratio: number): string => `${(Math.round(ratio * 10) / 10).toFixed(1)} times`;

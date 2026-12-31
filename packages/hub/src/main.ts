@@ -20,11 +20,13 @@ import { loadDump, recordRestore, type Loaded } from './restore/restore.ts';
 import { FILE_MAX } from './tracking/write.ts';
 import { refreshBindSources } from './documents/save.ts';
 import { relayKinds } from './tracking/register.ts';
+import { claimKinds } from './tracking/kind-layer.ts';
 import { rebandSizes } from './tracking/relabel.ts';
 import { backfillGrades } from './tracking/store.ts';
 import { backfillLines } from './tracking/open-lines.ts';
 import { backfillActivity } from './tracking/active-backfill.ts';
 import { takeOnFiled } from './tracking/took-on.ts';
+import { watchAsked } from './tracking/asker-watch.ts';
 import { backfillShares } from './tracking/goal-shares.ts';
 import { retirePersonLines } from './tracking/person-lines.ts';
 import { retireStepTasks } from './tracking/step-cards.ts';
@@ -177,7 +179,10 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
  */
 function migrateHub(ctx: AppContext, config: Config, log: Logger): Promise<{ applied: string[] }> {
   return ctx.load.loop('migrate', async () => {
+    // Taken before the wait for the migrations, so releases that waited together still count in the order they began.
+    const started = new Date();
     const out = await migrate(ctx.db, log);
+    await claimKinds(ctx.db, started);
     const active = await backfillActivity(ctx.db, log);
     const refreshed = await refreshBindSources(ctx.db, log);
     const cited = await backfillCitations(ctx);
@@ -192,12 +197,13 @@ function migrateHub(ctx: AppContext, config: Config, log: Logger): Promise<{ app
     const owned = await retireOwnerQuestions(ctx.db);
     const carded = await retireStepTasks(ctx.db);
     const tookOn = await takeOnFiled(ctx.db);
+    const watched = await watchAsked(ctx.db);
     const settled = await settleSureConflicts(ctx);
     const moot = await closeReplacedAll(ctx);
     const narrowed = await retireNarrowing(ctx);
     await setHubDay(ctx.db, config.TIME_ZONE);
     await syncBroker(ctx.db, config);
-    process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, dated ${active} items by their last write, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, named the parts of ${named} documents, kept what ${read} old Sprout turns read and named, laid ${relaid} kinds over their bases again, sized ${rebanded} items on the scale of agent time, graded ${graded} done items, counted the open lines of ${counted} items, gave ${shared} goal links their child's weight as a share, asked ${retired} person lines as questions, retired ${narrowed.lifted + narrowed.moved} narrowings (${narrowed.moved} moved into areas${narrowed.left ? `, ${narrowed.left} left with nowhere to go` : ''}), took back ${owned} questions of who owns an item, moved ${carded} step tasks onto their work as cards, took on ${tookOn} items their own team filed, settled ${settled} conflicts an agent was sure of, closed ${moot} over a record that no longer stands\n`);
+    process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, dated ${active} items by their last write, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, named the parts of ${named} documents, kept what ${read} old Sprout turns read and named, laid ${relaid} kinds over their bases again, sized ${rebanded} items on the scale of agent time, graded ${graded} done items, counted the open lines of ${counted} items, gave ${shared} goal links their child's weight as a share, asked ${retired} person lines as questions, retired ${narrowed.lifted + narrowed.moved} narrowings (${narrowed.moved} moved into areas${narrowed.left ? `, ${narrowed.left} left with nowhere to go` : ''}), took back ${owned} questions of who owns an item, moved ${carded} step tasks onto their work as cards, took on ${tookOn} items their own team filed, set ${watched} requests to tell their askers, settled ${settled} conflicts an agent was sure of, closed ${moot} over a record that no longer stands\n`);
     return out;
   });
 }
@@ -342,7 +348,7 @@ export async function main(argv: string[]): Promise<number> {
       const app = createHubApp(ctx, { oidc, live, lifecycle, sprout });
       if (config.WORKER_EMBEDDED) await runWorker(ctx, stops);
       // A request body may be as large as the largest file an item takes, streamed (FILE_MAX).
-      const server = Bun.serve({ port: config.PORT, fetch: app.fetch, idleTimeout: 0, maxRequestBodySize: FILE_MAX + 1024 ** 2 });
+      const server = Bun.serve({ port: config.PORT, fetch: (req, server) => app.fetch(req, { peer: server.requestIP(req)?.address }), idleTimeout: 0, maxRequestBodySize: FILE_MAX + 1024 ** 2 });
       // Drain: fail readiness so new requests go elsewhere, end the live streams so their
       // clients reconnect to another pod, let requests in flight finish, then close.
       stops.push(async () => {

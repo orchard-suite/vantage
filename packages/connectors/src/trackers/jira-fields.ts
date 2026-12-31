@@ -10,6 +10,7 @@
  * every value in Jira's order.
  */
 import { fetchJson, type ConnectorContext } from '../connector.ts';
+import type { JiraDesk } from './jira-desk.ts';
 import type { TicketPerson, TicketValue } from './ticket.ts';
 
 /**
@@ -54,7 +55,7 @@ interface SiteField {
   readonly id: string;
   readonly name: string;
   readonly custom?: boolean;
-  readonly schema?: { readonly type?: string; readonly items?: string };
+  readonly schema?: { readonly type?: string; readonly items?: string; readonly custom?: string };
 }
 
 /** A field a run reads beyond the usual ones: its Jira id, its name on the site, the name its tickets carry it under, and its type. */
@@ -69,6 +70,8 @@ export interface ExtraField {
 export interface ExtraFields {
   readonly read: readonly ExtraField[];
   readonly missing: readonly string[];
+  /** The project's service desk, when it is one: its own facts are read with every ticket. */
+  readonly desk?: JiraDesk;
 }
 
 export const NO_EXTRA: ExtraFields = { read: [], missing: [] };
@@ -109,7 +112,7 @@ const record = (v: unknown): Record<string, unknown> | undefined => (v && typeof
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v : undefined);
 
 /** A person, when the value is a Jira user. */
-function personOf(v: unknown): TicketPerson | undefined {
+export function personOf(v: unknown): TicketPerson | undefined {
   const r = record(v);
   if (!r || (typeof r['accountId'] !== 'string' && typeof r['emailAddress'] !== 'string')) return undefined;
   return { ...(text(r['accountId']) ? { login: String(r['accountId']) } : {}), ...(text(r['emailAddress']) ? { email: String(r['emailAddress']) } : {}), ...(text(r['displayName']) ? { name: String(r['displayName']) } : {}) };

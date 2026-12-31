@@ -244,7 +244,7 @@ async function fillGroup(db: Db, org: string, spaces: readonly SpacePlan[], shap
       rows.items.push(Object.fromEntries(ITEM_COLUMNS.map((c, n) => [c, values[n]])));
       // Who it names, each once, as the hub writes them.
       const named = new Map(namedBy(p.def, state, NO_MEMBERS).map((n) => [`${n.kind}:${n.id}:${n.why}`, n]));
-      for (const n of named.values()) rows.named.push({ item_id: state.id, subject_kind: n.kind, subject_id: n.id, why: n.why });
+      for (const n of named.values()) rows.named.push({ item_id: state.id, subject_kind: n.kind, subject_id: n.id, why: n.why, reads: n.reads ?? 'whole' });
       for (const l of state.links) rows.links.push({ item_id: state.id, rel: l.rel, target: l.target, share: l.share ?? null });
     }
     await db.transaction(async (tx) => {

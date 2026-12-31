@@ -2,6 +2,192 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.135.0](https://github.com/orchard-suite/vantage/compare/v11.134.0...v11.135.0) (2026-12-31)
+
+### Features
+
+* **vantage:** list everything a person asked for ([f6c4fd0](https://github.com/orchard-suite/vantage/commit/f6c4fd07ac6abd0496dda6516447f57eb29cbf58))
+
+## [11.134.0](https://github.com/orchard-suite/vantage/compare/v11.133.0...v11.134.0) (2026-12-31)
+
+### Features
+
+* **vantage:** read a Jira service desk's own parts ([106813c](https://github.com/orchard-suite/vantage/commit/106813c0443edf724681b7224004816b7417d7f6))
+* **vantage:** mirror a Jira service desk as a desk ([1572a3b](https://github.com/orchard-suite/vantage/commit/1572a3b904905a4d801e12da17a34688950e02e3))
+
+## [11.133.0](https://github.com/orchard-suite/vantage/compare/v11.132.0...v11.133.0) (2026-12-31)
+
+### Features
+
+* **vantage:** let a lane name the stakeholders ([6c415e8](https://github.com/orchard-suite/vantage/commit/6c415e8d8d1fa1ebbb72eac5032e1574bcbe67e8))
+* **vantage:** give a space stakeholders ([ed916f6](https://github.com/orchard-suite/vantage/commit/ed916f6005d42911cbd779b704d25de642f6b984))
+* **vantage:** open a space for its stakeholder ([bb5c842](https://github.com/orchard-suite/vantage/commit/bb5c842622661c2f480a333496ba7f2802373e95))
+* **vantage:** let more people ask for one request ([5dd7eda](https://github.com/orchard-suite/vantage/commit/5dd7eda6001406a651503fa1b30b05ff522033bf))
+* **vantage:** sort work by how many asked ([cb1141e](https://github.com/orchard-suite/vantage/commit/cb1141e48321b726d4cf4adde4d3730737569656))
+* **vantage:** show who asked, and join a request ([48ed2c9](https://github.com/orchard-suite/vantage/commit/48ed2c90c574b808d076632bffeb4b434c0b50f8))
+
+### Bug Fixes
+
+* **vantage:** refresh the frame on a roster change ([f0770a7](https://github.com/orchard-suite/vantage/commit/f0770a7bf220bf530ab239c49ac23d938ffe6d53))
+* **vantage:** move Sprout's pin for the proving tool ([7edb190](https://github.com/orchard-suite/vantage/commit/7edb19050a42c4de07b3c65847a74824070df3e1))
+
+## [11.132.0](https://github.com/orchard-suite/vantage/compare/v11.131.0...v11.132.0) (2026-12-31)
+
+### Features
+
+* **vantage:** fulfil a request type by an action ([270b40d](https://github.com/orchard-suite/vantage/commit/270b40d29d81eee84cc7acbcfbfb21ccf5a2110b))
+
+## [11.131.0](https://github.com/orchard-suite/vantage/compare/v11.130.1...v11.131.0) (2026-12-31)
+
+### Features
+
+* **vantage:** let a lane promise two targets ([0aae31e](https://github.com/orchard-suite/vantage/commit/0aae31e6849d91de0e04f1e5b47ad451ce7a57bb))
+* **vantage:** work out, warn on, and count targets ([a3536f7](https://github.com/orchard-suite/vantage/commit/a3536f7d97e0423dcbc9c8a945285043f098d825))
+* **vantage:** show and set the targets of requests ([bd0df63](https://github.com/orchard-suite/vantage/commit/bd0df6382541f95dcc7534cf13869f4b57e7fa1b))
+
+### Bug Fixes
+
+* **vantage:** expect the asker's step notice ([75cf836](https://github.com/orchard-suite/vantage/commit/75cf8367fd7f275cbd50288382fee6f87bc68a67))
+
+## [11.130.1](https://github.com/orchard-suite/vantage/compare/v11.130.0...v11.130.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** end work when it first became done ([de03261](https://github.com/orchard-suite/vantage/commit/de032611be39b39a730b2c60d1875e16016ceb6b))
+
+## [11.130.0](https://github.com/orchard-suite/vantage/compare/v11.129.2...v11.130.0) (2026-12-31)
+
+### Features
+
+* **vantage:** ask a request's approvers first ([823e488](https://github.com/orchard-suite/vantage/commit/823e4886617e965475968e75e1f4f7d79a317f06))
+
+### Bug Fixes
+
+* **vantage:** tell an approver they are asked ([4c0a433](https://github.com/orchard-suite/vantage/commit/4c0a433ea6e80c3b8b7b914ee61af96ef346251a))
+
+## [11.129.2](https://github.com/orchard-suite/vantage/compare/v11.129.1...v11.129.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** keep what a turn made in one read ([f1b2380](https://github.com/orchard-suite/vantage/commit/f1b23809f848e1bef3ad45dbc63fdee91a74d4ce))
+
+## [11.129.1](https://github.com/orchard-suite/vantage/compare/v11.129.0...v11.129.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** let hub-kept labels hold up no kind ([cebb6cc](https://github.com/orchard-suite/vantage/commit/cebb6cc5b6873dbf376d77af570065bfd7279f46))
+* **vantage:** keep a new release's kinds in rollout ([19e0476](https://github.com/orchard-suite/vantage/commit/19e047683793cde726187eae5702ace385f63a4b))
+* **vantage:** name the kind layer in the catalog ([10fd4c8](https://github.com/orchard-suite/vantage/commit/10fd4c8da0427a2d1e20ad2dca7bc42e1df2af9a))
+
+## [11.129.0](https://github.com/orchard-suite/vantage/compare/v11.128.1...v11.129.0) (2026-12-31)
+
+### Features
+
+* **vantage:** tell askers each step of their request ([da80d8e](https://github.com/orchard-suite/vantage/commit/da80d8e40aa4a67bc0ed859df3f42476db10fa8f))
+* **vantage:** let an asker stop watching their request ([8ceb187](https://github.com/orchard-suite/vantage/commit/8ceb1875ad676e717e4cf4ee34ba762ff6afdb97))
+
+## [11.128.1](https://github.com/orchard-suite/vantage/compare/v11.128.0...v11.128.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** rate epics apart from single items ([9f16caa](https://github.com/orchard-suite/vantage/commit/9f16caa2e2c1450146bd2a9d2d626f3fd4f8b453))
+
+## [11.128.0](https://github.com/orchard-suite/vantage/compare/v11.127.2...v11.128.0) (2026-12-31)
+
+### Features
+
+* **vantage:** import a help desk as requests ([528afe0](https://github.com/orchard-suite/vantage/commit/528afe05cb530067778280dac5eb0b2aa96cd6c1))
+
+## [11.127.2](https://github.com/orchard-suite/vantage/compare/v11.127.1...v11.127.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** outlive a release that adds a column ([2377883](https://github.com/orchard-suite/vantage/commit/237788392e185faaf0b5631fc80e861b7939063c))
+* **vantage:** read a long turn's calls once as it ends ([12509bd](https://github.com/orchard-suite/vantage/commit/12509bdf4b377f09e4728f5b4bc5ea6957b353a5))
+
+## [11.127.1](https://github.com/orchard-suite/vantage/compare/v11.127.0...v11.127.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep item facts in short steps ([6f49c5b](https://github.com/orchard-suite/vantage/commit/6f49c5bc24ead2565f17ac8bac645d8a023d9fdf))
+
+## [11.127.0](https://github.com/orchard-suite/vantage/compare/v11.126.0...v11.127.0) (2026-12-30)
+
+### Features
+
+* **vantage:** forecast each part from its team's flow ([85343fc](https://github.com/orchard-suite/vantage/commit/85343fc9c2f549f649b026de57fdb4b0c0e5cf2a))
+* **vantage:** a roadmap view names its lanes ([726fc4a](https://github.com/orchard-suite/vantage/commit/726fc4a8700504cac256ff0161d0c1d41df38b05))
+* **vantage:** lanes by a field, with team load ([b9a538a](https://github.com/orchard-suite/vantage/commit/b9a538a8f4fd6309ab68ac9177b0b85ccd8bbe0e))
+* **vantage:** draw a team's load in its lane ([9b2660a](https://github.com/orchard-suite/vantage/commit/9b2660a93bcbab5953a297b80cabf9550d7befdb))
+* **vantage:** read a roadmap in lanes by team ([341260d](https://github.com/orchard-suite/vantage/commit/341260d9a336400a3a4c17840f3a2ce81e27519e))
+* **vantage:** pick a timeline's lanes ([f9d546e](https://github.com/orchard-suite/vantage/commit/f9d546e0b35edbefeeb9402e4becd4e9d24a535c))
+* **vantage:** seed a department's three teams ([7ac1100](https://github.com/orchard-suite/vantage/commit/7ac1100b2619b176a6d86584bf594e96c1ecbec6))
+* **vantage:** hold a share per team on a parent ([5c67d0b](https://github.com/orchard-suite/vantage/commit/5c67d0b38f19cb2dfc20965dbec0dc0da78962e5))
+* **vantage:** show each team's share and spend ([54dc15b](https://github.com/orchard-suite/vantage/commit/54dc15bc9ea70ff2e00b2121455a10d16ed71815))
+* **vantage:** split the seeded epic by team ([0b77cbe](https://github.com/orchard-suite/vantage/commit/0b77cbe1a0960aee69a0a0732d1fdbc3919eca72))
+
+### Bug Fixes
+
+* **vantage:** break an import loop through sizes ([f7271c6](https://github.com/orchard-suite/vantage/commit/f7271c668128c49e3e95f9d77651ee9613702bce))
+
+## [11.126.0](https://github.com/orchard-suite/vantage/compare/v11.125.0...v11.126.0) (2026-12-30)
+
+### Features
+
+* **vantage:** give a request a public view ([904c229](https://github.com/orchard-suite/vantage/commit/904c229ab060670957dd31452a2bb9575ad71a7e))
+* **vantage:** say who reads a note ([3a5a617](https://github.com/orchard-suite/vantage/commit/3a5a6172c443af3c0157bbf949893e359e507ba7))
+* **vantage:** draw a request's public page ([b0c8bfd](https://github.com/orchard-suite/vantage/commit/b0c8bfd6f23f9f87bdaeb32d1d63a234f05e3a57))
+
+### Bug Fixes
+
+* **vantage:** keep an outside asker from owning ([2c035d7](https://github.com/orchard-suite/vantage/commit/2c035d7b9cfde523fa8b1150069223dea38bfef1))
+* **vantage:** keep a public page's times whole ([de9337c](https://github.com/orchard-suite/vantage/commit/de9337c90514c37b89e420679f6d32f215c5a22a))
+
+## [11.125.0](https://github.com/orchard-suite/vantage/compare/v11.124.1...v11.125.0) (2026-12-30)
+
+### Features
+
+* **vantage:** draw a sprint's burndown and velocity ([f22ee61](https://github.com/orchard-suite/vantage/commit/f22ee61bf1ad8623ea100a22bf852f026af1f0aa))
+
+## [11.124.1](https://github.com/orchard-suite/vantage/compare/v11.124.0...v11.124.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep guide words out of a search test ([7727543](https://github.com/orchard-suite/vantage/commit/7727543e8abfcdbbf2c09a8b25024f85fb76ce2f))
+* **vantage:** say why rules earn no badge ([54ed09b](https://github.com/orchard-suite/vantage/commit/54ed09b54377f69d1af24d865d95e9ccc0fd6950))
+
+## [11.124.0](https://github.com/orchard-suite/vantage/compare/v11.123.0...v11.124.0) (2026-12-30)
+
+### Features
+
+* **vantage:** hold what sends a stored key for an admin ([62ccabf](https://github.com/orchard-suite/vantage/commit/62ccabf1b9bbfe1e6eb7bc2d04d4e0349963c147))
+* **vantage:** shut every door, count guesses, tell admins ([a4d77ed](https://github.com/orchard-suite/vantage/commit/a4d77ed725fb6b18f53518c61d9e92c0ddaebea5))
+* **vantage:** count suspected guesses from zero ([a823df5](https://github.com/orchard-suite/vantage/commit/a823df57132d57f9e25231bfa8588ce154a831c8))
+* **vantage:** read the edge's own address header ([dfaef6c](https://github.com/orchard-suite/vantage/commit/dfaef6c77947643e6ec0b58e6889c9726459ce70))
+
+### Bug Fixes
+
+* **vantage:** keep restricted work out of status ([9fbf86a](https://github.com/orchard-suite/vantage/commit/9fbf86a2cd7d77c74481ec4a83c8f9deebbb1060))
+* **vantage:** hold every check to shut doors ([16c3dcd](https://github.com/orchard-suite/vantage/commit/16c3dcda0ebd5c18e4a681310cf079a6ddbd10ca))
+* **vantage:** keep guide pages out of a search test ([2dd2755](https://github.com/orchard-suite/vantage/commit/2dd27552467d3d73f75111cec798d14f9b6bfdd8))
+* **vantage:** keep both new kinds of notice ([862ea26](https://github.com/orchard-suite/vantage/commit/862ea2631b853d18e627aaed6cdf6c28edb048d6))
+
+## [11.123.0](https://github.com/orchard-suite/vantage/compare/v11.122.1...v11.123.0) (2026-12-30)
+
+### Features
+
+* **vantage:** flag old work and rate forecasts ([1000cee](https://github.com/orchard-suite/vantage/commit/1000cee049376efb137d1e38d7a3b4f356626c23))
+
+### Bug Fixes
+
+* **vantage:** join the forecast's two days ([85fc0f9](https://github.com/orchard-suite/vantage/commit/85fc0f975d48620e8ef7ce166301228ce819974b))
+
+## [11.122.1](https://github.com/orchard-suite/vantage/compare/v11.122.0...v11.122.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** report fields a new item goes without ([bbb8573](https://github.com/orchard-suite/vantage/commit/bbb857311bb9584188d433910e7cb5cdf5d6a682))
+
 ## [11.122.0](https://github.com/orchard-suite/vantage/compare/v11.121.0...v11.122.0) (2026-12-30)
 
 ### Features

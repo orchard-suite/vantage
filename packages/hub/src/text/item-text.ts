@@ -6,6 +6,9 @@
  * the holders, the delegation, and the links are actions, so a write that changes them is refused with the
  * action that does.
  */
+import { askedLanes } from '../tracking/request-status.ts';
+import { sharesInOrder, type Shares } from '../tracking/shares.ts';
+import { spentLines } from '../tracking/team-shares.ts';
 import { stringify } from 'yaml';
 import { parseHeader } from './header.ts';
 import { badRequest } from '../http.ts';
@@ -18,6 +21,7 @@ import { templateComments, templateTags } from '../tracking/label-guide.ts';
 import type { SpaceTag } from '../tracking/tags.ts';
 import { spanText } from '../tracking/dates.ts';
 import { dueText } from '../tracking/due.ts';
+import { targetsLine } from '../tracking/request-queue.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { goalText } from '../tracking/goal.ts';
 import { proposalSummary } from '../tracking/proposal.ts';
@@ -34,12 +38,18 @@ export interface ItemFields {
   readonly labels: Readonly<Record<string, LabelValue>>;
   /** Its tags (VAN-3219); an absent field is none. */
   readonly tags: readonly string[];
+  /** The share of it each team is given, in percent by scope (VAN-3050); an absent field is none. */
+  readonly shares: Shares;
   readonly parent: string | undefined;
   /** The plan it is in, by key or name (VAN-3211); `none` and an absent field leave it in the backlog. */
   readonly plan: string | undefined;
   /** Who answers for it, and the scope it serves; `none` and an absent field leave it with none. */
   readonly owner: string | undefined;
   readonly scope: string | undefined;
+  /** For a request (VAN-3155): kept to its asker and the team, or open to everyone who may file in its space. */
+  readonly private?: boolean;
+  /** Write only, on a new request: the email of the person it is filed for. */
+  readonly for?: string;
   readonly body: string;
   /** Write only: the writer's mark on each approved item a new body would make stale (VAN-3111). */
   readonly touches?: Marks | undefined;
@@ -56,6 +66,11 @@ const CAME_FROM = 'came from';
 const ASKER_STANDS = 'asker stands';
 const CAME_IN = 'came in';
 const LANE = 'lane';
+const ASKED_LANES = 'asked by group';
+const ALSO_ASKED = 'also asked';
+const FILED_BY = 'filed by';
+const UNMET = 'asker account';
+const TARGETS = 'targets';
 const ASKED_FOR = 'asked for by';
 
 /** The fields that are actions or the hub's own, and the call that changes each. */
@@ -69,7 +84,13 @@ const FIXED: Readonly<Record<string, string>> = {
   [ASKED_FOR]: 'read from the requests this work answers (VAN-3211): a request joins it when its accept names this item as its work',
   [ASKER_STANDS]: "how a request's asker stands in its space is read from its members and filers (VAN-2027); its owner changes them on the Members page",
   [CAME_IN]: 'how it was filed is kept on its filing event (VAN-5039), and nothing changes it',
+  [ASKED_LANES]: "how many asked, by group, is counted from the askers of the requests it came from each time it is read (VAN-3155)",
+  [ALSO_ASKED]: 'who else asked is added on the request: vantage_item {"actions":[{"item":"<key>","join":"<email>"}]}, or join: true for your person (VAN-3155)',
+  [FILED_BY]: 'who filed it for its asker is kept on its filing event (VAN-3155), and nothing changes it',
+  [UNMET]: 'an asker known by their address alone is known here once they sign in (VAN-3155)',
   [LANE]: "the group of askers a request is in, or its work took from it, is worked out from the space's lanes each time it is read (VAN-3155); its space's owner changes the lanes in its settings",
+  [TARGETS]: "targets are the hub's, worked out from the request's lane and its history each time it is read (VAN-3155); an answer the asker reads or a move they are told of meets one",
+  contact: "a customer's contact details are its tracker's, which its mirror keeps (VAN-3155)",
   holders: 'holders change by hold and release: vantage_item {"actions":[{"item":"<key>","hold":"me"}]}',
   delegated: 'the owner delegates it: vantage_item {"actions":[{"item":"<key>","delegate":true}]}',
   watchers: 'a person watches for themselves: vantage_item {"actions":[{"item":"<key>","watch":true}]}',
@@ -80,6 +101,11 @@ const FIXED: Readonly<Record<string, string>> = {
   [CAME_FROM]: 'the ticket a cut-over mirror got it from (VAN-3076), kept as provenance',
   revision: 'a revision comes with the owner\'s put or with a move that pins one',
   counts: 'notes, files, links, and events are counted by the hub',
+  view: "which view of a request you read is the hub's (guide#who-reads-a-request)",
+  became: 'the work a request became is linked by its team as they accept it',
+  repeats: 'the request it repeats is a link: vantage_item {"actions":[{"item":"<key>","link":{"rel":"duplicates","target":"SW-12"}}]}',
+  asked: 'how many people asked for a roadmap item is counted from the requests it came from',
+  'declined against': 'the line a decline quotes is given with the move that declines it',
   secrets: "the hub masks what a source brings in that is shaped like a secret (VANW-909); rotate the values in the system they came from",
   parents: "the parent chain follows parent; change this item's parent",
   parts: 'a part names its parent: write parent on the part, or link it with vantage_item {"actions":[{"item":"<part>","link":{"rel":"part-of","target":"<key>"}}]}',
@@ -104,6 +130,7 @@ const FIXED: Readonly<Record<string, string>> = {
   asks: 'an open question is answered by its person on the item; your side takes one back with vantage_item {"actions":[{"item":"<key>","withdraw":{"note":"why"}}]}, or rewords it with ask and reword',
   'next turn': "the next turn is the hub's, worked out from who holds it, the approval or question it waits on, its waits, its open lines, and whether it is delegated (VAN-3129); claim it, link a wait, delegate it, or change its Done when to move it",
   mover: "who moves next is the hub's, folded from its next turn and what it holds (ORC-4026): a run, a person's machine, a person, or a queue, since when; nobody is a fault the check that carries orders mends or raises. Act on the item to change it",
+  spent: "what each team spent is the hub's, read from its runs' own time on the item and all below it (VAN-3050); shares sets what each is meant to do",
   forecast: "a forecast is the hub's, from measured flow and the waits; it never sets an item's dates. vantage_read <key>#forecast says why",
   showcase: 'a showcase is a verdict on a done item (VAN-3143): vantage_item {"actions":[{"item":"<key>","showcase":{"file":"showcase.html","sentence":"..."}}]} names its page, {"none":"why"} says it gets none, {"ask":"who it is for"} marks an item for one, and false takes a page away',
   code: "how far an item's code got is the hub's, read from its commits, releases, and deployments; name the item in a commit to link it. On this kind people move the items (VAN-3170)",
@@ -120,11 +147,16 @@ export function itemText(c: Card, body: string, url?: string): string {
     state: `${c.state} (${c.stateText}, ${c.class.replace('-', ' ')}${c.grade ? `, ${c.grade}` : ''}${c.awaitsProof ? ', awaits proof' : ''}, since ${c.since})`,
     // On the base for people's work, a tracker's words (VAN-3154): its asker is its reporter, its owner its assignee.
     [c.trackerWords ? 'reporter' : 'asker']: c.asker ?? 'nobody',
+    ...(c.askers ? { [ALSO_ASKED]: [...c.askers] } : {}),
+    ...(c.filing?.filedBy ? { [FILED_BY]: c.filing.filedBy } : {}),
+    ...(c.filing?.unmet ? { [UNMET]: 'has never signed in to this hub; they hear by mail' } : {}),
     ...(c.filing?.stands ? { [ASKER_STANDS]: c.filing.stands } : {}),
     ...(c.filing?.how ? { [CAME_IN]: `${c.filing.how}, on ${c.filed}${c.filing.words === 'theirs' ? "; the body is the asker's own words" : ''}` } : {}),
     ...(c.lane ? { [LANE]: c.lane } : {}),
-    ...(c.askedBy ? { [ASKED_FOR]: [...c.askedBy] } : {}),
+    ...(c.targets ? { [TARGETS]: targetsLine(c.targets) } : {}),
+    ...(c.askedBy ? { [ASKED_FOR]: [...c.askedBy.who], [ASKED_LANES]: askedLanes(c.askedBy) } : {}),
     [c.trackerWords ? 'assignee' : 'owner']: c.owner ?? 'none',
+    ...(c.private !== undefined ? { private: c.private } : {}),
     ...(c.scope ? { scope: c.scope } : {}),
     ...(c.delegated ? { delegated: c.delegated } : {}),
     holders: [...c.holders],
@@ -138,7 +170,10 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.aligned ? { alignment: c.aligned } : {}),
     ...(c.inPlan?.horizon ? { horizon: `${c.inPlan.horizon}, ${HORIZON_WHY[c.inPlan.horizon]}` } : {}),
     ...(Object.keys(c.labels).length ? { labels: { ...c.labels } } : {}),
+    ...(c.contacts ? { contact: { ...c.contacts } } : {}),
     ...(c.tags.length ? { tags: [...c.tags] } : {}),
+    ...(Object.keys(c.shares).length ? { shares: sharesInOrder(c.shares) } : {}),
+    ...(c.teams ? { spent: spentLines(c.teams) } : {}),
     ...(c.parent ? { parent: c.parent } : {}),
     ...(c.inPlan?.plan ? { plan: c.inPlan.plan.key, planned: planPlaceLine(c.inPlan.plan) } : {}),
     ...(c.inPlan?.carried ? { carried: `${carriedText(c.inPlan.carried)}, unfinished when its sprint ended` } : {}),
@@ -193,7 +228,7 @@ export const KEPT_ITEM = { hub: Object.keys(FIXED), quoted: [] } as const;
 export function withFields(text: string, current?: string): string {
   const t = text.replace(/\r\n/g, '\n').replace(/^\s+(?=---\n)/, '');
   if (t.startsWith('---\n')) return t;
-  if (/^(title|labels|parent|tags):[\s\S]*?\n---(\n|$)/.test(t)) return `---\n${t}`;
+  if (/^(title|labels|parent|tags|shares):[\s\S]*?\n---(\n|$)/.test(t)) return `---\n${t}`;
   const head = current === undefined ? undefined : /^---\n[\s\S]*?\n---\n/.exec(current)?.[0];
   if (head) return `${head}\n${t}`;
   const title = /^#\s+(.+?)\s*\n/.exec(t);
@@ -211,14 +246,16 @@ export function parseItemText(text: string): ItemFields {
   }
   if (typeof head !== 'object' || Array.isArray(head)) throw badRequest("the item's fields are a YAML map");
   // The live run and the conversations on it show while they work it, and a write never sets them, so a copy read then still writes.
-  const known = new Set(['title', 'labels', 'tags', 'parent', 'plan', 'owner', 'assignee', 'scope', 'claim', 'conversation', 'touches', ...Object.keys(FIXED)]);
+  const known = new Set(['title', 'labels', 'tags', 'shares', 'parent', 'plan', 'owner', 'assignee', 'scope', 'private', 'for', 'claim', 'conversation', 'touches', ...Object.keys(FIXED)]);
   const stray = Object.keys(head).filter((k) => !known.has(k));
-  if (stray.length) throw badRequest(`an item has no field ${stray.join(', ')}; its fields: title, labels, tags, parent, plan, owner (assignee), scope`);
+  if (stray.length) throw badRequest(`an item has no field ${stray.join(', ')}; its fields: title, labels, tags, shares, parent, plan, owner (assignee), scope, and on a request private, and for as it is filed`);
   if (head['owner'] !== undefined && head['assignee'] !== undefined) throw badRequest('an item names its owner once: owner, or assignee on the base for people\'s work');
   const owner = head['owner'] ?? head['assignee'];
   const labels = head['labels'] ?? {};
   if (typeof labels !== 'object' || Array.isArray(labels) || labels === null) throw badRequest('labels is a map of name to value');
   for (const [k, v] of Object.entries(labels)) if (typeof v !== 'string' && typeof v !== 'number') throw badRequest(`label ${k} is a flat value; a nested value or a list is never a label${Array.isArray(v) ? `. Plain words the item carries are its tags: tags: [${v.join(', ')}] (${TAGS_TOPIC})` : ''}`);
+  if (head['private'] !== undefined && typeof head['private'] !== 'boolean') throw badRequest('private is true or false: whether a request is kept to its asker and the team');
+  if (head['for'] !== undefined && typeof head['for'] !== 'string') throw badRequest('for is the email of the person a new request is filed for');
   const tags = head['tags'] ?? [];
   if (!(Array.isArray(tags) ? tags : [tags]).every((t) => typeof t === 'string')) throw badRequest(`tags is a list of words: tags: [performance, security] (${TAGS_TOPIC})`);
   const fixed = Object.fromEntries(Object.entries(head).filter(([k]) => k in FIXED));
@@ -226,10 +263,13 @@ export function parseItemText(text: string): ItemFields {
     title: typeof head['title'] === 'string' ? head['title'] : head['title'] === undefined ? undefined : String(head['title']),
     labels: labels as Record<string, LabelValue>,
     tags: (Array.isArray(tags) ? (tags as string[]) : String(tags).split(',')).map((t) => t.trim().toLowerCase()).filter(Boolean),
+    shares: (head['shares'] ?? {}) as Shares,
     parent: typeof head['parent'] === 'string' ? head['parent'] : undefined,
     plan: typeof head['plan'] === 'string' ? head['plan'] : undefined,
     owner: typeof owner === 'string' ? owner : undefined,
     scope: typeof head['scope'] === 'string' ? head['scope'] : undefined,
+    ...(typeof head['private'] === 'boolean' ? { private: head['private'] } : {}),
+    ...(typeof head['for'] === 'string' ? { for: head['for'] } : {}),
     body: m[2]!.replace(/^\n/, '').replace(/\n$/, ''),
     ...(head['touches'] !== undefined ? { touches: marksOf(head['touches']) } : {}),
     fixed,
@@ -238,7 +278,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'code', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon']);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'spent', 'money', 'proof', 'code', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon', 'asked', TARGETS]);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {

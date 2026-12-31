@@ -40,10 +40,16 @@ export async function linesOf(db: Db, orgId: string): Promise<Map<string, string
   return new Map(rows.map((r) => [r.id, r.origin]));
 }
 
-/** Each step's finished runs in the last STEP_DAYS, as cycle times in days, smallest first, by the id its line began from. */
-export async function stepTimes(db: Db, lines: ReadonlyMap<string, string>, now = new Date()): Promise<Map<string, number[]>> {
-  const out = new Map<string, number[]>();
-  if (!lines.size) return out;
+/** One finished run of a step: the id its line began from, and when the run started and ended. */
+export interface StepRun {
+  readonly origin: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+/** Every finished run of every step. */
+export async function stepRuns(db: Db, lines: ReadonlyMap<string, string>): Promise<StepRun[]> {
+  if (!lines.size) return [];
   const rows = await db.query<{ item_id: string; type: FlowEvent['type']; at: Date; class: FlowEvent['class'] | null }>(
     `select e.item_id, e.type, ${EVENT_AT} as at, e.data ->> 'class' as class from item_events e join items i on i.id = e.item_id
       where i.id = any($1::text[]) and i.class = 'done' and e.type in ('created', 'moved') order by e.item_id, e.position`,
@@ -51,16 +57,25 @@ export async function stepTimes(db: Db, lines: ReadonlyMap<string, string>, now 
   );
   const logs = new Map<string, FlowEvent[]>();
   for (const r of rows) (logs.get(r.item_id) ?? logs.set(r.item_id, []).get(r.item_id)!).push({ at: new Date(r.at).toISOString(), type: r.type, ...(r.class ? { class: r.class } : {}) });
-  const since = now.getTime() - STEP_DAYS * DAY;
-  for (const [id, events] of logs) {
+  return [...logs].flatMap(([id, events]) => {
     const c = cycleOf(events);
-    if (!c?.start || Date.parse(c.end) < since) continue;
-    const origin = lines.get(id)!;
-    (out.get(origin) ?? out.set(origin, []).get(origin)!).push(Math.round(((Date.parse(c.end) - Date.parse(c.start)) / DAY) * 10) / 10);
+    return c?.start ? [{ origin: lines.get(id)!, start: Date.parse(c.start), end: Date.parse(c.end) }] : [];
+  });
+}
+
+/** Each step's runs that ended in the STEP_DAYS up to a moment, as cycle times in days, smallest first, by the id its line began from. */
+export function stepTimesAt(runs: readonly StepRun[], at: Date): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  for (const r of runs) {
+    if (r.end > at.getTime() || r.end < at.getTime() - STEP_DAYS * DAY) continue;
+    (out.get(r.origin) ?? out.set(r.origin, []).get(r.origin)!).push(Math.round(((r.end - r.start) / DAY) * 10) / 10);
   }
   for (const v of out.values()) v.sort((a, b) => a - b);
   return out;
 }
+
+/** Each step's finished runs in the last STEP_DAYS, as cycle times in days, smallest first, by the id its line began from. */
+export const stepTimes = async (db: Db, lines: ReadonlyMap<string, string>, now = new Date()): Promise<Map<string, number[]>> => stepTimesAt(await stepRuns(db, lines), now);
 
 /** One step of a plan, with how long its finished runs took. */
 export interface StepRow {

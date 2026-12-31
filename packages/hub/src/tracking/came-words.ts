@@ -19,6 +19,10 @@ export interface Filing {
   readonly how?: string;
   /** How its asker stands in its space now (VAN-2027). */
   readonly stands?: AskerStanding;
+  /** Who filed it, when they filed it for its asker (VAN-3155). */
+  readonly filedBy?: string;
+  /** Its asker is known by an address alone: they have never signed in, and hear by mail. */
+  readonly unmet?: true;
   /** The reader is who asked. */
   readonly mine?: true;
   /** Whether its words are still the asker's, or someone else changed them since; absent for the reader's own. */
@@ -52,7 +56,7 @@ export function howText(c: Came, names: { readonly mine?: boolean; readonly agen
 
 /** How an asker stands in a space, with their group there when it has one, as the item's header says it. */
 export function standsText(stands: AskerStanding, lane?: string): string {
-  const said = { member: 'A member of this space', filer: 'Not a member of this space', neither: 'No longer able to file here' }[stands];
+  const said = { member: 'A member of this space', stakeholder: 'A stakeholder of this space', filer: 'Not a member of this space', neither: 'No longer able to file here' }[stands];
   return lane ? `${said}, in the ${lane} group` : said;
 }
 

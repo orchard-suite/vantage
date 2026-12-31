@@ -11,15 +11,18 @@ import { typeWord } from '../tracking/kind-words.ts';
 import { APART, OPEN, rowsIn, VIEWS, viewNamed } from './orchestrate-filter.ts';
 import type { CountedRow } from './orchestrate-work-model.ts';
 
-export const GROUPS = ['start', 'none', 'epic', 'plan', 'program', 'type', 'priority', 'size', 'day', 'asker', 'site', 'owner', 'holder'] as const;
+export const GROUPS = ['start', 'none', 'epic', 'plan', 'program', 'type', 'priority', 'size', 'day', 'asker', 'site', 'owner', 'holder', 'turn'] as const;
 export type GroupBy = (typeof GROUPS)[number];
-export const GROUP_WORD: Readonly<Record<GroupBy, string>> = { start: 'What can start', none: 'No groups', epic: 'Epic', plan: 'Plan', program: 'Program', type: 'Type', priority: 'Priority', size: 'Size', day: 'Day filed', asker: 'Filed by', site: 'Domain and feature', owner: 'Owner', holder: 'Working on it' };
+export const GROUP_WORD: Readonly<Record<GroupBy, string>> = { start: 'What can start', none: 'No groups', epic: 'Epic', plan: 'Plan', program: 'Program', type: 'Type', priority: 'Priority', size: 'Size', day: 'Day filed', asker: 'Filed by', site: 'Domain and feature', owner: 'Owner', holder: 'Working on it', turn: 'Whose move it is' };
 /** What a group of the rows with nothing there is called. */
-export const NONE_WORD: Readonly<Partial<Record<GroupBy, string>>> = { epic: 'In no epic', plan: 'In no plan', program: 'In no program', type: 'No type yet', size: 'Not sized', priority: 'No priority', site: 'No domain or feature yet', owner: 'Nobody', holder: 'Nobody' };
+export const NONE_WORD: Readonly<Partial<Record<GroupBy, string>>> = { epic: 'In no epic', plan: 'In no plan', program: 'In no program', type: 'No type yet', size: 'Not sized', priority: 'No priority', site: 'No domain or feature yet', owner: 'Nobody', holder: 'Nobody', turn: 'Not a request' };
+/** Whose move a request waits for, the team's first. */
+export const TURNS = ['team', 'asker'] as const;
+export const TURN_WORD: Readonly<Record<(typeof TURNS)[number], string>> = { team: 'Waits on the team', asker: 'Waits on the asker' };
 
-export const COLUMNS = ['type', 'state', 'program', 'plan', 'epic', 'priority', 'size', 'asker', 'created', 'updated', 'site', 'owner', 'holder', 'due', 'forecast', 'parts', 'tags', 'waits', 'frees', 'built', 'age', 'failed', 'ref'] as const;
+export const COLUMNS = ['type', 'state', 'askers', 'left', 'program', 'plan', 'epic', 'priority', 'size', 'asker', 'asked', 'created', 'updated', 'site', 'owner', 'holder', 'due', 'forecast', 'parts', 'tags', 'waits', 'frees', 'built', 'age', 'failed', 'ref'] as const;
 export type Column = (typeof COLUMNS)[number];
-export const COLUMN_WORD: Readonly<Record<Column, string>> = { type: 'Type', state: 'State', program: 'Program', plan: 'In plan', epic: 'Epic', priority: 'Priority', size: 'Size', asker: 'Filed by', created: 'Filed', updated: 'Updated', site: 'Domain and feature', owner: 'Owner', holder: 'Working on it', due: 'Due', forecast: 'Forecast', parts: 'Parts', tags: 'Tags', waits: 'Waits on', frees: 'Frees', built: 'Built by', age: 'Since it moved', failed: 'Failed', ref: 'Outside link' };
+export const COLUMN_WORD: Readonly<Record<Column, string>> = { type: 'Type', state: 'State', askers: 'Asker group', left: 'Time left', program: 'Program', plan: 'In plan', epic: 'Epic', priority: 'Priority', size: 'Size', asker: 'Filed by', asked: 'Asked by', created: 'Filed', updated: 'Updated', site: 'Domain and feature', owner: 'Owner', holder: 'Working on it', due: 'Due', forecast: 'Forecast', parts: 'Parts', tags: 'Tags', waits: 'Waits on', frees: 'Frees', built: 'Built by', age: 'Since it moved', failed: 'Failed', ref: 'Outside link' };
 /** The columns read apart, for the rows drawn, and only while one is shown. */
 export const WIDE = ['forecast', 'parts', 'failed'] as const satisfies readonly Column[];
 export type Wide = (typeof WIDE)[number];
@@ -30,8 +33,10 @@ const SORTABLE: readonly SortBy[] = [...COLUMNS, 'title', 'key', 'lineup'];
 export const SORTS: readonly { readonly by: SortBy; readonly text: string }[] = [
   { by: 'updated', text: 'Updated' },
   { by: 'created', text: 'Filed' },
+  { by: 'asked', text: 'Most asked for' },
   { by: 'priority', text: 'Priority' },
   { by: 'size', text: 'Size' },
+  { by: 'left', text: 'Time left' },
   { by: 'title', text: 'Title' },
   { by: 'lineup', text: 'Lineup' },
 ];
@@ -61,7 +66,7 @@ export interface ShapeAsk {
 
 const oneOf = <T extends string>(of: readonly T[], v: string | undefined): T | undefined => of.find((x) => x === v);
 /** Names the lists used before they were one, which a kept choice or a link may still say. */
-const WAS: Readonly<Record<string, string>> = { 'l-type': 'type', 'l-priority': 'priority', 'l-size': 'size', moved: 'updated', state: 'start', class: 'start', when: 'start', 'l-feature': 'site', domain: 'site', feature: 'site' };
+const WAS: Readonly<Record<string, string>> = { target: 'left', 'l-type': 'type', 'l-priority': 'priority', 'l-size': 'size', moved: 'updated', state: 'start', class: 'start', when: 'start', 'l-feature': 'site', domain: 'site', feature: 'site' };
 const groupNamed = (v: string | undefined): GroupBy | undefined => (v === 'created' ? 'day' : (oneOf(GROUPS, v) ?? oneOf(GROUPS, WAS[v ?? ''])));
 const columnNamed = (v: string): Column | undefined => oneOf(COLUMNS, v) ?? oneOf(COLUMNS, WAS[v]);
 /** An order by its name: `-created` in an address and `created_r` in a kept choice are the same order turned round. */
@@ -92,7 +97,7 @@ export function shapeOf(view: string | undefined, ask: ShapeAsk, mine?: ViewDisp
   return {
     ...by,
     group,
-    cols: (ask.cols === undefined ? undefined : ask.cols === 'none' ? [] : colsNamed(ask.cols.split(','))) ?? colsNamed(mine?.props) ?? colsNamed(shared?.props) ?? opensWith(group),
+    cols: (ask.cols === undefined ? undefined : ask.cols === 'none' ? [] : colsNamed(ask.cols.split(','))) ?? colsNamed(mine?.props) ?? colsNamed(shared?.props) ?? (group === v?.group ? v.cols : undefined) ?? opensWith(group),
     rows: oneOf(ROWS, ask.rows) ?? ROWS.find((r) => DENSITY[r] === kept) ?? 'S',
   };
 }
@@ -130,7 +135,7 @@ export interface Knows {
 export const KNOWS_KEYS: Knows = { plan: (r) => r.plan, name: () => undefined, line: () => undefined };
 
 /** Whether a list's groups and order read from the outline of a row alone, so its first rows are known before their words are (orchestrate-rest.ts). */
-export const OUTLINED = (s: Pick<Shape, 'group' | 'sort'>): boolean => ['start', 'none', 'epic', 'program', 'type', 'day', 'asker'].includes(s.group) && ['updated', 'created', 'state', 'key', 'type', 'waits', 'frees', 'ref'].includes(s.sort);
+export const OUTLINED = (s: Pick<Shape, 'group' | 'sort'>): boolean => ['start', 'none', 'epic', 'program', 'type', 'day', 'asker', 'turn'].includes(s.group) && ['updated', 'created', 'state', 'key', 'type', 'waits', 'frees', 'ref', 'askers', 'left', 'asked'].includes(s.sort);
 
 /** What a row sorts by: a number, or words, and nothing where it has none. Days and counts lead with the most, everything else with the first. */
 function valueOf(r: CountedRow & { readonly title?: string }, by: SortBy, k: Knows): number | string | undefined {
@@ -159,6 +164,9 @@ function valueOf(r: CountedRow & { readonly title?: string }, by: SortBy, k: Kno
       return named(r.epic);
     case 'site':
       return named(r.site);
+    case 'left':
+      return r.left?.due;
+    case 'askers':
     case 'asker':
     case 'owner':
     case 'holder':
@@ -173,6 +181,8 @@ function valueOf(r: CountedRow & { readonly title?: string }, by: SortBy, k: Kno
       return r.waits?.length ? -r.waits.length : undefined;
     case 'frees':
       return r.frees ? -r.frees : undefined;
+    case 'asked':
+      return r.asked ? -r.asked : undefined;
     case 'key':
       return r.key;
     case 'lineup':
@@ -233,7 +243,7 @@ export function groupedBy<R extends CountedRow>(rows: readonly R[], by: GroupBy,
     const id = groupKey(r, by, k);
     (out.get(id) ?? out.set(id, []).get(id)!).push(r);
   }
-  const step = (id: string): number => (by === 'start' ? (STANDS as readonly string[]).indexOf(id) : by === 'priority' ? (PRIORITY[id] ?? 9) : by === 'size' ? (SIZE[id.toLowerCase()] ?? 9) : by === 'epic' && k.starts ? (k.starts(id) ?? Infinity) : 0);
+  const step = (id: string): number => (by === 'turn' ? (TURNS as readonly string[]).indexOf(id) : by === 'start' ? (STANDS as readonly string[]).indexOf(id) : by === 'priority' ? (PRIORITY[id] ?? 9) : by === 'size' ? (SIZE[id.toLowerCase()] ?? 9) : by === 'epic' && k.starts ? (k.starts(id) ?? Infinity) : 0);
   const before = (a: number, b: number): number => (a === b ? 0 : a - b);
   return [...out]
     .map(([id, l]) => ({ id, rows: l }))

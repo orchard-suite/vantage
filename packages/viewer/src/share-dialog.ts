@@ -106,9 +106,9 @@ export class ShareDialog {
     create.type = 'button';
     create.addEventListener('click', async () => {
       const code = pass.value.trim();
-      if (code && code.length < 4) {
+      if (code && code.length < 6) {
         pass.setAttribute('aria-invalid', 'true');
-        error.replaceChildren(this.banner('bad', 'A passcode needs at least 4 characters.'));
+        error.replaceChildren(this.banner('bad', 'A passcode needs at least 6 characters.'));
         return;
       }
       create.disabled = true;

@@ -14,7 +14,7 @@ import { isAgent, type Principal } from '../auth/principal.ts';
 import { forbidden, HttpError } from '../http.ts';
 import { randomId } from '../crypto.ts';
 import { rootOf } from '../tracking/kinds.ts';
-import { findItem, type Found } from '../tracking/access.ts';
+import { findReadable, requireNotStake, type Found } from '../tracking/access.ts';
 import { kindsFor } from '../tracking/read.ts';
 import { link } from '../tracking/link-write.ts';
 import { answerQuestion, mayAnswer, questionFor } from '../tracking/questions.ts';
@@ -43,12 +43,14 @@ export interface CardAnswer {
 export async function answerCard(ctx: AppContext, p: Principal, ref: string, input: CardAnswer, key: string | undefined): Promise<WriteAnswer> {
   const { start, ...answer } = input;
   if (isAgent(p) || p.module) return answerQuestion(ctx, p, ref, answer, key);
-  const f = await findItem(ctx, p, ref);
+  const f = await findReadable(ctx, p, ref);
   const q = input.question ? f.item.questions.find((x) => x.id === input.question) : questionFor(f.item, p);
   if (!q?.start || input.option !== START) {
     if (start) throw new HttpError(400, `start goes with ${START} on a Start card`);
     return answerQuestion(ctx, p, ref, answer, key);
   }
+  requireNotStake(f);
+  if (f.publicly) throw forbidden(`starting work is for the people who read ${f.item.key} whole`);
   return pressStart(ctx, p, f, { ...q, start: q.start }, startAskOf({ title: start?.title ?? q.start.title, done: start?.done ?? q.start.done, template: start?.template ?? q.start.template }), input.text, key);
 }
 

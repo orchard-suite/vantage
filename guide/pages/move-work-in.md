@@ -37,6 +37,30 @@ For the first, ask: "Move the tickets of project SHOP into Beacon, with their co
 
 If a person does not have an account here, their name is kept in the text.
 
+## Bring in a help desk from YouTrack
+
+A help desk project in YouTrack becomes the [requests](view:requests) of a space. The people who asked keep their place, and your team keeps its private notes private.
+
+1. Pick the space that takes requests. If it has none yet, see [Requests](view:requests).
+2. Ask your agent: "Bring the YouTrack help desk project HELP into Beacon as requests. Show me the count first." The agent reads YouTrack with a token from your computer.
+3. Read the count. It says how many tickets come in, in which stage, and how many comments the asker can read.
+4. Say which stage each open ticket goes to. When it looks right, say "Go ahead".
+
+| In YouTrack | In Vantage |
+|---|---|
+| The reporter | The person who asked |
+| A comment everyone on the ticket can read | A public note. The person who asked reads it too. |
+| A comment only some people can read | A note for the team |
+| A file | A file for the team |
+| A closed ticket | A request that is **Resolved** |
+| An open ticket | A request in the stage you chose |
+
+If YouTrack does not say who can read a comment, it becomes a note for the team. The count tells you how many there are.
+
+Nobody gets a message about the move. The person who asked follows each request that is still open, so they hear about the next answer. Each request links back to its ticket.
+
+New tickets in YouTrack do not come along later. Tell people to ask here from now on.
+
 ## Run it more than once
 
 You can bring in the same project again. Tickets that are already here are not made twice. This helps when you try ten first and take the rest later.
@@ -51,7 +75,7 @@ To get one, an admin connects Jira first. See [Connect your systems](view:connec
 - A story under an epic is a part of it here too, and so is a sub-task under a story. Open the epic to see its parts.
 - Each version in Jira becomes a [milestone](view:epics), with its date. Every ticket links to the versions it names. A milestone is **Shipped** when Jira says the version was released.
 - The top of the space says how much of what the team uses in Jira comes across, such as **27% comes across**. Click it to open the move report.
-- Each Jira board becomes a view of the space's board. Open the board and press **View** to pick it. It shows the same cards, in the same columns. If the board shows several Jira projects, you see the cards of each project that has a copy here, as long as you may open that copy.
+- Each Jira board becomes a view of the space's board. Open the board, press **Kind** and pick the project's kind, then press **View**. It shows the same cards, in the same columns. If the board shows several Jira projects, you see the cards of each project that has a copy here, as long as you may open that copy.
 - A Jira board may show something Vantage does not have, such as a project with no copy here. Then the board says so in one line above its columns, and gives the reason.
 - Each Jira dashboard your team shares becomes a [dashboard](view:dashboards) of the space. A list stays a list, and a chart stays a chart. While the copy follows Jira, change the dashboard there.
 - A few Jira tiles have no match here. The space's settings name each one, and why. Nobody can read a dashboard that a person keeps private in Jira, so ask that person to share it first.
@@ -87,6 +111,33 @@ The report also lists people who have no account here and how much open work the
 **What could not be read** names what Jira would not show, and what an admin can do to open it.
 
 If the answer for an add-on is wrong, ask your agent to change it: "In the SHOP mirror, drop the Stamper add-on."
+
+## A copy of a Jira service desk
+
+A service desk is the place where a team takes requests, such as IT help. Ask for the copy the same way: "Mirror the HELP project into its own space." Vantage sees that it is a service desk, and makes it a space of [requests](view:requests).
+
+| In Jira | In Vantage |
+|---|---|
+| Request type, or issue type | The type of the request |
+| Reporter | The person who asked. If your team filed it for a caller, the caller is the one who asked. |
+| Approvers | The names under **Approvers** on the request |
+| SLA, the time the desk promises | What each group of people is [promised](view:requests#promises) for the first answer and for the finish, in working hours |
+| Queue | A view of the desk's board. Open the board, press **Kind** and pick **Requests**, then press **View**. |
+| A caller's phone, email, or address | A contact detail. Only a restricted space keeps it. |
+
+- There are two promises: the first answer and the finish. A Jira clock for a step in between does not come along. The move report names it.
+- If you set a promise yourself, it stays as you set it.
+- While the copy follows Jira, people still ask in Jira. When you end the copy, they can ask here.
+
+### Where a caller's contact details go {#contact-details}
+
+A caller's phone number, email, and address are private. So they are never a label, and you never see them in a list or in search.
+
+If the space is **restricted**, they are on the page of the request, for the people of the space. In any other space, they stay in Jira. The space's owner sets this in its settings. See [Who can open a space](view:who-can-open).
+
+If the space stops being restricted, Vantage deletes the contact details it kept.
+
+Vantage knows such a field by its name or by what is in it. If it takes the wrong one, tell your agent: "Till number is not a contact detail." Words that someone typed in a comment or in the text of a ticket come along as they are.
 
 ## Stop using Jira later
 

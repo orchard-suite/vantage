@@ -9,11 +9,12 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { LINK_RELS, type EventData, type ItemState, type LinkRel } from './state.ts';
-import { findItem, requireAuthor } from './access.ts';
-import { heldLink, linkTarget, refuseContributor } from './links.ts';
+import { findReadable, ownsAsk, requireAuthor } from './access.ts';
+import { heldLink, linkTarget, refuseContributor, repeatedBy } from './links.ts';
 import { askCommitCheck, namedCommit } from './commit-check.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { isGoal } from './goal.ts';
+import { isRequest } from './risk.ts';
 import type { KindRow } from './kinds.ts';
 import { actorOf, commit, repeat, type WriteAnswer } from './write.ts';
 import { inPersonsConversation } from './filing.ts';
@@ -38,15 +39,18 @@ export const WAIT_HOLDS_A_START = 'an agent working by itself takes no wait away
 export async function link(ctx: AppContext, p: Principal, ref: string, input: { rel: string; target: string; remove?: boolean | undefined; share?: number | undefined; why?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
-  const f = await findItem(ctx, p, ref);
-  requireAuthor(f);
+  const f = await findReadable(ctx, p, ref);
+  // An asker who does not write the space says their own open request repeats another, and links nothing else (VAN-3155).
+  const repeats = input.rel === 'duplicates' && isRequest(f.kind.definition) && ownsAsk(f) && f.caller.role !== 'author';
+  if (!repeats) requireAuthor(f);
+  if (repeats && f.item.class !== 'not-started' && f.item.class !== 'in-progress') throw badRequest(`${f.item.key} is closed; only an open request is marked a duplicate`);
   if (!(LINK_RELS as readonly string[]).includes(input.rel)) throw badRequest(`a link is one of ${LINK_RELS.join(', ')}`);
   const rel = input.rel as LinkRel;
   // A commit named by hand is checked by the git connector that reads it before it is proof (VAN-3037).
   const named = rel === 'proof' && !input.remove ? namedCommit(input.target) : undefined;
   if (named) return askCommitCheck(ctx, p, f, named);
   // Taking a link away finds the one the item holds, never the thing it names, which may be gone.
-  const target = input.remove ? await heldLink(ctx, p, f, rel, input.target) : await linkTarget(ctx, p, f, rel, input.target);
+  const target = input.remove ? await heldLink(ctx, p, f, rel, input.target) : repeats ? await repeatedBy(ctx, p, f, input.target) : await linkTarget(ctx, p, f, rel, input.target);
   // A goal sits under several goals, each link up with its share of that parent (VAN-3104).
   const up = rel === 'part-of' && !input.remove && target !== undefined && isGoal(f.kind.definition) ? await goalKindOf(ctx, target) : undefined;
   const goalUp = up !== undefined;
@@ -64,7 +68,7 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
   if (alone && input.remove && (await maybe(ctx.db, `select 1 as x where exists ${goesHolding('$1')}`, [f.item.id]))) throw new HttpError(403, `${f.item.key} still waits on ${input.target}: ${WAIT_HOLDS_A_START}`);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   const ship = rel === 'waits-on' && !input.remove && target ? parseShipTarget(target) : undefined;
-  const answer = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+  const answer = await commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {
     const s = before!;
     const has = s.links.some((l) => l.rel === rel && l.target === target);
     const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);

@@ -4,13 +4,13 @@
  * its builder: its test reads it with the rest, and the daily cold reader
  * judges it as a case of its own (scripts/cold/cases).
  */
-import { RUN_ASK } from '../catalog/runs.ts';
-import { droppedPartsQuestion, droppedWorkQuestion, mayStartQuestion, orphanQuestion, personLineQuestion, spentQuestion, stoppedQuestion } from './hub-questions.ts';
+import { FULFIL_ASK, RUN_ASK } from '../catalog/runs.ts';
+import { approveQuestion, droppedPartsQuestion, droppedWorkQuestion, mayStartQuestion, orphanQuestion, personLineQuestion, spentQuestion, stoppedQuestion } from './hub-questions.ts';
 import type { HubQuestion } from './question-shape.ts';
 import { RECORD_ASK } from './record-waits.ts';
 import { waitQuestion } from './waited.ts';
 
-export const HUB_LINES = ['orphan', 'person-line', 'stopped-goal', 'spent-budget', 'run-ended-badly', 'record-not-accepted', 'dropped-work', 'dropped-parts', 'start'] as const;
+export const HUB_LINES = ['orphan', 'person-line', 'stopped-goal', 'spent-budget', 'run-ended-badly', 'action-ended-badly', 'record-not-accepted', 'dropped-work', 'dropped-parts', 'start', 'approve'] as const;
 export type HubLine = (typeof HUB_LINES)[number];
 
 /** The hub's questions about one item; each wait's words are as the hub makes them from what it waited on. */
@@ -21,6 +21,7 @@ export function hubLines(key: string, title: string): Readonly<Record<HubLine, H
     'stopped-goal': stoppedQuestion('SW-40 (Ship the shop for the spring sale)', `${key} (${title})`, 2, ['Dec 14, 2:05 PM: It failed: the price feed refused its key.', 'Dec 14, 2:31 PM: It stopped checking in, so the hub let go of the work for it.']),
     'spent-budget': spentQuestion(`${key} (${title})`, 20),
     'run-ended-badly': waitQuestion(RUN_ASK, '**Turn on the price cache on Shop production failed.**', 'The change to the cache settings was refused: the cache size is over the limit for Shop.', ' [See the job](https://catalog.example/runs/1).'),
+    'action-ended-badly': waitQuestion(FULFIL_ASK, '**Reset access (Bob, The till), approved by Ada failed.**', 'The till refused the reset: Bob is signed in on it now.', ' [See the run](https://catalog.example/runs/2).'),
     'dropped-work': droppedWorkQuestion(key, [
       { key: 'HOME-5', title: 'A second price feed', url: 'https://home.example/w/home/work/HOME-5', state: 'Declined', on: '2026-12-14', why: 'The shop already reads one price feed. A second one would let two prices disagree.', next: [{ key: 'HOME-9', title: 'The price feed reads sale prices too', url: 'https://home.example/w/home/work/HOME-9', class: 'not-started' }] },
     ]),
@@ -29,6 +30,7 @@ export function hubLines(key: string, title: string): Readonly<Record<HubLine, H
       { key: 'SW-42', title: 'Open a saved cart on a phone', url: 'https://hub.example/w/shop/work/SW-42', state: 'Dropped', on: '2026-12-14', why: 'Too few shoppers asked for it.', next: [] },
     ]),
     start: mayStartQuestion('Bo', 'Shop', [`${key} (${title})`, 'SW-41 (Show the sale price on the cart page)'], 'Ship the shop for the spring sale'),
+    approve: approveQuestion(key, title, 'Something to buy', [{ title: 'Store', value: 'North' }, { title: 'What it costs a month', value: 40 }], 'Shoppers lose what they picked when they close the page. The cart service we want to pay for keeps it for them.'),
     'record-not-accepted': waitQuestion(RECORD_ASK, '**SHOP-2001 (Prices come from one cache) was declined.**', 'Two caches are kept until the old tills are replaced.', ' [The decision](https://hub.example/w/shop/decisions/SHOP-2001).'),
   };
 }

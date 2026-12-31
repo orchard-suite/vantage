@@ -12,24 +12,106 @@ Do it here first. Then do it in your own space.
 3. Say what you need in one short sentence.
 4. Say why. What goes wrong today, and for whom? This helps the team more than an idea for how to fix it.
 5. Fill in what is left. The form asks only what your kind of request needs.
-6. Press **File the request**.
+6. Some kinds of request can be read by others who ask this team for things. If yours is one, you see **Keep it private**. Turn it on if you do not want that.
+7. Press **File the request**. Not ready? [Keep it as a draft](#drafts).
 
 You do not need to be a member of the space. By default, everyone in the organization can ask.
 
+### Someone asked for it already? Join them {#join}
+
+Look at the team's requests before you send one. If one says what you need, open it and press **I need this too**.
+
+![A request that someone else sent, with the button to ask for it too](pictures/request-join.webp)
+
+Now it is your request as well. You get an email at each step, and you can write to the team on the page. The team sees that one more person needs it, which helps more than a second request.
+
+You cannot join a private request, or one that is closed.
+
+### Add a person who needs it too {#add-a-person}
+
+1. Open a request you asked for.
+2. Beside **Asked by**, press **Add a person**.
+3. Type their name or email, and press **Add them**.
+
+They get an email that says so, and then one at each step. They can stop the emails at any time. On a private request, only the person who asked first can add people.
+
+People outside the team see how many asked. They do not see who.
+
 ## Follow your request
 
-Open the request to see where it stands. You are also told when it moves.
+You get an email at each step, from the moment you send the request. You do not have to open Vantage to know what happened. You can also open the request to see where it stands.
+
+You are told when:
+
+- the team takes it on
+- someone replies to you, or asks you something
+- a piece of the work is done
+- it is resolved or declined, or it is the same as another request
+
+Each email is about one step. It says only what you can read on the page. Notes for the team are never in it.
 
 | It says | What it means |
 |---|---|
 | **Incoming** | Nobody has looked at it yet |
 | **With the triage agent** | An agent is reading it |
 | **Triaged** | It has been looked at. A person decides next |
+| **It waits for** a name **to approve it** | Someone must say yes before the team can. See [requests that need a yes first](#approvers) |
 | **Under way** | The team said yes. The page shows the work and how far it is |
 | **Resolved** | You have what you asked for |
 | **Declined** | The team said no. The reason is on the page |
 
 If the team has a question for you, it comes to your [Inbox](view:inbox). Answer it there.
+
+![A request as the person who sent it sees it, with the work it became and the box to write back](pictures/request-asked.webp)
+
+### See everything you asked for {#your-requests}
+
+Open your [Inbox](view:inbox), then press **Your requests**. One list holds every request you sent or joined, in every space. Open ones come first.
+
+Each row says where the request stands and the last thing the team told you. It never shows notes that are only for the team, even if you are on that team.
+
+![Your requests: a question to answer in its row, the open ones, a draft, and a draft that was sent](pictures/request-yours.webp)
+
+A question for you sits under its request. Answer it right there.
+
+Do you ask teams for things, and write in no team's space yourself? Then this list is your home page, and the menu calls it **Requests**. Press **Open Today** to see [Today](view:today) instead.
+
+You can also ask Sprout, or your own agent, "How are my requests going?" It reads the same list.
+
+### Keep a draft and send it later {#drafts}
+
+1. On the request form, write a title. The rest can wait.
+2. Press **Keep as a draft**. Only you can read it.
+3. When you are ready, find it under **Drafts** in **Your requests**, and press **Send**.
+
+Press **Edit** to write more first, or **Remove** to throw it away. If something is still missing, the row says what, and your draft stays.
+
+After you send it, **Drafts you sent** shows the request it became for 30 days.
+
+### Do more on the page of a request {#your-request-page}
+
+You can do more on the page of your own request:
+
+| To do this | Press |
+|---|---|
+| Tell the team more, or send a file | Write in the box under **What was said**, then press **Send** |
+| Fix the title or your words | **Change your words** |
+| Say it is the same as a request that is already there | **Same as another request**, then give its key |
+| Hide it from others, or show it again | **Keep it private** |
+| Add someone who needs it too | **Add a person**, beside **Asked by** |
+
+Did you join a request someone else sent? Then you can write to the team, add people, and stop the emails. The words stay with the person who asked first, and only they can take it back.
+
+The person who owns the request, and whoever works on it, are told when you write. The page keeps what you changed and when.
+
+### Stop the emails {#stop-the-emails}
+
+| To stop | Do this |
+|---|---|
+| One request | Press **Stop hearing about this request** in any email about it. You do not need to sign in. Or press **Stop watching** on its page |
+| The emails about every request | Open **Preferences**, then **Notifications**, and pick **Inbox only** beside **A request you asked for, follow, or work on moves or gets a reply** |
+
+To hear about a request again, open it and press **Watch**. You can also watch a request someone else sent, if you can read it.
 
 When your request is done, the page shows your words beside what was made. If it is not what you meant, say so there, and it opens again.
 
@@ -43,19 +125,57 @@ When your request is done, the page shows your words beside what was made. If it
 
    ![One request, with the choices for answering it](pictures/request-page.webp)
 
-3. Read the lines under the title. They say who asked, when, and how it came in. They also say if that person is a member of the space.
+3. Read the lines under the title. They say who asked, when, and how it came in. They also say if that person is a member of the space. Under **Asked by** you see everyone who asked.
 4. Read what they need. It is under **In the words of**, with their name, so you know who "I" is.
 5. Choose one of three answers.
 
 | Your answer | How to give it |
 |---|---|
-| Yes | Press the three dots, then **Accept by hand**. Make an item for the work, or name the item that already covers it |
+| Yes | Press the three dots, then **Accept by hand**. Make an item for the work, or name the item that already covers it. If [an action does the work](#by-action), it starts at once. If the request still waits for a person to approve it, Vantage says who |
 | It is a duplicate | Press **It is a duplicate** and name the first one. Now you can see how many people want it |
 | No | Press the three dots, then **Decline**, and say why |
 
 The page says **Routed to** you **to decide**, because the request came to you for an answer. In your [Inbox](view:inbox) and on the board, each request also says who it is from.
 
-The person who asked is told each time. Clear the list every few days. No answer is the worst answer.
+The person who asked gets an email each time, and so does everyone who watches the request. Clear the list every few days. No answer is the worst answer.
+
+When you mark a request as a duplicate, the people who asked for it move to the one that stays. A line there says so, and they hear each step from then on.
+
+### File a request for someone else {#file-for-someone}
+
+Someone asks you in a call or a chat? Put it on the list for them.
+
+1. Open the form, and turn on **File it for someone else**.
+2. Type their email.
+3. Fill in the rest, and press **File the request**.
+
+![The form with the switch on, to file a request for someone else](pictures/request-for.webp)
+
+It is their request, not yours. They get an email that says you filed it, and one at each step. The page says both names. If they never signed in to Vantage, the page tells you, and they hear by email.
+
+Only the team can do this.
+
+### Answer the most urgent one first {#queue}
+
+Press **Requests** in the list of views. It has two parts:
+
+- **Waits on the team** is what you owe an answer. The one with the least time left is at the top.
+- **Waits on the asker** is what you asked a question about. Its clock stands still until they answer.
+
+![The queue of requests, with the time left on each](pictures/request-queue.webp)
+
+Each row shows the person's group, the type, and the **Time left**, such as "3h 20m left" or "1h late". Point at it to see what is due and when, in your own time zone. The times come from [what your team promised](#promises).
+
+### Write to the person who asked, or only to your team {#write-a-note}
+
+Open **Activity** on the request and write your note. Then pick who it is for.
+
+![The box for a note on a request, with a button for the team and one for the person who asked](pictures/request-note.webp)
+
+- **Note for the team** is read only by your team.
+- **Reply to the asker** is read by the person who asked, and by everyone else who can read the request. The person who asked gets it by email, so write it as you would write to them.
+
+A file you add is read by the same people as its note. Each note says **Team** or **Public**. If you picked the wrong one, open **Edit or retract** under the note and change it. The page keeps a line that says you did. A note that was public for a while may have been read.
 
 ---
 
@@ -73,6 +193,30 @@ The line with the person's name ends with how the request reached you:
 If someone changed the text later, the page says so above it. Then the words are no longer only the person's own.
 
 Older requests may say less, because Vantage did not keep all of this at first.
+
+## Who can read a request {#who-reads}
+
+The team reads all of it. So do the person who owns it and the people who work on it. Everyone else reads a shorter page, or nothing.
+
+| Who | What they read |
+|---|---|
+| The person who asked, people the team asked a question, and people who must approve it | The shorter page |
+| Others who can ask this team for things, and the space's [stakeholders](view:who-can-open#stakeholders) | The shorter page, if the request is open. If it is private, they do not find it at all |
+| Everyone else | Nothing |
+
+The shorter page shows:
+
+- the title and the words of the request
+- where it stands, and who works on it
+- what the form asked
+- the replies, and what the team wrote when it finished or declined the request
+- the work it became
+
+It never shows notes for the team, what an agent found out, or how the work was done. If the work is in a restricted space, the page says how far it is and not what it is.
+
+Is a request open or private? Its type says so, and [the space chooses](#types). In a new space, a change is open, and a question or a problem is private. The person who asked can make their own request private. Only they can open it again.
+
+Notes written before this was added are all for the team.
 
 ## Look for the problem under the request
 
@@ -125,9 +269,12 @@ Sometimes the agent cannot sort a request. Then the request goes back to **Incom
 ## What happens after you accept
 
 - The request takes its state from the work. While the work is being built, the request says **Building**.
-- Many requests can point at one item. The item shows everyone who asked.
+- Many requests can point at one item. The item shows everyone who asked, and how many are in each [group](#who-asks).
+- To see what the most people want, open **Work**, turn on the column **Asked by**, and sort by **Most asked for**.
 - When the work ships, every request on it is resolved, and everyone who asked is told.
 - If the work is dropped, you are asked what to do with the request.
+
+If [an action does the work](#by-action), the request says **Under way** until the action finishes.
 
 If a request needs no work, such as a question you answered, press **Resolve** and write the answer.
 
@@ -137,7 +284,9 @@ If a request needs no work, such as a question you answered, press **Resolve** a
 2. The whole organization is on the list as **Can file requests**. Remove that line to close the form to everyone but members.
 3. To let in only some people, add them and give them that role.
 
-A person with that role can send requests and see their own. They cannot open anything else in the space.
+A person with that role can send requests, and read their own and the open ones. They cannot open anything else in the space.
+
+To let someone also read all the open requests in one list, and the team's roadmap, make them a [stakeholder](view:who-can-open#stakeholders).
 
 ## Choose what people can ask for {#types}
 
@@ -151,9 +300,59 @@ Ask your agent to do it. Tell it these things about each type:
 | If it is a question, a problem, or a change | Only a change is checked against your program's decisions |
 | What the form should ask | Those boxes show when someone picks it, and no others |
 | Who owns it | New requests of this type go to that person or team |
-| If it is open or private | Vantage keeps your choice. For now, every request stays private |
+| Who must approve it | The team cannot accept one until they all say yes. See [requests that need a yes first](#approvers) |
+| If it is open or private | Everyone who can ask here can read an open one. If you do not say, it is private. See [who can read a request](#who-reads) |
 
 Name every type you want. Your list takes the place of the first three.
+
+### Let an action do the work {#by-action}
+
+Some requests need the same steps each time, such as resetting a sign-in. If Orrery has an action that does those steps, saying yes can start it. Nobody has to do the work by hand.
+
+1. Ask your agent to say that the type is fulfilled by an action.
+2. Open the space's **Settings** and press **Kinds of work**. Press **Open the flow editor** beside the kind for requests, and scroll to **Requests an action fulfils**.
+
+   ![The types an action fulfils, each with its action](pictures/request-action.webp)
+
+3. Next to the type, pick its action.
+
+The owner of the type can pick the action, and so can the space's leads. Until one is picked, nobody can accept a request of that type.
+
+Now accept a request of that type. The action starts in your name, and the request says **Under way**. Press **Open it in Orrery** to see how far it is.
+
+![A request that an action works on](pictures/request-run.webp)
+
+| How the action ends | What happens to the request |
+|---|---|
+| It finishes | The request is resolved. The person who asked is told what was done |
+| It fails, or someone says no to it | The request stays open. Its owner is told why, and can press **Start it again** |
+
+If agents work on the request, the next one is told why instead, and looks into it.
+
+## Requests that need a yes first {#approvers}
+
+Some requests are not for the team alone to decide, such as a key to a store or money to spend. Their type can name who approves them. Tell your agent who that is:
+
+| You can name | Who then answers |
+|---|---|
+| A person | That person |
+| A team | Anyone in the team. One yes is enough |
+| Someone the asker picks | The form asks for a person, such as "Your manager". Whoever is named there |
+
+**If you must approve one:** a question comes to your [Inbox](view:inbox).
+
+1. Read the request. You see the shorter page, and nothing else in the team's space.
+2. Pick **Approve** or **Decline**.
+3. If you decline, say why. The person who asked reads your reason.
+4. Press **Send**.
+
+![The page of a request, as the person who must approve it sees it](pictures/request-approve.webp)
+
+When everyone has said yes, the team can accept the request. One **Decline** ends it. The person who asked can answer back, and then you are asked again.
+
+If the request changes after you said yes, you are asked again, so your yes is always for what you read.
+
+**If you asked:** your page names who it still waits for. You cannot approve your own request, even if you are on the list. If you are the only one on it, ask the team to name someone else.
 
 ## Sort the people who ask into groups {#who-asks}
 
@@ -174,14 +373,46 @@ The space's owner can change them. Open the space's **Settings**, then **Who ask
 To change a group, or add one:
 
 1. Press **Edit** on a group, or **Add a group**.
-2. Tick who is in it, or write the emails of the people. For a team, write **team:** and its short name.
+2. Tick who is in it, such as **Stakeholders**, or write the emails of the people. For a team, write **team:** and its short name.
 3. Say if each request is checked first.
 4. If you want, say who approves the design and who checks the finished work. This holds for all work that came from the group.
-5. Press **Save**.
+5. If you want, promise [how fast you answer](#promises).
+6. Press **Save**.
 
 Order matters. A person goes into the first group that names them, and the last group takes everyone who is left. Press **Edit**, then **Move up**, to change the order.
 
 Say the shop's owner wants a person to check everything the finance team asked for. They add a group called Finance, name the team, and set **Built work checked by** to **A person**.
+
+## Promise how fast you answer {#promises}
+
+Each group of people can have its own promise. In **Who asks**, press **Edit** on a group and fill in one or both:
+
+| Box | What you promise |
+|---|---|
+| **First answer within** | A person on the team replies, or the request moves, in this many working hours |
+| **Resolved within** | A question or a problem is closed in this many working hours |
+
+Leave a box empty to promise nothing.
+
+Say the shop wants to answer its managers in half a day. For the group Managers, type `4` in **First answer within**.
+
+**Only working hours count.** Nights, weekends, and days off do not. A working day runs from 9:00 to 17:00, unless an admin [sets other hours](view:time#working-day). A request sent on Friday at 16:00 with a promise of 4 hours is due on Monday at 12:00.
+
+**What counts as a first answer:**
+
+- a reply to the asker from a person on the team
+- a move the asker is told of, such as **Accept** or **Decline**
+- an answer Vantage wrote, but only when the asker says it solved it
+
+A note for the team does not count. Neither does a reply from an agent.
+
+**The clock stops** while your question waits on the asker. It goes on when they answer.
+
+**A change has no time to be resolved in.** It shows the day the work is likely done.
+
+You are told when a quarter of the time is left, and again when it is late. If nobody works on the request yet, its owner is told. If it has no owner, the space's owner is told. The asker does not see the promise.
+
+To see how often you keep your promises, ask your agent for the **targets** of your request list. It counts what was met and missed, by group and type.
 
 ## Requests from other apps {#from-other-apps}
 
@@ -192,7 +423,7 @@ Another app in your organization can send requests too, such as a **Send feedbac
 
 The app can say which type each request is, and fill in what that type asks. Requests from the app then arrive in **Incoming** like any other. If the app sends the same one twice, Vantage keeps one.
 
-The app says who asked: the person signed in to it. The request is theirs, even if they have never opened Vantage. They find it here the first time they sign in with the same email.
+The app says who asked: the person signed in to it. The request is theirs, even if they have never opened Vantage. They get an email at each step, and find it here the first time they sign in with the same email.
 
 To know where a person was, add two labels to your request list, such as **Page** and **Version**, and have your feedback type ask for them. The app fills them in, so the person never has to.
 

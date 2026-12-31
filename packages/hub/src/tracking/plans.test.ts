@@ -459,6 +459,12 @@ describe('a plan', () => {
     const page = await planPageOf(ctx, w.p, await findItem(ctx, w.p, w.plan), { slug: w.own.slug, name: 'Own' }, '2026-03-16');
     expect([page.state, page.sprint.rows.map((r) => r.key)]).toEqual(['closed', [w.one]]);
     expect((await planLines(ctx, w.p, [], true, '2026-03-16')).find((l) => l.key === w.plan)?.says).toBe('In review: waits on you');
+    // Its charts are read from the same events: the work it carried on was still open at its close, and the sprint after it reads what it shipped.
+    expect([page.charts?.burndown.opened, page.charts?.burndown.left, page.charts?.velocity?.sprints.map((s) => [s.key, s.shipped])]).toEqual([1, 1, [[w.plan, 1]]]);
+    await move(ctx, w.p, next.key, { to: 'running' }, 'run-next');
+    const second = await planPageOf(ctx, w.p, await findItem(ctx, w.p, next.key), { slug: w.own.slug, name: 'Own' });
+    expect([second.charts?.burndown.left, second.charts?.velocity?.average]).toEqual([1, 1]);
+    expect(await itemPart(ctx, w.p, next.key, 'burndown')).toContain(`${w.plan} (Sprint 1) 1`);
   });
 
   test('a start past a wait is refused once with its fix, then starts on the person\'s word, never an agent\'s alone; a person\'s pause holds work down until they start it again', async () => {

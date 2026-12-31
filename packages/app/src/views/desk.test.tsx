@@ -42,6 +42,7 @@ function desk(o: Partial<ViewOf<'desk'>> = {}, stage?: StageView): ViewOf<'desk'
     delivered: [],
     reader: 'u-1',
     snoozed: [],
+    requests: { n: 0 },
     ...o,
   };
 }

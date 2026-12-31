@@ -30,6 +30,7 @@ export interface ItemRow {
   readonly state: string;
   readonly class: ItemState['class'];
   readonly asker_id: string | null;
+  readonly askers: string[];
   readonly asker_agent: string | null;
   readonly submitted: Submitted | null;
   readonly entered_from: string | null;
@@ -66,6 +67,8 @@ export interface ItemRow {
   readonly plan_id: string | null;
   readonly plan_rank: string | null;
   readonly tags: string[] | null;
+  readonly open: boolean;
+  readonly shares: Record<string, number> | null;
   readonly go: Go | null;
   readonly review: Review | null;
   readonly position: string | number;
@@ -144,6 +147,7 @@ function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
     state: row.state,
     class: row.class,
     askerId: row.asker_id,
+    askers: row.askers ?? [],
     askerAgent: row.asker_agent,
     submitted: row.submitted,
     enteredFrom: row.entered_from,
@@ -170,6 +174,8 @@ function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
     rank: row.rank,
     plan: row.plan_id ? { id: row.plan_id, rank: row.plan_rank ?? '' } : null,
     tags: row.tags ?? [],
+    open: row.open,
+    shares: row.shares ?? {},
     go: row.go ?? null,
     review: row.review ?? null,
     links,

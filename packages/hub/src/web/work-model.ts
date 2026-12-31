@@ -67,7 +67,7 @@ const PER_STATE: Partial<Record<ViewId, number>> = { board: 25, list: 20 };
 const LEGACY: Readonly<Record<string, ViewId>> = { list: 'list', roadmap: 'board', lanes: 'board', board: 'board', timeline: 'timeline', path: 'timeline', schedule: 'schedule', builders: 'schedule', initiatives: 'initiatives', ranked: 'list' };
 
 /** The item query's order for each ordering the Display popover offers. */
-const sortOf = (order: string): { by: Sort; desc: boolean } | undefined => (['rank', 'updated', 'created', 'age', 'key', 'forecast'].includes(order) ? { by: order as Sort, desc: false } : undefined);
+const sortOf = (order: string): { by: Sort; desc: boolean } | undefined => (['rank', 'updated', 'created', 'age', 'key', 'forecast', 'asked'].includes(order) ? { by: order as Sort, desc: false } : undefined);
 
 /** How deep a walk up the scope tree goes before it stops. */
 const SCOPE_DEPTH = 64;
@@ -180,19 +180,19 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const read = async (extra: FindQuery, limit: number, more?: string): Promise<{ rows: readonly Row[]; total: number; counts?: Readonly<Record<string, number>> }> => {
     const q2: FindQuery = { ...within, ...extra, ...(sort ? { sort } : {}) };
     const text = allOf(listText, more);
-    if (!text) return find(ctx, p, { ...q2, limit });
-    return runQuery(ctx, p, text, { within: q2, limit }).catch(async (err: unknown) => {
+    if (!text) return find(ctx, p, { ...q2, publicly: true, limit });
+    return runQuery(ctx, p, text, { within: q2, publicly: true, limit }).catch(async (err: unknown) => {
       error = (err as Error).message;
       // A view is never shown wider than its own query, whatever clause would not run.
       const safe = !span && boardViews?.active?.query ? allOf(base, boardViews.active.query) : pool;
-      return safe ? runQuery(ctx, p, safe, { within: q2, limit }).catch(() => ({ rows: [], total: 0 })) : find(ctx, p, { ...q2, limit });
+      return safe ? runQuery(ctx, p, safe, { within: q2, publicly: true, limit }).catch(() => ({ rows: [], total: 0 })) : find(ctx, p, { ...q2, publicly: true, limit });
     });
   };
   // How many of the space's items each value of a field holds, before the query narrows them: every field from one read.
   const stated = current ? 'state' : 'class';
   const fields: NonNullable<FindQuery['countBy']>[] = [stated, ...(current ? [] : ['kind' as const]), 'asker', 'type', 'plan', 'epic', 'owner'];
   const ofKind: FindQuery = span ? { kinds: [current!.address] } : within;
-  const facets = (pool ? await runQuery(ctx, p, pool, { within: { ...ofKind, countsBy: fields } }).catch(() => undefined) : await find(ctx, p, { ...ofKind, countsBy: fields }))?.facets ?? {};
+  const facets = (pool ? await runQuery(ctx, p, pool, { within: { ...ofKind, countsBy: fields }, publicly: true }).catch(() => undefined) : await find(ctx, p, { ...ofKind, countsBy: fields, publicly: true }))?.facets ?? {};
   const countOf = (by: NonNullable<FindQuery['countBy']>): Readonly<Record<string, number>> => facets[by]?.counts ?? {};
   const [counts, kindCounts, askerCounts, typeCounts, planCounts, epicCounts, ownerCounts] = [countOf(stated), countOf('kind'), countOf('asker'), countOf('type'), countOf('plan'), countOf('epic'), countOf('owner')];
   // The places every piece of work stands in (VAN-3211), each plan and epic by its title.
@@ -252,7 +252,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     }
   }
   const keys = rows.map((r) => r.key);
-  const [cols, forecasts, work, stands, rowFlags] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'epic', 'plan', 'parts', 'waits-on', 'moved']), forecastsFor(ctx, p, keys), behind ? workBehind(ctx, p, keys) : new Map(), display.group === 'start' || display.props.includes('next') ? startRows(ctx, p, keys) : new Map<string, StartRow>(), rowFacts(ctx, p, keys)]);
+  const [cols, forecasts, work, stands, rowFlags] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'epic', 'plan', 'parts', 'waits-on', 'moved', ...(display.props.includes('asked') ? (['asked'] as const) : [])]), forecastsFor(ctx, p, keys), behind ? workBehind(ctx, p, keys) : new Map(), display.group === 'start' || display.props.includes('next') ? startRows(ctx, p, keys) : new Map<string, StartRow>(), rowFacts(ctx, p, keys)]);
   // The runs at work on these items, read as the Floor reads them, for each row's step and spend.
   const working = new Map<string, NonNullable<ItemRow['working']>>();
   if (rows.some((r) => r.run)) {

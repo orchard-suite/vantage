@@ -15,6 +15,7 @@ import type { Principal } from '../auth/principal.ts';
 import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS, type DeskRow } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
+import { askedCounts } from '../tracking/asker-read.ts';
 import { builderTakes } from '../tracking/go.ts';
 import { kindsIn, rootOf, type KindRow } from '../tracking/kinds.ts';
 import { openCounts, openFirst, openRows, wordsOf, type Roots, type OutlineRow, type RowWords } from '../tracking/open-rows.ts';
@@ -22,10 +23,12 @@ import { streamsOf } from '../tracking/schedule-plan.ts';
 import { pressIn } from '../tracking/start-asks.ts';
 import { startingAny } from '../tracking/starting.ts';
 import { startedAny } from '../tracking/started.ts';
+import { queueFacts, type QueueFact } from '../tracking/request-queue.ts';
 import { startedText, type Started } from './go-words.ts';
 import type { SchedulePlace } from '../tracking/schedule.ts';
 import { TOP_DAYS } from '../friction/tops.ts';
-import { sizeTimesIn, SIZE_SAMPLE } from '../tracking/sizes.ts';
+import { SIZE_SAMPLE } from '../tracking/size-scale.ts';
+import { sizeTimesIn } from '../tracking/sizes.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { addDays, dueDay } from '../tracking/due.ts';
 import { people, spaces as spacesOf, teams } from '../shared/facts.ts';
@@ -45,7 +48,7 @@ import { OPEN } from './orchestrate-filter.ts';
 import { REST_FROM, restOf } from './orchestrate-rest.ts';
 import { OUTLINED, WIDE, type Shape } from './worklist-model.ts';
 import { siteOf, sitesOf, wideOf } from './worklist-facts.ts';
-import { REVIEW, type CountedRow, type OrchestrateWork, type WorkEpic, type WorkRow } from './orchestrate-work-model.ts';
+import { REVIEW, type CountedRow, type OrchestrateWork, type TimeLeft, type WorkEpic, type WorkRow } from './orchestrate-work-model.ts';
 
 /** Snags since the first day the map adds up: each item's own, and each epic's with everything under it. */
 async function snagsOf(ctx: AppContext, orgId: string, spaces: readonly string[]): Promise<{ readonly own: ReadonlyMap<string, number>; readonly under: ReadonlyMap<string, number> }> {
@@ -99,6 +102,16 @@ async function namesOf(ctx: AppContext, orgId: string): Promise<(id: string | nu
 async function minutesOf(ctx: AppContext, p: Principal, kinds: readonly KindRow[]): Promise<Record<string, Record<string, number>>> {
   const sizes = await sizeTimesIn(ctx, p, kinds);
   return Object.fromEntries(kinds.map((k) => [k.address, Object.fromEntries((sizes.get(k.id) ?? []).flatMap((s) => (s.time && s.time.timed >= SIZE_SAMPLE ? [[s.size, Math.max(1, Math.round(s.time.median / 60))]] : [])))]));
+}
+
+/** What a request's row says of its place in the queue. */
+function queuedAs(q: QueueFact | undefined): Pick<WorkRow, 'askers' | 'turn' | 'left'> {
+  if (!q) return {};
+  const t = q.target;
+  const left: TimeLeft | undefined = t
+    ? { says: t.left, what: t.what === 'answer' ? 'First answer' : 'Resolve', ...(t.due ? { due: Date.parse(t.due) } : {}), ...(t.late ? { late: true as const } : {}) }
+    : q.likely ? { says: `likely ${calendarDay(q.likely, dayOf())}`, what: 'The work it became' } : undefined;
+  return { turn: q.turn, ...(q.lane ? { askers: q.lane } : {}), ...(left ? { left } : {}) };
 }
 
 export interface WorkAsk {
@@ -171,7 +184,7 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
   const spaces = spacesIn(places);
   const roots = ask.roots ?? 'work';
   // Everything that can be asked before the rows are known goes with them, in one trip.
-  const [first, { desk, mine }, { kinds, minutes }, held, snags, startedBy, startingBy, machines, press, begun] = await Promise.all([
+  const [first, { desk, mine }, { kinds, minutes }, held, snags, startedBy, startingBy, machines, press, begun, wanted] = await Promise.all([
     ask.first ? openFirst(ctx, p, spaces, REST_FROM, roots) : openRows(ctx, p, spaces, roots).then((whole) => ({ rows: whole, whole })),
     deskOf(ctx, p, (s) => s),
     kindsIn(ctx.dbRead, p.orgId, spaces).then(async (all) => ({ kinds: all, minutes: await minutesOf(ctx, p, all) })),
@@ -182,6 +195,7 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
     machinesIn(ctx, p, spaces),
     pressIn(ctx, p, spaces),
     going(ctx.dbRead, p.orgId),
+    askedCounts(ctx.dbRead, p.orgId, spaces),
   ]);
   const items: readonly OutlineRow[] = first.rows;
   const asks = desk.rows.filter((r) => isAsk(r.lane));
@@ -198,12 +212,13 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
   const isRequest = (i: OutlineRow): boolean => rootOf(byKind.get(i.kind_id)?.definition ?? {}) === 'request';
   /** The builds of some requests; a page with every row in hand reads them now, and one over many rows only for those it sends. */
   const builds = (of: readonly OutlineRow[]) => builtBy(ctx, of.filter(isRequest));
-  const [builtNow, person, grouped, starts, shipped] = await Promise.all([
+  const [builtNow, person, grouped, starts, shipped, queue] = await Promise.all([
     first.whole ? builds(leaves.map(({ i }) => i)) : undefined,
     namesOf(ctx, p.orgId),
     teams(ctx.dbRead, p.orgId),
     startingBy(leaves.filter(({ i }) => !i.claim_run && !i.held && !i.asked).map(({ i }) => i.id)),
     shippedAt(ctx, [...tops.values()].map((t) => t.i)),
+    queueFacts(ctx.dbRead, p.orgId, leaves.flatMap(({ i }) => (isRequest(i) ? [i.id] : []))),
   ]);
 
   /** Each row as it is counted and ordered, with what its words are written from. */
@@ -225,12 +240,14 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
       ...(i.type ? { type: i.type } : {}),
       ...(i.ref ? { ref: i.ref } : {}),
       ...(person(i.asker) ? { asker: person(i.asker)!.name } : {}),
+      ...(wanted.has(i.id) ? { asked: wanted.get(i.id)! } : {}),
       ...(i.holds ? { holds: true as const } : {}),
       ...(freed.has(i.key) && !starting ? { freed: true as const } : {}),
       ...(i.frees ? { frees: i.frees } : {}),
       created: dayOf(i.created_at),
       changed: Math.floor(+i.updated_at / 1000),
       ...(isRequest(i) ? { request: true as const } : {}),
+      ...queuedAs(queue.get(i.id)),
       ...(builderTakes(rootOf(kind?.definition ?? {})) ? {} : { byHand: true as const }),
       ...(starting || i.class === 'in-progress' ? { started: true as const } : {}),
       ...(i.plan ? { plan: i.plan } : {}),

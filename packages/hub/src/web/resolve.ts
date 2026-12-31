@@ -10,11 +10,12 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import { type AccessibleWorkspace } from '../authz.ts';
 import { documentById, type DocumentRow } from '../documents/repo.ts';
-import { checkPasscode, recordOpen, resolveGuestLink, type GuestLinkRow } from '../guest.ts';
+import { recordOpen, resolveGuestLink, type GuestLinkRow } from '../guest.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
 import { readCookie } from '../auth/session.ts';
 import { open } from '../crypto.ts';
-import { clientAddress, type RateLimiter } from '../ratelimit.ts';
+import type { RateLimiter } from '../ratelimit.ts';
+import { addressKey } from '../guard/address.ts';
 import { HttpError } from '../http.ts';
 
 export const GUEST_COOKIE = 'vantage_guest';
@@ -40,16 +41,19 @@ export async function resolveFile(ctx: AppContext, c: Context<HubEnv>, file: str
 }
 
 async function resolveGuest(ctx: AppContext, c: Context<HubEnv>, token: string, limiter: RateLimiter, opts: { recordGuestOpen: boolean }): Promise<ResolvedDocument> {
-  const address = clientAddress(c.req.raw);
-  if (!limiter.allow(address) || !limiter.allow(token)) {
+  const address = c.get('address');
+  if (!limiter.allow(addressKey(address)) || !limiter.allow(token)) {
     ctx.log.warn('guest.ratelimited', { address });
     throw new HttpError(429, 'too many guest requests');
   }
   const guest = await resolveGuestLink(ctx.db, ctx.config, token);
-  if (!guest) throw notFound('guest link');
+  if (!guest) {
+    c.set('refusal', { reason: 'guest_link', tried: token });
+    throw notFound('guest link');
+  }
   const unlocked = await open(ctx.config.SESSION_SECRET, readCookie(c.req.header('cookie'), GUEST_COOKIE) ?? '');
-  const passcode = c.req.query('passcode');
-  if (guest.passcode_hash && unlocked !== guest.id && !(await checkPasscode(guest, passcode))) throw forbidden('passcode required');
+  // A passcode is given at the link's own page, where its tries are counted, and nowhere else.
+  if (guest.passcode_hash && unlocked !== guest.id) throw forbidden('passcode required');
   const document = await documentById(ctx.db, guest.document_id);
   if (!document) throw notFound('document');
   if (opts.recordGuestOpen) await recordOpen(ctx.db, ctx.log, guest, address);

@@ -37,7 +37,7 @@ const plural = (n: number, w: string, many = `${w}s`): string => `${n} ${n === 1
 const itemRow = (r: ItemLine): string => one(`- ${r.key} ${r.title} (${r.state})${r.note ? `: ${r.note}` : ''}`);
 /** A row of what waits on people: its question is said whole, so it is held to no row length of its own. */
 const askRow = (r: ItemLine): string => `- ${r.key} ${clip(r.title, LINE)} (${r.state})${r.note ? `: ${r.note}` : ''}`;
-const msRow = (m: MilestoneLine): string => one(`- ${m.key} ${m.title}: ${m.status}${m.date ? `, due ${m.date}` : ', no date'}${m.p85 ? `, forecast 50% by ${m.p50}, 85% by ${m.p85}` : ', no forecast'}`);
+const msRow = (m: MilestoneLine): string => one(`- ${m.key} ${m.title}: ${m.status}${m.date ? `, due ${m.date}` : ', no date'}${m.p85 ? `, forecast 50% by ${m.p50}, 85% by ${m.p85}${m.held ? `; ${m.held}` : ''}` : ', no forecast'}`);
 const pathRow = (m: MilestoneLine): string => one(`- to ${m.key}: ${m.path.length ? m.path.map((s) => `${s.key} (slack ${s.slack}d)`).join(' > ') : 'no chain of waits; nothing sets its date'}`);
 
 interface Section {

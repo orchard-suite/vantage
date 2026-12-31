@@ -83,6 +83,7 @@ form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 .item-say{margin:14px 0 0}
 .item-say .field{max-width:none}
 .work-note textarea{resize:vertical}
+.rq-acts{display:flex;flex-wrap:wrap;gap:8px}
 .work-note-reach{margin:0;color:var(--muted);font-size:var(--fs-s);line-height:1.45}
 .rec-props .role{display:inline-flex;align-items:center;height:20px;padding:0 7px;border:1px solid var(--line2);border-radius:var(--r-pill);font-size:var(--fs-s);color:var(--ink2)}
 .rec-props .since{color:var(--muted)}
@@ -94,6 +95,16 @@ form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 .work-body>*+*{margin-top:22px}
 .work-body .rec-body h2{margin:28px 0 10px;font:var(--w-strong) var(--fs-m) var(--font);letter-spacing:0;color:var(--ink)}
 .work-body .rec-body>h2:first-child{margin-top:0}
+/* The box that writes on a request, and what its asker may change (VAN-3155). */
+.rp-acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+.rp-acts>.ghost:first-child{margin-right:auto}
+.rp-files{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--ink2);font-size:var(--fs-s)}
+.rp-files>li{display:inline-flex;align-items:center;gap:2px}
+.rp-own{display:flex;flex-direction:column;gap:12px;margin-top:18px!important}
+.rp-own>.rp-acts{justify-content:flex-start}
+.rp-who{display:flex;align-items:flex-start;gap:10px}
+.rp-who>span{display:flex;flex-direction:column;color:var(--muted);font-size:var(--fs-s);line-height:1.45}
+.rp-who b{color:var(--ink);font-weight:var(--w-medium);font-size:var(--fs-m)}
 /* A proposal's changes on its move card, each drawn as the card it would be (VAN-5017). */
 .ip-ev{margin:0;color:var(--muted);font-size:var(--fs-s);line-height:1.6;text-wrap:pretty}
 .ip-ev>span{margin-left:4px}

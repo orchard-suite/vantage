@@ -70,7 +70,7 @@ export async function clearedIn(db: Db, workspaceId: string): Promise<{ hand: Cl
       order by g.role, label`,
     [workspaceId],
   );
-  const invites = await db.query<{ email: string; role: Role }>("select email, role from invites where workspace_id = $1 and accepted_at is null and role <> 'filer' order by email", [workspaceId]);
+  const invites = await db.query<{ email: string; role: Role }>("select email, role from invites where workspace_id = $1 and accepted_at is null and role in ('viewer', 'author') order by email", [workspaceId]);
   const hand: Cleared[] = [];
   const left: string[] = [];
   for (const { kind, id, role, label, origin } of rows) {
@@ -128,5 +128,5 @@ export async function clearFor(ctx: Pick<AppContext, 'log'>, tx: Db, area: Works
   }
   if (!o.only) return;
   await tx.query("delete from grants where workspace_id = $1 and not ((subject_kind = 'user' and subject_id = any($2::text[])) or (subject_kind = 'team' and subject_id = any($3::text[])))", [area.id, users, teams]);
-  await tx.query("delete from invites where workspace_id = $1 and accepted_at is null and role <> 'filer' and email <> all($2::text[])", [area.id, emails]);
+  await tx.query("delete from invites where workspace_id = $1 and accepted_at is null and role in ('viewer', 'author') and email <> all($2::text[])", [area.id, emails]);
 }

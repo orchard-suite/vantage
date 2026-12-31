@@ -10,7 +10,7 @@
 import type { AccessibleWorkspace } from '../authz.ts';
 import { levelOf, levelsFor, whoSees, type Level } from '../scopes/level.ts';
 import type { WorkspaceScope } from '../scopes/outline.ts';
-import { DEFAULT_CHANNEL, KIND_WORDS, NOTIFICATION_KINDS, NotificationSettingsSchema, type NotificationKind, type Target } from '../notify/notify.ts';
+import { DEFAULT_CHANNEL, KIND_WORDS, NOTIFICATION_KINDS, NotificationSettingsSchema, spaceGoverns, type NotificationKind, type Target } from '../notify/notify.ts';
 import type { KindSetup } from './space-settings-parts.ts';
 
 /** A scope a space may sit in or serve, as its pickers list it. */
@@ -131,6 +131,6 @@ export function spaceNotifyModel(ws: AccessibleWorkspace): SpaceNotifyModel {
   return {
     edit: ws.role === 'author',
     to: (n.to ?? []).map(targetText).join(', '),
-    kinds: NOTIFICATION_KINDS.map((k) => ({ kind: k, words: KIND_WORDS[k], on: n.kinds ? n.kinds.includes(k) : DEFAULT_CHANNEL[k] === 'email' })),
+    kinds: NOTIFICATION_KINDS.filter(spaceGoverns).map((k) => ({ kind: k, words: KIND_WORDS[k], on: n.kinds ? n.kinds.includes(k) : DEFAULT_CHANNEL[k] === 'email' })),
   };
 }

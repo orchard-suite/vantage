@@ -25,7 +25,8 @@ import { boundAgent, covering, DELEGATIONS } from '../tracking/standing.ts';
 import { clip } from '../tracking/notices.ts';
 import { notify, notifyPerson } from '../notify/notify.ts';
 import { agentLabels } from '../auth/agents.ts';
-import { fillFacts } from './facts.ts';
+import { fillFacts, type Fact } from './facts.ts';
+import { factsFor, factsForAll } from './seen.ts';
 import { citations, currentOf, editionAt, editionsOf, editionText, factLine, parseEdition, saveEdition, setWatchers, STATUS, statusAt, watchersOf, type StatusEdition } from './edition.ts';
 import { dayOf } from '../day.ts';
 import { toOutbox, type OutboxEvent } from '../events/outbox.ts';
@@ -68,12 +69,13 @@ async function fresh(ctx: AppContext, p: Principal, scope: ScopeRow, last: Statu
 }
 
 /** An edition's text with its header filled: owner, steward, watchers, and who wrote it. */
-async function textOf(ctx: AppContext, p: Principal, scope: ScopeRow, e: StatusEdition, saved: boolean): Promise<string> {
+async function textOf(ctx: AppContext, p: Principal, scope: ScopeRow, whole: StatusEdition, saved: boolean): Promise<string> {
+  const e = { ...whole, facts: await factsFor(ctx, p, whole.facts) };
   const watchers = await watchersOf(ctx.db, p.orgId, scope.id);
   const names = await emails(ctx, [e.ownerId, e.writtenBy, ...watchers]);
   const agent = e.writtenAgent ? (await agentLabels(ctx.db, [e.writtenAgent])).get(e.writtenAgent) : undefined;
   const writer = e.writtenBy ? `${agent ? `${agent} for ` : ''}${names.get(e.writtenBy) ?? 'a person'}` : null;
-  const text = editionText(e, { owner: (e.ownerId && names.get(e.ownerId)) || 'nobody', steward: scope.steward, watchers: watchers.map((w) => names.get(w) ?? 'a person'), writer }, saved);
+  const text = editionText(e, { owner: (e.ownerId && names.get(e.ownerId)) || 'nobody', steward: scope.steward, watchers: watchers.map((w) => names.get(w) ?? 'a person'), writer }, saved, whole.facts.length - e.facts.length);
   // Each item and record the facts name links once (VAN-0005); the words are the writer's and stay as written.
   const words = text.indexOf('\n## Words\n');
   const links = await linksFor(ctx, p, keysIn(e.facts.map((f) => f.line).join('\n')));
@@ -147,7 +149,7 @@ export async function commitStatus(ctx: AppContext, p: Principal, at: string, te
   // The facts are the hub's: the text sends them back as it read them, or leaves them out.
   if (sent.facts !== undefined) {
     const lines = sent.facts.filter((l) => !l.startsWith('- none:')).map(unlinkKeys);
-    const want = read.facts.map(factLine);
+    const want = (await factsFor(ctx, p, read.facts)).map(factLine);
     if (lines.length !== want.length || lines.some((l, i) => l !== want[i])) {
       const bad = lines.find((l, i) => l !== want[i]) ?? want.find((l) => !lines.includes(l));
       throw badRequest(`the facts are the hub's, filled from proof, and the words may not change them; ${bad ? `this line differs from what the hub filled: ${clip(bad, 160)}` : 'send them back as you read them'}. Send only ## Words and its words, with no ## Facts, and the hub keeps its own`);
@@ -174,6 +176,7 @@ export async function commitStatus(ctx: AppContext, p: Principal, at: string, te
     ...(wordsChanged ? { writtenBy: p.userId, writtenAgent: p.agent?.id ?? null } : {}),
     ...(publish ? { state: 'published' as const, publishedBy: p.userId, publishedAt: now.toISOString() } : {}),
   };
+  const told = publish ? await factsForAll(ctx, p.orgId, next.facts) : [];
   await ctx.db.transaction(async (tx) => {
     // One draft per scope: a second writer racing to start one waits here and finds it.
     await tx.query("select pg_advisory_xact_lock(hashtext('vantage.status.' || $1 || '.' || $2))", [p.orgId, scope.id]);
@@ -181,7 +184,7 @@ export async function commitStatus(ctx: AppContext, p: Principal, at: string, te
     if (!cur.draft && again.draft) throw new HttpError(409, `a draft of ${STATUS}/${scope.id} was started since you read it; read it again`);
     if (wordsChanged || publish || !cur.draft) {
       await saveEdition(tx, p.orgId, next);
-      await toOutbox(tx, p.orgId, editionEvent(ctx, p, scope, next, publish ? 'published' : !cur.draft ? 'started' : 'saved'));
+      await toOutbox(tx, p.orgId, editionEvent(ctx, p, scope, next, publish ? 'published' : !cur.draft ? 'started' : 'saved', told));
     }
     if (watchers) await setWatchers(tx, p.orgId, scope.id, watchers);
   });
@@ -199,9 +202,10 @@ export async function commitStatus(ctx: AppContext, p: Principal, at: string, te
 /**
  * An edition's event for the estate's broker (VAN-6002). A published one
  * carries its words and facts whole, so an estate can post it where its
- * people read, a Teams channel among them, with no read back.
+ * people read, a Teams channel among them, with no read back; `told` is
+ * the facts anyone may be told.
  */
-function editionEvent(ctx: AppContext, p: Principal, scope: ScopeRow, e: StatusEdition, what: 'started' | 'saved' | 'published'): OutboxEvent {
+function editionEvent(ctx: AppContext, p: Principal, scope: ScopeRow, e: StatusEdition, what: 'started' | 'saved' | 'published', told: readonly Fact[]): OutboxEvent {
   const subject = `${STATUS}/${scope.id}@${e.number}`;
   const actor = actorName({ kind: isAgent(p) ? 'agent' : 'person', userId: p.userId, agentId: p.agent?.id ?? null });
   const published = what === 'published';
@@ -219,7 +223,7 @@ function editionEvent(ctx: AppContext, p: Principal, scope: ScopeRow, e: StatusE
       link: `${ctx.config.PUBLIC_URL}/status/${encodeURIComponent(scope.id)}`,
       since: e.since,
       until: e.until,
-      ...(published ? { words: e.words, facts: e.facts.map((f) => ({ id: f.id, kind: f.kind, line: f.line })), publishedBy: `user:${p.userId}`, publishedAt: e.publishedAt } : { facts: e.facts.length }),
+      ...(published ? { words: e.words, facts: told.map((f) => ({ id: f.id, kind: f.kind, line: f.line })), publishedBy: `user:${p.userId}`, publishedAt: e.publishedAt } : { facts: e.facts.length }),
     },
   };
 }

@@ -3,6 +3,8 @@
  * Each commits alone, in one transaction that locks only its items' rows (VAN-3120), appends one event, and answers one line.
  * A write sent twice with the same key answers the first line again and changes nothing.
  */
+import { sharesEvent, type Shares } from './shares.ts';
+import { checkShares } from './team-shares.ts';
 import { cameNow } from './came-in.ts';
 import { intakeAsker } from './intake-asker.ts';
 import { kindToFile } from './projects.ts';
@@ -22,12 +24,11 @@ import { HttpError, badRequest, forbidden } from '../http.ts';
 import { accessibleWorkspaces, lockText, workspaceLock, type LockedWorkspace } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
 import { kindNamed, rootOf, type KindRow } from './kinds.ts';
-import { filedByTeam, startOf } from './took-on.ts';
-import { dayNames } from '../journal/goal-notes.ts';
+import { askerWhoOwns, filedByTeam, startOf } from './took-on.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
-import { CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
-import { findItem, findItems, requireAuthor, requireAuthorOrAsker, requireNotManaged, type Found } from './access.ts';
+import { CLAIM_MINUTES, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
+import { findItem, findItems, findReadable, requireAuthor, requireNotManaged, type Found } from './access.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
 import { appActor, appKindIds, requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
@@ -44,8 +45,10 @@ import { interruptStopped } from '../sprout/start-ends.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
 import { isProposal, planOfProposal } from './proposal.ts';
 import { isRequest } from './risk.ts';
-import { holdApp, holdFiler, typeOwner } from './request-filing.ts';
-import { requireFiles } from '../filers.ts';
+import { checkNamedApprovers, holdApp, holdFiler, typeOwner } from './request-filing.ts';
+import { changeOwn, openedEvent, opensNew, ownChange } from './asker-write.ts';
+import { audienceOf } from './audience-rule.ts';
+import { refuseStakeholder, requireFiles } from '../filers.ts';
 import { actOnInsights } from '../insights/insight.ts';
 import { settleProposals } from './proposal-settle.ts';
 import { personByAddress } from '../auth/people.ts';
@@ -58,6 +61,7 @@ import { editBody } from './body.ts';
 import { readsHard } from '../writing/on-write.ts';
 import { keepTitles } from '../writing/title.ts';
 import { provable } from '../writing/prove-judge.ts';
+import { filedForOther } from './asker-person.ts';
 import { refuseAgentFiling } from './filing.ts';
 import { shapeOfKind } from '../writing/title-judge.ts';
 import type { LifecycleMove } from '@vantage/model';
@@ -71,6 +75,8 @@ export interface WriteAnswer {
   readonly status: 'done' | 'unchanged' | 'repeat';
   readonly line: string;
   readonly key: string;
+  /** On an attach: the file's id, which a note names it by. */
+  readonly file?: string;
   /** What an accepted refresh left as it is, each with why: its item moved since it was read. */
   readonly left?: readonly string[];
 }
@@ -103,7 +109,16 @@ export interface Commit {
   readonly quiet?: true;
   /** It brings an item from elsewhere as it stands there (an import, a door): what it already says is not weighed again. */ readonly brought?: true;
   /** It copies a plan a person already made (Start one like this, VAN-0007): an agent's copy passes the filing door (VAN-3201). */ readonly copy?: true;
+  /** Its writer reads the item's public view alone (VAN-3155), so the answer is the act's own line and names nothing else it moved. */ readonly plain?: true;
+  /** Tries the write whole, every check of it, and keeps none of it: what refuses it does so before anything outside the hub is asked for. */ readonly rehearse?: true;
   /** It takes changes back (an undo): a move it makes sets nothing of its own. */ readonly takesBack?: true;
+}
+
+/** A rehearsed write that would have gone through, thrown so its transaction keeps nothing. */
+class Rehearsed extends Error {
+  constructor(readonly answer: WriteAnswer) {
+    super('rehearsed');
+  }
 }
 
 /** One event a write makes: the item it lands on, and for an accepted proposal's change, the proposal it names and who that item names. */
@@ -121,6 +136,10 @@ export interface Pending {
 export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db, before: ItemState | undefined) => Promise<{ events: Pending[]; line: string; key: string; named: (s: ItemState) => ReturnType<typeof namedBy> }>): Promise<WriteAnswer> {
   const appended: Appended[] = [];
   const answer = await written(c, itemId, act, appended).catch(async (err: unknown) => {
+    if (err instanceof Rehearsed) {
+      appended.length = 0;
+      return err.answer;
+    }
     // A refusal under a standing delegation undoes the write, then tells the grantor (VAN-2010).
     if (err instanceof PolicyRefusal) await noticeRefusal(c.ctx, err);
     throw err;
@@ -187,8 +206,10 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     const moved = await rework(tx, c.p.orgId, [...touched, ...(await dependents(tx, [...touched]))], appended);
     // An insight that an item came from, or that links what it became, is acted on (VAN-3032).
     const acted = [...(await actOnInsights(tx, c.p.orgId, out.events)).map((a) => `${a} acted on`), ...(await settleProposals(tx, [...touched], appended))];
+    if (c.rehearse) throw new Rehearsed({ status: 'done', line: out.line, key: out.key });
     // A question the agent's own side asked, still open after it changed the item, is named with its withdraw (VAN-3137).
     const asked = before ? stillAsked(c.p, states.get(before.id), out.events) : '';
+    if (c.plain) return { status: 'done' as const, line: out.line, key: out.key };
     const line = `${out.line}${moved.length ? `; by its proof, ${moved.join(', ')} moved` : ''}${acted.length ? `; ${acted.join(', ')}` : ''}${asked}${shape}`;
     return { status: 'done' as const, line, key: out.key };
   });
@@ -217,6 +238,7 @@ export interface PutInput {
   readonly place?: Place | undefined;
   /** The plan it is in (VAN-3211), by key or name; null takes it out, to the backlog. */ readonly plan?: string | null | undefined;
   /** Its tags (VAN-3219), the whole set, from its space's list; an empty list takes them all off. */ readonly tags?: readonly string[] | undefined;
+  /** The share of it each team is given (VAN-3050), the whole set, in percent by scope; an empty map takes them all off. */ readonly shares?: Shares | undefined;
   /** Who answers for it (VAN-3024): me, a person by email, or team:<slug>; null leaves it with nobody. A new item with none takes its scope's steward, then the person who asked for it, then its space's owner. */
   readonly owner?: string | null | undefined;
   /** The scope it serves, from the scope tree; null serves its workspace's. A new item with none serves its workspace's. */
@@ -225,12 +247,15 @@ export interface PutInput {
   readonly delegate?: boolean | string | undefined;
   /** For a new item a module files for a person, as the event door does: that person, by id. A person's own put asks for themselves. */
   readonly asker?: string | undefined;
+  /** For a new request (VAN-3155): the person it is filed for, by their address. A member of its space's team, and an app for whoever it signs in, file for someone else; the item keeps who filed it. */ readonly for?: string | undefined;
   /** With `asker`: they asked by mail, and the module filed it from there (VAN-5039). */ readonly mailed?: boolean | undefined;
   /** The title is another system's words (a roadmap import, an event), held to the stored limit, never the written one (VAN-0010). */ readonly copied?: boolean | undefined;
   /** The hub wrote the title for the caller, from its own words or a person's (an order, a proposal it files): never refused as an agent's (VAN-0023). */
   readonly byHub?: boolean | undefined;
   /** The writer's mark on each approved item a new body would make stale, by key (VAN-3111). */
   readonly touches?: Marks | undefined;
+  /** On a request (VAN-3155): true keeps it to its team, its asker, and who it names; false opens it to everyone who may file in the space, where its type is open. A new one of an open type is open unless this says true. */
+  readonly private?: boolean | undefined;
   /** For a new item: the items it waits on, by key, in order, linked in the same act that makes it, so it is never made without them. */
   readonly waits?: readonly string[] | undefined;
 }
@@ -250,7 +275,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const again = await repeat(ctx, p, key);
   if (again) return again;
   let found: Found | undefined;
-  if (input.item) found = await findItem(ctx, p, input.item);
+  if (input.item) found = await findReadable(ctx, p, input.item);
   else if (input.ref && input.kind) found = await findItem(ctx, p, `${ownerKind(input.kind)}:${input.ref}`).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err)));
   // An agent's new or changed title is one a newcomer can read, read by what its kind is, and reworded by the hub when it is not (VAN-0023); then it fits its line. A plan's title is its name.
   const judged = async (k: KindRow): Promise<void> => {
@@ -266,7 +291,10 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     }
   };
   if (found) {
+    if (input.for !== undefined) throw badRequest(`for names whom a new request is filed for; add a person to ${found.item.key} with join`);
     await judged(found.kind);
+    // An asker who does not write the space changes their request's own words, and nothing else of it (VAN-3155).
+    if (ownChange(found, input)) return changeOwn(ctx, p, found, input, key);
     // An item named with another kind becomes that kind, and moves when the kind is another space's (VAN-3144).
     const next = input.item && input.kind ? await kindNamed(ctx.db, p.orgId, input.kind, found.kind.address.slice(0, found.kind.address.indexOf('/'))) : undefined;
     if (input.item && input.kind && !next) throw new HttpError(404, `no kind ${input.kind}; a kind is a document with a kind block (guide#kinds-and-items)`);
@@ -291,6 +319,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const actor = actorOf(p);
   if (actor.kind === 'agent' && !input.copied) await refuseAgentFiling(ctx.db, kind.id, actor);
   await judged(kind);
+  let writes = false;
   if (p.module) {
     const app = await requireApp(ctx, p);
     if (!(await appKindIds(ctx.db, app)).includes(kind.id)) throw forbidden(`app ${app.name} works ${app.kinds.join(', ') || 'no kinds'}, not ${kind.address}`);
@@ -298,9 +327,11 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     if (!p.mirror) holdApp(kind, input.labels);
   } else {
     const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id);
+    if (!ws && !isRequest(kind.definition)) await refuseStakeholder(ctx.db, p, kind.workspace_id);
     if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.address} item needs the author role in the space that holds the kind`);
     if (!ws) await requireFiles(ctx.db, p, kind.workspace_id);
-    if (ws?.role !== 'author') holdFiler(kind, input);
+    writes = ws?.role === 'author';
+    if (!writes) holdFiler(kind, input);
   }
   if (!input.title?.trim()) throw badRequest('a new item needs a title');
   const def = kind.definition;
@@ -314,17 +345,22 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   goalLabels(def, `a new ${kind.address} item`, labels);
   if (rootOf(def) === 'order' && !input.copied) throw badRequest(NO_NEW_ORDER);
   checkDates(def, labels);
+  // What a copy brings in (an import, a mirror) stays with the team until its asker opens it.
+  const open = opensNew(def, labels, input.private) && !input.copied;
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
   const waits = await findItems(ctx, p, input.waits ?? []);
   const members = await membersOf(ctx.db, p.orgId, def);
   const brought = isRequest(def) && input.ref && !p.module ? await intakeAsker(ctx, p.orgId, kind.workspace_id, input.ref) : undefined;
-  const askerId = p.module || p.rule ? (input.asker ?? null) : (brought ?? p.userId);
-  const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, askerId);
+  const forOther = await filedForOther(ctx, p, kind, input, writes);
+  const askerId = forOther ? forOther.askerId : p.module || p.rule ? (input.asker ?? null) : (brought ?? p.userId);
+  if (!input.copied && !p.mirror) await checkNamedApprovers(ctx.db, p.orgId, def, labels, askerId);
+  const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, await askerWhoOwns(ctx.db, def, kind.workspace_id, askerId));
   const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (rootOf(def) === 'plan' && !p.module && !p.rule ? { kind: 'user' as const, id: p.userId } : ((p.mirror ? undefined : await typeOwner(ctx.db, p.orgId, def, labels)) ?? at.owner));
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, workspaceId: kind.workspace_id, owner }, input.delegate) : null;
   // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.
   const plan = isProposal(def) ? await planOfProposal(ctx, p, input.body ?? '') : undefined;
   const tagged = input.tags ? tagEvent([], checkTags(await spaceTags(ctx.db, kind.workspace_id), input.tags, [])) : undefined;
+  const allocated = input.shares ? sharesEvent({}, await checkShares(ctx.db, p.orgId, def, kind.address, input.shares)) : undefined;
   const id = randomId();
   const made = await commit({ ctx, p, key, ...(input.copied ? { brought: true as const } : {}) }, undefined, async (tx) => {
     const { series, number, key: itemKey } = await mint(tx, kind);
@@ -333,9 +369,9 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const { state: start, tookOn } = startOf(def, !p.mirror && (!!p.rule || (await filedByTeam(tx, kind.workspace_id, askerId))));
     const placed = input.place && input.plan === undefined ? await placement(tx, kind, { id, key: itemKey }, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
-      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), came: cameNow(actor, { mailed: input.mailed, brought: !!brought }), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
+      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), ...(forOther ? { filedBy: forOther.filedBy } : {}), came: cameNow(actor, { mailed: input.mailed, brought: !!brought }), ...(open ? { open: true as const } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
-      ...(tagged ? [{ id, data: tagged }] : []),
+      ...[tagged, allocated].flatMap((data) => (data ? [{ id, data }] : [])),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
       ...waits.map((target) => ({ id, data: { type: 'linked' as const, rel: 'waits-on' as const, target } })),
       ...(placed ? placedEvents(id, placed) : []),
@@ -363,6 +399,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
   const members = await membersOf(ctx.db, p.orgId, def);
   const owner = input.owner === undefined ? undefined : input.owner === null ? null : input.owner === STEWARD ? await scopeSteward(ctx, p, f) : await ownerOf(ctx.db, p, input.owner);
   const scope = input.scope === undefined ? undefined : input.scope === null ? null : await checkScope(ctx.db, p.orgId, input.scope);
+  const shares = input.shares ? await checkShares(ctx.db, p.orgId, def, f.kind.address, input.shares) : undefined;
   const tagList = input.tags ? await spaceTags(ctx.db, f.item.workspaceId) : undefined;
   let plan: string[] | undefined;
   if (isProposal(def) && (input.body !== undefined || input.edits)) {
@@ -386,7 +423,8 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     const events: Pending[] = [];
     if (Object.keys(set).length) events.push({ id: s.id, data: { type: 'changed', ...set } });
     const tagged = tagList && tagEvent(s.tags, checkTags(tagList, input.tags, s.tags));
-    if (tagged) events.push({ id: s.id, data: tagged });
+    const allocated = shares && sharesEvent(s.shares, shares);
+    for (const data of [tagged, allocated]) if (data) events.push({ id: s.id, data });
     if (plan && set.bodyId) events.push({ id: s.id, data: await against(tx, plan) });
     const who = ownership(s, owner, scope, input.delegate === undefined ? undefined : await delegationOf(tx, p, { key: s.key, workspaceId: s.workspaceId, owner: owner === undefined ? s.owner : owner }, input.delegate), onlyDelegates(input));
     events.push(...who.events);
@@ -396,11 +434,16 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
       events.push({ id: s.id, data: { type: 'linked', rel: 'part-of', target: parent } });
     }
     const after = mergeLabels(s.labels, set.labels ?? {});
-    if (set.labels) checkDates(def, after);
+    if (set.labels) {
+      checkDates(def, after);
+      if (!input.copied && !p.mirror) await checkNamedApprovers(tx, p.orgId, def, after, s.askerId, set.labels);
+    }
     const placed = input.place && input.plan === undefined ? await placement(tx, f.kind, s, input.place) : undefined;
     if (placed) events.push(...placedEvents(s.id, placed));
+    const opened = openedEvent(f, s, input.private);
+    if (opened) events.push({ id: s.id, data: opened });
     const inPlan = await planned(tx, ctx, p, def, s, input, events);
-    const what = [...Object.keys(set).map((k) => (k === 'bodyId' ? 'body' : k)), ...(tagged ? ['tags'] : []), ...who.what, ...(parent !== undefined && parent !== oldParent ? ['parent'] : []), ...(placed ? [`placed ${placed.words}`] : []), ...inPlan];
+    const what = [...(opened ? [opened.open ? 'opened' : 'private'] : []), ...Object.keys(set).map((k) => (k === 'bodyId' ? 'body' : k)), ...(tagged ? ['tags'] : []), ...(allocated ? ['shares'] : []), ...who.what, ...(parent !== undefined && parent !== oldParent ? ['parent'] : []), ...(placed ? [`placed ${placed.words}`] : []), ...inPlan];
     return { events, line: what.length ? `saved ${s.key} (${what.join(', ')})` : `unchanged: ${s.key}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }
@@ -499,10 +542,10 @@ export async function watch(ctx: AppContext, p: Principal, ref: string, on: bool
   requirePerson(p, 'watching an item');
   const again = await repeat(ctx, p, key);
   if (again) return again;
-  const f = await findItem(ctx, p, ref);
+  const f = await findReadable(ctx, p, ref);
   requireNotManaged(f);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+  return commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (_tx, before) => {
     const s = before!;
     const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);
     const watching = s.watchers.includes(p.userId);
@@ -511,35 +554,7 @@ export async function watch(ctx: AppContext, p: Principal, ref: string, on: bool
   });
 }
 
-/**
- * A note, and where it came from when another place wrote it: a link
- * (VAN-3085). `to` addresses it to a run (VAN-3065): `run` for the run
- * working the item now, or for its next round when none works it, or one
- * run by id. It lands on the item as any note does, and the broker carries
- * its addressee to the runtime.
- */
-export async function note(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined, from?: string, to?: string, dayOwn = false): Promise<WriteAnswer> {
-  const again = await repeat(ctx, p, key);
-  if (again) return again;
-  const f = await findItem(ctx, p, ref);
-  requireAuthorOrAsker(f);
-  const t = text.trim();
-  if (!t) throw badRequest('a note has text');
-  if (t.length > NOTE_MAX) throw badRequest(tooLong('note', t.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
-  if (from !== undefined && !/^https?:\/\/\S{1,2000}$/.test(from)) throw badRequest('from is the link to where the note came from, an http or https URL');
-  // A journal day that names a goal by key notes it itself; no other note from that day replaces its lines (VAN-3085).
-  if (from && !dayOwn && rootOf(f.kind.definition) === 'goal' && (await dayNames(ctx, p.orgId, from, f.item.key))) return { status: 'unchanged', line: `${f.item.key}: the day names it by key, so its own note stands; nothing noted`, key: f.item.key };
-  const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  if (to !== undefined && !/^[\w:.-]{1,120}$/.test(to)) throw badRequest('to is run, for the run working the item or its next round, or a run by its id');
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
-    // The run a note to `run` reaches: the one a runtime reports at work, else the one whose claim holds, else the next round.
-    const held = before!.claim && Date.parse(before!.claim.until) > Date.now() ? before!.claim.run : undefined;
-    const run = to === 'run' ? (working(before!.live) ? before!.live.run : (held ?? NEXT_ROUND)) : to;
-    const said = run === undefined ? '' : run === NEXT_ROUND ? ', for the next round' : `, to run ${run}`;
-    return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}) } }], line: `noted on ${before!.key}${said}${from ? `, from ${from}` : ''}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
-  });
-}
-
+export { note, type NoteInput } from './note-write.ts';
 export { link } from './link-write.ts';
 export { attach, FILE_MAX } from './attach-write.ts';
 

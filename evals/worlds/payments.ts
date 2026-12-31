@@ -166,7 +166,7 @@ export async function payments(hub: CaseHub, ada: Caller, rig: Rig): Promise<Pay
   await plan(hub, ada, 'Sprint 2', [p3, p5], false);
   // Ada pressed Shape this on PAY-7: it is handed to her agents with the chart note for its next run.
   const adaSelf: Principal = { userId: ada.userId, orgId: DEFAULT_ORG, subject: 'ada', teamIds: [], surface: 'api', via: 'token' };
-  await note(hub.ctx, adaSelf, p7, CHART_NOTE, undefined, undefined, NEXT_ROUND);
+  await note(hub.ctx, adaSelf, p7, CHART_NOTE, undefined, { to: NEXT_ROUND });
 
   // Ada's agent runs the program in the background.
   const granted = await ada.call('vantage_write', {

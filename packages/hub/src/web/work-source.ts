@@ -10,6 +10,7 @@
  * (work-day.ts) and narrows by its filer (VAN-5073).
  */
 import { jobOf, roleWords, shippedDef, type KindDef, type KindRow } from '../tracking/kinds.ts';
+import { typeSaid } from '../tracking/kind-words.ts';
 import { lookOf } from '../tracking/look.ts';
 import { shownStates } from '../tracking/steps.ts';
 import type { StepLevel } from '@vantage/model';
@@ -20,6 +21,7 @@ import type { Choice, DisplayOptions, ViewId } from './list/display.ts';
 import { hueOf, moveDrop, type Cell, type Group, type Grouping, type ListRow, type Mark, type Prop, type RowSub } from './list/model.ts';
 import { tookText } from '../tracking/runs-text.ts';
 import { dayOf } from '../day.ts';
+import { peopleWords } from '../tracking/asker-shape.ts';
 import { kindWords } from './work-day.ts';
 import { STAGE_WORDS, type WorkBehind } from '../tracking/work-behind.ts';
 import { waitsOnWork } from '../tracking/request-work.ts';
@@ -31,7 +33,7 @@ import type { StartRow } from '../tracking/start-rows.ts';
 /** A row as the page read it: the item, the columns it asked for, and its forecast. */
 export interface ItemRow extends Row {
   readonly columns?: Readonly<Record<string, string>>;
-  readonly forecast?: { readonly p50: string; readonly p85: string };
+  readonly forecast?: { readonly p50: string; readonly p85: string; readonly held?: string };
   /** The agent run that works it now, as the Floor reads it: its last step, how long it has run, and what it has cost. */
   readonly working?: { readonly step?: string; readonly ms: number; readonly spend?: string; /** Its conversation's page. */ readonly href?: string };
   /** What it says about starting it, where the page read that (VAN-5084). */
@@ -83,6 +85,7 @@ export function itemProps(k: KindDef | undefined): Prop[] {
   return [
     ...(k ? [] : [{ id: 'kind', text: 'Work type', track: 'minmax(72px,auto)' }]),
     { id: 'asker', text: 'Filed by', track: 'minmax(110px,auto)' },
+    { id: 'asked', text: 'Asked by', track: 'minmax(80px,auto)' },
     { id: 'state', text: 'State', track: 'minmax(110px,auto)' },
     { id: 'owner', text: roleWords(k).owner, track: 'minmax(110px,auto)' },
     { id: 'holder', text: 'Working on it', track: 'minmax(120px,auto)' },
@@ -104,7 +107,7 @@ export function itemProps(k: KindDef | undefined): Prop[] {
 
 /** The orders the item query reads (VAN-3042), the kind's hand order first. */
 export function itemOrders(k: KindDef | undefined): Choice[] {
-  return [...(k ? [{ id: 'rank', text: 'By hand' }] : []), { id: 'updated', text: 'Updated' }, { id: 'created', text: 'Created' }, { id: 'age', text: 'Longest in its state' }, { id: 'forecast', text: 'Forecast' }, { id: 'key', text: 'Key' }];
+  return [...(k ? [{ id: 'rank', text: 'By hand' }] : []), { id: 'updated', text: 'Updated' }, { id: 'created', text: 'Created' }, { id: 'age', text: 'Longest in its state' }, { id: 'forecast', text: 'Forecast' }, { id: 'asked', text: 'Most asked for' }, { id: 'key', text: 'Key' }];
 }
 
 /** The groups of a list read by what can start (VAN-5084), in the order a person works them: start, unblock, watch, answer, and what is set aside. */
@@ -144,11 +147,15 @@ function nextCell(r: ItemRow): Cell | undefined {
 /** A label's title as a heading says it. */
 const titleOf = (l: { readonly name: string; readonly title?: string | undefined }): string => l.title ?? l.name.charAt(0).toUpperCase() + l.name.slice(1);
 /** A label's value as a group's id: empty when it has none. */
+/** A label's value as a person reads it: a type in words, any other as it is. */
+const labelSaid = (name: string, v: string): string => (name === 'type' ? typeSaid(v) : v);
 const labelText = (v: unknown): string => (v === undefined || v === null ? '' : String(v));
 /** The item a row is part of, from the column the page read; none when it is not part of one. */
 const parentOf = (r: ItemRow): string | undefined => (r.columns?.['parent'] && r.columns['parent'] !== 'none' ? r.columns['parent'] : undefined);
 /** The epic a row sits in, from the column the page read. A top item with parts is an epic itself, and groups with its own work. */
 const epicOf = (r: ItemRow): string | undefined => (r.columns?.['epic'] && r.columns['epic'] !== 'none' ? r.columns['epic'] : undefined);
+/** Keys in the order they were given, so sprints stand in turn: SW-9 before SW-10. */
+const byKey = new Intl.Collator('en', { numeric: true });
 /** The plan a row is in (VAN-3211), from the column the page read. */
 const planOf = (r: ItemRow): string => (r.columns?.['plan'] && r.columns['plan'] !== 'none' ? r.columns['plan'] : '');
 const epicGroup = (r: ItemRow): string => epicOf(r) ?? (!parentOf(r) && r.columns?.['parts'] && r.columns['parts'] !== 'none' ? r.key : '');
@@ -177,11 +184,11 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
   const classes: Grouping = { id: 'class', text: 'State', groups: CLASSES.map((c) => ({ id: c.id, text: c.text, mark: ring(c.id), ...(c.id === 'parked' ? { folded: true } : {}) })) };
   const cap = (v: string): string => v.charAt(0).toUpperCase() + v.slice(1);
   // Across kinds a row may hold a value its own kind names and the shared list does not: it groups under that value, and no drop sets it.
-  const labels: Grouping[] = choiceLabels(k).map((l) => ({ id: `l-${l.name}`, text: l.title ?? cap(l.name), groups: [...l.choices!.map((v) => ({ id: v, text: cap(v), drop: { label: l.name, value: v } })), ...seen((r) => labelText(r.labels[l.name])).filter((g) => !l.choices!.includes(g.id)).map((g) => ({ ...g, text: cap(g.text) })), { id: '', text: `No ${(l.title ?? l.name).toLowerCase()}`, drop: { label: l.name, value: '' } }] }));
+  const labels: Grouping[] = choiceLabels(k).map((l) => ({ id: `l-${l.name}`, text: l.title ?? cap(l.name), groups: [...l.choices!.map((v) => ({ id: v, text: cap(labelSaid(l.name, v)), drop: { label: l.name, value: v } })), ...seen((r) => labelText(r.labels[l.name])).filter((g) => !l.choices!.includes(g.id)).map((g) => ({ ...g, text: cap(labelSaid(l.name, g.text)) })), { id: '', text: `No ${(l.title ?? l.name).toLowerCase()}`, drop: { label: l.name, value: '' } }] }));
   // An epic's group says its title where the page read it.
   const titled = (g: Group): Group => ({ ...g, text: opts.titles?.get(g.id) ? `${g.id} ${opts.titles.get(g.id)}` : g.id });
   const epics: Grouping = { id: 'epic', text: 'Epic', groups: [...seen(epicGroup).map(titled), { id: '', text: 'No epic' }] };
-  const plans: Grouping = { id: 'plan', text: 'Plan', groups: [...seen(planOf).map(titled), { id: '', text: 'No plan' }] };
+  const plans: Grouping = { id: 'plan', text: 'Plan', groups: [...seen(planOf).sort((a, b) => byKey.compare(a.id, b.id)).map(titled), { id: '', text: 'No plan' }] };
   // Every other label groups by the values the rows hold, and the parent by its key (VAN-5044): any field the list reads groups it. Feature and domain group as one, Domain › Feature (VAN-3211).
   const placed = labelsOf(k).some((l) => l.name === 'feature');
   const open: Grouping[] = labelsOf(k)
@@ -201,7 +208,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   // Across kinds, each row reads its state in its own kind's words.
   const own = k ?? kinds.find((x) => x.address === r.kind)?.definition;
   // A request that waits on its work reads that work's stage (VAN-3211).
-  const stateText = r.work && own && waitsOnWork(own, r.state) && r.work.stage !== 'dropped' ? STAGE_WORDS[r.work.stage] : (own?.states.find((s) => s.id === r.state)?.text ?? r.state);
+  const stateText = r.work?.stage && own && waitsOnWork(own, r.state) && r.work.stage !== 'dropped' ? STAGE_WORDS[r.work.stage] : (own?.states.find((s) => s.id === r.state)?.text ?? r.state);
   const cols = r.columns ?? {};
   const parent = parentOf(r);
   const waits = cols['waits-on'] && cols['waits-on'] !== 'none' ? cols['waits-on'].split(', ') : [];
@@ -216,7 +223,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     ...(holder ? { holder } : {}),
     updated: text(shortDay(r.updated), { title: `Changed ${r.updated}` }),
     ...(r.due ? { due: duePillOf(r) ?? text(shortDay(r.due.date)) } : {}),
-    ...(r.forecast ? { forecast: text(shortDay(r.forecast.p50), { icon: 'clock', title: `50% by ${r.forecast.p50}, 85% by ${r.forecast.p85}` }) } : {}),
+    ...(r.forecast ? { forecast: text(shortDay(r.forecast.p50), { icon: 'clock', title: `50% by ${r.forecast.p50}, 85% by ${r.forecast.p85}${r.forecast.held ? `; ${r.forecast.held}` : ''}` }) } : {}),
     ...(epicOf(r) ? { epic: { kind: 'key', key: epicOf(r)! } } : {}),
     ...(planOf(r) ? { plan: { kind: 'key', key: planOf(r) } } : {}),
     ...(parent ? { parent: { kind: 'key', key: parent } } : {}),
@@ -226,6 +233,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     ...(r.failed ? { failed: { kind: 'pill', tone: 'bad', text: 'Failed', title: `${r.failed.what}, at ${r.failed.stage}` } } : {}),
     kind: text(kindWords(r.kindName, own ? jobOf(own) : undefined).one, { hue: hueOf(r.kind) }),
     asker: r.asker ? face(r.asker) : text('The hub', { title: 'The hub made it' }),
+    ...(cols['asked'] && cols['asked'] !== 'none' ? { asked: text(peopleWords(Number(cols['asked']))) } : {}),
     created: text(shortDay(r.created), { title: `Filed ${r.created}` }),
     ...(r.work ? { work: { kind: 'work', ...r.work } } : {}),
   };
@@ -238,7 +246,8 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   for (const l of labelsOf(own)) {
     const v = r.labels[l.name];
     if (v === undefined || v === null || l.name === 'due' || SITED.has(l.name)) continue;
-    cells[`l-${l.name}`] = text(String(v), { tone: l.name === 'size' ? 'size' : 'tag', title: `${l.title ?? l.name}: ${String(v)}` });
+    const said = labelSaid(l.name, String(v));
+    cells[`l-${l.name}`] = text(said, { tone: l.name === 'size' ? 'size' : 'tag', title: `${l.title ?? l.name}: ${said}` });
   }
   // Where it sits in the product, by name: Domain › Feature (VAN-3211).
   const sited = featureCell(r.labels, facts);
@@ -259,7 +268,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     title: r.title,
     href,
     cls: r.class,
-    look: lookOf({ class: r.class, grade: r.grade, live: !!r.run || r.holders.length > 0 }),
+    look: lookOf({ class: r.class, grade: r.grade, live: !!r.run || r.holders.length > 0 || (r.work?.cls === 'in-progress' && !!own && waitsOnWork(own, r.state)) }),
     line: stateText,
     ...(sub ? { sub } : {}),
     cells,

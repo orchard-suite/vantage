@@ -43,7 +43,7 @@ function placeOf(field: SetupField, { mapping, def }: AskTerms): Place {
   if (field.id === 'comment') return { to: 'note' };
   if (is(mapping.owner)) return { to: 'owner' };
   const at = Object.entries(mapping.labels).find(([name]) => is(name));
-  if (!at) return { why: is(mapping.holder) ? 'it says who holds the item, which no move asks for' : 'the mapping does not place it' };
+  if (!at) return { why: Object.entries(mapping.contacts).some(([name, kept]) => kept && is(name)) ? "it holds a customer's contact details, which are no label" : is(mapping.holder) ? 'it says who holds the item, which no move asks for' : 'the mapping does not place it' };
   const map = at[1];
   if (map === null) return { why: 'the mapping leaves it out' };
   if ('scope' in map) return { to: 'scope' };
@@ -153,24 +153,33 @@ export function laidOver(now: LifecycleMove, had: LifecycleMove | undefined, wro
 export interface NewNeeds {
   readonly labels?: readonly string[];
   readonly lines: readonly string[];
+  /** Each field asked for that no new item here must name, by its name in the tracker, and why. */
+  readonly left: readonly LeftField[];
+  /** Why the tracker's asks were not read. */
+  readonly unread?: string;
+}
+
+export interface LeftField {
+  readonly name: string;
+  readonly why: string;
 }
 
 export function newNeeds(setup: TrackerSetup, kind: string, types: readonly string[], flows: readonly SetupWorkflow[], terms: AskTerms): NewNeeds {
-  if (!setup.creates) return { lines: setup.creates_unread ? [`new items of ${kind}: the fields its tracker asks of a new ticket were not read: ${setup.creates_unread}`] : [] };
+  if (!setup.creates) return { left: [], ...(setup.creates_unread ? { lines: [`new items of ${kind}: the fields its tracker asks of a new ticket were not read: ${setup.creates_unread}`], unread: setup.creates_unread } : { lines: [] }) };
   const asked = types.map((type) => {
     const rules = flows.filter((w) => w.types.includes(type)).flatMap((w) => w.creates ?? []);
     const all = [...(setup.creates!.find((c) => c.type === type)?.needs ?? []), ...rules.flatMap((r) => (r.does?.is === 'needs' ? r.does.fields : []))];
     return { type, fields: new Map(all.filter((f) => !HELD.has(f.id)).map((f) => [f.id, f])) };
   });
   const labels: string[] = [];
-  const lines: string[] = [];
+  const left: LeftField[] = [];
   for (const [id, f] of new Map(asked.flatMap((a) => [...a.fields]))) {
     const of = asked.filter((a) => a.fields.has(id)).map((a) => a.type);
     const p = placeOf(f, terms);
     const no = 'why' in p ? p.why : p.to === 'note' ? 'a new item takes no note' : of.length < types.length ? `only ${of.join(', ')} asks for it, and the kind holds ${types.filter((t) => !of.includes(t)).join(', ')} as well` : undefined;
-    if (no) lines.push(`new items of ${kind}: a field its tracker asks for does not come across: ${f.name} (${no})`);
+    if (no) left.push({ name: f.name, why: no });
     // Every item has an owner and a scope: the ones it is given, or its space's own.
     else if ('to' in p && p.to.startsWith('label:')) labels.push(p.to.slice(6));
   }
-  return { labels: [...new Set(labels)], lines };
+  return { labels: [...new Set(labels)], left, lines: left.map((f) => `new items of ${kind}: a field its tracker asks for does not come across: ${f.name} (${f.why})`) };
 }

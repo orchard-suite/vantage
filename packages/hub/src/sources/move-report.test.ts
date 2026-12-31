@@ -110,6 +110,10 @@ test('every part a team uses is listed with one answer each, and the space and t
   const { workflows: [flow] = [], ...rest } = SETUP;
   await ingest({ ...SETUP, workflows: [{ ...flow!, transitions: flow!.transitions.map(({ rules: _, ...t }) => t) }] });
   expect((await answer()).carried).toEqual({ across: 12, total: 27 });
+  // A field the tracker asks of every new ticket, and no new item here must name, is said on that field.
+  await ingest({ ...SETUP, creates: [{ type: 'Task', needs: [{ id: 'components', name: 'Components' }] }] });
+  const asked = (await answer()).uses!.parts.find((p) => p.part === 'fields')!.lines.find((l) => l.name === 'Components')!;
+  expect([asked.answer, asked.notes?.[0]]).toEqual(['no answer yet', expect.stringContaining('A new item here goes without it')]);
   // Moves the sign-in could not read are named with the reach that opens them.
   await ingest({ ...rest, workflows_unread: 'Jira answered 403' });
   const later = await answer();

@@ -14,9 +14,9 @@ import { audit } from '../audit.ts';
 import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
-import { findItem, requireNotManaged } from './access.ts';
+import { findReadable, requireNotManaged, requireNotStake } from './access.ts';
 import { STEP_DONE } from './question-shape.ts';
-import { answerQuestion, mayAnswer } from './questions.ts';
+import { answerQuestion, asks, mayAnswer } from './questions.ts';
 import { repeat, type WriteAnswer } from './write.ts';
 
 /** The longest value a card takes: what a vault holds in one secret. */
@@ -30,10 +30,11 @@ export async function storeSecret(ctx: AppContext, p: Principal, ref: string, in
   if (isAgent(p) || p.module) throw forbidden('a person types a secret on its card; an agent never sends one');
   const again = await repeat(ctx, p, key);
   if (again) return again;
+  const f = await findReadable(ctx, p, ref);
+  requireNotManaged(f);
+  requireNotStake(f, f.item.questions.some((q) => asks(q, p)));
   if (!ctx.drop) throw new HttpError(409, NO_DROP);
   if (!input.value) throw badRequest('a secret has a value');
-  const f = await findItem(ctx, p, ref);
-  requireNotManaged(f);
   const q = f.item.questions.find((x) => x.id === input.question);
   if (!q?.step || q.needs !== 'secret') throw new HttpError(409, `${f.item.key} has no open step ${input.question} that asks for a secret`);
   if (!mayAnswer(f, q, p)) throw forbidden(`${f.item.key}'s step asks someone else`);

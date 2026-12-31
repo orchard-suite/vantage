@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { resting } from '../../../../hub/src/web/orchestrate-filter.ts';
 import type { WorkRow } from '../../../../hub/src/web/orchestrate-work-model.ts';
 import { STAND_WORD, standOf, type Column } from '../../../../hub/src/web/worklist-model.ts';
+import { peopleWords } from '../../../../hub/src/tracking/asker-shape.ts';
 import type { Look } from '../../../../hub/src/tracking/look.ts';
 import { Icon } from '../../kit/icon.tsx';
 import { Ring } from '../../kit/marks.tsx';
@@ -65,12 +66,17 @@ export function factOf(r: WorkRow, c: Column, { p, n, today }: Pick<Oz, 'p' | 'n
       return (r[c] ?? []).join(', ');
     case 'frees':
       return r.frees ? String(r.frees) : '';
+    case 'asked':
+      return r.asked ? peopleWords(r.asked) : '';
     case 'age':
       return r.since ? daysSince(r.since, today) : '';
     case 'forecast':
     case 'parts':
     case 'failed':
       return p.work?.wide?.[r.key]?.[c] ?? '';
+    case 'left':
+      return r.left?.says ?? '';
+    case 'askers':
     case 'asker':
     case 'owner':
     case 'holder':
@@ -79,23 +85,33 @@ export function factOf(r: WorkRow, c: Column, { p, n, today }: Pick<Oz, 'p' | 'n
   }
 }
 
+/** What a time left is for, and the moment it runs out, in the reader's own zone. */
+const leftTitle = ({ left }: WorkRow): string => (!left ? '' : left.due === undefined ? `${left.what}: ${left.says}` : `${left.what} ${left.late ? 'was due' : 'due'} ${new Date(left.due).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`);
+
 export function Fact({ r, c }: { readonly r: WorkRow; readonly c: Column }) {
   const oz = useOz();
   const text = factOf(r, c, oz);
   const href = c === 'site' && r.site ? oz.p.work?.sites[r.site]?.href : undefined;
   return (
-    <span className={`wl-c${c === 'due' && r.due === 'late' ? ' late' : ''}`} title={text || undefined}>
+    <span className={`wl-c${(c === 'due' && r.due === 'late') || (c === 'left' && r.left?.late) ? ' late' : ''}`} title={(c === 'left' ? leftTitle(r) : text) || undefined}>
       {href ? <a href={href}>{text}</a> : text}
     </span>
   );
 }
 
-/** What a row says under its title. */
-export function Under({ r, epic }: { readonly r: WorkRow; readonly epic: string | undefined }) {
+/** What a row says under its title; `queued` says a request's group and time left there, where no column has room to. */
+export function Under({ r, epic, queued }: { readonly r: WorkRow; readonly epic: string | undefined; readonly queued: boolean }) {
   return (
     <>
       {r.epicItself ? <small>An epic: its work goes in a plan, not the epic itself</small> : null}
       {r.request && r.built?.length ? <small>Built by {r.built.join(', ')}</small> : null}
+      {queued && (r.askers || r.left) ? (
+        <small title={leftTitle(r) || undefined}>
+          {r.askers}
+          {r.askers && r.left ? ', ' : null}
+          {r.left ? <span className={r.left.late ? 'late' : undefined}>{r.left.says}</span> : null}
+        </small>
+      ) : null}
       {epic ? <small>{epic}</small> : null}
     </>
   );

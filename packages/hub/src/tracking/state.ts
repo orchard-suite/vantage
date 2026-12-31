@@ -16,17 +16,19 @@ import type { Reached } from './reached-shape.ts';
 import type { RunRecord } from './run-record.ts';
 import { RESUME_MINUTES, UNFINISHED, type Claim, type ReleaseHow, type Resume } from './claim-shape.ts';
 import { spentGo, type AnswerFor, type WaitBy, type Waiter, type WakeAfter, type Woke } from './wake-shape.ts';
-import { shapeIn, type Choice, type QuestionShape, type StepHeard, type StepSaid, type StepVia } from './question-shape.ts';
+import { shapeIn, type ApprovalAsk, type Choice, type QuestionShape, type StepHeard, type StepSaid, type StepVia } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
 import { goGiven, goKept, type Go, type GoGiven, type GoKept, type GoNews } from './go.ts';
 import { attestedAfter, confidenceLabels, type Confidence } from './goal-owner.ts';
 import type { ItemLink, LinkRel } from './link-shape.ts';
+import type { Delegation, Discarded, Owner } from './owner-shape.ts';
 import type { RequestSet } from './request-set-shape.ts';
 import { broughtAt, lastActive } from './activity.ts';
 import type { InPlan } from './in-plan.ts';
 import { reviewAfter, type Review, type ReviewEvent } from './review-shape.ts';
 import type { Imported, Said, TrackedChange } from './import-shape.ts';
-import type { MaskedEvent, WithheldEvent } from './masked.ts'; export type { Choice, QuestionShape };
+import type { Audience, AudienceEvent, NoteFile } from './audience.ts';
+import { askersAfter, type JoinedEvent } from './asker-shape.ts'; import type { MaskedEvent, WithheldEvent } from './masked.ts'; export type { Choice, QuestionShape };
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
 
 export type LabelValue = string | number;
@@ -46,6 +48,7 @@ export interface ItemState {
   readonly state: string;
   readonly class: StateClass;
   readonly askerId: string | null;
+  /** Everyone who asked for the same request after its first asker (VAN-3155), in the order they came. */ readonly askers: readonly string[];
   /** The agent that asked for it, when an agent did: where self approval is off, it never approves it (VAN-2031). */
   readonly askerAgent: string | null;
   /** Who submitted the work it waits on: the newest move that submitted it, by a person, their agent, or the hub from a closing commit (VAN-2031). */
@@ -97,6 +100,8 @@ export interface ItemState {
   /** A finished plan's review (VAN-3211): open until its owner finishes or skips it; null for one that asks for none. */
   readonly review: Review | null;
   /** Its tags (VAN-3219): plain words from its space's list, in the order the write gave them. */ readonly tags: readonly string[];
+  /** Its asker filed it open, or opened it (VAN-3155): everyone who may file in its space reads its public view while its type is open too (`isOpen`). */ readonly open: boolean;
+  /** The share of it each team was given, in percent by scope (VAN-3050): a plan, never a state. */ readonly shares: Readonly<Record<string, number>>;
   readonly position: number;
   readonly events: number;
   readonly notes: number;
@@ -148,26 +153,7 @@ export interface Question extends QuestionShape {
   readonly heard?: StepHeard;
 }
 
-/** Why, when, and by whom an item was discarded (VAN-3109), and the item id that replaced it when one was named. */
-export interface Discarded { readonly at: string; readonly by: string; readonly note: string; readonly to?: string }
-/** Who answers for an item: a person by id, or a team by id. */
-export interface Owner {
-  readonly kind: 'user' | 'team';
-  readonly id: string;
-}
-
-/**
- * An item handed to agents (VAN-3024): with no agent named, any agent
- * acting for its owner, or for the person named, who may start builders in
- * its space and does not own it; with one, that agent alone, and the person
- * it acts for. `by` is the person who delegated it.
- */
-export interface Delegation {
-  readonly agentId: string | null;
-  readonly userId: string | null;
-  readonly by: string;
-}
-
+export * from './owner-shape.ts';
 export * from './run-shape.ts';
 export * from './claim-shape.ts';
 export * from './link-shape.ts';
@@ -185,9 +171,9 @@ export interface Submitted extends Submitter {
 
 /** What each kind of event sets. An event holds the values it set and never a body's text. */
 export type EventData =
-  | { readonly type: 'created'; readonly key: string; readonly number: number; /** The series it numbers in (VAN-3144); absent on an item made while each kind kept its own, whose series carries the kind's id. */ readonly series?: string; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported; readonly askerAgent?: string | null; /** How it came in (VAN-5039); absent on an item filed before the way was kept, whose event's actor says it. */ readonly came?: Came; /** The inbox its filing took it past: its own team filed it, so it never waited there (VAN-3214). */ readonly tookOn?: string }
+  | { readonly type: 'created'; readonly key: string; readonly number: number; /** The series it numbers in (VAN-3144); absent on an item made while each kind kept its own, whose series carries the kind's id. */ readonly series?: string; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported; readonly askerAgent?: string | null; /** Who filed it, when they filed it for its asker (VAN-3155). */ readonly filedBy?: string; /** How it came in (VAN-5039); absent on an item filed before the way was kept, whose event's actor says it. */ readonly came?: Came; /** The inbox its filing took it past: its own team filed it, so it never waited there (VAN-3214). */ readonly tookOn?: string; /** A request filed open, as its type is. */ readonly open?: true }
   /** A tracker mirror read a change to the ticket (VAN-3076): what it now says, set whole, at the tracker's time of the change. Only the mirror's connector writes one. */
-  | { readonly type: 'mirrored'; readonly at: string; /** When the tracker itself last changed the ticket, where the mirror read it; a fill, which reads only fields, names none. */ readonly tracked?: string; readonly title?: string; readonly state?: string; readonly class?: StateClass; readonly labels?: Readonly<Record<string, LabelValue>>; readonly owner?: Owner | null; readonly askerId?: string | null; readonly bodyId?: string }
+  | { readonly type: 'mirrored'; readonly at: string; /** When the tracker itself last changed the ticket, where the mirror read it; a fill, which reads only fields, names none. */ readonly tracked?: string; readonly title?: string; readonly state?: string; readonly class?: StateClass; readonly labels?: Readonly<Record<string, LabelValue>>; readonly owner?: Owner | null; readonly askerId?: string | null; readonly bodyId?: string; /** The contact details that changed, by name alone: what they say is kept apart from the history (contacts.ts). */ readonly contacts?: readonly string[] }
   /** One entry of the tracker's own history (VAN-3090): who changed which fields there, and when. It reports; the item's state comes from `mirrored`. */
   | { readonly type: 'tracked'; readonly said: Said; readonly changes: readonly TrackedChange[] }
   | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string; readonly by?: WaitBy; /** The move the item just made set it (VAN-3175). */ readonly onMove?: true }
@@ -196,7 +182,7 @@ export type EventData =
   /** `grade` is how sure a move into a done state is (VAN-3079); a move made before grades is graded from who made it. */
   /** `options` are the answers a question offers; `answer` is the one a person picked, on the move that answers it (VAN-3065). */
   /** `pin` is what an approval keeps: the item's climb, each thing with its version (VAN-3111). */
-  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly options?: readonly string[]; readonly answer?: string; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter; readonly grade?: Grade; readonly pin?: Pin; readonly open?: readonly string[]; /** Failed delivery that sent it back (VAN-3064). */ readonly failed?: Omit<Failed, 'at'>; /** Finished work closed on its proof, with the steps nobody took (VAN-3212). */ readonly onProof?: { readonly skipped: readonly string[] } }
+  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly options?: readonly string[]; readonly answer?: string; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter; readonly grade?: Grade; readonly pin?: Pin; readonly open?: readonly string[]; /** Failed delivery that sent it back (VAN-3064). */ readonly failed?: Omit<Failed, 'at'>; /** Finished work closed on its proof, with the steps nobody took (VAN-3212). */ readonly onProof?: { readonly skipped: readonly string[] }; /** Who its note is for; the team when absent. */ readonly audience?: Audience }
   /** A verdict that an approved item still holds on what moved under it (VAN-3111): the versions it judged, which no longer make it stale. */
   | { readonly type: 'rechecked'; readonly judged: Judged; readonly note?: string }
   /** A waiting decision on its ground leaves it standing however it is ruled (VAN-0025); `on` is `record:<id>` or `conflict:<n>`. */
@@ -232,14 +218,16 @@ export type EventData =
   | { readonly type: 'held'; readonly userId: string }
   /** `how` says how the claim it ends ended (VAN-3080); absent on a release from before it was kept, or one that ends a hold alone. */
   | { readonly type: 'released'; readonly userId: string; readonly how?: ReleaseHow; readonly until?: string; /** For a stop: the run it stops, and why (VAN-3064). */ readonly run?: string; readonly note?: string }
-  | { readonly type: 'watched'; readonly userId: string }
+  /** `asked` is the watch a request's asker starts with (VAN-3155): the hub's own, by its filing. */
+  | { readonly type: 'watched'; readonly userId: string; readonly asked?: true }
   | { readonly type: 'unwatched'; readonly userId: string }
   /** `from` is where the note came from, a link: a journal day, a page, another tool (VAN-3085). `to` addresses it to a run: the one working, or `next` for the next round (VAN-3065). */
-  | { readonly type: 'noted'; readonly text: string; readonly said?: Said; readonly from?: string; readonly to?: string }
+  | { readonly type: 'noted'; readonly text: string; readonly said?: Said; readonly from?: string; readonly to?: string; /** Who it is for; the team when absent, as on every note from before VAN-3155. */ readonly audience?: Audience; readonly files?: readonly NoteFile[] }
   /** A note's words changed by its author, the item's owner, or a workspace owner (VAN-3006): `note` is the position of the note's event, `was` what it said before. */
   | { readonly type: 'note-edited'; readonly note: number; readonly text: string; readonly was: string }
   /** A note taken back by the same people: it leaves the notes and every count, and its events stay. */
   | { readonly type: 'note-retracted'; readonly note: number; readonly reason?: string }
+  | AudienceEvent | JoinedEvent
   /** A runtime reports its run as it goes (VAN-3065), and a person retries, refines, or withdraws a run that ended asking for them. */
   | RunEvent
   /** A goal's value now (VAN-3085), with why, and where it was read when a connector's fact gave it. Only a measure sets `current`. */
@@ -249,7 +237,7 @@ export type EventData =
   /** How sure a goal's owner is of it (VAN-3161): only this sets its `confidence`, and only its owner makes one. */
   | { readonly type: 'confidence'; readonly level: Confidence; readonly note?: string }
   /** `shot` says what a picture shows (VAN-3143): its screen, before or after the change, and the data it was taken on. */
-  | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string; readonly shot?: Shot }
+  | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string; readonly shot?: Shot; /** A file its asker added is public by itself; any other follows the note that names it. */ readonly audience?: 'public' }
   /** A file removed from the item, its bytes deleted (detach.ts): which file by name, and why. */
   | { readonly type: 'detached'; readonly fileId: string; readonly name: string; readonly note: string }
   /** A verdict on a done item's showcase (VAN-3143): the page made for it, or that it gets none. */
@@ -257,6 +245,7 @@ export type EventData =
   | { readonly type: 'placed'; readonly rank: string | null }
   /** Its tags changed (VAN-3219): the whole set it holds now, and what was added and taken off. */
   | { readonly type: 'tagged'; readonly tags: readonly string[]; readonly added?: readonly string[]; readonly removed?: readonly string[] }
+  | { /** Each team's share of it now, the whole set (shares.ts). */ readonly type: 'allocated'; readonly shares: Readonly<Record<string, number>> }
   | { readonly type: 'planned'; readonly plan: InPlan | null; /** The plan joined, or the one left, by key and title as it stood. */ readonly named: string; /** The plan it left for this one. */ readonly was?: string; /** It only moved within the plan. */ readonly moved?: true; /** It joined at a place its writer named, which the hub's own ordering leaves alone (VAN-3211). */ readonly placed?: true }
   /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. `why` is one line on a wait the hub or a planner worked out (VAN-3211). */
   | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number; readonly by?: WaitBy; readonly why?: string; /** The commit it links says the item is done (VAN-3170). */ readonly closes?: true }
@@ -265,7 +254,7 @@ export type EventData =
   /** An open question in new words and shape (VAN-3147); whom it asks, who asked, and its run stay. */
   | ({ readonly type: 'reworded'; readonly asked: string; readonly text: string } & QuestionShape)
   /** An open question answered: the option picked, the words, or both; it moves nothing and clears the question. */
-  | { readonly type: 'answered'; readonly asked: string; readonly answer?: string; readonly picks?: readonly string[]; readonly text?: string; /** The pictures it holds, each a file on the item (VAN-3065). */ readonly files?: readonly { readonly id: string; readonly name: string }[]; /** The values a question that asks for them was answered with (ORC-2007 point 3), by field name. */ readonly values?: Readonly<Record<string, string>>; /** On a step its person says they did: what the side that asked runs now, since the press is no proof (VAN-3188). */ readonly verify?: string; /** The person whose answer starts the item when no session that asked resumes it (answer-go.ts). */ readonly go?: string; /** The Sprout conversation that asked, which hears it as its next message (sprout/answer-back.ts); `held` while more of what it asked is open. */ readonly chat?: string; readonly held?: true; /** On a step found done: who saw it, and what made them look. */ readonly via?: StepVia; readonly when?: string }
+  | { readonly type: 'answered'; readonly asked: string; /** An approver's yes on a request (VAN-3155 point 8). */ readonly approved?: ApprovalAsk; readonly answer?: string; readonly picks?: readonly string[]; readonly text?: string; /** The pictures it holds, each a file on the item (VAN-3065). */ readonly files?: readonly { readonly id: string; readonly name: string }[]; /** The values a question that asks for them was answered with (ORC-2007 point 3), by field name. */ readonly values?: Readonly<Record<string, string>>; /** On a step its person says they did: what the side that asked runs now, since the press is no proof (VAN-3188). */ readonly verify?: string; /** The person whose answer starts the item when no session that asked resumes it (answer-go.ts). */ readonly go?: string; /** The Sprout conversation that asked, which hears it as its next message (sprout/answer-back.ts); `held` while more of what it asked is open. */ readonly chat?: string; readonly held?: true; /** On a step found done: who saw it, and what made them look. */ readonly via?: StepVia; readonly when?: string }
   /** A person pressed Explain on a card (VAN-0014 point 7), and then its explanation came: neither moves anything. The press counts against the card's writer (an agent, a job, a person, or a hub line by its title); `to` is who writes it: the run working the item, or `sprout`. */
   | { readonly type: 'explain-asked'; readonly asked: string; readonly writer: { readonly kind: 'agent' | 'job' | 'person' | 'hub'; readonly name: string }; readonly to: string; /** The card is a card of steps: each open step is explained, or taken back. It keeps how many steps the hub's look at the press found done, and the steps left for Sprout when another writer has the rest. */ readonly steps?: { readonly found: number; readonly sprout?: readonly string[] } }
   | { readonly type: 'explained'; readonly asked: string; readonly text: string; readonly by: 'sprout' | 'agent'; /** On a step, from Sprout: it may not be needed, and only the side that asked takes it back. */ readonly doubt?: true }
@@ -353,7 +342,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       title: d.title,
       state: d.state,
       class: d.class,
-      askerId: d.askerId,
+      askerId: d.askerId, askers: [],
       askerAgent: d.askerAgent ?? null,
       submitted: null,
       enteredFrom: null,
@@ -377,7 +366,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       plan: null,
       go: null,
       review: null,
-      tags: [],
+      tags: [], open: d.open === true, shares: {},
       labels: d.labels,
       revision: d.revision,
       bodyId: d.bodyId,
@@ -429,7 +418,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
         ...(d.title !== undefined ? { title: d.title } : {}),
         ...(d.labels !== undefined ? { labels: d.labels } : {}),
         ...(d.owner !== undefined ? { owner: d.owner } : {}),
-        ...(d.askerId !== undefined ? { askerId: d.askerId } : {}),
+        ...(d.askerId !== undefined ? { askerId: d.askerId, askers: askersAfter({ askerId: d.askerId, askers: before.askers }) } : {}),
         ...(d.bodyId !== undefined ? { bodyId: d.bodyId } : {}),
         ...(moved ? { state: d.state!, class: d.class ?? before.class, stateSince: d.at, enteredFrom: before.state, began: before.began ?? (d.class === 'in-progress' ? d.at : null), grade: (d.class ?? before.class) === 'done' ? 'attested' : null } : {}),
         ...(moved && (d.class ?? before.class) === 'done' ? { questions: [] } : {}),
@@ -488,7 +477,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'restored':
       return { ...s, discarded: null };
     case 'erased':
-      return { ...s, title: ERASED, labels: {}, tags: [], ref: null, revision: null, bodyId: null };
+      return { ...s, title: ERASED, labels: {}, tags: [], shares: {}, ref: null, revision: null, bodyId: null };
     case 'noted':
       return { ...s, notes: before.notes + 1 };
     case 'asked':
@@ -498,7 +487,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'answered': {
       // An answer goes back to whoever asked (VAN-3146): the agent that asked, or, when the hub asked, the owner's agents; a person who asked is told.
       const q = before.questions.find((x) => x.id === d.asked);
-      const answer = q && !d.chat && (q.agent || q.by === null) ? { agentId: q.agent, userId: q.agent ? q.by : null, at: e.at, ...(d.go ?? before.answer?.go ? { go: d.go ?? before.answer!.go! } : {}) } : before.answer;
+      const answer = q && !q.approval && !d.chat && (q.agent || q.by === null) ? { agentId: q.agent, userId: q.agent ? q.by : null, at: e.at, ...(d.go ?? before.answer?.go ? { go: d.go ?? before.answer!.go! } : {}) } : before.answer;
       // The side that asked ended its own step from the session at work, or the hub sent its answer to the conversation that asked: nobody waits on it any more.
       return { ...s, questions: before.questions.filter((x) => x.id !== d.asked), answer, ...((d.via === 'agent' && before.claim) || (d.chat && q?.run && before.waiter?.run === q.run) ? { waiter: null } : {}) };
     }
@@ -552,6 +541,11 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, review: reviewAfter(before.review, d, e.at) };
     case 'tagged':
       return { ...s, tags: d.tags };
+    case 'allocated': return { ...s, shares: d.shares };
+    case 'joined':
+      return { ...s, askers: askersAfter(before, d.userId) };
+    case 'opened':
+      return { ...s, open: d.open };
     case 'linked': {
       const link: ItemLink = { rel: d.rel, target: d.target, ...(d.share !== undefined ? { share: d.share } : {}) };
       const at = before.links.findIndex((l) => l.rel === d.rel && l.target === d.target);
@@ -583,7 +577,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'checked':
       // A newer pass of the check that failed clears the mark (VAN-3064).
       return d.pass && before.failed?.check === d.check ? { ...s, failed: null } : s;
-    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked': case 'withheld':
+    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked': case 'withheld': case 'note-audience':
       return s;
   }
 }

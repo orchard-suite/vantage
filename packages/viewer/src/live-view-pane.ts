@@ -79,7 +79,7 @@ export class LiveViewPane {
     const r = view.roadmap;
     const level = parseRoute(location.hash).level;
     if (!r) return new GoalsSurface(hub.apiBase, view.title, view.goals ?? {});
-    return new RoadmapSurface(hubSource(hub.apiBase, ofKind(r.of, hub), { ...(r.toward ? { toward: r.toward } : {}), ...(r.query ? { query: r.query } : {}) }, hub.csrf), { title: view.title, onLevel: (id) => keepLevel(view.id, id), ...(level ? { level } : {}), look: r.look === 'lanes' ? 'schedule' : r.look, ...(r.look === 'path' && r.toward ? { outcome: r.toward } : {}) });
+    return new RoadmapSurface(hubSource(hub.apiBase, ofKind(r.of, hub), { ...(r.toward ? { toward: r.toward } : {}), ...(r.query ? { query: r.query } : {}) }, hub.csrf), { title: view.title, onLevel: (id) => keepLevel(view.id, id), ...(level ? { level } : {}), ...(r.lanes ? { lanes: r.lanes } : {}), look: r.look === 'lanes' ? 'schedule' : r.look, ...(r.look === 'path' && r.toward ? { outcome: r.toward } : {}) });
   }
 
   /** The reader's own move in the link: the roadmap on show goes to the level it names. */
