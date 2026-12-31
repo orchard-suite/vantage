@@ -22,6 +22,8 @@ import { tieCommits } from '../catalog/feature-ties.ts';
 import { settleShips } from '../tracking/ship-waits.ts';
 import { askAgain, settleChecks } from '../tracking/commit-check.ts';
 import { keepHistory, readHistory } from './history.ts';
+import { refreshCode } from '../pages/fresh.ts';
+import { queueDetectors } from '../insights/queue.ts';
 import { missedPushes } from './forge-heard.ts';
 import { keepShipments } from '../tracking/shipped.ts';
 import { keepCommits } from '../analytics/commits.ts';
@@ -103,6 +105,9 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     const reads = await Promise.all(input.batch.changes.map(async (now) => ({ before: await readHistory(ctx, source.org_id, now.repository), now })));
     warnings.push(...(await missedPushes(ctx, source.org_id, reads)));
     await keepHistory(ctx, source.org_id, source.slug, input.batch.observed, input.batch.changes);
+    // The pages that rest on this code are read against it, and the ones it left behind become work (VAN-3047).
+    for (const c of input.batch.changes) await refreshCode(ctx, source.org_id, c.repository);
+    await queueDetectors(ctx, source.org_id);
     // Every commit on a default branch counts for its author by day (VAN-3098), named item or not.
     const counted = await keepCommits(ctx.db, source, input.batch.changes);
     if (counted.kept) log.info('ingest.commits.counted', { kept: counted.kept, days: counted.days });

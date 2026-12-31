@@ -17,7 +17,9 @@
  * it the moment the limit lets go; that is `queue`, which never asks for
  * `anyway`. An agent that works by itself never starts past a warning. A
  * start sent `now` goes past everything it waits on, work a builder is on
- * too: it is the day's Start now, on a row that says what it waits on.
+ * too: it is the day's Start now, on a row that says what it waits on. A
+ * start sent `after` keeps the wait: the item starts by itself once what it
+ * waits on ends, which is how work and all in its way start in one press.
  *
  * A start gives the item a fresh go (go.ts): who started it, when, from
  * where, and past its wait when they said so, so whatever became of the
@@ -56,7 +58,7 @@ import { fitLine, planFit } from './plan-fit.ts';
 import { startOf } from './start-asks.ts';
 import { askTitle } from './question-shape.ts';
 import { refuseStart } from './seen.ts';
-import { startFirst, type StartFirst } from './start-first.ts';
+import { startChain, startFirst, type StartFirst } from './start-first.ts';
 import { workOutAgain } from './plan-graph.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { landedAhead, landedSays } from './landed.ts';
@@ -104,6 +106,8 @@ export interface StartAhead {
   readonly queue?: { readonly limit: 'builders' | 'spend'; readonly why: string };
   /** Starts it once the builders on other parts of its parent finish; none when nobody is on one, or when it waits on work nobody does. */
   readonly after?: StartFix;
+  /** It waits on work nobody started: everything one press starts, in order, the item last unless it is started already (VAN-5084). None when nothing in its way is the reader's to start. */
+  readonly chain?: readonly string[];
   /** The start with no warning open; with one, the same start sent anyway. */
   readonly go: StartFix;
   /** The reader may not start builders in its space, so the press asks someone who may: whom, and where. Absent when the press starts it. */
@@ -222,6 +226,7 @@ async function standing(ctx: AppContext, p: Principal, f: Found): Promise<Stands
       fixes: add,
     });
   }
+  const chain = waits.length && reach === 'starts' ? await startChain(ctx, p, s) : undefined;
   const waitsOn = new Set(waits.map((w) => w.name));
   const beside = facts?.parent ? work.filter((w) => w.parent === facts.parent && w.key !== s.key && !waitsOn.has(w.key)) : [];
   for (const b of beside) {
@@ -266,7 +271,7 @@ async function standing(ctx: AppContext, p: Principal, f: Found): Promise<Stands
     plan,
     working,
     limits: { builders: { at: builders.at, ...(builders.of !== undefined ? { of: builders.of } : {}) }, ...(spend ? { spend } : {}) },
-    ahead: { warnings, ...(first ? { first } : {}), ...(queue ? { queue } : {}), ...(after ? { after } : {}), go: { label, call: startCall(s.key, warnings.length > 0) }, ...(ask ? { ask } : {}) },
+    ahead: { warnings, ...(first ? { first } : {}), ...(queue ? { queue } : {}), ...(after ? { after } : {}), ...(chain ? { chain } : {}), go: { label, call: startCall(s.key, warnings.length > 0) }, ...(ask ? { ask } : {}) },
     reach,
     yes,
   };
@@ -464,7 +469,7 @@ export async function pauseGo(ctx: AppContext, p: Principal, s: ItemState): Prom
 }
 
 /** A put that may carry a start, or a plan's Work it out again: the fields it changes first, then the act on the item it names. */
-export async function putOrStart(ctx: AppContext, p: Principal, input: PutInput & { readonly start?: true | 'anyway' | 'now' | undefined; readonly workout?: true | undefined; readonly words?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
+export async function putOrStart(ctx: AppContext, p: Principal, input: PutInput & { readonly start?: true | 'anyway' | 'now' | 'after' | undefined; readonly workout?: true | undefined; readonly words?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
   const { start, workout, words, ...rest } = input;
   if (workout) {
     if (!rest.item || start !== undefined || words !== undefined || Object.entries(rest).some(([k, v]) => v !== undefined && k !== 'item')) throw badRequest('workout stands alone: it names the plan to work out again, as item');
@@ -476,7 +481,7 @@ export async function putOrStart(ctx: AppContext, p: Principal, input: PutInput 
   }
   if (!rest.item) throw badRequest('a start names the item it starts, as item');
   if (Object.entries(rest).some(([k, v]) => v !== undefined && k !== 'item')) await put(ctx, p, rest, key ? `${key}:put` : undefined);
-  return startItem(ctx, p, rest.item, start === 'now' ? 'now' : start === 'anyway', key, words);
+  return startItem(ctx, p, rest.item, start === 'now' || start === 'after' ? start : start === 'anyway', key, words);
 }
 
 /** Whether a builder takes this kind of item, so a person may start it. */

@@ -9,7 +9,7 @@
  */
 import { computeVisible, figureOf, layoutView } from '@vantage/layout';
 import { elsewhereDocument, isLiveView, splitAway, type AwayRef, type Model, type ResolvedView } from '@vantage/model';
-import type { Resources } from './hrefs.ts';
+import { awayHref, type Resources } from './hrefs.ts';
 import { renderSvg } from './render-svg.ts';
 import type { ThemeName } from './theme.ts';
 
@@ -27,14 +27,7 @@ export interface AwaySource {
   readonly partial?: boolean;
 }
 
-export { splitAway, type AwayRef };
-
-/** The viewer's address of another document, opened on a view and a box or heading in it; one of another workspace (`workspace/document`) is reached from the workspace above. */
-export function awayHref(document: string, view?: string, target?: string): string {
-  const at = view === undefined ? '' : `#${encodeURIComponent(view)}${target ? `/${encodeURIComponent(target)}` : ''}`;
-  const path = elsewhereDocument(document) ? `../${document.split('/').map(encodeURIComponent).join('/')}` : encodeURIComponent(document);
-  return `${path}${at}`;
-}
+export { awayHref, splitAway, type AwayRef };
 
 /** A box of another document as a page shows it: its name, its description, and the first picture that draws it. */
 export function awayBox(away: AwaySource, document: string, id: string): { name: string; description?: string; href: string } | undefined {

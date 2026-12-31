@@ -9,12 +9,9 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import type { Db } from '../db/db.ts';
-import { requireWorkspace, workspaceBySlug } from '../authz.ts';
-import { badRequest, notFound } from '../http.ts';
-import { documentBySlug, headVersion, versionById } from './repo.ts';
 import { loadStored, type ImportMap } from './model.ts';
 import { checkDocument } from './check.ts';
+import { editionAt, editionVersion, publishEdition, type Edition } from './editions.ts';
 import type { Attachment } from './assets.ts';
 import { readAttachments } from './assets.ts';
 import { resolveStyle, type StyleLogo } from '@vantage/render';
@@ -22,78 +19,13 @@ import { styleSource, type ShippedStyle } from '../render/resources.ts';
 import { listScopes, workspaceScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 
-export interface StyleEdition {
-  readonly edition: number;
-  readonly versionId: string;
-  readonly note: string;
-  readonly publishedBy: string | null;
-  readonly publishedAt: string;
-}
-
-interface EditionRow {
-  readonly edition: number;
-  readonly version_id: string;
-  readonly note: string;
-  readonly published_by: string | null;
-  readonly published_at: Date;
-}
-
-const ADDRESS = /^([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)(?:@(\d+))?$/;
-
-/** A style's address as a deck names it: the document, and the edition it pins. */
-export function styleAddress(ref: string): { workspace: string; document: string; edition?: number } | undefined {
-  const m = ADDRESS.exec(ref.trim());
-  return m ? { workspace: m[1]!, document: m[2]!, ...(m[3] !== undefined ? { edition: Number(m[3]) } : {}) } : undefined;
-}
-
-export async function styleEditions(db: Db, documentId: string): Promise<StyleEdition[]> {
-  const rows = await db.query<EditionRow>('select edition, version_id, note, published_by, published_at from style_editions where document_id = $1 order by edition desc', [documentId]);
-  return rows.map((r) => ({ edition: r.edition, versionId: r.version_id, note: r.note, publishedBy: r.published_by, publishedAt: new Date(r.published_at).toISOString() }));
-}
-
-/** Publishes the style's head as its next edition. Only its stewards, the authors of its workspace, may; the head must be a style that saves clean. */
-export async function publishStyle(ctx: AppContext, p: Principal, ref: string, note: string): Promise<StyleEdition> {
-  const at = styleAddress(ref);
-  if (!at || at.edition !== undefined) throw badRequest(`a style is published by its document's address, workspace/document; ${ref} is not one`);
-  const ws = await requireWorkspace(ctx.db, p, at.workspace, 'author');
-  const doc = await documentBySlug(ctx.db, ws.id, at.document);
-  if (!doc) throw notFound('document');
-  const head = await headVersion(ctx.db, doc);
-  if (!head) throw notFound('version');
-  const loaded = loadStored(head.yaml, head.imports);
-  if (!loaded.model?.style) throw badRequest(`${ref} has no style block; a style is a document with style: (guide#styles)`);
-  const errors = loaded.diagnostics.filter((d) => d.severity === 'error');
-  if (errors.length) throw badRequest(`${ref} has errors and cannot be published: ${errors.map((e) => e.message).join('; ')}`);
-  const rows = await ctx.db.query<EditionRow>(
-    `insert into style_editions (org_id, document_id, edition, version_id, note, published_by)
-     values ($1, $2, coalesce((select max(edition) from style_editions where document_id = $2), 0) + 1, $3, $4, $5)
-     returning edition, version_id, note, published_by, published_at`,
-    [p.orgId, doc.id, head.id, note, p.userId],
-  );
-  const r = rows[0]!;
-  return { edition: r.edition, versionId: r.version_id, note: r.note, publishedBy: r.published_by, publishedAt: new Date(r.published_at).toISOString() };
-}
+/** Publishes a style's head as its next edition. */
+export const publishStyle = (ctx: AppContext, p: Principal, ref: string, note: string): Promise<Edition> => publishEdition(ctx, p, 'style', ref, note);
 
 /** The style a deck names, at the edition it pins or the newest one; undefined when there is no such style or it was never published. */
 async function shipped(ctx: AppContext, orgId: string, ref: string): Promise<ShippedStyle | undefined> {
-  const row = await publishedAt(ctx, orgId, ref);
-  const version = row ? await versionById(ctx.db, row.version_id) : undefined;
-  if (!row || !version) return undefined;
-  return { yaml: version.yaml, files: await readAttachments(ctx, orgId, version.attachments), edition: row.edition };
-}
-
-/** Which edition of a style a name means now, and the version it is; none for one never published. */
-async function publishedAt(ctx: AppContext, orgId: string, ref: string): Promise<{ readonly edition: number; readonly version_id: string } | undefined> {
-  const at = styleAddress(ref);
-  if (!at) return undefined;
-  const ws = await workspaceBySlug(ctx.db, orgId, at.workspace);
-  const doc = ws ? await documentBySlug(ctx.db, ws.id, at.document) : undefined;
-  if (!doc) return undefined;
-  const rows = await ctx.db.query<{ edition: number; version_id: string }>(
-    at.edition !== undefined ? 'select edition, version_id from style_editions where document_id = $1 and edition = $2' : 'select edition, version_id from style_editions where document_id = $1 order by edition desc limit 1',
-    at.edition !== undefined ? [doc.id, at.edition] : [doc.id],
-  );
-  return rows[0];
+  const at = await editionVersion(ctx, orgId, ref);
+  return at && { yaml: at.version.yaml, files: await readAttachments(ctx, orgId, at.version.attachments), edition: at.edition };
 }
 
 /** Each logo read lately, with the edition of every style it was resolved from. */
@@ -106,7 +38,7 @@ export async function logoFor(ctx: AppContext, orgId: string, workspaceSlug: str
   if (ref === undefined) return undefined;
   const at = `${orgId}|${ref}`;
   let held = logos.get(at);
-  const now = held ? await Promise.all(Object.keys(held.from).map(async (x) => (await publishedAt(ctx, orgId, x))?.edition)) : [];
+  const now = held ? await Promise.all(Object.keys(held.from).map(async (x) => (await editionAt(ctx, orgId, x))?.edition)) : [];
   if (!held || Object.values(held.from).some((edition, i) => now[i] !== edition)) {
     const styles = await shipStyles(ctx, orgId, [ref]);
     held = { from: Object.fromEntries(Object.entries(styles).map(([x, s]) => [x, s.edition])), logo: resolveStyle(ref, styleSource({ files: {}, icons: {}, key: '', styles })).style?.logo };
@@ -203,8 +135,8 @@ export async function followingDecks(ctx: AppContext, orgId: string, ref: string
 /** The published styles of an organization, newest edition each, for a deck's style picker. */
 export async function publishedStyles(ctx: AppContext, orgId: string): Promise<{ address: string; title: string; edition: number; note: string }[]> {
   const rows = await ctx.db.query<{ ws: string; slug: string; name: string; edition: number; note: string }>(
-    `select distinct on (e.document_id) w.slug as ws, d.slug, d.name, e.edition, e.note from style_editions e
-       join documents d on d.id = e.document_id join workspaces w on w.id = d.workspace_id
+    `select distinct on (e.document_id) w.slug as ws, d.slug, d.name, e.edition, e.note from document_editions e
+       join documents d on d.id = e.document_id and d.form = 'style' join workspaces w on w.id = d.workspace_id
       where e.org_id = $1 order by e.document_id, e.edition desc`,
     [orgId],
   );
