@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.173.0](https://github.com/orchard-suite/vantage/compare/v11.172.0...v11.173.0) (2026-12-31)
+
+### Features
+
+* **vantage:** show each step's app by its logo ([3e7bd17](https://github.com/orchard-suite/vantage/commit/3e7bd170637f4e65d3b4c3e6fab60c9ecb65bd98))
+
 ## [11.172.0](https://github.com/orchard-suite/vantage/compare/v11.171.2...v11.172.0) (2026-12-31)
 
 ### Features
