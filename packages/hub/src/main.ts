@@ -35,7 +35,7 @@ import { settleSureConflicts } from './conflicts/settle.ts';
 import { closeReplacedAll } from './conflicts/replaced.ts';
 import { retireOwnerQuestions } from './tracking/mover-mend.ts';
 import { backfillCitations } from './decisions/citations.ts';
-import { backfillParts } from './identity/backfill.ts';
+import { backfillParts, backfillProposals } from './identity/backfill.ts';
 import { backfillUpdated } from './pages/updated.ts';
 import { backfillTurnThings } from './sprout/turn-things.ts';
 import { retireNarrowing } from './access/retire.ts';
@@ -195,6 +195,7 @@ function migrateHub(ctx: AppContext, config: Config, log: Logger): Promise<{ app
     const refreshed = await refreshBindSources(ctx.db, log);
     const cited = await backfillCitations(ctx);
     const named = await backfillParts(ctx);
+    await backfillProposals(ctx);
     const dated = await backfillUpdated(ctx);
     const read = await backfillTurnThings(ctx);
     const relaid = await relayKinds(ctx.db, log);

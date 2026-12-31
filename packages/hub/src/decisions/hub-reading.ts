@@ -18,8 +18,7 @@ import { namePattern } from '../text/retired-words.ts';
 import type { JsonAsk } from '../writing/title-judge.ts';
 import { writingModel } from '../writing/title-judge.ts';
 import { hubWrite } from './hub-wording.ts';
-import { placedById, placedByRef, type DecisionFields } from './repo.ts';
-import { fieldsOf } from './write.ts';
+import { fieldsOf, placedById, placedByRef, type DecisionFields } from './repo.ts';
 
 /** A retired word of prose one record still says, and the record that retired it. */
 export interface WordRead {

@@ -24,6 +24,8 @@ import { LockNote } from './item-lock.tsx';
 import { useSummary } from './item-summary.tsx';
 import { Fold } from './item-fold.tsx';
 import { NamedIn } from '../kit/named-in.tsx';
+import { RestsOn } from '../kit/rests-on.tsx';
+import type { Rests } from '../../../hub/src/web/rests.ts';
 import type { NamedList } from '../../../hub/src/identity/linked.ts';
 import { DoneWhen } from './item-done-when.tsx';
 import { Parts } from './item-parts.tsx';
@@ -67,7 +69,7 @@ function Lead({ m }: { readonly m: ItemModel }) {
 const anchorOf = (id: string): string => id.replace(':', '-');
 
 /** The page of one item; a peek draws it too. */
-export function ItemCase({ m, ask, named }: { readonly m: ItemModel; readonly ask?: RequestSide | undefined; readonly named?: NamedList | undefined }) {
+export function ItemCase({ m, ask, named, rests }: { readonly m: ItemModel; readonly ask?: RequestSide | undefined; readonly named?: NamedList | undefined; readonly rests?: Rests | undefined }) {
   const title = useTitle(m);
   const summary = useSummary(m);
   const { onClick, viewer } = useFileViewer(m.files.flatMap((f) => (f.preview ? [{ name: f.name, href: f.href, preview: f.preview }] : [])));
@@ -147,6 +149,11 @@ export function ItemCase({ m, ask, named }: { readonly m: ItemModel; readonly as
                   <Steps s={m.steps} />
                 </Fold>
               ) : null}
+              {rests ? (
+                <Fold id="rests" title={rests.claim.stale.length ? 'What it rests on, out of date' : 'What it rests on'} n={rests.claim.lines.length} right={rests.claim.stale[0] ?? rests.claim.stands}>
+                  <RestsOn claim={rests.claim} href={rests.href} />
+                </Fold>
+              ) : null}
               {named ? (
                 <Fold id="named" title="Named in" n={named.in.length + named.more} right={named.in[0]?.title}>
                   <NamedIn list={named} />
@@ -164,5 +171,5 @@ export function ItemCase({ m, ask, named }: { readonly m: ItemModel; readonly as
 }
 
 export function ItemView({ view: v }: { readonly view: ViewOf<'item'> }) {
-  return <ItemCase m={v.item} ask={v.ask} named={v.named} />;
+  return <ItemCase m={v.item} ask={v.ask} named={v.named} rests={v.rests} />;
 }

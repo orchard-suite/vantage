@@ -41,6 +41,7 @@ import { rebuildFor } from '../standards/publish.ts';
 import { checkDocument, refuseErrors, spareEarlierBreaks } from './check.ts';
 import type { Finding } from '../render/tasks.ts';
 import { addressHeld, syncParts } from '../identity/things.ts';
+import { findDocumentQuotes, holdDocument } from '../graph/document-lines.ts';
 import { heldPage, keepPage } from '../pages/links.ts';
 import { keepThings } from '../estate/keep.ts';
 import { refreshAfterSave } from '../pages/refresh.ts';
@@ -113,7 +114,7 @@ export interface SaveInput {
 }
 
 export type SaveResult =
-  | { status: 'saved'; document: DocumentRow; version: VersionRow; merged: boolean; /** It holds a page, whose freshness is worked out after the save. */ pages?: true; /** Decision citations that name a record by a number it held before it moved. */ moved: readonly MovedCitation[]; /** Pages in other documents that name what this save took away (VAN-3040). */ broken: readonly BrokenLink[]; /** Tracked items still linked to a box or view this save took away. */ stranded: readonly StrandedLink[]; /** Links its pages had broken before this save, which it kept (VANW-910). */ unmended?: readonly Finding[]; /** The gates of its own a kind draws that no space setting reaches, in a space that checks by proof (VAN-3152). */ gates?: readonly string[]; /** What its pages owe the templates they were made from (VAN-3046). */ owed?: readonly Finding[] }
+  | { status: 'saved'; document: DocumentRow; version: VersionRow; merged: boolean; /** It holds a page, whose freshness is worked out after the save. */ pages?: true; /** Decision citations that name a record by a number it held before it moved. */ moved: readonly MovedCitation[]; /** Pages in other documents that name what this save took away (VAN-3040). */ broken: readonly BrokenLink[]; /** Tracked items still linked to a box or view this save took away. */ stranded: readonly StrandedLink[]; /** Links its pages had broken before this save, which it kept (VANW-910). */ unmended?: readonly Finding[]; /** The gates of its own a kind draws that no space setting reaches, in a space that checks by proof (VAN-3152). */ gates?: readonly string[]; /** What its pages owe the templates they were made from (VAN-3046). */ owed?: readonly Finding[]; /** The claims this save added, by id (VAN-3221). */ claimed?: readonly string[] }
   | { status: 'unchanged'; document: DocumentRow; version: VersionRow; moved: readonly MovedCitation[]; broken: readonly BrokenLink[]; stranded: readonly StrandedLink[] }
   | { status: 'conflict'; document: DocumentRow; head: VersionRow; diff: string; preview: string; conflicts: number; /** The page in conflict; absent when it is the YAML. */ path?: string };
 
@@ -139,6 +140,8 @@ export async function saveDocument(ctx: AppContext, input: SaveInput): Promise<S
   const phases = new Phases();
   let status: SaveResult['status'] | 'failed' = 'failed';
   try {
+    // A web page a line quotes is read before any row is locked.
+    if (input.writer) await findDocumentQuotes(ctx, input);
     const result = await saveInTransaction(ctx, input, phases).catch(async (err: unknown) => {
       // A kind by an author who does not lead the space is kept as a proposal for its leads once the save rolled back (VAN-3179).
       if (!(err instanceof KindByOther) || !input.writer) throw err;
@@ -286,7 +289,12 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       tx.query("update documents set head_version_id = $2, name = $3, search = to_tsvector('english', $4), search_text = $4, bind_sources = $5, bind_detail = $8, form = $6, parts = $7, archived = $9, for_agents = $10, replaced_by_id = $11, updated_at = now() where id = $1", [doc.id, id, name, `${name}${facts.searchAfterName}`, JSON.stringify(binds), facts.form, facts.parts ?? null, JSON.stringify(facts.bindDetail), facts.aside.archived, facts.aside.agents, replacedBy]),
     ]);
     // Every view, box, page, and section keeps its id across saves (VAN-3045).
-    await syncParts(tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id }, id, facts.things);
+    const at = { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id };
+    const synced = syncParts(tx, at, id, facts.things);
+    // What its parts rest on, once each has its id: a source that is not there, or that does not say a quote, refuses the save (VAN-3221).
+    // A document that rests on nothing waits for no id, so letting go of old lines is no trip of its own.
+    if (facts.grounds.length) await synced;
+    const [claimed] = await Promise.all([holdDocument(ctx, tx, { ...at, slug: doc.slug }, facts.grounds, input.writer), synced]);
     // Each comment on a part of it finds its words again, or says they changed (VAN-3048).
     if (commented.length) await followDocument(tx, log, doc.id, facts.words);
     // A line that matches the workspace's patterns holds this version from bundle readers (VAN-2012).
@@ -340,7 +348,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     phases.lap('draw');
     const version = (await versionById(tx, id))!;
     log.info('save.version.created', { documentId: doc.id, versionId: id, parent: head?.id ?? null, merged, renderJob: jobId, binds, files: attachments.length, });
-    return { status: 'saved', document: { ...doc, head_version_id: id, name }, version, merged, moved, broken, stranded, ...(facts.page ? { pages: true } : {}), ...(owed.length ? { owed } : {}), ...(unmended.length ? { unmended } : {}), ...(gates.length ? { gates } : {}) } satisfies SaveResult;
+    return { status: 'saved', document: { ...doc, head_version_id: id, name }, version, merged, moved, broken, stranded, ...(facts.page ? { pages: true } : {}), ...(owed.length ? { owed } : {}), ...(unmended.length ? { unmended } : {}), ...(gates.length ? { gates } : {}), ...(claimed.length ? { claimed } : {}) } satisfies SaveResult;
   });
 }
 

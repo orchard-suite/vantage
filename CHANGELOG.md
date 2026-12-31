@@ -2,6 +2,44 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.166.0](https://github.com/orchard-suite/vantage/compare/v11.165.4...v11.166.0) (2026-12-31)
+
+### Features
+
+* **vantage:** add claims and support lines ([df7714b](https://github.com/orchard-suite/vantage/commit/df7714b5d14794888074b4e8ab5cedf7c15fa551))
+* **vantage:** hold one graph of what claims rest on ([b0987ba](https://github.com/orchard-suite/vantage/commit/b0987ba731af0421709c2bc24992caa9ddbd273e))
+* **vantage:** draw a document of claims as a page ([b3aeea7](https://github.com/orchard-suite/vantage/commit/b3aeea7c52661f50c51517f0d567fccf336312a7))
+* **vantage:** show what a thing rests on ([533fa3b](https://github.com/orchard-suite/vantage/commit/533fa3b78888e02c48366f52a7cf570580fc6b88))
+
+### Bug Fixes
+
+* **vantage:** keep each page within its trips ([ddda9a7](https://github.com/orchard-suite/vantage/commit/ddda9a739e20835344940a5ff8dd6e96a6c963d3))
+
+## [11.165.4](https://github.com/orchard-suite/vantage/compare/v11.165.3...v11.165.4) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** prove who may take back a comment ([65e3ccf](https://github.com/orchard-suite/vantage/commit/65e3ccfdf10134a5b9e42e077bbbb6774cb3e824))
+* **vantage:** let four guide films finish again ([013fe64](https://github.com/orchard-suite/vantage/commit/013fe644131db2db1c1b858370894a3b8f20edfd))
+
+## [11.165.3](https://github.com/orchard-suite/vantage/compare/v11.165.2...v11.165.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** keep an ask sent before the first beat ([62a1314](https://github.com/orchard-suite/vantage/commit/62a1314d219a7261c9084596ddf39b06856e4d66))
+
+## [11.165.2](https://github.com/orchard-suite/vantage/compare/v11.165.1...v11.165.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** tell a chat's space on a laptop ([4ec6e23](https://github.com/orchard-suite/vantage/commit/4ec6e23a1f08402c02f4ca102d8c51fba4c47640))
+
+## [11.165.1](https://github.com/orchard-suite/vantage/compare/v11.165.0...v11.165.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** open a found file with # in its name ([3c83ccf](https://github.com/orchard-suite/vantage/commit/3c83ccf1cc4ad5d6e7b9c01deaf23778439940ed))
+
 ## [11.165.0](https://github.com/orchard-suite/vantage/compare/v11.164.1...v11.165.0) (2026-12-31)
 
 ### Features

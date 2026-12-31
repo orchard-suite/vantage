@@ -189,6 +189,7 @@ button.alert-line{width:100%;border:0;background:none;color:inherit;font:inherit
 .alert.open .alert-t{white-space:normal;overflow-wrap:anywhere}
 .alert-act{flex:none;display:inline-flex;align-items:center;gap:6px}
 .alert-act .btn{height:24px}
+.alert-act:last-child>a:last-child{margin-right:8px}
 .alert-more{flex:none;height:24px;padding:0 6px;border:0;border-radius:var(--r-s);background:none;color:inherit;font:var(--w-medium) var(--fs-s) var(--font);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .alert-x{flex:none;color:inherit}
 .alert-body{padding:2px 10px 8px 32px;color:var(--ink2)}

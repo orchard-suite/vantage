@@ -3,7 +3,8 @@
  * unresolved reference with its YAML path so an agent can fix it.
  */
 import { splitAway } from './away.ts';
-import { ARTIFACT_DIR } from './schema-docs.ts';
+import { ARTIFACT_DIR, codeTies, evidenceLines } from './schema-docs.ts';
+import { withClaimsPage } from './claims-page.ts';
 import { checkGuide } from './guide.ts';
 import { BUILTIN_TYPES, DEFAULT_TYPE, type NodeType } from './types.ts';
 import { PROFILES, profileTypes } from './profiles.ts';
@@ -259,8 +260,9 @@ export function resolveModel(doc: Document, imports: readonly ImportedDocument[]
   const dir = baseDir;
   checkKind(doc, bag);
   if (doc.style) checkStyle(doc.style, bag);
-  const views = resolveViews(doc, out.nodes, out.relations, resolve, bag).map((v) => (isProseView(v) ? { ...v, ...(v.file !== undefined ? { file: locateImage(v.file, dir) } : {}), ...(dir !== undefined ? { dir } : {}) } : v));
+  const views = resolveViews(withClaimsPage(doc), out.nodes, out.relations, resolve, bag).map((v) => (isProseView(v) ? { ...v, ...(v.file !== undefined ? { file: locateImage(v.file, dir) } : {}), ...(dir !== undefined ? { dir } : {}) } : v));
   checkDocs(doc, out.nodes, views, bag);
+  checkClaims(doc, bag);
   if (doc.guide) checkGuide(doc.guide, new Map(views.flatMap((v) => (v.kind === 'doc' ? [[v.id, v] as const] : []))), bag);
 
   return {
@@ -279,7 +281,9 @@ export function resolveModel(doc: Document, imports: readonly ImportedDocument[]
     ...(doc.style !== undefined ? { style: doc.style } : {}),
     ...(doc.template !== undefined ? { template: doc.template } : {}),
     artifacts: (doc.artifacts ?? []).filter((a) => artifactPath(a.file)).map((a) => ({ ...a, file: locateImage(a.file, dir) })),
-    evidence: doc.evidence ?? [],
+    evidence: codeTies(doc.evidence),
+    supports: evidenceLines(doc.evidence),
+    claims: doc.claims ?? [],
     diagnostics: bag.items,
   };
 }
@@ -303,9 +307,17 @@ function checkDocs(doc: Document, nodes: ReadonlyMap<string, ModelNode>, views: 
     const view = hash >= 0 ? e.to.slice(0, hash) : e.to;
     const known = splitAway(view) !== undefined || (hash >= 0 ? kinds.get(view) === 'doc' || kinds.get(view) === 'deck' : nodes.has(e.to) || kinds.has(e.to));
     if (!known) bag.error('evidence-unknown-target', `evidence ${i} points at ${e.to}, which is not a box, a view, or a section of a page`, { path: `evidence[${i}].to`, hint: 'Give a box id, a view id, or a page section as page#anchor' });
-    e.files.forEach((f, j) => {
+    e.files?.forEach((f, j) => {
       if (f.startsWith('/') || f.split('/').some((p) => p === '..')) bag.error('evidence-path', `evidence ${i} names ${f}, which is not a path inside the repository`, { path: `evidence[${i}].files[${j}]`, hint: 'Write repository paths from its root, such as src/orders/ or src/api.ts' });
     });
+  });
+}
+
+/** Each claim has an id of its own. */
+function checkClaims(doc: Document, bag: DiagnosticBag): void {
+  const claims = doc.claims ?? [];
+  claims.forEach((c, i) => {
+    if (claims.findIndex((x) => x.id === c.id) !== i) bag.error('duplicate-claim', `two claims have the id ${c.id}`, { path: `claims[${i}].id`, hint: 'Give each claim an id of its own' });
   });
 }
 

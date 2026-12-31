@@ -63,9 +63,9 @@ export interface RunAskRow {
   readonly missed: string | null;
 }
 
-/** SQL for whether an ask (aliased `a`) still stands: its session beats, or its computer's listener sleeps or woke less than a hold ago. */
+/** SQL for whether an ask (aliased `a`) still stands: its session asked it a moment ago, which may come before its first beat; its session beats; or its computer's listener sleeps or woke less than a hold ago. */
 export const askStands = (a: string): string => `exists (select 1 from runs ar where ar.org_id = ${a}.org_id and ar.id = ${a}.run
-  and ((ar.ended is null and ar.beats and greatest(ar.seen_at, ar.last_at) > now() - make_interval(secs => ${LOST_SECONDS}))
+  and ((ar.ended is null and (${a}.asked_at > now() - make_interval(secs => ${LOST_SECONDS}) or (ar.beats and greatest(ar.seen_at, ar.last_at) > now() - make_interval(secs => ${LOST_SECONDS}))))
     or exists (select 1 from listeners al where al.org_id = ar.org_id and al.user_id = ar.user_id and al.machine = ar.seat ->> 'machine' and al.seen_at > now() - make_interval(days => ${SLEEP_DAYS})
          and (al.seen_at < now() - make_interval(secs => ${LOST_SECONDS}) or al.awake_since > now() - make_interval(mins => ${WAKE_HOLD_MINUTES})))))`;
 

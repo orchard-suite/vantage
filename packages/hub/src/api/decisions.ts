@@ -55,6 +55,7 @@ const PATCH_FIELDS: Record<string, string> = {
   supersededBy: 'optional: the record of the same registry that replaced this one; only while it names none',
   supersedes: 'optional: the superseded record this one replaced; only while that record names no successor',
   retires: 'optional: [{name, use}], the names this record retires and what replaces each (VAN-3072)',
+  restsOn: 'optional: [{kind: proof | measurement | observation | test | quote | inference, from, quote, says, by, field, read}, or {leaf: axiom | observation | assumption, says}], what the decision rests on, a line for each reason (guide#claims-and-what-they-rest-on)',
   changes: "optional: 'none' when the record changes none of the records on its seams of the spine it does not name; read for this write only (VAN-3072)",
   reverses: "optional: with a supersede link, the words of the old record's Decision the successor abandons, as they stand; read for this write only (VAN-3087)",
   carries: "optional: the records whose Decision, accepted or once in force, a changed Decision carries in; their words back it as the record's own do, and every figure it states must be theirs or its own; read for this write only (VAN-0015)",

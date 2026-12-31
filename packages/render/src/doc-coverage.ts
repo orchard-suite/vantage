@@ -99,15 +99,15 @@ function evidenceFindings(model: Model, own: ReadonlyMap<string, DocPage>, reade
   const out: Diagnostic[] = [];
   const held = [...readers].filter(([, r]) => r.held);
   const pages = new Map([...own, ...held.map(([id, r]) => [id, r.page] as const)]);
-  const unknown = model.evidence
-    .map((e, i) => ({ e, i }))
+  const unknown = [...model.evidence, ...model.supports]
+    .map((e, i) => ({ e, i: e.at ?? i }))
     .filter(({ e }) => {
       const hash = e.to.indexOf('#');
       return hash >= 0 && pages.has(e.to.slice(0, hash)) && !pages.get(e.to.slice(0, hash))!.headings.some((h) => h.id === e.to.slice(hash + 1));
     });
   for (const { e, i } of unknown) out.push({ severity: 'error', code: 'evidence-unknown-target', message: `evidence ${i} points at ${e.to}, and that page has no such heading`, path: `evidence[${i}].to`, hint: 'Name a heading anchor the page has, as page#anchor' });
   if (!required) return out;
-  const tied = new Set(model.evidence.map((e) => e.to));
+  const tied = new Set([...model.evidence, ...model.supports].map((e) => e.to));
   const covered = (id: string): boolean => {
     for (let cur: string | undefined = id; cur !== undefined; cur = model.nodes.get(cur)?.parentId) if (tied.has(cur)) return true;
     return false;
