@@ -19,7 +19,7 @@ import type { Changes } from '@vantage/connectors';
 import { maybe } from '../db/db.ts';
 import { codesOf, itemsByKey } from './keys.ts';
 import { attests, membersOf, namedBy } from './gate.ts';
-import { classOf, type KindRow } from './kinds.ts';
+import { classOf, rootOf, type KindRow } from './kinds.ts';
 import { append, HUB, stateById } from './store.ts';
 import type { ItemState } from './state.ts';
 import type { AppContext } from '../context.ts';
@@ -32,6 +32,7 @@ import { inService } from '../in-service.ts';
 import { itemTransaction, lockItems } from './feed.ts';
 import { criteriaOf, lineHow } from './criteria.ts';
 import { claimHolds, runAtCommit } from './liveness.ts';
+import { walkInFor } from './walk-in.ts';
 import { CLAIM_MINUTES, NEXT_ROUND } from './state.ts';
 import type { Db } from '../db/db.ts';
 
@@ -109,7 +110,7 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
           linked.push(line);
           if (!touched.includes(id)) touched.push(id);
           // A commit from a beating run claims the item for that run when nobody holds it (VAN-5035), so its work happens under a claim.
-          s = await claimForRun(tx, orgId, s, c, named);
+          s = await claimForRun(tx, orgId, s, c, rootOf(kind.definition), named);
           // Its Handoff line is the builder's word to whoever builds next: the item's next run, and the builder of each item that waits on it (VAN-3211).
           if (c.handoff) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'noted', text: c.handoff, to: NEXT_ROUND }, actor: HUB, key: undefined, answer: `${s.key}: commit ${c.repository}@${c.sha.slice(0, 8)} left a handoff`, named });
           // The Done when lines it says it meets are ticked with it as evidence, once, when it is first linked (VAN-3128); a closing commit meets every code line still open.
@@ -170,13 +171,15 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
 }
 
 /** Claims an open item nobody holds for the live run that said it made this commit (VAN-5035, VANW-1426); the state unchanged otherwise. */
-async function claimForRun(tx: Db, orgId: string, s: ItemState, c: CommitProof, named: (x: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
+async function claimForRun(tx: Db, orgId: string, s: ItemState, c: CommitProof, root: string | undefined, named: (x: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
   if (s.class === 'done' || s.class === 'parked' || s.holders.length) return s;
   if (s.claim && (await claimHolds(tx, orgId, s.claim))) return s;
   const r = await runAtCommit(tx, orgId, c.sha);
   if (!r) return s;
   const until = new Date(Date.now() + CLAIM_MINUTES * 60_000).toISOString();
-  return append(tx, { orgId, itemId: s.id, before: s, data: { type: 'claimed', userId: r.userId, until, agentId: r.agentId, run: r.run }, actor: HUB, key: undefined, answer: `${s.key} is claimed for the run that made commit ${c.repository}@${c.sha.slice(0, 8)}`, named });
+  const claimed = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'claimed', userId: r.userId, until, agentId: r.agentId, run: r.run }, actor: HUB, key: undefined, answer: `${s.key} is claimed for the run that made commit ${c.repository}@${c.sha.slice(0, 8)}`, named });
+  // A builder at work is counted by its item's go (VAN-3172 point 3), so a claim a commit makes gives one as a session's own does.
+  return (await walkInFor(tx, orgId, claimed, r, root)) ?? claimed;
 }
 
 /**

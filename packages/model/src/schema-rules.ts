@@ -30,12 +30,15 @@ export const RULE_RELS = ['part-of', 'waits-on', 'relates', 'duplicates', 'came-
 export const RULE_TARGETS = ['item', 'parent', 'parts', 'siblings', 'waits', 'waited-on', 'relates'] as const;
 export type RuleTarget = (typeof RULE_TARGETS)[number];
 
+/** Who set an event off, on a request or any item someone asked for: a person who works in its space, or one who asked for it. */
+const by = z.enum(['team', 'asker']).optional().describe('Who did it: team, a person who works in the item\'s space and did not ask for it; or asker, one who did. Anyone when it says neither');
+
 export const RuleWhenSchema = z
   .union([
     z.object({ on: z.literal('created') }).strict().describe('A new item of the kind is made'),
-    z.object({ on: z.literal('moved'), from: listOf(state).optional(), to: listOf(state).optional() }).strict().describe('An item moves: from any of the states named, to any of the states named; every move when it names none'),
+    z.object({ on: z.literal('moved'), from: listOf(state).optional(), to: listOf(state).optional(), by }).strict().describe('An item moves: from any of the states named, to any of the states named; every move when it names none'),
     z.object({ on: z.literal('changed'), fields: listOf(z.string().regex(/^[a-z][a-z0-9_]*$/)).optional() }).strict().describe('A field changes: title, body, owner, tags, or a label by its name; any of them when it names none'),
-    z.object({ on: z.literal('noted') }).strict().describe('Someone writes a note'),
+    z.object({ on: z.literal('noted'), by }).strict().describe('Someone writes a note'),
     z.object({ on: z.literal('linked'), rel: listOf(z.enum(RULE_RELS)).optional() }).strict().describe('A link is made from the item: part-of, waits-on, relates, duplicates, or came-from'),
     z.object({ at: z.string().trim().min(9).max(120), find: query.optional() }).strict().describe('A time, as five cron fields in the estate\'s time zone (0 9 * * 1 is Monday at 9). It runs on each item of the kind that find names, at most 50 a run; with no find it runs once, on no item'),
     z.object({ press: z.string().trim().min(1).max(60) }).strict().describe('A person presses the button with these words on an item'),

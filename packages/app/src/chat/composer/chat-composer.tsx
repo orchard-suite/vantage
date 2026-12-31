@@ -452,7 +452,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, off, roo
                 data-chat-composer-resting-controls="true"
                 aria-hidden={resting.controlsVisible ? undefined : true}
                 inert={resting.controlsVisible ? undefined : true}
-                className={cn('relative flex w-max min-w-0 max-w-full items-center gap-1', !resting.controlsVisible && 'invisible')}
+                className={cn('relative ms-auto flex w-max min-w-0 max-w-full items-center gap-1', !resting.controlsVisible && 'invisible')}
               >
                 {controls}
               </div>

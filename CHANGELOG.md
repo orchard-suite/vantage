@@ -2,6 +2,74 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.180.4](https://github.com/orchard-suite/vantage/compare/v11.180.3...v11.180.4) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** sprout says what it showed plainly ([47fd5d9](https://github.com/orchard-suite/vantage/commit/47fd5d9eaf8233b1c0c10036497def7cba0b58ff))
+
+## [11.180.3](https://github.com/orchard-suite/vantage/compare/v11.180.2...v11.180.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** count a builder from its first commit ([bca472c](https://github.com/orchard-suite/vantage/commit/bca472cae5944791c25382535f4a56e42748498c))
+
+## [11.180.2](https://github.com/orchard-suite/vantage/compare/v11.180.1...v11.180.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** move the page from a chat on a laptop ([1922cec](https://github.com/orchard-suite/vantage/commit/1922cec0ede7bef97c18d4766b760af742d621dd))
+
+## [11.180.1](https://github.com/orchard-suite/vantage/compare/v11.180.0...v11.180.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** plan with the room every server has ([d79d80e](https://github.com/orchard-suite/vantage/commit/d79d80e7ab215440b5fc915e2bfc0b7ed272af1d))
+
+## [11.180.0](https://github.com/orchard-suite/vantage/compare/v11.179.0...v11.180.0) (2026-12-31)
+
+### Features
+
+* **vantage:** join a mail reply to its request ([fe7b992](https://github.com/orchard-suite/vantage/commit/fe7b992da712a347aa419747d8b7999c966b079d))
+* **vantage:** let a rule say who set it off ([db74369](https://github.com/orchard-suite/vantage/commit/db7436901162d695d4a1fd7e1dc57d5eaf220ad6))
+
+## [11.179.0](https://github.com/orchard-suite/vantage/compare/v11.178.0...v11.179.0) (2026-12-31)
+
+### Features
+
+* **vantage:** draw a builder as a line bee ([4445bda](https://github.com/orchard-suite/vantage/commit/4445bda963b882086239a12f3aa6647b28409aed))
+* **vantage:** show the hub's pulse in the top bar ([9d1001e](https://github.com/orchard-suite/vantage/commit/9d1001e3faa1a0fd6f433a64cd3bba6de42af936))
+* **vantage:** bring the pulse back when shown ([b0ee4de](https://github.com/orchard-suite/vantage/commit/b0ee4de765b56829472c7a3b7e2fa506b4ec5d95))
+
+### Bug Fixes
+
+* **vantage:** keep the pulse's reader in the hub ([df91443](https://github.com/orchard-suite/vantage/commit/df91443b2595193950194f328bd88f842032ae4b))
+
+## [11.178.0](https://github.com/orchard-suite/vantage/compare/v11.177.2...v11.178.0) (2026-12-31)
+
+### Features
+
+* **vantage:** sprout beside other apps' pages ([167d95f](https://github.com/orchard-suite/vantage/commit/167d95ffe6cfb4267227cec07226ea9d48851ecd))
+
+## [11.177.2](https://github.com/orchard-suite/vantage/compare/v11.177.1...v11.177.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** keep the model pill right on phones ([deda7d0](https://github.com/orchard-suite/vantage/commit/deda7d08da04f4684ff1d9b13f2738ffaa156c6e))
+
+## [11.177.1](https://github.com/orchard-suite/vantage/compare/v11.177.0...v11.177.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** say one builder and one person right ([f4af3ee](https://github.com/orchard-suite/vantage/commit/f4af3eec01f20c3d1613bf471978fdb70cdb94a9))
+
+## [11.177.0](https://github.com/orchard-suite/vantage/compare/v11.176.2...v11.177.0) (2026-12-31)
+
+### Features
+
+* **vantage:** read a youtrack project whole ([fb89bcb](https://github.com/orchard-suite/vantage/commit/fb89bcbe094b83c0057adf39ede40b63d384ef54))
+* **vantage:** mirror youtrack projects into a space ([6fec680](https://github.com/orchard-suite/vantage/commit/6fec680178c96ca9acb0523eafe91e80cde31e1e))
+
 ## [11.176.2](https://github.com/orchard-suite/vantage/compare/v11.176.1...v11.176.2) (2026-12-31)
 
 ### Bug Fixes

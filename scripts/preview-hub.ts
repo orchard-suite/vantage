@@ -65,6 +65,7 @@ import { seedWakes } from './preview-seed-wakes.ts';
 import { reviewYaml, seedPack } from './preview-seed-pack.ts';
 import { seedGoalLines } from './preview-seed-goals.ts';
 import { seedSessions } from './preview-seed-sessions.ts';
+import { seedPulse } from './preview-seed-pulse.ts';
 import { guideEndpoint, seedGuide } from './preview-seed-guide.ts';
 import { seedHandbook } from './preview-seed-handbook.ts';
 import { seedPageFacts, seedPages } from './preview-seed-pages.ts';
@@ -526,6 +527,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedMirror(t, (h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
   await seedSpots(t, (m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { ada: ada.email, bob: bob.email });
   await seedNotes(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob, sam }, vantage, beacon.slug);
+  await seedPulse(t, DEFAULT_ORG, sam.id);
   return stage;
 }
 

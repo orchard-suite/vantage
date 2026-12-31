@@ -17,7 +17,7 @@ import { tickTextContent } from '../lib/tick-text.ts';
 import { rightPanelStore } from '../panel/panel-store.ts';
 import type { Task } from '../state/conversation.ts';
 import { cn } from '../ui/cn.ts';
-import { ArrowIcon, BotIcon, ChatIcon, ChevronDownIcon, ForkIcon, PlusIcon } from '../ui/icons.tsx';
+import { ArrowIcon, BeeIcon, ChatIcon, ChevronDownIcon, ForkIcon, PlusIcon } from '../ui/icons.tsx';
 import { minutesText } from '../work-log/step-words.ts';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { DETAILS_ICON_CLASS, RowStatus, ThreadDetailsLink, ThreadDetailsRow, ThreadDetailsSection } from './details-parts.tsx';
@@ -119,7 +119,7 @@ function LineageGroup({ label, rows, expanded, onExpandedChange, children }: { r
     <div>
       {label ? (
         <ThreadDetailsRow aria-expanded={open} onClick={() => (onExpandedChange ? onExpandedChange(!open) : setUncontrolled(!open))}>
-          <BotIcon className={DETAILS_ICON_CLASS} />
+          <BeeIcon className={DETAILS_ICON_CLASS} />
           <span className="min-w-0 flex-1 truncate">{label}</span>
           {failed > 0 ? <RowStatus bad>{`${failed} failed`}</RowStatus> : null}
           {open ? null : <span className="shrink-0 font-normal text-muted text-xs tabular-nums">{rows.length}</span>}
@@ -135,7 +135,7 @@ function LineageGroup({ label, rows, expanded, onExpandedChange, children }: { r
   );
 }
 
-const ICON = { parent: ArrowIcon, fork: ForkIcon, side: ChatIcon, agent: BotIcon, builder: BotIcon } as const;
+const ICON = { parent: ArrowIcon, fork: ForkIcon, side: ChatIcon, agent: BeeIcon, builder: BeeIcon } as const;
 
 /** A builder's word at the end of its row: how long it has worked, moving while it does; what it needs of the reader; or how it ended. */
 function BuilderStatus({ b, label }: { readonly b: ChatBuilder; readonly label: string | null }) {

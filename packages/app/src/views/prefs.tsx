@@ -159,6 +159,9 @@ function Appearance({ m, s, w }: { readonly m: Prefs; readonly s: Saver; readonl
       <Row label={<><Icon name="star" size={14} />Starred in the Spaces panel</>} mark={<Mark m={m} s={s} name="panel.starred" />}>
         <Pick s={s} name="panel.starred" label="Starred in the Spaces panel" options={SHOW_HIDE} current={p['panel.starred']} />
       </Row>
+      <Row label={<><Icon name="chart" size={14} />The hub's pulse in the top bar</>} small="How busy the whole hub is right now: builders, chats, and people. It never says whose." mark={<Mark m={m} s={s} name="bar.pulse" />}>
+        <Pick s={s} name="bar.pulse" label="The hub's pulse in the top bar" options={SHOW_HIDE} current={p['bar.pulse']} />
+      </Row>
     </Sec>
   );
 }

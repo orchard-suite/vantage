@@ -79,9 +79,9 @@ views:
   - id: find-your-way
     kind: doc
     title: 'Find your way around'
-    line: 'This page explains the bar on the left, the list of spaces, search, and the help on every page.'
+    line: 'This page explains the bar on the left, the list of spaces, search, the help on every page, and the numbers at the top that show how busy the hub is.'
     file: pages/find-your-way.md
-    features: [search, favorites]
+    features: [search, favorites, hub-pulse]
     teaches: [Library]
     was: [spaces-library-search, search, favorites]
   - id: today
@@ -395,9 +395,9 @@ views:
   - id: sprout-tools
     kind: doc
     title: 'What Sprout can do'
-    line: 'This page lists what Sprout can do for you, the small helps it gives where you write, and how to use it in Outlook, Word, Excel, and PowerPoint.'
+    line: 'This page lists what Sprout can do for you, the small helps it gives where you write, and how to use it in Outlook, Word, Excel, PowerPoint, and beside your other apps.'
     file: pages/sprout-tools.md
-    features: [sprout-tools, sprout-pages, sprout-office]
+    features: [sprout-tools, sprout-pages, sprout-office, sprout-beside]
     was: [sprout-pages, sprout-office]
   - id: connect-agents
     kind: doc

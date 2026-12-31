@@ -91,6 +91,8 @@ export const PREFS = {
   'rail.goals': { schema: QUIET, fallback: 'applies' },
   'rail.library': { schema: z.enum(['show', 'hide']), fallback: 'show' },
   'panel.starred': { schema: z.enum(['show', 'hide']), fallback: 'show' },
+  /** The hub's pulse in the top bar (VAN-5067 point 4). */
+  'bar.pulse': { schema: z.enum(['show', 'hide']), fallback: 'show' },
   /** How a time reads: relative (3h ago), month and day, year first, or day first. */
   'dates.form': { schema: z.enum(['relative', 'month', 'year', 'day']), fallback: 'relative' },
   /** A 12 or 24 hour clock. */

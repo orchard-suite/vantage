@@ -5,7 +5,7 @@
  * and says how long it sat. One that waits names itself and says how many
  * agents stopped for it. Where the person's yes started an agent, a line
  * runs from the check to the run. Under them what was closed: green by the
- * person, gray with a robot by their agents. Asks that came and were
+ * person, gray with a bee by their agents. Asks that came and were
  * settled together fold into one mark with its count, and so do closes.
  */
 import type { ReactNode } from 'react';
@@ -204,7 +204,7 @@ export function workLane({ asks, closes, l }: { readonly asks: readonly Activity
       {out}
       {started.map(({ a, x, words }) => (
         <a key={`s:${a.id}`} className="rb-led-w" href={a.started!.href} style={{ left: px(x + HALF + 6), top: pinTop + 1 }}>
-          <Icon name="bot" size={11} />
+          <Icon name="bee" size={11} />
           {words}
         </a>
       ))}
@@ -216,7 +216,7 @@ export function workLane({ asks, closes, l }: { readonly asks: readonly Activity
         const fits = words && from + wide(words) <= l.width && clear(under.filter((_, k) => k !== i), from, from + wide(words));
         return [
           <button key={a.id} type="button" className={`rb-pin dk-${a.byAgent ? 'run' : 'closed'}`} style={{ left: px(x), top: pinTop }} {...l.mark(n === 1 ? a.id : `closed:${a.id}`, items, n === 1 ? `Closed ${a.byAgent ? 'by your agent' : 'by you'}: ${a.key ? `${a.key} ` : ''}${a.title}, ${l.clock(a.at)}` : `${n} closed by ${a.byAgent ? 'your agents' : 'you'}, ${between(items, l)}`)}>
-            <Icon name={a.byAgent ? 'bot' : 'check'} size={12} />
+            <Icon name={a.byAgent ? 'bee' : 'check'} size={12} />
             {n > 1 ? <b>{n}</b> : null}
           </button>,
           fits ? (

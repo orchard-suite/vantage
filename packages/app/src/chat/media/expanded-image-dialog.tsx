@@ -97,7 +97,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({ preview, 
       <DialogPopup
         showCloseButton={false}
         bottomStickOnMobile={false}
-        className="row-span-3 row-start-1 h-full max-h-[92vh] w-[92vw] max-w-[92vw] items-center justify-center overflow-visible rounded-none border-0 bg-transparent shadow-none [--media-height:calc(100vh-160px)] [--media-width:92vw] sm:[--media-width:calc(92vw-96px)]"
+        className="row-span-3 row-start-1 h-full max-h-[92vh] w-[92vw] max-w-[92vw] items-center justify-center overflow-visible rounded-none border-0 bg-transparent shadow-none [--media-height:calc(100vh-160px)] [--media-width:92vw] roomy:[--media-width:calc(92vw-96px)]"
         onKeyDown={onKeyDown}
         initialFocus={closeButtonRef}
         finalFocus={() => returnFocus}
@@ -118,7 +118,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({ preview, 
           <CloseIcon />
         </Button>
         {imageCount > 1 ? (
-          <Button type="button" size="icon" variant="outline" className={`absolute bottom-0 left-0 z-20 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2 ${ROUND}`} aria-label="Previous media" disabled={editing && editStatus.dirty} onClick={() => navigateImage(-1)}>
+          <Button type="button" size="icon" variant="outline" className={`absolute bottom-0 left-0 z-20 roomy:top-1/2 roomy:bottom-auto roomy:-translate-y-1/2 ${ROUND}`} aria-label="Previous media" disabled={editing && editStatus.dirty} onClick={() => navigateImage(-1)}>
             <ChevronLeftIcon />
           </Button>
         ) : null}
@@ -156,7 +156,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({ preview, 
               }
             />
           )}
-          <div className="mt-2 flex max-w-[var(--media-width)] items-center justify-center gap-1.5 rounded-pill bg-raise px-2 py-0.5 text-ink text-xs shadow-1 max-sm:mx-10">
+          <div className="mt-2 flex max-w-[var(--media-width)] items-center justify-center gap-1.5 rounded-pill bg-raise px-2 py-0.5 text-ink text-xs shadow-1 narrow:mx-10">
             <span className="truncate" aria-live="polite" aria-atomic="true">
               {item.name}
               {imageCount > 1 ? ` (${index + 1}/${imageCount})` : ''}
@@ -174,7 +174,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({ preview, 
           </div>
         </div>
         {imageCount > 1 ? (
-          <Button type="button" size="icon" variant="outline" className={`absolute right-0 bottom-0 z-20 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2 ${ROUND}`} aria-label="Next media" disabled={editing && editStatus.dirty} onClick={() => navigateImage(1)}>
+          <Button type="button" size="icon" variant="outline" className={`absolute right-0 bottom-0 z-20 roomy:top-1/2 roomy:bottom-auto roomy:-translate-y-1/2 ${ROUND}`} aria-label="Next media" disabled={editing && editStatus.dirty} onClick={() => navigateImage(1)}>
             <ChevronRightIcon />
           </Button>
         ) : null}

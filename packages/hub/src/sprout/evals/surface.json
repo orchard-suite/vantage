@@ -1,9 +1,9 @@
 {
   "kernel": {
-    "member": "b67587c6b22f650c",
-    "admin": "b2a3ab7794a6e48f",
-    "web": "a1a0d2e904afad3f",
-    "named": "804817b1f3d8fabb",
+    "member": "ca925b5c0987db59",
+    "admin": "bacbb4fd65d8bde6",
+    "web": "7e43ec1548b4cb94",
+    "named": "1ac5619a99fb6be3",
     "chief": "23ab42fef3901ee0"
   },
   "web": [
@@ -68,6 +68,7 @@
     "vantage_registries": "c69b28f34199315a",
     "vantage_render": "ed77d79d2bd1e327",
     "vantage_resolve_comment": "b0918846acd5bbcf",
+    "vantage_show_on_page": "96f7900312b118d7",
     "vantage_sources": "a985d8d0b6698392",
     "vantage_standard_publish": "9477eafd5fb589aa",
     "vantage_strike": "9d1186129b3c3e86",
@@ -75,7 +76,7 @@
     "vantage_validate": "71d1502c2dd5d631",
     "vantage_work_import": "5170e8f8a0a48f9e",
     "vantage_workspace_icons": "1cf09bf9b18a4766",
-    "vantage_workspaces": "b1811306aa1ea864",
+    "vantage_workspaces": "7d1cf3879d1249b4",
     "vantage_write": "e2f199afd0b4d77e",
     "write_journal": "74465c9f4b374627",
     "write_page": "38d933b8d5a73cfe"
@@ -86,6 +87,6 @@
     "offer_work": "1b051672a1dea88b",
     "request_secret": "a9f23ac1b52e9cf5",
     "send_to_user": "e4e0da41e6fc4f25",
-    "show_on_page": "d64434f1de4c73fc"
+    "show_on_page": "96f7900312b118d7"
   }
 }

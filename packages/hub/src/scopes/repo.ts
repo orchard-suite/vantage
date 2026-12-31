@@ -250,7 +250,7 @@ export async function setWorkspaceLevel(db: Db, orgId: string, workspaceId: stri
   await db.query('update workspaces set level = $3 where org_id = $1 and id = $2', [orgId, workspaceId, level]);
   // Contact details leave with the level that let the space hold them; one that may hold them now reads its tracker again for them.
   if (!holdsContacts(level)) await dropContacts(db, workspaceId);
-  else await db.query("update workspace_mirrors set read_all = true where workspace_id = $1 and live and tracker = 'jira'", [workspaceId]);
+  else await db.query("update workspace_mirrors set read_all = true where workspace_id = $1 and live and tracker <> 'confluence'", [workspaceId]);
 }
 
 export async function setWorkspaceWorkKind(db: Db, orgId: string, workspaceId: string, kind: string | null): Promise<void> {

@@ -14,6 +14,7 @@ describe('what an answer rests on', () => {
       call('mcp__mail__get_email', { id: 'x' }, [{ id: 'AAMk', subject: 'Beans are late', bodyPreview: 'Two days.', webLink: 'https://outlook.office365.com/owa/?ItemID=AAMk' }]),
       call('mcp__web__open_page', { url: 'https://www.example.com/guide/beans.html' }, '# Growing beans\n\nIn spring.'),
       call('mcp__ledger__call', { method: 'GET', path: '/v1/orders' }, '503 Service Unavailable\nupstream connect error', true),
+      call('mcp__sprout__show_on_page', { act: 'mark', target: 'no copy is ready' }, 'Marked.'),
     ]);
     expect(got).toEqual([
       'read | Orrery | Cart | Service',

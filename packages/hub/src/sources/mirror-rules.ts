@@ -335,7 +335,7 @@ export function kindRules(at: RulePlace): { readonly rules: ReadonlyMap<string, 
   const rules = new Map<string, KindRule[]>(at.kinds.map((k) => [k.kind.address, []]));
   if (!got) return { rules, lines, became };
   if (got.unread) lines.push(`automation rules: ${got.unread}`);
-  if (got.off) lines.push(`automation rules: ${got.off} that ${got.off === 1 ? 'is' : 'are'} off in Jira ${got.off === 1 ? 'does' : 'do'} not come across`);
+  if (got.off) lines.push(`automation rules: ${got.off} that ${got.off === 1 ? 'is' : 'are'} off in the tracker ${got.off === 1 ? 'does' : 'do'} not come across`);
   const taken = new Set(at.kinds.flatMap((k) => (k.kind.definition.rules ?? []).filter((r) => !r.from?.startsWith(RULE_FROM)).map((r) => r.id)));
   for (const a of got.list) {
     let id = stateIdOf(a.name);

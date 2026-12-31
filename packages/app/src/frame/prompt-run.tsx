@@ -15,7 +15,7 @@ import { navigate } from '../lib/router.ts';
 import { SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
 import type { PageAt } from './dock.tsx';
 import { dock } from './dock-store.ts';
-import { lightRange, pageRefOf, pageRoot } from './page-acts.ts';
+import { lightRange, pageRefOf, pageRoot } from '@orchard-suite/ui/sprout';
 import { PromptPicker, type PressedPrompt } from './prompt-picker.tsx';
 
 /** The query of an address that leads to one prompt of the page. */

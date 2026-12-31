@@ -17,7 +17,7 @@ const DIAGRAMS = ['pele/lazy', 'dompurify'];
 const MATH = ['katex'];
 /** What the message box writes with: the rich text editor, its parts, and the document model under it. */
 const EDITOR = ['@tiptap/core', '@tiptap/react', '@tiptap/starter-kit', '@tiptap/extension-blockquote', '@tiptap/extension-bold', '@tiptap/extension-code', '@tiptap/extension-code-block', '@tiptap/extension-heading', '@tiptap/extension-horizontal-rule', '@tiptap/extension-italic', '@tiptap/extension-list', '@tiptap/extension-paragraph', '@tiptap/extension-strike', '@tiptap/extension-task-item', '@tiptap/extension-task-list', '@tiptap/pm/commands', '@tiptap/pm/history', '@tiptap/pm/model', '@tiptap/pm/state', '@tiptap/pm/transform', '@tiptap/pm/view'];
-const SHIPS = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-query', 'class-variance-authority', 'tailwind-merge', '@orchard-suite/ui', ...BASE_UI, ...MARKDOWN, ...DIAGRAMS, ...MATH, ...EDITOR]);
+const SHIPS = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-query', 'class-variance-authority', 'tailwind-merge', '@orchard-suite/ui', '@orchard-suite/ui/sprout', ...BASE_UI, ...MARKDOWN, ...DIAGRAMS, ...MATH, ...EDITOR]);
 const ENTRY = resolve(import.meta.dir, 'main.tsx');
 /** Files the build serves beside the app, which import nothing: styles and sounds. */
 const ASSET = /\.(css|mp3)$/;

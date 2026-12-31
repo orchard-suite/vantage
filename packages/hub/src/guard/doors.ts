@@ -44,6 +44,8 @@ export const DOORS: readonly Door[] = [
   { method: 'GET', path: '/office/send', why: 'an empty page that signs in once it runs' },
   { method: 'GET', path: '/office/commands', why: 'an empty page that signs in once it runs' },
   { method: 'GET', path: '/office/signed-in', why: SIGN_IN },
+  { method: 'GET', path: '/beside', why: 'an empty page that runs on the sign-in the browser holds' },
+  { method: 'GET', path: '/beside/signed-in', why: SIGN_IN },
   { method: 'GET', path: '/signin', why: SIGN_IN },
   { method: 'GET', path: '/auth/login', why: SIGN_IN },
   { method: 'GET', path: '/auth/callback', why: SIGN_IN },

@@ -12,7 +12,7 @@ import { locate } from '../../../../hub/src/page-comments/locate.ts';
 import { rangeWhere } from '../../chat/quote/text-selection.ts';
 import { Popover, PopoverPopup, PopoverTrigger } from '../../chat/ui/popover.tsx';
 import { Icon } from '../../kit/icon.tsx';
-import { pageRoot } from '../page-acts.ts';
+import { pageRoot } from '@orchard-suite/ui/sprout';
 import { lit, useLit } from './lit.ts';
 import { lightNamed, useLitPassage, usePageTick, useSpots } from './marks.tsx';
 import { markSays, proposes, saidIn, SharedNote } from './shared-note.tsx';

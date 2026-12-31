@@ -363,7 +363,7 @@ function Run({ r }: { readonly r: RoomRun }) {
 }
 
 export function AgentsPart({ data, size }: { readonly data: WidgetData['space-agents']; readonly size: WidgetSize }) {
-  if (isUnread(data)) return <Missing kind="space-agents" size={size} icon="bot" why={data.missing} />;
+  if (isUnread(data)) return <Missing kind="space-agents" size={size} icon="bee" why={data.missing} />;
   const runs = data.room.agents;
   return (
     <Part kind="space-agents" size={size} space={data.space} hint="since last night, newest first" more={{ href: buildersHref(data.space.slug), text: 'Orchestrate' }}>

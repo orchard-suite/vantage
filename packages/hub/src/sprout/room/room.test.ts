@@ -48,6 +48,8 @@ test('a plan buys enough servers for every builder, chat, and warm box, the chea
   const servers = planServers(room([]), ['Small: 4 cores, 32 GB, $0.30 an hour', 'Large: 16 cores, 128 GB, $1.20 an hour', 'Huge: 32 cores, 256 GB, $2.40 an hour']);
   // The size that runs now keeps its measured room; another has what the same system leaves of it.
   expect(servers.map((s) => [s.now ?? false, +s.room.cpu.toFixed(2), Math.round(s.room.memory)])).toEqual([[true, 3.05, 24], [false, 14.93, 117], [false, 30.77, 240]]);
+  // A job that runs on one server alone takes no room from the rest.
+  expect(planServers(room([], { nodes: [{ ...node('n1'), otherCpu: 1.06 }, node('n2')] }), ['Small: 4 cores, 32 GB'])[0]!.room.cpu).toBeCloseTo(3.05);
   const facts: PlanFacts = { servers, builder: { cpu: 1.5, memory: 9 }, chat: { cpu: 0.125, memory: 1.25 }, spares: { floor: 1, share: 20 }, least: 1, most: 3, builders: 4, cores: 100, limits: '/limits' };
   // 55 builders and 11 warm, two to a server; 22 chats and 5 warm find no room beside them.
   const plan = planFor(facts, { ...askedFirst(facts), people: 11 });

@@ -71,7 +71,7 @@ describe('a conversation on a machine of its person', () => {
     expect(c).toMatchObject({ host: MACHINE, title: `${ITEM.key}: ${ITEM.title}` });
     await h.say(ANA, c.id, 'Start on it.');
     await h.when(c.id, (e) => h.ended(e).length === 1);
-    // The page goes to a person's own machine too, without the acts only the shared host's tool takes.
+    // The page goes to a person's own machine too, with its acts, each taken by the hub's door.
     const page = { href: '/w/x/work/X-1', title: 'X-1 Berths', things: [{ kind: 'item', title: 'Berths', address: 'X-1' }], acts: [{ act: 'go', says: 'scroll to a heading', targets: ['Why'] }] };
     await h.say(ANA, c.id, ASKS.reply('PEAR'), { page });
     expect(h.said(await h.when(c.id, (e) => h.ended(e).length === 2))[1]).toBe('PEAR');
@@ -79,7 +79,7 @@ describe('a conversation on a machine of its person', () => {
     expect(start).toMatchObject({ do: 'start', name: `${ITEM.key}: ${ITEM.title}` });
     // The item goes to the agent once, with the first words; the next message is the person's alone. How the chat shows its words goes once too: nothing else on the machine says it.
     expect(first?.do === 'send' && first.words.startsWith(`${ASK_IN_WORDS}\n${CHAT_HEARD}\n\n[Opened from ${ITEM.key}: ${ITEM.title}]`) && first.words.endsWith('Start on it.')).toBe(true);
-    expect(second).toMatchObject({ do: 'send', words: `[On the page "X-1 Berths" (/w/x/work/X-1)]\n[On it: item "Berths" (X-1)]\n${ASK_IN_WORDS}\n\n${ASKS.reply('PEAR')}` });
+    expect(second).toMatchObject({ do: 'send', words: `[On the page "X-1 Berths" (/w/x/work/X-1)]\n[On it: item "Berths" (X-1)]\n[Acts on this page, each taken with vantage_tool {"tool":"vantage_show_on_page","arguments":{"act":"...","target":"..."}}, which moves only what your person sees, so a form it fills in is theirs to send: go: scroll to a heading ["Why"]]\n${ASK_IN_WORDS}\n\n${ASKS.reply('PEAR')}` });
   });
 
   test("the listener's carrier holds the machine's line over the hub's API, and a runner that ends is started again", async () => {

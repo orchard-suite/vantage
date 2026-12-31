@@ -87,6 +87,7 @@ import { useNewChatSpace } from '../start/use-new-chat-space.ts';
 import { chatAbout } from '../../frame/thing-chat.ts';
 import { AgentNameCtx, agentName } from '../state/agent-name.ts';
 import { didIt } from '../../lib/did.ts';
+import { isPhone } from '../../lib/window-width.ts';
 
 export interface ChatViewProps {
   /** The conversation shown; none is the new chat. */
@@ -131,6 +132,8 @@ export interface ChatViewProps {
   readonly asks?: string | undefined;
   /** The page the person writes from, read as each message goes so Sprout knows it: the dock's page. */
   readonly page?: (() => PageRef | undefined) | undefined;
+  /** Over the message box, what Sprout sees of a page the person cannot see it reading: another app's. */
+  readonly sees?: ReactNode;
   /** What the person has open beside a door's pane, read as each new message goes, for the message to point at: the email Outlook shows. */
   readonly pointsNow?: ((conversation: string | null) => GoPoints | undefined) | undefined;
   /** What a new chat offers to start from, in place of its heading. */
@@ -163,7 +166,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
   return held.current;
 }
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, readPersonas: personas = readPersonas, readHosts: hosts = readHosts, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, asks, page, pointsNow, starters, today = false, about, handIn, onHandedIn }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, readPersonas: personas = readPersonas, readHosts: hosts = readHosts, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, asks, page, sees, pointsNow, starters, today = false, about, handIn, onHandedIn }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -197,7 +200,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const [deleting, setDeleting] = useState<string | null>(null);
   const [overlayHeight, setOverlayHeight] = useState(0);
   const [motion] = useState(layoutMotion);
-  const [phone] = useState(() => (typeof window === 'undefined' ? false : (window.matchMedia?.('(max-width: 639px)').matches ?? false)));
+  const [phone] = useState(isPhone);
   const sends = useRef(0);
   // The previews of files sent from this page, which their messages show until the hub's copies take over.
   const sent = useRef<DraftFile[]>([]);
@@ -576,6 +579,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                 <ComposerSurface.Shell ref={overlay} data-chat-composer-stack="true" className="pointer-events-auto z-10">
                   {isNewChatState ? <NewChatHeadline offer={offer} place={kept.place} draftKey={shown === null ? key : queued.draftKey} drafts={drafts} onPicked={() => box.current?.open()} transitionName={phone ? MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME : undefined} /> : null}
                   <div ref={composerAnchorRef} className={isNewChatState ? 'relative z-10' : 'relative z-10 bg-panel'} style={phone ? { viewTransitionName: MOBILE_COMPOSER_VIEW_TRANSITION_NAME } : undefined}>
+                    {sees}
                     {sync === null ? null : <ThreadSyncStatus phase={sync} />}
                     <ChatComposer
                       ref={box}

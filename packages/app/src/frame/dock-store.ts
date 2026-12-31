@@ -22,11 +22,12 @@ export interface DockState {
 }
 
 const KEY = 'sprout.dock';
+const BESIDE_KEY = 'sprout.beside';
 const CLOSED: DockState = { open: false, conversation: null };
 
-function read(storage: Storage | undefined): DockState {
+function read(storage: Storage | undefined, key: string): DockState {
   try {
-    const raw = storage?.getItem(KEY);
+    const raw = storage?.getItem(key);
     if (!raw) return CLOSED;
     const o: unknown = JSON.parse(raw);
     if (typeof o !== 'object' || o === null) return CLOSED;
@@ -55,8 +56,11 @@ export class DockStore {
   private before: string | null = null;
   /** Sprout's full-screen view while it is on screen, where no dock is drawn. */
   private fullView: FullView | null = null;
-  constructor(private readonly storage: Storage | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage) {
-    this.state = read(storage);
+  constructor(
+    private readonly storage: Storage | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage,
+    private readonly key = KEY,
+  ) {
+    this.state = read(storage, key);
   }
   get = (): DockState => this.state;
   subscribe = (fn: () => void): (() => void) => {
@@ -67,7 +71,7 @@ export class DockStore {
     if (next.open === this.state.open && next.conversation === this.state.conversation && next.back === this.state.back) return;
     this.state = next;
     try {
-      this.storage?.setItem(KEY, JSON.stringify(next));
+      this.storage?.setItem(this.key, JSON.stringify(next));
     } catch {
       // A tab that keeps nothing still has the dock while it lives.
     }
@@ -125,8 +129,15 @@ export class DockStore {
    */
   ask(address: string | undefined, words: string): void {
     if (address === undefined) return this.handOver(words);
+    this.handOver(words, this.onThing(address));
+  }
+  /** Opens the person's one conversation on a thing, with nothing in its message box. */
+  openOn(address: string): void {
+    this.open(this.onThing(address));
+  }
+  private onThing(address: string): string {
     if (aboutOf(this.shown()) === undefined) this.before = this.shown();
-    this.handOver(words, chatAbout(address));
+    return chatAbout(address);
   }
   /** The hub said which conversation is on the thing asked about, or that it keeps none: the dock shows that one, or the one before. Answers the one shown, or nothing when the dock asked about no such thing. */
   found(address: string, conversation: string | undefined): string | null | undefined {
@@ -173,6 +184,9 @@ export class DockStore {
 }
 
 export const dock = new DockStore();
+
+/** The dock of the panel beside another app's page (VAN-5030), as this tab keeps it: the panel's own page and the full screen it goes to both read it. */
+export const besideDock = (): DockStore => new DockStore(undefined, BESIDE_KEY);
 
 export function useDock(from: DockStore = dock): DockState {
   return useSyncExternalStore(from.subscribe, from.get, from.get);

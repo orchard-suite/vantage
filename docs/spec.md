@@ -701,7 +701,8 @@ Otherwise it shows the embedded copy and its publish date.
 Embeds: `GET /embed/:workspace/:set/:view` serves the viewer in read-only
 mode for iframes, with the org's allowed origins: its `frame-ancestors` is
 the hub and the origins `EMBED_ORIGINS` lists, so no other site can frame
-it. With none listed, only the hub frames it.
+it. With none listed, only the hub frames it. Sprout's panel at `/beside`
+is framed by the apps `MEMBER_ORIGINS` lists, and by nothing else.
 
 Voice walkthroughs are hub only: the standalone and self-refreshing HTML,
 embeds, and exports carry no audio and no play control.
@@ -1200,7 +1201,7 @@ export interface IndexTarget {
   1100px and below it lays over the page. One place is current: a rail
   place, or a row in the panel, never both. The top bar holds the panel's
   toggle, the breadcrumb from the scope path (a key as a key chip), up to
-  three page actions, the search field that opens the palette, and "+ New"
+  three page actions, the hub's pulse, the search field that opens the palette, and "+ New"
   that opens create (not on Preferences or Admin). On a narrow screen the breadcrumb
   keeps only the page's name, with a way back to its parent, and the
   search field is its icon. On a phone a bottom bar, the same on every
@@ -1209,6 +1210,21 @@ export interface IndexTarget {
   does not; More opens Goals, Library, Admin for those who open it, and Preferences, then Spaces (the panel as a
   sheet) and New, and is lit on each of them, so every place stays a
   press away.
+- The hub's pulse (VAN-5067) sits at the end of the top bar on every page:
+  the last hour's agent events in thirty bars, then how many builders are
+  at work (Orchestrate's own count), how many Sprout chats are active (a
+  turn runs, or it moved in the last five minutes), and how many people
+  have the hub open, left out under five. They are totals for the whole
+  organization, the same for every reader. It gives way to the page: a
+  narrow bar keeps the graph and the first count, and a phone the graph
+  alone; with nothing at work it says Quiet. A press opens a card: the
+  numbers, today against yesterday by the half hour, what shipped, was
+  decided, and was answered today, and the last four things that happened,
+  where a thing has a name only for a reader who may open it (VAN-3081).
+  Each person may hide it (`bar.pulse`). Its cost does not grow with the
+  open pages: each process says who it holds streams for every ten
+  seconds, one of them counts for all, and one notice hands the count to
+  every stream (`event: hub` on the person's own stream).
 - An empty spot says what would be there, how it fills, and one act
   (VAN-5066 point 1): every widget kind, and the Inbox, Orchestrate, its
   Work, Goals, and Library, carries its words in the hub
@@ -3020,7 +3036,11 @@ export interface IndexTarget {
   `show_on_page` tool goes to a heading, marks a passage, opens a panel
   (`data-sprout-panel`), or sets a filter on the page beside the dock; the
   person's browser runs the act only when the page offers it, and it moves
-  only what they see. A thing handed over (Ask on a Desk card, a drop,
+  only what they see. An agent on the person's own machine holds none of
+  Sprout's own tools, so it takes the same act by the hub's door,
+  `vantage_show_on_page` (`mcp/page-tools.ts`), which refuses one the page
+  does not offer; its call is kept as the act Sprout's own tool takes, so
+  the browser runs both alike. A thing handed over (Ask on a Desk card, a drop,
   or `@`) goes into the draft of the conversation the dock shows,
   as a mention or words, and never makes a conversation of its own
   (VAN-5042 point 7). An ask about the person's day, or about many things
@@ -3390,6 +3410,28 @@ export interface IndexTarget {
   one. Every call the app makes goes through one door (`lib/door.ts`),
   which reads the hub's streams with fetch where EventSource cannot send
   the header.
+- Sprout beside another app of the suite (VAN-5030, ORC-0063 point 13):
+  the app draws `/beside` in a frame at the side of its page, and that
+  page mounts the dock the hub's pages use, so its conversations are the
+  same ones. The frame, the button's states, and every message between the
+  two are one part of the shared library (`@orchard-suite/ui/sprout`), so
+  each app that takes it works the same. Only the origins `MEMBER_ORIGINS`
+  lists may frame the panel, and it hears no other. It runs on the
+  browser's own sign-in to the hub, which the browser sends because the
+  app sits under the hub's domain; with none, a small window at
+  `/beside/signed-in` passes the hub's sign-in and tells the panel. The app
+  says the page the person is on: its things, the words selected, the
+  acts Sprout may take, and the light or dark it is in. A line over the
+  message box says what Sprout sees. `show_on_page` has one more act
+  there, `open`, which goes to another page of that app, such as a form
+  with its boxes filled in; the person sends it. A link to the app's own
+  page moves the app, a link to a conversation shows in the panel, and
+  every other opens in a tab. An app asks `GET /api/sprout/beside` whether
+  its reader has Sprout, and whether their chief of staff has news, before
+  it draws its button. Ask Sprout on a thing or a run of the catalog opens
+  its person's one conversation on it (VAN-5021 point 7), read from the
+  catalog as them. `vantage.sprout.messages.beside` counts the messages
+  written there, by app.
 - One front door for acts that start outside the hub (VAN-5076):
   `/go/<act>?<inputs>`, with the acts `tell` (the person's conversation
   of the day), `ask` (a new conversation), and `file` (a new item). The
@@ -4665,16 +4707,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   history. For an item another system owns: that system's own key, the
   content revision the state is about, and the labels it published. The
   hub never reads a module's content (VAN-3005).
-- **Mirror workspaces.** A workspace may name one source, a Jira
-  project, that a `jira-mirror` connector in the pool copies into it as
-  items with the import's reader and mapping file, comments, links, and
+- **Mirror workspaces.** A workspace may name one source, a Jira or a
+  YouTrack project, that a `jira-mirror` or `youtrack-mirror` connector in
+  the pool copies into it as items with the import's reader and mapping file, comments, links, and
   attachments included, refreshed incrementally. A workspace with a live
   mirror, or one its owner made read-only, takes no change to its content
   from any person or agent; only the mirror's connector writes it. Its
   owner and org admins still switch that connector on or off, set its
   schedule, and run it now; nothing else of it changes while it mirrors. A mirror
   nests under its sister workspace, and its owner cuts it over in one
-  switch, keeping every item's provenance (VAN-3076). A Jira mirror with a
+  switch, keeping every item's provenance (VAN-3076). A project's mirror with a
   sister then moves whole into it, as one job that goes on after a stop: its
   items, notes, files, history, types, boards, dashboards, saved queries, and
   decisions, with the empty mirror archived and every old address still
@@ -4804,6 +4846,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   before and reporting each change no event named, on the run's warnings
   and in the log as `mirror.events.missed`. A mirror whose tracker sends no
   events reads on its interval as before (Orchard decision 1008, point 6).
+- **YouTrack mirrors.** A `youtrack-mirror` connector reads a YouTrack
+  project with a permanent token, by the same mapping, and the workspace is
+  a mirror like any other. The project's activity stream says which tickets
+  changed, so a comment or a tag that moves no date is read too. A comment
+  comes across whole and keeps who may read it, mail is Markdown, a comment
+  reworded there is reworded here, and a picture in a mail is a file of the
+  item. Whoever is copied on a help desk ticket asks for it too; whoever
+  follows any other ticket watches its item. The setup carries the
+  project's states, required fields, and boards; the move report names each
+  field in use, saved search, and workflow rule.
 - **Confluence mirrors.** A workspace may mirror a Confluence space
   instead (VAN-3202): a `confluence-mirror` connector reads it through
   Confluence Cloud's REST v2 with an email and an API token, and the
@@ -5454,7 +5506,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   was not taken. A team space names an address in `settings.mail`, held
   by one space alone, and the hub registers its whole set with Dispatch,
   on each change and once a day. Mail to it (`dispatch.mail.received`) is
-  a request its sender files, by mail, with the subject as its title. One
+  a request its sender files, by mail, with the subject as its title. The
+  hub keeps the hash of each such mail's Message-ID beside the request
+  (`tracking/mail-thread.ts`). A mail that answers one of them, by what
+  Dispatch reads in its headers, is its sender's public note on that
+  request, or on the one it is a duplicate of, with the new words and
+  files alone. A Message-ID is no secret, so the match lets a sender read
+  nothing, and someone who may not read the request is told nothing of it. One
   who may not file there is mailed whom to ask. A sender nobody vouched
   for, or one the hub has not met, gets no answer. Words are swept for
   secrets first, and a file is read from Dispatch by the `file-sweep`
@@ -6956,9 +7014,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   checkout keeps of its own HEAD, so a quiet commit counts
   (`POST /session/commits`, VANW-1426), with its message and the files it
   changed. The hub keeps the items the message names and the files that
-  draw a screen. A commit the git connector reads
-  that a live run reported making claims each item it names that nobody
-  holds for that run; a run whose folder only stands on the commit
+  draw a screen, and claims each item it names that nobody holds for that
+  run at once, as the session's own claim, with a walk-in go (VAN-3172),
+  so its builder counts as at work while it builds. A commit the git
+  connector reads that a live run reported making claims what is still
+  unheld the same way; a run whose folder only stands on the commit
   claims nothing, since another session in the same checkout made it
   (VAN-5035). A commit that says an item is done meets every code
   line of its Done when still open, so no session ticks a list by hand
@@ -8501,6 +8561,8 @@ same anchors the page draws).
   month reset; `EMBED_ORIGINS` lists the
   organization's allowed origins: the sites that may frame an embed, and
   that a published HTML copy may fetch the live bundle from.
+  `MEMBER_ORIGINS` lists the estate's other apps that show Sprout's panel
+  beside their pages: one origin each, under the hub's own domain.
   `SPROUT_FILES_PREVIEWS` lists the origins a person's file store serves
   its previews from (`https://*.sharepoint.com` unless set): the only
   sites the app's own pages may frame.

@@ -28,7 +28,7 @@ export const ACCOUNT_LINKS: readonly (readonly [Exclude<AccountPage, 'menu' | 's
   ['preferences', 'General', 'sliders', '/settings/preferences'],
   ['notifications', 'Notifications', 'bell', '/settings/notifications'],
   ['tokens', 'Tokens', 'link', '/settings/tokens'],
-  ['agents', 'Agents', 'bot', '/settings/agents'],
+  ['agents', 'Agents', 'bee', '/settings/agents'],
   ['jobs', 'Your jobs', 'play', '/settings/jobs'],
 ];
 
@@ -71,7 +71,7 @@ export const ADMIN_MENU: readonly { readonly title: string; readonly lines: read
     lines: [
       sproutLine('voice', 'Voice and rules', 'quote'),
       sproutLine('models', 'Models and computers', 'brain'),
-      sproutLine('agents', 'Agents and skills', 'bot'),
+      sproutLine('agents', 'Agents and skills', 'bee'),
       sproutLine('apps', 'Apps and tools', 'spaces'),
       sproutLine('people', 'Rollout waves', 'users'),
       sproutLine('limits', 'Limits for everyone', 'coin'),

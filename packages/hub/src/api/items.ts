@@ -16,7 +16,7 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, scopedDocumentById } from './common.ts';
-import { badRequest, BUNDLE_POLICY, HttpError } from '../http.ts';
+import { badRequest, BUNDLE_POLICY, framedBy, HttpError } from '../http.ts';
 import { findItem, findReadable, requireNotStake } from '../tracking/access.ts';
 import { fileHref, previewOf, previewType } from '../tracking/file-preview.ts';
 import { storedFile } from '../tracking/item-pages.ts';
@@ -390,7 +390,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const file = await ctx.blob.getStream(row.blob_key);
     if (!file) throw new HttpError(404, 'the file is gone from the store');
     // A browser's PDF reader does not open in a sandbox, so a PDF is held to frames of the hub alone. A file's bytes never change under its id.
-    return new Response(file.body, { headers: { 'content-type': previewType(kind, stored), 'content-length': String(file.size), 'content-disposition': `inline; filename="${row.name.replace(/"/g, '')}"`, 'content-security-policy': kind === 'pdf' ? "frame-ancestors 'self'" : BUNDLE_POLICY, 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=86400, immutable' } });
+    return new Response(file.body, { headers: { 'content-type': previewType(kind, stored), 'content-length': String(file.size), 'content-disposition': `inline; filename="${row.name.replace(/"/g, '')}"`, 'content-security-policy': kind === 'pdf' ? framedBy(ctx.config.MEMBER_ORIGINS) : BUNDLE_POLICY, 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=86400, immutable' } });
   });
 
   reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, waits-on, relates to, or duplicates an item, toward a milestone or a goal, follows a goal of an earlier year, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, relates, duplicates, follows, box, view, or decision', target: 'what it links to', remove: 'optional', share: 'optional: a goal linked part-of a goal, its share of that parent, 0 to 100 (VAN-3104)' }, auth: 'author' });

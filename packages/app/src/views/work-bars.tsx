@@ -359,7 +359,7 @@ export function BulkBarView({ b: all, picked, clear, rows }: { readonly b: BulkB
       ) : null}
       {b.hand ? (
         <button className="btn sm" type="button" disabled={busy} title={`${b.hand.name} picks them up and starts`} onClick={() => void each(picked, (k) => itemCalls.delegate(k, b.hand?.agent ?? true))}>
-          <Icon name="bot" size={14} />
+          <Icon name="bee" size={14} />
           Hand to an agent
         </button>
       ) : null}

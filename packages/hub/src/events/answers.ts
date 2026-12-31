@@ -13,7 +13,9 @@
  * pressed, never said in a mail, so words on those are a note too.
  *
  * Mail to a space's address is a request of its sender's, filed as they
- * would file it. One who may not file there is told whom to ask.
+ * would file it. One who may not file there is told whom to ask. Mail that
+ * answers a mail a request holds is a public note on that request instead,
+ * whoever on the thread sent it: it files nothing, and lets them read nothing.
  *
  * A sender nobody vouched for, and one the hub has not met, gets no answer:
  * a reply to a made-up address would be mail to a stranger. Everything taken
@@ -36,6 +38,7 @@ import { askersWords } from '../tracking/audience-rule.ts';
 import { noteOn } from '../tracking/attach-write.ts';
 import { jobKindOf } from '../tracking/kinds.ts';
 import { UNRETRACTED } from '../tracking/note-sql.ts';
+import { itemOfMail, keepMail, noteFromThread } from '../tracking/mail-thread.ts';
 import { note } from '../tracking/note-write.ts';
 import { answerQuestion, mayAnswer } from '../tracking/questions.ts';
 import { spaceByMail } from '../tracking/space-mail.ts';
@@ -50,12 +53,14 @@ export const REPLY_EVENT = 'dispatch.reply.received';
 export const MAIL_EVENT = 'dispatch.mail.received';
 
 /** A file as Dispatch names it: its bytes are read from Dispatch, at this path and nowhere else. */
-const File = z.object({ name: z.string().max(500), type: z.string().max(200), size: z.number().int().nonnegative(), sha256: z.string().regex(/^[0-9a-f]{64}$/i), path: z.string().regex(/^\/v1\/answers\/[\w-]+\/files\/\d+$/).max(300) });
+const File = z.object({ name: z.string().max(500), type: z.string().max(200), size: z.number().int().nonnegative(), sha256: z.string().regex(/^[0-9a-f]{64}$/i), path: z.string().regex(/^\/v1\/answers\/[\w-]+\/files\/\d+$/).max(300), /** A picture the mail quotes, and so not new. */ quoted: z.boolean().optional() });
 export type AnsweredFile = z.infer<typeof File>;
 
 const Sent = { medium: z.string().max(40), from: z.string().max(320), vouched: z.boolean(), text: z.string().max(100_000), files: z.array(File).max(100) };
 const ReplyData = z.object({ ...Sent, token: z.string().min(1).max(2_000) });
-const MailData = z.object({ ...Sent, address: z.string().min(1).max(320), subject: z.string().max(2_000).optional() });
+/** Where a mail stands in its conversation: its own Message-ID, those it answers with the nearest first, and its words without what it quotes. */
+const Thread = z.object({ id: z.string().max(1_000).optional(), answers: z.array(z.string().max(1_000)).max(100), text: z.string().max(100_000).optional() });
+const MailData = z.object({ ...Sent, thread: Thread.optional(), address: z.string().min(1).max(320), subject: z.string().max(2_000).optional() });
 type SentData = z.infer<typeof ReplyData> | z.infer<typeof MailData>;
 
 /** Why something sent back was not taken. */
@@ -198,7 +203,20 @@ function titleOf(subject: string, text: string): string {
 /** The longest words a request filed from a mail starts with: what an app may send. */
 const BODY_MAX = 20_000;
 
+/** Mail on the thread of a request the hub holds: its new words, as its sender's public note. */
+async function onThread(ctx: AppContext, app: Principal, client: string, event: Event, d: z.infer<typeof MailData>, sender: Principal, item: string): Promise<AnswerTaken> {
+  const words = await wordsOf(d, NOTE_MAX);
+  if (!words.text) return { event: 'dropped', reason: 'empty' };
+  const f = await readable(ctx, sender, item);
+  const answer = f ? await note(ctx, sender, f.item.key, words.text, keyOf(event), { audience: 'public', replied: true }) : await noteFromThread(ctx, sender, item, words.text, keyOf(event));
+  await rest(ctx, app, client, event, item, sender, d, words);
+  if (d.thread?.id) await keepMail(ctx.db, app.orgId, item, d.thread.id);
+  return { event: 'taken', key: answer.key };
+}
+
 async function mail(ctx: AppContext, app: Principal, client: string, event: Event, d: z.infer<typeof MailData>, sender: Principal): Promise<AnswerTaken> {
+  const on = await itemOfMail(ctx.db, app.orgId, d.thread?.answers ?? []);
+  if (on) return onThread(ctx, app, client, event, { ...d, text: d.thread?.text ?? d.text, files: d.files.filter((f) => !f.quoted) }, sender, on);
   const ws = await spaceByMail(ctx.db, app.orgId, d.address);
   const kind = ws && (await jobKindOf(ctx.db, app.orgId, { slug: ws.slug }, 'request'));
   if (!ws || !kind) throw new HttpError(409, `no space takes requests by mail at ${d.address}`);
@@ -213,6 +231,9 @@ async function mail(ctx: AppContext, app: Principal, client: string, event: Even
   const key = keyOf(event);
   const answer = await put(ctx, sender, { kind: kind.address, title, copied: true, body: words.text, mailed: true }, key);
   const item = await maybe<{ item_id: string }>(ctx.db, 'select item_id from item_event_keys where org_id = $1 and key = $2', [app.orgId, key]);
-  if (item) await rest(ctx, app, client, event, item.item_id, sender, d, words);
+  if (item) {
+    await rest(ctx, app, client, event, item.item_id, sender, d, words);
+    if (d.thread?.id) await keepMail(ctx.db, app.orgId, item.item_id, d.thread.id);
+  }
   return { event: 'taken', key: answer.key };
 }

@@ -107,5 +107,5 @@ export function facetsOf(o: { readonly kinds: readonly KindRow[]; readonly curre
     const on = pick(items);
     return [{ label, icon, ...(on ? { on } : {}), items }];
   };
-  return [...facet('Type', 'type', types), ...facet('Plan', 'path', plans), ...facet('Epic', 'flag', epics), ...facet('Owner', 'user', owners), ...facet('Kind', 'layers', kinds), ...facet('Filed by', 'user', askers), ...facet('State', 'check', states), ...facet('Working on it', 'bot', holder), ...facet('Created', 'calendar', days)];
+  return [...facet('Type', 'type', types), ...facet('Plan', 'path', plans), ...facet('Epic', 'flag', epics), ...facet('Owner', 'user', owners), ...facet('Kind', 'layers', kinds), ...facet('Filed by', 'user', askers), ...facet('State', 'check', states), ...facet('Working on it', 'bee', holder), ...facet('Created', 'calendar', days)];
 }

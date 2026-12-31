@@ -1,5 +1,5 @@
 /**
- * The cutover of a Jira mirror that sits under a team's own space
+ * The cutover of a mirror of tickets that sits under a team's own space
  * (VAN-3209): everything in it moves into that space, and the empty mirror
  * is archived. Its owner's press starts a job, and the mirror stays locked
  * until the job ends. The job works in steps, and each step moves what is
@@ -20,6 +20,7 @@ import type { Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { audit } from '../audit.ts';
 import { HttpError, badRequest } from '../http.ts';
+import { isWiki } from '../tracking/mirrored.ts';
 import { requireWorkspaceById, type WorkspaceRow } from '../authz.ts';
 import { carryDocument, type Carrier } from '../areas/carry.ts';
 import { incomingFiles } from '../documents/pages.ts';
@@ -53,8 +54,8 @@ const BATCH = 200;
 
 const foldKey = (workspaceId: string): string => `mirror-fold:${workspaceId}`;
 
-/** The space a mirror's work moves into at its cutover: its sister, for a Jira mirror under one. */
-export const foldsInto = async (db: Db, ws: Pick<WorkspaceRow, 'sister_id'>, m: Pick<MirrorRow, 'tracker'>): Promise<WorkspaceRow | undefined> => (m.tracker === 'jira' && ws.sister_id ? workspaceById(db, ws.sister_id) : undefined);
+/** The space a mirror's work moves into at its cutover: its sister, for a mirror of tickets under one. */
+export const foldsInto = async (db: Db, ws: Pick<WorkspaceRow, 'sister_id'>, m: Pick<MirrorRow, 'tracker'>): Promise<WorkspaceRow | undefined> => (!isWiki(m.tracker) && ws.sister_id ? workspaceById(db, ws.sister_id) : undefined);
 
 /** What a cutover would do, for whoever may do it: they write the team's space as well as own the mirror. */
 export async function plannedFold(ctx: AppContext, p: Principal, ws: WorkspaceRow, m: MirrorRow): Promise<FoldPlan | undefined> {

@@ -7,7 +7,7 @@
  * sets the rest, and the sums are the same here and in the app
  * (sprout/room/plan.ts). It changes nothing but that list.
  */
-import { askedFirst, because, headline, howMany, planFor, shorts, STRETCH_MIN, usd, type BoxSize, type PlanFacts, type PlanPast } from '../../sprout/room/plan.ts';
+import { askedFirst, because, count, headline, howMany, planFor, shorts, STRETCH_MIN, usd, type BoxSize, type PlanFacts, type PlanPast } from '../../sprout/room/plan.ts';
 import { GB, heldSince, SLOT_DAYS } from '../../sprout/room/keep.ts';
 import { planServers } from '../../sprout/room/servers.ts';
 import { builderSeats } from '../../tracking/fuse.ts';
@@ -98,10 +98,10 @@ export function planText(f: PlanFacts): string[] {
     `For 10 people, each with ${first.builders} builders and ${first.chats} chats all day: ${headline(ten)}. ${because(ten)}`,
     ...shorts(f, ten).map((s) => `- ${s.text}${s.href ? ` [Change it](${s.href})` : ''}`),
     `A builder keeps ${f.builder.cpu} cores and ${f.builder.memory} GB; a chat keeps ${f.chat.cpu} cores and ${f.chat.memory} GB.`,
-    ...ten.choices.map((c) => `- ${c.server.name} (${c.server.cores} cores, ${c.server.memory} GB${c.server.now ? ', runs today' : ''}): holds ${c.each} builders each; for 10 people ${howMany(c)}${c.month === undefined ? '' : `, ${usd(c.month)} a month`}`),
+    ...ten.choices.map((c) => `- ${c.server.name} (${c.server.cores} cores, ${c.server.memory} GB${c.server.now ? ', runs today' : ''}): holds ${count(c.each, 'builder')} each; for 10 people ${howMany(c)}${c.month === undefined ? '' : `, ${usd(c.month)} a month`}`),
     '',
     `Everyone at the limit, all day, with ${first.builders} builders and ${first.chats} chats each:`,
     ...says('most'),
-    ...(f.past ? [`As the ${f.past.people} people who used it worked over the last ${f.past.days} days:`, ...says('past')] : []),
+    ...(f.past ? [`The way ${f.past.people === 1 ? 'the one person' : `the ${f.past.people} people`} who used it worked, over the last ${f.past.days === 1 ? 'day' : `${f.past.days} days`}:`, ...says('past')] : []),
   ];
 }

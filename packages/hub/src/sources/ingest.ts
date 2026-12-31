@@ -64,7 +64,7 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
   log.info('ingest.start', { entities: input.batch.entities.length, relations: input.batch.relations.length, partial: input.batch.partial ?? false });
   const warnings = [...(input.warnings ?? []), ...(input.batch.warnings ?? [])];
   if (input.batch.setup || input.batch.tickets?.length || input.batch.filled) {
-    // A Jira mirror's mapping is brought up to the standard labels before anything reads it: a ~ written before it knew of one goes.
+    // A mirror's mapping is brought up to the standard labels before anything reads it: a ~ written before it knew of one goes.
     await settleStandard(ctx, source).catch((err: unknown) => warnings.push(`the mapping was not brought up to the standard labels: ${(err as Error).message}`));
   }
   let kept: SetupResult | undefined;

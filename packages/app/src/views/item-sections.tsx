@@ -101,7 +101,7 @@ function SpotActsView({ a }: { readonly a: Extract<InsightActs, { kind: 'dark' }
     <div className="work-actions dec-rule ins-acts" aria-label={`End ${a.key}`}>
       {a.draft ? (
         <button className="btn sm" type="button" disabled={draft.busy} onClick={() => void draft.run<{ line: string }>('POST', a.draft!, {}, drafted)}>
-          <Icon name="bot" size={14} />
+          <Icon name="bee" size={14} />
           Have an agent draft it
         </button>
       ) : null}

@@ -22,6 +22,7 @@ import { itemTransaction } from './feed.ts';
 import { rootOf } from './kinds.ts';
 import { claimedBy } from './fence.ts';
 import { workspaceById } from '../workspace-by-id.ts';
+import type { ItemState } from './state.ts';
 
 /** What a walk-in past its limit keeps as what holds its go. */
 export const WALKINS = 'walkins';
@@ -100,6 +101,14 @@ export async function giveWalkIn(ctx: AppContext, p: Principal, f: Found, w: Exc
     if (w.kind === 'held') await keepGo(tx, p.orgId, f.item.id, { held: WALKINS }, HUB);
   });
   ctx.log.info('go.walk-in', { item: f.item.key, run: p.run ?? null, held: w.kind === 'held' });
+}
+
+/** Gives an item a commit claimed for a session its walk-in go, in the claim's transaction; undefined when a go holds it already or no builder takes its kind. The work is made, so no limit holds it. */
+export async function walkInFor(tx: Db, orgId: string, s: ItemState, at: { readonly run: string; readonly userId: string; readonly agentId: string | null }, root: string | undefined): Promise<ItemState | undefined> {
+  if (!at.agentId || (root !== undefined && NOT_BUILT.has(root))) return undefined;
+  if (await maybe(tx, `select 1 as x from ${goesHolding('$1')} h`, [s.id])) return undefined;
+  const from = fromLabel({ run: at.run });
+  return giveGo(tx, orgId, s.id, { by: at.userId, ...(from ? { from } : {}), walkIn: true }, HUB);
 }
 
 /** The refusal a held walk-in's claim answers. */

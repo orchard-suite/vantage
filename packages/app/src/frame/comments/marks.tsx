@@ -14,7 +14,7 @@ import { Button } from '../../chat/ui/button.tsx';
 import { Popover, PopoverPopup, PopoverTrigger } from '../../chat/ui/popover.tsx';
 import { resolveQuoteRange } from '../../chat/quote/text-selection.ts';
 import { dock } from '../dock-store.ts';
-import { pageRoot } from '../page-acts.ts';
+import { pageRoot } from '@orchard-suite/ui/sprout';
 import { CITE_SOURCE } from '../page-cite.tsx';
 import { CommentCard } from './comment-card.tsx';
 import { lightRow, lit, useLit } from './lit.ts';

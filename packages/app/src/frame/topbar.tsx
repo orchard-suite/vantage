@@ -3,7 +3,7 @@
  * path (the Spaces panel opens from the rail, VAN-5075), up to three page acts, the search field
  * that opens the palette, and "+ New" that opens create. On a narrow screen
  * the breadcrumb keeps only the page's name, with a way back to its parent,
- * and the search field is its icon (VAN-5044 point 6). The frame's notices sit above it: while an admin views as
+ * and the search field is its icon (VAN-5044 point 6). The hub's pulse stands before the guide's button (VAN-5067 point 4). The frame's notices sit above it: while an admin views as
  * someone, the banner says so (VAN-2019), and a newer release says it is out. The notices and the bar stay at
  * the top of the window together while the page scrolls, and keep `--topbar` at their height, so a part of the
  * page that sticks as it scrolls, or a link to a heading, lands below them.
@@ -170,7 +170,7 @@ function PageName({ parent, last }: { readonly parent: Crumb | undefined; readon
   );
 }
 
-export function TopBar({ notices, list, close, actions, comments, guide, creates, settings, onPalette, onCreate, onAct }: { readonly notices?: ReactNode; readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly comments?: ReactNode; readonly guide?: ReactNode; readonly creates: boolean; readonly settings: boolean; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
+export function TopBar({ notices, list, close, actions, comments, pulse, guide, creates, settings, onPalette, onCreate, onAct }: { readonly notices?: ReactNode; readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly comments?: ReactNode; readonly pulse?: ReactNode; readonly guide?: ReactNode; readonly creates: boolean; readonly settings: boolean; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
   // A page's own primary act takes New's place: what this page makes.
   const own = actions.find((a) => a.primary);
   const rest = actions.filter((a) => a !== own);
@@ -201,6 +201,7 @@ export function TopBar({ notices, list, close, actions, comments, guide, creates
           </div>
         ) : null}
         <span className="tb-acts" ref={setActs} />
+        {pulse}
         {guide}
         <button type="button" className="kbtn" aria-haspopup="dialog" aria-label="Search, filter, or ask" onClick={onPalette}>
           <Icon name="search" size={14} />

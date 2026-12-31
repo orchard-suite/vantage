@@ -5202,7 +5202,9 @@ kind:
 
 - **What starts it (`when`).** One of: an item event (`on: created`,
   `moved` with `from` and `to`, `changed` with `fields`, `noted`, or
-  `linked` with `rel`); a time (`at`, five cron fields in the estate's
+  `linked` with `rel`; a move or a note may say who did it, `by: team` for
+  a person of its space who did not ask for it, `by: asker` for one who
+  did); a time (`at`, five cron fields in the estate's
   time zone, with `find`, the query that names its items, at most 50 a
   run); or a person's press (`press`, the words on the button, which
   shows in the item's menu).
@@ -7457,11 +7459,11 @@ also says who reads it (guide#who-reads-a-request).
   end, and every time in an item's history and notes, is given in the
   hub's time zone with its short name (`2026-11-27 19:20 CST`).
 - A commit claims for its session (VAN-5035). The plugin reports each
-  commit git prints for your shell calls, in any folder, and when the
-  `git` connector reads one that names an item nobody holds, the hub
-  claims it for your run. A commit made quietly (`git commit -q`) is not
-  reported and claims nothing. Claim before you build all the same: a
-  claim the hub makes comes after the work.
+  commit your shell calls make, in any folder, and one that names an item
+  nobody holds claims it for your run at once, before it lands. The item
+  shows as building, and you count as a builder at work, from your first
+  commit that names it. An item you take from the queue is claimed before
+  you build all the same.
 - A Start claims for the session it opens (VAN-5085). When a person
   starts an item on their machine, the hub claims it for the run of the
   session the machine opened for it, as soon as that session first
@@ -10859,6 +10861,10 @@ request form, the space's outline, and `request/<space>` show it.
 - A mail there is filed for whoever sent it, with the subject as its title
   and its files, each read for secrets first. It says it came by mail. It
   names no type, so set the type in triage.
+- A mail that answers one the request was filed from, or a later one of
+  that thread, files nothing: its new words are its sender's public note
+  on the request, and the request's owner hears. So never file a second
+  request for it. A sender who could not read the request still cannot.
 - A sender the hub knows who may not file there is mailed whom to ask. One
   it does not know, or cannot be sure of, gets no answer.
 
@@ -14844,7 +14850,8 @@ schedule is only a bridge while a team waits to move.
 
 ### Mirroring a Jira project into a space {#mirroring-a-jira-project-into-a-workspace}
 
-While a team still works in Jira, its project can be mirrored into a
+While a team still works in Jira, or in YouTrack
+(guide#mirroring-a-youtrack-project-into-a-space), its project can be mirrored into a
 space of its own (VAN-3076), so people and agents read the work in
 Vantage. A mirror is locked: no person or agent changes its documents,
 pages, records, types, or items, and every caller acts there as a viewer.
@@ -15280,6 +15287,63 @@ to that link.
   `"once": "archive"`, its connector switched on, and run: it archives
   itself again when done. A Jira copy with a sister ends inside it: once it
   is whole, it moves as a cutover does.
+
+### Mirroring a YouTrack project into a space
+
+A YouTrack project is mirrored the same way as a Jira one, by a
+`youtrack-mirror` connector. What the Jira section says of the lock, the
+mapping, labels, the tree, secrets, a new mapping, cutover, a sister, and a
+copy run once holds here too. What differs:
+
+- **Set one up.** Make the space, and a type in it: base `work-item` for a
+  project, base `request` for a help desk. The connector's settings are
+  `url` (the site), `project` (its short name), and `token`, a permanent
+  token as a Key Vault secret URL. The token reads what its account may
+  read, so give the account the project and its team's own comments, and
+  Low-level Admin Read for the workflow rules in the move report. Then:
+
+  ```json
+  {"action": "mirror", "slug": "shop-help", "connector": "youtrack", "kind": "ticket", "sister": "shop", "mapping": "<the YAML below>"}
+  ```
+
+  ```yaml
+  type: Issue Type
+  state: State
+  states: { ticket: { New: new, Open: triaged, Solved: resolved } }
+  owner: Assignee
+  people: { ada1: ada@example.com, helpdesk: ~ }
+  labels:
+    Priority: { label: priority }
+    Channel: { label: channel }
+  ```
+
+  YouTrack's Type field is named `Issue Type` here, as in Jira, so every
+  mirror carries it as its `type`. A project with no Type field has one
+  type, `Issue`.
+- **What a run reads.** The project's own activity says which tickets
+  changed, so a run after the first reads those alone, a new comment or tag
+  too. It asks on its interval (`every`): YouTrack tells the hub nothing by
+  itself.
+- **People.** Name a login whose email is not the one its person signs in
+  with here, and each second account of one person, under `people`. Do it
+  before the first run, so each ticket finds its asker. One nobody holds is
+  kept a place, by name.
+- **Comments.** Each comes across whole, up to 100,000 characters. One
+  limited to some people is a team note, and any other is public. One
+  reworded in YouTrack is reworded here, and the history keeps both. Mail
+  reads as Markdown, and a picture inside it is a file of the item.
+- **Followers.** On a request, whoever is copied on the ticket asks for it
+  too: they may read it, and hear of it while it is open. On any other item
+  they watch it. The help desk's own mailbox is nobody.
+- **Workflow and boards.** The states come across in YouTrack's order, and
+  any state may follow any other, as there. Each board becomes a view with
+  its columns, its limits, and its query. "This week" in a query reads as
+  the last seven days here. Swimlanes by a field stay behind: group the
+  view by that label.
+- **The move report** names each field with how many tickets hold it, each
+  saved search, each board's sprints, and each workflow with its rules.
+  Read it before a cutover: a workflow is code in YouTrack and never comes
+  across by itself.
 
 ### Mirroring a Confluence space into a space
 

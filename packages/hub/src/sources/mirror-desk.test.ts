@@ -152,7 +152,7 @@ describe('a Jira service desk mirrors into a request kind (VAN-3155 point 18)', 
       ['Late', null],
     ]);
     expect(views[0]?.columns?.map((c) => c.name)).toEqual(['To do', 'In progress', 'Done']);
-    expect(views[3]?.note).toStartWith("This view shows every item, as the queue's Jira filter did not come across");
+    expect(views[3]?.note).toStartWith("This view shows every item, as the queue's own filter did not come across");
     expect(r!.outcome.desk!.queues.map((q) => q.answer)).toEqual(['comes across', 'comes across', 'comes across', 'comes across in part']);
   });
 

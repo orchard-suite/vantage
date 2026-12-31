@@ -123,7 +123,7 @@ export async function writeSaved(ctx: AppContext, p: Principal, slug: string, te
   const given = parseSavedText(text);
   const existing = await maybe<Row>(ctx.db, `${SELECT} where q.org_id = $1 and q.slug = $2`, [p.orgId, slug]);
   if (existing && existing.owner_id !== p.userId) throw forbidden(`${QUERIES}/${slug} is ${existing.owner}'s; save yours under another slug`);
-  if (existing?.mirrored) throw forbidden(`${QUERIES}/${slug} follows a filter in Jira until ${existing.space} cuts over; change the filter there, or save yours under another slug`);
+  if (existing?.mirrored) throw forbidden(`${QUERIES}/${slug} follows a filter in its tracker until ${existing.space} cuts over; change the filter there, or save yours under another slug`);
   if (!given.query) {
     if (!existing) throw badRequest('a saved query needs its query under the header');
     await ctx.db.query('delete from saved_queries where id = $1', [existing.id]);

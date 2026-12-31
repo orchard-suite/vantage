@@ -69,5 +69,16 @@ pictures:
   - name: start-help
     at: /w/beacon
     of: css header
-    crop: {width: 476}
+    crop: {x: 560}
     box: ['button "Guide to this page"']
+  - name: start-pulse
+    at: /w/beacon
+    size: {width: 1440, height: 700}
+    of: css .hpu
+    pad: 7
+  - name: start-pulse-card
+    at: /w/beacon
+    size: {width: 1440, height: 900}
+    steps: [{press: 'css .hpu'}]
+    of: css .hpu-card
+    pad: 12

@@ -320,7 +320,7 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     const chat = await createConversation(ctx.db, { orgId: w.p.orgId, userId: w.p.userId }, 'harbor-large', SHARED_HOST, undefined, undefined, { id: plan.id, works: 'refresh' });
     const rests = (turn: string) => appendEvents(ctx.db, chat.id, [{ kind: 'turn.ended', turn, outcome: 'done', model: 'harbor-large', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 900 }, { kind: 'state', state: 'done' }]);
     const stands = async () => [(await tidyConversations(ctx)).settled.length, (await conversationById(ctx.db, chat.id))!.settled_why, (await planRefresh(ctx, w.p, plan, [w.one, w.two]))?.state];
-    expect([nameOn(chat, { text: 'Read it.', points: null, attachments: null }).mark, (await markedSummary(ctx, w.p, chat)).mark?.works]).toEqual(['🤖', 'refresh']);
+    expect([nameOn(chat, { text: 'Read it.', points: null, attachments: null }).mark, (await markedSummary(ctx, w.p, chat)).mark?.works]).toEqual(['🐝', 'refresh']);
     await appendEvents(ctx.db, chat.id, [{ kind: 'sent', id: 'msg_1', text: 'Read this plan again.' }]);
     await rests('trn_1');
     // Its turn ended with no answer: its person sees that it stopped.

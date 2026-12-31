@@ -8,8 +8,9 @@
  * A cut-over workspace mirrors again only when nothing but its mirror's
  * connector ever wrote an item there (VAN-3078).
  */
+import type { z } from 'zod';
 import { takeOverDesk } from './sources/mirror-desk.ts';
-import { ConfluenceMirrorConfigSchema, JiraSourceSchema } from '@vantage/connectors';
+import { ConfluenceMirrorConfigSchema, JiraSourceSchema, YoutrackSourceSchema } from '@vantage/connectors';
 import type { AppContext } from './context.ts';
 import type { Principal } from './auth/principal.ts';
 import { audit } from './audit.ts';
@@ -25,7 +26,7 @@ import { plannedFold, startFold } from './sources/mirror-fold.ts';
 import { foldText, type FoldPlan } from './sources/fold-plan.ts';
 import { declareMirrorLabels, STANDARD_LABELS, withStandardLabels } from './sources/mirror-kind.ts';
 import { parseWikiMapping } from './sources/wiki-map.ts';
-import { trackerName } from './tracking/mirrored.ts';
+import { isWiki, trackerName } from './tracking/mirrored.ts';
 import { wikiFacts, wikiLines } from './sources/wiki-mirror.ts';
 import { connectorChanged, connectorIn, type SourceRow } from './sources/repo.ts';
 import type { ConnectorInput } from './sources/save.ts';
@@ -42,7 +43,15 @@ import { heldSpacesOf, workspaceById } from './workspace-by-id.ts';
 export const JIRA_MIRROR = 'jira-mirror';
 /** The connector kind a Confluence mirror runs (VAN-3202). */
 export const CONFLUENCE_MIRROR = 'confluence-mirror';
-const MIRRORS = [JIRA_MIRROR, CONFLUENCE_MIRROR];
+/** The connector kind a YouTrack mirror runs. */
+export const YOUTRACK_MIRROR = 'youtrack-mirror';
+/** What each mirror's connector reads, and the shape of its settings. */
+const MIRRORS: Readonly<Record<string, { readonly tracker: MirrorRow['tracker']; readonly settings: z.ZodType }>> = {
+  [JIRA_MIRROR]: { tracker: 'jira', settings: JiraSourceSchema },
+  [YOUTRACK_MIRROR]: { tracker: 'youtrack', settings: YoutrackSourceSchema },
+  [CONFLUENCE_MIRROR]: { tracker: 'confluence', settings: ConfluenceMirrorConfigSchema },
+};
+const READERS = `${JIRA_MIRROR}, ${YOUTRACK_MIRROR}, or ${CONFLUENCE_MIRROR}`;
 
 async function owned(ctx: AppContext, p: Principal, slug: string): Promise<AccessibleWorkspace> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer', { over: 'membership' });
@@ -54,7 +63,7 @@ const say = (ctx: AppContext, p: Principal, what: string, ws: AccessibleWorkspac
   audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what, surface: p.surface, target: `workspace:${ws.id}`, details });
 
 export interface MirrorInput {
-  /** The slug of a jira-mirror or confluence-mirror connector in the workspace. */
+  /** The slug of a jira-mirror, youtrack-mirror, or confluence-mirror connector in the workspace. */
   readonly connector: string;
   /** The prefix of the kind, in the workspace, its tickets become; a Confluence mirror whose mapping makes no item needs none. */
   readonly kind?: string | undefined;
@@ -113,16 +122,17 @@ export async function startMirror(ctx: AppContext, p: Principal, slug: string, i
     if (w) throw new HttpError(409, `${ws.slug} was cut over on ${before.cut_at?.toISOString().slice(0, 10)} and ${w.actor} wrote ${w.key} there (${w.type}, ${w.at.toISOString().slice(0, 10)}); a cut-over space someone else wrote takes writes and never mirrors again`);
   }
   const found = await connectorBySlug(ctx.db, ws.id, input.connector);
-  if (!found) throw badRequest(`${ws.slug} has no connector ${input.connector}; make a ${JIRA_MIRROR} or ${CONFLUENCE_MIRROR} connector there first`);
-  if (!MIRRORS.includes(found.connector)) throw badRequest(`${input.connector} is a ${found.connector} connector; a mirror reads with a ${JIRA_MIRROR} or ${CONFLUENCE_MIRROR} connector`);
-  const wiki = found.connector === CONFLUENCE_MIRROR;
+  if (!found) throw badRequest(`${ws.slug} has no connector ${input.connector}; make a ${READERS} connector there first`);
+  const reads = MIRRORS[found.connector];
+  if (!reads) throw badRequest(`${input.connector} is a ${found.connector} connector; a mirror reads with a ${READERS} connector`);
+  const wiki = isWiki(reads.tracker);
   const source = await maybe<{ config: Record<string, unknown> }>(ctx.db, 'select config from sources where id = $1', [found.id]);
-  const config = wiki ? ConfluenceMirrorConfigSchema.safeParse(source?.config) : JiraSourceSchema.safeParse(source?.config);
+  const config = reads.settings.safeParse(source?.config);
   if (!config.success) throw badRequest(`${input.connector}'s settings do not read: ${config.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
   const at = config.data as { url: string; project?: string; space?: string };
-  // A Confluence mapping is rules, each an import mapping of its own; a Jira mapping is one.
+  // A Confluence mapping is rules, each an import mapping of its own; a tracker's is one.
   const mappings: Mapping[] = wiki ? parseWikiMapping(input.mapping).items.map((r) => r.mapping) : [withStandardLabels(parseMapping(input.mapping), Object.keys(STANDARD_LABELS))];
-  if (!wiki && !input.kind) throw badRequest('a Jira mirror names the kind its tickets become');
+  if (!wiki && !input.kind) throw badRequest(`a ${trackerName(reads.tracker)} mirror names the kind its tickets become`);
   if (wiki && mappings.length && !input.kind) throw badRequest('a mapping whose rules make template pages items names the kind they become');
   let kind: KindRow | undefined;
   if (input.kind) {
@@ -142,7 +152,7 @@ export async function startMirror(ctx: AppContext, p: Principal, slug: string, i
      on conflict (workspace_id) do update set source_id = excluded.source_id, tracker = excluded.tracker, site = excluded.site, project = excluded.project, kind_id = excluded.kind_id, mapping = excluded.mapping, once = excluded.once, standard = excluded.standard, live = true, cut_by = null, cut_at = null,
        read_all = workspace_mirrors.read_all or $10::boolean or workspace_mirrors.mapping is distinct from excluded.mapping or workspace_mirrors.kind_id is distinct from excluded.kind_id,
        unmapped = case when workspace_mirrors.mapping is distinct from excluded.mapping or workspace_mirrors.kind_id is distinct from excluded.kind_id then '{}'::jsonb else workspace_mirrors.unmapped end`,
-    [ws.id, p.orgId, found.id, site, project, kind?.id ?? null, input.mapping, p.userId.startsWith('connector:') ? null : p.userId, input.once ?? null, rearm, wiki ? 'confluence' : 'jira', wiki ? [] : Object.keys(STANDARD_LABELS)],
+    [ws.id, p.orgId, found.id, site, project, kind?.id ?? null, input.mapping, p.userId.startsWith('connector:') ? null : p.userId, input.once ?? null, rearm, reads.tracker, wiki ? [] : Object.keys(STANDARD_LABELS)],
   );
   if (input.sister !== undefined) await setSister(ctx, p, ws.slug, input.sister);
   await say(ctx, p, rearm ? 'workspace.mirror.rearm' : 'workspace.mirror.start', ws, { connector: input.connector, ...(kind ? { kind: kind.address } : {}), project, site, ...(input.once ? { once: input.once } : {}), ...(declared.length ? { declared } : {}) });
@@ -185,7 +195,7 @@ export async function cutoverPlan(ctx: AppContext, p: Principal, slug: string): 
 }
 
 /**
- * Cuts the mirror over: the connector stops and every item and its provenance stays. A Jira mirror that sits under a
+ * Cuts the mirror over: the connector stops and every item and its provenance stays. A mirror of tickets that sits under a
  * team's space moves whole into it (`sources/mirror-fold.ts`), also one that was cut over before; any other takes writes at once.
  */
 export async function cutMirror(ctx: AppContext, p: Principal, slug: string): Promise<MirrorCut> {
@@ -295,7 +305,7 @@ export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, 
       if (!a.starters?.length) throw badRequest('starters names the people by email, or team:<slug>');
       return startersText(await setStarters(ctx, p, whoOf(p), slug, a.remove ? { remove: a.starters } : { add: a.starters }));
     case 'mirror': {
-      if (!a.connector || a.mapping === undefined) throw badRequest('mirror needs connector and mapping, and kind for a Jira mirror or a Confluence mapping that makes items');
+      if (!a.connector || a.mapping === undefined) throw badRequest('mirror needs connector and mapping, and kind for a mirror of tickets or a Confluence mapping that makes items');
       const { mirror: m, declared } = await startMirror(ctx, p, slug, { connector: a.connector, kind: a.kind, mapping: a.mapping, ...(a.sister ? { sister: a.sister } : {}), ...(a.once ? { once: a.once } : {}) });
       const what = `${trackerName(m.tracker)} ${m.tracker === 'confluence' ? 'space' : 'project'} ${m.project} (${m.site})`;
       const each = m.tracker === 'confluence' ? 'page' : 'ticket';
@@ -315,7 +325,7 @@ export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, 
       const { mirror, items, folding } = await cutMirror(ctx, p, slug);
       if (folding) return `${foldText(folding, true)}\n${slug} stays locked until the move ends. cutover with dryRun says how far it is`;
       if (mirror.tracker === 'confluence') return `${slug} is cut over from Confluence space ${mirror.project}: its connector stopped, its pages and ${items} items stay, and it takes writes now. Make the Confluence space read-only in Confluence, so nobody keeps writing there`;
-      return `${slug} is cut over from Jira project ${mirror.project}: its connector stopped, its ${items} items keep their Jira keys, and it takes writes now`;
+      return `${slug} is cut over from ${trackerName(mirror.tracker)} project ${mirror.project}: its connector stopped, its ${items} items keep their ${trackerName(mirror.tracker)} keys, and it takes writes now`;
     }
     case 'sister':
       if (a.sister === undefined) throw badRequest('sister names the native space, or null for none');

@@ -27,6 +27,7 @@ import { fieldLabels, keepLabels, type Unmapped } from '../tracking/import-map.t
 import type { LabelValue } from '../tracking/state.ts';
 import type { SourceRow } from './repo.ts';
 import { keptUnmapped, liveMirrorBySource, mirrorMapping, writerOf, type MirrorRow } from './mirror.ts';
+import { isWiki } from '../tracking/mirrored.ts';
 import { splitContacts } from './mirror-contacts.ts';
 import { COMPONENTS_FIELD, declareMissingLabels, keepsTypes, keptComponents, mappedLabels, placedKinds, STANDARD_LABELS, TYPE_FIELD } from './mirror-kind.ts';
 
@@ -41,7 +42,7 @@ export interface FillResult {
 }
 
 /**
- * Each label a live Jira mirror's kinds declare that its mapping fills from
+ * Each label a live mirror's kinds declare that its mapping fills from
  * a tracker field, with the fields that fill it. A label counts as declared
  * where a kind the mapping places tickets into has it as the mapping fills
  * it: one only a base has as another type is declared on the next run, and
@@ -49,7 +50,7 @@ export interface FillResult {
  */
 async function fillable(ctx: AppContext, m: MirrorRow | undefined): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
-  const home = m?.live && m.tracker === 'jira' && m.kind_id ? await kindById(ctx.db, m.kind_id) : undefined;
+  const home = m?.live && !isWiki(m.tracker) && m.kind_id ? await kindById(ctx.db, m.kind_id) : undefined;
   if (!m || !home) return out;
   const { mapping } = await inKindTerms(ctx.db, m.org_id, mirrorMapping(m), home.address.split('/')[0]);
   const typed = new Map(mappedLabels(mapping).map((l) => [l.name, l.type]));
@@ -78,7 +79,7 @@ export const owedFillOf = async (ctx: AppContext, sourceId: string): Promise<str
 export async function fillMirror(ctx: AppContext, source: SourceRow, filled: NonNullable<Batch['filled']>): Promise<FillResult> {
   const m = await liveMirrorBySource(ctx.db, source.id);
   const home = m?.kind_id ? await kindById(ctx.db, m.kind_id) : undefined;
-  if (!m || m.tracker !== 'jira' || !home) return { filled: 0, unchanged: 0, unheld: filled.tickets.length, done: [], warnings: [`${source.slug} sent a fill of ${filled.fields.join(', ')}, but it writes no live Jira mirror; nothing was written`] };
+  if (!m || isWiki(m.tracker) || !home) return { filled: 0, unchanged: 0, unheld: filled.tickets.length, done: [], warnings: [`${source.slug} sent a fill of ${filled.fields.join(', ')}, but it writes no live mirror of tickets; nothing was written`] };
   const p = writerOf(source, m);
   const { mapping } = await inKindTerms(ctx.db, m.org_id, mirrorMapping(m), home.address.split('/')[0]);
   const asked = new Set(filled.fields);

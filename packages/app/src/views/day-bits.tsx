@@ -28,7 +28,7 @@ export const KIND: Readonly<Record<Kind, { readonly word: string; readonly many:
   'said-out': { word: 'You wrote', many: 'written', icon: 'send' },
   closed: { word: 'Closed', many: 'closed', icon: 'check' },
   asked: { word: 'Asked of you', many: 'asks', icon: 'inbox' },
-  run: { word: 'Agent run', many: 'runs', icon: 'bot' },
+  run: { word: 'Agent run', many: 'runs', icon: 'bee' },
   phone: { word: 'Queue call', many: 'calls', icon: 'phone' },
 };
 

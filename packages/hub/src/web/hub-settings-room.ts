@@ -92,6 +92,7 @@ const DEFAULTS: readonly (readonly [PrefName, string, readonly Choice[]])[] = [
   ['rail.goals', 'Goals in the rail', applies],
   ['rail.library', 'Library in the rail', shown],
   ['panel.starred', 'Starred in the Spaces panel', shown],
+  ['bar.pulse', "The hub's pulse in the top bar", shown],
   ['spaces.open', 'The Spaces panel', [{ value: true, label: 'Open' }, { value: false, label: 'Folded away' }]],
   ['dates.form', 'How a time reads', [{ value: 'relative', label: '3h ago' }, { value: 'month', label: 'Month and day' }, { value: 'year', label: 'Year first' }, { value: 'day', label: 'Day first' }]],
   ['dates.clock', 'Clock', [{ value: '12', label: '12 hour' }, { value: '24', label: '24 hour' }]],

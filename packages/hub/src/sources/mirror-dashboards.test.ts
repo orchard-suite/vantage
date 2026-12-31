@@ -121,7 +121,7 @@ test("a filter's saved query never holds back a workflow that drops its state, a
   expect((await named('Testing'))!.drawn).toEqual(['shop-jira/shop']);
   expect((await m.queries())[0]!.text).toContain('state: testing');
   const mine = () => writeSaved(m.t.ctx, m.ada.principal, 'shop-jira-under-way', 'kind: shop-jira/shop state: open');
-  await expect(mine()).rejects.toThrow('follows a filter in Jira until shop-jira cuts over');
+  await expect(mine()).rejects.toThrow('follows a filter in its tracker until shop-jira cuts over');
   await setSister(m.t.ctx, m.ada.principal, m.mirror, null);
   await cutMirror(m.t.ctx, m.ada.principal, m.mirror);
   expect((await mine()).status).toBe('saved');

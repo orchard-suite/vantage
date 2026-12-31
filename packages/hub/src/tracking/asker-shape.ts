@@ -14,7 +14,7 @@ export interface JoinedEvent {
   readonly how?: 'added' | 'merged';
   /** The request a merge brought them from, by id. */
   readonly from?: string;
-  /** They had stopped following the request a merge brought them from, so they do not follow this one either. */
+  /** They do not follow it: they had stopped following the request a merge brought them from, or it was closed before it came here. */
   readonly quiet?: true;
 }
 

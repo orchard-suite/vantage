@@ -275,7 +275,7 @@ function Notice({ facts, busy, write }: { readonly facts: PageFacts; readonly bu
   const by = facts.replacedBy;
   return (
     <p className="fc-line pgf-notice" role="status">
-      <Icon name={facts.archived ? 'inbox' : 'bot'} size={14} />
+      <Icon name={facts.archived ? 'inbox' : 'bee'} size={14} />
       <span>
         {!facts.archived ? (
           'For agents only. People browsing this space do not see it.'
