@@ -14,6 +14,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { WorkspaceRow } from '../authz.ts';
+import type { Db } from '../db/db.ts';
 import { scopeRows } from '../scopes/repo.ts';
 import { handed, personHanded, shedEntries, type ShedEntry } from '../toolshed/handed.ts';
 import { unitNames } from '../toolshed/words.ts';
@@ -54,7 +55,7 @@ export function namedBuilders(settings: Readonly<Record<string, unknown>>): Name
 const byName = (entries: readonly ShedEntry[]): Map<string, Builder> => new Map(entries.flatMap((e) => e.builders.map((b) => [b.name, { name: b.name, template: b.template, entry: e.name }] as const)));
 
 /** Every builder the estate's shed declares, by name. */
-export const declaredBuilders = async (ctx: Pick<AppContext, 'config' | 'fetch' | 'log'>): Promise<Builder[]> => [...byName(await shedEntries(ctx)).values()].sort((a, b) => a.name.localeCompare(b.name));
+export const declaredBuilders = async (ctx: Pick<AppContext, 'config' | 'fetch' | 'log' | 'db'>, orgId: string): Promise<Builder[]> => [...byName(await shedEntries(ctx, orgId)).values()].sort((a, b) => a.name.localeCompare(b.name));
 
 /**
  * The first builder of the department a space belongs to: the entry of the
@@ -63,8 +64,8 @@ export const declaredBuilders = async (ctx: Pick<AppContext, 'config' | 'fetch' 
  * under what, so once an entry is found the org chart is followed no
  * further.
  */
-async function departments(ctx: AppContext, ws: WorkspaceRow, entries: readonly ShedEntry[]): Promise<Builder | undefined> {
-  const scopes = await scopeRows(ctx.db, ws.org_id);
+async function departments(db: Db, ws: WorkspaceRow, entries: readonly ShedEntry[]): Promise<Builder | undefined> {
+  const scopes = await scopeRows(db, ws.org_id);
   const tree = new Map(scopes.map((s) => [s.id, s]));
   const units = unitNames(scopes);
   const seen = new Set<string>();
@@ -83,17 +84,21 @@ async function departments(ctx: AppContext, ws: WorkspaceRow, entries: readonly 
 }
 
 /** The builders a start in this space or area may take. A name its owner wrote that the shed no longer declares is passed over. */
-export async function buildersHere(ctx: AppContext, workspaceId: string): Promise<BuildersHere> {
-  const entries = await shedEntries(ctx);
+export async function buildersHere(ctx: AppContext, orgId: string, workspaceId: string): Promise<BuildersHere> {
+  return buildersIn(ctx.db, workspaceId, await shedEntries(ctx, orgId));
+}
+
+/** The same, from the entries of the shed its caller read. */
+export async function buildersIn(db: Db, workspaceId: string, entries: readonly ShedEntry[]): Promise<BuildersHere> {
   const all = byName(entries);
-  const ws = all.size ? await workspaceById(ctx.db, workspaceId) : undefined;
+  const ws = all.size ? await workspaceById(db, workspaceId) : undefined;
   if (!ws) return { allowed: [] };
-  const space = ws.area_of ? await workspaceById(ctx.db, ws.area_of) : undefined;
+  const space = ws.area_of ? await workspaceById(db, ws.area_of) : undefined;
   const near = [ws, ...(space ? [space] : [])].map((w) => ({ w, named: namedBuilders(w.settings) }));
   const own = near.flatMap(({ w, named }) => (named.builder && all.has(named.builder) ? [{ b: all.get(named.builder)!, from: w.slug }] : []));
-  const theirs = await departments(ctx, space ?? ws, entries);
+  const theirs = await departments(db, space ?? ws, entries);
   const first = own[0] ?? (theirs ? { b: theirs, from: theirs.entry } : undefined);
-  const allowed = [...own.map((x) => x.b), ...near.flatMap(({ named }) => named.builders.flatMap((n) => all.get(n) ?? [])), ...(theirs ? [theirs] : [])];
+  const allowed = [...(first ? [first.b] : []), ...own.map((x) => x.b), ...near.flatMap(({ named }) => named.builders.flatMap((n) => all.get(n) ?? [])), ...(theirs ? [theirs] : [])];
   return { ...(first ? { default: first.b, from: first.from } : {}), allowed: [...new Map(allowed.map((b) => [b.name, b])).values()] };
 }
 
@@ -106,6 +111,6 @@ export async function jobWho(ctx: AppContext, orgId: string, workspaceId: string
   const ws = await workspaceById(ctx.db, workspaceId);
   // A team's space has an owner too, whose own layers are no part of its work.
   if (ws?.owner_user_id && ws.kind !== 'team') return handedWho(ctx, orgId, await personHanded(ctx, orgId, ws.owner_user_id));
-  const at = (await buildersHere(ctx, workspaceId)).default;
+  const at = (await buildersHere(ctx, orgId, workspaceId)).default;
   return handedWho(ctx, orgId, (at && (await handed(ctx, orgId, { builder: at.name }))) ?? { entries: [], layers: [] });
 }

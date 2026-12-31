@@ -85,7 +85,7 @@ describe('agent templates on an item', () => {
     const brief = await keyOf(s, 'A brief for Example Ltd');
     const part = await itemPart(s.t.ctx, s.bob.principal, brief, 'templates');
     // Any agent given to them, on any kind of item: never one nobody gave them, a tool set, or a job.
-    expect(part).toContain(`${brief} agent templates and machines: 2 may run it for you`);
+    expect(part).toContain(`${brief} builders, agent templates, and machines: 2 may run it for you`);
     expect(part).toContain('brief-writer  brief-writer  (the default)');
     expect(part).toContain('code-fixer  code-fixer');
     expect(part).not.toContain('new-writer');

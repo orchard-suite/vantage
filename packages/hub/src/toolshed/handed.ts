@@ -9,7 +9,7 @@
  * cannot read who is in a group, never takes a layer from anyone.
  */
 import type { AppContext } from '../context.ts';
-import { maybe } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import type { HeldPack } from './packs.ts';
 
 /** An entry of the shed someone holds. */
@@ -133,30 +133,39 @@ export interface ShedEntry {
 
 /** How long the outline as last read stands: it changes with a landing, and no page is held for it. */
 const OUTLINE_MS = 60_000;
-let held: { readonly at: number; readonly url: string; readonly entries: Promise<readonly ShedEntry[] | undefined> } | undefined;
+const held = new Map<string, { readonly at: number; readonly entries: Promise<readonly ShedEntry[]> }>();
+const OUTLINE = 'entries';
+
+/** Every entry of the shed as the hub last read it, for a write that cannot wait on Toolshed. */
+export async function keptEntries(db: Db, orgId: string): Promise<readonly ShedEntry[]> {
+  return (await maybe<{ answer: readonly ShedEntry[] }>(db, 'select answer from handed_out where org_id = $1 and who = $2', [orgId, OUTLINE]))?.answer ?? [];
+}
 
 /** Every entry of the shed; none where the hub reads no Toolshed, and the last ones read where it does not answer now. */
-export async function shedEntries(ctx: Pick<AppContext, 'config' | 'fetch' | 'log'>, now = Date.now()): Promise<readonly ShedEntry[]> {
+export async function shedEntries(ctx: Pick<AppContext, 'config' | 'fetch' | 'log' | 'db'>, orgId: string, now = Date.now()): Promise<readonly ShedEntry[]> {
   const url = ctx.config.TOOLSHED_URL;
   if (!url || !ctx.config.TOOLSHED_TOKEN) return [];
-  if (held?.url === url && now - held.at < OUTLINE_MS) return (await held.entries) ?? [];
-  const before = held?.url === url ? held.entries : undefined;
-  const entries = ask<{ entries?: readonly ShedEntry[] }>(ctx, 'entries').then(
-    // A Toolshed that has no outline declares no builders either.
-    (a) => (a?.entries ?? []).map((e) => ({ ...e, above: e.above ?? [], builders: e.builders ?? [] })),
-    (err: unknown) => {
+  const at = `${url} ${orgId}`;
+  const has = held.get(at);
+  if (has && now - has.at < OUTLINE_MS) return has.entries;
+  const entries = (async () => {
+    try {
+      // A Toolshed that has no outline declares no builders either.
+      const said = ((await ask<{ entries?: readonly ShedEntry[] }>(ctx, OUTLINE))?.entries ?? []).map((e) => ({ ...e, above: e.above ?? [], builders: e.builders ?? [] }));
+      await ctx.db.query('insert into handed_out (org_id, who, answer) values ($1, $2, $3) on conflict (org_id, who) do update set answer = excluded.answer, at = now()', [orgId, OUTLINE, JSON.stringify(said)]);
+      return said;
+    } catch (err) {
       ctx.log.warn('toolshed.entries.unread', { error: err instanceof Error ? err.message : String(err) });
-      held = before && { at: now, url, entries: before };
-      return before;
-    },
-  );
-  held = { at: now, url, entries };
-  return (await entries) ?? [];
+      return keptEntries(ctx.db, orgId);
+    }
+  })();
+  held.set(at, { at: now, entries });
+  return entries;
 }
 
 /** What an entry hands whoever holds it alone: its own layer after those of every entry it sits under. Undefined for one the shed does not have. */
-export async function entryHanded(ctx: Pick<AppContext, 'config' | 'fetch' | 'log'>, name: string): Promise<Handed | undefined> {
-  const all = new Map((await shedEntries(ctx)).map((e) => [e.name, e]));
+export async function entryHanded(ctx: Pick<AppContext, 'config' | 'fetch' | 'log' | 'db'>, orgId: string, name: string): Promise<Handed | undefined> {
+  const all = new Map((await shedEntries(ctx, orgId)).map((e) => [e.name, e]));
   const at = all.get(name);
   if (!at) return undefined;
   const line = [...at.above, name].flatMap((n) => all.get(n) ?? []);

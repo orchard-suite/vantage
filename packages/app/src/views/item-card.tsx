@@ -79,7 +79,7 @@ function useItemStart(m: ItemModel): Starts & { readonly error: string | null; r
   const on = (pick?: StartPick): void => {
     setBusy(true);
     setError(null);
-    send<{ conversation: ConversationSummary }>('POST', `${m.api}/start`, pick ? { host: pick.host, ...(pick.template ? { template: pick.template } : {}) } : {}, seen)
+    send<{ conversation: ConversationSummary }>('POST', `${m.api}/start`, pick ? { host: pick.host, ...(pick.template ? { template: pick.template } : {}), ...(pick.builder ? { builder: pick.builder } : {}) } : {}, seen)
       .then((r) => dock.open(r.conversation.id))
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false));
@@ -89,7 +89,7 @@ function useItemStart(m: ItemModel): Starts & { readonly error: string | null; r
   const w = useWrite();
   const started = useStarted();
   const first = m.start?.default;
-  const others = (m.start?.picks ?? []).filter((x) => !(first && x.host === first.host && x.template === first.template));
+  const others = (m.start?.picks ?? []).filter((x) => !(first && x.host === first.host && x.template === first.template && x.builder === first.builder));
   return { press: () => void go.press(), after: () => void go.press(true), menu: () => void menu.press(), again: () => void w.run('POST', `${m.api}/start`, {}), now: () => void w.run('PUT', '/api/v1/items', { item: m.key, start: 'now' }, () => started(m.key)), on, others, busy: busy || go.busy || menu.busy || w.busy, error: error ?? go.error ?? menu.error ?? w.error, ask: menu.ask ?? go.ask };
 }
 
@@ -268,7 +268,7 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
             <summary className="btn ghost sm">Start elsewhere</summary>
             <div className="menu" role="menu">
               {starts.others.map((x) => (
-                <button key={`${x.host}:${x.template ?? ''}`} role="menuitem" type="button" disabled={starts.busy || held} onClick={() => starts.on(x)}>
+                <button key={`${x.host}:${x.builder ?? x.template ?? ''}`} role="menuitem" type="button" disabled={starts.busy || held} onClick={() => starts.on(x)}>
                   {`Start on ${x.title}`}
                 </button>
               ))}

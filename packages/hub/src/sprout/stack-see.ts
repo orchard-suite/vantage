@@ -26,7 +26,7 @@ export async function stackAsked(ctx: AppContext, p: Principal, who = '', space 
   if (who === CHIEF_ASKED) return personStack(ctx, p, { ...at, chief: await chiefNow(ctx, p.orgId) });
   if (who.startsWith(BUILDER)) {
     const name = who.slice(BUILDER.length);
-    if (!(await declaredBuilders(ctx)).some((b) => b.name === name)) throw notFound(`builder ${name}`);
+    if (!(await declaredBuilders(ctx, p.orgId)).some((b) => b.name === name)) throw notFound(`builder ${name}`);
     return builderStack(ctx, p, name, at);
   }
   if (who.startsWith(ROLE)) {
@@ -46,7 +46,7 @@ export interface StackPick {
 
 /** What a person may look up: whose stack, and where. */
 export async function stackPicks(ctx: AppContext, p: Principal): Promise<{ readonly who: readonly StackPick[]; readonly at: readonly StackPick[] }> {
-  const [builders, entries, spaces] = await Promise.all([declaredBuilders(ctx), can(p, 'sprout', 'read') ? shedEntries(ctx) : [], accessibleWorkspaces(ctx.dbRead, p)]);
+  const [builders, entries, spaces] = await Promise.all([declaredBuilders(ctx, p.orgId), can(p, 'sprout', 'read') ? shedEntries(ctx, p.orgId) : [], accessibleWorkspaces(ctx.dbRead, p)]);
   const named = new Map(spaces.map((w) => [w.id, spaceName(w, p.userId)]));
   // A person's own space has no layer, and neither has an area of it.
   const shared = spaces.filter((w) => !w.disabled_at && (w.kind === 'team' || (w.area_of !== null && w.owner_user_id === null)));

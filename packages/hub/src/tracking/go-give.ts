@@ -16,7 +16,8 @@ import { dropGate } from './start-asks.ts';
 import { append, HUB, stateById, type Actor } from './store.ts';
 import { runOf } from '../sprout/on-item.ts';
 import { renewRunBudget } from '../sprout/run-budget.ts';
-import { defaultSeat, templateOf } from '../sprout/start-places.ts';
+import { defaultSeat, templateOf, type Seated } from '../sprout/start-places.ts';
+import { keptEntries } from '../toolshed/handed.ts';
 import type { EventData, ItemState } from './state.ts';
 import { MACHINE, type GoGiven, type GoKept } from './go.ts';
 
@@ -47,7 +48,7 @@ async function write(tx: Db, orgId: string, itemId: string, data: EventData, act
  * one person, passes over it.
  *
  * Here is also where a start that picks no place takes its kind's default
- * agent (ORC-0077 point 10), so a start by an agent, a plan, or an answer
+ * agent, or its space's builder (ORC-0077 point 10), so a start by an agent, a plan, or an answer
  * runs where the page's own Start would. One a session builds itself is at
  * that session already.
  */
@@ -60,20 +61,20 @@ export async function giveGo(tx: Db, orgId: string, itemId: string, given: GoGiv
   }
   // A new start gives its runs their budget anew.
   await renewRunBudget(tx, itemId);
-  const seat = given.seat ?? (given.walkIn || given.handed ? undefined : await seatFor(tx, orgId, given.by, itemId));
-  return write(tx, orgId, itemId, { type: 'go', ...given, ...(seat ? { seat } : {}) }, actor, (s) => `${s.key}: started${given.words ? `: ${given.words}` : ''}`);
+  const at = given.seat || given.builder || given.walkIn || given.handed ? {} : await seatFor(tx, orgId, given.by, itemId);
+  return write(tx, orgId, itemId, { type: 'go', ...given, ...(at.template ? { seat: at.template } : {}), ...(at.builder ? { builder: at.builder } : {}) }, actor, (s) => `${s.key}: started${given.words ? `: ${given.words}` : ''}`);
 }
 
-/** Where the item runs for this person with no pick: where their run of it is already, else the agent template its kind names; none runs it on their machine. */
-async function seatFor(tx: Db, orgId: string, by: string, itemId: string): Promise<string | undefined> {
+/** Where the item runs for this person with no pick, and as which builder: where their run of it is already, else its space's default builder, or the agent template its kind names; no template runs it on their machine. */
+async function seatFor(tx: Db, orgId: string, by: string, itemId: string): Promise<Seated> {
   const s = await stateById(tx, itemId);
-  if (!s) return undefined;
+  if (!s) return {};
   const run = await runOf(tx, { orgId, userId: by }, itemId);
   if (run) {
-    const at = await maybe<{ host: string | null; template: string | null }>(tx, 'select host, template from sprout_conversations where id = $1', [run.id]);
-    return (at && templateOf(at)) ?? MACHINE;
+    const at = await maybe<{ host: string | null; template: string | null; builder: string | null }>(tx, 'select host, template, builder from sprout_conversations where id = $1', [run.id]);
+    return { template: (at && templateOf(at)) ?? MACHINE, builder: at?.builder ?? undefined };
   }
-  return defaultSeat(tx, by, (await kindById(tx, s.kindId))?.definition.template);
+  return defaultSeat(tx, by, { workspaceId: s.workspaceId, named: (await kindById(tx, s.kindId))?.definition.template }, await keptEntries(tx, orgId));
 }
 
 /** Marks the item started under its go, as the check marks a start it makes: a builder is on its way, so the check starts no second one beside it. */

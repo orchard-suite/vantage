@@ -130,12 +130,12 @@ describe('the stack each agent reads', () => {
     expect(read(await jobStack(t.ctx, who['lee']!.orgId, shop))).toEqual(['organization', 'space shop']);
     await lead.call('vantage_write', { writes: [{ address: 'instructions/shop', text: '---\nbuilder: platform-builder\nbuilders: [finance-builder]\n---\nCall orders tickets.' }] });
     expect(read(await jobStack(t.ctx, who['lee']!.orgId, shop))).toEqual(['organization', 'persona engineer', 'domain technology', 'domain platform', 'space shop']);
-    expect(await buildersHere(t.ctx, shop)).toEqual({ default: { name: 'platform-builder', template: 'builder', entry: 'platform' }, from: 'shop', allowed: [{ name: 'platform-builder', template: 'builder', entry: 'platform' }, { name: 'finance-builder', template: 'builder', entry: 'finance' }] });
+    expect(await buildersHere(t.ctx, who['lee']!.orgId, shop)).toEqual({ default: { name: 'platform-builder', template: 'builder', entry: 'platform' }, from: 'shop', allowed: [{ name: 'platform-builder', template: 'builder', entry: 'platform' }, { name: 'finance-builder', template: 'builder', entry: 'finance' }] });
     // An area takes its space's until it names its own.
     const area = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop-legal'"))[0]!.id;
-    expect((await buildersHere(t.ctx, area)).default?.name).toBe('platform-builder');
+    expect((await buildersHere(t.ctx, who['lee']!.orgId, area)).default?.name).toBe('platform-builder');
     await legal.call('vantage_write', { writes: [{ address: 'instructions/shop-legal', text: '---\nbuilder: finance-builder\n---\nName no supplier.' }] });
-    expect((await buildersHere(t.ctx, area)).default?.name).toBe('finance-builder');
+    expect((await buildersHere(t.ctx, who['lee']!.orgId, area)).default?.name).toBe('finance-builder');
     expect((await lead.attempt('vantage_write', { writes: [{ address: 'instructions/shop', text: '---\nbuilder: nobody-builder\n---\nx' }] })).text).toContain('nobody-builder');
   });
 

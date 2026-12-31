@@ -123,7 +123,7 @@ export async function jobStack(ctx: AppContext, orgId: string, workspaceId: stri
 
 /** What anyone an entry of the shed names is handed, with nobody's own words: how an admin sees a role. Undefined for no such entry. */
 export async function entryStack(ctx: AppContext, p: Principal, entry: string, at: WorkAt = {}): Promise<Stack | undefined> {
-  const has = await entryHanded(ctx, entry);
+  const has = await entryHanded(ctx, p.orgId, entry);
   return has ? compose(await handedWho(ctx, p.orgId, has), await whereAt(ctx, p, at), []) : undefined;
 }
 

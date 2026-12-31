@@ -148,7 +148,7 @@ async function layerThing(ctx: AppContext, p: Principal, t: LayerTarget): Promis
   const lives = t.kind === 'estate' ? await livePersonas(ctx.db, p.orgId) : new Map<string, { version: number; called: string }>();
   const domains = t.kind === 'estate' ? await liveDomains(ctx.db, p.orgId) : new Map<string, { version: number }>();
   const here = ws ? namedBuilders(ws.settings) : undefined;
-  const at = ws ? await buildersHere(ctx, ws.id) : undefined;
+  const at = ws ? await buildersHere(ctx, ws.org_id, ws.id) : undefined;
   const header = {
     layer: ws ? `space ${ws.slug}` : row ? `persona ${row.name}` : t.kind === 'domain' ? `domain ${t.name}` : 'estate',
     ...persona,
@@ -300,7 +300,7 @@ async function writeSpaceBuilders(ctx: AppContext, p: Principal, ws: AccessibleW
   const builder = w.builder === undefined ? was.builder : (w.builder ?? undefined);
   const builders = [...(w.builders ?? was.builders)];
   if (builder === was.builder && builders.join() === was.builders.join()) return undefined;
-  const declared = new Set((await declaredBuilders(ctx)).map((b) => b.name));
+  const declared = new Set((await declaredBuilders(ctx, p.orgId)).map((b) => b.name));
   const unknown = [builder, ...builders].filter((n): n is string => n !== undefined && !declared.has(n) && n !== was.builder && !was.builders.includes(n));
   if (unknown.length) throw badRequest(`${unknown.join(', ')}: no builder of that name in the estate's shed; it declares ${[...declared].join(', ') || 'none'}`);
   await ctx.db.query("update workspaces set settings = jsonb_strip_nulls((settings - 'builder' - 'builders') || $2::jsonb) where id = $1", [ws.id, JSON.stringify({ builder: builder ?? null, builders: builders.length ? builders : null })]);
