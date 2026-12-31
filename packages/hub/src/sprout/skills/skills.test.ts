@@ -10,6 +10,7 @@ import { until } from '../testing.ts';
 import { conversationSkills } from './session.ts';
 import { noteSkillUse } from './uses.ts';
 import { chiefOfStaff } from './chief.ts';
+import { CHIEF_FACTS } from '../chat-facts.ts';
 import { CHIEF_OF_STAFF } from '../instructions.ts';
 
 const skill = (name: string, more = ''): string => `---\nname: ${name}\ndescription: Use it to ${name}.\n${more}---\n\nSteps for ${name}.\n`;
@@ -75,10 +76,10 @@ describe("Sprout's skills", () => {
       const { id } = await chat(p);
       return chiefOfStaff(t.ctx, p.orgId, id, await conversationSkills(t.ctx, p, id));
     };
-    expect(await chief(bobP)).toBe(CHIEF_OF_STAFF);
+    expect(await chief(bobP)).toBe(`${CHIEF_FACTS}\n\n${CHIEF_OF_STAFF}`);
     expect((await set(settings('shop', '  chief: space-shop:greet\n'))).text).toContain("is not one of the estate's own skills");
     expect((await set(settings('shop', '  chief: estate:tone\n'))).isError).toBe(false);
-    expect(await chief(eveP)).toBe('Steps for tone.');
+    expect(await chief(eveP)).toBe(`${CHIEF_FACTS}\n\nSteps for tone.`);
     await set(settings('shop'));
   });
 

@@ -4,7 +4,7 @@ import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { sproutSettings } from './settings.ts';
 import { webRoute } from './web.ts';
-import { NO_LAYERS, sproutKernel } from './instructions.ts';
+import { sproutKernel } from './instructions.ts';
 
 describe('the web', () => {
   test("is known only on Anthropic's own API", () => {
@@ -46,7 +46,7 @@ describe("the web at the estate's settings", () => {
 
 describe('what Sprout is told of the web', () => {
   test('the kernel says it lacks the web only when the session holds none', () => {
-    const ada = { name: 'Ada', email: 'ada@example.com', admin: false, standing: '', layers: NO_LAYERS };
+    const ada = { name: 'Ada', email: 'ada@example.com', admin: false };
     expect(sproutKernel(ada)).toContain('searching or reading the web');
     expect(sproutKernel({ ...ada, web: true })).not.toContain('searching or reading the web');
   });

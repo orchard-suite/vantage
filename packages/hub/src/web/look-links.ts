@@ -1,7 +1,8 @@
 /**
  * How a written link looks (VANW-7790): the icon of where it goes, its
  * words in the link's color, and a small arrow when it leaves the hub; and
- * the card a rest on a link that leaves opens.
+ * the card a rest on a link that leaves opens. And the list of what names a
+ * thing (`nm`), at the foot of its page.
  */
 export const LINKS_CSS = `
 a.lm.lm{color:var(--accent-ink);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent-ink) 33%,transparent);text-underline-offset:3px}
@@ -19,4 +20,11 @@ svg.lm-i,.lm-o{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:rou
 .hc-away .lm-i.lm-i{margin:0;flex:none}
 .hc-away b{min-width:0;overflow-wrap:anywhere}
 .hc-away span{flex:none;color:var(--muted)}
+ul.nm{list-style:none;margin:0;padding:0}
+.nm li{display:flex;gap:10px;padding:7px 0}
+.nm svg{flex:none;margin-top:3px;color:var(--muted)}
+.nm li>div{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;min-width:0}
+.nm a{color:var(--ink);font-weight:var(--w-medium);text-decoration:none;overflow-wrap:anywhere}
+.nm a:hover{text-decoration:underline;text-underline-offset:2px}
+.nm span,.nm-more{color:var(--ink2);font-size:var(--fs-s)}
 `;

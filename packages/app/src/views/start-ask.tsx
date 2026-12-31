@@ -9,6 +9,7 @@
  */
 import type { StartAhead, StartAnswer, StartFix, StartWarning } from '../../../hub/src/tracking/start.ts';
 import type { StartFirst } from '../../../hub/src/tracking/start-first.ts';
+import { chainLabel, WORDS } from '../../../hub/src/web/item-card-words.ts';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useActs } from '../lib/acts.tsx';
 import { readStart, useStarted } from '../lib/started.ts';
@@ -31,7 +32,7 @@ export async function runFix(w: Write, f: StartFix, after?: () => Promise<void>)
 }
 
 /** Whether a start says something first, so a row asks. */
-export const asksFirst = (a: StartAhead): boolean => a.warnings.length > 0 || !!a.first || !!a.queue || !!a.ask;
+export const asksFirst = (a: StartAhead): boolean => a.warnings.length > 0 || !!a.first || !!a.chain || !!a.queue || !!a.ask;
 
 const why = (e: unknown): string => (e instanceof Error ? e.message : 'The start could not be read.');
 const cannot = (a: StartAnswer): string => `${a.not ?? `${a.item} cannot start now`}.`;
@@ -43,7 +44,9 @@ export function StartAsk({ a, close, cancel }: { readonly a: StartAnswer; readon
   const act = async (f: StartFix): Promise<void> => {
     if (await runFix(w, f, () => started(a.item))) close();
   };
+  const all = useChain();
   const fixes = a.warnings.flatMap((x) => x.fixes);
+  const { chain } = a;
   return (
     <div className="pr-ask" role="group" aria-label={`Start ${a.item}`} onKeyDown={(e: KeyboardEvent) => e.key === 'Escape' && close()}>
       {a.first ? <NeedsFirst f={a.first} go={a.go} act={act} close={close} busy={w.busy} /> : null}
@@ -55,10 +58,16 @@ export function StartAsk({ a, close, cancel }: { readonly a: StartAnswer; readon
         </p>
       ))}
       <div className="pr-acts">
-        {a.first ? null : (
-          <button type="button" className="btn primary sm" disabled={w.busy} onClick={() => void act(a.go)}>
+        {chain ? (
+          <button type="button" className="btn primary sm" disabled={w.busy || all.busy} title={`Starts ${chain.join(', then ')}`} onClick={() => void all.start(chain, a.warnings).then((ok) => (ok ? close() : undefined))}>
             <Icon name="play" size={12} />
-            {a.go.label}
+            {chainLabel(chain.length, chain.includes(a.item))}
+          </button>
+        ) : null}
+        {a.first ? null : (
+          <button type="button" className={chain ? 'btn sm' : 'btn primary sm'} disabled={w.busy || all.busy} onClick={() => void act(a.go)}>
+            {chain ? null : <Icon name="play" size={12} />}
+            {chain && a.warnings.some((x) => x.id === 'waits') ? WORDS.anyway : a.go.label}
           </button>
         )}
         {a.after ? (
@@ -77,7 +86,7 @@ export function StartAsk({ a, close, cancel }: { readonly a: StartAnswer; readon
           </button>
         ) : null}
       </div>
-      <WriteError text={w.error} />
+      <WriteError text={w.error ?? all.error} />
     </div>
   );
 }

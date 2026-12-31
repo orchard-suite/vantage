@@ -11,6 +11,8 @@ Do it here first. Then do it in your own space.
 
 The card says how long work like this usually takes. If something could go wrong, it says so before you press. For example, it warns you when another agent is working beside it.
 
+If other work is in its way, the button starts that work too. [See each choice](view:items#start-in-order).
+
 After you press Start:
 
 1. The item says **Building** and who is on it.
@@ -98,7 +100,7 @@ If an agent never began, press Start again. You get a fresh one, and the old one
 
 | Choice | What happens |
 |---|---|
-| **Start** | The space's usual agent takes it |
+| **Start** | The space's usual builder takes it |
 | **Start on** and a name | That agent takes it. Some run in the cloud and some on [your own computer](view:connect-agents). If the item was paused somewhere else, that run ends and this one begins |
 | **Shape this** | An agent works out how to do it and writes that down. It builds nothing |
 | **I'm working on it** | Tells others you have it, with no agent |

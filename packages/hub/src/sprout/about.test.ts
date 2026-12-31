@@ -132,14 +132,14 @@ describe('a conversation opened from a card', () => {
     const kept = async (id: string) => ((await call(`${SPROUT_API}/${id}`)).body as unknown as ConversationSummary).space?.kept;
     const made = await opened({ space: own });
     expect([(await spaces()).get(made), await kept(made), await kept(item)]).toEqual([own, true, undefined]);
-    expect(await untoldSpace(t.ctx.db, made)).toContain(`/w/${own}`);
+    expect((await untoldSpace(t.ctx.db, made))?.space?.slug).toBe(own);
     await append(t.ctx.db, made, [{ kind: 'turn.started', turn: 't1', model: 'harbor-large' }]);
     expect(await untoldSpace(t.ctx.db, made)).toBeUndefined();
     const move = async (id: string, space: string | null): Promise<number> => (await call(`${SPROUT_API}/${id}`, 'PATCH', { space })).status;
     expect([await move(made, null), await move(none, own), await move(none, away), await move(item, null)]).toEqual([200, 200, 403, 409]);
     expect((await call(SPROUT_API, 'POST', { space: away })).status).toBe(403);
     expect([(await spaces()).get(made), (await spaces()).get(none)]).toEqual([undefined, own]);
-    expect(await untoldSpace(t.ctx.db, made)).toContain('out of its space');
+    expect(await untoldSpace(t.ctx.db, made)).toEqual({ space: null });
     expect((await admin(`${SPROUT_API}/${none}`)).status).toBe(404);
     // The document moves into a space that is not theirs.
     await t.ctx.db.query("update documents set workspace_id = (select id from workspaces where slug = $1), slug = 'moved' where slug = $2 and workspace_id = (select id from workspaces where slug = $3)", [away, doc, own]);

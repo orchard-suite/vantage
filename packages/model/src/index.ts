@@ -31,4 +31,5 @@ export * from './decision-ref.ts';
 export { checkStyle, componentPairs, contrast, paletteColor, PALETTE, STYLE_CONTRAST, STYLE_PARTS, DeckStyleSchema, type PaletteName, type StyleColors, type StyleComponents, type DeckStyle, type StylePart } from './schema-style.ts';
 export * from './keys.ts';
 export * from './glossary.ts';
+export * from './words.ts';
 export * from './away.ts';

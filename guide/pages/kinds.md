@@ -2,7 +2,7 @@
 
 A kind of work has its own stages. A bug may only need to be fixed and shipped. A contract may need two people to read it.
 
-On any item, press **How it flows**, under the title.
+On any item, press the three dots in the box, then **How it flows**.
 
 ![The stages of a kind of work, drawn as boxes with arrows](pictures/kinds-flow.webp)
 

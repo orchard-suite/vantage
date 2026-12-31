@@ -130,13 +130,18 @@ function PlaceRows({ slug, p }: { readonly slug: string; readonly p: Place }) {
   );
 }
 
+const missed = (n: number): string => (n ? `The steward hears of words that found nothing ${n === 1 ? 'once' : `${n} times`} here.` : 'The steward never hears of them.');
+
 function KeepingRows({ slug, k }: { readonly slug: string; readonly k: Space['general']['keeping'] }) {
   const { call } = useCall();
   const kept = k.keep ? `The last ${k.keep} versions of each diagram.` : 'As many as the hub keeps.';
+  const searches = k.searchDays ? `${k.searchDays} days.` : 'As long as the hub keeps its history.';
   if (!k.edit)
     return (
       <>
         <Row label="Versions kept" small={kept} />
+        {k.misses === undefined ? null : <Row label="Searches that find nothing" small={missed(k.misses)} />}
+        <Row label="Searches kept" small={searches} />
         <Row label="Guest links" small={k.hubGuest ? (k.guest ? 'Allowed.' : 'Off in this space.') : 'Off on this hub.'} />
       </>
     );
@@ -154,6 +159,20 @@ function KeepingRows({ slug, k }: { readonly slug: string; readonly k: Space['ge
           Days before a value goes out of date
         </label>
         <input className="field" id="sp-fresh" name="fresh" type="number" min={1} max={365} step={1} defaultValue={k.fresh ?? ''} placeholder="Days" required />
+      </FormRow>
+      {k.misses === undefined ? null : (
+        <FormRow label="Searches that find nothing" small={`${missed(k.misses)} Set 0 for never.`} method="PATCH" url={api} body={(f) => ({ settings: { searchMisses: numOf(f.get('misses')) } })}>
+          <label className="sr-only" htmlFor="sp-misses">
+            Times words find nothing before the steward hears
+          </label>
+          <input className="field" id="sp-misses" name="misses" type="number" min={0} max={1000} step={1} defaultValue={k.misses} placeholder="Times" required />
+        </FormRow>
+      )}
+      <FormRow label="Searches kept" small={`${searches} Older ones are cleared.`} method="PATCH" url={api} body={(f) => ({ settings: { searchDays: numOf(f.get('searches')) } })}>
+        <label className="sr-only" htmlFor="sp-searches">
+          Days a search is kept
+        </label>
+        <input className="field" id="sp-searches" name="searches" type="number" min={1} max={365} step={1} defaultValue={k.searchDays ?? ''} placeholder="Days" required />
       </FormRow>
       {k.area ? (
         <Row label="Guest links" small={k.area === 'person' ? 'Never. Nothing in a restricted area leaves you.' : 'Never. Nothing in an area leaves the hub.'} />

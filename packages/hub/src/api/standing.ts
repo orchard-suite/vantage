@@ -16,8 +16,7 @@ import { importStanding, isVersioned, originalOf, restorable, textOf, versionOf,
 import { IMPORT_MAX, STANDING_MAX } from '../prefs/model.ts';
 import { readPrefs, writePrefs } from '../prefs/repo.ts';
 import { suggestStanding, type Above } from '../prefs/suggest.ts';
-import { sessionLayers } from '../sprout/layers-text.ts';
-import { overRoom, standingRoom } from '../sprout/stack.ts';
+import { overRoom, personStack, standingRoom } from '../sprout/stack.ts';
 
 /** Only a person has a layer of their own. */
 function person(p: Principal): Principal {
@@ -42,16 +41,8 @@ function versionNumber(raw: string): number {
   return v;
 }
 
-/** Each layer above the person's own that reaches them, highest first (VAN-5081 point 5). */
-async function above(ctx: AppContext, p: Principal): Promise<Above[]> {
-  const l = await sessionLayers(ctx, p);
-  return [
-    ...(l.estate.trim() ? [{ layer: 'estate' as const, name: 'estate', text: l.estate.trim() }] : []),
-    ...(l.domains ?? []).flatMap((d) => (d.text.trim() ? [{ layer: 'domain' as const, name: d.name, text: d.text.trim() }] : [])),
-    ...(l.persona?.text.trim() ? [{ layer: 'persona' as const, name: l.persona.name, text: l.persona.text.trim() }] : []),
-    ...l.workspaces.flatMap((w) => (w.text.trim() ? [{ layer: 'workspace' as const, name: w.slug, text: w.text.trim() }] : [])),
-  ];
-}
+/** Each layer above the person's own words that reaches them wherever they work, broadest first (VAN-5081 point 5). */
+const above = async (ctx: AppContext, p: Principal): Promise<Above[]> => (await personStack(ctx, p)).parts.flatMap(({ layer, name, text }) => (layer === 'person' ? [] : [{ layer, name, text }]));
 
 /** Brings a person's own instruction file in, once, and keeps the act on their record: the route and the session-start hook both call it. */
 export async function importOwn(ctx: AppContext, p: Principal, text: string): Promise<Awaited<ReturnType<typeof importStanding>>> {

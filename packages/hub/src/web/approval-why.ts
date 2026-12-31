@@ -80,8 +80,9 @@ const factsHtml = (facts: readonly [string, string][]): string => (facts.length 
  * Why an approval was asked, from its parts when it has them, else from its
  * Markdown reason. `own` is what the card itself knows (its type, who asked):
  * on the front beside the inputs, or in the plan's record when a plan leads.
+ * `saysWhy: false` leaves the plan's own reason out, for a page that says it.
  */
-export function whyOf(id: string, a: { readonly reason?: string | undefined; readonly parts?: readonly ReasonPart[] | undefined }, own: readonly [string, string][] = []): Why {
+export function whyOf(id: string, a: { readonly reason?: string | undefined; readonly parts?: readonly ReasonPart[] | undefined }, own: readonly [string, string][] = [], o: { readonly saysWhy?: boolean } = {}): Why {
   if (!a.parts) return { facts: [...own], html: a.reason ? reasonHtml(id, a.reason) : null };
   const planned = a.parts.find((p): p is { title: string; planned: Planned } => typeof p === 'object' && 'planned' in p)?.planned;
   const facts: [string, string][] = [...own];
@@ -103,5 +104,5 @@ export function whyOf(id: string, a: { readonly reason?: string | undefined; rea
   if (!planned) return { facts, html: inOrder.length ? inOrder.join('') : null };
   const types = typesOf(planned);
   const record = recordHtml(`${factsHtml([...facts, ...(types ? [['Types', types] as [string, string]] : [])])}${blocks.join('')}`);
-  return { facts: [], html: `${lines.join('')}${plannedHtml(planned, record)}`, planned: true, ...(planned.where ? { where: { name: planned.where.name, live: planned.where.live === true } } : {}) };
+  return { facts: [], html: `${lines.join('')}${plannedHtml(planned, record, o.saysWhy ?? true)}`, planned: true, ...(planned.where ? { where: { name: planned.where.name, live: planned.where.live === true } } : {}) };
 }

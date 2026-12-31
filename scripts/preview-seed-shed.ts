@@ -10,6 +10,8 @@
 import { dayOf } from '../packages/hub/src/day.ts';
 import type { Db } from '../packages/hub/src/db/db.ts';
 import { replacePlaces } from '../packages/hub/src/people/managers.ts';
+import { shedEntries } from '../packages/hub/src/toolshed/handed.ts';
+import { shedAnswers, type FakeEntry } from '../packages/hub/src/toolshed/testing.ts';
 import { MONEY_ENV } from './preview-seed-money.ts';
 
 const SHED = 'https://toolshed.example.com';
@@ -43,6 +45,42 @@ const PACKS: readonly Pack[] = [
   { name: 'builders', tools: ['code-search', 'tickets', 'catalog', 'browser', 'dev'], to: ['ada@', 'sam@', 'cy@', 'eve@', 'gus@', 'web-team-'], laptop: true },
   { name: 'shop', tools: ['orders', 'reports'], to: ['dee@', 'payments-team-', 'warehouse', 'fay@'], laptop: false },
 ];
+
+/** Who sits under what: the layers and the builders each entry hands out beside its tools. */
+const ENTRIES: readonly FakeEntry[] = [
+  { name: 'everyone', people: ['ada@example.com', 'bob@example.com', 'cy@example.com', 'sam@example.com', 'dee@example.com'], builders: [{ name: 'docs-builder', template: 'docs-writer' }] },
+  { name: 'technology', unit: 'Technology', layer: 'technology', persona: 'engineer' },
+  { name: 'leaders', under: 'technology', layer: 'leaders', people: ['ada@example.com'] },
+  { name: 'platform', under: 'technology', unit: 'Platform', layer: 'platform', people: ['ada@example.com', 'bob@example.com', 'cy@example.com'], builders: [{ name: 'platform-builder', template: 'code-builder' }] },
+  { name: 'payments', under: 'technology', unit: 'Payments', layer: 'payments', people: ['sam@example.com', 'dee@example.com'], builders: [{ name: 'payments-builder', template: 'code-builder' }] },
+];
+const whole = shedAnswers(ENTRIES);
+const early = shedAnswers(ENTRIES.map(({ builders: _, ...e }) => e));
+let answers = early;
+
+/**
+ * Declares the builders, once Ada's work is started. A go keeps the builder
+ * it was given, and one of these runs on the shared host, which nobody
+ * keeps alive here: her started items would lapse minutes later, and a page
+ * would read one way early and another way late.
+ */
+export async function declareBuilders(ctx: Parameters<typeof shedEntries>[0], orgId: string): Promise<void> {
+  answers = whole;
+  // A minute on, so the outline as read before is let go.
+  await shedEntries(ctx, orgId, Date.now() + 60_000);
+}
+
+/** The words of each layer, and of the persona technology names. Leaders holds none yet, so the page shows one that is owed. */
+export async function seedLayers(call: (method: string, path: string, body?: unknown) => Promise<unknown>): Promise<void> {
+  const texts = {
+    'persona/engineer': 'Speak as to an engineer. Say what a word means the first time it is not an everyday one.',
+    'domain/technology': '## Verify before you assert\n\nEvery fact is one you checked. Read the logs first.\n\n## Calls\n\nPut every read you know you need in one call.',
+    'domain/platform': '## Infrastructure\n\nPlan before every apply, and say what else a plan carries. Name each resource as the standard says.\n\n## Software\n\nTest first. A fix ships with the test that failed without it.',
+    'domain/payments': 'Round to cents. Never log a card number.',
+  };
+  await call('POST', '/text/write', { writes: Object.entries(texts).map(([at, text]) => ({ address: `instructions/${at}`, text })) });
+  await call('POST', '/text/write', { writes: [{ address: 'instructions/platform', text: 'A change to a cluster names its rollback. Call the shared cluster the harbor.' }] });
+}
 
 /** A number from 0 to 1 that is the same for the same words every time. */
 const roll = (words: string): number => Math.abs(Math.sin([...words].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 2147483647, 7)) * 10000) % 1;
@@ -134,6 +172,7 @@ export function shedEndpoint(next: typeof fetch): typeof fetch {
     async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       const body = (): unknown => JSON.parse(String(init?.body ?? '{}'));
+      if (/^\/v1\/(people|builders|entries)/.test(url.slice(SHED.length)) && url.startsWith(SHED)) return answers(new URL(url).pathname);
       if (url === `${SHED}/v1/shed`) return Response.json(shed());
       if (url === `${SHED}/v1/holdings`) {
         asked = (body() as { people: string[] }).people;

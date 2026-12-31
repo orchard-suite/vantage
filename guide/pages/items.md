@@ -2,8 +2,8 @@
 
 ![An item's page, with its six parts numbered](pictures/item-page.webp)
 
-1. **The stages.** They run from the first to **Done**. The bold one is where the item is now.
-2. **What is happening**, in words, and the button for the next step.
+1. **What it is**: a bug, a feature, or another kind of work, then how much it matters and its size. Under the title you see what it is part of.
+2. **What is happening**, in one line, and the button for the next step.
 3. **What the work is**, and why it matters.
 4. [Done when](view:proof): the list of what must be true at the end.
 5. **Activity**: everything that has happened to it.
@@ -17,7 +17,7 @@ Every item also has a **key**, here `PAY-100`. Say the key to a teammate, or typ
 
 You do not have to read the whole page. Sprout can tell you the story of the work in one paragraph.
 
-1. Open the item. Press **Summarize with Sprout**, right under the title.
+1. Open the item. Press **Summarize**, at the right above the title.
 2. Wait a few seconds while Sprout reads it.
 
    ![A summary of an item: its story, where it stands, and what you do](pictures/item-summary.webp)
@@ -25,11 +25,11 @@ You do not have to read the whole page. Sprout can tell you the story of the wor
 3. Read the story first: where the work came from, how it fits the bigger plan, and what has changed since. If a question is open, the next lines say what the one who asked would pick, why, and what the other answer means.
 4. Under the story, see **Where it stands** and what is **In the way**, if anything is. **What you do** is about you alone.
 
-Press the line again to shut it. **Copy** takes the words with you. **Ask Sprout more** opens a chat about the item.
+Press **Close summary** to shut it. **Copy** takes the words with you. **Ask Sprout more** opens a chat about the item.
 
-Sprout keeps what it wrote. If nothing has changed since, the next person to open it reads the same words at once, and the line says which day they are from. If the item changes while you read, press **Write it again**.
+Sprout keeps what it wrote. If nothing has changed since, the next person to open it reads the same words at once, and the last line says which day they are from. If the item changes while you read, press **Write it again**.
 
-It works on every kind of item: a task, an epic, a request, a goal. You see the line only where your hub has Sprout.
+It works on every kind of item: a task, an epic, a request, a goal. You see the button only where your hub has Sprout.
 
 ## Make an item
 
@@ -80,6 +80,18 @@ While an agent is on the item, no button is blue. Nothing waits for you, so you 
 
 Other steps are behind the three dots at the right of the box.
 
+### When other work is in its way {#start-in-order}
+
+The box names what the item waits on. Press the name to open it. If it says **and 2 more**, press that to list every one.
+
+| The button | What it does |
+|---|---|
+| **Start both, in order** | Starts the work in its way, then this item. Each begins when the one before it is done. With more in the way it says how many, such as **Start all 4, in order** |
+| **Start after it** | An agent is on the other work already. This item begins when that is done |
+| **Start this one anyway** | Begins this item now, and leaves the other work alone |
+
+To start only the first thing in its way, press the three dots.
+
 ### When someone else changed it first {#changed-first}
 
 You can press a button on a page you opened a while ago. Vantage first checks that nothing it depends on has changed since you opened it.
@@ -115,7 +127,7 @@ Under an agent's name you see where it runs: a computer, or a server.
 
 ## The other steps
 
-Press the three dots in the box.
+Press the three dots in the box. At the top you see the stages, from the first to the last. The bold one is where the item is now.
 
 ![The menu of an item that has not started](pictures/item-more.webp)
 
@@ -150,18 +162,18 @@ The task leaves your list, your late work, and your Inbox. It does not count as 
 
 An agent job that works only for you may drop your own tasks too. It never drops a goals check-in, because only you can answer that. You find each task it dropped, and why, [in your Inbox](view:inbox#check-what-an-agent-made-and-undo-it).
 
-## What the colored word means
+## What the box says
 
 | It says | Meaning |
 |---|---|
-| Ready | Nothing is in its way. It waits until someone presses **Start** |
-| In line | It is started, and begins by itself when its turn comes. You have nothing to do. **Start ahead of its turn** begins it now |
-| In a plan | Its [plan](view:plans) has not been started. Open the plan and start it, and this gets in line. **Start only this one** begins it alone |
+| Ready to start | Nothing is in its way. It waits until someone presses **Start** |
+| Waits on | Other work, a decision, or a day is in its way. [Start it all in order](view:items#start-in-order) |
+| Starts by itself | It is started, and begins when its turn comes. You have nothing to do. **Start ahead of its turn**, behind the three dots, begins it now |
+| Its plan has not started | Open the [plan](view:plans) and start it, and this gets in line. **Start only this one** begins it alone |
 | Building | Someone, or an agent, is on it |
 | Needs your answer | It stopped on [a question for you](view:questions) |
 | Needs you | Its agent stopped and waits for you. Press **Open the conversation** and answer it there. |
 | Needs your step | You have to do something with your own hands |
-| Blocked | It waits for other work, a decision, or a day |
 | Stopped | It was started, and nothing can work on it. The box says why. |
 | Out of date | Something it was approved on has changed. Say if it still holds. |
 | Done | It is finished |
@@ -190,7 +202,7 @@ Leave it empty if you do not know. If it is more than six hours, [split it](view
 
 ## More details
 
-Press **More details** under the facts to see the rest.
+Press **More details** under the facts to see the rest, such as who filed it and when.
 
 ![The lesser facts of an item](pictures/item-details.webp)
 
@@ -214,6 +226,12 @@ Press **More details** under the facts to see the rest.
 | Follows the decision | A [decision](view:decisions) says how this must be done |
 | Duplicates | Someone already asked for the same thing |
 | Relates to | It helps to know about, and nothing more |
+
+## See which pages name it {#named-in}
+
+Vantage finds the pages for you. When a page, a decision, or a day of your journal writes this item's key, it shows under **Named in** on the item. A goal has the same list.
+
+![The pages that name an item](pictures/item-named-in.webp)
 
 ## Read a file on an item
 

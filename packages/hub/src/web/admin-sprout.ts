@@ -105,7 +105,7 @@ function skills(d: SproutAdminData): AdminSproutModel['skills'] {
   };
 }
 
-/** The layers top to bottom: Sprout's own rules, the organization's, each persona, each workspace's, and each person's own. */
+/** The layers top to bottom: Sprout's own rules, the organization's, each persona, each department's, team's, and role's, each space's, and each person's own. */
 function stackOf(d: SproutAdminData, history: (v: SproutAdminData['layers']['estate']) => LayerHistoryRow[]): StackLayer[] {
   const liveOf = (rows: LayerHistoryRow[]) => rows.find((h) => h.live);
   const live = (rows: LayerHistoryRow[]): Pick<StackLayer, 'version' | 'tone'> => {
@@ -116,7 +116,8 @@ function stackOf(d: SproutAdminData, history: (v: SproutAdminData['layers']['est
     { id: 'kernel', title: "Sprout's own rules", who: 'Ship with Vantage; nobody edits them here', version: 'This hub’s release', reach: 'Every conversation', tone: 'good' },
     { id: 'estate', title: "The organization's", who: 'An admin writes it; it is live as saved', reach: 'Every conversation, from the next one that starts', ...live(history(d.layers.estate)), href: sproutHref('voice/words') },
     ...d.personas.rows.map((p) => ({ id: `persona-${p.name}`, title: `Persona: ${p.name}${p.name === d.personas.default ? ' (the default)' : ''}`, who: `${p.on ? 'On' : 'Off'}, for ${p.teams.length ? p.teams.join(', ') : 'everyone'}; live as saved`, reach: 'The conversations that follow it', ...live(history(p.versions)), href: sproutHref('voice/personas') })),
-    ...d.layers.workspaces.map((w) => ({ id: `ws-${w.slug}`, title: `Workspace: ${w.name}`, who: 'Its owner writes it; it is live as saved', version: `Version ${w.version}, ${day(w.at)}`, reach: 'Only its own conversations', tone: 'info' as const, href: `/w/${w.slug}` })),
+    ...d.layers.entries.map((e) => ({ id: `entry-${e.name}`, title: `Department or team: ${e.name}`, who: 'An admin writes it; it is live as saved', version: `Version ${e.version}, ${day(e.at)}`, reach: 'The people and builders the shed hands it to', tone: 'info' as const })),
+    ...d.layers.workspaces.map((w) => ({ id: `ws-${w.slug}`, title: `Space: ${w.name}`, who: 'Its owner writes it; it is live as saved', version: `Version ${w.version}, ${day(w.at)}`, reach: 'Conversations in it, and any whose work goes there', tone: 'info' as const, href: `/w/${w.slug}` })),
     { id: 'person', title: "Each person's own", who: 'Each person writes theirs in their settings', version: 'Read at the start of each of their conversations', reach: 'Only their own conversations', tone: '' },
   ];
 }

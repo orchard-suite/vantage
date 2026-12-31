@@ -74,8 +74,10 @@ describe("a space's instructions for Sprout", () => {
     await members(ada, [{ who: 'grace@example.com', role: 'author' }]);
     const write = (headers: Headers, text: string) => t.json('/api/v1/text/write', { method: 'POST', headers, body: JSON.stringify({ writes: [{ address: 'instructions/shop', text }] }) });
     expect(((await write(ada, 'Name the shop order behind each answer.')).body['results'] as { status: string }[])[0]!.status).toBe('saved');
-    // What Sprout is told in a new conversation carries the space's layer.
-    expect(String((await t.json('/api/v1/text/read?address=instructions/%40me', { headers: grace })).body['text'])).toContain('Name the shop order behind each answer.');
+    // What Sprout is told where the work is in the space carries its layer, and in no space it does not.
+    const told = async (query: string) => String((await t.json(`/api/v1/me/stack${query}`, { headers: grace })).body['text']);
+    expect(await told('?space=shop')).toContain('Name the shop order behind each answer.');
+    expect(await told('')).not.toContain('Name the shop order');
     expect(((await write(grace, 'Something else.')).body['results'] as { status: string }[])[0]!.status).not.toBe('saved');
     expect(String((await t.json('/api/v1/text/read?address=instructions/shop', { headers: ada })).body['text'])).toContain('Name the shop order behind each answer.');
   });

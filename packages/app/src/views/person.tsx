@@ -9,6 +9,7 @@ import type { ShownBadge, ToldBadge } from '../../../hub/src/badges/shown.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { BadgeButton, BadgeWords, Chips, useLooked } from '../kit/badge-parts.tsx';
 import { Icon, type IconName } from '../kit/icon.tsx';
+import { NamedIn } from '../kit/named-in.tsx';
 import { ViewTabs } from '../kit/view-tabs.tsx';
 import { Cover } from './person-cover.tsx';
 import { AboutForm, ChooseBadges, Fresh, OwnPartView } from './person-own.tsx';
@@ -260,6 +261,12 @@ export function PersonView({ view: m }: { readonly view: PersonPage }) {
         <Runs profile={p} mine={m.mine} />
         <Lately rows={p.lately} mine={m.mine} />
       </div>
+      {m.named.in.length ? (
+        <section>
+          <h2 className="pf-title">Named in</h2>
+          <NamedIn list={m.named} />
+        </section>
+      ) : null}
       {badges && (badges.badges.length > SHOWCASE || badges.firsts.length) ? (
         <div id="badges" className="pf-rest">
           <BadgeList badges={badges} />

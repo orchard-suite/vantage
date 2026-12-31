@@ -225,7 +225,7 @@ function useSearch(q: string): { readonly s: Search; readonly again: () => void;
 }
 
 /** What a search finds of the person's files, under this tab's box and the search page's. */
-export function Results({ q }: { readonly q: string }) {
+export function Results({ q, onSettled }: { readonly q: string; readonly onSettled?: (q: string, found: boolean) => void }) {
   const { s, again, more } = useSearch(q);
   const rows = useMemo(() => {
     const seen = new Set<string>();
@@ -234,6 +234,9 @@ export function Results({ q }: { readonly q: string }) {
   }, [s.known, s.found]);
   const at = useNear<HTMLDivElement>(s.state === 'done' && s.next !== undefined ? `${q} ${s.next}` : undefined, more);
   const end = s.state;
+  useEffect(() => {
+    if (end !== 'looking') onSettled?.(q, rows.length > 0);
+  }, [q, end, rows.length]);
   return (
     <section aria-label="Files found">
       {rows.length ? (

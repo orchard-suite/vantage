@@ -1,43 +1,21 @@
 /**
- * What Sprout is told before every conversation, in five layers (VAN-5042
- * points 14 and 15, VAN-5046). The kernel, in code, is what Sprout needs to work the
+ * What Sprout is told before every conversation, beneath the stack of
+ * instructions (stack.ts). The kernel, in code, is what Sprout needs to work the
  * hub: who it works for, what its tools are and are not, which powers it
  * has and lacks, and where what it does is kept (ORC-0063, VAN-5025,
  * VAN-5027, ORC-0064, VAN-5031). It sets no tone, persona, length, style,
  * or way of working (VAN-5042 point 14): when to ask, how to cite, and what
- * to offer are the estate's and its personas' to set. What the hub enforces
- * it states as a fact, never as an order. Below it come the
- * estate's layer, the persona the conversation follows, each of the
- * person's workspaces' layers, and the person's own standing instructions; each narrows or adds within the ones above and never undoes
- * them. What changes from message to message, the day and the page, goes
- * with each message instead, so a session open for days still knows the day.
+ * to offer are the organization's and its personas' to set. What the hub enforces
+ * it states as a fact, never as an order. What changes from message to
+ * message, the day and the page, goes with each message instead, so a
+ * session open for days still knows the day.
  */
 import { commentsIn, commentsTitle } from '../page-comments/contract.ts';
-import { CHAT_FACTS, CHIEF_FACTS } from './chat-facts.ts';
+import { CHAT_FACTS } from './chat-facts.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SPROUT_NAME, type PageRef, type PersonaFell } from './contract.ts';
+import { SPROUT_NAME, type PageRef } from './contract.ts';
 import { pageLine } from './page-ref.ts';
-
-/** The layers between the kernel and the person, as the session opens. */
-export interface Layers {
-  /** The estate's layer, set by its admins; empty when none. */
-  readonly estate: string;
-  /** The domains whose Toolshed pack the person holds, each with its words (ORC-0080 point 7). */
-  readonly domains?: readonly { readonly name: string; readonly text: string }[];
-  /** The person's facts as lines, data and never instructions (ORC-0080 point 7); empty or absent when they keep none. */
-  readonly facts?: string;
-  /** What the person set on their Sprout cards, and where the rest is read (VAN-5096); empty or absent when they set nothing. */
-  readonly cards?: string;
-  /** The persona the conversation follows, and its live version; its text is empty when it says nothing. */
-  readonly persona?: { readonly name: string; readonly version: number; readonly text: string; readonly called?: string } | undefined;
-  /** The persona the conversation named and could not follow, and why. */
-  readonly fell?: PersonaFell | undefined;
-  /** The layers of the workspaces the person belongs to that have one. */
-  readonly workspaces: readonly { readonly slug: string; readonly name: string; readonly text: string }[];
-}
-
-export const NO_LAYERS: Layers = { estate: '', workspaces: [] };
 
 /** Where the chief of staff brief lives: the plugin's `orchestrate` skill, the one text a desktop client and the hub follow (VAN-5049 point 19). */
 export const CHIEF_OF_STAFF_FILE = join(import.meta.dir, '..', '..', '..', '..', 'skills', 'orchestrate', 'SKILL.md');
@@ -58,12 +36,6 @@ export interface Person {
   readonly name: string;
   readonly email?: string | undefined;
   readonly admin: boolean;
-  /** What they wrote for their own Sprout to follow in every conversation; empty when nothing. */
-  readonly standing: string;
-  /** The estate's and their workspaces' layers. */
-  readonly layers: Layers;
-  /** In their conversation for the day, what fills the chief of staff slot: Sprout's role there. */
-  readonly chief?: string | undefined;
   /** What Sprout goes by in the conversation, where its persona gives a name (VAN-5046); none is Sprout. */
   readonly called?: string | undefined;
   /** The session holds Claude's web tools, as the estate turned them on. */
@@ -80,13 +52,6 @@ export const LACKS = [
   'memory of your own from one conversation to the next, apart from the instructions below',
   'meeting transcripts and recaps',
 ];
-
-/** Where each part of a session's instructions came from, in order. */
-export type Layer =
-  | { readonly layer: 'kernel' | 'estate' | 'facts' | 'cards' | 'person'; readonly text: string }
-  | { readonly layer: 'domain'; readonly domain: string; readonly text: string }
-  | { readonly layer: 'persona'; readonly persona: string; readonly text: string }
-  | { readonly layer: 'workspace'; readonly workspace: string; readonly text: string };
 
 /**
  * Sprout's own words: who it works for, the sandbox it works in, and the
@@ -117,25 +82,7 @@ export function sproutKernel(person: Person): string {
     `- You do not have these powers: ${LACKS.filter((l) => !(person.web && l === WEB_LACK)).join('; ')}.`,
     '',
     CHAT_FACTS,
-    ...(person.chief ? [CHIEF_FACTS, '', 'Your role in this conversation:', '<chief-of-staff>', person.chief, '</chief-of-staff>'] : []),
   ].join('\n');
-}
-
-/** Each part of a session's instructions, in order, with the layer it came from. */
-export function sproutLayers(person: Person): Layer[] {
-  const estate = person.layers.estate.trim();
-  const persona = person.layers.persona;
-  const standing = person.standing.trim();
-  return [
-    { layer: 'kernel', text: sproutKernel(person) },
-    ...(estate ? [{ layer: 'estate' as const, text: estate }] : []),
-    ...(person.layers.domains ?? []).flatMap((d) => (d.text.trim() ? [{ layer: 'domain' as const, domain: d.name, text: d.text.trim() }] : [])),
-    ...(persona?.text.trim() ? [{ layer: 'persona' as const, persona: persona.name, text: persona.text.trim() }] : []),
-    ...person.layers.workspaces.flatMap((w) => (w.text.trim() ? [{ layer: 'workspace' as const, workspace: w.slug, text: w.text.trim() }] : [])),
-    ...(person.layers.facts?.trim() ? [{ layer: 'facts' as const, text: person.layers.facts.trim() }] : []),
-    ...(person.layers.cards?.trim() ? [{ layer: 'cards' as const, text: person.layers.cards.trim() }] : []),
-    ...(standing ? [{ layer: 'person' as const, text: standing }] : []),
-  ];
 }
 
 /** Where a message was written from: the page, and the device's time zone when the chat sent one. */
