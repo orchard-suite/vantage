@@ -8,6 +8,7 @@
 import { APPROVER_LABEL, type KindLabel } from '@vantage/model';
 import type { KindDef } from '../tracking/kinds.ts';
 import { approverLabels, typeTitle, type RequestType } from '../tracking/request-types.ts';
+import type { RequestDraft } from '../tracking/request-drafts.ts';
 import { LABEL_TEXT_MAX } from '../tracking/state.ts';
 
 /** One label a type asks, as a field. */
@@ -49,6 +50,8 @@ export interface RequestModel {
   readonly types: readonly AskedType[];
   /** The reader is on the space's team, so they may file for another person. */
   readonly team?: true;
+  /** The draft the form carries on with (VAN-3155 point 14). */
+  readonly draft?: RequestDraft;
 }
 
 /** A kind's label as a field someone who asks fills in. */

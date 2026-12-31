@@ -113,8 +113,11 @@ export const logOf = (ctx: AppContext, f: Found): Promise<PublicLog> => publicLo
 export async function publicActors(ctx: AppContext, item: Pick<ItemState, 'askerId' | 'askers' | 'kindId'>, events: readonly PublicEvent[], r: PublicReader): Promise<(e: PublicEvent) => string | null> {
   const [names, kind] = await Promise.all([people(ctx, events.map((e) => e.actorId)), kindById(ctx.db, item.kindId)]);
   const asking = kind ? askingOf(kind.definition, item) : item;
-  return (e) => (e.actorId === null ? (e.name ?? null) : (e.actorId !== r.userId && askerCalled(asking, e.actorId)) || (names.get(e.actorId) ?? e.name ?? 'a person'));
+  return (e) => publicActor(e, asking, names, r);
 }
+
+/** Who made one event, as a public reader reads it, from the names already read. */
+export const publicActor = (e: PublicEvent, asking: Pick<ItemState, 'askerId' | 'askers'>, names: ReadonlyMap<string, string>, r: PublicReader): string | null => (e.actorId === null ? (e.name ?? null) : (e.actorId !== r.userId && askerCalled(asking, e.actorId)) || (names.get(e.actorId) ?? e.name ?? 'a person'));
 
 /** The notes of a public stream: the events whose words are a note, and still stand. */
 export const publicNotes = (log: PublicLog): PublicEvent[] => log.events.filter((e) => e.data.type === 'noted' || (e.data.type === 'moved' && e.data.note !== undefined));
@@ -138,22 +141,42 @@ async function pieces(ctx: AppContext, p: Principal, ids: readonly string[]): Pr
   });
 }
 
-/** The work a request became or joined: the items its proof names or that came from it, the tickets its proof names, and the run of the action that fulfils it. */
-async function becameOf(ctx: AppContext, p: Principal, item: ItemState): Promise<{ readonly stage?: WorkStage; readonly work: BecameWork }[]> {
-  const named = item.links.filter((l) => l.rel === 'proof').map((l) => l.target);
-  const from = await ctx.db.query<{ id: string }>("select item_id as id from item_links where rel = 'came-from' and target = $1", [item.id]);
-  const items = await pieces(ctx, p, [...new Set([...named, ...from.map((r) => r.id)])]);
-  const tickets = await Promise.all(
-    named.filter(isTicketTarget).map(async (target) => {
-      const t = await ticketState(ctx.db, item.id, 'proof', target);
-      const cls = ticketClass(t.state);
-      const stage = stageOf(cls, false);
-      return { stage, work: { state: t.status ?? STAGE_WORDS[stage], class: cls, title: parseTicket(target)?.key ?? 'A ticket' } };
-    }),
+interface Became {
+  readonly stage?: WorkStage;
+  readonly work: BecameWork;
+}
+
+/** The work each request became or joined, by the request's id: the items its proof names or that came from it, the tickets its proof names, and the run of the action that fulfils it. Read together, so a list of requests costs what one does. */
+export async function becameFor(ctx: AppContext, p: Principal, items: readonly ItemState[]): Promise<Map<string, readonly Became[]>> {
+  if (!items.length) return new Map();
+  const from = await ctx.db.query<{ id: string; target: string }>("select item_id as id, target from item_links where rel = 'came-from' and target = any($1::text[])", [items.map((i) => i.id)]);
+  const ids = new Map(items.map((i) => [i.id, new Set([...i.links.filter((l) => l.rel === 'proof').map((l) => l.target), ...from.filter((r) => r.target === i.id).map((r) => r.id)])]));
+  const read = await pieces(ctx, p, [...new Set([...ids.values()].flatMap((x) => [...x]))]);
+  return new Map(
+    await Promise.all(
+      items.map(async (item): Promise<readonly [string, readonly Became[]]> => {
+        const named = ids.get(item.id)!;
+        const tickets = await Promise.all(
+          [...named].filter(isTicketTarget).map(async (target) => {
+            const t = await ticketState(ctx.db, item.id, 'proof', target);
+            const cls = ticketClass(t.state);
+            const stage = stageOf(cls, false);
+            return { stage, work: { state: t.status ?? STAGE_WORDS[stage], class: cls, title: parseTicket(target)?.key ?? 'A ticket' } };
+          }),
+        );
+        // The run of the action that fulfils it (VAN-3163), by its title and where it stands: its page is the team's.
+        const runs = (await runItems(ctx.db, item)).map((r) => ({ work: { state: r.run.says, class: r.class, title: r.run.title } }));
+        return [item.id, [...read.filter((x) => named.has(x.id)), ...tickets, ...runs]];
+      }),
+    ),
   );
-  // The run of the action that fulfils it (VAN-3163), by its title and where it stands: its page is the team's.
-  const runs = (await runItems(ctx.db, item)).map((r) => ({ work: { state: r.run.says, class: r.class, title: r.run.title } }));
-  return [...items, ...tickets, ...runs];
+}
+
+/** A state in the words a public reader is shown. A request that waits on its work reads where that work stands (VAN-3211). */
+export function publicState(def: KindDef, state: string, became: readonly Became[]): string {
+  const stages = became.flatMap((b) => b.stage ?? []);
+  const least = waitsOnWork(def, state) && stages.length ? leastOf(stages) : undefined;
+  return least && least !== 'dropped' ? STAGE_WORDS[least] : (stateOf(def, state)?.text ?? state);
 }
 
 /** How many people asked for each item, each person once; an item nobody asked for is left out. */
@@ -185,7 +208,7 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
     ownerLabels(ctx.db, [item.owner]),
     people(ctx, item.holders),
     bodyOf(ctx, item),
-    request ? becameOf(ctx, p, item) : [],
+    request ? becameFor(ctx, p, [item]).then((m) => m.get(item.id) ?? []) : [],
     pieces(ctx, p, repeats),
     item.enteredFrom && moveNamed(def, item.enteredFrom, item.state) === 'decline' ? citedOn(ctx.db, item.id) : undefined,
     request ? undefined : placedIn(ctx.db, item.id),
@@ -193,8 +216,6 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
     request ? approvalOf(ctx.db, def, item) : undefined,
   ]);
   const type = typeNamed(def, item.labels['type']);
-  const stages = became.flatMap((b) => b.stage ?? []);
-  const least = waitsOnWork(def, item.state) && stages.length ? leastOf(stages) : undefined;
   const labels = shownLabels(def, item.labels);
   const again = first[0];
   const filedBy = asking.askerId === reader.userId ? await filedByName(ctx, item.id) : undefined;
@@ -207,8 +228,7 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
     workspace: space?.slug ?? '',
     title: item.title,
     state: item.state,
-    // A request that waits on its work reads where that work stands (VAN-3211).
-    stateText: least && least !== 'dropped' ? STAGE_WORDS[least] : (stateOf(def, item.state)?.text ?? item.state),
+    stateText: publicState(def, item.state, became),
     class: item.class,
     since: dayOf(item.stateSince),
     filed: dayOf(stream.events.find((e) => e.data.type === 'created')?.at ?? item.createdAt),

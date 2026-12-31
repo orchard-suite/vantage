@@ -13,7 +13,7 @@ Do it here first. Then do it in your own space.
 4. Say why. What goes wrong today, and for whom? This helps the team more than an idea for how to fix it.
 5. Fill in what is left. The form asks only what your kind of request needs.
 6. Some kinds of request can be read by others who ask this team for things. If yours is one, you see **Keep it private**. Turn it on if you do not want that.
-7. Press **File the request**.
+7. Press **File the request**. Not ready? [Keep it as a draft](#drafts).
 
 You do not need to be a member of the space. By default, everyone in the organization can ask.
 
@@ -63,6 +63,32 @@ Each email is about one step. It says only what you can read on the page. Notes 
 If the team has a question for you, it comes to your [Inbox](view:inbox). Answer it there.
 
 ![A request as the person who sent it sees it, with the work it became and the box to write back](pictures/request-asked.webp)
+
+### See everything you asked for {#your-requests}
+
+Open your [Inbox](view:inbox), then press **Your requests**. One list holds every request you sent or joined, in every space. Open ones come first.
+
+Each row says where the request stands and the last thing the team told you. It never shows notes that are only for the team, even if you are on that team.
+
+![Your requests: a question to answer in its row, the open ones, a draft, and a draft that was sent](pictures/request-yours.webp)
+
+A question for you sits under its request. Answer it right there.
+
+Do you ask teams for things, and write in no team's space yourself? Then this list is your home page, and the menu calls it **Requests**. Press **Open Today** to see [Today](view:today) instead.
+
+You can also ask Sprout, or your own agent, "How are my requests going?" It reads the same list.
+
+### Keep a draft and send it later {#drafts}
+
+1. On the request form, write a title. The rest can wait.
+2. Press **Keep as a draft**. Only you can read it.
+3. When you are ready, find it under **Drafts** in **Your requests**, and press **Send**.
+
+Press **Edit** to write more first, or **Remove** to throw it away. If something is still missing, the row says what, and your draft stays.
+
+After you send it, **Drafts you sent** shows the request it became for 30 days.
+
+### Do more on the page of a request {#your-request-page}
 
 You can do more on the page of your own request:
 

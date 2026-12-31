@@ -9,14 +9,15 @@
 import type { Desk, DeskRow, PlanFacts } from '../desk/queue.ts';
 import type { UpkeepBatch } from '../desk/upkeep.ts';
 import type { AdminAsk } from '../desk/admin-asks.ts';
+import type { Asked } from '../tracking/asked.ts';
 import type { FloorRun } from '../floor/read.ts';
 import { isAsk, type Lane } from '../desk/words.ts';
 import { calendarDay } from '../day.ts';
 import type { Prose, StageAt } from './desk-stage-model.ts';
 import { runStand, STAND_WORD } from '../jobs/run-state.ts';
 
-/** The Inbox's tabs (VAN-5044 point 2): the reader's move, upkeep, news, what is snoozed, and an admin's own (VAN-5048 point 5). */
-export const INBOX_TABS = ['needs', 'upkeep', 'updates', 'snoozed', 'admin'] as const;
+/** The Inbox's tabs (VAN-5044 point 2): the reader's move, upkeep, news, everything the reader asked for (VAN-3155 point 14), what is snoozed, and an admin's own (VAN-5048 point 5). */
+export const INBOX_TABS = ['needs', 'upkeep', 'updates', 'requests', 'snoozed', 'admin'] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 
 /** How the Inbox shows, kept for each person (`inbox.view`): the list beside the card, the card alone, or the list alone. */
@@ -37,11 +38,14 @@ export function deskHref(tab: InboxTab, open?: string, o: { readonly lane?: Lane
   return q ? `${INBOX}?${q}` : INBOX;
 }
 
+/** The tabs whose rows are no asks of the Desk, so none opens a card beside it. */
+const OPENS_NO_CARD: ReadonlySet<InboxTab> = new Set(['requests', 'snoozed', 'admin']);
+
 /** The rows a tab lists: the asks (one lane of them when narrowed), upkeep, or the mentions that ask nothing. */
 export function rowsOf(desk: Desk, tab: InboxTab, lane?: Lane): readonly DeskRow[] {
   if (tab === 'upkeep') return desk.rows.filter((r) => r.lane === 'check');
   if (tab === 'updates') return desk.mentioned;
-  if (tab === 'snoozed' || tab === 'admin') return [];
+  if (OPENS_NO_CARD.has(tab)) return [];
   return desk.rows.filter((r) => isAsk(r.lane) && (!lane || r.lane === lane));
 }
 
@@ -241,6 +245,8 @@ export interface DeskModel {
   readonly upkeep: readonly UpkeepBatch[];
   /** What waits on an admin, worst first, for an admin alone (VAN-5048 point 5). */
   readonly admin?: readonly AdminAsk[];
+  /** Everything the reader asked for, on its own tab; elsewhere only how much of it is open or not sent. */
+  readonly requests: { readonly n: number; readonly list?: Asked };
   /** The reader's open work, as Orchestrate's Work tab counts it. */
   readonly work: { readonly n: number; readonly href: string };
   /** The open row's id, or the open stack's. */
