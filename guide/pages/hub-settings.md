@@ -115,7 +115,8 @@ Vantage counts wrong passcodes, wrong codes, and keys that open nothing. When it
 
 1. Open the message. It takes you to **Changes**, where each one is written down.
 2. Read what was tried. Many different keys from one address is a program that guesses. One old key, again and again, is most often a script that somebody forgot.
-3. If a real person's key is in the list, open **Keys and secrets** and revoke it.
+3. When the message names a connector, look at its runs in [Connectors](view:connectors). If they do not explain it, stop it there.
+4. If a real person's key is in the list, open **Keys and secrets** and revoke it.
 
 Vantage slows a guesser down by itself, and closes a guest link that takes too many wrong passcodes. It blocks nobody by address, because a whole office can share one.
 

@@ -15,6 +15,8 @@ export interface HubVariables {
   refusedSignIn?: RefusedSignIn;
   /** Why this call is refused, set where the status alone does not say; `tried` is the code it sent. */
   refusal?: { readonly reason: Refusal; readonly tried?: string };
+  /** The 404 this call answers is a plain no to a caller allowed to ask, such as whether a file is held: nothing was refused. */
+  absent?: true;
   /** The feed position a page is read at, which its answer says (SEEN_HEADER). */
   seen?: number;
 }

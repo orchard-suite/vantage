@@ -111,6 +111,20 @@ describe('who is calling', () => {
     expect(await told(t, t.made.ada)).toEqual([]);
   });
 
+  test('a connector asking which new files the hub holds alarms nobody, and one refused far and wide reaches an admin by its name', async () => {
+    const t = await locked();
+    const ada = await t.bearer('ada');
+    const client = await t.connector('files-app');
+    const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    const made = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Tracker', slug: 'tracker', connector: 'push', clientId: 'files-app' }) });
+    const ask = async (path: string) => (await t.app.request(`/api/v1/connector/${path}`, { method: 'HEAD', headers: client })).status;
+    for (let i = 0; i < WATCH.probing; i++) expect(await ask(`${made.body['id'] as string}/files/${i.toString(16).padStart(64, '0')}`)).toBe(404);
+    expect(await suspicions(t)).toEqual([]);
+    for (let i = 0; i < WATCH.probing; i++) await ask(`not-mine-${i}`);
+    expect(await suspicions(t)).toEqual([{ kind: 'probing', target: 'connector-client:files-app' }]);
+    expect(await told(t, t.made.admin.id)).toEqual(['The connector Tracker was refused 100 different things']);
+  });
+
   test('a session its person signed out of opens nothing for whoever copied it', async () => {
     const t = await locked();
     const cookie = `vantage_session=${await sealSession(t.ctx.config.SESSION_SECRET, t.made.ada)}`;
