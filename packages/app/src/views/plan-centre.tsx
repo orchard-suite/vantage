@@ -12,6 +12,7 @@ import type { PlanPageModel } from '../../../hub/src/web/plan-page.ts';
 import type { SprintRow } from '../../../hub/src/web/sprint-page.ts';
 import type { StartAnswer } from '../../../hub/src/tracking/start.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
+import { bringActions, chainOf, withAlong, type PlanWith } from '../../../hub/src/web/plan-along.ts';
 import { startedWords, startWords } from '../../../hub/src/web/start-words.ts';
 import { send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
@@ -21,7 +22,7 @@ import { mentionSource } from '../chat/composer/menu-items.ts';
 import { AskChief } from '../frame/ask-chief.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { count, hours, typeWord } from './orchestrate-model.ts';
-import { Dot, Drop, item, Line, put, Toast, useRuns, type Oz } from './orchestrate-kit.tsx';
+import { Dot, Drop, item, Line, put, putAll, Toast, useRuns, type Oz } from './orchestrate-kit.tsx';
 import { Checking, Refresh } from './orchestrate-refresh.tsx';
 import { readAgain, stopCheck } from './plan-check.ts';
 import { asksFirst, runFix, StartAsk } from './start-ask.tsx';
@@ -31,6 +32,7 @@ import { PlanReview, ReviewActs, ReviewFacts } from './plan-review.tsx';
 import { ReviewProvider, useEndReview, useReview } from './plan-review-comments.tsx';
 import { About, AddWork, Rename } from './plan-edit.tsx';
 import { Waits } from './plan-waits.tsx';
+import { AlongNote } from './plan-along.tsx';
 import { GuideMark } from '../frame/guide-dock.tsx';
 
 const TEXT = 'text/x-item';
@@ -68,13 +70,18 @@ export function PlanCentre(o: PlanProps) {
 function Centre(o: PlanProps) {
   const { m } = o;
   const [adding, setAdding] = useState(false);
-  const rows = m.sprint.rows;
+  // Work outside the plan that its start brings along, less what the reader leaves out.
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const plan = withAlong(m, left);
+  const { rows } = plan;
+  const leave = (keys: readonly string[], out: boolean): void => setLeft(new Set(out ? [...left, ...keys] : [...left].filter((k) => !keys.includes(k))));
   const open = rows.filter((r) => r.group !== 'shipped');
   const empty = !open.length && m.state !== 'closed' && m.state !== 'running';
   const fills = m.fills && !m.locked;
   return (
     <>
-      <Head {...o} total={open.length} adding={adding} setAdding={setAdding} />
+      <Head {...o} plan={plan} total={open.length} adding={adding} setAdding={setAdding} />
+      {m.state === 'draft' && m.along ? <AlongNote along={m.along} come={plan.come} left={left} leave={leave} /> : null}
       {m.locked && m.refresh?.state !== 'reading' ? <Checking m={m} run={o.run} busy={o.busy} head={m.locked} says="Nothing here can start or change until it ends. You can leave this page." /> : <Refresh m={m} run={o.run} busy={o.busy} />}
       {fills && (adding || empty) ? <AddWork m={m} run={o.run} close={() => setAdding(false)} /> : null}
       {m.review ? (
@@ -88,7 +95,7 @@ function Centre(o: PlanProps) {
       ) : (
         <>
           {m.state === 'running' && m.charts ? <ChartsFold c={m.charts} /> : null}
-          <Rows {...o} />
+          <Rows {...o} rows={rows} leave={leave} />
         </>
       )}
     </>
@@ -97,19 +104,24 @@ function Centre(o: PlanProps) {
 
 /* The head: the plan's name, what it is for, how far along it is, and its acts. */
 
-function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { readonly total: number; readonly adding: boolean; readonly setAdding: (on: boolean) => void }) {
+function Head({ m, plan, run, busy, open, total, adding, setAdding }: PlanProps & { readonly plan: PlanWith; readonly total: number; readonly adding: boolean; readonly setAdding: (on: boolean) => void }) {
   const [edit, setEdit] = useState<'name' | 'about' | undefined>(undefined);
   const s = m.sprint;
+  const { starting, come } = plan;
   const c = s.head.counts;
+  // Work outside the plan that holds it up needs a person too, and is no part of the plan's own count.
+  const you = plan.rows.filter((r) => r.group === 'you').length;
   const may = (x: PlanPageModel['moves'][number]): boolean => m.moves.includes(x);
   const live = m.state === 'running';
   const all = c.you + c.building + c.ready + c.waiting + c.shipped;
   const share = (n: number): string => `${(100 * n) / (all || 1)}%`;
   // Work whose start waits for a yes, or that its reader only reads, is said on the button and after the press.
-  const partly = m.starting.asks + m.starting.not > 0;
-  const none = partly && !(m.starting.mine + m.starting.asks);
-  const ran = (what: string): string => (partly ? `${what} ${startedWords(m.starting)}` : what);
-  const start = (): void => void run('Starting the plan', async () => { await moveTo(m.key, 'running'); return { text: ran(`${m.title} is running.`) }; });
+  const partly = starting.asks + starting.not > 0;
+  const none = partly && !(starting.mine + starting.asks);
+  const ran = (what: string): string => (partly ? `${what} ${startedWords(starting)}` : what);
+  // What comes along joins first, so the plan starts whole or not at all.
+  const go = async (): Promise<void> => { if (come.length) await putAll(bringActions(m.key, come, s.rows.map((r) => r.key))); await moveTo(m.key, 'running'); };
+  const start = (): void => void run('Starting the plan', async () => { await go(); return { text: ran(`${m.title} is running.`) }; });
   const stopAndStart = (): void => void run('Stopping the check', async () => { await stopCheck(m.key); await moveTo(m.key, 'running'); return { text: ran(`The check stopped, and ${m.title} is running.`) }; });
   // A plan nobody has checked since its newest work joined leads with Refresh; one that was leads with Start. Changes that wait on the person are its lead.
   const drafted = m.state === 'draft' && may('run');
@@ -117,7 +129,7 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
   const leads = fresh && m.refresh?.state !== 'ready';
   const starts = (
     <button type="button" className={`btn${leads ? ' p' : ''}`} disabled={busy !== undefined || !total || none} onClick={start}>
-      {partly && !none ? startWords(m.starting) : leads ? `Start ${none ? 0 : total}` : 'Start anyway'}
+      {partly && !none ? startWords(starting) : leads ? `Start ${none ? 0 : total}` : 'Start anyway'}
     </button>
   );
   const back = (): void => void run('Bringing it back', async () => { await moveTo(m.key, 'draft'); return { text: `${m.title} is back, ready to start.` }; });
@@ -152,8 +164,8 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
           </>
         )}
         {live && s.head.stopped ? (
-          <button type="button" className="btn p" disabled={busy !== undefined || none} onClick={() => void run('Starting it again', async () => { await put({ item: m.key, start: true }); return partly ? startedWords(m.starting) : undefined; })}>
-            {partly && !none ? startWords(m.starting) : 'Start again'}
+          <button type="button" className="btn p" disabled={busy !== undefined || none} onClick={() => void run('Starting it again', async () => { await put({ item: m.key, start: true }); return partly ? startedWords(starting) : undefined; })}>
+            {partly && !none ? startWords(starting) : 'Start again'}
           </button>
         ) : null}
         {live && !s.head.stopped && may('stop') ? <Stop m={m} run={run} busy={busy} /> : null}
@@ -163,7 +175,7 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
             Bring it back
           </button>
         ) : null}
-        <More m={m} run={run} open={open} edit={setEdit} total={total} {...(m.review && !m.review.ended ? { review: <InReview m={m} run={run} back={may('back') ? back : undefined} /> } : {})} />
+        <More m={m} run={run} go={go} open={open} edit={setEdit} total={total} {...(m.review && !m.review.ended ? { review: <InReview m={m} run={run} back={may('back') ? back : undefined} /> } : {})} />
         </div>
       </div>
       {edit === 'about' ? (
@@ -191,9 +203,9 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
             <span>
               <b>{c.building}</b> {c.building === 1 ? 'builder' : 'builders'} at work
             </span>
-            {c.you ? (
+            {you ? (
               <span>
-                <b>{c.you}</b> {c.you === 1 ? 'needs' : 'need'} you
+                <b>{you}</b> {you === 1 ? 'needs' : 'need'} you
               </span>
             ) : null}
             {m.starter ? (
@@ -224,22 +236,27 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
       ) : total ? (
         <div className="facts">
           <span>
-            <b>{m.open.now}</b> can start now
+            <b>{plan.open.now}</b> can start now
           </span>
-          {m.open.waits ? (
+          {plan.open.waits ? (
             <span>
-              <b>{m.open.waits}</b> {m.open.waits === 1 ? 'waits' : 'wait'} on others in it
+              <b>{plan.open.waits}</b> {plan.open.waits === 1 ? 'waits' : 'wait'} on others in it
             </span>
           ) : null}
-          {m.open.outside ? (
+          {plan.open.outside ? (
             <span>
-              <b>{m.open.outside}</b> {m.open.outside === 1 ? 'waits' : 'wait'} on work outside it
+              <b>{plan.open.outside}</b> {plan.open.outside === 1 ? 'waits' : 'wait'} on work outside it
             </span>
           ) : null}
-          <NotMine s={m.starting} />
-          {m.agent.minutes ? (
+          {come.length ? (
             <span>
-              About <b>{hours(m.agent.minutes)}</b> of agent work{m.agent.unmeasured ? `, with ${m.agent.unmeasured} not measured` : ''}
+              <b>{come.length}</b> {come.length === 1 ? 'comes' : 'come'} along from outside it
+            </span>
+          ) : null}
+          <NotMine s={starting} />
+          {plan.agent.minutes ? (
+            <span>
+              About <b>{hours(plan.agent.minutes)}</b> of agent work{plan.agent.unmeasured ? `, with ${plan.agent.unmeasured} not measured` : ''}
             </span>
           ) : null}
           <span>
@@ -338,7 +355,7 @@ function InReview({ m, run, back }: Pick<PlanProps, 'm' | 'run'> & { readonly ba
 }
 
 /** What a plan takes besides its main acts. */
-function More({ m, run, open, edit, total, review }: Pick<PlanProps, 'm' | 'run' | 'open'> & { readonly review?: ReactNode; readonly edit: (what: 'name' | 'about') => void; readonly total: number }) {
+function More({ m, run, go, open, edit, total, review }: Pick<PlanProps, 'm' | 'run' | 'open'> & { /** Starts it, with the work that comes along. */ readonly go: () => Promise<void>; readonly review?: ReactNode; readonly edit: (what: 'name' | 'about') => void; readonly total: number }) {
   const may = (x: PlanPageModel['moves'][number]): boolean => m.moves.includes(x);
   const away = !m.locked && (may('away') || (m.state === 'running' && may('stop')));
   const { like } = m.sprint;
@@ -368,7 +385,7 @@ function More({ m, run, open, edit, total, review }: Pick<PlanProps, 'm' | 'run'
                       () =>
                         void run(`Stopping ${r.title}`, async () => {
                           await stopPlan(r);
-                          await moveTo(m.key, 'running');
+                          await go();
                           return `${r.title} stopped, and ${m.title} is running.`;
                         }),
                     )}
@@ -429,7 +446,7 @@ function groupWords(g: WorkGroup, m: PlanPageModel, limit: number | undefined, r
   return ['Shipped', rows.every((r) => r.note?.endsWith(' today')) ? 'today' : ''];
 }
 
-function Rows({ m, run, busy, limit }: PlanProps) {
+function Rows({ m, run, busy, limit, rows: all, leave }: PlanProps & { readonly rows: readonly SprintRow[]; readonly leave: (keys: readonly string[], out: boolean) => void }) {
   const w = useWrite();
   const started = useStarted();
   const [spot, setSpot] = useState<{ readonly side: 'before' | 'after'; readonly key: string } | null>(null);
@@ -437,7 +454,7 @@ function Rows({ m, run, busy, limit }: PlanProps) {
   const [asked, setAsked] = useState<StartAnswer | undefined>(undefined);
   const live = m.state === 'running';
   const fills = m.fills && !m.locked;
-  const rows = m.sprint.rows.filter((r) => live || r.group !== 'shipped');
+  const rows = all.filter((r) => live || r.group !== 'shipped');
   const place = new Map(rows.map((r) => [r.key, rows.filter((x) => x.group === r.group).indexOf(r) + 1]));
   const start = (key: string): void =>
     void run(`Starting ${key}`, async () => {
@@ -471,6 +488,15 @@ function Rows({ m, run, busy, limit }: PlanProps) {
           {r.note}
         </button>
       );
+    if (live && r.along)
+      return (
+        <span className="m you act">
+          {r.note}
+          <button type="button" className="btn s" disabled={busy !== undefined} aria-label={`Add ${r.key} to ${m.title}`} onClick={() => void run('Adding', async () => { await putAll(bringActions(m.key, chainOf(m.along!, r.key), m.sprint.rows.map((x) => x.key))); return `${r.key} joined ${m.title}. It starts when a builder is free.`; })}>
+            Add it to the plan
+          </button>
+        </span>
+      );
     if (r.act === 'start' && !r.no)
       return (
         <span className="m">
@@ -482,7 +508,7 @@ function Rows({ m, run, busy, limit }: PlanProps) {
       );
     if (r.group === 'you')
       return (
-        <a className="m you" href={r.url}>
+        <a className="m you" href={r.answer ?? r.url}>
           {r.note}
         </a>
       );
@@ -491,13 +517,13 @@ function Rows({ m, run, busy, limit }: PlanProps) {
   const line = (r: SprintRow) => (
     <Fragment key={r.key}>
       <div
-        className={`row${fills && r.group !== 'shipped' ? ' drag' : ''}${spot?.key === r.key ? ` ${spot.side}` : ''}`}
-        draggable={fills && r.group !== 'shipped'}
+        className={`row${fills && r.group !== 'shipped' && !r.along ? ' drag' : ''}${spot?.key === r.key ? ` ${spot.side}` : ''}`}
+        draggable={fills && r.group !== 'shipped' && !r.along}
         onDragStart={(e) => {
           e.dataTransfer.setData(TEXT, r.key);
           e.dataTransfer.effectAllowed = 'move';
         }}
-        onDragOver={(e) => over(e, r.key)}
+        onDragOver={(e) => (r.along ? undefined : over(e, r.key))}
       >
         <span className="n">{place.get(r.key)}</span>
         <a className="k" href={r.url}>
@@ -505,6 +531,7 @@ function Rows({ m, run, busy, limit }: PlanProps) {
         </a>
         <span className="t">
           <a href={r.url}>{r.title}</a>
+          {r.along ? <span className="j">{r.along}</span> : null}
           {r.carried ? <span className="j">{r.carried}</span> : null}
           {r.holds ? <span className="j">Holds {r.holds.length > 1 ? `${r.holds.slice(0, -1).join(', ')} and ${r.holds.at(-1)}` : r.holds[0]} too: one fix for {r.holds.length === 1 ? 'both' : 'all'}</span> : null}
         </span>
@@ -513,7 +540,13 @@ function Rows({ m, run, busy, limit }: PlanProps) {
         <span className="sz" title={r.size}>
           {r.tee}
         </span>
-        {fills && r.group !== 'shipped' && r.group !== 'building' ? (
+        {r.along ? (
+          live ? null : (
+            <button type="button" className="oz-out" title={`Leave ${r.key} out`} aria-label={`Leave ${r.key} out`} onClick={() => leave([r.key], true)}>
+              <Icon name="close" size={12} />
+            </button>
+          )
+        ) : fills && r.group !== 'shipped' && r.group !== 'building' ? (
           <button type="button" className="oz-out" title={`Take ${r.key} out of the plan`} aria-label={`Take ${r.key} out of the plan`} disabled={busy !== undefined} onClick={() => out(r)}>
             <Icon name="close" size={12} />
           </button>

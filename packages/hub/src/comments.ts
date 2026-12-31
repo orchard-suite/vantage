@@ -12,7 +12,9 @@ import { DOC_CHANNEL_PREFIX } from './worker/artifacts.ts';
 import { randomId } from './crypto.ts';
 import { audit, type Surface } from './audit.ts';
 import type { Logger } from './log.ts';
-import { badRequest, notFound } from './http.ts';
+import { badRequest, forbidden, notFound } from './http.ts';
+import type { Principal } from './auth/principal.ts';
+import { overrides } from './roles.ts';
 import type { SharedAnchor } from './page-comments/locate.ts';
 import type { Place, Placed } from './page-comments/places.ts';
 import { wantDesks } from './models/desk.ts';
@@ -46,6 +48,8 @@ export interface CommentRow {
   readonly edit_state: 'open' | 'accepted' | 'declined' | null;
   readonly edit_by: string | null;
   readonly edit_at: Date | null;
+  /** When its words were last changed; null when they never were. */
+  readonly edited_at: Date | null;
   readonly created_at: Date;
 }
 
@@ -75,6 +79,9 @@ export interface Actor {
   readonly agent?: string | undefined;
 }
 
+/** SQL for whether a comment is open: neither it nor the thread it answers in is settled. `c` names its row. */
+export const OPEN = (c: string): string => `(${c}.resolved_at is null and not exists (select 1 from comments root where root.id = ${c}.reply_to and root.resolved_at is not null))`;
+
 export async function listComments(db: Db, subject: CommentSubject, opts: { view?: string | undefined; open?: boolean | undefined } = {}): Promise<CommentRow[]> {
   const params: unknown[] = [subject.id];
   let where = `${column(subject)} = $1`;
@@ -82,9 +89,13 @@ export async function listComments(db: Db, subject: CommentSubject, opts: { view
     params.push(opts.view);
     where += ` and view_id = $${params.length}`;
   }
-  if (opts.open) where += ' and resolved_at is null';
+  // A thread is settled whole: what its first comment says holds for each answer.
+  if (opts.open) where += ` and ${OPEN('comments')}`;
   return db.query<CommentRow>(`select * from comments where ${where} order by created_at`, params);
 }
+
+/** A comment's words, as a route takes them. */
+export const COMMENT_TEXT = z.string().min(1).max(10_000);
 
 /** The boxes a new comment points at, as a request names them. */
 export const COMMENT_TARGETS = z.array(z.string().min(1).max(200)).max(50).optional();
@@ -99,6 +110,9 @@ export interface NewComment {
   readonly part?: Placed | undefined;
   readonly edit?: ProposedEdit | undefined;
 }
+
+/** The first comment of the thread comment $2 is in, as a statement names it. */
+const ROOT = '(select coalesce(reply_to, id) from comments where id = $2)';
 
 /** The first comment of the thread `id` is in, on the same subject; 400 when there is none. */
 export async function threadOf(db: Db, subject: CommentSubject, id: string): Promise<CommentRow> {
@@ -153,30 +167,44 @@ export async function wantMentioned(db: Db, actor: Pick<Actor, 'orgId' | 'userId
 export const announce = async (db: Db, on: CommentSubject): Promise<void> => (on.kind === 'document' ? db.notify(channelName(DOC_CHANNEL_PREFIX, on.id), JSON.stringify({ comments: true })) : undefined);
 
 export async function updateComment(db: Db, log: Logger, actor: Actor, subject: CommentSubject, id: string, text: string): Promise<CommentRow> {
-  const rows = await db.query(`update comments set text = $3 where ${column(subject)} = $1 and id = $2 returning id`, [subject.id, id, text]);
+  const rows = await db.query(`update comments set text = $3, edited_at = now() where ${column(subject)} = $1 and id = $2 returning id`, [subject.id, id, text]);
   if (!rows.length) throw notFound('comment');
   await announce(db, subject);
   await audit(db, log, { orgId: actor.orgId, who: actor.who, what: 'comment.update', surface: actor.surface, target: target(subject), details: { commentId: id } });
   return (await maybe<CommentRow>(db, 'select * from comments where id = $1', [id]))!;
 }
 
+/** Settles the thread the comment is in, or opens it again; `settled` is what came of it. */
 export async function resolveComment(db: Db, log: Logger, actor: Actor, subject: CommentSubject, id: string, resolved: boolean, settled?: string): Promise<CommentRow> {
   const rows = resolved
-    ? await db.query(`update comments set resolved_by = $3, resolved_at = now(), settled = $4 where ${column(subject)} = $1 and id = $2 returning id`, [subject.id, id, actor.userId, settled?.trim() || null])
-    : await db.query(`update comments set resolved_by = null, resolved_at = null, settled = null where ${column(subject)} = $1 and id = $2 returning id`, [subject.id, id]);
-  if (!rows.length) throw notFound('comment');
-  await wantMentioned(db, actor, id);
+    ? await db.query(`update comments set resolved_by = $3, resolved_at = now(), settled = $4 where ${column(subject)} = $1 and id = ${ROOT} returning id`, [subject.id, id, actor.userId, settled?.trim() || null])
+    : await db.query(`update comments set resolved_by = null, resolved_at = null, settled = null where ${column(subject)} = $1 and id = ${ROOT} returning id`, [subject.id, id]);
+  const root = (rows[0] as { id: string } | undefined)?.id;
+  if (!root) throw notFound('comment');
+  await wantMentioned(db, actor, root);
   await announce(db, subject);
-  await audit(db, log, { orgId: actor.orgId, who: actor.who, what: resolved ? 'comment.resolve' : 'comment.reopen', surface: actor.surface, target: target(subject), details: { commentId: id } });
-  return (await maybe<CommentRow>(db, 'select * from comments where id = $1', [id]))!;
+  await audit(db, log, { orgId: actor.orgId, who: actor.who, what: resolved ? 'comment.resolve' : 'comment.reopen', surface: actor.surface, target: target(subject), details: { commentId: root } });
+  return (await maybe<CommentRow>(db, 'select * from comments where id = $1', [root]))!;
 }
 
-export async function deleteComment(db: Db, log: Logger, actor: Actor, subject: CommentSubject, id: string): Promise<void> {
+/** Whether the person wrote the comment and nobody else has answered it, so taking it back takes no one else's words. */
+export async function wroteAlone(db: Db, subject: CommentSubject, id: string, userId: string): Promise<boolean> {
+  const c = await commentOn(db, subject, id);
+  return c?.author_user_id === userId && !(await maybe(db, 'select id from comments where reply_to = $1 and author_user_id is distinct from $2 limit 1', [id, userId]));
+}
+
+/** Refuses a change to a comment by anyone but its writer and those who rule the whole hub. */
+export async function mayEditComment(db: Db, p: Principal, subject: CommentSubject, id: string): Promise<void> {
+  const c = await commentOn(db, subject, id);
+  if (c && c.author_user_id !== p.userId && !overrides(p)) throw forbidden('only the author may edit a comment');
+}
+
+export async function deleteComment(db: Db, log: Logger, actor: Actor, subject: CommentSubject, id: string, why?: string): Promise<void> {
   await wantMentioned(db, actor, id);
   const rows = await db.query(`delete from comments where ${column(subject)} = $1 and id = $2 returning id`, [subject.id, id]);
   if (!rows.length) throw notFound('comment');
   await announce(db, subject);
-  await audit(db, log, { orgId: actor.orgId, who: actor.who, what: 'comment.delete', surface: actor.surface, target: target(subject), details: { commentId: id } });
+  await audit(db, log, { orgId: actor.orgId, who: actor.who, what: 'comment.delete', surface: actor.surface, target: target(subject), details: { commentId: id, ...(why ? { why } : {}) } });
 }
 
 /** A mention in a comment's text: `<@id>`, or `<@email>` as a writer may send it. */
@@ -205,6 +233,7 @@ export function publicComment(c: CommentRow): Record<string, unknown> {
     ...(c.settled ? { settled: c.settled } : {}),
     ...(c.anchor ? { anchor: c.anchor, place: c.place } : {}),
     ...(c.edit ? { edit: { ...c.edit, state: c.edit_state, by: c.edit_by, at: c.edit_at } } : {}),
+    ...(c.edited_at ? { editedAt: c.edited_at } : {}),
     createdAt: c.created_at,
   };
 }

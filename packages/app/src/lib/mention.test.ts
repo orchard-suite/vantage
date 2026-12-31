@@ -1,12 +1,6 @@
 import { expect, test } from 'bun:test';
 import { encodeMentions, mentionQuery } from './mention.ts';
 
-const PEOPLE = [
-  { id: 'u1', label: 'First Reader' },
-  { id: 'u2', label: 'Second Author' },
-  { id: 'u3', label: 'Readwell' },
-];
-
 test('a mention starts only at an @ that opens a word, and a picked name becomes its own id, the longer name winning', () => {
   // an @ at the start or after a space starts a mention, up to the caret
   {
@@ -21,7 +15,8 @@ test('a mention starts only at an @ that opens a word, and a picked name becomes
   {
     const picked = new Map([['First', 'u9'], ['First Reader', 'u1'], ['Readwell', 'u3']]);
     expect(encodeMentions('@First Reader and @Readwell, see', picked)).toBe('<@u1> and <@u3>, see');
-    expect(encodeMentions('@Second typed by hand', picked)).toBe('@Second typed by hand');
+    // Only a whole name is a name: not the start of a longer one, and not a part of an address.
+    expect(encodeMentions('@Firstly, first@Readwell.example.com and @Readwell.', picked)).toBe('@Firstly, first@Readwell.example.com and <@u3>.');
   }
 });
 

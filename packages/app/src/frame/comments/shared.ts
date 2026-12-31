@@ -1,32 +1,26 @@
 /**
- * The comments everyone who reads a document or a record sees (VAN-3048),
- * as the app holds them: read once for a page, drawn on its words, over its
- * picture, and in its list, and read again after each act. While a person
- * waits for Sprout to answer in a thread, they are read again now and then;
- * on a document its open viewer hands over every change as it happens.
+ * The notes everyone who reads a document or a record sees (VAN-5017), for
+ * the parts of the app that stand outside the section that draws them: the
+ * marks on the page's words and over its picture (VAN-3048), and the card
+ * that writes one from a selection. The section puts its rows here, so a
+ * note says the same wherever it is opened.
  */
-import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { anchorLabel } from '../../../../hub/src/page-comments/contract.ts';
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { SharedAnchor } from '../../../../hub/src/page-comments/locate.ts';
-import type { SharedComment, SharedComments } from '../../../../hub/src/page-comments/threads.ts';
+import type { SharedComment } from '../../../../hub/src/page-comments/threads.ts';
+import type { NoteRow } from '../../../../hub/src/web/notes-model.ts';
 import type { View } from '../../../../hub/src/web/views.ts';
-import type { Everyone } from './comment-card.tsx';
-import type { Placed } from './marks.tsx';
-import type { HubPerson } from '../../../../viewer/src/hub.ts';
+import type { NoteScene } from '../../kit/note-row.tsx';
 import { get, send } from '../../lib/api.ts';
 import { reloadPage } from '../../lib/page-reload.ts';
+import type { Everyone } from './comment-card.tsx';
+import type { Placed } from './marks.tsx';
 
-/** What the comments are on: a document or a record, by its route. */
+/** What the notes are on: a document or a record, by its route. */
 export interface SharedOn {
   readonly kind: 'document' | 'record';
   readonly api: string;
-}
-
-/** A first comment and its replies, oldest first. */
-export interface SharedThread {
-  readonly root: SharedComment;
-  readonly replies: readonly SharedComment[];
 }
 
 export function documentOn(file: string): SharedOn {
@@ -35,16 +29,60 @@ export function documentOn(file: string): SharedOn {
 }
 export const recordOn = (ref: string): SharedOn => ({ kind: 'record', api: `/api/v1/decisions/${encodeURIComponent(ref)}` });
 
-/** What a page's comments are on; nothing on a page that is no document and no record. */
+/** What a page's notes are on; nothing on a page that is no document and no record. */
 export const sharedOn = (view: View | undefined): SharedOn | undefined => (view?.kind === 'doc' ? documentOn(view.file) : view?.kind === 'record' ? recordOn(view.ref) : undefined);
 
-/** The words of a document's page or a record that a comment everyone reads may sit on: never the frame around them. */
+/** The words of a document's page or a record that a note may sit on: never the frame around them. */
 export const SHARED_BODY = '.v-read-page, [data-comment-body]';
 
 /** The document or record of the page on screen, for the reader's own comments drawn over it. */
 export const SharedHere = createContext<SharedOn | undefined>(undefined);
 
-/** A comment not sent, as one for everyone (VAN-5068): once it is posted, `posted` takes the reader's own away. Nothing where its part is no part of a document or a record. */
+/** A value one part of the app sets and others read as it changes. */
+function kept<T>(none: T) {
+  let now = none;
+  const heard = new Set<() => void>();
+  const read = (): T => now;
+  const subscribe = (l: () => void): (() => void) => {
+    heard.add(l);
+    return () => void heard.delete(l);
+  };
+  return {
+    get: read,
+    set(next: T | undefined): void {
+      now = next ?? none;
+      for (const l of heard) l();
+    },
+    use: (): T => useSyncExternalStore(subscribe, read, read),
+  };
+}
+
+/** What a document's viewer shows: the view, every view it has, and the box selected. */
+export interface Shown {
+  readonly view?: string | undefined;
+  readonly views: readonly string[];
+  readonly node?: string | undefined;
+}
+export const shown = kept<Shown>({ views: [] });
+
+/** The notes of the page on screen, and how its section draws one. */
+interface Here {
+  readonly rows: readonly NoteRow[];
+  readonly scene?: NoteScene;
+}
+const NOBODY: Here = { rows: [] };
+const here = kept(NOBODY);
+export const useNotesHere = here.use;
+
+/** Hands the page's notes to the marks on it, for as long as its section stands. `at` is the page and the view shown. */
+export function useSayNotes(rows: readonly NoteRow[], scene: NoteScene, at: string): void {
+  // The marks draw what the rows say; a scene made again on each draw is the same scene.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => here.set({ rows, scene }), [rows, scene.api, scene.canEdit, scene.after, at]);
+  useEffect(() => () => here.set(undefined), []);
+}
+
+/** A comment not sent, as a note for everyone (VAN-5068): once it is posted, `posted` takes the reader's own away. Nothing where its part is no part of a document or a record. */
 export function useOpenToAll(): (p: Pick<Placed, 'comment' | 'range'>, posted: () => void) => Everyone | undefined {
   const on = useContext(SharedHere);
   return ({ comment: { anchor }, range }, posted) => {
@@ -56,128 +94,41 @@ export function useOpenToAll(): (p: Pick<Placed, 'comment' | 'range'>, posted: (
   };
 }
 
-const WAIT_MS = 4_000;
-const WAIT_FOR_MS = 10 * 60_000;
-const NONE: SharedComments = { comments: [], canEdit: false };
-export const sharedKey = (on: SharedOn | undefined): readonly unknown[] => ['shared-comments', on?.api];
-
-export function threadsOf(all: readonly SharedComment[]): readonly SharedThread[] {
-  return all.filter((c) => !c.replyTo).map((root) => ({ root, replies: all.filter((c) => c.replyTo === root.id) }));
-}
-
-const last = (t: SharedThread): SharedComment => t.replies[t.replies.length - 1] ?? t.root;
-
-/** Sprout was called by the last word of the thread, and has not answered yet. */
-export function waitsOnSprout(t: SharedThread): boolean {
-  const c = last(t);
-  return !t.root.resolvedAt && !c.agent && /(^|\s)@sprout\b/i.test(c.text) && Date.now() - Date.parse(c.createdAt) < WAIT_FOR_MS;
-}
-
-export interface Shared {
-  readonly threads: readonly SharedThread[];
-  readonly canEdit: boolean;
-}
-
-export function useShared(on: SharedOn | undefined): Shared {
-  const { data = NONE } = useQuery({
-    queryKey: sharedKey(on),
-    queryFn: ({ signal }) => get<SharedComments>(`${on!.api}/comments`, signal),
-    enabled: on !== undefined,
-    staleTime: 30_000,
-    refetchOnWindowFocus: true,
-    refetchInterval: (q) => (threadsOf(q.state.data?.comments ?? []).some(waitsOnSprout) ? WAIT_MS : false),
-  });
-  return useMemo(() => ({ threads: threadsOf(data.comments ?? []), canEdit: data.canEdit }), [data]);
-}
-
-/** Everyone a comment there may mention. Asked for once somebody starts to write. */
-export function usePeople(on: SharedOn, wanted: boolean): readonly HubPerson[] {
-  return useQuery({ queryKey: ['shared-people', on.api], queryFn: ({ signal }) => get<{ people: HubPerson[] }>(`${on.api}/people`, signal), enabled: wanted, staleTime: 5 * 60_000 }).data?.people ?? [];
-}
-
 export interface NewShared {
   readonly text: string;
   readonly view?: string | undefined;
   readonly anchor?: SharedAnchor | undefined;
-  readonly replyTo?: string | undefined;
 }
 
-export interface SharedActs {
-  readonly post: (c: NewShared) => Promise<void>;
-  readonly settle: (id: string, resolved: boolean, note?: string) => Promise<void>;
-  /** Accepts or declines the edit a comment proposes; an accepted one is on the page when this answers. */
-  readonly rule: (id: string, accept: boolean) => Promise<void>;
-}
-
-export function useSharedActs(on: SharedOn): SharedActs {
+/** Writes a note on a part of the page, and reads the page's notes again. */
+export function usePost(): (on: SharedOn, note: NewShared) => Promise<void> {
   const client = useQueryClient();
-  const call = async (path: string, body: unknown): Promise<void> => {
-    try {
-      await send('POST', `${on.api}/comments${path}`, body);
-    } finally {
-      // A refusal is read again too: the thread moved on since it was drawn.
-      await client.invalidateQueries({ queryKey: sharedKey(on) });
-    }
-  };
-  return {
-    post: (c) => call('', c),
-    settle: (id, resolved, note) => call(`/${encodeURIComponent(id)}/resolve`, { resolved, ...(note ? { note } : {}) }),
-    rule: async (id, accept) => {
-      await call(`/${encodeURIComponent(id)}/edit`, { accept });
-      // A document's viewer hears of its new version; a record's page is read again.
-      if (accept && on.kind === 'record') await reloadPage(client);
-    },
+  return async (on, note) => {
+    await send('POST', `${on.api}/comments`, note);
+    await (here.get().scene?.after?.() ?? reloadPage(client));
   };
 }
 
-/** What a document's viewer shows: the view, every view it has, and the box selected. */
-export interface Shown {
-  readonly view?: string | undefined;
-  readonly views: readonly string[];
-  readonly node?: string | undefined;
+const LOOK_MS = 4_000;
+
+/** Looks again while Sprout writes an answer in a note, on a page the reader has in sight. */
+export function useAwaitSprout(rows: readonly NoteRow[], look: () => Promise<void>): void {
+  const waits = rows.some((r) => r.sprout);
+  const now = useRef(look);
+  now.current = look;
+  useEffect(() => {
+    if (!waits) return;
+    const timer = setInterval(() => void (document.hidden || now.current().catch(() => undefined)), LOOK_MS);
+    return () => clearInterval(timer);
+  }, [waits]);
 }
 
-const NOTHING: Shown = { views: [] };
-let now: Shown = NOTHING;
-const heard = new Set<() => void>();
-/** What the open document shows, kept here for the parts of the app that stand outside its page. */
-export const shown = {
-  get: (): Shown => now,
-  set(next: Shown | undefined): void {
-    now = next ?? NOTHING;
-    for (const l of heard) l();
-  },
-};
-const subscribe = (l: () => void): (() => void) => {
-  heard.add(l);
-  return () => void heard.delete(l);
-};
-export const useShown = (): Shown => useSyncExternalStore(subscribe, shown.get, shown.get);
-
-/** The part a thread is on, in words; none for the whole of its page. */
-export const partOf = (c: SharedComment): string | undefined => (c.anchor ? anchorLabel(c.anchor) : undefined);
-
-/** What came of a settled thread: the line its settler left, else its last word. */
-export function cameOf(t: SharedThread): string {
-  if (t.root.settled) return t.root.settled;
-  const said = t.replies.length ? plain(last(t)).replace(/\s+/g, ' ').trim() : '';
-  if (said) return said.length > 140 ? `${said.slice(0, 139)}…` : said;
-  return `Settled${t.root.resolvedLabel ? ` by ${t.root.resolvedLabel}` : ''}`;
-}
-
-const TOKEN = /<@([^<>\s]{1,200})>/g;
-/** A comment's words with each mention as a name. */
-export const plain = (c: SharedComment): string => c.text.replace(TOKEN, (_, id: string) => `@${c.mentionLabels[id] ?? 'someone'}`);
-
-/** A comment's words in pieces, a mention apart from the rest. */
-export function pieces(c: SharedComment): readonly { readonly text: string; readonly mention?: true }[] {
-  const out: { text: string; mention?: true }[] = [];
-  let from = 0;
-  for (const m of c.text.matchAll(/<@([^<>\s]{1,200})>|(?<![^\s])@sprout\b/gi)) {
-    if (m.index > from) out.push({ text: c.text.slice(from, m.index) });
-    out.push({ text: m[1] ? `@${c.mentionLabels[m[1]] ?? 'someone'}` : m[0], mention: true });
-    from = m.index + m[0].length;
-  }
-  if (from < c.text.length) out.push({ text: c.text.slice(from) });
-  return out;
+/** Reads a record's page again once Sprout answered on it or stopped: its page hears of no change by itself. */
+export function useRecordSprout(rows: readonly NoteRow[], api: string): void {
+  const client = useQueryClient();
+  useAwaitSprout(rows, async () => {
+    const { comments } = await get<{ comments: readonly Pick<SharedComment, 'id' | 'sprout'>[] }>(api);
+    const known = new Set(rows.flatMap((r) => r.said.map((s) => s.id)));
+    if (comments.some((c) => !known.has(c.id)) || !comments.some((c) => c.sprout?.coming)) await reloadPage(client);
+  });
 }

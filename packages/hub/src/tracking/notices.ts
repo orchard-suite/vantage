@@ -8,6 +8,7 @@
  * person only when the agent asks them to act, by a move that waits on them
  * or a question (VAN-3137), or when the work they started ends.
  */
+import type { Audience } from './audience.ts';
 import { askersMoving, isAsker } from './asker-shape.ts';
 import { valuesLine } from '@vantage/mcp';
 import { BUILT_IN_ROLES, type JobAct } from '@vantage/model';
@@ -37,6 +38,10 @@ export interface Notice {
   readonly ask?: NoticeAsk;
   /** The part of the item's page it opens, by the id of the act that waits there; a question's own opens its card. */
   readonly at?: string;
+  /** The note it is about, by id: its link opens the item's page there. */
+  readonly note?: number;
+  /** Who reads the note's words, where the event says; the thread's own reader otherwise. */
+  readonly audience?: Audience;
   /** The request, by id, each of its people follows: told to someone who never signed in too, with the way to stop (VAN-3155). */
   readonly follows?: string;
   /** The item it links to, when that is another than the event's: a request, for the work it became. */
@@ -56,6 +61,8 @@ export interface NoticeInput {
   readonly actor: { readonly userId: string | null; readonly person: boolean; readonly hub?: boolean; readonly label: string; /** The person alone, with no word of an agent that acted for them. */ readonly name?: string };
   /** The people the event's note mentions, by user id. */
   readonly mentioned?: readonly string[];
+  /** For a note that answers a thread, or a thread settled: who began it, and everyone who wrote in it (note-names.ts). */
+  readonly thread?: { readonly by: string | null; readonly people: readonly string[] };
   /** The name of the item's scope in the tree, for words a person reads; the scope's id when the tree does not name it. */
   readonly scopeName?: string;
   readonly today: string;
@@ -214,8 +221,8 @@ function eventNotices(input: NoticeInput): Notice[] {
     const d = dueOf(after.labels, after.class, input.today, input.soonDays);
     if (d?.overdue || d?.soon) out.push(dueNotice(after, d.overdue ? 'overdue' : 'soon', d.date, teams));
   };
-  const mention = (note: string): void => {
-    if (input.mentioned?.length) out.push({ kind: 'mention', to: input.mentioned, title: `${by} mentioned you on ${k}: ${title}`, text: clip(note) });
+  const mention = (note: string, at?: number, audience?: Audience): void => {
+    if (input.mentioned?.length) out.push({ kind: 'mention', to: input.mentioned, title: `${by} mentioned you on ${k}: ${title}`, text: clip(note), ...(at === undefined ? {} : { note: at }), ...(audience ? { audience } : {}) });
   };
   const waiting = (verb: string, note: string | undefined): Notice[] => {
     const groups = new Map<string, string[]>();
@@ -251,9 +258,20 @@ function eventNotices(input: NoticeInput): Notice[] {
       // A due day comes from `due`, or a goal's quarter in its year (VAN-3085).
       if (data.labels && ['due', 'quarter', 'year'].some((l) => data.labels![l] !== undefined && data.labels![l] !== null)) due();
       break;
-    case 'noted':
+    case 'noted': {
+      const at = data.re ?? after.position;
+      const audience = data.audience ?? 'team';
+      mention(data.text, at, audience);
+      // An answer tells the others in its thread; whoever it names is told that instead.
+      const others = (input.thread?.people ?? []).filter((u) => !input.mentioned?.includes(u));
+      if (others.length) out.push({ kind: 'note', to: others, title: `${by} answered a note on ${k}: ${title}`, text: clip(notePart(data)), note: at, audience });
+      break;
+    }
     case 'note-edited':
-      mention(data.text);
+      mention(data.text, data.note);
+      break;
+    case 'note-settled':
+      if (input.thread?.by) out.push({ kind: 'note', to: [input.thread.by], title: `${by} settled your note on ${k}: ${title}`, text: clip(data.outcome || 'It is settled.'), note: data.note });
       break;
     case 'asked':
       // A question tells the people it asks, and those who watch the item (VAN-3137).

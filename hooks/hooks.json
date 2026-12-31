@@ -33,6 +33,12 @@
         "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/repo-enter.sh\"", "timeout": 20 }]
       }
     ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "AskUserQuestion|ExitPlanMode|mcp__.*__request_secret",
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session.sh\" failed", "timeout": 5 }]
+      }
+    ],
     "UserPromptSubmit": [
       { "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session.sh\" prompt", "timeout": 5 }] }
     ],

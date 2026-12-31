@@ -13,12 +13,12 @@ practices:
       - {press: 'checkbox "Medium..."', say: 'Press Medium.'}
   - name: add-to-a-plan
     title: Add work to a plan
-    at: '/orchestrate?tab=plans&at=BCN-85'
+    at: '/orchestrate?tab=plans&at=BCN-88'
     done: It is in the plan, and in its right place in the order.
     yours: {label: Open your plans, href: '/orchestrate?tab=plans'}
     steps:
       - {press: 'css .oz-work button:has-text("Add work")', say: 'Press Add work.'}
-      - {type: 'BCN-106', into: 'textbox "Add work"', say: 'You know its key. Press the box and we type it.'}
+      - {type: 'BCN-109', into: 'textbox "Add work"', say: 'You know its key. Press the box and we type it.'}
       - {press: 'css .oz-work button:text-is("Add")', say: 'Press Add.'}
   - name: start-an-item
     title: Start an item
@@ -34,7 +34,7 @@ practices:
     done: It is in a plan now, so the roadmap shows it under Next.
     yours: {label: Open your work list, href: '/orchestrate?tab=work'}
     steps:
-      - {press: "css .wl-r:has-text('BCN-105') .wl-box button", say: 'Press the box at the left of BCN-105.'}
+      - {press: "css .wl-r:has-text('BCN-108') .wl-box button", say: 'Press the box at the left of BCN-108.'}
       - {press: "css .wl-tray button:has-text('Add to a plan')", say: 'A bar opened at the foot. Press Add to a plan.'}
       - {press: "css .wl-pop button:has-text('Ready to start, ')", say: 'Press the plan that is ready to start.'}
   - name: put-an-epic-first

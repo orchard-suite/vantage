@@ -7,6 +7,7 @@
  */
 import { qualifiedRef } from '@vantage/model';
 import type { AppContext } from '../context.ts';
+import { maybe } from '../db/db.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { DocumentForm } from '../documents/form.ts';
 import { RECENT_KEPT, type RecentKind, type RecentThing } from './recent-model.ts';
@@ -28,6 +29,12 @@ export async function noteVisit(ctx: AppContext, orgId: string, userId: string, 
            order by opened_at desc limit $5)`,
     [userId, orgId, kind, id, RECENT_KEPT - 1],
   );
+}
+
+/** When the person last opened a thing before now, while its page is still being read; none on their first visit. */
+export async function lastVisit(ctx: AppContext, userId: string, kind: RecentKind, id: string): Promise<string | undefined> {
+  const row = await maybe<{ opened_at: Date }>(ctx.dbRead, 'select opened_at from recent_visits where user_id = $1 and thing = $2 and thing_id = $3', [userId, kind, id]);
+  return row ? new Date(row.opened_at).toISOString() : undefined;
 }
 
 interface Row {

@@ -19,11 +19,15 @@ import type { PropValue, RailList, RailRow } from '../../../hub/src/web/record-v
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip, PageHeader, PersonLine, PersonName, Ring, Seal } from '../kit/marks.tsx';
 import { CopyButton } from '../kit/controls.tsx';
+import { Notes, sceneOf, useSince, type SceneAround } from '../kit/notes.tsx';
 import { NamedIn } from '../kit/named-in.tsx';
 import { Time } from '../kit/time.tsx';
 import { Diff, Ruling } from '../kit/record.tsx';
-import { RecordThreads } from '../frame/comments/record-threads.tsx';
-import { navigate } from '../lib/router.ts';
+import { lit } from '../frame/comments/lit.ts';
+import { bare } from '../frame/comments/model.ts';
+import { goneHere } from '../frame/comments/shared-marks.tsx';
+import { useRecordSprout, useSayNotes } from '../frame/comments/shared.ts';
+import { here, navigate } from '../lib/router.ts';
 import { typing } from '../lib/keys.ts';
 import { ProseBlock } from './desk-marks.tsx';
 import { RecordMap } from './record-map.tsx';
@@ -256,6 +260,11 @@ function Says({ m }: { readonly m: Rec }) {
 
 export function RecordView({ view: m }: { readonly view: Rec }) {
   const steps = m.steps;
+  const seen = useSince(m.notes.api, m.notes.since);
+  const page = bare(here());
+  const around: SceneAround = { part: (r) => ({ gone: goneHere(r, undefined), show: () => lit.set({ key: r.id, page }) }) };
+  useSayNotes(m.notes.rows, sceneOf(m.notes, around), page);
+  useRecordSprout(m.notes.rows, m.notes.api);
   const phone = usePhone();
   const tail = useBar('tail');
   useEffect(() => {
@@ -393,8 +402,9 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
                 <p className="none">No revisions kept.</p>
               )}
             </section>
-            <section className="rec-around">
-              <RecordThreads refOf={m.ref} />
+            <section className="rec-around" id="notes" data-comment-talk="">
+              <h2 id="comments">Notes</h2>
+              <Notes m={m.notes} since={seen} start scene={around} />
             </section>
           </article>
           <aside className="rc-side" aria-label="How it connects">

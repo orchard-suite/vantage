@@ -1,13 +1,5 @@
-/** Review in the hub viewer: the `@` mention list, the reaction bar and summary in the Comments panel, and the count badges on the stage. */
+/** Review in the hub viewer: the reaction bar in the Notes panel, and the count badges on the stage. */
 export const REVIEW_STYLES = `
-.v-mention-wrap{position:relative}
-.v-mention-wrap .v-text{width:100%}
-.v-mention-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;margin:0;padding:4px;list-style:none;background:var(--panel);border:1px solid var(--line2);border-radius:var(--r-m);box-shadow:var(--shadow2);max-height:220px;overflow:auto}
-.v-mention-item{padding:6px 8px;border-radius:var(--r-s);font-size:var(--fs-s);color:var(--ink);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.v-mention-item.active,.v-mention-item:hover{background:var(--accent-soft);color:var(--accent-ink)}
-.v-mention{font-weight:590;color:var(--accent-ink)}
-.v-react{margin-top:10px}
-.v-react h3{margin-top:14px}
 .v-react-bar{display:flex;gap:6px;flex-wrap:wrap}
 .v-react-btn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px}
 .v-react-btn span:empty{display:none}
@@ -16,12 +8,6 @@ export const REVIEW_STYLES = `
 .v-react-btn.question[aria-pressed=true]{border-color:var(--warn-line);background:var(--warn-bg);color:var(--warn-ink)}
 .v-react-ask{display:flex;gap:6px;margin-top:6px}
 .v-react-ask .v-text{flex:1;min-width:0;height:28px}
-.v-react-sum{list-style:none;margin:0;padding:0}
-.v-react-sum li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line);font-size:var(--fs-s)}
-.v-react-sum li:first-child{border-top:none}
-.v-react-name{font-weight:590;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.v-react-sum li.orphaned .v-react-name{color:var(--muted);text-decoration:line-through}
-.v-react-gone{font-size:var(--fs-xs)}
 .v-react-counts{display:inline-flex;gap:8px;margin-left:auto}
 .v-react-n{display:inline-flex;align-items:center;gap:3px;font:590 var(--fs-xs)/1 var(--font);color:var(--accent-ink)}
 .v-react-n.wrong{color:var(--bad-ink)}

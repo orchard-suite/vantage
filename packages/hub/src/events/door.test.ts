@@ -9,6 +9,7 @@ import { parseCloudEvent } from './envelope.ts';
 import { createHash } from 'node:crypto';
 import { ask as questionOn } from '../tracking/questions.ts';
 import { note, put, watch } from '../tracking/write.ts';
+import { retractNote } from '../tracking/note-fix.ts';
 import { gitConnector, type Connector } from '@vantage/connectors';
 
 const ASKS = `title: Shop requests
@@ -255,7 +256,7 @@ async function answered(o: { readonly refuses?: string } = {}) {
     t.json('/api/v1/events', { method: 'POST', headers: { ...by.headers, 'content-type': 'application/cloudevents+json' }, body: JSON.stringify({ specversion: '1.0', id, source: `app:${by.client}`, type: `dispatch.${type}.received`, time: '2026-12-01T10:00:00Z', actor: 'person:bob@example.com', authority: 'app:dispatch-client', cause: 'mail', data: { medium: 'email', from: 'Bob@example.com', vouched: true, text: 'Card.', files: [], ...data } }) });
   /** The newest notice to someone, once every one of theirs has gone out. */
   const last = async (email: string): Promise<Notice> => {
-    for (let i = 0; i < 200 && (await t.ctx.db.query("select 1 from notifications where user_id is not null and kind = 'request' and delivered = '[]'::jsonb limit 1")).length; i++) await new Promise((r) => setImmediate(r));
+    for (let i = 0; i < 5_000 && (await t.ctx.db.query("select 1 from notifications where user_id is not null and kind in ('request', 'mention') and delivered = '[]'::jsonb limit 1")).length; i++) await new Promise((r) => setImmediate(r));
     return notices.filter((x) => x.to.some((p) => p.person === email)).at(-1)!;
   };
   /** What was said on a request, in order, by whom. */
@@ -293,6 +294,24 @@ describe('what a person sends back', () => {
     expect((await send('reply', { token: reply!.token, text: `Use ${TOKEN}` })).status).toBe(202);
     expect((await said(key)).at(-1)).toEqual({ type: 'noted', by: who, text: 'Use [masked secret]', audience: 'public' });
     expect((await findItem(t.ctx, admin.principal, key)).item.state).toBe('new');
+  });
+
+  test('a reply to what only the team reads is shown to the asker, or lands outside its talk', async () => {
+    const { t, admin, send, last, said, ask, slug } = await answered();
+    const cy = await t.bearer('cy');
+    await t.ctx.db.query(`update users set notify = '{"mention": "email"}' where email = 'cy@example.com'`);
+    expect((await t.json(`/api/v1/workspaces/${slug}/members`, { method: 'PUT', headers: admin.headers, body: JSON.stringify({ members: [{ who: 'cy@example.com', role: 'author' }] }) })).status).toBe(200);
+    const key = await ask();
+    await note(t.ctx, admin.principal, key, `The till vendor is late again, <@${cy.principal.userId}>?`, 'n1');
+    const token = (await last('cy@example.com')).reply!.token;
+    expect((await send('reply', { token, from: 'cy@example.com', text: 'Two weeks late.' })).body['event']).toBe('taken');
+    expect((await said(key)).at(-1)).toMatchObject({ by: cy.principal.userId, text: 'Two weeks late.', audience: null });
+    const talk = await t.ctx.db.query<{ position: string; re: string | null }>("select position, data ->> 're' as re from item_events where type = 'noted' order by position");
+    expect(talk[1]!.re).toBe(String(talk[0]!.position));
+    // Once the note that began it is taken back, the answer still never leaves the team.
+    await retractNote(t.ctx, admin.principal, key, { id: Number(talk[0]!.position) }, 'r2');
+    expect((await send('reply', { token, from: 'cy@example.com', text: 'They wrote back.' })).body['event']).toBe('taken');
+    expect((await said(key)).at(-1)).toMatchObject({ text: 'They wrote back.', audience: null });
   });
 
   test('a reply is taken from someone nobody vouched for, a stranger, a person the notice did not tell, or another app', async () => {

@@ -33,7 +33,7 @@ Do it here first. Then do it in your own space.
 
    ![A plan with the Add work box open](pictures/plan-add.webp)
 
-2. Type the key of an item, such as BCN-90. To make a new item, type its title.
+2. Type the key of an item, such as BCN-93. To make a new item, type its title.
 3. Press **Add**. To choose from everything that is open, press **Pick from the list**.
 
 To take an item out, press the cross at the end of its row. The item stays. It goes back to the backlog.
@@ -47,6 +47,17 @@ To take an item out, press the cross at the end of its row. The item stays. It g
 ![A plan that has not started, with Refresh and Start anyway marked](pictures/plan-draft.webp)
 
 Each item starts by itself as soon as nothing is in its way. You do not have to start them one at a time.
+
+### When it needs work from outside the plan {#comes-along}
+
+Sometimes an item waits for work that is not in the plan, and that nobody started. The plan would stop there. So it tells you before you start.
+
+![A plan that brings one more item along when it starts](pictures/plan-along.webp)
+
+- Press **Start** and that work joins the plan, ahead of what waits for it.
+- Press **Leave it out** to start without it. The items behind it then wait until somebody starts it. **Bring it along** undoes this.
+
+If a plan already runs and waits for work like that, the work is under **Needs you**. Press **Add it to the plan** there.
 
 ## Watch it run
 

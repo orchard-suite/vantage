@@ -104,18 +104,18 @@ describe('files on items', () => {
     await hub.call('vantage_patch', { edits: [{ address: 'SW-1', old: '## Done when', new: '![The plan](board v2.html)\n\n## Done when' }] });
     await act({ note: 'It shipped: ![the board now](live.png), not ![x](gone.png).', from: 'https://hub.test/w/shop/talk' });
 
-    const model = (await t.json('/w/shop/work/SW-1', { headers: { ...ada.headers, 'x-vantage-page': '1' } })).body as unknown as { view: { item: { files: { name: string; caption?: string; day: string }[]; body: { lead: { html: string } }; timeline: { rows: { text?: { html: string }; files?: unknown }[] } } } };
-    const { files, body, timeline } = model.view.item;
+    const model = (await t.json('/w/shop/work/SW-1', { headers: { ...ada.headers, 'x-vantage-page': '1' } })).body as unknown as { view: { item: { files: { name: string; caption?: string; day: string }[]; body: { lead: { html: string } }; notes: { rows: { head: string; said: { html: string; files?: unknown }[] }[] } } } };
+    const { files, body, notes } = model.view.item;
     expect(files.map((f) => [f.name, f.caption])).toEqual([['board v2.html', 'The board we agreed on'], ['live.png', undefined], ['live.png', 'Price board, after the change, on Demo shop']]);
     expect(files[0]!.day).toBeTruthy();
     expect(body.lead.html).toContain(`src="/api/v1/items/SW-1/files/${mock}/view" sandbox=""`);
-    const note = timeline.rows.find((r) => r.text?.html.includes('It shipped'))!;
+    const [note] = notes.rows.find((r) => r.head === 'It shipped: the board now, not x.')!.said;
     // The newest file of the name is the one meant, it is not named a second time, and a name that is no file stays words.
-    expect(note.text!.html).toContain(`src="/api/v1/items/SW-1/files/${live}/view"`);
-    expect(note.text!.html).not.toContain(old!);
-    expect(note.text!.html).toContain('<span class="v-fig-missing">x</span>');
-    expect(note.text!.html).toContain('https://hub.test/w/shop/talk');
-    expect(note.files).toBeUndefined();
+    expect(note!.html).toContain(`src="/api/v1/items/SW-1/files/${live}/view"`);
+    expect(note!.html).not.toContain(old!);
+    expect(note!.html).toContain('<span class="v-fig-missing">x</span>');
+    expect(note!.html).toContain('https://hub.test/w/shop/talk');
+    expect(note!.files).toBeUndefined();
 
     const read = await hub.call('vantage_read', { addresses: ['SW-1'] });
     expect(read).toMatch(new RegExp(`board v2\\.html: The board we agreed on \\(attached \\d{4}-\\d\\d-\\d\\d; vantage_read SW-1#files/${mock}\\)`));

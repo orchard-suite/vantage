@@ -5,7 +5,9 @@
  * mentioned; a mention of anyone else refuses the whole comment. Every
  * newly mentioned person gets a notification addressed to them, sent
  * through Dispatch when the hub is connected to it, with a deep link to the
- * view and the box, or to the record's page. A comment that calls
+ * view and the box, or to the record's page. Whoever follows the place
+ * (note-followers.ts) hears of a new comment the same way, everyone in a
+ * thread hears of an answer, and whoever began it hears that it is settled. A comment that calls
  * `@Sprout` opens a conversation for its author that answers it.
  */
 import type { AppContext } from './context.ts';
@@ -13,13 +15,14 @@ import type { Db } from './db/db.ts';
 import { accessibleWorkspaces } from './authz.ts';
 import type { Principal, Role } from './auth/principal.ts';
 import { wantDesks } from './models/desk.ts';
-import { addComment, wantMentioned, MENTION_TOKEN, mentionTokens, onDocument, onRecord, updateComment, type Actor, type CommentRow, type CommentSubject, type NewComment } from './comments.ts';
+import { addComment, wantMentioned, MENTION_TOKEN, mentionTokens, onDocument, onRecord, resolveComment, updateComment, type Actor, type CommentRow, type CommentSubject, type NewComment } from './comments.ts';
 import { recordUrl, requireDecision } from './decisions/read.ts';
 import { refOf } from './decisions/repo.ts';
 import { notifyPerson } from './notify/notify.ts';
 import { badRequest } from './http.ts';
 import { peopleByAddress } from './auth/people.ts';
 import { normalAddress } from './auth/address.ts';
+import { followersOf, threadPeople } from './note-followers.ts';
 import { askSproutFromComment, type CommentPlace } from './sprout/comment-ask.ts';
 
 export interface Person {
@@ -114,13 +117,42 @@ export interface Mentioned {
   readonly delivery: Promise<void>;
 }
 
-/** Adds a comment, records whom it mentions, and tells each of them. */
-export async function postComment(ctx: AppContext, actor: Actor, scope: MentionScope, input: NewComment): Promise<Mentioned> {
+/** What was sent: it settles when every email has gone or has failed, and never rejects. */
+type Sent = Pick<Mentioned, 'delivery'>;
+
+/** Adds a comment, records whom it mentions, and tells each of them; `heard` hears of it another way. */
+export async function postComment(ctx: AppContext, actor: Actor, scope: MentionScope, input: NewComment, heard: readonly string[] = []): Promise<Mentioned> {
   const { text, ids } = await prepareMentions(ctx.db, actor.orgId, scope.workspace.id, input.text);
   const comment = await addComment(ctx.db, ctx.log, actor, subjectOf(scope), { ...input, text });
   const told = await syncMentions(ctx, actor, scope, comment, ids);
+  const news = await tellFollowers(ctx, actor, scope, comment, [...ids, ...heard]);
   await askSproutFromComment(ctx, actor, comment, placeOf(ctx.config.PUBLIC_URL, scope, comment));
-  return told;
+  return { ...told, delivery: Promise.all([told.delivery, news.delivery]).then(() => undefined) };
+}
+
+/** Settles a comment's thread, or opens it again, and tells whoever began it what came of it. */
+export async function settleComment(ctx: AppContext, actor: Actor, scope: MentionScope, id: string, input: { readonly resolved: boolean; readonly note?: string | undefined }): Promise<Mentioned> {
+  const comment = await resolveComment(ctx.db, ctx.log, actor, subjectOf(scope), id, input.resolved, input.note);
+  if (!input.resolved || !comment.author_user_id) return { comment, notified: [], delivery: Promise.resolve() };
+  return { comment, notified: [], ...(await tell(ctx, actor, scope, comment, [comment.author_user_id], (by) => `${by} settled your note on ${scopeName(scope)}`, comment.settled ?? 'It is settled.')) };
+}
+
+/** Tells the people a new comment reaches: everyone in its thread for an answer, else whoever follows the place. Those it names hear that instead. */
+async function tellFollowers(ctx: AppContext, actor: Actor, scope: MentionScope, comment: CommentRow, named: readonly string[]): Promise<Sent> {
+  const readers = new Set((await documentReaders(ctx.db, actor.orgId, scope.workspace.id)).map((r) => r.id));
+  const people = comment.reply_to ? (await threadPeople(ctx.db, comment.reply_to)).filter((u) => readers.has(u)) : await followersOf(ctx.db, subjectOf(scope), readers);
+  return tell(ctx, actor, scope, comment, people.filter((u) => !named.includes(u)), (by) => (comment.reply_to ? `${by} answered a note on ${scopeName(scope)}` : `${by} wrote a note on ${scopeName(scope)}`), comment.text);
+}
+
+/** Puts the comment's news in each person's inbox, and never the actor's own. */
+async function tell(ctx: AppContext, actor: Actor, scope: MentionScope, comment: CommentRow, people: readonly string[], title: (by: string) => string, text: string): Promise<Sent> {
+  const to = [...new Set(people)].filter((u) => u !== actor.userId);
+  if (!to.length) return { delivery: Promise.resolve() };
+  const labels = await userLabels(ctx.db, [actor.userId, ...mentionTokens(text)]);
+  const body = renderMentions(text, labels).slice(0, 2000);
+  const link = commentLink(ctx.config.PUBLIC_URL, scope, comment);
+  const sent = await Promise.all(to.map((userId) => notifyPerson(ctx, { orgId: actor.orgId, workspaceId: scope.workspace.id, userId, kind: 'note', title: title(labels.get(actor.userId) ?? 'Someone'), body, link })));
+  return { delivery: Promise.all(sent.map((n) => n.delivery)).then(() => undefined) };
 }
 
 /** Where a comment is, as Sprout is told of it. */
@@ -137,13 +169,14 @@ export async function editComment(ctx: AppContext, actor: Actor, scope: MentionS
   return syncMentions(ctx, actor, scope, comment, ids);
 }
 
-/** The page and hash that open a comment's view with its first box selected, or the record's page. */
-export function commentLink(publicUrl: string, scope: MentionScope, comment: Pick<CommentRow, 'view_id' | 'targets'>): string {
-  if ('record' in scope) return `${publicUrl}${recordUrl(scope.workspace.slug, scope.record.ref)}#comments`;
+/** The page and hash that open a comment's view with its first box selected and its note open, or the record's page at its note. */
+export function commentLink(publicUrl: string, scope: MentionScope, comment: Pick<CommentRow, 'id' | 'reply_to' | 'view_id' | 'targets'>): string {
+  if ('record' in scope) return `${publicUrl}${recordUrl(scope.workspace.slug, scope.record.ref)}#note-${comment.reply_to ?? comment.id}`;
+  const note = `?note=${encodeURIComponent(comment.reply_to ?? comment.id)}`;
   const page = `${publicUrl}/w/${encodeURIComponent(scope.workspace.slug)}/${encodeURIComponent(scope.document.slug)}`;
   if (!comment.view_id) return page;
   const box = comment.targets[0];
-  return `${page}#${encodeURIComponent(comment.view_id)}${box ? `/${encodeURIComponent(box)}` : ''}`;
+  return `${page}#${encodeURIComponent(comment.view_id)}${box ? `/${encodeURIComponent(box)}` : ''}${note}`;
 }
 
 async function syncMentions(ctx: AppContext, actor: Actor, scope: MentionScope, comment: CommentRow, ids: readonly string[]): Promise<Mentioned> {
@@ -199,6 +232,7 @@ export interface MentionItem {
 
 interface MentionRow {
   readonly comment_id: string;
+  readonly reply_to: string | null;
   readonly created_at: Date;
   readonly text: string;
   readonly view_id: string | null;
@@ -220,7 +254,7 @@ interface MentionRow {
 export async function listMentions(ctx: AppContext, p: Principal, limit = 50, range: { readonly after: Date | null; readonly before: Date | null } = { after: null, before: null }, skip = 0): Promise<MentionItem[]> {
   const readable = new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id));
   const rows = await ctx.db.query<MentionRow>(
-    `select m.comment_id, m.created_at, c.text, c.view_id, c.targets, c.resolved_at, c.author_user_id,
+    `select m.comment_id, m.created_at, c.text, c.view_id, c.targets, (select r.resolved_at from comments r where r.id = coalesce(c.reply_to, c.id)) as resolved_at, c.author_user_id, c.reply_to,
             w.id as workspace_id, w.slug as workspace_slug, d.id as document_id, d.slug as document_slug, d.name as document_name,
             r.id as decision_id, g.prefix, r.number, r.title as decision_title
        from comment_mentions m
@@ -252,7 +286,7 @@ export async function listMentions(ctx: AppContext, p: Principal, limit = 50, ra
       view: r.view_id,
       targets: r.targets,
       resolved: r.resolved_at !== null,
-      link: commentLink(ctx.config.PUBLIC_URL, scope, r),
+      link: commentLink(ctx.config.PUBLIC_URL, scope, { ...r, id: r.comment_id }),
       createdAt: r.created_at,
     };
   });

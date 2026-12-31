@@ -13,12 +13,13 @@ import { atText, rowTime } from '../../../hub/src/day.ts';
 import { mentionSource } from '../chat/composer/menu-items.ts';
 import { dock } from '../frame/dock-store.ts';
 import { FileMark, FilePlace } from '../kit/file-marks.tsx';
+import { FilePreview, shows } from '../kit/file-preview.tsx';
+import { FilesRefusal } from '../kit/files-refusal.tsx';
 import { PageHeader } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { Refused, get } from '../lib/api.ts';
 import { UndoAct, carryFile, said, undoLine, useFilesLive, useUndo } from './file-parts.tsx';
-import { FilesRefusal } from './files.tsx';
 
 type Preview = { readonly state: 'coming' } | { readonly state: 'here'; readonly shown: Shown } | { readonly state: 'failed' | 'refused'; readonly why: string };
 
@@ -40,8 +41,7 @@ function usePreview(id: string): { readonly p: Preview; readonly again: () => vo
 
 function PreviewBox({ p, f, again }: { readonly p: Preview; readonly f: FileRow | undefined; readonly again: () => void }) {
   const store = f ? HOME_WORDS[f.home] : 'OneDrive';
-  if (p.state === 'here' && p.shown.preview) return <iframe className="ff-frame" title={`${p.shown.file.name}, as ${store} shows it`} src={p.shown.preview} sandbox="allow-scripts allow-same-origin allow-popups allow-forms" referrerPolicy="no-referrer" />;
-  if (p.state === 'here' && (p.shown.file.kind || /\.pdf$/i.test(p.shown.file.name))) return <iframe className="ff-frame" title={`${p.shown.file.name}, as a PDF copy`} src={p.shown.pdf} />;
+  if (p.state === 'here' && shows(p.shown)) return <FilePreview shown={p.shown} />;
   return (
     <div className="ff-frame ff-wait" role="status">
       {p.state === 'coming' ? (

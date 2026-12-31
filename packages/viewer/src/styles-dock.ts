@@ -1,4 +1,4 @@
-/** The collaboration dock (comments, steer, history, visual diff), the compact layout, the sideways phone, and print. */
+/** The collaboration dock (notes, steer, history, visual diff), the compact layout, the sideways phone, and print. */
 import { COMPACT, SHORT } from './compact.ts';
 export const DOCK_STYLES = `
 .v-dock{grid-column:3;grid-row:2;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;min-width:0}
@@ -40,10 +40,6 @@ export const DOCK_STYLES = `
 .v-chip{display:inline-flex;align-items:center;gap:2px;max-width:100%;padding:1px 8px;border-radius:var(--r-pill);background:var(--accent-soft);color:var(--accent-ink);font-size:var(--fs-xs);font-weight:590;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v-chip-x{border:none;background:none;color:inherit;font:inherit;padding:0 0 0 4px;cursor:pointer;opacity:.7}
 .v-chip-x:hover{opacity:1}
-.v-about{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.v-about .v-chips{margin-top:0}
-.v-about .v-btn{margin-left:auto;height:28px}
-.v-compose{padding-top:12px;border-top:1px solid var(--line)}
 .v-versions{list-style:none;margin:0 -8px;padding:0}
 .v-versions li{padding:9px 8px 9px 44px;border-radius:var(--r-m);position:relative;transition:background-color var(--d-1) var(--ease)}
 .v-versions li:not(:last-child)::before{content:'';position:absolute;left:21px;top:34px;bottom:-12px;width:1px;background:var(--line)}

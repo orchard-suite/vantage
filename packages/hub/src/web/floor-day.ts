@@ -64,7 +64,7 @@ export interface DayRow {
   readonly person: Who;
   /** How it stands, in a few words: "waits on you since 1:12 PM". */
   readonly status: string;
-  /** How it stands in a word or two, for its one line: "working", "waits on you", "done". */
+  /** How it stands in a word or two, for its one line: "working", "asks you", "waits on you", "done". */
   readonly tag: string;
   /** When its session was open that day, as shares of the day. */
   readonly life: { readonly from: number; readonly to: number };
@@ -134,7 +134,7 @@ export const ranOn = (r: FloorRun, from: Date, to: Date): boolean => Date.parse(
 export const dayEnd = (day: Date): Date => instantOf(wallOf(day).getTime() + 24 * HOUR);
 
 const TAGS: Record<Exclude<LaneState, 'waits'>, string> = { working: 'working', idle: 'idle', stopped: 'stopped', finished: 'done' };
-const tagOf = (r: FloorRun, state: LaneState, reader: string): string => (state === 'waits' ? ((r.asks ? r.asks.owner : r.person.id) === reader ? 'waits on you' : 'waits') : state === 'stopped' && r.stop?.handedBack ? 'handed back' : TAGS[state]);
+const tagOf = (r: FloorRun, state: LaneState, reader: string): string => (state === 'waits' ? (r.asks?.owner === reader ? 'asks you' : (r.asks ? r.asks.owner : r.person.id) === reader ? 'waits on you' : 'waits') : state === 'stopped' && r.stop?.handedBack ? 'handed back' : TAGS[state]);
 
 function statusOf(r: FloorRun, state: LaneState, reader: string, now: number): string {
   if (state === 'waits') return `${runStatus(r, reader).text} since ${shortWhen(r.waits ?? r.heard)}`;

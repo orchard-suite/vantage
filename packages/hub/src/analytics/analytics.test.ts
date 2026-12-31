@@ -11,7 +11,7 @@ import { answerQuestion, ask } from '../tracking/questions.ts';
 import { put } from '../tracking/write.ts';
 import { dayOf } from '../day.ts';
 import { weekStart } from '../insights/work-facts.ts';
-import { refreshFacts, spans } from './count.ts';
+import { countPass, countsLag, refreshFacts, spans } from './count.ts';
 import { gatherFacts } from '../insights/facts.ts';
 import { analyticsOf, lensOf, zoomOf } from './read.ts';
 import { analyticsThing } from './text.ts';
@@ -94,6 +94,7 @@ describe('analytics', () => {
     await ship(t, adaAgent, 'ADA-1', 'a1');
     await ship(t, bobAgent, 'BOB-1', 'b1');
     await ship(t, bobAgent, 'BOB-2', 'b2');
+    await countPass(t.ctx.db);
     const read = async (p: Principal, zoom: string, part?: string) => analyticsOf(t.ctx, p, await zoomOf(t.ctx, p, zoom), lensOf(part));
     // Both workspaces serve the scope payments; ada reads only her own.
     for (const zoom of ['~', 'payments']) expect((await read(ada.principal, zoom)).totals).toMatchObject({ runs: 1, shipped: 1 });
@@ -129,6 +130,7 @@ describe('analytics', () => {
     await ship(t, adaAgent, 'ADA-1', 'a1');
     await ship(t, bobAgent, 'BOB-1', 'b1');
     await ship(t, bobAgent, 'BOB-2', 'b2');
+    await countPass(t.ctx.db);
     for (const [zoom, mine] of [['payments', false], ['~', true]] as const) {
       const page = analyticsModel(await analyticsView(t.ctx, ada.principal, zoom, mine ? 'mine' : undefined), analyticsHref());
       expect(page.pin).toEqual({ zoom, mine });
@@ -139,10 +141,24 @@ describe('analytics', () => {
     expect(await pinnedTile(t.ctx, ada.principal, 'shipped@~?mine')).toMatchObject({ n: '1', mine: true });
   });
 
+  test('a read never counts: it shows the facts as the counts pass last kept them, and the next pass brings in what was written since', async () => {
+    const { t, ada, adaAgent } = await seeded();
+    for (const [i, title] of ['Cache the prices', 'Read the cache'].entries()) await put(t.ctx, ada.principal, { kind: 'SW', title }, `p${i}`);
+    await ship(t, adaAgent, 'ADA-1', '1');
+    expect(await countPass(t.ctx.db)).toBe(1);
+    await ship(t, adaAgent, 'ADA-2', '2');
+    const shipped = async (): Promise<number> => (await analyticsView(t.ctx, ada.principal, '~', undefined)).answer.totals.shipped;
+    expect(await shipped()).toBe(1);
+    expect((await countsLag(t.ctx.db)).behind).toBeGreaterThan(0);
+    expect(await countPass(t.ctx.db)).toBe(1);
+    expect([await shipped(), (await countsLag(t.ctx.db)).behind, await countPass(t.ctx.db)]).toEqual([2, 0, 0]);
+  });
+
   test('analytics/<zoom> answers as text with the calls that read on, and a breakdown read whole', async () => {
     const { t, ada, adaAgent } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', labels: { size: 'medium' } }, 'p1');
     await ship(t, adaAgent, 'ADA-1', '1');
+    await countPass(t.ctx.db);
     const week = weekStart(dayOf());
     const text = await analyticsThing(t.ctx, ada.principal, '~', undefined);
     const lines = text.split('\n');
@@ -164,6 +180,7 @@ describe('analytics', () => {
     expect((await t.json(`/api/v1/workspaces/${a.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
     for (const [i, [kind, size]] of ([['SW', 'large'], ['SW', 'small'], ['SR', 'L'], ['SR', 'S'], ['SR', 'L']] as const).entries()) await put(t.ctx, ada.principal, { kind, title: `Item ${i}`, labels: { size } }, `p${i}`);
     for (const [i, key] of ['ADA-1', 'ADA-2', 'ADA-3', 'ADA-4', 'ADA-5'].entries()) await ship(t, adaAgent, key, String(i));
+    await countPass(t.ctx.db);
     const answer = await analyticsOf(t.ctx, ada.principal, await zoomOf(t.ctx, ada.principal, '~'), lensOf(undefined));
     expect(answer.bySize.map((k) => [k.address, k.sizes.map((s) => [s.size, s.n])])).toEqual([
       ['ada/sr-work', [['S', 1], ['L', 2]]],

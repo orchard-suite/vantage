@@ -166,7 +166,7 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
   switch (part_) {
     case 'notes': {
       const r = await notes(ctx, f, before ? { before } : {});
-      return [`${f.item.key} notes: ${r.total}, newest first`, ...r.lines, ...(r.next ? [`more: vantage_read ${f.item.key}#notes<${r.next}`] : [])].join('\n\n');
+      return [`${f.item.key} notes: ${r.total} ${r.total === 1 ? 'thread' : 'threads'}, what waits on someone first, then what was settled, then the rest, each newest first`, ...r.lines, ...(r.next ? [`more: vantage_read ${f.item.key}#notes<${r.next}`] : [])].join('\n\n');
     }
     case 'history': {
       const r = await history(ctx, f, before ? { before } : {});

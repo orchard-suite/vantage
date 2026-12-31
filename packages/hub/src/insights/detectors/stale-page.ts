@@ -20,7 +20,7 @@ const where = (x: StalePage, r: StalePage['reasons'][number]): string => (r.kind
 
 function found(x: StalePage): Finding {
   const n = x.reasons.length + (x.ranOut ? 1 : 0);
-  const change = JSON.stringify({ id: 'c1', do: 'page', page: x.address, edits: [{ in: 'pages/<page>.md', old: '<exact words now>', new: '<words that are right>' }] });
+  const change = JSON.stringify({ id: 'c1', do: 'page', page: x.address, edits: [{ old: '<exact words now>', new: '<words that are right>' }] });
   return {
     subject: pageSubject(x.id),
     scope: x.scope,

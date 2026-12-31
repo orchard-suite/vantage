@@ -16,7 +16,7 @@ import type { Config } from './config.ts';
 import type { AppContext } from './context.ts';
 import { notifyPerson } from './notify/notify.ts';
 import { inService } from './in-service.ts';
-import { mayLeave, type Leveled } from './areas/area.ts';
+import { mayLeave, mayLeaveSql, type Leveled } from './areas/area.ts';
 
 /** The fewest characters a passcode may have: a million ways at the least, against the wrong tries a link takes before it closes. */
 export const PASSCODE_MIN = 6;
@@ -61,7 +61,7 @@ export async function createGuestLink(db: Db, log: Logger, secret: string, input
   return { row, token: `${id}.${await hmac(secret, id)}` };
 }
 
-/** Whether guest links may be made in a workspace: the hub allows them (GUEST_LINKS), the workspace has not turned them off, and it is not restricted (VAN-2023). */
+/** Whether guest links may be made in a workspace: the hub allows them (GUEST_LINKS), the workspace has not turned them off, and it is neither restricted (VAN-2023) nor an area (VAN-2033). */
 export function guestLinksAllowed(config: Pick<Config, 'GUEST_LINKS'>, workspace: Leveled & { readonly settings: Record<string, unknown> }): boolean {
   return config.GUEST_LINKS && workspace.settings['guestLinks'] !== false && mayLeave(workspace);
 }
@@ -72,9 +72,9 @@ export async function resolveGuestLink(db: Db, config: Pick<Config, 'GUEST_LINKS
   const [id, sig, extra] = token.split('.');
   if (!id || !sig || extra !== undefined) return undefined;
   if (!(await hmacVerify(config.SESSION_SECRET, id, sig))) return undefined;
-  // A guest link dies with its workspace's service (VAN-3077), and never opens a restricted workspace (VAN-2023).
+  // A guest link dies with its workspace's service (VAN-3077), and never opens a restricted workspace (VAN-2023) or an area (VAN-2033).
   const place = '(select d.workspace_id from documents d where d.id = g.document_id)';
-  const row = await maybe<GuestLinkRow>(db, `select g.* from guest_links g where g.id = $1 and ${inService(place)} and not exists (select 1 from workspaces w where w.id = ${place} and w.level = 'restricted')`, [id]);
+  const row = await maybe<GuestLinkRow>(db, `select g.* from guest_links g where g.id = $1 and ${inService(place)} and exists (select 1 from workspaces w where w.id = ${place} and ${mayLeaveSql('w')})`, [id]);
   if (!row || row.revoked_at || row.expires_at.getTime() < Date.now()) return undefined;
   return row;
 }

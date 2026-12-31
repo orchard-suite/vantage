@@ -91,6 +91,8 @@ export interface PlanLine {
   readonly building: number;
   readonly working: number;
   readonly you: number;
+  /** How many things outside it need the reader before its work goes on: work nobody started, or an ask of theirs. */
+  readonly outside?: number;
   /** One line under its name. */
   readonly says?: string;
   /** That line asks the reader for something: their review of it waits. */
@@ -120,6 +122,18 @@ export interface AtWorkRow {
   readonly run?: string;
   /** The running plan it is in. */
   readonly plan?: string;
+  /** Nobody started it, and started work waits for it: the plan it sits in that does not run, or that it was set aside. */
+  readonly idle?: { readonly plan?: string; readonly aside?: true };
+  /** Its agent is open in an app on a computer, and waits there for the answer. */
+  readonly waits?: string;
+  /** How much started work waits for it. */
+  readonly frees?: number;
+  /** What it holds up: a running plan by name, or the started item. */
+  readonly holds?: string;
+  /** Where a press puts it: into the running plan it holds up, with the unstarted work between, each before the item that waits. */
+  readonly add?: { readonly plan: string; readonly title: string; readonly keys: readonly string[]; readonly before: string };
+  /** A press starts it, where what it holds up is in no plan of the reader's. */
+  readonly start?: true;
   readonly type?: string;
   readonly size?: string;
 }
@@ -135,6 +149,14 @@ export interface Stopped {
   readonly rows: readonly AtWorkRow[];
   /** How many more there are than the rows hold. */
   readonly more?: number;
+}
+
+/** A running plan's waiting work: how much, and what it is behind, the one that holds the most first. */
+export interface WaitingPlan {
+  readonly key: string;
+  readonly title: string;
+  readonly n: number;
+  readonly behind?: readonly { readonly key: string; readonly href: string; readonly n: number }[];
 }
 
 /** An epic no plan holds that may start whole, for builders with nothing to do. */
@@ -161,7 +183,7 @@ export interface AtWorkNow {
   /** What stops until the reader acts, in a plan or not. */
   readonly you: Stopped;
   /** The rest: walk-ins as rows, and a running plan's as a count, since its own page holds them. */
-  readonly waiting: Stopped & { readonly plans: readonly { readonly key: string; readonly title: string; readonly n: number }[] };
+  readonly waiting: Stopped & { readonly plans: readonly WaitingPlan[] };
   /** The epic in no plan to start next, while builders are free. */
   readonly epic?: FreeEpic;
 }

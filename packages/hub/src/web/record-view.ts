@@ -23,6 +23,7 @@ import { named } from './marks.ts';
 import { userWho, type Who } from '../auth/address.ts';
 import { bodyHtml, keyedHtml, waitingWords, type RulingAs } from './decisions-page.ts';
 import type { Prose } from './desk-stage-model.ts';
+import type { NotesModel } from './notes-model.ts';
 import { acceptedText, historyLines, type HistoryLine, type RecordAround } from './record-page.ts';
 import type { RecordSteps } from './records-page.ts';
 import { itemUrl } from './work-views.ts';
@@ -116,6 +117,7 @@ export interface RecordView {
   readonly rails: readonly RailList[];
   readonly props: readonly (readonly [string, PropValue])[];
   readonly history: readonly HistoryLine[];
+  readonly notes: NotesModel;
   /** Where it sits in its list, for J and K. */
   readonly steps?: RecordSteps;
 }
@@ -285,6 +287,7 @@ export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks
     rails,
     props: props(d, around.who),
     history: historyLines(around.revisions),
+    notes: around.notes,
     ...(steps ? { steps } : {}),
   };
 }

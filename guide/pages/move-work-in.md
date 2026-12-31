@@ -31,7 +31,7 @@ For the first, ask: "Move the tickets of project SHOP into Beacon, with their co
 | Epic or parent task | The item it is part of |
 | Status | The [stage](view:kinds) that fits. Your agent shows you the list before it starts. |
 | Assignee and reporter | The owner, and who asked for it |
-| Comments, with dates | The activity of the item |
+| Comments, with dates | The notes of the item |
 | Links between tickets | Links between items |
 | Story points | Left out, unless you ask. Vantage has its own [sizes](view:items). |
 

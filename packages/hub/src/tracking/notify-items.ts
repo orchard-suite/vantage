@@ -14,13 +14,12 @@ import { ruleLabels } from './rules.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import type { Audience } from './audience.ts';
 import { notifyPerson } from '../notify/notify.ts';
 import { askAnchor } from '../notify/ask.ts';
 import { onPageNow } from '../notify/on-page.ts';
 import { RUN_NOTICE_KINDS } from './notice-kinds.ts';
 import { wake } from '../desk/snooze.ts';
-import { documentReaders } from '../mentions.ts';
-import { MENTION_TOKEN } from '../comments.ts';
 import { saysAgent } from '../auth/agents-shown.ts';
 import { clockOf, dayOf } from '../day.ts';
 import { itemLink, workspaceSlug } from '../text/links.ts';
@@ -33,14 +32,14 @@ import { readProof } from './worked.ts';
 import { citedOn } from './align-read.ts';
 import { addDays, newlyDue } from './due.ts';
 import { clip, dueNotice, ownerPeople, teamsNamed, type Notice } from './notices.ts';
+import { noteAnchor } from './note-events.ts';
+import { inThread, mentionedIn } from './note-names.ts';
 import { shippedNotices, type FollowedRequest } from './request-steps.ts';
 import { waitsOnWork } from './request-work.ts';
 import { unfollowLink } from './unfollow.ts';
 import { quietSpaces, readersNotices, wholeAmong } from './public-notices.ts';
 import type { Actor } from './store.ts';
 import type { EventData, ItemState } from './state.ts';
-import { peopleByAddress } from '../auth/people.ts';
-import { normalAddress } from '../auth/address.ts';
 import { inService } from '../in-service.ts';
 
 /** One event a write appended, with the item on either side of it. */
@@ -60,18 +59,6 @@ export async function teamPeople(db: Db, teamIds: readonly string[]): Promise<Ma
   return out;
 }
 
-/** A bare email after @ in a note, beside the `<@email>` a comment writes. */
-const BARE = /(?:^|[\s(])@([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
-
-/** The people a note names who may read the item's workspace, by id. */
-async function mentionedIn(db: Db, orgId: string, workspaceId: string, text: string): Promise<string[]> {
-  const tokens = [...new Set([...[...text.matchAll(MENTION_TOKEN)].map((m) => m[1]!), ...[...text.matchAll(BARE)].map((m) => m[1]!.replace(/\.$/, ''))])];
-  if (!tokens.length) return [];
-  const readers = new Set((await documentReaders(db, orgId, workspaceId)).map((r) => r.id));
-  const byAddress = await peopleByAddress(db, orgId, tokens);
-  return [...new Set(tokens.map((t) => byAddress.get(normalAddress(t) ?? '') ?? t).filter((id) => readers.has(id)))];
-}
-
 /** How a notice names who acted: "Claude for Ada", or the person alone, whom the public view names. */
 async function actorNamed(db: Db, orgId: string, actor: Actor): Promise<{ readonly label: string; readonly name?: string }> {
   if (actor.kind === 'system') return { label: 'The hub' };
@@ -88,21 +75,26 @@ export async function sendNotices(ctx: AppContext, item: Pick<ItemState, 'orgId'
     const at = n.about ?? item;
     const link = itemLink(ctx, await workspaceSlug(ctx, at.workspaceId), at.key);
     const part = n.ask?.id ?? n.at;
+    const anchor = part ? `#${askAnchor(part)}` : n.note !== undefined ? `#${noteAnchor(n.note)}` : '';
     // A question a request puts to whoever follows it comes as its step, and needs them all the same.
     const needs = n.ask ? 'question' : n.kind;
     const there = RUN_NOTICE_KINDS.includes(needs) ? await onPageNow(ctx.db, item.orgId, at.key, n.to) : new Set<string>();
     if (there.size) ctx.log.info('item.notices.seen', { item: at.key, kind: n.kind, people: there.size });
     await wake(ctx.db, item.orgId, at.key, needs, n.to);
     const request = await requestAt(ctx, item.orgId, at.key);
+    const about = request && n.note !== undefined && !n.about ? { note: { id: n.note, team: (n.audience ?? (await audienceAt(ctx.db, request, n.note))) === 'team' } } : {};
     for (const userId of n.to) {
       if (there.has(userId)) continue;
-      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: at.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link: part ? `${link}#${askAnchor(part)}` : link, item: at.key, ...(n.ask ? { ask: n.ask } : {}), ...(n.once ? { once: n.once } : {}), ...(n.follows ? { unfollow: await unfollowLink(ctx.config, n.follows, userId) } : {}), ...(request ? { replies: { item: request, ...(n.ask ? { question: n.ask.id } : {}), ...(n.follows ? { follows: true as const } : {}) } } : {}) });
+      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: at.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link: `${link}${anchor}`, item: at.key, ...(n.ask ? { ask: n.ask } : {}), ...(n.once ? { once: n.once } : {}), ...(n.follows ? { unfollow: await unfollowLink(ctx.config, n.follows, userId) } : {}), ...(request ? { replies: { item: request, ...about, ...(n.ask ? { question: n.ask.id } : {}), ...(n.follows ? { follows: true as const } : {}) } } : {}) });
       deliveries.push(sent.delivery);
     }
   }
   ctx.log.info('item.notices', { item: item.key, notices: notices.length, kinds: [...new Set(notices.map((n) => n.kind))] });
   return deliveries;
 }
+
+/** Who reads a note, by the event that said it: the team, unless it says the public. */
+const audienceAt = async (db: Db, item: string, note: number): Promise<Audience> => ((await maybe<{ audience: Audience | null }>(db, "select data ->> 'audience' as audience from item_events where item_id = $1 and position = $2", [item, note]))?.audience ?? 'team');
 
 /** The request a notice is about, by id, where its people may answer it by replying (VAN-3155); undefined for any other item, and on a hub that takes no answers. */
 async function requestAt(ctx: AppContext, orgId: string, key: string): Promise<string | undefined> {
@@ -134,6 +126,8 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       // An edited note tells only the people it newly names.
       const had = a.data.type === 'note-edited' && a.data.was ? new Set(await mentionedIn(ctx.db, a.after.orgId, a.after.workspaceId, a.data.was)) : new Set<string>();
       const mentioned = found.filter((u) => !had.has(u));
+      const root = a.data.type === 'noted' ? a.data.re : a.data.type === 'note-settled' ? a.data.note : undefined;
+      const thread = root === undefined ? undefined : await inThread(ctx.db, a.after.id, root);
       const scopeName = a.data.type === 'created' && a.after.scope ? (await scopeNamed(ctx.db, a.after.orgId, a.after.scope))?.name : undefined;
       const selfOff = (await selfApprovalOffIn(ctx.db, [a.after.workspaceId])).has(a.after.workspaceId);
       const jobs = await jobActsFor(ctx.db, def, a.after.workspaceId);
@@ -141,7 +135,7 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const line = a.data.type === 'moved' && a.after.class === 'parked' && a.after.askerId ? await citedOn(ctx.db, a.after.id) : undefined;
       const decider = a.data.type === 'moved' && (a.before?.class === 'parked' || a.before?.class === 'done') && a.after.askerId ? await deciderOf(ctx.db, a.after.id, a.data.from) : undefined;
       const shipped = a.data.type === 'moved' && by.kind === 'system' && a.after.class === 'done' && a.before?.class !== 'done' && rootOf(def) === 'request' ? await shippedFor(ctx.db, a.after) : [];
-      const notices = await readersNotices(ctx.db, { def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', ...named }, mentioned, ...(scopeName ? { scopeName } : {}), ...(decider ? { decider } : {}), ...(shipped.length ? { shipped } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
+      const notices = await readersNotices(ctx.db, { def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', ...named }, mentioned, ...(thread ? { thread } : {}), ...(scopeName ? { scopeName } : {}), ...(decider ? { decider } : {}), ...(shipped.length ? { shipped } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
       deliveries.push(...(await sendNotices(ctx, a.after, notices)));
       const asked = a.data.type === 'moved' && a.after.class === 'done' && a.before?.class !== 'done' ? await askedFor(ctx.db, a.after) : [];
       if (asked.length) deliveries.push(...(await sendNotices(ctx, a.after, shippedNotices(a.after, asked, (await quietSpaces(ctx.db, [a.after.workspaceId])).size > 0).map((n) => ({ ...n, to: n.to.filter((u) => u !== by.userId) })))));

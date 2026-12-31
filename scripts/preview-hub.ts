@@ -37,9 +37,10 @@ import { CALLS_ENV, callsEndpoint } from './preview-seed-calls.ts';
 import { seedJournal } from './preview-seed-journal.ts';
 import { seedShowcases } from './preview-seed-showcases.ts';
 import { SPROUT_ENV, startSprout } from './preview-seed-summary.ts';
+import { ASKS_RUN, seedAsks } from './preview-seed-asks.ts';
 import { seedStarted } from './preview-seed-started.ts';
 import { seedStops } from './preview-seed-stops.ts';
-import { seedOwnDesk, seedRequestList, seedPictures, seedStakeholder } from './preview-seed-pictures.ts';
+import { seedOwnDesk, seedEveryone, seedRequestList, seedPictures, seedStakeholder } from './preview-seed-pictures.ts';
 import { DEPARTMENT_TEAMS, seedDepartment } from './preview-seed-department.ts';
 import { seedPlans } from './preview-seed-plans.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
@@ -71,6 +72,7 @@ import { seedInsights } from './preview-seed-insights.ts';
 import { seedHolds } from './preview-seed-holds.ts';
 import { seedOrder } from './preview-seed-order.ts';
 import { seedReturns } from './preview-seed-returns.ts';
+import { seedNotes } from './preview-seed-notes.ts';
 import { seedMirror } from './preview-seed-mirror.ts';
 import { seedLinks } from './preview-seed-links.ts';
 import { seedBoard } from './preview-seed-board.ts';
@@ -471,6 +473,8 @@ async function seed(t: TestApp): Promise<Stage> {
   // Nine people on the AI gateway this month, and Ada's and Cy's agent runs (Money).
   const [eve, fay, gus, hal] = await Promise.all([person(t, 'eve', 'Eve'), person(t, 'fay', 'Fay'), person(t, 'gus', 'Gus'), person(t, 'hal', 'Hal')]);
   const gateway = { ada, bob, cy, dee, sam, eve, fay, gus, hal };
+  // Before the money: an agent past its cap takes no work.
+  await seedAsks(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage(ASKS_RUN), beacon.slug);
   await seedMoney(t, (h, m, path, b) => call(t, h, m, path, b), gateway, { ada: comets, cy: await agentFor(t, cy.id, 'cy-agent', 'cy-mac') }, { busy: payments.slug, calm: platform.slug, admin: ada.headers });
   await seedSpend(t, (h, m, path, b) => call(t, h, m, path, b), ada, [ada, bob, cy], { platform: platform.slug, technology: technology.slug, programs: [beacon.slug, comet.slug] });
   await seedSearches(t, ada.principal, beacon.slug);
@@ -499,6 +503,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await call(t, ada.headers, 'POST', `/items/${keys[17]!}/rule`, { rule: 'second-look' });
   await seedStakeholder((h, m, path, b) => call(t, h, m, path, b), sam, bob, [cy, dee]);
   await seedRequestList((h, m, path, b) => call(t, h, m, path, b), sam, bob, eve);
+  await seedEveryone((h, m, path, b) => call(t, h, m, path, b), sam);
   const [own] = await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [cy.id]);
   await seedOwnDesk((h, m, path, b) => call(t, h, m, path, b), own!.slug, cy, dee);
   await seedLinks((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { item: 'BCN-10', record: 'BEA-3001', person: 'Sam Sample' });
@@ -506,6 +511,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedPages(t, (m, path, b) => call(t, ada.headers, m, path, b), beacon.slug);
   await seedPageFacts((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { ada: ada.email, bob: bob.email, cy: cy.email });
   await seedMirror(t, (h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
+  await seedNotes(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob, sam }, vantage, beacon.slug);
   return stage;
 }
 

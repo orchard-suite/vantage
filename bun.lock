@@ -111,6 +111,7 @@
         "fflate": "^0.8.2",
         "pdfkit": "^0.17.2",
         "svg-to-pdfkit": "^0.1.8",
+        "yaml": "^2.9.1",
       },
       "devDependencies": {
         "@types/pdfkit": "^0.17.3",

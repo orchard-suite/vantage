@@ -4,7 +4,7 @@ of: css main
 hide: ['.rail-recent']
 pictures:
   # Decision records
-  - {name: records-open, at: /w/beacon, of: css .spaces, crop: {y: 520, height: 260}, box: ["css nav a:has-text('Records')"]}
+  - {name: records-open, at: /w/beacon, of: css .spaces, crop: {y: 640, height: 260}, box: ["css nav a:has-text('Records')"]}
   - {name: records-list, at: /w/beacon/records, crop: {x: 12, y: 12, height: 700}}
   - {name: record-top, at: /w/beacon/decisions/BEA-3001, size: {width: 1300, height: 2200}, crop: {x: 12, y: 54, width: 760, height: 330}, marks: [{after: css .psub}, {after: 'css .rc-says > .caps'}, {after: css .rc-rule .caps}]}
   - {name: record-body, at: /w/beacon/decisions/BEA-3001, size: {width: 1300, height: 2200}, crop: {x: 12, y: 404, width: 572, height: 440}}
@@ -25,7 +25,7 @@ pictures:
   - {name: rule-policy, at: /admin/governance, size: {width: 1100, height: 1200}, crop: {height: 640}}
   - {name: rule-work, at: /admin/governance, size: {width: 1100, height: 1400}, of: 'css .gov-tree li:first-child form.pol-form', pad: 14, steps: [{press: 'css .gov-tree li:first-child summary'}], box: ['css .gov-tree li:first-child label:has(select[name=work])']}
   # Standards
-  - {name: standard-open, at: /w/platform, of: css .spaces, crop: {y: 500, height: 260}, box: ["css nav a:has-text('Standard')"]}
+  - {name: standard-open, at: /w/platform, of: css .spaces, crop: {y: 620, height: 260}, box: ["css nav a:has-text('Standard')"]}
   - {name: standard-page, at: /w/platform/standard, crop: {x: 12, y: 12, width: 620, height: 380}}
   - {name: standard-line, at: /w/platform/standard, of: css li#line-1, pad: 10, marks: [{corner: 'css li#line-1 :text-is("MUST")'}, {after: 'css li#line-1 :text-is("Platform")'}, {after: 'css li#line-1 :text("Applies to systems")'}]}
   - {name: standards-all, at: /standards/beacon, size: {width: 1300, height: 1100}, crop: {x: 12, y: 12, height: 860}}

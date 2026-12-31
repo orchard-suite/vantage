@@ -32,6 +32,7 @@ import { useRecent } from './frame/recent.tsx';
 import { Create, type CreateAs, type CreateOpen } from './frame/create.tsx';
 import { PinDialog, type PinWhat } from './widgets/pin.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
+import { FileLinkCards } from './frame/file-link-cards.tsx';
 import { BadgeDefs } from './kit/badge.tsx';
 import { BadgeNewsCard } from './frame/badge-news.tsx';
 import { BadgeCards } from './frame/badge-cards.tsx';
@@ -385,7 +386,7 @@ export function App() {
         <PromptRuns frame={frame} page={pageAt} space={open} docks={docks} loading={loading} say={toast.say} />
         {docks ? <PageCite page={pageAt} on={shares} /> : null}
         {docks && commentPage ? <SharedHere value={shares}><CommentMarks placed={placed} /></SharedHere> : null}
-        {commentPage && shares && !loading ? <SharedMarks on={shares} page={commentPage} /> : null}
+        {commentPage && shares && !loading ? <ActsContext.Provider value={acts}><SharedMarks on={shares} page={commentPage} /></ActsContext.Provider> : null}
         {docks && commentPage ? <LeaveAsk page={commentPage} drafts={commentLayer.drafts.length} /> : null}
       </div>
       <TabBar me={frame.user.id} on={here} shell={frame.shell} sprout={<SproutButton form="tab" at={!docks} />} hub={frame.user.hub} creates={creates} onPanel={togglePanel} onCreate={() => setCreate({})} />
@@ -397,7 +398,8 @@ export function App() {
           <PinDialog what={pin} close={() => setPin(null)} />
         </ActsContext.Provider>
       ) : null}
-      <HoverCards />
+      <HoverCards files={frame.files} />
+      {frame.files ? <FileLinkCards stores={frame.files} /> : null}
       <BadgeDefs />
       <FaceCards />
       <BadgeCards />

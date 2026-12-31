@@ -11,6 +11,7 @@
  * space that names a document as its help pages reads that document there,
  * and nothing else because of it.
  */
+import { mayLeaveSql } from '../areas/area.ts';
 import type { Db } from '../db/db.ts';
 import { scopeReaches, type Principal, type Role } from '../auth/principal.ts';
 import { requireWorkspace, workspaceBySlug, type AccessibleWorkspace } from '../authz.ts';
@@ -20,9 +21,9 @@ import { passedVersion } from '../access/guard.ts';
 
 type Reader = Pick<Principal, 'userId' | 'teamIds'>;
 
-/** Whether a bundle the reader reads holds a document in a workspace, or all of it. A dashboard it holds opens no document (VAN-5079). */
+/** Whether a bundle the reader reads holds a document in a workspace, or all of it. A dashboard it holds opens no document (VAN-5079), and it opens nothing in a restricted space or an area (VAN-2033 point 6). */
 export async function bundleReachesWorkspace(db: Db, p: Reader, workspaceId: string): Promise<boolean> {
-  const rows = await db.query<{ x: number }>("select 1 as x from bundle_members where workspace_id = $1 and kind <> 'dashboard' and bundle_id in (select id from bundles_of($2, $3::text[])) limit 1", [workspaceId, p.userId, [...p.teamIds]]);
+  const rows = await db.query<{ x: number }>(`select 1 as x from bundle_members m join workspaces w on w.id = m.workspace_id where m.workspace_id = $1 and m.kind <> 'dashboard' and ${mayLeaveSql('w')} and m.bundle_id in (select id from bundles_of($2, $3::text[])) limit 1`, [workspaceId, p.userId, [...p.teamIds]]);
   return rows.length > 0;
 }
 

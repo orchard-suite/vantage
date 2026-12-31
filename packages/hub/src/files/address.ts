@@ -31,7 +31,7 @@ export function requireFileId(id: string): string {
 export const isLinkId = (id: string): boolean => id.startsWith('u!');
 
 /** A link into the store as an id, in the form the store takes a shared link. */
-export const linkId = (url: string): string => `u!${Buffer.from(url, 'utf8').toString('base64url')}`;
+export const linkId = (url: string): string => `u!${btoa(String.fromCharCode(...new TextEncoder().encode(url))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
 
 /** The link an id was made of. */
 export const linkOf = (id: string): string => Buffer.from(id.slice(2), 'base64url').toString('utf8');

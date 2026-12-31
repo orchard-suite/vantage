@@ -19,7 +19,8 @@ import type { QuestionKind } from './item-tree.ts';
 import type { Frontier } from '../tracking/frontier.ts';
 import type { Steps } from '../forecast/steps.ts';
 import type { InsightActs } from './insight-view.ts';
-import type { TimelineEntry } from './item-timeline.ts';
+import type { ItemTalk } from './item-notes.ts';
+import type { NoteWrite } from './notes-model.ts';
 import type { ItemAgents } from './item-runs-data.ts';
 import type { StepJob } from '../tracking/plan-ready.ts';
 import type { Alignment } from '../tracking/align.ts';
@@ -28,6 +29,7 @@ import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
 import type { ItemPlan } from '../tracking/schedule.ts';
 import type { GoLead, Named } from './item-go.ts';
+import type { HeldUp } from '../tracking/held-up.ts';
 
 import type { ParentTurn } from './item-parent.ts';
 
@@ -41,9 +43,12 @@ export interface ItemPageModel {
   readonly moves: readonly MoveOption[];
   /** Its kind's states in order, and the one it stands in, for the track across the page's head. */
   readonly lifecycle: { readonly states: readonly { readonly id: string; readonly text: string; readonly class: Card['class']; /** Off the road to done: at rest, or set aside. */ readonly side?: true; /** The work type's inbox, where a request waits to be taken on (VAN-3071). */ readonly inbox?: true }[]; readonly at: string };
-  /** Its timeline, oldest first, and how many of its oldest events it leaves out. */
-  readonly timeline: readonly TimelineEntry[];
-  readonly older: number;
+  /** Its notes, its agents' turns, and its history (item-notes.ts). */
+  readonly talk: ItemTalk;
+  /** The box that writes a note, for an author or the asker of their own request (VAN-3155 point 12), and whether an agent will read it, said before it is sent (VAN-5039). */
+  readonly write?: NoteWrite | undefined;
+  /** When the reader last opened the page before now. */
+  readonly since?: string | undefined;
   /** `removable` when the reader may remove it (detach.ts). */
   readonly files: readonly (ItemFile & { readonly removable?: true })[];
   /** The file that is its showcase (VAN-3143), which opens inside Vantage rather than downloading. */
@@ -56,10 +61,6 @@ export interface ItemPageModel {
   readonly code?: true;
   /** For its asker, once the work their request became shipped: what they got (VAN-3211). */
   readonly got?: AskedGot | undefined;
-  /** Whether the reader adds notes: an author, or the asker of their own request (VAN-3155 point 12). */
-  readonly notes?: true;
-  /** Whether an agent will read a note sent now, said before it is sent (VAN-5039). */
-  readonly noteReach?: string;
   readonly held: boolean;
   /** Whether the reader watches it, to hear about it without holding it. */
   readonly watching: boolean;
@@ -93,6 +94,8 @@ export interface ItemPageModel {
   readonly go?: GoLead | undefined;
   /** The plan it is in that nobody has run. */
   readonly draftPlan?: Named | undefined;
+  /** Where it stands in started work that is held up (tracking/held-up.ts). */
+  readonly heldUp?: HeldUp | undefined;
   /** The space's task list, for a person who writes it: they name a question the item waits on, and answer one on the frontier (VAN-0007). */
   readonly questionKind?: QuestionKind | undefined;
   /** For its owner, an open item that takes parts: Shape this hands it to their agents to chart, stamped with its event count (VAN-0007). */

@@ -348,6 +348,8 @@ features:
     - POST /api/v1/decisions/:ref/comments/:comment/resolve
     - GET /api/v1/documents/:id/comments
     - POST /api/v1/documents/:id/comments
+    - DELETE /api/v1/documents/:id/comments/:comment
+    - PATCH /api/v1/documents/:id/comments/:comment
     - POST /api/v1/documents/:id/comments/:comment/edit
     - POST /api/v1/documents/:id/comments/:comment/resolve
     - GET /api/v1/workspaces/:workspace/documents/:doc/comments
@@ -365,6 +367,7 @@ features:
     api:
     - GET /api/v1/decisions/:ref/people
     - GET /api/v1/documents/:id/people
+    - GET /api/v1/items/:item/people
     - GET /api/v1/me/mentions
     - GET /api/v1/workspaces/:workspace/documents/:doc/people
     pages: ["/?show=mentions"]
@@ -537,7 +540,9 @@ features:
     - GET /api/v1/items/:item/notes
     - POST /api/v1/items/:item/notes
     - PATCH /api/v1/items/:item/notes/:note
+    - POST /api/v1/items/:item/notes/:note/reopen
     - POST /api/v1/items/:item/notes/:note/retract
+    - POST /api/v1/items/:item/notes/:note/settle
     - POST /api/v1/items/:item/release
     - POST /api/v1/items/:item/restore
     - GET /api/v1/items/:item/summary
@@ -755,6 +760,7 @@ features:
     - POST /api/v1/runs/:id/spend
     - POST /api/v1/runs/:id/spend/restate
     - POST /api/v1/runs/:id/turn
+    - POST /api/v1/runs/:run/answer
     - POST /api/v1/runs/:run/pick-up
     - POST /api/v1/runs/:run/reply
     - POST /api/v1/runs/:run/resume
@@ -763,6 +769,8 @@ features:
     - POST /api/v1/runs/:run/undo
     - POST /api/v1/runs/beat
     - POST /api/v1/runs/end
+    - POST /api/v1/session/ask
+    - POST /api/v1/session/ask-end
     - POST /api/v1/session/beat
     - POST /api/v1/session/commits
     - POST /api/v1/session/end
@@ -1349,6 +1357,7 @@ features:
     - GET /api/v1/files
     - POST /api/v1/files
     - GET /api/v1/files/:id
+    - GET /api/v1/files/:id/glance
     - GET /api/v1/files/:id/pdf
     - POST /api/v1/files/:id/restore
     - GET /api/v1/files/:id/view

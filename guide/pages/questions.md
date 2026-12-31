@@ -13,6 +13,12 @@ One answer may say **Recommended**. It is what the one who asked would do.
 
 If no answer fits, press **Other** and write your own. You can paste a picture there.
 
+## A question from an agent on your computer {#on-your-computer}
+
+An agent in T3 Code can ask you something there. The same question opens in Vantage, for you alone. Answer it in either place, and it closes in both. It is not in your Inbox. You find it on **Orchestrate**, under **Needs you**.
+
+[Start work and follow it](view:start-work#asks-in-its-app) shows how.
+
 ## Get help before you answer
 
 Press **More about this**. It says what led here, why one answer is recommended, and what happens if you do not answer.
@@ -44,7 +50,7 @@ Vantage can check many steps by itself. The card then has no **I did it**. Do th
 
 Some steps have a box for a secret. What you type goes straight to a safe store. Vantage cannot read it back, and it is not written in any note.
 
-Never type a secret into an ordinary answer or a comment.
+Never type a secret into an ordinary answer or a note.
 
 ## See what happens after you answer {#after}
 
@@ -56,7 +62,7 @@ The item shows what you chose, and what Sprout is doing with it. If it says that
 
 ## Change your answer
 
-Open the item and look under **Activity**. If work has already started on your answer, tell the agent what changed. [Give an agent an item](view:give-an-agent-an-item) shows how.
+Open the item and look under **Notes**, in **Settled**. If work has already started on your answer, tell the agent what changed. [Give an agent an item](view:give-an-agent-an-item) shows how.
 
 ## Ask a question yourself
 

@@ -126,6 +126,9 @@ export const VERIFY_ANYWAY = 'try what the step was for, and see that it works';
 /** The way out every step offers (VAN-3188 point 6): the person ends it with no act, the work goes on, and it counts against whoever wrote it. */
 export const STEP_NOT_NEEDED = 'Not needed';
 
+/** How the answer of a step that took a secret begins: the rest names where only its reader finds it, which no page draws. */
+export const SECRET_TYPED = 'I typed the secret.';
+
 /** The answer the hub gives a step its check passed: nobody pressed anything. */
 export const STEP_FOUND = 'The hub found it done';
 

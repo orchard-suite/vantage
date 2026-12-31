@@ -4,9 +4,9 @@
  * runs under Node here, its own runtime: under Bun its link to the browser
  * now and then stops answering.
  *
- *   node act.ts '<ActAsk as JSON>'    prints one line of JSON, an ActAnswer
+ *   node act.ts <file with the ActAsk as JSON>    prints one line of JSON, an ActAnswer
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { atClock, doStep, Hand, SEE_MS, settled, whyOf } from './do.ts';
@@ -105,6 +105,6 @@ async function act(ask: ActAsk): Promise<ActAnswer> {
   }
 }
 
-const ask = JSON.parse(process.argv[2] ?? '{}') as ActAsk;
+const ask = JSON.parse(readFileSync(process.argv[2]!, 'utf8')) as ActAsk;
 const answer = await act(ask).catch((e: unknown): ActAnswer => ({ ok: false, why: e instanceof Error ? e.message.split('\n')[0]! : String(e) }));
 process.stdout.write(`${JSON.stringify(answer)}\n`);

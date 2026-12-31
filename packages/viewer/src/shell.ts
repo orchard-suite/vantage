@@ -49,7 +49,7 @@ export class Shell {
     this.switcher = h('div', 'v-switch');
     this.switcher.append(this.menuBtn, sidebar.tabs.el);
     sidebar.openList = () => this.openSide();
-    this.dockBtn = iconButton('chat', 'Steer, comments, and history', () => this.toggleDock(), 'v-btn v-dock-btn v-keep', 'Collaborate');
+    this.dockBtn = iconButton('chat', 'Notes, steer, and history', () => this.toggleDock(), 'v-btn v-dock-btn v-keep', 'Collaborate');
     this.dockCount = h('span', 'v-count');
     this.dockCount.hidden = true;
     this.dockBtn.appendChild(this.dockCount);
@@ -69,11 +69,11 @@ export class Shell {
     return this.narrow || this.framed;
   }
 
-  /** Open comments across the document, shown on the Collaborate button. */
+  /** Open notes across the document, shown on the Collaborate button. */
   setCount(n: number): void {
     this.dockCount.hidden = n === 0;
     this.dockCount.textContent = String(n);
-    this.dockBtn.title = n ? `Steer, comments, and history; ${n} open comment${n === 1 ? '' : 's'}` : 'Steer, comments, and history';
+    this.dockBtn.title = n ? `Notes, steer, and history; ${n} open note${n === 1 ? '' : 's'}` : 'Notes, steer, and history';
   }
 
   private apply(): void {
@@ -144,6 +144,10 @@ export class Shell {
       this.scrim.classList.add('show');
       this.sync();
     }
+  }
+
+  showDock(): void {
+    if (!(this.narrow ? this.dock?.classList.contains('open') : this.root.classList.contains('v-dock-shown'))) this.toggleDock();
   }
 
   closeDock(): void {
