@@ -7,6 +7,7 @@
  * hub (a guest link, an embed) keeps the viewer's own bare page (html.ts).
  */
 import { claimsOfDoc, type DocClaims } from './rests.ts';
+import { lastVisit } from './recent.ts';
 import { shownDocument } from '../access/narrowing.ts';
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
@@ -29,6 +30,8 @@ import { VIEW_AS_CSS, viewingBanner, type Viewing } from './view-as-banner.ts';
 export interface DocView {
   readonly file: string;
   readonly theme?: 'light' | 'dark';
+  /** When the reader last opened it before now, so its notes mark what is new. */
+  readonly since?: string;
   /** How it stands, when it is a page template (VAN-3046). */
   readonly template?: TemplateStanding;
   /** How its claims stand, when it holds some or one of its reasons moved (VAN-3221). */
@@ -58,7 +61,7 @@ export function docRoutes(ctx: AppContext, viewing: (p: Principal, by: string) =
       const banner = p?.viewAs ? `<style>${VIEW_AS_CSS}</style>${viewingBanner(await viewing(p, p.viewAs.by), 'va-float')}` : '';
       return c.html(viewerHtml(file, document.name, c.get('nonce'), banner));
     }
-    const rows = await ctx.dbRead.query<{ on: boolean }>('select exists (select 1 from stars where user_id = $1 and document_id = $2) as on', [p.userId, document.id]);
+    const [rows, since] = await Promise.all([ctx.dbRead.query<{ on: boolean }>('select exists (select 1 from stars where user_id = $1 and document_id = $2) as on', [p.userId, document.id]), lastVisit(ctx, p.userId, 'doc', document.id)]);
     const starredHere = Boolean(rows[0]?.on);
     const link = new URL(`/w/${file.split('/').map(encodeURIComponent).join('/')}`, ctx.config.PUBLIC_URL).toString();
     const theme = c.req.query('theme');
@@ -78,7 +81,7 @@ export function docRoutes(ctx: AppContext, viewing: (p: Principal, by: string) =
         { label: starredHere ? `Remove the star from ${document.name}` : `Star ${document.name}`, icon: 'star', pressed: starredHere, act: `star:${document.id}` },
         { label: 'Copy the link', icon: 'link', copy: link },
       ],
-      view: { kind: 'doc', file, ...(theme === 'light' || theme === 'dark' ? { theme } : {}), ...(template ? { template } : {}), ...(claims ? { claims } : {}) },
+      view: { kind: 'doc', file, ...(theme === 'light' || theme === 'dark' ? { theme } : {}), ...(template ? { template } : {}), ...(since ? { since } : {}), ...(claims ? { claims } : {}) },
     });
   });
   return app;

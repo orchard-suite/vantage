@@ -1,10 +1,11 @@
-/** Hash routes: `#view`, `#view/node`, `#view/node?open=container`, `#view?level=<kind>`, a roadmap narrowed to one level (VAN-3051), and `#view/node?since=<time>`, which shows what changed in the view since then. */
+/** Hash routes: `#view`, `#view/node`, `#view/node?open=container`, `#view?level=<kind>`, a roadmap narrowed to one level (VAN-3051), `#view/node?since=<time>`, which shows what changed in the view since then, and `#view?note=<id>`, which opens a note on it. */
 export interface Route {
   readonly view?: string;
   readonly node?: string;
   readonly open?: string;
   readonly since?: string;
   readonly level?: string;
+  readonly note?: string;
 }
 
 export function parseRoute(hash: string): Route {
@@ -16,12 +17,14 @@ export function parseRoute(hash: string): Route {
   const open = params.get('open');
   const since = params.get('since');
   const level = params.get('level');
+  const note = params.get('note');
   return {
     ...(view ? { view } : {}),
     ...(node ? { node } : {}),
     ...(open ? { open } : {}),
     ...(since ? { since } : {}),
     ...(level ? { level } : {}),
+    ...(note ? { note } : {}),
   };
 }
 

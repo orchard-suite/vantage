@@ -40,6 +40,7 @@ import { reshape, type Piece } from '../tracking/reshape.ts';
 import { markStarter, stamp, type StampInput } from '../tracking/stamp.ts';
 import type { Audience } from '../tracking/audience.ts';
 import { editNote, retractNote } from '../tracking/note-fix.ts';
+import { reopenNote, settleNote } from '../tracking/note-thread.ts';
 import { suggest, type SuggestInput } from '../tracking/suggest.ts';
 import { align, type AlignInput } from '../tracking/align.ts';
 import type { HandOutInput } from '../tracking/handout.ts';
@@ -129,6 +130,10 @@ interface Action {
   readonly starter?: boolean | undefined;
   readonly note_edit?: { id: number; text?: string | undefined; audience?: Audience | undefined } | undefined;
   readonly note_retract?: { id: number; reason?: string | undefined } | undefined;
+  readonly note_settle?: { id: number; outcome: string } | undefined;
+  readonly note_reopen?: { id: number } | undefined;
+  readonly reply_to?: number | undefined;
+  readonly replaces?: number | undefined;
   readonly suggest?: SuggestInput | undefined;
   readonly align?: AlignInput | undefined;
   readonly key?: string | undefined;
@@ -173,7 +178,7 @@ function itemFileType(name: string, given: string): string {
   return type === 'text/plain' && /\.html?$/i.test(name) ? 'text/html' : type;
 }
 
-/** Runs one action: exactly one of move, task, hold, release, watch, join, snooze, place, delegate, start, workout, measure, checkpoint, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, suggest, align, link, unlink, attach, detach, or a note alone. */
+/** Runs one action: exactly one of move, task, hold, release, watch, join, snooze, place, delegate, start, workout, measure, checkpoint, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, note_settle, note_reopen, suggest, align, link, unlink, attach, detach, or a note alone. */
 export async function runAction(ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> {
   const key = a.key ?? randomId();
   if (a.command !== undefined) {
@@ -195,7 +200,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     if (Object.entries(a).some(([k, v]) => v !== undefined && !['item', 'plan', 'place', 'key'].includes(k))) throw badRequest('a plan goes in its own action, with place when it says where: {"item": "SW-12", "plan": "SW-40", "place": "first"}');
     return put(ctx, p, { item, plan: a.plan.trim().toLowerCase() === 'none' ? null : a.plan, place: a.place }, key);
   }
-  const verbs = (['move', 'kind', 'hold', 'release', 'abort', 'place', 'link', 'unlink', 'attach', 'detach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'start', 'workout', 'area', 'watch', 'join', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
+  const verbs = (['move', 'kind', 'hold', 'release', 'abort', 'place', 'link', 'unlink', 'attach', 'detach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'start', 'workout', 'area', 'watch', 'join', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'note_settle', 'note_reopen', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
   // A title, labels, and an owner are one change to the item's fields, made as put makes it.
   // With a move, labels and an owner are the values it saves as it moves.
   const fields = a.title !== undefined || a.private !== undefined || (a.move === undefined && (a.labels !== undefined || a.owner !== undefined));
@@ -212,7 +217,8 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
-  if ((a.note_edit || a.note_retract) && a.note !== undefined) throw badRequest('note_edit and note_retract carry their own words: text, or reason; leave out note');
+  if ((a.note_edit || a.note_retract || a.note_settle || a.note_reopen) && a.note !== undefined) throw badRequest('note_edit, note_retract, and note_settle carry their own words: `text`, `reason`, or `outcome`; leave out note');
+  if ((a.reply_to !== undefined || a.replaces !== undefined) && (verbs.length || a.note === undefined)) throw badRequest('reply_to and replaces go with a note alone: the id of the note or question it answers, or of the note whose place it takes');
   if (a.from !== undefined && (verbs.length || a.note === undefined)) throw badRequest('from goes with a note alone: the link to where the note came from');
   if (a.to !== undefined && (verbs.length || a.note === undefined)) throw badRequest('to goes with a note alone: run, for the run that works the item now, or a run by its id');
   if (a.files !== undefined && (verbs.length || a.note === undefined)) throw badRequest('files goes with a note alone: the ids of the item\'s files the note speaks of');
@@ -300,6 +306,10 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return editNote(ctx, p, a.item, a.note_edit!, key);
     case 'note_retract':
       return retractNote(ctx, p, a.item, a.note_retract!, key);
+    case 'note_settle':
+      return settleNote(ctx, p, a.item, a.note_settle!, key);
+    case 'note_reopen':
+      return reopenNote(ctx, p, a.item, a.note_reopen!, key);
     case 'suggest':
       return suggest(ctx, p, a.item, a.suggest!, key);
     case 'align':
@@ -312,7 +322,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     }
   }
   if (a.note === undefined) throw badRequest('an action names what to do: move, hold, release, watch, place, measure, note, attach, link, or unlink');
-  return note(ctx, p, a.item, a.note, key, { from: a.from, to: a.to, audience: a.audience, files: a.files });
+  return note(ctx, p, a.item, a.note, key, { from: a.from, to: a.to, audience: a.audience, files: a.files, replyTo: a.reply_to, replaces: a.replaces });
 }
 
 /** An answer with each thing it names linked once, as the reader may open it (VAN-0005). */

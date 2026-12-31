@@ -37,6 +37,10 @@ a.ff-name:hover{text-decoration:underline;text-underline-offset:3px}
 .ff-frame{display:block;flex:2 1 420px;min-width:0;min-height:70vh;border:1px solid var(--line);border-radius:var(--r-l);background:var(--raise);box-sizing:border-box}
 .ff-wait{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px;color:var(--muted)}
 .ff-wait p{margin:0}
+.flc{position:fixed;z-index:81;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:440px;max-width:calc(100vw - 16px);padding:12px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--raise);box-shadow:var(--shadow3)}
+.flc-h{display:flex;align-items:center;gap:10px}
+.flc .ff-frame{flex:none;width:100%;height:min(300px,46vh);min-height:0;border-radius:var(--r-m)}
+.flc>p{margin:0;color:var(--muted);font-size:var(--fs-s)}
 .ff-side{flex:1 1 240px;min-width:0;display:flex;flex-direction:column;gap:24px}
 .fc-at{position:relative;margin-top:4px;min-width:0}
 .fc-line{display:flex;align-items:center;gap:6px;max-width:100%;margin:0;padding:0;border:0;background:none;color:var(--muted);font:400 var(--fs-s)/18px var(--font);text-align:left}
@@ -89,6 +93,7 @@ button.fc-line:hover b,.fc-line a:hover{text-decoration:underline;text-underline
 .pgf-who{display:grid;gap:3px;margin:6px 0 0;padding:0;list-style:none;color:var(--muted);font-size:var(--fs-s)}.pgf-row dd .pgf-who{margin:0;font-size:inherit}
 .pgf-none{margin:0;padding:14px 16px;color:var(--muted);font-size:var(--fs-m)}
 .pgf-at .pk-who form{flex-wrap:wrap}.pgf-at .pk-who input{flex:1 1 220px}
+@media (max-width:640px){button.fc-line{min-width:24px;min-height:24px}}
 @media (min-width:641px){.fc-at .fc-line>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 @container main (max-width:560px){.ff-wide{display:none}.ff-ph{display:inline}}
 @media (max-width:640px){.ff-row{min-height:44px}.lib-tabs a{padding:12px 0 12px}.ff-frame{min-height:60vh}}

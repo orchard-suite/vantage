@@ -6,9 +6,10 @@
  * vouched for the sender. What it may do is decided here.
  *
  * An answer lands on the request its token names, as its sender's public
- * note, or as their answer when the notice asked a question. It is taken
- * from the person the notice told and from whoever may write on the request
- * themselves, and it never moves one: an approver's yes and a start are
+ * note, or as their answer when the notice asked a question. One to a
+ * notice of a note joins that note's talk, and stays with the team where
+ * the note was the team's. It is taken from the person the notice told and
+ * from whoever may write on the request themselves, and it never moves one: an approver's yes and a start are
  * pressed, never said in a mail, so words on those are a note too.
  *
  * Mail to a space's address is a request of its sender's, filed as they
@@ -31,8 +32,10 @@ import { personPrincipal } from '../models/desk.ts';
 import { notifyPerson } from '../notify/notify.ts';
 import { replyToken } from '../notify/reply-token.ts';
 import { findReadableById, requireAuthorOrAsker, type Found } from '../tracking/access.ts';
+import { askersWords } from '../tracking/audience-rule.ts';
 import { noteOn } from '../tracking/attach-write.ts';
 import { jobKindOf } from '../tracking/kinds.ts';
+import { UNRETRACTED } from '../tracking/note-sql.ts';
 import { note } from '../tracking/note-write.ts';
 import { answerQuestion, mayAnswer } from '../tracking/questions.ts';
 import { spaceByMail } from '../tracking/space-mail.ts';
@@ -127,12 +130,12 @@ async function rest(ctx: AppContext, app: Principal, client: string, event: Even
 const keyOf = (event: Event): string => `event:${event.source}:${event.id}`.slice(0, 200);
 
 /** The request a token still answers, as the person it was sent to reads it; undefined once they stopped watching or may not read it. */
-async function standing(ctx: AppContext, orgId: string, raw: string): Promise<{ readonly f: Found; readonly person: string; readonly question: string | null } | undefined> {
+async function standing(ctx: AppContext, orgId: string, raw: string): Promise<{ readonly f: Found; readonly person: string; readonly question: string | null; readonly note?: { readonly id: number; readonly team: boolean } } | undefined> {
   const t = await replyToken(ctx.db, orgId, raw);
   const person = t && (await personPrincipal(ctx.db, t.user_id));
   if (!t || !person) return undefined;
   const f = await readable(ctx, person, t.item_id);
-  return f && (!t.follows || f.item.watchers.includes(t.user_id)) ? { f, person: t.user_id, question: t.question_id } : undefined;
+  return f && (!t.follows || f.item.watchers.includes(t.user_id)) ? { f, person: t.user_id, question: t.question_id, ...(t.note_id === null ? {} : { note: { id: Number(t.note_id), team: t.note_team } }) } : undefined;
 }
 
 /** The request as someone reads it; undefined when they do not. */
@@ -160,7 +163,7 @@ async function reply(ctx: AppContext, app: Principal, client: string, event: Eve
   if (!f || !(theirs || writesOn(f))) return { event: 'dropped', reason: 'not-theirs' };
   const words = await wordsOf(d, NOTE_MAX);
   if (!words.text) return { event: 'dropped', reason: 'empty' };
-  const answer = (await asAnswer(ctx, sender, f, at.question, words.text, keyOf(event))) ?? (await note(ctx, sender, f.item.key, words.text, keyOf(event), { audience: 'public', ...(theirs ? { replied: true as const } : {}) }));
+  const answer = (await asAnswer(ctx, sender, f, at.question, words.text, keyOf(event))) ?? (await asNote(ctx, sender, f, at.note, theirs, words.text, keyOf(event)));
   await rest(ctx, app, client, event, f.item.id, sender, d, words);
   return { event: 'taken', key: answer.key };
 }
@@ -176,6 +179,13 @@ async function asAnswer(ctx: AppContext, sender: Principal, f: Found, question: 
     if (err instanceof HttpError && err.status === 409) return undefined;
     throw err;
   }
+}
+
+/** The words as a note: in the talk the notice was about, or on its own once the note that began it was taken back. Words on a note only the team reads stay with the team, unless the asker says them: an asker's words are always public. */
+async function asNote(ctx: AppContext, sender: Principal, f: Found, on: { readonly id: number; readonly team: boolean } | undefined, theirs: boolean, text: string, key: string): Promise<WriteAnswer> {
+  const input = { audience: on?.team && !askersWords(f, sender, false) ? 'team' : 'public', ...(theirs ? { replied: true as const } : {}) } as const;
+  if (on && (await maybe(ctx.db, `select 1 from item_events e where e.item_id = $1 and e.position = $2 and ${UNRETRACTED('e')}`, [f.item.id, on.id]))) return note(ctx, sender, f.item.key, text, key, { ...input, replyTo: on.id });
+  return note(ctx, sender, f.item.key, text, key, input);
 }
 
 /** A mail's subject as a request's title: with no Re: or Fwd: before it, and where it has none, how its words start. */

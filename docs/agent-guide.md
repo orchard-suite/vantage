@@ -498,6 +498,7 @@ In the Markdown:
 | `[[map>orders-api]]`, `[words](view:map>requests)`, `![caption](view:map>requests)` | name a box, link a view or heading, or embed a view of another document of the same space: its slug, then `>`, then what you would write in that document |
 | `::: restricted` on a line of its own, then the words, then `:::` on a line of its own | mark a restricted block: the page draws it as a marked block, and the open copy its person makes of a document in their restricted area leaves it out. A block nobody closes runs to the end of the page |
 | a fenced block whose language is `prompt`, with a name after it or none | a prompt a reader can run (below) |
+| `[the count](https://shop.sharepoint.com/:x:/s/Counters/EaBc)` | link a file in OneDrive or SharePoint by the link its app gives; where people have file tools, a rest on it shows the file's name, type, and preview, read as the person who looks |
 | `![What is open](embed:SW-12)` | embed a live thing of the hub by its address: an item, a record, a view, a slide, a section, a saved query, a line of a standard (see Embeds) |
 
 ### A prompt a reader can run
@@ -3806,8 +3807,11 @@ names a document with `workspace` and `document`, or a record with
 lists the open ones, a page at a time (`from` reads the next); each line names its view and the ids of the boxes it
 is about (`view=context boxes=orders-api,orders-db`), and a reply names
 the comment it answers (`reply-to=c_1`). Carry a comment out
-with `vantage_patch`, then resolve it with `vantage_resolve_comment`. To
-leave one yourself, `vantage_comment` takes the view and, for boxes, their
+with `vantage_patch`, then settle it with `vantage_resolve_comment`,
+with `outcome`: one line that says what came of it ("Yes. The web store
+reads the same feed."). The page shows that line in place of the talk, so
+write the answer, never "done". The page calls these notes, and shows
+them under Open and Settled. To leave one yourself, `vantage_comment` takes the view and, for boxes, their
 ids in `targets`; a comment on a record takes no view. To answer a
 comment, give its id in `reply_to`: the reply joins that thread and sits
 where it does.
@@ -7145,13 +7149,33 @@ is refused.
 {"item": "SW-12", "note_retract": {"id": 4821, "reason": "It named a state that is no longer true."}}
 ```
 
+People read an item's notes under three names (VAN-5017): **Open** is what
+waits on someone, **Settled** is what came of a question, **Notes** is what
+only informs. Your turns and every change are one line each under them. A
+note's first sentence is its line on the page, so write the finding there
+and the detail after it. Keep a talk in one thread, and close it:
+
+- **Answer under the note**: `"reply_to": 4821` beside `note`. A fresh
+  note about an old one leaves the old one open.
+- **Settle what is decided**: `note_settle` with the note's id and
+  `outcome`, one line that says the answer, never that there is one. Only
+  settle what its people decided. `note_reopen` puts it back.
+- **Report the same thing once**: a note that brings an earlier one of
+  yours up to date names it in `"replaces": 4821`, and takes its place.
+
+```json
+{"item": "SW-12", "note": "The test store took a full day in four minutes.", "reply_to": 4821}
+{"item": "SW-12", "note_settle": {"id": 4821, "outcome": "Yes. A store takes a full day of changes in four minutes."}}
+```
+
 Both are events: `SW-12#history` keeps the old words and who changed
 them, and an edited note reads `(note 4821, edited)`. A retracted note
 leaves `#notes`, the item page, and every count; its history line stays.
 A note a move carried is retracted the same way, and the move stays. Over
 HTTP: `PATCH /items/SW-12/notes/4821` with `{"text"}`, and `POST
-/items/SW-12/notes/4821/retract` with `{"reason"}`. On the item's page, a
-note you may change has Edit or retract under it. On a request each note
+/items/SW-12/notes/4821/retract` with `{"reason"}`, `.../settle` with
+`{"outcome"}`, and `.../reopen`. On the item's page, a note you may change
+has Edit and Take it back in its menu. On a request each note
 also says who reads it (guide#who-reads-a-request).
 
 ### Agents on items

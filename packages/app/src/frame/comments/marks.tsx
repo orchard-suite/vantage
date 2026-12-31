@@ -129,6 +129,9 @@ function sightOf(range: Range): { readonly top: number; readonly bottom: number 
   return { top, bottom };
 }
 
+/** The room a badge keeps at the screen's edge, so its count is never cut. */
+const EDGE = 44;
+
 /** Where each badge sits: at the end of its passage's last line, kept there as the page scrolls or reflows, and gone while that line is out of sight. */
 export function useSpots(placed: readonly { readonly key: string; readonly range: Range | null }[]): ReadonlyMap<string, { readonly x: number; readonly y: number }> {
   const [spots, setSpots] = useState<ReadonlyMap<string, { x: number; y: number }>>(new Map());
@@ -141,7 +144,7 @@ export function useSpots(placed: readonly { readonly key: string; readonly range
         const last = rects?.[rects.length - 1];
         if (!last || last.width + last.height <= 0) continue;
         const sight = sightOf(p.range!);
-        if (last.bottom > sight.top && last.top < sight.bottom) next.set(p.key, { x: last.right, y: last.top });
+        if (last.bottom > sight.top && last.top < sight.bottom) next.set(p.key, { x: Math.min(last.right, innerWidth - EDGE), y: last.top });
       }
       setSpots(next);
     };
