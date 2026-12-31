@@ -3,22 +3,8 @@ import type { RoadmapData } from '@vantage/layout/core';
 import type { BundleHub, BundleView } from './bundle.ts';
 import type { SteerAction } from './steer-actions.ts';
 import type { DraftDiagnostic } from './editor/marks.ts';
+import type { SharedComments } from '../../hub/src/page-comments/threads.ts';
 import type { KeyLink } from '@vantage/model/keys';
-
-export interface HubComment {
-  readonly id: string;
-  readonly view: string | null;
-  /** The boxes of the view the comment points at; empty for the whole view. */
-  readonly targets: readonly string[];
-  /** May hold mentions as `<@id>`; `mentionLabels` names each id. */
-  readonly text: string;
-  readonly mentionLabels?: Readonly<Record<string, string>>;
-  readonly author: string | null;
-  readonly authorLabel: string | null;
-  readonly resolvedBy: string | null;
-  readonly resolvedAt: string | null;
-  readonly createdAt: string;
-}
 
 /** Someone who can read the document, so a comment can mention them. */
 export interface HubPerson {
@@ -226,16 +212,12 @@ export class HubClient {
     return this.call<SaveResponse>('/restore', { version, expectedVersion: this.version });
   }
 
-  comments(): Promise<{ comments: HubComment[]; counts: OpenCounts }> {
+  comments(): Promise<SharedComments & { counts: OpenCounts }> {
     return this.call('/comments');
   }
 
-  addComment(view: string, targets: readonly string[], text: string): Promise<HubComment> {
-    return this.call<HubComment>('/comments', { text, view, targets });
-  }
-
-  resolveComment(id: string, resolved: boolean): Promise<HubComment> {
-    return this.call<HubComment>(`/comments/${encodeURIComponent(id)}/resolve`, { resolved });
+  addComment(view: string, targets: readonly string[], text: string): Promise<unknown> {
+    return this.call('/comments', { text, view, targets });
   }
 
   people(): Promise<{ people: HubPerson[] }> {
