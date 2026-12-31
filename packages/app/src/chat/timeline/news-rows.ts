@@ -6,7 +6,8 @@
  * place that asked it, so it is drawn once: its card while nothing was said
  * after it, the line that it was asked once the person talked past it, and
  * the line that it was answered. One on an item the person snoozed is a line
- * that says when it comes back, wherever it stood. A wake with nothing new is one quiet line.
+ * that says when it comes back, wherever it stood. A wake with nothing new is
+ * one quiet line. The lines between two messages then share one (update-fold.ts).
  * A message from another of the person's chats is a row of its own in any conversation
  * (chat-message-row.tsx), and what this one says back follows it as any answer does; one
  * that reached a turn under way stands where it came, and the turn goes on around it.
@@ -206,7 +207,7 @@ export function standingOf(conversation: Conversation, asked: Asked | undefined,
 const endsWake = (row: MarkedRow): boolean => row.kind === 'hub-mark' || (row.kind === 'message' && row.role === 'user') || (row.kind === 'event' && row.event.type !== 'subagent' && row.event.type !== 'moved');
 
 /** What stays in the talk when the agent's own words fold: what it asks, what it made or put before the person, and how it stands. */
-const STAYS: ReadonlySet<TimelineRow['kind']> = new Set<TimelineRow['kind']>(['ask', 'act', 'offer', 'tuned', 'note', 'proposed-plan', 'made', 'failure', 'context-compaction', 'sent-message', 'html-render', 'working']);
+const STAYS: ReadonlySet<TimelineRow['kind']> = new Set<TimelineRow['kind']>(['ask', 'act', 'offer', 'tuned', 'note', 'proposed-plan', 'made', 'made-things', 'failure', 'context-compaction', 'sent-message', 'html-render', 'working']);
 
 export interface NewsInput {
   readonly standing: Standing;

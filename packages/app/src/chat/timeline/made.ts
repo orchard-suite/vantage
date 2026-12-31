@@ -1,7 +1,8 @@
 /**
- * What Sprout made, as cards in the conversation (VAN-5042 point 11): each
- * thing the hub noted a step created or saved, once per thing in a run of
- * steps (the last save wins). The card names the thing and links to it;
+ * What Sprout made, as chips in the conversation (VAN-5042 point 11): each
+ * thing the hub noted a step created or saved, once per thing (the last save
+ * wins). A chip stands by the step while the turn works, and under the
+ * answer once it ends (VAN-5041 point 15). It names the thing and links to it;
  * its text stays on the thing. A message Sprout sent another of the person's
  * chats is one line, with its words. Under a turn's
  * answer, one line says what the turn rests on, as the hub kept it when it
@@ -18,9 +19,19 @@ export interface MadeRow {
   readonly kind: 'made';
   readonly id: string;
   readonly at: string;
+  /** The turn whose step made it. */
+  readonly turn: string;
   readonly thing: MadeThing;
   /** The thing's page in this app. */
   readonly href: string;
+}
+
+/** All a finished turn made, as chips under its answer. */
+export interface MadeThingsRow {
+  readonly kind: 'made-things';
+  readonly id: string;
+  readonly at: string;
+  readonly things: readonly MadeRow[];
 }
 
 /** What a turn rests on, as one quiet line under its answer (VANW-151). */
@@ -48,24 +59,36 @@ export function pathOf(link: string): string {
   }
 }
 
-/** A card for each thing the steps made, in the order each was last saved. */
-export function madeRowsOf(group: readonly WorkSource[]): MadeRow[] {
+/** Each thing once, in the order each was last saved. */
+function eachOnce(rows: readonly MadeRow[]): MadeRow[] {
   const by = new Map<string, MadeRow>();
+  for (const row of rows) {
+    // Each message sent to a chat is a line of its own.
+    const key = row.thing.says === undefined ? row.thing.address : row.id;
+    const was = by.get(key)?.thing;
+    by.delete(key);
+    // A record made and then saved is still one it made.
+    by.set(key, { ...row, thing: { ...row.thing, verb: was?.verb === 'created' ? 'created' : row.thing.verb, ...(was?.title && !row.thing.title ? { title: was.title } : {}) } });
+  }
+  return [...by.values()];
+}
+
+/** The chips of a finished turn, from what its steps made; none when they made nothing. */
+export const madeThingsOf = (turn: string, rows: readonly MadeRow[]): MadeThingsRow[] => {
+  const things = eachOnce(rows);
+  return things.length ? [{ kind: 'made-things', id: `made-things:${turn}`, at: things.at(-1)!.at, things }] : [];
+};
+
+/** A row for each thing the steps made. */
+export function madeRowsOf(group: readonly WorkSource[]): MadeRow[] {
+  const rows: MadeRow[] = [];
   for (const entry of group) {
     if (entry.kind !== 'tool' || !entry.ended) continue;
     // What the hub noted the step wrote, whatever tool carried it; a step from before it kept them is read from its hub tool's answer.
     const made = entry.ended.made ?? (entry.ended.error || !resolveToolCall(entry.name, entry.input).hub ? [] : madeThings(entry.ended.output));
-    for (const thing of made) {
-      // Each message sent to a chat is a line of its own.
-      const key = thing.says === undefined ? thing.address : `${thing.address} ${by.size}`;
-      const was = by.get(key);
-      by.delete(key);
-      // A record made and then saved in one run is still one it made.
-      const verb = was?.thing.verb === 'created' ? 'created' : thing.verb;
-      by.set(key, { kind: 'made', id: `made:${entry.id}:${key}`, at: entry.at, thing: { ...thing, verb, ...(was?.thing.title && !thing.title ? { title: was.thing.title } : {}) }, href: pathOf(thing.link) });
-    }
+    for (const thing of made) rows.push({ kind: 'made', id: `made:${entry.id}:${thing.address}${thing.says === undefined ? '' : ` ${rows.length}`}`, at: entry.at, turn: entry.turn, thing, href: pathOf(thing.link) });
   }
-  return [...by.values()];
+  return eachOnce(rows);
 }
 
 /** The line of what a turn rests on, under its answer; none when it reached for nothing. */

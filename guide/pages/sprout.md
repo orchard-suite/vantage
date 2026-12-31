@@ -168,6 +168,8 @@ It stops, and a question comes to your [Inbox](view:inbox). Press **Try it again
 
 Press the line that says how long it worked. Under it is one line that names the apps Sprout used, each with its logo. Press that line too. Every step is there: what it searched for, what it read, and what it changed.
 
+Each thing it made or changed is a small chip under the answer. Press the chip to open the thing beside the chat. Press the **Undo** arrow on it to take a change back.
+
 ![The steps behind one answer](pictures/sprout-steps.webp)
 
 Each step starts with the logo and the name of the app it worked in, such as Vantage, Teams, or Outlook. A step in no app has a plain icon that says what kind of step it was.

@@ -1,11 +1,11 @@
-/** What Sprout made shows as a card beside its steps, and opens as the thing (VAN-5042 point 11). */
+/** What Sprout made shows as a chip under its answer, and opens as the thing (VAN-5042 point 11). */
 import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import { settle, wire, withWire } from '../../testing/wire.ts';
 import type { MadeThing } from '../../../../hub/src/sprout/contract.ts';
 import type { EntryOf } from '../state/conversation.ts';
-import { madeRowsOf, type MadeRow as Row } from './made.ts';
+import { madeRowsOf, madeThingsOf, type MadeRow as Row } from './made.ts';
 import { MadeRow } from './made-row.tsx';
 
 withDom();
@@ -46,10 +46,14 @@ describe('the things a run of steps made', () => {
   });
 });
 
-const ROW: Row = { kind: 'made', id: 'made:c2:harbor/berth-deck', at: '2026-12-09T15:00:00.000Z', thing: { verb: 'saved', address: 'harbor/berth-deck', version: '01JXB', link: 'https://hub.example.com/w/harbor/berth-deck' }, href: '/w/harbor/berth-deck' };
+const ROW: Row = { kind: 'made', id: 'made:c2:harbor/berth-deck', at: '2026-12-09T15:00:00.000Z', turn: 't1', thing: { verb: 'saved', address: 'harbor/berth-deck', version: '01JXB', link: 'https://hub.example.com/w/harbor/berth-deck' }, href: '/w/harbor/berth-deck' };
 const HEAD = { id: 'd1', name: 'Berth plan for the winter', headVersion: { id: '01JXB', parent: '01JXA' } };
 
-describe("a made thing's card", () => {
+describe("a made thing's chip", () => {
+  test('a turn that saved one thing in two runs of steps shows it once, still as new, with its last version', () => {
+    const [row] = madeThingsOf('t1', [{ ...ROW, thing: { ...ROW.thing, verb: 'created', title: 'Berth plan' } }, { ...ROW, id: 'made:c3:harbor/berth-deck', thing: { ...ROW.thing, version: '01JXC' } }]);
+    expect(row?.things.map((t) => [t.thing.verb, t.thing.title, t.thing.version])).toEqual([['created', 'Berth plan', '01JXC']]);
+  });
 
   test('Undo brings back the version before the change, only while it is still the newest', async () => {
     const sent = wire(() => HEAD);
@@ -58,12 +62,13 @@ describe("a made thing's card", () => {
     await act(async () => void fireEvent.click(v.getByRole('button', { name: "Undo Sprout's change to Berth plan for the winter" })));
     await settle();
     expect(sent.at(-1)).toEqual({ url: '/api/v1/documents/d1/restore', method: 'POST', body: { version: '01JXA', expectedVersion: '01JXB' } });
-    v.getByText(/Undone: its version before is back/);
+    v.getByText('Undone');
+    expect(v.queryByRole('button', { name: /Undo/ })).toBeNull();
 
     wire(() => ({ ...HEAD, headVersion: { id: '01JXZ', parent: '01JXB' } }));
     const later = render(<MadeRow row={{ ...ROW, id: 'made:c9:harbor/berth-deck' }} />);
     await settle();
-    later.getByText(/Changed again since/);
+    later.getByTitle(/Changed again since/);
     expect(later.queryByRole('button', { name: /Undo/ })).toBeNull();
   });
 
