@@ -30,8 +30,8 @@ import { checkScope, defaultsFor, ownerOf } from './owner.ts';
 import { connectorBySlug, keptTicket } from './tickets.ts';
 import { isWorked } from './worked.ts';
 import { stateById } from './store.ts';
-import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
-import { closedState, commentAudience, doneByWord, followed } from './import-desk.ts';
+import { COPIED_NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
+import { closedState, commentAudience, doneByWord, followed, followersOf } from './import-desk.ts';
 import { inKindTerms } from './import-kinds.ts';
 import { withRequired } from './labels.ts';
 import { addUnmapped, keepLabels, personKey, placeTicket, type Mapping, type Section, type Unmapped } from './import-map.ts';
@@ -251,7 +251,12 @@ export async function importTickets(ctx: AppContext, caller: Principal, given: T
     const said: { by: string | null; name: string; at: string; text: string; audience: Audience | undefined }[] = [];
     for (const c of t.comments) {
       const by = await people(c.author, t.url);
-      said.push({ by: by?.kind === 'user' ? by.id : null, name: c.author?.name ?? (c.author ? personKey(c.author) : 'someone'), at: c.at, text: c.text.length > NOTE_MAX ? `${c.text.slice(0, NOTE_MAX - 80)}\n\n(cut here; the whole comment is on ${t.url})` : c.text, audience: commentAudience(def, t, c, u) });
+      said.push({ by: by?.kind === 'user' ? by.id : null, name: c.author?.name ?? (c.author ? personKey(c.author) : 'someone'), at: c.at, text: c.text.length > COPIED_NOTE_MAX ? `${c.text.slice(0, COPIED_NOTE_MAX - 80)}\n\n(cut here; the whole comment is on ${t.url})` : c.text, audience: commentAudience(def, t, c, u) });
+    }
+    const followers = new Set<string>();
+    for (const f of t.followers ?? []) {
+      const o = await people(f, t.url);
+      if (o?.kind === 'user') followers.add(o.id);
     }
     const tracked = await trackedOf(people, t, input.from.split(' ')[0] ?? 'its tracker');
     const planned = plannedLinks(t, known, held);
@@ -284,6 +289,7 @@ export async function importTickets(ctx: AppContext, caller: Principal, given: T
             { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: t.key, title, state: stateId, class: classOf(def, stateId)!, askerId, labels, revision: null, bodyId, owner: owner ? { kind: owner.kind, id: owner.id } : (at.steward ?? { kind: 'user', id: askerId }), scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, ...(t.resolved ? { closed: t.resolved } : {}), ...(t.updated ? { updated: t.updated } : {}) } } },
             ...holders.map((userId) => ({ id, data: { type: 'held' as const, userId } })),
             ...(asker?.kind === 'user' && followed(def, stateId) ? [{ id, data: { type: 'watched' as const, userId: asker.id, asked: true as const } }] : []),
+            ...followersOf(def, stateId, [...followers].filter((u) => u !== askerId)).map((data) => ({ id, data })),
             ...said.map((s) => ({ id, data: { type: 'noted' as const, text: s.text, said: { by: s.by, name: s.name, at: s.at }, ...(s.audience === 'public' ? { audience: s.audience } : {}) } })),
             ...tracked.map((h) => ({ id, data: { type: 'tracked' as const, said: h.said, changes: h.changes } })),
             ...(hub.connector ? [{ id, data: { type: 'linked' as const, rel: 'came-from' as const, target: keptTicket(hub.connector, t.key) } }] : []),

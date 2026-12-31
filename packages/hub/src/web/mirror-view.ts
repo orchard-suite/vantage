@@ -7,7 +7,7 @@
  */
 import { isWorkspaceOwner, workspaceLock, type AccessibleWorkspace } from '../authz.ts';
 import type { MirrorView } from '../workspace-mirror.ts';
-import { trackerName } from '../tracking/mirrored.ts';
+import { isWiki, trackerName } from '../tracking/mirrored.ts';
 
 export { trackerName };
 
@@ -47,7 +47,7 @@ export function accessModel(ws: AccessibleWorkspace, v: MirrorView, user: { read
   const owner = isWorkspaceOwner({ userId: user.id, ...(user.admin ? { system: 'platform' as const } : {}) }, ws);
   const m = v.mirror;
   const live = m?.live === true;
-  const folds = owner && m?.tracker === 'jira' && v.sister !== undefined;
+  const folds = owner && m !== undefined && !isWiki(m.tracker) && v.sister !== undefined;
   const gaps = m ? Object.entries(m.unmapped) : [];
   return {
     api: `/api/v1/workspaces/${encodeURIComponent(ws.slug)}`,

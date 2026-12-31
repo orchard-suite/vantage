@@ -6,7 +6,9 @@
  */
 import type { Ticket } from '@vantage/connectors';
 import { classOf, rootOf, stateOf, type KindDef } from './kinds.ts';
+import { askersOf } from './asker-shape.ts';
 import type { Audience } from './audience.ts';
+import type { EventData, ItemState } from './state.ts';
 import { addUnmapped, type Unmapped } from './import-map.ts';
 
 /** Whether anyone's word may bring an item of the kind to the state, so an import may put a closed ticket there; one only proof reaches is never an import's to claim. */
@@ -33,3 +35,10 @@ export function commentAudience(def: KindDef, t: Pick<Ticket, 'key'>, c: Ticket[
 
 /** Whether a request comes in open, so its asker watches it from then on. */
 export const followed = (def: KindDef, state: string): boolean => rootOf(def) === 'request' && ['not-started', 'in-progress'].includes(classOf(def, state) ?? '');
+
+/** What the people who follow a ticket are on its item: on a request each asks for it too, as everyone copied on its mail does, and may read it, and hears of it while it is open; on any other item they watch it. */
+export function followersOf(def: KindDef, state: string, followers: readonly string[], before?: Pick<ItemState, 'askerId' | 'askers' | 'watchers'>): EventData[] {
+  const request = rootOf(def) === 'request';
+  const had = new Set(before ? (request ? askersOf(before) : before.watchers) : []);
+  return followers.filter((u) => !had.has(u)).map((userId): EventData => (request ? { type: 'joined', userId, how: 'added', ...(followed(def, state) ? {} : { quiet: true as const }) } : { type: 'watched', userId, asked: true }));
+}
