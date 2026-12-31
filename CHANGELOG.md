@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.181.4](https://github.com/orchard-suite/vantage/compare/v11.181.3...v11.181.4) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** say a waiting agent is coming back ([d9c180a](https://github.com/orchard-suite/vantage/commit/d9c180ad58b7d43961cdce19cf7097588c57554a))
+
 ## [11.181.3](https://github.com/orchard-suite/vantage/compare/v11.181.2...v11.181.3) (2026-12-31)
 
 ### Bug Fixes
