@@ -23,6 +23,11 @@ pictures:
     of: css .nw
     pad: 12
     box: [css .nw-acts a.btn.primary]
+  - name: item-changed
+    at: /w/refund-lab/work/RFW-1
+    of: css .nw
+    pad: 12
+    marks: [{after: 'css .nw-ch-t >> nth=0'}, {after: 'css .nw-ch-t >> nth=1'}, {after: 'css .nw-ch-m a >> nth=0'}, {corner: 'css .nw-acts .btn >> nth=0'}, {corner: 'css .nw-acts .btn >> nth=1'}]
   - name: item-more
     at: /w/payments/work/PAY-62
     crop: {x: 12, y: 60, width: 650, height: 620}

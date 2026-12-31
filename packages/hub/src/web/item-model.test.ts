@@ -223,9 +223,15 @@ describe('an item page in plain words', () => {
   });
 
   test('a stale item carries what moved, and an item that is not stale carries nothing', () => {
-    const stale = { moved: [{ name: 'SHOP-2001', url: '/w/shop/decisions/SHOP-2001', change: 'changed: orders queue first' }], more: 2, hidden: 1 };
-    expect(page(card({ stale })).stale).toEqual(stale);
-    expect(page(card()).stale).toBeUndefined();
+    const rule = { tag: 'New rule', title: 'Refunds settle in a day', swaps: [{ now: [{ t: 'A refund settles in a day.' }] }], meta: 'user@example.com accepted it Dec 4.', says: 'A rule was added' };
+    const said = (list: readonly (typeof rule)[], hidden = 0, mine = true) => {
+      const m = itemModel(WS, { ...base(card()), changed: { list, hidden, read: 'mark', mine } });
+      return [m.card.say, m.card.changes?.hidden, m.card.bar.find((b) => b.kind === 'holds')];
+    };
+    const holds = { kind: 'holds', read: 'mark' } as const;
+    expect(said([rule])).toEqual(['A rule was added after you approved this.', undefined, holds]);
+    expect(said([rule, { ...rule, title: 'Refunds are logged' }], 1, false)).toEqual(['Three things changed after this was approved.', 'One more changed where you cannot open it.', holds]);
+    expect(page(card()).card.changes).toBeUndefined();
   });
 
   test('labels read as properties, a key in one is a link, and the body is the work', () => {

@@ -70,6 +70,8 @@ export interface Moved {
   readonly url: string | null;
   readonly change: string;
   readonly now: Judged;
+  /** For a release: the boxes it shipped code under, and the items or commits that did. */
+  readonly code?: { readonly boxes: readonly string[]; readonly by: readonly string[] };
 }
 
 /** The longest list of moved things a card or a refusal names; the rest are counted. */
@@ -117,7 +119,7 @@ export async function movedUnder(ctx: Pick<AppContext, 'db' | 'config'>, item: {
     for (const k of r.items.length ? r.items : [`commit ${r.sha.slice(0, 7)}`]) x.by.add(k);
   }
   for (const [name, x] of releases) {
-    if (x.open) out.push({ name, url: null, change: `shipped code under ${[...x.boxes].join(', ')} with ${[...x.by].join(', ')}`, now: { shipped: [name] } });
+    if (x.open) out.push({ name, url: null, change: `shipped code under ${[...x.boxes].join(', ')} with ${[...x.by].join(', ')}`, now: { shipped: [name] }, code: { boxes: [...x.boxes], by: [...x.by] } });
     else hidden++;
   }
   if (f.standard) {

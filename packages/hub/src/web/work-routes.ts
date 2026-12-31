@@ -110,6 +110,7 @@ import { frontierOf } from '../tracking/frontier.ts';
 import { stepsOf } from '../forecast/steps.ts';
 import { itemPlan } from '../tracking/schedule.ts';
 import { runSheet, shownSheet } from './item-run.ts';
+import { footingChanges } from '../tracking/footing-changes.ts';
 import { approvalOn, approvalSays } from '../tracking/approval-read.ts';
 import { askedOutside } from '../tracking/align-read.ts';
 import { levelOf, shownStates } from '../tracking/steps.ts';
@@ -339,6 +340,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     ]);
     const page: ItemPageModel = {
       card,
+      changed: card.stale ? await footingChanges(ctx, p, f.item) : undefined,
       parent,
       blockers,
       keys,

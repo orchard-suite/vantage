@@ -98,6 +98,27 @@ export const ITEM_CARD_CSS = `
 .nw-nums b{display:block;font:400 20px/1.2 var(--display);color:var(--ink)}
 .nw-quiet{margin:12px 0 0;color:var(--muted);font-size:13px}
 .nw-in>.iq{margin:12px 0 0}
+/* What changed under approved work: a row for each change, which opens to its words then and now. */
+.nw-ch{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--line)}
+.nw-ch>li{border-bottom:1px solid var(--line)}
+.nw-ch>li:last-child{border-bottom:0}
+.nw-ch summary{display:flex;align-items:baseline;gap:10px;padding:11px 0;cursor:pointer;list-style:none}
+.nw-ch summary::-webkit-details-marker{display:none}
+.nw-ch summary::after{content:"";flex:none;align-self:center;width:6px;height:6px;margin:0 4px 0 auto;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.nw-ch details[open]>summary::after{transform:rotate(-135deg)}
+.nw-ch-tag{flex:none;min-width:66px;font:600 12.5px/1.5 var(--font);color:var(--ink2)}
+.nw-ch-t{min-width:0;font-weight:560;font-size:14.5px;line-height:1.45;overflow-wrap:anywhere}
+.nw-ch-b{display:grid;gap:8px;padding:0 0 14px}
+.nw-ch-w{border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden;font-size:14.5px;line-height:1.55}
+.nw-ch-w p{position:relative;margin:0;padding:9px 12px 9px 74px;overflow-wrap:anywhere}
+.nw-ch-w p>i{position:absolute;left:12px;font:600 12px/1.9 var(--font);color:var(--muted)}
+.nw-ch-w .now{background:var(--ok-bg)}
+.nw-ch-w .was{background:var(--bad-bg)}
+.nw-ch-w del{text-decoration:line-through;text-decoration-color:var(--bad-ink);color:var(--bad-ink)}
+.nw-ch-w ins{text-decoration:none;font-weight:600;color:var(--ok-ink)}
+.nw-ch-m{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.nw-ch-m>a{color:var(--accent-ink);text-decoration:underline 1px;text-underline-offset:3px}
+.nw.one:has(.nw-ch) .nw-acts{padding-top:12px;border-top:1px solid var(--line)}
 /* A question on the item's own page, short: each choice a button, and the rest one press away. */
 .nw-more{position:relative;padding:0;border:0;background:none;font:inherit;color:var(--muted);cursor:pointer;text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px;white-space:nowrap}
 .nw-more:hover{color:var(--ink);text-decoration-color:currentColor}
@@ -278,6 +299,11 @@ a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .nw-way a.nw-go{justify-self:start}
 .nw-go:has(.pr-ask)>.btn{grid-column:2;grid-row:auto;justify-self:start;margin-top:6px}
 .nw-nums{gap:16px}
+.nw-ch summary{position:relative;flex-wrap:wrap;gap:0 8px;padding-right:22px}
+.nw-ch summary::after{position:absolute;right:2px;top:24px}
+.nw-ch-tag{flex-basis:100%}
+.nw-ch-w p{padding:26px 12px 9px}
+.nw-ch-w p>i{top:4px}
 .item-case .nw .btn,.nw.one .nw-acts .btn,.item-case .rj .btn,.item-case .oi-parts .btn,.item-case .oi-side .btn{min-height:44px;min-width:44px}
 .item-case .oi-link,.item-case a.oi-key{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
 .item-case .it-choice{min-height:44px;min-width:44px}

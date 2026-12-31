@@ -14,7 +14,7 @@ import type { AppContext } from '../context.ts';
 import { movedUnder } from '../tracking/footing-read.ts';
 import { STALE } from '../tracking/sql-rules.ts';
 import type { Footing } from '../tracking/footing.ts';
-import { versionOf } from '../tracking/recheck.ts';
+import { versionOf } from '../tracking/footing-rules.ts';
 import { isOn, liveInstalls } from './install.ts';
 import { fireInstall, type Fired } from './fire.ts';
 import { jobRunner } from './runner.ts';

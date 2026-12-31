@@ -73,6 +73,7 @@ import { seedInsights } from './preview-seed-insights.ts';
 import { seedHolds } from './preview-seed-holds.ts';
 import { seedOrder } from './preview-seed-order.ts';
 import { seedReturns } from './preview-seed-returns.ts';
+import { seedChanged } from './preview-seed-changed.ts';
 import { seedNotes } from './preview-seed-notes.ts';
 import { seedMirror } from './preview-seed-mirror.ts';
 import { seedClaims } from './preview-seed-claims.ts';
@@ -448,6 +449,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedDepartment(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage('run-teams'), technology.slug);
   await seedOrder((h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
   await seedReturns((h, m, path, b) => call(t, h, m, path, b), ada, sam);
+  await seedChanged(t, (h, m, path, b) => call(t, h, m, path, b), ada, 'ember');
   await seedDesk((h, m, path, b) => call(t, h, m, path, b), ada, bob, cy);
   beats.push(...EPIC_RUNS.map((r) => vantage(r)));
   // Work that has sat a while, so the Work tab's ages read as a real space's do: a spread of days in its state, some past a week.
