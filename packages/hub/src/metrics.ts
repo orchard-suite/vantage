@@ -93,6 +93,8 @@ export interface HubMetrics {
   readonly mentions: Counter;
   /** Emails that told someone a step of a request, by `outcome` (sent, failed) (VAN-3155). */
   readonly requestNotices: Counter;
+  /** What people sent back to the hub, by `kind` (reply, mail), `outcome` (taken, dropped, refused), and `reason` (VAN-3155). */
+  readonly answers: Counter;
   /** One per reaction put on or taken off a box, by `kind` and `change` (add, remove). */
   readonly reactions: Counter;
   /** One per agent tool call, by `tool`, `outcome` (ok, error), and `listed` (core, on_demand). */
@@ -204,6 +206,7 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     recordingBytes: meter.createCounter('vantage.recording.bytes', { unit: 'By', description: 'Audio bytes voice walkthroughs stored in and released from the blob store, by action.' }),
     mentions: meter.createCounter('vantage.mentions', { description: 'People a comment newly mentioned and told, by surface.' }),
     requestNotices: meter.createCounter('vantage.request.notices', { description: 'Emails that told someone a step of a request, by `outcome`: sent, or failed (VAN-3155).' }),
+    answers: meter.createCounter('vantage.answers', { description: 'Replies to a notice and mail to a space, by `kind`, `outcome` (taken, dropped, refused), and `reason` (VAN-3155).' }),
     reactions: meter.createCounter('vantage.reactions', { description: 'Reactions put on or taken off boxes, by kind and change.' }),
     agentCalls: meter.createCounter('vantage.agent.calls', { description: 'Agent tool calls, by tool, result, and whether the tool is in the core list.' }),
     journalTurns: meter.createCounter('vantage.journal.turns', { description: 'Finished turns the hub took in for a journal job, and how the job settled them, by source and `outcome`: received, written, passed (JNL-5002).' }),

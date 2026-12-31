@@ -163,7 +163,7 @@ export async function stakeSpaces(db: Db, p: Pick<Principal, 'orgId' | 'userId' 
 }
 
 /** Where to ask for a way in: the space's owner, or its authors when it has none. */
-async function whomToAsk(db: Db, space: Space & { readonly name: string }): Promise<string> {
+export async function whomToAsk(db: Db, space: Space & { readonly name: string }): Promise<string> {
   const owner = space.owner_user_id ? await maybe<{ email: string | null }>(db, 'select email from users where id = $1', [space.owner_user_id]) : undefined;
   return owner?.email ? `its owner, ${owner.email},` : 'one of its authors';
 }

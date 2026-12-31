@@ -277,6 +277,8 @@ export const ConfigSchema = z
     SLIDE_RENDERER_URL: z.url().transform((u) => u.replace(/\/$/, '')).optional(),
     /** A token the Dispatch desk issued; its name is the producer Dispatch shows. */
     DISPATCH_TOKEN: z.string().min(1).optional(),
+    /** The client Dispatch signs its events in with, registered here as a module app: only it hands the hub a person's answer to a notice, and mail to a space's address (VAN-3155). Without it notices take no answer and a space names no address. */
+    DISPATCH_CLIENT_ID: z.string().min(1).optional(),
     /** Tally's API base (http://tally.example.svc:8081); with TALLY_TOKEN, the Money room reads what the AI gateway counted for each person and app, beside what their runs reported. Without it the room shows only what runs reported; with it and no token, it says the gateway could not be read. */
     TALLY_URL: z.url().transform((u) => u.replace(/\/$/, '')).optional(),
     /** A token Tally lets read its gateway keys and price any run (its GATEWAY_TOKENS and RUN_TOKENS hold the token's SHA-256); with it a finished run's agent time and cost come from Tally (VAN-3124). */
@@ -326,6 +328,7 @@ export const ConfigSchema = z
     if (Boolean(c.DISPATCH_URL) !== Boolean(c.DISPATCH_TOKEN)) {
       ctx.addIssue({ code: 'custom', path: ['DISPATCH_TOKEN'], message: 'DISPATCH_URL and DISPATCH_TOKEN go together' });
     }
+    if (c.DISPATCH_CLIENT_ID && !c.DISPATCH_URL) ctx.addIssue({ code: 'custom', path: ['DISPATCH_CLIENT_ID'], message: 'DISPATCH_CLIENT_ID needs DISPATCH_URL' });
     if (c.BROKER) {
       const broker = BROKERS.get(c.BROKER);
       if (!broker) ctx.addIssue({ code: 'custom', path: ['BROKER'], message: `BROKER is one of ${[...BROKERS.keys()].join(', ')}` });

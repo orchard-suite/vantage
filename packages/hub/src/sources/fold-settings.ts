@@ -132,8 +132,10 @@ async function moveSettings(tx: Db, mirror: WorkspaceRow, sister: WorkspaceRow, 
   const lanes = deskMoved && ours['lanes'] === undefined ? LanesSchema.safeParse(theirs['lanes']).data : undefined;
   // Its help pages are a document that moved; a space that names its own keeps them.
   const help = ours['help'] === undefined && typeof theirs['help'] === 'string' ? theirs['help'] : undefined;
-  await tx.query("update workspaces set settings = coalesce(settings, '{}'::jsonb) || $2::jsonb where id = $1", [sister.id, JSON.stringify({ ...(Object.keys(boards).length ? { boards } : {}), ...(Object.keys(displays).length ? { displays } : {}), ...(lanes ? { lanes } : {}), ...(help ? { help } : {}) })]);
-  await tx.query("update workspaces set settings = settings - 'boards' - 'displays' - 'help' where id = $1", [mirror.id]);
+  // The address it takes mail at goes along, so mail sent there still lands; an address is in one space alone, so it leaves the mirror first.
+  const mail = ours['mail'] === undefined && typeof theirs['mail'] === 'string' ? theirs['mail'] : undefined;
+  await tx.query("update workspaces set settings = settings - 'boards' - 'displays' - 'help' - 'mail' where id = $1", [mirror.id]);
+  await tx.query("update workspaces set settings = coalesce(settings, '{}'::jsonb) || $2::jsonb where id = $1", [sister.id, JSON.stringify({ ...(Object.keys(boards).length ? { boards } : {}), ...(Object.keys(displays).length ? { displays } : {}), ...(lanes ? { lanes } : {}), ...(help ? { help } : {}), ...(mail ? { mail } : {}) })]);
   const tags = await spaceTags(tx, sister.id);
   const more = (await spaceTags(tx, mirror.id)).filter((t) => !tags.some((x) => x.name === t.name));
   const fits = more.slice(0, Math.max(0, SPACE_TAGS_MAX - tags.length));
