@@ -13,6 +13,8 @@ import { maybe } from '../db/db.ts';
 import { inHand } from '../sprout/chat-step.ts';
 import { ANSWERED_FREE } from './answer-go.ts';
 import { ASKED, UNCLAIMED, WAITS } from './facts.ts';
+import { OPEN_WAIT, WAIT_LINKS } from './sql-rules.ts';
+import { parseShipTarget, shipWords } from './ship-target.ts';
 import type { ItemState } from './state.ts';
 import { WAKE_HELD } from './wake-hold.ts';
 import { WAKE_HOLD_MINUTES } from './wake-shape.ts';
@@ -48,4 +50,36 @@ export async function wakingOf(ctx: AppContext, s: ItemState): Promise<Waking | 
     [s.id],
   );
   return row ? { ...(row.by ? { answeredBy: row.by } : {}), ...(row.away ? { away: true as const } : {}) } : undefined;
+}
+
+/** The agent that comes back by itself, while what it waits on is still open: its session is the item's waiter, and the hub wakes it when the last wait ends. */
+export interface ComesBack {
+  /** All it waits on is under way with nobody's yes left to give: a job at work, a pipeline, or a release. */
+  readonly soon: boolean;
+  /** What it waits on now: a person's yes to a job, a job or a release, or other work. */
+  readonly on: 'yes' | 'job' | 'work';
+  /** That job or release, in words; none for one never read, and for other work. */
+  readonly what?: string;
+}
+
+/** The states of a catalog run that nobody has to press on: its yes was just given, it is in line, or it runs. */
+const UNDER_WAY: ReadonlySet<string> = new Set(['decided', 'queued', 'running']);
+
+/** Whether an agent comes back to the item by itself once its waits end, and what it waits on until then; none once they ended, which `wakingOf` answers. An item with no waiter costs no read. */
+export async function backOf(ctx: AppContext, s: ItemState): Promise<ComesBack | undefined> {
+  if (!s.waiter || s.questions.length || s.class === 'done' || s.class === 'parked') return undefined;
+  const rows = await ctx.dbRead.query<{ target: string; state: string | null; title: string | null; error: string | null }>(
+    `select l.target, cr.state, cr.title, cr.error from items i join ${WAIT_LINKS} l on l.item_id = i.id
+       left join catalog_runs cr on l.target like 'run:%' and cr.org_id = i.org_id and cr.run_id = split_part(l.target, '#', 2)
+      where i.id = $1 and ${UNCLAIMED} and ${OPEN_WAIT} order by l.target`,
+    [s.id],
+  );
+  const waits = rows.map((r): ComesBack => {
+    const ship = parseShipTarget(r.target);
+    if (ship) return { soon: true, on: 'job', what: shipWords(ship) };
+    if (!r.target.startsWith('run:')) return { soon: false, on: 'work' };
+    const known = !r.error && r.state;
+    return { soon: !!known && UNDER_WAY.has(known), on: known === 'awaiting' ? 'yes' : 'job', ...(r.title ? { what: r.title } : {}) };
+  });
+  return waits.find((w) => !w.soon) ?? waits[0];
 }

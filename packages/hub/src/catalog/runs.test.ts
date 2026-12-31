@@ -11,7 +11,8 @@ import { proveItems } from '../tracking/commits.ts';
 import { queue } from '../tracking/queue.ts';
 import { NOBODY_LOOKED } from '../tracking/waited.ts';
 import { readRun, RUN_ASK, runCause, runsNet, RUNS_EVENT } from './runs.ts';
-import { waitingElsewhere } from './waits.ts';
+import { actedOn, readWaits, waitingElsewhere } from './waits.ts';
+import { backOf } from '../tracking/waking.ts';
 
 const ASK = { url: 'https://catalog.example.com/', token: 'catalog-ask' };
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: agentic-work }\nviews: []\n';
@@ -94,6 +95,26 @@ describe('an item that waits on a catalog run', () => {
     await w.send(w.ended('e1', ['r1']));
     await w.work();
     expect((await two()).class).toBe('done');
+  });
+
+  test('a yes on its page leaves no moment that says to resume the agent that waits: it is starting back up from the yes until the run ends', async () => {
+    const w = await seeded();
+    const { ctx } = w.t;
+    await w.work();
+    await readWaits(ctx, w.p.orgId, w.p.userId, 'first');
+    const back = async () => backOf(ctx, await w.item());
+    // Nobody's session waits on it yet, so nothing comes back by itself.
+    expect(await back()).toBeUndefined();
+    await ctx.db.query("update item_rows set waiter = $1::jsonb where key = 'ADA-1'", [JSON.stringify({ run: 'run-a', userId: w.p.userId, agentId: null, at: '2026-12-07T20:00:00Z' })]);
+    expect(await back()).toEqual({ soon: false, on: 'yes', what: 'Apply on shop network' });
+    await actedOn(ctx, w.p.orgId, w.p.userId, 'orrery/run/r1');
+    expect(await back()).toEqual({ soon: true, on: 'job', what: 'Apply on shop network' });
+    // The end is read at once, not behind the read the yes queued; then the wait is over, and the wake says the rest.
+    w.net.run.state = 'succeeded';
+    await w.send(w.ended('e1', ['r1']));
+    expect((await ctx.db.query<{ cause: string }>("select payload ->> 'cause' as cause from jobs where kind = 'catalog-run' and run_at <= now()")).map((j) => j.cause)).toEqual(['event']);
+    await w.work();
+    expect(await back()).toBeUndefined();
   });
 
   test('is blocked, reads the run as the person who linked it, and its next turn names who decides it; it goes on when the run ended well', async () => {

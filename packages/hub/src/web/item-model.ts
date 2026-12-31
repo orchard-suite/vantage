@@ -21,6 +21,7 @@ import type { Filing } from '../tracking/came-words.ts';
 import { codeModel, type CodeModel } from './item-code.ts';
 import { calendarDay, dayText, whenText } from '../day.ts';
 import { heroOf, type Hero } from './item-hero.ts';
+import { backSays } from './item-back.ts';
 import type { Look } from '../tracking/look.ts';
 import type { LinkGroup } from '../tracking/related.ts';
 import type { FootingChanges } from '../tracking/footing-changes.ts';
@@ -163,7 +164,7 @@ export interface ItemModel {
   readonly since: string;
   /** Who moved it to the state it stands in, when its history says. */
   readonly sinceBy?: string;
-  /** An agent is on its way back to it, and no run holds it yet: whose answer brings it, if one does. */ readonly waking?: Card['waking'];
+  /** An agent is on its way back to it, and no run holds it yet: whose answer brings it, if one does. */ readonly waking?: Card['waking']; /** Its agent comes back by itself once what it waits on ends. */ readonly back?: Card['back'];
   /** The agent that can pick a paused run of it up again. */ readonly resume?: string;
   /** Its asker's group, as its space names it (VAN-3155). */
   readonly lane?: string;
@@ -322,7 +323,7 @@ export function standsOf(c: Card, me?: string, starts = false, filedBy?: string,
     ? named(`${by} ${halts ?? 'works on it now'}.`)
     : c.talking
       ? talkingSays(c.talking, me)
-    : c.waking ? 'Its agent is picking it up.' : c.resume
+    : c.waking ? 'Its agent is picking it up.' : c.back ? backSays(c.back) : c.resume
       ? `Paused: ${agentShort(c.resume.shown)} can pick it up again until ${whenText(c.resume.until)}.`
       : people.length
         ? named(`${cap(list(people))} ${people.length > 1 || people[0] === 'you' ? 'are' : 'is'} on it.`)
@@ -478,7 +479,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     filed: dayText(c.filed),
     since: dayText(c.since),
     ...(came && came.by === 'person' ? { sinceBy: came.who } : {}),
-    ...(c.resume ? { resume: agentShort(c.resume.shown) } : {}), ...(c.waking && !m.incoming && !shaped.shape ? { waking: c.waking } : {}),
+    ...(c.resume ? { resume: agentShort(c.resume.shown) } : {}), ...(c.waking && !m.incoming && !shaped.shape ? { waking: c.waking } : {}), ...(c.back && !m.incoming && !shaped.shape ? { back: c.back } : {}),
     ...(m.incoming ? { incoming: true as const } : {}), ...(m.approval ? { approval: m.approval } : {}),
     ...(m.weighs ? { weighs: true as const } : {}),
     ...(c.lane ? { lane: c.lane } : {}),

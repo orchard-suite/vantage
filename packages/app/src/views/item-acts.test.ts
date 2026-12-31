@@ -43,7 +43,7 @@ const PARTS: readonly (readonly Part[])[] = [
   [none, blockers(), blockers({ head: 'Waits on 1 thing first', ready: false, steps: [{ id: 'd:x', html: 'SW-6 starts on Friday.', dot: 'wait', wait: true }] }), { ...blockers({ go: true }), run: sheet }],
   [none, runs({ question }), runs({ decides: ['reported'] }), runs({ live: { run: 'r1', runtime: 'claude', agent: 'vantage on laptop-1', stage: null, lane: null, round: 1, trigger: 'claim', startedAt: '2026-12-15T20:00:00Z', step: 'Reading the item', status: 'started', steps: 1, outcome: null, retry: null, endedAt: null, acted: null } })],
   [none, { proposal }],
-  [none, { sprout: { button: 'Shape it with Sprout', lead: true } }, started('working'), started('waiting'), started('done'), { ...started('done'), waking: { mine: true, answer: true } }],
+  [none, { sprout: { button: 'Shape it with Sprout', lead: true } }, started('working'), started('waiting'), started('done'), { ...started('done'), waking: { mine: true, answer: true } }, { ...started('done'), back: { soon: true, on: 'job' } }, { ...started('done'), back: { soon: false, on: 'yes' } }],
   [none, { track: [{ text: 'Planned', at: 'now' }, { text: 'Building', at: 'next' }] }],
   [none, split({ ready: 2 }), split({ working: 1 }), split({ yours: 1 })],
 ];
@@ -178,6 +178,12 @@ describe('what a person can do with an item', () => {
     // Its message taken, it is building; one that waits for a machine to be back is not.
     const taken = (away?: true) => item({ ...ours, ...started('working'), waking: { mine: true, answer: true, ...(away ? { away } : {}) } }).card.at;
     expect([taken(), taken(true)]).toEqual(['building', 'waking']);
+    // Its run waits on a job the reader said yes to: the hub brings the agent back, so nothing asks them to resume it, in the menu either.
+    const back = (b: NonNullable<ItemFacts['back']>) => item({ ...ours, cls: 'in-progress', ...started('done'), back: b }).card;
+    const soon = back({ soon: true, on: 'job', what: 'Apply on shop network' });
+    expect([soon.at, soon.pill.word, soon.say, soon.say2, soon.bar, soon.menuStart]).toEqual(['back', 'Building', 'The agent is starting back up.', 'It goes on when Apply on shop network finishes. Nothing for you to do.', [{ kind: 'talk', id: 'cnv_1', label: 'Open the conversation', tone: 'plain' }], false]);
+    const later = back({ soon: false, on: 'yes', what: 'Apply on shop network' });
+    expect([later.pill.word, later.say, later.say2, later.bar.some((b) => b.kind === 'start'), later.menuStart]).toEqual(['Waiting', 'The agent comes back by itself.', 'It goes on after a yes to Apply on shop network.', false, true]);
     // While its turn runs it is building, in its word too, whatever step the item stands in; while it waits on a reply, the reply is the one main button, and no Start is offered beside either.
     const [works, asks] = [item({ ...ours, ...started('working') }).card, item({ ...ours, ...started('waiting') }).card];
     expect([works.at, works.pill.word, works.say, asks.at, asks.pill.word]).toEqual(['building', 'Building', 'A builder is on it. You can move on.', 'sprout-asks', 'Needs your answer']);
