@@ -31,7 +31,7 @@ test('every conversation can show the person words, a page, and a spot on their 
   const big = await person.callTool({ name: 'html_render', arguments: { html: 'x'.repeat(SHOW_LIMITS.page + 1), title: 'Too big' } });
   expect(big.isError).toBe(true);
   const marked = await person.callTool({ name: 'show_on_page', arguments: { act: 'mark', target: 'berth four' } });
-  expect(marked.content).toEqual([{ type: 'text', text: 'Asked the page to mark "berth four". It does when the page offers it.' }]);
+  expect(marked.content).toEqual([{ type: 'text', text: 'The page takes this now: mark "berth four". It leaves out only a target it does not have. Say in a few words what you showed, and never ask the person to check it for you.' }]);
   // A page of an app beside Sprout opens another of its pages, such as a form with its boxes filled.
   const form = 'https://catalog.example.com/actions/clean?input.host=node-1';
   expect((await person.callTool({ name: 'show_on_page', arguments: { act: 'open', target: form } })).isError).toBeFalsy();
