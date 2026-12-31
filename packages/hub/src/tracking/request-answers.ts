@@ -26,6 +26,7 @@ import { PUBLIC_BODY } from './audience.ts';
 import { closest, telling, type Said } from './closest.ts';
 import { helpPages, stemsOf, type HelpPage, type SaidPage } from './help-pages.ts';
 import { jobKindOf, kindById, stateOf, type KindRow } from './kinds.ts';
+import { ownDesk } from './projects.ts';
 import { bodyOf } from './read.ts';
 import { placesToAsk, requestDoor } from './request-door.ts';
 import { beforeFiling, formLines, isOpen, typeTitle } from './request-types.ts';
@@ -205,7 +206,7 @@ export async function answersText(ctx: AppContext, p: Principal, at: string, que
 async function doorsText(ctx: AppContext, p: Principal): Promise<string> {
   const places = await placesToAsk(ctx, p);
   if (!places.length) return 'request: no space takes a request from you';
-  const doors = await Promise.all(places.map(async (x) => ({ ...x, types: (await jobKindOf(ctx.dbRead, p.orgId, { slug: x.slug }, 'request'))?.definition.types ?? [] })));
+  const doors = await Promise.all(places.map(async (x) => ({ ...x, types: ((await jobKindOf(ctx.dbRead, p.orgId, { slug: x.slug }, 'request')) ?? (await ownDesk(ctx.dbRead, p.orgId, x.slug)))?.definition.types ?? [] })));
   return ['request: the spaces that take a request from you, and what each takes', ...doors.map((d) => `  request/${d.slug}  ${d.name}${d.types.length ? `: ${d.types.map(typeTitle).join(', ')}` : ''}`), beforeFiling('<space>')].join('\n');
 }
 

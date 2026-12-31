@@ -90,6 +90,9 @@ export const DEFAULT_LANES: readonly Lane[] = [
   { name: 'Outside', holders: [], gate: { weigh: true } },
 ];
 
+/** The one lane of a person's own space (VAN-3155 point 19): the person's manager, whose request goes straight to a yes or a no. */
+export const OWN_LANES: readonly Lane[] = [{ name: 'Manager', holders: ['managers'], gate: { weigh: false } }];
+
 /** A kind's own word on Sprout's work at one of its steps (VAN-5043 point 7), laid over the step it keeps from its lifecycle or its base. */
 export const StepSproutSchema = z
   .object({

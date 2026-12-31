@@ -526,7 +526,7 @@ export async function changes(ctx: AppContext, p: Principal, opts: { after?: num
 export async function describeKind(ctx: AppContext, p: Principal, prefix: string): Promise<{ kind: KindRow; counts: Record<string, number>; /** The caller does not open its space, and reads the requests there in public. */ outside?: true }> {
   const kind = await kindNamed(ctx.db, p.orgId, prefix);
   const reach = await reachOf(ctx, p);
-  if (!kind) throw badRequest(unmadeList(prefix) ?? `no kind ${prefix}`);
+  if (!kind) throw badRequest((await unmadeList(ctx.dbRead, p.orgId, prefix)) ?? `no kind ${prefix}`);
   const counts = (await find(ctx, p, { kinds: [kind.address], countBy: 'state', publicly: true }, reach)).counts ?? {};
   const outside = !reach.roles.has(kind.workspace_id) && !reach.appKinds?.includes(kind.id);
   if (outside && !Object.keys(counts).length) throw badRequest(`no kind ${prefix}`);

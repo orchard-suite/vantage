@@ -7,9 +7,10 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { maybe } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import { stakeholderText } from '../filers.ts';
 import { badRequest, forbidden } from '../http.ts';
+import { inOwnSpace } from '../workspace-by-id.ts';
 import { notesAsAsker, ownsAsk, requireAuthor, requireNotStake, type Found } from './access.ts';
 import { publicBody, teamBody, type AudienceEvent } from './audience.ts';
 import { editBody } from './body.ts';
@@ -31,6 +32,11 @@ export function opensNew(def: KindDef, labels: Readonly<Record<string, unknown>>
   const type = typeNamed(def, labels['type']);
   if (keep === false && !type?.open) throw badRequest(`${type ? `type ${type.name} is private` : 'a request with no type is private'}, so it is not filed open`);
   return type?.open === true && keep !== true;
+}
+
+/** Refuses to open a request in a person's own space: what their manager asks of them is read by the two of them alone (VAN-3155 point 19). */
+export async function refuseOpenAsk(db: Db, workspaceId: string, keep: boolean | undefined): Promise<void> {
+  if (keep === false && (await inOwnSpace(db, workspaceId))) throw badRequest("a request to a person stays private: it is in their own space, and only they and their manager read it");
 }
 
 /** The event that opens a request or makes it private, or none when it already stands so. Its asker does either; its owner and its space's writers only make it private. */

@@ -148,7 +148,7 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
     <>
       <PageHeader
         tile={{ form: 'icon', icon: 'send' }}
-        title={`Ask ${m.asks.name}`}
+        title={`Ask ${m.person ?? m.asks.name}`}
         sub={m.scope ? [`It goes to ${m.scope}.`] : []}
       />
       <form className="work-note" ref={form} onSubmit={submit}>

@@ -24,11 +24,12 @@ kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
 `;
 
-/** The admin's space with the ASK and SW kinds, the Shop scope, Bob, and the Forms app registered to file ASK. */
+/** A team space of the admin's with the ASK and SW kinds, the Shop scope, Bob, and the Forms app registered to file ASK. */
 const formsApp = world(async (t) => {
   const admin = await t.bearer('admin', { admin: true });
   await t.bearer('bob');
-  const ws = ((await t.json('/api/v1/workspaces', { headers: admin.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  const ws = (await t.json('/api/v1/workspaces', { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...admin.headers }, body: JSON.stringify({ name: 'Shop' }) })).body as { slug: string };
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/code`, { method: 'PUT', headers: { 'idempotency-key': crypto.randomUUID(), ...admin.headers }, body: JSON.stringify({ code: 'SHOP' }) })).status).toBe(200);
   for (const yaml of [ASKS, WORK]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   await replaceScopes(t.ctx.db, admin.principal.orgId, 'hub', [{ id: 'shop', name: 'Shop', kind: 'program', steward: 'admin@example.com', facets: [], profile: {}, topics: {} }]);
   expect((await t.json('/api/v1/apps', { method: 'POST', headers: admin.headers, body: JSON.stringify({ clientId: 'forms-client', name: 'Forms', workspace: ws.slug, kinds: ['ASK'] }) })).status).toBe(200);
@@ -42,7 +43,7 @@ async function seeded() {
   const forms = await t.connector('forms-client', { roles: [TEST_MODULE_ROLE] });
   const send = (headers: Record<string, string>, event: unknown) => t.json('/api/v1/events', { method: 'POST', headers: { ...headers, 'content-type': 'application/cloudevents+json' }, body: JSON.stringify(event) });
   const event = (over: Record<string, unknown> = {}, data: Record<string, unknown> = {}) => ({ specversion: '1.0', id: 'evt-1', source: 'app:forms-client', type: 'vantage.request.filed', time: '2026-12-01T10:00:00Z', datacontenttype: 'application/json', ...over, data: { title: 'A refund page for card payments', body: 'Shoppers ask for refunds by email today.', scope: 'shop', asker: 'bob@example.com', ...data } });
-  const filed = async () => (await t.ctx.db.query<{ n: number }>("select count(*)::int as n from items where key like 'ADMI-%'"))[0]!.n;
+  const filed = async () => (await t.ctx.db.query<{ n: number }>("select count(*)::int as n from items where key like 'SHOP-%'"))[0]!.n;
   return { t, admin, bob, forms, send, event, filed };
 }
 
@@ -51,12 +52,12 @@ describe('the event door', () => {
     const { t, admin, bob, forms, send, event, filed } = await seeded();
     const first = await send(forms, event());
     expect(first.status).toBe(201);
-    expect(first.body['key']).toBe('ADMI-1');
-    const f = await findItem(t.ctx, admin.principal, 'ADMI-1');
+    expect(first.body['key']).toBe('SHOP-1');
+    const f = await findItem(t.ctx, admin.principal, 'SHOP-1');
     expect(f.item).toMatchObject({ title: 'A refund page for card payments', state: 'new', scope: 'shop', askerId: bob.principal.userId });
     const again = await send(forms, event());
     expect(again.status).toBe(200);
-    expect(again.body).toMatchObject({ status: 'repeat', key: 'ADMI-1' });
+    expect(again.body).toMatchObject({ status: 'repeat', key: 'SHOP-1' });
     expect(await filed()).toBe(1);
 
     // A request carries the labels its kind declares, and a label the kind lacks files nothing.
@@ -74,7 +75,7 @@ describe('the event door', () => {
     // The page says which product it came through, and by mail when the product says they asked by mail (VAN-5039).
     expect((await send(forms, event({ id: 'evt-4' }, { by: 'mail' }))).status).toBe(201);
     const how = async (key: string) => (await cardOf(t.ctx, admin.principal, await findItem(t.ctx, admin.principal, key))).filing?.how;
-    expect([await how('ADMI-1'), await how('ADMI-3')]).toEqual(['through Forms', 'by mail']);
+    expect([await how('SHOP-1'), await how('SHOP-3')]).toEqual(['through Forms', 'by mail']);
   });
 
   test('an app files only for an asker who files into the space (VAN-2027)', async () => {

@@ -189,9 +189,10 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const kept = c.req.query('draft');
     const draft = kept ? await draftFor(ctx, p, kept) : undefined;
     if (draft && 'key' in draft) return c.redirect(itemHref(draft.workspace, draft.key));
-    const at = await maybe<{ slug: string; scope: string | null }>(ctx.db, 'select slug, scope from workspaces where id = $1', [kind.workspace_id]);
+    const at = await maybe<{ slug: string; scope: string | null; person: string | null }>(ctx.db, "select w.slug, w.scope, case when w.kind = 'personal' then coalesce(u.display_name, u.email, w.name) end as person from workspaces w left join users u on u.id = w.owner_user_id where w.id = $1", [kind.workspace_id]);
+    const person = at?.person;
     const scope = at?.scope ? ((await scopeNamed(ctx.db, p.orgId, at.scope))?.name ?? at.scope) : null;
-    return sendPage(ctx, c, { title: kind.name, place: { kind: 'work' }, crumbs: [{ label: kind.name }], view: { kind: 'request', asks: { address: kind.address, name: kind.name }, workspace: at?.slug ?? '', scope, types: askedTypes(kind.definition), ...(draft && draft.kind === kind.address ? { draft } : {}), ...(mine?.role === 'author' ? { team: true as const } : {}) } });
+    return sendPage(ctx, c, { title: kind.name, place: { kind: 'work' }, crumbs: [{ label: kind.name }], view: { kind: 'request', asks: { address: kind.address, name: kind.name }, workspace: at?.slug ?? '', scope, types: askedTypes(kind.definition, !!person), ...(person ? { person } : {}), ...(draft && draft.kind === kind.address ? { draft } : {}), ...(mine?.role === 'author' && !person ? { team: true as const } : {}) } });
   });
 
   // A scope's status update (VAN-3031), as the text space answers it.

@@ -5,6 +5,7 @@ import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
 import { DEFAULT_CHANNEL, setChannels } from '../notify/notify.ts';
+import { replaceManagers } from '../people/managers.ts';
 import { findItem } from './access.ts';
 import { addDays } from './due.ts';
 import { rebuild } from './store.ts';
@@ -131,6 +132,8 @@ views:
       - { from: open, to: done, label: finish, who: [author] }
 `;
     for (const yaml of ['title: Shop requests\nkind: { prefix: REQ, name: Shop requests, base: request }\nviews: []\n', TASKS]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+    // Into ada's own space only their manager files a request (VAN-3155 point 19).
+    await replaceManagers(t.ctx.db, ada.principal.orgId, [{ person: ['ada@example.com'], manager: ['bob@example.com'] }]);
     const asked = (await put(t.ctx, bob.principal, { kind: 'REQ', title: 'Show the sale price' }, 'p1')).key;
     const work = (await put(t.ctx, ada.principal, { kind: 'ST', title: 'Strike the list price' }, 'p2')).key;
     await link(t.ctx, ada.principal, work, { rel: 'came-from', target: asked }, 'l1');
