@@ -63,6 +63,8 @@ export const PATHS = {
   mail: 'M3.5 3.5h9a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11V5a1.5 1.5 0 0 1 1.5-1.5ZM2.5 4.5 8 8.5l5.5-4',
   lock: 'M4 7.5h8v6H4ZM5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5',
   eraser: 'M5.5 13.5 2.6 10.6a1.2 1.2 0 0 1 0-1.7l6.3-6.3a1.2 1.2 0 0 1 1.7 0l2.8 2.8a1.2 1.2 0 0 1 0 1.7L7.4 13.5ZM13.5 13.5H5.5M4.5 7.5l4.5 4.5',
+  /** What may start now. */
+  bolt: 'M9 1.75 3.25 9.25H8l-1 5 5.75-7.5H8l1-5Z',
   /** The chief of staff: a person's Sprout conversation for the day (VAN-5021). */
   briefcase: 'M3 5.5h10a.5.5 0 0 1 .5.5v6.5a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5V6a.5.5 0 0 1 .5-.5ZM6 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M2.5 9h11M8 8.5v1',
   /** The rail and the grammar's mark tiles (VAN-5017). */

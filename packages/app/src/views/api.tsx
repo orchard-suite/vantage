@@ -7,7 +7,7 @@ import { PageHeader } from '../kit/marks.tsx';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ApiOp } from '../../../hub/src/web/api-page.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { CopyButton } from '../kit/controls.tsx';
+import { CopyButton, PopButton } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { useHash } from '../lib/router.ts';
 
@@ -71,18 +71,14 @@ function Op({ o, open }: { readonly o: ApiOp; readonly open: boolean }) {
   );
 }
 
-function CopyRow({ label, value, children }: { readonly label: string; readonly value: string; readonly children?: ReactNode }) {
-  return (
-    <div className="api-url">
-      <span className="caps">{label}</span>
-      <div className="url">
-        <code title={value}>{value}</code>
-        <CopyButton className="btn ghost sm icon" text={value} label={`Copy the ${label.toLowerCase()}`} />
-        {children}
-      </div>
-    </div>
-  );
-}
+/** An address to copy: its name and what it is on a computer, its name alone on a phone. */
+const CopyRow = ({ label, value, short }: { readonly label: string; readonly value: string; readonly short?: string }) => (
+  <CopyButton className="btn api-copy" text={value} label={`Copy ${label}: ${value}`}>
+    <span className="api-l">{label}</span>
+    <code>{short ?? value}</code>
+    <Icon name="copy" size={14} />
+  </CopyButton>
+);
 
 export function ApiView({ view: m }: { readonly view: Api }) {
   const [filter, setFilter] = useState('');
@@ -95,46 +91,29 @@ export function ApiView({ view: m }: { readonly view: Api }) {
   const any = groups.some((g) => g.shown.length);
   return (
     <>
-      <div className="api-head">
-        <PageHeader
-          tile={{ form: 'icon', icon: 'code' }}
-          title="The Vantage API"
-          sub={[<span key="v" className="mono">{`API version ${m.version} · ${m.count} endpoints`}</span>]}
-        />
-        <div className="api-links">
-          <CopyRow label="Base URL" value={m.base} />
-          <CopyRow label="OpenAPI document" value={m.doc}>
-            <a className="btn sm" href="/api/v1/openapi.json" target="_blank" rel="noopener">
-              <Icon name="code" size={14} />
-              Raw JSON
-            </a>
-          </CopyRow>
-        </div>
-      </div>
-      <div className="api-facts">
-        <div>
-          <b>
-            <Icon name="users" />
-            Signing in
-          </b>
-          <p>
-            Send a token as <code>Authorization: Bearer &lt;token&gt;</code>. Make one with <a href="#post-tokens">POST /tokens</a>. In the browser, your session works too.
-          </p>
-        </div>
-        <div>
-          <b>
-            <Icon name="layers" />
-            Roles
-          </b>
-          <p>Each endpoint says who may call it. A viewer can see a space. An author can change it. An admin runs the hub.</p>
-        </div>
-        <div>
-          <b>
-            <Icon name="code" />
-            For an agent
-          </b>
-          <p>Hand your agent the OpenAPI document above. It holds this whole page in a form a program reads.</p>
-        </div>
+      <PageHeader
+        tile={{ form: 'icon', icon: 'code' }}
+        title="The Vantage API"
+        bar
+        sub={[<span key="v" className="mono">{`API version ${m.version} · ${m.count} endpoints`}</span>]}
+      />
+      <div className="api-top pline">
+        <CopyRow label="Base URL" value={m.base} />
+        <CopyRow label="OpenAPI" value={m.doc} short="openapi.json" />
+        <a className="btn api-raw" href="/api/v1/openapi.json" target="_blank" rel="noopener">
+          Raw JSON
+        </a>
+        <PopButton label="Signing in">
+          Send a token as <code>Authorization: Bearer &lt;token&gt;</code>. Make one with <a href="#post-tokens">POST /tokens</a>. In the browser, your session works too.
+        </PopButton>
+        <PopButton label="Roles">Each endpoint says who may call it. A viewer can see a space. An author can change it. An admin runs the hub.</PopButton>
+        <PopButton label="For an agent">
+          Hand your agent{' '}
+          <a href="/api/v1/openapi.json" target="_blank" rel="noopener">
+            the OpenAPI document
+          </a>
+          . It says all of this page in a form a program reads.
+        </PopButton>
       </div>
       <div className="api-body">
         <nav className="api-toc" aria-label="Groups">

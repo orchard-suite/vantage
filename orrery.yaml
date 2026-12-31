@@ -177,6 +177,7 @@ features:
   status: released
   surfaces:
     api:
+    - GET /api/v1/documents/:id/cited
     - POST /api/v1/documents/:id/merge
     - POST /api/v1/documents/:id/preview
     - GET /api/v1/documents/:id/source

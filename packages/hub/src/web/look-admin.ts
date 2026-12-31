@@ -12,6 +12,9 @@ export const ADMIN_CSS = `
 .adm-meta{margin:6px 0 0;color:var(--muted);font-size:var(--fs-m)}
 .adm-sum{margin:0;font-size:var(--fs-xl);line-height:1.55;color:var(--ink2);max-width:76ch}
 .adm-head .adm-sum{margin-top:6px}
+.adm-find{display:flex;gap:8px;align-items:center}
+/* On a phone the header says the part's sum as its line of facts. */
+@media (max-width:640px){.rr .adm-sum{display:none}}
 .adm-sum b{color:var(--ink);font-weight:590}
 .adm-person{display:flex;align-items:center;gap:14px}
 .avatar.big{width:48px;height:48px;font-size:15px;margin:0}

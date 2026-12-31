@@ -13,7 +13,7 @@ function net(pages: Record<string, () => Response>): { fetch: typeof fetch; aske
   };
   return { fetch: Object.assign(go, { preconnect: () => undefined }) as unknown as typeof fetch, asked };
 }
-const names: Record<string, string[]> = { 'beans.dev': ['93.184.216.34'], 'cdn.beans.dev': ['93.184.216.35'], 'inside.beans.dev': ['10.0.0.8'], 'both.beans.dev': ['93.184.216.34', '169.254.169.254'] };
+const names: Record<string, string[]> = { 'beans.dev': ['93.184.216.34'], 'cdn.beans.dev': ['93.184.216.35'], 'login.oats.dev': ['93.184.216.36'], 'inside.beans.dev': ['10.0.0.8'], 'both.beans.dev': ['93.184.216.34', '169.254.169.254'] };
 const resolve = async (host: string): Promise<string[]> => names[host] ?? [];
 
 describe('the icon of a site', () => {
@@ -32,6 +32,15 @@ describe('the icon of a site', () => {
     expect(asked).toEqual(['https://beans.dev/', 'https://beans.dev/moved.png', 'https://beans.dev/favicon.ico']);
     expect(await fetchSiteIcon(fetch, 'inside.beans.dev', resolve)).toBeUndefined();
     expect(asked).toHaveLength(3);
+  });
+
+  test('is never the icon of the sign-in page a private site sends a stranger to', async () => {
+    const { fetch } = net({
+      'https://beans.dev/': () => new Response(null, { status: 302, headers: { location: 'https://login.oats.dev/authorize?client_id=1' } }),
+      'https://login.oats.dev/authorize?client_id=1': () => new Response('<link rel="icon" href="/i.png">'),
+      'https://login.oats.dev/i.png': () => new Response(PNG),
+    });
+    expect(await fetchSiteIcon(fetch, 'beans.dev', resolve)).toBeUndefined();
   });
 
   test('is a picture by its bytes, whatever the site calls it', async () => {

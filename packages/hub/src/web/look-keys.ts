@@ -1,6 +1,5 @@
 /** The Keys and secrets room's own parts: the default end with its preview, and each credential as a row with its end. */
 export const KEYS_CSS = `
-.ky .vtabs-at{margin:4px 0 14px}
 .ky-policy{border-radius:var(--r-l);background:var(--panel);box-shadow:var(--shadow);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .ky-policy.warn{box-shadow:var(--shadow),inset 3px 0 0 var(--warn-ink)}
 .ky-policy p{margin:0;font-size:var(--fs-m)}

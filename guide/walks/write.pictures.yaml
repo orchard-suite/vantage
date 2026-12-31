@@ -112,6 +112,12 @@ pictures:
     size: {width: 1100, height: 640}
     steps: [{press: css .v-edit-btn}]
     of: css main
+  - name: diagram-hands
+    at: /w/beacon/beacon-map
+    size: {width: 1100, height: 640}
+    steps: [{press: 'text "Shop API"'}]
+    of: css main
+    box: ['css .v-hands-bar']
   - name: diagram-steer
     at: /w/beacon/beacon-map
     size: {width: 1100, height: 640}

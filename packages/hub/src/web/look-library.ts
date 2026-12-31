@@ -4,8 +4,6 @@ import { STAKE_CSS } from './stakeholder-page.ts';
 
 export const LIBRARY_CSS = `${BUNDLE_CSS}${STAKE_CSS}
 .libpage,.searchpage{display:flex;flex-direction:column;gap:20px;min-width:0}
-.sfilters{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
-.sfilters .vt-seg{flex-wrap:wrap}
 .libgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;min-width:0}
 .lib-main{display:flex;flex-direction:column;gap:26px;min-width:0}
 .ltiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
@@ -99,7 +97,7 @@ p.sempty{display:block}
   .lr-name{white-space:normal}
 }
 @container main (max-width:720px){
-  .sfilters>.sp{display:none}
+  .sfilters>:is(.sp,.shint){display:none}
 }
 @media (max-width:640px){
   .lstar-row{grid-template-columns:minmax(0,1fr)}

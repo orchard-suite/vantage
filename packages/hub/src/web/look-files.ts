@@ -1,8 +1,8 @@
 /** A person's files (VAN-5028): the Library's tab, a file's page, the marks of a file that lives outside Vantage, and a deck's copy. Every color is a token. */
 export const FILES_CSS = `
-.lib-head{display:flex;flex-direction:column;min-width:0}
-.lib-head>.phead{border-bottom:0;padding-bottom:6px}
-.lib-tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);min-width:0}
+.phead:has(>.pacts>.lib-tabs)>.pacts{flex-wrap:nowrap}
+.lib-line{margin-bottom:4px}
+.lib-tabs{display:flex;gap:18px;min-width:0;margin-right:6px}
 .lib-tabs a{padding:8px 0 10px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--muted);font:var(--w-medium) var(--fs-m) var(--font);text-decoration:none;white-space:nowrap}
 .lib-tabs a:hover{color:var(--ink)}
 .lib-tabs a[aria-current=page]{color:var(--ink);font-weight:590;border-bottom-color:var(--accent)}

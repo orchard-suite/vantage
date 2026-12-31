@@ -1,6 +1,8 @@
 /** The timesheet page (app/src/views/time.tsx): the week's grid by charge line, the suggestions, adding time, and a month's calendar. It reuses the Runs tab's bar and boxes. */
 export const TIME_CSS = `
-.ts .phead .pacts{display:flex;gap:8px;align-items:center}
+.ts>.phead{padding-bottom:0;border-bottom:0}
+.ts .phead .pacts{gap:12px}
+.ts-nav{display:inline-flex;gap:6px}
 .ts-short{color:var(--warn-ink);font-weight:590}
 .ts-box{padding:0;overflow:hidden}
 .ts-scroll{overflow-x:auto}
@@ -64,4 +66,5 @@ export const TIME_CSS = `
 .ts-cal-d.today{outline:2px solid var(--accent);outline-offset:-2px}
 .ts-cal-d:hover{background:var(--accent-soft)}
 @container main (max-width:720px){.ts-grid td:first-child,.ts-grid th:first-child{position:sticky;left:0;z-index:1;background:var(--panel);min-width:132px;max-width:132px;box-shadow:1px 0 0 var(--line)}.ts-grid thead th:first-child{background:var(--sunken)}.ts-entry .ts-name{padding-left:10px}.ts-sd{width:auto}.ts-add .field{width:100%}.ts-cal-d{min-height:44px;padding:4px}}
+@media (max-width:640px){.ts .psub:not(.whole)>span:first-child{display:none}.ts .psub:not(.whole)>span:nth-child(2)::before{content:none}.ts-status .ts-bh{flex-wrap:nowrap}.ts-status .ts-st{flex-wrap:nowrap;min-width:0;white-space:nowrap}.ts-status .ts-reason{overflow:hidden;text-overflow:ellipsis}.ts-status .btn{flex:none}}
 `;

@@ -43,7 +43,8 @@ export const PLAN_CSS = `
 .wkg-il .nm{font-weight:var(--w-medium);overflow-wrap:anywhere;color:var(--ink);text-decoration:none}
 .wkg-il a.nm:hover{text-decoration:underline;text-underline-offset:3px}
 .wkg-il .m{font-size:12.5px;color:var(--muted)}
-.spl{display:grid;gap:6px;margin:0 0 12px}
+.spl-box{display:grid;gap:8px;min-width:0;scroll-margin-top:16px}
+.spl{display:grid;gap:6px;margin:0}
 .spl-l{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:9px 12px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--raise);font-size:var(--fs-m);color:var(--ink2);text-decoration:none}
 .spl-l:hover{border-color:var(--line);background:var(--hover)}
 .spl-l .nm,.spl-l>b{color:var(--ink);font-weight:var(--w-strong)}

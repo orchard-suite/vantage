@@ -2,9 +2,10 @@
  * The one line over the rows (VAN-5073): what the view picks by, what the
  * reader added, the way to add more, the sentence of what is in the list,
  * and how it is grouped and drawn. A phone keeps the view, the filter, the
- * display, and picking on it, and says the sentence under it.
+ * display, and picking on it, in one line that scrolls, and says what the
+ * reader added and the sentence under it.
  */
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { queryText } from '../../../../hub/src/tracking/query.ts';
 import { chipsIn, viewNamed, type Chip } from '../../../../hub/src/web/orchestrate-filter.ts';
 import { GROUP_WORD } from '../../../../hub/src/web/worklist-model.ts';
@@ -51,7 +52,7 @@ function Added({ list }: { readonly list: readonly Said[] }) {
   ));
 }
 
-export function Bar({ picking, pick }: { readonly picking: boolean; readonly pick: (on: boolean) => void }) {
+export function Bar({ start, picking, pick }: { /** Where to start, on Orchestrate: first of the controls at the right, and first of all on a phone. */ readonly start?: ReactNode; readonly picking: boolean; readonly pick: (on: boolean) => void }) {
   const { shape, phone, folded, menu, pop } = useWorkList();
   const { own, added } = useChips();
   const says = useSentence();
@@ -62,6 +63,7 @@ export function Bar({ picking, pick }: { readonly picking: boolean; readonly pic
     return (
       <>
         <div className="wl-bar">
+          {start}
           <button {...opens('views')} className="wl-b view">
             <span>{name}</span>
             <Icon name="chevron" size={12} />
@@ -78,12 +80,8 @@ export function Bar({ picking, pick }: { readonly picking: boolean; readonly pic
           </button>
         </div>
         <div className="wl-say">
-          {added.length ? (
-            <div className="wl-on">
-              <Added list={added} />
-            </div>
-          ) : null}
           <p aria-live="polite" {...(v.error ? { className: 'bad' } : {})}>
+            {added.length ? <b>{`${added.map((c) => c.text.replace(/^Kind: /, '')).join(', ')}: `}</b> : null}
             {says}
           </p>
         </div>
@@ -111,6 +109,7 @@ export function Bar({ picking, pick }: { readonly picking: boolean; readonly pic
         {says}
       </p>
       <span className="wl-right">
+        {start}
         <button {...opens('group')} className="wl-b g">
           Group: {GROUP_WORD[shape.group].toLowerCase()}
           <Icon name="chevron" size={11} />
