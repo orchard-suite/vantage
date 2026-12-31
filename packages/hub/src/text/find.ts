@@ -40,6 +40,7 @@ import { answersText } from '../tracking/request-answers.ts';
 import { routeText } from '../tracking/request-route.ts';
 import { documentLink, recordLink, titledLink } from './links.ts';
 import { findHead } from './read-lines.ts';
+import { findDoor, keepSearch } from '../searches/keep.ts';
 import { dayText, journalDays, JOURNAL } from '../journal/store.ts';
 import { dayNotes, notesText } from '../journal/notes.ts';
 import { dayLink, journalWorkspace, rangeOf } from '../journal/text.ts';
@@ -409,8 +410,11 @@ async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promi
   const m = matcher(input.query, regex, alt, input.matchCase ?? false);
   const scope = `${plural(hays.length, 'thing')}${picked ? ` (${picked})` : ''}`;
   const matches = scan(hays, m.all);
+  // The words read again as a pattern are one search, counted by what the pattern found.
+  const again = !matches.length && !regex && !!input.in && ALTERNATIVES.test(input.query.trim());
+  if (!again) await keepSearch(ctx, p, { door: findDoor(p), query: input.query, pattern: regex, found: matches.length > 0, at: a });
   if (!matches.length) {
-    if (!regex && input.in && ALTERNATIVES.test(input.query.trim())) return `no line holds "${input.query.trim()}" as words; read as a pattern:\n${await findLines(ctx, p, { ...input, query: input.query.trim(), regex: true })}`;
+    if (again) return `no line holds "${input.query.trim()}" as words; read as a pattern:\n${await findLines(ctx, p, { ...input, query: input.query.trim(), regex: true })}`;
     const held = some(hays, m.words, m.fold);
     const meant = !regex && PATTERN_SHAPE.test(input.query) ? '; the query was read as words, and it looks like a pattern: send regex: true to match one' : '';
     if (!held.length) return [`no line matches in ${scope}${input.in ? '' : '; name a place in "in" to look through every line of it'}${meant}`, ...tail].join('\n');

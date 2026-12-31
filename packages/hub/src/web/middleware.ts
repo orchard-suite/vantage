@@ -241,18 +241,21 @@ export function graderGuard(): MiddlewareHandler<HubEnv> {
   };
 }
 
+/** A query parameter that holds the words of a search, which leave the hub in no log or telemetry (VAN-3127). */
+const WORDS_PARAM = /^q(uery)?$/i;
+
 /** A query parameter whose value may open something: a token, a seal, a sign-in code, a key. */
 const SECRET_PARAM = /token|secret|password|passcode|^seal$|^code$|^key$|^sig(nature)?$/i;
 
 /**
  * The query of a refused request, so its log line says what was asked for
- * (an address, a filter); a value that may open something is logged as
- * `[redacted]`. Undefined when there is no query.
+ * (an address, a filter); a value that may open something, and a search's
+ * words, are logged as `[redacted]`. Undefined when there is no query.
  */
 export function refusedQuery(url: string): Record<string, string> | undefined {
   const params = new URL(url).searchParams;
   const out: Record<string, string> = {};
-  for (const [k, v] of params) out[k] = SECRET_PARAM.test(k) ? '[redacted]' : quietPath(v.slice(0, 600));
+  for (const [k, v] of params) out[k] = SECRET_PARAM.test(k) || WORDS_PARAM.test(k) ? '[redacted]' : quietPath(v.slice(0, 600));
   return Object.keys(out).length ? out : undefined;
 }
 

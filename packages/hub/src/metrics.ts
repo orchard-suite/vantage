@@ -28,6 +28,8 @@ export interface HubMetrics {
   readonly refusals: Counter;
   /** One per caller that tried many different things it may not have, by `kind` (keys, passcode, probing). */
   readonly suspected: Counter;
+  /** One per search the hub answered, by `door` (web, tools, cli, api, sprout), `who` (person, agent), and `outcome` (found, missed); never its words. */
+  readonly searches: Counter;
   /** One per telemetry batch a browser posts, by `outcome`. */
   readonly browserBatches: Counter;
   /** One per render, in seconds from its start until its picture is stored, by `pass` (`picture`) and `trigger`. */
@@ -170,6 +172,7 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     auth: meter.createCounter('vantage.auth', { description: 'Requests that carried a sign-in, by result (ok, refused, expired, revoked) and surface.' }),
     refusals: meter.createCounter('vantage.refusals', { description: 'Requests the hub refused, by reason: unsigned, forbidden, limited, cross_site, passcode, guest_link, device_code, sign_in_code, refresh_reused.' }),
     suspected: meter.createCounter('vantage.abuse.suspected', { description: 'Callers that tried many different things they may not have, by kind: keys, passcode, probing.' }),
+    searches: meter.createCounter('vantage.searches', { description: 'Searches answered, by door, by a person or an agent, and by whether anything was found.' }),
     browserBatches: meter.createCounter('vantage.browser.batches', { description: "Telemetry batches from readers' browsers, by result." }),
     renderPass: meter.createHistogram('vantage.render.pass.duration', { unit: 's', description: 'How long one render pass took until its picture was stored.', advice: { explicitBucketBoundaries: RENDER_SECONDS } }),
     firstPicture: meter.createHistogram('vantage.render.first_picture.duration', { unit: 's', description: 'From a save until the first picture of the new version was stored.', advice: { explicitBucketBoundaries: RENDER_SECONDS } }),

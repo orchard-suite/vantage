@@ -7,6 +7,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, scopedDocument, who } from './common.ts';
 import { searchDocuments } from '../search.ts';
+import { keepSearch } from '../searches/keep.ts';
 import { COMMENT_TARGETS, commentOn, deleteComment, listComments, onDocument, onRecord, publicComment, resolveComment } from '../comments.ts';
 import { documentReaders, editComment, postComment, recordMentionScope } from '../mentions.ts';
 import { mentionScope } from './review.ts';
@@ -30,7 +31,8 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     const q = c.req.query('q') ?? '';
     const limit = Number(c.req.query('limit') ?? 20);
     const [hits, decisions] = await Promise.all([searchDocuments(ctx.dbRead, p, q, limit), searchDecisions(ctx, p, q, limit)]);
-    ctx.log.info('search', { userId: p.userId, query: q, hits: hits.length, decisions: decisions.length });
+    ctx.log.info('search', { userId: p.userId, hits: hits.length, decisions: decisions.length });
+    await keepSearch(ctx, p, { door: 'api', query: q, found: hits.length + decisions.length > 0, at: { kind: 'root' } });
     return c.json({ query: q, hits, decisions });
   });
 

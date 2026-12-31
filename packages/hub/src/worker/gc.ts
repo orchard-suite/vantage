@@ -29,6 +29,7 @@ import { sweepLive } from '../live/session.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { dropLapsedUploads } from '../uploads.ts';
 import { dropHeldFiles } from '../events/file-sweep.ts';
+import { pruneSearches } from '../searches/rules.ts';
 
 export interface GcOutcome {
   readonly versionsRemoved: number;
@@ -144,6 +145,8 @@ async function pruneHistory(ctx: AppContext, orgId: string): Promise<{ jobsRemov
   const conversationsRemoved = await sweepConversations(ctx, orgId);
   const liveRemoved = await sweepLive(ctx, orgId);
   if (liveRemoved) ctx.log.info('gc.live.removed', { orgId, removed: liveRemoved });
+  const searchesRemoved = await pruneSearches(ctx.db, orgId, ctx.config.HISTORY_DAYS);
+  if (searchesRemoved) ctx.log.info('gc.searches.removed', { orgId, removed: searchesRemoved });
   const leasesRemoved = await pruneLeases(ctx.db, orgId);
   if (leasesRemoved) ctx.log.info('gc.leases.removed', { orgId, removed: leasesRemoved });
   return { jobsRemoved, runsRemoved, notificationsRemoved, signInsRemoved, conversationsRemoved };

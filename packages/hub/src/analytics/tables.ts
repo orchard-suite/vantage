@@ -21,6 +21,7 @@ import { personReach, readsEstate } from '../authz.ts';
 import { factsWhere, personWhere, zoomOf, type Zoom } from './read.ts';
 import { sharedScopes } from './sharing.ts';
 import { NO_SPACE, SPEND_TABLES } from './spend-tables.ts';
+import { SEARCH_TABLE } from './search-table.ts';
 
 /** What one tool call carries (Orrery's dataset contract); a table stays under it with room to spare. */
 export const TABLE_BYTES = 60_000;
@@ -121,6 +122,7 @@ export const TABLES: readonly TableDef[] = [
       where f.day >= $1::date and f.day < $2::date and f.fact in ('ask', 'approval') and ${where} group by 1, 2 order by 1 desc, 2`,
   },
   ...SPEND_TABLES,
+  SEARCH_TABLE,
 ];
 
 const DAY_MS = 86_400_000;
