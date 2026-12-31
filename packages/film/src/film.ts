@@ -33,6 +33,8 @@ export interface FilmOptions {
   readonly state?: string;
   /** The app's own clock, where it has one: each picture's browser starts at the moment it shows. */
   readonly clock?: Clock;
+  /** Words the app shows only when something in it failed: a picture or a practice that shows them is not taken. */
+  readonly faults?: readonly string[];
 }
 export interface Filmed {
   readonly name: string;
@@ -167,7 +169,7 @@ export async function film(o: FilmOptions): Promise<Filmed[]> {
     const work = mkdtempSync(join(tmpdir(), 'vantage-pictures-'));
     mkdirSync(kept, { recursive: true });
     try {
-      const ask: ShootAsk = { chrome, base: o.base, pictures, practices, out: work, pen: PEN, ...reach };
+      const ask: ShootAsk = { chrome, base: o.base, pictures, practices, out: work, pen: PEN, faults: o.faults ?? [], ...reach };
       const r = await node('shoot.ts', ask);
       const line = r.out.toString().trim().split('\n').pop();
       if (!line) throw new Error(`the pictures were not taken: ${r.err.split('\n').find((l) => /Error/.test(l)) ?? 'nothing was said'}`);

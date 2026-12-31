@@ -22,6 +22,21 @@ export async function settle(ctx: AppContext, worker: Pick<Worker, 'drain'>): Pr
   }
 }
 
+/** The minutes a real item of each size takes at least, since the seed does its work in a moment; one with no size takes `none`. */
+const TAKES_MIN = { S: 25, M: 60, L: 150, XL: 320, none: 40 };
+
+/** Gives each item the seed finished in a moment the time its work would take, by its size and its key, so what a page measures is the same on every run. */
+export async function workTime({ db }: Pick<AppContext, 'db'>): Promise<void> {
+  await db.query(`with done as (
+      select e.item_id, max(e.position) as position, make_interval(mins => coalesce(($1::jsonb ->> (i.labels ->> 'size'))::int, ${TAKES_MIN.none}) + abs(hashtext(i.key)) % 20) as took
+        from item_events e join item_rows i on i.id = e.item_id
+       where e.type = 'moved' and e.data ->> 'class' = 'done'
+         and e.at - (select min(c.at) from item_events c where c.item_id = e.item_id and c.type = 'claimed') between interval '0' and interval '5 minutes'
+       group by e.item_id, i.key, i.labels),
+    earlier as (update item_events e set at = e.at - d.took from done d where e.item_id = d.item_id and e.position < d.position)
+    update item_rows i set created_at = i.created_at - d.took, began = i.began - d.took from done d where i.id = d.item_id`, [JSON.stringify(TAKES_MIN)]);
+}
+
 /** How long nobody takes up work before the builders are all at theirs, and the longest that is waited for. */
 const QUIET_S = 8;
 const MOST_S = 60;
@@ -38,9 +53,12 @@ export async function buildersIn({ db }: Pick<AppContext, 'db'>): Promise<void> 
   }
 }
 
-/** Puts what sorts by time in one order on every run: each time to its minute, and in a minute by key, since work done side by side is written in any order. */
+/** How long the seed takes at most, in the hub's own time: what it wrote since then was written now. */
+const SEEDED_IN = '5 minutes';
+
+/** Puts what sorts by time in one order on every run: all the seed did now at one time, whatever minute a busy machine wrote it in, anything older to its minute, and in one time by key, since work done side by side is written in any order. */
 export async function level({ db }: Pick<AppContext, 'db'>): Promise<void> {
-  const at = ['created_at', 'updated_at', 'active_at'].map((c) => `${c} = date_trunc('minute', i.${c}) - o.n * interval '1 millisecond'`).join(', ');
+  const at = ['created_at', 'updated_at', 'active_at'].map((c) => `${c} = case when i.${c} > now() - interval '${SEEDED_IN}' then now() - interval '1 minute' else date_trunc('minute', i.${c}) end - o.n * interval '1 millisecond'`).join(', ');
   await db.query(`update item_rows i set ${at} from (select id, row_number() over (order by length(key) desc, key desc) as n from item_rows) o where o.id = i.id`);
   // The builders took their work side by side too.
   await db.query(`update item_events e set at = i.updated_at from item_rows i where i.id = e.item_id and e.type = 'claimed' and i.claim_run like 'conversation:%' and i.claim_until > now() and e.at > now() - interval '5 minutes'`);

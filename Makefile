@@ -24,7 +24,8 @@ check-now:
 # change keeps its file. The schedule takes them all again each day.
 .PHONY: films
 films:
-	@mkdir -p out && bun scripts/make-films.ts $(ONLY)
+	@mkdir -p out && bun run build > out/films-build.log 2>&1 || { cat out/films-build.log; exit 1; }
+	@bun scripts/make-films.ts $(ONLY)
 
 # The evals judge the plugin agents load, and never a landing (VAN-5047,
 # VAN-5061): they call a model with the runner's own Claude credential,

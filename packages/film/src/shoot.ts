@@ -23,6 +23,8 @@ export interface ShootAsk {
   readonly out: string;
   /** How a line round a thing looks, and a number beside one. */
   readonly pen: { readonly box: string; readonly mark: string; readonly room: number; readonly dot: number };
+  /** Words on a screen that failed: it is not taken. */
+  readonly faults: readonly string[];
   readonly headers?: Readonly<Record<string, string>>;
   readonly state?: string;
   readonly clock?: Clock;
@@ -149,6 +151,11 @@ async function opened(browser: Browser, ask: ShootAsk, viewport: { readonly widt
   return context;
 }
 
+/** Stops at a screen that shows the app failed: a guide would teach the fault. */
+async function sound(page: Page, faults: readonly string[]): Promise<void> {
+  for (const words of faults) if (await page.getByText(words).filter({ visible: true }).count()) throw new Error(`the screen says "${words}"`);
+}
+
 const stillCss = (hide: readonly string[]): string => `${STILL}${hide.length ? `\n${hide.join(',')}{display:none!important}` : ''}`;
 
 /** Does a practice once, and keeps the screen before each press its reader is asked for. */
@@ -197,6 +204,11 @@ async function practice(browser: Browser, ask: ShootAsk, p: Practice): Promise<P
     // A practice that ends by naming what it waits for has its last screen: one that waited longer could show what came after.
     if (!('see' in p.steps.at(-1)!.step)) await quiet.wait();
     await page.waitForTimeout(DRAWN_MS);
+    try {
+      await sound(page, ask.faults);
+    } catch (e) {
+      return await stopped(`its last screen could not be taken: ${whyOf(e)}`);
+    }
     const end = await keep();
     for (const step of p.after) {
       try {
@@ -238,6 +250,7 @@ async function shoot(browser: Browser, ask: ShootAsk, p: Picture): Promise<Shot>
       // What is drawn as it comes near, such as a slide, is given the time to come.
       await quiet.wait();
       await page.waitForTimeout(DRAWN_MS);
+      await sound(page, ask.faults);
       const part = await kept(page, p);
       const marks = p.box.length || p.marks.length ? await drawn(page, p, ask.pen, part) : [];
       const at = await page.evaluate(() => ({ x: scrollX, y: scrollY }));

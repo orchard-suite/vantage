@@ -36,8 +36,8 @@ When you need help from a team, Sprout looks for an answer first. If there is no
 ![An answer from Sprout](pictures/sprout-answer.webp)
 
 1. How long it worked. Press it to see each step.
-2. What it made. Press **Open** to look at it beside the conversation.
-3. The answer, in words.
+2. The answer, in words.
+3. What it made. Press it to look at it.
 
 If something is wrong, say so in the box: "The second slide is too long. Two lines at most." It changes the same slides. It does not start over.
 

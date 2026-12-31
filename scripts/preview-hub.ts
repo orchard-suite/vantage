@@ -17,7 +17,7 @@
  */
 // First: what the other files read of the time as they load is read on the moved clock.
 import { standAt } from './preview-clock.ts';
-import { buildersIn, level, settle } from './preview-settle.ts';
+import { buildersIn, level, settle, workTime } from './preview-settle.ts';
 import type { Clock } from '../packages/film/src/clock.ts';
 import { asChanges } from '../packages/hub/src/tracking/kind-whole.ts';
 import { shippedDef } from '../packages/hub/src/tracking/kinds.ts';
@@ -546,6 +546,7 @@ const stands = process.env['PREVIEW_STANDS'];
 if (stands) {
   // What the worker makes of the seed is made before anyone looks, so the first picture and the last show the same hub.
   await t.ctx.db.query('analyze');
+  await workTime(t.ctx);
   await settle(t.ctx, createWorker(t.ctx));
   await standAt(t.ctx.db, JSON.parse(stands) as Omit<Clock, 'from'>);
 }

@@ -80,7 +80,7 @@ button.fc-line:hover b,.fc-line a:hover{text-decoration:underline;text-underline
 /* What a page says about itself (VAN-3046): its facts side by side under the title, wrapping where they must; Details closes the line. */
 .fc-at .pgf-line{flex-wrap:wrap;gap:2px 14px;cursor:auto}
 .pgf-line>span{white-space:normal}.pgf-line .warn,.pgf-row .warn{color:var(--warn-ink)}
-.v-read-stamp{display:flex;align-items:baseline;gap:12px}.pk-at.pgf-at{order:1}.pk-at .pgf-line{flex-wrap:nowrap;margin:0}.pgf-last{padding-bottom:0}
+.v-read-stamp{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}.pk-at.pgf-at{order:1}.pk-at .pgf-line{margin:0}.pgf-last{padding-bottom:0}
 .pgf-last,.pgf-dots{display:none}.pgf-word{display:flex;align-items:center;gap:6px}
 @media (max-width:1000px){.pk-at .pgf-when{display:none}.pgf-last{display:block}}
 @media (max-width:640px){.pk-at .pgf-word{display:none}.pk-at .pgf-dots{display:flex}}

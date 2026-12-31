@@ -33,6 +33,8 @@ export interface ReferenceOptions {
   readonly play?: (words: string, conversation: string) => AsyncIterable<Act>;
 }
 
+/** What a conversation says when its scripted part threw, with why after it. */
+export const PART_STOPPED = "This agent's part stopped";
 /** One thing a playing agent does: says words, calls a tool, which ended when the act is given, or stops a while, as a model that thinks does. */
 export type Act = { readonly say: string } | { readonly tool: string; readonly input: unknown; readonly output: string } | { readonly wait: number };
 
@@ -221,7 +223,7 @@ export class ReferenceHost {
         }
         if (live) end('done');
       };
-      if (this.o.play) return void play(this.o.play(c.words, c.conversation)).catch((err: unknown) => live && (say(`This agent's part stopped: ${err instanceof Error ? err.message : String(err)}`), end('done')));
+      if (this.o.play) return void play(this.o.play(c.words, c.conversation)).catch((err: unknown) => live && (say(`${PART_STOPPED}: ${err instanceof Error ? err.message : String(err)}`), end('done')));
       later(TICK_MS, () => step(1));
     };
 

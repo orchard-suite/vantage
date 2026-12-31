@@ -10,7 +10,7 @@ export { ASKS, QUESTION_ASKED, scripted, type Script } from './test-agent.ts';
 export { Lines, commandWire, splitter, type Wire } from './wire.ts';
 export { Bench, Failed, expect, type Ask } from './bench.ts';
 export { CASES, runSuite, type SuiteOptions, type SuiteReport } from './suite.ts';
-export { ReferenceHost, type Act, type Flaw, type ReferenceOptions } from './reference.ts';
+export { PART_STOPPED, ReferenceHost, type Act, type Flaw, type ReferenceOptions } from './reference.ts';
 export { CHECK_HELP, checkCommand } from './check.ts';
 export { olderRunner, RUNNER, runnerFile, runnerUrl, type Platform, type Runner } from './runner.ts';
 export { carry, eventData, hubLine, LineRefused, type Carried, type CarrierOptions, type Fetch, type Line } from './carrier.ts';

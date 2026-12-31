@@ -22,7 +22,7 @@ export const READ_STYLES = `
 .v-read-title{font-size:var(--fs-3xl);line-height:1.2;font-weight:650;letter-spacing:var(--tight);margin:0}
 .v-read-head>:not(.v-read-lede,.v-read-tocbtn){grid-column:1/-1}
 .v-read-lede{grid-column:1;color:var(--ink2);font-size:var(--fs-xl);line-height:1.55;margin:10px 0 0}
-.v-read-titles{position:relative;display:flex;align-items:baseline;gap:12px}.v-read-titles>.v-read-title{min-width:0;overflow-wrap:break-word}.v-read-stamp{flex:none}.v-present .v-read-stamp{display:none}
+.v-read-titles{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.v-read-titles>.v-read-title{flex:1 1 10ch;max-width:max-content;min-width:0;overflow-wrap:break-word}.v-read-stamp{flex:0 1 auto;min-width:0}.v-present .v-read-stamp{display:none}
 .v-read-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid var(--line)}
 .v-read-tocbtn{display:none;justify-self:start;margin-top:14px}.v-read-lede+.v-read-tocbtn{grid-column:2;margin:10px 0 0 14px}
 .v-prose{font-size:var(--fs-l);line-height:1.68;color:var(--ink);overflow-wrap:anywhere}
