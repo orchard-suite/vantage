@@ -127,7 +127,7 @@ export function SearchView({ view: m }: { readonly view: ViewOf<'search'> }) {
   // The reader's own files sit in no space and are none of these kinds, so they show while nothing narrows the search.
   const files = Boolean(m.files) && !narrowed;
   const [filed, setFiled] = useState<{ readonly q: string; readonly found: boolean }>();
-  const found = m.rows.length > 0 || (files ? (filed?.q === m.q ? filed.found : undefined) : false);
+  const found = m.rows.some((r) => !r.quotes) || (files ? (filed?.q === m.q ? filed.found : undefined) : false);
   useEffect(() => {
     if (m.q && found !== undefined) searched(m.q, found);
   }, [m.q, found]);

@@ -374,7 +374,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
   // A search ends as its words are cleared or the palette closes on them, unless they went on to the search page, Sprout, a filter, or a command (VAN-3127). Escape clears the box before it closes it.
   const ended = useRef<{ readonly words: string; readonly found: boolean } | undefined>(undefined);
   if (open && q) {
-    const any = hits([...WORK, ...RECORDS, ...DOCS, ...GO, ...THEMES.map(([k]) => k)]).length > 0 || (files.q === q && files.files.length > 0);
+    const any = hits([...WORK, ...RECORDS, ...DOCS, ...GO, ...THEMES.map(([k]) => k)]).some((h) => !h.quotes) || (files.q === q && files.files.length > 0);
     ended.current = answer?.q === q && !querying && !askedFor && (any || asking || files.q === q) ? { words: q, found: any } : undefined;
   }
   useEffect(() => {
