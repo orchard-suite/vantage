@@ -32,10 +32,10 @@ export const knowLines = (a: StartAhead | undefined): string[] =>
   (a?.warnings ?? []).flatMap((w) => (w.id === 'waits' ? [] : [`${w.id === 'parent' ? 'A builder is on ' : ''}${link(w.about.href, w.about.title ?? w.about.key)}. ${escapeHtml((w.says ?? '').replace(/^A builder is on it now\.\s*/, ''))}`.trim()]));
 
 /** Work that can start now. */
-export function readyLine(a: StartAhead | undefined, says: string): CardLine {
+export function readyLine(a: StartAhead | undefined, says: string, behind: readonly string[]): CardLine {
   const landed = a?.warnings.some((w) => w.id === 'landed');
   const html = landed ? 'Its work has landed already. Is there more to build?' : a?.ask ? `Ready to start, with a yes from ${escapeHtml(a.ask.who)}` : 'Ready to start';
-  return { dot: 'ready', html, under: [...(landed ? [] : [a?.queue?.why ?? '', says].filter(Boolean).map(escapeHtml)), ...knowLines(a)] };
+  return { dot: 'ready', html, under: [...(landed ? [] : [a?.queue?.why ?? '', says, ...behind].filter(Boolean).map(escapeHtml)), ...knowLines(a)] };
 }
 
 /** Work that something is in the way of: the root by name, then how many more. */
@@ -84,9 +84,11 @@ export function blockedBtns(b: BlockedStart): { readonly bar: readonly CardBtn[]
   const past = b.ahead?.warnings.some((w) => w.id === 'waits');
   // Past what nobody works is a start anyway; past work a builder is on is a start now.
   const anyway: CardBtn = { kind: 'start', label: WORDS.anyway, tone: 'ghost', waits: true, bare: true, ...(past || !b.ahead ? {} : { now: true as const }) };
-  if (!b.press) return first.length && !b.standing ? { bar: [...own, ...first.map((x): CardBtn => ({ ...x, label: `${root.start!.asks ? 'Ask to start' : 'Start'} ${root.start!.key}`, tone: lead }) as CardBtn)], more: [] } : { bar: own, more: first };
+  const alone = first.map((x) => ({ ...x, label: `${root.start!.asks ? 'Ask to start' : 'Start'} ${root.start!.key}`, tone: lead }) as CardBtn);
+  if (!b.press) return first.length && !b.standing ? { bar: [...own, ...alone], more: [] } : { bar: own, more: first };
   if (b.ahead?.ask) return { bar: [...own, { kind: 'start', label: 'Ask to start', tone: 'plain', waits: true }], more: first };
   const go: CardBtn[] = goals ? [{ kind: 'chain', goals, label: chainLabel(goals.length, goals.includes(b.key)), tone: lead }] : b.standing ? [] : [{ kind: 'later', label: `Start after ${b.steps.length === 1 ? 'it' : 'them'}`, tone: lead }];
-  if (b.standing) return { bar: [...own, ...go], more: [...first, { ...anyway, label: WORDS.ahead, now: true } as CardBtn] };
+  // Its own start stands, so the start still owed is of what holds it.
+  if (b.standing) return { bar: [...own, ...(goals ? go : alone)], more: [...(goals ? first : []), { ...anyway, label: WORDS.ahead, now: true } as CardBtn] };
   return own.length ? { bar: [...own, ...go], more: [anyway, ...first] } : { bar: [...go, anyway], more: first };
 }

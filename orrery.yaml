@@ -745,6 +745,7 @@ features:
     - POST /api/v1/runs/:id/spend
     - POST /api/v1/runs/:id/spend/restate
     - POST /api/v1/runs/:id/turn
+    - POST /api/v1/runs/:run/answer
     - POST /api/v1/runs/:run/pick-up
     - POST /api/v1/runs/:run/reply
     - POST /api/v1/runs/:run/resume
@@ -753,6 +754,8 @@ features:
     - POST /api/v1/runs/:run/undo
     - POST /api/v1/runs/beat
     - POST /api/v1/runs/end
+    - POST /api/v1/session/ask
+    - POST /api/v1/session/ask-end
     - POST /api/v1/session/beat
     - POST /api/v1/session/commits
     - POST /api/v1/session/end

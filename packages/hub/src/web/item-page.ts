@@ -28,6 +28,7 @@ import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
 import type { ItemPlan } from '../tracking/schedule.ts';
 import type { GoLead, Named } from './item-go.ts';
+import type { HeldUp } from '../tracking/held-up.ts';
 
 import type { ParentTurn } from './item-parent.ts';
 
@@ -93,6 +94,8 @@ export interface ItemPageModel {
   readonly go?: GoLead | undefined;
   /** The plan it is in that nobody has run. */
   readonly draftPlan?: Named | undefined;
+  /** Where it stands in started work that is held up (tracking/held-up.ts). */
+  readonly heldUp?: HeldUp | undefined;
   /** The space's task list, for a person who writes it: they name a question the item waits on, and answer one on the frontier (VAN-0007). */
   readonly questionKind?: QuestionKind | undefined;
   /** For its owner, an open item that takes parts: Shape this hands it to their agents to chart, stamped with its event count (VAN-0007). */

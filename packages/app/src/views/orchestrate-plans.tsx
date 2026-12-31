@@ -8,16 +8,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import type { FloorView } from '../../../hub/src/web/floor-page.ts';
-import { NOW, PLAN_GROUP_WORD, PLAN_GROUPS, type AtWorkNow, type AtWorkRow, type PlanGroup, type PlanLine } from '../../../hub/src/web/orchestrate-page-model.ts';
+import { NOW, PLAN_GROUP_WORD, PLAN_GROUPS, type PlanGroup, type PlanLine } from '../../../hub/src/web/orchestrate-page-model.ts';
 import { ActsContext, useActs } from '../lib/acts.tsx';
 import { get, send } from '../lib/api.ts';
 import { useHere } from '../lib/router.ts';
 import { BuildersToday, RunPeek } from './floor.tsx';
 import { DeskPeek, usePeek } from './desk-peek.tsx';
-import { count, sizeWord, typeWord } from './orchestrate-model.ts';
+import { count } from './orchestrate-model.ts';
 import { EpicRow, FreeRow, freeWords } from './free-line.tsx';
 import { Dot, Drop, hrefOf, useOz } from './orchestrate-kit.tsx';
 import { PlanBatch, ViewGroup } from './orchestrate-views.tsx';
+import { Lines, StoppedWork } from './orchestrate-stopped.tsx';
 import { PlanCentre } from './plan-centre.tsx';
 import { GuideMark } from '../frame/guide-dock.tsx';
 
@@ -87,6 +88,7 @@ const NeedYou = ({ n }: { readonly n: number }) => <span className="needs">{`${n
 /** A plan as a line; `place` tells apart plans of several programs that share a name. */
 function PlanOf({ x, place, on, href }: { readonly x: PlanLine; readonly place: string | undefined; readonly on: boolean; readonly href: string }) {
   const live = x.group === 'running';
+  const you = x.you + (x.outside ?? 0);
   const share = (n: number): string => `${(100 * n) / (x.items || 1)}%`;
   return (
     <a className={`sl${on ? ' on' : ''}`} href={href} {...(on ? { 'aria-current': 'page' as const } : {})}>
@@ -97,9 +99,9 @@ function PlanOf({ x, place, on, href }: { readonly x: PlanLine; readonly place: 
       {live ? (
         <>
           <small>
-            {x.working ? `${x.working} at work` : x.you ? null : 'Nobody is building'}
-            {x.working && x.you ? ', ' : null}
-            {x.you ? <NeedYou n={x.you} /> : null}
+            {x.working ? `${x.working} at work` : you ? null : 'Nobody is building'}
+            {x.working && you ? ', ' : null}
+            {you ? <NeedYou n={you} /> : null}
           </small>
           <span className="bar" aria-hidden="true">
             <i style={{ width: share(x.shipped), background: 'var(--group-shipped)' }} />
@@ -177,81 +179,6 @@ function FreeBuilders() {
       {epic ? <EpicRow e={epic} head="Not in a plan yet" bare /> : null}
     </section>
   );
-}
-
-/** Started work no builder is at: what needs the reader, then what waits on anything else. */
-function StoppedWork({ now: { you, waiting }, onAnswer }: { readonly now: AtWorkNow; readonly onAnswer: (href: string) => void }) {
-  const { p } = useOz();
-  const yours = you.rows.length + (you.more ?? 0);
-  const others = waiting.rows.length + (waiting.more ?? 0) + waiting.plans.reduce((t, x) => t + x.n, 0);
-  const none = (n: number): string => `No builder is on ${n === 1 ? 'it' : 'them'}.`;
-  return (
-    <>
-      {yours ? (
-        <section>
-          <h3 className="gh">
-            <Dot c="you" />
-            <b>Needs you {yours}</b>
-            <span>
-              Stopped until you {you.rows.every((r) => r.asks) ? 'answer' : 'act'}. {none(yours)}
-            </span>
-          </h3>
-          <Lines rows={you.rows} onAnswer={onAnswer} />
-          {you.more ? <p className="none pad">{you.more} more need you.</p> : null}
-        </section>
-      ) : null}
-      {others ? (
-        <section>
-          <h3 className="gh">
-            <Dot c="waiting" />
-            <b>Waiting {others}</b>
-            <span>{waiting.rows.every((r) => r.next) ? (others === 1 ? 'Starts by itself' : 'Each starts by itself') : none(others)}</span>
-          </h3>
-          <Lines rows={waiting.rows} />
-          {waiting.more ? <p className="none pad">{waiting.more} more started and waiting.</p> : null}
-          {waiting.plans.map((x) => (
-            <p key={x.key} className="none pad">
-              {x.n} {waiting.rows.length ? 'more ' : ''}
-              {x.n === 1 ? 'waits' : 'wait'} in{' '}
-              <a className="olink" href={hrefOf(p, { at: x.key })}>
-                {x.title}
-              </a>
-              .
-            </p>
-          ))}
-        </section>
-      ) : null}
-    </>
-  );
-}
-
-/** Started work, a row each. `onAnswer` opens a question beside the page: in the panel of the agent that asked it, else on its item. */
-function Lines({ rows, onAnswer }: { readonly rows: readonly AtWorkRow[]; readonly onAnswer?: (href: string) => void }) {
-  return rows.map((r, i) => (
-    <div className="row" key={r.key}>
-      <span className="n">{i + 1}</span>
-      <a className="k" href={r.href}>
-        {r.key}
-      </a>
-      <span className="t">
-        <a href={r.href}>{r.title}</a>
-        {r.asks ? <span className="j">Asks: {r.asks}</span> : null}
-        {r.plan ? <span className="j">In {r.plan}</span> : r.by ? <span className="j">Started by {r.by}</span> : null}
-      </span>
-      <span className={`m${r.next ? ' nxt' : ''}${onAnswer ? ' you act' : ''}`}>
-        {r.says}
-        {r.asks && onAnswer ? (
-          <button type="button" className="btn s" aria-label={`Answer ${r.key}`} onClick={() => onAnswer(r.run ?? r.href)}>
-            Answer
-          </button>
-        ) : null}
-      </span>
-      <span className="m el">{typeWord(r.type)}</span>
-      <span className="sz" title={sizeWord(r.size)}>
-        {r.size}
-      </span>
-    </div>
-  ));
 }
 
 /** How many builders the house runs at once, changed in place. */

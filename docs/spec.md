@@ -4493,7 +4493,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   outside a running plan) that wait, over the day of runs, on top
   (`web/orchestrate-plans.ts`). It opens on At work now when the address
   names no plan; a plan picked draws beside the list as its own page
-  does. Work is every open thing in the one work list
+  does. Started work that waits is followed down its waits to the last
+  thing that holds it (`tracking/held-up.ts`), and where that is work
+  nobody started, it is the person's move: a row of Needs you, first by
+  how much waits behind it, with one press that adds it to the running
+  plan it holds up, or starts it where no plan of theirs waits. The
+  Inbox asks for that work and never for the work behind it. A plan
+  nobody started names the outside work its items wait on that nobody
+  started (`tracking/plan-along.ts`): Start puts it in the plan first,
+  in order, and Leave it out starts the plan without it. Work is every open thing in the one work list
   (`web/orchestrate-work.ts`, `web/worklist-model.ts`): views that ship,
   the reader's saved ones, filters picked from lists with counts, groups,
   columns that sort, the lineup as one order whose rows are dragged, the
@@ -6835,7 +6843,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   call, its person's while a tool asks them something (a question, a
   plan to approve, a secret) and once a turn ends with nothing left for
   the agent; a live run whose turn is its person's, with no act since,
-  reads in Builders' Today as waiting on them, not working. The hooks
+  reads in Builders' Today as waiting on them, not working. What the
+  tool asks goes to the hub as it opens (`POST /session/ask`, VANW-7789):
+  the question or the plan as the tool draws it, and of a secret its
+  label alone (VAN-2044). It lives in `run_asks` only while it is open
+  there: `POST /session/ask-end`, the next turn, or the end of the
+  session deletes it. Its person alone reads it, on the agent's panel
+  and under Needs you, and answers one question there
+  (`POST /runs/<run>/answer`); the listener on that computer carries the
+  answer to T3 Code. Several questions on one card, a plan, a secret, and
+  a session in a terminal are shown, and answered in their own app. The hooks
   report each commit a session's shell call made, read from the log the
   checkout keeps of its own HEAD, so a quiet commit counts
   (`POST /session/commits`, VANW-1426), with its message and the files it
@@ -7792,7 +7809,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   opens the listener's routes alone, or with a saved token. It beats like a bridge and
   hears only the wakes of its person's sessions started on that machine;
   it resumes a T3 Code thread with `t3 thread send` and a terminal Claude
-  Code session with `claude --resume`. The beat answers plain lines to a
+  Code session with `claude --resume`. It also carries the answer a
+  person gave in Vantage to a question open in T3 Code there
+  (`tracking/run-asks.ts`), only while T3 Code says that very question is
+  open, and says what became of it, so one that did not land opens to its
+  person again. The beat answers plain lines to a
   call that asks for text. Only an admin turns it off (ORC-0076), for the
   hub in Hub settings or for one person in People; its beat then answers
   off and no wakes. The hub keeps what became of each wake (VANW-1940):

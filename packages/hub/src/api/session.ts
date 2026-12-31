@@ -18,9 +18,11 @@ import { HttpError } from '../http.ts';
 import type { Principal } from '../auth/principal.ts';
 import { aiOf } from '../auth/agent-shown.ts';
 import { runKeyOf, runKeyPrincipal, tieRunKey } from '../tracking/run-key.ts';
-import { beat, COMMITS_MAX, endRun, nameRun, openRun, reportCommits, sendsBack } from '../tracking/liveness.ts';
+import { beat, COMMITS_MAX, endRun, nameRun, openRun, reportCommits, sendsBack, tellPerson } from '../tracking/liveness.ts';
 import { pauseTurn, setTurn } from '../tracking/rest.ts';
 import { leftOf } from '../tracking/left.ts';
+import { AskBody, AskEndBody, closeAsks, openAsk } from '../tracking/run-asks.ts';
+import { conversationOfRun } from '../sprout/answer-back.ts';
 import { fileThese } from '../tracking/unfiled.ts';
 import { askOnlyHere } from '../tracking/ask-home.ts';
 import { reportSpend, SpendSchema } from '../tracking/spend.ts';
@@ -74,6 +76,23 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const { turn } = await body(c, TurnBody);
     return c.json(turn === 'paused' ? await pauseTurn(ctx, p, p.run) : await setTurn(ctx, p, p.run, turn));
   });
+  reg.add({ method: 'post', path: '/session/ask', summary: `What the session asks its person in the app it runs in, sent as its asking tool opens (VANW-7789): the question as its tool draws it, the plan it wants approved, or the label of a secret, never the secret. The same question then opens in Vantage for that person alone, until /session/ask-end closes it. A call with only a link adds where the conversation opens to an ask sent before. A conversation Vantage hosts is passed over: its question is drawn already. ${who}`, tag: 'floor', auth: 'none', body: { call: "the tool call's id", kind: 'question | plan | secret', questions: '[{ question, header?, options: [{ label, description? }], multiSelect? }]', plan: 'the plan', label: "the secret's label", link: 'where the conversation opens' }, responses: { '200': '{ kept }' } });
+  app.post('/session/ask', async (c) => {
+    const p = await session(c);
+    const b = await body(c, AskBody);
+    if (await conversationOfRun(ctx.db, p.orgId, p.run)) return c.json({ kept: false });
+    const kept = await openAsk(ctx.db, p, p.run, b);
+    if (kept) await tellPerson(ctx.db, p.userId);
+    ctx.log.info('run.ask', { run: p.run, kind: 'kind' in b ? b.kind : 'link', kept });
+    return c.json({ kept });
+  });
+  reg.add({ method: 'post', path: '/session/ask-end', summary: `A question the session asked in its app is closed there, answered or not, so it closes in Vantage too; with no call, every one it has open. ${who}`, tag: 'floor', auth: 'none', body: { call: "the tool call's id" }, responses: { '200': '{ closed }' } });
+  app.post('/session/ask-end', async (c) => {
+    const p = await session(c);
+    const closed = await closeAsks(ctx.db, p.orgId, p.run, (await body(c, AskEndBody)).call);
+    if (closed) await tellPerson(ctx.db, p.userId);
+    return c.json({ closed });
+  });
   reg.add({ method: 'post', path: '/session/name', summary: `Names the session's run by the first prompt its person typed: the first line, cut short. The first name holds, and only the run's person is shown it. ${who}`, tag: 'floor', auth: 'none', body: { title: 'the prompt' }, responses: { '200': '{ title }' } });
   app.post('/session/name', async (c) => {
     const p = await session(c);
@@ -122,6 +141,8 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     // Work it built that no item or feature names yet: asked for once a commit, while its person's reasons are still in front of it (VAN-3201).
     const unfiled = await fileThese(ctx, p, p.run);
     if (unfiled) return c.json({ decision: 'block', reason: unfiled });
+    // A turn that ended asks nothing in its app any more.
+    await closeAsks(ctx.db, p.orgId, p.run);
     await setTurn(ctx, p, p.run, 'person');
     return c.json({});
   });

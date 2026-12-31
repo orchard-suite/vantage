@@ -38,7 +38,7 @@ practices:
     yours: {label: See your epics, href: '/orchestrate?tab=map'}
     steps:
       - {press: 'button "+ Add a part"', say: 'Press Add a part.'}
-      - {type: 'BCN-87', into: 'textbox "Add a part by key"', say: 'You know the key of the part. Press the box and we type it.'}
+      - {type: 'BCN-90', into: 'textbox "Add a part by key"', say: 'You know the key of the part. Press the box and we type it.'}
       - {press: 'button "Add part"', say: 'Press Add part.'}
   - name: see-one-persons-work
     title: See the work of one person

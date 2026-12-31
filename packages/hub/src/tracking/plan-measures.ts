@@ -15,6 +15,7 @@
 import type { Db } from '../db/db.ts';
 import { ASKED, DATE_WAIT, UNCLAIMED, WAITS } from './facts.ts';
 import { AT_WORK, GO_OPEN, NOT_BUILDERS } from './go.ts';
+import { runAsks } from './run-asks.ts';
 import { OPEN_WAIT, TAKEN, WAIT_LINKS } from './sql-rules.ts';
 
 /** Where an open item of a running plan stands, the first that fits: each item is counted once. */
@@ -36,8 +37,8 @@ const count = (n: string | number | null): number => Number(n ?? 0);
 /** Each open item a builder takes in the plans `plans` picks (aliased `p`), with where it stands: one rule for every count of stands. */
 const standsOf = (plans: string): string => `select id, key, org_id,
        case when working then 'working' when asked then 'asked' when blocked and outside then 'held_outside' when blocked then 'held_plan' when unclaimed then 'free' else 'quiet' end as stands
-  from (select i.id, i.key, i.org_id, ${ASKED} as asked, ${UNCLAIMED} as unclaimed, ${WAITS} as blocked, ${HELD_OUTSIDE} as outside,
-               exists (select 1 from items g where g.id = i.id and ${GO_OPEN} and ${AT_WORK}) as working
+  from (select i.id, i.key, i.org_id, (${ASKED} or ${runAsks('i')}) as asked, ${UNCLAIMED} as unclaimed, ${WAITS} as blocked, ${HELD_OUTSIDE} as outside,
+               exists (select 1 from items g where g.id = i.id and ${GO_OPEN} and ${AT_WORK} and not ${runAsks('g')}) as working
           from items i join item_kinds k on k.id = i.kind_id join items p on p.id = i.plan_id join item_kinds pk on pk.id = p.kind_id
          where pk.root = 'plan' and ${plans} and i.class not in ('done', 'parked')
            and coalesce(k.root, '') <> all(array[${NOT_BUILDERS.map((r) => `'${r}'`).join(', ')}]::text[])) x`;

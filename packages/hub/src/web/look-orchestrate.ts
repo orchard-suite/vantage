@@ -85,6 +85,11 @@ export const ORCHESTRATE_CSS = `
 .oz :is(.oz-about,.oz-add,.oz-ask) :is(input,select),.oz-find{height:32px;width:100%;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--sunken);color:var(--ink);padding:0 10px;font:inherit}
 .oz-add{display:flex;gap:8px;padding:0 var(--gap) 14px}
 .oz .oz-add input{flex:1;min-width:0}
+.oz .alert.along{margin:0 var(--gap) 14px;border-color:transparent;border-radius:var(--r-ml);color:var(--ink);font-size:inherit;line-height:inherit}
+.oz .along .alert-line{gap:12px;padding:8px 10px 8px 12px}
+.oz .along .alert-line>svg{display:none}
+.oz .along .alert-line::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--group-ready)}
+.oz .along b{font-weight:var(--w-strong)}
 .oz .note{margin:0 var(--gap) 14px;border:1px solid ${EDGE};background:var(--accent-soft);border-radius:var(--r-ml)}
 .oz .note .h{display:flex;align-items:center;gap:10px;padding:10px 14px;flex-wrap:wrap}
 .oz .note .h b{font-weight:var(--w-strong)}
@@ -126,6 +131,7 @@ export const ORCHESTRATE_CSS = `
 .oz .sz{color:var(--muted);text-align:center}
 .oz .row :is(.t,.m){min-width:0;overflow-wrap:anywhere}
 .oz .row .j{display:block;color:var(--muted);font-size:var(--fs-s)}
+.oz .slim{display:none}
 .oz-out{position:absolute;right:2px;top:50%;translate:0 -50%;display:grid;place-items:center;width:22px;height:22px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);cursor:pointer;opacity:0}
 .oz .row:is(:hover,:focus-within) .oz-out{opacity:1}
 .oz-out:hover{background:var(--press);color:var(--ink)}
@@ -228,6 +234,8 @@ export const ORCHESTRATE_CSS = `
 .oz .row .el{display:none}
 .oz .row{row-gap:2px}
 .oz .row :is(a.k,.olink),.oz .gh a{display:inline-flex;align-items:center;min-height:24px;justify-self:start}
+.oz :is(.gh,.row) .wide{display:none}
+.oz .slim{display:inline}
 .oz .sl{min-height:44px}
 .oz .row .m:empty{display:none}
 .oz-out{opacity:1;right:14px;top:auto;bottom:6px;translate:none;width:32px;height:32px}
