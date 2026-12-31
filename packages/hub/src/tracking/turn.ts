@@ -49,10 +49,12 @@ export interface TurnInput {
 /** Whom its open questions ask, by name (VAN-3137). */
 async function answerer(r: TurnReads, item: ItemState): Promise<string> {
   const open = item.questions.filter((q) => !q.gate);
-  const to = (open.length ? open : item.questions).flatMap((q) => q.to);
+  const all = open.length ? open : item.questions;
+  const to = all.flatMap((q) => q.to);
   const labels = await r.labels(to);
   const names = [...new Set(to.map((o) => labels.get(ownerKey(o)) ?? 'its person'))];
-  return names.length ? names.join(' or ') : 'its person';
+  // Every approver answers for themselves, so each is waited for (VAN-3155 point 8).
+  return names.length ? names.join(all.every((q) => q.approval) ? ' and ' : ' or ') : 'its person';
 }
 
 const lineList = (lines: readonly Criterion[]): string => lines.map((c) => `#${c.n}`).join(', ');
@@ -206,7 +208,7 @@ async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined
   const { item } = t;
   // An open question waits on the person it asks, in any state, even while its worker still holds it (VAN-3137).
   const q = questionMoving(item);
-  if (item.class !== 'done' && q) return { whose: 'person', text: `${await answerer(r, item)}, ${q.step ? 'to do its step' : q.gate ? 'to say yes to its start, or not now' : 'to answer its question'}`, person: { as: 'answerer', who: q.to[0] ?? item.owner } };
+  if (item.class !== 'done' && q) return { whose: 'person', text: `${await answerer(r, item)}, ${q.step ? 'to do its step' : q.gate ? 'to say yes to its start, or not now' : item.questions.every((x) => x.approval) ? 'to approve or decline it' : 'to answer its question'}`, person: { as: 'answerer', who: q.to[0] ?? item.owner } };
   // A finished plan waits on its owner to look at what shipped, and holds nothing while it waits (VAN-3211).
   if (item.class === 'done' && reviewOpen(item.review)) return { whose: 'person', text: `${t.owner ?? 'its owner'}, to review it`, person: { as: 'owner', who: item.owner }, guess: 'review' };
   if (item.class === 'done' || item.class === 'parked') return undefined;

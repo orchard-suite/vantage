@@ -21,6 +21,7 @@ import { isOwner } from './owner.ts';
 import { ACT_WORDS, DELEGATIONS, type PolicyAct, type Standing } from './standing.ts';
 import { levelsOf, openAtCheck, shapeMove, type ShapedMove, type SomeLevels } from './steps.ts';
 import { closeOnProof, isProofClose } from './proof-close.ts';
+import { typeNamed } from './request-types.ts';
 import { isInbox, isTriageMove } from './triage-states.ts';
 export { namedBy } from './named.ts';
 import type { Members } from './role-members.ts';
@@ -247,7 +248,7 @@ export function unmetNeeds(def: KindDef, move: LifecycleMove, item: ItemState, c
 }
 
 /** Every need of a move for this mover, met or not, with the hub's own: what a card lists beside a move. */
-export const moveNeeds = (def: KindDef, move: LifecycleMove, item: ItemState, caller: Caller, members: Members): readonly string[] => weighed(def, move, needsOf(def, move, item, caller, members));
+export const moveNeeds = (def: KindDef, move: LifecycleMove, item: ItemState, caller: Caller, members: Members): readonly string[] => weighed(def, move, item, needsOf(def, move, item, caller, members));
 
 /**
  * Whether the hub weighs a move (VAN-3148, VAN-3151), whatever its kind
@@ -263,8 +264,12 @@ export function weighs(def: KindDef, move: LifecycleMove): boolean {
 /** Whether a move is the one that makes a request work: it needs the work named (VAN-3155). */
 export const namesWork = (move: Pick<LifecycleMove, 'needs'>): boolean => (move.needs ?? []).some((n) => n.split('|').includes('work'));
 
-/** A move's needs with the hub's own: a move it weighs needs the item aligned. An item asked from inside and never weighed meets it, so only a refusal and what a move still lacks name it. */
-export const weighed = (def: KindDef, move: LifecycleMove, needs: readonly string[] = move.needs ?? []): readonly string[] => (weighs(def, move) && !needs.includes('aligned') ? [...needs, 'aligned'] : needs);
+/** A move's needs with the hub's own: a move it weighs needs the item aligned, and the accept of a request whose type names approvers needs it approved (VAN-3155 point 8). An item asked from inside and never weighed meets the first, so only a refusal and what a move still lacks name it. */
+export const weighed = (def: KindDef, move: LifecycleMove, item: Pick<ItemState, 'labels'>, needs: readonly string[] = move.needs ?? []): readonly string[] => [
+  ...needs,
+  ...(weighs(def, move) && !needs.includes('aligned') ? ['aligned'] : []),
+  ...(namesWork(move) && typeNamed(def, item.labels['type'])?.approvers ? ['approved'] : []),
+];
 
 /** Whether a move a job must be installed for is open in the item's space: nothing of it shows where none is (VAN-3134). */
 export const jobHere = (move: Pick<LifecycleMove, 'job'>, caller: { readonly jobs?: readonly JobAct[] | undefined }): boolean => !move.job || (caller.jobs ?? []).includes(move.job);
@@ -349,7 +354,7 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${makers(move)}`, move.who?.includes('lead') ? 'Only a lead of this space can make this move.' : "You can't make this move.");
   if (closesForHolder(def, move, item, caller, members) && !given.note?.trim()) return refuse(`nobody holds ${item.key}, so you ${move.label ?? 'close'} it for its holder as its owner, and that needs a note that says why it is done (VAN-3117)`, 'Say why it is done.');
   // Every need it lacks, named at once, so one answer says all that is missing.
-  const lacks = weighed(def, move).filter((n) => !n.split('|').some((x) => met(x, item, given))).map((n) => {
+  const lacks = weighed(def, move, given.filled ?? item).filter((n) => !n.split('|').some((x) => met(x, item, given))).map((n) => {
     const choices = n.split('|');
     if (choices.length === 1) return keyed(needWords(n, given.ground), item.key);
     // A choice of needs reads as one: a note or a decision link first.

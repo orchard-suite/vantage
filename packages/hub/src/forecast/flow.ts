@@ -111,16 +111,16 @@ export function spreadOf(values: readonly number[]): Spread {
   return { n: sorted.length, p50: percentile(sorted, 50), p85: percentile(sorted, 85) };
 }
 
-/** When an item started and finished: its first entry into an in-progress state, and the move that left it done. Undefined unless its last move left it done. */
+/** When an item started and finished: its first entry into an in-progress state, and when it became done. A done item that moves on to a surer done state, as its proof certifies it, was finished already, so the earliest of its last run of done moves counts. Undefined unless its last move left it done. */
 export function cycleOf(events: readonly FlowEvent[]): { start?: string; end: string } | undefined {
   let start: string | undefined;
   let end: string | undefined;
   let last: StateClass | undefined;
   for (const e of events) {
     if (e.type === 'claimed' || !e.class) continue;
-    last = e.class;
     if (e.class === 'in-progress' && start === undefined) start = e.at;
-    if (e.class === 'done') end = e.at;
+    if (e.class === 'done') end = last === 'done' && end !== undefined && end < e.at ? end : e.at;
+    last = e.class;
   }
   if (last !== 'done' || end === undefined) return undefined;
   return start !== undefined && start <= end ? { start, end } : { end };

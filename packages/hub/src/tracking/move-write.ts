@@ -11,6 +11,7 @@ import { HttpError, badRequest } from '../http.ts';
 import { findReadable, requireNotManaged } from './access.ts';
 import { askersFollow } from './asker-join.ts';
 import { landPictures } from './answer-pictures.ts';
+import { approvalOf } from './approval-read.ts';
 import { audienceOf } from './audience-rule.ts';
 import { sending, sentWith } from './checkpoint-sent.ts';
 import { refuseFenced } from './fence.ts';
@@ -63,7 +64,9 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     await refuseMovedOn(tx, p, actorOf(p), s, input.to);
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}${fill ? '; the values sent with the move were not saved, so put them on the item' : ''}`, key: s.key, named: (x) => namedBy(def, x, members) };
     await refuseFenced(tx, p, s);
-    const gate = checkMove(def, s, input.to, f.caller, members, { ...input, ground, filled: filled(s, fill) });
+    const laid = filled(s, fill);
+    // The approvals are read again as the item stands now, with what this move sets, so a type or words changed on the way skip nobody (VAN-3155 point 8).
+    const gate = checkMove(def, s, input.to, f.caller, members, { ...input, ground: rootOf(def) === 'request' ? { ...ground, approval: await approvalOf(tx, def, laid) } : ground, filled: laid });
     if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
     if (fill) requireFill(f, s, gate.move, fill);
     if (rootOf(def) === 'plan' && classOf(def, input.to) === 'done') await refuseOpenClose(tx, s);

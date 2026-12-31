@@ -14,6 +14,7 @@ import { HELD, STALE, UNANSWERED_WAIT, WAIT_NAME } from './sql-rules.ts';
 import { byId } from '../load/loader.ts';
 import type { ItemState } from './state.ts';
 import { weighedOf, type Weighed } from './align-read.ts';
+import { approvalOn, type Approval } from './approval-read.ts';
 
 export interface Ground extends Weighed {
   /** How many criteria its Done when names. */
@@ -28,6 +29,8 @@ export interface Ground extends Weighed {
   readonly held: readonly string[];
   /** How many items link came-from it: the work a request became (VAN-3155). */
   readonly became: number;
+  /** Where a request stands with the approvers its type names (VAN-3155 point 8); none when it has none. */
+  readonly approval?: Approval | undefined;
 }
 
 const READ = `select i.id, ${STALE} as stale,
@@ -56,6 +59,6 @@ export const heldOf = async (ctx: Pick<AppContext, 'db'>, id: string): Promise<s
 
 export async function groundOf(ctx: AppContext, item: ItemState): Promise<Ground> {
   const footing = footingOf(ctx, item.id);
-  const [list, row, weighed] = await Promise.all([bodyOf(ctx, item).then((b) => criteriaOf(b, item.ticks)), footing, weighedOf(ctx.db, item)]);
-  return { criteria: list.length, open: list.filter((c) => !c.tick).map((c) => `${c.n}. ${c.text}`), unknowns: row?.unknowns ?? [], stale: !!row?.stale, held: row?.held ?? [], became: row?.became ?? 0, ...weighed };
+  const [list, row, weighed, approval] = await Promise.all([bodyOf(ctx, item).then((b) => criteriaOf(b, item.ticks)), footing, weighedOf(ctx.db, item), approvalOn(ctx.db, item)]);
+  return { criteria: list.length, open: list.filter((c) => !c.tick).map((c) => `${c.n}. ${c.text}`), unknowns: row?.unknowns ?? [], stale: !!row?.stale, held: row?.held ?? [], became: row?.became ?? 0, ...(approval ? { approval } : {}), ...weighed };
 }

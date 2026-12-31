@@ -57,7 +57,7 @@ function lacks(n: string, item: ItemState, ground: Ground): string | null {
 export function planReady(def: KindDef, item: ItemState, ground: Ground): PlanReady | undefined {
   const move = planMove(def, item.state);
   if (!move) return undefined;
-  const missing = weighed(def, move).flatMap((need) => {
+  const missing = weighed(def, move, item).flatMap((need) => {
     const any = need.split('|');
     const gaps = any.map((n) => lacks(n, item, ground));
     // A need met by any one of its choices lacks nothing; one only the mover can give is no gap of the plan's.

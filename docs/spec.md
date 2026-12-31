@@ -6912,7 +6912,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the kind block (`types`: a name, a nature, the labels its form asks,
   an owner, and whether its requests are open); the shipped kind lists a
   question, a problem, and a change, a kind with its own list takes
-  that one in its place, and a new request takes its type's owner. Triage names its scope,
+  that one in its place, and a new request takes its type's owner. A type
+  may name its approvers (`approvers`: people, teams, or `label:<name>`,
+  the person its asker names on the form; VAN-3155 point 8). The hub asks
+  each one question, approve or decline, in `tracking/approvals.ts`; the
+  accept needs every yes (the `approved` need, worked out from the type
+  and the answers in `tracking/approval-read.ts`, never a state), for the
+  words they read; a decline declines the request with its reason as the
+  public note; and nobody approves their own. Triage names its scope,
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, triaging, waiting, triaged,
@@ -6921,7 +6928,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   function answers (`findReadable` in `tracking/access.ts`; `findItem`
   answers the whole alone and refuses a public reader). The space's
   people, its owner, and its holders read it whole. Its asker, a person
-  it asks, a watcher, and while it is open everyone who may file there
+  it asks, its approvers, a watcher, and while it is open everyone who may file there
   read its public view: `tracking/public-view.ts` and
   `tracking/public-log.ts` build it from a list of what is shown, and
   every way out (the page, the API, the text, the change feed, a list, a

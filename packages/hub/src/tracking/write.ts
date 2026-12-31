@@ -45,7 +45,7 @@ import { interruptStopped } from '../sprout/start-ends.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
 import { isProposal, planOfProposal } from './proposal.ts';
 import { isRequest } from './risk.ts';
-import { holdApp, holdFiler, typeOwner } from './request-filing.ts';
+import { checkNamedApprovers, holdApp, holdFiler, typeOwner } from './request-filing.ts';
 import { changeOwn, openedEvent, opensNew, ownChange } from './asker-write.ts';
 import { audienceOf } from './audience-rule.ts';
 import { requireFiles } from '../filers.ts';
@@ -339,6 +339,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const brought = isRequest(def) && input.ref && !p.module ? await intakeAsker(ctx, p.orgId, kind.workspace_id, input.ref) : undefined;
   const forOther = await filedForOther(ctx, p, kind, input, writes);
   const askerId = forOther ? forOther.askerId : p.module || p.rule ? (input.asker ?? null) : (brought ?? p.userId);
+  if (!input.copied && !p.mirror) await checkNamedApprovers(ctx.db, p.orgId, def, labels, askerId);
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, await askerWhoOwns(ctx.db, def, kind.workspace_id, askerId));
   const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (rootOf(def) === 'plan' && !p.module && !p.rule ? { kind: 'user' as const, id: p.userId } : ((p.mirror ? undefined : await typeOwner(ctx.db, p.orgId, def, labels)) ?? at.owner));
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, workspaceId: kind.workspace_id, owner }, input.delegate) : null;
@@ -419,7 +420,10 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
       events.push({ id: s.id, data: { type: 'linked', rel: 'part-of', target: parent } });
     }
     const after = mergeLabels(s.labels, set.labels ?? {});
-    if (set.labels) checkDates(def, after);
+    if (set.labels) {
+      checkDates(def, after);
+      if (!input.copied && !p.mirror) await checkNamedApprovers(tx, p.orgId, def, after, s.askerId, set.labels);
+    }
     const placed = input.place && input.plan === undefined ? await placement(tx, f.kind, s, input.place) : undefined;
     if (placed) events.push(...placedEvents(s.id, placed));
     const opened = openedEvent(f, s, input.private);
