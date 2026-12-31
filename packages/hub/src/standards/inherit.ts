@@ -11,9 +11,9 @@ import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
 import { placedById, placedByRef, refOf } from '../decisions/repo.ts';
 import type { DecisionStatus, Inherit, InheritInput, Position } from '../decisions/types.ts';
-import { listScopes } from '../scopes/repo.ts';
+import { listScopes, scopeNamed } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
-import { BOTH, bindingKey, scopeKey, scopeName, type ScopeKey } from './model.ts';
+import { BOTH, bindingKey, scopeKey, scopeName, splitBinding, type ScopeKey } from './model.ts';
 import { editionOf } from './repo.ts';
 import { standardSetting } from './setting.ts';
 import { excepted, inForceExceptions } from './exceptions.ts';
@@ -25,6 +25,13 @@ export async function bindingOf(db: Db, orgId: string, workspaceId: string): Pro
   const ids = new Set((await listScopes(db, orgId, (await scopeSetting(db, orgId)).source)).map((s) => s.id));
   const owner = row.scope && ids.has(row.scope) ? row.scope : '';
   return bindingKey(owner, row.program && ids.has(row.program) ? row.program : null);
+}
+
+/** The standard that binds a workspace: its key, and the name a person knows its scope by, its program's where it has one. */
+export async function boundBy(db: Db, orgId: string, workspaceId: string): Promise<{ readonly key: ScopeKey; readonly name: string }> {
+  const key = await bindingOf(db, orgId, workspaceId);
+  const scope = splitBinding(key)?.program ?? key;
+  return { key, name: (scope && (await scopeNamed(db, orgId, scope))?.name) || scopeName(scope) };
 }
 
 /** Checks a map against the editions it names, and answers it as the record keeps it. */

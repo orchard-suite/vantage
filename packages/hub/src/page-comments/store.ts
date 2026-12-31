@@ -30,6 +30,7 @@ interface CommentRow {
   readonly result: Result | null;
   readonly answer: string | null;
   readonly offers: readonly OfferedWork[] | null;
+  readonly rule: boolean;
   readonly created_at: Date;
   readonly updated_at: Date;
 }
@@ -43,7 +44,7 @@ interface BatchRow {
   readonly sent_at: Date;
 }
 
-const COLUMNS = 'id, page, title, address, anchor, body, pictures, batch_id, n, result, answer, offers, created_at, updated_at';
+const COLUMNS = 'id, page, title, address, anchor, body, pictures, batch_id, n, result, answer, offers, rule, created_at, updated_at';
 /** How long a sent batch's results stay drawn on its page. */
 const SENT_SHOWN_DAYS = 14;
 const SENT_SHOWN = 3;
@@ -52,7 +53,7 @@ const SENT_MOST = 20;
 const BATCH_COLUMNS = 'id, page, title, note, conversation_id, sent_at';
 
 function comment(r: CommentRow): PageComment {
-  return { id: r.id, page: r.page, title: r.title, ...(r.address ? { address: r.address } : {}), anchor: r.anchor, body: r.body, pictures: r.pictures, createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString() };
+  return { id: r.id, page: r.page, title: r.title, ...(r.address ? { address: r.address } : {}), anchor: r.anchor, body: r.body, pictures: r.pictures, ...(r.rule ? { rule: true as const } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString() };
 }
 
 function sent(r: CommentRow): SentComment {
@@ -123,10 +124,10 @@ export async function saveDraft(db: Db, who: Who, id: string, d: CommentDraft): 
     }
     const r = await maybe<CommentRow>(
       tx,
-      `insert into page_comments (id, org_id, user_id, page, title, address, anchor, body, pictures) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       on conflict (id) do update set title = excluded.title, address = excluded.address, anchor = excluded.anchor, body = excluded.body, pictures = excluded.pictures, updated_at = now()
+      `insert into page_comments (id, org_id, user_id, page, title, address, anchor, body, pictures, rule) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       on conflict (id) do update set title = excluded.title, address = excluded.address, anchor = excluded.anchor, body = excluded.body, pictures = excluded.pictures, rule = excluded.rule, updated_at = now()
        returning ${COLUMNS}`,
-      [id, who.orgId, who.userId, d.page, d.title, d.address ?? null, JSON.stringify(d.anchor), d.body, JSON.stringify(d.pictures)],
+      [id, who.orgId, who.userId, d.page, d.title, d.address ?? null, JSON.stringify(d.anchor), d.body, JSON.stringify(d.pictures), d.rule === true],
     );
     return comment(r!);
   });
@@ -167,8 +168,23 @@ export async function sealBatch(db: Db, who: Who, page: string, conversationId: 
   });
 }
 
-/** Seals the comments of a page that became work into one batch that went to no conversation, each with the item it became and what that says. */
-export async function sealMade(db: Db, who: Who, page: string, made: readonly { readonly comment: string; readonly itemId: string; readonly answer: string }[]): Promise<void> {
+/** Keeps a comment as a rule once: `keep` writes the record and answers its id, while a second send of the same comment waits here and finds it kept. */
+export async function keepOnce(db: Db, commentId: string, keep: (tx: Db) => Promise<string>): Promise<void> {
+  await db.transaction(async (tx) => {
+    const held = await maybe<{ record_id: string | null }>(tx, 'select record_id from page_comments where id = $1 for update', [commentId]);
+    if (held && !held.record_id) await tx.query('update page_comments set record_id = $2 where id = $1', [commentId, await keep(tx)]);
+  });
+}
+
+/** What a comment of a review became, in words, and the item when it became one. */
+export interface MadeOfComment {
+  readonly comment: string;
+  readonly itemId?: string;
+  readonly answer: string;
+}
+
+/** Seals the comments of a page that became something into one batch that went to no conversation, each with what it became. */
+export async function sealMade(db: Db, who: Who, page: string, made: readonly MadeOfComment[]): Promise<void> {
   if (!made.length) return;
   await db.transaction(async (tx) => {
     const drafts = await tx.query<{ id: string; title: string }>('select id, title from page_comments where user_id = $1 and page = $2 and batch_id is null and id = any($3::text[]) order by created_at, id for update', [who.userId, page, made.map((m) => m.comment)]);
@@ -178,7 +194,7 @@ export async function sealMade(db: Db, who: Who, page: string, made: readonly { 
     await tx.query(
       `update page_comments c set batch_id = $1, n = o.n, result = 'changed', item_id = o.item, answer = o.answer, updated_at = now()
          from unnest($2::text[], $3::text[], $4::text[]) with ordinality as o(id, item, answer, n) where c.id = o.id and c.batch_id is null`,
-      [id, made.map((m) => m.comment), made.map((m) => m.itemId), made.map((m) => m.answer)],
+      [id, made.map((m) => m.comment), made.map((m) => m.itemId ?? null), made.map((m) => m.answer)],
     );
   });
 }

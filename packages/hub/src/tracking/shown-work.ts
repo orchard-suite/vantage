@@ -24,6 +24,8 @@ import { workspaceById } from '../workspace-by-id.ts';
 
 /** How a note begins that says why a changed screen needs no picture. */
 export const NO_PICTURE = 'No picture:';
+/** How a note begins that says what its builder measured of the finished work, which a sprint's review shows. */
+export const MEASURED = 'Measured';
 
 /** What the run's commits left to show on one item. */
 interface Owed {

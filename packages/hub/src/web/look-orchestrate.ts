@@ -188,7 +188,6 @@ export const ORCHESTRATE_CSS = `
 .oz .oseg .on{background:var(--press);color:var(--ink)}
 .oz-day{padding-bottom:40px}
 .oz-day>:not(.gh){margin-inline:var(--gap)}
-.oz-review{border-top:1px solid var(--line);padding:0 12px 40px}
 @container main (max-width:1028px){
 .oz .search{display:none}
 .oz .row{grid-template-columns:22px 82px minmax(0,1fr) 110px 46px 26px}

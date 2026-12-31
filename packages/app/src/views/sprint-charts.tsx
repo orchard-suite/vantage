@@ -12,7 +12,7 @@ import { Chart } from '../widgets/chart.tsx';
 import { Icon } from '../kit/icon.tsx';
 
 const HEIGHT = 180;
-const UNIT = { hours: 'hours, by size', items: 'items' } as const;
+const UNIT = { hours: 'hours', items: 'items' } as const;
 /** The even pace is a guide to read the line against, so it wears no series' color. */
 const EVEN = 'var(--faint)';
 
@@ -49,7 +49,7 @@ export function Charts({ c }: { readonly c: SprintCharts }) {
 /** A running sprint's charts, folded to their one line. */
 export function ChartsFold({ c }: { readonly c: SprintCharts }) {
   return (
-    <details className="rq-fold sc-fold">
+    <details className="sc-fold">
       <summary>
         <Icon name="right" size={12} />
         <b>Burndown</b>

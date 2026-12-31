@@ -1,311 +1,254 @@
 /**
  * A finished sprint's review, as its owner approved it drawn (VAN-3211):
- * what does not match what was approved first, then what they said last time
- * beside what was done, then each finished epic with its screens before and
- * after, what changed with no picture, and how the sprint went, folded. Once
- * it ended, the work its comments became leads. Anyone else reads the same
- * page with nothing to press.
+ * what it did and how long it took, its time on one clock, then each piece
+ * of work with the problem and how it is now, beside what to do next. One
+ * that never ran shows the work it left and what shipped without it. Anyone
+ * who may see the sprint reads the same page; only its owner acts on it.
  */
-import { useEffect, type ReactNode } from 'react';
-import type { ReviewEpic, ReviewFinding, ReviewPage, ReviewSaid, ReviewScreen } from '../../../hub/src/review/contract.ts';
-import type { PlanPageModel } from '../../../hub/src/web/plan-page.ts';
+import { useEffect, useState, type ReactNode } from 'react';
+import { minutesLong, plural, type ReviewCounts, type ReviewPage } from '../../../hub/src/review/contract.ts';
+import { mentionSource } from '../chat/composer/menu-items.ts';
+import { AskChief } from '../frame/ask-chief.tsx';
+import { Icon, type IconName } from '../kit/icon.tsx';
 import { useActs } from '../lib/acts.tsx';
-import { Icon } from '../kit/icon.tsx';
-import type { Oz } from './orchestrate-kit.tsx';
-import { Close, EpicComment, onEpic, Pic, ReviewTray, sendWords, useEndReview, useReview } from './plan-review-comments.tsx';
-import { Pair } from './screen-pair.tsx';
-import { SprintReview } from './sprint-review.tsx';
+import { send } from '../lib/api.ts';
+import { Line } from './orchestrate-kit.tsx';
+import { About, Rename } from './plan-edit.tsx';
+import { bringBack, More, type PlanProps } from './plan-more.tsx';
+import { Clock } from './plan-review-clock.tsx';
+import { ReviewProvider, sendWords, useEndReview, useReview } from './plan-review-comments.tsx';
+import { COMMENTS_ID, Next, StartRow } from './plan-review-next.tsx';
+import { Became, Epic, Off, Said } from './plan-review-work.tsx';
 
-/** How often the page reads itself again while an agent holds its pictures against what was approved. */
+/** How often the page reads itself again while the hub holds its pictures against what was approved. */
 const CHECK_MS = 20_000;
 
-const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
+type Props = PlanProps & { readonly r: ReviewPage };
 
-/** The acts on the page's header line: skip or finish it, or the comments and the one send that ends it with them. */
-export function ReviewActs({ m, run, busy }: { readonly m: PlanPageModel; readonly run: Oz['run']; readonly busy: Oz['busy'] }) {
-  const { r, may, drafts } = useReview();
-  const end = useEndReview(m);
-  const n = drafts.length;
-  const act = (how: 'finish' | 'skip') => (): void => void run(how === 'finish' ? 'Finishing the review' : 'Skipping the review', () => end(how));
-  if (!may && !(r.ended?.how === 'skipped' && n)) return null;
-  return n ? (
-    <>
-      <ReviewTray busy={busy} onSend={act('finish')} />
-      <button type="button" className="btn p" disabled={busy !== undefined} onClick={act('finish')}>
-        {sendWords(n)}
-      </button>
-    </>
-  ) : (
-    <>
-      <button type="button" className="btn" disabled={busy !== undefined} onClick={act('skip')}>
-        Skip it
-      </button>
-      <button type="button" className="btn p" disabled={busy !== undefined} onClick={act('finish')}>
-        Finish review
-      </button>
-    </>
-  );
-}
-
-/** The sprint in its numbers, then how to comment, or how the review ended. */
-export function ReviewFacts({ m }: { readonly m: PlanPageModel }) {
-  const { r, may } = useReview();
-  const s = m.sprint.review;
-  return (
-    <div className="facts">
-      <span>
-        Finished <b>{r.finished}</b>
-      </span>
-      <span>
-        <b>{r.shipped}</b> shipped
-      </span>
-      <span>
-        <b>{r.screens}</b> {r.screens === 1 ? 'screen' : 'screens'} changed
-      </span>
-      {s && !s.never && s.moved ? (
-        <span>
-          <b>{s.moved}</b> moved {s.next ? `to ${s.next}` : 'on'}
-        </span>
-      ) : null}
-      {r.ended ? (
-        <span>
-          {r.ended.by} {r.ended.how === 'finished' ? 'reviewed it' : 'skipped its review'} <b>{r.ended.when}</b>
-        </span>
-      ) : may ? (
-        <span className="rq-hint">Press a picture, or drag over a part of it, to comment</span>
-      ) : null}
-    </div>
-  );
-}
-
-export function PlanReview({ m }: { readonly m: PlanPageModel }) {
-  const { r } = useReview();
+export function PlanReview(o: Props) {
+  const { m, r } = o;
   const { refresh } = useActs();
   useEffect(() => {
     if (!r.checking) return;
     const t = setInterval(() => void refresh(), CHECK_MS);
     return () => clearInterval(t);
   }, [r.checking]);
+  // One epic named as its sprint is what the page's own head is about.
+  const headed = (e: ReviewPage['epics'][number]): boolean => (r.epics.length === 1 ? e.epic !== undefined && e.epic.title !== m.title : true);
+  const nexts = r.yours || r.state === 'open';
   return (
-    <div className="rq" data-own-comments="">
-      <Became r={r} />
-      <Off r={r} />
-      {r.said.length && !r.ended ? <Said said={r.said} who={r.yours ? 'you' : (r.owner ?? 'its owner')} /> : null}
-      {r.epics.map((e) => (
-        <Epic key={e.key} e={e} />
-      ))}
-      {r.unseen.length ? (
-        <Part name="Changed with no picture" n={r.unseen.length}>
-          <div className="rq-np">
-            {r.unseen.map((u) => (
-              <div key={u.item.key}>
-                <a href={u.item.url}>{u.item.title}</a>
-                <span>{u.why ?? 'The builder gave no reason.'}</span>
-              </div>
-            ))}
-          </div>
-        </Part>
-      ) : null}
-      <Went m={m} />
-    </div>
-  );
-}
-
-function Part({ name, n, says, children }: { readonly name: string; readonly n?: number; readonly says?: string; readonly children?: ReactNode }) {
-  return (
-    <section className="rq-s" aria-label={name}>
-      <header>
-        <h3>{name}</h3>
-        {n === undefined ? null : <span className="kc">{n}</span>}
-        {says ? <p>{says}</p> : null}
-      </header>
-      {children}
-    </section>
-  );
-}
-
-/** The work the comments of an ended review became. */
-function Became({ r }: { readonly r: ReviewPage }) {
-  if (!r.made) return null;
-  return (
-    <Part name={`${r.ended?.by === 'You' || !r.ended ? 'Your' : `${r.ended.by}'s`} comments became work`} n={r.made.rows.length} says={r.made.where}>
-      <div>
-        {r.made.rows.map((x) => (
-          <div key={x.id} className="rq-was">
-            <Close on={x.on ?? onEpic(x.epic, r)} />
-            <span>
-              <b>{x.words || x.item.title}</b>
-              <small>{x.place}</small>
-            </span>
-            <a className="k" href={x.item.url} title={x.item.title}>
-              {x.item.key}
-            </a>
-          </div>
-        ))}
-      </div>
-    </Part>
-  );
-}
-
-/** What does not match, first on the page; while an agent still looks, a line that says so, and one for what it could not check. */
-function Off({ r }: { readonly r: ReviewPage }) {
-  return (
-    <>
-      {r.checking ? (
-        <Part name="Checking the screens" says={`An agent is holding each picture against its approved drawing. What does not match shows here in a few minutes.${r.yours && !r.ended ? ' You can start now.' : ''}`} />
-      ) : r.unchecked ? (
-        <Part name="Checking the screens" says={`${plural(r.unchecked, 'screen')} could not be held against what was approved. Look at ${r.unchecked === 1 ? 'it' : 'them'} below.`} />
-      ) : null}
-      {r.findings.length ? (
-        <Part name="Does not match" n={r.findings.length} says="What shipped is not what was approved.">
-          {r.findings.map((f) => (
-            <Finding key={f.id} f={f} />
-          ))}
-        </Part>
-      ) : null}
-    </>
-  );
-}
-
-/** A line of a standard, read on in a sentence. */
-const readOn = (line: string): string => line.replace(/^(The|A|An|Every|Each|No|When|Where|Only|All)\b/, (w) => w.toLowerCase());
-
-function Finding({ f }: { readonly f: ReviewFinding }) {
-  const { may, drafts, ask } = useReview();
-  const n = drafts.findIndex((c) => c.anchor.kind === 'picture' && c.anchor.finding === f.id) + 1;
-  const from = (
-    <>
-      From <a href={f.item.url}>{f.item.title}</a>
-    </>
-  );
-  const { against } = f;
-  return (
-    <div className="rq-c">
-      <div className="rq-say">
-        <b>{f.says}</b>
-        <span className="sp" />
-        {may ? (
-          <button type="button" className="btn s" disabled={n > 0} onClick={() => ask({ kind: 'picture', item: f.shipped.item, file: f.shipped.file, screen: f.shipped.screen, finding: f.id, ...(f.region ? { region: f.region } : {}) }, f.says)}>
-            {n ? `Comment ${n} asks for the fix` : 'Ask for the fix'}
-          </button>
-        ) : null}
-      </div>
-      {'drawing' in against ? (
-        <>
-          <Pair>
-            {(tall) => (
-              <>
-                <Pic label="Approved drawing" p={against.drawing} region={against.region} />
-                <Pic label="Shipped" p={f.shipped} region={f.region} finding={f.id} tall={tall} />
-              </>
-            )}
-          </Pair>
-          <span className="rq-why">{from}</span>
-        </>
-      ) : (
-        <Pair>
-          {(tall) => (
-            <>
-              <Pic label="Shipped" p={f.shipped} region={f.region} finding={f.id} tall={tall} />
-              <span className="rq-why rq-line">
-                The standard of {against.program} says: {readOn(against.line)}
-                <span>{from}</span>
-              </span>
-            </>
-          )}
-        </Pair>
-      )}
-    </div>
-  );
-}
-
-/** What was said in the review before, beside what was done about it. */
-function Said({ said, who }: { readonly said: readonly ReviewSaid[]; readonly who: string }) {
-  return (
-    <Part name={`What ${who} said last time`} n={said.length}>
-      {said.map((s) => (
-        <div key={s.id} className="rq-c">
-          <p className="rq-q">{s.words}</p>
-          {s.on || s.now ? (
-            <Pair alone={!s.on || !s.now}>
-              {(tall) => (
-                <>
-                  {s.on ? <Pic label={`${who === 'you' ? 'You' : who} commented on this`} p={s.on.picture} region={s.on.region} tall={tall} /> : null}
-                  {s.now ? <Pic label="Now" p={s.now} tall={tall} /> : null}
-                </>
-              )}
-            </Pair>
-          ) : null}
-          <span className="rq-why">
-            Done by <a href={s.by.url}>{s.by.title}</a>
-            {s.now ? '' : ', with no picture of it'}
-          </span>
-        </div>
-      ))}
-    </Part>
-  );
-}
-
-/** A finished epic: its sentence, its page, and each screen it changed. */
-function Epic({ e }: { readonly e: ReviewEpic }) {
-  const says = [e.says, e.alone ? 'It is part of no epic.' : ''].filter(Boolean).join(' ');
-  return (
-    <section className="rq-s rq-e" aria-label={e.title}>
-      <header>
-        <h3 className="ep">{e.title}</h3>
-        <span className="sp" />
-        {e.page ? (
-          <a className="btn s" href={e.page}>
-            Read its page
-          </a>
-        ) : null}
-        <EpicComment e={e} />
-        {says ? <p>{says}</p> : null}
-      </header>
-      {e.screens.map((s) => (
-        <Screen key={`${s.after.item}:${s.after.file}`} s={s} alone={e.alone} />
-      ))}
-    </section>
-  );
-}
-
-function Screen({ s, alone }: { readonly s: ReviewScreen; readonly alone: true | undefined }) {
-  return (
-    <div className="rq-c">
-      <div className="rq-say">
-        <b>{s.name}</b>
-        {s.before && alone ? null : <span className="rq-why">{s.before ? s.item.title : 'New'}</span>}
-      </div>
-      <Pair alone={!s.before}>
-        {(tall) => (
+    <ReviewProvider m={m} r={r}>
+      <div className="aar" data-own-comments="">
+        <Head {...o} />
+        {r.never ? (
+          <Never r={r} never={r.never} run={o.run} busy={o.busy} />
+        ) : (
           <>
-            {s.before ? <Pic label="Before" p={s.before} /> : null}
-            <Pic label="After" p={s.after} tall={tall} />
+            {r.clock ? <Clock r={r} clock={r.clock} charts={m.charts} /> : null}
+            <div className={nexts ? 'aar-cols' : 'aar-cols one'}>
+              <div>
+                <Became r={r} />
+                {r.ended ? null : <Off findings={r.findings} />}
+                {r.ended ? null : <Said said={r.said} r={r} />}
+                {r.epics.map((e) => (
+                  <Epic key={e.epic?.key ?? ''} e={e} headed={headed(e)} />
+                ))}
+              </div>
+              {nexts ? <Next m={m} run={o.run} busy={o.busy} /> : null}
+            </div>
           </>
         )}
-      </Pair>
+      </div>
+    </ReviewProvider>
+  );
+}
+
+function Head({ m, r, run, busy, open }: Props) {
+  const [edit, setEdit] = useState<'name' | 'about' | undefined>(undefined);
+  const { may, drafts } = useReview();
+  const end = useEndReview(m);
+  const finish = (how: 'finish' | 'skip') => (): void => void run(how === 'finish' ? 'Finishing the review' : 'Skipping the review', () => end(how));
+  const n = drafts.length;
+  // Comments left on a review its owner skipped are still theirs to send.
+  const sends = n > 0 && (may || r.ended?.how === 'skipped');
+  const says = r.says ?? (r.state === 'past' ? m.goal : undefined);
+  return (
+    <header className="aar-hd">
+      <div className="aar-ttl">
+        {edit === 'name' ? <Rename m={m} run={run} close={() => setEdit(undefined)} /> : <h2>{m.title}</h2>}
+        {r.state === 'open' ? <span className="rq-tag">In review</span> : null}
+        <span className="sp" />
+        <div className="aar-acts">
+          <AskChief className="btn" ask={`About the plan ${mentionSource(m.key)}:`} says="Say what to change in this plan, and your chief of staff changes it." />
+          {sends ? (
+            <button type="button" className="btn" onClick={() => document.getElementById(COMMENTS_ID)?.scrollIntoView({ block: 'center' })}>
+              Comments {n}
+            </button>
+          ) : may ? (
+            <button type="button" className="btn" disabled={busy !== undefined} onClick={finish('skip')}>
+              Skip it
+            </button>
+          ) : null}
+          {sends || may ? (
+            <button type="button" className="btn p" disabled={busy !== undefined} onClick={finish('finish')}>
+              {sends ? sendWords(n) : 'Finish review'}
+            </button>
+          ) : null}
+          <More
+            m={m}
+            run={run}
+            open={open}
+            edit={setEdit}
+            total={0}
+            className="btn ic"
+            first={
+              <>
+                {may && n ? <Line text="Skip it" small="Your comments stay here, unsent" onPick={finish('skip')} /> : null}
+                {m.moves.includes('back') ? <Line text="Bring it back" small="Its open work can start again" onPick={() => bringBack(m, run)} /> : null}
+              </>
+            }
+          />
+        </div>
+      </div>
+      {edit === 'about' ? <About m={m} run={run} close={() => setEdit(undefined)} /> : says ? <p className="aar-says">{says}</p> : null}
+      <Facts r={r} again={() => void run('Asking for another look', async () => void (await send('POST', `/api/v1/plans/${encodeURIComponent(m.key)}/review/check`)))} />
+    </header>
+  );
+}
+
+function Fact({ icon, look, children }: { readonly icon: IconName; readonly look?: 'good' | 'off' | 'left'; readonly children: ReactNode }) {
+  return (
+    <span className={look}>
+      <Icon name={icon} size={14} />
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/** How the work ended, when some of it did not ship: `, 1 moved to Sprint 9, 1 taken out`. */
+const restSays = (c: ReviewCounts): string => `${c.moved ? `, ${c.moved} moved ${c.next ? `to ${c.next}` : 'on'}` : ''}${c.removed ? `, ${c.removed} taken out` : ''}${c.dropped ? `, ${c.dropped} dropped` : ''}${c.open ? `, ${c.open} still open` : ''}`;
+
+/** The sprint in a line or two: how much shipped, how long it took, what changed on a screen, and what does not match. */
+function Facts({ r, again }: { readonly r: ReviewPage; readonly again: () => void }) {
+  if (r.never)
+    return (
+      <div className="aar-fx">
+        <Fact icon="warn" look="left">
+          <b>It never ran</b>, so there is nothing to review
+        </Fact>
+        {r.never.shipped.length ? (
+          <Fact icon="check" look="good">
+            <b>{plural(r.never.shipped.length, 'piece')}</b> of its work shipped without it
+          </Fact>
+        ) : null}
+      </div>
+    );
+  const { counts: c, clock, findings, unchecked } = r;
+  const all = c.shipped + c.moved + c.removed + c.dropped + c.open;
+  const pieces = r.epics.flatMap((e) => e.pieces);
+  const screens = pieces.reduce((n, p) => n + p.screens.length, 0);
+  // A builder that changed a screen and said nothing of it is told on its own piece, so the page claims nothing here.
+  const silent = pieces.some((p) => p.unseen && !p.unseen.why);
+  const whom = r.yours ? 'you' : (r.owner ?? 'its owner');
+  const drawn = findings.every((f) => 'drawing' in f.against);
+  return (
+    <div className="aar-fx">
+      {c.shipped === all ? (
+        <Fact icon="check" look="good">
+          <b>{all === 1 ? 'Shipped' : `All ${all} shipped`}</b>
+        </Fact>
+      ) : (
+        <Fact icon="warn" look="left">
+          <b>
+            {c.shipped} of {all} shipped
+          </b>
+          {restSays(c)}
+        </Fact>
+      )}
+      {clock ? (
+        <Fact icon="clock">
+          <b>{minutesLong(clock.minutes.total)}</b> from {clock.from} to {clock.to}
+        </Fact>
+      ) : null}
+      {findings.length && !r.ended ? (
+        <Fact icon="warn" look="off">
+          <b>{findings.length}</b> {findings.length === 1 ? 'does' : 'do'} not match {drawn ? (findings.length === 1 ? 'its drawing' : 'their drawings') : `what ${whom} approved`}
+        </Fact>
+      ) : null}
+      {screens ? (
+        <Fact icon="eye">
+          <b>{plural(screens, 'screen')}</b> changed
+        </Fact>
+      ) : silent || !pieces.length ? null : (
+        <Fact icon="eyeoff">
+          <b>No screen changed.</b> All of this works behind the screens, so there are no pictures
+        </Fact>
+      )}
+      {r.checking ? (
+        <Fact icon="clock">Checking the pictures against what {whom} approved</Fact>
+      ) : unchecked && !r.ended ? (
+        <Fact icon="warn" look="left">
+          {unchecked.n >= screens ? 'The pictures' : plural(unchecked.n, 'picture')} could not be checked against what {whom} approved.{' '}
+          {unchecked.again ? (
+            <button type="button" className="aar-k" onClick={again}>
+              Check again
+            </button>
+          ) : null}
+        </Fact>
+      ) : null}
+      {r.ended ? (
+        <Fact icon="check" look="good">
+          <b>
+            {r.ended.by} {r.ended.how === 'finished' ? 'reviewed it' : 'skipped its review'}
+          </b>{' '}
+          {r.ended.when}
+        </Fact>
+      ) : null}
     </div>
   );
 }
 
-/** How the sprint went, folded: its counts, where the time went, and all its work. */
-function Went({ m }: { readonly m: PlanPageModel }) {
-  const s = m.sprint.review;
-  if (!s) return null;
-  const line = [...(s.never ? [] : [`${s.promised} at the start`, ...(s.added ? [`${s.added} added`] : []), ...(s.removed ? [`${s.removed} taken out`] : [])]), ...(m.charts ? ['the work left each day'] : []), ...(s.time ? ['where the time went'] : [])];
+/** One that closed without running: the work still to do, and what shipped without it. */
+function Never({ r, never, run, busy }: Pick<Props, 'r' | 'run' | 'busy'> & { readonly never: NonNullable<ReviewPage['never']> }) {
+  const lab = (name: string, n: number) => (
+    <div className="aar-lab">
+      {name} <span>{n}</span>
+    </div>
+  );
   return (
-    <details className="rq-fold">
-      <summary>
-        <Icon name="right" size={12} />
-        <b>How the sprint went</b>
-        <span>
-          {line.join(', ')}
-          {line.length ? ', and ' : ''}all {plural(s.work.length, 'item')}
-        </span>
-      </summary>
-      <div className="oz-review">
-        <SprintReview m={m} />
-      </div>
-    </details>
+    <div className="aar-cols two">
+      {never.todo.length ? (
+        <section className="aar-sec">
+          {lab('Still to do', never.todo.length)}
+          <ul className="aar-nl">
+            {never.todo.map((x) => (
+              <StartRow key={x.key} x={x} run={run} busy={busy}>
+                {(act, ask) => (
+                  <li className="todo">
+                    <Icon name="clock" size={14} />
+                    <a href={x.url}>{x.title}</a>
+                    {r.yours ? act : null}
+                    {ask}
+                  </li>
+                )}
+              </StartRow>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {never.shipped.length ? (
+        <section className="aar-sec">
+          {lab('Shipped without it', never.shipped.length)}
+          <ul className="aar-nl">
+            {never.shipped.map((x) => (
+              <li key={x.key}>
+                <Icon name="check" size={14} />
+                <a href={x.url}>{x.title}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
   );
 }

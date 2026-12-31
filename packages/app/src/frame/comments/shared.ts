@@ -7,6 +7,7 @@
  */
 import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { onReview } from '../../../../hub/src/page-comments/contract.ts';
 import type { SharedAnchor } from '../../../../hub/src/page-comments/locate.ts';
 import type { SharedComment } from '../../../../hub/src/page-comments/threads.ts';
 import type { NoteRow } from '../../../../hub/src/web/notes-model.ts';
@@ -86,7 +87,7 @@ export function useSayNotes(rows: readonly NoteRow[], scene: NoteScene, at: stri
 export function useOpenToAll(): (p: Pick<Placed, 'comment' | 'range'>, posted: () => void) => Everyone | undefined {
   const on = useContext(SharedHere);
   return ({ comment: { anchor }, range }, posted) => {
-    if (!on || anchor.kind === 'picture' || anchor.kind === 'epic') return undefined;
+    if (!on || onReview(anchor)) return undefined;
     if (anchor.kind !== 'passage') return on.kind === 'document' ? { on, part: { view: anchor.view, anchor }, posted } : undefined;
     if (!range?.startContainer.parentElement?.closest(SHARED_BODY)) return undefined;
     const view = on.kind === 'document' ? shown.get().view : undefined;

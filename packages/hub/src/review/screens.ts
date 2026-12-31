@@ -2,15 +2,15 @@
  * What a finished sprint changed on screen (VAN-3211), read from the
  * pictures its builders put on its work. A screen is one name within one
  * epic: its newest picture from after the change, beside its earliest from
- * before. Work whose commits changed a screen and that shows no picture is
- * listed with the reason its builder gave (`shown-work.ts` asks for both).
+ * before. Work whose commits changed a screen and that shows no picture
+ * keeps the reason its builder gave (`shown-work.ts` asks for both).
  */
 import type { Db } from '../db/db.ts';
 import type { Tick } from '../tracking/criteria.ts';
 import { NO_PICTURE } from '../tracking/shown-work.ts';
 import type { Shot } from '../tracking/showcase-shape.ts';
 import { itemHref } from '../web/item-href.ts';
-import type { ReviewPicture, ReviewScreen, ReviewUnseen, ReviewWorkRef } from './contract.ts';
+import type { ReviewPicture, ReviewPiece, ReviewScreen, ReviewWorkRef } from './contract.ts';
 
 /** One piece of work that shipped in the plan. */
 export interface ShippedItem {
@@ -26,6 +26,9 @@ export interface ShippedItem {
 export const SHIPPED_SQL = `select i.id, i.key, i.title, w.slug as workspace, i.parent_id, i.ticks
   from items i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.plan_id = $2 and i.class = 'done'`;
 export const PLAN_ORDER = 'order by i.plan_rank collate "C", i.key';
+
+/** The most screens of one review the check looks at (check.ts), in the order of the work. */
+export const SCREENS_MAX = 40;
 
 export const refTo = (i: Pick<ShippedItem, 'key' | 'title' | 'workspace'>): ReviewWorkRef => ({ key: i.key, title: i.title, url: itemHref(i.workspace, i.key) });
 export const fileSrc = (key: string, file: string): string => `/api/v1/items/${encodeURIComponent(key)}/files/${encodeURIComponent(file)}`;
@@ -67,9 +70,9 @@ export async function screensOf(db: Db, items: readonly ShippedItem[]): Promise<
   return out;
 }
 
-/** The work whose builder changed a screen and showed no picture of it, each with the reason they gave. */
-export async function unseenOf(db: Db, orgId: string, items: readonly ShippedItem[]): Promise<ReviewUnseen[]> {
-  if (!items.length) return [];
+/** The work whose builder changed a screen and showed no picture of it, by the item's id, each with the reason they gave. */
+export async function unseenOf(db: Db, orgId: string, items: readonly ShippedItem[]): Promise<Map<string, NonNullable<ReviewPiece['unseen']>>> {
+  if (!items.length) return new Map();
   const byKey = new Map(items.map((i) => [i.key, i]));
   const ids = items.map((i) => i.id);
   const [commits, pictured, notes] = await Promise.all([
@@ -86,5 +89,5 @@ export async function unseenOf(db: Db, orgId: string, items: readonly ShippedIte
     if (work.some((k) => shown.has(byKey.get(k)!.id))) continue;
     changed.add(byKey.get(c.closes.find((k) => byKey.has(k)) ?? work[0]!)!.id);
   }
-  return items.filter((i) => changed.has(i.id) && !shown.has(i.id)).map((i) => ({ item: refTo(i), ...(why.get(i.id) ? { why: why.get(i.id)! } : {}) }));
+  return new Map(items.filter((i) => changed.has(i.id) && !shown.has(i.id)).map((i) => [i.id, why.get(i.id) ? { why: why.get(i.id)! } : {}]));
 }

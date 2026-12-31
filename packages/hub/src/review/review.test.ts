@@ -1,6 +1,7 @@
 /** A finished sprint's review (VAN-3211): who it asks, and what its owner's comments become. */
 import { describe, expect, test } from 'bun:test';
 import { readDesk } from '../desk/read.ts';
+import { person } from '../mcp/testing.ts';
 import { world } from '../testing.ts';
 import { findItem } from '../tracking/access.ts';
 import { goPass } from '../tracking/go-check.ts';
@@ -49,10 +50,10 @@ describe("a finished sprint's review", () => {
   test('one send makes each comment one piece of work with its words and picture, in the next draft, and starts none of it', async () => {
     const w = await finished();
     expect(await w.asks(w.sprint)).toBe(true);
-    const [screen] = (await w.page()).epics.flatMap((e) => e.screens);
+    const [screen] = (await w.page()).epics.flatMap((e) => e.pieces).flatMap((x) => x.screens);
     const say = (id: string, anchor: unknown, body: string) => w.t.json(`/api/v1/me/comments/${id}`, { method: 'PUT', headers: w.ada.headers, body: JSON.stringify({ page: reviewLayer(w.own.slug, w.sprint), title: 'Sprint 1', anchor, body, pictures: [] }) });
     expect((await say('c_onepart0001', { kind: 'picture', item: w.shown, file: screen!.after.file, screen: 'Price board', region: { x: 0.1, y: 0.2, w: 0.3, h: 0.1 } }, 'Make the price larger')).status).toBeLessThan(300);
-    expect((await say('c_thework0002', { kind: 'epic', key: w.shown, title: 'Show the prices', alone: true }, 'Say when it was read')).status).toBeLessThan(300);
+    expect((await say('c_thework0002', { kind: 'work', key: w.shown, title: 'Show the prices' }, 'Say when it was read')).status).toBeLessThan(300);
     // Pressed twice at once, as a slow page invites.
     const [a, b] = await Promise.all([w.end('finish'), w.end('finish')]);
     expect([a.status, b.status]).toEqual([200, 200]);
@@ -67,12 +68,14 @@ describe("a finished sprint's review", () => {
     expect(made[0]!.text).toContain('10% across and 20% down');
     expect((await w.t.ctx.db.query('select 1 from items i join item_kinds k on k.id = i.kind_id where i.plan_id = (select id from items where key = $1)', [w.next])).length).toBe(2);
     expect(await w.asks(w.sprint)).toBe(false);
-    expect((await w.page()).made?.rows.map((r) => r.words)).toEqual(['Make the price larger', 'Say when it was read']);
+    expect((await w.page()).made?.map((r) => [r.words, r.work?.plan])).toEqual([['Make the price larger', 'Sprint 2'], ['Say when it was read', 'Sprint 2']]);
   });
 
-  test('only its owner ends it, a skip ends it in one press, and a plan that never ran or shipped nothing asks nobody', async () => {
+  test('only its owner ends it or looks at it again, a skip ends it in one press, and a plan that never ran or shipped nothing asks nobody', async () => {
     const w = await finished();
     expect((await w.end('finish', w.bob.headers)).status).toBeGreaterThanOrEqual(403);
+    // Looking at its pictures again calls a model, so it is its owner's to ask too.
+    expect((await w.t.json(`/api/v1/plans/${w.sprint}/review/check`, { method: 'POST', headers: w.bob.headers })).status).toBeGreaterThanOrEqual(403);
     expect(await w.asks(w.sprint)).toBe(true);
     expect((await w.end('skip')).status).toBe(200);
     expect(await w.asks(w.sprint)).toBe(false);
@@ -102,4 +105,48 @@ test('a person whose request shipped reads what they got beside what they asked,
   const f = await findItem(w.t.ctx, w.p, ask);
   expect((await askedGot(w.t.ctx, w.p, f))?.got.map((g) => [g.by.key, g.screens.map((s) => [s.name, !!s.before])])).toEqual([[w.shown, [['Price board', true]]]]);
   expect(await askedGot(w.t.ctx, { ...w.p, userId: w.bob.principal.userId }, f)).toBeUndefined();
+});
+
+/** A program's space with its standard, and a sprint of its work that Ada, who may rule there, ran and finished. */
+async function programSprint() {
+  const t = await desk();
+  const { ada, p } = t.made;
+  const post = (path: string, body: unknown) => t.json(path, { method: 'POST', headers: ada.headers, body: JSON.stringify(body) });
+  const boss = await t.bearer('boss', { admin: true });
+  await post('/api/v1/workspaces', { name: 'Shop' });
+  const shop = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string }[]).find((w) => w.slug === 'shop')!;
+  await post('/api/v1/workspaces/shop/registries', { prefix: 'SHOP', name: 'Shop decisions' });
+  const admin = await person(t, boss.headers);
+  await admin.call('vantage_write', { writes: [{ address: 'scopes', text: 'source: hub\nscopes:\n  - { id: checkout, name: Checkout, kind: program, steward: ada@example.com }\nworkspaces:\n  shop: checkout\n' }] });
+  await listsFor(t.ctx, shop.id);
+  const [done, plan] = [(await put(t.ctx, p, { kind: 'shop/tasks', title: 'Show the total', owner: 'me' }, 'total')).key, (await put(t.ctx, p, { kind: 'shop/plans', title: 'Shop sprint' }, 'shop-sprint')).key];
+  await put(t.ctx, p, { item: done, plan }, 'in-shop');
+  await move(t.ctx, p, plan, { to: 'running' }, 'run-shop');
+  await move(t.ctx, p, done, { to: 'done' }, 'done-shop');
+  await goPass(t.ctx, p.orgId);
+  await goPass(t.ctx, p.orgId);
+  const page = async (who = p) => (await reviewPageOf(t.ctx, who, (await findItem(t.ctx, p, plan)).item, 'shop'))!;
+  const lines = async () => (await t.ctx.db.query<{ line: string; status: string }>("select position ->> 'line' as line, status from decisions order by number")).map((r) => [r.line, r.status]);
+  return { t, ada, p, plan, done, post, page, lines };
+}
+
+test('a comment kept as a rule joins the standard once however often it is sent, and one on the whole sprint makes no work', async () => {
+  const w = await programSprint();
+  expect((await w.page()).rules?.of).toBe('Checkout');
+  const say = (id: string, anchor: unknown, body: string) => w.t.json(`/api/v1/me/comments/${id}`, { method: 'PUT', headers: w.ada.headers, body: JSON.stringify({ page: reviewLayer('shop', w.plan), title: 'Shop sprint', anchor, body, pictures: [], rule: true }) });
+  await say('c_wholerule01', { kind: 'sprint', key: w.plan, title: 'Shop sprint' }, 'A list never hides two rows');
+  await say('c_piecerule02', { kind: 'work', key: w.done, title: 'Show the total' }, 'A total names its currency');
+  await Promise.all([w.post(`/api/v1/plans/${w.plan}/review`, { act: 'finish' }), w.post(`/api/v1/plans/${w.plan}/review`, { act: 'finish' })]);
+  expect(await w.lines()).toEqual([['A list never hides two rows', 'accepted'], ['A total names its currency', 'accepted']]);
+  expect((await w.page()).made?.map((m) => [m.words, !!m.work, m.rule?.standard])).toEqual([['A list never hides two rows', false, 'Checkout'], ['A total names its currency', true, 'Checkout']]);
+});
+
+test("a rule typed on the review is its owner's alone, and an undo leaves the standard as it was", async () => {
+  const w = await programSprint();
+  const body = JSON.stringify({ line: 'A price shows its tax' });
+  expect((await w.t.json(`/api/v1/plans/${w.plan}/rules`, { method: 'POST', headers: w.t.made.bob.headers, body })).status).toBeGreaterThanOrEqual(403);
+  const kept = await w.t.json(`/api/v1/plans/${w.plan}/rules`, { method: 'POST', headers: w.ada.headers, body });
+  expect([kept.status, kept.body['line'], await w.lines()]).toEqual([201, 'A price shows its tax', [['A price shows its tax', 'accepted']]]);
+  expect((await w.post(`/api/v1/decisions/${String(kept.body['ref'])}/discard`, {})).status).toBe(200);
+  expect(await w.lines()).toEqual([]);
 });

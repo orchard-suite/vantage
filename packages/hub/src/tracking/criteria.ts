@@ -58,6 +58,9 @@ export function lineHow(text: string): LineHow {
   return m ? { how: m[1]!.toLowerCase() as 'live' | 'picture' | 'parts' } : { how: 'code' };
 }
 
+/** A line without the mark that says how it is met, as a page that shows what was met reads it. */
+export const lineWords = (text: string): string => text.replace(/^\((live|picture|parts)\)\s*/i, '').replace(/\s*\((live|picture|parts)\)([.:]?)$/i, '$2').trim() || text;
+
 /** The retired mark that left a line to a person's tick, with the person it named (VAN-3138). */
 const PERSON_MARK = /^\(person(?::\s*([^)\s]+))?\)\s*/i;
 

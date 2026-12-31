@@ -5966,6 +5966,10 @@ its end:
   picture, in a note that starts `No picture:`
   (`{"item": "SW-12", "note": "No picture: the board draws the same, from a new file."}`).
   It answers the changed screen, never a line marked `(picture)`.
+- Measured the finished work (a speed, a size, a count)? Say so in a note
+  that starts `Measured`, one figure to a line of a list
+  (`{"item": "SW-12", "note": "Measured on 400 rows:\n\n- The list opens in 90 ms. It took 640 before."}`).
+  The review of its sprint shows its first four lines (guide#plans).
 - A picture shows only test or demo data: never a real person's name,
   address, account, or secret.
 - Say what the picture shows, with `shot` in the attach: the screen it
@@ -11239,20 +11243,36 @@ is the backlog.
   until they finish the review or skip it. The state stays `closed`:
   the shipped work stays shipped, the next sprint starts as it would, and
   nothing waits on the review. An agent never finishes or skips one.
-- The review shows, on the plan's own page, what does not match first: a
-  screen held against the drawing its item or epic carries, or against
-  its program's standard, by one pass of the hub's own. Then what the
-  owner said in the review before, beside a picture of what was done;
-  each epic with its screens before and after; and each changed screen
-  with no picture, with its builder's `No picture:` reason
-  (guide#pictures-as-proof). The owner comments on a picture, a part of
-  one, or an epic. One send finishes the review and files each comment as
-  a piece of work with its words and its picture, in the owner's next
-  draft plan, or in no plan when there is none. Nothing starts by itself.
-- Under it a finished plan shows how it went,
-  read from history: what it held when it started, what joined and
-  left while it ran, what shipped, what moved on (naming work carried
-  twice or more), and where its time went. A plan that closed without running promised nothing: its review
+- The review is the plan's own page. It opens with how much shipped, how
+  long it took, and how many screens changed, then one clock from the
+  start to the close: every minute is one thing, being built, else
+  waiting on a person's answer, else waiting on work outside the sprint,
+  else nobody on it, so the parts add up to the whole. Each piece of work
+  has its own line on it. A wait on another piece of the same sprint is
+  never counted as waiting. Never say how a sprint's time went from
+  anything else.
+- Then what does not match: a screen held against the drawing its item or
+  epic carries, or against its program's standard, by one pass of the
+  hub's own. Then what the owner said in the review before, beside a
+  picture of what was done. Then each piece of work that shipped, in its
+  item's own words: its `## Why` as the problem, the first paragraph of
+  its body as how it is now, its screens before and after, what its
+  builder asked and how long that waited, its newest note that starts
+  `Measured`, its Done when lines, and the release that carries it. One
+  with no picture says its builder's `No picture:` reason
+  (guide#pictures-as-proof). So write the body for the person who reads
+  the review: what they get first, the problem under `## Why`.
+- The owner comments on a picture, a part of one, a piece of work, an
+  epic, or the whole sprint. One send finishes the review and files each
+  comment as a piece of work with its words and its picture, in the
+  owner's next draft plan, or in no plan when there is none. A comment
+  kept as a rule becomes a line of the program's standard that every
+  builder is held to, accepted at once where its owner may accept it, and
+  proposed to its steward where not. From the same page the owner keeps a
+  rule in words of their own, asks for a showcase, and starts what is
+  left of its epics. Nothing starts by itself, and an agent does none of
+  these.
+- A plan that closed without running promised nothing: its review
   says it never ran, and lists its work as still in progress outside
   any sprint and as shipped outside it, never as its own. The page's
   Stop asks first; Put it away asks nothing, since Bring it back undoes it.

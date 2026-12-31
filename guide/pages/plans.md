@@ -192,16 +192,52 @@ If you press an epic that needs others first, it says how much it needs from eac
 
 ## Review a sprint that ended
 
-When a plan is finished, it asks you to look at what shipped.
+When a plan is finished, it asks you to look at what shipped. Its page is the review.
 
-1. Start with **Does not match**. It shows screens that differ from the drawing they were made from, side by side. Press **Ask for the fix** to make an item for one.
-2. Go through the pictures of what changed. Press a picture, or drag over a part of it, to comment.
-3. Read **How the sprint went** at the end: [its two charts](#burndown), what was in it at the start, what was added, what shipped, and where the time went.
-4. Press **Finish review**. Each comment becomes an item in your next plan that has not started.
+![The review of a sprint: what shipped, its time on one clock, and what to do next](pictures/plan-review.webp)
 
-![The review of a sprint, with a screen that does not match its drawing](pictures/plan-review.webp)
+Read it from the top:
+
+1. The line under the name says how much shipped, how long it took, and how many screens changed. When no screen changed, it says so.
+2. The clock shows where the time went. Each minute counts once, so the parts add up to the whole. Every item has a row, and a press on it takes you to that item.
+3. **Does not match** shows screens that differ from the drawing they were made from, side by side. Press **Ask for the fix** to make an item for one.
+4. Each item says **The problem** it solved and how it is **Now**. Under that are its pictures before and after, what its builder asked you, what it measured, and the checks it had to meet.
+
+![One item of the review: the problem, how it is now, and its pictures](pictures/plan-review-item.webp)
+
+The colors of the clock:
+
+| Color | What was going on |
+|---|---|
+| **Building** | At least one item was being built |
+| **Waiting on you** | Nothing was being built, and a question waited for your answer |
+| **Waiting on other work** | Nothing was being built, and an item waited for work outside the sprint |
+| **Between steps** | Nobody was on it |
+
+An item with no picture says why its builder gave none.
+
+### Say what to change
+
+You can comment on a picture, on an item, on an epic, or on the whole sprint. To mark one part of a picture, drag over it.
+
+1. Press the picture, or press **Comment**.
+2. Write what should change. Switch on **Keep it as a rule** when it should hold for all work from now on, not only for this.
+3. Press **Comment**. It is saved, and you can press it again to change it.
+4. Press **Send and finish** at the top when you have said it all.
+
+Each comment becomes an item in your next plan that has not started, or in the backlog when there is none. Nothing starts by itself.
 
 **Skip it** closes the review with no comments. The next sprint does not wait for either.
+
+### What to do next
+
+| Under **What next** | What it does |
+|---|---|
+| **Set your taste** | Keeps a rule in your own words. Every agent that builds in the program is held to it |
+| **Tell people about it** | Makes a [showcase](view:showcases): one page for people who were not there |
+| **Finish what is left** | Starts the open items of the epics this sprint worked on |
+
+After you finish, the page says what each comment became.
 
 ## Rules to know
 

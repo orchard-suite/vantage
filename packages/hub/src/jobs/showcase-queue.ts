@@ -14,6 +14,9 @@ export const SHOWCASE_PASS_MINUTES = 30;
 /** The key that keeps one pass over an organization's finished work queued at a time. */
 export const showcasePassKey = (orgId: string): string => `job-showcase:${orgId}`;
 
+/** Whether a job makes the showcases people ask for here. */
+export const showcasesMade = async (db: Db, orgId: string): Promise<boolean> => (await db.query("select 1 from job_installs where org_id = $1 and removed_at is null and trigger ->> 'on' = 'showcase' limit 1", [orgId])).length > 0;
+
 /** Queues a pass over finished work once the caller's write commits, when an install starts on it; `at` is when it runs, the quiet spell from now when absent. One pass waits at a time, at the earliest time asked for. */
 export async function queueShowcasePass(db: Db, orgId: string, at?: Date): Promise<void> {
   const rows = await db.query<{ id: string }>(

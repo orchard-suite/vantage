@@ -3,14 +3,16 @@
  * comment they left on it, or skips it. Each comment becomes one new item
  * that came from the work it is about, with its words and its picture, in
  * the owner's next draft plan or else the backlog. Nobody is handed it, so
- * nothing starts. Each write carries the comment's id, so a finish that
- * broke off half way goes on where it stopped when it is pressed again.
+ * nothing starts. One they keep as a rule also joins the program's standard
+ * (rule.ts); a rule said of the whole sprint is that alone. Each write
+ * carries the comment's id, so a finish that broke off half way goes on
+ * where it stopped when it is pressed again.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
-import { anchorLabel, type PageComment } from '../page-comments/contract.ts';
-import { draftsOn, pictureKey, sealMade } from '../page-comments/store.ts';
+import { anchorLabel, onReview, type PageComment } from '../page-comments/contract.ts';
+import { draftsOn, keepOnce, pictureKey, sealMade } from '../page-comments/store.ts';
 import { workspaceSlug } from '../text/links.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { attach } from '../tracking/attach-write.ts';
@@ -23,9 +25,13 @@ import { WRITTEN_TITLE_MAX } from '../tracking/state.ts';
 import { append, stateById } from '../tracking/store.ts';
 import { actorOf, link, put } from '../tracking/write.ts';
 import { itemHref } from '../web/item-href.ts';
-import type { ReviewSent } from './contract.ts';
+import { plural, type ReviewSent, type RuleKept } from './contract.ts';
+import { checkAgain } from './check.ts';
 import { nextDraft, reviewLayer } from './read.ts';
+import { keepRule, ruleHome } from './rule.ts';
 import { PLAN_ORDER, SHIPPED_SQL, type ShippedItem } from './screens.ts';
+
+const NO_HOME = 'no standard you may write to binds the work of this sprint, so it cannot keep a rule';
 
 /** The plan, for the person who answers for it: a review is their say on their own finished sprint. */
 async function reviewed(ctx: AppContext, p: Principal, ref: string): Promise<Found> {
@@ -52,18 +58,19 @@ function bodyFor(c: PageComment, plan: string, about: { readonly key: string; re
   return [
     c.body.trim() || 'The picture on this item says it.',
     where,
-    `## Done when\n\n- ${screen ? `${screen} does what the comment asks` : 'What the comment asks is done'} (picture)`,
-    `## For the agent\n\n${screen ? `The picture on this item from before the change is what the comment is about. Name your own picture's screen \`${screen}\`, so the next review shows the two side by side. ` : ''}When what the comment asks holds for every screen and not only this one, also propose one line to the program's standard that says so.`,
+    `## Done when\n\n- ${screen ? `${screen} does what the comment asks (picture)` : 'What the comment asks is done'}`,
+    ...(screen ? [`## For the agent\n\nThe picture on this item from before the change is what the comment is about. Name your own picture's screen \`${screen}\`, so the next review shows the two side by side.`] : []),
   ].join('\n\n');
 }
 
-/** The work a comment is about, and the list its new item goes in: the same as the work's own, or, for an epic, as the first work that shipped under it. */
+/** The work a comment is about, and the work whose list its new item goes in: a piece's own, or the first piece that shipped, under the epic or in the whole sprint. */
 async function sourceOf(ctx: AppContext, p: Principal, plan: Found, c: PageComment): Promise<{ readonly about: Found; readonly like: Found }> {
   const a = c.anchor;
-  if (a.kind !== 'picture' && a.kind !== 'epic') throw badRequest('a comment on a review is on a picture, a part of one, or an epic');
-  const about = await findItem(ctx, p, a.kind === 'picture' ? a.item : a.key);
-  if (a.kind === 'picture') return { about, like: about };
-  const [part] = await ctx.db.query<ShippedItem>(`${SHIPPED_SQL} and i.parent_id = $3 ${PLAN_ORDER} limit 1`, [plan.item.orgId, plan.item.id, about.item.id]);
+  if (!onReview(a)) throw badRequest('a comment on a review is on a picture, a part of one, a piece of work, an epic, or the whole sprint');
+  const about = a.kind === 'sprint' ? plan : await findItem(ctx, p, a.kind === 'picture' ? a.item : a.key);
+  if (a.kind === 'picture' || a.kind === 'work') return { about, like: about };
+  const [part] = await ctx.db.query<ShippedItem>(`${SHIPPED_SQL} and ($3::text is null or i.parent_id = $3) ${PLAN_ORDER} limit 1`, [plan.item.orgId, plan.item.id, a.kind === 'epic' ? about.item.id : null]);
+  if (!part && a.kind === 'sprint') throw badRequest('nothing shipped in this sprint, so its comments have no list to go in');
   return { about, like: part ? await findItem(ctx, p, part.key) : about };
 }
 
@@ -88,36 +95,78 @@ async function makeWork(ctx: AppContext, p: Principal, plan: Found, c: PageComme
 }
 
 /** Writes the review's end on its plan, once. */
-async function end(ctx: AppContext, p: Principal, f: Found, act: Exclude<ReviewAct, 'open'>, made: readonly string[], note: string | undefined): Promise<void> {
+async function end(ctx: AppContext, p: Principal, f: Found, act: Exclude<ReviewAct, 'open'>, became: { readonly made: readonly string[]; readonly kept: readonly string[] }, note: string | undefined): Promise<void> {
+  const { made, kept } = became;
   await itemTransaction(ctx.db, async (tx) => {
     await lockItems(tx, [f.item.id]);
     const s = await stateById(tx, f.item.id, true);
     // Work sent after a skip is the finish of that review, never a second one.
     if (!s?.review || (!reviewOpen(s.review) && !(act === 'finish' && s.review.ended?.how === 'skipped'))) return;
     const members = await membersOf(tx, p.orgId, f.kind.definition);
-    await append(tx, { orgId: p.orgId, itemId: s.id, before: s, data: { type: 'review', act, by: p.userId, ...(made.length ? { made } : {}), ...(note ? { note } : {}) }, actor: actorOf(p), key: undefined, answer: `${s.key}: its review ${act === 'finish' ? 'is finished' : 'was skipped'}`, named: (x) => namedBy(f.kind.definition, x, members) });
+    await append(tx, { orgId: p.orgId, itemId: s.id, before: s, data: { type: 'review', act, by: p.userId, ...(made.length ? { made } : {}), ...(kept.length ? { kept } : {}), ...(note ? { note } : {}) }, actor: actorOf(p), key: undefined, answer: `${s.key}: its review ${act === 'finish' ? 'is finished' : 'was skipped'}`, named: (x) => namedBy(f.kind.definition, x, members) });
   });
 }
 
-/** Finishes a review: every comment its owner left on it becomes work, then it ends. A finish with no comment only ends it. */
+/** Keeps each comment its owner marked as a rule, once each; answers how many. */
+async function keepRules(ctx: AppContext, p: Principal, f: Found, drafts: readonly PageComment[]): Promise<number> {
+  const rules = drafts.filter((c) => c.rule);
+  if (!rules.length) return 0;
+  const home = await ruleHome(ctx, p, f.item);
+  if (!home) throw badRequest(NO_HOME);
+  for (const c of rules) await keepOnce(ctx.db, c.id, async (tx) => (await keepRule({ ...ctx, db: tx }, p, f.item, home, c.body)).id);
+  return rules.length;
+}
+
+/** Whether a comment is only a rule: one said of the whole sprint asks for no work. */
+const onlyRule = (c: PageComment): boolean => c.rule === true && c.anchor.kind === 'sprint';
+
+/** Finishes a review: every comment its owner left on it becomes work, a rule, or both, then it ends. A finish with no comment only ends it. */
 export async function finishReview(ctx: AppContext, p: Principal, ref: string, note?: string): Promise<ReviewSent> {
   const f = await reviewed(ctx, p, ref);
   const layer = reviewLayer(await workspaceSlug(ctx, f.item.workspaceId), f.item.key);
   const drafts = await draftsOn(ctx.db, p.userId, layer);
   const into = await nextDraft(ctx.db, p.orgId, p.userId);
+  const rules = await keepRules(ctx, p, f, drafts);
   const made: { readonly id: string; readonly key: string; readonly title: string; readonly href: string; readonly comment: string }[] = [];
-  for (const c of drafts) made.push({ ...(await makeWork(ctx, p, f, c, into)), comment: c.id });
-  await sealMade(ctx.db, { orgId: p.orgId, userId: p.userId }, layer, made.map((m) => ({ comment: m.comment, itemId: m.id, answer: `It became ${m.key} (${m.title}).` })));
+  for (const c of drafts) if (!onlyRule(c)) made.push({ ...(await makeWork(ctx, p, f, c, into)), comment: c.id });
+  await sealMade(
+    ctx.db,
+    { orgId: p.orgId, userId: p.userId },
+    layer,
+    drafts.map((c) => {
+      const m = made.find((x) => x.comment === c.id);
+      return { comment: c.id, ...(m ? { itemId: m.id } : {}), answer: [m && `It became ${m.key} (${m.title}).`, c.rule && 'It is a rule in the standard now.'].filter(Boolean).join(' ') };
+    }),
+  );
   // What an earlier press made before it broke off counts too.
-  const all = await ctx.db.query<{ id: string }>('select item_id as id from page_comments c join comment_batches b on b.id = c.batch_id where c.user_id = $1 and c.page = $2 and c.item_id is not null and b.sent_at >= $3 order by b.sent_at, c.n', [p.userId, layer, f.item.review!.at]);
-  await end(ctx, p, f, 'finish', all.map((r) => r.id), note);
+  const all = await ctx.db.query<{ item: string | null; record: string | null }>('select c.item_id as item, c.record_id as record from page_comments c join comment_batches b on b.id = c.batch_id where c.user_id = $1 and c.page = $2 and b.sent_at >= $3 order by b.sent_at, c.n', [p.userId, layer, f.item.review!.at]);
+  await end(ctx, p, f, 'finish', { made: all.flatMap((r) => r.item ?? []), kept: all.flatMap((r) => r.record ?? []) }, note);
   const n = made.length;
-  return { made: made.map(({ key, href }) => ({ key, href })), line: `The review of ${f.item.title} is finished.${n ? ` ${n} comment${n === 1 ? '' : 's'} became work${into ? ` in ${into.title}` : ' in the backlog'}: ${made.map((m) => m.key).join(', ')}.` : ''}` };
+  return {
+    made: made.map(({ key, href }) => ({ key, href })),
+    line: [`The review of ${f.item.title} is finished.`, n ? `${plural(n, 'comment')} became work${into ? ` in ${into.title}` : ' in the backlog'}: ${made.map((m) => m.key).join(', ')}.` : '', rules ? `${plural(rules, 'rule')} joined the standard.` : ''].filter(Boolean).join(' '),
+  };
+}
+
+/** Keeps a rule its owner typed on the review itself, at once. */
+export async function keepReviewRule(ctx: AppContext, p: Principal, ref: string, line: string): Promise<RuleKept> {
+  const f = await findItem(ctx, p, ref);
+  if (!isOwner(f.item.owner, f.caller)) throw forbidden(`only the owner of ${f.item.key} keeps a rule on its review`);
+  const home = await ruleHome(ctx, p, f.item);
+  if (!home) throw badRequest(NO_HOME);
+  const { id: _, ...kept } = await keepRule(ctx, p, f.item, home, line);
+  return kept;
+}
+
+/** Has the screens the check could not look at looked at again. */
+export async function recheckReview(ctx: AppContext, p: Principal, ref: string): Promise<{ readonly checking: number }> {
+  const f = await reviewed(ctx, p, ref);
+  return { checking: await checkAgain(ctx, f.item.id) };
 }
 
 /** Skips a review: its person did not look. What they wrote on it stays, unsent. */
 export async function skipReview(ctx: AppContext, p: Principal, ref: string, note?: string): Promise<ReviewSent> {
   const f = await reviewed(ctx, p, ref);
-  await end(ctx, p, f, 'skip', [], note);
+  await end(ctx, p, f, 'skip', { made: [], kept: [] }, note);
   return { made: [], line: `You skipped the review of ${f.item.title}.` };
 }

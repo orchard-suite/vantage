@@ -5,11 +5,11 @@
  * the plan's first start and its close are its own `moved` events, and the
  * work it held at any moment is the work whose last `planned` event before
  * that moment put it there, since every way into or out of a plan writes
- * one. Its time is the work's own events inside the window: the seconds
- * its runs report, the time each question waited for its answer, and the
- * time each wait on other work stood open.
+ * one. Its time is one clock (plan-clock.ts) over the claims, the
+ * questions, and the waits its work's own events tell.
  */
 import type { Db } from '../db/db.ts';
+import { clockOf, isItemId, laneOf, type Lane, type Span, type Stretch } from './plan-clock.ts';
 
 export interface PlanReview {
   /** What it held when it started. */
@@ -22,11 +22,8 @@ export interface PlanReview {
   /** What it handed to the next sprint when it closed, and that sprint's name. */
   readonly moved: number;
   readonly next?: string;
-  /** Where its time went, in whole percents that add to 100; none when nothing was timed. */
-  readonly time?: { readonly built: number; readonly answer: number; readonly other: number };
-  /** The questions its work asked while it ran, and the day its last item shipped. */
-  readonly asked: number;
-  readonly lastShipped?: string;
+  /** Its time from its start to its close, each moment one thing; none for one that never ran. */
+  readonly clock?: Span & { readonly parts: readonly Stretch[] };
   /** It closed without ever running: it promised nothing, so what shipped is listed as shipped outside it, never its own. */
   readonly never?: true;
   /** Each piece of work it held while it ran, with how it ended: what moved on first, then what was taken out, dropped, left open, and shipped, the added first in each, then in the order each joined. */
@@ -38,6 +35,8 @@ export interface ReviewWork {
   readonly outcome: 'shipped' | 'moved' | 'removed' | 'dropped' | 'open';
   /** It joined after the start. */
   readonly added?: true;
+  /** Its own time while the sprint held it; none for one that never ran. */
+  readonly lane?: Lane;
 }
 
 /** An event as these reads need it. */
@@ -53,30 +52,6 @@ export interface Ev {
 const RANK: Readonly<Record<ReviewWork['outcome'], number>> = { moved: 0, removed: 1, dropped: 2, open: 3, shipped: 4 };
 export const pos = (e: Pick<Ev, 'position'>): bigint => BigInt(e.position);
 const ms = (at: string): number => Date.parse(at);
-
-/** Whole percents of each part that add to 100, by the largest remainder. */
-export function percents(parts: readonly number[]): number[] {
-  const total = parts.reduce((a, b) => a + b, 0);
-  if (total <= 0) return parts.map(() => 0);
-  const raw = parts.map((p) => (p / total) * 100);
-  const out = raw.map(Math.floor);
-  const order = raw.map((r, i) => ({ i, r: r - Math.floor(r) })).sort((a, b) => b.r - a.r);
-  for (let k = 0, left = 100 - out.reduce((a, b) => a + b, 0); k < left; k++) out[order[k]!.i]!++;
-  return out;
-}
-
-/** The milliseconds a set of spans covers inside [from, to], each span counted once where they overlap. */
-export function covered(spans: readonly (readonly [number, number])[], from: number, to: number): number {
-  const cut = spans.map(([a, b]) => [Math.max(a, from), Math.min(b, to)] as const).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]);
-  let sum = 0;
-  let end = -Infinity;
-  for (const [a, b] of cut) {
-    if (b <= end) continue;
-    sum += b - Math.max(a, end);
-    end = b;
-  }
-  return sum;
-}
 
 /** When a plan started and closed, by its own moves; nothing for one that never ran, but its close. */
 export async function planWindow(db: Db, planId: string): Promise<{ readonly start?: Ev; readonly close?: Ev }> {
@@ -115,11 +90,23 @@ export async function eventsOf(db: Db, ids: readonly string[], types: readonly s
 /** The plan a `planned` event puts its item in. */
 export const planIn = (e: Ev | undefined): string | undefined => (e?.data['plan'] as { id?: string } | null | undefined)?.id;
 
+const closes = (e: Ev): boolean => e.data['class'] === 'done' || e.data['class'] === 'parked';
+
+/** When the plan held an item, inside the plan's own time. */
+function heldIn(planned: readonly Ev[], planId: string, whole: Span): Span[] {
+  const out: Span[] = [];
+  for (const [i, e] of planned.entries()) {
+    const span = { from: Math.max(ms(e.at), whole.from), to: Math.min(planned[i + 1] ? ms(planned[i + 1]!.at) : whole.to, whole.to) };
+    if (planIn(e) === planId && span.to > span.from) out.push(span);
+  }
+  return out;
+}
+
 /** The review of a plan that ran, or of one that closed without running; none for a draft. A plan still running is read up to now. */
 export async function planReview(db: Db, planId: string): Promise<PlanReview | undefined> {
   const { start, close } = await planWindow(db, planId);
   if (!start) return close ? neverRan(db, planId, close) : undefined;
-  const byItem = await workHistory(db, planId, start, ['created', 'planned', 'moved', 'ran', 'asked', 'answered', 'withdrawn', 'linked', 'unlinked', 'waited']);
+  const byItem = await workHistory(db, planId, start, ['created', 'planned', 'moved', 'claimed', 'released', 'ran', 'asked', 'answered', 'withdrawn', 'linked', 'unlinked']);
   const startAt = pos(start);
   const closeAt = close ? pos(close) : undefined;
   const from = ms(start.at);
@@ -130,11 +117,16 @@ export async function planReview(db: Db, planId: string): Promise<PlanReview | u
   let shipped = 0;
   let moved = 0;
   let next: string | undefined;
-  let built = 0;
-  let asked = 0;
-  let other = 0;
-  let questions = 0;
-  let lastShipped: string | undefined;
+  const held = new Map([...byItem].map(([id, list]) => [id, heldIn(list.filter((e) => e.type === 'planned'), planId, { from, to })]));
+  // Work of the sprint that waits its turn behind other work of it is the sprint's own order; only a wait on work outside it is time spent waiting on that.
+  const waited = await eventsOf(db, [...new Set([...byItem.values()].flat().flatMap((e) => (e.type === 'linked' && e.data['rel'] === 'waits-on' && isItemId(e.data['target']) ? [e.data['target']] : [])))], ['moved']);
+  const doneAt = (item: string, after: number): number | undefined => {
+    if (held.get(item)?.length) return after;
+    const before = (waited.get(item) ?? []).filter((e) => ms(e.at) <= after).at(-1);
+    if (before && closes(before)) return after;
+    const e = (waited.get(item) ?? []).find((x) => ms(x.at) > after && closes(x));
+    return e && ms(e.at);
+  };
   const work: (ReviewWork & { readonly at: bigint })[] = [];
   for (const [id, list] of byItem) {
     const planned = list.filter((e) => e.type === 'planned');
@@ -157,7 +149,6 @@ export async function planReview(db: Db, planId: string): Promise<PlanReview | u
       if (last?.data['class'] === 'done') {
         shipped++;
         outcome = 'shipped';
-        if (ms(last.at) >= from && (!lastShipped || last.at > lastShipped)) lastShipped = last.at;
       }
       const carried = closeAt === undefined ? undefined : planned.find((e) => pos(e) > closeAt);
       const to2 = carried?.data['plan'] as { id?: string } | null | undefined;
@@ -168,24 +159,8 @@ export async function planReview(db: Db, planId: string): Promise<PlanReview | u
       }
     }
     const at = planned.find((e) => (e.data['plan'] as { id?: string } | null)?.id === planId);
-    work.push({ id, outcome, ...(joined ? { added: true as const } : {}), at: at ? pos(at) : 0n });
-    questions += list.filter((e) => e.type === 'asked' && ms(e.at) >= from && ms(e.at) <= to).length;
-    // Its time inside the window.
-    for (const e of list) if (e.type === 'ran' && ms(e.at) >= from && ms(e.at) <= to) built += Number((e.data['run'] as { seconds?: number } | undefined)?.seconds ?? 0) * 1000;
-    const answer: [number, number][] = [];
-    for (const a of list.filter((e) => e.type === 'asked')) {
-      const end = list.find((e) => (e.type === 'answered' || e.type === 'withdrawn') && e.data['asked'] === a.data['id'] && pos(e) > pos(a));
-      answer.push([ms(a.at), end ? ms(end.at) : to]);
-    }
-    const waits: [number, number][] = [];
-    for (const l of list.filter((e) => e.type === 'linked' && e.data['rel'] === 'waits-on')) {
-      const end = list.find((e) => pos(e) > pos(l) && e.data['target'] === l.data['target'] && (e.type === 'waited' || (e.type === 'unlinked' && e.data['rel'] === 'waits-on')));
-      waits.push([ms(l.at), end ? ms(end.at) : to]);
-    }
-    asked += covered(answer, from, to);
-    other += covered(waits, from, to);
+    work.push({ id, outcome, ...(joined ? { added: true as const } : {}), lane: laneOf(list, held.get(id)!, to, doneAt), at: at ? pos(at) : 0n });
   }
-  const [b, a, o] = percents([built, asked, other]);
   return {
     promised,
     added,
@@ -193,9 +168,7 @@ export async function planReview(db: Db, planId: string): Promise<PlanReview | u
     shipped,
     moved,
     ...(next ? { next } : {}),
-    ...(built + asked + other > 0 ? { time: { built: b!, answer: a!, other: o! } } : {}),
-    asked: questions,
-    ...(lastShipped ? { lastShipped } : {}),
+    clock: { from, to, parts: clockOf(work.flatMap((w) => (w.lane ? [w.lane] : [])), { from, to }) },
     work: [...work].sort((x, y) => RANK[x.outcome] + (x.added ? 0 : 0.5) - (RANK[y.outcome] + (y.added ? 0 : 0.5)) || (x.at < y.at ? -1 : x.at > y.at ? 1 : 0)).map(({ at: _, ...w }) => w),
   };
 }
@@ -214,5 +187,5 @@ async function neverRan(db: Db, planId: string, close: Ev): Promise<PlanReview |
     [planId, close.position, plan.org_id, `${plan.key} (%`],
   );
   const work = rows.filter((r) => r.class !== 'parked').map((r): ReviewWork => ({ id: r.id, outcome: r.class === 'done' ? 'shipped' : 'open' }));
-  return { promised: 0, added: 0, removed: 0, shipped: work.filter((w) => w.outcome === 'shipped').length, moved: 0, asked: 0, never: true, work: work.sort((a, b) => RANK[a.outcome] - RANK[b.outcome]) };
+  return { promised: 0, added: 0, removed: 0, shipped: work.filter((w) => w.outcome === 'shipped').length, moved: 0, never: true, work: work.sort((a, b) => RANK[a.outcome] - RANK[b.outcome]) };
 }

@@ -392,9 +392,9 @@ describe('a plan', () => {
     expect([await classOf(w.plan), await gone(w.plan)]).toEqual(['done', [a, b].sort()]);
     expect([await w.inPlan(w.plan), await w.inPlan(next)]).toEqual([[b, w.one, a], [c]]);
     // Its review is read from the history: three promised at the start, one added while it ran and taken out again, one shipped, and two dropped, in the order that matters.
-    const review = (await planPageOf(ctx, w.p, await findItem(ctx, w.p, w.plan), { slug: w.own.slug, name: 'Own' })).sprint.review!;
-    expect([review.promised, review.added, review.removed, review.shipped, review.moved]).toEqual([3, 1, 1, 1, 0]);
-    expect(review.work.map((x) => [x.key, x.outcome, x.added ?? false])).toEqual([[c, 'removed', true], [b, 'dropped', false], [a, 'dropped', false], [w.one, 'shipped', false]]);
+    const review = (await planPageOf(ctx, w.p, await findItem(ctx, w.p, w.plan), { slug: w.own.slug, name: 'Own' })).review!;
+    expect(review.counts).toEqual({ held: 3, added: 1, removed: 1, shipped: 1, moved: 0, dropped: 2, open: 0 });
+    expect(review.clock!.lanes.map((x) => [x.key, x.outcome])).toEqual([[w.one, 'shipped'], [c, 'removed'], [b, 'dropped'], [a, 'dropped']]);
     // A plan stopped back to a draft takes the go from work no builder holds; running it again gives it back.
     await move(ctx, w.p, next, { to: 'running' }, 'run-2');
     await pass();

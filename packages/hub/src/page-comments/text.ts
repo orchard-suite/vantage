@@ -15,7 +15,7 @@ import type { ChangeResult } from '../text/change.ts';
 import { sha256 } from '../crypto.ts';
 import { badRequest, notFound } from '../http.ts';
 import { serializeQuote } from '../sprout/quotes.ts';
-import { COMMENTS_ROOT, RESULTS, anchorLabel, slidePartName, type PartAnchor, type Region, type Result, type SentBatch, type SentComment, type SlideAnchor } from './contract.ts';
+import { COMMENTS_ROOT, RESULTS, anchorLabel, onReview, slidePartName, type PartAnchor, type Region, type Result, type SentBatch, type SentComment, type SlideAnchor } from './contract.ts';
 import { batchesOf, batchOf, draftPages, setResults } from './store.ts';
 import { WORK_SHAPE, doWork, readWork, workText, withWork, type Work } from './work.ts';
 
@@ -37,7 +37,7 @@ function messageLine(b: SentBatch, c: SentComment): string {
       ? `In view \`${a.view}\`, ${a.ids.length === 1 ? 'box' : 'boxes'} ${a.ids.map((id) => `\`${id}\``).join(', ')} (${anchorLabel(a)})`
       : a.kind === 'line'
         ? `In view \`${a.view}\`, line \`${a.id}\`, from ${a.from} to ${a.to}${a.label ? ` ("${a.label}")` : ''}`
-        : a.kind === 'picture' || a.kind === 'epic'
+        : onReview(a)
           ? anchorLabel(a)
           : `In deck view \`${a.view}\`, ${slideWhere(a)}`;
   return `${c.n}. ${where}${c.address ? ` of \`${c.address}\`` : ''}:\n   ${c.body.split('\n').join('\n   ')}${pictures}`;
@@ -75,7 +75,7 @@ function partLine(a: PartAnchor): string {
   if (a.kind === 'passage') return `Part: the words "${a.text.replace(/\s+/g, ' ')}"`;
   if (a.kind === 'box') return `Part: view ${a.view}, ${a.ids.join(', ')} (${anchorLabel(a)})`;
   if (a.kind === 'line') return `Part: view ${a.view}, line ${a.id} from ${a.from} to ${a.to}${a.label ? `, "${a.label}"` : ''}`;
-  if (a.kind === 'picture' || a.kind === 'epic') return `Part: ${anchorLabel(a)}`;
+  if (onReview(a)) return `Part: ${anchorLabel(a)}`;
   return `Part: view ${a.view}, ${slideWhere(a).replace(/\s+/g, ' ')}`;
 }
 

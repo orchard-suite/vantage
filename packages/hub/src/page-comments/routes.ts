@@ -17,7 +17,7 @@ import { HttpError } from '../http.ts';
 import { ATTACHMENT_MAX_BYTES } from '../sprout/contract.ts';
 import { checkedFile, servedAs } from '../sprout/attachments.ts';
 import { Anchor } from './anchor.ts';
-import { COMMENT_ID, COMMENT_MAX_LENGTH, PICTURES_PER_COMMENT, type CommentPicture } from './contract.ts';
+import { COMMENT_ID, COMMENT_MAX_LENGTH, PICTURES_PER_COMMENT, onReview, type CommentPicture } from './contract.ts';
 import { Picture } from './picture.ts';
 import { batchOf, commentById, draftPages, draftsOn, dropDraft, pictureHeld, pictureKey, saveDraft, sentOn } from './store.ts';
 import { answerOffer, withWork } from './work.ts';
@@ -27,9 +27,10 @@ const PREFIX = '/me/comments';
 
 const Page = z.string().min(1).max(2000).regex(/^\/(?!\/)/, 'a page is an address in the hub, starting with /');
 const Draft = z
-  .object({ page: Page, title: z.string().max(300), address: z.string().min(1).max(512).optional(), anchor: Anchor, body: z.string().max(COMMENT_MAX_LENGTH), pictures: z.array(Picture).max(PICTURES_PER_COMMENT) })
+  .object({ page: Page, title: z.string().max(300), address: z.string().min(1).max(512).optional(), anchor: Anchor, body: z.string().max(COMMENT_MAX_LENGTH), pictures: z.array(Picture).max(PICTURES_PER_COMMENT), rule: z.literal(true).optional() })
   .strict()
-  .refine((d) => d.body.trim() || d.pictures.length, 'a comment says something or shows a picture');
+  .refine((d) => d.body.trim() || d.pictures.length, 'a comment says something or shows a picture')
+  .refine((d) => !d.rule || (onReview(d.anchor) && d.body.trim()), "a rule is words said on a sprint's review");
 
 export function pageCommentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -66,7 +67,7 @@ export function pageCommentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
   reg.add({ method: 'get', path: `${PREFIX}/pages`, summary: "Every page where the caller holds comments not sent, latest first, with how many", tag: 'comments', auth: 'user', responses: { '200': '{ pages: [{ page, title, count, updatedAt }] }' } });
   app.get(`${PREFIX}/pages`, async (c) => c.json({ pages: await draftPages(ctx.db, who(c).userId) }));
 
-  reg.add({ method: 'put', path: `${PREFIX}/:id`, params: ['id'], summary: 'Save one comment not sent, made or changed: the page, the part it points at, what it says, and its pictures', tag: 'comments', auth: 'user', body: { page: '/w/...', title: 'the page title', address: 'optional: its thing', anchor: '{ kind: passage | box | line | slide | picture | epic, ... }', body: 'the comment', pictures: '[picture]' }, responses: { '200': 'the comment', '409': 'it is already sent, or the page holds the most a batch takes' } });
+  reg.add({ method: 'put', path: `${PREFIX}/:id`, params: ['id'], summary: 'Save one comment not sent, made or changed: the page, the part it points at, what it says, and its pictures', tag: 'comments', auth: 'user', body: { page: '/w/...', title: 'the page title', address: 'optional: its thing', anchor: '{ kind: passage | box | line | slide | picture | epic | work | sprint, ... }', body: 'the comment', pictures: '[picture]', rule: "optional: true keeps it as a rule of the program's standard, on a sprint's review" }, responses: { '200': 'the comment', '409': 'it is already sent, or the page holds the most a batch takes' } });
   app.put(`${PREFIX}/:id`, async (c) => {
     const id = commentId(c.req.param('id'));
     const d = await body(c, Draft);

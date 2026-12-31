@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { anchorLabel, type BoxAnchor, type LineAnchor, type SlideAnchor } from '../../../../hub/src/page-comments/contract.ts';
+import { anchorLabel, onReview, type BoxAnchor, type LineAnchor, type SlideAnchor } from '../../../../hub/src/page-comments/contract.ts';
 import type { NoteRow } from '../../../../hub/src/web/notes-model.ts';
 import type { CiteHost, CiteMark, SlidePick } from '../../../../viewer/src/cite.ts';
 import { Button } from '../../chat/ui/button.tsx';
@@ -79,7 +79,7 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
     ],
     [layer],
   );
-  const marks = useMemo<readonly CiteMark[]>(() => [...sharedMarks(rows), ...placed.flatMap((p) => (p.comment.anchor.kind === 'passage' || p.comment.anchor.kind === 'picture' || p.comment.anchor.kind === 'epic' ? [] : [{ key: p.key, n: p.n, anchor: p.comment.anchor, result: p.batch && 'result' in p.comment ? p.comment.result : undefined }]))], [placed, rows]);
+  const marks = useMemo<readonly CiteMark[]>(() => [...sharedMarks(rows), ...placed.flatMap((p) => (p.comment.anchor.kind === 'passage' || onReview(p.comment.anchor) ? [] : [{ key: p.key, n: p.n, anchor: p.comment.anchor, result: p.batch && 'result' in p.comment ? p.comment.result : undefined }]))], [placed, rows]);
 
   const now = useLit();
   const litHere = now?.page === page ? now.key : undefined;
@@ -140,7 +140,7 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
           head={c.anchor.kind === 'slide' ? <SlidePartHead a={c.anchor}><Crop c={c} /></SlidePartHead> : undefined}
           start={{ body: c.body, pictures: c.pictures }}
           saveLabel="Save"
-          everyone={c.anchor.kind === 'passage' || c.anchor.kind === 'picture' || c.anchor.kind === 'epic' ? undefined : everyone({ view: c.anchor.view, anchor: c.anchor }, () => (void comments.remove(c), close()))}
+          everyone={c.anchor.kind === 'passage' || onReview(c.anchor) ? undefined : everyone({ view: c.anchor.view, anchor: c.anchor }, () => (void comments.remove(c), close()))}
           onCancel={close}
           onRemove={() => (void comments.remove(c), close())}
           onSave={(w) => {

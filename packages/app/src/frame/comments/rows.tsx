@@ -41,7 +41,7 @@ export function PartName({ a }: { readonly a: PartAnchor }) {
           ? ['', slidePartName(a)]
           : a.kind === 'picture'
             ? ['Picture', a.screen]
-            : [a.alone ? '' : 'Epic', a.title];
+            : [a.kind === 'epic' && !a.alone ? 'Epic' : '', a.title];
   return (
     <>
       {kind ? `${kind} · ` : null}

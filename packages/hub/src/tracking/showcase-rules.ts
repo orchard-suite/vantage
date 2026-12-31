@@ -31,9 +31,10 @@ import type { Showcase } from './showcase-shape.ts';
 /** How long after the last write under a done item its showcase waits, so a page is made once the work has come to rest. */
 export const SHOWCASE_QUIET_MINUTES = 30;
 
-/** Each item's pieces, as rows of `item_id`, `piece_id`, `class`, and `at` (the piece's last write): parts that are not steps, and items named as proof; never a parked one. A piece named both ways comes twice. */
+/** Each item's pieces, as rows of `item_id`, `piece_id`, `class`, and `at` (the piece's last write): parts that are not steps, items named as proof, and the work a plan holds; never a parked one. A piece named two ways comes twice. */
 export const PIECES = `(select c.parent_id as item_id, c.id as piece_id, c.class, c.updated_at as at from items c where c.parent_id is not null and c.class <> 'parked' and not ${stepPartSql('c.parent_id')}
-  union all select pl.item_id, c.id, c.class, c.updated_at from item_links pl join items c on c.id = pl.target where pl.rel = 'proof' and c.class <> 'parked')`;
+  union all select pl.item_id, c.id, c.class, c.updated_at from item_links pl join items c on c.id = pl.target where pl.rel = 'proof' and c.class <> 'parked'
+  union all select c.plan_id, c.id, c.class, c.updated_at from items c where c.plan_id is not null and c.class <> 'parked')`;
 
 /** The kind (aliased `k`, or the alias given) does not deliver: a person's step, and the kinds that ask, warn, or measure. Its items are never showcased, and an item under one is not under an outcome. */
 const notDelivery = (k = 'k'): string => `coalesce(${k}.root, '') in ('task', 'request', 'insight', 'proposal', 'risk', 'unknown', 'follow-up', 'order', 'plan', 'goal', 'milestone')`;

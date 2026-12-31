@@ -17,9 +17,11 @@ const Slide = z
   .strict();
 const Picture = z.object({ kind: z.literal('picture'), item: z.string().min(1).max(100), file: z.string().min(1).max(100), screen: Words.min(1), region: Region.optional(), finding: z.string().min(1).max(200).optional() }).strict();
 const Epic = z.object({ kind: z.literal('epic'), key: z.string().min(1).max(100), title: Words, alone: z.literal(true).optional() }).strict();
+const Work = z.object({ kind: z.literal('work'), key: z.string().min(1).max(100), title: Words }).strict();
+const Sprint = z.object({ kind: z.literal('sprint'), key: z.string().min(1).max(100), title: Words }).strict();
 
 /** Any part a person's own comment to Sprout may sit on. */
-export const Anchor = z.discriminatedUnion('kind', [Passage, Box, Line, Slide, Picture, Epic]) satisfies z.ZodType<PartAnchor>;
+export const Anchor = z.discriminatedUnion('kind', [Passage, Box, Line, Slide, Picture, Epic, Work, Sprint]) satisfies z.ZodType<PartAnchor>;
 
 /** The parts of a document a comment everyone reads may sit on; on a record it is a passage. */
 export const Shared = z.discriminatedUnion('kind', [Passage, Box, Line, Slide]) satisfies z.ZodType<SharedAnchor>;

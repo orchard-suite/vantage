@@ -120,11 +120,11 @@ export interface PlanPageModel {
   readonly along?: PlanAlong;
   /** The plans that run now, one of which it may start in place of. */
   readonly running: readonly { readonly key: string; readonly title: string }[];
-  /** Its owner's review of it, once it ran and finished (review/read.ts). */
+  /** What it did, once it closed, with its owner's review of it (review/read.ts). */
   readonly review?: ReviewPage;
   /** A sprint that ran: its burndown and what the sprints before it shipped (tracking/plan-burndown.ts). */
   readonly charts?: SprintCharts;
-  /** Its work by group, and how it went once closed (sprint-page.ts). */
+  /** Its work by group (sprint-page.ts). */
   readonly sprint: SprintFacts;
 }
 

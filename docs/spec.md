@@ -5817,15 +5817,27 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `review` events, `packages/hub/src/review/`): a fact on a finished plan,
   never a state, so its work, its release, and the next plan go on. Its
   owner has one card until they finish the review or skip it
-  (`POST /api/v1/plans/:key/review`). The plan's page is the review: what
+  (`POST /api/v1/plans/:key/review`). The plan's page is the review
+  (`review/contract.ts`): how much shipped and how long it took, its time
+  on one clock (`tracking/plan-clock.ts`), what
   does not match what was approved, what the owner said last time beside
-  what was done, each epic's screens before and after, and each changed
-  screen with no picture. A comment there is a page comment (VAN-5068)
-  whose anchor is a picture, a part of one, or an epic; one send ends the
+  what was done, then each piece of work that shipped in its item's own
+  words (`review/pieces.ts`): the problem, how it is now, its screens
+  before and after or why it has none, what its builder asked and
+  measured, what it had to meet, and its release. A comment there is a
+  page comment (VAN-5068)
+  whose anchor is a picture, a part of one, a piece of work, an epic, or
+  the sprint; one send ends the
   review and files each as an item with its words and its picture, in the
-  owner's next draft plan or in none, with no go. The hub holds each
+  owner's next draft plan or in none, with no go. A comment kept as a
+  rule (`rule` on it), and a rule its owner writes there (`POST
+  /api/v1/plans/:key/rules`), is a decision in the program's standard
+  whose words are the owner's own (`review/rule.ts`), kept once however
+  often it is sent. The hub holds each
   finished screen against its drawing, or its program's standard, in one
-  pass of its own (`review/check.ts`), one call for a screen, never twice. Only a plan with a
+  pass of its own (`review/check.ts`), one call for a screen, never twice, except for screens it could not
+  check, when the owner asks for another look (`POST
+  /api/v1/plans/:key/review/check`). Only a plan with a
   cadence (`weekly`, `every two weeks`, `monthly`) ends the day after
   its end day, and hands what is left, first and in its order, to the
   plan the cadence makes. A plan put away stands in the shelf's state
@@ -5899,8 +5911,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   move between plans is never a carry, and no ask is raised. A finished plan is its review
   (`tracking/plan-review.ts`), read from history alone: the work it held
   the moment it started is its promise, then what joined and left while
-  it ran, what shipped, what moved on, and where its time went (built,
-  waiting on an answer, waiting on other work). A sprint, running or
+  it ran, what shipped, what moved on, and where its time went: each
+  moment is built, else waiting on an answer, else waiting on work
+  outside the sprint, else nobody's, so the parts add up to the time that
+  passed however many items ran at once. A sprint, running or
   finished, draws its burndown and its velocity
   (`tracking/plan-burndown.ts`), read from the same events and kept
   nowhere: the work left at the end of each day, and what each of

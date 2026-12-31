@@ -82,16 +82,34 @@ export interface PictureAnchor {
   readonly finding?: string | undefined;
 }
 
-/** A finished epic on a sprint's review, or work that is part of none. */
+/** An epic a sprint finished work of, as its review draws it. */
 export interface EpicAnchor {
   readonly kind: 'epic';
   readonly key: string;
   readonly title: string;
-  /** It is work that is part of no epic. */
+  /** Only in comments from before a piece of work had an anchor of its own: it is work that is part of no epic. */
   readonly alone?: true | undefined;
 }
 
-export type PartAnchor = PassageAnchor | BoxAnchor | LineAnchor | SlideAnchor | PictureAnchor | EpicAnchor;
+/** One piece of work on a sprint's review. */
+export interface WorkAnchor {
+  readonly kind: 'work';
+  readonly key: string;
+  readonly title: string;
+}
+
+/** The whole sprint a review is of. */
+export interface SprintAnchor {
+  readonly kind: 'sprint';
+  readonly key: string;
+  readonly title: string;
+}
+
+/** What a comment on a sprint's review points at (VAN-3211). */
+export type ReviewAnchor = PictureAnchor | EpicAnchor | WorkAnchor | SprintAnchor;
+export type PartAnchor = PassageAnchor | BoxAnchor | LineAnchor | SlideAnchor | ReviewAnchor;
+
+export const onReview = (a: PartAnchor): a is ReviewAnchor => a.kind === 'picture' || a.kind === 'epic' || a.kind === 'work' || a.kind === 'sprint';
 
 /** A picture on a comment, kept in the person's own store by its bytes' hash. */
 export interface CommentPicture {
@@ -109,6 +127,8 @@ export interface CommentDraft {
   readonly anchor: PartAnchor;
   readonly body: string;
   readonly pictures: readonly CommentPicture[];
+  /** Keep it as a rule of the program's standard: only on a sprint's review. */
+  readonly rule?: true | undefined;
 }
 
 export interface PageComment extends CommentDraft {
@@ -235,6 +255,8 @@ export function anchorLabel(a: PartAnchor): string {
   if (a.kind === 'line') return `${a.from} to ${a.to}`;
   if (a.kind === 'picture') return a.region ? `${a.screen}, a part of the picture` : a.screen;
   if (a.kind === 'epic') return a.alone ? a.title : `Epic: ${a.title}`;
+  if (a.kind === 'work') return a.title;
+  if (a.kind === 'sprint') return 'The whole sprint';
   return `Slide ${a.slide + 1}: ${slidePartName(a)}`;
 }
 

@@ -17,7 +17,6 @@ import type { Who } from '../auth/address.ts';
 import { planGroups, type PlanStand } from '../tracking/plan-measures.ts';
 import { likelyDay, workdays, type Fit } from '../tracking/plan-fit.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
-import { planReview, type PlanReview, type ReviewWork } from '../tracking/plan-review.ts';
 import { nextDates, nextName } from '../tracking/plan-run.ts';
 import { carriedCounts, carriedText } from '../tracking/plans.ts';
 import { itemUrl } from './work-views.ts';
@@ -83,22 +82,10 @@ export interface SprintStop {
   readonly asks: readonly string[];
 }
 
-/** A closed sprint's review as its face draws it (plan-review.ts). */
-export interface SprintReview extends Omit<PlanReview, 'work' | 'lastShipped'> {
-  /** The day it closed, as a person reads it, and whether the hub closed it when its end day passed. */
-  readonly closed: string;
-  readonly byHub?: true;
-  /** The reader closed it. */
-  readonly byYou?: true;
-  readonly lastShipped?: string;
-  readonly work: readonly { readonly key: string; readonly title: string; readonly url: string; readonly outcome: ReviewWork['outcome']; readonly added?: true; /** How often it was carried, counting this sprint, in words, when twice or more. */ readonly carried?: string; /** The day it shipped, for a sprint that never ran, whose work shipped outside it. */ readonly shipped?: string }[];
-}
-
 export interface SprintFacts {
   readonly head: SprintHead;
   readonly rows: readonly SprintRow[];
   readonly stop?: SprintStop;
-  readonly review?: SprintReview;
   /** The put that makes one like it: its list, its next name, its goal, where its work came from, and its next dates and cadence where it has them. */
   readonly like: { readonly kind: string; readonly title: string; readonly labels: Readonly<Record<string, string>> };
 }
@@ -227,8 +214,6 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
   const open = rows.filter((r) => r.group !== 'shipped');
   const pausable = open.filter((r) => r.act === 'start' || r.act === 'stop' || r.group === 'building');
   const stopped = state === 'running' && counts.building === 0 && pausable.length > 0 && pausable.every((r) => paused.has(r.key));
-  const read = state === 'closed' ? await planReview(ctx.dbRead, plan.id) : undefined;
-  const review = read ? await reviewOf(ctx, p, plan, read, today) : undefined;
   const goal = label(plan.labels['goal']);
   const cadence = label(plan.labels['cadence']);
   const source = label(plan.labels['from']);
@@ -239,33 +224,7 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
     ...(state === 'running'
       ? { stop: { building: rows.filter((r) => r.group === 'building').map((r) => r.title), open: open.length, shipped: counts.shipped, asks: rows.filter((r) => r.act === 'answer').map((r) => r.title) } }
       : {}),
-    ...(review ? { review } : {}),
     like,
-  };
-}
-
-/** The review's work by key, title, and address, with the day it closed and who closed it. */
-async function reviewOf(ctx: AppContext, p: Principal, plan: ItemState, r: PlanReview, today: string): Promise<SprintReview> {
-  const items = await ctx.dbRead.query<{ id: string; key: string; title: string; workspace: string; since: string }>(
-    `select i.id, i.key, i.title, w.slug as workspace, to_json(i.state_since) #>> '{}' as since from items i join workspaces w on w.id = i.workspace_id where i.id = any($1::text[])`,
-    [r.work.map((w) => w.id)],
-  );
-  const by = new Map(items.map((i) => [i.id, i]));
-  const carries = await carriedCounts(ctx.dbRead, items.map((i) => i.id));
-  const [closed] = await ctx.dbRead.query<{ at: string; hub: boolean; by: string | null }>(
-    `select to_json(at) #>> '{}' as at, actor_kind = 'system' as hub, actor_id as by from item_events where item_id = $1 and type = 'moved' order by position desc limit 1`,
-    [plan.id],
-  );
-  const { work, lastShipped, ...rest } = r;
-  return {
-    ...rest,
-    closed: calendarDay(dayOf(closed?.at ?? plan.stateSince), today),
-    ...(closed?.hub ? { byHub: true as const } : closed?.by === p.userId ? { byYou: true as const } : {}),
-    ...(lastShipped ? { lastShipped: calendarDay(dayOf(lastShipped), today) } : {}),
-    work: work.flatMap((w) => {
-      const i = by.get(w.id);
-      return i ? [{ key: i.key, title: i.title, url: itemUrl(i.workspace, i.key), outcome: w.outcome, ...(w.added ? { added: true as const } : {}), ...(w.outcome === 'moved' && (carries.get(w.id) ?? 0) >= 2 ? { carried: carriedText(carries.get(w.id)!) } : {}), ...(r.never && w.outcome === 'shipped' ? { shipped: calendarDay(dayOf(i.since), today) } : {}) }] : [];
-    }),
   };
 }
 
