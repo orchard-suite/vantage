@@ -212,11 +212,11 @@ pictures:
     crop: {x: 240, height: 770}
   # Showcases
   - name: showcase-asked
-    at: /w/beacon/work/BCN-105
+    at: /w/beacon/work/BCN-108
     of: css .nw
     pad: 12
   - name: showcase-page
-    at: /w/beacon/showcases/BCN-67
+    at: /w/beacon/showcases/BCN-70
     crop: {height: 480}
   - name: showcase-list
     at: /showcases

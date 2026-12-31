@@ -109,6 +109,7 @@ Press the pin on a number to put it on a [dashboard](view:dashboards). It stays 
 ## What it counts and when
 
 - A thing counts on the day it happened, in the organization's time zone.
+- New work shows in the numbers a few seconds after it happens.
 - Only spaces you can open are counted. Two people can see different totals for the same week.
 - An item that was finished, opened again, and finished again counts as finished twice, and as **came back** once.
 

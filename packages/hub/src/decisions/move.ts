@@ -233,7 +233,7 @@ export async function moveDecision(ctx: AppContext, p: Principal, ref: string, i
   if (to.workspace_id !== row.workspace_id) {
     const [leaving, into] = await Promise.all([maybe<WorkspaceRow>(ctx.db, 'select * from workspaces where id = $1', [row.workspace_id]), maybe<WorkspaceRow>(ctx.db, 'select * from workspaces where id = $1', [to.workspace_id])]);
     const mover = { userId: p.userId, inSession: inSession(p), why: v.message, as: v.as };
-    if (leaving && into) exit = await mayGo(ctx.db, p.orgId, mover, refOf(row), leaving, into);
+    if (leaving && into) exit = await mayGo(ctx.db, p.orgId, mover, { label: refOf(row) }, leaving, into);
   }
   const fromScope = await workspaceScope(ctx.db, row.workspace_id);
   const toScope = to.workspace_id === row.workspace_id ? fromScope : await workspaceScope(ctx.db, to.workspace_id);

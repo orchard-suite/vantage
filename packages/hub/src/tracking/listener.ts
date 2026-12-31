@@ -16,7 +16,11 @@
  * its fields split by tabs: `wake`, the wake's id, the app, the thread or
  * session it resumes, the folder, the item, and the words the session
  * hears, with a backslash, a new line, and a tab written as `\\`, `\n`,
- * and `\t`. An empty field is `-`.
+ * and `\t`. An empty field is `-`. An answer its person gave in Vantage to a
+ * question open in an app there is a line of the same shape that starts
+ * with `answer`: its id ends in the call that asked, and its words are the
+ * answer alone. A listener that does not know a line's first word passes
+ * it over.
  */
 import { createHash } from 'node:crypto';
 import { LISTENER_KEY_BEARER, LISTENER_KEY_HEADER } from '@vantage/mcp';
@@ -24,6 +28,7 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import type { HubPolicy } from '../hub-settings.ts';
+import { answerId, type CarriedAnswer } from './run-asks.ts';
 import type { ListenerWake } from './wake.ts';
 
 /** A key as the plugin makes it: long, random, and plain enough for a header and a shell. */
@@ -88,11 +93,12 @@ const words = (v: string): string => v.replace(/\r/g, '').replace(/\\/g, '\\\\')
 export const wakeId = (w: Pick<ListenerWake, 'item' | 'run' | 'until'>): string => `${w.item}:${w.run}:${w.until}`;
 
 /** A beat's answer as plain lines, for a listener that is a shell script. */
-export function wakeLines(on: boolean, wakes: readonly ListenerWake[]): string {
+export function wakeLines(on: boolean, wakes: readonly ListenerWake[], answers: readonly CarriedAnswer[] = []): string {
   const head = on ? `on ${LISTEN_SECONDS}` : `off ${QUIET_SECONDS}`;
   const rows = wakes.map((w) => {
     const target = w.seat.app === 't3' ? w.seat.thread : w.seat.session;
     return ['wake', field(wakeId(w)), field(w.seat.app), field(target), field(w.seat.dir), field(w.item), words(wakeMessage(w))].join('\t');
   });
-  return `${[head, ...rows].join('\n')}\n`;
+  const carried = answers.map((a) => ['answer', field(answerId(a.run, a.call)), field(a.seat.app), field(a.seat.thread), field(a.seat.dir), field(a.call), words(a.answer)].join('\t'));
+  return `${[head, ...rows, ...carried].join('\n')}\n`;
 }

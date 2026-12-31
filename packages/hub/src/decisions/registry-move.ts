@@ -21,7 +21,7 @@ export async function moveRegistry(ctx: AppContext, p: Principal, who: string, p
   if (to.id === row.workspace_id) return { prefix: row.prefix, from: workspace, to: to.slug, records };
   const leaving = await maybe<WorkspaceRow>(ctx.db, 'select * from workspaces where id = $1', [row.workspace_id]);
   const mover = { userId: p.userId, inSession: inSession(p), why, as };
-  const exit = leaving ? await mayGo(ctx.db, p.orgId, mover, `registry ${row.prefix}`, leaving, to) : undefined;
+  const exit = leaving ? await mayGo(ctx.db, p.orgId, mover, { label: `registry ${row.prefix}` }, leaving, to) : undefined;
   await ctx.db.transaction(async (tx) => {
     await tx.query('update decision_registries set workspace_id = $2 where id = $1', [row.id, to.id]);
     const details = { registryId: row.id, prefix: row.prefix, from: row.workspace_id, to: to.id, records };

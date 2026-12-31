@@ -18,7 +18,7 @@ import { dbOwnOf } from './db-own.ts';
 import { heaviestOf, type Heaviest } from './heaviest.ts';
 import { STACK_WORK } from './load.ts';
 import { shareOf, type Share } from '../db/shares.ts';
-import { lags, type Lag } from '../models/model.ts';
+import type { Lag } from '../models/model.ts';
 import { FACTS_MODEL, factsWaiting } from '../tracking/item-facts.ts';
 
 export const WINDOWS = [24, 168, 720] as const;
@@ -259,7 +259,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     loadHistory(ctx),
     // Where a model stands is the primary's: a copy behind it would say the model is behind too.
     // Loaded when asked: the models reach the Inbox, whose own reads reach this view.
-    import('../models/models.ts').then(({ MODELS }) => lags(ctx.db, MODELS)),
+    import('../models/models.ts').then(({ feedLags }) => feedLags(ctx.db)),
     factsWaiting(ctx.db),
     heaviestOf(db, since),
   ]);

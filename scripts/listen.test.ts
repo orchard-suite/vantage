@@ -72,7 +72,7 @@ describe('the listener', () => {
       writeFileSync(join(kept, 'url'), h.url);
       writeFileSync(join(kept, 'key'), KEY);
       expect(await m.once()).toMatchObject({ code: 0, out: 'resumed SW-1, SW-2\n' });
-      expect(h.beats).toEqual([{ machine: 'laptop-1', apps: ['t3', 'claude'] }]);
+      expect(h.beats).toEqual([{ machine: 'laptop-1', apps: ['t3', 'claude', 't3:answers'] }]);
       const sent = Bun.spawnSync(['sh', '-c', `cat "${m.calls}"/t3.*`]).stdout.toString();
       expect(sent).toBe('thread\nsend\nthread-1\nFirst line\nsecond\tline, a slash \\c\n');
       expect(h.outcomes).toEqual([
@@ -83,6 +83,28 @@ describe('the listener', () => {
       ]);
       // A wake resumed, or one this machine cannot resume, is never tried again.
       expect(await m.once()).toMatchObject({ code: 0, out: 'nothing to resume\n' });
+    } finally {
+      h.stop();
+    }
+  });
+
+  test('carries an answer to T3 Code only while that very question is open there, and says what became of it', async () => {
+    const m = machine();
+    // The thread shows one open question; a thread named mute takes nothing.
+    m.fake('t3', `case "$2" in show) echo '{"thread":{"pendingRequestCount":1,"pendingQuestionRequestIds":["run:1:native-request:toolu_1:x"]}}' ;; send) [ "$3" = mute ] && { echo 'it is busy' >&2; exit 1; }; printf '%s\\n' "$@" >> "${m.calls}/sent" ;; esac`);
+    const h = hub(['on 15', 'answer\task:run-a:toolu_1\tt3\tthread-1\t-\ttoolu_1\tDone, it\\nran', 'answer\task:run-b:toolu_9\tt3\tthread-1\t-\ttoolu_9\tToo late', 'answer\task:run-c:toolu_1\tt3\tmute\t-\ttoolu_1\tYes', ''].join('\n'));
+    try {
+      const kept = join(m.config, 'vantage', 'listener', 'hubs', 'hub');
+      mkdirSync(kept, { recursive: true });
+      writeFileSync(join(kept, 'url'), h.url);
+      writeFileSync(join(kept, 'key'), KEY);
+      await m.once();
+      expect(readFileSync(join(m.calls, 'sent'), 'utf8')).toBe('thread\nsend\nthread-1\nDone, it\nran\n');
+      expect(h.outcomes).toEqual([
+        { id: 'ask:run-a:toolu_1', outcome: 'landed' },
+        { id: 'ask:run-b:toolu_9', outcome: 'no-session' },
+        { id: 'ask:run-c:toolu_1', outcome: 'failed', reason: 'it is busy' },
+      ]);
     } finally {
       h.stop();
     }

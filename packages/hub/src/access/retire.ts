@@ -21,7 +21,7 @@ import { sectionText } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { audit } from '../audit.ts';
-import type { WorkspaceRow } from '../authz.ts';
+import { RESTRICTED, type WorkspaceRow } from '../authz.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { folderTree, foldersOf } from '../documents/folders.ts';
 import { incomingFiles, pageFiles, readPage } from '../documents/pages.ts';
@@ -92,7 +92,7 @@ async function spaceReaders(ctx: AppContext, space: WorkspaceRow): Promise<strin
 /** The area of the space that clears exactly these readers, or a new one under the next free name, each reader at the role the space gives them. */
 async function areaFor(ctx: AppContext, space: WorkspaceRow, r: Narrowed): Promise<WorkspaceRow | undefined> {
   const want = [...new Set(r.readers.map(key))].sort().join(',');
-  const areas = await ctx.db.query<WorkspaceRow>('select * from workspaces where area_of = $1 and disabled_at is null and owner_user_id is null', [space.id]);
+  const areas = await ctx.db.query<WorkspaceRow>('select * from workspaces where area_of = $1 and disabled_at is null and owner_user_id is null and level = $2', [space.id, RESTRICTED]);
   for (const a of areas) {
     const cleared = (await ctx.db.query<{ k: string }>("select subject_kind || ':' || subject_id as k from grants where workspace_id = $1 order by 1", [a.id])).map((x) => x.k).join(',');
     if (cleared === want) return a;

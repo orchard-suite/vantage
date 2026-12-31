@@ -3,6 +3,8 @@ import { placeChats } from './testing.ts';
 import { bare, SAMPLE_YAML } from '../testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import { postComment } from '../mentions.ts';
+import { postShared } from '../page-comments/post.ts';
+import { HOSTED_RUN } from '../auth/principal.ts';
 import { CALLS_SPROUT } from './comment-ask.ts';
 import type { EventBody } from './contract.ts';
 
@@ -37,6 +39,19 @@ describe('@Sprout in a comment', () => {
     expect(about).toMatchObject({ kind: 'about', about: { title: `a comment on ${doc.name}`, href: expect.stringContaining(`/w/${ws.slug}/${doc.slug}#context`) } });
     expect(about?.kind === 'about' && about.about.text).toContain(`vantage_comment with workspace: ${ws.slug}, document: ${doc.slug}, reply_to: ${comment.id}`);
     expect(queued).toMatchObject({ kind: 'queued', text: '@Sprout what does the API write to?' });
+    // Its thread says an answer comes, then that Sprout stopped with none; only the one who asked gets the chat.
+    const sam = await t.bearer('sam');
+    await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g-sam', $1, $2, 'viewer', 'user', $3)", [DEFAULT_ORG, ws.id, sam.principal.userId]);
+    const stands = async (who: typeof ada) => ((await t.json(`${base}/comments`, { headers: who.headers })).body['comments'] as { sprout?: unknown }[])[0]!.sprout;
+    expect(await stands(ada)).toEqual({ coming: true, chat: `/sprout/${c!.id}` });
+    await t.ctx.db.query("update sprout_queue set state = 'done' where conversation_id = $1", [c!.id]);
+    await t.ctx.db.query("update sprout_conversation_rows set state = 'done' where id = $1", [c!.id]);
+    expect(await stands(sam)).toEqual({ coming: false });
+    // What that chat posts is signed Sprout, on whichever machine it runs.
+    const agent = { id: 'agt_ada', label: 'claude-code on studio-mac' };
+    const scope = { workspace: ws, document: doc };
+    const { comment: reply } = await postShared(t.ctx, { ...ada.principal, agent, run: `${HOSTED_RUN}${c!.id}` }, { orgId: DEFAULT_ORG, userId: ada.principal.userId, who: ada.principal.userId, surface: 'mcp', agent: agent.id }, scope, { text: 'The Orders DB.', replyTo: comment.id });
+    expect(reply.agent).toBe('sprout');
     await t.ctx.db.close();
   });
 

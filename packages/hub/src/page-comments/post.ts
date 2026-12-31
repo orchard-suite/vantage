@@ -5,6 +5,8 @@ import type { Principal } from '../auth/principal.ts';
 import { COMMENT_TARGETS, type Actor, type ProposedEdit } from '../comments.ts';
 import { badRequest } from '../http.ts';
 import { postComment, subjectOf, type Mentioned, type MentionScope } from '../mentions.ts';
+import { SPROUT_AGENT } from '../sprout/agent.ts';
+import { conversationOfRun } from '../sprout/answer-back.ts';
 import { Passage, Shared } from './anchor.ts';
 import { readyEdit, tellOwner } from './edits.ts';
 import type { SharedAnchor } from './locate.ts';
@@ -41,7 +43,10 @@ export async function postShared(ctx: AppContext, p: Principal, actor: Actor, sc
   if (on.kind === 'document' && (anchor?.kind === 'passage' || input.quote !== undefined) && view === undefined) throw badRequest('a comment on a passage names its page in view');
   const part: Placed | undefined = input.replyTo ? undefined : input.quote !== undefined ? await placeQuote(ctx, on, view, input.quote) : anchor && (await placeComment(ctx, on, view, anchor));
   const edit = input.edit && (await readyEdit(ctx, p, scope, { replyTo: input.replyTo, view }, input.edit));
-  const posted = await postComment(ctx, actor, scope, { text: input.text, viewId: view, targets: anchor?.kind === 'box' ? anchor.ids : input.targets, replyTo: input.replyTo, part, edit });
-  await tellOwner(ctx, actor, scope, posted.comment);
+  // What one of the person's own chats with Sprout writes is Sprout's, whatever machine it runs on.
+  const chat = actor.agent ? await conversationOfRun(ctx.db, p.orgId, p.run) : undefined;
+  const by: Actor = chat && !chat.works ? { ...actor, agent: SPROUT_AGENT.id } : actor;
+  const posted = await postComment(ctx, by, scope, { text: input.text, viewId: view, targets: anchor?.kind === 'box' ? anchor.ids : input.targets, replyTo: input.replyTo, part, edit });
+  await tellOwner(ctx, by, scope, posted.comment);
   return posted;
 }

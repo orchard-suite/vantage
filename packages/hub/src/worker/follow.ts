@@ -13,6 +13,8 @@
  * - the cells pass works out the program read's kept parts of each space
  *   the facts pass marked, or a change to the scope tree or a space's place,
  *   and every space again when the day turns (program/cells.ts);
+ * - the counts pass recounts the days the feed's new events fall on, which
+ *   Analytics reads (analytics/count.ts);
  * - the Desk builder builds the people a fold or a write wanted, a row
  *   whose time came, and reads each organization's sources off the feed
  *   when one of them is written;
@@ -47,6 +49,7 @@ import { settleAsks, settledText, settleMoved, type Settled } from '../tracking/
 import { loadCopyDue, refreshLoadCopies } from '../load/kept.ts';
 import { factsPass } from '../tracking/item-facts.ts';
 import { cellsPass } from '../program/cells.ts';
+import { COUNTS_GAP_MS, countPass } from '../analytics/count.ts';
 import { ACTS_MS, fileActs, fileActsDue } from '../files/acts.ts';
 import { LISTS_MS, listsDue, refreshLists } from '../files/refresh.ts';
 import { BADGES_MS, badgePass } from '../badges/pass.ts';
@@ -56,6 +59,7 @@ import { Pass, type Clock } from './rest.ts';
 export const FOLD_SAFETY_MS = 60_000;
 const FACTS_SAFETY_MS = 60_000;
 const CELLS_SAFETY_MS = 60_000;
+const COUNTS_SAFETY_MS = 5 * 60_000;
 const BUILD_SAFETY_MS = 5 * 60_000;
 const COPY_SAFETY_MS = 5 * 60_000;
 const SCORE_SAFETY_MS = 6 * 3_600_000;
@@ -98,6 +102,7 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
     run: async () => {
       if ((await foldOnce()) > 0) {
         facts.wake();
+        counts.wake();
         build.wake();
         asks.wake();
         badges.wake();
@@ -127,6 +132,13 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
       // The day's turn works every space out again.
       return r.more ? clock.now() : dayStart(dayStart(clock.now()).getTime() + 36 * 3_600_000).getTime();
     },
+  });
+  const counts: Pass = new Pass({
+    clock,
+    gapMs: COUNTS_GAP_MS,
+    safetyMs: COUNTS_SAFETY_MS,
+    failed: failed('counts.pass.failed'),
+    run: async () => (await named('work counts', () => countPass(ctx.db)), undefined),
   });
   const build: Pass = new Pass({
     clock,
@@ -212,7 +224,7 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
     // People still wait: it looks again as soon as its gap allows.
     run: () => named('badges', async () => ((await badgePass(ctx, log)) ? clock.now() : undefined)),
   });
-  const passes = [fold, facts, cells, build, copy, score, asks, health, acts, lists, badges];
+  const passes = [fold, facts, cells, counts, build, copy, score, asks, health, acts, lists, badges];
 
   return {
     start: () => passes.forEach((p) => p.start()),

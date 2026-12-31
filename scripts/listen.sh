@@ -3,7 +3,8 @@
 # editions of the plugin, with a shell and curl alone. It hears the wakes of
 # the sessions its person started on this machine, and resumes each in the
 # app it started in: a T3 Code thread by `t3 thread send`, a terminal
-# Claude Code session by `claude --resume`. Beside that, it holds the
+# Claude Code session by `claude --resume`. It carries the answer a person
+# gave in Vantage to a question open in T3 Code (VANW-7789), and it holds the
 # machine's line to the hub while its person names the machine a host
 # (ORC-0077), runs the host there, and brings its runner up to the version
 # the hub needs first. It acts on nothing else.
@@ -109,6 +110,18 @@ resume() {
   return 0
 }
 
+# Answers a question open in T3 Code with its person's words (VANW-7789), and only while that very question is open:
+# words sent to a thread that asks nothing would start a turn of their own. 0 when it took them, 1 when it failed, 2 when
+# this machine lacks T3 Code, 3 when the question is no longer open there.
+carry_answer() {
+  : > "$home/why"
+  [ "$1" = t3 ] && a_t3="$(program t3)" || return 2
+  [ "$2" != - ] && [ "$3" != - ] || return 3
+  a_open="$("$a_t3" thread show "$2" --json --messages 0 </dev/null 2>"$home/why")" || { [ -s "$home/why" ] || echo 'T3 Code did not say what is open there' > "$home/why"; return 1; }
+  printf '%s' "$a_open" | tr -d '\n\r' | sed -n 's/.*"pendingQuestionRequestIds"[[:space:]]*:[[:space:]]*\[\([^]]*\)\].*/\1/p' | grep -qF ":$3:" || return 3
+  resume t3 "$2" - "$4"
+}
+
 # Tells a hub what became of a wake: landed, failed, no-session, or app-gone, and why.
 report() {
   p_why="$(tail -n 1 "$home/why" 2>/dev/null | cut -c1-300)"
@@ -121,6 +134,8 @@ beat() {
   machine="$(vantage_machine)"
   apps=""
   for a in t3 claude; do program "$a" >/dev/null && apps="${apps:+$apps,}\"$a\""; done
+  # What tells the hub this copy carries an answer to a question open in T3 Code.
+  program t3 >/dev/null && apps="$apps,\"t3:answers\""
   next=""
   : > "$home/resumed"
   hubs > "$home/hubs.list"
@@ -136,6 +151,16 @@ beat() {
     case "$b_every" in '' | *[!0-9]*) b_every=15 ;; esac
     case "$b_head" in on\ *) [ -z "$next" ] || [ "$b_every" -lt "$next" ] && next="$b_every" ;; off\ *) [ -n "$next" ] || next="$b_every" ;; esac
     printf '%s\n' "$b_out" | sed 1d | while IFS='	' read -r tag id app target dir item words; do
+      if [ "$tag" = answer ]; then
+        carry_answer "$app" "$target" "$item" "$(printf '%b' "$words")"
+        case $? in
+          0) log 'answered a question open in T3 Code' && report "$b_url" "$b_bearer" "$id" landed ;;
+          2) report "$b_url" "$b_bearer" "$id" app-gone ;;
+          3) log 'a question answered in Vantage was no longer open in T3 Code' && report "$b_url" "$b_bearer" "$id" no-session ;;
+          *) log "answering a question in T3 Code failed: $(tail -n 1 "$home/why" 2>/dev/null)" && report "$b_url" "$b_bearer" "$id" failed ;;
+        esac
+        continue
+      fi
       [ "$tag" = wake ] || continue
       sent "$id" && continue
       resume "$app" "$target" "$dir" "$(printf '%b' "$words")"

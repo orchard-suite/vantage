@@ -37,6 +37,11 @@ pictures:
     at: /settings/spaces/beacon
     of: 'css #sp-access'
     pad: 10
+  - name: space-everyone
+    at: '/library?space=stores-everyone'
+    size: {width: 1300, height: 900}
+    crop: {height: 560}
+    headers: {x-forwarded-user: eve, x-forwarded-email: eve@example.com, cookie: vt_pass=1}
   - name: space-builders
     at: /settings/spaces/payments
     size: {width: 1300, height: 2400}
