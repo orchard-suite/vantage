@@ -61,11 +61,12 @@ export interface StartPlaces {
  * among them, and else among every agent they may use. While the runtime
  * has not said which agents it runs, a template the reader may not use
  * leaves no default: a press would run it somewhere nobody picked.
- * `entries` is the shed as its caller read it.
+ * `entries` is the shed as its caller read it, or still reads it: the page
+ * asks for it beside the host, so it waits on no trip of its own.
  */
-export async function placesFor(db: Db, p: Principal, on: StartFor, entries: readonly ShedEntry[]): Promise<StartPlaces> {
+export async function placesFor(db: Db, p: Principal, on: StartFor, entries: readonly ShedEntry[] | Promise<readonly ShedEntry[]>): Promise<StartPlaces> {
   const o: Owner = { orgId: p.orgId, userId: p.userId };
-  const [shared, here] = await Promise.all([sharedHost(db, p.orgId), buildersIn(db, on.workspaceId, entries)]);
+  const [shared, here] = await Promise.all([sharedHost(db, p.orgId), Promise.resolve(entries).then((shed) => buildersIn(db, on.workspaceId, shed))]);
   const own = here.default;
   const named = own?.template ?? on.named;
   const [{ told, usable: held }, hosts, prefs] = await Promise.all([shared ? agentsFor({ db }, p, named) : { told: true, usable: [] }, hostsOf(db, o), readPrefs(db, p.userId)]);
