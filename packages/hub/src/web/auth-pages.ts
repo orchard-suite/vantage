@@ -1,7 +1,7 @@
 /**
  * The pages a reader meets before the app: sign in, a guest link's
- * passcode, approving an agent's device or connecting an app, and short messages (a link that
- * no longer works, a sign-in that failed). They are brand surfaces: the
+ * passcode, approving an agent's device or connecting an app, a mail's stop link, and
+ * short messages (a link that no longer works, a sign-in that failed). They are brand surfaces: the
  * blueprint field with the logo's shapes on one side, the task on the
  * other. On a phone only the task shows.
  */
@@ -82,4 +82,10 @@ export function oauthApproveHtml(nonce: string, a: { clientName: string; redirec
 
 export function messageHtml(title: string, text: string, nonce: string): string {
   return frame(title, `<div><h1>${escapeHtml(title)}</h1><p class="lede">${escapeHtml(text)}</p></div><a class="btn lg" href="/">Go to your Inbox</a>`, nonce);
+}
+
+/** A mail's stop link as it opens: it presses itself, so one press in the mail is enough, and a mail scanner that only fetches the link stops nothing. */
+export function unfollowHtml(nonce: string): string {
+  return frame('Stop hearing about a request', `<div><h1>Stop hearing about this request?</h1><p class="lede">You get no more email or Inbox notices about it. The request itself goes on.</p></div>
+<form method="post" id="stop"><button class="btn primary lg">Stop these notices</button></form><script nonce="${nonce}">document.getElementById('stop').submit()</script>`, nonce);
 }

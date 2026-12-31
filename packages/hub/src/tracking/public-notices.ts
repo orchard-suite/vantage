@@ -1,10 +1,14 @@
 /**
  * The notices of a request, each told as its reader reads it (VAN-3155).
- * Whoever reads the request whole is told what the rules in notices.ts say
- * of the event. Anyone else it names (its asker, a person it asks, a
- * watcher) is told what the same rules say of the event's public form, and
- * nothing at all of an event the public view does not show. A stakeholder
- * who watches a roadmap item is told of it the same way.
+ * Whoever follows it is told each public step (request-steps.ts), and its
+ * owner and holders each word its asker adds. Beside those, whoever reads
+ * the request whole is told what the rules in notices.ts say of the event,
+ * and anyone else it names what the same rules say of the event's public
+ * form: nothing at all of an event the public view does not show. One
+ * event tells a person of a request once: a move that waits on them stands
+ * for the step, and the step stands for any other news of it. A
+ * stakeholder who watches a roadmap item is told of it by its public form
+ * too, and takes no steps: those are a request's.
  */
 import { RESTRICTED } from '../authz.ts';
 import type { BaseKind } from '@vantage/model';
@@ -12,6 +16,7 @@ import type { Db } from '../db/db.ts';
 import { noticesOf, type Notice, type NoticeInput } from './notices.ts';
 import { rootOf, type KindDef } from './kinds.ts';
 import { askerOf, publicLog, shownLabels, type PublicReader } from './public-log.ts';
+import { ASKER, askersWords, mayStep, stepOf } from './request-steps.ts';
 import { stakeholderSql } from './sql-rules.ts';
 import type { EventData, ItemState } from './state.ts';
 
@@ -42,10 +47,17 @@ export async function wholeAmong(db: Db, def: KindDef, item: Pick<ItemState, 'id
 /** Notices with only the people `keep` holds; one left with nobody goes. */
 const only = (notices: readonly Notice[], keep: (user: string) => boolean): Notice[] => notices.map((n) => ({ ...n, to: n.to.filter(keep) })).filter((n) => n.to.length > 0);
 
-/** An event as one public reader is told of it, or none where their view does not show it. */
+/** An event as one public reader is told of it, or none where their view does not show it. A note that turns public is told as the note it opens. */
 async function shownTo(db: Db, item: ItemState, data: EventData, r: PublicReader): Promise<EventData | undefined> {
   const events = (await publicLog(db, item, r)).events;
-  const shown = events.find((e) => (data.type === 'asked' ? e.data.type === 'asked' && e.data.id === data.id : e.position === item.position))?.data;
+  if (data.type === 'note-audience') {
+    const opened = events.find((e) => e.position === data.note)?.data;
+    if (opened?.type === 'noted') return opened;
+    return opened?.type === 'moved' && opened.note ? { type: 'noted', text: opened.note, audience: 'public' } : undefined;
+  }
+  // A new item and a move are always on the view, and either may set more in the same act, so the newest one up to here is this one.
+  const always = data.type === 'created' || data.type === 'moved';
+  const shown = events.findLast((e) => (data.type === 'asked' ? e.data.type === 'asked' && e.data.id === data.id : always ? e.data.type === data.type && e.position <= item.position : e.position === item.position))?.data;
   if (!shown || shown.type !== data.type) return undefined;
   // Whom a question asks is not on the view, and decides who is told they are asked.
   return shown.type === 'asked' && data.type === 'asked' ? { ...shown, to: data.to } : shown;
@@ -54,25 +66,41 @@ async function shownTo(db: Db, item: ItemState, data: EventData, r: PublicReader
 /** The notices one event makes, each reader's as they read the item. */
 export async function readersNotices(db: Db, input: NoticeInput): Promise<Notice[]> {
   const all = noticesOf(input);
-  const { def, after, data, actor } = input;
-  if (!PUBLIC.has(rootOf(def))) return all;
-  const people = [...new Set(all.flatMap((n) => n.to))];
+  const { def, before, after, data, actor } = input;
+  const root = rootOf(def);
+  if (!PUBLIC.has(root)) return all;
+  const request = root === 'request';
+  const asker = askerOf(def, after);
+  // Nobody is told of what they did, save by an agent of theirs that asks them.
+  const self = actor.person || data.type !== 'asked' ? actor.userId : null;
+  const followers = request && mayStep(data) ? after.watchers.filter((u) => u !== self) : [];
+  const words = request ? only(askersWords(input), (u) => u !== actor.userId) : [];
+  const people = [...new Set([...all, ...words].flatMap((n) => n.to).concat(followers))];
   const whole = await wholeAmong(db, def, after, people);
-  const out = only(all, (u) => whole.has(u));
-  const others = people.filter((u) => !whole.has(u));
-  if (!others.length) return out;
   const teams = new Map<string, string[]>();
-  for (const t of await db.query<{ team_id: string; user_id: string }>('select team_id, user_id from team_members where user_id = any($1::text[])', [others])) teams.set(t.user_id, [...(teams.get(t.user_id) ?? []), t.team_id]);
+  for (const t of people.length ? await db.query<{ team_id: string; user_id: string }>('select team_id, user_id from team_members where user_id = any($1::text[])', [people]) : []) teams.set(t.user_id, [...(teams.get(t.user_id) ?? []), t.team_id]);
   const declined = data.type === 'moved' && def.moves.some((m) => m.from === data.from && m.to === data.to && m.label === 'decline');
-  for (const user of others) {
-    const shown = await shownTo(db, after, data, { userId: user, teamIds: teams.get(user) ?? [] });
+  const { mentioned: _mentioned, line, ...rest } = input;
+  const cited = line && declined ? { line } : {};
+  const news = only(all, (u) => whole.has(u));
+  const steps: Notice[] = [];
+  for (const user of people.filter((u) => followers.includes(u) || !whole.has(u))) {
+    const teamIds = teams.get(user) ?? [];
+    const shown = await shownTo(db, after, data, { userId: user, teamIds });
     if (!shown) continue;
-    const { mentioned: _mentioned, line, ...rest } = input;
-    const asker = askerOf(def, after);
-    const label = actor.userId !== null && actor.userId === asker && user !== asker ? 'The asker' : actor.label;
-    out.push(...only(noticesOf({ ...rest, data: shown, after: { ...after, labels: shownLabels(def, after.labels) }, actor: { ...actor, label }, ...(line && declined ? { line } : {}) }), (u) => u === user));
+    const who = actor.userId !== null && actor.userId === asker ? ASKER : (actor.name ?? actor.label);
+    const open = { ...after, labels: shownLabels(def, after.labels) };
+    if (!whole.has(user)) news.push(...only(noticesOf({ ...rest, data: shown, after: open, actor: { ...actor, label: who }, ...cited }), (u) => u === user));
+    if (!followers.includes(user)) continue;
+    const asked = shown.type === 'asked' && shown.to.some((o) => (o.kind === 'user' ? o.id === user : teamIds.includes(o.id)));
+    const step = stepOf({ def, before, after: open, data: shown, who, byHub: actor.hub === true, yours: user === asker, asked, ...cited, ...(input.shipped ? { shipped: input.shipped } : {}) });
+    if (step) steps.push({ ...step, ...(data.type === 'note-audience' ? { once: `opened:${after.id}:${data.note}` } : {}), kind: 'request', to: [user], follows: after.id });
   }
-  return out;
+  const told = (notices: readonly Notice[]): Set<string> => new Set(notices.flatMap((n) => n.to));
+  const waits = news.filter((n) => n.kind === 'waiting');
+  const stepped = only(steps, (u) => !told(waits).has(u));
+  const said = only(words, (u) => !told([...waits, ...stepped]).has(u));
+  return [...waits, ...stepped, ...said, ...only(news.filter((n) => n.kind !== 'waiting'), (u) => !told([...stepped, ...said]).has(u))];
 }
 
 /** The spaces among `ids` whose work a request's asker is told of by its state alone: a restricted one, and a person's own. */
