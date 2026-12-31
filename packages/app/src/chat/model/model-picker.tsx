@@ -1,7 +1,7 @@
 // upstream: t3code model.picker@685b2416d7a9347d9f7cce69a6bd09390fc3a863
 /**
- * The model picker under the message box: the model's name, and its level
- * as a word, on a button that opens a list to search and pick from, with the
+ * The model picker in the message box: Claude's mark, the model's name, and
+ * its level as a word, on a button that opens a list to search and pick from, with the
  * levels in a column beside it. Sprout has one provider, so T3 Code's
  * provider tabs, favorites, and sections are not here; its search, its
  * keys, and its docked level column are.
@@ -18,6 +18,7 @@ import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { EFFORT_DESCRIPTIONS, EFFORT_LABELS, effortOn } from './effort.ts';
 import { rankModelPickerSearch } from './model-search.ts';
 import { modelOf } from './use-models.ts';
+import { ClaudeMark } from '../ui/claude-mark.tsx';
 import { SetChip } from '../composer/set-chip.tsx';
 
 export interface ModelPickerProps {
@@ -108,7 +109,7 @@ export function ModelPicker({ models, model, effort, disabled, locked = false, o
   };
 
   const label = level ? `${name}, ${EFFORT_LABELS[level]} thinking` : name;
-  if (locked) return <SetChip what="Model" label={name} detail={level ? `${EFFORT_LABELS[level]} thinking` : undefined} locked />;
+  if (locked) return <SetChip what="Model" mark={current ? <ClaudeMark className="size-3.5 shrink-0" /> : undefined} label={name} detail={level ? `${EFFORT_LABELS[level]} thinking` : undefined} locked />;
   return (
     <Popover
       open={open}
@@ -122,10 +123,11 @@ export function ModelPicker({ models, model, effort, disabled, locked = false, o
       }}
     >
       <PopoverTrigger render={<Button ref={trigger} size="xs" variant="ghost-muted" disabled={disabled} aria-label={`Model: ${label}`} data-chat-provider-model-picker data-composer-shortcut="modelPicker.toggle composer.effort" />}>
+        {current ? <ClaudeMark className="size-3.5 shrink-0" /> : null}
         <span className="min-w-0 max-w-56 truncate" data-chat-provider-model-picker-label="true">{name}</span>
         {level ? <span className="shrink-0 text-muted">{EFFORT_LABELS[level]}</span> : null}
       </PopoverTrigger>
-      <PopoverPopup padding="none" side="top" align="start" initialFocus={search} touchBackdrop>
+      <PopoverPopup padding="none" side="top" align="end" initialFocus={search} touchBackdrop>
         <div className="flex h-72 min-h-0 max-sm:h-auto max-sm:flex-col" data-model-picker-content>
           <Combobox<string>
             inline
@@ -166,6 +168,7 @@ export function ModelPicker({ models, model, effort, disabled, locked = false, o
               <ComboboxList className="min-h-0 flex-1 overflow-y-auto">
                 {(value: string) => (
                   <ComboboxItem key={value} value={value} className="group w-full cursor-pointer">
+                    <ClaudeMark className="size-4 shrink-0" />
                     <span className="min-w-0 flex-1 truncate">{nameOf(value)}</span>
                     {value === current?.value ? <CheckIcon aria-hidden="true" className="size-3.5 shrink-0" /> : null}
                   </ComboboxItem>
