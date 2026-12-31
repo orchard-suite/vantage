@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.175.2](https://github.com/orchard-suite/vantage/compare/v11.175.1...v11.175.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** paint a plan's page to its foot ([f72a1d2](https://github.com/orchard-suite/vantage/commit/f72a1d264814e160c18dbd1da76095bf065bd4c7))
+
 ## [11.175.1](https://github.com/orchard-suite/vantage/compare/v11.175.0...v11.175.1) (2026-12-31)
 
 ### Bug Fixes
