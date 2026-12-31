@@ -28,9 +28,13 @@ If you own a space, you can tell every agent that works in it what to know.
 
 Use this for things that are true for the work, not for you. "Prices are in euros and include tax" belongs here. "Keep it short" belongs in your own.
 
+An agent reads a space's words when its work goes there, and not before. If you work in one space and ask about another, the other space's words arrive then.
+
+Under the same heading you can pick the **builder** for the space. That is the agent that takes an item here when you press Start.
+
 ## Check what an agent was told
 
-Open **Your Sprout** and press the bar at the bottom.
+Open **Your Sprout** and press the bar at the bottom. Then pick a space to see what an agent reads there, or a builder to see what it reads.
 
 ![Everything that Sprout reads first](pictures/tune-reads.webp)
 
@@ -45,11 +49,15 @@ An agent reads every layer below, from the top down. If two say different things
 | Layer | Who writes it | An example |
 |---|---|---|
 | The organization | An admin | Never send a customer's name outside |
-| Your field | An admin | How engineers here release software |
-| The space | Its owner | Prices are in euros and include tax |
 | The persona | An admin | Answer like a careful editor |
+| Your division, your department, and your team | An admin | How engineers here release software |
+| The space, then the area in it | Its owner | Prices are in euros and include tax |
 | Your cards | You, in [Your Sprout](view:your-sprout) | Short answers, no lists |
 | Your own words | You | Always give me the item's link |
+
+Only the space's part changes while you work. The rest stays the same in every conversation, on your computer and in Sprout.
+
+An agent that builds an item for you reads the same layers, but not your cards or your own words. It gets the ones of the department it builds for.
 
 A layer can change how an agent works. It can never give the agent more power. If you cannot open a space, no sentence makes your agent able to.
 
@@ -83,6 +91,8 @@ Every version is kept. The list is under the box, with who changed it and when. 
 ## For admins
 
 The words of the organization and the personas are in **Admin**, then **Voice and rules**. They reach everyone, so try them on yourself first. See [Sprout for everyone](view:sprout-admin#voice).
+
+The words of a department or a team are there too. One file says who gets them: the same file that hands out the tools. So a person's tools and their instructions always come from the same place. Ask whoever keeps that file to add a department or a builder.
 
 ```quiz
 - ask: '"Prices are in euros and include tax." Where does this belong?'

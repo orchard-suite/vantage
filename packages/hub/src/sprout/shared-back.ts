@@ -24,8 +24,7 @@ import { appLimits, type AppLimits } from './app-rules.ts';
 import { WEB_APP } from './watch/act-name.ts';
 import { checkOf } from './watch/check-run.ts';
 import { templatesFor, type Trial } from './watch/trials.ts';
-import { spaceOf } from './space.ts';
-import { builderStack, jobStack, personStack, type Stack } from './stack.ts';
+import { openingStack } from './opening-stack.ts';
 import { opensWith } from './stack-where.ts';
 import { hostedRun } from './hosted-run.ts';
 import { sproutKernel } from './instructions.ts';
@@ -108,15 +107,6 @@ function heldWords(apps: AppLimits): string {
   return lines.length ? `\n\nAn admin here holds you back in these apps, whatever tools you see for them. When someone asks for more, say an admin turned it off, and do not look for a way around it:\n${lines.join('\n')}` : '';
 }
 
-/** What the conversation reads as its session opens: a job's stack, a builder's, or its person's, with the chief of staff's brief last in the day's own. */
-async function stackOf(ctx: AppContext, r: { readonly org_id: string; readonly works: string | null; readonly builder: string | null; readonly persona: string | null }, o: { readonly id: string; readonly person: Principal | undefined; readonly job: { readonly workspace_id: string; readonly person: string | null } | undefined; readonly trials?: readonly Trial[] | undefined; readonly chief: string | undefined }): Promise<Stack | undefined> {
-  if (!o.person) return o.job ? jobStack(ctx, r.org_id, o.job.workspace_id, o.job.person ?? undefined) : undefined;
-  // The day's own is in no space: it is the chief of staff's of them all.
-  const at = o.chief === undefined ? { workspaceId: (await spaceOf(ctx.db, o.id)) ?? undefined } : {};
-  if (r.works === 'start') return builderStack(ctx, o.person, r.builder ?? undefined, at);
-  return personStack(ctx, o.person, { ...at, persona: r.persona, chief: o.chief, ...(o.trials ? { trials: o.trials } : {}) });
-}
-
 /** What a person with no limit may spend in one go: Graft holds every sandbox to some budget. */
 const UNLIMITED_USD = 1_000_000;
 
@@ -134,7 +124,7 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string, open
   const held = person ? await conversationSkills(ctx, person, id) : [];
   const chief = person && r.day !== null ? await chiefOfStaff(ctx, r.org_id, id, held) : undefined;
   const at = r.job_run && !check ? await maybe<{ workspace_id: string; person: string | null }>(ctx.db, 'select i.workspace_id, f.person from job_fires f join job_installs i on i.id = f.install_id where f.org_id = $1 and f.run = $2', [r.org_id, r.job_run]) : undefined;
-  const stack = await stackOf(ctx, r, { id, person, job: at, trials: check?.trials, chief });
+  const stack = await openingStack(ctx, { ...r, id }, { person, job: at, trials: check?.trials, chief });
   if (opening && stack) await opensWith(ctx.db, r.org_id, hostedRun(id), stack.where);
   const skills = spaceSkills(held);
   const apps = person ? await appLimits(ctx.db, r.org_id, r.user_id) : {};

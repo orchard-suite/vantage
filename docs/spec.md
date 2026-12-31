@@ -3472,42 +3472,55 @@ export interface IndexTarget {
   (a shell and files, the web, writing first, a memory of its own, meeting
   transcripts), so that asked for one it says so and offers what it can
   do. The kernel sets no tone, persona, length, or style.
-- Sprout's instructions in five layers (VAN-5042 points 14 and 15,
-  VAN-5046, `packages/hub/src/sprout/layers.ts`). Below the kernel come
-  the estate's layer, then the persona the conversation follows, then
-  the layer of each team workspace the person belongs to, then the
-  person's standing instructions (Preferences, above). Each is told to Sprout under its own tag, with the rule that a
-  lower layer narrows or adds within the ones above and never undoes
-  them: where two disagree, the upper one holds, and none gives Sprout a
-  power or a tool it lacks. The estate's layer is text at `instructions`,
-  which only an admin changes; a workspace's is at
-  `instructions/<workspace>`, which its owner or an admin changes; both
-  are read and written with the five verbs, at most 16,000 characters
-  each. Every version is kept (`sprout_layers`). Every saved version is
-  live at once, and nothing runs on a save: the next session that opens
-  reads it. `restore: <version>` in the header goes back in one act.
-  `instructions/@me` reads what a session of the caller's is told, each
-  part under the layer it came from. A session reads every layer when it
-  opens: a new conversation follows what was written since, and an open
-  one keeps what it began with. Claude Code's own memory is off in every
+- One stack of instructions for every agent (ORC-0080 point 7,
+  `packages/hub/src/sprout/stack.ts`). The hub alone works it out, from
+  three questions; a laptop, Sprout, a builder, and a job all ask it.
+  **Who** (`stack-who.ts`), the same for a whole conversation: the
+  organization's layer (`instructions`), the persona, each layer the
+  estate's shed hands out (`instructions/domain/<layer>`), broadest first,
+  and the person's own facts, cards, and standing words. **Where**
+  (`stack-where.ts`), the only part that changes: the space's layer
+  (`instructions/<space>`), then its area's; none in no space. **What
+  for**: the chief of staff's brief. The runtime's own words come before
+  all of it. Each part is told under its own tag, with the rule that a
+  later layer narrows or adds within the ones before it and never undoes
+  them, and none gives an agent a power or a tool it lacks. Only an admin
+  writes the organization's, a persona's, and a handed-out layer; a
+  space's owner writes the space's and its areas', and an area's steward
+  its own. Each is read and written with the five verbs, at most 16,000
+  characters, and every version is kept (`sprout_layers`): a saved
+  version is live at once, and `restore: <version>` in the header goes
+  back in one act. The whole stack holds at most 44,000 characters
+  (VAN-5081). Claude Code's own memory is off in every
   session (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
   `CLAUDE_CODE_DISABLE_ORG_MEMORY`): what Sprout keeps lives in the hub.
   So is its reminder to speak (`CLAUDE_CODE_SILENT_TURN_REMINDER=0`,
   ORC-0082): left on, Claude Code tells the agent to say what it is doing
   after a few quiet steps, and when Sprout speaks is the layers' to say.
   A new hub has no layer, and Sprout runs on the kernel alone.
-- One stack for every place a person works (ORC-0080 point 7,
-  `packages/hub/src/sprout/stack.ts`). The layers, lowest first: the
-  runtime's own words (Sprout's kernel, or Claude Code's with the agent
-  template's), the estate's layer, each domain's (`instructions/domain/<pack>`,
-  for those who hold the Toolshed pack of that name: the domains the
-  space's header names under `domains:`, else every one they hold;
-  `sprout/domains.ts`), the program's
-  (the space's own layer, or with no space named every team space the
-  person belongs to), and the person's (the persona they follow, their
-  cards, then their standing instructions). Each part carries its version, and the
-  whole a version that moves when any part does. `GET /api/v1/me/stack
-  [?space=]` answers it to the person alone; a space they may not read
+- One manifest hands out tools and layers (`packages/hub/src/toolshed/handed.ts`).
+  Toolshed resolves the estate's shed for a person or a builder, and
+  answers the packs and the layers from the same entries (`GET
+  /v1/people/<person>/packs`, `GET /v1/builders/<name>/packs`, `GET
+  /v1/entries`), so the two can never disagree. The hub keeps the last
+  answer (`handed_out`), so a Toolshed that is down changes nobody's
+  stack. A shed that names no layer yet answers none, and each pack's own
+  name is read as its layer.
+- Where the work is, as it moves (`mcp/where.ts`, `run_layers`). The
+  layers of a space load as a conversation opens there, else beside the
+  first hub tool answer that names something in it, else as a session
+  enters a repository the estate maps to it (`POST /api/v1/session/where`).
+  Each is said once in a conversation and again after a compaction, which
+  the start hook reports as its `source`. What a session was opened with
+  stays through one. A subagent's context is its own.
+- Builders by name (`named-builders.ts`, `start-places.ts`). The shed
+  declares each in an entry, with the agent template it runs on; its
+  stack and its tools follow from that entry. A start takes the builder a
+  person named, else the nearest default: the area's, the space's, the
+  department's, then the organization's.
+- The stack where a person works. `GET /api/v1/me/stack
+  [?space=][&who=]` answers it to the person alone, and a builder's or an
+  entry's to an admin; a space they may not read
   reads as none named. The shared host's back (`/api/v1/live`) hands a
   hosted conversation its stack and its model, which the runtime puts
   after its own instructions and records with each session. The plugin's
@@ -3516,7 +3529,7 @@ export interface IndexTarget {
   in named pieces (`packages/mcp/src/frames.ts`) and takes the session's
   run key as well as a sign-in, so a laptop with nothing installed hears
   it (VAN-3167). It splits
-  it: the answer's `shared` part (estate and person) is the whole of the
+  it: the answer's `shared` part (all of Who) is the whole of the
   user memory file the runtime loads (`~/.claude/CLAUDE.md`), under the
   machine's facts the estate generates (`VANTAGE_MACHINE_FACTS`). Before
   the first whole write, the text the person wrote in the file (every
@@ -3531,15 +3544,19 @@ export interface IndexTarget {
   writes it again, so an edit by hand is put back. A session the hub hands
   its stack itself names the hub in `VANTAGE_STACK_HANDED`, and the hook
   refuses writes to the runtime's own instruction files there too. A file another tool names (`VANTAGE_STACK_INTO`)
-  keeps the marked block until that tool sets `VANTAGE_MACHINE_FACTS`; its
-  `session` part (domains and program, for the
-  mapped space or none) is the hook's own output, so it reaches that
+  keeps the marked block until that tool sets `VANTAGE_MACHINE_FACTS`; the
+  runtime's own file must then be a link to it, and each session start
+  warns where it is neither. The
+  `session` part (Where: the mapped space's layer, or nothing) is the hook's own output, so it reaches that
   session alone, with a copy at `~/.cache/vantage/stack/<hub>/<space>.md`
   (`_.md` for none). A session part past 9,000 characters is named by its
   path instead, since the runtime moves a longer hook output to a file.
   When the hub does not answer, the copy stays and the hook says how old
   it is; when the shared part changed since the session loaded it, the
-  hook says to read it.
+  hook says to read it. `scripts/subagent.sh` hands each subagent the
+  layers of where its session works, since a hook's words reach the
+  session alone, and tells Explore and Plan, which load no user file,
+  where the rest is.
 - Sprout's personas (VAN-5046, `packages/hub/src/sprout/personas.ts`,
   `persona-follow.ts`). A persona is a named voice an admin keeps: its
   text is a layer in `sprout_layers` under its name, at
@@ -4270,7 +4287,7 @@ by hand, and published in editions (VAN-3018). The code is
   say how long ago the copy was fetched. VAN-5007. A tool call that
   reaches into a repository of another space the session did not start
   in (`scripts/repo-enter.sh`, after the call) says the same once for
-  that space, with its domains and program from the stack hook, so one
+  that space, and again after a compaction, with its instructions, so one
   conversation carries a job across repositories (VAN-0022). Where no
   estate file maps the repository, as in a sandbox, its space is the one
   that holds the registry its `vantage.yaml` names, as the session's hub

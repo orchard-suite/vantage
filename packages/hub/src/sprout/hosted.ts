@@ -18,7 +18,7 @@ import { keepable, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { Answer, EventBody } from './contract.ts';
-import { cannotAt, holdsAt, personOf, SHARED_HOST, type Line } from './hosts.ts';
+import { canAt, cannotAt, holdsAt, personOf, SHARED_HOST, type Line } from './hosts.ts';
 import { onLine, startOf, whose, whoseArgs, type Order } from './hosted-line.ts';
 import { actsWaiting } from './act-store.ts';
 import { hasSecret } from '../secrets.ts';
@@ -36,6 +36,7 @@ import { hostHere, tellAway } from './hosted-away.ts';
 import { full, tellFull } from './hosted-full.ts';
 import { keepPeak } from './watch/peaks.ts';
 import { sessionStart } from './rewind.ts';
+import { machineStack } from './opening-stack.ts';
 import { goesOn } from './resume.ts';
 import { lanesOf } from './hosted-lanes.ts';
 import { recallBefore } from './hosted-recall.ts';
@@ -84,10 +85,10 @@ async function handedTo(o: Sending, at: Hosted, m: Handed): ReturnType<typeof ha
   return handed(o.ctx, o.tx, at, m, at.host === SHARED_HOST, past, fresh);
 }
 
-/** What a conversation on its person's machine runs on, by the hub's own order (model-pick.ts), so work the hub sends there runs on the model the hub means and not on the machine's default. The shared host reads its own back (shared-back.ts). */
-async function runsOn(tx: Db, at: Hosted): Promise<{ readonly model?: string; readonly effort?: string }> {
-  const { model } = await pickModel({ db: tx }, { orgId: at.org_id, userId: at.user_id }, { pick: at.model });
-  return { ...(model ? { model } : {}), ...(at.effort ? { effort: at.effort } : {}) };
+/** What a conversation on its person's machine runs on, by the hub's own order (model-pick.ts), so work the hub sends there runs on the model the hub means and not on the machine's default, and the words it reads where they are not the machine's own (opening-stack.ts). The shared host reads its own back (shared-back.ts). */
+async function onMachine({ ctx, tx }: Sending, at: Hosted): Promise<{ readonly model?: string; readonly effort?: string; readonly stack?: string }> {
+  const [{ model }, stack] = [await pickModel({ db: tx }, { orgId: at.org_id, userId: at.user_id }, { pick: at.model }), (await canAt(tx, { orgId: at.org_id, userId: at.user_id }, at.host)).includes('stack') ? await machineStack(ctx, tx, at) : undefined];
+  return { ...(model ? { model } : {}), ...(at.effort ? { effort: at.effort } : {}), ...(stack ? { stack } : {}) };
 }
 
 /** Opens the conversation on its host: in the session the host kept, or a new one (always, `anew`), and says it opens there until the host says it is open, not that its agent works. One its person has no place for waits, closed, until one of theirs goes quiet. */
@@ -101,7 +102,7 @@ async function open(o: Sending, at: Hosted, first: Parameters<typeof firstTitle>
   const called = nameOn(at, first);
   // The shared host runs each conversation on the template it was started on; a machine runs the one agent it has.
   const repository = await runRepository(o.ctx, tx, at.id);
-  const on = { ...(at.host === SHARED_HOST ? (at.template ? { template: at.template } : {}) : await runsOn(tx, at)), ...(repository ? { repository } : {}) };
+  const on = { ...(at.host === SHARED_HOST ? (at.template ? { template: at.template } : {}) : await onMachine(o, at)), ...(repository ? { repository } : {}) };
   const from = anew ? undefined : await resumeFrom(tx, at);
   // Gone back to before the first message: the session that follows knows nothing said.
   if (from && from.at === null && !from.fork) await keep(tx, at, { session: null });
