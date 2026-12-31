@@ -7948,12 +7948,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   draft. The thing has a page at `/catalog/<kind>/<key>` (VAN-3222), and
   the same path is its address in the text space, for Sprout and for
   agents: every item about it that the reader may read, open ones
-  first, then its facts, what it is tied to, and its history. The catalog is asked each
-  time, as the reader (`for=`, ORC-1012), before the hub's own list is
-  read. One it does not show them has no page, and the hub never says it
-  is there. The hub holds the link and nothing else of the thing: no
-  title, no fact, no change, in no table and no memory. A catalog that
-  does not answer is said as that. Every kind is drawn the same way, by
+  first, then its facts, what it is tied to, and its history. The
+  catalog is asked each time, as the reader (`for=`, ORC-1012), before
+  the hub's own list is read. One it does not show them has no page, and
+  the hub never says it is there. The hub holds the link and nothing else
+  of the thing: no title, no fact, no change, in no table and no memory.
+  A catalog that does not answer is said as that. Every kind is drawn the same way, by
   the names its blueprint gives, so no kind has code of its own.
 - **Not in the hub.** A module's fields, layouts, and exports. What runs
   because an item moved is the hub's own and nothing else: worked state,

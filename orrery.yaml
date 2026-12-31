@@ -864,7 +864,7 @@ features:
     - POST /api/v1/items/:item/askers
     - POST /api/v1/items/:item/suggest
     - GET /api/v1/catalog/things
-    - GET /api/v1/catalog/things/:kind/:key
+    - "GET /api/v1/catalog/things/:kind/:key{.+}"
     - PUT /api/v1/me/request-drafts/:id
     - DELETE /api/v1/me/request-drafts/:id
     - POST /api/v1/me/request-drafts/:id/send
@@ -872,7 +872,7 @@ features:
     - POST /api/v1/requests/route
     - GET /api/v1/requests/:space
     - POST /api/v1/requests/:space/answers
-    pages: [/request, /request/:at, /catalog/:kind/:key]
+    pages: [/request, /request/:at, "/catalog/:kind/:key{.+}"]
     jobs: [job-intake, target-notice]
 - id: insights
   title: Insights
