@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.154.0](https://github.com/orchard-suite/vantage/compare/v11.153.4...v11.154.0) (2026-12-31)
+
+### Features
+
+* **vantage:** show what links to and names a page ([5468950](https://github.com/orchard-suite/vantage/commit/546895063270a0d23acf281f502e5ffcf4b24ded))
+
+### Bug Fixes
+
+* **vantage:** keep the link index inside its budgets ([e8a492c](https://github.com/orchard-suite/vantage/commit/e8a492c0490917a5b02fc3547506a1ea0e138aa5))
+* **vantage:** warm the write budget on a page ([af9883b](https://github.com/orchard-suite/vantage/commit/af9883b60704001d48d47334d162331da83435fb))
+
 ## [11.153.4](https://github.com/orchard-suite/vantage/compare/v11.153.3...v11.153.4) (2026-12-31)
 
 ### Bug Fixes
