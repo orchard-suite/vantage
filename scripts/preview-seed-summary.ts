@@ -12,7 +12,7 @@ import { APPROVAL_JOB } from '../packages/hub/src/desk/approval-words.ts';
 import type { Written } from '../packages/hub/src/desk/summary-words.ts';
 
 /** A credential no call is ever made on, so the pages that need Sprout show as they do on a hub that has it. */
-export const SPROUT_ENV: Record<string, string> = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'preview', AI_MODEL: 'claude-preview' };
+export const SPROUT_ENV: Record<string, string> = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'preview', AI_MODEL: 'claude-preview', SPROUT_HOSTED_PER_PERSON: '12' };
 /** About as long as a short call takes, so the page shows its wait. */
 const THINKS_MS = 2_500;
 
