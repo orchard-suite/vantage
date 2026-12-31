@@ -50,6 +50,7 @@ import { STEP_FOUND, stepCheckName, stepOfCheck, type StepVia } from './question
 import type { Found } from './access.ts';
 import type { EventData, ItemState, Question } from './state.ts';
 import { append, HUB, stateById } from './store.ts';
+import { turnWoken, wakeAnswered } from './wake.ts';
 import { rework, tellReworked } from './worked.ts';
 import { answeredIn, chatThatAsked, sendAnswer, turnAnswered, type AnsweredData } from '../sprout/answer-back.ts';
 
@@ -362,10 +363,10 @@ export async function lookAtSteps(ctx: AppContext, f: Pick<Found, 'item' | 'kind
   if (!seen.length) return { found: [], queued };
   const told: Appended[] = [];
   const def = f.kind.definition;
-  const found = await itemTransaction(ctx.db, async (tx) => {
+  const { found, woken } = await itemTransaction(ctx.db, async (tx) => {
     await lockItems(tx, [f.item.id]);
     let s = await stateById(tx, f.item.id, true);
-    if (!s || s.discarded) return [];
+    if (!s || s.discarded) return { found: [], woken: [] };
     const members = await membersOf(tx, s.orgId, def);
     const looks = await looksOf(tx, s.id);
     const done: string[] = [];
@@ -376,9 +377,10 @@ export async function lookAtSteps(ctx: AppContext, f: Pick<Found, 'item' | 'kind
       if (look.pass) done.push(q.check.found);
     }
     if (done.length) await rework(tx, s.orgId, [s.id], told);
-    return done;
+    return { found: done, woken: await wakeAnswered(tx, told) };
   });
   await tellReworked(ctx, told);
   await turnAnswered(ctx, told);
+  await turnWoken(ctx, woken);
   return { found, queued };
 }

@@ -33,6 +33,7 @@ import { giveGo, markStarted } from '../tracking/go-give.ts';
 import { requireFree } from '../tracking/lock.ts';
 import { refuseStart } from '../tracking/seen.ts';
 import { planOfStart } from '../tracking/start.ts';
+import { wakeNow } from '../tracking/wake.ts';
 import { mayStart, noStart, whoStarts } from '../starters.ts';
 import { asksWho, startOf } from '../tracking/start-asks.ts';
 
@@ -136,7 +137,9 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
   if (running && !moves && !fresh) {
     // The start is the person's word that it goes on, so a run that spent its budget has the same again.
     if (rests) await renewIfSpent(ctx.db, f.item.id);
-    const { row, woken } = rests ? await carryOn(ctx, o, running.id, f.item) : { row: await ownConversation(ctx.db, o, running.id), woken: false };
+    // A wake that is due is the message it goes on with; only a run with none due is told to carry on.
+    const due = rests && (await wakeNow(ctx, f.item.id))?.chat === running.id;
+    const { row, woken } = rests && !due ? await carryOn(ctx, o, running.id, f.item) : { row: await ownConversation(ctx.db, o, running.id), woken: due };
     if (woken) ctx.log.info('sprout.item.resumed', { item: f.item.key, conversationId: row.id });
     return { row, started: false, ...(woken ? { resumed: true as const } : {}), line: `${f.item.key} ${woken ? 'carries on' : 'runs already'} on ${templateOf(row) ?? row.host}, in ${row.title || row.id}` };
   }

@@ -53,7 +53,7 @@ export function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan'
     // A run whose bridge beats works it now; one with no bridge holds it until its claim runs out (VAN-3080).
     ...(c.working ? [row('Working', c.working.agent ? { kind: 'agent', shown: c.working.agent, words: named(halts ?? (c.working.seen ? 'working now' : `until ${whenText(c.working.until)}`)) } : { kind: 'people', who: [c.working.by] })] : []),
     ...(c.talking ?? []).map((t) => row('In Sprout', { kind: 'sprout', words: `${t.by === m.me ? 'You' : t.by}, ${t.works === 'step' ? 'on this step' : 'working it'}, since ${whenText(t.since)}` })),
-    ...(c.resume ? [row('Working', { kind: 'agent', shown: c.resume.shown, words: `paused, it can pick this up again until ${whenText(c.resume.until)}` })] : []),
+    ...(c.resume ? [row('Working', { kind: 'agent', shown: c.resume.shown, words: c.waking ? 'picking it up' : `paused, it can pick this up again until ${whenText(c.resume.until)}` })] : []),
     // The Delegation section says it whole where the page has one; the row is for an item with none.
     ...(c.delegated && !m.agents?.delegation ? [row('Given to agents', { kind: 'text', text: named(c.delegated) })] : []),
     // A customer's contact details, by the names their desk gives them, beside whom they reach.

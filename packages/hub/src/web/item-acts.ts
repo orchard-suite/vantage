@@ -153,6 +153,7 @@ const startRun = (m: ItemFacts): NonNullable<NonNullable<ItemFacts['sprout']>['o
 
 /** Whether something has the item now: an agent on the floor, a live run, or the reader's Start run while its turn runs or it waits on their reply. A Start run between turns rests, and has it no longer. */
 export function worksNow(m: ItemFacts): boolean {
+  if (m.waking) return true;
   const live = m.agents?.runs.live;
   const run = startRun(m);
   return (!!m.agents?.floor && m.agents.floor.state !== 'stopped') || (!!live && live.outcome === null) || run?.state === 'working' || run?.state === 'waiting';
@@ -357,6 +358,11 @@ export function oneCard(m: ItemFacts): OneCard {
       const by = agentSays(floor.agent.shown, reads);
       const at = floor.waits ? `, since ${since(floor.waits)}` : '';
       return { at: 'agent-waits', pill: reads ? ['Needs you', 'ask'] : ['Waiting', 'plain'], say: `Its agent has stopped, and ${halts.replace(/, since .*$/, '')}.`, say2: `${by}${at}. ${reads ? 'It goes on when you answer in its conversation.' : 'Nobody works on it until then.'}${m.fenced?.approves ? ' To approve the design first, stop the agent.' : ''}`, ...under, bar: m.author ? [talk(reads ? 'primary' : 'plain'), stop] : [{ kind: 'watch' }], ends: m.author ? 'done' : 'none' };
+    }
+    // An agent is on its way back to it, and nothing holds it yet: no start is offered beside the one that is coming, and a message that waits for a machine to be back is no work under way (VAN-5085).
+    if (m.waking && (!floor || floor.state === 'stopped' || m.waking.away) && !part && !m.fenced && !(live && live.outcome === null) && !(mine?.state === 'working' && !m.waking.away)) {
+      const why = m.waking.mine ? 'Your answer is in.' : m.waking.answer ? 'The answer is in.' : 'What it waited on is done.';
+      return { at: 'waking', pill: ['Building', 'work'], say: `${why} The agent is picking it up.`, say2: 'Nothing for you to do. If it cannot wake, Start again shows here.', bar: m.author ? [talk('primary')] : [{ kind: 'watch' }], ends: 'none' };
     }
     // The reader's own builder at work: the card shows its steps as they come, and nothing on it waits for them, so nothing is its main button.
     if (mine?.state === 'working' && !part) {

@@ -2,8 +2,9 @@
  * A session that waits resumes when its wait ends (ORC-1021). The event
  * that made a wait keeps the agent run that made it, and the item keeps
  * that run as its waiter. Once nothing holds the item any more (no wait,
- * no question, no claim), the wake pass appends one `woke` event that
- * names the run, its session, and its seat, and the broker carries it to
+ * no question, no claim), the hub appends one `woke` event, in the answer's
+ * own write where an answer ended the wait and by the wake pass where
+ * anything else did. It names the run, its session, and its seat, and the broker carries it to
  * whoever resumes that session. The item is then held for that session:
  * another session's claim is refused until the hold ends, and the hold
  * ends only when the waiting session is gone and nothing resumed it in a
@@ -29,7 +30,17 @@ import { ASKED, UNCLAIMED, WAITS } from './facts.ts';
 import { LOST_SECONDS, WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
 import { WAKE_HELD, wakeHoldSql } from './wake-hold.ts';
 import { missWakes, noteWake, pickWakes } from './wake-outcome.ts';
-import { wakeHosted, type MadeWake } from './wake-hosted.ts';
+import { sendWake } from './wake-hosted.ts';
+import { advance } from '../sprout/hosted.ts';
+import type { Appended } from './notify-items.ts';
+
+/** A wake that was made: its item, the run that waited and its seat, and the hub's own conversation it went to, if it did. */
+export interface MadeWake {
+  readonly key: string;
+  readonly run: string;
+  readonly seat?: Seat;
+  readonly chat?: string;
+}
 
 /** The longest line a wake carries of how its waits ended. */
 const HOW_MAX = 600;
@@ -57,45 +68,74 @@ async function howEnded(db: Db, itemId: string, since: string | undefined): Prom
 /** The item (aliased `i`) is open, or done while its session waited on a release or a pipeline that ended within the day: that session is still owed its wake (ship-waits.ts). */
 const WAKES = `(i.class not in ('done', 'parked') or (i.class = 'done' and exists (select 1 from ship_waits sw where sw.item_id = i.id and sw.ended_at > now() - interval '1 day' and sw.ended_at > (i.waiter ->> 'at')::timestamptz)))`;
 
-/** Items whose waiter's wait has ended and that nobody holds: what the pass wakes. */
-const WOKEN = `i.waiter is not null and ${WAKES} and not ${WAITS} and not ${ASKED} and ${UNCLAIMED}`;
+/** Items (aliased `i`) whose waiter's wait has ended and that nobody holds: a wake is owed. */
+export const WOKEN = `i.waiter is not null and ${WAKES} and not ${WAITS} and not ${ASKED} and ${UNCLAIMED}`;
+
+/** The rule read again on one item: it stands, and its space is in service. */
+const STILL = `select true as free from items i where i.id = $1 and ${WOKEN} and ${inService('i.workspace_id')}`;
 
 /**
- * The wake pass: one `woke` event on each item whose waiter's wait has
- * ended, naming the run, its session, and its seat. Safe on every worker
- * at once: each item is read again under its row lock. Answers how many
- * it woke.
+ * Wakes one item's waiter, when its wait has ended: one `woke` event that
+ * names the run, its session, and its seat, and, where that session is a
+ * conversation the hub opened, the wake as its next message, all in the
+ * caller's own write. So no reader ever finds the wait ended and nothing on
+ * its way. Reads the item under its row lock. The caller turns the
+ * conversation once the write is in (`turnWoken`).
+ */
+export async function wakeItem(tx: Db, itemId: string): Promise<MadeWake | undefined> {
+  const s = await stateById(tx, itemId, true);
+  const w = s?.waiter;
+  if (!s || !w || !(await maybe<{ free: boolean }>(tx, STILL, [itemId]))) return undefined;
+  const kind = await kindById(tx, s.kindId);
+  if (!kind) return undefined;
+  const members = await membersOf(tx, s.orgId, kind.definition);
+  const seat = (await maybe<{ seat: Seat | null }>(tx, 'select seat from runs where org_id = $1 and id = $2', [s.orgId, w.run]))?.seat ?? undefined;
+  const how = [await howEnded(tx, s.id, w.at), ...(await answerLines(tx, s))].filter(Boolean).join(' ') || undefined;
+  const until = new Date(Date.now() + WAKE_HOLD_MINUTES * 60_000).toISOString();
+  const session = seat?.session ?? w.run;
+  await append(tx, { orgId: s.orgId, itemId: s.id, before: s, data: { type: 'woke', ...(how ? { how } : {}), run: w.run, agentId: w.agentId, userId: w.userId, session, ...(seat ? { seat } : {}), until }, actor: HUB, key: undefined, answer: `${s.key}: its wait ended, and the session that waited resumes it`, named: (x) => namedBy(kind.definition, x, members) });
+  await noteWake(tx, { orgId: s.orgId, itemId: s.id, key: s.key, run: w.run, userId: w.userId, seat, until });
+  const chat = await sendWake(tx, { orgId: s.orgId, itemId: s.id, key: s.key, title: s.title, run: w.run, userId: w.userId, until, ...(how ? { how } : {}) });
+  return { key: s.key, run: w.run, ...(seat ? { seat } : {}), ...(chat ? { chat } : {}) };
+}
+
+/** Wakes the waiter of each item these writes answered a question on, in the same write. An answer the side that asked gave itself wakes nobody: that side is at work. */
+export async function wakeAnswered(tx: Db, told: readonly Appended[]): Promise<MadeWake[]> {
+  const ids = new Set(told.flatMap(({ after, data: d }) => (d.type === 'answered' && d.via !== 'agent' ? [after.id] : [])));
+  const out: MadeWake[] = [];
+  for (const id of ids) {
+    const made = await wakeItem(tx, id);
+    if (made) out.push(made);
+  }
+  return out;
+}
+
+/** Has each conversation these wakes went to take its message now, once the write is in. A failure is logged and never the writer's: the message is kept, and the host's next look takes it. */
+export async function turnWoken(ctx: AppContext, woken: readonly MadeWake[]): Promise<void> {
+  for (const w of woken) {
+    ctx.log.info('item.woke', { item: w.key, run: w.run, machine: w.seat?.machine, app: w.seat?.app, conversationId: w.chat });
+    if (w.chat) await advance(ctx, w.chat).catch((err: unknown) => ctx.log.warn('item.woke-hosted.failed', { item: w.key, error: (err as Error).message }));
+  }
+}
+
+/** Wakes one item's waiter now, if it is owed: a person's press takes the wake that is due rather than send a second message beside it. */
+export async function wakeNow(ctx: AppContext, itemId: string): Promise<MadeWake | undefined> {
+  const made = await itemTransaction(ctx.db, (tx) => wakeItem(tx, itemId));
+  if (made) await turnWoken(ctx, [made]);
+  return made;
+}
+
+/**
+ * The wake pass: wakes each item whose waiter's wait has ended and that no
+ * write woke itself. Safe on every worker at once: each item is read again
+ * under its row lock. Answers how many it woke.
  */
 export async function wakePass(ctx: AppContext, orgId?: string): Promise<number> {
   const missed = await missWakes(ctx.db, orgId);
   if (missed) ctx.log.warn('wake.missed', { count: missed });
-  const due = await ctx.db.query<{ id: string; org_id: string }>(`select i.id, i.org_id from items i where ${WOKEN} and ($1::text is null or i.org_id = $1) and ${inService('i.workspace_id')} order by i.updated_at limit 200`, [orgId ?? null]);
+  const due = await ctx.db.query<{ id: string }>(`select i.id from items i where ${WOKEN} and ($1::text is null or i.org_id = $1) and ${inService('i.workspace_id')} order by i.updated_at limit 200`, [orgId ?? null]);
   let woke = 0;
-  for (const d of due) {
-    const done = await itemTransaction(ctx.db, async (tx): Promise<MadeWake | undefined> => {
-      const s = await stateById(tx, d.id, true);
-      const w = s?.waiter;
-      if (!s || !w) return undefined;
-      // Read again under the lock: still free of every wait.
-      const free = await maybe<{ free: boolean }>(tx, `select true as free from items i where i.id = $1 and ${WOKEN}`, [d.id]);
-      if (!free) return undefined;
-      const kind = await kindById(tx, s.kindId);
-      if (!kind) return undefined;
-      const members = await membersOf(tx, d.org_id, kind.definition);
-      const seat = (await maybe<{ seat: Seat | null }>(tx, 'select seat from runs where org_id = $1 and id = $2', [d.org_id, w.run]))?.seat ?? undefined;
-      const how = [await howEnded(tx, s.id, w.at), ...(await answerLines(tx, s))].filter(Boolean).join(' ') || undefined;
-      const until = new Date(Date.now() + WAKE_HOLD_MINUTES * 60_000).toISOString();
-      const session = seat?.session ?? w.run;
-      await append(tx, { orgId: d.org_id, itemId: s.id, before: s, data: { type: 'woke', ...(how ? { how } : {}), run: w.run, agentId: w.agentId, userId: w.userId, session, ...(seat ? { seat } : {}), until }, actor: HUB, key: undefined, answer: `${s.key}: its wait ended, and the session that waited resumes it`, named: (x) => namedBy(kind.definition, x, members) });
-      await noteWake(tx, { orgId: d.org_id, itemId: s.id, key: s.key, run: w.run, userId: w.userId, seat, until });
-      ctx.log.info('item.woke', { item: s.key, run: w.run, machine: seat?.machine, app: seat?.app });
-      return { orgId: d.org_id, itemId: s.id, key: s.key, title: s.title, run: w.run, userId: w.userId, until, ...(how ? { how } : {}) };
-    });
-    if (!done) continue;
-    woke++;
-    // A conversation in the sandbox has no listener: the hub sends it the wake, once the wake is kept.
-    await wakeHosted(ctx, done).catch((err: unknown) => ctx.log.warn('item.woke-hosted.failed', { item: done.key, error: (err as Error).message }));
-  }
+  for (const d of due) if (await wakeNow(ctx, d.id)) woke++;
   return woke;
 }
 

@@ -6016,7 +6016,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the reader started with Sprout counts only while its turn runs. Between
   turns it rests: the card says Paused, with when its last turn ended and
   how many parts are done, and Resume is its main button, which is the
-  same Start and wakes that run, never a second. When the run waits on
+  same Start and wakes that run, never a second. An answer on the item is
+  that run's next message in the answer's own write, so the page has a
+  builder on it as soon as the answer is in. While an agent is still on
+  its way back (its machine sleeps, or its session has yet to begin), the
+  card says Building, that the answer is in and the agent is picking it
+  up, and offers no start until the wake has failed. When the run waits on
   the reader's reply, the card says so and its conversation is the main
   button. While an item is shaped, the card says where Sprout stands:
   the answer the reader gave and that Sprout works on it, that it has not

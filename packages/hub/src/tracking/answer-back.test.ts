@@ -48,7 +48,8 @@ describe('an answer goes back to whoever asked', () => {
     await answerQuestion(w.t.ctx, w.ada.principal, 'ADA-1', { text: 'A week.' }, 'ans1');
     expect((await w.item()).answer).toMatchObject({ agentId: w.agentId, userId: w.ada.principal.userId });
     // The session that asked is woken first, and the item is held for it.
-    expect(await wakePass(w.t.ctx)).toBe(1);
+    expect((await w.item()).resume).toMatchObject({ run: 'run-1', woke: true });
+    expect(await wakePass(w.t.ctx)).toBe(0);
     const next = w.run('run-2');
     expect(await w.offered(next)).toEqual([]);
     // Nothing resumed it: the item is the next session's, first, with the answer to read.

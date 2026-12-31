@@ -161,8 +161,8 @@ export interface ItemModel {
   readonly since: string;
   /** Who moved it to the state it stands in, when its history says. */
   readonly sinceBy?: string;
-  /** The agent that can pick a paused run of it up again. */
-  readonly resume?: string;
+  /** An agent is on its way back to it, and no run holds it yet: whose answer brings it, if one does. */ readonly waking?: Card['waking'];
+  /** The agent that can pick a paused run of it up again. */ readonly resume?: string;
   /** Its asker's group, as its space names it (VAN-3155). */
   readonly lane?: string;
   /** A request whose asker's group is checked against the program before an accept (VAN-3155). */
@@ -320,7 +320,7 @@ export function standsOf(c: Card, me?: string, starts = false, filedBy?: string,
     ? named(`${by} ${halts ?? 'works on it now'}.`)
     : c.talking
       ? talkingSays(c.talking, me)
-    : c.resume
+    : c.waking ? 'Its agent is picking it up.' : c.resume
       ? `Paused: ${agentShort(c.resume.shown)} can pick it up again until ${whenText(c.resume.until)}.`
       : people.length
         ? named(`${cap(list(people))} ${people.length > 1 || people[0] === 'you' ? 'are' : 'is'} on it.`)
@@ -484,7 +484,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     filed: dayText(c.filed),
     since: dayText(c.since),
     ...(came && came.by === 'person' ? { sinceBy: came.who } : {}),
-    ...(c.resume ? { resume: agentShort(c.resume.shown) } : {}),
+    ...(c.resume ? { resume: agentShort(c.resume.shown) } : {}), ...(c.waking && !m.incoming && !shaped.shape ? { waking: c.waking } : {}),
     ...(m.incoming ? { incoming: true as const } : {}), ...(m.approval ? { approval: m.approval } : {}),
     ...(m.weighs ? { weighs: true as const } : {}),
     ...(c.lane ? { lane: c.lane } : {}),

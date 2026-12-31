@@ -66,7 +66,7 @@ export function heroOf(c: Card, evidence: readonly EvidenceRow[], parts: { reado
   }
   if (look === 'dropped') return { look, eyebrow: state, head: 'Not doing this.', line: `${state} ${on(day)}.`, facts: [] };
   const since = `${state} since ${day}.`;
-  if (look === 'paused') return { look, eyebrow: 'Started, paused', head: c.resume ? `Paused. ${agentShort(c.resume.shown)} can pick it up again.` : 'Nobody is on it now.', line: since, facts };
+  if (look === 'paused') return { look, eyebrow: 'Started, paused', head: c.waking ? 'Its agent is picking it up.' : c.resume ? `Paused. ${agentShort(c.resume.shown)} can pick it up again.` : 'Nobody is on it now.', line: since, facts };
   const by = c.working && workerSays(c.working, me);
   const people = c.holders.map((h) => (h === me ? 'you' : h));
   const who = by ? `${by} is on it.` : `${cap(people.join(' and '))} ${people.length > 1 || people[0] === 'you' ? 'are' : 'is'} on it.`;
