@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.153.0](https://github.com/orchard-suite/vantage/compare/v11.152.0...v11.153.0) (2026-12-31)
+
+### Features
+
+* **vantage:** start what blocks an item with it ([c9e1a0d](https://github.com/orchard-suite/vantage/commit/c9e1a0d37821e254e0ae6b469e2b13e0e94708f4))
+
 ## [11.152.0](https://github.com/orchard-suite/vantage/compare/v11.151.0...v11.152.0) (2026-12-31)
 
 ### Features
