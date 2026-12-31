@@ -53,7 +53,7 @@ export class App {
   private readonly sheet: Sheet;
   private readonly story: HTMLElement;
   private readonly tip: Tip;
-  private readonly shell: Shell;
+  readonly shell: Shell;
   private readonly help = new Help();
   private readonly empty: HTMLElement;
   private readonly panzoom: PanZoom;
@@ -292,11 +292,6 @@ export class App {
   /** Lights boxes on the stage and dims the rest; undefined lights everything. */
   highlight(ids: readonly string[] | undefined): void {
     this.hl.pin(ids);
-  }
-
-  /** Hub mode only: brings the panels beside the document up. */
-  showDock(): void {
-    this.shell.showDock();
   }
 
   setBadges(counts: Readonly<Record<string, number>>, total: number): void {

@@ -23,7 +23,7 @@ export const NOTES_CSS = `
 .nt-say .field{min-height:40px}
 .nt-foot{display:none;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;font-size:13px;color:var(--muted)}
 .nt-foot>.btn{flex:none}
-.nt-foot>.btn.ghost:first-child{margin-left:-12px}
+.nt-foot>.btn.ghost:first-of-type{margin-left:-12px}
 .nt-say:is(.on,:focus-within) .nt-foot{display:flex}
 .nt-files{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
 .nt .nt-files{margin-top:8px}
@@ -36,6 +36,7 @@ export const NOTES_CSS = `
 .nt-names li{padding:6px 10px;border-radius:var(--r-s);color:var(--ink);font-size:13px;line-height:20px;cursor:pointer}
 .nt-names li:is(:hover,[aria-selected=true]){background:var(--hover)}
 .nt-settle{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:4px}
+.nt-settle textarea.field{min-height:60px}
 .nt-two{display:flex;flex-wrap:wrap;gap:8px}
 /* A group, and its rows. */
 .nt-g{display:grid;grid-template-columns:92px minmax(0,1fr);gap:0 16px;border-top:1px solid var(--line2)}
@@ -64,10 +65,12 @@ export const NOTES_CSS = `
 .nt-one+.nt-one{margin-top:8px}
 .nt-by{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-size:13px;color:var(--muted)}
 .nt-by b{font-weight:590;color:var(--ink)}
+.nt-by>b+time{margin-left:8px}
 .nt-w{display:flex;flex-direction:column;gap:9px;min-width:0}
 .nt-w>*{max-width:540px;margin:0;text-wrap:pretty}
 .nt-w>:is(pre,table){max-width:100%;overflow-x:auto}
 .nt-w :is(p,li){overflow-wrap:anywhere}
+.nt-w table{border-collapse:collapse}
 .nt-w :is(th,td){padding:4px 16px 4px 0;border-bottom:1px solid var(--line);font-size:13px;text-align:left;vertical-align:top}
 .nt :is(code,pre){font-family:var(--mono)}
 .nt-w :is(ul,ol){padding-left:20px}
@@ -80,6 +83,7 @@ export const NOTES_CSS = `
 .nt-turns li>span:nth-child(n+2){text-align:right}
 .nt-turns time{color:inherit}
 .nt-in>.item-runs{margin-top:8px}
+.nt .item-runs>.g-m{margin-left:-8px}
 /* Every change, a day at a time. */
 .hi{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .hi ol{width:100%}
@@ -110,7 +114,7 @@ export const NOTES_CSS = `
 .nt-acts{margin-top:0}
 .nt-foot{flex-wrap:wrap}
 .nt .btn.sm{min-height:44px;padding-inline:20px;border-radius:var(--r-m)}
-.nt-foot>.btn.ghost:first-child{padding-inline:12px}
+.nt-foot>.btn.ghost:first-of-type{padding-inline:12px}
 .nt .menu [role^=menuitem],.nt-names li{min-height:44px;box-sizing:border-box}
 .nt-names li{padding-block:12px}
 .nt-re li{padding:0}

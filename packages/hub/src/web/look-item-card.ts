@@ -228,6 +228,8 @@ a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .oi-links li{display:flex;align-items:flex-start;gap:9px;padding:6px 0;color:var(--ink2);font-size:13.5px;line-height:20px}
 .oi-links li>.ring{margin-top:3px}
 .oi-links .oi-key{flex:none;margin:0;font-size:12px;line-height:20px}
+/* A link with no title, such as one to a commit, is all its row says, so it wraps in it. */
+.oi-links .oi-key:not(:has(+.oi-lt)){flex:0 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .oi-lt{min-width:0;overflow-wrap:anywhere}
 .oi-links .oi-m{margin-left:auto;padding-left:8px;font-size:12.5px}
 .oi-side>.oi-add{padding:8px 0}

@@ -42,7 +42,7 @@ const REC: Rec = {
     ['ID', { id: { ref: 'HBR-2001', machine: 'harbor:2001' } }],
   ],
   history: [{ at: '2026-12-01T15:00:00.000Z', when: 'Dec 1, 9:00 AM', who: { name: 'Avery Example' }, what: 'created', surface: 'web' }],
-  notes: { port: 'comments', api: '/api/v1/decisions/HBR-2001/comments', rows: [] },
+  notes: { port: 'comments', api: '/api/v1/decisions/HBR-2001/comments', rows: [], write: { as: 'note' } },
   ruling: { bold: 'You decide this record.', what: 'Accept it or decline it with a note.', forOwner: true },
   steps: { at: 2, total: 9, prev: '/w/harbor/decisions/HBR-1009', next: '/w/harbor/decisions/HBR-2002' },
 };

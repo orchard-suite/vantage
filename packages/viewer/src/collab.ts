@@ -341,7 +341,7 @@ export class Collab {
     const { note } = parseRoute(location.hash);
     if (!note || !this.notes) return;
     this.show('Notes');
-    this.app.showDock();
+    this.app.shell.showDock();
   }
 
   /** Opens the comparison an address asks for: what changed in its view since a time. */

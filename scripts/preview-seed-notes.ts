@@ -22,8 +22,8 @@ export async function seedNotes(t: TestApp, call: Call, { ada, bob, sam }: { rea
     await call(h, 'POST', `${at}/notes`, { text, ...more });
     return (await t.ctx.db.query<{ id: number }>("select max(e.position)::int as id from item_events e join item_rows i on i.id = e.item_id where i.key = $1 and e.type = 'noted'", [key]))[0]!.id;
   };
-  // By now the preview's house spent past its cap, which stops every agent; it is lifted while these two work.
-  await call(ada.headers, 'PUT', '/admin/limits', { house: { amount: null, currency: 'USD' } });
+  // By now the preview's house and this space spent past their caps, which stops every agent; both are lifted while these two work.
+  await call(ada.headers, 'PUT', '/admin/limits', { house: { amount: null, currency: 'USD' }, spaces: [{ space: '*', day: 100_000, month: 100_000 }] });
   const first = agent('run-price-1');
   const second = agent('run-price-2');
   await say(bob.headers, 'The Orders API reads prices from its own copy. That copy is what goes stale.');
@@ -46,7 +46,7 @@ export async function seedNotes(t: TestApp, call: Call, { ada, bob, sam }: { rea
   await say(bob.headers, `Which store goes first? <@${ada.id}> knows who can stay late.`);
   const sale = await say(sam.headers, `Can this ship before the spring sale? <@${bob.id}>, your team runs the labels.`);
   await say(ada.headers, 'I would like that too.', { replyTo: sale });
-  await call(ada.headers, 'PUT', '/admin/limits', { house: { amount: 300, currency: 'USD' } });
+  await call(ada.headers, 'PUT', '/admin/limits', { house: { amount: 300, currency: 'USD' }, spaces: [{ space: '*', day: 50, month: 500 }] });
   const [{ id }] = (await t.ctx.db.query<{ id: string }>('select id from item_rows where key = $1', [key])) as [{ id: string }];
   // Days went by over it: people wrote hours apart, and an agent minutes apart, in the order it was said.
   await t.ctx.db.query(
