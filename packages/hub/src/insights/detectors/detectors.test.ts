@@ -24,7 +24,7 @@ import { samePage } from './same-page.ts';
 import { darkSpot, SPOTS_EACH } from './dark-spot.ts';
 import type { Thing } from '../../estate/measure.ts';
 
-const NONE: Facts = { today: '2026-12-01', stalePages: [], darkSpots: [], undefinedWords: [], sameTexts: [], ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] }, grades: [], frictionWorse: [], corrections: [], codeGaps: [], aging: [], searchMisses: [] };
+const NONE: Facts = { today: '2026-12-01', stalePages: [], darkSpots: [], undefinedWords: [], sameTexts: [], ticketWaits: [], runs: [], scopeNames: new Map(), spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] }, grades: [], frictionWorse: [], corrections: [], codeGaps: [], aging: [], searchMisses: [] };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
@@ -130,6 +130,9 @@ describe('detectors', () => {
     const found = waitRise.detect(facts({ waits: [w(5 * H, 4, H), w(1.5 * H, 4, H), w(9 * H, 2, H)] }));
     expect(found.map((x) => [x.subject, x.severity, x.facts['rise']])).toEqual([['payments:waits', 'high', '5x or more']]);
     expect(found[0]!.evidence[0]!.address).toBe('analytics/payments#week:2026-11-30');
+    // A scope's id can be a number, which names nobody.
+    const byName = waitRise.detect(facts({ scopeNames: new Map([['team:7', 'Payments']]), waits: [{ ...w(5 * H, 4, H), scope: 'team:7' }] }));
+    expect(byName[0]!.title).toBe('Questions and approvals in the Payments team wait twice as long now');
   });
 
   test("milestone-late: a milestone whose forecast's 85th percentile passes its date", () => {
