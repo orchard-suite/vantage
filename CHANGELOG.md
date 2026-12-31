@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.138.0](https://github.com/orchard-suite/vantage/compare/v11.137.0...v11.138.0) (2026-12-31)
+
+### Features
+
+* **vantage:** read a jira project's components ([a119513](https://github.com/orchard-suite/vantage/commit/a1195132baa4adffaaa2dedb8581a0e20dd89b44))
+* **vantage:** assign new items by jira component ([e50d053](https://github.com/orchard-suite/vantage/commit/e50d053631c7fb4c98b1c43155f89d088b690d7c))
+* **vantage:** let a mirrored choice hold several ([6452425](https://github.com/orchard-suite/vantage/commit/6452425a1b426199658499ea08709d4c4fcb09dc))
+* **vantage:** keep jira components as a pick list ([90ba730](https://github.com/orchard-suite/vantage/commit/90ba730d154c68a0911a27c7b8e0758b924893a3))
+
 ## [11.137.0](https://github.com/orchard-suite/vantage/compare/v11.136.2...v11.137.0) (2026-12-31)
 
 ### Features
