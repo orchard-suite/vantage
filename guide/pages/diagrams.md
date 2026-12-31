@@ -25,11 +25,27 @@ Press a line under **Connections** to go to that box. Press Esc to close the pan
 
 ## Make one
 
-You never drag boxes. You say what there is and what talks to what, and Vantage places it.
+You never place a box by hand. You say what there is and what talks to what, and Vantage places it.
 
 1. Press **Sprout** on the bar at the left.
 2. Describe the system in plain words: "Shoppers buy from the shop. The shop writes orders to a database and sends the money to the bank."
 3. Open the link in the answer, and say what is missing.
+
+## Change it on the picture
+
+You can fix a small thing right where you see it. Press a box, and three buttons show over it.
+
+![A pressed box, with Rename, Link, and Remove over it](pictures/diagram-hands.webp)
+
+- **Rename** it: type the new name and press Enter. Pages that point to the box still find it.
+- **Link** it to another box: drag the round handle at its right edge onto the other box, or press **Link** and then the other box. Type what the first one does to the second, such as "sends receipts", and press **Add link**.
+- **Remove** it: you first see what names the box, such as pages, other diagrams, and records. Press **Remove box** to go on, or **Keep it** to stop.
+
+To take out an arrow, press the arrow, then **Remove link**.
+
+After each change Vantage saves a new version under your name and draws the picture again. If you change your mind, open **History** and press **Restore** on the version before.
+
+You see these buttons only if you may edit the diagram. A box that comes from another diagram is renamed and removed there.
 
 ---
 
@@ -114,10 +130,17 @@ A box can also follow a real system, such as a server or an app, and show when i
 - ask: 'You press a box. What do you see?'
   right: 'What it is, and everything it is joined to'
   wrong:
-    - 'A form to rename it'
+    - 'The history of every change'
     - 'Its color settings'
   why: 'Press a line under Connections to go to that box.'
   part: 'Look at one box'
+- ask: 'How do you join two boxes on the picture?'
+  right: 'Drag the handle on one box onto the other'
+  wrong:
+    - 'Move the boxes until they touch'
+    - 'Draw a line with the pen'
+  why: 'Then type what the first one does to the second.'
+  part: 'Change it on the picture'
 - ask: 'What does the question at the top left of a picture tell you?'
   right: 'What the picture answers'
   wrong:
