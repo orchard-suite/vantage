@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.164.0](https://github.com/orchard-suite/vantage/compare/v11.163.0...v11.164.0) (2026-12-31)
+
+### Features
+
+* **vantage:** notes as open, settled, and informing ([5de62bc](https://github.com/orchard-suite/vantage/commit/5de62bc2c3023ca4c80a49eb5aeda904d4ee3536))
+* **vantage:** notes read the same on every page ([7f40997](https://github.com/orchard-suite/vantage/commit/7f40997a8c2317ee10754b57e9c0d11e13b73243))
+
+### Bug Fixes
+
+* **vantage:** keep a long link in a note's headline ([0fa9cd5](https://github.com/orchard-suite/vantage/commit/0fa9cd5a380a7a5532588be9a55dcc7a4dc882c6))
+* **vantage:** match the notes to their drawing ([45622f2](https://github.com/orchard-suite/vantage/commit/45622f24c0a9dd8084d70eb00f587dda5569a09c))
+* **vantage:** hand a guide's pictures over in a file ([715e71d](https://github.com/orchard-suite/vantage/commit/715e71d536ae5b48e9a90065fbe9a03875fae753))
+* **vantage:** keep a marked passage in sight ([c359f79](https://github.com/orchard-suite/vantage/commit/c359f7993d34c7b5abd0334cb10de2410986d357))
+* **vantage:** say a note is the asker's own ([c2e8bc6](https://github.com/orchard-suite/vantage/commit/c2e8bc613cf0c50d5d22b7fd88bf64e8ff25ab99))
+* **vantage:** keep a proposed edit's buttons on one row ([9407455](https://github.com/orchard-suite/vantage/commit/9407455accf353d50d481c8ecda7f4a01cb2cbf0))
+* **vantage:** make a page's detail buttons easy to press ([840ae6b](https://github.com/orchard-suite/vantage/commit/840ae6bfb2efd5c7d81fc5e7d9b9099c24b42447))
+* **vantage:** head a note by the line over a picture ([5e357a4](https://github.com/orchard-suite/vantage/commit/5e357a409276f9fafaf8df4a39fca84617fa82fb))
+* **vantage:** say a reaction in words in the activity ([cb5c5cc](https://github.com/orchard-suite/vantage/commit/cb5c5ccaf633a987434b97eaf81d3e5a7a5bba4a))
+* **vantage:** say what a note came to in house words ([63f1f92](https://github.com/orchard-suite/vantage/commit/63f1f92eeb4235ec8897e67815ee563b7dd49120))
+* **vantage:** read a record's page in fewer trips ([73928e9](https://github.com/orchard-suite/vantage/commit/73928e98be6e90b9219d6eab79142cd5920e843a))
+
 ## [11.163.0](https://github.com/orchard-suite/vantage/compare/v11.162.0...v11.163.0) (2026-12-31)
 
 ### Features
