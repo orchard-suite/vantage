@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.129.2](https://github.com/orchard-suite/vantage/compare/v11.129.1...v11.129.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** keep what a turn made in one read ([f1b2380](https://github.com/orchard-suite/vantage/commit/f1b23809f848e1bef3ad45dbc63fdee91a74d4ce))
+
 ## [11.129.1](https://github.com/orchard-suite/vantage/compare/v11.129.0...v11.129.1) (2026-12-31)
 
 ### Bug Fixes
