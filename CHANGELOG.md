@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.9](https://github.com/orchard-suite/vantage/compare/v11.184.8...v11.184.9) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** count only people who can have agents ([7c01908](https://github.com/orchard-suite/vantage/commit/7c01908906944cd38700da210a63aeb392e25247))
+
 ## [11.184.8](https://github.com/orchard-suite/vantage/compare/v11.184.7...v11.184.8) (2026-12-31)
 
 ### Bug Fixes
