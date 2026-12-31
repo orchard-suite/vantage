@@ -793,6 +793,7 @@
       "offset",
       "count",
       "list",
+      "page",
       "fields",
       "query"
     ],
@@ -870,6 +871,40 @@
     "body": [
       "person"
     ]
+  },
+  {
+    "method": "put",
+    "path": "/me/request-drafts/:id",
+    "params": [
+      "id"
+    ],
+    "query": [],
+    "body": [
+      "kind",
+      "title",
+      "body",
+      "labels",
+      "private",
+      "for"
+    ]
+  },
+  {
+    "method": "post",
+    "path": "/me/request-drafts/:id/send",
+    "params": [
+      "id"
+    ],
+    "query": [],
+    "body": []
+  },
+  {
+    "method": "delete",
+    "path": "/me/request-drafts/:id",
+    "params": [
+      "id"
+    ],
+    "query": [],
+    "body": []
   },
   {
     "method": "get",
