@@ -78,7 +78,7 @@ function node(script: string, ask: { readonly out: string }): ReturnType<typeof 
   return run('node', [join(import.meta.dirname, script), file]);
 }
 
-async function ffmpeg(args: readonly string[]): Promise<Buffer> {
+export async function ffmpeg(args: readonly string[]): Promise<Buffer> {
   const r = await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args]);
   if (r.code !== 0) throw new Error(`ffmpeg: ${r.err.trim().split('\n').pop()}`);
   return r.out;

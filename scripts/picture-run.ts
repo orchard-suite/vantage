@@ -8,15 +8,21 @@
  *   bun scripts/picture-run.ts           take them, when main moved since the last run
  *   bun scripts/picture-run.ts --force   take them whether it moved or not
  *
+ * What changed is taken a second time, on a fresh hub, and one that differs
+ * from the kept one no more than its two takings differ from each other
+ * keeps its file (picture-wobble.ts): the repository holds every new file
+ * for good.
+ *
  * It works in a tree of its own, on a branch of its own, and lands through
  * the landing line as any change does. What could not be taken keeps its
  * last picture, marks its page, and becomes one proposed work item, once.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileItem } from './eval-item.ts';
+import { backToKept } from './picture-wobble.ts';
 import { checkoutOf } from './schedule.ts';
 
 export const HOME = join(homedir(), '.cache', 'vantage', 'picture-run');
@@ -101,7 +107,20 @@ async function main(force: boolean): Promise<void> {
   try {
     must(tree, 'bun', 'install', '--frozen-lockfile');
     must(tree, 'bun', 'run', 'build');
-    const code = run(tree, 'make', 'films');
+    const guide = join(tree, 'guide');
+    const [was, first] = [join(HOME, 'was'), join(HOME, 'first')];
+    const copy = (to: string): void => {
+      rmSync(to, { recursive: true, force: true });
+      for (const d of ['films', 'pictures']) cpSync(join(guide, d), join(to, d), { recursive: true });
+    };
+    copy(was);
+    let code = run(tree, 'make', 'films');
+    if (said(tree, 'status', '--porcelain', 'guide/pictures')) {
+      copy(first);
+      code = run(tree, 'make', 'films');
+      const back = await backToKept(guide, was, first);
+      console.log(`guide pictures: ${back.length} differ no more than their two takings do${back.length ? `: ${back.join(', ')}` : ''}`);
+    }
     const looks = JSON.parse(readFileSync(join(tree, 'guide/films/looks.json'), 'utf8')) as Record<string, { broke?: string }>;
     const broke = stopped(looks);
     // Make ends with 2 for any error of its script, so a run that ended badly with nothing stopped is a fault of the machinery.

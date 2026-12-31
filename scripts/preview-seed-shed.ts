@@ -214,8 +214,8 @@ export async function seedToolUses(db: Db, orgId: string): Promise<void> {
     `with asked as (select org_id, user_id, day, turns from sprout_person_days where org_id = $1),
           used as (
             select a.org_id, a.day, a.user_id, x.app, greatest(1, round(a.turns * x.share))::int as n
-              from asked a cross join (values ('vantage', 1.0), ('mail', 0.7), ('calendar', 0.4), ('files', 0.3), ('stock', 0.5), ('ledger', 0.6), ('web', 0.4)) as x(app, share)
-             where abs(hashtext(a.user_id || x.app)) % 10 < 7
+              from asked a left join users p on p.id = a.user_id cross join (values ('vantage', 1.0), ('mail', 0.7), ('calendar', 0.4), ('files', 0.3), ('stock', 0.5), ('ledger', 0.6), ('web', 0.4)) as x(app, share)
+             where abs(hashtext(coalesce(p.email, a.user_id) || x.app)) % 10 < 7
                and (x.app <> 'stock' or a.user_id like '%payments-team%') and (x.app <> 'ledger' or a.user_id like '%web-team%') and (x.app <> 'web' or a.user_id like '%sprout-pilot%')),
           broke as (select org_id, (at at time zone 'UTC')::date as day, user_id, app, count(*)::int as fails from sprout_tool_fails where org_id = $1 and not job group by 1, 2, 3, 4)
      insert into sprout_person_counts (org_id, day, user_id, what, key, n, total)

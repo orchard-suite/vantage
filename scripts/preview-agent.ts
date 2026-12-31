@@ -89,10 +89,13 @@ async function* refresh(s: Stage, conversation: string): AsyncGenerator<Act> {
   yield { say: '\nEvery item stands. I put them in a better order: one goes first, since the others build on it. Look at the changes on the plan and press Apply.' };
 }
 
+/** Longer than anyone looks at a preview. */
+const WORKS_MS = 12 * 3_600_000;
+
 /** Builds an item it was handed. It stays at work, since a screen of an item someone just started shows an agent on it. */
 async function* build(): AsyncGenerator<Act> {
   yield { say: 'I read the item. I start with the one line of Done when that says how you will know, and I ask you here if I get stuck.\n' };
-  yield { wait: 60_000 };
+  yield { wait: WORKS_MS };
   yield { say: `\n${NO_MODEL}` };
 }
 

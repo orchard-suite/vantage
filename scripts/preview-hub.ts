@@ -17,7 +17,7 @@
  */
 // First: what the other files read of the time as they load is read on the moved clock.
 import { standAt } from './preview-clock.ts';
-import { settle } from './preview-settle.ts';
+import { buildersIn, level, settle } from './preview-settle.ts';
 import type { Clock } from '../packages/film/src/clock.ts';
 import { asChanges } from '../packages/hub/src/tracking/kind-whole.ts';
 import { shippedDef } from '../packages/hub/src/tracking/kinds.ts';
@@ -565,4 +565,8 @@ Bun.serve({
 void createWorker(t.ctx).start();
 await startSprout(t);
 await holdStage(stage, `http://localhost:${port}`);
+if (stands) {
+  await buildersIn(t.ctx);
+  await level(t.ctx);
+}
 console.log(`preview hub on http://localhost:${port}, signed in as ${READER.name}, seeded in ${Math.round(performance.now() - started)} ms`);
