@@ -129,7 +129,7 @@ export async function itemTalk(ctx: AppContext, p: Principal, f: Found, tl: Time
   const asked = threads.flatMap((t): readonly Owner[] => (t.waits?.on === 'answer' ? t.waits.to : []));
   const ids = [...said.map((e) => e.actorId), ...said.map((e) => (e.data.type === 'noted' ? (e.data.said?.by ?? null) : null)), ...threads.flatMap((t) => (t.waits?.on === 'people' ? t.waits.ids : []))].filter((id): id is string => !!id && !tl.names.has(id));
   const tokens = tokensIn(threads).filter((x) => !tl.names.has(x) && !x.includes('@'));
-  const runs = [...new Set(held.flatMap((e) => (e.run ? [e.run] : [])))];
+  const runs = [...new Set(held.flatMap((e) => (e.data.type === 'claimed' && e.data.run ? [e.data.run] : e.run ? [e.run] : [])))];
   const last = held.findLast((e) => e.agentId && e.data.type === 'claimed');
   const change = !f.locked && !f.managed && !f.bundled;
   const [more, apps, owners, shown, mayAll, spent] = await Promise.all([

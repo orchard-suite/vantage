@@ -18,16 +18,18 @@ export interface Headline {
 
 /** The most a headline holds, in characters: two lines of the row. */
 const HEAD_MAX = 150;
+/** The most an answer holds in the row, which is there to be read: four lines of it. */
+export const ANSWER_MAX = 280;
 /** A first line this short that ends in a colon introduces what follows it; one over a picture says what the picture is. */
 const INTRO = /^<p>[^<]{0,60}:<\/p>\s*(?=<(p|ul)>(?!<a class="v-shown"|<img ))/;
 /** Where a sentence ends: its mark, then a space and what starts another, or a picture. */
 const END = /[.!?](?=(?:<\/[a-z]+>)*\s+(?:(?:<[a-z][^>]*>)*["“]?[A-Z0-9]|<a class="v-shown"|<img ))/g;
 
 /** The words a row has room for, cut between two of them; inside one alone when it is a long one, such as a link. */
-const cutWords = (words: string): string => {
-  const cut = words.slice(0, HEAD_MAX);
+const cutWords = (words: string, max: number): string => {
+  const cut = words.slice(0, max);
   const at = cut.lastIndexOf(' ');
-  return (at < HEAD_MAX / 2 ? cut : cut.slice(0, at)).replace(/[,;:]$/, '');
+  return (at < max / 2 ? cut : cut.slice(0, at)).replace(/[,;:]$/, '');
 };
 
 /** The words of a piece of HTML, with no tag. */
@@ -91,13 +93,13 @@ function cutOf(html: string, asks: boolean): Cut {
   return sentence(para[1]!, para[2]!);
 }
 
-/** A note's headline from its words as HTML; `asks` when it is a question. */
-export function headline(html: string, asks = false): Headline {
+/** A note's headline from its words as HTML; `asks` when it is a question, and `max` how much of it the row holds. */
+export function headline(html: string, asks = false, max = HEAD_MAX): Headline {
   const { head, rest, all } = cutOf(html.trim(), asks);
   const shown = spoken(head);
   const words = wordsIn(shown);
-  const long = words.length > HEAD_MAX;
-  const line = long ? `${escapeHtml(cutWords(words))}…` : shown.replace(/<(?!\/?code>)[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  const long = words.length > max;
+  const line = long ? `${escapeHtml(cutWords(words, max))}…` : shown.replace(/<(?!\/?code>)[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   // Words the row cut, and a link or a picture it cannot hold, are read in the opened note.
   return { head: line, rest: !all && (long || HELD.test(head)) ? `<p>${head}</p>${rest}` : rest };
 }

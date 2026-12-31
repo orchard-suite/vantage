@@ -19,7 +19,7 @@ import { bodyHtml, keyedHtml } from './decisions-page.ts';
 import type { HistoryModel } from './item-history-model.ts';
 import type { FileLookup } from './item-files.ts';
 import type { AgentTurns } from './item-turns.ts';
-import { headline } from './note-head.ts';
+import { ANSWER_MAX, headline } from './note-head.ts';
 import { nameOf } from './people.ts';
 
 /** Who wrote something: a person, an agent, the hub on proof or by a rule, or a person in the tracker the work came from. */
@@ -229,7 +229,7 @@ export function noteRow(t: Talked, keys: KeyLinks, attached?: FileLookup): NoteR
   const group: NoteGroup = t.waits ? 'open' : t.settled ? 'settled' : 'notes';
   const top = headline(htmlOf(first!), t.ask);
   const answered = t.said.findLast((w) => w.answer);
-  const words = answered && !answered.answer!.chose && answered.text ? headline(htmlOf(answered)) : undefined;
+  const words = answered && !answered.answer!.chose && answered.text ? headline(htmlOf(answered), false, ANSWER_MAX) : undefined;
   const files = answered?.files?.length ?? 0;
   /** What came of it, in the words of whoever settled it. */
   const outcome = (): string | undefined => {

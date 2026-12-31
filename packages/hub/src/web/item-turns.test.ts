@@ -15,6 +15,11 @@ test("a turn runs from a claim to its end, holds its run's spend, and is one whe
     { from: at(0), to: at(10), run: 'a', usd: 1.5 },
   ]);
   expect(t.minutes).toBe(20);
-  // A person's own claim is no agent's turn.
+  // A person's own claim is no agent's turn; one the hub made for a run is, and the run's own claim on it begins no second.
   expect(turnsOf([{ ...claim(0, 'a'), agentId: null }], false)).toBeUndefined();
+  const forRun = (m: number, run: string): TurnEvent => ({ ...claim(m, run, { agentId: 'g', run }), agentId: null, run: null });
+  expect(turnsOf([forRun(0, 'a'), claim(1, 'a'), stop(5), forRun(9, 'a'), stop(12)], false)!.turns).toEqual([
+    { from: at(9), to: at(12), run: 'a' },
+    { from: at(0), to: at(5), run: 'a' },
+  ]);
 });

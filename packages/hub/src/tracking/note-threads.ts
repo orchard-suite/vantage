@@ -2,8 +2,9 @@
  * What an item's log says as threads (VAN-5017): each note and question
  * with what answers it, whether it still waits on someone, and what came of
  * it. One pure fold, read by the item's page, its public view, and the
- * notes an agent reads, so all of them agree. A note the hub wrote to an
- * agent is no thread: the history holds it.
+ * notes an agent reads, so all of them agree. A note the hub or an agent
+ * wrote to the agent at work is no thread for a person, once it is read and
+ * nobody answered it: the history holds it.
  */
 import type { Db } from '../db/db.ts';
 import type { Audience, NoteFile } from './audience.ts';
@@ -77,9 +78,12 @@ const same = (s: string): string => s.replace(/\s+/g, ' ').trim().slice(0, 160).
 export interface TalkRead {
   /** The item is done or parked, so no agent is coming to read a note to its next run. */
   readonly ended?: boolean;
-  /** For an agent: the hub's notes to it, and what the hub's own moves said, are threads too. */
+  /** For an agent: the notes the hub and other agents wrote to it, and what the hub's own moves said, are threads too. */
   readonly whole?: boolean;
 }
+
+/** What one agent told another, which nobody answered: their work, and no news to a person. */
+const relayed = ({ said: [first, ...rest] }: Pick<Thread, 'said'>): boolean => !!first && !rest.length && first.event.data.type === 'noted' && !!first.event.data.to && !!first.event.agentId;
 
 /** The threads of an item's log, oldest first. */
 export function threadsOf(events: readonly TalkEvent[], { ended = false, whole = false }: TalkRead = {}): Thread[] {
@@ -209,7 +213,8 @@ export function threadsOf(events: readonly TalkEvent[], { ended = false, whole =
       const waits: Waits | undefined = t.settled ? undefined : t.ask && !answered ? { on: 'answer', question: t.ask.id, to: t.ask.to } : t.again ? { on: 'again' } : names.length ? { on: 'people', ids: names } : t.unread && !ended ? { on: 'agent' } : undefined;
       const last = t.settled?.by ?? t.said.at(-1)!.event;
       return { root: t.root, ask: t.ask !== undefined, said: t.said, ...(waits ? { waits } : {}), ...(t.settled ? { settled: t.settled } : {}), replaced: t.replaced, last: last.at };
-    });
+    })
+    .filter((t) => whole || !!t.waits || !!t.settled || !relayed(t));
 }
 
 /** Where a thread stands: it waits on someone, something came of it, or it only informs. */

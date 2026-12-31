@@ -1,7 +1,9 @@
 /**
  * The turns agents took on an item (VAN-5017): each stretch one of them
  * held it, from the claim that began it to its end, and what it spent
- * there. A run that lost its claim and took it back is one turn. Pure over
+ * there. A claim counts whoever wrote it: the hub claims an item for the run
+ * it starts. A run that lost its claim and took it back is one turn, and so
+ * is one that claims what it holds. Pure over
  * the item's claims and releases, and the spend its runs reported.
  */
 import type { EventData } from '../tracking/state.ts';
@@ -40,10 +42,10 @@ export function turnsOf(events: readonly TurnEvent[], held: boolean, spent: Read
   let open = false;
   for (const e of events) {
     const last = turns.at(-1);
-    if (e.data.type === 'claimed' && e.agentId) {
-      const run = e.run ?? undefined;
-      // A claim taken back goes on with the turn that lost it.
-      if (e.data.back && last && last.run === run) delete last.to;
+    if (e.data.type === 'claimed' && (e.data.agentId ?? e.agentId)) {
+      const run = e.data.run ?? e.run ?? undefined;
+      // A claim taken back goes on with the turn that lost it, and a claim on what the run holds goes on with that.
+      if ((e.data.back || open) && last && run && last.run === run) delete last.to;
       else {
         if (open && last) last.to = e.at;
         turns.push({ from: e.at, ...(run ? { run } : {}) });
