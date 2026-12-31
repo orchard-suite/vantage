@@ -7204,7 +7204,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   85 percent day held (VAN-3055): the job plays the forecast of each item
   and milestone again as of the moment work on it began, from the events
   up to then (`forecast/replay.ts`), and judges it the day after its 85
-  percent day, per scope and kind, over 90 days (`forecast/holds.ts`).
+  percent day, per scope and kind, with work that has parts apart from
+  single pieces, over 90 days (`forecast/holds.ts`).
   One that holds under 70 times in 100 says so, and names how many misses
   had work added after or waited on late work. The played rows
   (`forecast_replays`) may be thrown away; the job makes them again.
