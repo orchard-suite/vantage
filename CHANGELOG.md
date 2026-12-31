@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.171.2](https://github.com/orchard-suite/vantage/compare/v11.171.1...v11.171.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** name a moved record by its title ([aea1f6c](https://github.com/orchard-suite/vantage/commit/aea1f6ca59a2b5f4967fdf0464e056af77fd63bf))
+
 ## [11.171.1](https://github.com/orchard-suite/vantage/compare/v11.171.0...v11.171.1) (2026-12-31)
 
 ### Bug Fixes
