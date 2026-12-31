@@ -3,6 +3,7 @@
  * them from what is on the stage. One action is one YAML edit on the server.
  */
 import type { BundleBox, BundlePicture } from './bundle.ts';
+import type { LinkName } from './hub.ts';
 
 export const GESTURES = ['auto', 'flow', 'grid', 'row', 'column', 'mirror', 'ring', 'outline', 'matrix'] as const;
 export const DIRECTIONS = ['right', 'down', 'left', 'up'] as const;
@@ -19,7 +20,12 @@ export type SteerAction =
   | { kind: 'question'; view: string; text: string }
   | { kind: 'bind'; node: string; bind: string }
   /** A deck's style: an address, `none` for the house look, or empty for its scope's default. */
-  | { kind: 'style'; view: string; style: string };
+  | { kind: 'style'; view: string; style: string }
+  /** The graph itself, changed on the picture (hands.ts). A box keeps its id. */
+  | { kind: 'rename'; node: string; name: string }
+  | { kind: 'link'; view: string; from: string; to: string; label: string }
+  | { kind: 'unlink'; view: string; links: readonly LinkName[] }
+  | { kind: 'remove'; node: string };
 
 /** The canvas itself, the container every top-level node sits in. */
 export const ROOT = 'root';

@@ -95,7 +95,7 @@ function markGroup(m: CiteMark, x: number, y: number, r: number, host: CiteHost)
 }
 
 /** The middle of a drawn line, in the picture's own units and on screen. */
-function middleOf(edge: Element): { x: number; y: number; screen: DOMRect } | undefined {
+export function middleOf(edge: Element): { x: number; y: number; screen: DOMRect } | undefined {
   const path = edge.querySelector<SVGPathElement>('.v-edge-line');
   if (!path) return undefined;
   const p = path.getPointAtLength(path.getTotalLength() / 2);
@@ -127,17 +127,32 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
 
   // A selected box goes to the app; whatever else listened before still hears.
   const before = app.onContext;
+  const tellBox = (): void => {
+    const { node: b, view } = app.context;
+    const el = b ? app.root.querySelector(`.v-box[data-id="${CSS.escape(b.id)}"]`) : null;
+    host.selected(b && view && el ? { anchor: { kind: 'box', view: view.id, ids: [b.id], names: [b.name] }, rect: el.getBoundingClientRect() } : undefined);
+  };
+  // A box reached from a link or a search is told while the picture still glides to it, so it is told again where it stops.
+  let gliding = false;
   app.onContext = (ctx) => {
     before?.(ctx);
     unpick();
-    const b = ctx.node;
-    const el = b ? app.root.querySelector(`.v-box[data-id="${CSS.escape(b.id)}"]`) : null;
-    host.selected(b && ctx.view && el ? { anchor: { kind: 'box', view: ctx.view.id, ids: [b.id], names: [b.name] }, rect: el.getBoundingClientRect() } : undefined);
+    gliding = ctx.node !== undefined;
+    tellBox();
   };
+  const settled = (e: TransitionEvent): void => {
+    if (!gliding || !(e.target instanceof Element) || !e.target.matches('.v-stage')) return;
+    gliding = false;
+    tellBox();
+  };
+  app.main.addEventListener('transitionend', settled);
 
   // A click on a line picks it; a drag across the picture is a pan, not a pick.
   let down: { x: number; y: number } | undefined;
-  const pressed = (e: PointerEvent): void => void (down = { x: e.clientX, y: e.clientY });
+  const pressed = (e: PointerEvent): void => {
+    down = { x: e.clientX, y: e.clientY };
+    gliding = false;
+  };
   const clicked = (e: MouseEvent): void => {
     const el = e.target instanceof Element ? e.target.closest('.v-stage > svg .v-edge') : null;
     const view = app.context.drawn;
@@ -352,6 +367,7 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
     watch.disconnect();
     app.main.removeEventListener('pointerdown', pressed, true);
     app.main.removeEventListener('click', clicked);
+    app.main.removeEventListener('transitionend', settled);
     cancelAnimationFrame(frame);
     leave();
     document.removeEventListener('keydown', keys, true);
