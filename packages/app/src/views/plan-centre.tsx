@@ -108,7 +108,9 @@ function Head({ m, plan, run, busy, open, total, adding, setAdding }: PlanProps 
   const [edit, setEdit] = useState<'name' | 'about' | undefined>(undefined);
   const s = m.sprint;
   const { starting, come } = plan;
-  const c = { ...s.head.counts, you: plan.rows.filter((r) => r.group === 'you').length };
+  const c = s.head.counts;
+  // Work outside the plan that holds it up needs a person too, and is no part of the plan's own count.
+  const you = plan.rows.filter((r) => r.group === 'you').length;
   const may = (x: PlanPageModel['moves'][number]): boolean => m.moves.includes(x);
   const live = m.state === 'running';
   const all = c.you + c.building + c.ready + c.waiting + c.shipped;
@@ -199,9 +201,9 @@ function Head({ m, plan, run, busy, open, total, adding, setAdding }: PlanProps 
             <span>
               <b>{c.building}</b> {c.building === 1 ? 'builder' : 'builders'} at work
             </span>
-            {c.you ? (
+            {you ? (
               <span>
-                <b>{c.you}</b> {c.you === 1 ? 'needs' : 'need'} you
+                <b>{you}</b> {you === 1 ? 'needs' : 'need'} you
               </span>
             ) : null}
             {m.starter ? (
