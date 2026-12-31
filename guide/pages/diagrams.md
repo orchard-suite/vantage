@@ -141,11 +141,4 @@ A box can also follow a real system, such as a server or an app, and show when i
     - 'Draw a line with the pen'
   why: 'Then type what the first one does to the second.'
   part: 'Change it on the picture'
-- ask: 'What does the question at the top left of a picture tell you?'
-  right: 'What the picture answers'
-  wrong:
-    - 'What the author still has to find out'
-    - 'Which box is wrong'
-  why: 'Each picture answers one question.'
-  part: 'Read a diagram'
 ```
