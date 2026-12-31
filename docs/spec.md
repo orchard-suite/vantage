@@ -3729,6 +3729,18 @@ export interface IndexTarget {
 - Steer panel: reorder, collapse, expand, hide, pick a gesture, pin or unpin,
   add a note or callout, write the question, bind to an observed entity.
   Each action is a YAML edit saved as a version.
+- On the picture: an author renames a box where it is drawn, drags from one
+  box to another to link them and says what the link does, and takes out a
+  box or a link. Each act is a steer action (`rename`, `link`, `unlink`,
+  `remove`): a YAML edit that passes the save's check and says nothing of
+  position, so the engine lays the view out again (VAN-3056). A box keeps
+  its id when its name changes, so what names it by id still finds it.
+  Before a removal, `GET /api/v1/documents/:id/cited` says what names the
+  box or link: other documents, records, and items that link to it, the
+  document's own pages and views, and what goes with it. A source the
+  reader may not open is counted, never named. After a removal, the
+  document's own pages keep the words and lose the pointer. A box an
+  import brings is changed in its own document.
 - Live: browsers subscribe to the set; a save anywhere updates every open
   viewer in place through SSE fanned out by Postgres NOTIFY.
 - Presence: the viewer header shows who else has the document open, as

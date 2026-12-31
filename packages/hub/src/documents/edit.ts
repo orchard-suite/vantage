@@ -123,7 +123,7 @@ function applyOne(doc: Document, op: EditOperation): void {
 }
 
 /** A new list item written the way the list's items are: one line each when they are. */
-function likeSiblings<T>(items: readonly unknown[], created: T): T {
+export function likeSiblings<T>(items: readonly unknown[], created: T): T {
   if ((isMap(created) || isSeq(created)) && items.some((i) => (isMap(i) || isSeq(i)) && i.flow)) created.flow = true;
   return created;
 }
@@ -196,7 +196,7 @@ function itemId(item: unknown): string | undefined {
  * author wrote them. A line the edit changed is written the writer's way. When the result reads back different from the
  * edited document, the edited document is written whole.
  */
-function writeBack(original: string, edited: Document): string {
+export function writeBack(original: string, edited: Document): string {
   const opts = { lineWidth: 0, flowCollectionPadding: false } as const;
   const ours = edited.toString(opts);
   const base = parseDocument(original).toString(opts);

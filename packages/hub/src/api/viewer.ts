@@ -12,13 +12,16 @@ import { body, scopedDocumentById, who } from './common.ts';
 import { headVersion, versionById, type VersionSummary } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
 import { applySteer, SteerActionSchema } from '../documents/steer.ts';
+import { boxCited, linksCited } from '../documents/cited.ts';
+import { pagesWithout } from '../documents/graph-edits.ts';
+import { incomingFiles } from '../documents/pages.ts';
 import { visualDiff } from '../documents/visual-diff.ts';
 import { COMMENT_TARGETS, listComments, mentionTokens, onDocument, publicComment, resolveComment, type CommentRow } from '../comments.ts';
 import { postComment, userLabels } from '../mentions.ts';
 import { mentionScope, reviewActor } from './review.ts';
 import { saveJson, summary } from './documents.ts';
 import { REFUSED, REFUSES } from '../documents/check.ts';
-import { HttpError, notFound } from '../http.ts';
+import { badRequest, HttpError, notFound } from '../http.ts';
 
 const DOC = '/documents/:id';
 
@@ -45,7 +48,7 @@ export function openCounts(rows: readonly CommentRow[]): OpenCounts {
 export function viewerRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'post', path: `${DOC}/steer`, summary: `Apply one steering action to the head YAML and save it as a version; 409 when expectedVersion is not the head. ${REFUSES}`, tag: 'steer', params: ['id'], body: { action: 'one of order, collapse, expand, hide, arrange, note, question, bind, style', expectedVersion: 'the version the viewer shows' }, auth: 'author', responses: { '200': 'saved', '409': 'the document moved; reload', ...REFUSED } });
+  reg.add({ method: 'post', path: `${DOC}/steer`, summary: `Apply one steering action to the head YAML and save it as a version; 409 when expectedVersion is not the head. ${REFUSES}`, tag: 'steer', params: ['id'], body: { action: 'one of order, collapse, expand, hide, arrange, note, question, bind, style, rename, link, unlink, remove', expectedVersion: 'the version the viewer shows' }, auth: 'author', responses: { '200': 'saved', '409': 'the document moved; reload', ...REFUSED } });
   app.post(`${DOC}/steer`, async (c) => {
     const { p, workspace, document } = await scopedDocumentById(ctx, c, 'author');
     const input = await body(c, z.object({ action: SteerActionSchema, expectedVersion: z.string().min(1) }));
@@ -55,10 +58,25 @@ export function viewerRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
       ctx.log.info('steer.stale', { documentId: document.id, head: head.id, expected: input.expectedVersion });
       throw new HttpError(409, 'the document changed since this view loaded', { head: summary(head) });
     }
-    const steered = applySteer(head.yaml, input.action);
-    const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: workspace.id, documentId: document.id, yaml: steered.yaml, message: steered.message, expectedVersionId: head.id, authorUserId: p.userId, writer: p, who: who(p), surface: p.surface });
+    const steered = applySteer(head.yaml, input.action, head.imports);
+    const files = steered.gone ? await pagesWithout(ctx, p.orgId, head, steered.gone) : undefined;
+    const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: workspace.id, documentId: document.id, yaml: steered.yaml, ...(files ? { files: incomingFiles(ctx, p.orgId, files) } : {}), message: steered.message, expectedVersionId: head.id, authorUserId: p.userId, writer: p, who: who(p), surface: p.surface });
     ctx.log.info('steer.applied', { documentId: document.id, kind: input.action.kind, status: r.status, by: p.userId });
     return c.json({ ...saveJson(r), message: steered.message }, r.status === 'conflict' ? 409 : 200);
+  });
+
+  reg.add({ method: 'get', path: `${DOC}/cited`, summary: 'What names a box, or the links behind an arrow, before a person takes it out: sources elsewhere, pages, views, and what goes with it. Name a box, or a view with each arrow as from>to and each box folded in the picture', tag: 'steer', params: ['id'], query: ['box', 'view', 'arrow', 'folded'], auth: 'author' });
+  app.get(`${DOC}/cited`, async (c) => {
+    const { p, workspace, document } = await scopedDocumentById(ctx, c, 'author');
+    const head = await headVersion(ctx.db, document);
+    if (!head) throw notFound('version');
+    const at = { p, workspace: workspace.slug, document, head };
+    const box = c.req.query('box');
+    if (box !== undefined) return c.json(await boxCited(ctx, at, box));
+    const view = c.req.query('view');
+    const arrows = c.req.queries('arrow') ?? [];
+    if (view === undefined || !arrows.length) throw badRequest('name a box, or a view and an arrow');
+    return c.json(linksCited(at, view, arrows, new Set(c.req.queries('folded') ?? [])));
   });
 
   reg.add({ method: 'post', path: `${DOC}/restore`, summary: `Save the YAML of an older version as a new version. ${REFUSES}`, tag: 'versions', params: ['id'], body: { version: 'the version to restore', expectedVersion: 'the version the viewer shows' }, auth: 'author', responses: { '200': 'saved', '409': 'the document moved; reload', ...REFUSED } });
