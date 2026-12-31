@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.180.3](https://github.com/orchard-suite/vantage/compare/v11.180.2...v11.180.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** count a builder from its first commit ([bca472c](https://github.com/orchard-suite/vantage/commit/bca472cae5944791c25382535f4a56e42748498c))
+
 ## [11.180.2](https://github.com/orchard-suite/vantage/compare/v11.180.1...v11.180.2) (2026-12-31)
 
 ### Bug Fixes
