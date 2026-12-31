@@ -18,8 +18,8 @@ export interface Headline {
 
 /** The most a headline holds, in characters: two lines of the row. */
 const HEAD_MAX = 150;
-/** A first line this short that ends in a colon introduces what follows it. */
-const INTRO = /^<p>[^<]{0,60}:<\/p>\s*(?=<(p|ul)>)/;
+/** A first line this short that ends in a colon introduces what follows it; one over a picture says what the picture is. */
+const INTRO = /^<p>[^<]{0,60}:<\/p>\s*(?=<(p|ul)>(?!<a class="v-shown"|<img ))/;
 /** Where a sentence ends: its mark, then a space and what starts another, or a picture. */
 const END = /[.!?](?=(?:<\/[a-z]+>)*\s+(?:(?:<[a-z][^>]*>)*["“]?[A-Z0-9]|<a class="v-shown"|<img ))/g;
 

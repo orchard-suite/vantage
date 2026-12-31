@@ -28,7 +28,7 @@ test('a headline says what a note is about, and the opened note loses none of it
   const shown = of('Here is the board. ![The price board](board.png)');
   expect(shown.head).toBe('Here is the board.');
   expect(shown.rest).toContain('src="/f/1"');
-  for (const [md, head] of [['![The price board](board.png)\n\nIt is live.', 'The price board'], ['![The plan](plan.html)', 'The plan'], ['It shipped: ![the board](board.png), not the plan.', 'It shipped: the board, not the plan.'], ['Which board? ![The price board](board.png)', 'Which board?']] as const) {
+  for (const [md, head] of [['![The price board](board.png)\n\nIt is live.', 'The price board'], ['![The plan](plan.html)', 'The plan'], ['It is up in store 12:\n\n![The board](board.png)', 'It is up in store 12:'], ['It shipped: ![the board](board.png), not the plan.', 'It shipped: the board, not the plan.'], ['Which board? ![The price board](board.png)', 'Which board?']] as const) {
     expect(of(md, md.startsWith('Which')).head).toBe(head);
     expect(of(md, md.startsWith('Which')).rest).toMatch(/src="\/f\/[12]"/);
   }
