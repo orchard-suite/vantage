@@ -6090,7 +6090,7 @@ them makes alternatives, and parentheses group them:
 | `class` | a class |
 | `owner` | `me`, an email, `team:<slug>`, or `none` |
 | `holder` | `me`, an email, or `none` |
-| `asker`, `watcher`, `working` | `me` or an email; `working` is a live run of that person's agents |
+| `asker`, `watcher`, `working` | `me` or an email; `asker` finds a request by anyone who asked for it, first or later; `working` is a live run of that person's agents |
 | `ref` | the key an item keeps from where it came from, such as another hub's request: `ref: OPS-12`, or `ref: OPS-*` for every key that starts `OPS-` |
 | `agent` | `any`, `none`, or an agent's name: the items an agent works now under a live claim, or holds to resume |
 | `scope` | a scope, with every scope under it |
