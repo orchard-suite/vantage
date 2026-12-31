@@ -9,4 +9,4 @@ export type ChatKind = 'chief' | 'build' | 'shape' | 'check' | 'sprout';
 
 export const chatKind = (c: { readonly day?: string | null | undefined; readonly works?: string | null | undefined }): ChatKind => (c.day ? 'chief' : c.works === 'start' ? 'build' : c.works === 'step' ? 'shape' : c.works === 'refresh' ? 'check' : 'sprout');
 
-export const KIND_EMOJI: Readonly<Record<ChatKind, string>> = { chief: '💼', build: '🤖', shape: '💭', check: '🤖', sprout: '🌱' };
+export const KIND_EMOJI: Readonly<Record<ChatKind, string>> = { chief: '💼', build: '🐝', shape: '💭', check: '🐝', sprout: '🌱' };

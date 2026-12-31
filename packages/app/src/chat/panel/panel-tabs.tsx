@@ -10,7 +10,7 @@ import { useState, type ReactNode, type MouseEvent as ReactMouseEvent } from 're
 import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
-import { BotIcon, ChatIcon, CloseIcon, PlusIcon, QuoteIcon } from '../ui/icons.tsx';
+import { BeeIcon, ChatIcon, CloseIcon, PlusIcon, QuoteIcon } from '../ui/icons.tsx';
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuShortcut, MenuTrigger } from '../ui/menu.tsx';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import type { SurfaceAction } from './panel-launcher.tsx';
@@ -75,7 +75,7 @@ export function PanelTabs(props: PanelTabsProps) {
             >
               <button type="button" role="tab" aria-selected={active} title={title} className="flex min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-inherit" onClick={() => props.onActivate(surface)}>
                 <span className="relative inline-flex shrink-0">
-                  {surface.kind === 'source' ? <QuoteIcon className="size-3" /> : surface.builder ? <BotIcon className="size-3" /> : <ChatIcon className="size-3" />}
+                  {surface.kind === 'source' ? <QuoteIcon className="size-3" /> : surface.builder ? <BeeIcon className="size-3" /> : <ChatIcon className="size-3" />}
                   {state === null ? null : <span aria-hidden className={cn('absolute -top-0.5 -right-0.5 size-1.5 rounded-pill', surface.kind === 'thread' && surface.builder ? (state === 'running' ? 'bg-accent' : 'bg-warn-ink') : state === 'running' ? 'bg-muted' : 'bg-accent')} />}
                 </span>
                 <span className="min-w-0 truncate">{title}</span>

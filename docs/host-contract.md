@@ -370,7 +370,7 @@ that rests. The next send with `hold` brings it back.
 
 A host with a list of its own shows each conversation in it, beside those
 its person started there. `name` is the conversation's title on the hub,
-word for word, and `mark` the emoji of its kind: 💼 the chief of staff, 🤖
+word for word, and `mark` the emoji of its kind: 💼 the chief of staff, 🐝
 an item's builder, 💭 a step that shapes an item, 🌱 any other chat. The
 hub's own list shows the same two, so a chat reads alike in both.
 

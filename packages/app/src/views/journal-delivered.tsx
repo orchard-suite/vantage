@@ -26,7 +26,7 @@ function Head({ d, h24 }: { readonly d: JournalDelivery; readonly h24: boolean }
   return (
     <>
       <span className="jr-dl-ic">
-        <Icon name={d.restricted ? 'lock' : 'bot'} size={13} />
+        <Icon name={d.restricted ? 'lock' : 'bee'} size={13} />
       </span>
       <span className="jr-dl-t">
         <b>{d.title}</b>

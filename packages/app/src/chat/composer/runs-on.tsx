@@ -15,7 +15,7 @@ import { get } from '../../lib/api.ts';
 import { SproutFace } from '../../frame/sprout-face.tsx';
 import { Badge } from '../ui/badge.tsx';
 import { Button } from '../ui/button.tsx';
-import { BotIcon, ChevronDownIcon, ComputerIcon } from '../ui/icons.tsx';
+import { BeeIcon, ChevronDownIcon, ComputerIcon } from '../ui/icons.tsx';
 import { Menu, MenuGroup, MenuGroupLabel, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuRadioItemIndicator, MenuTrigger } from '../ui/menu.tsx';
 import { useComposerMenuProps } from './event-scope.ts';
 import { ComposerSurface } from './surface.tsx';
@@ -130,7 +130,7 @@ export function RunsOn({ hosts, templates = [], host, agent, standard, onHost }:
     machine !== undefined ? (
       <PlaceName mark={<ComputerIcon className={LINE} />} name={machine} where={app ? `in ${app}` : 'your machine'} />
     ) : template ? (
-      <PlaceName mark={<BotIcon className={LINE} />} name={capital(template.title)} where="in its own sandbox" />
+      <PlaceName mark={<BeeIcon className={LINE} />} name={capital(template.title)} where="in its own sandbox" />
     ) : (
       <PlaceName mark={<SproutFace state="resting" size={14} />} name={sprout} where="in the Vantage Hub" />
     );
@@ -163,7 +163,7 @@ export function RunsOn({ hosts, templates = [], host, agent, standard, onHost }:
             {custom.length ? (
               <MenuGroup>
                 <MenuGroupLabel>Custom agents, each in its own sandbox</MenuGroupLabel>
-                {custom.map((t) => templateRow(t, <BotIcon className="size-4" />, capital(t.title)))}
+                {custom.map((t) => templateRow(t, <BeeIcon className="size-4" />, capital(t.title)))}
               </MenuGroup>
             ) : null}
             {byApp(hosts).map(([name, machines]) => (

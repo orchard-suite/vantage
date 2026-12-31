@@ -62,7 +62,7 @@ function Job({ j, again }: { readonly j: JobAnswer; readonly again: () => Promis
   const w = useWrite();
   return (
     <li>
-      <Icon name="bot" size={15} />
+      <Icon name="bee" size={15} />
       <div>
         {j.href ? (
           <a href={j.href} target="_blank" rel="noopener">

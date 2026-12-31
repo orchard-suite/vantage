@@ -115,7 +115,7 @@ The same small picture shows who did something everywhere in Vantage:
 |---|---|
 | A face alone | That person did it by hand |
 | A face with a small logo on its corner | An agent works for that person. The logo says which AI it is, such as Claude. |
-| A face with a small robot on its corner | An agent works for that person, and Vantage does not know which AI it is |
+| A face with a small bee on its corner | An agent works for that person, and Vantage does not know which AI it is |
 | A bee | A job that runs by itself. Nobody started it by hand. |
 | A green dot | It is at work now |
 

@@ -70,7 +70,7 @@ function Body({ p, m, now, read, all }: { readonly p: Picked; readonly m: DayMod
     const from = new Date(bar.from * 60_000).toISOString();
     return (
       <>
-        <Head k="run" icon="bot" word="Agents at work" at={bar.to - bar.from > 1 ? span(from, new Date(bar.to * 60_000).toISOString()) : clock(from)} />
+        <Head k="run" icon="bee" word="Agents at work" at={bar.to - bar.from > 1 ? span(from, new Date(bar.to * 60_000).toISOString()) : clock(from)} />
         <p className="rb-pm">{plural(events, 'event')}: tool calls, prompts, and replies</p>
         {rows(p.items)}
       </>
@@ -79,7 +79,7 @@ function Body({ p, m, now, read, all }: { readonly p: Picked; readonly m: DayMod
   if (stand)
     return (
       <>
-        <Head k={`r-${stand}`} icon="bot" word={STANDS.find((s) => s.run === stand)!.word(p.items.length)} />
+        <Head k={`r-${stand}`} icon="bee" word={STANDS.find((s) => s.run === stand)!.word(p.items.length)} />
         {rows([...p.items].sort(byStand))}
       </>
     );

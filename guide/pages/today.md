@@ -79,7 +79,7 @@ Something that began before today comes in from the left edge, with the day it c
 
 - **Calendar** names your free time. Stripes show where two meetings overlap. An amber ring is a person from outside. A small box under a meeting counts what came while you talked.
 - **Comms** says how long your answer took, such as **after 38 min**.
-- **Work** shows a green check for what you closed, and a gray robot for what your agents closed. A dashed line from a check leads to the work your yes started.
+- **Work** shows a green check for what you closed, and a gray bee for what your agents closed. A dashed line from a check leads to the work your yes started.
 - **Made for you** has one mark for each page. Small ticks before it are its earlier versions. A red mark is a page that was due and was not made.
 - **Agents** is tall where an agent worked, and thin where it only stayed open. The end of a line says what happened, such as **shipped**. Press a count under the name, such as **2 done**, to see all of them.
 

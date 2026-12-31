@@ -41,7 +41,7 @@ test("a builder's turn is its hold on the item: one that ends early starts again
   expect((await chat()).length).toBe(1);
   expect(line.down.filter((d) => d.do === 'send').map((d) => d.do === 'send' && d.hold)).toEqual([true, true]);
   expect(line.down.some((d) => d.do === 'settle')).toBe(false);
-  expect(line.down[0]).toMatchObject({ do: 'start', name: `${ITEM.key}: ${ITEM.title}`, mark: '🤖' });
+  expect(line.down[0]).toMatchObject({ do: 'start', name: `${ITEM.key}: ${ITEM.title}`, mark: '🐝' });
   // Twice with nothing gained: its person is asked, on the item, and only now the chat may be put away.
   await hows(2);
   await pass();

@@ -82,7 +82,7 @@ function duringOf(a: Activity, acts: readonly Activity[], now: string | undefine
   const all = [
     ['mail', 'mail', acts.filter((o) => o.kind === 'mail-in' && within(o.at))],
     ['inbox', 'ask', acts.filter((o) => o.kind === 'asked' && within(o.at))],
-    ['bot', 'finished run', acts.filter((o) => o.kind === 'run' && !o.job && o.run === 'finished' && within(o.end ?? o.at))],
+    ['bee', 'finished run', acts.filter((o) => o.kind === 'run' && !o.job && o.run === 'finished' && within(o.end ?? o.at))],
   ] as const;
   return all.filter(([, , got]) => got.length);
 }

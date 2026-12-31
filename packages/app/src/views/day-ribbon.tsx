@@ -320,7 +320,7 @@ export function Ribbon({ m, now, since, read, pick, fold, strip }: { readonly m:
   if (!slender('calls')) queues.forEach((q, i) => rows.push({ key: `queue:${q.id}`, icon: 'phone', k: 'phone', name: q.name, sub: callsSub(q.calls, false), ...(!answers && !i ? { lane: 'calls' as const } : {}), body: queueLane({ id: q.id, calls: q.calls, l }) }));
   row('work', 'check', 'closed', 'Work', () => workSlim({ asks, closes, l }), () => workLane({ asks, closes, l }), workSub(asks, closes), briefOf('work', [...asks, ...closes]));
   if (sees('made')) row('made', 'bulb', 'made', 'Made for you', () => madeSlim({ made, l }), () => madeLane({ made, l }), madeSub(made), madeSub(made));
-  if (sees('run') || m.pulse?.bins.length) row('agents', 'bot', 'run', 'Agents', () => agentsSlim({ runs, pulse: m.pulse, l }), () => agentsLane({ runs, made, pulse: m.pulse, l }), agentsSub(runs, l), briefOf('agents', runs));
+  if (sees('run') || m.pulse?.bins.length) row('agents', 'bee', 'run', 'Agents', () => agentsSlim({ runs, pulse: m.pulse, l }), () => agentsLane({ runs, made, pulse: m.pulse, l }), agentsSub(runs, l), briefOf('agents', runs));
   /** The drawn lanes the person can fold; a quiet one is a line already. */
   const folds = rows.flatMap((r) => (r.lane && !quiet[r.lane] ? [r.lane] : []));
   const flip = (lane: LaneName) => (): void => fold(m.slim.includes(lane) ? m.slim.filter((x) => x !== lane) : [...m.slim, lane]);

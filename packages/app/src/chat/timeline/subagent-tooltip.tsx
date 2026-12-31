@@ -6,7 +6,7 @@
  * Sprout's runs on Sprout's model, in no workspace.
  */
 import { cn } from '../ui/cn.ts';
-import { BotIcon, CheckIcon, ErrorIcon, RefreshIcon, StopIcon } from '../ui/icons.tsx';
+import { BeeIcon, CheckIcon, ErrorIcon, RefreshIcon, StopIcon } from '../ui/icons.tsx';
 import { SubagentElapsed } from './lifecycle-row.tsx';
 import { SUBAGENT_STATUS_LABEL, subagentCardPreview, type Subagent } from './subagents.ts';
 import { useAgentName } from '../state/agent-name.ts';
@@ -22,7 +22,7 @@ export function SubagentTooltipContent({ agent }: { readonly agent: Subagent }) 
     <div className="flex w-72 max-w-full min-w-0 flex-col gap-1.5 text-xs">
       <p className="m-0 font-medium text-ink text-s leading-snug">{agent.title}</p>
       <div className="flex min-w-0 items-center gap-2 text-ink2">
-        <BotIcon className="size-3 shrink-0" />
+        <BeeIcon className="size-3 shrink-0" />
         <span className="min-w-0 truncate">{agent.kind ? `${name} · ${agent.kind}` : name}</span>
         {agent.background ? <span className="shrink-0 text-muted">· Runs on its own</span> : null}
       </div>
