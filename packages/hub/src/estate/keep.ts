@@ -6,7 +6,6 @@
  */
 import { pathMatches } from '@vantage/model';
 import { MapAssetSource } from '@vantage/render';
-import type { Db } from '../db/db.ts';
 import { pageBytes } from '../decisions/citations.ts';
 import type { Attachment } from '../documents/assets.ts';
 import { documentForm } from '../documents/form.ts';
@@ -29,14 +28,14 @@ export interface BoxAuthors {
 /** An address a machine commits by, whose commits say nothing about who knows the code. */
 export const isMachine = (email: string): boolean => /\[bot\]@|^(noreply|no-reply|donotreply)@/i.test(email);
 
-/** Writes what a version says of the estate, in place of what the one before it said; `first` writes only where no save has. */
-export async function keepThings(tx: Db, doc: { readonly orgId: string; readonly id: string }, facts: EstateFacts | undefined, first = false): Promise<void> {
-  await tx.query(
-    `insert into document_things (document_id, org_id, repository, paged, boxes) values ($1, $2, $3, $4, $5)
-       on conflict (document_id) do ${first ? 'nothing' : 'update set repository = excluded.repository, paged = excluded.paged, boxes = excluded.boxes'}`,
-    [doc.id, doc.orgId, facts?.repository ?? null, facts?.paged ?? false, JSON.stringify(facts?.boxes ?? [])],
-  );
+/** The write of what a version says of the estate, by the places of its values: its document, its organization, and `thingsOf` from `from` on. A save sends it inside a statement of its own. */
+export function thingsInsert(at: { readonly doc: number; readonly org: number; readonly from: number }, held: 'keep' | 'replace'): string {
+  const then = held === 'keep' ? 'nothing' : 'update set repository = excluded.repository, paged = excluded.paged, boxes = excluded.boxes';
+  return `insert into document_things (document_id, org_id, repository, paged, boxes) values ($${at.doc}, $${at.org}, $${at.from}, $${at.from + 1}, $${at.from + 2}) on conflict (document_id) do ${then}`;
 }
+
+/** The values `thingsInsert` takes: the repository, whether it holds a page, and its boxes. */
+export const thingsOf = (facts: EstateFacts | undefined): readonly unknown[] => [facts?.repository ?? null, facts?.paged ?? false, JSON.stringify(facts?.boxes ?? [])];
 
 /** Adds the authors a history shows to those kept for each box. */
 export function withAuthors(boxes: readonly BoxFacts[], before: Readonly<Record<string, BoxAuthors>>, history: Pick<History, 'commits'>): Record<string, BoxAuthors> {
@@ -85,7 +84,8 @@ export async function readFirst(ctx: PageContext, orgId: string): Promise<number
       // A document whose text no longer reads says nothing until its next save.
       ctx.log.warn('estate.first-read.failed', { documentId: d.id, error: (err as Error).message });
     }
-    await keepThings(ctx.db, { orgId, id: d.id }, facts, true);
+    // A save that came since says it better, so its row stays.
+    await ctx.db.query(thingsInsert({ doc: 1, org: 2, from: 3 }, 'keep'), [d.id, orgId, ...thingsOf(facts)]);
     if (facts?.repository && facts.boxes.length) await refreshAuthors(ctx, orgId, facts.repository, [d.id]);
   }
   return docs.length;
