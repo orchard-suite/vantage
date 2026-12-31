@@ -21,7 +21,7 @@ import { kindIsNamed, kindNamed, kindNames, kindsIn, onPeopleWork, stateOf, type
 import { membersOf, moveText, openMoves } from './gate.ts';
 import { laneName } from './lanes.ts';
 import { resumeOf } from './resume.ts';
-import { wakingOf } from './waking.ts';
+import { backOf, wakingOf, type ComesBack } from './waking.ts';
 import { findReadable, publicWhere, reachOf, visibleWhere, type Found, type Reach } from './access.ts';
 import { linkText } from './links.ts';
 import { isWorked, readProof, type Proof } from './worked.ts';
@@ -177,6 +177,7 @@ export interface Card {
   /** The conversations that work it now, such as Sprout on its step (VAN-5085). */ readonly talking?: readonly Talking[];
   /** After a run ended unfinished: the agent it is held for, and until when (VAN-3080). */
   readonly resume?: { readonly agent: string; readonly shown: AgentShown; readonly until: string }; /** An agent is on its way back to it, and `mine` when the reader's own answer brought it. */ readonly waking?: { readonly mine: boolean; readonly answer: boolean; readonly away?: true };
+  /** Its agent comes back by itself once what it waits on ends. */ readonly back?: ComesBack;
   readonly runs: number;
   /** For a parent: the span its parts give it, from the earliest start to the latest end. */
   readonly span?: Span;
@@ -236,7 +237,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const def = kind.definition;
   const parentId = item.links.find((l) => l.rel === 'part-of')?.target;
   // Every read the card makes is asked at once, so the loader sends what it can together (VAN-3123 point 6).
-  const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, behind, askedBy, sited, filing, lane, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, waking, money, owed, contacts] = await Promise.all([
+  const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, behind, askedBy, sited, filing, lane, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, waking, back, money, owed, contacts] = await Promise.all([
     people(ctx, [...item.watchers, ...item.askers]),
     membersOf(ctx.db, item.orgId, def),
     daysUnder(ctx.db, item.id),
@@ -264,6 +265,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     alignmentOn(ctx.dbRead, item),
     resumeOf(ctx, item),
     wakingOf(ctx, item),
+    backOf(ctx, item),
     moneyOf(ctx, p, item, def),
     requestCard(ctx.db, def, item),
     contactsOf(ctx.db, item.id),
@@ -334,7 +336,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...suggested,
     ...(jobs.length ? { jobs } : {}),
     ...alignedLine(item.key, alignment),
-    ...resume, ...(waking ? { waking: { mine: waking.answeredBy === f.caller.userId, answer: !!waking.answeredBy, ...(waking.away ? { away: true as const } : {}) } } : {}),
+    ...resume, ...(waking ? { waking: { mine: waking.answeredBy === f.caller.userId, answer: !!waking.answeredBy, ...(waking.away ? { away: true as const } : {}) } } : {}), ...(back ? { back } : {}),
     runs: item.runs,
     ...(span ? { span } : {}),
     ...(partDays ? { partDays } : {}),

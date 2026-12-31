@@ -30,6 +30,8 @@ The card shows what is removed in red and what is added in green. **The record**
 
 Not sure what it means? Open the change and press **Explain with Sprout**. Sprout tells its story in plain words: why it was asked, what it does, and what goes away. Then it says what a yes does and what a no does. It never tells you which to pick. The line above it says why it was asked, with a link to the work it is for.
 
+If an agent waited for your yes, you do not have to start it again. The item says **The agent is starting back up**, and what has to finish first. Then the agent goes on by itself.
+
 ## Who gets asked
 
 | What is approved | Who is asked |

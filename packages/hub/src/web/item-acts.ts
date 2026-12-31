@@ -16,7 +16,7 @@
  * of a request the team did not file (VAN-3214). Nothing is said to work
  * while nothing does (VAN-5085): the reader's Start run with Sprout counts
  * only while its turn runs or it waits on their reply. Between turns it
- * rests, the card says Paused, and Resume is the same Start.
+ * rests and Resume is the same Start, unless the hub brings it back (item-back.ts).
  */
 import { startingWords } from '@vantage/layout';
 import { whenText } from '../day.ts';
@@ -33,7 +33,7 @@ import { escapeHtml } from './html.ts';
 import type { ItemModel, MoveModel } from './item-model.ts';
 import type { StepDot } from './item-start.ts';
 import { blockedBtns, inLineLine, knowLines, readyLine, startingLine, waitsLine, type CardLine } from './item-card-line.ts';
-import { waitOnIt } from './go-words.ts';
+import { waitOnIt } from './go-words.ts'; import { backCard, wakingCard } from './item-back.ts';
 import { num, nth, plural, WORDS } from './item-card-words.ts';
 import { goesOn, splitSays, type SplitLast } from './item-epic.ts';
 import { todoOf } from './item-todo.ts';
@@ -168,7 +168,7 @@ const startRun = (m: ItemFacts): NonNullable<NonNullable<ItemFacts['sprout']>['o
 
 /** Whether something has the item now: an agent on the floor, a live run, or the reader's Start run while its turn runs or it waits on their reply. A Start run between turns rests, and has it no longer. */
 export function worksNow(m: ItemFacts): boolean {
-  if (m.waking) return true;
+  if (m.waking || m.back?.soon) return true;
   const live = m.agents?.runs.live;
   const run = startRun(m);
   return (!!m.agents?.floor && m.agents.floor.state !== 'stopped') || (!!live && live.outcome === null) || run?.state === 'working' || run?.state === 'waiting';
@@ -369,10 +369,8 @@ export function oneCard(m: ItemFacts): OneCard {
       return { at: 'agent-waits', pill: reads ? ['Needs you', 'ask'] : ['Waiting', 'plain'], say: `Its agent has stopped, and ${halts.replace(/, since .*$/, '')}.`, say2: `${by}${at}. ${reads ? 'It goes on when you answer in its conversation.' : 'Nobody works on it until then.'}${m.fenced?.approves ? ' To approve the design first, stop the agent.' : ''}`, ...under, bar: m.author ? [talk(reads ? 'primary' : 'plain'), stop] : [{ kind: 'watch' }], ends: m.author ? 'done' : 'none' };
     }
     // An agent is on its way back to it, and nothing holds it yet: no start is offered beside the one that is coming, and a message that waits for a machine to be back is no work under way (VAN-5085).
-    if (m.waking && (!floor || floor.state === 'stopped' || m.waking.away) && !part && !m.fenced && !(live && live.outcome === null) && !(mine?.state === 'working' && !m.waking.away)) {
-      const why = m.waking.mine ? 'Your answer is in.' : m.waking.answer ? 'The answer is in.' : 'What it waited on is done.';
-      return { at: 'waking', pill: ['Building', 'work'], say: `${why} The agent is picking it up.`, say2: 'Nothing for you to do. If it cannot wake, Start again shows here.', bar: m.author ? [talk('primary')] : [{ kind: 'watch' }], ends: 'none' };
-    }
+    const returns = m.waking ? wakingCard(m.waking) : m.back?.soon ? backCard(m.back) : undefined;
+    if (returns && (!floor || floor.state === 'stopped' || m.waking?.away) && !part && !m.fenced && !(live && live.outcome === null) && !(mine?.state === 'working' && !m.waking?.away)) return { ...returns, bar: m.author ? [talk(m.waking ? 'primary' : 'plain')] : [{ kind: 'watch' }], ends: 'none' };
     // The reader's own builder at work: the card shows its steps as they come, and nothing on it waits for them, so nothing is its main button.
     if (mine?.state === 'working' && !part) {
       return { at: m.author ? 'building' : 'reading', pill: ['Building', 'work'], say: WORDS.on, say2: WORDS.away, live: { chat: mine.id, inChat: WORDS.awayInChat }, ...under, bar: m.author ? [{ kind: 'talk', id: mine.id, label: WORDS.watch, tone: 'plain' }, stop && { ...stop, tone: 'ghost' }] : [{ kind: 'watch' }], ends: 'none' };
@@ -442,6 +440,8 @@ export function oneCard(m: ItemFacts): OneCard {
       const there: CardBtn | undefined = led?.open?.href === theirs.url ? undefined : { kind: 'link', href: theirs.url, label: `Open ${theirs.key}`, tone: led ? 'plain' : 'primary' };
       return { at: 'parts-theirs', pill: ['Building', 'work'], say: `${done ? `${num(done)} of its ${total} parts ${done === 1 ? 'is' : 'are'} done. ` : ''}${cap(who)} ${is} working on ${done ? 'another' : `one of its ${total} parts`}.`, say2: `${cap(who)} ${is} on ${theirs.key}.`, ...(rows.length ? { rows, note: under.note } : {}), bar: [there], ends: m.author ? 'done' : 'none' };
     }
+    // 15c. Its agent waits on a yes or on other work, and comes back by itself: no Resume.
+    if (m.back && !m.incoming && !m.shape && !(m.cls === 'not-started' && m.blockers?.steps.length)) return { ...backCard(m.back), ...under, bar: m.author ? [talk('plain')] : [{ kind: 'watch' }], ends: byClass };
     // 16. The reader's own Start run with Sprout rests between turns: nobody is on it, and Resume is its Start. Work with something in its way, a request, and a design keep their own cards.
     if (mine && rests && offers && !m.incoming && !m.shape && !(m.cls === 'not-started' && m.blockers?.steps.length)) {
       const last = mine.ended ? `Sprout’s last turn ended ${ended(mine.ended)}. ` : '';

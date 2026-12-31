@@ -16,7 +16,7 @@ import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { askCatalog, type Approval, type Elsewhere } from './ask.ts';
 import { catalogAsk } from './setting.ts';
-import { itemsWaitingOn, runIdOfPage } from './runs.ts';
+import { itemsWaitingOn, runDecided, runIdOfPage } from './runs.ts';
 
 /** The catalog's event that what waits on some people changed; its data names them by address. */
 export const WAITS_EVENT = 'orrery.approvals.changed';
@@ -105,10 +105,18 @@ export async function readWaits(ctx: AppContext, orgId: string, userId: string, 
        on conflict (org_id, user_id) do update set person = excluded.person, blueprint = excluded.blueprint, rows = excluded.rows, total = excluded.total, error = null, read_at = now()`,
     [orgId, userId, person, got.blueprint, JSON.stringify(got.rows), got.total],
   );
+  const waits = new Set(got.rows.map((r) => r.key));
+  for (const r of kept?.rows ?? []) if (!waits.has(r.key)) await decided(ctx, orgId, r.url);
   const moved = !kept || kept.total !== got.total || !Bun.deepEquals(kept.rows, got.rows);
   ctx.log.info('catalog.waits.read', { userId, cause, rows: got.rows.length, total: got.total, moved });
   if (moved) await ctx.db.notify(channelName(PERSON_CHANNEL_PREFIX, userId), '{"approvals":true}');
   return { moved, missed };
+}
+
+/** An approval left a person's copy: the run it was for, if an item waits on one, waits on them no more. */
+async function decided(ctx: AppContext, orgId: string, url: string | undefined): Promise<void> {
+  const run = runIdOfPage(url);
+  if (run) await runDecided(ctx.db, orgId, run);
 }
 
 /**
@@ -119,11 +127,13 @@ export async function readWaits(ctx: AppContext, orgId: string, userId: string, 
  * again once it has, and the net catches an event it never sends.
  */
 export async function actedOn(ctx: AppContext, orgId: string, userId: string, key: string): Promise<void> {
+  const row = (await keptOf(ctx.db, orgId, userId))?.rows.find((r) => r.key === key);
   const left = await ctx.db.query(
     `update catalog_waits set rows = coalesce((select jsonb_agg(r) from jsonb_array_elements(rows) r where r->>'key' <> $3), '[]'::jsonb), total = greatest(total - 1, 0)
        where org_id = $1 and user_id = $2 and rows @> jsonb_build_array(jsonb_build_object('key', $3::text)) returning user_id`,
     [orgId, userId, key],
   );
+  if (row) await decided(ctx, orgId, row.url);
   if (left.length) await ctx.db.notify(channelName(PERSON_CHANNEL_PREFIX, userId), '{"approvals":true}');
 }
 

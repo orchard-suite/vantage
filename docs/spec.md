@@ -6408,7 +6408,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   builder on it as soon as the answer is in. While an agent is still on
   its way back (its machine sleeps, or its session has yet to begin), the
   card says Building, that the answer is in and the agent is picking it
-  up, and offers no start until the wake has failed. When the run waits on
+  up, and offers no start until the wake has failed. An agent whose item
+  still waits comes back by itself too, so the card never says Paused or
+  offers Resume then. While all it waits on is under way (a job with its
+  yes given, a pipeline, a release), the card says Building and that the
+  agent is starting back up, with what it goes on after; while it waits on
+  a yes or on other work, the card says Waiting and what for. When the run waits on
   the reader's reply, the card says so and its conversation is the main
   button. While an item is shaped, the card says where Sprout stands:
   the answer the reader gave and that Sprout works on it, that it has not

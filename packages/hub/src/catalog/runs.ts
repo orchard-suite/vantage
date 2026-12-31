@@ -13,7 +13,7 @@
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
-import { maybe } from '../db/db.ts';
+import { channelName, maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { personOf } from '../standards/steward.ts';
@@ -23,6 +23,7 @@ import { catalogAsk } from './setting.ts';
 import type { LinkRel } from '../tracking/state.ts';
 import { tellWaiting, type WaitAsk } from '../tracking/waited.ts';
 import { wakePass } from '../tracking/wake.ts';
+import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 
 /** The catalog's event that runs ended; its data names them by id. */
 export const RUNS_EVENT = 'orrery.runs.ended';
@@ -137,6 +138,15 @@ export function queueRunRead(db: Db, orgId: string, runId: string, cause: RunCau
   return enqueue(db, { orgId, kind: 'catalog-run', payload: { run: runId, cause }, dedupeKey: `catalog-run:${orgId}:${runId}` });
 }
 
+/** How long after a yes the hub reads its run: straight after the act the catalog can still say it waits. */
+const DECIDED_READ_MS = 5_000;
+
+/** A run an item waits on no longer waits on a person who could decide it, so no page says it waits for their yes. The read that follows says where it truly stands: at work, or waiting on the next approver. Its key is its own, so it never holds back the read of the run's end. */
+export async function runDecided(db: Db, orgId: string, runId: string): Promise<void> {
+  const kept = await db.query("update catalog_runs set state = 'decided', decider = null where org_id = $1 and run_id = $2 and ended_at is null and state = 'awaiting' returning run_id", [orgId, runId]);
+  if (kept.length) await enqueue(db, { orgId, kind: 'catalog-run', payload: { run: runId, cause: 'linked' }, runAt: new Date(Date.now() + DECIDED_READ_MS), dedupeKey: `catalog-run-decided:${orgId}:${runId}` });
+}
+
 /** A link of an item the hub reads its run for: a run it waits on, or the run of the action that fulfils it, which only the hub names. */
 const NAMES_RUN = "l.rel in ('waits-on', 'proof') and l.target like 'run:%'";
 
@@ -215,7 +225,11 @@ export async function readRun(ctx: AppContext, orgId: string, runId: string, cau
     [orgId, runId, run.state, title, run.link ?? null, decider, reason, ended ? new Date() : null, cause === 'event' ? new Date() : null],
   );
   log.info('catalog.run.read', { cause, state: run.state, ended, items: items.length });
-  if (!ended) return { ended: false, missed: false, items: items.length };
+  if (!ended) {
+    // The run moved with no event on the item, so the pages of whoever linked it are told.
+    if (kept && kept.state !== run.state) for (const id of new Set(items.flatMap((w) => (w.actor ? [w.actor] : [])))) await ctx.db.notify(channelName(PERSON_CHANNEL_PREFIX, id), '{"items":true}');
+    return { ended: false, missed: false, items: items.length };
+  }
   // An end the net found that no event named first.
   const missed = cause === 'net' && !kept?.heard_at;
   if (missed) log.warn('catalog.run.missed', { state: run.state });
