@@ -17,7 +17,7 @@ import { catalogAsk } from '../catalog/setting.ts';
 import { maybe } from '../db/db.ts';
 import { unauthorized } from '../http.ts';
 import { PATHS } from '../web/icons.ts';
-import { askSites, KEPT } from './linked.ts';
+import { askSite, KEPT } from './linked.ts';
 import { isAppSite } from '../sprout/apps.ts';
 
 /** How long an answer waits for an icon a save has only just asked for. */
@@ -94,7 +94,7 @@ export function siteRoutes(ctx: AppContext): Hono<HubEnv> {
     if (mark && 'at' in mark) return new Response(null, { status: 302, headers: { location: mark.at, 'cache-control': `private, max-age=${DAY}` } });
     const drawn = mark && brand(mark.brand);
     if (drawn) return new Response(drawn, { headers: headers('image/svg+xml', DAY) });
-    if (isAppSite(host)) await askSites(ctx.db, p.orgId, [host]);
+    if (isAppSite(host)) await askSite(ctx.db, p.orgId, host);
     const kept = await keptIcon(ctx, p.orgId, host);
     if (kept?.type && kept.bytes) return new Response(kept.bytes.slice(), { headers: headers(kept.type, 7 * DAY) });
     // A site with no icon is asked for again before long: the next save that links it may bring one.
