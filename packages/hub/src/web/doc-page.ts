@@ -58,14 +58,13 @@ export function docRoutes(ctx: AppContext, viewing: (p: Principal, by: string) =
       const banner = p?.viewAs ? `<style>${VIEW_AS_CSS}</style>${viewingBanner(await viewing(p, p.viewAs.by), 'va-float')}` : '';
       return c.html(viewerHtml(file, document.name, c.get('nonce'), banner));
     }
-    const rows = await ctx.dbRead.query<{ on: boolean }>('select exists (select 1 from stars where user_id = $1 and document_id = $2) as on', [p.userId, document.id]);
+    const [rows, since] = await Promise.all([ctx.dbRead.query<{ on: boolean }>('select exists (select 1 from stars where user_id = $1 and document_id = $2) as on', [p.userId, document.id]), lastVisit(ctx, p.userId, 'doc', document.id)]);
     const starredHere = Boolean(rows[0]?.on);
     const link = new URL(`/w/${file.split('/').map(encodeURIComponent).join('/')}`, ctx.config.PUBLIC_URL).toString();
     const theme = c.req.query('theme');
     // A guide opens as a guide (VAN-5098); ?as=document opens the document it is kept in.
     const guide = head && c.req.query('as') !== 'document' ? await guideFor(ctx, p, here.slug, document, head) : undefined;
     if (guide) return sendGuide(ctx, c, p, guide, view, { place: { kind: 'workspace', slug: here.slug }, node: 'docs', crumbs: [{ label: 'Docs', href: `/library?space=${encodeURIComponent(here.slug)}` }], actions: guideActs(ctx, guide, view, { on: starredHere, act: `star:${document.id}` }) });
-    const since = await lastVisit(ctx, p.userId, 'doc', document.id);
     const template = head && /^template:/m.test(head.yaml) ? await templateStanding(ctx, p, await requireWorkspace(ctx.db, p, here.slug, 'viewer'), document) : undefined;
     ctx.log.debug('doc.render', { userId: p.userId, document: document.id, framed: true });
     return sendPage(ctx, c, {
