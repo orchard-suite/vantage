@@ -35,11 +35,10 @@ export async function indexLinks(tx: Db, orgId: string, workspaceId: string, doc
   }
   const missing = paths.length ? await indexPageLinks(tx, { orgId, workspaceId, id: documentId }, paths) : [];
   if (!rows.length) return missing;
-  const version = (await tx.query<{ head_version_id: string | null }>('select head_version_id from documents where id = $1', [documentId]))[0]?.head_version_id ?? null;
   await tx.query(
     `insert into links (org_id, source_kind, source_id, version_id, place_kind, place_id, rel, target_id, target_ref, written_as)
-       select distinct $1, 'document', $2, $3, 'view', r.view, r.kind, r.target, r.ref, r.written from jsonb_to_recordset($4::jsonb) as r(target text, view text, kind text, ref text, written text)`,
-    [orgId, documentId, version, JSON.stringify(rows)],
+       select distinct $1, 'document', $2, (select head_version_id from documents where id = $2), 'view', r.view, r.kind, r.target, r.ref, r.written from jsonb_to_recordset($3::jsonb) as r(target text, view text, kind text, ref text, written text)`,
+    [orgId, documentId, JSON.stringify(rows)],
   );
   return missing;
 }
