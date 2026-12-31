@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.169.2](https://github.com/orchard-suite/vantage/compare/v11.169.1...v11.169.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** name the agent when no try is counted ([40d4996](https://github.com/orchard-suite/vantage/commit/40d499649cc5e9db1d0b26102ad62a0e38b84951))
+* **vantage:** keep the demo items' keys in place ([1e68d49](https://github.com/orchard-suite/vantage/commit/1e68d493e8c6d1d7f342ebb1bb8fd9c70a4347e2))
+* **vantage:** keep agents' talk out of the notes ([4b75bb0](https://github.com/orchard-suite/vantage/commit/4b75bb017abcae1dacd0d73c77ab5fbef8f8287c))
+* **vantage:** show a diagram's plan switch and tab ([3f554c7](https://github.com/orchard-suite/vantage/commit/3f554c7706ad9c35576a626e5d3815c0bc3ab966))
+
 ## [11.169.1](https://github.com/orchard-suite/vantage/compare/v11.169.0...v11.169.1) (2026-12-31)
 
 ### Bug Fixes
