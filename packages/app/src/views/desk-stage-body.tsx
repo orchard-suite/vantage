@@ -23,6 +23,7 @@ import { FixAlsoList, FixCards, FixHeadline } from './conflict-fix.tsx';
 import { ProseBlock } from './desk-marks.tsx';
 import { Time } from '../kit/time.tsx';
 import { RecordCase } from './desk-record.tsx';
+import { JobsThatDoIt } from './item-jobs.tsx';
 import { BatchTable } from './desk-batch.tsx';
 
 const isUrl = (l: string): boolean => /^https?:\/\//.test(l);
@@ -342,6 +343,7 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
       return (
         <>
           <ItemCard i={s.item} />
+          {s.item.jobs ? <JobsThatDoIt jobs={s.item.jobs} /> : null}
         </>
       );
     case 'approval':

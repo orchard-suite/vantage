@@ -1,6 +1,7 @@
 name: program
 version: 3
 does: Sorts new work for a program
+asks: "Sort, size, and triage new roadmap items; look into new insights"
 runs: workspace
 trigger: { on: item, events: [created], kinds: [roadmap-item, insight] }
 budget: { run: 1, window: 30, per: 7d }

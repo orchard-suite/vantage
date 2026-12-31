@@ -1,6 +1,7 @@
 name: program-week
 version: 1
 does: Drafts a program's weekly status
+asks: "Write a weekly status report, update, or summary of the program"
 runs: workspace
 trigger: { on: schedule, cron: "0 8 * * 1" }
 budget: { run: 3, window: 15, per: 7d }

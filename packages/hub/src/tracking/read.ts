@@ -65,6 +65,7 @@ import { queueFacts, requestCard, type QueueFact, type TargetLine } from './requ
 import { actingText, askText, bodyOf, itemTurn, moverLine, people, type Talking, type Working } from './item-turn.ts';
 import { oneByOne } from './turn-reads.ts';
 export { actingText, bodyOf, people, type Working } from './item-turn.ts';
+import { jobsForAsker, type JobForAsker } from '../jobs/answers.ts';
 import { suggestedOf } from './suggest.ts';
 import { alignedLine, alignmentOn } from './align.ts';
 import type { Criterion } from './criteria.ts';
@@ -164,6 +165,8 @@ export interface Card {
   readonly moving?: Mover;
   /** For an item with a suggestion that stands: the values proposed for a move, in one line (VANR-391). */
   readonly suggested?: string;
+  /** On an open request: the jobs that already do what it asks, as each stands for its first asker (VAN-3155 point 20). */
+  readonly jobs?: readonly JobForAsker[];
   /** For an item weighed against its program's lines: the verdict, who wrote it, and whether it still stands (VAN-3151). */
   readonly aligned?: string;
   /** The same run for its page: who works it, the instant the claim ends, and, for a run whose bridge beats (VAN-3080), when it was last heard. */
@@ -262,12 +265,14 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     contactsOf(ctx.db, item.id),
   ]);
   const { owner, asker, holders, claim, criteria, talking } = said;
-  const [mover, milestone, goal, proposal, out, teams] = await Promise.all([
+  const open = openMoves(def, item, f.caller, members);
+  const [mover, milestone, goal, proposal, out, teams, jobs] = await Promise.all([
     turn ? moverLine(ctx, turn.mover) : undefined,
     isMilestone(def) ? rollupOf(ctx.db, item, forecast.range) : undefined,
     isGoal(def) ? goalOf(ctx, p, item) : undefined,
     isProposal(def) ? bodyOf(ctx, item).then((body) => proposalView(ctx, p, item, body)) : undefined,
     source || isRequest(def) ? keptOut(ctx.db, item.id) : undefined, forecast.outlook?.teams || Object.keys(item.shares).length || related.partsTotal ? teamsOn(ctx, item, forecast.outlook?.teams ?? []) : undefined,
+    isRequest(def) ? bodyOf(ctx, item).then((body) => jobsForAsker(ctx, p, f, body, open)) : [],
   ]);
   return {
     key: item.key,
@@ -305,7 +310,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     parent,
     counts: { notes: item.notes, files: item.files, links: item.links.length, events: item.events },
     ...(out ?? {}),
-    moves: openMoves(def, item, f.caller, members).map(moveText),
+    moves: open.map(moveText),
     version: item.position,
     hasBody: !def.owner,
     ...(proof !== undefined ? { proof: `${proof}${item.attested ? `; ${attestedText(item.attested)}` : ''}` } : {}),
@@ -323,6 +328,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(turn ? { turn: turn.text, mover: mover!, moving: turn.mover } : {}),
     ...(item.class !== 'done' && item.questions.length ? { asks: item.questions.map(askText) } : {}),
     ...suggested,
+    ...(jobs.length ? { jobs } : {}),
     ...alignedLine(item.key, alignment),
     ...resume,
     runs: item.runs,

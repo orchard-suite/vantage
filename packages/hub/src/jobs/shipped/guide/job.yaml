@@ -1,6 +1,7 @@
 name: guide
 version: 1
 does: Drafts the guide pages a change left behind
+asks: "Keep the user guide, the docs, and the documentation current when the product changes"
 runs: workspace
 trigger: { on: schedule, cron: "0 7 * * 1-5" }
 budget: { run: 3, window: 20, per: 7d }

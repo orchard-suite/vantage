@@ -1,6 +1,7 @@
 name: journal
 version: 3
 does: Writes your journal
+asks: "Keep a journal, a diary, or a daily log for me; have what I did each day written down"
 runs: personal
 trigger: { on: turns }
 budget: { run: 1, window: 40, per: 7d }

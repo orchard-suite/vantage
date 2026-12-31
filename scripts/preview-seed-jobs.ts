@@ -28,7 +28,7 @@ export const JOBS_ENV = { CATALOG_ASK: JSON.stringify(CATALOG), JOB_RUNNER: JSON
 
 const TEMPLATES = [
   { name: 'classifier', title: 'Classifier', version: 3, owner: 'lead@example.com', runs: 'personal', tools: 'vantage at pages: person', holds: [{ tool: 'vantage', level: 'pages' }], model: 'claude-model', tested: 'passed', fits: 'personal', fence: 'own', settings: 'times: night 02:00' },
-  { name: 'day-brief', title: 'Day brief', version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'vantage at journal: person', holds: [{ tool: 'vantage', level: 'journal' }], model: 'claude-model', tested: 'passed', fits: 'personal', settings: 'times: morning 07:00, afternoon 13:00, end of day 17:00', work: 'each' },
+  { name: 'day-brief', title: 'Day brief', does: 'Sends you a summary of your day each morning', version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'vantage at journal: person', holds: [{ tool: 'vantage', level: 'journal' }], model: 'claude-model', tested: 'passed', fits: 'personal', settings: 'times: morning 07:00, afternoon 13:00, end of day 17:00', work: 'each' },
   { name: 'weekly-status', title: 'Weekly status', version: 13, owner: 'lead@example.com', runs: 'workspace', tools: 'hub at write: hub', holds: [{ tool: 'hub', level: 'write' }], model: 'claude-model', tested: 'passed' },
   { name: 'nightly-review', title: 'Nightly review', version: 42, owner: 'lead@example.com', runs: 'workspace', tools: 'hub at work: hub', holds: [{ tool: 'hub', level: 'work' }], model: 'claude-model', tested: 'passed' },
   MAIL_TEMPLATE,

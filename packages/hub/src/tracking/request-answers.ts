@@ -1,7 +1,7 @@
 /**
  * What answers a request before it is filed (VAN-3155): the help pages of
- * its space that fit it, and the requests there that already ask for it,
- * open or closed. One read, which every way in calls: the request page as
+ * its space that fit it, the jobs that already do it (jobs/answers.ts), and
+ * the requests there that already ask for it, open or closed. One read, which every way in calls: the request page as
  * a person types, an agent before it files, the answer to a filing, and
  * the team's reply. It files nothing.
  *
@@ -15,6 +15,7 @@ import { isAgent, type Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest, HttpError } from '../http.ts';
+import { jobAnswers, jobsForAsker, matchLine, type JobAnswer, type Words } from '../jobs/answers.ts';
 import { itemLink, titledLink } from '../text/links.ts';
 import { readsHard } from '../writing/on-write.ts';
 import { titleStops } from '../writing/title.ts';
@@ -66,6 +67,8 @@ export interface AskedBefore {
 export interface Answers {
   readonly pages: readonly HelpPage[];
   readonly requests: readonly AskedBefore[];
+  /** The jobs that do it, as each stands for the person who asks. */
+  readonly jobs: readonly JobAnswer[];
 }
 
 /** The space a request is filed in, by the kind it is filed as. */
@@ -84,9 +87,16 @@ export async function doorAt(ctx: AppContext, p: Principal, at: string): Promise
   return { id: kind.workspace_id, slug: ws.slug, name: ws.name, kind };
 }
 
-/** What answers a draft in a space, for a caller who may file there. `but` leaves out the request it is about. */
-export async function answersTo(ctx: AppContext, p: Principal, ws: { readonly id: string; readonly slug: string }, d: Draft, but?: string): Promise<Answers> {
-  const [title, body] = await stemsOf(ctx.dbRead, [d.title, (d.body ?? '').slice(0, BODY_CHARS)]);
+/** What answers a draft in a space, for a caller who may file there. */
+export async function answersTo(ctx: AppContext, p: Principal, ws: { readonly id: string; readonly slug: string }, d: Draft): Promise<Answers> {
+  const words = { title: d.title, body: d.body ?? '' };
+  const [near, jobs] = await Promise.all([nearTo(ctx, p, ws, words), jobAnswers(ctx, p, ws, words)]);
+  return { ...near, jobs };
+}
+
+/** The help pages and the requests close to some words. `but` leaves out the request they are of. */
+async function nearTo(ctx: AppContext, p: Principal, ws: { readonly id: string; readonly slug: string }, w: Words, but?: string): Promise<Omit<Answers, 'jobs'>> {
+  const [title, body] = await stemsOf(ctx.dbRead, [w.title, w.body.slice(0, BODY_CHARS)]);
   const asked = { title: title!, body: body! };
   if (!telling([...asked.title, ...asked.body]).length) return { pages: [], requests: [] };
   const [pages, requests] = await Promise.all([helpPages(ctx, p, ws), askedBefore(ctx, p, ws, asked, but)]);
@@ -184,6 +194,7 @@ export async function answersText(ctx: AppContext, p: Principal, at: string, que
   return [
     `What answers this in ${door.name} now. Nothing was filed.`,
     ...(a.pages.length ? ['help pages:', ...a.pages.map(pageLine)] : ['help pages: none fits']),
+    ...(a.jobs.length ? ['jobs that do it already, as each stands for the person you act for:', ...a.jobs.map((j) => `  ${matchLine(j, ctx.config.PUBLIC_URL)}${j.stands === 'yours' ? ' Offer them the switch in place of filing.' : ''}`)] : ['jobs that do it already: none']),
     ...(a.requests.length ? ['asked before:', ...a.requests.map(requestLine)] : ['asked before: no request like it that you may read']),
     notes || 'its words read well: a filing would get no writing notes',
     `to file it: vantage_write {"writes": [{"address": "${door.kind.address}", "text": "---\\ntitle: ...\\n${door.kind.definition.types?.length ? 'labels: { type: ... }\\n' : ''}---\\n\\n<body>"}]}`,
@@ -213,13 +224,14 @@ export async function doorText(ctx: AppContext, p: Principal, at: string | undef
   ].join('\n');
 }
 
-/** What a new request's answer adds when others there are close to it, or a help page fits; nothing for any other item. */
+/** What a new request's answer adds when others there are close to it, a help page fits, or a job does it already; nothing for any other item. */
 export async function closeTo(ctx: AppContext, p: Principal, key: string, d: Draft): Promise<string> {
   const f = await findReadable(ctx, p, key);
   if (!isRequest(f.kind.definition)) return '';
   const ws = await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [f.item.workspaceId]);
   if (!ws) return '';
-  const a = await answersTo(ctx, p, { id: f.item.workspaceId, slug: ws.slug }, d, key);
-  const near = [...a.requests.map((r) => `${titledLink(r.key, r.title, r.href)} (${r.state})`), ...a.pages.map((x) => `the help page [${x.title}](${x.href})`)];
-  return near.length ? `\nclose to it already: ${near.join('; ')}. If one is the same, say this one repeats it or withdraw it` : '';
+  const words = { title: d.title, body: d.body ?? '' };
+  const [a, jobs] = await Promise.all([nearTo(ctx, p, { id: f.item.workspaceId, slug: ws.slug }, words, key), jobsForAsker(ctx, p, f, words.body, [])]);
+  const near = [...jobs.map((j) => `a job that does it, ${matchLine(j, ctx.config.PUBLIC_URL)}`), ...a.requests.map((r) => `${titledLink(r.key, r.title, r.href)} (${r.state})`), ...a.pages.map((x) => `the help page [${x.title}](${x.href})`)];
+  return near.length ? `\nclose to it already: ${near.join('; ')}. If one is the same, say this one repeats it or withdraw it${jobs.length ? '; a job that does it is turned on, never built again' : ''}` : '';
 }

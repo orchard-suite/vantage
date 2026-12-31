@@ -17,6 +17,7 @@ import type { ConflictView } from '../web/conflict-page.ts';
 import { findItem, findReadable, type Found } from '../tracking/access.ts';
 import { askedFor } from '../tracking/came-in.ts';
 import type { AskedFor } from '../tracking/came-words.ts';
+import { jobsForAsker, type JobForAsker } from '../jobs/answers.ts';
 import { bodyOf, people } from '../tracking/read.ts';
 import { plainText } from '../decisions/lead.ts';
 import { criteriaOf, type Criterion } from '../tracking/criteria.ts';
@@ -27,6 +28,7 @@ import { askCard } from '../decisions/ask.ts';
 import { askedOf, asks, cardOf, mayAnswer, questionFor, stepsFor, type AskCard, type QuestionCard } from '../tracking/questions.ts';
 import { foundSteps, stepLooks } from '../tracking/step-checks.ts';
 import { asksNote, membersOf, openMoves, type MoveOption } from '../tracking/gate.ts';
+import { isRequest } from '../tracking/risk.ts';
 import type { ReviewCard } from '../review/contract.ts';
 import { draftsOn } from '../page-comments/store.ts';
 import { reviewLayer } from '../review/read.ts';
@@ -118,6 +120,8 @@ export interface ItemFacts {
   readonly history: RunHistory | null;
   /** Who asked for it, when the reader did not file it (VAN-5039). */
   readonly asked?: AskedFor;
+  /** On an open request: the jobs that already do what it asks, as each stands for its asker (VAN-3155). */
+  readonly jobs?: readonly JobForAsker[];
 }
 
 export type Stage = BareStage & {
@@ -158,16 +162,19 @@ async function teamName(ctx: AppContext, p: Principal, id: string): Promise<stri
 async function factsOf(ctx: AppContext, p: Principal, f: Found, href: string): Promise<ItemFacts> {
   const s = f.item;
   const ids = [...(s.owner?.kind === 'user' ? [s.owner.id] : []), ...s.holders];
-  const [named, asked] = await Promise.all([people(ctx, ids), askedFor(ctx, f)]);
+  const body = await bodyOf(ctx, s);
+  const [named, asked, jobs] = await Promise.all([people(ctx, ids), askedFor(ctx, f), isRequest(f.kind.definition) ? jobsForAsker(ctx, p, f, body, await movesOf(ctx, p, f)) : []]);
   return {
     ...(asked ? { asked } : {}),
+    ...(jobs.length ? { jobs } : {}),
     key: s.key,
     title: s.title,
     state: stateOf(f.kind.definition, s.state)?.text ?? s.state,
     href,
     owner: s.owner ? (s.owner.kind === 'user' ? (named.get(s.owner.id) ?? null) : await teamName(ctx, p, s.owner.id)) : null,
     holders: s.holders.map((h) => named.get(h) ?? h),
-    ...(await bodyOf(ctx, s).then((b) => ({ excerpt: excerptOf(b), done: criteriaOf(b, s.ticks) }))),
+    excerpt: excerptOf(body),
+    done: criteriaOf(body, s.ticks),
     history: await runHistory(ctx, p, s.id),
   };
 }

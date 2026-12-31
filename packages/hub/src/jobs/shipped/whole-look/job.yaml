@@ -1,6 +1,7 @@
 name: whole-look
 version: 1
 does: Reads a whole program and says what to reopen
+asks: "Review the whole program and its decisions; say which ones no longer fit"
 runs: workspace
 model: strongest
 settings:

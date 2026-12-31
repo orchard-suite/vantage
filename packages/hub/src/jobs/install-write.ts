@@ -15,7 +15,7 @@ import { isWorkspaceOwner, workspaceBySlug, type WorkspaceRow } from '../authz.t
 import { badRequest, conflict, forbidden, notFound } from '../http.ts';
 import { approveFirst } from '../templates/store.ts';
 import { cronProblem } from '../worker/cron.ts';
-import { findItem } from '../tracking/access.ts';
+import { findItem, type Found } from '../tracking/access.ts';
 import { rootOf, stateOf } from '../tracking/kinds.ts';
 import { move } from '../tracking/write.ts';
 import type { EventType } from '../tracking/state.ts';
@@ -33,9 +33,8 @@ import { BudgetSchema } from './budget.ts';
 import { BACKGROUND_WRITERS } from '../journal/writers.ts';
 import { can } from '../roles.ts';
 import { shippedJob } from './shipped.ts';
+import { REQUEST_DONE } from './answers.ts';
 
-/** The state a request an install answers moves to. */
-export const REQUEST_DONE = 'resolved';
 /** The most guidance an install keeps: a few paragraphs. */
 export const GUIDANCE_MAX = 4_000;
 
@@ -79,11 +78,13 @@ export const InstallSchema = SettingsSchema.extend({
   people: z.array(z.string().min(3)).max(500).optional(),
   /** The request item it answers, by key. */
   request: z.string().min(1).optional(),
+  /** Turns it on for whoever asked, in the same act as it resolves the request. */
+  on: z.literal(true).optional(),
 }).strict();
 export type InstallInput = z.output<typeof InstallSchema>;
 
 const ADMIN_ONLY = 'only whoever acts in the Jobs room installs, removes, or names who a job serves (VAN-3106, VAN-2034)';
-const requireAdmin = (p: Principal): void => {
+export const requireAdmin = (p: Principal): void => {
   if (!can(p, 'jobs', 'act')) throw forbidden(ADMIN_ONLY);
 };
 
@@ -177,7 +178,7 @@ export async function templateOf(ctx: AppContext, p: Principal, name: string): P
 }
 
 /** Whether a person opens a workspace: its owner, or a grant to them, a team of theirs, or the whole organization. */
-async function opens(ctx: AppContext, ws: WorkspaceRow, userId: string): Promise<boolean> {
+export async function opens(ctx: AppContext, ws: WorkspaceRow, userId: string): Promise<boolean> {
   if (ws.owner_user_id === userId) return true;
   if (ws.kind !== 'team') return false;
   const teams = await memberTeams(ctx.db, userId, ws.org_id);
@@ -199,7 +200,7 @@ async function peopleOf(ctx: AppContext, ws: WorkspaceRow, addresses: readonly s
   return rows.map((r) => r.id);
 }
 
-async function liveWorkspace(ctx: AppContext, orgId: string, slug: string): Promise<WorkspaceRow> {
+export async function liveWorkspace(ctx: AppContext, orgId: string, slug: string): Promise<WorkspaceRow> {
   const ws = await workspaceBySlug(ctx.db, orgId, slug);
   if (!ws) throw notFound(`space ${slug}`);
   if (ws.disabled_at) throw conflict(`${slug} is archived; restore it before installing a job there`);
@@ -207,12 +208,12 @@ async function liveWorkspace(ctx: AppContext, orgId: string, slug: string): Prom
 }
 
 /** The open request item an install answers, checked before anything is made. */
-async function requestOf(ctx: AppContext, p: Principal, key: string): Promise<string> {
+export async function requestOf(ctx: AppContext, p: Principal, key: string): Promise<Found> {
   const f = await findItem(ctx, p, key);
   if (rootOf(f.kind.definition) !== 'request') throw badRequest(`${f.item.key} is not a request; an install answers a request item, or none`);
   if (!stateOf(f.kind.definition, REQUEST_DONE)) throw badRequest(`${f.item.key}'s kind has no ${REQUEST_DONE} state to move it to`);
   if (f.item.state === REQUEST_DONE) throw conflict(`${f.item.key} is already ${REQUEST_DONE}`);
-  return f.item.key;
+  return f;
 }
 
 /**
@@ -224,7 +225,7 @@ export async function installJob(ctx: AppContext, p: Principal, input: InstallIn
   requireAdmin(p);
   const ws = await liveWorkspace(ctx, p.orgId, input.workspace);
   const template = await templateOf(ctx, p, input.template);
-  const request = input.request ? await requestOf(ctx, p, input.request) : null;
+  const request = input.request ? (await requestOf(ctx, p, input.request)).item.key : null;
   const made = await installInto(ctx, p, ws, template, input, { request });
   if (request) {
     const moved = await move(ctx, p, request, { to: REQUEST_DONE, note: `Installed as ${INSTALLS}/${made.id} in ${ws.slug}.` }, `install:${made.id}`).catch(async (err: unknown) => {
@@ -276,7 +277,7 @@ async function addressOf(ctx: AppContext, userId: string | null): Promise<string
 }
 
 /** One install, with its workspace, under a lock for a change. */
-async function forChange(tx: AppContext['db'], orgId: string, id: string): Promise<{ install: Install; ws: WorkspaceRow }> {
+export async function forChange(tx: AppContext['db'], orgId: string, id: string): Promise<{ install: Install; ws: WorkspaceRow }> {
   const install = await installById(tx, orgId, id, true);
   if (!install || install.removedAt) throw notFound(`install ${id}`);
   const ws = (await tx.query<WorkspaceRow>('select * from workspaces where id = $1', [install.workspaceId]))[0]!;
