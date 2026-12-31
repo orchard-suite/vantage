@@ -1,11 +1,11 @@
 /**
- * Sprout's words on one thing, on a shut line of its page. Opening the line
- * is the press: words that are still true show at once, and else Sprout
- * writes them (desk/kept-words.ts) while the panel waits. The line starts
- * shut on every thing, and says when it was last written, if that still
- * holds. When the thing moves under open words the panel says so and changes
- * no word by itself. The page gives the words their names, their parts, and
- * the card they sit in, so what else a card holds is the page's own.
+ * Sprout's words on one thing, shut until a press. Words that are still true
+ * show at once, and else Sprout writes them (desk/kept-words.ts) while the
+ * panel waits. They start shut on every thing, and say when they were last
+ * written, if that still holds. When the thing moves under open words the
+ * panel says so and changes no word by itself. `useWords` holds all of that;
+ * the page places what it draws: a line of its own (SproutWords), or a
+ * button and a panel that stand apart (item-summary.tsx).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Said, Words } from '../../../hub/src/desk/summary-shape.ts';
@@ -36,16 +36,39 @@ export interface Asks<T> {
   readonly again: (ask: string) => Promise<Words<T>>;
 }
 
-/** What the line and the panel are called as they stand. */
-export interface PanelWords {
+/** What a page gives the words it shows. */
+export interface WordsOf<T> {
+  /** Moves each time the page reads its thing again, so the hub is asked whether the words still hold. */
+  readonly moves: unknown;
+  readonly asks: Asks<T>;
+  /** Said when the thing changed under open words. */
+  readonly moved: string;
+  /** Said after words just written: where the page itself says it. */
+  readonly after?: string;
+  readonly more?: () => void;
+  readonly children: (said: T) => ReactNode;
+}
+
+/** The words as they stand, for a page to place. */
+export interface WordsNow {
+  readonly at: 'shut' | 'writing' | 'said' | 'failed';
+  readonly face: 'working' | 'failed' | 'opened';
+  /** When words that still hold were written, while they are shut. */
+  readonly kept?: string;
+  /** The hub shows this reader no words here. */
+  readonly refused: boolean;
+  readonly press: () => void;
+  /** What is open, and null while shut. */
+  readonly body: ReactNode;
+}
+
+/** What a line of its own says as it stands. */
+export interface LineWords {
   readonly shut: string;
   readonly writing: string;
   readonly said: string;
   /** What Sprout does while it writes. */
   readonly reading: string;
-  readonly moved: string;
-  /** Said after words just written: where the page itself says it. */
-  readonly after?: string;
 }
 
 /** The day it was written, inside a sentence: today, yesterday, on Sun, Dec 27. */
@@ -67,12 +90,13 @@ export function SaidWords({ said }: { readonly said: Said }) {
   );
 }
 
-export function SproutWords<T>({ id, moves, asks, words, more, children }: { readonly id: string; /** Moves each time the page reads its thing again, so the line asks whether its words still hold. */ readonly moves: unknown; readonly asks: Asks<T>; readonly words: PanelWords; readonly more?: () => void; readonly children: (said: T) => ReactNode }) {
+/** `on` is whether Sprout writes here at all; off, nothing is asked. */
+export function useWords<T>({ id, on, moves, asks, moved, after, more, children }: WordsOf<T> & { readonly id: string; readonly on: boolean }): WordsNow {
   const [panel, setPanel] = useState<Panel<T>>({ at: 'shut' });
   const [kept, setKept] = useState<string | undefined>(undefined);
   const [refused, setRefused] = useState(false);
   const [copied, setCopied] = useState(false);
-  const body = useRef<HTMLDivElement>(null);
+  const drawn = useRef<HTMLDivElement>(null);
   const calls = useRef(asks);
   calls.current = asks;
   // Only the newest press may change the panel: one that was shut or pressed again since is dropped.
@@ -84,7 +108,7 @@ export function SproutWords<T>({ id, moves, asks, words, more, children }: { rea
   const at = panel.at;
   const when = panel.at === 'said' ? panel.when : undefined;
   useEffect(() => {
-    if (at !== 'shut' && at !== 'said') return;
+    if (!on || (at !== 'shut' && at !== 'said')) return;
     let live = true;
     const wait = setTimeout(() => {
       void calls.current
@@ -102,7 +126,7 @@ export function SproutWords<T>({ id, moves, asks, words, more, children }: { rea
       live = false;
       clearTimeout(wait);
     };
-  }, [moves, at, when]);
+  }, [on, moves, at, when]);
 
   const ask = async (): Promise<void> => {
     const mine = ++turn.current;
@@ -129,7 +153,7 @@ export function SproutWords<T>({ id, moves, asks, words, more, children }: { rea
     setPanel({ at: 'shut' });
   };
   const copy = (): void => {
-    const rows = [...(body.current?.querySelectorAll('.sz-lead,.sz-pick,dt,dd') ?? [])];
+    const rows = [...(drawn.current?.querySelectorAll('.sz-lead,.sz-pick,dt,dd') ?? [])];
     const text = rows.map((x) => (x.tagName === 'DT' ? `${x.textContent}: ` : `${x.textContent}\n`)).join('').trim();
     void navigator.clipboard?.writeText(text).then(() => {
       setCopied(true);
@@ -137,55 +161,69 @@ export function SproutWords<T>({ id, moves, asks, words, more, children }: { rea
     });
   };
 
-  if (refused) return null;
-  const note = panel.at === 'writing' ? words.reading : panel.at === 'shut' && kept ? `Written ${dayWords(kept)}. Nothing has changed since.` : undefined;
+  const body = open ? (
+    <div className="sz-in" id={id} ref={drawn} aria-live="polite" aria-busy={panel.at === 'writing'}>
+      {panel.at === 'writing' ? (
+        <div className="sz-bars" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+      ) : panel.at === 'failed' ? (
+        <div className="sz-foot">
+          <span>{panel.why}</span>
+          <button type="button" className="btn sm" onClick={() => void ask()}>
+            Try again
+          </button>
+        </div>
+      ) : (
+        <>
+          {children(panel.said)}
+          <div className="sz-foot">
+            <span>{panel.moved ? moved : `${panel.fresh ? 'Written by Sprout just now' : `Written by Sprout ${dayWords(panel.when)}. Nothing has changed since.`}${after ? `${panel.fresh ? '.' : ''} ${after}` : ''}`}</span>
+            {panel.moved ? (
+              <button type="button" className="btn sm" onClick={() => void ask()}>
+                Write it again
+              </button>
+            ) : null}
+            <button type="button" className="btn sm ghost" onClick={copy}>
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+            {more ? (
+              <button type="button" className="btn sm ghost" onClick={more}>
+                Ask Sprout more
+              </button>
+            ) : null}
+          </div>
+        </>
+      )}
+    </div>
+  ) : null;
+  return {
+    at,
+    face: at === 'writing' ? 'working' : at === 'failed' ? 'failed' : 'opened',
+    ...(at === 'shut' && kept ? { kept: `Written ${dayWords(kept)}. Nothing has changed since.` } : {}),
+    refused,
+    press,
+    body,
+  };
+}
+
+/** The words on a line of their own, shut, with what they open on under it. The page gives the card it sits in. */
+export function SproutWords<T>({ id, line, ...of }: WordsOf<T> & { readonly id: string; readonly line: LineWords }) {
+  const w = useWords<T>({ id, on: true, ...of });
+  if (w.refused) return null;
+  const note = w.at === 'writing' ? line.reading : w.kept;
   return (
     <>
-      <button type="button" className="sz-b" aria-expanded={open} aria-controls={id} onClick={press}>
-        <SproutFace state={panel.at === 'writing' ? 'working' : panel.at === 'failed' ? 'failed' : 'opened'} />
-        <span>{panel.at === 'shut' ? words.shut : panel.at === 'writing' ? words.writing : words.said}</span>
+      <button type="button" className="sz-b" aria-expanded={w.at !== 'shut'} aria-controls={id} onClick={w.press}>
+        <SproutFace state={w.face} />
+        <span>{w.at === 'shut' ? line.shut : w.at === 'writing' ? line.writing : line.said}</span>
         {note ? <small>{note}</small> : null}
         <i className="fo-caret" aria-hidden="true" />
       </button>
-      {open ? (
-        <div className="sz-in" id={id} ref={body} aria-live="polite" aria-busy={panel.at === 'writing'}>
-          {panel.at === 'writing' ? (
-            <div className="sz-bars" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
-            </div>
-          ) : panel.at === 'failed' ? (
-            <div className="sz-foot">
-              <span>{panel.why}</span>
-              <button type="button" className="btn sm" onClick={() => void ask()}>
-                Try again
-              </button>
-            </div>
-          ) : (
-            <>
-              {children(panel.said)}
-              <div className="sz-foot">
-                <span>{panel.moved ? words.moved : `${panel.fresh ? 'Written by Sprout just now' : `Written by Sprout ${dayWords(panel.when)}. Nothing has changed since.`}${words.after ? `${panel.fresh ? '.' : ''} ${words.after}` : ''}`}</span>
-                {panel.moved ? (
-                  <button type="button" className="btn sm" onClick={() => void ask()}>
-                    Write it again
-                  </button>
-                ) : null}
-                <button type="button" className="btn sm ghost" onClick={copy}>
-                  {copied ? 'Copied' : 'Copy'}
-                </button>
-                {more ? (
-                  <button type="button" className="btn sm ghost" onClick={more}>
-                    Ask Sprout more
-                  </button>
-                ) : null}
-              </div>
-            </>
-          )}
-        </div>
-      ) : null}
+      {w.body}
     </>
   );
 }

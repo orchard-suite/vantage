@@ -499,14 +499,13 @@
       "for": "where the item stands",
       "at": ".nw",
       "wide": {
-        "above": 3,
-        "starts": "backlog with the"
+        "above": 2,
+        "starts": "backlog the work"
       },
       "phone": {
-        "above": 3,
-        "starts": "backlog with the"
-      },
-      "owed": "ORCW-404"
+        "above": 2,
+        "starts": "backlog the work"
+      }
     },
     {
       "path": "/w/stores/work/STO-3",
@@ -514,14 +513,13 @@
       "for": "where the item stands",
       "at": ".nw",
       "wide": {
-        "above": 4,
-        "starts": "waiting incoming with"
+        "above": 2,
+        "starts": "waiting it waits"
       },
       "phone": {
-        "above": 3,
-        "starts": "waiting incoming with"
-      },
-      "owed": "ORCW-404"
+        "above": 2,
+        "starts": "waiting it waits"
+      }
     },
     {
       "path": "/w/it-desk/work/DESK-1",
@@ -529,14 +527,13 @@
       "for": "where the item stands",
       "at": ".nw",
       "wide": {
-        "above": 4,
-        "starts": "under way with"
+        "above": 2,
+        "starts": "under way reset"
       },
       "phone": {
-        "above": 3,
-        "starts": "under way with"
-      },
-      "owed": "ORCW-404"
+        "above": 2,
+        "starts": "under way reset"
+      }
     },
     {
       "path": "/w/it-desk/flow/it-desk-kind",

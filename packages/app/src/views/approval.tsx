@@ -146,7 +146,9 @@ function Explain({ m }: { readonly m: Found }) {
       id="explain-in"
       moves={m}
       asks={{ look: () => send<ApprovalWords>('POST', at, { key: m.key, press: false }), press: () => send<ApprovalWords>('POST', at, { key: m.key }), again: (ask) => get<ApprovalWords>(`${at}/${encodeURIComponent(ask)}`) }}
-      words={{ shut: 'Explain with Sprout', writing: 'Explaining', said: 'Explained by Sprout', reading: 'Sprout is reading the plan and the work behind it', moved: 'The work behind this changed since Sprout wrote it.', after: 'The changes below are what runs.' }}
+      line={{ shut: 'Explain with Sprout', writing: 'Explaining', said: 'Explained by Sprout', reading: 'Sprout is reading the plan and the work behind it' }}
+      moved="The work behind this changed since Sprout wrote it."
+      after="The changes below are what runs."
       {...(sprout.configured ? { more: () => dock.ask(undefined, askAbout(m)) } : {})}
     >
       {(said) => (

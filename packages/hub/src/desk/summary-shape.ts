@@ -1,6 +1,6 @@
 /**
- * What Summarize with Sprout shows on an item's page, and Explain with Sprout
- * on an approval, as the hub answers it and the page draws it. This file imports nothing, so the app reads it too.
+ * What Summarize shows on an item's page, and Explain with Sprout on an
+ * approval, as the hub answers it and the page draws it. This file imports nothing, so the app reads it too.
  */
 
 /** Words with the other work they name, each as a link by its title. */

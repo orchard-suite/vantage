@@ -18,11 +18,11 @@ export function NoBody({ item }: { readonly item?: string | undefined }) {
   };
   return (
     <section className="work-body rec-body ic-nobody" aria-label="The work">
-      <p className="none">Nobody has written what the work is yet.</p>
+      <p className="none">Nobody has written what this is yet.</p>
       {item && !open ? (
         <button type="button" className="btn sm" onClick={() => setOpen(true)}>
           <Icon name="pencil" size={14} />
-          Write what the work is
+          Write it
         </button>
       ) : null}
       {item && open ? (

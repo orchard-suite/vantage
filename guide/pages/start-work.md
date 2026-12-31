@@ -11,6 +11,8 @@ Do it here first. Then do it in your own space.
 
 The card says how long work like this usually takes. If something could go wrong, it says so before you press. For example, it warns you when another agent is working beside it.
 
+If other work is in its way, the button starts that work too. [See each choice](view:items#start-in-order).
+
 After you press Start:
 
 1. The item says **Building** and who is on it.
