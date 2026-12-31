@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.136.2](https://github.com/orchard-suite/vantage/compare/v11.136.1...v11.136.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** show a question's title on a plan row ([317fed6](https://github.com/orchard-suite/vantage/commit/317fed6e8047e6cbc505395706bd03b820a7e50e))
+* **vantage:** open today in its trips again ([e353ff1](https://github.com/orchard-suite/vantage/commit/e353ff11ecfc566c9f1db5882863e54d339ae913))
+
 ## [11.136.1](https://github.com/orchard-suite/vantage/compare/v11.136.0...v11.136.1) (2026-12-31)
 
 ### Bug Fixes
