@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.166.1](https://github.com/orchard-suite/vantage/compare/v11.166.0...v11.166.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** let the asks test wait for its answer ([b457eb8](https://github.com/orchard-suite/vantage/commit/b457eb88770b8c737cb830efdbbda961f0960b18))
+
 ## [11.166.0](https://github.com/orchard-suite/vantage/compare/v11.165.4...v11.166.0) (2026-12-31)
 
 ### Features
