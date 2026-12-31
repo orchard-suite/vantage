@@ -215,7 +215,7 @@ function Opened({ r, scene }: { readonly r: NoteRow; readonly scene: NoteScene }
           {s.files?.length ? (
             <p className="nt-links">
               {s.files.map((f) => (
-                <a key={f.id} href={`${scene.api}/files/${enc(f.id)}`}>
+                <a key={f.id} href={f.href ?? `${scene.api}/files/${enc(f.id)}`}>
                   {f.name}
                 </a>
               ))}

@@ -145,7 +145,7 @@ export function threadsOf(events: readonly TalkEvent[], { ended = false, whole =
         break;
       }
       case 'note-edited':
-        reword(d.note, (s) => ({ ...s, text: d.text, edited: true }));
+        reword(d.note, (s) => ({ ...s, text: d.text, edited: true, ...(d.files ? { files: d.files } : {}) }));
         for (const n of d.names ?? []) of(d.note)?.names.add(n);
         break;
       case 'note-audience':

@@ -37,8 +37,7 @@ import { goalText, isGoal } from '../tracking/goal.ts';
 import { proposalText } from '../tracking/proposal.ts';
 import { findItem, findReadable } from '../tracking/access.ts';
 import { startText } from '../sprout/item-start.ts';
-import { proofShotText, shotText } from '../tracking/showcase-shape.ts';
-import { attestedText, bodyOf, cardOf, describeKind, filesOf, kindsFor, find as findItems, history, notes, type Row } from '../tracking/read.ts';
+import { attestedText, bodyOf, cardOf, describeKind, kindsFor, find as findItems, history, notes, type Row } from '../tracking/read.ts';
 import { runsPart } from '../tracking/item-runs.ts';
 import { talkingText } from '../tracking/item-turn.ts';
 import { put } from '../tracking/write.ts';
@@ -46,6 +45,7 @@ import { listAddress, RECORD, WORK, type Address } from './address.ts';
 import { PERSONAL, personalWorkspace } from './workspace-at.ts';
 import { foldedAddress } from '../identity/folded.ts';
 import { permanentAddress } from '../identity/permanent.ts';
+import { filesNamed, filesPart } from './item-files.ts';
 import { COMPUTED, WRITING_TOPIC, itemTemplate, itemText, parseItemText, refuseFixed, withFields } from './item-text.ts';
 import { matchLine } from '../jobs/answers.ts';
 import type { TextThing } from './things.ts';
@@ -143,7 +143,7 @@ export async function itemThing(ctx: AppContext, p: Principal, key: string): Pro
   if (f.publicly) return publicThing(ctx, p, f);
   const card = await cardOf(ctx, p, f);
   const link = itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), f.item.key);
-  return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link), kind: 'markdown', link, name: titledLink(card.key, card.title, link) };
+  return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link, await filesNamed(ctx, f)), kind: 'markdown', link, name: titledLink(card.key, card.title, link) };
 }
 
 const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'line', 'footing', 'frontier', 'criteria', 'steps', 'templates', 'alignment', 'path', 'burndown'] as const;
@@ -208,17 +208,8 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
       return alignmentText(f.item.key, await alignmentOn(ctx.dbRead, f.item));
     case 'criteria':
       return criteriaText(f.item.key, criteriaOf(await bodyOf(ctx, f.item), f.item.ticks));
-    case 'files': {
-      const files = await filesOf(ctx, f);
-      const proved = new Map((f.publicly ? [] : f.item.ticks).flatMap((t) => ('picture' in t.evidence ? [[t.evidence.picture, t] as const] : [])));
-      const lines = proved.size ? criteriaOf(await bodyOf(ctx, f.item), f.item.ticks) : [];
-      const picture = (x: (typeof files)[number]): string => {
-        if (x.shot) return `  ${shotText(x.shot)}`;
-        const tick = proved.get(x.id);
-        return tick ? `  ${proofShotText(lines.find((c) => c.tick === tick)?.n)}` : '';
-      };
-      return [`${f.item.key} files: ${files.length}${files.some((x) => x.contentType.startsWith('image/')) ? `; see an image itself with vantage_read ${f.item.key}#files/<id>` : ''}`, ...files.map((x) => `${x.name}  ${x.contentType}  ${n(x.size)} bytes  ${ctx.config.PUBLIC_URL}/api/v1/items/${f.item.key}/files/${x.id}${picture(x)}`)].join('\n');
-    }
+    case 'files':
+      return filesPart(ctx, f);
   }
 }
 

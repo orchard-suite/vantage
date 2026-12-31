@@ -12,7 +12,9 @@ import { dayNames } from '../journal/goal-notes.ts';
 import { findReadable, requireAuthorOrAsker, requireMayReply, type Found } from './access.ts';
 import type { Audience, NoteFile } from './audience.ts';
 import { audienceOf } from './audience-rule.ts';
+import { embeddedIn } from './file-names.ts';
 import { membersOf, namedBy } from './gate.ts';
+import { filesOf } from './item-pages.ts';
 import { rootOf } from './kinds.ts';
 import { namedOthers } from './note-names.ts';
 import { replaceable, threadOf } from './note-thread.ts';
@@ -51,6 +53,12 @@ async function filesNamed(db: Db, ctx: AppContext, f: Found, ids: readonly strin
   });
 }
 
+/** The files a note's words embed, as it keeps them; a name that is no file this writer may read stays words. */
+export async function embedsOf(ctx: AppContext, f: Found, text: string): Promise<NoteFile[]> {
+  if (!text.includes('![') || !f.item.files) return [];
+  return embeddedIn(text, await filesOf(ctx, f)).map((x) => ({ id: x.id, name: x.name }));
+}
+
 /** Writes a note. A goal's journal day that names it by key notes it itself, so no other note from that day replaces its lines (VAN-3085). */
 export async function note(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined, input: NoteInput = {}): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
@@ -67,7 +75,9 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   if (to !== undefined && !/^[\w:.-]{1,120}$/.test(to)) throw badRequest('to is run, for the run working the item or its next round, or a run by its id');
   const audience = audienceOf(f, p, input.audience);
-  const files = await filesNamed(ctx.db, ctx, f, [...new Set(input.files ?? [])]);
+  const named = await filesNamed(ctx.db, ctx, f, [...new Set(input.files ?? [])]);
+  // A file its words embed is one it speaks of, so whoever reads the note sees the picture.
+  const files = [...named, ...(await embedsOf(ctx, f, t)).filter((x) => !named.some((n) => n.id === x.id))];
   const names = await namedOthers(ctx.db, p, f.item.workspaceId, t);
   if (input.replyTo !== undefined && input.replaces !== undefined) throw badRequest('a note answers a thread, or takes the place of a note, never both');
   return commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {

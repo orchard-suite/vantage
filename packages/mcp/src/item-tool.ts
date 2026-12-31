@@ -6,7 +6,7 @@
  * makes the key that keeps a resent action from landing twice; a model
  * never writes one.
  */
-import { RUN_TEXT_MAX, RUN_TEXT_RULE, tooLongError, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
+import { CAPTION_MAX, RUN_TEXT_MAX, RUN_TEXT_RULE, tooLongError, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 import { z } from 'zod';
 import { GRANT_ACTS, NOT_A_STEP, STEP_LINE_MAX, STEP_NEEDS, STEPS_MAX, StepCheckSchema, StepWatchSchema } from './steps.ts';
 import { CHOICE_LINE_MAX, QuestionFieldsSchema } from './ask-fields.ts';
@@ -370,7 +370,7 @@ export const ITEM = {
     'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), name this conversation the one work started for a program wakes (stand), move it, put it in an area of its space or take it out (area), ask a person a question on it or withdraw one your side asked, hand a person a step only they can do, as a card on the item (task), finish a run on it, hold or release it, watch it, snooze it out of your Inbox, place it in order, put it in a plan or take it out, delegate it to agents, start it, accept a proposal, measure a goal, keep a round of its checkpoint, say a stale item still holds, tick a criterion of its Done when, give a done item its showcase or mark one for it, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, weigh it against the lines its program wrote down (align), attach or remove a file (detach), or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, tags, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
-      .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64, or upload:<id>'), contentType: z.string().optional(), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional() }).strict())
+      .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64, or upload:<id>'), contentType: z.string().optional(), caption: z.string().max(CAPTION_MAX, tooLongError('caption', `a file's caption is at most ${CAPTION_MAX} characters; say more in a note that embeds the file`)).optional().describe('What it shows, in a few words. A body or a note embeds the file by its name: ![words](board.png)'), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional() }).strict())
       .min(1)
       .max(20),
   },
@@ -389,7 +389,7 @@ export const ITEM = {
           handout: z.unknown().optional(),
           finish: z.looseObject({ seconds: z.number().optional(), cost: z.unknown().optional() }).optional(),
           key: z.string().optional(),
-          attach: z.object({ file: z.string().describe('Absolute path of the file on this machine'), contentType: z.string().optional(), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional(),
+          attach: z.object({ file: z.string().describe('Absolute path of the file on this machine'), contentType: z.string().optional(), caption: z.string().max(CAPTION_MAX, tooLongError('caption', `a file's caption is at most ${CAPTION_MAX} characters; say more in a note that embeds the file`)).optional().describe('What it shows, in a few words. A body or a note embeds the file by its name: ![words](board.png)'), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional(),
         }),
       )
       .min(1)

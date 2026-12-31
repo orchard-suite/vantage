@@ -56,6 +56,11 @@ pictures:
     of: css .nw
     pad: 12
     steps: [{press: css .nw-menu summary}, {press: 'css .nw-menu .menu button:has-text("Something is wrong")'}]
+  - name: item-pictures
+    at: /w/payments/work/PAY-51
+    of: 'css #files'
+    pad: 12
+    steps: [{see: 'css #files img', within: 20}]
   - name: item-file
     at: /w/payments/work/PAY-51#files
     of: 'css [role=dialog]'

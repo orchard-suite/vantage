@@ -27,6 +27,7 @@ import { publicActors, readerOfPublic } from '../tracking/public-view.ts';
 import type { PublicLog } from '../tracking/public-log.ts';
 import type { EventData, Owner } from '../tracking/state.ts';
 import { keysOf } from './decisions-page.ts';
+import type { FileLookup } from './item-files.ts';
 import { historyModel, type StateText } from './item-history-model.ts';
 import { appNames, type LogRow, type Timeline, type TimelineEntry } from './item-timeline.ts';
 import { turnsOf, type AgentTurns, type TurnEvent } from './item-turns.ts';
@@ -208,8 +209,8 @@ export async function publicTalkOf(ctx: AppContext, p: Principal, f: Found, stre
 }
 
 /** The section an item's page draws: its notes, its agents' turns, and its history. */
-export function itemNotesModel(talk: ItemTalk, api: string, keys: KeyLinks, { me, states, write, since }: { readonly me?: string | undefined; readonly states?: StateText; readonly write?: NoteWrite | undefined; readonly since?: string | undefined }): NotesModel {
-  const rows = talk.threads.map((t) => noteRow(t, keys));
+export function itemNotesModel(talk: ItemTalk, api: string, keys: KeyLinks, { me, states, write, since, attached }: { readonly me?: string | undefined; readonly states?: StateText; readonly write?: NoteWrite | undefined; readonly since?: string | undefined; /** The item's files, which its notes may draw. */ readonly attached?: FileLookup }): NotesModel {
+  const rows = talk.threads.map((t) => noteRow(t, keys, attached));
   const says = notesSay(rows);
   return {
     port: 'item',

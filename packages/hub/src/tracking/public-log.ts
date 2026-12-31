@@ -86,7 +86,7 @@ function nowOf(rows: readonly Logged[], s: Pick<ItemState, 'askerId' | 'askers'>
     const words = noteText(d);
     if ((d.type === 'noted' || d.type === 'moved') && words !== undefined) notes.set(Number(position), { audience: d.audience ?? 'team', text: words, edited: false, retracted: false, files: d.type === 'noted' ? (d.files ?? []) : [] });
     const note = d.type === 'note-edited' || d.type === 'note-retracted' || d.type === 'note-audience' ? notes.get(d.note) : undefined;
-    if (note && d.type === 'note-edited') Object.assign(note, { text: d.text, edited: true });
+    if (note && d.type === 'note-edited') Object.assign(note, { text: d.text, edited: true, ...(d.files ? { files: d.files } : {}) });
     if (note && d.type === 'note-retracted') note.retracted = true;
     if (note && d.type === 'note-audience') note.audience = d.audience;
     if (d.type === 'asked' && askedOfPublic(d, s, r)) questions.add(d.id), asks.add(Number(position));

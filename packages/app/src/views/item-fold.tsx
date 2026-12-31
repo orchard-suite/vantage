@@ -27,7 +27,7 @@ export function useFolds(): { readonly open: (id: string) => boolean; readonly s
 /** Whether the address names this part of the page, as a link to it does. */
 const named = (anchor: string): boolean => typeof location !== 'undefined' && location.hash === `#${anchor}`;
 
-export function Fold({ id, anchor = id, title, n, right, stays, holds, lead, children }: { /** The name its open state is kept by. */ readonly id: string; /** Its place on the page, for a link to it. */ readonly anchor?: string; readonly title: string; readonly n?: number | undefined; /** What it says while it is shut: its newest or first words. */ readonly right?: string | undefined; /** Its words say where it stands, so they stay while it is open. */ readonly stays?: boolean; /** The places inside it a link may name, which open it too. */ readonly holds?: readonly string[]; /** What stands under its line whether it is open or shut. */ readonly lead?: ReactNode; readonly children: ReactNode }) {
+export function Fold({ id, anchor = id, title, n, right, stays, holds, lead, glance, children }: { /** The name its open state is kept by. */ readonly id: string; /** Its place on the page, for a link to it. */ readonly anchor?: string; readonly title: string; readonly n?: number | undefined; /** What it says while it is shut: its newest or first words. */ readonly right?: string | undefined; /** Its words say where it stands, so they stay while it is open. */ readonly stays?: boolean; /** The places inside it a link may name, which open it too. */ readonly holds?: readonly string[]; /** What stands under its line whether it is open or shut. */ readonly lead?: ReactNode; /** What stands under its line only while it is shut. */ readonly glance?: ReactNode; readonly children: ReactNode }) {
   const folds = useFolds();
   // A link to it opens it for this visit, and changes nothing the person kept.
   const at = [anchor, ...(holds ?? [])].join(' ');
@@ -53,6 +53,7 @@ export function Fold({ id, anchor = id, title, n, right, stays, holds, lead, chi
         </button>
       </h2>
       {lead}
+      {open ? null : glance}
       {open ? (
         <div className="fo-in" id={`${anchor}-in`}>
           {children}

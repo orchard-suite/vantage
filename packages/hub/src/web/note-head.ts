@@ -20,8 +20,8 @@ export interface Headline {
 const HEAD_MAX = 150;
 /** A first line this short that ends in a colon introduces what follows it. */
 const INTRO = /^<p>[^<]{0,60}:<\/p>\s*(?=<(p|ul)>)/;
-/** Where a sentence ends: its mark, then a space and what starts another. */
-const END = /[.!?](?=(?:<\/[a-z]+>)*\s+(?:<[a-z][^>]*>)*["“]?[A-Z0-9])/g;
+/** Where a sentence ends: its mark, then a space and what starts another, or a picture. */
+const END = /[.!?](?=(?:<\/[a-z]+>)*\s+(?:(?:<[a-z][^>]*>)*["“]?[A-Z0-9]|<a class="v-shown"|<img ))/g;
 
 /** The words a row has room for, cut between two of them; inside one alone when it is a long one, such as a link. */
 const cutWords = (words: string): string => {
@@ -32,6 +32,20 @@ const cutWords = (words: string): string => {
 
 /** The words of a piece of HTML, with no tag. */
 export const wordsIn = (html: string): string => plain(html.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+
+/** What a row cannot hold, so the opened note must. */
+const HELD = /<(a|img) /;
+/** A picture or a page the words draw in place (doc-attached.ts). */
+const DRAWN = /<a class="v-shown"[^>]*>.*?<\/a>|<img [^>]*>/gs;
+
+/** What a drawn picture or page shows, in its words. */
+const saysOf = (drawn: string): string => drawn.replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g, '$1');
+
+/** A line without what it draws at either end. One drawn between words, or alone, says what it shows. */
+const spoken = (head: string): string => {
+  const words = head.replace(DRAWN, (d, at: number) => (wordsIn(head.slice(0, at)) && wordsIn(head.slice(at + d.length)) ? saysOf(d) : ' '));
+  return wordsIn(words) ? words : saysOf(head);
+};
 
 /** Every tag it opens it also closes. */
 const whole = (html: string): boolean => {
@@ -72,7 +86,7 @@ function cutOf(html: string, asks: boolean): Cut {
   if (asks) {
     const said = wordsIn(para[1]!).split(/(?<=[.!?])\s+(?=[A-Z])/);
     const question = said.findLast((s) => s.endsWith('?'));
-    if (question) return said.length === 1 && !para[2] ? { head: escapeHtml(question), rest: '' } : { head: escapeHtml(question), rest: html, all: true };
+    if (question) return said.length === 1 && !para[2] && !HELD.test(para[1]!) ? { head: escapeHtml(question), rest: '' } : { head: escapeHtml(question), rest: html, all: true };
   }
   return sentence(para[1]!, para[2]!);
 }
@@ -80,9 +94,10 @@ function cutOf(html: string, asks: boolean): Cut {
 /** A note's headline from its words as HTML; `asks` when it is a question. */
 export function headline(html: string, asks = false): Headline {
   const { head, rest, all } = cutOf(html.trim(), asks);
-  const words = wordsIn(head);
+  const shown = spoken(head);
+  const words = wordsIn(shown);
   const long = words.length > HEAD_MAX;
-  const line = long ? `${escapeHtml(cutWords(words))}…` : head.replace(/<(?!\/?code>)[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-  // Words the row cut, and a link it cannot hold, are read in the opened note.
-  return { head: line, rest: !all && (long || /<a /.test(head)) ? `<p>${head}</p>${rest}` : rest };
+  const line = long ? `${escapeHtml(cutWords(words))}…` : shown.replace(/<(?!\/?code>)[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  // Words the row cut, and a link or a picture it cannot hold, are read in the opened note.
+  return { head: line, rest: !all && (long || HELD.test(head)) ? `<p>${head}</p>${rest}` : rest };
 }

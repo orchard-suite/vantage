@@ -319,7 +319,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push(`attested ${d.points > 0 ? '+' : ''}${d.points} points`, [], { text: d.note });
         break;
       case 'attached':
-        push(`attached ${d.name}`);
+        push(`attached ${d.name}${d.caption ? `: ${d.caption}` : ''}`);
         break;
       case 'detached':
         push(`removed ${d.name}`, [], d.note ? { text: d.note } : {});

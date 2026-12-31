@@ -17,6 +17,7 @@ import type { Place } from '../page-comments/places.ts';
 import { SECRET_TYPED, STEP_DONE, STEP_FOUND } from '../tracking/question-shape.ts';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
 import type { HistoryModel } from './item-history-model.ts';
+import type { FileLookup } from './item-files.ts';
 import type { AgentTurns } from './item-turns.ts';
 import { headline } from './note-head.ts';
 import { nameOf } from './people.ts';
@@ -110,7 +111,8 @@ export interface NoteSaid {
   readonly audience?: Audience;
   /** Said by whoever asked for the request, in person: nobody is told that they read it. */
   readonly asker?: true;
-  readonly files?: readonly NoteFile[];
+  /** The files it names and does not draw, each with where it opens in place while its thing holds it. */
+  readonly files?: readonly (NoteFile & { readonly href?: string })[];
   readonly proposes?: NoteEdit;
 }
 
@@ -203,9 +205,23 @@ function subOf(t: Talked): string | undefined {
   return parts.length ? parts.join('. ') : undefined;
 }
 
-/** A thread as its row, and what the row opens to. */
-export function noteRow(t: Talked, keys: KeyLinks): NoteRow {
-  const htmlOf = (w: Word): string => bodyHtml(`note-${w.id}`, secret(w) ?? w.text, keys);
+/** A thread as its row, and what the row opens to; `attached` finds a file its words draw. */
+export function noteRow(t: Talked, keys: KeyLinks, attached?: FileLookup): NoteRow {
+  /** The files each word's text draws, which are not named again under it. */
+  const drawn = new Map<string, Set<string>>();
+  const htmlOf = (w: Word): string => {
+    const seen = new Set<string>();
+    drawn.set(w.id, seen);
+    return bodyHtml(`note-${w.id}`, secret(w) ?? w.text, keys, attached && ((name) => {
+      const f = attached(name);
+      if (f) seen.add(f.id);
+      return f;
+    }));
+  };
+  const filesOf = (w: Word): NonNullable<NoteSaid['files']> => (w.files ?? []).filter((f) => !drawn.get(w.id)?.has(f.id)).map((f) => {
+    const href = attached?.(f.id)?.href;
+    return { ...f, ...(href ? { href } : {}) };
+  });
   const line = (text: string): string => keyedHtml(text, keys).replace(/<a [^>]*>|<\/a>/g, '');
   const [first, ...rest] = t.said;
   const group: NoteGroup = t.waits ? 'open' : t.settled ? 'settled' : 'notes';
@@ -225,20 +241,24 @@ export function noteRow(t: Talked, keys: KeyLinks): NoteRow {
   };
   const came = group === 'settled' ? outcome() : undefined;
   const settled = t.settled;
-  const saidOf = (w: Word, i: number): NoteSaid => ({
-    id: w.id,
-    writer: w.writer,
-    ...(i === 0 && t.ask ? { did: 'asked' as const } : w.answer ? { did: 'answered' as const } : {}),
-    at: w.at,
+  const saidOf = (w: Word, i: number): NoteSaid => {
     // The row already says the first line of what was said, and an answer in words is the row's own headline.
-    html: i === 0 ? top.rest : w === answered && words && came === words.head ? words.rest : w.text ? htmlOf(w) : '',
-    ...(w.edit !== undefined ? { edit: { text: w.edit, ...(w.names?.length ? { names: w.names } : {}) } } : {}),
-    ...(w.edit !== undefined && w.drop !== false ? { drop: true as const } : {}),
-    ...(w.audience ? { audience: w.audience } : {}),
-    ...(w.asker ? { asker: true as const } : {}),
-    ...(w.files?.length ? { files: w.files } : {}),
-    ...(w.proposes ? { proposes: w.proposes } : {}),
-  });
+    const html = i === 0 ? top.rest : w === answered && words && came === words.head ? words.rest : w.text ? htmlOf(w) : '';
+    const files = filesOf(w);
+    return {
+      id: w.id,
+      writer: w.writer,
+      ...(i === 0 && t.ask ? { did: 'asked' as const } : w.answer ? { did: 'answered' as const } : {}),
+      at: w.at,
+      html,
+      ...(w.edit !== undefined ? { edit: { text: w.edit, ...(w.names?.length ? { names: w.names } : {}) } } : {}),
+      ...(w.edit !== undefined && w.drop !== false ? { drop: true as const } : {}),
+      ...(w.audience ? { audience: w.audience } : {}),
+      ...(w.asker ? { asker: true as const } : {}),
+      ...(files.length ? { files } : {}),
+      ...(w.proposes ? { proposes: w.proposes } : {}),
+    };
+  };
   const said = [first!, ...rest].map(saidOf);
   // A settling in words is the last thing said; one that only closed the thread says who did, too.
   if (settled && !(answered && !settled.outcome)) said.push({ id: `${t.id}-settled`, writer: settled.by, did: 'settled', at: settled.at, html: '' });

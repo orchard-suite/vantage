@@ -13,7 +13,7 @@ import { inOwnSpace } from '../workspace-by-id.ts';
 import { askerActs } from '../tracking/asker-join.ts';
 import { askersOf } from '../tracking/asker-shape.ts';
 import { notesAsAsker, ownsAsk, type Found } from '../tracking/access.ts';
-import { fileLink } from '../tracking/file-preview.ts';
+import { embedsFrom, fileView, type FileLookup } from './item-files.ts';
 import { asksNote, type MoveOption } from '../tracking/gate.ts';
 import { filesOf } from '../tracking/item-pages.ts';
 import { people } from '../tracking/item-turn.ts';
@@ -176,6 +176,7 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
   const [talk, since, me] = await Promise.all([publicTalk(ctx, p, f, stream), lastVisit(ctx, p.userId, 'item', f.item.id), people(ctx, [p.userId])]);
   const keys = await linksFor(ctx, p, [...keysOf(v.body), ...talk.keys]);
   const states = new Map(f.kind.definition.states.map((s) => [s.id, s.text ?? s.id]));
+  const attached = embedsFrom(v.key, files);
   const card = publicCard(p, f, v.key);
   return {
     key: v.key,
@@ -193,7 +194,7 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
     owner: v.owner,
     holders: v.holders,
     watching: v.watching,
-    body: v.body ? { html: bodyHtml(v.asks !== undefined ? 'request' : 'item', v.body, keys) } : null,
+    body: v.body ? { html: bodyHtml(v.asks !== undefined ? 'request' : 'item', v.body, keys, attached) } : null,
     ...(v.line ? { line: v.line } : {}),
     ...(v.approval ? { approval: v.approval } : {}),
     became: v.became.map(workOf),
@@ -201,8 +202,8 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
     ...(v.asks === undefined ? { plan: { asked: v.asked, ...(v.horizon ? { horizon: v.horizon } : {}) } } : {}),
     ...(card ? { card } : {}),
     moves: v.moves.filter((m) => m.to !== duplicateOf(v.moves)).map((m) => ({ to: m.to, label: `${m.label.charAt(0).toUpperCase()}${m.label.slice(1)}`, note: asksNote(m.needs) })),
-    files: files.map((x) => ({ name: x.name, ...fileLink(v.key, x), size: `${x.size.toLocaleString('en-US')} bytes` })),
-    notes: itemNotesModel(talk, apiOf(v.key), keys, { me: me.get(p.userId), write: v.asks ? { as: 'own' } : undefined, since, states: (id) => (id === v.state ? v.stateText : states.get(id)) }),
+    files: files.map((x) => fileView(v.key, x)),
+    notes: itemNotesModel(talk, apiOf(v.key), keys, { me: me.get(p.userId), write: v.asks ? { as: 'own' } : undefined, since, attached, states: (id) => (id === v.state ? v.stateText : states.get(id)) }),
     ...(ownsAsk(f) ? { own: await ownOf(ctx, f, v.moves, publicBody(await bodyOf(ctx, f.item))) } : {}),
   };
 }

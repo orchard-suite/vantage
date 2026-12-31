@@ -62,15 +62,15 @@ export async function linksOf(ctx: AppContext, f: Found): Promise<string[]> {
   return Promise.all(f.item.links.map(async (l) => `${l.rel}: ${await linkText(ctx, l.rel as LinkRel, l.target)}`));
 }
 
-export interface ItemFile { readonly id: string; readonly name: string; readonly size: number; readonly contentType: string; readonly shot: Shot | null }
+export interface ItemFile { readonly id: string; readonly name: string; readonly size: number; readonly contentType: string; /** What it shows, in its sender's words. */ readonly caption: string | null; readonly shot: Shot | null; /** When it was attached. */ readonly at: Date }
 
 /** An item's files; a public reader's are the ones its public words name. */
 export async function filesOf(ctx: AppContext, f: Found): Promise<ItemFile[]> {
-  const rows = await ctx.db.query<ItemFile>('select id, name, size, content_type as "contentType", shot from item_files where item_id = $1 order by created_at', [f.item.id]);
+  const rows = await ctx.db.query<ItemFile>('select id, name, size, content_type as "contentType", caption, shot, created_at as at from item_files where item_id = $1 order by created_at', [f.item.id]);
   if (!f.publicly) return rows;
   const { files } = await logOf(ctx, f);
-  // What a picture shows was said for the team, so the public reads the file and no more.
-  return rows.filter((r) => files.has(r.id)).map((r) => ({ ...r, shot: null }));
+  // What a file shows was said for the team, so the public reads the file and no more.
+  return rows.filter((r) => files.has(r.id)).map((r) => ({ ...r, caption: null, shot: null }));
 }
 
 export interface StoredFile { readonly name: string; readonly content_type: string; readonly size: number; readonly blob_key: string }

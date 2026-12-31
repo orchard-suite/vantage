@@ -53,6 +53,7 @@ import { personBody, subjectKey } from '../web/insight-view.ts';
 import { groundOf } from '../tracking/ground.ts';
 import { newestEvent } from '../tracking/newest-event.ts';
 import { FATE_TEXT, workOfRevision } from '../tracking/ruling-work.ts';
+import { filesOf, type ItemFile } from '../tracking/item-pages.ts';
 import { needsOf, type ActNeeds } from './needs.ts';
 import { publicAsk } from './public-stage.ts';
 import { repeatOf, type Repeat } from './repeats.ts';
@@ -268,11 +269,15 @@ export async function askCardOf(ctx: AppContext, f: Found, key: string, card: Qu
 export interface LastNote {
   readonly text: string;
   readonly at: string;
+  /** The item's files, when its words embed one. */
+  readonly files?: readonly ItemFile[];
 }
 
 export async function lastNoteOf(ctx: AppContext, f: Found): Promise<LastNote | null> {
   const n = await newestEvent<{ at: Date; text: string | null }>(ctx.dbRead, 'note', f.item.id);
-  return n?.text ? { text: n.text, at: new Date(n.at).toISOString() } : null;
+  if (!n?.text) return null;
+  const files = n.text.includes('![') ? await filesOf(ctx, f) : [];
+  return { text: n.text, at: new Date(n.at).toISOString(), ...(files.length ? { files } : {}) };
 }
 
 /** The newest run record the item carries, and its proof links. */

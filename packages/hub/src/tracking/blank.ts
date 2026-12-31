@@ -24,7 +24,7 @@ export function blank(d: EventData): EventData {
     case 'noted':
       return { type: 'noted', text: '' };
     case 'note-edited':
-      return { ...d, text: '', was: '' };
+      return { type: 'note-edited', note: d.note, text: '', was: '', ...(d.names ? { names: d.names } : {}) };
     case 'note-settled':
       return { ...d, outcome: '' };
     case 'note-retracted': {
@@ -55,8 +55,10 @@ export function blank(d: EventData): EventData {
       return { type: 'attested', points: 0, note: '' };
     case 'confidence':
       return { type: 'confidence', level: d.level };
-    case 'attached':
-      return { ...d, name: ERASED };
+    case 'attached': {
+      const { caption: _caption, shot: _shot, ...rest } = d;
+      return { ...rest, name: ERASED };
+    }
     case 'masked':
       return { ...d, ...(d.file !== undefined ? { file: ERASED } : {}) };
     case 'withheld':

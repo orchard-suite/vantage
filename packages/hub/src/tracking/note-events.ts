@@ -31,7 +31,7 @@ export type NoteEvent =
       readonly names?: readonly string[];
     }
   /** A note's words changed by its author, the item's owner, or a workspace owner (VAN-3006): `note` is the position of the note's event, `was` what it said before. */
-  | { readonly type: 'note-edited'; readonly note: number; readonly text: string; readonly was: string; readonly names?: readonly string[] }
+  | { readonly type: 'note-edited'; readonly note: number; readonly text: string; readonly was: string; readonly names?: readonly string[]; /** The files the note names now, when the edit changed them. */ readonly files?: readonly NoteFile[] }
   /** A note taken back by the same people: it leaves the notes and every count, and its events stay. */
   | { readonly type: 'note-retracted'; readonly note: number; readonly reason?: string }
   /** What came of a thread, in one line: it waits on nobody from then on. */
