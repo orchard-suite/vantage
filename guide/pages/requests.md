@@ -59,6 +59,40 @@ They get an email that says so, and then one at each step. They can stop the ema
 
 People outside the team see how many asked. They do not see who.
 
+## Ask one of your people for something {#ask-a-person}
+
+Do people report to you? You can send one of them a request. It goes to their own space.
+
+1. Open your [Inbox](view:inbox), press **Your requests**, then **New request**.
+2. Under the teams, pick the person.
+3. Say what you need, and why. Then press **File the request**.
+
+   ![The form a manager fills in to ask one person for something](pictures/request-person.webp)
+
+The person says yes and names the work, says no with a reason, or tells you it is done already. You get an email at each step, as with any [request](#follow-your-request).
+
+You see your request, what they write back to you, and how far the work is. You see nothing else they keep there, except their [goals](view:goals). Their tasks, notes, pages, and journal stay closed to you.
+
+![A request as the manager who sent it sees it](pictures/request-person-asked.webp)
+
+Only a person's direct manager and the admins can ask this way. The request is always private: nobody else can read it or join it.
+
+Is it work for the whole team? Then ask the team's space, not one person in it.
+
+### Answer a request from your manager {#from-your-manager}
+
+A request from your manager comes to your [Inbox](view:inbox). Open it, then choose one:
+
+| Your answer | How to give it |
+|---|---|
+| Yes | Press **Accept**. Make an item for the work, or name one you already have |
+| No | Press **Decline**, and say why |
+| It is done already | Press the three dots, then **Resolve**, and say what was done |
+
+![A request from a manager, as the person who answers it sees it](pictures/request-person-answer.webp)
+
+Your manager reads the reason you give. They do not see notes you keep for yourself.
+
 ## Follow your request
 
 You get an email at each step, from the moment you send the request. You do not have to open Vantage to know what happened. You can also open the request to see where it stands.
@@ -413,7 +447,9 @@ Every space starts with three groups:
 | Managers | The owner's manager, their manager, and so on up | You can say yes or no at once |
 | Outside | Everyone else, also people who can only read the space | It has to be checked against the program before you can say yes |
 
-The space's owner can change them. Open the space's **Settings**, then **Who asks**.
+Your own space has one group: your manager. You cannot change it. See [Ask one of your people for something](#ask-a-person).
+
+In any other space, the owner can change the groups. Open the space's **Settings**, then **Who asks**.
 
 ![The groups of people who ask a space for work](pictures/space-lanes.webp)
 
