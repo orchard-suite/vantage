@@ -61,6 +61,12 @@ Press **Month** at the top. Each day shows how many hours you logged. Press a da
 - To remove an hour, type `0` over it.
 - If the time system sent a week back, the reason is at the top of the week. Fix it, then press **Submit week** again.
 
+## Set when a working day runs {#working-day}
+
+An admin can do this. Ask your agent to change the **working day** in the time settings, such as from 8:00 to 16:00. The same settings hold how many hours each weekday expects. A weekday with no hours is not a working day.
+
+Vantage uses these hours to work out [how long a team has to answer a request](view:requests#promises). Days off come from the calendar of your time system, if one is connected.
+
 ## Who can see it
 
 You see your own time sheet. An admin of the hub can read everyone's. **Submit week** works only after an admin connects a time system.

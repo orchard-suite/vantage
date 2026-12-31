@@ -22,6 +22,8 @@ import { applyRules } from '../jobs/rules.ts';
 import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
 import { rulePass, runScheduled } from '../tracking/rule-pass.ts';
 import { check, jobPass, scheduleDue as installDue } from '../jobs/fire.ts';
+import { targetNotice } from '../tracking/target-notices.ts';
+import { queueTargets } from '../tracking/target-queue.ts';
 import { runNotice } from '../tracking/run-notices.ts';
 import { goNet, goPass, lookAgain, nudgeRanOut, startFailed } from '../tracking/go-check.ts';
 import { liftEnded } from '../steering/lift.ts';
@@ -192,6 +194,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     await fileAsks(ctx, orgId, day);
     // A running plan with a cadence ends on its end day (VAN-3211).
     await endPlans(ctx, orgId, day);
+    // Every open request's next target moment has its job, whatever a missed write or a lost job left out (VAN-3155).
+    await queueTargets(ctx.db, orgId);
     return found;
   };
 
@@ -258,6 +262,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
       return goPass(ctx, job.org_id).then(() => undefined);
     }
     // What a started run asks its person, told where they are (ORC-0069 point 9).
+    // A request's target runs low or has passed, or every open request's next moment is set again (VAN-3155 point 16).
+    if (job.kind === 'target-notice') return targetNotice(ctx, job.org_id, job.payload);
     if (job.kind === 'run-notice') return runNotice(ctx, job.org_id, job.payload);
     // A cap that names what ends it lifts once that ends (VAN-3173).
     if (job.kind === 'steering-lift') return liftEnded(ctx, job.org_id);

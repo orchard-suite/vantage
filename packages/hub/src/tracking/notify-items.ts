@@ -26,6 +26,7 @@ import { clockOf, dayOf } from '../day.ts';
 import { itemLink, workspaceSlug } from '../text/links.ts';
 import { membersOf, selfApprovalOffIn } from './gate.ts';
 import { kindById, rootOf } from './kinds.ts';
+import { targetsWritten } from './target-notices.ts';
 import { readProof } from './worked.ts';
 import { citedOn } from './align-read.ts';
 import { addDays, newlyDue } from './due.ts';
@@ -50,7 +51,7 @@ export interface Appended {
 }
 
 /** The people in each team, by team id. */
-async function teamPeople(db: Db, teamIds: readonly string[]): Promise<Map<string, string[]>> {
+export async function teamPeople(db: Db, teamIds: readonly string[]): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   if (!teamIds.length) return out;
   for (const r of await db.query<{ team_id: string; user_id: string }>('select team_id, user_id from team_members where team_id = any($1::text[])', [teamIds])) out.set(r.team_id, [...(out.get(r.team_id) ?? []), r.user_id]);
@@ -134,6 +135,11 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       deliveries.push(...(await sendNotices(ctx, a.after, notices)));
       const asked = a.data.type === 'moved' && a.after.class === 'done' && a.before?.class !== 'done' ? await askedFor(ctx.db, a.after) : [];
       if (asked.length) deliveries.push(...(await sendNotices(ctx, a.after, shippedNotices(a.after, asked, (await quietSpaces(ctx.db, [a.after.workspaceId])).size > 0).map((n) => ({ ...n, to: n.to.filter((u) => u !== by.userId) })))));
+    }
+    // The clock of a request turns on what just happened to it, so its next moment is set again (VAN-3155 point 16).
+    for (const id of new Set(appended.map((a) => a.after.id))) {
+      const mine = appended.filter((a) => a.after.id === id);
+      await targetsWritten(ctx, mine[0]!.before, mine.at(-1)!.after);
     }
   } catch (err) {
     ctx.log.error('item.notices.failed', { error: err as Error, events: appended.length });
