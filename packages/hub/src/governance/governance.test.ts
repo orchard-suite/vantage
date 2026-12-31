@@ -96,7 +96,8 @@ describe('governance', () => {
     const b = (await reachOf(t.ctx.db, ada.principal.orgId, a, bob.principal.userId))!;
     expect(b.workspaces.map((w) => w.slug)).toContain('shop');
     expect(b.rules).toEqual([]);
-    expect((await t.app.request('/hub', { headers: bob.headers, redirect: 'manual' })).status).toBe(403);
+    // Bob looks after Shop, so the Control room opens to them as that team; Dee looks after nothing.
+    expect((await t.app.request('/hub', { headers: (await t.bearer('dee')).headers, redirect: 'manual' })).status).toBe(403);
   });
 
   test('a page form previews, then saves, through the same service', async () => {
