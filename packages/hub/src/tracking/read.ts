@@ -16,7 +16,7 @@ import { PART_PAGE, underLabels } from './item-pages.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
-import { badRequest } from '../http.ts';
+import { badRequest, HttpError } from '../http.ts';
 import { kindIsNamed, kindNamed, kindNames, kindsIn, onPeopleWork, stateOf, type KindRow } from './kinds.ts';
 import { membersOf, moveText, openMoves } from './gate.ts';
 import { laneName } from './lanes.ts';
@@ -366,7 +366,9 @@ export async function get(ctx: AppContext, p: Principal, refs: readonly string[]
       } else if (held[ref] === f.item.position) out.push({ key: f.item.key, unchanged: f.item.position });
       else out.push({ card: await cardOf(ctx, p, f) });
     } catch (err) {
-      out.push({ key: ref, error: (err as Error).message });
+      // Only a refusal is an answer about the item; a fault of the hub fails the read.
+      if (!(err instanceof HttpError) || err.status >= 500) throw err;
+      out.push({ key: ref, error: err.message });
     }
   }
   return out;
