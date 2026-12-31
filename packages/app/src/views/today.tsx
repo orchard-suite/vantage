@@ -17,7 +17,7 @@
  */
 import { PageHeader } from '../kit/marks.tsx';
 import { Alert } from '../kit/alert.tsx';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { WidgetSlot } from '../../../hub/src/web/today-model.ts';
@@ -34,77 +34,97 @@ import { Widget } from '../widgets/registry.tsx';
 import { HomeSwitch } from './home-tabs.tsx';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
 import { IdleLine } from './free-line.tsx';
-import { SprintLinesView } from './sprint-lines.tsx';
+import { RunningSprints, sprintsRun } from './sprint-lines.tsx';
+import { usePhone } from '../frame/page-bar.ts';
 import { useTopSlot } from '../frame/top-slot.ts';
 
-/** The least bar that holds the headline beside help, Search, and New, in pixels. */
-const BAR_LEAST = 1060;
+/** The least bar that holds the whole headline beside help, Search, and New, and the least that holds its switcher and date, in pixels. */
+const BAR_LEAST = 1180;
+const NAME_LEAST = 700;
+
+/** Where the headline stands: all of it in the top bar, its name there and its counts on the page, or all of it on the page. */
+type Place = { readonly bar: HTMLElement | null; readonly name: HTMLElement | null };
 
 /** The line: the switcher, the date, then each count that matters as a link to what it counts. */
-function Line({ m, shows, editing, flip, tools }: { readonly m: ViewOf<'today'>; readonly shows: (k: WidgetKind) => boolean; readonly editing: boolean; readonly flip: () => void; readonly tools?: ReactNode }) {
+function Line({ m, shows, editing, flip, tools, at: { bar, name } }: { readonly m: ViewOf<'today'>; readonly shows: (k: WidgetKind) => boolean; readonly editing: boolean; readonly flip: () => void; readonly tools?: ReactNode; readonly at: Place }) {
   const at = new Date(m.at);
   const day = at.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const short = at.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   const { asks, shipped, behind, stopped, risk } = m.counts;
-  return (
-    <PageHeader
-      lead={<HomeSwitch tabs={m.tabs} at="today" />}
-      title={
-        <>
-          <span className="td-dl">{day}</span>
-          <span className="td-ds" aria-hidden="true">{short}</span>
-        </>
-      }
-      sub={[
-        <span key="f" className="td-facts">
-        {asks ? (
-          <a href={shows('asks') ? '#asks' : deskHref('needs')}>
-            <b>{asks}</b>
-            {asks === 1 ? 'waits on you' : 'wait on you'}
-          </a>
-        ) : (
-          <span>Nothing waits on you</span>
-        )}
-        {shipped && shows('shipped') ? (
-          <a href="#shipped">
-            <b>{shipped}</b>shipped
-          </a>
-        ) : shipped ? (
-          <span>
-            <b>{shipped}</b>shipped
-          </span>
-        ) : null}
-        {behind ? (
-          <a className="warn" href={shows('goals') ? '#goals' : '/goals'}>
-            <b>{behind}</b>
-            {behind === 1 ? 'goal behind' : 'goals behind'}
-          </a>
-        ) : null}
-        {stopped ? (
-          <a className="warn" href={shows('agents') ? '#agents' : buildersHref()}>
-            <b>{stopped}</b>
-            {stopped === 1 ? 'agent stopped' : 'agents stopped'}
-          </a>
-        ) : null}
-        {risk ? (
-          <a className="warn" href={shows('programs') ? '#programs' : '/orchestrate'}>
-            <b>{risk}</b>
-            {risk === 1 ? 'program needs a look' : 'programs need a look'}
-          </a>
-        ) : null}
-        </span>,
-      ]}
-      actions={
-        <>
-          {tools}
-          <button type="button" className={`btn${editing ? ' primary' : ''}`} aria-pressed={editing} aria-label={editing ? 'Done' : 'Customize'} onClick={flip}>
-            <Icon name="sliders" size={13} />
-            <span className="td-cl">{editing ? 'Done' : 'Customize'}</span>
-          </button>
-        </>
-      }
-    />
+  const run = m.sprints ? sprintsRun(m.sprints) : 0;
+  const lead = <HomeSwitch tabs={m.tabs} at="today" />;
+  const title = (
+    <>
+      <span className="td-dl">{day}</span>
+      <span className="td-ds" aria-hidden="true">{short}</span>
+    </>
   );
+  const facts = (
+    <span key="f" className="td-facts">
+      {asks ? (
+        <a href={shows('asks') ? '#asks' : deskHref('needs')}>
+          <b>{asks}</b>
+          {asks === 1 ? 'waits on you' : 'wait on you'}
+        </a>
+      ) : (
+        <span>Nothing waits on you</span>
+      )}
+      {shipped && shows('shipped') ? (
+        <a href="#shipped">
+          <b>{shipped}</b>shipped
+        </a>
+      ) : shipped ? (
+        <span>
+          <b>{shipped}</b>shipped
+        </span>
+      ) : null}
+      {behind ? (
+        <a className="warn" href={shows('goals') ? '#goals' : '/goals'}>
+          <b>{behind}</b>
+          {behind === 1 ? 'goal behind' : 'goals behind'}
+        </a>
+      ) : null}
+      {stopped ? (
+        <a className="warn" href={shows('agents') ? '#agents' : buildersHref()}>
+          <b>{stopped}</b>
+          {stopped === 1 ? 'agent stopped' : 'agents stopped'}
+        </a>
+      ) : null}
+      {risk ? (
+        <a className="warn" href={shows('programs') ? '#programs' : '/orchestrate'}>
+          <b>{risk}</b>
+          {risk === 1 ? 'program needs a look' : 'programs need a look'}
+        </a>
+      ) : null}
+      {run && !editing ? (
+        <a href="#sprints">
+          <b>{run}</b>
+          {run === 1 ? 'sprint runs' : 'sprints run'}
+        </a>
+      ) : null}
+    </span>
+  );
+  const actions = (
+    <>
+      {tools}
+      <button type="button" className={`btn${editing ? ' primary' : ''}`} aria-pressed={editing} aria-label={editing ? 'Done' : 'Customize'} title={editing ? 'Done' : 'Customize'} onClick={flip}>
+        <Icon name="sliders" size={13} />
+        {editing ? <span>Done</span> : null}
+      </button>
+    </>
+  );
+  if (!bar && name)
+    return (
+      <>
+        {createPortal(<PageHeader lead={lead} title={title} />, name)}
+        <div className="td-line">
+          {facts}
+          {actions}
+        </div>
+      </>
+    );
+  const line = <PageHeader lead={lead} title={title} sub={[facts]} actions={actions} />;
+  return bar ? createPortal(line, bar) : line;
 }
 
 /** Where a closed help line stays closed, on this browser. */
@@ -223,7 +243,9 @@ function useSideFit(count: number, again: unknown, held: boolean) {
 export function TodayView({ view }: { readonly view: ViewOf<'today'> }) {
   const { refresh, say } = useActs();
   const [editing, setEditing] = useState(false);
-  const slot = useTopSlot(BAR_LEAST);
+  const bar = useTopSlot(BAR_LEAST);
+  const name = useTopSlot(NAME_LEAST);
+  const phone = usePhone();
   const [before, setBefore] = useState<TodayWidgets | undefined>();
   const at = (place: WidgetSlot['place']) => view.widgets.filter((w) => w.place === place);
   const shows = (k: WidgetKind) => view.widgets.some((w) => w.kind === k);
@@ -240,25 +262,34 @@ export function TodayView({ view }: { readonly view: ViewOf<'today'> }) {
   };
   const draw = (w: WidgetSlot) => <Widget key={w.kind} slot={w} />;
   const side = at('side');
+  // What runs ends the side; on a phone it follows the asks.
+  const sprints = view.sprints && !editing ? <RunningSprints s={view.sprints} /> : null;
+  const lead = at('main').find((w) => w.kind === 'asks');
   const fit = useSideFit(side.length, view, editing);
   const foot = side.filter((_, i) => !fit.keeps(i));
-  // On a wide page the headline is the top bar's own, so the day starts right under the bar (VAN-5057 point 1).
-  const line = <Line m={view} shows={shows} editing={editing} flip={() => setEditing((e) => !e)} tools={editing ? <Tools hidden={view.hidden} notYet={view.notYet} show={(k) => save({ ...kept(), hidden: view.hidden.filter((h) => h !== k) })} early={(k) => save({ ...kept(), shown: [...view.shown, k] })} reset={() => save({ hidden: [], sizes: {}, shown: [] })} undo={before ? () => save(before, true) : undefined} /> : undefined} />;
+  // The headline is the top bar's own as far as the bar has room for it, so the day starts right under the bar (VAN-5057 point 1).
+  const line = <Line at={{ bar, name }} m={view} shows={shows} editing={editing} flip={() => setEditing((e) => !e)} tools={editing ? <Tools hidden={view.hidden} notYet={view.notYet} show={(k) => save({ ...kept(), hidden: view.hidden.filter((h) => h !== k) })} early={(k) => save({ ...kept(), shown: [...view.shown, k] })} reset={() => save({ hidden: [], sizes: {}, shown: [] })} undo={before ? () => save(before, true) : undefined} /> : undefined} />;
   return (
     <CustomizeContext.Provider value={editing ? customize : undefined}>
-      <div className={`td-page${slot ? ' barred' : ''}${editing ? ' editing' : ''}`}>
-        {slot ? createPortal(line, slot) : line}
+      <div className={`td-page${name ? ' barred' : ''}${editing ? ' editing' : ''}`}>
+        {line}
         {editing ? <Help /> : null}
         {view.idle && !editing ? <IdleLine i={view.idle} /> : null}
-        {view.sprints && !editing ? <SprintLinesView s={view.sprints} /> : null}
         {at('top').map(draw)}
-        <div className={`td-cols${side.length ? '' : ' alone'}`}>
+        <div className={`td-cols${side.length || (sprints && !phone) ? '' : ' alone'}`}>
           <div className="td-main" ref={fit.main}>
-            {at('main').map(draw)}
+            {at('main').map((w) => (
+              <Fragment key={w.kind}>
+                {draw(w)}
+                {phone && w === lead ? sprints : null}
+              </Fragment>
+            ))}
+            {phone && !lead ? sprints : null}
           </div>
-          {side.length ? (
+          {side.length || (sprints && !phone) ? (
             <div className="td-side" ref={fit.side}>
               {side.filter((_, i) => fit.keeps(i)).map(draw)}
+              {phone ? null : sprints}
             </div>
           ) : null}
         </div>

@@ -7,7 +7,7 @@
  */
 export const GUIDE_USE_CSS = `
 .g-guide h1,.g-guide h2{letter-spacing:-.01em}
-.gh-paths{display:flex;gap:4px;flex-wrap:wrap}
+.gh-paths{gap:4px}
 .gh-paths button{border:0;border-radius:var(--r-pill);background:none;padding:7px 14px;font:inherit;font-size:14px;color:var(--ink2);cursor:pointer}
 .gh-paths button:hover{background:var(--hover)}
 .gh-paths .on{background:var(--ink);color:var(--panel)}
@@ -43,7 +43,7 @@ export const GUIDE_USE_CSS = `
 .gx-end a,.gx-end button{border-radius:var(--r-pill);padding:8px 16px;font:inherit;font-size:14px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer}
 .gx-end a{background:var(--accent);color:var(--on-accent);border-color:transparent}
 .gh-page{max-width:1240px;margin:0 auto;padding:30px 36px 70px}
-.gh-top{display:flex;align-items:center;justify-content:space-between;gap:16px 28px;flex-wrap:wrap;margin-bottom:20px}
+.gh-top{display:flex;align-items:center;justify-content:space-between;gap:16px 28px;margin-bottom:20px}
 .gh-page h1,.gp h1{font-family:var(--display);font-weight:400;font-size:42px;line-height:1.05;margin:0;color:var(--ink)}
 .gh-try{display:grid;grid-template-columns:270px minmax(0,1fr);gap:22px;align-items:stretch}
 .gh-tasks{display:flex;flex-direction:column;gap:4px}
@@ -81,6 +81,11 @@ export const GUIDE_USE_CSS = `
 .gp-top{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:center}
 .gp-art{height:128px;border-radius:var(--r-card);overflow:hidden}
 .gp .g-kick{margin:0 0 4px}
+/* On a phone the top bar says the page's name and opens the tree, so a page starts at its words, with its picture after the first of them. */
+@media (max-width:640px){.gp .g-kick{display:none}
+.gh-top{gap:0;margin-bottom:14px}.gh-top>.ptitle{display:contents}.gh-top .help-at{display:none}.gh-top>.gh-paths{min-width:0}
+:is(.gh-page,.gp) h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.gp{display:flex;flex-direction:column;padding-top:14px}.gp>*{order:3}.gp>.g-words:first-of-type{order:1}.gp-top{display:contents}.gp-top>div{order:0}.gp-top>.gp-art{order:2;flex:none;margin:18px 0}}
 .gx-look{border:1px solid var(--line2);border-radius:var(--r-card);overflow:hidden;background:var(--panel)}
 .gp .g-film{margin-bottom:16px}.gp .gx-at+div>.g-film{margin-top:22px}
 .gx-pic{position:relative;overflow:hidden}
@@ -199,7 +204,7 @@ export const GUIDE_USE_CSS = `
 .gh-page{padding:20px 16px 90px}
 .gh-page h1,.gp h1{font-size:33px}
 .gh-parts{columns:1}
-.gh-paths{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:0 16px}
+.gh-paths{margin:0 -16px;padding:0 16px}
 .gh-paths button{white-space:nowrap}
 .gh-tasks{overflow-x:auto;margin:0 -16px;padding:0 16px}
 .gh-tasks button{flex:none;max-width:200px}
@@ -227,8 +232,7 @@ export const GUIDE_USE_CSS = `
 .here .gh-more svg{rotate:90deg}
 .gh-art{height:120px}
 .gh-w li a{min-height:40px;align-items:center}
-.gh-paths{display:grid;grid-template-columns:1fr 1fr;margin:0;padding:0;overflow:visible}
-.gh-paths button{min-height:44px;border:1px solid var(--line2);white-space:normal;padding:8px 6px}
+.gh-paths button{min-height:44px;border:1px solid var(--line2)}
 .gh-paths .on{border-color:transparent}
 .gh-tasks{flex-direction:column;margin:0;padding:0;overflow:visible;gap:0}
 .gh-tasks button{max-width:none;display:flex;justify-content:space-between;align-items:center;border-top:0;border-left:3px solid var(--line2);min-height:46px}

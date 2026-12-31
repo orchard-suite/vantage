@@ -7,10 +7,11 @@
  * one; a rollback is a new version. Every write goes through the journal
  * routes under /api/v1.
  */
+import { PopButton } from '../kit/controls.tsx';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { JournalModel } from '../../../hub/src/web/journal-page.ts';
-import { clockText, journalHref, longDay, shiftDay, shortWeekday, writersOf } from '../../../hub/src/web/journal-days.ts';
+import { clockText, journalHref, longDay, shiftDay, shortWeekday, writersOf, longMonth } from '../../../hub/src/web/journal-days.ts';
 import { Icon } from '../kit/icon.tsx';
 import { PageHeader } from '../kit/marks.tsx';
 import { SmallAsks } from '../kit/small-ask.tsx';
@@ -198,7 +199,7 @@ export function JournalView({ view: v }: { readonly view: Journal }) {
         <PageHeader
           tile={{ form: 'icon', icon: 'pen' }}
           titleId="t-head"
-          above="Journal"
+          bar={`${shortWeekday(v.day)}, ${weekdayAndDate.replace(/^\w+, /, '')} ${year}`}
           title={
             <>
               {weekdayAndDate} <span className="jr-year">{year}</span>
@@ -221,6 +222,11 @@ export function JournalView({ view: v }: { readonly view: Journal }) {
                   Today
                 </a>
               )}
+              <span className="jr-pick">
+                <PopButton label={longMonth(v.month).split(' ')[0] ?? ''}>
+                  <MonthRibbon v={v} />
+                </PopButton>
+              </span>
               {v.writable && v.body.kind === 'day' ? (
                 <button type="button" className="btn sm" onClick={openEditor}>
                   <Icon name="pen" size={13} />
@@ -230,16 +236,13 @@ export function JournalView({ view: v }: { readonly view: Journal }) {
             </>
           }
         />
-        <div className="jr-pulse">
-          <MonthRibbon v={v} />
-          <DayPulse v={v} writers={writers} h24={h24} />
-        </div>
         <div className="jr-body">
           <JournalSide v={v} writers={writers} h24={h24} />
           <article className="jr-day">
             <DayBody v={v} h24={h24} />
           </article>
         </div>
+        <DayPulse v={v} writers={writers} h24={h24} />
       </section>
     </>
   );

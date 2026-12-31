@@ -5,6 +5,10 @@
  * filtered view is a link. An act with an inverse has Undo, which says what
  * it puts back before it runs.
  */
+import { usePhone } from '../frame/page-bar.ts';
+import { Icon } from '../kit/icon.tsx';
+import { Picker } from '../kit/picker.tsx';
+import { AboutPop } from '../kit/controls.tsx';
 import type { ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { Act, ChangesFilter, Day, Fold, Opt } from '../../../hub/src/web/changes-shape.ts';
@@ -22,39 +26,32 @@ const hrefOf = (f: ChangesFilter): string => {
 };
 
 function Pick({ name, label, all, opts, f }: { readonly name: keyof ChangesFilter; readonly label: string; readonly all: string; readonly opts: readonly Opt[]; readonly f: ChangesFilter }) {
-  return (
-    <label className="cg-pick">
-      <span>{label}</span>
-      <select className="field" value={f[name] ?? ''} onChange={(e) => navigate(hrefOf({ ...f, [name]: e.target.value }))}>
-        <option value="">{all}</option>
-        {opts.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
+  const at = f[name] ?? '';
+  return <Picker label={label} bare={!usePhone()} align="right" options={[{ value: '', label: all }, ...opts].map((o) => ({ ...o, pressed: o.value === at }))} onPick={(v) => navigate(hrefOf({ ...f, [name]: v }))} />;
 }
 
 function Filters({ m }: { readonly m: Changes }) {
   const f = m.filter;
   const on = Object.values(f).some(Boolean);
   return (
-    <div className="cg-filters" role="search" aria-label="Filter the changes">
+    <>
       <Pick name="who" label="Who" all="Everyone" opts={m.options.who} f={f} />
       <Pick name="kind" label="What" all="Every kind" opts={m.options.kind} f={f} />
       <Pick name="workspace" label="Space" all="Every space" opts={m.options.workspace} f={f} />
-      <label className="cg-pick">
-        <span>Day</span>
-        <input className="field" type="date" value={f.day ?? ''} onChange={(e) => navigate(hrefOf({ ...f, day: e.target.value }))} />
+      <label className="selbtn cg-day-pick">
+        <span className="lbl">
+          <span className="ph-only">Day </span>
+          {f.day ?? 'Any day'}
+        </span>
+        <Icon name="chevron" size={12} />
+        <input type="date" aria-label="Day" value={f.day ?? ''} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => navigate(hrefOf({ ...f, day: e.target.value }))} />
       </label>
       {on ? (
         <a className="btn sm" href="/admin/changes">
           Clear
         </a>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -109,19 +106,24 @@ export function AdminChanges({ view: m }: { readonly view: Changes }) {
   const n = m.people.reduce((s, d) => s + d.rows.length, 0);
   return (
     <div className="adm cg">
-      <PageHeader tile={{ form: 'icon', icon: 'clock' }} title="Changes" />
-      <Filters m={m} />
+      <PageHeader tile={{ form: 'icon', icon: 'clock' }} title="Changes" actions={<Filters m={m} />} />
       <div className="cg-cols">
         <section aria-labelledby="cg-people">
-          <h2 id="cg-people">By people</h2>
-          <p className="cg-sub">
-            {m.window}: {n === 1 ? '1 act' : `${n}${m.more ? '+' : ''} acts`}.{m.more ? ' Narrow the filters to see the rest.' : ''}
-          </p>
+          <h2>
+            <span id="cg-people">By people</span>
+            <small>
+              {n === 1 ? '1 act' : `${n}${m.more ? '+' : ''} acts`}, {m.window}
+            </small>
+            <AboutPop>{`What a person did, or an agent for them.${m.more ? ' The newest are here: narrow the filters to see the rest.' : ''}`}</AboutPop>
+          </h2>
           <Days days={m.people} row={(a) => <ActRow key={a.id} a={a} />} none="No act by a person matches." />
         </section>
         <section aria-labelledby="cg-machines">
-          <h2 id="cg-machines">By machines</h2>
-          <p className="cg-sub">Connectors, publications, jobs, and the hub, one line per source and hour.</p>
+          <h2>
+            <span id="cg-machines">By machines</span>
+            <small>{m.window}</small>
+            <AboutPop>Connectors, publications, jobs, and the hub, one line per source and hour.</AboutPop>
+          </h2>
           <Days days={m.machines} row={(x, i) => <FoldRow key={`${x.at}${x.source}${i}`} x={x} />} none="No machine act matches." />
         </section>
       </div>

@@ -90,7 +90,7 @@ export function FrictionRoomView({ view: v }: { readonly view: Room }) {
       <PageHeader
         tile={{ form: 'icon', icon: 'wrench' }}
         title="Friction"
-        sub={[v.lead]}
+        about={v.lead}
         actions={
           <>
             <Picker label="Whose score" options={v.teams} />
