@@ -43,6 +43,7 @@ const READ_BY: readonly (readonly [RegExp, readonly string[], 'code'?])[] = [
     'code',
   ],
   [/^packages\/mcp\/src\//, ['packages/hub/src/mcp/client-schema.test.ts', 'packages/hub/src/sprout/surface.test.ts'], 'code'],
+  [/^packages\/(app|viewer)\/(src\/|page-tops\.json)|^packages\/hub\/src\/web\/|^scripts\/preview-/, ['packages/app/src/page-tops.test.ts'], 'code'],
 ];
 
 /** Code the scanner reads. A declaration file holds no code, and the scanner refuses one. */

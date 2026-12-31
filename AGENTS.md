@@ -157,7 +157,16 @@ same pass.
   notice, or a mode such as Customize is one line (an icon, a sentence,
   at most one act, and a close); its color carries the emphasis, never
   its size. A mode's controls sit on the page's header line, not on a
-  row of their own.
+  row of their own. At most three lines sit above it: a title, a line of
+  facts, and a line of controls. `packages/app/page-tops.json` lists every
+  page, what it is for, and where that starts, and
+  `packages/app/src/page-tops.test.ts` opens each on a preview hub at two
+  widths and fails when a change adds to a page's top or draws a view that
+  is not listed. Put the addition below, in a menu, or on a line already
+  there. A new page gets its `path`, `view`, `for`, and `at`, then
+  `PAGE_TOPS=write bun test packages/app/src/page-tops.test.ts`. Never
+  raise a count by hand. A page over the limit names the item that will
+  fix it in `owed`.
 - Sprout's chat began as T3 Code's chat, rewritten here on this app's
   stack, the hub's protocol, and the tokens (VAN-5026). Its feature list is
   Sprout's own now (VAN-5042 point 20): T3 Code is a tool for people who
