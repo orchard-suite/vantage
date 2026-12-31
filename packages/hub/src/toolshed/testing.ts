@@ -30,7 +30,8 @@ export interface FakeShed {
   stop(): void;
 }
 
-export function fakeShed(entries: readonly FakeEntry[]): FakeShed {
+/** What a Toolshed with this shed answers at a path. */
+export function shedAnswers(entries: readonly FakeEntry[]): (path: string) => Response {
   const all = new Map(entries.map((e) => [e.name, e]));
   const above = (e: FakeEntry): FakeEntry[] => (e.under ? [...above(all.get(e.under)!), all.get(e.under)!] : []);
   const hand = (held: readonly FakeEntry[]) => {
@@ -53,9 +54,7 @@ export function fakeShed(entries: readonly FakeEntry[]): FakeShed {
     const persona = [...above(e), e].reverse().find((x) => x.persona)?.persona;
     return persona ? { persona } : {};
   };
-  let gone = false;
-  const answer = (path: string): Response => {
-    if (gone) return new Response('away', { status: 503 });
+  return (path) => {
     const [, , what, name, packs] = path.split('/').map(decodeURIComponent);
     if (what === 'people' && packs === 'packs') return Response.json({ person: name, ...hand(entries.filter((e) => e.people?.includes(name!))) });
     if (what === 'builders' && packs === 'packs') {
@@ -69,6 +68,12 @@ export function fakeShed(entries: readonly FakeEntry[]): FakeShed {
     if (what === 'entries') return Response.json({ layered: entries.some((e) => e.layer), entries: entries.map((e) => ({ name: e.name, unit: e.unit ?? e.name, above: above(e).map((x) => x.name), ...(e.layer ? { layer: e.layer } : {}), ...near(e), builders: (e.builders ?? []).map((b): ShedBuilder => ({ ...near(e), ...b })) })) });
     return new Response('not found', { status: 404 });
   };
+}
+
+export function fakeShed(entries: readonly FakeEntry[]): FakeShed {
+  const said = shedAnswers(entries);
+  let gone = false;
+  const answer = (path: string): Response => (gone ? new Response('away', { status: 503 }) : said(path));
   const server = Bun.serve({ port: 0, fetch: (req) => answer(new URL(req.url).pathname) });
   return {
     hub: { env: { TOOLSHED_URL: `http://localhost:${server.port}`, TOOLSHED_TOKEN: 'shed-token' }, fetch },

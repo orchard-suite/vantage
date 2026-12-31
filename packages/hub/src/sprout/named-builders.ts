@@ -16,6 +16,7 @@ import type { AppContext } from '../context.ts';
 import type { WorkspaceRow } from '../authz.ts';
 import { scopeRows } from '../scopes/repo.ts';
 import { handed, personHanded, shedEntries, type ShedEntry } from '../toolshed/handed.ts';
+import { unitNames } from '../toolshed/words.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { handedWho, type Who } from './stack-who.ts';
 
@@ -63,11 +64,13 @@ export const declaredBuilders = async (ctx: Pick<AppContext, 'config' | 'fetch' 
  * further.
  */
 async function departments(ctx: AppContext, ws: WorkspaceRow, entries: readonly ShedEntry[]): Promise<Builder | undefined> {
-  const tree = new Map((await scopeRows(ctx.db, ws.org_id)).map((s) => [s.id, s]));
+  const scopes = await scopeRows(ctx.db, ws.org_id);
+  const tree = new Map(scopes.map((s) => [s.id, s]));
+  const units = unitNames(scopes);
   const seen = new Set<string>();
   for (let at = ws.scope ? tree.get(ws.scope) : undefined; at && !seen.has(at.id); at = at.parent ? tree.get(at.parent) : undefined) {
     seen.add(at.id);
-    const entry = entries.find((e) => e.unit === at!.name || e.unit === at!.id);
+    const entry = entries.find((e) => e.unit === units.get(at!.id));
     if (!entry) continue;
     for (const name of [entry.name, ...[...entry.above].reverse()]) {
       const has = entries.find((e) => e.name === name);

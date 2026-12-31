@@ -21,7 +21,7 @@ import { sha256 } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
 import { BUDGET } from '@vantage/mcp';
 import { STANDING_MAX } from '../prefs/model.ts';
-import { entryHanded, type Handed } from '../toolshed/handed.ts';
+import { entryHanded, personHanded, type Handed } from '../toolshed/handed.ts';
 import { jobWho } from './named-builders.ts';
 import type { PersonaFell } from './contract.ts';
 import { liveLayers } from './layers.ts';
@@ -114,8 +114,9 @@ export async function builderStack(ctx: AppContext, p: Principal, builder: strin
   return compose(who ?? (await handedWho(ctx, p.orgId, { entries: [], layers: [] })), where, []);
 }
 
-/** What a job reads: nobody's own words, and the layer of the space or area it is installed in. */
-export async function jobStack(ctx: AppContext, orgId: string, workspaceId: string): Promise<Stack> {
+/** What a job reads: nobody's own words, and the layer of the space or area it is installed in. A run it makes for one person is in no space, and reads the layers that person is handed. */
+export async function jobStack(ctx: AppContext, orgId: string, workspaceId: string, person?: string): Promise<Stack> {
+  if (person) return compose(await handedWho(ctx, orgId, await personHanded(ctx, orgId, person)), [], []);
   const [who, where] = await Promise.all([jobWho(ctx, orgId, workspaceId), whereParts(ctx, orgId, workspaceId, undefined)]);
   return compose(who, where, []);
 }

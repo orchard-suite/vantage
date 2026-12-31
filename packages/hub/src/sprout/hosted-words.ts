@@ -30,7 +30,8 @@ import { untoldOffers } from './offer-told.ts';
 import { oldItemsTold } from './old-items.ts';
 import { runsTold } from './runs-told.ts';
 import { runRoom } from './run-budget.ts';
-import { untoldSpace } from './space.ts';
+import { spaceText, untoldSpace } from './space.ts';
+import { movedInto } from './hosted-where.ts';
 import { cannotAt } from './hosts.ts';
 import { CUT_OPENING, cutWords } from './hosted-cut.ts';
 import type { PageRef, SproutAttachment } from './contract.ts';
@@ -92,7 +93,9 @@ export async function wordsFor(ctx: AppContext, tx: Db, at: HandedIn, m: Handed,
   const old = at.job_run === null && at.works !== 'start' ? await oldItemsTold(ctx, tx, at, m.id, await zoneAt(ctx, tx, at, m)) : undefined;
   // Work its last session took with it is told first, once.
   const cut = m.text.startsWith(CUT_OPENING) ? undefined : await cutWords(tx, at.id);
-  const text = [past ?? '', cut ?? '', about ? aboutText(about) : '', space ?? '', told ?? '', offers ?? '', runs ?? '', old ?? '', said].filter((x) => x).join('\n\n');
+  // A space its person moved it into brings its instructions with the word of the move. A machine of theirs hears them as its work goes there, under its own session.
+  const layer = space?.space && shared ? await movedInto(ctx, tx, at, space.space.slug) : undefined;
+  const text = [past ?? '', cut ?? '', about ? aboutText(about) : '', space ? spaceText(space.space) : '', layer ?? '', told ?? '', offers ?? '', runs ?? '', old ?? '', said].filter((x) => x).join('\n\n');
   // A job's brief is its first words: no person looks at a page for it.
   if (at.job_run !== null) return text;
   const inWords = (await cannotAt(tx, at)).includes('answer');

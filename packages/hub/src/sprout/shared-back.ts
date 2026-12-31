@@ -109,8 +109,8 @@ function heldWords(apps: AppLimits): string {
 }
 
 /** What the conversation reads as its session opens: a job's stack, a builder's, or its person's, with the chief of staff's brief last in the day's own. */
-async function stackOf(ctx: AppContext, r: { readonly org_id: string; readonly works: string | null; readonly builder: string | null; readonly persona: string | null }, o: { readonly id: string; readonly person: Principal | undefined; readonly job: string | undefined; readonly trials?: readonly Trial[] | undefined; readonly chief: string | undefined }): Promise<Stack | undefined> {
-  if (!o.person) return o.job ? jobStack(ctx, r.org_id, o.job) : undefined;
+async function stackOf(ctx: AppContext, r: { readonly org_id: string; readonly works: string | null; readonly builder: string | null; readonly persona: string | null }, o: { readonly id: string; readonly person: Principal | undefined; readonly job: { readonly workspace_id: string; readonly person: string | null } | undefined; readonly trials?: readonly Trial[] | undefined; readonly chief: string | undefined }): Promise<Stack | undefined> {
+  if (!o.person) return o.job ? jobStack(ctx, r.org_id, o.job.workspace_id, o.job.person ?? undefined) : undefined;
   // The day's own is in no space: it is the chief of staff's of them all.
   const at = o.chief === undefined ? { workspaceId: (await spaceOf(ctx.db, o.id)) ?? undefined } : {};
   if (r.works === 'start') return builderStack(ctx, o.person, r.builder ?? undefined, at);
@@ -133,7 +133,7 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string, open
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
   const held = person ? await conversationSkills(ctx, person, id) : [];
   const chief = person && r.day !== null ? await chiefOfStaff(ctx, r.org_id, id, held) : undefined;
-  const at = r.job_run && !check ? (await maybe<{ workspace_id: string }>(ctx.db, 'select i.workspace_id from job_fires f join job_installs i on i.id = f.install_id where f.org_id = $1 and f.run = $2', [r.org_id, r.job_run]))?.workspace_id : undefined;
+  const at = r.job_run && !check ? await maybe<{ workspace_id: string; person: string | null }>(ctx.db, 'select i.workspace_id, f.person from job_fires f join job_installs i on i.id = f.install_id where f.org_id = $1 and f.run = $2', [r.org_id, r.job_run]) : undefined;
   const stack = await stackOf(ctx, r, { id, person, job: at, trials: check?.trials, chief });
   if (opening && stack) await opensWith(ctx.db, r.org_id, hostedRun(id), stack.where);
   const skills = spaceSkills(held);

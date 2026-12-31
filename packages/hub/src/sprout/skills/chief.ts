@@ -27,6 +27,13 @@ export async function chiefOfStaff(ctx: AppContext, orgId: string, conversationI
   return brief(text || CHIEF_OF_STAFF);
 }
 
+/** The brief a day's conversation that began now would have. */
+export async function chiefNow(ctx: Pick<AppContext, 'db'>, orgId: string): Promise<string> {
+  const { chief } = await sproutSettings(ctx.db, orgId);
+  const skill = chief ? await liveSkill(ctx.db, orgId, ESTATE, chief.slice(ESTATE.length + 1)) : undefined;
+  return brief((skill ? skillBody(skill.files['SKILL.md'] ?? '') : '') || CHIEF_OF_STAFF);
+}
+
 /** The estate's own chief of staff, where it has written none by another name. */
 const OWN = 'chief-of-staff';
 const HEAD = `---\nname: ${OWN}\ndescription: Plans a person's day as their chief of staff, across every program they run.\n---\n`;

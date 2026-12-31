@@ -60,7 +60,7 @@ import { seedHandbook } from './preview-seed-handbook.ts';
 import { dashboardsEndpoint, seedDashboards } from './preview-seed-dashboards.ts';
 import { panelsEndpoint, seedPanels } from './preview-seed-panels.ts';
 import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
-import { SHED_ENV, seedPlaces, seedToolUses, shedEndpoint } from './preview-seed-shed.ts';
+import { SHED_ENV, seedLayers, seedPlaces, seedToolUses, shedEndpoint } from './preview-seed-shed.ts';
 import { seedSpend } from './preview-seed-spend.ts';
 import { EPIC_RUNS, seedEpics } from './preview-seed-epic.ts';
 import { seedBadges } from './preview-seed-badges.ts';
@@ -386,6 +386,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedCorrections(t, [ada, sam, bob, cy]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
+  await seedLayers((m, path, b) => call(t, ada.headers, m, path, b));
   // Only a person signed in changes these, so they go as the browser's own calls do, never on her token.
   const press = (m: string, path: string, b?: unknown): Promise<Record<string, unknown>> => call(t, { 'x-forwarded-user': READER.subject, 'x-forwarded-email': READER.email, origin: `http://localhost:${port}` }, m, path, b);
   await seedYourSprout(t, ada.principal, press, platform.slug);

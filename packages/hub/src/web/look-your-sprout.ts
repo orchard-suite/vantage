@@ -31,11 +31,15 @@ button.ys-card{cursor:pointer}
 .ys-meter i{display:block}
 .ys i.organization{background:var(--path-slate)}
 .ys i.domains{background:color-mix(in srgb,var(--faint) 55%,var(--panel))}
+.ys i.space{background:var(--path-blue)}
 .ys i.style{background:var(--path-violet)}
 .ys i.you{background:var(--leaf)}
 .ys-part{border:1px solid var(--line);border-radius:var(--r-ml);background:var(--panel);min-width:0}
 .ys-part>summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;cursor:pointer;font-size:var(--fs-m)}
 .ys-part>summary b{flex:1;font-weight:var(--w-medium)}
+.ys-part>summary small{display:block;margin-top:2px;color:var(--muted);font-weight:400;font-size:var(--fs-s)}
+.ys-ask{display:flex;flex-wrap:wrap;gap:10px}
+.ys-pick{display:grid;gap:4px;flex:1 1 240px;min-width:0;color:var(--muted);font-size:var(--fs-s)}
 .ys-part>summary i{width:10px;height:10px;border-radius:var(--r-pill);flex:none}
 .ys-part>pre,.ys-old{margin:0;padding:12px 14px;border-top:1px solid var(--line);font:400 var(--fs-m)/1.55 var(--font);color:var(--ink2);white-space:pre-wrap;overflow-wrap:anywhere}
 .ys-old{grid-column:1/-1;border:0;border-radius:var(--r-m);background:var(--sunken);max-height:420px;overflow:auto}

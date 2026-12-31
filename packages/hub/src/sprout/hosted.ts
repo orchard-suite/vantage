@@ -50,6 +50,7 @@ import { putAway } from './put-away.ts';
 import { servedBy } from '../proving/org.ts';
 import { NO_TOKENS, owedBy } from './hosted-lost.ts';
 import { wakeCut } from './hosted-cut.ts';
+import { heardNothing, noteContext } from './hosted-where.ts';
 import { takeMade } from './made.ts';
 import { noteSaved } from '../files/saved.ts';
 import { keepPushed, readAfter, type Pushed } from './hosted-pushed.ts';
@@ -76,7 +77,10 @@ interface Sending {
 async function handedTo(o: Sending, at: Hosted, m: Handed): ReturnType<typeof handed> {
   const fresh = at.recall;
   const past = fresh ? await recallBefore(o.tx, at.id, m.id, await calledIn({ ...o.ctx, db: o.tx }, at)) : undefined;
-  if (fresh) await keep(o.tx, at, { recall: false });
+  if (fresh) {
+    await keep(o.tx, at, { recall: false });
+    await heardNothing(o.tx, at);
+  }
   return handed(o.ctx, o.tx, at, m, at.host === SHARED_HOST, past, fresh);
 }
 
@@ -412,6 +416,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
           // What the hub noted it wrote while the step ran is the step's, however its answer came back (made.ts).
           const made = e.kind === 'tool.ended' ? [...(await takeMade(tx, at.id)), ...(await noteSaved(ctx, tx, at, e, (call) => bodies.flatMap((b) => (b.kind === 'tool.started' && b.call === call ? [b.name] : []))[0]))] : [];
           bodies.push(bodyOf(at.id, e, made));
+          if (key.userId === undefined) await noteContext(tx, at, e, flush);
           if (e.kind === 'limits' && e.used !== undefined) await keepPeak(tx, at.org_id, 'model-limit', Math.round(e.used * 100));
           // A host that cannot relay a question leaves it in its own window: its card is drawn from the call, and closes when the call ends (hosted-asks.ts).
           const asks = askOfCall(e);
