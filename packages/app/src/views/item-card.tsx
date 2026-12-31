@@ -33,6 +33,8 @@ import { STEP_SAYS } from './desk-stage-ends.tsx';
 import { useChain } from './item-run.tsx';
 import { useCardStart, useStart } from './start-ask.tsx';
 import { useStarted } from '../lib/started.ts';
+import { ItemChanges } from './item-changes.tsx';
+import { DeskPeek, usePeek } from './desk-peek.tsx';
 import { hasMore, ItemQuestion } from './item-question.tsx';
 import { Got } from './item-got.tsx';
 import { AcceptChanges, ProposalCards } from './item-proposal.tsx';
@@ -233,6 +235,7 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
   const [more, setMore] = useState(false);
   const [all, setAll] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [beside, setBeside] = usePeek(m.key);
   const starts = useItemStart(m);
   // A press refused because the item moved on is one line at the card's foot, whichever control sent it. On a page that no longer updates it takes the bar's place: nothing there is sure to stand until it is read again.
   const stopped = useStopped();
@@ -368,7 +371,7 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
       case 'watch':
         return <Act key="watch" label={m.watching ? 'Stop watching' : 'Watch'} tone="plain" title={m.watching ? 'Stop hearing about it' : 'Hear when it moves, without working on it'} url={`${m.api}/${m.watching ? 'release' : 'hold'}`} body={{ watch: true }} />;
       case 'holds':
-        return <Act key="holds" label="It still holds" tone="primary" title="What changed under it does not change this work" url={`${m.api}/holds`} body={{}} />;
+        return <Act key="holds" label="It still holds" tone="primary" title="What changed under it does not change this work" url={`${m.api}/holds`} body={{ read: b.read }} />;
     }
   };
   const bar = c.bar.map(button).filter((n) => n !== null && n !== undefined);
@@ -435,6 +438,7 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
         ))}
         <RunWaitsCards waits={m.waits} />
         {c.embed === 'proposal' && m.proposal ? <ProposalCards p={m.proposal} off={off} set={(id, on) => setOff((s) => { const n = new Set(s); if (on) n.delete(id); else n.add(id); return n; })} /> : null}
+        {c.changes ? <ItemChanges {...c.changes} open={setBeside} /> : null}
         {rows.length ? <Way rows={rows} /> : null}
         {marks ? (
           <p className="nw-marks">
@@ -500,5 +504,11 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
     </section>
     </MovedFoot>
   );
-  return m.epic ? <div className="ep-stack">{card}</div> : card;
+  const peek = beside ? <DeskPeek href={beside} onClose={() => setBeside(undefined)} label="Opened beside the item" title="Beside this item" /> : null;
+  return (
+    <>
+      {m.epic ? <div className="ep-stack">{card}</div> : card}
+      {peek}
+    </>
+  );
 }

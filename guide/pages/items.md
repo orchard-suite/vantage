@@ -174,9 +174,22 @@ An agent job that works only for you may drop your own tasks too. It never drops
 | Needs your answer | It stopped on [a question for you](view:questions) |
 | Needs you | Its agent stopped and waits for you. Press **Open the conversation** and answer it there. |
 | Needs your step | You have to do something with your own hands |
-| Stopped | It was started, and nothing can work on it. The box says why. |
-| Out of date | Something it was approved on has changed. Say if it still holds. |
+| Stopped | Nothing can work on it, and the box says why. When something changed after it was approved, [say if the work is still right](view:items#something-changed) |
 | Done | It is finished |
+
+## When something changed after you approved it {#something-changed}
+
+You approve work for what is true that day. Later a rule may be added, or a decision may change. The work then stops, so no agent builds on old ground. The box shows what changed, and you answer there.
+
+![A stopped item, with a decision as it was and as it is now, and three more changes under it](pictures/item-changed.webp)
+
+1. Read the first change. **Before** is what it said when you approved the work, with the words that went crossed out. **Now** is what it says today, with the new words in bold. A new rule has only **Now**.
+2. Press any other line to open that change.
+3. To see the whole decision, press **Read** under the change. It opens beside the item, so you keep your place.
+4. Press **It still holds** if none of it touches this work. Agents can pick it up again.
+5. Press **Send it back to be shaped** if the plan has to change.
+
+Your answer covers only what the box showed you. If something else changes while you read, the box says so, shows the new change, and waits for you to answer again.
 
 ## When the work is there before the yes
 

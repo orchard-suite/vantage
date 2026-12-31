@@ -5,6 +5,7 @@
  * https address before it is fetched (`guard/outbound.ts`).
  */
 import { mayFetch, resolved, type Resolve } from '../guard/outbound.ts';
+import { appIconAt } from '../sprout/apps.ts';
 
 export interface SiteIcon {
   readonly type: string;
@@ -89,17 +90,23 @@ function pictureOf(bytes: Uint8Array): string | undefined {
   return undefined;
 }
 
-/** A site's icon, from the ones its first page names or from where one always was; none when it has none. */
+/** A site's icon: an app's from where its maker keeps it, else from the ones the site's first page names or from where one always was; none when it has none. */
 export async function fetchSiteIcon(fetcher: typeof fetch, host: string, resolve: Resolve = resolved): Promise<SiteIcon | undefined> {
-  const signal = AbortSignal.timeout(TAKES_MS);
-  const quiet = (url: URL, most: number, cut: boolean): Promise<Got | undefined> => got(fetcher, resolve, url, most, cut, signal).catch(() => undefined);
+  const quiet = (url: URL, most: number, cut: boolean, signal: AbortSignal): Promise<Got | undefined> => got(fetcher, resolve, url, most, cut, signal).catch(() => undefined);
+  const first = AbortSignal.timeout(TAKES_MS);
+  const app = appIconAt(host);
+  const own = app && (await quiet(new URL(app), ICON_BYTES, false, first));
+  const drawn = own && pictureOf(own.bytes);
+  if (drawn) return { type: drawn, bytes: own.bytes };
   // A source's site is said without its www, and some answer only with it.
-  const page = (await quiet(new URL(`https://${host}/`), PAGE_BYTES, true)) ?? (await quiet(new URL(`https://www.${host}/`), PAGE_BYTES, true));
+  const page = (await quiet(new URL(`https://${host}/`), PAGE_BYTES, true, first)) ?? (await quiet(new URL(`https://www.${host}/`), PAGE_BYTES, true, first));
   const at = page?.url ?? new URL(`https://${host}/`);
   const named = page ? iconsIn(Buffer.from(page.bytes).toString('utf8')).slice(0, 3) : [];
+  // The icons have a time of their own, so a first page that never answers does not take theirs.
+  const then = AbortSignal.timeout(TAKES_MS);
   for (const href of [...named, '/favicon.ico']) {
     if (!URL.canParse(href, at)) continue;
-    const icon = await quiet(new URL(href, at), ICON_BYTES, false);
+    const icon = await quiet(new URL(href, at), ICON_BYTES, false, then);
     const type = icon && pictureOf(icon.bytes);
     if (type) return { type, bytes: icon.bytes };
   }

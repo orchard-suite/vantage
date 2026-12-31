@@ -166,9 +166,13 @@ It stops, and a question comes to your [Inbox](view:inbox). Press **Try it again
 
 ## Check what it did
 
-Press the line that says how long it worked. Every step is there: what it searched for, what it read, and what it changed.
+Press the line that says how long it worked. Under it is one line that names the apps Sprout used, each with its logo. Press that line too. Every step is there: what it searched for, what it read, and what it changed.
 
 ![The steps behind one answer](pictures/sprout-steps.webp)
+
+Each step starts with the logo and the name of the app it worked in, such as Vantage, Teams, or Outlook. A step in no app has a plain icon that says what kind of step it was.
+
+A red mark on the logo means that step failed. Sprout often tries again another way, so a failed step does not mean the answer is wrong. The line that names the apps shows the mark only when the one step behind it failed.
 
 Press a step to see all of it. Do this when an answer surprises you. Most of the time Sprout read the wrong page, and you can tell it the right one.
 

@@ -22,7 +22,7 @@ import { calendarDay, dayText, whenText } from '../day.ts';
 import { heroOf, type Hero } from './item-hero.ts';
 import type { Look } from '../tracking/look.ts';
 import type { LinkGroup } from '../tracking/related.ts';
-import type { StaleCard } from '../tracking/footing-read.ts';
+import type { FootingChanges } from '../tracking/footing-changes.ts';
 import { proposalModel, workBody, type ProposalModel, type WorkBody } from './item-body.ts';
 import type { FloorRun } from '../floor/read.ts';
 import { waitWords } from '../floor/words.ts';
@@ -226,7 +226,7 @@ export interface ItemModel {
   readonly agents?: { readonly runs: RunsShown; readonly floor?: FloorRun };
   readonly reader: string;
   readonly me?: string;
-  readonly stale?: StaleCard;
+  readonly stale?: FootingChanges;
   /** Where its proof only shows (VAN-3170): how far its code got, beside its own state, and what that says of it. */
   readonly code?: CodeModel;
   /** Delivery that failed on a stage's evidence and sent it back (VAN-3064), until newer evidence for that stage succeeds. */
@@ -514,7 +514,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.agents ? { agents: { runs: runsShown(m.agents.runs, m), ...(m.agents.floor ? { floor: m.agents.floor } : {}) } } : {}),
     reader: m.reader ?? '',
     ...(m.me ? { me: m.me } : {}),
-    ...(c.stale ? { stale: c.stale } : {}),
+    ...(m.changed ? { stale: m.changed } : {}),
     ...(c.code ? { code: codeModel(c.code) } : {}),
     ...(c.failed ? { failed: { stage: stateWords(c.failed.stage), what: c.failed.what, ...(c.failed.link ? { link: c.failed.link } : {}), at: c.failed.at } } : {}),
     ...(m.alignment ? { alignment: alignmentModel(c.key, m.alignment, m.keys) } : {}),

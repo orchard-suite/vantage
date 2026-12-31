@@ -3,7 +3,9 @@
  * read a mail, a query, a file, a page of the web, and an item, with a
  * number on each fact, a search, repeats, and an app that did not answer;
  * and one that only searched. Each answer comes through the hub's own
- * writers, marks and all.
+ * writers, marks and all. Two more show the steps themselves (VANW-7884):
+ * a folded line that names many apps with a failed step inside it, and one
+ * still at work, with a step that failed alone and a slow call's card.
  */
 import { SHARED_HOST } from '../packages/hub/src/sprout/hosts.ts';
 import type { EventBody } from '../packages/hub/src/sprout/contract.ts';
@@ -64,5 +66,46 @@ export async function seedSources(t: TestApp, owner: Owner, get: Get): Promise<v
     ...call(none, 'src-20', 'mcp__orrery__search_entities', { q: '203.0.113' }, { total: 10, kinds: [], entities: [{ id: 'firewall_rule:edge/1', title: 'Till block, port 4443' }, { id: 'network_rule:shop/2', title: 'Stock room to the internet' }] }),
     said(none, 'I found no address like it. Ten rules mention its block, and I opened none of them.'),
   ]);
+  await seedAppSteps(t, owner);
   await ctx.db.query('insert into sprout_site_icons (host, type, bytes) values ($1, $2, $3) on conflict (host) do nothing', [SITE, 'image/svg+xml', new TextEncoder().encode(SITE_ICON)]);
+}
+
+async function seedAppSteps({ ctx }: TestApp, owner: Owner): Promise<void> {
+  const shell = (turn: string, id: string, description: string, command: string, error = false): EventBody[] => call(turn, id, 'Bash', { command, description }, error ? 'exit 1' : 'ok', error);
+  const chat = async (title: string, ask: string, turn: string, does: EventBody[]): Promise<void> => {
+    const c = await createConversation(ctx.db, owner, '', SHARED_HOST);
+    await append(ctx.db, c.id, [
+      { kind: 'titled', title },
+      { kind: 'sent', id: `msg_${turn}`, text: ask },
+      { kind: 'state', state: 'working' },
+      { kind: 'turn.started', turn, model: 'claude-sonnet' },
+      ...does,
+    ]);
+    await ctx.db.query("update sprout_conversation_rows set created_at = created_at - interval '3 hours', updated_at = updated_at - interval '3 hours' where id = $1", [c.id]);
+  };
+  const did = 'trn_steps_1';
+  await chat('Why did the till release stop?', 'The till release stopped last night. Find out why, and who knows about it.', did, [
+    ...call(did, 'st-1', 'mcp__azure-devops__call', { method: 'GET', path: '/shop/till/_apis/pipelines' }, { value: [] }),
+    ...call(did, 'st-2', 'mcp__azure-devops__call', { method: 'GET', path: '/shop/till/_apis/build/builds/41' }, '403 Forbidden', true),
+    ...call(did, 'st-3', 'mcp__teams__call', { method: 'GET', path: '/v1.0/me/chats' }, { value: [] }),
+    ...call(did, 'st-4', 'mcp__outlook__call', { method: 'GET', path: '/v1.0/me/messages' }, { value: [] }),
+    ...shell(did, 'st-5', 'List the till pods', 'kubectl get pods -n till'),
+    ...shell(did, 'st-6', 'Read the failed job', 'glab ci view 41', true),
+    ...shell(did, 'st-7', 'Count the lines that failed', 'python3 count.py'),
+    ...call(did, 'st-8', 'mcp__orrery__search_entities', { q: 'till' }, { total: 1, kinds: [], entities: [{ id: 'service:till', title: 'Till' }] }),
+    ...call(did, 'st-9', 'mcp__vantage__vantage_find', { query: 'till release' }, 'BCN-9'),
+    ...call(did, 'st-10', 'WebSearch', { query: 'pod image pull backoff' }, 'ok'),
+    said(did, 'The release waited on an image that was never pushed.'),
+    { kind: 'turn.ended', turn: did, outcome: 'done', model: 'claude-sonnet', tokens: { input: 5200, output: 240, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.06, ms: 62_000 },
+    { kind: 'state', state: 'done' },
+  ]);
+  const now = 'trn_steps_2';
+  await chat('Tell the team the till is back', 'Tell the team the till is back.', now, [
+    ...call(now, 'st-20', 'mcp__azure-devops__call', { method: 'GET', path: '/shop/till/_apis/pipelines' }, '403 Forbidden', true),
+    { kind: 'text', turn: now, block: 1, delta: 'Azure DevOps refused me, so I will ask in Teams.' },
+    { kind: 'tool.started', turn: now, call: 'st-21', name: 'mcp__teams__call', input: { method: 'GET', path: '/v1.0/me/chats' } },
+    { kind: 'tool.ended', call: 'st-21', output: '{"value":[]}', error: false },
+    { kind: 'tool.started', turn: now, call: 'st-22', name: 'mcp__defender__call', input: { method: 'POST', path: '/v1.0/security/runHuntingQuery', body: { Query: 'DeviceNetworkEvents | where Timestamp > ago(30d)' } } },
+    { kind: 'tool.progress', call: 'st-22', card: { tool: 'defender-call', label: 'Defender hunting query', title: 'Who reached the till', product: 'Defender' } },
+  ]);
 }

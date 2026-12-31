@@ -10,6 +10,9 @@ import { queue } from './queue.ts';
 import { replay, type ItemEvent } from './state.ts';
 import { claim } from './work.ts';
 import { link, move, put } from './write.ts';
+import { footingChanges } from './footing-changes.ts';
+import { swapped } from './footing-words.ts';
+import { holds } from './recheck.ts';
 import { approved, edition, elsewhere, refusal, SHAPED, SPINE } from './footing-kit.ts';
 
 describe('the pin an approval keeps', () => {
@@ -137,4 +140,71 @@ test('a verdict that it still holds moves the versions it judged forward, and ad
   expect(s.footing).toEqual({ at, items: [], records: [{ id: 'r1', v: 'b' }, { id: 'r2', v: 'c' }], boxes: [], standard: { scope: '', v: 4 } });
   expect(s.notes).toBe(1);
   expect(rechecked(s.footing!, {})).toEqual(s.footing!);
+});
+
+describe('what a person reads of a change, and the answer they give to it', () => {
+  const line = (record: string, says: string, extra: Record<string, unknown> = {}) => ({ record, ref: `SHOP-${record}`, title: `The ${record} rule`, area: 'Orders', workspace: 'author', from: 'elsewhere', path: [], position: { line: says, binding: 'must', binds: ['agents'], locked: false, reach: { below: true, facets: [], paths: [] }, enforced_by: [], checked_by: [] }, ...extra });
+  const moved = (ref: string) => [{ what: 'line', change: 'changed', ref, line: 'x' }];
+  const says = (xs: readonly { readonly t: string; readonly own?: true }[] | undefined) => xs?.map((x) => (x.own ? `[${x.t}]` : x.t)).join(' ');
+
+  test('a reworded sentence stands beside the one it was, a dropped and an added one alone, each by its place', () => {
+    const was = '1. Orders wait in one list.\n2. A refund settles in a day, after a person reads it. Nobody retries it.\n\nThe till prints the receipt.';
+    const now = '1. Orders wait in one list.\n2. A refund settles in an hour, after a person reads it.\n\nThe till prints the receipt. Stores keep a copy for a year.';
+    const s = swapped([['the decision', was]], [['the decision', now]]);
+    expect(s.swaps.map((x) => [says(x.was), says(x.now)])).toEqual([
+      ['A refund settles in [a day,] after a person reads it.', 'A refund settles in [an hour,] after a person reads it.'],
+      ['[Nobody retries it.]', undefined],
+      [undefined, 'Stores keep a copy for a year.'],
+    ]);
+    expect(s.places).toEqual(['point 2 of the decision', 'the decision']);
+  });
+
+  test('a record and a box show their words then and now, and an answer to changes read earlier is refused when another came since', async () => {
+    const s = await approved();
+    await s.ruled(s.one.ref, { decision: 'Only the orders queue writes orders.' });
+    const first = (await footingChanges(s.t.ctx, s.p, await s.item()))!;
+    expect(first.list.map((c) => [c.tag, says(c.swaps[0]?.was), says(c.swaps[0]?.now), c.open?.name])).toEqual([['Decision', 'Only the [Shop API] writes orders.', 'Only the [orders queue] writes orders.', s.one.ref]]);
+    expect([first.mine, first.hidden]).toEqual([true, 0]);
+    const yaml = citingYaml(s.one.ref).replace('description: Takes orders', 'description: Takes orders and refunds');
+    expect((await s.t.json(`/api/v1/workspaces/${s.ws.slug}/documents/shop`, { method: 'PUT', headers: s.me.headers, body: JSON.stringify({ yaml, expectedVersion: await headVersionOf(s.t, s.ws.slug, 'shop') }) })).status).toBe(200);
+    expect((await refusal(holds(s.t.ctx, s.p, 'AUTH-2', { read: first.read }, undefined))).message).toContain('Something else changed since you opened this page');
+    expect(await s.stale()).toEqual(['AUTH-2']);
+    const both = (await footingChanges(s.t.ctx, s.p, await s.item()))!;
+    expect(both.list.map((c) => [c.tag, says(c.swaps[0]?.was), says(c.swaps[0]?.now)]).at(-1)).toEqual(['Drawing', 'Takes orders', 'Takes orders [and refunds]']);
+    await holds(s.t.ctx, s.p, 'AUTH-2', { read: both.read }, undefined);
+    expect(await s.stale()).toEqual([]);
+  });
+
+  test('a standard shows only the rules that say something else, and an edition that says nothing new leaves the answer standing', async () => {
+    const s = await approved({ standards: true });
+    const scope = (await s.item()).footing!.standard!.scope;
+    const publish = (version: number, lines: unknown[], changes: unknown[]) => edition(s.t, s.p.orgId, scope, version, changes, { lines, packs: [], exceptions: [], pages: [] });
+    const kept = line('a', 'Orders wait in one list.');
+    await publish(1, [kept, line('b', 'A refund settles in a day.')], []);
+    await s.t.ctx.db.query("update item_rows set footing = jsonb_set(footing, '{standard,v}', '1') where key = 'AUTH-2'");
+    await publish(2, [{ ...kept, title: 'Another title' }, line('b', 'A refund settles in an hour.'), line('c', 'Every price names its source.')], moved('SHOP-b'));
+    const read = (await footingChanges(s.t.ctx, s.p, await s.item()))!;
+    expect(read.list.map((c) => [c.tag, says(c.swaps[0]?.was), says(c.swaps[0]?.now)])).toEqual([
+      ['Reworded', 'A refund settles in [a day.]', 'A refund settles in [an hour.]'],
+      ['New rule', undefined, 'Every price names its source.'],
+    ]);
+    await publish(3, [kept, line('b', 'A refund settles in an hour.'), line('c', 'Every price names its source.')], moved('SHOP-a'));
+    await holds(s.t.ctx, s.p, 'AUTH-2', { read: read.read }, undefined);
+    expect(await s.stale()).toEqual([]);
+  });
+
+  test('a rule the reader may not read is counted and never shown', async () => {
+    const s = await approved({ standards: true });
+    const other = await s.t.bearer('clerk');
+    const item = await s.item();
+    const scope = item.footing!.standard!.scope;
+    await edition(s.t, s.p.orgId, scope, 1, [], { lines: [], packs: [], exceptions: [], pages: [] });
+    await edition(s.t, s.p.orgId, scope, 2, moved('SHOP-b'), { lines: [line('b', 'A refund settles in a day.', { from: 'payroll' })], packs: [], exceptions: [], pages: [] });
+    const stale = { ...item, footing: { ...item.footing!, records: [], items: [], boxes: [], standard: { scope: 'payroll', v: 1 } } };
+    await s.t.ctx.db.query("update item_rows set footing = $1::jsonb where key = 'AUTH-2'", [JSON.stringify(stale.footing)]);
+    await edition(s.t, s.p.orgId, 'payroll', 1, [], { lines: [], packs: [], exceptions: [], pages: [] });
+    await edition(s.t, s.p.orgId, 'payroll', 2, moved('SHOP-b'), { lines: [line('b', 'A refund settles in a day.', { from: 'payroll' })], packs: [], exceptions: [], pages: [] });
+    const seen = (await footingChanges(s.t.ctx, other.principal, stale))!;
+    expect([seen.list, seen.hidden, seen.mine]).toEqual([[], 1, false]);
+  });
 });

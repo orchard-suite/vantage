@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.173.0](https://github.com/orchard-suite/vantage/compare/v11.172.0...v11.173.0) (2026-12-31)
+
+### Features
+
+* **vantage:** show each step's app by its logo ([3e7bd17](https://github.com/orchard-suite/vantage/commit/3e7bd170637f4e65d3b4c3e6fab60c9ecb65bd98))
+
+## [11.172.0](https://github.com/orchard-suite/vantage/compare/v11.171.2...v11.172.0) (2026-12-31)
+
+### Features
+
+* **vantage:** show what changed under stopped work ([096945f](https://github.com/orchard-suite/vantage/commit/096945fc052bc8e86afea877a011a36f2f92d54f))
+
+## [11.171.2](https://github.com/orchard-suite/vantage/compare/v11.171.1...v11.171.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** name a moved record by its title ([aea1f6c](https://github.com/orchard-suite/vantage/commit/aea1f6ca59a2b5f4967fdf0464e056af77fd63bf))
+
 ## [11.171.1](https://github.com/orchard-suite/vantage/compare/v11.171.0...v11.171.1) (2026-12-31)
 
 ### Bug Fixes

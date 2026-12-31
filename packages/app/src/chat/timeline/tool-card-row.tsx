@@ -11,9 +11,11 @@
 import { createContext, use, useEffect, useMemo, useRef, useState } from 'react';
 import type { TimelineRowOf } from './rows.ts';
 import { Ended, Meta, Outcome } from './tool-card-call.tsx';
+import { AppIcon } from './source-icon.tsx';
 import { RowsDrawer } from './tool-card-drawer.tsx';
 import { Now } from './tool-card-now.tsx';
 import { CallGlyph, Chev, ICON, ToolCardSharedCtx, type ToolCardShared } from './tool-card-parts.tsx';
+import { workEntryOf } from '../work-log/entry.ts';
 import { callView, countsOf, isLive, TOOL_CARD_STATE_WORDS, type CallView } from './tool-card.ts';
 
 /** Stops the answer under way, as the composer's Stop does. */
@@ -101,6 +103,8 @@ export function ToolCardRow({ row, conversationId }: { readonly row: TimelineRow
     [conversationId],
   );
   const inDrawer = drawer ? calls.find((v): v is CallView & { rows: NonNullable<CallView['rows']> } => v.entry.id === drawer.call && v.rows !== undefined) : undefined;
+  const step = workEntryOf(first.entry, true, false);
+  const app = step.itemType === 'tool' ? step.app : undefined;
   const lone = calls.length === 1;
   const state = live[0]?.state ?? (lone ? first.state : undefined);
   const label = `${first.card.label}: ${lone || live.length ? TOOL_CARD_STATE_WORDS[state ?? 'done'] : `${calls.length} calls`}`;
@@ -109,7 +113,7 @@ export function ToolCardRow({ row, conversationId }: { readonly row: TimelineRow
     <ToolCardSharedCtx value={shared}>
       <section ref={card} className={lone ? 'tc tc-lone' : 'tc'} data-row="tool-card" data-tool-card-state={state ?? 'ended'} aria-label={label}>
         <button type="button" className="tc-hd" aria-expanded={shown} onClick={() => setOpen(!shown)}>
-          <span className="tc-tile">{first.card.as === 'sql' ? ICON.sql : ICON.bolt}</span>
+          <span className="tc-tile">{app ? <AppIcon of={app} /> : first.card.as === 'sql' ? ICON.sql : ICON.bolt}</span>
           <span className="tc-lbl">{first.card.label}</span>
           <span className="tc-hr">
             {lone ? live[0] ? <span className={live[0].state === 'stopping' ? 'tc-warn' : 'tc-run'}>{TOOL_CARD_STATE_WORDS[live[0].state]}</span> : null : `${calls.length} calls`}

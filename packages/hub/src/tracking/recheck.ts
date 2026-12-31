@@ -16,6 +16,8 @@ import { findItem, requireAuthor } from './access.ts';
 import { membersOf, namedBy } from './gate.ts';
 import type { Judged, Pinned, PinnedStandard } from './footing.ts';
 import { movedUnder, type Moved } from './footing-read.ts';
+import { markOf, versionOf } from './footing-rules.ts';
+import { movedOn } from './seen.ts';
 import { NOTE_MAX } from './state.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 import { holderOf, holds as heldNow, stand } from './held.ts';
@@ -27,12 +29,8 @@ export interface HoldsInput {
   /** Judge only the thing that moved by this name (`SHOP-2001`, `SW-3`, `shop/store box orders`, `standard/shop@4`), at `version`: a recheck run judges the version it read, and a later move is the next run's. */
   readonly change?: string | undefined;
   readonly version?: string | undefined;
-}
-
-/** The version a moved thing has now, as a recheck run's trigger names it: a record's substance, an item's body, a box's hash, a standard's edition, a release. */
-export function versionOf(m: Pick<Moved, 'now'>): string {
-  const n = m.now;
-  return String(n.records?.[0]?.v ?? n.items?.[0]?.v ?? n.boxes?.[0]?.v ?? n.standard?.v ?? n.shipped?.[0] ?? '');
+  /** The mark of the changes the giver read (footing-rules.ts), as the item's card hands it out: refused when they are not all that moved. */
+  readonly read?: string | undefined;
 }
 
 /** The versions a verdict judges: each moved thing at the version it has now. */
@@ -70,6 +68,7 @@ export async function holds(ctx: AppContext, p: Principal, ref: string, input: H
     const s = before!;
     if (!s.footing) throw new HttpError(409, `${s.key} was never approved, so nothing it rests on is pinned; it has nothing to hold`);
     const { moved, hidden } = await movedUnder({ ...ctx, db: tx }, s, open);
+    if (input.read && moved.length && input.read !== (await markOf(tx, s.orgId, s.footing.standard, moved))) throw movedOn(`Something else changed since you opened this page, so your answer was not sent. Read what changed and answer again.`);
     const judged = moved.filter((m) => (!input.only || ids(m).some((id) => input.only!.has(id))) && (!input.change || m.name === input.change));
     if (!judged.length && input.change) throw new HttpError(409, `${s.key} has nothing named ${input.change} moved under it: it was judged already, or it rests on something else`);
     if (!judged.length) throw new HttpError(409, `${s.key} is not stale${hidden ? ' in anything you can open' : ''}: nothing it rests on moved since its approval`);

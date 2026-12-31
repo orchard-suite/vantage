@@ -8,7 +8,8 @@
  * returned stay in view under it while it is closed.
  */
 import type { Entry, EntryOf } from '../state/conversation.ts';
-import { workEntryOf, type WorkLogEntry, type WorkLogEntryOf } from '../work-log/entry.ts';
+import type { SourceApp } from '../../../../hub/src/sprout/apps.ts';
+import { workEntryOf, type ServerApps, type WorkLogEntry, type WorkLogEntryOf } from '../work-log/entry.ts';
 import { isSubagentCall } from './subagents.ts';
 import { isShowCall } from './shown.ts';
 import { isCardCall } from './tool-card.ts';
@@ -42,10 +43,12 @@ export type WorkTimelineRow =
       readonly groupId: string;
       readonly hiddenCount: number;
       readonly expanded: boolean;
+      /** The apps it worked in, by which the line names it. */
+      readonly apps: readonly SourceApp[];
       readonly summary: string;
       readonly summaryKind: ToolGroupSummaryKind;
-      /** Its newest step failed. */
-      readonly hasFailure: boolean;
+      /** It is one call, and that failed. */
+      readonly failed: boolean;
     }
   /** The pictures the group above's tools returned, each once, in the order they came. */
   | { readonly kind: 'viewed-images'; readonly id: string; readonly at: string; readonly images: readonly string[] };
@@ -87,7 +90,7 @@ export interface ActiveWork {
 const NO_ACTIVE_WORK: ActiveWork = { entryIds: new Set(), placementId: undefined, rows: [], showsActivity: false };
 
 /** The steps at the end of the turn at work, as the live row. */
-export function deriveActiveWork(entries: readonly Entry[], turn: string | undefined, expandedGroups: ReadonlySet<string> | undefined): ActiveWork {
+export function deriveActiveWork(entries: readonly Entry[], turn: string | undefined, expandedGroups: ReadonlySet<string> | undefined, apps?: ServerApps): ActiveWork {
   if (turn === undefined) return NO_ACTIVE_WORK;
   const last = entries[entries.length - 1];
   const tail: WorkSource[] = [];
@@ -98,7 +101,7 @@ export function deriveActiveWork(entries: readonly Entry[], turn: string | undef
   }
   tail.reverse();
   const anchor = tail[0];
-  const visible = tail.map((entry) => workEntryOf(entry, true, entry === last)).filter(workEntryIsVisibleInGroup);
+  const visible = tail.map((entry) => workEntryOf(entry, true, entry === last, apps)).filter(workEntryIsVisibleInGroup);
   const latestVisible = visible.at(-1);
   if (!anchor || !latestVisible) return NO_ACTIVE_WORK;
 
@@ -130,9 +133,9 @@ export function deriveActiveWork(entries: readonly Entry[], turn: string | undef
  * running keeps the run live; one step alone is its own row; more are one
  * line that sums them up.
  */
-export function workGroupRows(sources: readonly WorkSource[], activeTurn: string | undefined, last: Entry | undefined, expandedGroups: ReadonlySet<string> | undefined): { readonly rows: readonly WorkTimelineRow[]; readonly showsActivity: boolean } {
+export function workGroupRows(sources: readonly WorkSource[], activeTurn: string | undefined, last: Entry | undefined, expandedGroups: ReadonlySet<string> | undefined, apps?: ServerApps): { readonly rows: readonly WorkTimelineRow[]; readonly showsActivity: boolean } {
   const first = sources[0];
-  const visible = sources.map((entry) => workEntryOf(entry, entry.turn === activeTurn, entry === last)).filter(workEntryIsVisibleInGroup);
+  const visible = sources.map((entry) => workEntryOf(entry, entry.turn === activeTurn, entry === last, apps)).filter(workEntryIsVisibleInGroup);
   const only = visible[0];
   if (!first || !only) return { rows: [], showsActivity: false };
   const groupId = workGroupId(first.id);
@@ -143,7 +146,6 @@ export function workGroupRows(sources: readonly WorkSource[], activeTurn: string
   if (running) return { rows: [{ kind: 'work-live', id: `work-live:${first.id}`, at: first.at, entry: running, groupedEntries: visible, groupId, expanded, active: true }, ...details], showsActivity: true };
   if (visible.length === 1) return { rows: [{ kind: 'work', id: first.id, at: first.at, groupedEntries: visible, isExpandedToolGroup: false }, ...viewedImagesRows(groupId, first.at, sources)], showsActivity: false };
 
-  const latest = visible[visible.length - 1];
   const toggle: WorkTimelineRow = {
     kind: 'work-toggle',
     id: `work-toggle:${first.id}`,
@@ -151,9 +153,8 @@ export function workGroupRows(sources: readonly WorkSource[], activeTurn: string
     groupId,
     hiddenCount: visible.length,
     expanded,
-    summary: summarizeToolGroup(visible).summary,
+    ...summarizeToolGroup(visible),
     summaryKind: toolGroupSummaryKind(visible),
-    hasFailure: latest !== undefined && workEntryIndicatesToolFailure(latest),
   };
   return { rows: [toggle, ...details], showsActivity: false };
 }
