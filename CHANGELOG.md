@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.169.0](https://github.com/orchard-suite/vantage/compare/v11.168.1...v11.169.0) (2026-12-31)
+
+### Features
+
+* **vantage:** add the whiteboard view ([8c1decf](https://github.com/orchard-suite/vantage/commit/8c1decf6e97c44bd0e3b4bbeafccf17e498d85b3))
+* **vantage:** size whiteboard marks and arrows ([3726079](https://github.com/orchard-suite/vantage/commit/37260799bd670ffaa9707054b7374697c8e1c47b))
+* **vantage:** draw a whiteboard where marks lie ([1f52545](https://github.com/orchard-suite/vantage/commit/1f525456eedd1947dc3dd13b1bdf5754ddb6272e))
+* **vantage:** work a whiteboard by hand ([1428168](https://github.com/orchard-suite/vantage/commit/1428168b55df2305e26378bd867d96e8e4bec2f7))
+* **vantage:** save boards and file notes as work ([273e2ec](https://github.com/orchard-suite/vantage/commit/273e2ece8a4f2e3f6ef189e0e34d3d6168fee01f))
+* **vantage:** start a whiteboard from New ([54a9a7b](https://github.com/orchard-suite/vantage/commit/54a9a7b3375972c18e2dbdf8022ab869efdf26ef))
+
+### Bug Fixes
+
+* **vantage:** tell a board when its items move ([aaf8e85](https://github.com/orchard-suite/vantage/commit/aaf8e856725f3e9bcab2b0843283e62543728378))
+* **vantage:** show an item's new state on a note ([ebe4a11](https://github.com/orchard-suite/vantage/commit/ebe4a11f200ac81be094c8d69240d069eb35c693))
+* **vantage:** count the claims read in a save ([82befbb](https://github.com/orchard-suite/vantage/commit/82befbbd92dbe8a6df20d839426758af91c2dafc))
+* **vantage:** keep the tool list in its budget ([c3e3ada](https://github.com/orchard-suite/vantage/commit/c3e3ada71b52ebef236321a6e5be1d702d59a5f1))
+* **vantage:** drop fixes main already has ([a0d4a28](https://github.com/orchard-suite/vantage/commit/a0d4a284055e620a96bce11bf4003e3123b57c3b))
+* **vantage:** count what a save says of the estate ([cdf5da2](https://github.com/orchard-suite/vantage/commit/cdf5da2593c65452334d465a2c80b98c68df1eb2))
+
 ## [11.168.1](https://github.com/orchard-suite/vantage/compare/v11.168.0...v11.168.1) (2026-12-31)
 
 ### Bug Fixes
