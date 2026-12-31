@@ -49,6 +49,7 @@ function linkedText(rel: LinkRel, target: string): string {
   if (rel === 'duplicates') return `marked it a copy of ${target}`;
   if (rel === 'threatens') return `marked it a risk to ${target}`;
   if (rel === 'follows') return `carried it on from ${target}`;
+  if (rel === 'about') return `said it is about ${target.slice(target.indexOf(':') + 1)}`;
   return `linked it to ${target}`;
 }
 

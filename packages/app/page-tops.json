@@ -270,6 +270,12 @@
       }
     },
     {
+      "path": "/catalog/service/refund-settler",
+      "view": "catalog-thing",
+      "for": "the requests and work about one thing of the catalog",
+      "at": ".ib-list-flat"
+    },
+    {
       "path": "/request/beacon",
       "view": "request",
       "for": "the request form",

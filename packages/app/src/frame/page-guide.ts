@@ -39,6 +39,7 @@ export const GUIDE_PAGES: Names = {
   text: 'programs',
   query: 'lists',
   request: 'requests',
+  'catalog-thing': 'items',
   approval: 'approvals',
   plan: 'plans',
   map: (v) => ORCHESTRATE[v.page.tab],

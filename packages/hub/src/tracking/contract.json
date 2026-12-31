@@ -218,6 +218,7 @@
       "scope",
       "delegate",
       "waits",
+      "about",
       "start",
       "words"
     ]
@@ -918,7 +919,8 @@
       "body",
       "labels",
       "private",
-      "for"
+      "for",
+      "about"
     ]
   },
   {
@@ -935,6 +937,25 @@
     "path": "/me/request-drafts/:id",
     "params": [
       "id"
+    ],
+    "query": [],
+    "body": []
+  },
+  {
+    "method": "get",
+    "path": "/catalog/things",
+    "params": [],
+    "query": [
+      "q"
+    ],
+    "body": []
+  },
+  {
+    "method": "get",
+    "path": "/catalog/things/:kind/:key",
+    "params": [
+      "kind",
+      "key"
     ],
     "query": [],
     "body": []

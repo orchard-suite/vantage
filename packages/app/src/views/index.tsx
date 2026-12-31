@@ -28,6 +28,7 @@ import { SpaceWorkView } from './space-work.tsx';
 import { TextPageView } from './text-page.tsx';
 import { QueryView } from './query.tsx';
 import { RequestView } from './request.tsx';
+import { CatalogThingView } from './catalog-thing.tsx';
 import { ApprovalView } from './approval.tsx';
 import { PartsView } from './parts.tsx';
 import { SprintPage } from './plan-centre.tsx';
@@ -122,6 +123,7 @@ const VIEWS: Views = {
   text: TextPageView,
   query: QueryView,
   request: RequestView,
+  'catalog-thing': CatalogThingView,
   approval: ApprovalView,
   parts: PartsView,
   plan: SprintPage,
