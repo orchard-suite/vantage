@@ -85,6 +85,27 @@ describe('a session reports its own run', () => {
     expect((await row('session-1'))?.ended).toBe('exited');
   });
 
+  test('what a session asks in its app is kept for its own person by its label or its question alone, and closes with its call or its turn', async () => {
+    const { t, connect, hook, signed, other } = await seeded();
+    await connect('session-1', KEY);
+    expect((await hook('beat', 'session-1', KEY, { seat: { machine: 'laptop-1', app: 't3', session: 'session-1', thread: 'thread-1' } }))).toMatchObject({ status: 200 });
+    const kept = () => t.ctx.db.query<{ call: string; body: unknown; link: string | null }>('select call, body, link from run_asks order by call');
+    const secret = { call: 'toolu_1', kind: 'secret', label: 'The deploy key' };
+    // A value beside the label is refused whole, so none is ever kept.
+    expect((await hook('ask', 'session-1', KEY, { ...secret, value: 'hunter2' })).status).toBe(400);
+    expect((await hook('ask', 'session-1', KEY, secret)).body).toEqual({ kept: true });
+    expect((await hook('ask', 'session-1', KEY, { call: 'toolu_1', link: 'javascript:alert(1)' })).status).toBe(400);
+    await hook('ask', 'session-1', KEY, { call: 'toolu_1', link: 'https://app.example.com/threads/1' });
+    await hook('ask', 'session-1', KEY, { call: 'toolu_2', kind: 'plan', plan: '# The plan' });
+    expect(await kept()).toEqual([{ call: 'toolu_1', body: { label: 'The deploy key' }, link: 'https://app.example.com/threads/1' }, { call: 'toolu_2', body: { plan: '# The plan' }, link: null }]);
+    const page = async (headers: Record<string, string>) => (await t.app.request('/runs/session-1', { headers })).text();
+    expect(await page(signed)).toContain('The deploy key');
+    expect(await page(other)).not.toContain('The deploy key');
+    expect((await hook('ask-end', 'session-1', KEY, { call: 'toolu_1' })).body).toEqual({ closed: 1 });
+    await hook('stop', 'session-1', KEY, {});
+    expect(await kept()).toEqual([]);
+  });
+
   test('a stop while a piece of the order is the run\'s own answers the hook\'s block', async () => {
     const { t, run, connect, hook } = await seeded();
     await connect('session-1', KEY);

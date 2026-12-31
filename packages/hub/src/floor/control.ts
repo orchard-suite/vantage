@@ -23,6 +23,7 @@ import { RUN_GONE_SQL } from '../tracking/liveness.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { channelName } from '../db/db.ts';
 import { dropSaid } from '../tracking/wake-outcome.ts';
+import { closeAsks } from '../tracking/run-asks.ts';
 import { keepResumed, stoppedOn } from './news.ts';
 import { keyed } from '../models/event-keys.ts';
 import { STEER_MAX } from './words.ts';
@@ -68,7 +69,10 @@ export async function stopRun(ctx: AppContext, p: Principal, id: string): Promis
     const r = await release(ctx, p, c.key, person, undefined);
     if (r.status === 'done') stopped.push(c.key);
   }
-  if (stopped.length) await dropSaid(ctx.db, p.orgId, id);
+  if (stopped.length) {
+    await dropSaid(ctx.db, p.orgId, id);
+    await closeAsks(ctx.db, p.orgId, id);
+  }
   await tell(ctx, run.user_id);
   ctx.log.info('run.stop', { run: id, items: stopped.length });
   return { stopped };

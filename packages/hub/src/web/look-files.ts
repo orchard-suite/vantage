@@ -37,6 +37,10 @@ a.ff-name:hover{text-decoration:underline;text-underline-offset:3px}
 .ff-frame{display:block;flex:2 1 420px;min-width:0;min-height:70vh;border:1px solid var(--line);border-radius:var(--r-l);background:var(--raise);box-sizing:border-box}
 .ff-wait{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px;color:var(--muted)}
 .ff-wait p{margin:0}
+.flc{position:fixed;z-index:81;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:440px;max-width:calc(100vw - 16px);padding:12px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--raise);box-shadow:var(--shadow3)}
+.flc-h{display:flex;align-items:center;gap:10px}
+.flc .ff-frame{flex:none;width:100%;height:min(300px,46vh);min-height:0;border-radius:var(--r-m)}
+.flc>p{margin:0;color:var(--muted);font-size:var(--fs-s)}
 .ff-side{flex:1 1 240px;min-width:0;display:flex;flex-direction:column;gap:24px}
 .fc-at{position:relative;margin-top:4px;min-width:0}
 .fc-line{display:flex;align-items:center;gap:6px;max-width:100%;margin:0;padding:0;border:0;background:none;color:var(--muted);font:400 var(--fs-s)/18px var(--font);text-align:left}

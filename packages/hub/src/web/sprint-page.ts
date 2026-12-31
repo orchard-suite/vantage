@@ -31,7 +31,9 @@ import { startingOf, type ItemStart } from '../tracking/starting.ts';
 import { NOT_BUILDERS } from '../tracking/go.ts';
 import { timeSetting } from '../time/settings.ts';
 import { calendarDay, dayOf, nearDay } from '../day.ts';
-import { sofar } from './orchestrate-plans.ts';
+import { asksOf } from '../tracking/run-asks.ts';
+import { runHref } from '../floor/words.ts';
+import { inAppTitle, sofar } from './orchestrate-plans.ts';
 import type { PlanRow, PlanState } from './plan-page.ts';
 
 export type { WorkGroup };
@@ -47,6 +49,8 @@ export interface SprintRow extends PlanRow {
   readonly note?: string;
   /** Answer and Open go to the item's page; Start starts it (tracking/start.ts); Stop ends a start whose builder has not come. */
   readonly act?: 'answer' | 'open' | 'start' | 'stop';
+  /** Where the reader answers what its agent asks them in the app it runs in: that agent's own page. */
+  readonly answer?: string;
   /** Its builder is on its way, or its start waits or failed: its line says so, in the words every page uses. */
   readonly starting?: Starting;
   /** How often a sprint that ended moved it on unfinished, in words, when it did (VAN-3211, Carried work). */
@@ -55,6 +59,8 @@ export interface SprintRow extends PlanRow {
   readonly carries?: number;
   /** The work merged into it, by key: one fix does them all. */
   readonly holds?: readonly string[];
+  /** It is outside the plan, and comes along when the plan starts: so, and where it is now. */
+  readonly along?: string;
   /** Minutes its builder has been at it. */
   readonly spent?: number;
 }
@@ -140,14 +146,16 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
   // Needs you is the reader's own move, by the one fold that says who moves next: the same the Inbox and Orchestrate read.
   const mine = state === 'closed' ? undefined : await deskOf(ctx, p, (s) => s);
   const yours = new Map((mine?.desk.rows ?? []).flatMap((r) => (isAsk(r.lane) && ITEM_FORMS.has(r.form) ? [[r.key, r] as const] : [])));
-  const [extra, asks] = await Promise.all([ctx.dbRead.query<{ id: string; key: string; questions: Question[]; claimed: string | null; epic: string | null; since: Date; word: string | null; holds: string[] | null }>(
+  // An agent of the reader's that asks them in its own app needs them too (run-asks.ts).
+  const [extra, asks, inApps] = await Promise.all([ctx.dbRead.query<{ id: string; key: string; questions: Question[]; claimed: string | null; epic: string | null; since: Date; word: string | null; holds: string[] | null }>(
     `select i.id, i.key, i.questions, (select e.title from items e where e.id = i.parent_id) as epic, i.state_since as since,
             (select s ->> 'text' from jsonb_array_elements(k.definition -> 'states') s where s ->> 'id' = i.state) as word,
             (select array_agg(d.key order by d.key) from item_links l join items d on d.id = l.item_id where l.target = i.id and l.rel = 'duplicates') as holds,
             (select max(e.at)::text from item_events e where e.type = 'claimed' and e.item_id = i.id) as claimed
        from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.key = any($2::text[])`,
     [p.orgId, keys],
-  ), askedIn(ctx, p, keys)]);
+  ), askedIn(ctx, p, keys), state === 'running' ? asksOf(ctx.dbRead, p.orgId, p.userId) : []]);
+  const apps = new Map([...inApps].reverse().map((a) => [a.key, a] as const));
   const by = new Map(extra.map((x) => [x.key, x]));
   const carries = await carriedCounts(ctx.dbRead, extra.map((x) => x.id));
   const carriedOf = (key: string): Pick<SprintRow, 'carried' | 'carries'> => {
@@ -180,8 +188,9 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
       continue;
     }
     const stand = own ? undefined : stands.get(r.key);
-    const asking = (x?.questions ?? []).length > 0;
-    const group: WorkGroup = yours.has(r.key)
+    const asking = (x?.questions ?? []).length > 0 || stand === 'asked';
+    const app = apps.get(r.key);
+    const group: WorkGroup = yours.has(r.key) || app
       ? 'you'
       : own
         ? r.starts === 'waits' || asking ? 'waiting' : s.class === 'in-progress' ? 'building' : 'ready'
@@ -189,8 +198,8 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
     if (group === 'you') {
       const why = mine?.mine.waiting.why[r.key] ?? [];
       const q = x && why.includes('answer its question') ? questionFor(x, p) : undefined;
-      const note = q ? `${q.step ? 'Your step' : 'Question'}: ${askTitle(q)}` : yours.get(r.key)!.lane === 'approve' ? 'Waits on your approval' : why.length ? `Your move: ${why.join(', ')}` : 'Your move';
-      rows.push({ ...r, group, note, act: q ? 'answer' : 'open' });
+      const note = q ? `${q.step ? 'Your step' : 'Question'}: ${askTitle(q)}` : app ? `Asks: ${inAppTitle(app)}` : yours.get(r.key)!.lane === 'approve' ? 'Waits on your approval' : why.length ? `Your move: ${why.join(', ')}` : 'Your move';
+      rows.push({ ...r, group, note, act: q || app ? 'answer' : 'open', ...(app && !q ? { answer: runHref(app.run) } : {}) });
     } else if (group === 'building') {
       if (own) rows.push({ ...r, group, note: `${nameOf(r.owner) ?? 'Someone'} has it`, act: 'open' });
       else {

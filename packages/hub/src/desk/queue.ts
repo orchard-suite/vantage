@@ -35,7 +35,7 @@ import { isAsk, LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 import { askLabels, packHref } from '../tracking/checkpoint-read.ts';
 import type { ProposalAsk } from '../tracking/proposal.ts';
 import { reviewLine, type ReviewCard } from '../review/contract.ts';
-import { startedText, YOUR_TURN, type Started } from '../web/go-words.ts';
+import { startedText, YOUR_TURN, type Started, waitOnIt } from '../web/go-words.ts';
 import type { RequestSet } from '../tracking/request-set-shape.ts';
 
 export { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
@@ -365,7 +365,7 @@ export function deskQueue(i: DeskInput): Desk {
   const recordIds = new Map(w.records.rows.map((r) => [r.ref, r.id]));
   const decide = once([...w.conflicts.rows.map(conflictRow), ...recordRows(w.records.rows, i.names)]).map((r) => (r.form === 'record' ? weigh(r, recordIds.get(r.key)) : r));
   // An item free to start reads as that, not as one more move that waits on its owner.
-  const freed = new Set(i.freed.map((r) => r.key));
+  const freed = new Set(i.freed.filter((r) => !w.frees?.[r.key]).map((r) => r.key));
   const asked = (r: Row): boolean => (w.why[r.key] ?? []).includes('answer its question');
   const tasks = i.tasks ?? new Set<string>();
   const came = (b: Bare): Bare => ({ ...b, at: (b.form === 'review' ? undefined : i.since?.get(b.key)) ?? b.at });
@@ -417,6 +417,12 @@ function goOf(r: Bare, i: DeskInput): Pick<DeskRow, 'started'> {
 
 /** How much a row asks of the reader and what it holds up, where the hub can tell (VANW-6609). */
 function askOf(r: Bare, i: DeskInput): Pick<DeskRow, 'effort' | 'holdsUp'> {
+  // Work nobody started that started work waits for says how much that is, whatever else it asks.
+  const frees = ITEM_FORMS.has(r.form) ? i.mine.waiting.frees?.[r.key] : undefined;
+  return { ...effortOf(r, i), ...(frees ? { holdsUp: `Nobody started it, and started work waits: ${waitOnIt(frees.behind.length)}` } : {}) };
+}
+
+function effortOf(r: Bare, i: DeskInput): Pick<DeskRow, 'effort' | 'holdsUp'> {
   switch (r.form) {
     case 'proposal': {
       const a = i.proposalAsks?.get(r.key);
