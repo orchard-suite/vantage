@@ -300,7 +300,7 @@ async function namingSources(ctx: AppContext, p: Principal, steps: readonly Docu
   let hidden = 0;
   const open = new Map((await accessibleWorkspaces(ctx.db, p)).map((w) => [w.id, w]));
   for (const s of steps) {
-    const rows = await ctx.db.query<{ source_id: string; places: string[] }>("select source_id, array_agg(distinct place_id) as places from links where target_id = $1 and rel in ('box', 'link', 'figure') group by source_id", [s.doc.id]);
+    const rows = await ctx.db.query<{ source_id: string; places: string[] }>("select source_id, array_agg(distinct place_id) as places from links where target_id = $1 and rel in ('box', 'link', 'figure') and ($2 or written_as not like 'path:%') group by source_id", [s.doc.id, s.to.id !== s.from.id]);
     for (const r of rows) {
       if (into.has(`d:${r.source_id}`) || steps.some((x) => x.doc.id === r.source_id)) continue;
       const src = await documentById(ctx.db, r.source_id);

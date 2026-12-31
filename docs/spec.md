@@ -2632,7 +2632,14 @@ export interface IndexTarget {
   folder; a page with no folder, or under `_system/`, sits in the folder
   `Ops` (JNL-3001). A new page makes its document and its folders. A
   pages document that still holds many pages is read and written where
-  it stands until the move splits it.
+  it stands until the move splits it. A link on a page to another by its
+  path (`projects/plan.md`, or one relative to the page's own) opens the
+  document that holds that page: the text stays as written, the hub
+  works out where each path leads when it draws, and the link index keeps
+  where it led last (`path:` rows of `links`), so a page that is filed,
+  renamed, moved, added, or taken away draws again every page that links
+  it (the `page-links` job). A path no page holds warns as
+  `doc-unknown-page`. The rule holds in every space.
 - Only a personal journal's owner writes it, or an agent acting for them
   in a session they started (VAN-2018). A background run names itself in
   the `x-vantage-run-kind` header (`delegation:<n>`, `routine:<id>`) and

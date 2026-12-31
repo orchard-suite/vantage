@@ -23,6 +23,8 @@ export interface AwaySource {
   readonly self?: string | undefined;
   /** The other documents whose pages name this one: the pages its docs contract counts (VAN-3110). */
   readers?(): readonly string[];
+  /** The page a link on one of its own page files leads to, by the path it writes (`projects/plan.md`): null when none is there, undefined when the source cannot say. */
+  page?(file: string, path: string): { readonly document: string; readonly view: string } | null | undefined;
   /** The source sees only some of the workspace (a folder on a disk): a document it lacks is left for the hub to check. */
   readonly partial?: boolean;
 }

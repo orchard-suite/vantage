@@ -78,7 +78,7 @@ export function savedDocuments(ctx: AppContext, p: Principal): SavedDocuments {
           return text(all.text, all.failed);
         }
         const { ws, doc, head } = await at(address);
-        const out = await checkDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, attachments: head.attachments }, { yaml: head.yaml, imports: head.imports, scores: true });
+        const out = await checkDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, attachments: head.attachments, self: doc.slug }, { yaml: head.yaml, imports: head.imports, scores: true });
         const lines = [
           ...out.errors.map((f) => `error ${describeFinding(f)}`),
           ...out.warnings.map((f) => `warning ${describeFinding(f)}`),

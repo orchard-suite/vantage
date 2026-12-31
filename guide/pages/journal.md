@@ -77,6 +77,8 @@ Your own space also holds pages that do not belong to one day, such as notes abo
 
 Open them from **Docs** in your space. You can also ask an agent, such as "What did I promise last week?" or "Add this to my page about the store move".
 
+A folder of notes you bring in keeps its links. A link from one note to another opens that page here, even after you sort it into a folder inside the one it came in. A link with a line through it leads to a page that is not here yet. It opens as soon as the page is.
+
 ## Who can read it
 
 Only you can open your journal. A team can keep one in its own space, and the members of the space read that one. A day holds up to 256 KB of text, which is about 40,000 words.

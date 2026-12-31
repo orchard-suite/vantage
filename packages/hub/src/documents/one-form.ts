@@ -158,7 +158,7 @@ async function relink(ctx: AppContext, document: DocumentRow): Promise<void> {
   if (!head) return;
   const checked = await checkDocument(ctx, { orgId: document.org_id, workspaceId: document.workspace_id, attachments: head.attachments, self: document.slug }, { yaml: head.yaml, imports: head.imports, save: true });
   if (checked.errors.length) throw new Error(`${document.slug}: ${checked.errors.map((e) => e.message).join('; ')}`);
-  await indexLinks(ctx.db, document.org_id, document.workspace_id, document.id, checked.save!.away);
+  await indexLinks(ctx.db, document.org_id, document.workspace_id, document.id, checked.save!.away, checked.save!.paths);
   await indexNames(ctx.db, document.org_id, { kind: 'document', id: document.id, version: head.id }, checked.save!.names);
 }
 

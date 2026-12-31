@@ -9,7 +9,7 @@
 import { assetRefs, citableRef, earlyWords, isLiveView, elsewhereDocument, framesOf, glossaryProblems, isPractice, parseGlossary, practiceOf, quizOf, withoutQuiz, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
 import { assetHref, isFilm, mimeOf, stillOf, type AssetSource, type DeckResources } from './hrefs.ts';
 import { PROMPT_MAX_CHARS, type DocPrompt } from './doc-prompt.ts';
-import { renderDoc, type DocAway, type DocPage } from './doc.ts';
+import { anchorSlug, renderDoc, type DocAway, type DocPage } from './doc.ts';
 import { awayBox, awayHref, awayPicture, awayView, splitAway, type AwaySource } from './away.ts';
 import type { ThemeName } from './theme.ts';
 import { docCoverage } from './doc-coverage.ts';
@@ -54,9 +54,17 @@ function awayHeadings(away: AwaySource, document: string, id: string): readonly 
   return v?.kind === 'doc' ? docPage(v, away.resources(document).assets)?.headings : undefined;
 }
 
-/** What a page draws its references into the workspace's other documents from (VAN-3040). */
-export function docAway(away: AwaySource, theme: ThemeName): DocAway {
+/** What a page draws its references into the workspace's other documents from (VAN-3040); `file` is the page's own, which its links to page files start from. */
+export function docAway(away: AwaySource, theme: ThemeName, file = ''): DocAway {
   return {
+    page({ path, heading }) {
+      const to = away.page?.(file, path);
+      if (!to) return to;
+      // A heading the page does not have opens the page at its top.
+      const headings = heading === undefined ? undefined : awayHeadings(away, to.document, to.view);
+      const target = headings && [heading!, anchorSlug(heading!)].find((h) => headings.some((x) => x.id === h));
+      return to.document === away.self ? { view: to.view, ...(target !== undefined ? { target, kind: 'anchor' as const } : {}) } : awayHref(to.document, to.view, target);
+    },
     box: (document, id) => awayBox(away, document, id),
     link(document, l) {
       const model = away.model(document);
@@ -72,7 +80,7 @@ export function docAway(away: AwaySource, theme: ThemeName): DocAway {
 /** What a doc view's bundle entry carries beside the fields every view has. */
 export function docEntry(view: DocView, res: { readonly assets?: AssetSource | undefined; readonly away?: AwaySource | undefined; readonly theme?: ThemeName; readonly keys?: KeyLinks | undefined }): Json {
   const assets = res.assets;
-  const page = docPage(view, assets, true, res.away ? docAway(res.away, res.theme ?? 'light') : undefined, res.keys);
+  const page = docPage(view, assets, true, res.away ? docAway(res.away, res.theme ?? 'light', view.file) : undefined, res.keys);
   return {
     doc: { html: page?.html ?? '', headings: page?.headings ?? [], nodes: page?.nodes ?? [], figures: page?.figures ?? [], decisions: page?.decisions ?? [] },
     ...(view.beside !== undefined ? { beside: view.beside } : {}),
@@ -196,6 +204,9 @@ export function docDiagnostics(model: Model, res: { readonly assets?: AssetSourc
       else if (l.kind === 'anchor' && l.target !== undefined && !pages.get(l.view)?.headings.some((h) => h.id === l.target)) found.push(`heading ${l.target} of ${l.view}`);
     }
     found.push(...awayMissing(page, res.away), ...besideMissing(view, res.away));
+    // A folder of pages may arrive a few at a time, so a page not there yet warns, and the link opens it once it is.
+    const nowhere = [...new Set(page.paths.map((p) => p.path))].filter((path) => res.away?.page?.(view.file ?? '', path) === null);
+    if (nowhere.length) out.push({ severity: 'warning', code: 'doc-unknown-page', message: `page ${view.file ?? id} links to ${nowhere.slice(0, LISTED).join(', ')}${nowhere.length > LISTED ? ` and ${nowhere.length - LISTED} more` : ''}, and no page is there`, path: `views.${id}`, targets: nowhere, hint: 'Write the page at that path, and the link opens it; or fix the path' });
     if (!found.length) continue;
     const listed = found.slice(0, LISTED).join(', ') + (found.length > LISTED ? ` and ${found.length - LISTED} more` : '');
     out.push({ severity: 'error', code: 'doc-unknown-target', message: `page ${id} points at what does not exist: ${listed}`, path: `views.${id}`, targets: found, hint: 'Name a node id, a view id, a heading anchor, or an attached file that exists, here or as document>id in another document of the space, or remove the reference' });

@@ -91,8 +91,9 @@ async function drawOne(d: Draw, doc: DocumentRow, version: VersionRow, cut: read
   const whole = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: doc.workspace_id, attachments: version.attachments, yaml: version.yaml, read: 'live', self: doc.slug });
   // A page names another document by its slug; one the site does not carry reads as text.
   const others = Object.fromEntries(Object.entries(whole.others ?? {}).filter(([slug]) => d.onSite.has(`${doc.workspace_id}/${slug}`)));
+  const paths = whole.paths && Object.fromEntries(Object.entries(whole.paths).map(([file, links]) => [file, Object.fromEntries(Object.entries(links).map(([path, to]) => [path, to && d.onSite.has(`${doc.workspace_id}/${to.document}`) ? to : null]))]));
   const { readers: _readers, others: _all, ...rest } = whole;
-  const resources = { ...rest, files: narrowFiles(narrowing, whole.files), ...(Object.keys(others).length ? { others } : {}) };
+  const resources = { ...rest, ...(paths ? { paths } : {}), files: narrowFiles(narrowing, whole.files), ...(Object.keys(others).length ? { others } : {}) };
   const input = {
     yaml,
     imports: version.imports,
