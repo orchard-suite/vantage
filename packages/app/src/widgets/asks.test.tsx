@@ -11,7 +11,7 @@ withDom();
 const AT = new Date(Date.now() - 3_600_000).toISOString();
 const ask = (id: string) => ({
   row: { id, key: 'orrery', title: `Apply infrastructure on ${id}`, lane: 'approve', form: 'approval', at: AT, weight: 0 },
-  stage: { acts: [{ label: 'Approve', primary: true, api: `/api/x/${id}`, body: {} }] },
+  stage: { acts: [{ label: 'Approve', primary: true, method: 'PUT', api: `/api/x/${id}`, body: {} }] },
 });
 const data = (ids: string[]) => ({ rows: ids.map(ask), shown: 5, total: ids.length, lanes: { approve: ids.length, answer: 0, decide: 0, do: 0 } }) as never;
 
@@ -34,9 +34,13 @@ test('after an approve, the next ask in the lead keeps its Approve enabled', asy
   expect(lead().disabled).toBe(false);
 });
 
-test('a pressed ask leaves before the hub answers, stays gone while a read still lists it, and comes back when the act fails', async () => {
+test('a press goes out by its act\'s own method, leaves before the hub answers, stays gone while a read still lists it, and comes back when the act fails', async () => {
   let answer: (r: Response) => void = () => undefined;
-  globalThis.fetch = (() => new Promise<Response>((r) => (answer = r))) as unknown as typeof fetch;
+  const sent: string[] = [];
+  globalThis.fetch = ((url: string, init: RequestInit) => {
+    sent.push(`${init.method} ${url}`);
+    return new Promise<Response>((r) => (answer = r));
+  }) as unknown as typeof fetch;
   let refreshed = 0;
   const acts: Acts = { act: () => undefined, create: () => undefined, say: () => undefined, refresh: async () => void refreshed++ };
   const { container } = drawIn(<ActsContext.Provider value={acts}><AsksWidget data={data(['a', 'b', 'c'])} size="l" /></ActsContext.Provider>);
@@ -44,6 +48,7 @@ test('a pressed ask leaves before the hub answers, stays gone while a read still
   fireEvent.click(container.querySelector('.ak-next button')!);
   await act(() => new Promise((r) => setTimeout(r, 0)));
   expect(title()).toContain('on b');
+  expect(sent).toEqual(['PUT /api/x/a']);
   answer(new Response(JSON.stringify({ state: 'succeeded' }), { status: 200, headers: { 'content-type': 'application/json' } }));
   await act(() => new Promise((r) => setTimeout(r, 10)));
   expect(refreshed).toBe(1);
