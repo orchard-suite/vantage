@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.174.3](https://github.com/orchard-suite/vantage/compare/v11.174.2...v11.174.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** ask once for a logo many wait for ([e9351b1](https://github.com/orchard-suite/vantage/commit/e9351b1bc55cb55bdc40832f255b4db9c54c8bd5))
+
 ## [11.174.2](https://github.com/orchard-suite/vantage/compare/v11.174.1...v11.174.2) (2026-12-31)
 
 ### Bug Fixes
