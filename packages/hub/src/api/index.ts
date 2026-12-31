@@ -56,6 +56,7 @@ import { itemNoteRoutes } from './item-notes.ts';
 import { askerRoutes } from './askers.ts';
 import { requestAnswerRoutes } from './request-answers.ts';
 import { requestDraftRoutes } from './request-drafts.ts';
+import { catalogThingRoutes } from './catalog-things.ts';
 import { queryRoutes } from './queries.ts';
 import { goalRoutes } from './goals.ts';
 import { runRoutes } from './runs.ts';
@@ -178,6 +179,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', askerRoutes(ctx, reg));
   app.route('/', requestAnswerRoutes(ctx, reg));
   app.route('/', requestDraftRoutes(ctx, reg));
+  app.route('/', catalogThingRoutes(ctx, reg));
   app.route('/', delegationRoutes(ctx, reg));
   app.route('/', grantRoutes(ctx, reg));
   app.route('/', installRoutes(ctx, reg));

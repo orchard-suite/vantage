@@ -154,7 +154,10 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
       const at = v.indexOf('=');
       const rel = (at < 0 ? v : v.slice(0, at)) as LinkRel;
       if (!(LINK_RELS as readonly string[]).includes(rel)) throw badRequest(`link: names a relation, ${LINK_RELS.join(', ')}, and may name its target: link: waits-on=SW-12`);
-      return { links: [at < 0 ? { rel } : { rel, target: await linkTarget(ctx, p, reach, rel, v.slice(at + 1)) }] };
+      // A thing of the catalog is one thing, whichever connector the clause and the link name it through.
+      const target = v.slice(at + 1);
+      if (rel === 'about' && at >= 0 && target.includes(':')) return { about: { thing: target.slice(target.indexOf(':') + 1) } };
+      return { links: [at < 0 ? { rel } : { rel, target: await linkTarget(ctx, p, reach, rel, target) }] };
     }
     case 'due':
       if (!(DUE_FILTERS as readonly string[]).includes(v)) throw badRequest(`due: is ${DUE_FILTERS.join(' or ')}`);

@@ -7,6 +7,7 @@
 import { namedIn, namedList } from '../identity/linked.ts';
 import { ownersOf, sharersOf } from '../scopes/owning.ts';
 import { requestForm } from './request-model.ts';
+import { askedAbout } from './thing-page.ts';
 import { spaceTags } from '../tracking/tags.ts';
 import { askedGot } from '../review/asked.ts';
 import { itemHref } from './item-href.ts';
@@ -195,14 +196,14 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const kept = c.req.query('draft');
     const draft = kept ? await draftFor(ctx, p, kept) : undefined;
     if (draft && 'key' in draft) return c.redirect(itemHref(draft.workspace, draft.key));
-    return sendPage(ctx, c, { title: door.kind.name, place: { kind: 'work' }, crumbs: [{ label: door.kind.name }], view: { kind: 'request', form: await requestForm(ctx, p, door), ...(draft && draft.kind === door.kind.address ? { draft } : {}) } });
+    return sendPage(ctx, c, { title: door.kind.name, place: { kind: 'work' }, crumbs: [{ label: door.kind.name }], view: { kind: 'request', form: await requestForm(ctx, p, door), ...(draft && draft.kind === door.kind.address ? { draft } : {}), ...(await askedAbout(ctx, p, draft ? draft.about : c.req.queries('about'))) } });
   });
 
   // The door that names no space (VAN-3155 point 6): the words say where a request belongs, and the asker may pick another.
   app.get('/request', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    return sendPage(ctx, c, { title: 'New request', place: { kind: 'work' }, crumbs: [{ label: 'New request' }], view: { kind: 'request', places: await placesToAsk(ctx, p) } });
+    return sendPage(ctx, c, { title: 'New request', place: { kind: 'work' }, crumbs: [{ label: 'New request' }], view: { kind: 'request', places: await placesToAsk(ctx, p), ...(await askedAbout(ctx, p, c.req.queries('about'))) } });
   });
 
   // A scope's status update (VAN-3031), as the text space answers it.

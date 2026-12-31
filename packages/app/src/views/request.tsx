@@ -111,6 +111,7 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
   const [picked, setPicked] = useState(String(was?.labels['type'] ?? ''));
   const [alone, setAlone] = useState(was?.private === true);
   const [forOther, setForOther] = useState(!!was?.for);
+  const [about, setAbout] = useState(m.about ?? []);
   const { say } = useActs();
   const list = useFrame().shell.facts.asker ? '/' : deskHref('requests');
   const form = useRef<HTMLFormElement>(null);
@@ -131,7 +132,7 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
       const v = text(`rq-${a.name}`);
       return v ? [[a.name, a.type === 'number' || a.type === 'money' ? Number(v) : v]] : [];
     });
-    return { kind, title: text('title'), body: text('body'), ...(type ? { labels: { type: type.name, ...Object.fromEntries(asked) } } : {}), ...(type?.open && alone ? { private: true } : {}), ...(forSomeone && text('for') ? { for: text('for') } : {}) };
+    return { kind, title: text('title'), body: text('body'), ...(type ? { labels: { type: type.name, ...Object.fromEntries(asked) } } : {}), ...(about.length ? { about: about.map((a) => a.target) } : {}), ...(type?.open && alone ? { private: true } : {}), ...(forSomeone && text('for') ? { for: text('for') } : {}) };
   };
   const filed = (a: { readonly key?: string }): void => {
     if (a.key) navigate(`/w/${encodeURIComponent(to?.workspace ?? '')}/work/${encodeURIComponent(a.key)}`);
@@ -188,6 +189,16 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
     <>
       <PageHeader tile={{ form: 'icon', icon: 'send' }} title={m.form && to ? `Ask ${to.person ?? to.asks.name}` : 'New request'} sub={m.form ? (to?.scope ? [`It goes to ${to.scope}.`] : []) : ['Say what you need. The hub finds the team it belongs to.']} />
       <form className="work-note" ref={form} onSubmit={submit}>
+        {about.map((a) => (
+          <p key={a.target} className="rq-about">
+            <span>
+              It is about {a.href ? <a href={a.href}>{a.title}</a> : <b>{a.title}</b>}
+            </span>
+            <button type="button" className="ib" aria-label={`It is not about ${a.title}`} onClick={() => setAbout(about.filter((x) => x !== a))}>
+              <Icon name="close" size={14} />
+            </button>
+          </p>
+        ))}
         {m.form ? catalog : null}
         {m.form ? someone : null}
         <div className="rq-words">
