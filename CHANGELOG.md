@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.136.1](https://github.com/orchard-suite/vantage/compare/v11.136.0...v11.136.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** wipe a proving space still in use ([8a36c5a](https://github.com/orchard-suite/vantage/commit/8a36c5ab21ec18291f3a75430a9a05b8a78601eb))
+
 ## [11.136.0](https://github.com/orchard-suite/vantage/compare/v11.135.0...v11.136.0) (2026-12-31)
 
 ### Features
