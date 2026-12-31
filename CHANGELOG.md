@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.159.0](https://github.com/orchard-suite/vantage/compare/v11.158.0...v11.159.0) (2026-12-31)
+
+### Features
+
+* **vantage:** open a space's activity from its menu ([edace24](https://github.com/orchard-suite/vantage/commit/edace24afec72bdbe94af9aa56ded8c5d98009c7))
+
 ## [11.158.0](https://github.com/orchard-suite/vantage/compare/v11.157.0...v11.158.0) (2026-12-31)
 
 ### Features
