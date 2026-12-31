@@ -8,12 +8,19 @@
  * the next session that starts reads it. Going back is one more save.
  */
 import { isDeepStrictEqual } from 'node:util';
+import { BUDGET } from '@vantage/mcp';
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { estateTold, type OrgCards } from '../cards/org.ts';
 
-/** How long one layer's text may be. */
-export const LAYER_MAX = 8000;
+/** How long one layer's text may be, whichever layer it is: room for one department's whole rules, since no department borrows another's. The stack's budget (VAN-0027) is what holds a person's layers together. */
+export const LAYER_MAX = 16_000;
+
+/** Why a layer of `size` characters is refused, or nothing when it fits. */
+export function overLayer(size: number, whose = 'a layer holds'): string | undefined {
+  if (size <= LAYER_MAX) return undefined;
+  return `${whose} at most ${LAYER_MAX} characters; this one has ${size}, so cut ${size - LAYER_MAX}. Every layer a person reads counts toward one stack of at most ${BUDGET.standing.stack} (VAN-0027): what this one takes, the person's own instructions lose`;
+}
 
 export type LayerState = 'live' | 'past';
 
