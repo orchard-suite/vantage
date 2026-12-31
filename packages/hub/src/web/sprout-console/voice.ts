@@ -5,7 +5,7 @@ import { pilotFirst } from '../../cards/org-save.ts';
 import { ORG_CARDS, isOrgCard, orgCard, orgSummary } from '../../cards/org.ts';
 import { dayOf } from '../../day.ts';
 import { notFound } from '../../http.ts';
-import { NO_LAYERS, sproutKernel } from '../../sprout/instructions.ts';
+import { sproutKernel } from '../../sprout/instructions.ts';
 import { ESTATE, estateLayer, layerVersions, livePersonas, type LayerRow } from '../../sprout/layers.ts';
 import { DEFAULT_PERSONA, personas } from '../../sprout/personas.ts';
 import { dayWords } from '../../sprout/rollout.ts';
@@ -47,7 +47,7 @@ export const voicePage: Page = async ({ ctx, p, s, acts }) => {
   });
   const asked = form.questions.filter((q) => !q.off).length;
   const pages = sproutPages(form).length;
-  const kernel = sproutKernel({ name: 'A person', admin: false, standing: '', layers: NO_LAYERS }).length;
+  const kernel = sproutKernel({ name: 'A person', admin: false }).length;
   const room = kernel + BUDGET.standing.stack;
   const size = (...layers: readonly string[]): number => (stack.parts.filter((x) => layers.includes(x.layer)).reduce((n, x) => n + x.text.length, 0) / room) * 100;
   const live = versions.find((v) => v.state === 'live');
@@ -93,8 +93,8 @@ export const voicePage: Page = async ({ ctx, p, s, acts }) => {
           legend: true,
           parts: [
             { pct: (kernel / room) * 100, name: "Sprout's own", fill: 'sprout' },
-            { pct: size('estate'), name: 'Yours', fill: 'yours' },
-            { pct: size('domain', 'program'), name: "Team's", fill: 'team' },
+            { pct: size('estate', 'persona'), name: 'Yours', fill: 'yours' },
+            { pct: size('domain', 'space', 'area'), name: "Team's", fill: 'team' },
             { pct: size('person'), name: "Person's", fill: 'person' },
           ],
           says: `Yours holds ${count(layer.told.length)} characters. The teams and the person here are your own.`,

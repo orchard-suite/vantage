@@ -60,6 +60,7 @@ If the facts change later, it can come back. For example, "Labels take twice as 
 | Pages use short names, such as POS, that no glossary explains | Add each one to a glossary page. Every page that uses it then links to what it means |
 | Two pages in a space say the same thing word for word | Keep one, and link to it |
 | Someone's questions to people are often unclear | Read a few, and change how that agent asks |
+| The same words keep finding nothing when people search | [Write what is missing](view:analytics#searches), or put their words on the page that has it |
 
 ## Clear many at once
 

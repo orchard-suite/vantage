@@ -18,6 +18,7 @@ import type { Rewording } from '../decisions/hub-wording.ts';
 import type { WordRead } from '../decisions/hub-reading.ts';
 import type { PointWorse } from '../friction/point-watch.ts';
 import type { CorrectionKind } from '../sprout/corrections-read.ts';
+import type { MissedWords } from '../searches/missing.ts';
 
 export type Severity = 'high' | 'medium' | 'low';
 
@@ -281,6 +282,8 @@ export interface Facts {
   readonly codeGaps: readonly SpaceGaps[];
   /** Open work older than most finished work of its scope and kind (VAN-3055). */
   readonly aging: readonly AgingWork[];
+  /** Spaces whose searches keep finding nothing (VAN-3127). */
+  readonly searchMisses: readonly MissedWords[];
   /** Spaces whose pages use acronyms nobody defined. */
   readonly undefinedWords: readonly UndefinedWords[];
   /** Spaces that hold the same page twice. */

@@ -160,7 +160,7 @@ function goalFacts(card: Card): string[] {
 }
 
 /** Words with each address in them as the name its person goes by. */
-async function peopleNamed(ctx: AppContext, orgId: string, text: string): Promise<string> {
+export async function peopleNamed(ctx: AppContext, orgId: string, text: string): Promise<string> {
   const found = new Set<string>();
   namesIn(text, (a) => (found.add(a.toLowerCase()), a));
   if (!found.size) return text;

@@ -2,6 +2,66 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.157.0](https://github.com/orchard-suite/vantage/compare/v11.156.1...v11.157.0) (2026-12-31)
+
+### Features
+
+* **vantage:** report a public site's missed search ([1c7de5f](https://github.com/orchard-suite/vantage/commit/1c7de5f3b242918771404dc9fe3f5bf682ac6811))
+* **vantage:** count searches and what they missed ([15b36e1](https://github.com/orchard-suite/vantage/commit/15b36e1950dd6f1017e4360001dd9dcfc11ffba9))
+* **vantage:** show searches and misses ([3452cfc](https://github.com/orchard-suite/vantage/commit/3452cfc079728cc85eee3ac72e27c7c99b99ae67))
+
+### Bug Fixes
+
+* **vantage:** say what the catalog holds of searches ([c3b818b](https://github.com/orchard-suite/vantage/commit/c3b818b8aaeefecea57acd70403c5328a421e29a))
+
+## [11.156.1](https://github.com/orchard-suite/vantage/compare/v11.156.0...v11.156.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** name the list view the top check opens ([b80f79f](https://github.com/orchard-suite/vantage/commit/b80f79ff8f3a3df595b395800ba6107641ac9479))
+
+## [11.156.0](https://github.com/orchard-suite/vantage/compare/v11.155.0...v11.156.0) (2026-12-31)
+
+### Features
+
+* **vantage:** explain a waiting change with Sprout ([8ed47d9](https://github.com/orchard-suite/vantage/commit/8ed47d935d08ee54f6e2c8023acaee594e00f897))
+
+### Bug Fixes
+
+* **vantage:** ask once when a save reads comments ([fe4a748](https://github.com/orchard-suite/vantage/commit/fe4a7488d6b990851930db4799304b9d20968b44))
+* **vantage:** hold a patch to one trip fewer ([ee16627](https://github.com/orchard-suite/vantage/commit/ee16627150e51358187996fade5707c66b932111))
+
+## [11.155.0](https://github.com/orchard-suite/vantage/compare/v11.154.0...v11.155.0) (2026-12-31)
+
+### Features
+
+* **vantage:** work out every stack in one place ([2fb8fd4](https://github.com/orchard-suite/vantage/commit/2fb8fd43250c23108403ee7705eed0de14cffe35))
+* **vantage:** show the stack any agent reads ([dbb2348](https://github.com/orchard-suite/vantage/commit/dbb2348cb62bb479ffa0bd2c503f71a40e04bade))
+* **vantage:** start an item as its space's own builder ([33e5b56](https://github.com/orchard-suite/vantage/commit/33e5b562b92146416df58cacb2901f47f4e47603))
+* **vantage:** name a space's builders in its settings ([e95e855](https://github.com/orchard-suite/vantage/commit/e95e855530e3f1958133ed9240b3dafdb244b5ab))
+* **vantage:** a working copy brings its space's words ([36c4f43](https://github.com/orchard-suite/vantage/commit/36c4f4390c978e30af99484ebf5e16985916b28d))
+* **vantage:** a laptop holds who you are, hears where ([0a6fd5f](https://github.com/orchard-suite/vantage/commit/0a6fd5fe520e7133f13569889cfc6dd86b03cf45))
+* **vantage:** a builder on a laptop reads its own stack ([06d99b6](https://github.com/orchard-suite/vantage/commit/06d99b664848d0b41eb19b3e7c36f8f8a3cc736c))
+* **vantage:** the admin's list of layers names departments ([45b32e5](https://github.com/orchard-suite/vantage/commit/45b32e580632014a983ac5ac8e870bc7502adce5))
+
+### Bug Fixes
+
+* **vantage:** ship the subagent hook with the plugin ([3435bd3](https://github.com/orchard-suite/vantage/commit/3435bd37f324f42e9d75d6583dd22935feb4be64))
+* **vantage:** read a mapped repo's space with no pointer ([7d62e49](https://github.com/orchard-suite/vantage/commit/7d62e49e8ea239747290b21d7513e98fe44aa7ae))
+* **vantage:** keep the demo's started work in place ([79f71f4](https://github.com/orchard-suite/vantage/commit/79f71f4251f32b7e326e842af0e49f9fbfd76d4a))
+* **vantage:** evals open a chat as the runtime does ([01d3822](https://github.com/orchard-suite/vantage/commit/01d38227f93bc4e40d369000196ba9c3d4d3388e))
+
+## [11.154.0](https://github.com/orchard-suite/vantage/compare/v11.153.4...v11.154.0) (2026-12-31)
+
+### Features
+
+* **vantage:** show what links to and names a page ([5468950](https://github.com/orchard-suite/vantage/commit/546895063270a0d23acf281f502e5ffcf4b24ded))
+
+### Bug Fixes
+
+* **vantage:** keep the link index inside its budgets ([e8a492c](https://github.com/orchard-suite/vantage/commit/e8a492c0490917a5b02fc3547506a1ea0e138aa5))
+* **vantage:** warm the write budget on a page ([af9883b](https://github.com/orchard-suite/vantage/commit/af9883b60704001d48d47334d162331da83435fb))
+
 ## [11.153.4](https://github.com/orchard-suite/vantage/compare/v11.153.3...v11.153.4) (2026-12-31)
 
 ### Bug Fixes

@@ -24,6 +24,6 @@ describe('a refused request', () => {
 
   test('a request with no query logs none', () => {
     expect(refusedQuery('http://hub.example/api/v1/feed')).toBeUndefined();
-    expect(refusedQuery('http://hub.example/x?seal=s&code=c&kind=FUP&keys=VAN-12&api_token=t')).toEqual({ seal: '[redacted]', code: '[redacted]', kind: 'FUP', keys: 'VAN-12', api_token: '[redacted]' });
+    expect(refusedQuery('http://hub.example/x?seal=s&code=c&kind=FUP&keys=VAN-12&api_token=t&q=pay+rise')).toEqual({ q: '[redacted]', seal: '[redacted]', code: '[redacted]', kind: 'FUP', keys: 'VAN-12', api_token: '[redacted]' });
   });
 });

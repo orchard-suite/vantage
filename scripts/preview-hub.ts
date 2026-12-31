@@ -62,8 +62,9 @@ import { seedPageFacts, seedPages } from './preview-seed-pages.ts';
 import { dashboardsEndpoint, seedDashboards } from './preview-seed-dashboards.ts';
 import { panelsEndpoint, seedPanels } from './preview-seed-panels.ts';
 import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
-import { SHED_ENV, seedPlaces, seedToolUses, shedEndpoint } from './preview-seed-shed.ts';
+import { declareBuilders, SHED_ENV, seedLayers, seedPlaces, seedToolUses, shedEndpoint } from './preview-seed-shed.ts';
 import { seedSpend } from './preview-seed-spend.ts';
+import { seedSearches } from './preview-seed-searches.ts';
 import { EPIC_RUNS, seedEpics } from './preview-seed-epic.ts';
 import { seedBadges } from './preview-seed-badges.ts';
 import { seedInsights } from './preview-seed-insights.ts';
@@ -75,7 +76,7 @@ import { seedMirror } from './preview-seed-mirror.ts';
 import { seedLinks } from './preview-seed-links.ts';
 import { MAIL_ENV, mailEndpoint } from './preview-seed-mail.ts';
 import { deskEndpoint, seedDesk } from './preview-seed-desk.ts';
-import { approvalsEndpoint } from './preview-seed-approvals.ts';
+import { approvalsEndpoint, seedApprovals } from './preview-seed-approvals.ts';
 import { holdStage, seedStage, type Stage } from './preview-agent.ts';
 import { findChrome } from '../packages/renderer/src/index.ts';
 import { serve as serveRenderer } from '../packages/renderer/src/server.ts';
@@ -391,10 +392,12 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedCorrections(t, [ada, sam, bob, cy]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
+  await seedLayers((m, path, b) => call(t, ada.headers, m, path, b));
   // Only a person signed in changes these, so they go as the browser's own calls do, never on her token.
   const press = (m: string, path: string, b?: unknown): Promise<Record<string, unknown>> => call(t, { 'x-forwarded-user': READER.subject, 'x-forwarded-email': READER.email, origin: `http://localhost:${port}` }, m, path, b);
   await seedYourSprout(t, ada.principal, press, platform.slug);
   await seedStarted((h, m, path, b) => call(t, h, m, path, b), vantage('run-started'), { machine: [keys[13]!, keys[14]!], agent: [keys[12]!], asked: drafted.key }, { headers: sam.headers, items: [keys[24]!, keys[25]!, 'PAY-2'] });
+  await declareBuilders(t.ctx, DEFAULT_ORG);
   await seedPlans(t, (h, m, path, b) => call(t, h, m, path, b), ada, sam, vantage('run-plans'), beacon.slug);
   // Parts agents stopped on more than once, under the roadmap's last open item, filed last so every key above keeps its number.
   await seedStops(t, ada, async (title) => ((await call(t, ada.headers, 'PUT', '/items', { kind: 'BCD', title, parent: keys[11], owner: ada.email })) as { key: string }).key, `${keys[11]!} (${TITLES[11]!})`);
@@ -470,6 +473,7 @@ async function seed(t: TestApp): Promise<Stage> {
   const gateway = { ada, bob, cy, dee, sam, eve, fay, gus, hal };
   await seedMoney(t, (h, m, path, b) => call(t, h, m, path, b), gateway, { ada: comets, cy: await agentFor(t, cy.id, 'cy-agent', 'cy-mac') }, { busy: payments.slug, calm: platform.slug, admin: ada.headers });
   await seedSpend(t, (h, m, path, b) => call(t, h, m, path, b), ada, [ada, bob, cy], { platform: platform.slug, technology: technology.slug, programs: [beacon.slug, comet.slug] });
+  await seedSearches(t, ada.principal, beacon.slug);
   await seedInsights((h, m, path, b) => call(t, h, m, path, b), ada, beacon.slug, { trouble: keys[8]!, size: keys[9]! });
   await seedGuide(t, (m, path, b) => call(t, ada.headers, m, path, b), ada.principal, beacon.slug, keys.slice(6, 10));
   // What the guide's films need that no page above holds.
@@ -490,6 +494,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedHolds(t, (h, m, path, b) => call(t, h, m, path, b), ada, { done: sam.email, open: bob.email, late: cy.email }, ember.slug);
   await seedTargets(t, (m, path, b) => call(t, ada.headers, m, path, b), ada.principal, beacon.slug);
   await seedShared(t, (h, m, path, b) => call(t, h, m, path, b), { ada, sam, bob }, beacon);
+  await seedApprovals((h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
   // A rule Ada pressed, so an item's activity shows what it did.
   await call(t, ada.headers, 'POST', `/items/${keys[17]!}/rule`, { rule: 'second-look' });
   await seedStakeholder((h, m, path, b) => call(t, h, m, path, b), sam, bob, [cy, dee]);

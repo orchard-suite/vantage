@@ -14,6 +14,8 @@ import type { HealthFacts } from './health-data.ts';
 export type Tone = 'ok' | 'warn' | 'bad';
 
 export interface HealthModel {
+  /** What the whole hub searched for most, for who may read the whole estate (VAN-3127); absent for anyone else. */
+  readonly searches?: { readonly since: string; readonly rows: readonly { readonly words: string; readonly pattern: boolean; readonly times: number; readonly missed: number; readonly days: number; readonly last: string }[] };
   /** The four parts as checks, in the room's order: each with its state and what it says. */
   readonly parts: readonly { readonly id: string; readonly title: string; readonly tone: Tone; readonly says: string }[];
   readonly lanes: readonly { readonly name: string; readonly kinds: string; readonly slots: number; readonly due: number; readonly wait: string; readonly tone: Tone }[];

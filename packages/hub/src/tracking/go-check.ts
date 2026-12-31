@@ -196,8 +196,9 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
     try {
       await put(ctx, as, { item: g.key, delegate: true }, undefined);
       const on = seatOf(g.go);
-      if (on !== MACHINE) await startOnItem(ctx, owner, g.key, { template: on, checked: true });
-      else if (machine) await startOnItem(ctx, owner, g.key, { host: machine, checked: true });
+      const it = { ...(g.go.builder ? { builder: g.go.builder } : {}), checked: true as const };
+      if (on !== MACHINE) await startOnItem(ctx, owner, g.key, { template: on, ...it });
+      else if (machine) await startOnItem(ctx, owner, g.key, { host: machine, ...it });
     } catch (err) {
       broke[g.id] = whyOf((err as Error).message);
       const line = failedLine(g, broke[g.id]!);

@@ -28,6 +28,8 @@ Some approvals come from outside Vantage, such as a change to your servers. You 
 
 The card shows what is removed in red and what is added in green. **The record** has the full details. Read the red part first. Your answer goes back to the other system.
 
+Not sure what it means? Open the change and press **Explain with Sprout**. Sprout tells its story in plain words: why it was asked, what it does, and what goes away. Then it says what a yes does and what a no does. It never tells you which to pick. The line above it says why it was asked, with a link to the work it is for.
+
 ## Who gets asked
 
 | What is approved | Who is asked |

@@ -43,6 +43,8 @@ import { helpDocument, pagedDocuments } from '../tracking/help-pages.ts';
 import { lanesView } from '../tracking/lanes.ts';
 import { levelsOf, spaceSteps } from '../tracking/steps.ts';
 import { builderLimits } from './builder-limits.ts';
+import { buildersHere, declaredBuilders, namedBuilders } from '../sprout/named-builders.ts';
+import { setsLayer } from '../sprout/layers-text.ts';
 import { spaceSections, spaceSettingsModel } from './space-settings.ts';
 import { layerVersions, workspaceLayer } from '../sprout/layers.ts';
 import { hubPolicy } from '../hub-settings.ts';
@@ -139,6 +141,8 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     ctx.log.debug('settings.space', { userId: p.userId, workspace: workspace.slug, owner });
     const code = await spaceCode(ctx.dbRead, workspace.id);
     const fixed = code ? await codeFixed(ctx.dbRead, workspace) : undefined;
+    const [declared, here, sets] = workspace.kind === 'personal' ? [[], undefined, owner] : await Promise.all([declaredBuilders(ctx, p.orgId), buildersHere(ctx, p.orgId, workspace.id), setsLayer(ctx, p, workspace)]);
+    const named = namedBuilders(workspace.settings);
     const [lanes, help, paged] = await Promise.all([lanesView(ctx.dbRead, workspace), helpDocument(ctx.dbRead, workspace.id), owner ? pagedDocuments(ctx.dbRead, workspace.id) : Promise.resolve([])]);
     const view = spaceSettingsModel({
       workspace,
@@ -163,6 +167,8 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       levels: levelsOf(undefined, spaceSteps(workspace.settings)),
       ...(layer ? { sprout: { text: layer.text, version: layer.version, at: layer.created_at, by: layer.author } } : {}),
       ...(builders ? { builders } : {}),
+      setsSprout: sets,
+      ...(declared.length ? { spaceBuilders: { ...(named.builder ? { own: named.builder } : {}), ...(here?.default ? { takes: { name: here.default.name, from: here.from ?? here.default.entry } } : {}), others: named.builders, all: declared.map((b) => b.name) } } : {}),
       ...(ownerPerson ? { ownerPerson } : {}),
       ...(members ? { members } : {}),
       ...(invites ? { invites } : {}),
