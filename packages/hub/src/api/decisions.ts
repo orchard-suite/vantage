@@ -24,7 +24,7 @@ import { ruleBatch } from '../decisions/batch.ts';
 import { ruleDecision } from '../decisions/rule.ts';
 import { suggestRuling } from '../decisions/suggest.ts';
 import { settleConflict } from '../conflicts/settle.ts';
-import { parseStaleAct, settleStale } from '../insights/settle.ts';
+import { settle } from '../insights/settle.ts';
 
 /** A suggested ruling, as the REST door takes it (VAN-3158). */
 const SuggestBody = z.object({ ruling: z.enum(['accept', 'decline']), note: z.string() });
@@ -139,8 +139,8 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
   reg.add({ method: 'get', path: '/insights/finders', summary: "Each finder's score over the last days (VAN-3195): what it made, acted on, dismissed, ignored (open a week), ended by the hub because it no longer held, and open, in all and by the day each was made; off says when and why a finder was turned off or retired", tag: 'decisions', query: ['days'], auth: 'user' });
   app.get('/insights/finders', async (c) => c.json({ finders: await finderScores(ctx.db, principal(c).orgId, DETECTORS, RETIRED, { days: Number(c.req.query('days') ?? SCORE_DAYS) || SCORE_DAYS }) }));
 
-  reg.add({ method: 'post', path: '/insights/:item/settle', summary: "End a stale-reference card in one act (VAN-3072): update: true sends its one edit to the record as a wording fix (Last updated stays) and ends the card; keep: a reason, or empty, dismisses it, and the same facts never raise it again. An agent does the same with vantage_patch and vantage_item, as the card's body says", tag: 'decisions', params: ['item'], body: { update: 'true to update the link', keep: 'or: why it stays as it is; may be empty' }, auth: 'viewer', responses: { '403': 'the record or the card is not the caller\'s to change', '409': 'the card has ended' } });
-  app.post('/insights/:item/settle', async (c) => c.json(await settleStale(ctx, principal(c), c.req.param('item'), parseStaleAct(await c.req.json().catch(() => ({}))), c.req.header('idempotency-key')?.trim().slice(0, 200) || undefined)));
+  reg.add({ method: 'post', path: '/insights/:item/settle', summary: "Act on an insight's card. A dark spot (VAN-0004): owner names who owns the diagram or repository, and the card ends when nothing else is missing. A stale reference (VAN-3072): update: true sends its one edit to the record as a wording fix (Last updated stays) and ends the card; keep: a reason, or empty, dismisses it, and the same facts never raise it again. An agent does the same with vantage_patch and vantage_item, as the card's body says", tag: 'decisions', params: ['item'], body: { owner: 'for a dark spot: me, or an email', update: 'for a stale reference: true to update the link', keep: 'or: why it stays as it is; may be empty' }, auth: 'viewer', responses: { '403': 'the record or the card is not the caller\'s to change', '409': 'the card has ended' } });
+  app.post('/insights/:item/settle', async (c) => c.json(await settle(ctx, principal(c), c.req.param('item'), await c.req.json().catch(() => ({})), c.req.header('idempotency-key')?.trim().slice(0, 200) || undefined)));
 
   reg.add({ method: 'post', path: '/decisions/:ref/supersede', summary: 'Reverse this record outright, a 180: write a new record that supersedes it; the old record keeps its body. Anything less changes the record in place (VAN-3087)', tag: 'decisions', params: ['ref'], body: { record: `${RECORD}, reverses [the words of this record\'s Decision the new one abandons]` }, auth: 'author', responses: { '201': 'created' } });
   app.post('/decisions/:ref/supersede', async (c) => c.json(await supersedeDecision(ctx, principal(c), c.req.param('ref'), await c.req.json()), 201));

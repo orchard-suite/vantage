@@ -90,8 +90,48 @@ export function Standing({ s }: { readonly s: Of<'standing'> }) {
 }
 
 
+/** A dark spot's three acts (VAN-0004): have an agent draft the page, name who owns the thing, or say why it is fine. */
+function SpotActsView({ a }: { readonly a: Extract<InsightActs, { kind: 'dark' }> }) {
+  const { say } = useActs();
+  const draft = useWrite();
+  const name = useWrite();
+  const no = useWrite();
+  const drafted = (r: { readonly line: string }): void => say(r.line);
+  return (
+    <div className="work-actions dec-rule ins-acts" aria-label={`End ${a.key}`}>
+      {a.draft ? (
+        <button className="btn sm" type="button" disabled={draft.busy} onClick={() => void draft.run<{ line: string }>('POST', a.draft!, {}, drafted)}>
+          <Icon name="bot" size={14} />
+          Have an agent draft it
+        </button>
+      ) : null}
+      {a.owner ? (
+        <details className="dec-decline">
+          <summary className={a.draft || !a.unowned ? 'btn sm' : 'btn sm primary'}>{a.unowned ? 'Name an owner' : 'Name another owner'}</summary>
+          <form className="dec-ruling" onSubmit={submitWith((d) => name.run<{ line: string }>('POST', a.owner!, { owner: text(d, 'owner') || 'me' }, drafted))}>
+            <input className="field" name="owner" type="email" placeholder="Their email, or leave it empty for you" aria-label="Who owns it, by email; empty for you" />
+            <button className="btn sm" disabled={name.busy}>
+              Name them
+            </button>
+          </form>
+        </details>
+      ) : null}
+      <details className="dec-decline">
+        <summary className="btn sm">It is fine as it is</summary>
+        <form className="dec-ruling" onSubmit={submitWith((d) => no.run('POST', a.dismiss, { to: 'dismissed', note: text(d, 'note') }))}>
+          <input className="field" name="note" maxLength={500} required placeholder="Why it is fine" aria-label={`Why ${a.key} needs nothing`} />
+          <button className="btn sm" disabled={no.busy}>
+            Close it
+          </button>
+        </form>
+      </details>
+      <WriteError text={draft.error ?? name.error ?? no.error} />
+    </div>
+  );
+}
+
 /** An insight's acts: a stale reference's update or keep, or follow up in the item it is about, or nothing to do. */
-function InsightActsView({ a }: { readonly a: InsightActs }) {
+function InsightActsView({ a }: { readonly a: Exclude<InsightActs, { kind: 'dark' }> }) {
   const { create } = useActs();
   const yes = useWrite();
   const no = useWrite();
@@ -144,7 +184,7 @@ export function Insight({ b }: { readonly b: Extract<Of<'body'>, { kind: 'insigh
   return (
     <section className="work-body rec-body ins-card" aria-label="What it found">
       {b.lead ? <Html as="p" className="ins-lead" html={b.lead.html} /> : null}
-      {b.acts ? <InsightActsView a={b.acts} /> : null}
+      {b.acts?.kind === 'dark' ? <SpotActsView a={b.acts} /> : b.acts ? <InsightActsView a={b.acts} /> : null}
       {b.rest ? <Html html={b.rest.html} /> : null}
     </section>
   );

@@ -14,6 +14,7 @@ import type { Unused } from '../setup/readers.ts';
 import type { SpaceGaps } from './code-gaps.ts';
 import type { AgingWork } from './aging.ts';
 import type { StalePage } from '../pages/stale-pages.ts';
+import type { DarkSpot } from '../estate/spots.ts';
 import type { Rewording } from '../decisions/hub-wording.ts';
 import type { WordRead } from '../decisions/hub-reading.ts';
 import type { PointWorse } from '../friction/point-watch.ts';
@@ -290,6 +291,8 @@ export interface Facts {
   readonly sameTexts: readonly SameText[];
   /** Pages out of date that nobody has answered, the longest first (VAN-3047). */
   readonly stalePages: readonly StalePage[];
+  /** Diagrams, repositories, and areas with no page, no evidence, no owner, or one author, that nobody has answered (VAN-0004). */
+  readonly darkSpots: readonly DarkSpot[];
 }
 
 export interface Detector {

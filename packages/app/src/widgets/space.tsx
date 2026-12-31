@@ -40,6 +40,7 @@ import { Missing } from './pinned.tsx';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
 import { LEAD_DAYS } from '../../../hub/src/web/room-words.ts';
 import { Mini } from './mini.tsx';
+import { CoverageRows } from './space-side.tsx';
 
 /** The space whose page the dashboard is on: its own widgets need not name it. */
 export const SpaceHere = createContext<string | undefined>(undefined);
@@ -458,6 +459,7 @@ export function DocsWidget({ data, size }: { readonly data: WidgetData['space-do
       ) : (
         <EmptyState spot="space-docs" size={size} />
       )}
+      {data.library.coverage ? <CoverageRows c={data.library.coverage} /> : null}
     </Part>
   );
 }

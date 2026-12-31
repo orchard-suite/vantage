@@ -43,6 +43,7 @@ import type { Finding } from '../render/tasks.ts';
 import { addressHeld, syncParts } from '../identity/things.ts';
 import { findDocumentQuotes, holdDocument } from '../graph/document-lines.ts';
 import { heldPage, keepPage } from '../pages/links.ts';
+import { keepThings } from '../estate/keep.ts';
 import { refreshAfterSave } from '../pages/refresh.ts';
 import { replacementId } from '../pages/aside.ts';
 import { keepUpdated } from '../pages/updated.ts';
@@ -317,6 +318,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     await indexLinks(tx, input.orgId, input.workspaceId, doc.id, facts.away);
     // What its pages embed, name, and rest on, which says when they go out of date (VAN-3047).
     if (pages) await keepPage(ctx, tx, { orgId: input.orgId, id: doc.id, workspaceId: input.workspaceId, versionId: id, form: facts.form }, facts.page, input.writer, new Set(Object.keys(input.together ?? {})));
+    // What it says of the estate, which a run of the detectors measures (VAN-0004).
+    const estate = keepThings(tx, { orgId: input.orgId, id: doc.id }, facts.estate);
     // Which version last changed each page, and who made it (VAN-3046).
     if (pages) await keepUpdated(tx, doc.id, { id, yaml, attachments, at: made!.created_at, userId: creditOf(input, head) }, input.credit === 'carry' && head !== undefined);
     await askSites(tx, input.orgId, facts.sites);
@@ -325,7 +328,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     if (terms) log.info('save.glossary', { documentId: doc.id, terms });
     // Everything its pages name, its own new terms among them (VANW-267).
     const names = indexNames(tx, input.orgId, { kind: 'document', id: doc.id, version: id }, facts.names);
-    const [broken, stranded] = await Promise.all([brokenLinks(tx, doc.id, facts.holds), strandedItems(tx, doc.id, facts.holds), names]);
+    const [broken, stranded] = await Promise.all([brokenLinks(tx, doc.id, facts.holds), strandedItems(tx, doc.id, facts.holds), names, estate]);
     if (broken.length) log.info('save.links.broken', { documentId: doc.id, broken: broken.length });
     if (stranded.length) log.info('save.links.stranded', { documentId: doc.id, stranded: stranded.length });
     phases.lap('links');
