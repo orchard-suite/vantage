@@ -10,6 +10,7 @@ import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import { mediaType } from '../media-type.ts';
 import { jiraHeaders, jiraSite, searchJql, type JiraIssue } from '../connectors/jira/client.ts';
 import { HISTORY_CHANGES_MAX, historyValue, isoOf, linkTypeOf, withInverses, type FilledTicket, type Ticket, type TicketHistory, type TicketLink, type TicketPerson, type TicketValue, type TrackerReader } from './ticket.ts';
+import { deskFields, deskOf } from './jira-desk.ts';
 import { extraValue, JIRA_FIELD_IDS, JIRA_FIELDS, NO_EXTRA, resolveFields, siteFields, type ExtraFields } from './jira-fields.ts';
 
 export { JIRA_FIELDS } from './jira-fields.ts';
@@ -101,6 +102,8 @@ interface JiraComment {
   author?: AtlassianUser;
   body?: unknown;
   created: string;
+  /** Whether the customer sees it. Jira says so on every project, and only a service desk's means anything. */
+  jsdPublic?: boolean;
 }
 
 function fieldsOf(f: JiraIssue['fields'], extra: ExtraFields): Record<string, TicketValue> {
@@ -263,10 +266,11 @@ async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue, extra
     ...versionIdsOf(f),
     comments: (await commentsOf(ctx, h, i)).map((c) => {
       const author = atlassianPerson(c.author);
-      return { id: c.id, ...(author ? { author } : {}), at: isoOf(c.created), text: adfText(c.body) };
+      return { id: c.id, ...(author ? { author } : {}), at: isoOf(c.created), text: adfText(c.body), ...(extra.desk && c.jsdPublic !== undefined ? { audience: c.jsdPublic ? ('public' as const) : ('team' as const) } : {}) };
     }).filter((c) => c.text.trim()),
     attachments: ((f['attachment'] as { id: string; filename: string; content: string; size?: number; mimeType?: string }[] | undefined) ?? []).map((a) => ({ id: a.id, name: a.filename, url: a.content, ...(a.size !== undefined ? { size: a.size } : {}), ...(a.mimeType ? { contentType: mediaType(a.mimeType) } : {}) })),
     ...(history ? { history: [...history] } : {}),
+    ...(extra.desk ? { desk: deskOf(extra.desk, f) } : {}),
   };
 }
 
@@ -286,7 +290,7 @@ export async function jiraExtraFields(given: Ctx): Promise<ExtraFields> {
 }
 
 /** Every field a read asks Jira for: the usual ones and the extra ones. */
-const fieldsFor = (extra: ExtraFields): string[] => [...FIELDS, ...extra.read.map((x) => x.id)];
+const fieldsFor = (extra: ExtraFields): string[] => [...FIELDS, ...extra.read.map((x) => x.id), ...(extra.desk ? deskFields(extra.desk) : [])];
 
 /**
  * The project's tickets as Jira holds them, each from its own side: every

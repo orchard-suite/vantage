@@ -7,6 +7,7 @@
  */
 import { APPROVER_LABEL, REQUEST_NATURES, type Document, type KindLabel, type RequestNature } from '@vantage/model';
 import { badRequest } from '../http.ts';
+import { typeSaid } from './kind-words.ts';
 import type { KindDef } from './kinds.ts';
 
 export interface RequestType {
@@ -91,9 +92,7 @@ export const isOpen = (def: Pick<KindDef, 'types'>, item: { readonly open: boole
 
 /** A type as people read it. */
 export function typeTitle(t: Pick<RequestType, 'name' | 'title'>): string {
-  if (t.title) return t.title;
-  const words = t.name.replace(/[-_]+/g, ' ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return t.title ?? typeSaid(t.name);
 }
 
 /** What sort of ask an item is, by its kind's list. One of a kind with no list is what its type label says, and anything else is a change. */

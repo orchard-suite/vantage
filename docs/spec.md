@@ -4461,6 +4461,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   ship in and `relates` to those it was found in, by the version's id; the
   milestones number in a series of their own until the cutover, so none takes a
   ticket's number; and a mirror that first learns of versions owes a full read.
+  A service project mirrors into a request kind (VAN-3155 point 18): each
+  ticket type and request type is one of its types, a request filed for a
+  caller has the caller as its asker, the `approvers` label names who approves
+  it, the desk's timed targets are its lanes' targets in working hours, and each
+  queue is a shared view. A customer's contact details are never a label: a
+  restricted space keeps them beside the item, out of search and of the history,
+  any other leaves them in the tracker, and a mirror that wrote them as labels
+  is swept. The desk opens to the organization when its space takes over.
   The project's automation rules are rules of the mirror's kind (VAN-3176), run
   by the hub from the cutover; one with a step that has no form here is not
   written, and a step that reaches outside is named for the estate to build as

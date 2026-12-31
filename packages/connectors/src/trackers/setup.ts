@@ -14,7 +14,7 @@
  */
 import { z } from 'zod';
 import { SetupDashboardsSchema } from './dashboards.ts';
-import { TrackerUsesSchema } from './uses.ts';
+import { TrackerUsesSchema, USE_THINGS_MAX } from './uses.ts';
 
 /** The most statuses, boards, and columns of one board a setup carries. */
 export const SETUP_STATUSES_MAX = 300;
@@ -202,6 +202,28 @@ export const SetupAutomationSchema = z
   })
   .strict();
 
+/** One time a service desk promises: the goal most of its tickets carry on that clock. */
+export const SetupTargetSchema = z
+  .object({
+    name: z.string().min(1).max(300),
+    minutes: z.number().int().positive().describe('The goal, in the minutes its clock counts'),
+    tickets: z.number().int().min(1).describe('How many of the tickets read carry it'),
+    others: z.array(z.number().int().positive()).max(20).optional().describe('The other goals its tickets carry, as one by priority'),
+    measures: z.enum(['answer', 'resolve']).optional().describe('The first answer, or the whole request; absent for a clock on a step between'),
+    around: z.literal(true).optional().describe('Its clock runs day and night'),
+  })
+  .strict();
+
+/** What a service desk holds beside its project (VAN-3155 point 18). */
+export const SetupDeskSchema = z
+  .object({
+    types: z.array(z.object({ id: z.string().min(1).max(100), name: z.string().min(1).max(300), about: z.string().max(1000).optional(), of: z.string().min(1).max(200).optional().describe('The ticket type it makes') }).strict()).max(USE_THINGS_MAX),
+    queues: z.array(z.object({ id: z.string().min(1).max(100), name: z.string().min(1).max(300), query: z.string().max(4000).optional() }).strict()).max(USE_THINGS_MAX),
+    targets: z.array(SetupTargetSchema).max(SETUP_FIELDS_MAX),
+    unread: z.array(z.object({ part: z.enum(['request types', 'queues', 'targets']), why: z.string().min(1).max(500), reach: z.string().min(1).max(300) }).strict()).optional().describe('Each part the tracker refused, and the reach that opens it'),
+  })
+  .strict();
+
 export const TrackerSetupSchema = z
   .object({
     statuses: z.array(SetupStatusSchema).max(SETUP_STATUSES_MAX),
@@ -233,6 +255,7 @@ export const TrackerSetupSchema = z
       .strict()
       .optional()
       .describe("The rules the project's automation runs, each a rule of the mirror's kinds (VAN-3176)"),
+    desk: SetupDeskSchema.optional().describe('Its request types, queues, and promised times, when the project is a service desk'),
     dashboards: SetupDashboardsSchema.optional().describe("The tracker's shared dashboards with a tile on the project, each a dashboard in the mirror's space"),
   })
   .strict();
@@ -250,4 +273,6 @@ export type SetupVersion = z.output<typeof SetupVersionSchema>;
 export type SetupStart = z.output<typeof SetupStartSchema>;
 export type SetupPerson = z.output<typeof SetupPersonSchema>;
 export type SetupAutomation = z.output<typeof SetupAutomationSchema>;
+export type SetupTarget = z.output<typeof SetupTargetSchema>;
+export type SetupDesk = z.output<typeof SetupDeskSchema>;
 export type TrackerSetup = z.output<typeof TrackerSetupSchema>;

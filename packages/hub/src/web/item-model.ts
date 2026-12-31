@@ -52,7 +52,7 @@ import type { RunSheet } from './item-run.ts';
 import { goesOn, splitOf, type Split } from './item-epic.ts';
 import { itemTeams, type ItemTeams } from './item-teams.ts';
 import type { GoLead } from './item-go.ts';
-import { sideOf } from './item-side.ts';
+import { kindSaid, sideOf } from './item-side.ts';
 import { trackOf, type TrackStep } from './item-track.ts';
 import type { ItemLock } from './item-lock.ts';
 import { oneCard, type OneCard } from './item-acts.ts';
@@ -470,8 +470,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     cls: c.class,
     api,
     ...(ws ? { href: itemUrl(ws.slug, c.key) } : {}),
-    // A tracker's copy says its type as the tracker does: its list's name says nothing of it.
-    kind: (c.source?.live && label('type')) || c.kindName,
+    kind: kindSaid(c),
     ...(flow ? { flow } : {}),
     ...(ws && r.partsTotal ? { plan: partsHref(ws.slug, c.key) } : {}),
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),

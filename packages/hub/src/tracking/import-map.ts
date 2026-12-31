@@ -40,6 +40,8 @@ export const MappingSchema = z
     states: z.record(z.string(), z.record(z.string(), z.string().nullable())).describe('Per kind prefix, each value of the state field to a state of that kind, or ~ to leave those tickets out'),
     owner: z.string().min(1).optional().describe('The people field whose first person owns the item'),
     holder: z.string().min(1).optional().describe('A people field whose people hold the item'),
+    asker: z.string().min(1).nullable().optional().describe("For a mirror, the field that names whom a ticket was filed for, as people or as an email, who is its asker in place of its reporter; on a service desk without it, the caller field its team keeps, and ~ keeps the reporter"),
+    contacts: z.record(z.string(), z.boolean()).default({}).describe("For a mirror, a field that holds a customer's contact details (true), kept on the item in a restricted space and never as a label, or one a service desk's mirror takes for one that is not (false)"),
     people: z.record(z.string(), z.string().nullable()).default({}).describe('A login or an email to a person\'s email in the hub or team:<slug>; ~ leaves them out'),
     labels: z.record(z.string(), z.union([LabelMap, ScopeMap, SectionMap, z.null()])).default({}).describe('Any field, even one that picks the kind or the state: to a label, to a scope, to a section of the body under its own heading, or ~ to leave it out'),
     addons: z.record(z.string(), z.enum(['estate', 'vantage', 'dropped'])).default({}).describe("For a mirror, the answer for an add-on of the tracker by its key, in place of the one the move report works out: estate (the estate rebuilds it), vantage (Vantage takes it on), or dropped"),
@@ -110,8 +112,8 @@ export interface Section {
   readonly text: string;
 }
 
-/** The text a field gives a body section: prose as it is, a list joined, a person by name. */
-function sectionText(v: TicketValue): string {
+/** The text a field gives a body section or a contact detail: prose as it is, a list joined, a person by name. */
+export function fieldText(v: TicketValue): string {
   switch (v.type) {
     case 'text':
       return v.value.trim();
@@ -132,7 +134,7 @@ function sectionText(v: TicketValue): string {
 function sectionsOf(m: Mapping, t: Ticket): Section[] {
   return Object.entries(m.labels).flatMap(([field, map]) => {
     const v = map && 'section' in map ? t.fields[field] : undefined;
-    const text = v ? sectionText(v) : '';
+    const text = v ? fieldText(v) : '';
     return text ? [{ heading: (map as { section: string }).section, text }] : [];
   });
 }

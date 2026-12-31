@@ -4,6 +4,7 @@
  * files are parts read in pages. A list is asked for by field and by page,
  * filled after the access check in its own query, and answers its total.
  */
+import { contactsOf, type Contacts } from './contacts.ts';
 import { teamsOn, type TeamRow } from './team-shares.ts';
 import type { Mover } from './mover.ts';
 import { readerOf } from '../authz.ts';
@@ -110,6 +111,8 @@ export interface Card {
   /** For a request (VAN-3155): kept to its asker and the team, rather than open to everyone who may file in its space. */
   readonly private?: boolean;
   readonly labels: Readonly<Record<string, LabelValue>>;
+  /** A customer's contact details, by the name its tracker gives each, while its space may hold them (VAN-3155); no public view and no search has them. */
+  readonly contacts?: Contacts;
   /** Its tags (VAN-3219), from its space's list. */
   readonly tags: readonly string[]; /** The share of it each team was given, in percent by scope, and each team on it with what it spent (VAN-3050). */ readonly shares: ItemState['shares']; readonly teams?: readonly TeamRow[];
   readonly ref: string | null;
@@ -225,7 +228,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const def = kind.definition;
   const parentId = item.links.find((l) => l.rel === 'part-of')?.target;
   // Every read the card makes is asked at once, so the loader sends what it can together (VAN-3123 point 6).
-  const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, behind, askedBy, sited, filing, lane, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, money, owed] = await Promise.all([
+  const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, behind, askedBy, sited, filing, lane, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, money, owed, contacts] = await Promise.all([
     people(ctx, [...item.watchers, ...item.askers]),
     membersOf(ctx.db, item.orgId, def),
     daysUnder(ctx.db, item.id),
@@ -254,6 +257,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     resumeOf(ctx, item),
     moneyOf(ctx, p, item, def),
     requestCard(ctx.db, def, item),
+    contactsOf(ctx.db, item.id),
   ]);
   const { owner, asker, holders, claim, criteria, talking } = said;
   const [mover, milestone, goal, proposal, out, teams] = await Promise.all([
@@ -290,7 +294,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     holders,
     watchers: item.watchers.map((w) => who.get(w) ?? 'a person'),
     watching: item.watchers.includes(f.caller.userId),
-    labels: item.labels,
+    labels: item.labels, ...(contacts ? { contacts } : {}),
     tags: item.tags, shares: item.shares, ...(teams ? { teams } : {}),
     ref: item.ref,
     ...(source ? { source } : {}),

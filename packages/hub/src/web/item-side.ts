@@ -17,6 +17,7 @@ import { dayText, whenText } from '../day.ts';
 import { keyedHtml } from './decisions-page.ts';
 import { named } from './marks.ts';
 import { trackerName } from '../tracking/mirrored.ts';
+import { typeSaid } from '../tracking/kind-words.ts';
 import { waitWords } from '../floor/words.ts';
 import { AGENT_LABELS } from './insight-view.ts';
 import { CONFIDENCE_LABELS } from '../tracking/goal-owner.ts';
@@ -25,6 +26,9 @@ import { carriedText } from '../tracking/plans.ts';
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** A scope the tree does not name, as a person says it: "program:shop" is "shop, a program". */
 const scopeWords = (scope: string): string => scope.replace(/^([a-z-]+):(.+)$/, (_, kind: string, name: string) => `${name}, a ${kind}`);
+
+/** What the page calls the item: its kind's name, but a tracker's copy says its type, as its list's name says nothing of it. */
+export const kindSaid = (c: ItemPageModel['card']): string => (c.source?.live && typeof c.labels['type'] === 'string' && typeSaid(c.labels['type'])) || c.kindName;
 
 /** The labels the rail's Feature fact says, in names. */
 const SITED = new Set(['feature', 'domain']);
@@ -48,6 +52,8 @@ export function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan'
     ...(c.resume ? [row('Working', { kind: 'agent', who: c.resume.agent, words: `Paused. ${c.resume.agent} can pick it up again until ${whenText(c.resume.until)}.` })] : []),
     // The Delegation section says it whole where the page has one; the row is for an item with none.
     ...(c.delegated && !m.agents?.delegation ? [row('Given to agents', { kind: 'text', text: named(c.delegated) })] : []),
+    // A customer's contact details, by the names their desk gives them, beside whom they reach.
+    ...Object.entries(c.contacts ?? {}).map(([name, text]) => row(name, { kind: 'text', text })),
     ...(c.lane ? [row('Asker group', { kind: 'text', text: c.lane })] : []),
     ...(c.targets ?? []).map((t) => row(cap(TARGET_WORDS[t.what]), { kind: 'text', text: t.text, ...(t.late && t.state === 'missed' ? { bad: 'Late' } : {}) })),
     ...(c.askers ? [row('Also asked', { kind: 'people', who: c.askers })] : []),
@@ -62,7 +68,7 @@ export function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan'
   const plan = [
     row('State', { kind: 'state', cls: c.class, text: c.stateText, since: dayText(c.since) }),
     ...(c.due ? [row('Due', { kind: 'text', text: dueText(c.due), ...(c.due.overdue ? { bad: 'Overdue' } : {}) })] : []),
-    ...shown.map(([k, v]) => row(cap(k), keyed(String(v)))),
+    ...shown.map(([k, v]) => row(cap(k), keyed(k === 'type' ? typeSaid(String(v)) : String(v)))),
     // Work a sprint's cadence moved on unfinished says how often (VAN-3211, Carried work).
     ...(c.inPlan?.carried ? [row('Carried', { kind: 'text', text: cap(`${carriedText(c.inPlan.carried)}, unfinished when its sprint ended`) })] : []),
     ...(c.span ? [row('Dates', { kind: 'text', text: spanText(c.span) })] : []),

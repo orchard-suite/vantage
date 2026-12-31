@@ -26,6 +26,7 @@ import { fieldLabels, keepLabels, type Unmapped } from '../tracking/import-map.t
 import type { LabelValue } from '../tracking/state.ts';
 import type { SourceRow } from './repo.ts';
 import { keptUnmapped, liveMirrorBySource, mirrorMapping, writerOf, type MirrorRow } from './mirror.ts';
+import { splitContacts } from './mirror-contacts.ts';
 import { declareMissingLabels, keepsTypes, mappedLabels, placedKinds, STANDARD_LABELS } from './mirror-kind.ts';
 
 /** What one fill push did: items whose labels it set, items that already carried them, and tickets no item holds yet. */
@@ -99,7 +100,10 @@ export async function fillMirror(ctx: AppContext, source: SourceRow, filled: Non
     const kind = kinds.get(row.kind_id);
     if (!kind) continue;
     const def = kind.definition;
-    const wanted = keepLabels(def, fieldLabels(mapping, Object.fromEntries(Object.entries(t.fields).filter(([f]) => asked.has(f))), u), t.key, u);
+    const fields = Object.fromEntries(Object.entries(splitContacts(mapping, m.setup?.desk?.names ?? {}, t, m.setup?.desk !== undefined).ticket.fields).filter(([f]) => asked.has(f)));
+    const { type, ...rest } = fieldLabels(mapping, fields, u);
+    // A kind that lists types of request takes a ticket's from the mirror's own read, which knows its request type.
+    const wanted = keepLabels(def, def.types || type === undefined ? rest : { ...rest, type }, t.key, u);
     if (!Object.keys(wanted).length) {
       out.unchanged++;
       continue;
