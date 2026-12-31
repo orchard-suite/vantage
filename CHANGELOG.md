@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.174.2](https://github.com/orchard-suite/vantage/compare/v11.174.1...v11.174.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** never tell a handed session twice ([61a1f4e](https://github.com/orchard-suite/vantage/commit/61a1f4e485bfe563b35153c567a42f19bbc42e27))
+
 ## [11.174.1](https://github.com/orchard-suite/vantage/compare/v11.174.0...v11.174.1) (2026-12-31)
 
 ### Bug Fixes
