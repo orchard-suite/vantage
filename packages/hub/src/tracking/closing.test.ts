@@ -11,6 +11,7 @@ import { criteriaOf } from './criteria.ts';
 import { buildersAtWork } from './fuse.ts';
 import { beat, reportCommits } from './liveness.ts';
 import { bodyOf } from './read.ts';
+import { fileStep } from './step-ask.ts';
 import { tick } from './tick.ts';
 import { claim } from './work.ts';
 import { move, put, release } from './write.ts';
@@ -99,6 +100,15 @@ describe('commits meet lines, and the hub finishes', () => {
     expect(await state('AUTH-2')).toBe('shipped');
     await push([commit('c', ['AUTH-3'], [], V1)]);
     expect(await state('AUTH-3')).toBe('resting');
+  });
+
+  test('a closing commit leaves the line a person\'s open step blocks, and the item, open', async () => {
+    const { t, p, push } = await seeded();
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: '## Done when\n\n- Prices answer from the cache.\n- The till reads the cache.\n' }, 'r1');
+    await fileStep(t.ctx, p, 'AUTH-1', { steps: [{ title: 'Turn the cache on in the ops console', needs: 'sign-in', because: 'No tool signs in there as them.', body: 'Sign in with your own account, then turn it on.', blocks: 2, unseen: 'The console has no API.', verify: 'Read a price at the till, and see it come from the cache.' }] }, 's1');
+    await push([commit('a', ['AUTH-1'], [], V1, ['AUTH-1'])]);
+    expect((await lines(t, p, 'AUTH-1')).map((c) => !!c.tick)).toEqual([true, false]);
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.class).toBe('in-progress');
   });
 
   test('agentic work whose lines are met and released passes its check by proof and ships, on a tag or a landing branch (VAN-3135)', async () => {

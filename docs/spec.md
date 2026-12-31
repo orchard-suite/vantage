@@ -7073,7 +7073,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   claims nothing, since another session in the same checkout made it
   (VAN-5035). A commit that says an item is done meets every code
   line of its Done when still open, so no session ticks a list by hand
-  and no hook stops a turn to ask for it. What no commit can prove is
+  and no hook stops a turn to ask for it. A line a person's open step
+  blocks stays open, and holds the item open with it, unless a `Meets:`
+  trailer names that line. What no commit can prove is
   asked for (VAN-3135): a session whose commits changed a screen of an
   item with no picture of it since the session began, and no note that
   starts `No picture:`, or that said an item is done with a line marked

@@ -8312,7 +8312,9 @@ bookkeeping.
   schedule show the builder at work.
 - A commit that says the item is done meets every code line of its
   Done when still open, and moves the item to the state its report done
-  move leads to. A `Meets:` trailer still ticks single lines of a part
+  move leads to. A line that an open step for a person blocks stays
+  open, and so does the item, until the step ends and the line is
+  proven. A `Meets:` trailer still ticks single lines of a part
   finished early (`Meets: SW-12#1`); nobody needs one to finish.
 - While the item still waits on a run or on a record's ruling, landed
   code is not the end of the work. `Fixes SW-12` is then linked as proof
