@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.159.1](https://github.com/orchard-suite/vantage/compare/v11.159.0...v11.159.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** propose changes to a page's own text ([9d9ea34](https://github.com/orchard-suite/vantage/commit/9d9ea34735169355ffe9d88c1eada0463d738c82))
+
 ## [11.159.0](https://github.com/orchard-suite/vantage/compare/v11.158.0...v11.159.0) (2026-12-31)
 
 ### Features
