@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.175.1](https://github.com/orchard-suite/vantage/compare/v11.175.0...v11.175.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** say a pressed start is on its way ([f6931e4](https://github.com/orchard-suite/vantage/commit/f6931e4ec046c21ebf7a5aef97edb7a24f04dbce))
+
 ## [11.175.0](https://github.com/orchard-suite/vantage/compare/v11.174.4...v11.175.0) (2026-12-31)
 
 ### Features
