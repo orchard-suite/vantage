@@ -582,8 +582,8 @@ export async function hostSaid(ctx: AppContext, key: Line, lines: readonly strin
 /** Each conversation that waited for a place on the shared host tries again, oldest first: one of its person's may have gone quiet. */
 async function letIn(ctx: AppContext, orgId: string): Promise<void> {
   const waiting = await ctx.db.query<{ id: string }>(
-    `select c.id from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
-       join lateral (select min(q.created_at) as since from sprout_queue q where q.conversation_id = c.id and q.state in ('queued', 'taken') and q.told_at is not null) w on w.since is not null
+    `select c.id from (select q.conversation_id, min(q.created_at) as since from sprout_queue q where q.state in ('queued', 'taken') and q.told_at is not null group by 1) w
+       join sprout_hosted h on h.conversation_id = w.conversation_id join sprout_conversations c on c.id = h.conversation_id
       where ${servedBy('c.org_id', '$1')} and c.host = '${SHARED_HOST}' and h.state = 'closed' and h.turn is null
       order by w.since limit 50`,
     [orgId],

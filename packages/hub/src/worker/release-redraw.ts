@@ -16,8 +16,9 @@
  * document and folds into one that waits. It is claimed after every other
  * job and its tasks run in the render pool's last lane. A finished redraw
  * wakes the driver; it polls too, in case it was missed. What is left is
- * read from the render states every run, so a restart goes on where it
- * stopped.
+ * read from the render states a batch at a time, and each document of a
+ * batch is looked at again before it is queued, so a restart goes on where
+ * it stopped and a document a save drew meanwhile is passed over.
  */
 import type { AppContext } from '../context.ts';
 import { RENDERER } from '../render/renderer.ts';
@@ -28,8 +29,8 @@ import { HOMES } from '../proving/org.ts';
 
 /** How long the driver waits for a redraw to wake it before it looks again. */
 const POLL_MS = 5_000;
-/** How often the driver logs its progress, in documents. */
-const PROGRESS_EVERY = 10;
+/** How many documents the driver takes from one look at everything that is left; it logs its progress at each look. */
+const BATCH = 25;
 /** Runs a worker of an older drawing hands a newer driver back before it is dropped: about ten minutes. */
 const HANDOFFS = 120;
 /** When this process's workers started; the drawing whose workers started last owns the driver. */
@@ -41,7 +42,8 @@ interface DriverState {
   readonly born?: string;
   readonly startedAt?: string;
   readonly documents?: number;
-  readonly logged?: number;
+  /** The documents to draw next, from the last look at everything left. */
+  readonly next?: readonly string[];
   readonly handoffs?: number;
 }
 
@@ -80,29 +82,36 @@ export async function runReleaseRedraw(ctx: AppContext, job: JobRow, jlog: JobLo
     else await again(ctx, job.org_id, { ...state, handoffs }, POLL_MS);
     return { release: state.release, left: -1 };
   }
-  const left = await staleDocuments(ctx, job.org_id);
-  const counts = await redrawCounts(ctx, job.org_id);
-  const started = state.startedAt ?? new Date().toISOString();
-  if (state.startedAt === undefined) {
-    log.info('release.redraw.start', { documents: left.length + counts.running });
-    jlog.add('info', 'redraw started', { documents: left.length });
-  }
-  const ms = Date.now() - new Date(started).getTime();
-  const documents = state.documents ?? left.length + counts.running;
-  if (!left.length && !counts.running) {
-    log.info('release.redraw.end', { documents, drawn: counts.done, failed: counts.failed, ms });
-    jlog.add('info', 'redraw finished', { documents, drawn: counts.done, failed: counts.failed, ms });
-    ctx.metrics.releaseRedraw.record(ms / 1000, { release: RENDERER });
-    return { release: RENDERER, left: 0, done: true };
-  }
-  const finished = counts.done + counts.failed;
-  const report = finished >= (state.logged ?? 0) + PROGRESS_EVERY;
-  if (report) log.info('release.redraw.progress', { documents, drawn: counts.done, failed: counts.failed, left: left.length, ms });
   // One at a time, so a release never holds more than one of the worker's slots.
-  const next = counts.running ? undefined : left[0];
-  const queued = next ? await enqueueDraw(ctx.db, { orgId: job.org_id, kind: 'redraw', documentId: next, payload: { release: RENDERER } }) : undefined;
-  await again(ctx, job.org_id, { release: RENDERER, born: state.born ?? BORN, startedAt: started, documents, logged: report ? finished : (state.logged ?? 0) }, POLL_MS);
-  return { release: RENDERER, left: left.length, ...(queued ? { queued } : {}) };
+  const running = await redrawsRunning(ctx, job.org_id);
+  if (running && state.startedAt !== undefined) {
+    await again(ctx, job.org_id, state, POLL_MS);
+    return { release: RENDERER, left: -1 };
+  }
+  const known = state.next?.length ? await staleDocuments(ctx, job.org_id, state.next) : [];
+  const all = known.length ? undefined : await staleDocuments(ctx, job.org_id);
+  const started = state.startedAt ?? new Date().toISOString();
+  const documents = state.documents ?? (all?.length ?? 0) + running;
+  if (state.startedAt === undefined) {
+    log.info('release.redraw.start', { documents });
+    jlog.add('info', 'redraw started', { documents });
+  }
+  if (all) {
+    const counts = await redrawsEnded(ctx, job.org_id);
+    const ms = Date.now() - new Date(started).getTime();
+    if (!all.length && !running) {
+      log.info('release.redraw.end', { documents, drawn: counts.done, failed: counts.failed, ms });
+      jlog.add('info', 'redraw finished', { documents, drawn: counts.done, failed: counts.failed, ms });
+      ctx.metrics.releaseRedraw.record(ms / 1000, { release: RENDERER });
+      return { release: RENDERER, left: 0, done: true };
+    }
+    if (state.startedAt !== undefined) log.info('release.redraw.progress', { documents, drawn: counts.done, failed: counts.failed, left: all.length, ms });
+  }
+  const batch = all ? all.slice(0, BATCH) : known;
+  const first = running ? undefined : batch[0];
+  const queued = first ? await enqueueDraw(ctx.db, { orgId: job.org_id, kind: 'redraw', documentId: first, payload: { release: RENDERER } }) : undefined;
+  await again(ctx, job.org_id, { release: RENDERER, born: state.born ?? BORN, startedAt: started, documents, next: first ? batch.slice(1) : batch }, POLL_MS);
+  return { release: RENDERER, left: all?.length ?? known.length, ...(queued ? { queued } : {}) };
 }
 
 /** One document's redraw: its head drawn by this release, in the last lane. */
@@ -118,30 +127,35 @@ export async function runRedraw(ctx: AppContext, job: JobRow, jlog: JobLog): Pro
   }
 }
 
-/** Documents whose head an older release drew, newest first; none another draw waits on, and none whose redraw failed this release. */
-async function staleDocuments(ctx: AppContext, orgId: string): Promise<string[]> {
+/** Documents whose head an older release drew, newest first, of all or `among` these; none another draw waits on, and none whose redraw failed this release. */
+async function staleDocuments(ctx: AppContext, orgId: string, among?: readonly string[]): Promise<string[]> {
   const rows = await ctx.db.query<{ id: string }>(
     `select d.id from documents d
        join versions v on v.id = d.head_version_id
        join render_states rs on rs.version_hash = v.hash
-      where d.org_id = $1 and rs.renderer is distinct from $2
+      where d.org_id = $1 and rs.renderer is distinct from $2 ${among ? 'and d.id = any($3::text[])' : ''}
         and not exists (select 1 from jobs j where j.dedupe_key = 'doc:' || d.id and j.state in ('queued', 'running'))
-        and not exists (select 1 from job_history f where f.org_id = $1 and f.kind = 'redraw' and f.state = 'failed' and f.payload->>'documentId' = d.id and f.payload->>'release' = $2)
+        and not exists (select 1 from job_history f where f.org_id = $1 and f.kind = 'redraw' and f.payload->>'release' = $2 and f.state = 'failed' and f.payload->>'documentId' = d.id)
       order by d.updated_at desc`,
-    [orgId, RENDERER],
+    [orgId, RENDERER, ...(among ? [among] : [])],
   );
   return rows.map((r) => r.id);
 }
 
-/** This release's redraws in an organization, by how they stand. */
-async function redrawCounts(ctx: AppContext, orgId: string): Promise<{ done: number; failed: number; running: number }> {
-  const rows = await ctx.db.query<{ done: number; failed: number; running: number }>(
-    `select count(*) filter (where state = 'done')::int as done, count(*) filter (where state = 'failed')::int as failed,
-            count(*) filter (where state in ('queued', 'running'))::int as running
-       from all_jobs where org_id = $1 and kind = 'redraw' and payload->>'release' = $2`,
+/** This release's redraws in an organization that wait or run. */
+async function redrawsRunning(ctx: AppContext, orgId: string): Promise<number> {
+  const rows = await ctx.db.query<{ n: number }>("select count(*)::int as n from jobs where org_id = $1 and kind = 'redraw' and state in ('queued', 'running') and payload->>'release' = $2", [orgId, RENDERER]);
+  return rows[0]?.n ?? 0;
+}
+
+/** This release's redraws in an organization that ended, by how. */
+async function redrawsEnded(ctx: AppContext, orgId: string): Promise<{ done: number; failed: number }> {
+  const rows = await ctx.db.query<{ done: number; failed: number }>(
+    `select count(*) filter (where state = 'done')::int as done, count(*) filter (where state = 'failed')::int as failed
+       from job_history where org_id = $1 and kind = 'redraw' and payload->>'release' = $2`,
     [orgId, RENDERER],
   );
-  return rows[0] ?? { done: 0, failed: 0, running: 0 };
+  return rows[0] ?? { done: 0, failed: 0 };
 }
 
 async function again(ctx: AppContext, orgId: string, state: DriverState, delayMs: number): Promise<void> {
