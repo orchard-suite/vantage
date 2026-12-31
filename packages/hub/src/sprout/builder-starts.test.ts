@@ -11,8 +11,13 @@ import { runAction } from '../mcp/item-tools.ts';
 import { itemPart } from '../text/items.ts';
 import { openToAll, tell } from '../templates/fixture.ts';
 import { fakeShed } from '../toolshed/testing.ts';
-import { put } from '../tracking/write.ts';
+import { findItem } from '../tracking/access.ts';
+import { itemTransaction } from '../tracking/feed.ts';
 import { goPass } from '../tracking/go-check.ts';
+import { listsFor } from '../tracking/projects.ts';
+import { append, HUB, stateById } from '../tracking/store.ts';
+import { move, put } from '../tracking/write.ts';
+import { endConversation } from './end-conversation.ts';
 import { startOnItem } from './item-start.ts';
 
 const SHED = fakeShed([
@@ -103,5 +108,62 @@ describe('the builder an item starts as', () => {
     expect((await t.ctx.db.query<{ go: { seat?: string; builder?: string } }>('select go from items where key = $1', [key]))[0]!.go).toMatchObject({ seat: 'brief-writer', builder: 'finance-builder' });
     await goPass(t.ctx, ada.principal.orgId);
     expect(await seated(key)).toEqual({ builder: 'finance-builder', template: 'brief-writer' });
+  });
+
+  describe('however a start comes, it opens the same builder, though the process that carries it reads no Toolshed itself', () => {
+    const FINANCE = { builder: 'finance-builder', template: 'brief-writer' };
+    /** A worker whose settings name no Toolshed, beside a web whose settings do. */
+    const pass = () => goPass({ ...t.ctx, config: { ...t.ctx.config, TOOLSHED_URL: undefined, TOOLSHED_TOKEN: undefined } }, ada.principal.orgId);
+    const chats = async (key: string) => t.ctx.db.query<{ id: string; builder: string | null }>('select c.id, c.builder from sprout_conversations c join items i on i.id = c.item_id where i.key = $1 order by c.created_at', [key]);
+
+    test("a press on the item's page", async () => {
+      const key = await work('Pressed');
+      expect((await t.json(`/api/v1/items/${key}/start`, { method: 'POST', headers: ada.headers, body: '{}' })).status).toBeLessThan(300);
+      expect(await seated(key)).toEqual(FINANCE);
+    });
+
+    test('an agent, through the item tool', async () => {
+      const key = await work('Started by an agent');
+      await runAction(t.ctx, ada.principal, { item: key, start: true });
+      expect(await chats(key)).toEqual([]);
+      await pass();
+      expect(await seated(key)).toEqual(FINANCE);
+    });
+
+    test('a plan that runs', async () => {
+      const shop = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop'"))[0]!.id;
+      await listsFor(t.ctx, shop);
+      const key = await work('In a plan');
+      const plan = (await put(t.ctx, ada.principal, { kind: 'shop/plans', title: 'Sprint 1', owner: 'me' }, undefined)).key;
+      await put(t.ctx, ada.principal, { item: key, plan }, undefined);
+      await move(t.ctx, ada.principal, plan, { to: 'running' }, undefined);
+      await pass();
+      expect(await seated(key)).toEqual(FINANCE);
+    });
+
+    test.each([['in the same conversation, while that is there', false], ['in a new one, where that is gone', true]] as const)('the hub, after its run stopped: %s', async (_, gone) => {
+      const key = await work(`Started again${gone ? ' anew' : ''}`);
+      await runAction(t.ctx, ada.principal, { item: key, start: true });
+      await pass();
+      const { id } = (await findItem(t.ctx, ada.principal, key)).item;
+      const [first] = await chats(key);
+      if (gone) await endConversation(t.ctx, ada.principal.orgId, { id: first!.id, user_id: ada.principal.userId, turn: null });
+      else {
+        await t.ctx.db.query("update sprout_queue set state = 'dropped' where conversation_id = $1", [first!.id]);
+        await t.ctx.db.query("update sprout_conversations set state = 'done' where id = $1", [first!.id]);
+      }
+      await itemTransaction(t.ctx.db, async (tx) => append(tx, { orgId: ada.principal.orgId, itemId: id, before: await stateById(tx, id, true), data: { type: 'released', userId: ada.principal.userId, how: 'exited' }, actor: HUB, key: undefined, answer: 'let go', named: () => [] }));
+      await t.ctx.db.query("update item_events set at = at - interval '1 hour' where item_id = $1", [id]);
+      await pass();
+      const now = await chats(key);
+      expect(now.map((c) => c.builder)).toEqual(gone ? ['finance-builder', 'finance-builder'] : ['finance-builder']);
+      expect(await t.ctx.db.query("select 1 from sprout_queue where conversation_id = $1 and state = 'queued'", [now.at(-1)!.id])).toHaveLength(1);
+    });
+
+    test('a builder its space let go of since the start is the one that runs on its template there', async () => {
+      const key = await work('Let go of');
+      await startOnItem(t.ctx, ada.principal, key, { template: 'code-fixer', builder: 'retired-builder', checked: true });
+      expect(await seated(key)).toEqual({ builder: 'platform-builder', template: 'code-fixer' });
+    });
   });
 });

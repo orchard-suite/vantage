@@ -3720,7 +3720,8 @@ export interface IndexTarget {
   /v1/people/<person>/packs`, `GET /v1/builders/<name>/packs`, `GET
   /v1/entries`), so the two can never disagree. The hub keeps the last
   answer (`handed_out`), so a Toolshed that is down changes nobody's
-  stack. A shed that names no layer yet answers none, and each pack's own
+  stack, and a process whose settings name no Toolshed answers as the
+  others do. A shed that names no layer yet answers none, and each pack's own
   name is read as its layer.
 - Where the work is, as it moves (`mcp/where.ts`, `run_layers`). The
   layers of a space load as a conversation opens there, else beside the
@@ -3733,7 +3734,10 @@ export interface IndexTarget {
   declares each in an entry, with the agent template it runs on; its
   stack and its tools follow from that entry. A start takes the builder a
   person named, else the nearest default: the area's, the space's, the
-  department's, then the organization's.
+  department's, then the organization's. A press, the item tool, a plan,
+  and a restart all resolve it the same way. With none named in a
+  person's own space, it reads the layers that person is handed
+  (`ownWho`), as a job there does, and holds their tools.
 - The stack where a person works. `GET /api/v1/me/stack
   [?space=][&who=]` answers it to the person alone, and a builder's or an
   entry's to an admin; a space they may not read
