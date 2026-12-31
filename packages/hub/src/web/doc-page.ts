@@ -12,7 +12,8 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { RateLimiter } from '../ratelimit.ts';
-import { workspaceBySlug } from '../authz.ts';
+import { requireWorkspace, workspaceBySlug } from '../authz.ts';
+import { templateStanding, type TemplateStanding } from '../documents/page-templates.ts';
 import { headVersion } from '../documents/repo.ts';
 import { documentMovedTo, viewMovedTo } from '../identity/resolve.ts';
 import { goneDocument, gonePage } from './gone-document.ts';
@@ -27,6 +28,8 @@ import { VIEW_AS_CSS, viewingBanner, type Viewing } from './view-as-banner.ts';
 export interface DocView {
   readonly file: string;
   readonly theme?: 'light' | 'dark';
+  /** How it stands, when it is a page template (VAN-3046). */
+  readonly template?: TemplateStanding;
 }
 
 export function docRoutes(ctx: AppContext, viewing: (p: Principal, by: string) => Promise<Viewing>, guestLimiter: RateLimiter): Hono<HubEnv> {
@@ -59,6 +62,7 @@ export function docRoutes(ctx: AppContext, viewing: (p: Principal, by: string) =
     // A guide opens as a guide (VAN-5098); ?as=document opens the document it is kept in.
     const guide = head && c.req.query('as') !== 'document' ? await guideFor(ctx, p, here.slug, document, head) : undefined;
     if (guide) return sendGuide(ctx, c, p, guide, view, { place: { kind: 'workspace', slug: here.slug }, node: 'docs', crumbs: [{ label: 'Docs', href: `/library?space=${encodeURIComponent(here.slug)}` }], actions: guideActs(ctx, guide, view, { on: starredHere, act: `star:${document.id}` }) });
+    const template = head && /^template:/m.test(head.yaml) ? await templateStanding(ctx, p, await requireWorkspace(ctx.db, p, here.slug, 'viewer'), document) : undefined;
     ctx.log.debug('doc.render', { userId: p.userId, document: document.id, framed: true });
     return sendPage(ctx, c, {
       title: document.name,
@@ -70,7 +74,7 @@ export function docRoutes(ctx: AppContext, viewing: (p: Principal, by: string) =
         { label: starredHere ? `Remove the star from ${document.name}` : `Star ${document.name}`, icon: 'star', pressed: starredHere, act: `star:${document.id}` },
         { label: 'Copy the link', icon: 'link', copy: link },
       ],
-      view: { kind: 'doc', file, ...(theme === 'light' || theme === 'dark' ? { theme } : {}) },
+      view: { kind: 'doc', file, ...(theme === 'light' || theme === 'dark' ? { theme } : {}), ...(template ? { template } : {}) },
     });
   });
   return app;

@@ -277,6 +277,7 @@ export function resolveModel(doc: Document, imports: readonly ImportedDocument[]
     ...(doc.docs !== undefined ? { docs: doc.docs } : {}),
     ...(doc.guide !== undefined ? { guide: doc.guide } : {}),
     ...(doc.style !== undefined ? { style: doc.style } : {}),
+    ...(doc.template !== undefined ? { template: doc.template } : {}),
     artifacts: (doc.artifacts ?? []).filter((a) => artifactPath(a.file)).map((a) => ({ ...a, file: locateImage(a.file, dir) })),
     evidence: doc.evidence ?? [],
     diagnostics: bag.items,

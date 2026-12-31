@@ -43,7 +43,7 @@ export const GROUPS: readonly Group[] = [
       ['page', doc("d.form = 'pages'")],
       ['diagram', doc("d.form = 'diagram' and coalesce((select v.errors from versions v where v.id = d.head_version_id), 0) = 0")],
       ['deck', doc("d.form = 'deck'")],
-      ['style', doc("d.form = 'style' and exists (select 1 from style_editions e where e.document_id = d.id)")],
+      ['style', doc("d.form = 'style' and exists (select 1 from document_editions e where e.document_id = d.id)")],
       ['style-used', "select d.id as thing, min(k.created_at) as at from documents d join workspaces w on w.id = d.workspace_id join documents k on k.org_id = $1 and k.form = 'deck' and k.created_by is distinct from $2 join versions v on v.id = k.head_version_id and v.yaml like '%style: ' || w.slug || '/' || d.slug || '%' where d.org_id = $1 and d.created_by = $2 and d.form = 'style' group by 1"],
       ['form', `select x.form as thing, min(x.at) as at from (select d.form, d.created_at as at from documents d where d.org_id = $1 and d.created_by = $2 and d.form in ('pages', 'diagram', 'deck') and not ${MIRRORED} union all select 'dashboard', b.created_at from dashboards b where b.org_id = $1 and b.created_by = $2) x group by 1`],
       ['guide-page', `select d.id || '/' || g.page as thing, t.created_at as at from guide_pages g join documents d on d.id = g.guide join things t on t.home_id = d.id and t.org_id = $1 and t.path = 'pages/' || g.page || '.md' join lateral (select v.author_user_id from versions v where v.document_id = d.id and v.created_at <= t.created_at + interval '5 seconds' order by v.created_at desc limit 1) w on w.author_user_id = $2 where g.org_id = $1`],

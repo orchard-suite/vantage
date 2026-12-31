@@ -58,6 +58,7 @@ import { seedGoalLines } from './preview-seed-goals.ts';
 import { seedSessions } from './preview-seed-sessions.ts';
 import { guideEndpoint, seedGuide } from './preview-seed-guide.ts';
 import { seedHandbook } from './preview-seed-handbook.ts';
+import { seedPageFacts, seedPages } from './preview-seed-pages.ts';
 import { dashboardsEndpoint, seedDashboards } from './preview-seed-dashboards.ts';
 import { panelsEndpoint, seedPanels } from './preview-seed-panels.ts';
 import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
@@ -494,6 +495,8 @@ async function seed(t: TestApp): Promise<Stage> {
   const [own] = await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [cy.id]);
   await seedOwnDesk((h, m, path, b) => call(t, h, m, path, b), own!.slug, cy, dee);
   await seedApprovals((h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
+  await seedPages(t, (m, path, b) => call(t, ada.headers, m, path, b), beacon.slug);
+  await seedPageFacts((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { ada: ada.email, bob: bob.email, cy: cy.email });
   await seedMirror(t, (h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
   return stage;
 }

@@ -26,6 +26,12 @@ export interface DocumentRow {
   readonly form: DocumentForm | null;
   /** How much it holds in its form's word (picture views, pages, slides); null until a save or a draw reads it. */
   readonly parts: number | null;
+  /** Kept and no longer in use (VAN-3046): out of its space's main list. */
+  readonly archived: boolean;
+  /** Written for agents: out of its space's main list. */
+  readonly for_agents: boolean;
+  /** The document that took its place, by id. */
+  readonly replaced_by_id: string | null;
   readonly created_at: Date;
   readonly updated_at: Date;
 }
@@ -74,7 +80,7 @@ export interface ArtifactRow {
   readonly created_at: Date;
 }
 
-const DOC = 'select id, org_id, workspace_id, name, slug, folder_id, place, head_version_id, bind_sources, created_by, form, parts, created_at, updated_at from documents';
+const DOC = 'select id, org_id, workspace_id, name, slug, folder_id, place, head_version_id, bind_sources, created_by, form, parts, archived, for_agents, replaced_by_id, created_at, updated_at from documents';
 const VER_SUMMARY = 'select id, org_id, document_id, hash, author_user_id, credit_user_id, surface, message, parent_id, scores, created_at from versions';
 
 /** A workspace's documents; with a reader, only those not restricted away from them (VAN-2012). */

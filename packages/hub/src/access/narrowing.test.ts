@@ -115,7 +115,7 @@ describe('a narrowing left where it stands keeps a thing to its readers', () => 
   });
 
   test('a restricted section is cut from its page, heading and all, and the page holds against a narrowed writer', async () => {
-    const { t, ada, a, b, doc } = await shop();
+    const { t, ada, bo, a, b, doc } = await shop();
     await narrow(t.ctx, ada.principal, `${doc}/pages/guide.md#prices`, ['ada@example.com']);
 
     const page = await b.call('vantage_read', { addresses: [`${doc}/pages/guide.md`] });
@@ -127,6 +127,12 @@ describe('a narrowing left where it stands keeps a thing to its readers', () => 
     const refused = await b.attempt('vantage_patch', { edits: [{ address: `${doc}/pages/guide.md`, old: 'Thirty days.', new: 'Sixty days.' }] });
     expect(refused.isError).toBe(true);
     expect(refused.text).toMatch(/sections restricted/);
+    // The browser's page editor reads and saves a page whole, so it opens for neither act (VAN-3046).
+    const { id } = (await t.ctx.db.query<{ id: string }>('select id from documents'))[0]!;
+    const shown = await t.json(`/api/v1/documents/${id}/page/guide`, { headers: bo.headers });
+    expect(shown.status).toBe(403);
+    expect(JSON.stringify(shown.body)).not.toContain('forty');
+    expect((await t.json(`/api/v1/documents/${id}/page/guide`, { method: 'PUT', headers: bo.headers, body: JSON.stringify({ markdown: 'Mine.', base: 'x' }) })).status).toBe(403);
   });
 
   test('nothing narrows a thing now: restrict and open name areas, and a thing kept from a writer cannot be marked by them', async () => {
