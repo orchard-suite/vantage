@@ -21,6 +21,7 @@ import { navigate, settle, takeAsk, useHere } from './lib/router.ts';
 import { pageFailed, pageRefused, pageShown } from './lib/telemetry.ts';
 import { Rail, TabBar, atSprout, railOf, wearTheme } from './frame/rail.tsx';
 import { SproutButton, SproutDock, type PageAt } from './frame/dock.tsx';
+import { HubPulse } from './frame/hub-pulse.tsx';
 import { GuideButton, GuideDock } from './frame/guide-dock.tsx';
 import { useGuideOpen } from './frame/guide-store.ts';
 import { dock, NEW_CHAT, useDock } from './frame/dock-store.ts';
@@ -360,7 +361,7 @@ export function App() {
                 <ReleaseNotice />
               </>
             }
-            list={top.list} close={top.close} actions={model?.actions ?? []} comments={docks && commentPage ? <SharedHere value={shares}><CommentsButton page={commentPage} placed={placed} /></SharedHere> : null} creates={creates} settings={settings} guide={reads ? null : <GuideButton />} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
+            list={top.list} close={top.close} actions={model?.actions ?? []} comments={docks && commentPage ? <SharedHere value={shares}><CommentsButton page={commentPage} placed={placed} /></SharedHere> : null} creates={creates} settings={settings} pulse={frame.shell.prefs['bar.pulse'] === 'hide' ? null : <HubPulse />} guide={reads ? null : <GuideButton />} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
           <main className="wrap" id="main" data-sprout-cite="">
             {fetched?.kind === 'error' ? (
               <Refusal status={fetched.status} message={fetched.message} />

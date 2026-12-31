@@ -1,7 +1,7 @@
 /**
  * The reader's own stream (VAN-3080), opened once for the page however
  * many parts of it listen: `items` when something of theirs moved,
- * `files` when one of their files did (VAN-5028), `badges` when they earned or were given one (VAN-5102), and `pulse` with the minutes their agents just worked in (VANW-1378). It
+ * `files` when one of their files did (VAN-5028), `badges` when they earned or were given one (VAN-5102), `pulse` with the minutes their agents just worked in (VANW-1378), and `hub` with the whole hub's activity as totals (VAN-5067). It
  * closes when the last listener goes.
  */
 import { PERSON_EVENTS_PATH } from '../../../hub/src/web/app-paths.ts';
@@ -9,7 +9,7 @@ import { openStream } from './door.ts';
 import type { EventStream } from './event-stream.ts';
 
 /** What the stream says. */
-export type PersonEvent = 'items' | 'files' | 'pulse' | 'badges';
+export type PersonEvent = 'items' | 'files' | 'pulse' | 'badges' | 'hub';
 
 type Heard = (data: string) => void;
 

@@ -253,6 +253,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   stars: none('personal'),
   recent_visits: none('personal'),
   agent_pulse: none('history'),
+  hub_pulse: none('history'), hub_here: none('history'), hub_pulse_told: none('history'),
   workspace_favorites: none('personal'),
   page_comments: none('personal'),
   comment_batches: none('personal'), comment_items: none('personal'),

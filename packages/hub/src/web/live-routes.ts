@@ -5,7 +5,8 @@
  * person's own stream (VAN-3080): it says `items` when an item they own,
  * hold, claim, or watch moves, or a run of theirs starts or ends, `files`
  * when something of their own files moves (VAN-5028), and `pulse` with the
- * minutes their agents just worked in (VANW-1378). They say in turn when an
+ * minutes their agents just worked in (VANW-1378), and `hub` with the whole
+ * hub's activity as totals (VAN-5067). They say in turn when an
  * item's card is in front of them. The document's routes resolve the
  * document the way the bundle does, so a guest link works on them too.
  */
@@ -24,6 +25,7 @@ import { reachOf } from '../tracking/access.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import { ON_PAGE_PATH, PERSON_EVENTS_PATH } from './app-paths.ts';
 import { OnPageSchema, sayOnPage } from '../notify/on-page.ts';
+import { hubPulse } from '../pulse/hub-pulse.ts';
 
 /** Beats per session per minute: a presenter sends at most five a second, with room for bursts. */
 export const BEAT_LIMIT = { requests: 600, windowMs: 60_000 };
@@ -99,9 +101,14 @@ export function liveRoutes(ctx: AppContext, live: Live, presence: Live, kinds: L
     if (!p) throw new HttpError(401, 'sign in to hear your own work move');
     const enc = new TextEncoder();
     let unsubscribe: (() => Promise<void>) | undefined;
+    let leave: (() => void) | undefined;
     let ping: ReturnType<typeof setInterval> | undefined;
+    let ended = false;
     const stop = (): void => {
+      ended = true;
       clearInterval(ping);
+      leave?.();
+      leave = undefined;
       unsubscribe?.().catch((err: unknown) => ctx.log.debug('live.person.unsubscribe.failed', { error: err }));
       unsubscribe = undefined;
     };
@@ -123,9 +130,12 @@ export function liveRoutes(ctx: AppContext, live: Live, presence: Live, kinds: L
             // already closed by the client
           }
         };
+        c.req.raw.signal.addEventListener('abort', end);
         unsubscribe = await people.subscribe(p.userId, (payload) => write(personEvent(payload)), end);
         ping = setInterval(() => write(': ping\n\n'), PING_MS);
-        c.req.raw.signal.addEventListener('abort', end);
+        leave = await hubPulse(ctx).join(p, (said) => write(`event: hub\ndata: ${JSON.stringify(said)}\n\n`));
+        // The page went while the stream was still opening.
+        if (ended) stop();
       },
       cancel: stop,
     });
