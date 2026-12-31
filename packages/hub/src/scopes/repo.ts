@@ -3,6 +3,7 @@
  * whole for one origin: what the new tree lacks is deleted, and a
  * workspace that named a deleted scope belongs to the whole estate again.
  */
+import { dropContacts, holdsContacts } from '../tracking/contacts.ts';
 import { queueRules } from '../jobs/rule-queue.ts';
 import { shared } from '../shared/held.ts';
 import type { Db } from '../db/db.ts';
@@ -247,6 +248,9 @@ export async function workspaceWorkKinds(db: Db, orgId: string): Promise<Map<str
 
 export async function setWorkspaceLevel(db: Db, orgId: string, workspaceId: string, level: string | null): Promise<void> {
   await db.query('update workspaces set level = $3 where org_id = $1 and id = $2', [orgId, workspaceId, level]);
+  // Contact details leave with the level that let the space hold them; one that may hold them now reads its tracker again for them.
+  if (!holdsContacts(level)) await dropContacts(db, workspaceId);
+  else await db.query("update workspace_mirrors set read_all = true where workspace_id = $1 and live and tracker = 'jira'", [workspaceId]);
 }
 
 export async function setWorkspaceWorkKind(db: Db, orgId: string, workspaceId: string, kind: string | null): Promise<void> {

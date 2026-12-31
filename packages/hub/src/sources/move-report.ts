@@ -17,6 +17,8 @@ import type { Mapping } from '../tracking/import-map.ts';
 import { jqlQuery, type JqlPlace } from './jql.ts';
 import type { BoardOutcome } from './mirror-boards.ts';
 import type { DashboardsOutcome } from './mirror-dashboards.ts';
+import type { FieldNames } from './mirror-contacts.ts';
+import type { TargetOutcome } from './mirror-desk.ts';
 import type { LeftField } from './mirror-asks.ts';
 import type { FlowRead } from './mirror-moves.ts';
 import type { RuleOutcome } from './mirror-rules.ts';
@@ -54,6 +56,14 @@ export interface MoveReport {
   readonly unread: readonly ({ readonly part: MovePart['part'] } & Unread)[];
 }
 
+/** What a service desk came to here: each request type's name to the type it is, each queue and each promised time, and whether its requests name who approves them. */
+export interface DeskOutcome {
+  readonly requests: Readonly<Record<string, string>>;
+  readonly queues: readonly BoardOutcome[];
+  readonly targets: readonly TargetOutcome[];
+  readonly approvals: boolean;
+}
+
 /** What a mirror's setup came to, for the report to read. */
 export interface SetupOutcome {
   readonly mapping: Mapping;
@@ -73,6 +83,10 @@ export interface SetupOutcome {
   readonly rules?: readonly RuleOutcome[] | undefined;
   /** What the tracker's dashboards came to; undefined when they were not drawn. */
   readonly drew?: DashboardsOutcome;
+  /** What a service desk came to; absent for a project that is none, or one whose desk was not read. */
+  readonly desk?: DeskOutcome;
+  /** The fields that hold a customer's contact details, by the mapping's name for each, whether the space holds them, and the site's names. */
+  readonly contacts: { readonly fields: readonly string[]; readonly held: boolean; readonly names: FieldNames };
   /** The setup's lines, which name a version that was not written. */
   readonly lines: readonly string[];
 }
@@ -97,11 +111,18 @@ const noAnswer = (says: string): Answerer => (t) => (t.off ? { answer: 'not used
 /** The parts nothing in Vantage stands in for yet. */
 const ANSWERS = {
   sprints: noAnswer('Its sprints are not carried here yet'),
-  'request types': noAnswer('No form here asks for this yet'),
-  queues: noAnswer('No view here stands for this queue yet'),
-  targets: noAnswer('Nothing here times work against it yet'),
-  approvals: noAnswer('Work here does not wait for this approval yet'),
 } as const satisfies Partial<Record<UsePartName, Answerer>>;
+
+/** A part of a service desk: what it came to by its name, or why it has not come yet. */
+const ofDesk = (o: SetupOutcome, found: (d: DeskOutcome, t: UseThing) => Omit<MoveLine, 'name'> | undefined): Answerer => (t) => {
+  if (t.off) return { answer: 'not used', says: 'Turned off in the tracker.' };
+  const line = o.desk && found(o.desk, t);
+  return line ? { answer: line.answer, says: said(t.about, line.says) } : { answer: 'no answer yet', says: said(t.about, 'The last run did not bring it here') };
+};
+const named = <T extends { readonly name: string }>(list: readonly T[], t: UseThing): T | undefined => list.find((x) => x.name.toLowerCase() === t.name.toLowerCase());
+
+const requestTypes = (o: SetupOutcome): Answerer => ofDesk(o, (d, t) => (d.approvals && d.requests[t.name.toLowerCase()] !== undefined ? { answer: 'comes across in part', says: 'Is a type of request here. Its form asks what every new request must name, not every question the tracker asks' } : undefined));
+const approvals = (o: SetupOutcome): Answerer => ofDesk(o, (d) => (d.approvals ? { answer: 'comes across in part', says: "Each request names who approves it. A request here waits for an approval once its type names its approvers, which the space's owner sets" } : undefined));
 
 /** A workflow: its steps, its moves, and who makes each, with a note for each who and rule its moves carry or do not. */
 const workflows = (o: SetupOutcome): Answerer => (t) => {
@@ -134,6 +155,7 @@ function mappedTo(m: Mapping, names: readonly string[]): Omit<MoveLine, 'name'> 
   if (is(m.state)) return { answer: 'comes across', says: "Is each item's stage." };
   if (is(m.owner)) return { answer: 'comes across', says: 'Names the owner.' };
   if (is(m.holder)) return { answer: 'comes across', says: 'Names who works on it.' };
+  if (is(m.asker ?? undefined)) return { answer: 'comes across', says: 'Names whom it was filed for, its asker.' };
   const key = Object.keys(m.labels).find(is);
   if (key === undefined) return undefined;
   const to = m.labels[key]!;
@@ -142,19 +164,29 @@ function mappedTo(m: Mapping, names: readonly string[]): Omit<MoveLine, 'name'> 
   return { answer: 'comes across', says: 'scope' in to ? 'Says which part of the organization the work is for.' : `Is the section ${to.section} of each item.` };
 }
 
-function fieldLines(part: UsePart | undefined, mapping: Mapping, unmapped: MirrorRow['unmapped']): MoveLine[] {
+/** A field of a customer's contact details: kept beside the item in a restricted space, and left in the tracker by any other. */
+function contactLine(o: SetupOutcome, names: readonly string[]): Omit<MoveLine, 'name'> | undefined {
+  const mine = names.map((n) => n.toLowerCase());
+  if (!o.contacts.fields.some((x) => mine.includes(x.toLowerCase()))) return undefined;
+  return o.contacts.held
+    ? { answer: 'comes across', says: "Is one of each item's contact details, which only the people of this space read" }
+    : { answer: 'comes across in part', says: "Holds a customer's contact details, which only a restricted space keeps. They stay in the tracker until this space's owner makes it restricted" };
+}
+
+function fieldLines(part: UsePart | undefined, o: SetupOutcome, unmapped: MirrorRow['unmapped']): MoveLine[] {
+  const { mapping } = o;
   const custom = part?.things ?? [];
   const known = new Set(custom.flatMap((f) => [f.id.toLowerCase(), f.name.toLowerCase()]));
   const lines = custom.map((f): MoveLine => {
     if (f.count === 0) return { name: f.name, answer: 'not used', says: 'No ticket holds it.' };
     const held = f.count === undefined ? 'The tracker cannot count the tickets that hold it' : `${tickets(f.count)} hold${f.count === 1 ? 's' : ''} it`;
-    const to = mappedTo(mapping, [f.id, f.name]);
+    const to = contactLine(o, [f.id, f.name]) ?? mappedTo(mapping, [f.id, f.name]);
     return to ? { name: f.name, answer: to.answer, says: said(to.says, held) } : { name: f.name, answer: 'no answer yet', says: said(held, 'The mapping gives it no place') };
   });
   // The tracker's own fields: the ones the mapping names, then the ones its tickets hold and the mapping does not.
-  const own = [mapping.type, mapping.state, mapping.owner, mapping.holder, ...Object.keys(mapping.labels)].filter((x): x is string => x !== undefined && !/^customfield_\d+$/.test(x) && !known.has(x.toLowerCase()));
-  const loose = Object.keys(unmapped['fields with no mapping'] ?? {}).filter((x) => !known.has(x.toLowerCase()) && !mappedTo(mapping, [x]));
-  return [...[...new Set(own)].map((name) => ({ name, ...mappedTo(mapping, [name])! })), ...loose.map((name): MoveLine => ({ name, answer: 'no answer yet', says: 'Tickets hold it. The mapping gives it no place.' })), ...lines];
+  const own = [mapping.type, mapping.state, mapping.owner, mapping.holder, mapping.asker ?? undefined, ...Object.keys(mapping.labels), ...o.contacts.fields].filter((x): x is string => x !== undefined && !/^customfield_\d+$/.test(x) && !known.has(x.toLowerCase()));
+  const loose = Object.keys(unmapped['fields with no mapping'] ?? {}).filter((x) => !known.has(x.toLowerCase()) && !contactLine(o, [x]) && !mappedTo(mapping, [x]));
+  return [...[...new Set(own)].map((name) => ({ name, ...(contactLine(o, [name]) ?? mappedTo(mapping, [name]))! })), ...loose.map((name): MoveLine => ({ name, answer: 'no answer yet', says: 'Tickets hold it. The mapping gives it no place.' })), ...lines];
 }
 
 /** The fields' lines with what a new ticket must name and a new item here need not: a field that comes across does so in part, and one with no line of its own takes one. */
@@ -254,7 +286,7 @@ export function moveReport(uses: TrackerUses, setup: TrackerSetup, o: SetupOutco
   const blind = PLACES.map(([, part]) => part).filter((x) => (x === 'dashboards' ? !setup.dashboards || (setup.dashboards.unread && !setup.dashboards.list.length) : at.get(x)?.unread && !at.get(x)?.things.length));
   const made: Readonly<Record<MovePart['part'], MoveLine[]>> = {
     workflows: lines('workflows', workflows(o)),
-    fields: withUnasked(fieldLines(at.get('fields'), o.mapping, unmapped), o.unasked),
+    fields: withUnasked(fieldLines(at.get('fields'), o, unmapped), o.unasked),
     boards: o.boards.map(({ name, answer, says }) => ({ name, answer, says })),
     versions: versionLines(setup, o),
     filters: lines('filters', filterAnswer(o, now)),
@@ -262,10 +294,10 @@ export function moveReport(uses: TrackerUses, setup: TrackerSetup, o: SetupOutco
     dashboards: dashboardLines(setup, o),
     automations: lines('automations', automations(o)),
     'add-ons': lines('add-ons', addonAnswer(o.mapping, blind)),
-    'request types': lines('request types', ANSWERS['request types']),
-    queues: lines('queues', ANSWERS.queues),
-    targets: lines('targets', ANSWERS.targets),
-    approvals: lines('approvals', ANSWERS.approvals),
+    'request types': lines('request types', requestTypes(o)),
+    queues: lines('queues', ofDesk(o, (d, t) => named(d.queues, t))),
+    targets: lines('targets', ofDesk(o, (d, t) => named(d.targets, t))),
+    approvals: lines('approvals', approvals(o)),
   };
   const parts = (Object.entries(made) as [MovePart['part'], MoveLine[]][]).flatMap(([part, list]): MovePart[] => {
     const more = part === 'boards' || part === 'versions' || part === 'dashboards' ? undefined : at.get(part)?.more;
@@ -275,6 +307,7 @@ export function moveReport(uses: TrackerUses, setup: TrackerSetup, o: SetupOutco
   const boards = setup.boards.filter((b) => b.unread);
   const unread: MoveReport['unread'] = [
     ...uses.parts.flatMap((p) => (p.unread ? [{ part: p.part, ...p.unread }] : [])),
+    ...(setup.desk?.unread ?? []).filter((x) => !at.get(x.part)?.unread).map((x) => ({ part: x.part, why: `${cap(x.part)} were not read: ${sentence(x.why)}`, reach: x.reach })),
     ...(o.movesUnread.length && !at.get('workflows')?.unread ? [{ part: 'workflows' as const, why: `Who may make each move was not read: ${sentence(o.movesUnread.join('; '))}`, reach: MOVES_REACH }] : []),
     ...(o.asksUnread.length && !at.get('fields')?.unread ? [{ part: 'fields' as const, why: `Which fields a new ticket must have was not read: ${sentence(o.asksUnread.join('; '))}`, reach: 'Create issues, on this project' }] : []),
     ...(boards.length ? [{ part: 'boards' as const, why: `The filter of ${boards.map((b) => b.name).join(', ')} was not read.`, reach: 'The owner of each filter shares it with this project' }] : []),

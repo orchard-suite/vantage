@@ -13997,6 +13997,49 @@ to that link.
   poorly, and the shared base it builds on (`workflow of shop-jira/shop:
   lands on people-work; what fits it poorly: adds QA; leaves out In
   review`).
+- **Service desks.** A Jira service project mirrors into a request type,
+  one that builds on `request` (VAN-3155 point 18), with no setting: the
+  run reads that the project is a desk.
+  - *Its types.* Each ticket type placed there and each of the desk's
+    request types is one of its request types (guide#types-of-request), two
+    of one name one type. A ticket is its request type, else its ticket
+    type, in the `type` label. Jira never says what sort of ask a type is,
+    so the words of its name say it: a problem, a question, else a change.
+  - *Its asker.* A request staff filed for a caller is asked by the
+    caller: the picked person or the email in the desk's own caller field
+    (Caller, Requested for, On behalf of, Contact email, and the like).
+    Otherwise its reporter asks. Name another field with
+    `asker: <field>`, or keep the reporter with `asker: ~`. A caller
+    known by a name alone is no person: the name is a contact detail.
+  - *Its approvers.* The `approvers` text label names whoever its open
+    approval waits on, else its last one, else the people in the desk's
+    Approvers field. While mirrored it only names them: Jira decides.
+  - *Its targets.* The desk's timed targets are its lanes' targets for the
+    first answer and the resolve, in working hours: the goal most of the
+    newest 100 tickets carry. A clock that runs day and night counts a day
+    as the organization's working day. A target the space's owner set
+    stays. A mirrored request's times are read from Jira's own dates. A
+    target that times a step inside the work has no form here.
+  - *Its queues.* Each queue is a shared view of the desk (`View:
+    <queue>`), its query translated as a board's filter is, with columns
+    for to do, in progress, and done.
+  - *Contact details.* A desk's field that holds a customer's email,
+    phone, address, or name is never a label, whatever the mapping says of
+    its label. In a space whose level is `restricted` its value is kept
+    beside the item (`contact:` in the item's text, rows on its page),
+    never in search, a list, or the history, which says only that it
+    changed. In any other space it stays in Jira. Lowering the level drops
+    what was kept; making a space `restricted` owes a full read that
+    brings it. The hub knows such a field by its name or by its values; the
+    mapping has the last word: `contacts: { Site phone: true, Till number:
+    false }`. A mirror that wrote one as a label before is swept: the label
+    leaves the type, the items, and their history. Text a person typed in
+    a title, a body, or a comment comes across as it is.
+  - *What it does not bring.* `setup.notCarried` and the move report name
+    each queue, target, and part Jira would not show, with the reach that
+    opens it: `Service Desk Team, on this project`. Nobody files a request
+    in a live mirror; the desk opens to the organization at the cutover,
+    and the hub times its open requests from then.
 - **Moves and who makes them.** The type draws only the moves Jira's
   workflow allows (VAN-3175). A transition from any status is a move from
   each of the others; two between the same two statuses are one move, for

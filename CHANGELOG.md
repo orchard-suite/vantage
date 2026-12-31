@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.134.0](https://github.com/orchard-suite/vantage/compare/v11.133.0...v11.134.0) (2026-12-31)
+
+### Features
+
+* **vantage:** read a Jira service desk's own parts ([106813c](https://github.com/orchard-suite/vantage/commit/106813c0443edf724681b7224004816b7417d7f6))
+* **vantage:** mirror a Jira service desk as a desk ([1572a3b](https://github.com/orchard-suite/vantage/commit/1572a3b904905a4d801e12da17a34688950e02e3))
+
 ## [11.133.0](https://github.com/orchard-suite/vantage/compare/v11.132.0...v11.133.0) (2026-12-31)
 
 ### Features

@@ -68,7 +68,7 @@ test('a run reads every ticket the first time, only what changed after, and ever
   {
     const r = run();
     const [batch] = await r.batches;
-    expect(JSON.parse(r.f.calls[0]!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
+    expect(JSON.parse(r.f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
     expect(batch!.entities).toEqual([]);
     expect(batch!.tickets!.map((t) => t.key)).toEqual(['BCN-1', 'BCN-2']);
     expect(batch!.tickets![0]!.attachments[0]).toMatchObject({ id: '20', sha256: 'b'.repeat(64) });
@@ -80,7 +80,7 @@ test('a run reads every ticket the first time, only what changed after, and ever
     const before = new Date(Date.parse(new Date(TEST_NOW).toISOString()) - 60 * 60_000).toISOString();
     const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': {} }));
     const [batch] = await r.batches;
-    expect(JSON.parse(r.f.calls[0]!.body!).jql).toBe(`project = "BCN" AND updated >= -${60 + OVERLAP_MINUTES}m ORDER BY key ASC`);
+    expect(JSON.parse(r.f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).jql).toBe(`project = "BCN" AND updated >= -${60 + OVERLAP_MINUTES}m ORDER BY key ASC`);
     expect(r.files).toEqual([]);
     expect(batch!.tickets![0]!.attachments[0]!.sha256).toBe('c'.repeat(64));
     expect(batch!.full).toBeUndefined();
@@ -90,7 +90,7 @@ test('a run reads every ticket the first time, only what changed after, and ever
     const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
     const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': {} }), [], {}, jiraMirrorConnector.readAll!(config));
     const [batch] = await r.batches;
-    expect(JSON.parse(r.f.calls[0]!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
+    expect(JSON.parse(r.f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
     expect(r.files).toEqual([]);
     expect(batch).toMatchObject({ full: true, complete: true });
   }
@@ -99,7 +99,7 @@ test('a run reads every ticket the first time, only what changed after, and ever
     const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
     const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': {} }));
     const [batch] = await r.batches;
-    expect(JSON.parse(r.f.calls[0]!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
+    expect(JSON.parse(r.f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
     expect(r.files.length).toBe(1);
     expect(r.kept.get('jira-mirror:owed')).toEqual({});
     expect(batch!.complete).toBe(true);
@@ -116,9 +116,8 @@ test('a file that fails is owed until it reaches the hub, and the copy says comp
     expect(r1.kept.get('jira-mirror:owed')).toEqual({ 'BCN-1': ['20'] });
     const r2 = run(keptStore(r1.kept.entries()), [], { changed: false });
     const [b2] = await r2.batches;
-    expect(JSON.parse(r2.f.calls[0]!.body!).jql).toContain('AND updated >=');
-    expect(r2.f.calls[1]!.url).toEndWith('/issue/bulkfetch');
-    expect(JSON.parse(r2.f.calls[1]!.body!).issueIdsOrKeys).toEqual(['BCN-1']);
+    expect(JSON.parse(r2.f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).jql).toContain('AND updated >=');
+    expect(JSON.parse(r2.f.calls.find((c) => c.url.endsWith('/issue/bulkfetch'))!.body!).issueIdsOrKeys).toEqual(['BCN-1']);
     expect(r2.f.calls.some((c) => c.url.includes('/issue/BCN-1?fields='))).toBe(false);
     expect(r2.files.map((b) => new TextDecoder().decode(b))).toEqual(['"png!"']);
     expect(b2!.tickets!.map((t) => [t.key, t.attachments[0]?.sha256])).toEqual([['BCN-1', 'b'.repeat(64)]]);
@@ -130,7 +129,9 @@ test('a file that fails is owed until it reaches the hub, and the copy says comp
     const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
     const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': {}, 'jira-mirror:owed': { 'BCN-1': ['20'] } }), [], { changed: false, issue: 404 });
     const [batch] = await r.batches;
-    expect(r.f.calls.map((c) => c.url.replace('https://example.atlassian.net/rest/api/3', '')).slice(0, 3)).toEqual(['/search/jql', '/issue/bulkfetch', '/issue/BCN-1?fields=' + JSON.parse(r.f.calls[1]!.body!).fields.join(',')]);
+    const asked = r.f.calls.map((c) => c.url.replace('https://example.atlassian.net/rest/api/3', ''));
+    const from = asked.indexOf('/search/jql');
+    expect(asked.slice(from, from + 3)).toEqual(['/search/jql', '/issue/bulkfetch', '/issue/BCN-1?fields=' + JSON.parse(r.f.calls[from + 1]!.body!).fields.join(',')]);
     expect(batch!.tickets).toEqual([]);
     expect(r.kept.get('jira-mirror:owed')).toEqual({});
     expect(batch!.complete).toBe(true);
@@ -193,7 +194,7 @@ test('a run that stops partway keeps the files it sent and those owed, never the
     expect(held['jira-mirror:owed']).toEqual({ 'BCN-7': ['70'] });
     const again = run(keptStore(held), [], {}, jiraMirrorConnector.readAll!(config));
     const [batch] = await again.batches;
-    expect(JSON.parse(again.f.calls[0]!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
+    expect(JSON.parse(again.f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
     expect(again.files).toEqual([]);
     expect(batch).toMatchObject({ full: true, complete: true });
   }
@@ -289,7 +290,7 @@ test('a run between nets reads only the tickets the tracker\'s events named; a n
     expect(jiraMirrorConnector.readKeys!(config, [], true)).toEqual(config);
     const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': {} }), [], {}, jiraMirrorConnector.readKeys!(config, ['BCN-1', 'BCN-9'], true));
     const [batch] = await r.batches;
-    expect(JSON.parse(r.f.calls[0]!.body!).jql).toBe(`project = "BCN" AND updated >= -${60 + OVERLAP_MINUTES}m ORDER BY key ASC`);
+    expect(JSON.parse(r.f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).jql).toBe(`project = "BCN" AND updated >= -${60 + OVERLAP_MINUTES}m ORDER BY key ASC`);
     expect(JSON.parse(r.f.calls.find((c) => c.url.endsWith('/issue/bulkfetch'))!.body!).issueIdsOrKeys).toEqual(['BCN-9']);
     expect(batch!.setup).toBeDefined();
     expect(r.kept.entries()['jira-mirror:since']).toBe(new Date(TEST_NOW).toISOString());
@@ -312,4 +313,61 @@ test('what the team uses in Jira is read about once a day, never by a run that r
   const between = run(from(at(2)), [], {}, { ...config, keys: ['BCN-1'], keysOnly: true });
   await between.batches;
   expect(between.kept.entries()['jira-mirror:uses']).toBe(at(2));
+});
+
+test('a service desk\'s requests say their type, whom staff filed them for, who approves them, and which comments the customer sees, and its setup says what it promises; a plain project says none of it (VAN-3155)', async () => {
+  const sd = 'com.atlassian.servicedesk';
+  const custom = (n: number, name: string, schema: Record<string, string>) => ({ id: `customfield_${n}`, name, custom: true, schema });
+  const bob = { accountId: 'acct-bob', emailAddress: 'bob@example.com', displayName: 'Bob Example' };
+  const at = (iso: string) => ({ epochMillis: Date.parse(iso) });
+  const HOUR = 3_600_000;
+  const fields = (over: Record<string, unknown>) => ({ ...(BCN1 as { fields: Record<string, unknown> }).fields, ...over });
+  const cycle = (start: string, stop: string, goal: number, elapsed: number) => ({ startTime: at(start), stopTime: at(stop), goalDuration: { millis: goal * HOUR }, elapsedTime: { millis: elapsed * HOUR } });
+  const issues = [
+    {
+      ...(BCN1 as object),
+      fields: fields({
+        customfield_1: { requestType: { id: '7', name: 'Get a laptop' } },
+        customfield_2: [{ finalDecision: 'approved', approvers: [{ approver: { accountId: 'acct-old' } }] }, { finalDecision: 'pending', approvers: [{ approver: bob }] }],
+        customfield_3: 'Grace Caller',
+        customfield_4: 'grace@example.com',
+        comment: { total: 2, comments: [{ id: 'c1', author: bob, body: 'Seen by all', created: '2026-01-02T00:00:00.000Z', jsdPublic: true }, { id: 'c2', author: bob, body: 'Ours', created: '2026-01-02T00:00:00.000Z', jsdPublic: false }] },
+        attachment: [],
+        // Two working days on a clock that sleeps, and a week on one that does not.
+        customfield_5: { name: 'Time to resolution', completedCycles: [cycle('2026-10-05T14:00:00Z', '2026-10-07T14:00:00Z', 16, 16)] },
+        customfield_6: { name: 'Time to first response', completedCycles: [], ongoingCycle: { startTime: at('2026-10-05T00:00:00Z'), breachTime: at('2026-10-06T00:00:00Z'), goalDuration: { millis: 24 * HOUR } } },
+        customfield_7: { name: 'Time to approve normal change', completedCycles: [cycle('2026-10-05T14:00:00Z', '2026-10-05T15:00:00Z', 4, 1)] },
+      }),
+    },
+  ];
+  const desk = (type: string) => {
+    const f = fixtureFetch(dir, [
+      { match: /\/project\/BCN$/, json: { id: '10000', key: 'BCN', name: 'Beacon', projectTypeKey: type } },
+      { match: /\/api\/3\/field$/, json: [custom(1, 'Request Type', { type: 'sd-customerrequesttype', custom: `${sd}:vp-origin` }), custom(2, 'Approvals', { type: 'sd-approvals', custom: `${sd}.approvals-plugin:sd-approvals` }), custom(3, 'Caller', { type: 'string' }), custom(4, 'Caller Email', { type: 'string' }), ...['Time to resolution', 'Time to first response', 'Time to approve normal change'].map((n, i) => custom(5 + i, n, { type: 'sd-servicelevelagreement', custom: `${sd}:sd-sla-field` }))] },
+      { match: /\/servicedesk\/BCN\/requesttype\?/, json: { isLastPage: true, values: [{ id: 7, name: 'Get a laptop', description: 'New or a swap', issueTypeId: '1' }] } },
+      { match: /\/servicedesk\/BCN\/queue\?/, json: { errorMessage: 'no' }, status: 403 },
+      { match: /\/search\/jql$/, json: { issues, isLast: true } },
+      ...setupRoutes(),
+    ]);
+    return drain(jiraMirrorConnector.discover({ ...fixtureContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore() }));
+  };
+  const [batch] = await desk('service_desk');
+  BatchSchema.parse(batch);
+  const [t] = batch!.tickets!;
+  expect(t!.desk).toEqual({ type: 'Get a laptop', caller: { email: 'grace@example.com', name: 'Grace Caller' }, approvers: [{ login: 'acct-bob', email: 'bob@example.com', name: 'Bob Example' }] });
+  expect(t!.comments.map((c) => c.audience)).toEqual(['public', 'team']);
+  expect(batch!.setup!.desk).toEqual({
+    types: [{ id: '7', name: 'Get a laptop', about: 'New or a swap', of: 'Task' }],
+    queues: [],
+    targets: [
+      { name: 'Time to resolution', minutes: 960, tickets: 1, measures: 'resolve' },
+      { name: 'Time to first response', minutes: 1440, tickets: 1, measures: 'answer', around: true },
+      { name: 'Time to approve normal change', minutes: 240, tickets: 1 },
+    ],
+    unread: [{ part: 'queues', why: "Jira answered 403 to the mirror's sign-in", reach: 'Service Desk Team, on this project' }],
+  });
+  const [plain] = await desk('software');
+  expect(plain!.tickets![0]!.desk).toBeUndefined();
+  expect(plain!.tickets![0]!.comments.every((c) => c.audience === undefined)).toBe(true);
+  expect(plain!.setup!.desk).toBeUndefined();
 });

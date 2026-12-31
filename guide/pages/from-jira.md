@@ -14,6 +14,8 @@
 | Dashboard | [Dashboard](view:dashboards) | A copy that follows Jira brings the shared ones along. |
 | JQL | [Query](view:lists) | The words are close to plain English: `owner: @me state: open`. |
 | Automation rule | [Rule](view:kinds#let-a-rule-do-the-next-step) | It works inside Vantage. It sends no email and calls no other system. |
+| Service desk | [Requests](view:requests) | One space holds the requests and the work they lead to. |
+| Queue | [Saved view](view:lists) | It is a view of the desk that the whole team shares. |
 | Confluence page | [Page](view:pages) | It is in the same space as the work, and each can link to the other. |
 
 ## Three habits that change
@@ -50,6 +52,9 @@ Items have a key like an issue does, such as `BCN-10`. Press the **/** key on an
 | Resolution | The last stage says it: shipped, or not done, with a reason. |
 | A field a new ticket must have | A field a [new item](view:kinds#ask-for-fields-on-a-move) must have. |
 | Transition screen | The [form of a move](view:kinds#ask-for-fields-on-a-move). It opens when you drop the card. |
+| Request type | What the person picks when they [ask for something](view:requests). |
+| SLA | What each group of people is [promised](view:requests#promises), in working hours. |
+| Reporter of a service desk ticket | The person who asked. If your team filed it for a caller, it is the caller. |
 | Watchers | Press the three dots on the item, then **Watch**. |
 
 ## Words Jira does not have

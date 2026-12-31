@@ -9,7 +9,9 @@
  * as notes, its new history entries as `tracked` events, and its new
  * attachments as files, each once, by its id in the tracker. Every person a
  * ticket names is a hub person, pending until they sign in (VAN-3090). Its
- * links and its parent are `mirror-links.ts`. A ticket deleted
+ * links and its parent are `mirror-links.ts`. What a service desk's ticket
+ * says besides is `mirror-desk.ts`, and a customer's contact details on one
+ * `mirror-contacts.ts`. A ticket deleted
  * in the tracker is never read again and stays as it was.
  */
 import { parseDocument } from 'yaml';
@@ -40,6 +42,13 @@ import type { MirrorSetup } from './mirror-setup.ts';
 import { keepLinks, reconcileLinks, settleParents } from './mirror-links.ts';
 import { missedChanges, readHeard } from './mirror-heard.ts';
 import { maskMirror } from './mirror-mask.ts';
+import { contactFields, contactMapping, seenContacts, splitContacts } from './mirror-contacts.ts';
+import { askerOf, deskLabels, type MirrorDesk } from './mirror-desk.ts';
+import { closedState, commentAudience, followed } from '../tracking/import-desk.ts';
+import { holdsContacts, keepContacts, type Contacts } from '../tracking/contacts.ts';
+import { AUDIENCE_NOW } from '../tracking/note-sql.ts';
+import type { Audience } from '../tracking/audience.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 export interface MirrorRow {
   readonly workspace_id: string;
@@ -101,6 +110,9 @@ export function writerOf(source: Pick<SourceRow, 'id' | 'org_id'>, m: MirrorRow)
   return { userId: m.started_by ?? `connector:${source.id}`, orgId: source.org_id, subject: `connector:${source.id}`, teamIds: [], surface: 'worker', via: 'none', mirror: { sourceId: source.id, workspaceId: m.workspace_id } };
 }
 
+/** A service desk whose setup no run has read yet. */
+const NEW_DESK: MirrorDesk = { names: {}, tickets: {}, requests: {} };
+
 interface Run {
   readonly ctx: AppContext;
   readonly p: Principal;
@@ -115,6 +127,10 @@ interface Run {
   readonly source: SourceRow;
   /** A template page's maker owns its item when its owner field places no one, as a page has no assignee (VAN-3202). */
   readonly askerOwns: boolean;
+  /** What it keeps of its service desk; absent for a project that is none. */
+  readonly desk: MirrorDesk | undefined;
+  /** Whether its space may hold a customer's contact details. */
+  readonly holds: boolean;
 }
 
 async function kindFor(r: Run, prefix: string): Promise<KindRow | undefined> {
@@ -151,12 +167,15 @@ interface Wanted {
   /** Who asked: the ticket's reporter, as a hub person. */
   readonly asker: string | null;
   readonly body: string;
-  readonly comments: readonly { readonly ref: string; readonly by: string | null; readonly name: string; readonly at: string; readonly text: string }[];
+  readonly comments: readonly { readonly ref: string; readonly by: string | null; readonly name: string; readonly at: string; readonly text: string; readonly audience?: Audience | undefined }[];
   readonly history: readonly Tracked[];
+  /** Its contact details, where its space may hold them. */
+  readonly contacts: Contacts | undefined;
 }
 
-async function wanted(r: Run, t: Ticket): Promise<Wanted | undefined> {
-  const placed = placeTicket(r.mapping, t, r.home.address, r.u);
+async function wanted(r: Run, given: Ticket): Promise<Wanted | undefined> {
+  const { ticket: t, contacts } = splitContacts(r.mapping, r.desk?.names ?? {}, given, r.desk !== undefined);
+  const placed = placeTicket(r.mapping, t, r.home.address, r.u, {}, (k, state) => closedState(r.kinds.get(k)?.definition, state));
   if (placed.state === null) return undefined;
   const kind = await kindFor(r, placed.kind);
   if (!kind) return undefined;
@@ -170,9 +189,9 @@ async function wanted(r: Run, t: Ticket): Promise<Wanted | undefined> {
     state = undefined;
   }
   // A value that does not fit its label is cut or left out, never the ticket: the item lands, and the run says what it lost.
-  const labels = keepLabels(def, placed.labels, t.key, r.u);
+  const labels = keepLabels(def, r.desk && def.types ? { ...Object.fromEntries(Object.entries(placed.labels).filter(([name]) => name !== 'type')), ...deskLabels(def, r.mapping, r.desk, t) } : placed.labels, t.key, r.u);
   const placedOwner = await r.people(placed.owner, t.url);
-  const reporter = await r.people(t.reporter, t.url);
+  const reporter = await r.people(askerOf(r.mapping, given), t.url);
   const asker = reporter?.kind === 'user' && r.askerOwns ? ownerKey(reporter) : undefined;
   const owner = (placedOwner ? ownerKey(placedOwner) : undefined) ?? (await defaultOwner(r)) ?? asker ?? null;
   const holders: string[] = [];
@@ -188,10 +207,10 @@ async function wanted(r: Run, t: Ticket): Promise<Wanted | undefined> {
   const comments = [];
   for (const c of t.comments) {
     const text = c.text.length > NOTE_MAX ? `${c.text.slice(0, NOTE_MAX - 80)}\n\n(cut here; the whole comment is on ${t.url})` : c.text;
-    comments.push({ ref: c.id, by: await userOf(c.author), name: nameOf(c.author), at: c.at, text });
+    comments.push({ ref: c.id, by: await userOf(c.author), name: nameOf(c.author), at: c.at, text, audience: commentAudience(def, t, c, r.u) });
   }
   const history = await trackedOf(r.people, t, trackerName(r.m.tracker));
-  return { kind, title: (t.title.trim() || t.key).slice(0, TITLE_MAX), state, labels, owner, holders, asker: reporter?.kind === 'user' ? reporter.id : null, body: bodyOf(t, mirrorFrom(r.m), placed.sections), comments, history };
+  return { kind, title: (t.title.trim() || t.key).slice(0, TITLE_MAX), state, labels, owner, holders, asker: reporter?.kind === 'user' ? reporter.id : null, body: bodyOf(t, mirrorFrom(r.m), placed.sections), comments, history, contacts: r.holds ? contacts : undefined };
 }
 
 const sameLabels = (a: Readonly<Record<string, LabelValue>>, b: Readonly<Record<string, LabelValue>>): boolean => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
@@ -231,6 +250,14 @@ export function withMissing(body: string, missing: readonly { readonly name: str
   return `${body.trimEnd()}\n\n## Attachments not here yet\n\n${missing.map((a) => `- ${a.name.replace(/[\r\n]+/g, ' ')}: on [the ticket](${url}), not yet carried to the hub`).join('\n')}\n`;
 }
 
+/** The notes the hub keeps for the team that the tracker's asker reads too, by their events: ones an earlier run wrote before it knew who reads them. */
+async function openedNotes(db: Db, itemId: string, comments: Wanted['comments']): Promise<number[]> {
+  const open = comments.filter((c) => c.audience === 'public').map((c) => c.ref);
+  if (!open.length) return [];
+  const rows = await db.query<{ position: string }>(`select e.position from item_events e where e.item_id = $1 and e.type = 'noted' and e.data -> 'said' ->> 'ref' = any($2::text[]) and coalesce(${AUDIENCE_NOW('e')}, e.data ->> 'audience', 'team') <> 'public'`, [itemId, open]);
+  return rows.map((x) => Number(x.position));
+}
+
 /** Writes one ticket: a new item, or the changes to the one it has. */
 async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefined, out: { created: number; changed: number; unchanged: number; notes: number; files: number }): Promise<void> {
   const def = w.kind.definition;
@@ -244,15 +271,19 @@ async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefi
   const flag = masked > 0 && !(itemId && (await r.ctx.db.query('select 1 from item_events where item_id = $1 and type = $2 limit 1', [id, 'masked'])).length);
   const said = itemId ? new Set((await r.ctx.db.query<{ ref: string | null }>("select data -> 'said' ->> 'ref' as ref from item_events where item_id = $1 and type in ('noted', 'tracked')", [id])).map((x) => x.ref)) : new Set<string | null>();
   const notes = w.comments.filter((c) => !said.has(c.ref));
+  const opened = itemId ? await openedNotes(r.ctx.db, itemId, w.comments) : [];
   const tracked = w.history.filter((h) => !said.has(h.said.ref));
+  const watches = (userId: string): { id: string; data: EventData } => ({ id, data: { type: 'watched', userId, asked: true } });
   await commit({ ctx: r.ctx, p: r.p, key: undefined, quiet: true }, itemId, async (tx, before) => {
     for (const f of files.rows) await tx.query('insert into item_files (id, item_id, name, content_type, size, blob_key, ref) values ($1, $2, $3, $4, $5, $6, $7)', [f.id, id, f.name, f.type, f.size, f.key, f.ref]);
     const after: { id: string; data: EventData }[] = [
-      ...notes.map((s) => ({ id, data: { type: 'noted' as const, text: s.text, said: { by: s.by, name: s.name, at: s.at, ref: s.ref } } })),
+      ...notes.map((s) => ({ id, data: { type: 'noted' as const, text: s.text, ...(s.audience ? { audience: s.audience } : {}), said: { by: s.by, name: s.name, at: s.at, ref: s.ref } } })),
+      ...opened.map((note) => ({ id, data: { type: 'note-audience' as const, note, audience: 'public' as const } })),
       ...tracked.map((h) => ({ id, data: { type: 'tracked' as const, said: h.said, changes: h.changes } })),
       ...files.events.map((data) => ({ id, data })),
       ...(flag ? [{ id, data: { type: 'masked' as const, count: masked } }] : []),
     ];
+    const told = w.contacts ? await keepContacts(tx, id, w.contacts) : [];
     if (!before) {
       const state = w.state ?? startState(def).id;
       // The item takes the ticket's own number when its key carries the series' code and the number is free (VAN-3052).
@@ -261,8 +292,9 @@ async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefi
       const bodyId = def.owner ? null : await saveBody(tx, r.m.org_id, id, body);
       const created: EventData = { type: 'created', key, number, series, kindId: w.kind.id, workspaceId: r.m.workspace_id, ref: t.key, title: w.title, state, class: classOf(def, state)!, askerId: w.asker, labels: w.labels, revision: null, bodyId, owner: w.owner ?? at.owner, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, tracker: r.m.tracker, ...(t.resolved ? { closed: t.resolved } : {}), ...(t.updated ? { updated: t.updated } : {}) } };
       out.created++;
-      return { events: [{ id, data: created }, ...w.holders.map((userId) => ({ id, data: { type: 'held' as const, userId } })), ...after], line: `mirrored ${key} from ${t.key}`, key, named };
+      return { events: [{ id, data: created }, ...w.holders.map((userId) => ({ id, data: { type: 'held' as const, userId } })), ...(w.asker && followed(def, state) ? [watches(w.asker)] : []), ...after], line: `mirrored ${key} from ${t.key}`, key, named };
     }
+    const follows = w.asker && !before.watchers.includes(w.asker) && w.asker !== before.askerId && followed(def, w.state ?? before.state) ? [watches(w.asker)] : [];
     const had = before.bodyId ? (await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [before.bodyId]))?.text : undefined;
     const change = {
       ...(w.title !== before.title ? { title: w.title } : {}),
@@ -272,10 +304,11 @@ async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefi
       ...(w.owner && !sameOwner(w.owner, before.owner) ? { owner: w.owner } : {}),
       ...(w.asker && w.asker !== before.askerId ? { askerId: w.asker } : {}),
       ...(!def.owner && had !== body ? { bodyId: await saveBody(tx, r.m.org_id, id, body) } : {}),
+      ...(told.length ? { contacts: told } : {}),
     };
     // The tracker's own last change is kept whenever it moved, so the item's activity is the tracker's and never this read's (VAN-3076).
     const trackerTime = t.updated && (!before.trackedAt || Date.parse(t.updated) !== Date.parse(before.trackedAt)) ? { tracked: t.updated } : {};
-    const events = [...(Object.keys(change).length || 'tracked' in trackerTime ? [{ id, data: { type: 'mirrored' as const, at: t.updated ?? new Date().toISOString(), ...trackerTime, ...change } }] : []), ...after];
+    const events = [...(Object.keys(change).length || 'tracked' in trackerTime ? [{ id, data: { type: 'mirrored' as const, at: t.updated ?? new Date().toISOString(), ...trackerTime, ...change } }] : []), ...follows, ...after];
     // Learning only when the tracker last changed it is no change to the item.
     if (Object.keys(change).length || after.length) out.changed++;
     else out.unchanged++;
@@ -295,8 +328,11 @@ export function keptUnmapped(before: Unmapped, run: Unmapped): Unmapped {
 /** The live mirror a source writes, if it is one. */
 export const liveMirrorBySource = (db: Db, sourceId: string): Promise<MirrorRow | undefined> => maybe<MirrorRow>(db, 'select * from workspace_mirrors where source_id = $1 and live', [sourceId]);
 
-/** The mapping a mirror writes its tickets by: its own, and for a Jira mirror the standard labels it leaves out. */
-export const mirrorMapping = (m: Pick<MirrorRow, 'tracker' | 'mapping' | 'standard'>): Mapping => (m.tracker === 'jira' ? withStandardLabels(parseMapping(m.mapping), m.standard) : parseMapping(m.mapping));
+/** The mapping a mirror writes its tickets by: its own, and for a Jira mirror the standard labels it leaves out, with every contact field taken from its labels. */
+export function mirrorMapping(m: Pick<MirrorRow, 'tracker' | 'mapping' | 'standard' | 'setup'>, desk = m.setup?.desk): Mapping {
+  if (m.tracker !== 'jira') return parseMapping(m.mapping);
+  return contactMapping(withStandardLabels(parseMapping(m.mapping), m.standard), desk && { names: desk.names, fields: m.setup?.contacts?.fields ?? [] });
+}
 
 /**
  * Brings a Jira mirror's mapping up to the standard labels the hub carries,
@@ -323,7 +359,10 @@ export async function settleStandard(ctx: AppContext, source: Pick<SourceRow, 'i
 /** Every tracker field the source's live mirror's mapping names, custom fields among them, for its connector to read; none when it writes no live mirror. */
 export async function mirrorFields(db: Db, sourceId: string): Promise<string[]> {
   const m = await liveMirrorBySource(db, sourceId);
-  return m?.tracker === 'jira' ? mappedFields(mirrorMapping(m)) : [];
+  if (m?.tracker !== 'jira') return [];
+  const mapping = mirrorMapping(m);
+  // A space that may hold no contact detail reads none: they stay in the tracker.
+  return mappedFields(holdsContacts((await workspaceById(db, m.workspace_id))?.level) ? mapping : { ...mapping, contacts: {} });
 }
 
 /**
@@ -355,7 +394,11 @@ export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets:
   const found = m.kind_id ? await kindById(ctx.db, m.kind_id) : undefined;
   if (!found || !m.kind_id) return { ...empty, warnings: [`the mirror's kind is gone; ${tickets.length} tickets were not written`] };
   const p = writerOf(source, m);
-  const { mapping } = await inKindTerms(ctx.db, m.org_id, rule ?? mirrorMapping(m), found.address.split('/')[0]);
+  const desk = rule ? undefined : (m.setup?.desk ?? (tickets.some((t) => t.desk) ? NEW_DESK : undefined));
+  const { mapping: known } = await inKindTerms(ctx.db, m.org_id, rule ?? mirrorMapping(m, desk), found.address.split('/')[0]);
+  const seen = desk ? seenContacts(known, tickets) : [];
+  const mapping = seen.length ? contactMapping(known, { names: desk!.names, fields: seen }) : known;
+  if (seen.length) await ctx.db.query("update workspace_mirrors set setup = jsonb_set(setup, '{contacts}', coalesce(setup -> 'contacts', '{}'::jsonb) || jsonb_build_object('fields', $2::jsonb)) where workspace_id = $1", [m.workspace_id, JSON.stringify([...new Set([...(m.setup?.contacts?.fields ?? []), ...seen])])]);
   const warnings: string[] = [];
   // A label the kinds lack is declared before any ticket is written with it: a custom field's by the first value Jira sends for it.
   const declared = await declareMissingLabels(ctx, p, m.workspace_id, found, mapping, tickets, m.tracker === 'jira').catch((err: unknown) => (warnings.push(`labels not declared: ${(err as Error).message}`), []));
@@ -364,7 +407,7 @@ export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets:
   const u: Unmapped = {};
   // What earlier runs copied passes the guard's rules of today before this batch lands (VANW-909).
   await maskMirror(ctx, p, m).catch((err: unknown) => warnings.push(`stored text was not masked: ${(err as Error).message}`));
-  const r: Run = { ctx, p, m, mapping, home, kinds: new Map([[home.address, home]]), people: trackerPeople(ctx, p, mapping, u, { make: true }), defaults: new Map(), u, source, askerOwns: rule !== undefined };
+  const r: Run = { ctx, p, m, mapping, home, kinds: new Map([[home.address, home]]), people: trackerPeople(ctx, p, mapping, u, { make: true }), defaults: new Map(), u, source, askerOwns: rule !== undefined, desk, holds: (desk !== undefined || contactFields(mapping).length > 0) && holdsContacts((await workspaceById(ctx.db, m.workspace_id))?.level) };
   const out = { created: 0, changed: 0, unchanged: 0, left: 0, notes: 0, files: 0 };
   const refs = tickets.flatMap((t) => [t.key, ...(t.formerKeys ?? [])]);
   const rows = await ctx.db.query<{ id: string; ref: string }>('select id, ref from item_rows where workspace_id = $1 and ref = any($2::text[])', [m.workspace_id, refs]);

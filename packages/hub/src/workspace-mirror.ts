@@ -8,6 +8,7 @@
  * A cut-over workspace mirrors again only when nothing but its mirror's
  * connector ever wrote an item there (VAN-3078).
  */
+import { takeOverDesk } from './sources/mirror-desk.ts';
 import { ConfluenceMirrorConfigSchema, JiraSourceSchema } from '@vantage/connectors';
 import type { AppContext } from './context.ts';
 import type { Principal } from './auth/principal.ts';
@@ -175,6 +176,7 @@ export async function cutMirror(ctx: AppContext, p: Principal, slug: string): Pr
     // Its rules ran in the tracker until now: the hub's own count of them starts here.
     await tx.query('update kind_rules set made_at = now(), changed_at = now() where kind_id in (select id from item_kinds where workspace_id = $1)', [ws.id]);
     if (m.source_id) await tx.query('update sources set enabled = false, updated_at = now() where id = $1', [m.source_id]);
+    await takeOverDesk(tx, m);
   });
   const items = await itemCount(ctx, ws.id);
   await say(ctx, p, 'workspace.mirror.cut', ws, { project: m.project, items });
