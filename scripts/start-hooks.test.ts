@@ -252,6 +252,22 @@ describe('where the work is', () => {
     }
   }, 20_000);
 
+  test("is never said to a builder on its person's machine, which was sent its whole stack with its start, and which the hub knows to hold that space's", async () => {
+    const shop = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop'"))[0]!.id;
+    await t.ctx.db.query("insert into sprout_hosts (org_id, user_id, machine, can) values ($1, $2, 'workshop', '{stack}') on conflict do nothing", [me.principal.orgId, me.principal.userId]);
+    await t.ctx.db.query("insert into sprout_conversations (id, org_id, user_id, model, host, in_space, works) values ('cnv_built', $1, $2, 'opus', 'workshop', $3, 'start')", [me.principal.orgId, me.principal.userId, shop]);
+    await t.ctx.db.query("insert into sprout_hosted (conversation_id, state, session) values ('cnv_built', 'open', 'thread-built')");
+    const alone = Number(Bun.spawnSync(['sh', '-c', 'sleep 120 >/dev/null 2>&1 & echo $!']).stdout.toString());
+    try {
+      const s = await session({ T3CODE_THREAD_ID: 'thread-built', CLAUDE_PID: String(alone) });
+      expect((await s.start('stack-check.sh')).trim()).toBe('');
+      expect((await s.start('stack-check.sh', {}, 'compact')).trim()).toBe('');
+      expect(await t.ctx.db.query('select stays from run_layers where run = $1', [s.run])).toEqual([{ stays: true }]);
+    } finally {
+      process.kill(alone);
+    }
+  }, 20_000);
+
   test('needs no vantage.yaml where the estate maps the repository, and stays away from one that declined', async () => {
     const s = await session(spaces);
     const orders = clone(s.home, 'orders');

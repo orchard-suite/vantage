@@ -21,8 +21,8 @@ import { badRequest, HttpError } from '../http.ts';
 import { markStacked, runKeyPrincipal } from '../tracking/run-key.ts';
 import { personStack } from '../sprout/stack.ts';
 import { whereText } from '../sprout/stack-text.ts';
-import { conversationSpace } from '../sprout/hosted-where.ts';
-import { apart, compacted, heardApart, heldParts, leftApart, nowHolds, type WherePart } from '../sprout/stack-where.ts';
+import { sessionChat } from '../sprout/hosted-where.ts';
+import { apart, compacted, heardApart, heldParts, leftApart, nowHolds, opensWith, type WherePart } from '../sprout/stack-where.ts';
 import { arrived, newlyIn, spacesNamed } from '../mcp/where.ts';
 import { importOwn } from './standing.ts';
 import { IMPORT_MAX } from '../prefs/model.ts';
@@ -65,7 +65,7 @@ export function sessionStartRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<
     method: 'post',
     path: '/session/stack',
     summary:
-      "The caller's stack of instructions for a session as it starts (ORC-0080 point 7, VAN-5081), as plain text in named pieces the plugin's shell hook reads: shared (all of who the caller is: the organization's, the persona's, the layers handed out with their tools, and their own, for the user memory file), session (the instructions of the space this session works in, and its area; empty in no space, and for a session gone on with that holds them), line (what the session hears), brought, and space (the space it read for, or empty). The body, when the hook sends one, is the instruction file it found and the machine's facts, in pieces named file and facts: the person's own words in it come in once, as /me/standing/import brings them, and brought says what became of them. With ?space=<slug> or ?registry=<prefix>, for work in that space; a session that is a conversation of the person's on the hub, known by its run or by ?thread=<id>, its desktop app's thread, works in the space that conversation is in; into names the file the shared part goes to, for the line; source is why the session starts, as the runtime says it (startup, resume, clear, compact): after a compaction or a clear, a space's instructions the session heard are said again as its work next goes there",
+      "The caller's stack of instructions for a session as it starts (ORC-0080 point 7, VAN-5081), as plain text in named pieces the plugin's shell hook reads: shared (all of who the caller is: the organization's, the persona's, the layers handed out with their tools, and their own, for the user memory file), session (the instructions of the space this session works in, and its area; empty in no space, and for a session gone on with that holds them), line (what the session hears), brought, and space (the space it read for, or empty). The body, when the hook sends one, is the instruction file it found and the machine's facts, in pieces named file and facts: the person's own words in it come in once, as /me/standing/import brings them, and brought says what became of them. With ?space=<slug> or ?registry=<prefix>, for work in that space; a session that is a conversation of the person's on the hub, known by its run or by ?thread=<id>, its desktop app's thread, works in the space that conversation is in, and one whose machine was sent its whole stack with its start, as a builder's is, holds it: session and line are empty; into names the file the shared part goes to, for the line; source is why the session starts, as the runtime says it (startup, resume, clear, compact): after a compaction or a clear, a space's instructions the session heard are said again as its work next goes there",
     tag: 'auth',
     query: ['space', 'registry', 'thread', 'into', 'source', 'hub'],
     body: { text: 'optional, as text/plain: a boundary line, then pieces named file and facts' },
@@ -87,10 +87,17 @@ export function sessionStartRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<
       }
     }
     const run = await markStacked(ctx, p, c.req.raw);
-    const space = (await conversationSpace(ctx.db, p, [run, c.req.query('thread')])) ?? (await spaceOf(p, c.req.query('space'), c.req.query('registry')));
+    const chat = await sessionChat(ctx.db, p, [run, c.req.query('thread')]);
+    const space = chat?.space ?? (chat?.handed ? undefined : await spaceOf(p, c.req.query('space'), c.req.query('registry')));
     const stack = await personStack(ctx, p, space ? { space } : {});
     const source = c.req.query('source');
     if (run && (source === 'compact' || source === 'clear')) await compacted(ctx.db, p.orgId, run);
+    if (chat?.handed) {
+      // Its own stack went with its start, the space's layer in it: said again here, its agent would read it twice, and be told of words that are not a builder's to read.
+      if (run) await opensWith(ctx.db, p.orgId, run, stack.where);
+      ctx.log.info('session.stack', { userId: p.userId, run, space, handed: true, brought });
+      return plain(c, [{ name: 'shared', text: stack.shared.trim() }, { name: 'session', text: '' }, { name: 'line', text: '' }, { name: 'brought', text: brought }, { name: 'space', text: '' }]);
+    }
     const fresh = run ? await nowHolds(ctx.db, p.orgId, run, stack.where) : stack.where;
     // A session gone on with holds what it heard before; any other start hears where it is.
     const here = source === 'resume' ? arrived(fresh) : stack.session;

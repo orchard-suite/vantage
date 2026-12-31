@@ -11,6 +11,7 @@ import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { arrived, newlyIn } from '../mcp/where.ts';
 import type { Shows } from './hosted-events.ts';
+import { canAt, SHARED_HOST } from './hosts.ts';
 import { hostedRun } from './hosted-run.ts';
 import type { Principal } from '../auth/principal.ts';
 import { workspaceById } from '../workspace-by-id.ts';
@@ -44,13 +45,24 @@ export async function noteContext(tx: Db, at: At, e: Shows, flush: () => Promise
   if (began) await heardApart(tx, at.org_id, hostedRun(at.id), new Date(began.at.getTime() - AHEAD_MS));
 }
 
-/** The space of the person's own conversation whose session on their machine goes by one of these ids: its run, or its desktop app's thread. A session of no conversation, or of one in no space, has none. */
-export async function conversationSpace(db: Db, p: Pick<Principal, 'orgId' | 'userId'>, sessions: readonly (string | undefined)[]): Promise<string | undefined> {
+/** A session on a person's machine that is a conversation of theirs on the hub. */
+export interface SessionChat {
+  /** The space the conversation is in. */
+  readonly space?: string;
+  /** Its machine was sent its whole stack with its start, as a builder's is (opening-stack.ts), so the session holds it already. */
+  readonly handed: boolean;
+}
+
+/** The person's own conversation whose session on their machine goes by one of these ids: its run, or its desktop app's thread. */
+export async function sessionChat(db: Db, p: Pick<Principal, 'orgId' | 'userId'>, sessions: readonly (string | undefined)[]): Promise<SessionChat | undefined> {
   const ids = sessions.filter((x) => x !== undefined && x !== '');
   if (!ids.length) return undefined;
-  const at = await maybe<{ id: string }>(db, 'select c.id from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id where h.session = any($1::text[]) and c.org_id = $2 and c.user_id = $3 order by c.created_at desc limit 1', [ids, p.orgId, p.userId]);
-  const space = at && (await spaceOf(db, at.id));
-  return space ? (await workspaceById(db, space))?.slug : undefined;
+  const at = await maybe<{ id: string; host: string | null; own: boolean }>(db, "select c.id, c.host, (c.works is not distinct from 'start' or c.day is not null) as own from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id where h.session = any($1::text[]) and c.org_id = $2 and c.user_id = $3 order by c.created_at desc limit 1", [ids, p.orgId, p.userId]);
+  if (!at) return undefined;
+  const id = await spaceOf(db, at.id);
+  const space = id ? (await workspaceById(db, id))?.slug : undefined;
+  const handed = at.own && at.host !== null && at.host !== SHARED_HOST && (await canAt(db, p, at.host)).includes('stack');
+  return { ...(space ? { space } : {}), handed };
 }
 
 /** The instructions of a space its person moved the conversation into, where it does not hold them yet. */

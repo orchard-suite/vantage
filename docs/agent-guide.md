@@ -8835,7 +8835,8 @@ file: it replaces what was loaded. A subagent is handed the layers of
 where its session works, and Explore and Plan, which load no user file,
 are told where the rest is. A session that was handed its whole stack as
 it opened, as a builder's is, carries `VANTAGE_STACK_HANDED`: the plugin
-then says and writes nothing.
+then says and writes nothing. The hub knows whom it sent one, and says
+nothing to that session again, with the mark or without it.
 
 #### Its model
 

@@ -117,6 +117,8 @@ vantage_frame shared "$tmp/answer" > "$tmp/shared"
 vantage_frame session "$tmp/answer" > "$tmp/session"
 line="$(vantage_frame line "$tmp/answer")"
 brought="$(vantage_frame brought "$tmp/answer")"
+# The hub sent this session its whole stack with its start, and says so where the session itself could not.
+[ -n "$line" ] || exit 0
 cache="$(vantage_copy "$(vantage_frame space "$tmp/answer")")"
 
 # Who the person is, into the user memory file.
