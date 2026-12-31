@@ -395,9 +395,9 @@ views:
   - id: sprout-tools
     kind: doc
     title: 'What Sprout can do'
-    line: 'This page lists what Sprout can do for you, the small helps it gives where you write, and how to use it in Outlook, Word, Excel, and PowerPoint.'
+    line: 'This page lists what Sprout can do for you, the small helps it gives where you write, and how to use it in Outlook, Word, Excel, PowerPoint, and beside your other apps.'
     file: pages/sprout-tools.md
-    features: [sprout-tools, sprout-pages, sprout-office]
+    features: [sprout-tools, sprout-pages, sprout-office, sprout-beside]
     was: [sprout-pages, sprout-office]
   - id: connect-agents
     kind: doc

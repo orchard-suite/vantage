@@ -15,6 +15,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { lightRange, pageRoot } from '@orchard-suite/ui/sprout';
 import { isPageQuote, QUOTE_MAX_TEXT_LENGTH, serializeQuote, withQuoteComment, type PageQuote } from '../../../hub/src/sprout/quotes.ts';
 import { QuoteCommentEditor } from '../chat/quote/comment-editor.tsx';
 import { markQuoteChanged, useQuoteRequest } from '../chat/quote/quote-link.ts';
@@ -31,7 +32,7 @@ import { SHARED_BODY, shown, type SharedOn } from './comments/shared.ts';
 import { newCommentId, useComments } from './comments/model.ts';
 import { Icon } from '../kit/icon.tsx';
 import type { PageAt } from './dock.tsx';
-import { lightRange, pageRoot } from './page-acts.ts';
+
 
 /** A part of the page a quote names by its own address; the page's body is the rest. */
 export const CITE_SOURCE = '[data-sprout-cite]';

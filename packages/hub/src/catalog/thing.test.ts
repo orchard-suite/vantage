@@ -8,6 +8,7 @@ import { move, put } from '../tracking/write.ts';
 import { find } from '../tracking/read.ts';
 import { findItem } from '../tracking/access.ts';
 import { cardOf } from '../tracking/read.ts';
+import { askedAt } from '../sprout/thing-chat.ts';
 import { THING_ITEMS } from './thing-items.ts';
 
 /** A fact only the catalog holds: no row of the hub may ever say it. */
@@ -30,6 +31,7 @@ function catalog(state: { down?: boolean } = {}): { opts: TestOptions; asked: UR
       if (url.pathname === '/v1/blueprints/shop_till') return Response.json({ id: 'shop_till', title: 'Till', fields: { serial: { type: 'string', title: 'Serial number' }, spec: { type: 'object', title: 'Spec' }, care_tier: { type: 'string' }, seen: { type: 'datetime', title: 'Last seen' } } });
       if (decodeURIComponent(url.pathname) === `/v1/entities/shop_till/${KEY}`)
         return Response.json({ blueprint: 'shop_till', key: KEY, title: NAME, fields: { serial: FACT, spec: { a: 1 }, care_tier: 'gold', seen: '2026-12-01T15:00:00Z' }, status: { level: 'red', reasons: ['It is offline'] }, outgoing: [{ relation: 'store', title: 'Store', target: { blueprint: 'store', key: 's1' }, targetTitle: 'Main street' }], changes: ['03', '02', '01'].map((d) => ({ at: `2026-12-${d}T15:00:00Z`, kind: 'entity.updated', source: 'fleet', detail: { fields: ['serial'] } })) });
+      if (url.pathname === '/v1/action-runs/r1') return Response.json({ id: 'r1', action: 'clean_drawer', actionTitle: 'Clean the drawer', entityTitle: NAME });
       if (url.pathname === '/v1/find') return Response.json({ named: [{ entity: { blueprint: 'shop_till', key: KEY, title: NAME } }, { entity: { blueprint: 'vantage_item', key: 'x', title: 'The hub\'s own' } }] });
       return Response.json({ error: 'not found' }, { status: 404 });
     },
@@ -132,4 +134,17 @@ describe('one thing of the catalog', () => {
     expect(down.status).toBe(502);
     expect(await down.text()).not.toContain(FACT);
   });
+});
+
+test('Ask Sprout on a thing or a run of the catalog opens the one chat its reader has on it, and none for a reader the catalog hides it from', async () => {
+  const c = catalog();
+  const t = await shop({ ...c.opts, env: { ...c.opts.env, AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
+  const { ada, dan } = t.made;
+  const asked = async (who: typeof ada, address: string) => askedAt(t.ctx, who.principal, address);
+  expect(await asked(ada, `catalog/shop_till/${KEY.split('/').map(encodeURIComponent).join('/')}`)).toMatchObject({ key: `thing:shop_till:${KEY}`, title: NAME });
+  const run = 'https://orrery.example.com/actions/runs/r1';
+  expect(await asked(ada, run)).toEqual({ key: 'catalog-run:r1', title: `Clean the drawer: ${NAME}`, href: run, address: run });
+  for (const address of ['catalog/shop_till/fleet/till%207', run]) expect(await asked(dan, address)).toBeUndefined();
+  // Another site's address that looks the same is no run of this catalog.
+  expect(await asked(ada, 'https://elsewhere.example.com/actions/runs/r1')).toBeUndefined();
 });

@@ -22,10 +22,40 @@
 @import './chat/markdown/markdown.css';
 @import './chat/find/find.css';
 @import '@orchard-suite/ui/grid.css';
+@import '@orchard-suite/ui/sprout.css';
 @import './chat/timeline/tool-card.css';
 @import './chat/timeline/tool-card-grid.css';
 @import './chat/composer/composer.css';
 @import './page-edit/page-edit.css';
+
+/* How wide the person's window is, for what a phone draws larger or folded. In the panel beside another app's page the frame is a
+   strip of that window, and `data-window` says what the window itself reaches (lib/window-width.ts). */
+@custom-variant sm {
+  @media (width >= 40rem) {
+    @slot;
+  }
+  &:where([data-window~='sm'] *) {
+    @slot;
+  }
+}
+@custom-variant md {
+  @media (width >= 48rem) {
+    @slot;
+  }
+  &:where([data-window~='md'] *) {
+    @slot;
+  }
+}
+@custom-variant max-sm {
+  @media (width < 40rem) {
+    &:where(:not([data-window~='sm'] *)) {
+      @slot;
+    }
+  }
+}
+/* The room of the page or frame itself, for what must fit inside it, such as a dialog. */
+@custom-variant narrow (@media (width < 40rem));
+@custom-variant roomy (@media (width >= 40rem));
 
 @theme inline {
   --color-*: initial;

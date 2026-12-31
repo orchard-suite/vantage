@@ -14,7 +14,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { assetKey, isArtifact } from '../documents/assets.ts';
-import { injectHtmlPageTheme, PAGE_POLICY } from '../sprout/page.ts';
+import { injectHtmlPageTheme, pagePolicy } from '../sprout/page.ts';
 import { badRequest, notFound } from '../http.ts';
 import { parseAddress, partOf } from '../text/address.ts';
 import { partOfThing } from '../text/parts.ts';
@@ -73,7 +73,7 @@ export function textRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const bytes = file ? await ctx.blob.get(assetKey(doc.org_id, file.hash)) : undefined;
     if (!file || !bytes) throw notFound(`file ${a.page}`);
     // An HTML artifact opens as the page it is, under the sandbox a drawn page has: no origin, none of the reader's sign-in, nothing reached outside itself.
-    if (isArtifact(a.page) && /\.html?$/i.test(a.page)) return c.body(injectHtmlPageTheme(new TextDecoder().decode(bytes)), 200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': PAGE_POLICY, 'x-content-type-options': 'nosniff' });
+    if (isArtifact(a.page) && /\.html?$/i.test(a.page)) return c.body(injectHtmlPageTheme(new TextDecoder().decode(bytes)), 200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': pagePolicy(ctx.config.MEMBER_ORIGINS), 'x-content-type-options': 'nosniff' });
     return c.body(bytes as Uint8Array<ArrayBuffer>, 200, { 'content-type': file.contentType });
   });
 

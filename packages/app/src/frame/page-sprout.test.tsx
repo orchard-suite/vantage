@@ -7,8 +7,8 @@ import type { View, ViewOf } from '../../../hub/src/web/views.ts';
 import { composerDrafts } from '../chat/composer/draft-store.ts';
 import { VIEW_KINDS } from '../views/index.tsx';
 import { DockStore } from './dock-store.ts';
-import { pageRefOf, runAct } from './page-acts.ts';
-import { DECLARATIONS, type PageDecl } from './page-sprout.ts';
+import { pageRefOf, runAct, type PageDecl } from '@orchard-suite/ui/sprout';
+import { DECLARATIONS } from './page-sprout.ts';
 
 withDom();
 withWire();

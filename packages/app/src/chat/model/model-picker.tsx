@@ -128,7 +128,7 @@ export function ModelPicker({ models, model, effort, disabled, locked = false, o
         {level ? <span className="shrink-0 text-muted">{EFFORT_LABELS[level]}</span> : null}
       </PopoverTrigger>
       <PopoverPopup padding="none" side="top" align="end" initialFocus={search} touchBackdrop>
-        <div className="flex h-72 min-h-0 max-sm:h-auto max-sm:flex-col" data-model-picker-content>
+        <div className="flex h-72 min-h-0 narrow:h-auto narrow:flex-col" data-model-picker-content>
           <Combobox<string>
             inline
             open
@@ -140,7 +140,7 @@ export function ModelPicker({ models, model, effort, disabled, locked = false, o
             onItemHighlighted={(key) => (highlighted.current = typeof key === 'string' ? key : null)}
             onValueChange={(key) => typeof key === 'string' && pick(key)}
           >
-            <div className="flex min-h-0 w-64 flex-col max-sm:w-full">
+            <div className="flex min-h-0 w-64 flex-col narrow:w-full">
               <ComboboxSearchInput
                 ref={search}
                 placeholder="Search models"
@@ -176,7 +176,7 @@ export function ModelPicker({ models, model, effort, disabled, locked = false, o
               </ComboboxList>
             </div>
           </Combobox>
-          <div ref={column} data-model-picker-effort className="flex min-h-0 w-48 flex-col border-line2 border-s bg-sunken p-1 max-sm:h-56 max-sm:w-full max-sm:border-s-0 max-sm:border-t" onKeyDown={(event) => moveBetweenRows(event, () => search.current?.focus())}>
+          <div ref={column} data-model-picker-effort className="flex min-h-0 w-48 flex-col border-line2 border-s bg-sunken p-1 narrow:h-56 narrow:w-full narrow:border-s-0 narrow:border-t" onKeyDown={(event) => moveBetweenRows(event, () => search.current?.focus())}>
             <div className="flex items-baseline gap-2 px-2 pt-1.5 pb-1 text-xs">
               <span className="font-medium text-muted">Thinking</span>
               {current ? <span className="ms-auto min-w-0 truncate text-faint">{current.name}</span> : null}

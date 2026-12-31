@@ -187,8 +187,8 @@ function FileViewer({ files, start, onClose }: { readonly files: readonly Viewed
         initialFocus={close}
         onKeyDown={keys}
         className={cn(
-          'row-span-3 row-start-1 grid h-full max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden p-3 max-sm:rounded-none',
-          many ? "grid-cols-[auto_minmax(0,1fr)_auto] [grid-template-areas:'head_head_head'_'file_file_file'_'prev_strip_next'] sm:[grid-template-areas:'head_head_head'_'prev_file_next'_'strip_strip_strip']" : "grid-cols-1 [grid-template-areas:'head'_'file']",
+          'row-span-3 row-start-1 grid h-full max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden p-3 narrow:rounded-none',
+          many ? "grid-cols-[auto_minmax(0,1fr)_auto] [grid-template-areas:'head_head_head'_'file_file_file'_'prev_strip_next'] roomy:[grid-template-areas:'head_head_head'_'prev_file_next'_'strip_strip_strip']" : "grid-cols-1 [grid-template-areas:'head'_'file']",
         )}
       >
         <header className="flex min-w-0 items-center gap-2 [grid-area:head]">

@@ -1,6 +1,7 @@
 // upstream: t3code apps/web/src/components/chat/draftHeroTransition.ts@9133a6ed9d5a6e6481f7f9ede2f1505c2a3272b6
 import { flushSync } from "react-dom";
 import { EASE } from "../../../../render/src/tokens.ts";
+import { isPhone } from "../../lib/window-width.ts";
 
 export const DRAFT_HERO_TRANSITION_ANIMATION_ID = "chat-new-transition";
 export const DRAFT_HERO_TRANSITION_EASING = EASE;
@@ -51,7 +52,7 @@ export function runMobileComposerTransition(
   }
 
   const transitionDocument = document as ComposerViewTransitionDocument;
-  const mobileViewport = window.matchMedia?.("(max-width: 639px)").matches ?? false;
+  const mobileViewport = isPhone();
   const prefersReducedMotion =
     window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const startViewTransition = transitionDocument.startViewTransition?.bind(transitionDocument);

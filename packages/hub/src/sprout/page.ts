@@ -11,6 +11,7 @@
  * and holds none of the person's sign-in even when opened on its own, and
  * reaching nothing outside itself.
  */
+import { framedBy } from '../http.ts';
 import { VIEWPORT } from '../../../render/src/viewport.ts';
 import { PAGE_FRAME, pageThemeCss } from '../../../render/src/tokens.ts';
 
@@ -23,8 +24,8 @@ const HOST_CONTEXT_CHANGED = 'ui/notifications/host-context-changed';
 /** The key of the theme in a page's address. */
 const THEME_KEY = 'sprout-theme';
 
-/** What a page may do and reach: run its own scripts and styles, show its own pictures and faces, open a link in a tab of its own, and nothing else. */
-export const PAGE_POLICY = [
+/** What a page may do and reach: run its own scripts and styles, show its own pictures and faces, open a link in a tab of its own, and nothing else. It is drawn on the hub's own pages, and in the panel beside a member's. */
+export const pagePolicy = (members: readonly string[]): string => [
   'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox',
   "default-src 'none'",
   "script-src 'unsafe-inline'",
@@ -32,7 +33,7 @@ export const PAGE_POLICY = [
   'img-src data: blob:',
   'font-src data:',
   'media-src data: blob:',
-  "frame-ancestors 'self'",
+  framedBy(members),
 ].join('; ');
 
 /** The person's theme, as a page reads it: light or dark, and the colors and faces it names. */
