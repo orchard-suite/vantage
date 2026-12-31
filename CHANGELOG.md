@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.147.0](https://github.com/orchard-suite/vantage/compare/v11.146.0...v11.147.0) (2026-12-31)
+
+### Features
+
+* **vantage:** say on a person what waits for a yes ([d881b1b](https://github.com/orchard-suite/vantage/commit/d881b1b85feb7ad0bc4df7d7db35899983cf10f8))
+
 ## [11.146.0](https://github.com/orchard-suite/vantage/compare/v11.145.0...v11.146.0) (2026-12-31)
 
 ### Features
