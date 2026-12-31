@@ -312,6 +312,7 @@ export function moveReport(uses: TrackerUses, setup: TrackerSetup, o: SetupOutco
     ...(o.asksUnread.length && !at.get('fields')?.unread ? [{ part: 'fields' as const, why: `Which fields a new ticket must have was not read: ${sentence(o.asksUnread.join('; '))}`, reach: 'Create issues, on this project' }] : []),
     ...(boards.length ? [{ part: 'boards' as const, why: `The filter of ${boards.map((b) => b.name).join(', ')} was not read.`, reach: 'The owner of each filter shares it with this project' }] : []),
     ...(setup.dashboards ? [{ part: 'dashboards' as const, why: said("Dashboards their owners keep private are not in the tracker's list for any account", setup.dashboards.unread && cap(setup.dashboards.unread)), reach: 'Each owner shares theirs' }] : []),
+    ...(setup.components?.unread ? [{ part: 'fields' as const, why: `Components: ${sentence(setup.components.unread)}`, reach: 'Browse projects, on this project' }] : []),
     ...(setup.versions?.unread ? [{ part: 'versions' as const, why: sentence(setup.versions.unread), reach: 'Browse projects, on this project' }] : []),
   ];
   return { read: uses.read, across: used.filter((l) => l.answer === 'comes across').length, total: used.length, parts, people, unread };

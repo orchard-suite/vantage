@@ -4,23 +4,24 @@
  * the moves each workflow allows (`jira-workflows.ts`), the fields each type
  * needs as a ticket is made (`jira-asks.ts`), every board on the
  * project with its columns, their limits, and its filter's JQL, every
- * version with its dates and whether it was released or archived, the
+ * version with its dates and whether it was released or archived, every
+ * component with whom it gives new tickets to, the
  * shared dashboards that show it (`jira-dashboards.ts`), and the custom
  * fields the run reads by id and name. A board whose filter this
  * account may not read keeps its columns and says why its filter is
- * missing, and workflows or versions it may not read are said, never a
+ * missing, and workflows, versions, or components it may not read are said, never a
  * failed setup. It reads only.
  */
 import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import { jiraHeaders, jiraSite } from '../connectors/jira/client.ts';
 import { readDeskSetup } from './jira-desk.ts';
 import { jiraAutomations } from './jira-rules.ts';
-import type { JiraSource } from './jira.ts';
+import { atlassianPerson, type AtlassianUser, type JiraSource } from './jira.ts';
 import type { ExtraFields } from './jira-fields.ts';
 import { fieldFacts, readCreates } from './jira-asks.ts';
 import { jiraDashboards } from './jira-dashboards.ts';
 import { readJiraWorkflows } from './jira-workflows.ts';
-import { SETUP_BOARDS_MAX, SETUP_COLUMNS_MAX, SETUP_FIELDS_MAX, SETUP_VERSIONS_MAX, VERSION_DESCRIPTION_MAX, type SetupBoard, type SetupStatus, type SetupVersion, type TrackerSetup } from './setup.ts';
+import { SETUP_BOARDS_MAX, SETUP_COLUMNS_MAX, SETUP_COMPONENTS_MAX, SETUP_FIELDS_MAX, SETUP_VERSIONS_MAX, VERSION_DESCRIPTION_MAX, type SetupBoard, type SetupComponent, type SetupStatus, type SetupVersion, type TrackerSetup } from './setup.ts';
 
 interface JiraTypeStatuses {
   readonly id: string;
@@ -46,6 +47,14 @@ interface JiraVersion {
   readonly releaseDate?: string;
   readonly released?: boolean;
   readonly archived?: boolean;
+}
+
+interface JiraComponent {
+  readonly id: string;
+  readonly name: string;
+  readonly assigneeType?: string;
+  readonly assignee?: AtlassianUser;
+  readonly isAssigneeTypeValid?: boolean;
 }
 
 /** Jira's status categories, as the class each is. */
@@ -103,7 +112,27 @@ async function versionsOf(ctx: ConnectorContext<JiraSource>, base: string, h: Re
   }
 }
 
-/** The project's statuses, workflows, boards, versions, automation rules, and the shared dashboards that show it; `fresh` reads the dashboards again however new the last read is. */
+/** The ways a component names a person of its own; with any other, the project decides or nobody gets the ticket. */
+const OWN_ASSIGNEE: ReadonlySet<string> = new Set(['COMPONENT_LEAD', 'PROJECT_LEAD']);
+
+function componentOf(c: JiraComponent): SetupComponent {
+  const assignee = OWN_ASSIGNEE.has(c.assigneeType ?? '') && c.isAssigneeTypeValid !== false ? atlassianPerson(c.assignee) : undefined;
+  return { id: String(c.id), name: c.name.slice(0, 300), ...(assignee ? { assignee } : {}) };
+}
+
+/** The project's components, each with whom it gives new tickets to. */
+async function componentsOf(ctx: ConnectorContext<JiraSource>, base: string, h: Record<string, string>, project: string): Promise<NonNullable<TrackerSetup['components']>> {
+  try {
+    const all = await fetchJson<JiraComponent[]>(ctx, `${base}/rest/api/3/project/${project}/components`, { headers: h, expected: [400, 401, 403, 404] });
+    const list = all.slice(0, SETUP_COMPONENTS_MAX).map(componentOf);
+    return all.length <= SETUP_COMPONENTS_MAX ? { list } : { list, unread: `the project has ${all.length} components, and only the first ${SETUP_COMPONENTS_MAX} come across` };
+  } catch (err) {
+    if (ctx.signal.aborted) throw err;
+    return { list: [], unread: `they could not be read: ${refusal(err)}` };
+  }
+}
+
+/** The project's statuses, workflows, boards, components, versions, automation rules, and the shared dashboards that show it; `fresh` reads the dashboards again however new the last read is. */
 export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?: ExtraFields, fresh = false): Promise<TrackerSetup> {
   const ctx = jiraSite(given);
   const base = ctx.config.url.replace(/\/$/, '');
@@ -124,11 +153,12 @@ export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?:
   const boards: SetupBoard[] = [];
   for (const b of listed.slice(0, SETUP_BOARDS_MAX)) boards.push(await boardOf(ctx, base, h, b));
   const versions = await versionsOf(ctx, base, h, project);
+  const components = await componentsOf(ctx, base, h, project);
   const automations = await jiraAutomations(ctx, base, h, statuses, new Map(types.flatMap((t) => (t.id ? [[t.id, t.name] as const] : []))));
   const dashboards = await jiraDashboards(given, fresh);
   const desk = extra?.desk ? await readDeskSetup(given, extra.desk, new Map(types.map((t) => [String(t.id), t.name]))) : undefined;
   // The custom fields the run already resolved, so a filter that names one by its name finds the field the mapping names by its id.
   const fields = (extra?.read ?? []).filter((f) => f.id.startsWith('customfield_')).slice(0, SETUP_FIELDS_MAX).map((f) => ({ id: f.id, name: f.name.slice(0, 300), ...(f.type === 'array' ? { several: true as const } : {}) }));
-  ctx.log.info('jira setup read', { project: ctx.config.project, statuses: statuses.length, workflows: workflows?.length ?? 0, ...(unread ? { workflowsUnread: unread } : {}), ...(createsUnread ? { createsUnread } : {}), boards: boards.length, fields: fields.length, versions: versions.list.length, ...(versions.unread ? { versionsUnread: versions.unread } : {}), dashboards: dashboards.list.length, rules: automations.list.length, ...(desk ? { requestTypes: desk.types.length, queues: desk.queues.length, targets: desk.targets.length } : {}), ...(automations.unread ? { rulesUnread: automations.unread } : {}) });
-  return { statuses, ...(workflows ? { workflows } : {}), ...(unread ? { workflows_unread: unread } : {}), ...(creates ? { creates } : {}), ...(createsUnread ? { creates_unread: createsUnread } : {}), boards, versions, dashboards, automations, ...(desk ? { desk } : {}), ...(fields.length ? { fields } : {}) };
+  ctx.log.info('jira setup read', { project: ctx.config.project, statuses: statuses.length, workflows: workflows?.length ?? 0, ...(unread ? { workflowsUnread: unread } : {}), ...(createsUnread ? { createsUnread } : {}), boards: boards.length, fields: fields.length, versions: versions.list.length, ...(versions.unread ? { versionsUnread: versions.unread } : {}), components: components.list.length, ...(components.unread ? { componentsUnread: components.unread } : {}), dashboards: dashboards.list.length, rules: automations.list.length, ...(desk ? { requestTypes: desk.types.length, queues: desk.queues.length, targets: desk.targets.length } : {}), ...(automations.unread ? { rulesUnread: automations.unread } : {}) });
+  return { statuses, ...(workflows ? { workflows } : {}), ...(unread ? { workflows_unread: unread } : {}), ...(creates ? { creates } : {}), ...(createsUnread ? { creates_unread: createsUnread } : {}), boards, versions, components, dashboards, automations, ...(desk ? { desk } : {}), ...(fields.length ? { fields } : {}) };
 }

@@ -6,7 +6,7 @@
  * for the rest (VAN-0002).
  */
 import type { KindLabel } from '@vantage/model';
-import type { LabelValue } from './state.ts';
+import { LIST_SEPARATOR, type LabelValue } from './state.ts';
 import { TAGS_TOPIC, tagsText, type SpaceTag } from './tags.ts';
 
 /** The most a refusal spends on a label's values and their hints. */
@@ -24,13 +24,14 @@ export const guided = (l: KindLabel): boolean => !!(l.hint || (l.hints && Object
 /** What a label takes, in a few words: `one of: api, web`, `number from 1 to 5`. */
 export function labelShape(l: KindLabel): string {
   const must = l.required ? 'required, ' : '';
+  if (l.several) return `${must}any of, joined by "${LIST_SEPARATOR}": ${(l.choices ?? []).join(', ')}`;
   if (l.type === 'choice') return `${must}one of: ${(l.choices ?? []).join(', ')}`;
   if (l.type === 'number' && (l.min !== undefined || l.max !== undefined)) return `${must}number from ${l.min ?? 'any'} to ${l.max ?? 'any'}`;
   return `${must}${l.type}`;
 }
 
 /** What a refusal says a label takes: a choice's values with when each applies, or its type, with what it is for. */
-export const labelTakes = (l: KindLabel): string => (l.type === 'choice' ? valuesWithHints(l) : `${labelShape({ ...l, required: undefined })}${l.hint ? ` (${l.hint})` : ''}`);
+export const labelTakes = (l: KindLabel): string => (l.several ? `any of, joined by "${LIST_SEPARATOR}": ${valuesWithHints(l)}` : l.type === 'choice' ? valuesWithHints(l) : `${labelShape({ ...l, required: undefined })}${l.hint ? ` (${l.hint})` : ''}`);
 
 const cut = (text: string, most: number): string => (text.length > most ? `${text.slice(0, most - 3).trimEnd()}...` : text);
 
@@ -94,8 +95,8 @@ export function labelsAnswer(at: string, labels: readonly KindLabel[], set: Read
   const echoes = guide.flatMap((l) => {
     const v = set[l.name];
     if (v === null || v === undefined) return [];
-    const x = String(v);
-    return [`${l.name} ${l.hints?.[x] ? `${x} (${cut(l.hints[x], ECHO_MAX)})` : x}`];
+    const said = (l.several ? String(v).split(LIST_SEPARATOR) : [String(v)]).map((x) => (l.hints?.[x] ? `${x} (${cut(l.hints[x], ECHO_MAX)})` : x));
+    return [`${l.name} ${said.join(', ')}`];
   });
   const unset = made ? guide.filter((l) => set[l.name] === undefined || set[l.name] === null).map((l) => `${l.name} (${labelShape(l)})`) : [];
   const parts = [...(echoes.length ? [`labeled ${echoes.join('; ')}`] : []), ...(unset.length ? [`left unset: ${unset.join('; ')}`] : [])];

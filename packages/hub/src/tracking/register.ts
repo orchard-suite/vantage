@@ -324,6 +324,8 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
   const block = input.doc?.kind;
   const built = block?.base !== undefined ? await builtOn(tx, input, block.name, block.base, existing?.definition.baseId) : undefined;
   const laid = input.doc ? kindOf(input.doc, built?.definition) : undefined;
+  const several = input.writer && !input.writer.mirror ? (block?.labels ?? []).filter((l) => l.several && !existing?.definition.labels.find((x) => x.name === l.name)?.several) : [];
+  if (several.length) throw badRequest(`label ${several[0]!.name} cannot be several: only a mirror adds a field that holds several values, from its tracker's own list. Plain words an item carries are its tags (guide#tags); else leave several out, and it takes one of its choices`);
   if (laid && block?.base !== undefined) {
     const base = built?.definition ?? shippedDef(block.base as BaseKindName);
     if (block.lifecycle !== undefined) throw badRequest(wholeRefusal(input.doc!, base));

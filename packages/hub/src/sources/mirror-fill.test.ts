@@ -229,6 +229,8 @@ describe('a mirror made before the hub carried the priority', () => {
     // the base's priority is a choice of its own words, which the tracker's priority names do not fill
     expect((await kind()).base).toBe('people-work');
     expect((await kind()).labels.find((l) => l.name === 'priority')?.type).toBe('choice');
+    // the components an earlier mirror kept as text are the choice they are in the tracker
+    expect((await kind()).labels.find((l) => l.name === 'components')).toEqual({ name: 'components', type: 'choice', choices: ['Web'], several: true });
     expect(await t.ctx.db.query("select key from items where key in ('DESK-1', 'DESK-2') and labels ? 'priority'")).toEqual([]);
 
     const r = await ingestBatch(t.ctx, { source, batch: { source: 'jira-desk', observed: new Date().toISOString(), partial: true, entities: [], relations: [], tickets: [], setup: SETUP }, trigger: 'push', startedAt: new Date(), jobId: null, who: 'connector-client:jm2-client' });
@@ -236,7 +238,7 @@ describe('a mirror made before the hub carried the priority', () => {
     expect((await kind()).labels.find((l) => l.name === 'priority')?.type).toBe('text');
     const after = await row();
     expect(after.fill).toEqual(['Priority']);
-    expect(after.standard).toEqual(['Priority', 'Issue Type']);
+    expect(after.standard).toEqual(['Priority', 'Issue Type', 'Components']);
     expect(parseMapping(after.mapping).labels).not.toHaveProperty('Priority');
     expect((await servedConfig(t.ctx, source)) as Record<string, unknown>).toMatchObject({ fill: ['Priority'] });
     expect(await mirrorFields(t.ctx.db, 'jm2')).toContain('Priority');

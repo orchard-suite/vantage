@@ -33,6 +33,13 @@ export const TicketPersonSchema = z
   })
   .strict();
 
+/**
+ * A component's name as a field's value. A field lists its values between
+ * commas and a query quotes one, so a name that holds either is written
+ * without it, the same wherever the name is read.
+ */
+export const componentValue = (name: string): string => name.replaceAll('"', '').replace(/\s*,\s*/g, ' / ').trim();
+
 /** A field's value, typed by what the tracker says it is. */
 export const TicketValueSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('choice'), values: z.array(z.string()) }).strict(),

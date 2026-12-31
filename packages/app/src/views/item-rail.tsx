@@ -80,6 +80,7 @@ const NONE_TEXT: Readonly<Record<string, string>> = { size: 'Not sized' };
 function ChoiceFact({ item, c }: { readonly item: string; readonly c: ItemModel['choices'][number] }) {
   const w = useWrite();
   const label = `${c.title.charAt(0).toUpperCase()}${c.title.slice(1)}`;
+  if (c.several) return <SeveralFact item={item} c={c} label={label} />;
   return (
     <Fact label={label}>
       <select className="field it-choice" aria-label={label} value={c.value ?? ''} disabled={w.busy} onChange={(e) => void w.run('PUT', '/api/v1/items', { item, labels: { [c.name]: e.target.value || null } })}>
@@ -90,6 +91,41 @@ function ChoiceFact({ item, c }: { readonly item: string; readonly c: ItemModel[
           </option>
         ))}
       </select>
+      <WriteError text={w.error} />
+    </Fact>
+  );
+}
+
+/** What joins the values of a choice that holds several, as the hub keeps them. */
+const SEVERAL_JOIN = ', ';
+
+/** A choice that holds several, as a tracker's components do: each value it holds pressed, and a press adds or takes off one. The ones it does not hold wait behind Add, since a tracker's list may be long. */
+function SeveralFact({ item, c, label }: { readonly item: string; readonly c: ItemModel['choices'][number]; readonly label: string }) {
+  const w = useWrite();
+  const held = (c.value ?? '').split(SEVERAL_JOIN).filter(Boolean);
+  const put = (next: readonly string[]): void => void w.run('PUT', '/api/v1/items', { item, labels: { [c.name]: next.join(SEVERAL_JOIN) || null } });
+  const rest = c.options.filter((o) => !held.includes(o));
+  return (
+    <Fact label={label}>
+      {held.length ? (
+        <div className="whoseg" role="group" aria-label={label}>
+          {held.map((v) => (
+            <button key={v} type="button" aria-pressed title={`Take ${v} off`} disabled={w.busy} onClick={() => put(held.filter((h) => h !== v))}>
+              {v}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {rest.length ? (
+        <select className="field it-choice" aria-label={`Add to ${label.toLowerCase()}`} value="" disabled={w.busy} onChange={(e) => put([...held, e.target.value])}>
+          <option value="">{held.length ? 'Add another' : `No ${label.toLowerCase()}`}</option>
+          {rest.map((o) => (
+            <option key={o} value={o} title={c.hints?.[o]}>
+              {o}
+            </option>
+          ))}
+        </select>
+      ) : null}
       <WriteError text={w.error} />
     </Fact>
   );

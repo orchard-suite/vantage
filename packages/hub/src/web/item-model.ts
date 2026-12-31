@@ -194,7 +194,7 @@ export interface ItemModel {
   /** Where it sits in the product (VAN-3211): the features and the domain it names, by name, and whether the reader may change them; absent where its kind names none. */
   readonly place?: { readonly sited?: Sited; readonly edit: boolean };
   /** Its kind's choice labels the reader may set from the page, each with its value now. */
-  readonly choices: readonly { readonly name: string; readonly title: string; readonly value?: string; readonly options: readonly string[]; readonly hints?: Readonly<Record<string, string>> }[];
+  readonly choices: readonly { readonly name: string; readonly title: string; readonly value?: string; readonly options: readonly string[]; readonly several?: boolean; readonly hints?: Readonly<Record<string, string>> }[];
   /** Its tags (VAN-3219): those it holds, its space's list with when each applies, and whether the reader may set them. */ readonly tags: { readonly held: readonly string[]; readonly options: readonly { readonly name: string; readonly hint: string }[]; readonly edit: boolean };
   /** The day it starts and the day it is due (VAN-3140), and whether the reader may set them. */
   readonly days: { readonly start?: string; readonly due?: string; readonly edit: boolean };
@@ -503,7 +503,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(size ? { size } : {}),
     // A goal's confidence is its owner's word, said in its Goal section; a field cannot set it.
     ...(m.placed ? { place: { ...(c.sited ? { sited: c.sited } : {}), edit: m.placed.edit && !m.locked } } : {}),
-    choices: (m.locked ? [] : m.choices ?? []).filter((l) => !(c.goal && (CONFIDENCE_LABELS as readonly string[]).includes(l.name))).map((l) => ({ name: l.name, title: l.title, options: l.choices, ...(l.hints ? { hints: l.hints } : {}), ...(label(l.name) ? { value: label(l.name)! } : {}) })),
+    choices: (m.locked ? [] : m.choices ?? []).filter((l) => !(c.goal && (CONFIDENCE_LABELS as readonly string[]).includes(l.name))).map((l) => ({ name: l.name, title: l.title, options: l.choices, ...(l.several ? { several: true } : {}), ...(l.hints ? { hints: l.hints } : {}), ...(label(l.name) ? { value: label(l.name)! } : {}) })),
     tags: { held: c.tags, options: m.tags ?? [], edit: !!m.choices && !m.locked },
     days: { ...(label('start') ? { start: label('start')! } : {}), ...(label('due') ? { due: label('due')! } : {}), edit: edits },
     assign: { owner: edits, hold: edits && c.class !== 'done' },
