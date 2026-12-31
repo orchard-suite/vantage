@@ -12427,8 +12427,8 @@ anyone for an estimate.
   toward the milestone began, from the events up to then, and judges it
   once its 85 percent day has passed. `#forecast` says `forecasts like
   this held their 85 percent day 17 of 20 times`, over the last 90 days,
-  for that scope and type; the card's line says it short. Under 70 in 100
-  it says `too rarely` and names why where the events show it: work added
+  for that scope and type, with work that has parts counted apart from
+  single pieces; the card's line says it short. Under 70 in 100 it says `too rarely` and names why where the events show it: work added
   after the forecast, or a wait that ended later than its own forecast
   said. Before you promise a date that holds too rarely, say so. With
   fewer than five judged, it says there are too few.

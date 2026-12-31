@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.128.1](https://github.com/orchard-suite/vantage/compare/v11.128.0...v11.128.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** rate epics apart from single items ([9f16caa](https://github.com/orchard-suite/vantage/commit/9f16caa2e2c1450146bd2a9d2d626f3fd4f8b453))
+
+## [11.128.0](https://github.com/orchard-suite/vantage/compare/v11.127.2...v11.128.0) (2026-12-31)
+
+### Features
+
+* **vantage:** import a help desk as requests ([528afe0](https://github.com/orchard-suite/vantage/commit/528afe05cb530067778280dac5eb0b2aa96cd6c1))
+
 ## [11.127.2](https://github.com/orchard-suite/vantage/compare/v11.127.1...v11.127.2) (2026-12-30)
 
 ### Bug Fixes

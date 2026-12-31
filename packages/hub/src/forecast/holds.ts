@@ -2,8 +2,10 @@
  * How often forecasts hold (VAN-3055). Each forecast the hub played again
  * (replay.ts) is judged the day after its 85 percent line: held when the
  * work was done by that day, missed when it was not, and left out when it
- * was dropped first. The count is over a scope and a kind, for the lines
- * that fell in the window, and it goes with every forecast there. A miss
+ * was dropped first. The count is over a scope and a kind, with
+ * work that has parts apart from single pieces, since the two miss for
+ * different reasons and at different rates. It holds the lines that fell in
+ * the window, and it goes with every forecast there. A miss
  * keeps why where the events show it: work added after the forecast, or a
  * wait that ended later than its own forecast said. Counted from the
  * events each time, never stored as truth.
@@ -24,7 +26,7 @@ export const HOLD_MIN = 5;
 /** Below this share a line holds too rarely: it should hold 85 times in 100, and a few misses are chance. */
 export const HOLD_RARE = 0.7;
 
-/** How often the 85 percent line held for one scope and kind. */
+/** How often the 85 percent line held for one scope and kind, for its work with parts or its single pieces. */
 export interface Hold {
   /** How many lines were judged. */
   readonly n: number;
@@ -36,13 +38,20 @@ export interface Hold {
 }
 
 const OPEN: readonly StateClass[] = ['not-started', 'in-progress'];
-const placeOf = (scope: string | null, kind: string): string => `${scope ?? ''}|${kind}`;
+/** Whether the item (aliased `i`) is work with parts, which is held against other work with parts. */
+export const HAS_PARTS = "exists (select 1 from items c where c.parent_id = i.id and c.class <> 'parked')";
+interface Place {
+  readonly scope: string | null;
+  readonly kind: string;
+  readonly parts: boolean;
+}
+const placeOf = (p: Place): string => `${p.scope ?? ''}|${p.kind}|${p.parts}`;
 
-/** Every judged forecast of the organization, counted by scope and kind. */
+/** Every judged forecast of the organization, counted by scope, kind, and whether it has parts. */
 export async function holdsBy(db: Db, orgId: string, now = new Date()): Promise<Map<string, Hold>> {
   const today = dayOf(now);
-  const rows = await db.query<{ id: string; made_at: Date; p85: string; waits: Record<string, string>; scope: string | null; kind: string }>(
-    `select i.id, r.made_at, r.p85, r.waits, ${placeSql()} as scope, i.kind_id as kind
+  const rows = await db.query<{ id: string; made_at: Date; p85: string; waits: Record<string, string> } & Place>(
+    `select i.id, r.made_at, r.p85, r.waits, ${placeSql()} as scope, i.kind_id as kind, ${HAS_PARTS} as parts
        from forecast_replays r join items i on i.id = r.item_id
       where r.org_id = $1 and r.p85 < $2 and r.p85 >= $3 and ${inService('i.workspace_id')}`,
     [orgId, today, addDays(today, -HOLD_DAYS)],
@@ -54,7 +63,7 @@ export async function holdsBy(db: Db, orgId: string, now = new Date()): Promise<
   const why = await reasons(db, missed);
   const out = new Map<string, { n: number; held: number; added: number; late: number }>();
   for (const r of judged) {
-    const key = placeOf(r.scope, r.kind);
+    const key = placeOf(r);
     const h = out.get(key) ?? out.set(key, { n: 0, held: 0, added: 0, late: 0 }).get(key)!;
     h.n += 1;
     if (r.stood === 'done') h.held += 1;
@@ -127,7 +136,7 @@ export async function withHolds(db: Db, orgId: string, fc: Forecast, now = new D
   if (!by.size) return fc;
   const keys = [...by.keys()];
   const ids = [...Object.keys(fc.items), ...Object.keys(fc.milestones)];
-  const at = new Map((await db.query<{ id: string; scope: string | null; kind: string }>(`select i.id, ${placeSql()} as scope, i.kind_id as kind from items i where i.id = any($1::text[])`, [ids])).map((r) => [r.id, keys.indexOf(placeOf(r.scope, r.kind))]));
+  const at = new Map((await db.query<{ id: string } & Place>(`select i.id, ${placeSql()} as scope, i.kind_id as kind, ${HAS_PARTS} as parts from items i where i.id = any($1::text[])`, [ids])).map((r) => [r.id, keys.indexOf(placeOf(r))]));
   const like = <T>(of: Readonly<Record<string, T>>): Record<string, T> => Object.fromEntries(Object.entries(of).map(([id, f]) => [id, (at.get(id) ?? -1) >= 0 ? { ...f, like: at.get(id)! } : f]));
   return { ...fc, items: like(fc.items), milestones: like(fc.milestones), holds: [...by.values()] };
 }
