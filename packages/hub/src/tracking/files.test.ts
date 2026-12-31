@@ -89,6 +89,41 @@ describe('files on items', () => {
     expect((await answer(browser, { pictures: [kept] })).status).toBeGreaterThanOrEqual(400);
     expect((await files()).length).toBe(1);
   });
+
+  test('a mockup stays on its item: its body and a note draw it by name, a note says where it came from, and an agent reads its caption and opens it', async () => {
+    const t = await shared();
+    const { ada } = t.made;
+    const hub = await agent(t, ada.headers);
+    const act = (a: Record<string, unknown>) => hub.call('vantage_item', { actions: [{ item: 'SW-1', ...a }] });
+    const b64 = (text: string) => Buffer.from(text).toString('base64');
+    const page = '<h1>Price board</h1><p>One price, large.</p>';
+    await act({ attach: { name: 'board v2.html', data: b64(page), contentType: 'text/html', caption: '  The board we agreed on  ' } });
+    await act({ attach: { name: 'live.png', data: b64('one'), contentType: 'image/png' } });
+    await act({ attach: { name: 'live.png', data: b64('two'), contentType: 'image/png', shot: { screen: 'Price board', when: 'after', data: 'Demo shop' } } });
+    const [mock, old, live] = (await t.ctx.db.query<{ id: string }>('select id from item_files order by created_at')).map((r) => r.id);
+    await hub.call('vantage_patch', { edits: [{ address: 'SW-1', old: '## Done when', new: '![The plan](board v2.html)\n\n## Done when' }] });
+    await act({ note: 'It shipped: ![the board now](live.png), not ![x](gone.png).', from: 'https://hub.test/w/shop/talk' });
+
+    const model = (await t.json('/w/shop/work/SW-1', { headers: { ...ada.headers, 'x-vantage-page': '1' } })).body as unknown as { view: { item: { files: { name: string; caption?: string; day: string }[]; body: { lead: { html: string } }; timeline: { rows: { text?: { html: string }; files?: unknown }[] } } } };
+    const { files, body, timeline } = model.view.item;
+    expect(files.map((f) => [f.name, f.caption])).toEqual([['board v2.html', 'The board we agreed on'], ['live.png', undefined], ['live.png', 'Price board, after the change, on Demo shop']]);
+    expect(files[0]!.day).toBeTruthy();
+    expect(body.lead.html).toContain(`src="/api/v1/items/SW-1/files/${mock}/view" sandbox=""`);
+    const note = timeline.rows.find((r) => r.text?.html.includes('It shipped'))!;
+    // The newest file of the name is the one meant, it is not named a second time, and a name that is no file stays words.
+    expect(note.text!.html).toContain(`src="/api/v1/items/SW-1/files/${live}/view"`);
+    expect(note.text!.html).not.toContain(old!);
+    expect(note.text!.html).toContain('<span class="v-fig-missing">x</span>');
+    expect(note.text!.html).toContain('https://hub.test/w/shop/talk');
+    expect(note.files).toBeUndefined();
+
+    const read = await hub.call('vantage_read', { addresses: ['SW-1'] });
+    expect(read).toMatch(new RegExp(`board v2\\.html: The board we agreed on \\(attached \\d{4}-\\d\\d-\\d\\d; vantage_read SW-1#files/${mock}\\)`));
+    // The words it reads go back with an edit, so a write that carries them is no change to the files.
+    expect((await hub.attempt('vantage_write', { writes: [{ address: 'SW-1', text: read.slice(read.indexOf('---\n'), read.indexOf('cached price.') + 13).replace('The price board', 'The board of prices') }] })).text).not.toContain('is not written');
+    expect(await hub.call('vantage_read', { addresses: [`SW-1#files/${mock}`] })).toContain(page);
+    expect((await hub.attempt('vantage_item', { actions: [{ item: 'SW-1', attach: { name: 'a.txt', data: b64('a'), caption: 'x'.repeat(300) } }] })).text).toContain('caption');
+  });
 });
 
 /** A shared space: ada owns it, bo and cy write it, and SW-1, ada's, has a picture line. */

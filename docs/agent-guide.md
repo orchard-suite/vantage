@@ -5721,6 +5721,40 @@ its end:
   picture, a PDF, an HTML page, Markdown, or text up to 1 MB opens in
   place, with its download beside it. Any other file only downloads, so
   attach what a person should read in one of those forms (VAN-3113).
+
+### Files on an item
+
+A mockup, a picture, or a page agreed in a conversation stays on its
+item, so whoever builds it sees it. Attach it with a caption, then embed
+it where the words speak of it.
+
+- `caption` says what the file shows, in at most 240 characters:
+  `"attach": {"file": "/abs/path/board.html", "caption": "The board we agreed on"}`.
+  A picture with a `shot` and no caption is captioned by its shot. Over
+  HTTP it is the `caption` query parameter of the upload.
+- The item's page shows each picture and HTML page small, in the order
+  they came, with its caption and the day it was attached. A press opens
+  it whole.
+- A body or a note embeds a file by its name: `![The board](board.html)`.
+  A picture and an HTML page draw there, any other file is a link, and a
+  name the item does not hold stays words. The newest file of a name is
+  the one drawn; a file's id in place of its name picks one for good.
+  Attach first, then write the words.
+- A note says where its file came from with `from`, the link to the page
+  or the conversation:
+  `{"item": "SW-12", "note": "Agreed today: ![the board](board.html)", "from": "https://..."}`.
+- A note names the files it embeds, so whoever reads a public note sees
+  its pictures (guide#who-reads-a-request). A file that only the body
+  embeds stays with the team, and a public reader sees its words alone. A
+  caption is the team's too.
+- `vantage_read SW-12` lists the newest eight in `files`, each with its
+  caption, its day, and the read that opens it; `SW-12#files` lists all.
+  `SW-12#files/<id>` opens one: a picture as a picture, and an HTML page,
+  Markdown, or text as its text.
+- A mockup shows the plan, never what shipped. When the work ships,
+  attach its real picture with a `shot` (guide#pictures-as-proof), so the
+  item shows both side by side.
+
 ### Removing a file
 
 A file attached by mistake (a screenshot that shows private data, the
@@ -5737,7 +5771,7 @@ Over HTTP: `DELETE /api/v1/items/SW-12/files/<id>` with the body
   each with its id. A name two files share is refused with their ids.
 - Its bytes are deleted from storage, not hidden: nothing keeps a copy.
   The history keeps one line, who removed which file name, when, and
-  why, and the line that attached it keeps its name.
+  why, and the line that attached it keeps its name and caption.
 - The books stay honest: a Done when line the file was the picture of
   opens again, and a showcase it was the page of is taken away, in the
   same write. Attach a clean picture and tick the line again.
@@ -5919,7 +5953,9 @@ the item that replaced it.
   decisions, boxes, views, proof), each with its link. A thing you may not
   see is counted, never named. Its parts are read a page at a time:
   `SW-12#parts`, `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
-  A picture among its files reads as a picture at `SW-12#files/<id>`.
+  `files` in its header names its newest files, and `SW-12#files/<id>`
+  opens one: a picture as a picture, a page or text as its text
+  (guide#files-on-an-item).
   Each note names its id, which edits or retracts it
   (guide#notes-on-an-item).
   `SW-12#stage`, and `SHOP-2001#stage` on a record, is what it is and
@@ -6185,7 +6221,9 @@ the item that replaced it.
   (`workspace/document#id`), `decision` (`SHOP-2001`), or `about` (a
   thing in the catalog, as a bound box names it:
   `catalog:sw_service:github/acme/shop`, through a connector of the
-  item's own space that reads the catalog). <!-- bridge -->`attach` takes the file's path.<!-- /bridge --> `detach` removes a file, with why (guide#removing-a-file).
+  item's own space that reads the catalog). <!-- bridge -->`attach` takes the file's path.<!-- /bridge --> A
+  `caption` on `attach` says what the file shows (guide#files-on-an-item).
+  `detach` removes a file, with why (guide#removing-a-file).
 - `place` puts an item in order among the items of its type in its
   horizon: `{"item": "SW-12", "place": "first"}`, `"last"`, `{"before":
   "SW-9"}`, or `{"after": "SW-9"}`. It is an event on the item, and it
@@ -6940,7 +6978,8 @@ up later. Note one of these, in a few lines:
 - a blocker, and what it waits on;
 - a link to proof or a diagram.
 
-Long evidence goes in a page or a file on the item, linked from the note.
+Long evidence goes in a page or a file on the item, linked from the note
+or embedded by its name (guide#files-on-an-item).
 The finish summary is the closing note.
 
 Notes stay true:

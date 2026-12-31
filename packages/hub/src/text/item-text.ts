@@ -103,6 +103,7 @@ const FIXED: Readonly<Record<string, string>> = {
   [CAME_FROM]: 'the ticket a cut-over mirror got it from (VAN-3076), kept as provenance',
   revision: 'a revision comes with the owner\'s put or with a move that pins one',
   counts: 'notes, files, links, and events are counted by the hub',
+  files: 'a file is attached or removed by action: vantage_item {"actions":[{"item":"<key>","attach":{"file":"/path/board.png","caption":"what it shows"}}]}; the body embeds one by its name: ![words](board.png)',
   view: "which view of a request you read is the hub's (guide#who-reads-a-request)",
   became: 'the work a request became is linked by its team as they accept it',
   repeats: 'the request it repeats is a link: vantage_item {"actions":[{"item":"<key>","link":{"rel":"duplicates","target":"SW-12"}}]}',
@@ -141,7 +142,7 @@ const FIXED: Readonly<Record<string, string>> = {
 };
 
 /** An item's text; with `url`, its page on the hub (VAN-0005). */
-export function itemText(c: Card, body: string, url?: string): string {
+export function itemText(c: Card, body: string, url?: string, files: readonly string[] = []): string {
   const header: Record<string, unknown> = {
     item: c.key,
     ...(url ? { url } : {}),
@@ -187,6 +188,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.mirrored ? { [READ_ONLY]: true, [EDIT_AT]: c.mirrored.editAt } : c.source ? { [CAME_FROM]: c.source.url } : {}),
     ...(c.revision ? { revision: c.revision } : {}),
     counts: `notes ${c.counts.notes}, files ${c.counts.files}, links ${c.counts.links}, events ${c.counts.events}`,
+    ...(files.length ? { files: [...files] } : {}),
     ...(c.secrets ? { secrets: `flagged: ${c.secrets}` } : {}),
     ...(c.proof ? { proof: c.proof } : {}),
     ...(c.code ? { code: codeLine(c.code) } : {}),
@@ -282,7 +284,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'spent', 'money', 'proof', 'code', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon', 'asked', TARGETS, JOBS]);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'files', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'spent', 'money', 'proof', 'code', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon', 'asked', TARGETS, JOBS]);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {
