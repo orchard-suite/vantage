@@ -38,6 +38,11 @@ test('a page or a description runs no raw HTML and no script link', () => {
   expect(p.html).not.toContain('<script');
   expect(p.html).not.toContain('<img');
   expect(p.html).not.toContain('href="javascript');
+  // A thing a page embeds is named by its address, and neither the address nor the caption writes markup.
+  const live = renderDoc('guide', '![<b>Prices</b>](embed:SW-12)\n\n![](<embed:?title: " onload=x>)\n');
+  expect(live.embeds).toEqual(['SW-12', '?title: " onload=x']);
+  expect(live.html).toContain('data-embed="SW-12"');
+  expect(live.html).not.toMatch(/<b>|" onload/);
   expect(p.html).toContain('&lt;script&gt;');
   const model = loadModelFromText(`description: "**Two hosts.** See [[web-app]]. <script>x</script>"\n${YAML}`).model!;
   const b = bundleOf(model, [], { embedFonts: false }) as { descriptionHtml?: string };

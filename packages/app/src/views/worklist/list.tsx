@@ -72,8 +72,8 @@ function keptParts(c: Partial<Shape>, s: Shape): ViewDisplay {
   return { ...(c.group === undefined ? {} : { group: all.group! }), ...(c.sort === undefined || c.sort === 'lineup' ? {} : { order: all.order! }), ...(c.cols === undefined ? {} : { props: all.props! }), ...(c.rows === undefined ? {} : { density: all.density! }) };
 }
 
-/** `above` stands over the filters, and `foot` under the last row. */
-export function WorkList({ above, foot }: { readonly above?: ReactNode; readonly foot?: ReactNode }) {
+/** `start` stands with the controls, and `foot` under the last row. */
+export function WorkList({ start, foot }: { readonly start?: ReactNode; readonly foot?: ReactNode }) {
   const { p, v, n, go } = useOz();
   const mine = useMine(p.kept);
   const shape = useMemo(() => shapeAt(p, mine), [p, mine]);
@@ -169,9 +169,8 @@ export function WorkList({ above, foot }: { readonly above?: ReactNode; readonly
           </nav>
         )}
         <section className="wl-list" ref={list} aria-label="Work">
-          {above}
           <div ref={bar} className="wl-top">
-            <Bar picking={picking} pick={(next) => (setPicking(next), next || picks.clear())} />
+            <Bar start={start} picking={picking} pick={(next) => (setPicking(next), next || picks.clear())} />
           </div>
           <div className="wl-scroll" ref={scroll}>
             <Grid peek={peek} open={open} picking={picking} narrow={room <= NARROW} tight={room <= SAYS} />

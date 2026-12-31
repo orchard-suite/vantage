@@ -5,13 +5,14 @@
  * look unused wait in one line at the top, which opens to a ticked list
  * with why, and goes once each is removed or kept.
  */
+import { Icon } from '../kit/icon.tsx';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { AgentsView as Model, AppGroup, AppRow, WorkLine } from '../../../hub/src/web/agents-list.ts';
 import type { AgentStatus } from '../../../hub/src/web/agents-page.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { Segmented, WriteError } from '../kit/controls.tsx';
+import { Segmented, WriteError, AboutPop } from '../kit/controls.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
-import { SignInFace, KeyChip, PageHeader, PersonName } from '../kit/marks.tsx';
+import { SignInFace, KeyChip, PageHeader, PersonName, InBar } from '../kit/marks.tsx';
 import { Picker } from '../kit/picker.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
@@ -276,25 +277,30 @@ export function AgentsView({ view: m }: { readonly view: ViewOf<'agents'> }) {
       <PageHeader
         tile={{ form: 'floor' }}
         title="Agents"
-        sub={[m.sentence]}
         actions={
-          <a className="btn" href={CONNECT}>
-            Connect an agent
-          </a>
+          <InBar>
+            <a className="btn" href={CONNECT} aria-label="Connect an agent">
+              <Icon name="plus" size={14} />
+              Connect an agent
+            </a>
+          </InBar>
         }
       />
       {m.unused.length ? <Unused rows={m.unused} /> : null}
-      <div className="al-filters">
-        <Picker label="Owner" options={m.owners} />
-        <Segmented label="Status" options={m.statuses} />
+      <div className="al-top">
+        <p>{m.sentence}</p>
+        <div className="pline">
+          <Picker label="Owner" options={m.owners} />
+          <Segmented label="Status" options={m.statuses} />
+        </div>
       </div>
       {m.empty ? <p className="fl-empty">{m.empty}</p> : null}
       {m.computers.length ? (
         <section className="al-group" aria-labelledby="al-computers">
           <h2 id="al-computers">
             Your computers <em>{m.computers.length}</em>
+            <AboutPop label="About your computers">Every session on a computer shares one line.</AboutPop>
           </h2>
-          <p>Every session on a computer shares one line.</p>
           <ul>
             {m.computers.map((r) => (
               <Computer key={r.id} r={r} />

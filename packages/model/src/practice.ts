@@ -26,8 +26,6 @@ export const PracticeCopySchema = z.object({
 });
 export type PracticeCopy = z.output<typeof PracticeCopySchema>;
 
-export const isPractice = (ref: string): boolean => /(^|\/)practices\/[a-z0-9-]+\.json$/.test(ref);
-
 /** The practice a file holds; none when it is no practice. */
 export function practiceOf(bytes: Uint8Array | undefined): PracticeCopy | undefined {
   if (!bytes) return undefined;

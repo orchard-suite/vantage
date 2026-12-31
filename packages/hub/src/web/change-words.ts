@@ -72,6 +72,7 @@ const VERBS: Readonly<Record<string, string>> = {
   reorganize: 'reorganized',
   'folder.create': 'made a folder in',
   'folder.update': 'changed a folder in',
+  'tree.move': 'moved a thing in the tree of',
   'folder.delete': 'deleted a folder in',
   'comment.create': 'commented on',
   'comment.update': 'edited a comment on',

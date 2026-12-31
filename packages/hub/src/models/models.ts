@@ -34,12 +34,14 @@ export async function feedLags(db: Db): Promise<Lag[]> {
 
 /** Reports each model's lag behind the feed, and the Desks that wait to be built, read at each export. */
 export function observeModels(db: Db, meter: Meter = hubMeter()): void {
-  meter.createObservableGauge('vantage.model.lag', { unit: 's', description: 'Age of the oldest feed event a read model has not folded, by model.' }).addCallback(async (r) => {
-    for (const l of (await feedLags(db).catch(() => undefined)) ?? []) r.observe(l.seconds, { model: l.model });
-  });
-  meter.createObservableGauge('vantage.model.behind', { description: 'Feed positions a read model has not folded, by model.' }).addCallback(async (r) => {
-    for (const l of (await feedLags(db).catch(() => undefined)) ?? []) r.observe(l.behind, { model: l.model });
-  });
+  const lag = meter.createObservableGauge('vantage.model.lag', { unit: 's', description: 'Age of the oldest feed event a read model has not folded, by model.' });
+  const behind = meter.createObservableGauge('vantage.model.behind', { description: 'Feed positions a read model has not folded, by model.' });
+  meter.addBatchObservableCallback(async (r) => {
+    for (const l of (await feedLags(db).catch(() => undefined)) ?? []) {
+      r.observe(lag, l.seconds, { model: l.model });
+      r.observe(behind, l.behind, { model: l.model });
+    }
+  }, [lag, behind]);
   meter.createObservableGauge('vantage.model.desks_wanted', { description: 'People whose Inbox row waits to be built.' }).addCallback(async (r) => {
     const rows = await db.query<{ n: string }>('select count(*)::text as n from desk_wanted').catch(() => undefined);
     if (rows) r.observe(Number(rows[0]?.n ?? '0'));

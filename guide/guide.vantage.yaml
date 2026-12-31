@@ -152,7 +152,7 @@ views:
     title: 'Pages'
     line: 'A page holds writing: a guide, a runbook, or a set of notes. This page explains how to make one, change it, and put pictures, tables, and live lists in it.'
     file: pages/pages.md
-    features: [documents, pages]
+    features: [documents, pages, page-templates]
     was: [documents, write-things]
   - id: decks
     kind: doc

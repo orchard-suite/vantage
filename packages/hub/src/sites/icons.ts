@@ -22,7 +22,13 @@ interface Got {
   readonly bytes: Uint8Array;
 }
 
-/** One thing off the internet, each redirect held to the same rule, and no more of it than `most`; none when it is not there, not allowed, or too big. */
+/** The part of a host's name its owner holds, near enough to tell two owners apart. */
+const owner = (url: URL): string => url.hostname.split('.').slice(-2).join('.');
+
+/** Whether a redirect hands the reader to somebody else's sign-in page, whose icon is not the site's own. */
+const signsIn = (from: URL, to: URL): boolean => owner(from) !== owner(to) && ['client_id', 'SAMLRequest', 'redirect_uri', 'redirect_url'].some((name) => to.searchParams.has(name));
+
+/** One thing off the internet, each redirect held to the same rule, and no more of it than `most`; none when it is not there, not allowed, behind another site's sign-in, or too big. */
 async function got(fetcher: typeof fetch, resolve: Resolve, from: URL, most: number, cut: boolean, signal: AbortSignal): Promise<Got | undefined> {
   let url = from;
   for (let i = 0; i <= REDIRECTS; i++) {
@@ -31,7 +37,9 @@ async function got(fetcher: typeof fetch, resolve: Resolve, from: URL, most: num
     const to = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
     if (to) {
       await res.body?.cancel();
-      url = new URL(to, url);
+      const next = new URL(to, url);
+      if (signsIn(url, next)) return undefined;
+      url = next;
       continue;
     }
     const parts: Uint8Array[] = [];

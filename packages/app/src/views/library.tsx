@@ -8,22 +8,25 @@
  * or as tiles with their pictures.
  */
 import { EmptyState } from '../kit/empty-state.tsx';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { FORM_WORD, docUrl, libraryHref, narrowed, plural, sections, type LibraryDoc, type LibraryModel, type LibraryRecord, type LibrarySpace, type LibraryFolder } from '../../../hub/src/web/library-model.ts';
+import { FORM_WORD, SHOW_NONE, asides, docUrl, libraryHref, narrowed, plural, sections, type LibraryDoc, type LibraryModel, type LibraryRecord, type LibrarySpace, type LibraryFolder } from '../../../hub/src/web/library-model.ts';
 import { STANDING_WORDS, bundleHref, type BundleCard } from '../../../hub/src/bundles/cards.ts';
 import { shortDay } from '../../../hub/src/day.ts';
 import { Icon } from '../kit/icon.tsx';
-import { ControlLine, PageHeader, SpaceTile } from '../kit/marks.tsx';
+import { InBar, PageHeader, SpaceTile } from '../kit/marks.tsx';
+import { MenuButton, useDismiss } from '../kit/controls.tsx';
+import { usePhone } from '../frame/page-bar.ts';
 import { FORM_ICON } from '../frame/spaces.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { navigate } from '../lib/router.ts';
 import { useKeepHere } from '../lib/thing-drag.ts';
 import { DocRow, DocTile } from './doc-card.tsx';
+import { useTemplates } from '../frame/create-template.tsx';
 import { LibraryTabs } from './library-tabs.tsx';
 import { libraryTabs } from '../../../hub/src/web/files-model.ts';
-import { FilterBarView, ViewsStrip } from './work-bars.tsx';
+import { FilterBarView, FilterPop, ViewsStrip } from './work-bars.tsx';
 
 type Model = ViewOf<'library'>;
 
@@ -212,6 +215,79 @@ function MoveFolder({ api, current, folders }: { readonly api: string; readonly 
 /** The value that moves a folder to the top: no folder id is empty. */
 const TOP = '';
 
+/** The page template a folder gives its pages: their fields, and how a new one starts. The hub's list is asked for when an author opens the folder. */
+function TemplateOf({ api, space, current }: { readonly api: string; readonly space: string; readonly current: LibraryFolder }) {
+  const { refresh, say } = useActs();
+  const [busy, setBusy] = useState(false);
+  const { templates } = useTemplates(space);
+  const own = current.template;
+  const pick = (ref: string): void => {
+    setBusy(true);
+    send('PATCH', `${api}/${encodeURIComponent(current.id)}`, { template: ref || null })
+      .then(refresh)
+      .catch((x: Error) => say(x.message))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <label className="inline-form">
+      Page template
+      <select className="field" title="Its pages carry the template's fields, and a new page starts from it" disabled={busy} value={own ?? ''} onChange={(e) => pick(e.target.value)}>
+        <option value="">{current.parent === null ? 'None' : 'The template of the folder above'}</option>
+        {own && !templates.some((t) => t.ref === own) ? <option value={own}>{own}</option> : null}
+        {templates.map((t) => (
+          <option key={t.ref} value={t.ref}>
+            {t.title}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** What the list leaves out: archived documents, and those for agents, each one press away. */
+function Asides({ m }: { readonly m: LibraryModel }) {
+  const n = asides(m);
+  if (m.query.show || m.query.error || !(n.archived + n.agents)) return null;
+  return (
+    <p className="f-hint">
+      Not listed here:{' '}
+      {n.archived ? (
+        <a className="link" href={libraryHref(m.query, { show: 'archived' })}>
+          {n.archived} archived
+        </a>
+      ) : null}
+      {n.archived && n.agents ? ' and ' : ''}
+      {n.agents ? (
+        <a className="link" href={libraryHref(m.query, { show: 'agents' })}>
+          {n.agents} for agents only
+        </a>
+      ) : null}
+      .
+    </p>
+  );
+}
+
+/** The folders behind one button that names the open one. It opens on a press, and when a thing is dragged over it, so a folder can take the drop. */
+function FolderMenu({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const at = useRef<HTMLSpanElement>(null);
+  const id = useId();
+  useDismiss(open, () => setOpen(false), at);
+  return (
+    <span className="pop-at" ref={at} onDragEnter={() => setOpen(true)}>
+      <button type="button" className="selbtn" aria-label={`Folder: ${label}`} aria-expanded={open} {...(open ? { 'aria-controls': id } : {})} onClick={() => setOpen(!open)}>
+        <span className="lbl">{label}</span>
+        <Icon name="chevron" size={12} />
+      </button>
+      {open ? (
+        <div className="pop help-pop open folders" id={id} role="dialog" aria-label="Folders">
+          {children}
+        </div>
+      ) : null}
+    </span>
+  );
+}
+
 /** The narrowed space's folders: every document, each folder, and for an author a new one, a rename, a move, and a removal. */
 function FolderBar({ m, w, count }: { readonly m: LibraryModel; readonly w: LibrarySpace; readonly count: number }) {
   const { refresh, say } = useActs();
@@ -234,7 +310,7 @@ function FolderBar({ m, w, count }: { readonly m: LibraryModel; readonly w: Libr
       .catch((x: Error) => say(x.message));
   };
   return (
-    <div className="folders">
+    <FolderMenu label={current?.leaf ?? 'Every folder'}>
       <div className="folder-chips" role="group" aria-label="Folders">
         {chip(all, 'grid', 'Every document', count, !m.query.folder, '')}
         {folders.map((f) => (w.author ? <FolderDrop key={f.id} space={w.slug} folder={f.id} name={f.name}>{chip(libraryHref(m.query, { folder: f.id }), 'layers', f.name, f.count, f.id === m.query.folder, f.id)}</FolderDrop> : chip(libraryHref(m.query, { folder: f.id }), 'layers', f.name, f.count, f.id === m.query.folder, f.id)))}
@@ -251,6 +327,7 @@ function FolderBar({ m, w, count }: { readonly m: LibraryModel; readonly w: Libr
       {w.author && current ? (
         <div className="folder-manage">
           <NameForm key={current.id} label="Rename the folder" value={current.leaf} button="Rename" onSend={(name) => send('PATCH', `${api}/${encodeURIComponent(current.id)}`, { name }).then(refresh)} />
+          <TemplateOf key={`from-${current.id}`} api={api} space={w.slug} current={current} />
           <MoveFolder key={`move-${current.id}`} api={api} current={current} folders={folders} />
           <NameForm key={`in-${current.id}`} label={`New folder in ${current.leaf}`} button="Make it" onSend={(name) => send('POST', api, { name, parent: current.id }).then(refresh)} />
           <button className="btn ghost sm" type="button" onClick={remove}>
@@ -260,7 +337,7 @@ function FolderBar({ m, w, count }: { readonly m: LibraryModel; readonly w: Libr
           <span className="f-hint">Removing a folder keeps its documents in the space.</span>
         </div>
       ) : null}
-    </div>
+    </FolderMenu>
   );
 }
 
@@ -286,16 +363,28 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
   const s = sections(m, kept);
   const here = q.space ? m.spaces.find((x) => x.slug === q.space) : undefined;
   const writable = here?.author ? here : (m.spaces.find((x) => x.author && x.mine) ?? m.spaces.find((x) => x.author));
-  const inHere = here ? m.documents.filter((d) => d.space === here.slug).length : 0;
+  // A new document made while a folder is open goes in it, as a page where the folder names a page template.
+  const into = here?.author ? m.folders?.find((f) => f.id === q.folder) : undefined;
+  const inHere = here ? m.documents.filter((d) => d.space === here.slug && !d.aside).length : 0;
   const filtered = Boolean(q.kind || q.space || q.show || q.folder || q.mine || q.updated || q.words.length || q.error);
   const today = m.todayStart.slice(0, 10);
   const mine = m.spaces.find((x) => x.mine);
   const ownToday = s.own.filter((d) => d.updatedAt >= m.todayStart).length;
   const empty = !s.today.length && !s.records.length && !s.earlier.length && !s.own.length;
+  const phone = usePhone();
+  const tabs = libraryTabs('shared', m.files ?? false);
+  const store = here ? `/api/v1/workspaces/${encodeURIComponent(here.slug)}/export` : '';
+  const make = writable ? (
+    <button type="button" className="btn sm" onClick={() => act(`create:${into?.template ? 'page' : 'diagram'}:${writable.slug}${into ? `:${into.id}` : ''}`)}>
+      <Icon name="plus" size={14} />
+      New document
+    </button>
+  ) : null;
   const actions = (
     <>
+      {here ? null : <LibraryTabs tabs={tabs} />}
       {here ? (
-        <a className="btn sm" href={`/api/v1/workspaces/${encodeURIComponent(here.slug)}/export`} download data-full>
+        <a className="btn sm" href={store} download data-full>
           <Icon name="export" size={14} />
           Download all
         </a>
@@ -306,30 +395,26 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
           Import
         </a>
       ) : null}
-      {writable ? (
-        <button type="button" className="btn sm" onClick={() => act(`create:diagram:${writable.slug}`)}>
-          <Icon name="plus" size={14} />
-          New document
-        </button>
-      ) : null}
+      {make}
     </>
   );
   const sub = here ? [`${plural(inHere, 'document')} in ${here.name}`, <a key="all" className="link" href="/library">Every space</a>] : [];
   return (
     <div className="libpage">
-      <div className={here ? undefined : 'lib-head'}>
-        <PageHeader tile={{ form: here ? 'docs' : 'library' }} title={here ? 'Docs' : 'Library'} sub={sub} actions={actions} />
-        {here ? null : <LibraryTabs tabs={libraryTabs('shared', m.files ?? false)} />}
-      </div>
-      <ControlLine>
+      <PageHeader tile={{ form: here ? 'docs' : 'library' }} title={here ? 'Docs' : 'Library'} bar sub={sub} actions={phone ? undefined : actions} />
+      {phone ? <InBar>{make}</InBar> : null}
+      <div className="pline lib-line">
+        {phone && !here ? <MenuButton label="Library" ariaLabel="Library" align="left" items={tabs.map((t) => ({ label: t.label, href: t.href, checked: t.current === true }))} /> : null}
         <ViewsStrip v={m.views} />
-        <FilterBarView f={m.bar} after={<LookSeg m={m} />} />
-      </ControlLine>
+        {here ? <FolderBar m={m} w={here} count={inHere} /> : null}
+        {phone ? <FilterPop f={m.bar} bare /> : <FilterBarView f={m.bar} />}
+        <LookSeg m={m} />
+        {phone && here ? <MenuButton label="More" align="right" items={[{ label: 'Download all', href: store, download: true, icon: 'export' }, ...(here.author ? [{ label: 'Import', href: `/import/${encodeURIComponent(here.slug)}`, icon: 'import' as const }] : [])]} /> : null}
+      </div>
       <div className="libgrid">
         <div className="lib-main">
           {filtered ? null : <StarredStrip m={m} />}
           {filtered ? null : <BundleStrip cards={m.bundles} />}
-          {here ? <FolderBar m={m} w={here} count={inHere} /> : null}
           {s.today.length ? (
             <Group id="today" title="Today" hint={here ? 'changed today' : 'changed today in spaces you share'}>
               <Rows docs={s.today} m={m} />
@@ -345,7 +430,7 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
             </Group>
           ) : null}
           {s.earlier.length ? (
-            <Group id="earlier" title={q.sort === 'name' ? 'By name' : s.today.length ? 'Earlier' : 'Lately'} hint={q.show === 'starred' ? 'starred' : q.show === 'shared' ? 'shared with you' : here ? `in ${here.name}` : 'in spaces you share'}>
+            <Group id="earlier" title={q.sort === 'name' ? 'By name' : s.today.length ? 'Earlier' : 'Lately'} hint={q.show === 'starred' ? 'starred' : q.show === 'shared' ? 'shared with you' : q.show === 'archived' ? 'archived, each still opens' : q.show === 'agents' ? 'for agents only' : here ? `in ${here.name}` : 'in spaces you share'}>
               <Rows docs={s.earlier} m={m} />
             </Group>
           ) : null}
@@ -365,12 +450,13 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
               </details>
             </Group>
           ) : null}
+          <Asides m={m} />
           {!empty ? null : !m.documents.length && !m.records.length ? (
             <EmptyState spot="library" size="l" />
           ) : (
             <div className="lempty">
-              <b>{q.error ? 'This query does not read.' : q.show === 'starred' ? 'No starred documents here.' : q.show === 'shared' ? 'Nothing shared with you here.' : 'Nothing matches this query.'}</b>
-              <p>{q.show === 'starred' ? 'Star a document from its row and it stays here, and in Starred in the Spaces panel.' : 'Take a filter off the bar, or try another view.'}</p>
+              <b>{q.error ? 'This query does not read.' : q.show ? SHOW_NONE[q.show][0] : 'Nothing matches this query.'}</b>
+              <p>{q.show && !q.error ? SHOW_NONE[q.show][1] : 'Take a filter off the bar, or try another view.'}</p>
               <a className="btn sm" href="/library">
                 Show everything
               </a>

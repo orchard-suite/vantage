@@ -40,6 +40,8 @@ import { answersText } from '../tracking/request-answers.ts';
 import { routeText } from '../tracking/request-route.ts';
 import { documentLink, recordLink, titledLink } from './links.ts';
 import { findHead } from './read-lines.ts';
+import { staleAmong, staleWords } from '../pages/read.ts';
+import { asideAmong } from '../pages/aside.ts';
 import { dayText, journalDays, JOURNAL } from '../journal/store.ts';
 import { dayNotes, notesText } from '../journal/notes.ts';
 import { dayLink, journalWorkspace, rangeOf } from '../journal/text.ts';
@@ -127,7 +129,7 @@ async function byWords<T>(words: readonly string[], search: (word: string) => Pr
   return [...seen.values()].slice(0, cap);
 }
 
-async function haystack(ctx: AppContext, p: Principal, given: Address, query: string, regex: boolean): Promise<{ hays: Hay[]; picked?: string; rest?: string }> {
+async function haystack(ctx: AppContext, p: Principal, given: Address, query: string, regex: boolean): Promise<{ hays: Hay[]; picked?: string; rest?: string; /** What to say beside each document, where the scope read it already. */ said?: Map<string, string> }> {
   const a = await placeAddress(ctx, p, given);
   switch (a.kind) {
     case 'kind': {
@@ -177,6 +179,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     case 'dashboards':
     case 'dashboard':
     case 'request':
+    case 'reading':
     case 'mine':
     case 'status':
     case 'program':
@@ -198,6 +201,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     case 'permanent':
     case 'utilization':
     case 'glossary':
+    case 'page-templates':
     case 'goals':
     case 'sprout':
     case 'file':
@@ -222,7 +226,9 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
       const ws = await workspaceAt(ctx, p, a.workspace, 'viewer');
       const docs = await listDocuments(ctx.db, ws.id, p);
       const hays: Hay[] = [];
-      for (const r of await listRegistries(ctx, p, ws.slug)) hays.push(...(await registryHays(ctx, p, r.prefix)));
+      // Every document is looked through, so what to say of each is asked beside the registries.
+      const [registries, said] = await Promise.all([listRegistries(ctx, p, ws.slug), docs.length <= SCAN_ALL ? saidOf(ctx, p, docs.map((d) => `${ws.slug}/${d.slug}`)) : undefined]);
+      for (const r of registries) hays.push(...(await registryHays(ctx, p, r.prefix)));
       const words = regex && docs.length > SCAN_ALL ? patternWords(query) : [];
       if (docs.length > SCAN_ALL && regex && !words.length) throw badRequest(`${ws.slug} holds ${docs.length} documents and the pattern has no word of three letters to pick them by; name one document or registry in "in"`);
       const items = await spaceItems(ctx, p, ws, query, regex);
@@ -230,7 +236,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
       hays.push(...items.hays);
       if (docs.length <= SCAN_ALL) {
         for (const d of docs) hays.push(...(await documentHays(ctx, p, { workspace: ws.slug, document: d.slug })));
-        return { hays, ...(rest ? { rest } : {}) };
+        return { hays, ...(said ? { said } : {}), ...(rest ? { rest } : {}) };
       }
       const inSpace = async (q: string) => (await searchDocuments(ctx.dbRead, p, q, 100)).filter((h) => h.workspaceSlug === ws.slug);
       const hits = regex ? await byWords(words, inSpace, (h) => h.documentSlug, SCAN_ALL) : (await inSpace(query)).slice(0, SHORTLIST);
@@ -270,6 +276,18 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
       return { hays: [...hays, ...mine], picked: regex ? `the records and documents that hold ${words.join(' or ')}, yours last` : 'best matches, yours last', ...(items.more ? { rest: items.more } : {}) };
     }
   }
+}
+
+/** The document a hit sits in, as an address; undefined for a hit in anything else. */
+const documentOf = (h: Hay | undefined): string | undefined => (h && (h.tier === TIER.document || h.tier === TIER.mine) ? /^[^/#]+\/[^/#]+/.exec(h.address)?.[0] : undefined);
+
+/** What a find says beside its hits, by address: a document out of date (VAN-3047), one archived or replaced, and one for agents. */
+async function saidOf(ctx: AppContext, p: Principal, at: readonly string[]): Promise<Map<string, string>> {
+  const [why, aside] = await Promise.all([staleAmong(ctx, p, at), asideAmong(ctx, p, at)]);
+  return new Map([...new Set(at)].flatMap((a): [string, string][] => {
+    const words = [aside.get(a), why.has(a) ? staleWords(why.get(a)!, a) : undefined].filter((x) => x !== undefined);
+    return words.length ? [[a, words.join('; ')]] : [];
+  }));
 }
 
 interface Match {
@@ -402,7 +420,7 @@ async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promi
   // A front door has no lines to look through: a draft is held against what already answers it, at the space it belongs in when none is named (VAN-3155).
   if (a.kind === 'request') return a.at ? answersText(ctx, p, a.at, input.query) : routeText(ctx, p, input.query);
   const regex = input.regex ?? false;
-  const { hays, picked, rest } = await haystack(ctx, p, a, input.query, regex);
+  const { hays, picked, rest, said } = await haystack(ctx, p, a, input.query, regex);
   const tail = rest ? [rest] : [];
   const keys = regex ? [] : input.query.split(/\s+/).filter((w) => KEY_SHAPE.test(w));
   const alt = new Map([...(await heldKeys(ctx.dbRead, p.orgId, keys))].map(([k, all]) => [k.toLowerCase(), all.map((x) => x.toLowerCase())]));
@@ -435,18 +453,25 @@ async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promi
     const counted = [...byThing].sort((x, y) => byAddress.get(x[0])!.tier - byAddress.get(y[0])!.tier || y[1] - x[1]);
     const shownCounts = counted.slice(0, BUDGET.listRows);
     const left = counted.length - shownCounts.length;
+    const old = said ?? (await saidOf(ctx, p, shownCounts.flatMap(([address]) => documentOf(byAddress.get(address)) ?? [])));
     return [head, ...shownCounts.map(([address, count]) => {
       const t = named(address, byAddress.get(address));
-      return `${t.lead}: ${count}${t.tail}`;
+      const stale = old.get(documentOf(byAddress.get(address)) ?? '');
+      return `${t.lead}: ${count}${t.tail}${stale ? `  ${stale}` : ''}`;
     }), ...(left ? [`${left} more things left out, the fewest matches. more: narrow "in" to one of the things above`] : []), ...tail].join('\n');
   }
   const shown = matches.slice(0, BUDGET.findLines);
   const lines = [head];
+  const old = said ?? (await saidOf(ctx, p, shown.flatMap((x) => documentOf(byAddress.get(x.address)) ?? [])));
   let under: string | undefined;
   for (const x of shown) {
     const h = byAddress.get(x.address);
     const link = h?.link;
-    if (link && link !== under) lines.push(findHead(x.address, h.name, link));
+    if (link && link !== under) {
+      lines.push(findHead(x.address, h.name, link));
+      const stale = old.get(documentOf(h) ?? '');
+      if (stale) lines.push(stale);
+    }
     under = link;
     lines.push(`${x.address}:${x.line}: ${clip(x.text)}`);
   }

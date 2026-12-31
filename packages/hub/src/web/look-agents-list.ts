@@ -6,7 +6,10 @@ export const AGENTS_LIST_CSS = `
 .al b{font-weight:var(--w-medium)}
 .al small{color:var(--muted);font-size:var(--fs-xs);line-height:1.4}
 .al ul{list-style:none;margin:0;padding:0}
-.al-filters{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.al>.phead{padding-bottom:0;border-bottom:0}
+.al-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.al-top>p{margin:0;min-width:0;color:var(--muted);font-size:var(--fs-s)}
+@media (max-width:640px){.al-top{flex-direction:column;align-items:stretch;gap:10px}.al-top>p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 .al-unused{border:1px solid var(--warn-line);border-radius:var(--r-l);background:var(--panel)}
 .al-line{display:flex;align-items:center;gap:10px;padding:9px 10px 9px 16px;font-size:var(--fs-m)}
 .al-line i{flex:none;width:8px;height:8px;border-radius:var(--r-pill);background:var(--warn-ink)}

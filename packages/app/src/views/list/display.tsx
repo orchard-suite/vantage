@@ -94,6 +94,23 @@ function useDisplay(pop: WorkPop) {
   return { change, reset, share, said };
 }
 
+/** A board's lanes: its columns are its lifecycle, so it groups nothing but these. `said` names them on the button too. */
+function LanesMenu({ o, pop, pick, said }: { readonly o: DisplayOptions; readonly pop: WorkPop; readonly pick: (lanes: string) => void; readonly said?: true }) {
+  const { lanes, group } = pop.display;
+  return (
+    <MenuButton
+      label="Lanes"
+      ariaLabel="Swimlanes"
+      {...(said ? { current: `Lanes: ${lanes === 'none' ? 'none' : (o.groups.find((g) => g.id === lanes)?.text.toLowerCase() ?? lanes)}` } : {})}
+      items={[
+        { label: 'None', value: 'none', checked: lanes === 'none' },
+        ...o.groups.filter((g) => g.id !== 'none' && g.id !== group && g.id !== 'state' && g.id !== 'class').map((g) => ({ label: g.text, value: g.id, checked: g.id === lanes })),
+      ]}
+      onPick={pick}
+    />
+  );
+}
+
 /** Group, Sort, and the row size, in the open beside the facets; then the Display popover. A board's columns are its lifecycle, so it groups nothing but its lanes. */
 export function ListTools({ o, pop }: { readonly o: DisplayOptions; readonly pop: WorkPop }) {
   const { change, reset, share, said } = useDisplay(pop);
@@ -111,16 +128,7 @@ export function ListTools({ o, pop }: { readonly o: DisplayOptions; readonly pop
   return (
     <span className="lt">
       {board ? (
-        <MenuButton
-          label="Lanes"
-          ariaLabel="Swimlanes"
-          current={`Lanes: ${d.lanes === 'none' ? 'none' : (o.groups.find((g) => g.id === d.lanes)?.text.toLowerCase() ?? d.lanes)}`}
-          items={[
-            { label: 'None', value: 'none', checked: d.lanes === 'none' },
-            ...o.groups.filter((g) => g.id !== 'none' && g.id !== d.group && g.id !== 'state' && g.id !== 'class').map((g) => ({ label: g.text, value: g.id, checked: g.id === d.lanes })),
-          ]}
-          onPick={(v) => change({ lanes: v })}
-        />
+        <LanesMenu o={o} pop={pop} pick={(v) => change({ lanes: v })} said />
       ) : (
         <MenuButton label="Group" ariaLabel="Group by" current={`Group: ${group?.text.toLowerCase() ?? 'none'}`} items={o.groups.map((g) => ({ label: g.text, value: g.id, checked: g.id === d.group }))} onPick={(v) => change({ group: v })} />
       )}
@@ -179,8 +187,8 @@ const Row = ({ label, children }: { readonly label: string; readonly children: R
   </div>
 );
 
-/** The whole Display popover, layout and all, for a place whose looks are not tabs: the goals. */
-export function DisplayPopover({ o, pop }: { readonly o: DisplayOptions; readonly pop: WorkPop }) {
+/** Every choice of how the list draws behind one button. `looks` is false where the page's own tabs pick the layout. */
+export function DisplayPopover({ o, pop, looks = true }: { readonly o: DisplayOptions; readonly pop: WorkPop; readonly looks?: boolean }) {
   const { change, reset, share, said } = useDisplay(pop);
   const d = pop.display;
   const laid = d.view !== 'timeline';
@@ -193,10 +201,16 @@ export function DisplayPopover({ o, pop }: { readonly o: DisplayOptions; readonl
   return (
     <DisplayPop>
       <div className="disp">
-        <Row label="Layout">
-          <MenuButton label={VIEW_TEXT[d.view]} ariaLabel="Layout" items={o.views.map((v) => ({ label: VIEW_TEXT[v], value: v, checked: v === d.view }))} onPick={(v) => change(null, v as ViewId)} />
-        </Row>
-        {laid && d.view !== 'table' && d.view !== 'tree' ? (
+        {looks ? (
+          <Row label="Layout">
+            <MenuButton label={VIEW_TEXT[d.view]} ariaLabel="Layout" items={o.views.map((v) => ({ label: VIEW_TEXT[v], value: v, checked: v === d.view }))} onPick={(v) => change(null, v as ViewId)} />
+          </Row>
+        ) : null}
+        {d.view === 'board' ? (
+          <Row label="Lanes">
+            <LanesMenu o={o} pop={pop} pick={(v) => change({ lanes: v })} />
+          </Row>
+        ) : laid && d.view !== 'table' && d.view !== 'tree' ? (
           <Row label="Grouping">
             <MenuButton label="Grouping" ariaLabel="Grouping" items={o.groups.map((g) => ({ label: g.text, value: g.id, checked: g.id === d.group }))} onPick={(v) => change({ group: v })} />
           </Row>
@@ -243,6 +257,11 @@ export function DisplayPopover({ o, pop }: { readonly o: DisplayOptions; readonl
             <button type="button" className="btn sm" onClick={share}>
               Set default for everyone
             </button>
+          ) : null}
+          {pop.lifecycle ? (
+            <a className="btn ghost sm" href={pop.lifecycle}>
+              Edit the lifecycle
+            </a>
           ) : null}
         </div>
         <p className="pnote" role="status">

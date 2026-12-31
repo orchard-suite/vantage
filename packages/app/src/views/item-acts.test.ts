@@ -71,13 +71,23 @@ describe('what a person can do with an item', () => {
     expect(walked).toBeGreaterThan(5000);
   });
 
-  test('blocked work puts its one main button on what blocks it, and keeps Start on the card without pushing it (VAN-5084)', () => {
-    const root = { id: 'i:SW-6', html: '<a href="/w/shop/work/SW-6">Read the price feed</a>', dot: 'go', key: 'SW-6', start: { key: 'SW-6', api: '/api/v1/items/SW-6' }, open: { href: '/w/shop/work/SW-6', label: 'Open SW-6' } } as const;
-    const c = item({ cls: 'not-started', builds: true, ...planned, ...blockers({ head: 'Waits on 1 thing first', ready: false, steps: [root] }) }).card;
-    expect([c.at, c.pill.word]).toEqual(['blocked', 'Blocked']);
-    expect(c.rows.map((r) => [r.key, r.start?.tone])).toEqual([['SW-6', 'primary']]);
-    expect(c.bar.filter(tone('primary'))).toEqual([]);
-    expect(c.bar.find((b) => b.kind === 'start')).toEqual({ kind: 'start', label: 'Start this one anyway', tone: 'plain', waits: true });
+  test('blocked work says what blocks it on one line, and its main button starts all of it in order, with the item last (VAN-5084)', () => {
+    const root = { id: 'w:SW-6', html: '<a href="/w/shop/work/SW-6">Read the price feed</a>', dot: 'go', key: 'SW-6', start: { key: 'SW-6', api: '/api/v1/items/SW-6' }, open: { href: '/w/shop/work/SW-6', label: 'Open SW-6' } } as const;
+    const waits = { id: 'waits', why: 'It waits on SW-6.', head: 'Waits on', about: { key: 'SW-6', title: 'Read the price feed' }, fixes: [] } as const;
+    const on = (steps: readonly unknown[], chain?: readonly string[], o: Part = {}) => item({ cls: 'not-started', builds: true, ...planned, ...blockers({ ready: false, steps: steps as typeof root[] }), ahead: { warnings: [waits], ...(chain ? { chain } : {}), go: { label: 'Start anyway' } }, ...o }).card;
+    const anyway = { kind: 'start', label: 'Start this one anyway', tone: 'ghost', waits: true, bare: true };
+    const c = on([root], ['SW-6', 'SW-4']);
+    expect([c.at, c.pill.word, c.line?.html, c.line?.count]).toEqual(['blocked', 'Blocked', 'Waits on <a href="/w/shop/work/SW-6">Read the price feed</a>', undefined]);
+    expect(c.bar).toEqual([{ kind: 'chain', goals: ['SW-6', 'SW-4'], label: 'Start both, in order', tone: 'primary' }, anyway] as typeof c.bar);
+    expect(c.more).toEqual([{ kind: 'first', key: 'SW-6', api: '/api/v1/items/SW-6', label: 'Start only SW-6', tone: 'plain' }]);
+    // Several: the first by name, and a count whose press lists every one.
+    const three = on([root, { ...root, id: 'w:SW-7', key: 'SW-7' }, { ...root, id: 'w:SW-8', key: 'SW-8' }], ['SW-6', 'SW-7', 'SW-8', 'SW-4']);
+    expect([three.line?.count, three.rows.map((r) => r.key), three.bar.map((b) => ('label' in b ? b.label : b.kind))]).toEqual([' and 2 more', ['SW-6', 'SW-7', 'SW-8'], ['Start all 4, in order', 'Start this one anyway']]);
+    // A builder is on it already: the press starts this one after it.
+    const { start: _start, ...built } = { ...root, dot: 'work' as const };
+    const after = on([built]);
+    expect([after.line?.dot, after.line?.html.endsWith(', being built now')]).toEqual(['work', true]);
+    expect(after.bar).toEqual([{ kind: 'later', label: 'Start after it', tone: 'primary' }, anyway] as typeof after.bar);
   });
 
   test('what a start should know is on the card before the press, and no two buttons start it the same way (VAN-5084)', () => {
@@ -85,37 +95,37 @@ describe('what a person can do with an item', () => {
     const parent = { id: 'parent', why: 'A builder is on SW-7 (Read the price feed), another part of SW-2 (Prices).', head: 'A builder is on another part of its epic', about, says: 'A builder is on it now.', fixes: [] } as const;
     const ready = { cls: 'not-started', builds: true, ...planned, ...blockers(), start: { picks: [pick, { ...pick, host: 'laptop-1' }], default: pick } } as const;
     const beside = item({ ...ready, ahead: { warnings: [parent], after: { label: 'Start after SW-7' }, go: { label: 'Start' } } }).card;
-    expect([beside.say, beside.rows.map((r) => r.key)]).toEqual(['Ready to start. A builder is on another part of its epic.', ['SW-7']]);
+    expect([beside.line?.html, beside.line?.under]).toEqual(['Ready to start', ['A builder is on <a href="/w/shop/work/SW-7">Read the price feed</a>.']]);
     expect(beside.bar).toEqual([{ kind: 'start', label: 'Start', tone: 'primary', waits: true }, { kind: 'after', label: 'Start after SW-7' }]);
     expect(beside.menuPlaces).toBe(true);
     const full = item({ ...ready, ahead: { warnings: [], queue: { limit: 'builders', why: 'All 10 builders are busy. It goes first in line.' }, go: { label: 'Start when a builder is free' } } }).card;
-    expect([full.say, full.bar.map((b) => ('label' in b ? b.label : b.kind))]).toEqual(['Ready to start when a builder is free.', ['Start when a builder is free']]);
+    expect([full.line?.html, full.line?.under, full.bar.map((b) => ('label' in b ? b.label : b.kind))]).toEqual(['Ready to start', ['All 10 builders are busy. It goes first in line.'], ['Start when a builder is free']]);
     // Started already, and held only by a builder's work or a limit: it says so, and offers no second start.
     const go = { by: 'you', at: '2026-12-28T12:23:00Z', says: 'It runs on your machine.' };
     const line = item({ ...ready, go, ahead: { warnings: [], queue: { limit: 'builders', why: 'All 10 builders are busy. It goes first in line.' }, go: { label: 'Start when a builder is free' } } }).card;
-    expect([line.say, line.say2, line.bar.filter((b) => b.kind === 'start' || b.kind === 'after')]).toEqual(['Nothing to do. It starts by itself when a builder is free.', 'You started it. All 10 builders are busy.', []]);
+    expect([line.line?.html, line.bar]).toEqual(['Starts by itself when a builder is free', []]);
     const root = { id: 'w:SW-7', html: 'Read the price feed', dot: 'work', key: 'SW-7' } as const;
     const held = item({ cls: 'not-started', ...planned, ...blockers({ ready: false, steps: [root] }), builds: true, go, ahead: { warnings: [], go: { label: 'Start after SW-7' } } }).card;
-    expect([held.at, held.pill.word, held.say, held.say2, held.bar]).toEqual(['in-line', 'In line', 'Nothing to do. It starts by itself after SW-7.', 'You started it.', [{ kind: 'start', label: 'Start ahead of its turn', tone: 'ghost', waits: true, now: true, bare: true }]]);
+    expect([held.at, held.line, held.bar, held.more.map((b) => ('label' in b ? b.label : b.kind))]).toEqual(['in-line', { dot: 'work', html: 'Starts by itself when Read the price feed is done', under: [] }, [], ['Start ahead of its turn']]);
   });
 
   test('a card never says a part is in line when nobody started it, and never pushes a start past a line or a plan', () => {
     const ready = { cls: 'not-started', builds: true, ...planned, start: { picks: [pick], default: pick }, ahead: { warnings: [], go: { label: 'Start' } } } as const;
     const handout = { title: 'Prices', href: '/w/shop/work/SW-2' };
     const part = item({ ...ready, ...blockers({ handout }) }).card;
-    expect([part.pill.word, part.say, part.html2, part.bar.filter(tone('primary')).map((b) => b.kind)]).toEqual(['Ready', 'Ready to start. It is not in line yet.', 'It waits until you start it, or start all of <a href="/w/shop/work/SW-2">Prices</a>.', ['start']]);
-    // In a plan nobody has run: the plan leads, what it waits on still shows, and only one button is the main one.
+    expect([part.pill.word, part.line?.html, part.bar.filter(tone('primary')).map((b) => b.kind)]).toEqual(['Ready', 'Ready to start', ['start']]);
+    // In a plan nobody has run: the plan leads, and only one button is the main one.
     const root = { id: 'w:SW-7', html: 'Read the price feed', dot: 'go', key: 'SW-7', yours: true, start: { key: 'SW-7', api: '/api/v1/items/SW-7' } } as const;
     const draftPlan = { key: 'SWP-1', title: 'Faster checkout', url: '/w/shop/work/SWP-1' };
     const drafted = item({ ...ready, ...blockers({ handout, steps: [root] }), draftPlan }).card;
-    expect([drafted.pill.word, drafted.rows.map((r) => [r.key, r.start?.tone]), drafted.bar]).toEqual(['In a plan', [['SW-7', 'plain']], [{ kind: 'link', href: draftPlan.url, label: 'Open the plan', tone: 'primary' }, { kind: 'start', label: 'Start only this one', tone: 'ghost', waits: true, bare: true }]]);
+    expect([drafted.pill.word, drafted.line?.html, drafted.bar]).toEqual(['In a plan', 'Its plan has not started', [{ kind: 'link', href: draftPlan.url, label: 'Open the plan', tone: 'primary' }, { kind: 'start', label: 'Start only this one', tone: 'ghost', waits: true, bare: true }]]);
     // The plan runs: it is in line behind that work, and nothing asks the reader to start either.
     const go = { by: 'you', at: '2026-12-28T12:23:00Z', says: 'It is about to start.', plan: draftPlan };
     const line = item({ ...ready, ...blockers({ handout, steps: [root] }), go, ahead: { warnings: [], go: { label: 'Start after SW-7' } } }).card;
-    expect([line.say, line.html2, line.rows, line.todo, line.bar.filter(tone('primary'))]).toEqual(['Nothing to do. It starts by itself after SW-7.', 'You started it with the plan <a href="/w/shop/work/SWP-1">Faster checkout</a>.', [], 'Nothing right now.', []]);
+    expect([line.line?.html, line.todo, line.bar]).toEqual(['Starts by itself when Read the price feed is done', 'Nothing right now.', []]);
     // Started past that work already: there is nothing left to go past.
     const past = item({ ...ready, ...blockers({ steps: [root] }), go: { ...go, past: true }, ahead: { warnings: [], go: { label: 'Start after SW-7' } } }).card;
-    expect([past.say, past.bar.map((b) => b.kind)]).toEqual(['Nothing to do. It starts by itself when its turn comes.', ['link']]);
+    expect([past.line?.html, past.more]).toEqual(['Starts by itself when its turn comes', []]);
     // An answer in the way is still the reader's move, in line or not.
     const answer = { ...root, id: 'q:SW-7', dot: 'ask' } as const;
     expect(item({ ...ready, ...blockers({ steps: [answer] }), go, ahead: { warnings: [], go: { label: 'Start after SW-7' } } }).card.at).toBe('blocked');
@@ -186,7 +196,7 @@ describe('what a person can do with an item', () => {
     expect([asked.at, asked.say]).toEqual(['request', 'Should we do this?']);
     expect(asked.bar.map((b) => (b.kind === 'move' ? [b.to, b.tone] : b.kind))).toEqual([['accepted', 'primary'], ['declined', 'plain']]);
     const ours = item({ cls: 'not-started', builds: true, ...planned, ...blockers() }).card;
-    expect([ours.at, ours.say]).toEqual(['ready', 'Ready to start. Nothing is in its way.']);
+    expect([ours.at, ours.line?.html]).toEqual(['ready', 'Ready to start']);
     expect(ours.bar.filter(tone('primary'))).toEqual([{ kind: 'start', label: 'Start', tone: 'primary', waits: false }]);
   });
 });

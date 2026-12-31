@@ -1,13 +1,13 @@
 /**
- * Summarize with Sprout, one shut line above an item's card. Opening it is
- * the press: words that are still true show at once, and else Sprout writes
- * them (desk/summary.ts) while the panel waits. The line starts shut on
- * every item, and says when it was last written, if that still holds. What
- * the reader does is the card's own answer, so it never waits on a model.
- * When the item moves under an open summary the panel says so and changes
+ * Summarize, at the end of the line over an item's title. The press opens
+ * the summary above the card: words that are still true show at once, and
+ * else Sprout writes them (desk/summary.ts) while the panel waits. It
+ * starts shut on every item, and its button says when it was last written,
+ * if that still holds. What the reader does is the card's own answer, so it
+ * never waits on a model. When the item moves under an open summary the panel says so and changes
  * no word by itself.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Said, Summary, SummaryText } from '../../../hub/src/desk/summary-shape.ts';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import { dayOf, nearDay } from '../../../hub/src/day.ts';
@@ -52,13 +52,17 @@ function Words({ said }: { readonly said: Said }) {
 /** What the item is to its reader, as the panel names it. */
 const nounOf = (m: ItemModel): string => (m.goal ? 'goal' : m.epic ? 'epic' : 'item');
 
-export function ItemSummary({ m }: { readonly m: ItemModel }) {
-  const { sprout } = useFrame();
-  // Each item has a panel of its own, so no word of one shows on another.
-  return sprout.writes ? <SummaryPanel key={m.key} m={m} asks={sprout.configured} /> : null;
+/** The summary's button and its panel, which stand apart on the page and share one state; neither where Sprout writes none. */
+export interface SummaryParts {
+  readonly button: ReactNode;
+  readonly panel: ReactNode;
 }
 
-function SummaryPanel({ m, asks }: { readonly m: ItemModel; readonly asks: boolean }) {
+/** Each item has a panel of its own, so the page draws this once for each item, by its key. */
+export function useSummary(m: ItemModel): SummaryParts {
+  const { sprout } = useFrame();
+  const writes = sprout.writes;
+  const asks = sprout.configured;
   const url = `${m.api}/summary`;
   const noun = nounOf(m);
   const [panel, setPanel] = useState<Panel>({ at: 'shut' });
@@ -74,7 +78,7 @@ function SummaryPanel({ m, asks }: { readonly m: ItemModel; readonly asks: boole
   const at = panel.at;
   const when = panel.at === 'said' ? panel.when : undefined;
   useEffect(() => {
-    if (at !== 'shut' && at !== 'said') return;
+    if (!writes || (at !== 'shut' && at !== 'said')) return;
     let live = true;
     const wait = setTimeout(() => {
       void get<Summary>(url)
@@ -89,7 +93,7 @@ function SummaryPanel({ m, asks }: { readonly m: ItemModel; readonly asks: boole
       live = false;
       clearTimeout(wait);
     };
-  }, [m, url, at, when]);
+  }, [m, url, at, when, writes]);
 
   const ask = async (): Promise<void> => {
     const mine = ++turn.current;
@@ -124,17 +128,17 @@ function SummaryPanel({ m, asks }: { readonly m: ItemModel; readonly asks: boole
     });
   };
 
-  const note = panel.at === 'writing' ? `Sprout is reading this ${noun}` : panel.at === 'shut' && kept ? `Written ${dayWords(kept)}. Nothing has changed since.` : undefined;
-  return (
-    <section className={open ? 'sz open' : 'sz'} aria-label="Summary by Sprout">
-      <button type="button" className="sz-b" aria-expanded={open} aria-controls="summary-in" onClick={press}>
-        <SproutFace state={panel.at === 'writing' ? 'working' : panel.at === 'failed' ? 'failed' : 'opened'} />
-        <span>{panel.at === 'shut' ? 'Summarize with Sprout' : panel.at === 'writing' ? 'Summarizing' : 'Summary'}</span>
-        {note ? <small>{note}</small> : null}
-        <i className="fo-caret" aria-hidden="true" />
-      </button>
-      {open ? (
-        <div className="sz-in" id="summary-in" ref={words} aria-live="polite" aria-busy={panel.at === 'writing'}>
+  if (!writes) return { button: null, panel: null };
+  const note = panel.at === 'shut' && kept ? `Written ${dayWords(kept)}. Nothing has changed since.` : `Sprout reads this ${noun} and says it short`;
+  const button = (
+    <button type="button" className="it-act" aria-expanded={open} title={note} onClick={press}>
+      <SproutFace state={panel.at === 'writing' ? 'working' : panel.at === 'failed' ? 'failed' : 'opened'} size={16} />
+      {panel.at === 'shut' ? 'Summarize' : panel.at === 'writing' ? 'Summarizing' : 'Close summary'}
+    </button>
+  );
+  const shown = open ? (
+    <section className="sz" aria-label="Summary by Sprout">
+        <div className="sz-in" ref={words} aria-live="polite" aria-busy={panel.at === 'writing'}>
           {panel.at === 'writing' ? (
             <div className="sz-bars" aria-hidden="true">
               <i />
@@ -194,7 +198,7 @@ function SummaryPanel({ m, asks }: { readonly m: ItemModel; readonly asks: boole
             </>
           )}
         </div>
-      ) : null}
     </section>
-  );
+  ) : null;
+  return { button, panel: shown };
 }

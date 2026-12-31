@@ -23,7 +23,15 @@ export const FORM_WORD: Record<LibraryForm, string> = { diagram: 'Diagram', page
 
 /** What the Kind filter picks: a form of document, or the records. */
 export type LibraryKind = LibraryForm | 'record';
-export type LibraryShow = 'starred' | 'shared';
+export type LibraryShow = 'starred' | 'shared' | 'archived' | 'agents';
+const SHOWS: readonly LibraryShow[] = ['starred', 'shared', 'archived', 'agents'];
+/** What an empty list says, and the way out it names, for each thing `is:` asks. */
+export const SHOW_NONE: Record<LibraryShow, readonly [string, string]> = {
+  starred: ['No starred documents here.', 'Star a document from its row and it stays here, and in Starred in the Spaces panel.'],
+  shared: ['Nothing shared with you here.', 'Take a filter off the bar, or try another view.'],
+  archived: ['Nothing archived here.', 'Archive a page from the line under its title when nobody should follow it any more.'],
+  agents: ['No pages for agents here.', 'Mark a page for agents only from the line under its title.'],
+};
 export type Sort = 'recent' | 'name';
 /** How the list draws its documents: rows, or tiles with their pictures. */
 export type LibraryLook = 'list' | 'tiles';
@@ -51,7 +59,7 @@ const KIND_OF: Readonly<Record<string, LibraryKind>> = { diagram: 'diagram', dia
 /** The word the bar writes for each kind. */
 const KIND_WORD: Record<LibraryKind, string> = { diagram: 'diagram', pages: 'pages', guide: 'guide', deck: 'deck', roadmap: 'roadmap', style: 'style', record: 'record' };
 /** What the bar reads, said when it reads something else. */
-export const LIBRARY_HINT = 'space:, kind:, owner: me, is: starred, updated: -7d';
+export const LIBRARY_HINT = 'space:, kind:, owner: me, is: starred or archived, updated: -7d';
 
 type Reading = { -readonly [K in keyof LibraryQuery]?: LibraryQuery[K] };
 
@@ -72,7 +80,7 @@ function readQuery(text: string): Reading {
     if (c.field === 'workspace') out.space = c.value;
     else if (c.field === 'kind' && KIND_OF[v]) out.kind = KIND_OF[v];
     else if (c.field === 'owner' && v === 'me') out.mine = true;
-    else if (c.field === 'is' && (v === 'starred' || v === 'shared')) out.show = v;
+    else if (c.field === 'is' && SHOWS.some((s) => s === v)) out.show = v as LibraryShow;
     else if (c.field === 'updated') out.updated = c.value;
     else return wrong(`${c.field}: ${c.value} is not something a document has. The Library reads ${LIBRARY_HINT}.`);
   }
@@ -83,7 +91,7 @@ function readQuery(text: string): Reading {
 /** Reads the Library's address: the space, the folder, the look, and the bar's query; the old one-filter fields still read. */
 export function libraryQuery(q: Readonly<Record<string, string | undefined>>): LibraryQuery {
   const kind = q['kind'] === 'record' ? 'record' : LIBRARY_FORMS.find((f) => f === q['kind']);
-  const show = q['show'] === 'starred' || q['show'] === 'shared' ? q['show'] : undefined;
+  const show = SHOWS.find((s) => s === q['show']);
   const r = q['query']?.trim() ? readQuery(q['query']) : {};
   const space = r.space ?? q['space'];
   return {
@@ -148,6 +156,8 @@ export interface LibraryDoc {
   readonly deletable: boolean;
   /** The reader made it. */
   readonly mine: boolean;
+  /** Out of the main list, and why: shown only when asked for (VAN-3046). */
+  readonly aside?: 'archived' | 'agents';
 }
 
 /** One space the reader belongs to: the Library lists the ones that hold a document, and offers a new one in any it writes. */
@@ -179,6 +189,8 @@ export interface LibraryFolder {
   readonly count: number;
   /** Itself and every folder inside it, by id. */
   readonly tree: readonly string[];
+  /** The page template it names itself, which its pages and new ones take. */
+  readonly template: string | null;
 }
 
 /** A record decided lately, as the Library lists it. */
@@ -241,6 +253,7 @@ export function narrowed(m: LibraryModel): LibraryDoc[] {
     if (!s) return false;
     if (q.space && d.space !== q.space) return false;
     if (tree && !(d.folderId !== null && tree.includes(d.folderId))) return false;
+    if (d.aside !== (q.show === 'archived' || q.show === 'agents' ? q.show : undefined) && q.show !== 'starred') return false;
     if (q.show === 'starred' && !d.starred) return false;
     if (q.show === 'shared' && s.own) return false;
     if (q.mine && !d.mine) return false;
@@ -262,6 +275,12 @@ function changedWindow(updated: string | undefined, todayStart: string): { reado
   } catch {
     return undefined;
   }
+}
+
+/** What the same place keeps out of its list: how many archived documents, and how many for agents. */
+export function asides(m: LibraryModel): { readonly archived: number; readonly agents: number } {
+  const count = (show: 'archived' | 'agents'): number => narrowed({ ...m, query: { ...m.query, show } }).length;
+  return { archived: count('archived'), agents: count('agents') };
 }
 
 /** What the list shows, in its groups. */
@@ -298,5 +317,5 @@ export function sections(m: LibraryModel, kept: readonly LibraryDoc[]): LibraryS
 
 /** The page's title: Starred, Shared with you, a space's documents, or the Library. */
 export function libraryTitle(q: LibraryQuery, here: LibrarySpace | undefined): string {
-  return q.show === 'starred' ? 'Starred' : q.show === 'shared' ? 'Shared with you' : here ? `${here.name} documents` : 'Library';
+  return q.show === 'starred' ? 'Starred' : q.show === 'shared' ? 'Shared with you' : q.show === 'archived' ? 'Archived' : q.show === 'agents' ? 'For agents' : here ? `${here.name} documents` : 'Library';
 }

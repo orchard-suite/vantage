@@ -391,6 +391,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       me: (await people(ctx, [p.userId])).get(p.userId),
       feedback: !f.locked && isOwner(f.item.owner, f.caller) && shippedState(f.kind.definition, f.item.state) ? true : undefined,
       task: rootOf(f.kind.definition) === 'task' || undefined,
+      root: rootOf(f.kind.definition) ?? undefined,
       yourSteps: await goSteps(ctx, p, f),
       from,
       doneTo: moves.find((o) => classOf(f.kind.definition, o.to) === 'done' && !asksNote(o.needs))?.to,

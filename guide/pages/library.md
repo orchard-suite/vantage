@@ -35,13 +35,39 @@ Press **Tiles** at the right of the search box. Each document shows its first pa
 A folder groups documents inside one space.
 
 1. Open the space's **Docs**.
-2. Press **New folder**, type a name, and press **Make it**.
+2. Press **Every folder**, then **New folder**. Type a name, and press **Make it**.
 3. Press **Tiles**. Point at a document and press the three dots.
 4. Under **Move to**, press the folder.
 
    ![The menu of one document, with a folder to move it to](pictures/library-more.webp)
 
+A folder can hold folders, as deep as you like. The order is yours too: folders and documents stay in the order you give them, and a new one goes last. You can say it to [Sprout](view:sprout): "Put How a release starts first in the Releases folder."
+
+Old links keep working when you move something, because its address does not change.
+
 A document is in one folder or in none. A folder does not change who can open what is in it.
+
+### Give a folder a template {#folder-template}
+
+A folder can say what its pages look like. Give a folder of meeting notes the template **Meeting notes**, and each page in it can say its date, its attendees, and its series under the title.
+
+1. Open the space's **Docs**, press **Every folder**, and press the folder.
+2. The button now has the folder's name. Press it.
+3. Beside **Page template**, pick one. It is saved at once.
+
+   ![A folder, with the page template it gives its pages](pictures/library-template.webp)
+
+A new page you make in the folder starts from that template. The pages already there get the fields and keep their words. A folder inside it takes the same template, until you give it one of its own.
+
+[Fill in the fields](view:pages#page-fields) on each page.
+
+## Find what is not in the list {#not-listed}
+
+Pages that were [archived or replaced, and pages for agents](view:pages#archive-a-page), are not in the list. When a space has some, a line under the list says how many. Press it to see them.
+
+You can also type `is: archived` or `is: agents` in the box.
+
+To archive a page from here, press **Tiles**, press its three dots, and press **Archive**.
 
 ## Filter by more than a name
 
@@ -53,6 +79,8 @@ The search box takes the same words as the big search. Put a colon after the fir
 | `space: beacon` | One space |
 | `owner: me` | What you made |
 | `is: starred` | What you starred |
+| `is: archived` | What was archived or replaced |
+| `is: agents` | What is for agents only |
 | `updated: -7d` | What changed in the last seven days |
 
 ## Move a document to another space

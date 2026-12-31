@@ -1,10 +1,7 @@
-/** The Goals place's own layout (VAN-5054): the scope switch and the year, in a row above the goals; the picture, with what takes it out of the place above it; the heat map of scopes by month. */
+/** The Goals place's own layout (VAN-5054): the looks and the filter in one line above the goals; the picture, with what takes it out of the place above it; the heat map of scopes by month. */
 export const GOALS_PLACE_CSS = `
-.gpl-views-ph{display:none}
-@container main (max-width:640px){.gpl-views-ph{display:flex}.gpl .wk-views{display:none}}
-.gpl-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.gpl-bar .seg{max-width:100%;overflow-x:auto;flex-wrap:nowrap}
-.gpl-bar .seg>a{white-space:nowrap}
+.gpl-line{margin-bottom:12px}
+@container main (max-width:640px){.gpl .wk-views{display:none}}
 .gpl .gl-bar{min-width:0;width:100%;gap:10px}
 .gpl .gl-track{flex:1 1 120px;min-width:72px;width:auto}
 .gpl .gl-bar>b{min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
@@ -15,7 +12,7 @@ export const GOALS_PLACE_CSS = `
 .gpl-sum b.track,.gpl-sum b.met{color:var(--health-ok)}
 .gpl-pace{color:var(--muted)}
 .gpl-pic{min-width:0}
-.gpl-out{display:flex;justify-content:flex-end;gap:6px;margin:0 0 8px}
+.gpl-out{display:flex;gap:6px}
 .gpl-tree{min-width:0;min-height:120px;overflow-x:auto}
 .gpl-tree>svg{display:block;max-width:none;margin:0 auto}
 .gpl-heat{min-width:0;overflow-x:auto}

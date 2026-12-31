@@ -2,6 +2,66 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.153.3](https://github.com/orchard-suite/vantage/compare/v11.153.2...v11.153.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** tell of a move and a month once, right ([8d5e3ee](https://github.com/orchard-suite/vantage/commit/8d5e3eeeb40203696d883aa3c8a333706a5e6fd1))
+* **vantage:** keep a tool nobody holds in reach ([b8fcf1c](https://github.com/orchard-suite/vantage/commit/b8fcf1c9a4c17026a8748edae58353e1d77ae7cd))
+
+## [11.153.2](https://github.com/orchard-suite/vantage/compare/v11.153.1...v11.153.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** save and find pages in fewer trips ([4a17663](https://github.com/orchard-suite/vantage/commit/4a176635b10a02f42c11539244a8f22bb5b17cf6))
+
+## [11.153.1](https://github.com/orchard-suite/vantage/compare/v11.153.0...v11.153.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** search items by index, not by row ([dba4796](https://github.com/orchard-suite/vantage/commit/dba4796e893e5f0c3b62a53a58519bacc44f0fcb))
+
+## [11.153.0](https://github.com/orchard-suite/vantage/compare/v11.152.0...v11.153.0) (2026-12-31)
+
+### Features
+
+* **vantage:** start what blocks an item with it ([c9e1a0d](https://github.com/orchard-suite/vantage/commit/c9e1a0d37821e254e0ae6b469e2b13e0e94708f4))
+
+## [11.152.0](https://github.com/orchard-suite/vantage/compare/v11.151.0...v11.152.0) (2026-12-31)
+
+### Features
+
+* **vantage:** nest, template, and edit pages ([eb73018](https://github.com/orchard-suite/vantage/commit/eb73018c0e4c08f4352930a0496cfce37b908b54))
+* **vantage:** keep pages live and known fresh ([5c70634](https://github.com/orchard-suite/vantage/commit/5c70634e3412bf2f40a62c3ac8a4c2fa22aba938))
+* **vantage:** give pages fields from their folder ([6c5acb2](https://github.com/orchard-suite/vantage/commit/6c5acb22fb2a71a838f898a043e4f7f8d1847a03))
+* **vantage:** show page details on the title row ([c153ba6](https://github.com/orchard-suite/vantage/commit/c153ba6035c76f6acc4633b46410fcaec5dcb6fa))
+
+### Bug Fixes
+
+* **vantage:** keep the tool list inside its budget ([3073bf2](https://github.com/orchard-suite/vantage/commit/3073bf28192bb144f96048eaeb1eaf544a5fe3b1))
+* **vantage:** say why page templates earn no badge ([3341413](https://github.com/orchard-suite/vantage/commit/3341413b600afad046cc301a16abc195997811b4))
+* **vantage:** keep the tool list in its budget ([26f1a13](https://github.com/orchard-suite/vantage/commit/26f1a13cf57b1912defced676c3857474c725d89))
+
+## [11.151.0](https://github.com/orchard-suite/vantage/compare/v11.150.1...v11.151.0) (2026-12-31)
+
+### Features
+
+* **vantage:** rename, link, and remove by one act ([f87a3df](https://github.com/orchard-suite/vantage/commit/f87a3dfe8e626ceee247f8d9d4a8c05b25e38d0e))
+* **vantage:** edit boxes and links on the picture ([7785acd](https://github.com/orchard-suite/vantage/commit/7785acd81d5cdb3537c2e562f084115ff7fc7175))
+
+## [11.150.1](https://github.com/orchard-suite/vantage/compare/v11.150.0...v11.150.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** know orrery by its web address ([f0fabc7](https://github.com/orchard-suite/vantage/commit/f0fabc777aeb6de856276c225bf8c0c9707aa2a4))
+* **vantage:** keep no sign-in page's icon ([eed1d6d](https://github.com/orchard-suite/vantage/commit/eed1d6d08944a608fe7c1835f9b8a72b48a2575e))
+
+## [11.150.0](https://github.com/orchard-suite/vantage/compare/v11.149.0...v11.150.0) (2026-12-31)
+
+### Features
+
+* **vantage:** show each page's data at its top ([4833bc5](https://github.com/orchard-suite/vantage/commit/4833bc5df529a0e270296e829fd6cac47cd0c34b))
+
 ## [11.149.0](https://github.com/orchard-suite/vantage/compare/v11.148.0...v11.149.0) (2026-12-31)
 
 ### Features

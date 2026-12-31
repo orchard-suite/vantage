@@ -11,6 +11,7 @@ import { BRAND, FileIconSource } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import { homeIcon } from '../files/icons.ts';
+import { catalogAsk } from '../catalog/setting.ts';
 import { maybe } from '../db/db.ts';
 import { unauthorized } from '../http.ts';
 import { PATHS } from '../web/icons.ts';
@@ -42,8 +43,10 @@ export function knownSite(host: string): Mark | undefined {
 
 const MARKS = { vantage: { at: '/assets/brand/vantage-mark-color.svg' }, orrery: { at: '/assets/brand/orrery-mark.svg' } } as const;
 
-/** An app one of the organization's connectors reads at this address. */
+/** An app this hub works with at this address: the catalog people open, whose connector may read it at another address, or one a connector reads here. */
 async function connectedSite(ctx: AppContext, orgId: string, host: string): Promise<Mark | undefined> {
+  const web = catalogAsk(ctx.config)?.web;
+  if (web && new URL(web).hostname === host) return MARKS.orrery;
   const hit = await maybe<{ connector: string; forge: string | null }>(
     ctx.dbRead,
     `select connector, config ->> 'forge' as forge from sources
