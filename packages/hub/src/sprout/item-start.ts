@@ -66,7 +66,7 @@ async function barred(ctx: AppContext, p: Principal, f: Found): Promise<HttpErro
 }
 
 /** Every place the reader's run of the item may go (start-places.ts). */
-const picksFor = async (ctx: AppContext, p: Principal, f: Found): Promise<StartPlaces> => placesFor(ctx.db, p, { workspaceId: f.item.workspaceId, named: f.kind.definition.template }, await shedEntries(ctx, p.orgId));
+const picksFor = async (ctx: AppContext, p: Principal, f: Found): Promise<StartPlaces> => placesFor(ctx.db, p, { workspaceId: f.item.workspaceId, named: f.kind.definition.template }, shedEntries(ctx, p.orgId));
 
 /** How many of the reader's conversations about an item its page lists. */
 const RUNS_SHOWN = 5;
