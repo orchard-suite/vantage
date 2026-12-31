@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.182.0](https://github.com/orchard-suite/vantage/compare/v11.181.5...v11.182.0) (2026-12-31)
+
+### Features
+
+* **vantage:** open the Control room to a team lead ([006c4a7](https://github.com/orchard-suite/vantage/commit/006c4a7f915c4b637d093ad763feeccab8c9eae5))
+
 ## [11.181.5](https://github.com/orchard-suite/vantage/compare/v11.181.4...v11.181.5) (2026-12-31)
 
 ### Bug Fixes
