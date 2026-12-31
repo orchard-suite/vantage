@@ -53,6 +53,7 @@ A host names what it can do beyond those verbs with `can`, by name:
 | `grow` | A send's limits may name a bigger budget (`more`), which a turn that nears them moves to by itself. |
 | `secrets` | The agent asks its person for a secret on a card. |
 | `model`, `effort`, `persona` | The picks a conversation takes before its first message. A start or a resume on a person's machine names the model and the effort. |
+| `switch` | A send says what its turn runs on (`runs`), so a conversation goes on with another model or effort partway through, in the session it has. |
 | `stack` | A start or a resume may carry every instruction the conversation reads (`stack`), and the host keeps its person's own instruction files out of it. |
 | `worktree` | A start or a resume names the repository the conversation builds in (`repository`), and the host runs it in a worktree of that repository made for it alone. |
 | `names` | A start or a resume says which emoji leads the conversation's name (`mark`), a `rename` changes either, and the host tells a name its person gave it there (see What a conversation is called). |
@@ -65,7 +66,9 @@ hub itself carries: a command never carries a field for an ability its
 host did not name. A person who asks a conversation for something its
 place did not name is told so in plain words. The message box shows the
 picks the place named. A machine whose host names no `model` keeps its
-agent's own model, and one that names no `persona` its own persona.
+agent's own model, and one that names no `persona` its own persona. Where
+it names no `switch`, a conversation keeps the model and the effort it
+began with.
 
 Each side passes over what it does not know, so a hub and a host of
 different releases still run a conversation together. A host takes a
@@ -102,7 +105,7 @@ Each command has `do`, an `id` of its own, and the `conversation`.
 |---|---|---|
 | `start` | `person`, `name`, `mark`, `template`, `model`, `effort`, `repository`, `stack` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
 | `resume` | `person`, `name`, `mark`, `session`, `template`, `model`, `effort`, `from`, `repository`, `stack` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. `from`, to a host that named `rewind`, goes on from an earlier point instead (see Going back). |
-| `send` | `turn`, `message`, `words`, `files`, `limits`, `hold` | Hands the agent one message, with the files it carries, to a host that named `files`, what its turn may take, to one that named `limits`, and `hold: true` for an item's builder, to one that named `hold`. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
+| `send` | `turn`, `message`, `words`, `files`, `limits`, `runs`, `hold` | Hands the agent one message, with the files it carries, to a host that named `files`, what its turn may take, to one that named `limits`, what its turn runs on, to one that named `switch`, and `hold: true` for an item's builder, to one that named `hold`. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
 | `steer` | `turn`, `message`, `words` | Hands the agent one more message of its person's during the turn named, which it reads as an instruction between its steps, as on the person's own machine (ORC-0077 point 12). The turn goes on with it. A steer the host took already is answered as taken. |
 | `answer` | `call`, `answer` | The person's answer to the question the agent asked in `call` (an `asked` event). The turn goes on with it. |
 | `interrupt` | | Stops the turn under way. The session stays open. |
@@ -127,6 +130,15 @@ machine's own. A host that cannot run the model refuses the start and says
 why, and never runs another in its place. A session the person moved to
 another model on the machine may keep it through a resume. The shared host
 reads both back from the hub instead.
+
+`runs`, on a send to a host that named `switch`, is the whole of what the
+turn runs on, decided the same way as the message goes: `{"model": "opus",
+"effort": "high"}`. `model` always goes; an empty one is the host's own. No
+`effort` is the model's own level. The host moves the session it has open
+before the turn begins, so the agent goes on knowing what was said, and work
+it left in the background goes on. The turn's `turn.started` names the model
+that runs. A turn that cannot run on it fails and says why, and never runs
+on another in its place. A send with no `runs` leaves the session as it is.
 
 `repository`, to a host that named `worktree`, is the repository the
 conversation builds in, as `host/owner/name`. The hub names it for a run
