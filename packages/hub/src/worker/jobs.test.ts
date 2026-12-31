@@ -3,8 +3,7 @@ import { bare, endJobs, world } from '../testing.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { WORK_CHANNEL } from '../db/tell.ts';
-import { lags } from '../models/model.ts';
-import { MODELS } from '../models/models.ts';
+import { feedLags } from '../models/models.ts';
 import { put } from '../tracking/write.ts';
 import type { Clock } from './rest.ts';
 import { claim, enqueue, enqueueDraw, fail, finish, jobById, JOBS_CHANNEL, listJobs, reclaimExpired } from './jobs.ts';
@@ -328,7 +327,7 @@ describe('a resting worker', () => {
     await worker.start();
     await clock.advance(5_000, () => worker.idle());
     const ada = await t.bearer('ada', { admin: true });
-    const behind = async () => (await lags(t.ctx.db, MODELS)).some((l) => l.behind > 0);
+    const behind = async () => (await feedLags(t.ctx.db)).some((l) => l.behind > 0);
     const heard = db.heard();
     await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Shelf 8' }, 'shelf-8');
     await until(() => db.heard() > heard);

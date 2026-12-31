@@ -7751,8 +7751,9 @@ item, items that came back after they shipped (a move out of a done
 state), how long asks and approvals waited (an approval is a move its
 lifecycle marks `approval`), what run records cost, and commits that
 landed on a repository's default branch (VAN-3098). The facts are
-kept counted, not counted again on every read: the hub recounts the days
-new events fall on, and the nightly net the last five weeks. The
+kept counted, not counted again on a read: the worker recounts the days
+new events fall on within seconds, so a read right after a write may not
+hold it yet, and the nightly net the last five weeks. The
 analytics view, the insight detectors, and the dataset tables read the
 same rows, so a chart and an insight never disagree.
 

@@ -7,6 +7,7 @@ import { put, move } from '../tracking/write.ts';
 import { claim, finish } from '../tracking/work.ts';
 import { dayOf } from '../day.ts';
 import { weekStart } from '../insights/work-facts.ts';
+import { countPass } from './count.ts';
 import { TABLE_BYTES } from './tables.ts';
 
 const kind = (prefix: string): string => `title: ${prefix} work\nkind: { prefix: ${prefix}, name: ${prefix} work, base: work-item }\nviews: []\n`;
@@ -33,6 +34,7 @@ const shipping = world(async (t) => {
   const bobs = await agent(bob, 'run-bob');
   await ship(bobs, bob.principal, 'BW', 1);
   await ship(bobs, bob.principal, 'BW', 2);
+  await countPass(t.ctx.db);
   return { boss, ada, bob };
 });
 

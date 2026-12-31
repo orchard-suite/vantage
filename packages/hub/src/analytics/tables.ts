@@ -16,7 +16,6 @@ import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { dayOf, instantOf } from '../day.ts';
 import { weekStart } from '../insights/work-facts.ts';
-import { refreshFacts } from './count.ts';
 import { personReach, readsEstate } from '../authz.ts';
 import { factsWhere, personWhere, zoomOf, type Zoom } from './read.ts';
 import { sharedScopes } from './sharing.ts';
@@ -138,7 +137,6 @@ export async function tableOf(ctx: AppContext, p: Principal, id: string, opts: {
   const asked = opts.weeks ?? DEFAULT_WEEKS;
   if (!Number.isInteger(asked) || asked < 1 || asked > MAX_WEEKS) throw badRequest(`weeks is a whole number from 1 to ${MAX_WEEKS}`);
   const zoom: Zoom = await zoomOf(ctx, p, opts.zoom ?? (readsEstate(p) ? 'estate' : '~'));
-  await refreshFacts(ctx.db, p.orgId);
   const thisWeek = weekStart(dayOf());
   const all = def.noSpace && !zoom.scope && zoom.kind === 'estate' ? { ...zoom, workspaces: [...zoom.workspaces, NO_SPACE] } : zoom;
   const w = factsWhere(p, all, { mine: false }, 3);

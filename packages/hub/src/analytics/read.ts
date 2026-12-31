@@ -25,7 +25,6 @@ import { dayOf } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { whereOf } from '../tracking/runs.ts';
 import { weekStart } from '../insights/work-facts.ts';
-import { refreshFacts } from './count.ts';
 import { costOf, type Cost } from './spend.ts';
 import { byLoad, loadsOf, type Load } from '../people/load.ts';
 
@@ -257,9 +256,8 @@ const G_WORKSPACE = 0b1111011;
 const G_KIND_SIZE = 0b1111100;
 const G_DAY_WORKSPACE = 0b0111011;
 
-/** The facts of a zoom in a week, summed every way the view draws them. Brings the facts up to the log first. */
+/** The facts of a zoom in a week, summed every way the view draws them, as the counts pass last kept them: a read never counts (VAN-3123). */
 export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Lens): Promise<AnalyticsAnswer> {
-  await refreshFacts(ctx.db, p.orgId);
   const days = Array.from({ length: 7 }, (_, i) => addDays(l.week, i));
   const w = factsWhere(p, z, l, 3);
   const reach = await personReach(ctx.dbRead, p, z.workspaces);
