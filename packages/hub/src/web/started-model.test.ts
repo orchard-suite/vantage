@@ -166,7 +166,7 @@ test('work nobody started that started work waits for is its reader\'s move, in 
 test('an agent that asks its person in its own app is that person\'s move alone, first by what waits behind it, and opens its panel', async () => {
   const w = await shop();
   const { ctx } = w;
-  const { p, bob, shop: here, one, two } = w.made;
+  const { p, bob, own, shop: here, one, two } = w.made;
   const agent = await createAgent(ctx.db, { orgId: p.orgId, userId: p.userId, name: 'claude', client: 'claude-code', host: 'laptop-1' });
   const a = { ...p, agent: { id: agent.id, label: 'claude on laptop-1' }, surface: 'mcp' as const, run: 'run-a' };
   await beat(ctx, a, undefined, { machine: 'laptop-1', app: 't3', thread: 'thread-1' });
@@ -179,6 +179,14 @@ test('an agent that asks its person in its own app is that person\'s move alone,
   expect(work.map((x) => x.key)).toEqual([]);
   expect((await atWorkNow(ctx, p, work, [here])).you.rows).toEqual([expect.objectContaining({ key: one, says: '1 waits on it', asks: 'Did the seed run?', waits: 'Its agent is open in T3 Code on laptop-1, and waits', run: '/runs/run-a' })]);
   expect(JSON.stringify(await atWorkNow(ctx, bob, work, [here]))).not.toContain('Did the seed run?');
+  // Its running plan's own page says the same, and never that nobody is on it.
+  const plan = (await put(ctx, p, { kind: `${own}/plans`, title: 'Prices week' }, 'p1')).key;
+  for (const item of [one, two]) await put(ctx, p, { item, plan }, `in-${item}`);
+  await move(ctx, p, plan, { to: 'running' }, 'p2');
+  await settleModels(ctx);
+  const { sprint } = await planPage(ctx, p, await findItem(ctx, p, plan), { slug: own, name: own });
+  expect(sprint.rows.find((r) => r.key === one)).toMatchObject({ group: 'you', note: 'Asks: Did the seed run?', answer: '/runs/run-a' });
+  expect(sprint.head.counts).toMatchObject({ you: 1, building: 0, waiting: 1 });
 });
 
 test("a plan's start brings along the unstarted work outside it that its work waits behind, less what its person leaves out, so nothing in it waits for work nobody started", async () => {

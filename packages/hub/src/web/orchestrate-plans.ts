@@ -323,7 +323,7 @@ export async function atWorkNow(ctx: AppContext, p: Principal, work: readonly At
 }
 
 /** What an agent asks in its app, in a few words: its question, its plan, or the secret it needs by its label. */
-function inAppTitle({ body }: Pick<RunAskRow, 'body'>): string {
+export function inAppTitle({ body }: Pick<RunAskRow, 'body'>): string {
   if ('questions' in body) return askTitle({ text: body.questions[0]!.text });
   return 'plan' in body ? 'Is its plan right?' : `a secret, ${body.label}`;
 }

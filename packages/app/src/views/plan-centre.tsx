@@ -508,7 +508,7 @@ function Rows({ m, run, busy, limit, rows: all, leave }: PlanProps & { readonly 
       );
     if (r.group === 'you')
       return (
-        <a className="m you" href={r.url}>
+        <a className="m you" href={r.answer ?? r.url}>
           {r.note}
         </a>
       );
