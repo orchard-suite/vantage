@@ -151,8 +151,10 @@ features:
   status: released
   surfaces:
     api:
+    - GET /api/sites/:host/icon
     - GET /api/v1/workspaces/:workspace/documents/:doc/pages
     - PUT /api/v1/workspaces/:workspace/documents/:doc/pages
+    jobs: [site-icons]
 - id: new-diagram
   title: New diagrams and generation
   domain: diagrams
@@ -911,7 +913,6 @@ features:
     - POST /api/sprout/conversations/:id/rows/save
     - POST /api/sprout/conversations/:id/secret
     - POST /api/sprout/conversations/:id/send
-    - GET /api/sprout/conversations/:id/site-icons/:host
     - GET /api/sprout/events
     - GET /api/sprout/first-day
     - GET /api/sprout/models

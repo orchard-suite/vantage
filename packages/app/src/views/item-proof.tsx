@@ -4,6 +4,7 @@
  * linked as its proof, which closes it or certifies it.
  */
 import { useEffect, useState } from 'react';
+import { WebLink } from '../kit/web-link.tsx';
 import { get } from '../lib/api.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
@@ -45,9 +46,9 @@ export function ProofSheet({ url, api }: { readonly url: string; readonly api: s
                       {m.href ? (
                         <>
                           {' · '}
-                          <a href={m.href} target="_blank" rel="noreferrer">
+                          <WebLink href={m.href}>
                             Open it
-                          </a>
+                          </WebLink>
                         </>
                       ) : null}
                     </p>

@@ -59,6 +59,10 @@ pictures:
     at: /w/beacon/beacon-handbook
     size: {width: 1300, height: 560}
     of: css main
+  - name: page-links
+    at: /guide/at/who-to-ask
+    size: {width: 1100, height: 760}
+    of: css main
   - name: deck-read
     at: /w/beacon/how-a-price-change-reaches-a-shelf
     size: {width: 1100, height: 700}

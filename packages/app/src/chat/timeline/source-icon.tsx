@@ -7,23 +7,20 @@
  */
 import { useState, type ReactNode } from 'react';
 import { homeIcon } from '../../../../hub/src/files/icons.ts';
-import { siteIconPath } from '../../../../hub/src/sprout/paths.ts';
+import { siteIconPath } from '../../../../hub/src/sites/paths.ts';
 import { FileMark } from '../../kit/file-marks.tsx';
 import { GlobeIcon, ShieldIcon, WrenchIcon } from '../ui/icons.tsx';
 import { cn } from '../ui/cn.ts';
 import type { ShownSource } from './sources.ts';
-import { useSourceActs } from './source-context.ts';
 
 const MARKS: Readonly<Record<string, string>> = { vantage: '/assets/brand/vantage-mark-color.svg', orrery: '/assets/brand/orrery-mark.svg' };
 const isHome = (app: string): app is Parameters<typeof homeIcon>[0] => app === 'outlook' || app === 'teams' || app === 'sharepoint' || app === 'onedrive';
 
 /** The app or the site a source is in. */
-export function AppIcon({ of, size = 16 }: { readonly of: Pick<ShownSource, 'app' | 'site' | 'how'>; readonly size?: 16 | 20 }) {
-  const { conversationId } = useSourceActs();
+export function AppIcon({ of, size = 16 }: { readonly of: Pick<ShownSource, 'app' | 'site'>; readonly size?: 16 | 20 }) {
   const [missing, setMissing] = useState<string>();
   const box = size === 16 ? 'size-4' : 'size-5';
-  // Only a site a page of was read has an icon kept.
-  const src = isHome(of.app) ? homeIcon(of.app) : of.site ? (of.how === 'read' && conversationId ? siteIconPath(conversationId, of.site) : undefined) : MARKS[of.app];
+  const src = isHome(of.app) ? homeIcon(of.app) : of.site ? siteIconPath(of.site) : MARKS[of.app];
   const plain: ReactNode = of.site || of.app === 'web' ? <GlobeIcon className={box} /> : of.app === 'defender' ? <ShieldIcon className={box} /> : <WrenchIcon className={box} />;
   return (
     <span className={cn('grid shrink-0 place-items-center text-muted', box)} aria-hidden="true">

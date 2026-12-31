@@ -7,6 +7,7 @@
  * with a link to it in Orrery.
  */
 import { WriteError } from '../kit/controls.tsx';
+import { WebLink } from '../kit/web-link.tsx';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ActionForm, OrreryAction, OrreryActions, Unread } from '../../../hub/src/web/today-model.ts';
 import { isUnread } from '../../../hub/src/web/today-model.ts';
@@ -92,10 +93,9 @@ export function RunDialog({ id, title, close }: { readonly id: string; readonly 
           <div className={`oa-ran oa-${runWord(ran.state).tone}`} role="status">
             <b>{runWord(ran.state).text}.</b> {ran.message}
             {ran.link ? (
-              <a href={ran.link} target="_blank" rel="noopener">
+              <WebLink href={ran.link}>
                 See the run in Orrery
-                <Icon name="out" size={12} />
-              </a>
+              </WebLink>
             ) : null}
             <span className="oa-acts">
               <button type="button" className="btn sm" onClick={close}>

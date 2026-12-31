@@ -67,7 +67,7 @@ export const HUB_CSS = `
 .op-pop :is(button,a):is(:hover,:focus-visible,[aria-current]){background:var(--hover)}
 .op-pop small{color:var(--muted);font-size:12px}
 .op-pop .pg{padding:10px 10px 4px;color:var(--muted);font-size:12px}
-@media (max-width:640px){.osheet .acts .btn{min-height:0;position:relative}.osheet .acts .btn::after{content:"";position:absolute;inset:-7px -4px}.osheet>.in{padding:18px 16px 90px}.osheet h2{font-size:26px}.osheet .r{min-height:44px}.op .lnk,.op button{min-height:32px}}
+@media (max-width:640px){.osheet .acts .btn{min-height:0;position:relative}.osheet .acts .btn::after{content:"";position:absolute;inset:-7px -4px}.osheet>.in{padding:18px 16px 90px}.osheet h2{font-size:26px}.osheet .r{min-height:44px}.op .lnk,.op button{min-height:32px}.osheet .r a.lnk{display:flex;align-items:center}}
 @media (prefers-reduced-motion:reduce){.osheet,.osheet::backdrop{transition:none}}
 .op{container-type:inline-size}
 .op .hd{display:flex;align-items:flex-start;gap:16px;justify-content:space-between;flex-wrap:wrap}

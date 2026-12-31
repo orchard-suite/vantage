@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.147.0](https://github.com/orchard-suite/vantage/compare/v11.146.0...v11.147.0) (2026-12-31)
+
+### Features
+
+* **vantage:** say on a person what waits for a yes ([d881b1b](https://github.com/orchard-suite/vantage/commit/d881b1b85feb7ad0bc4df7d7db35899983cf10f8))
+
+## [11.146.0](https://github.com/orchard-suite/vantage/compare/v11.145.0...v11.146.0) (2026-12-31)
+
+### Features
+
+* **vantage:** show a second yes on the preview hub ([5ea1e82](https://github.com/orchard-suite/vantage/commit/5ea1e82d3c235b67d7811a8ef5e8f31842a47ae3))
+
+## [11.145.0](https://github.com/orchard-suite/vantage/compare/v11.144.2...v11.145.0) (2026-12-31)
+
+### Features
+
+* **vantage:** show where every link goes ([3d84ed5](https://github.com/orchard-suite/vantage/commit/3d84ed5e067fdc98f5a56a46b6f519f6d9666700))
+
+### Bug Fixes
+
+* **vantage:** read old links only where any are ([8381499](https://github.com/orchard-suite/vantage/commit/838149916ac0a0eb91f62338f58371d9240f0a4e))
+
 ## [11.144.2](https://github.com/orchard-suite/vantage/compare/v11.144.1...v11.144.2) (2026-12-31)
 
 ### Bug Fixes

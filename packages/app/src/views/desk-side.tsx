@@ -7,6 +7,7 @@
  * where; a job's run is one line there that opens its delivery.
  */
 import { useState } from 'react';
+import { WebLink } from '../kit/web-link.tsx';
 import { stateWord, type DeskModel, type EntryView, type ShippedView } from '../../../hub/src/web/desk-model.ts';
 import { money, spendOf } from '../../../hub/src/floor/words.ts';
 import { send } from '../lib/api.ts';
@@ -97,9 +98,9 @@ function ShippedRow({ s }: { readonly s: ShippedView }) {
           </details>
         ) : null}
         {s.live ? (
-          <a className="link" href={s.live} target="_blank" rel="noreferrer">
+          <WebLink href={s.live}>
             Open the live thing
-          </a>
+          </WebLink>
         ) : null}
         <FeedbackOpener itemKey={s.key} />
       </li>

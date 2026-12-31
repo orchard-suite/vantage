@@ -45,6 +45,7 @@ import { checkStewards, indexGlossary } from '../glossary/store.ts';
 import { recordAct } from '../desk/acts.ts';
 import { noteMade } from '../sprout/made.ts';
 import { documentLink } from '../text/links.ts';
+import { askSites } from '../sites/linked.ts';
 import { gatesAtProof } from '../tracking/gates.ts';
 import { leadNames, leads, leadsOf, NotALead } from '../leads.ts';
 import { proposeSetup } from '../tracking/setup-propose.ts';
@@ -288,6 +289,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     phases.lap('kind');
     // What its pages name elsewhere in the workspace, and the pages elsewhere that name what it took away (VAN-3040).
     await indexLinks(tx, input.orgId, input.workspaceId, doc.id, facts.away);
+    await askSites(tx, input.orgId, facts.sites);
     holdContracts(ctx, holders, held, await contractFailures(txCtx, holders));
     const terms = await indexGlossary(tx, input.orgId, doc.id, facts.glossaries);
     if (terms) log.info('save.glossary', { documentId: doc.id, terms });

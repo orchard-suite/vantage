@@ -9,6 +9,7 @@ import { docPages, docText, documentFiles, MapAssetSource, parseDeck, splitAway,
 import { documentCites, type Cite } from '../decisions/citations.ts';
 import { loadedBindDetail, loadedSources, loadStored, searchText, type BindDetail, type ImportMap } from '../documents/model.ts';
 import { documentForm, documentParts, type DocumentForm } from '../documents/form.ts';
+import { sitesIn } from '../sites/named.ts';
 import { boxHash, type Part } from '../identity/things.ts';
 
 export interface SaveFacts {
@@ -27,6 +28,8 @@ export interface SaveFacts {
   readonly diagnostics: number;
   /** What its pages and decks name in other documents of the workspace (VAN-3040). */
   readonly away: readonly AwayLink[];
+  /** The sites its text and its pages link to (VANW-7790). */
+  readonly sites: readonly string[];
   /** What other documents may name in it: boxes, views, and `view#heading` for each page's headings. */
   readonly holds: readonly string[];
   /** What it holds, which decides where its workspace shows it (VAN-3041). */
@@ -133,6 +136,7 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
     ...(loaded.document?.kind ? { kindDocument: loaded.document } : {}),
     diagnostics: loaded.diagnostics.length,
     away: model ? awayLinks(model, assets) : [],
+    sites: sitesIn([yaml, ...Object.values(pages).map((p) => new TextDecoder().decode(p))].join('\n')),
     holds: model ? holdings(model, assets) : [],
     form,
     parts: documentParts(model, form, assets),

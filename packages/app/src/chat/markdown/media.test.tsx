@@ -28,7 +28,8 @@ describe('a picture in an answer', () => {
 
   test('on another site is never loaded: it is a link there', () => {
     const { container } = render(<ChatMarkdown text="![A cat](https://quay.example/cat.jpg)" />);
-    expect(container.querySelector('img')).toBeNull();
+    // The link's own mark is the only picture, and it is the hub's.
+    expect([...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual(['/api/sites/quay.example/icon']);
     const link = page().getByRole('link', { name: 'A cat' });
     expect(link.getAttribute('href')).toBe('https://quay.example/cat.jpg');
     expect(link.getAttribute('target')).toBe('_blank');

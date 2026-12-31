@@ -10,6 +10,8 @@
  * as it stands. The check and the new head land in one statement, so two
  * writers racing on one day can never both win.
  */
+import { askSites } from '../sites/linked.ts';
+import { sitesIn } from '../sites/named.ts';
 import { createHash } from 'node:crypto';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -216,7 +218,10 @@ export async function writeDay(ctx: AppContext, p: Principal, ws: JournalHome, d
     const landed = now.head
       ? await tx.query('update journal_days set head_version_id = $3, revision = $4, size = $5, updated_at = now() where workspace_id = $1 and day = $2 and head_version_id = $6 returning day', [ws.id, day, id, revision, data.byteLength, now.head.id])
       : await tx.query('insert into journal_days (workspace_id, day, org_id, head_version_id, revision, size) values ($1, $2, $3, $4, $5, $6) on conflict (workspace_id, day) do nothing returning day', [ws.id, day, ws.org_id, id, revision, data.byteLength]);
-    if (landed.length) return false;
+    if (landed.length) {
+      await askSites(tx, ws.org_id, sitesIn(text));
+      return false;
+    }
     await tx.query('delete from journal_versions where id = $1', [id]);
     return true;
   });

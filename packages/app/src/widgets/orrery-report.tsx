@@ -4,6 +4,7 @@
  * newest side by side. Every edition opens in Orrery, the report's home.
  */
 import { calendarDay, dayOf } from '../../../hub/src/day.ts';
+import { WebLink } from '../kit/web-link.tsx';
 import { isUnread, type OrreryReport, type ReportEdition, type Unread } from '../../../hub/src/web/today-model.ts';
 import type { WidgetSize } from '../../../hub/src/widgets/kinds.ts';
 import { Time } from '../kit/time.tsx';
@@ -23,9 +24,9 @@ function editionName(e: ReportEdition): string {
 function EditionLink({ e }: { readonly e: ReportEdition }) {
   const name = editionName(e);
   return e.href ? (
-    <a href={e.href} target="_blank" rel="noreferrer">
+    <WebLink href={e.href}>
       {name}
-    </a>
+    </WebLink>
   ) : (
     <span>{name}</span>
   );
