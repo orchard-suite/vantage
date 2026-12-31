@@ -200,6 +200,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     case 'permanent':
     case 'utilization':
     case 'glossary':
+    case 'page-templates':
     case 'goals':
     case 'sprout':
     case 'file':

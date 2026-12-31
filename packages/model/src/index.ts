@@ -17,6 +17,8 @@ export * from './schema-story.ts';
 export * from './schema-observe.ts';
 export * from './schema-open.ts';
 export * from './schema-docs.ts';
+export * from './schema-template.ts';
+export * from './page-templates.ts';
 export * from './schema-guide.ts';
 export * from './guide.ts';
 export * from './guide-quiz.ts';

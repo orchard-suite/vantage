@@ -11,6 +11,7 @@ import { shownDocument } from '../access/narrowing.ts';
 import { timeThing } from '../time/settings.ts';
 import { timesheetLink, timesheetThing } from '../time/text.ts';
 import { glossaryThing } from '../glossary/text.ts';
+import { pageTemplateThing } from '../documents/page-template-text.ts';
 import { sproutThing } from '../sprout/text.ts';
 import { fileThing } from '../files/files.ts';
 import { personThing } from '../people/text.ts';
@@ -311,6 +312,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       const t = await timesheetThing(ctx, p, a.period, a.person);
       return { address: t.address, version: t.version, text: t.text, kind: 'yaml', link: timesheetLink(ctx, t.period, a.person) };
     }
+    case 'page-templates':
+      return { ...(await pageTemplateThing(ctx, p, a.ref)), kind: 'markdown' };
     case 'glossary':
       return { ...(await glossaryThing(ctx, p, a.workspace)), kind: 'markdown' };
     case 'goals':

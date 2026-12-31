@@ -5,7 +5,7 @@
  * listener it started; while its YAML editor holds a change not yet saved,
  * the app asks before it leaves.
  */
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ViewerBundle } from '../../../viewer/src/main.ts';
@@ -13,11 +13,17 @@ import { loadBundle } from '../lib/bundles.ts';
 import { useFrame } from '../lib/frame.ts';
 import { addLeaveGuard } from '../lib/router.ts';
 import type { ViewerMount } from '../../../viewer/src/main.ts';
+import type { PageEditing } from '../../../viewer/src/page-edit.ts';
 import { useDiagramCite } from '../frame/comments/diagram-cite.tsx';
 import { CopiesLine, useCopies } from './deck-copy.tsx';
 import { KeepingMark, useKeeping } from './page-keeping.tsx';
+import { TemplateLine } from './template-line.tsx';
 
 const UNSAVED = 'The YAML has changes that are not saved. Leave anyway?';
+const UNSAVED_PAGE = 'The page has changes that are not saved. Leave anyway?';
+
+/** The rich editor and its parts come only for a person who edits a page. */
+const PageEditor = lazy(() => import('../page-edit/page-editor.tsx'));
 
 export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
   const at = useRef<HTMLDivElement>(null);
@@ -35,6 +41,11 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
     read();
     keeping.read();
   };
+  // The page being edited (VAN-3046): the viewer gives its place, and the editor says whether it holds a change.
+  const [editing, setEditing] = useState<PageEditing>();
+  const dirty = useRef(false);
+  const onDirty = useCallback((on: boolean): void => void (dirty.current = on), []);
+  const edit = useMemo(() => ({ open: (p: PageEditing) => setEditing({ ...p, done: () => (setEditing(undefined), p.done()) }) }), []);
   const marks = useRef(cite.marks);
   marks.current = cite.marks;
   const lit = useRef(cite.lit);
@@ -49,12 +60,12 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
     loadBundle<ViewerBundle>('viewer', 'vantageViewer', version)
       .then((b) => {
         if (gone || !el) return;
-        const on = b.mount(el, { file: m.file, ...(m.theme ? { theme: m.theme } : {}), cite: cite.host, under: { el: under, moved: () => moved.current() }, stamp });
+        const on = b.mount(el, { file: m.file, ...(m.theme ? { theme: m.theme } : {}), cite: cite.host, edit, under: { el: under, moved: () => moved.current() }, stamp });
         mounted.current = on;
         on.marks(marks.current);
         on.light(lit.current);
         stop = on.stop;
-        unguard = addLeaveGuard(() => (on.unsaved() ? UNSAVED : null));
+        unguard = addLeaveGuard(() => (dirty.current ? UNSAVED_PAGE : on.unsaved() ? UNSAVED : null));
       })
       .catch((e: unknown) => {
         if (!gone && el) el.textContent = e instanceof Error ? e.message : 'The viewer did not load.';
@@ -64,14 +75,29 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
       unguard?.();
       stop?.();
       mounted.current = undefined;
+      setEditing(undefined);
     };
-  }, [m.file, m.theme, version, cite.host, under, stamp]);
+  }, [m.file, m.theme, version, cite.host, under, edit, stamp]);
   return (
     <>
       <div id="vantage" className="vt-doc" data-frame="" data-app="" ref={at} />
       {cite.overlay}
       {createPortal(<KeepingMark key={m.file} document={m.file} {...keeping} />, stamp)}
-      {createPortal(<CopiesLine key={m.file} copies={copies} read={read} />, under)}
+      {editing
+        ? createPortal(
+            <Suspense fallback={<p className="pe-wait">Opening the page</p>}>
+              <PageEditor page={editing} onDirty={onDirty} />
+            </Suspense>,
+            editing.el,
+          )
+        : null}
+      {createPortal(
+        <>
+          {m.template ? <TemplateLine key={m.template.id} standing={m.template} /> : null}
+          <CopiesLine key={m.file} copies={copies} read={read} />
+        </>,
+        under,
+      )}
     </>
   );
 }

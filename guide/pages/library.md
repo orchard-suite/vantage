@@ -41,6 +41,10 @@ A folder groups documents inside one space.
 
    ![The menu of one document, with a folder to move it to](pictures/library-more.webp)
 
+A folder can hold folders, as deep as you like. The order is yours too: folders and documents stay in the order you give them, and a new one goes last. You can say it to [Sprout](view:sprout): "Put How a release starts first in the Releases folder."
+
+Old links keep working when you move something, because its address does not change.
+
 A document is in one folder or in none. A folder does not change who can open what is in it.
 
 ## Filter by more than a name

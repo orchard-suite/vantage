@@ -15,11 +15,27 @@ The list on the right is the page's headings. Press one to jump to it. On a narr
 
 5. Press **Create**.
 
+You do not have to start from nothing. Next to **Start from**, pick a template, such as **Runbook** or **Meeting notes**. The page then starts with its sections, and each one says what to write there.
+
+![The list of templates a new page can start from](pictures/page-start-from.webp)
+
 For a longer page, tell [Sprout](view:sprout) what it is for and who will read it. It writes a first version for you to correct.
 
 ## Change the words
 
-Select the words you want to change, and say what they should be.
+You can write in the page yourself, or say what should change and let Sprout write it.
+
+To write in it yourself:
+
+1. Open the page, and press the pencil at the top right.
+2. Type, as in any other editor. The line above the text makes words bold, and makes headings, lists, and links.
+
+   ![A page being edited, with the line of tools above the text](pictures/page-edit.webp)
+
+3. If you like, say what you changed next to **Save**. It shows in the history.
+4. Press **Save**.
+
+To have Sprout do it, select the words you want to change, and say what they should be.
 
 ![Have a sentence changed](pictures/practices/comment-on-a-page.json)
 
@@ -38,7 +54,7 @@ Sprout makes the changes and answers each of your comments. Only those words cha
 
 ## The buttons on every document
 
-Pages, slides, and diagrams have the same six buttons at the top right.
+Pages, slides, and diagrams have the same six buttons at the top right. A page you can change has one more, the pencil, after the third.
 
 ![The six buttons at the top right of a document, numbered](pictures/doc-tools.webp)
 
@@ -49,7 +65,45 @@ Pages, slides, and diagrams have the same six buttons at the top right.
 5. [Share](view:share) it by a link
 6. More, such as deleting it
 
-The third button opens the file behind the document. On a page, that file holds the title and the settings, not the words. Most people never need it.
+The third button opens the file behind the document. On a page, that file holds the title and the settings, not the words. Most people never need it. To change the words, use the pencil.
+
+## Write in a page like a pro {#writing-in-a-page}
+
+A few keys save you a trip to the tools. Type them at the start of a line, then a space:
+
+| Type | You get |
+|---|---|
+| `##` | A heading |
+| `-` | A list |
+| `1.` | A list with numbers |
+| `>` | A quote |
+
+- Press **Command** and **S** to save. On Windows, press **Ctrl** and **S**.
+- To name a box of the document's diagram, type its short name in two pairs of brackets, such as `[[orders-api]]`.
+- A table, a diagram, a chart, or a prompt shows as readers see it. Point at it and press **Edit** to change the text it is made from.
+- Text you paste keeps its headings, lists, and tables.
+
+What you leave alone stays exactly as it was, down to the last letter. Your agent and you change the same text, so neither gets in the other's way.
+
+Some pages hold a part that is closed to you. You can read the rest and comment on it, but only someone who can read all of it can edit it.
+
+## Make a template for your team {#make-a-template}
+
+A template is a page with the sections every page of its kind should have. Vantage comes with six: meeting notes, a how-to, a runbook, a postmortem, a system overview, and an onboarding guide. Your team can add its own.
+
+1. Make a page with the headings you want. Under each one, write what belongs there.
+2. Tell [Sprout](view:sprout): "Make this page a template for release notes. Known faults may be left out."
+3. Open the page, and press **Publish it** under the title.
+
+   ![A template, with the button that publishes it](pictures/page-template.webp)
+
+The line under the title says who can use it. A template kept in the space of a whole department is there for every space in that department.
+
+If you change the template later, press **Publish** again. Until then, everyone keeps using the last version you published.
+
+A page remembers its template. When a section is missing, Vantage says which one each time the page is saved. The save still goes through.
+
+Sprout can fill one in for you: "Write a runbook for the orders service, from its box on the map and from these notes."
 
 ## Put more than words in a page
 
@@ -212,19 +266,19 @@ Your own space has a closed area for private things, such as notes on a contract
 
 ## When two people change the same page
 
-If you changed different parts, Vantage keeps both. If you changed the same line, the second person sees both versions and picks one. Nothing is lost without someone choosing.
+If you changed different parts, Vantage keeps both. If you changed the same line, the second person to save sees both versions side by side. They press **Yours** or **Theirs**, or keep both. Nothing is lost without someone choosing.
 
 ## Who can change a page
 
 Everyone who can view the space can read the page and comment on it. Everyone who can edit the space can change it.
 
 ```quiz
-- ask: 'You want one sentence on a page changed. What is the quick way?'
-  right: 'Select it, press C, and say what it should be'
+- ask: 'You want to write in a page yourself. What do you press?'
+  right: 'The pencil at the top right'
   wrong:
-    - 'Copy the page and start again'
-    - 'Send a mail to the author'
-  why: 'Send your comments, and Sprout changes only those words.'
+    - 'New'
+    - 'The third button'
+  why: 'The pencil opens the page to write in. The third button opens the file behind it.'
   part: 'Change the words'
 - ask: 'You write BCN-10 in the middle of a page. What does it become?'
   right: 'A link that shows the item when you point at it'

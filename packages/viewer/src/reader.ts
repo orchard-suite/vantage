@@ -69,6 +69,11 @@ export class Reader {
   private current = -1;
   private lit = '';
   private frame = 0;
+  /** The page being edited, and the app's editor that stands where its prose was. */
+  private edited: { readonly view: string; readonly el: HTMLElement } | undefined;
+  /** Hears each page a person can read, and none when it closes or the document's front card covers it. */
+  onPage: ((view: BundleView | undefined) => void) | undefined;
+  private underCard = false;
   /** A line of the app's own, under the title the reader sees: the page's, or the title card's. */
   private own: HTMLElement | undefined;
   private stamp: HTMLElement | undefined;
@@ -108,11 +113,23 @@ export class Reader {
     return this.open && this.beside ? this.el.offsetWidth : 0;
   }
 
+  /** The page in front of the person. */
+  get reading(): BundleView | undefined {
+    return this.underCard ? undefined : this.view;
+  }
+
+  /** The document's front card came over the page, or left it. */
+  covered(on: boolean): void {
+    this.underCard = on;
+    this.onPage?.(this.reading);
+  }
+
   /** Shows a doc view's page, or closes the reader. The same page shown again keeps its place. */
   show(view: BundleView | undefined): void {
     const was = this.inset;
     const doc = view?.kind === 'doc' ? view.doc : undefined;
     this.view = doc ? view : undefined;
+    this.onPage?.(this.reading);
     const base = this.host.picture(view?.beside);
     this.beside = Boolean(doc && base && !this.host.narrow());
     this.lender = this.beside ? (base?.away?.document ?? view?.asDocument) : undefined;
@@ -152,7 +169,37 @@ export class Reader {
     this.place();
   }
 
-  /** Puts the app's own elements by the title on the screen now. */
+  /** Puts the app's editor in place of the open page's prose, or takes it away. It stays with its page: another page read meanwhile shows its own prose. */
+  edit(el: HTMLElement | undefined): void {
+    this.edited?.el.remove();
+    this.edited = el && this.view ? { view: this.view.id, el } : undefined;
+    this.placeEditor();
+    if (!el) this.measure();
+  }
+
+  private placeEditor(): void {
+    const here = this.edited !== undefined && this.edited.view === this.view?.id;
+    this.el.classList.toggle('v-read-editing', here);
+    if (here) this.page.append(this.edited!.el);
+  }
+
+  /** A picture a page may show, by the id it names it with. */
+  pictureOf(id: string): BundleView | undefined {
+    return this.host.picture(id);
+  }
+
+  /** A box's name, drawn or not. */
+  nameOf(id: string): string | undefined {
+    return this.home(id)?.box.name ?? this.host.name(id);
+  }
+
+  /** Where a file of the document is drawn from on the page now. */
+  fileHref(path: string): string | undefined {
+    const el = this.page.querySelector<HTMLImageElement>(`.v-prose [data-file="${attr(path)}"]`);
+    return el?.src;
+  }
+
+  /** Puts the app's line under the title on the screen now. */
   private place(): void {
     if (this.stamp && this.open) this.page.querySelector('.v-read-titles')?.append(this.stamp);
     else this.stamp?.remove();
@@ -210,6 +257,7 @@ export class Reader {
     if (lead) prose.prepend(this.figure(lead.id, undefined, lead.title));
     this.page.replaceChildren(head, prose);
     this.place();
+    this.placeEditor();
     for (const el of prose.querySelectorAll<HTMLElement>('[data-anchor]')) {
       const a = h('a', 'v-anchor', '#');
       a.href = formatRoute({ view: view.id, node: el.dataset['anchor']! });

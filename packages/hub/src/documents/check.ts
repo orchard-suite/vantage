@@ -15,6 +15,7 @@ import { HttpError } from '../http.ts';
 import type { CheckOutput, Finding } from '../render/tasks.ts';
 import { resourceInputs, type Attachment } from './assets.ts';
 import type { ImportMap } from './model.ts';
+import { templatesFor } from './page-templates.ts';
 import { refOf } from '../decisions/repo.ts';
 import { resolveRecords } from '../identity/records.ts';
 
@@ -52,7 +53,8 @@ export async function checkDocument(ctx: AppContext, scope: CheckScope, text: Ch
   // A check reads no slide picture: a deck of large pictures would fill the process for nothing.
   const resources = await resourceInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, attachments: scope.attachments ?? [], yaml: text.yaml, self: scope.self, together: scope.together, slides: 'none', ...(text.files ? { files: text.files } : {}) });
   lap('check.resources');
-  const out = await ctx.render.run('check', { yaml: text.yaml, imports: text.imports, resources, scores: text.scores, save: text.save });
+  const templates = await templatesFor(ctx, scope, text.yaml);
+  const out = await ctx.render.run('check', { yaml: text.yaml, imports: text.imports, resources: { ...resources, templates }, scores: text.scores, save: text.save });
   lap('check.document');
   // Every citation in one lookup: a record cited by its old number passes with a warning, one that is nowhere fails.
   const found = await resolveRecords(ctx.db, scope.orgId, out.decisions);

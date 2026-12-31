@@ -77,6 +77,8 @@ export async function seedDocuments(call: Call, people: { ada: Who; sam: Who; bo
   const grown = mapYaml.replace('relations:', '  - { name: Platform queue, type: queue }\nrelations:').replace('views:', '  - { from: platform-hub, to: platform-queue, label: sends, tags: [main] }\nviews:');
   const added = await save(bob, spaces.platform, map, map.version, grown, {}, 'Add the queue');
   await save(cy, spaces.platform, map, added, grown.replace('{ name: Teams, type: users }', '{ name: Teams, type: users, subtitle: every team that ships }'), {}, 'Say who the teams are');
+  // A page template of the team's own, not published yet (VAN-3046).
+  await make(ada, spaces.platform, 'Release note', 'title: Release note\ntemplate:\n  line: Tell people what changed in a release\n  audience: Everyone who uses it\n  optional: [known-faults]\nviews:\n  - { id: page, kind: doc, title: Release note, file: pages/page.md }\n', { 'pages/page.md': '## What changed\n\nOne line for each change, in the words of who uses it.\n\n## What to do\n\nWhat a reader must do before they use it, or that there is nothing to do.\n\n## Known faults\n\nWhat is still wrong, and the way around it.\n' });
   await make(bob, spaces.platform, 'Platform handbook', docYaml('Platform handbook', 'handbook', 'doc', 'pages/handbook.md'), { 'pages/handbook.md': '# Platform handbook\n\nHow the Platform team works.\n' });
   await make(sam, spaces.payments, 'Payments flow', smallDiagram('Payments flow', 'Shoppers', 'Payments API', 'Ledger'));
   // A folder in Beacon holds its architecture.
