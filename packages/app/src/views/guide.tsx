@@ -146,7 +146,7 @@ function Home({ m }: { readonly m: Guide }) {
   const setPath = usePath(m);
   const about = / guide$/i.test(m.name) ? `Learn ${m.name.replace(/ guide$/i, '')}` : m.name;
   return (
-    <div className="gh">
+    <div className="gh-page">
       <header className="gh-top">
         <div>
           <BarTitle title={m.tries.length ? `${about} by using it` : about} />

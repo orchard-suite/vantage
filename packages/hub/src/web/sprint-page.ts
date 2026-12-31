@@ -24,6 +24,7 @@ import { itemUrl } from './work-views.ts';
 import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
+import { askTitle } from '../tracking/question-shape.ts';
 import { questionFor } from '../tracking/questions.ts';
 import type { Question } from '../tracking/state.ts';
 import { startingOf, type ItemStart } from '../tracking/starting.ts';
@@ -188,7 +189,7 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
     if (group === 'you') {
       const why = mine?.mine.waiting.why[r.key] ?? [];
       const q = x && why.includes('answer its question') ? questionFor(x, p) : undefined;
-      const note = q ? `Question: ${q.text}` : yours.get(r.key)!.lane === 'approve' ? 'Waits on your approval' : why.length ? `Your move: ${why.join(', ')}` : 'Your move';
+      const note = q ? `${q.step ? 'Your step' : 'Question'}: ${askTitle(q)}` : yours.get(r.key)!.lane === 'approve' ? 'Waits on your approval' : why.length ? `Your move: ${why.join(', ')}` : 'Your move';
       rows.push({ ...r, group, note, act: q ? 'answer' : 'open' });
     } else if (group === 'building') {
       if (own) rows.push({ ...r, group, note: `${nameOf(r.owner) ?? 'Someone'} has it`, act: 'open' });

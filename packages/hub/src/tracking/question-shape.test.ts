@@ -8,6 +8,7 @@ import { findItem } from './access.ts';
 import { put } from './write.ts';
 import { answerQuestion, ask, cardOf, namesChoices } from './questions.ts';
 import { eventWhat } from './event-text.ts';
+import { askTitle } from './question-shape.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
@@ -38,6 +39,13 @@ async function seeded() {
 }
 
 describe('the ask', () => {
+  test('is named on a row in a few plain words, never by its whole text or the marks of its links', () => {
+    const text = 'Prices follow [ARC-3001 (Prices are cached for an hour)](https://vantage.example.com/w/shop/decisions/ARC-3001). It holds every till to an hour.\n\nWhich one binds?';
+    expect(askTitle({ header: 'Cache life', text })).toBe('Cache life');
+    expect(askTitle({ text })).toBe('Prices follow ARC-3001 (Prices are cached for an hour).');
+    expect(askTitle({ header: 'A step for you', step: true, text: '**Sign in to the till**\n\nOpen it first.' })).toBe('Sign in to the till');
+  });
+
   test('takes a header, why now, the question, and choices each with a label and a line, one marked the pick with its reason', async () => {
     const { t, agent, item } = await seeded();
     expect((await ask(t.ctx, agent, 'ADA-1', '**How long should a price live?**', 'a1', { header: 'Cache life', why: WHY, asks: 'choice', choices: [DAY, WEEK] })).line).toContain('ADA-1 asks a person: A day, A week');

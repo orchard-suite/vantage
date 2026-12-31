@@ -123,7 +123,7 @@ export const ORCHESTRATE_CSS = `
 .oz .m.act{display:grid;gap:6px;justify-items:start}
 .oz .needs{color:var(--group-you);font-weight:var(--w-strong)}
 .oz .sz{color:var(--muted);text-align:center}
-.oz .row .t{min-width:0;overflow-wrap:anywhere}
+.oz .row :is(.t,.m){min-width:0;overflow-wrap:anywhere}
 .oz .row .j{display:block;color:var(--muted);font-size:var(--fs-s)}
 .oz-out{position:absolute;right:2px;top:50%;translate:0 -50%;display:grid;place-items:center;width:22px;height:22px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);cursor:pointer;opacity:0}
 .oz .row:is(:hover,:focus-within) .oz-out{opacity:1}

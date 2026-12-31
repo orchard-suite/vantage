@@ -42,9 +42,9 @@ export const GUIDE_USE_CSS = `
 .gx-end p{margin:14px 0 0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .gx-end a,.gx-end button{border-radius:var(--r-pill);padding:8px 16px;font:inherit;font-size:14px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer}
 .gx-end a{background:var(--accent);color:var(--on-accent);border-color:transparent}
-.gh{max-width:1240px;margin:0 auto;padding:30px 36px 70px}
+.gh-page{max-width:1240px;margin:0 auto;padding:30px 36px 70px}
 .gh-top{display:flex;align-items:center;justify-content:space-between;gap:16px 28px;flex-wrap:wrap;margin-bottom:20px}
-.gh h1,.gp h1{font-family:var(--display);font-weight:400;font-size:42px;line-height:1.05;margin:0;color:var(--ink)}
+.gh-page h1,.gp h1{font-family:var(--display);font-weight:400;font-size:42px;line-height:1.05;margin:0;color:var(--ink)}
 .gh-try{display:grid;grid-template-columns:270px minmax(0,1fr);gap:22px;align-items:stretch}
 .gh-tasks{display:flex;flex-direction:column;gap:4px}
 .gh-tasks button{display:grid;gap:2px;text-align:left;border:0;border-left:3px solid var(--line2);background:none;padding:13px 16px;font:inherit;cursor:pointer;color:var(--ink2)}
@@ -184,10 +184,10 @@ export const GUIDE_USE_CSS = `
 .go-tree>b{display:flex;gap:8px;align-items:center;font-weight:var(--w-strong);padding:2px 4px 6px}
 .go-tree .go-mark{--m:20px}
 @media (min-width:1500px){
-.gh{max-width:1360px}
+.gh-page{max-width:1360px}
 }
 @media (max-width:1100px){
-.gh{padding:24px 24px 60px}
+.gh-page{padding:24px 24px 60px}
 .gh-parts{columns:2}
 .gh-try{grid-template-columns:minmax(0,1fr)}
 .gh-tasks{flex-direction:row}
@@ -196,8 +196,8 @@ export const GUIDE_USE_CSS = `
 .gh-tasks p{display:none}
 }
 @media (max-width:760px){
-.gh{padding:20px 16px 90px}
-.gh h1,.gp h1{font-size:33px}
+.gh-page{padding:20px 16px 90px}
+.gh-page h1,.gp h1{font-size:33px}
 .gh-parts{columns:1}
 .gh-paths{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:0 16px}
 .gh-paths button{white-space:nowrap}
