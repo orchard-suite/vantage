@@ -32,6 +32,7 @@ import { answered, append, beatClaims, PendingStates, stateById, type Actor, typ
 import { CLAIM_MINUTES, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, findItems, findReadable, requireAuthor, requireNotManaged, type Found } from './access.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
+import { aboutTarget } from './about.ts';
 import { appActor, appKindIds, requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
 import { turnWoken, wakeAnswered, type MadeWake } from './wake.ts';
@@ -269,6 +270,8 @@ export interface PutInput {
   readonly private?: boolean | undefined;
   /** For a new item: the items it waits on, by key, in order, linked in the same act that makes it, so it is never made without them. */
   readonly waits?: readonly string[] | undefined;
+  /** For a new item: the things of the catalog it is about (VAN-3160), each as an `about` link names it, linked in the same act that makes it. */
+  readonly about?: readonly string[] | undefined;
 }
 
 /** A put that only delegates: the owner may send it without writing the workspace. */
@@ -366,6 +369,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const open = opensNew(def, labels, input.private) && !input.copied && !own;
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
   const waits = await findItems(ctx, p, input.waits ?? []);
+  const about = await Promise.all([...new Set(input.about ?? [])].map((t) => aboutTarget(ctx, p, kind.workspace_id, t)));
   const members = await membersOf(ctx.db, p.orgId, def);
   const brought = isRequest(def) && input.ref && !p.module ? await intakeAsker(ctx, p.orgId, kind.workspace_id, input.ref) : undefined;
   const forOther = await filedForOther(ctx, p, kind, input, writes);
@@ -392,6 +396,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
       ...[tagged, allocated].flatMap((data) => (data ? [{ id, data }] : [])),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
       ...waits.map((target) => ({ id, data: { type: 'linked' as const, rel: 'waits-on' as const, target } })),
+      ...about.map((target) => ({ id, data: { type: 'linked' as const, rel: 'about' as const, target } })),
       ...(placed ? placedEvents(id, placed) : []),
       ...(plan ? [{ id, data: await against(tx, plan) }] : []),
     ];
@@ -403,6 +408,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
 
 async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
   if (input.waits) throw badRequest(`waits names what a new item waits on as it is made; link ${f.item.key} to more with a waits-on link`);
+  if (input.about) throw badRequest(`about names what a new item is about as it is made; link ${f.item.key} to more with an about link`);
   // The owner delegates what they answer for, whether or not they write its workspace.
   if (!(onlyDelegates(input) && isOwner(f.item.owner, p))) requireAuthor(f);
   const def = f.kind.definition;

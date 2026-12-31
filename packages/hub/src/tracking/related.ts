@@ -15,9 +15,10 @@ import { stateOf } from './kinds.ts';
 import { dayOf } from '../day.ts';
 import { ownerKey, ownerLabels } from './owner.ts';
 import { forecastOf } from '../forecast/plan.ts';
-import { documentLink, itemLink, recordLink } from '../text/links.ts';
+import { documentLink, itemLink, recordLink, thingLink } from '../text/links.ts';
 import { commitText, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCommitTarget } from './commit-target.ts';
 import { linkText } from './links.ts';
+import { thingOf } from './thing-ref.ts';
 import { runPage } from '../catalog/run-page.ts';
 import { runItems } from './run-work.ts';
 import { isTicketTarget, ticketShown } from './tickets.ts';
@@ -95,6 +96,7 @@ const OUT: Partial<Record<LinkRel, string>> = {
   adds: 'Adds',
   changes: 'Changes',
   retires: 'Retires',
+  about: 'About',
   proof: 'Proof',
 };
 const IN: Partial<Record<LinkRel, string>> = {
@@ -108,8 +110,8 @@ const IN: Partial<Record<LinkRel, string>> = {
   follows: 'Carried on by',
   proof: 'Proves',
 };
-/** The order groups read in: what holds it, what it holds, then what it is about and what proves it. */
-const ORDER = ['Waits on', 'Frees', 'Relates to', 'Duplicates', 'Duplicated by', 'Toward', 'Worked toward by', 'Came from', 'Led to', 'Threatens', 'Threatened by', 'Became', 'Came of', 'Carries on', 'Carried on by', 'Decisions', 'Boxes', 'Views', 'Adds', 'Changes', 'Retires', 'Proof', 'Proves'];
+/** The order groups read in: the thing it is about, what holds it, what it holds, then what it touches and what proves it. */
+const ORDER = ['About', 'Waits on', 'Frees', 'Relates to', 'Duplicates', 'Duplicated by', 'Toward', 'Worked toward by', 'Came from', 'Led to', 'Threatens', 'Threatened by', 'Became', 'Came of', 'Carries on', 'Carried on by', 'Decisions', 'Boxes', 'Views', 'Adds', 'Changes', 'Retires', 'Proof', 'Proves'];
 
 /** An item's state in its kind's words, with its class. */
 const stateWords = (r: Neighbour): NonNullable<LinkTarget['state']> => ({ text: stateOf(r.definition, r.state)?.text ?? r.state, cls: r.class, ...(r.class === 'parked' ? { since: dayOf(r.state_since) } : {}) });
@@ -169,6 +171,9 @@ async function targetsOf(ctx: AppContext, p: Principal, near: Neighbours, itemId
         if (held && !(view ? held.views : held.boxes).has(id)) return { text: `${slug}/${doc.slug}#${id} (${view ? 'view' : 'box'} deleted)`, url: documentLink(ctx, slug, doc.slug) };
         return { text: `${slug}/${doc.slug}#${id}`, url: `${documentLink(ctx, slug, doc.slug)}#${encodeURIComponent(id)}` };
       }
+      // A thing in the catalog, by its kind and its key: its page here says the rest, read as whoever opens it.
+      const thing = l.rel === 'about' ? thingOf(t) : undefined;
+      if (thing) return { text: `${thing.kind}/${thing.key}`, url: thingLink(ctx, thing) };
       if (discarded.has(t)) return { text: await linkText(ctx, l.rel, t) };
       if (!t.includes(':') && !t.includes('#')) return void hidden++;
       // A ticket: named in the hub's words, with its title, its page there, and where it stands, as its connector last read it.

@@ -86,6 +86,7 @@ import type { BadgesPage, PersonPage } from './profile-page.ts';
 import type { NamedList } from '../identity/linked.ts';
 import type { Asked } from '../tracking/asked.ts';
 import type { StakeholderPage } from './stakeholder-page.ts';
+import type { ThingPage } from './thing-page.ts';
 import type { AdminBadgesModel } from './admin-badges.ts';
 
 export type View =
@@ -114,6 +115,8 @@ export type View =
   | ({ readonly kind: 'text' } & TextPageModel)
   | ({ readonly kind: 'query' } & QueryPage)
   | ({ readonly kind: 'request' } & RequestModel)
+  /** One thing of the estate's catalog, with every item about it. */
+  | ({ readonly kind: 'catalog-thing' } & ThingPage)
   | { readonly kind: 'approval'; readonly approval: ApprovalModel }
   | ({ readonly kind: 'parts' } & PartsModel)
   | ({ readonly kind: 'plan' } & PlanPageModel)

@@ -7995,6 +7995,39 @@ reads the rule, names each commit with no item, and fails. It passes
 where the space asks items of features alone, so any repository may
 run it.
 
+### One thing in the catalog
+
+An item says what it is about with an `about` link: one thing in the
+estate's catalog, such as a customer, a laptop, or a service
+(VAN-3160). Any item of any space may carry one, and more than one. The
+link names the thing by its kind and its key there:
+
+```json
+{"actions": [{"item": "SW-12", "link": {"rel": "about", "target": "catalog:sw_service:github/acme/shop"}}]}
+```
+
+- **`catalog` is the hub's own read of the catalog**, asked as the person
+  you act for. The hub refuses a thing they cannot see there. In a
+  space with a catalog connector of its own, the connector's name works
+  too, and names the same thing.
+- **On a new item** made through the API, `PUT /api/v1/items` takes
+  `"about": ["catalog:<kind>:<key>"]` with the rest of it. A request
+  takes it the same way.
+- **Its page** is `/catalog/<kind>/<key>` on the hub, and the same words
+  are its address: `vantage_read catalog/sw_service/github/acme/shop`.
+  It answers every item about the thing that your person may read, open
+  ones first, then its facts, what it is tied to, and its history. The
+  list goes on at `#items:2`.
+- **The hub keeps only the link.** The thing's title, facts, and history
+  are read from the catalog as your person each time, and nothing of them
+  is stored. A thing the catalog does not show your person has no page
+  for them, and never a word that says it is there.
+- **To list them in a query**: `link: about=catalog:sw_service:github/acme/shop`
+  (guide#queries).
+- Asked about a thing on its page, answer from that read. Never copy a
+  fact of the thing into the item: name the thing, and the facts stay
+  true by themselves.
+
 ### The hub keeps the books
 
 An agent does the work, and the hub keeps the books from what it can

@@ -16,6 +16,7 @@ import type { KindDef } from '../tracking/kinds.ts';
 import { approverLabels, typeTitle, type RequestType } from '../tracking/request-types.ts';
 import type { RequestDraft } from '../tracking/request-drafts.ts';
 import { LABEL_TEXT_MAX } from '../tracking/state.ts';
+import type { AskedAbout } from './thing-page.ts';
 
 /** One label a type asks, as a field. */
 export interface AskedField {
@@ -70,6 +71,8 @@ export interface RequestModel {
   readonly places?: readonly AskPlace[];
   /** The draft the form carries on with (VAN-3155 point 14). */
   readonly draft?: RequestDraft;
+  /** The things of the catalog it is about, when it was opened from a thing's page. */
+  readonly about?: readonly AskedAbout[];
 }
 
 /** A kind's label as a field someone who asks fills in. */

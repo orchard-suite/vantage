@@ -11,6 +11,8 @@ import type { Asking } from '../../../hub/src/web/public-item.ts';
 import type { LinkGroup } from '../../../hub/src/tracking/related.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
+import { useFrame } from '../lib/frame.ts';
+import { FindThing, ThingLink } from './catalog-link.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { SproutFace } from '../frame/sprout-face.tsx';
 import { AgentLine, Nobody, PersonFace, PersonLine, PersonName, Ring } from '../kit/marks.tsx';
@@ -289,7 +291,9 @@ function LinkList({ g, bare }: { readonly g: LinkGroup; /** Its fold names it. *
         {shown.map((t, i) => (
           <li key={`${t.text}-${i}`}>
             {t.state ? <Ring cls={t.state.cls} /> : null}
-            {t.url ? (
+            {t.url && g.label === 'About' ? (
+              <ThingLink href={t.url} text={t.text} />
+            ) : t.url ? (
               <a className="oi-key" href={t.url}>
                 {t.text}
               </a>
@@ -317,16 +321,20 @@ const RELS: readonly (readonly [string, string])[] = [
   ['decision', 'Follows the decision'],
   ['duplicates', 'Duplicates'],
 ];
+/** Offered where this hub reads a catalog: a thing there, found by its name. */
+const ABOUT = ['about', 'Is about'] as const;
 
 /** Link it to another item or record by its key: the same link verb the API and the agents call. */
 function AddLink({ k }: { readonly k: string }) {
   const w = useWrite();
   const [open, setOpen] = useState(false);
+  const [rel, setRel] = useState(RELS[0]![0]);
+  const { catalog } = useFrame().shell.facts;
+  const link = (target: string): Promise<boolean> => w.run('POST', `/api/v1/items/${encodeURIComponent(k)}/links`, { rel, target });
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     const form = e.currentTarget;
-    const f = new FormData(form);
-    void w.run('POST', `/api/v1/items/${encodeURIComponent(k)}/links`, { rel: String(f.get('rel')), target: String(f.get('target') ?? '').trim().toUpperCase() }).then((ok) => ok && form.reset());
+    void link(String(new FormData(form).get('target') ?? '').trim().toUpperCase()).then((ok) => ok && form.reset());
   };
   if (!open)
     return (
@@ -336,17 +344,23 @@ function AddLink({ k }: { readonly k: string }) {
     );
   return (
     <form className="work-move it-link" onSubmit={submit}>
-      <select className="field" name="rel" aria-label="What the link means">
-        {RELS.map(([v, t]) => (
+      <select className="field" name="rel" aria-label="What the link means" value={rel} onChange={(e) => setRel(e.target.value)}>
+        {[...RELS, ...(catalog ? [ABOUT] : [])].map(([v, t]) => (
           <option key={v} value={v}>
             {t}
           </option>
         ))}
       </select>
-      <input className="field" name="target" required maxLength={40} placeholder="A key, like SW-12" aria-label="The key it links to" autoFocus />
-      <button className="btn sm" disabled={w.busy}>
-        Link
-      </button>
+      {rel === ABOUT[0] ? (
+        <FindThing pick={(about) => void link(about).then((ok) => ok && setOpen(false))} />
+      ) : (
+        <>
+          <input className="field" name="target" required maxLength={40} placeholder="A key, like SW-12" aria-label="The key it links to" autoFocus />
+          <button className="btn sm" disabled={w.busy}>
+            Link
+          </button>
+        </>
+      )}
       <button type="button" className="btn sm ghost" onClick={() => setOpen(false)}>
         Cancel
       </button>

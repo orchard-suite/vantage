@@ -46,6 +46,7 @@ pictures:
     of: css .nw
     pad: 12
     steps: [{press: css .nw-menu summary}, {press: 'css .nw-menu .menu button:has-text("Set aside")'}]
+  - {name: thing-page, at: /catalog/service/refund-settler, size: {width: 1300, height: 1000}, crop: {height: 700}}
   - name: item-link
     at: /w/payments/work/PAY-101
     of: css .it-link

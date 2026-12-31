@@ -37,6 +37,7 @@ import { workspaceRules } from '../tracking/rule-view.ts';
 import { workspaceUnused } from '../setup/unused.ts';
 import { coverageText } from '../estate/text.ts';
 import { mapText } from './map-text.ts';
+import { thingItemsText } from '../catalog/thing-items.ts';
 import { yourDayPart } from '../day/text.ts';
 import { retiredLine, retiredWords, wordsUsed, type RetiredWord } from './retired-words.ts';
 import { leaseLine, leasesOn, rememberLines, rememberRead, renewLeases, thingAt } from '../leases/lease.ts';
@@ -76,6 +77,7 @@ async function leaseNote(ctx: AppContext, p: Principal, a: Address, seen: Seen |
 export async function specialText(ctx: AppContext, p: Principal, a: Address): Promise<string | undefined> {
   const part = partOf(a);
   if (part === STAGE && (a.kind === 'item' || a.kind === 'record')) return a.kind === 'item' ? itemStage(ctx, p, a.key) : recordStage(ctx, p, a.ref);
+  if (a.kind === 'catalog-thing' && part !== undefined) return thingItemsText(ctx, p, a.thing, part);
   return a.kind === 'item' && part !== undefined ? await itemPart(ctx, p, a.key, part) : a.kind === 'delegation' && part === 'acts' ? (await standingActs(ctx, p, a.number)).join('\n') : a.kind === 'routine' && part === 'runs' ? (await routineRuns(ctx, p, a.number)).join('\n') : a.kind === 'program' && part !== undefined ? await programPartText(ctx, p, a.scope, part) : a.kind === 'runs' ? await runsThing(ctx, p, a.id, part) : a.kind === 'analytics' ? await analyticsThing(ctx, p, a.id, part) : a.kind === 'utilization' ? await utilizationThing(ctx, p, a.id, part) : a.kind === 'registry' && part !== undefined && isSweepPart(part) ? await sweepText(ctx, p, a.prefix, part, 'read') : a.kind === 'journal-day' && part !== undefined ? await dayPart(ctx, p, a.workspace, a.day, part) : a.kind === 'workspace' && part !== undefined ? await (MAP_PART.test(part) ? mapText : DOCUMENTS_PART.test(part) ? workspaceDocuments : UNUSED_PART.test(part) ? workspaceUnused : RULES_PART.test(part) ? workspaceRules : COVERAGE_PART.test(part) ? coverageText : workspaceGoalsText)(ctx, p, a.workspace, part) : a.kind === 'glossary' && part !== undefined ? await glossaryWord(ctx, p, a.workspace, part) : a.kind === 'day' && part !== undefined ? await yourDayPart(ctx, p, a.day, part) : a.kind === 'goals' && part !== undefined ? await goalsPlaceText(ctx, p, a.cut, part) : a.kind === 'mine' && part !== undefined ? await mineAt(ctx, p, part) : undefined;
 }
 

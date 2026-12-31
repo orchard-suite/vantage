@@ -119,6 +119,24 @@ function query(a: Asked, limit: number): Response {
   return Response.json({ columns: cols.map((c) => ({ id: c.id, title: c.title, from: 'service', ...(KIND[c.type] ? { kind: KIND[c.type] } : {}) })), rows: list.slice(0, limit).map((s) => ({ blueprint: 'service', key: s.key, values: ids.map((id) => valueOf(s, id)) })), kept: list.length, shown: Math.min(limit, list.length), counts: { service: list.length }, truncated: false, ...added });
 }
 
+/** What the catalog says around one service, for its page on the hub: its health, what it is tied to, and its changes, newest first. */
+function around(s: Service): Record<string, unknown> {
+  const ago = (hours: number): string => new Date(Date.now() - hours * HOUR).toISOString();
+  const tie = (relation: string, title: string, key: string, more: Record<string, unknown> = {}) => ({ relation, title, target: { blueprint: 'service', key }, targetTitle: key, ...more });
+  const others = SERVICES.filter((x) => x.team === s.team && x !== s);
+  return {
+    status: s.health === 'on_track' ? { level: 'green', reasons: [] } : { level: s.health === 'look' ? 'amber' : 'red', reasons: [`Error rate is ${s.errors}%`] },
+    outgoing: [tie('calls', 'Calls', 'price-cache'), tie('calls', 'Calls', 'store-sync')],
+    incoming: others.map((x) => tie('calls', 'Called by', x.key, { declaredOn: 'service' })),
+    changes: [
+      ...[1, 2, 3, 4, 5].map((h) => ({ at: ago(h), kind: 'entity.updated', source: 'telemetry', detail: { fields: ['requests', 'errors', 'p95'] } })),
+      { at: ago(20), kind: 'entity.light', source: 'telemetry', detail: { field: 'errors', from: 'on_track', to: s.health } },
+      { at: ago(51), kind: 'entity.updated', source: 'orrery', detail: { fields: ['tier'] } },
+      { at: ago(24 * 40), kind: 'entity.created', source: 'orrery' },
+    ],
+  };
+}
+
 /** A stand-in for the reads a panel makes of the catalog as the person; anything else goes to the next stand-in. */
 export function panelsEndpoint(next: typeof fetch): typeof fetch {
   return Object.assign(
@@ -140,7 +158,8 @@ export function panelsEndpoint(next: typeof fetch): typeof fetch {
       }
       const one = /^\/v1\/entities\/service\/([^/]+)$/.exec(p);
       const s = one && SERVICES.find((x) => x.key === decodeURIComponent(one[1]!));
-      if (s) return Response.json({ blueprint: 'service', key: s.key, title: s.key, fields: Object.fromEntries(FIELDS.map((f) => [f.id, valueOf(s, f.id)])) });
+      if (s) return Response.json({ blueprint: 'service', key: s.key, title: s.key, fields: Object.fromEntries(FIELDS.map((f) => [f.id, valueOf(s, f.id)])), ...around(s) });
+      if (p === '/v1/find') return Response.json({ named: SERVICES.filter((x) => x.key.includes(url.searchParams.get('q') ?? '')).map((x) => ({ entity: { blueprint: 'service', key: x.key, title: x.key } })) });
       return next(input, init);
     },
     { preconnect: () => undefined },
@@ -148,6 +167,9 @@ export function panelsEndpoint(next: typeof fetch): typeof fetch {
 }
 
 export async function seedPanels<H>(call: (headers: H, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>, ada: { readonly headers: H }, platform: string): Promise<void> {
+  // What people asked about one service, so its page on the hub has requests and work to list.
+  const about = ['catalog:service:refund-settler'];
+  for (const [kind, title] of [['PAY', 'Refunds over a hundred dollars settle twice'], ['PAY', 'Show a store when its refund will settle']] as const) await call(ada.headers, 'PUT', '/items', { kind, title, about });
   const list = (o: Record<string, unknown> = {}) => ({ list: { blueprints: ['service'], ...o } });
   await call(ada.headers, 'POST', '/dashboards', {
     name: 'Service health',
