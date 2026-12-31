@@ -4,6 +4,7 @@
  * dismissed with a note from its row; each scope's standard editions and
  * exceptions; and every kind of work beside what it builds on.
  */
+import { usePhone } from '../frame/page-bar.ts';
 import { useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { FindingRow, RecordsRoomModel } from '../../../hub/src/web/records-room.ts';
@@ -177,8 +178,7 @@ function KindsPart({ m }: { readonly m: NonNullable<RecordsRoomModel['kinds']> }
 export function AdminRecords({ view: v }: { readonly view: ViewOf<'admin-records'> }) {
   return (
     <div className="adm rr">
-      <PageHeader tile={{ form: 'icon', icon: 'book' }} title="Records and standards" sub={v.narrowed ? [v.narrowed] : []} />
-      <ViewTabs label="Records and standards" tabs={v.tabs} />
+      <PageHeader tile={{ form: 'icon', icon: 'book' }} title="Records and standards" sub={[v.narrowed, usePhone() ? (v.rulers ?? v.findings ?? v.kinds)?.sum : undefined]} actions={<ViewTabs label="Records and standards" tabs={v.tabs} />} />
       {v.rulers ? <ApprovalsPart g={v.rulers} /> : null}
       {v.findings ? <FindingsPart m={v.findings} /> : null}
       {v.standards ? <StandardsPart m={v.standards} /> : null}

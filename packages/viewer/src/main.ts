@@ -8,6 +8,7 @@ import { Talk } from './talk.ts';
 import { wireDocumentActions } from './actions.ts';
 import { startPresence } from './follow.ts';
 import { wireEditor, type EditPanel } from './edit-panel.ts';
+import { wirePageEdit, type PageEditHost } from './page-edit.ts';
 import { lend, wanted } from './lend.ts';
 import { reportError, reportReady } from './report.ts';
 import { LayoutEngine, type EngineSource } from './engine.ts';
@@ -136,8 +137,14 @@ export interface ViewerMountOptions {
   readonly theme?: string;
   /** The app's comments on the picture (VAN-5068): what is selected or picked goes to it, and its marks come back. */
   readonly cite?: CiteHost;
+  /** The app's editor for a page (VAN-3046), offered to an author of the document. */
+  readonly edit?: PageEditHost;
   /** An element of the app's that stands under the title, and hears when a newer version of the document is on the page. */
   readonly under?: { readonly el: HTMLElement; readonly moved: () => void };
+  /** Hears the page a person reads, by its view's id: none while a picture, a deck, or the front card is shown. */
+  readonly page?: (view: string | undefined) => void;
+  /** A short mark of the app's that stands after a page's title, on its row. */
+  readonly stamp?: HTMLElement;
   /** Where the app draws the document's notes, in the panel beside it. */
   readonly notes?: NotesHost;
 }
@@ -152,6 +159,8 @@ export interface ViewerMount {
   readonly slideMode: (on: boolean) => boolean;
   /** Lights one comment's part and dims the others'; none lights nothing. */
   readonly light: (key: string | undefined) => void;
+  /** Tells of a version the app saved here, so its refresh is not said to be someone else's. */
+  readonly saved: (version: string) => void;
 }
 
 /** The bundle's entry for the app, on `window.vantageViewer`. */
@@ -161,7 +170,7 @@ export interface ViewerBundle {
 }
 
 /** Opens the document on `mount` and keeps it live until its life ends. `gone` says the mount ended while it loaded. */
-async function open(mount: HTMLElement, file: string | null, theme: string | null, gone: () => boolean, edits: (p: EditPanel) => void, wired: (app: App) => void = () => undefined, moved: () => void = () => undefined, notes?: NotesHost): Promise<void> {
+async function open(mount: HTMLElement, file: string | null, theme: string | null, gone: () => boolean, edits: (p: EditPanel) => void, wired: (app: App, bundle: Bundle) => void = () => undefined, moved: () => void = () => undefined, own = new Set<string>(), notes?: NotesHost): Promise<void> {
   let bundle = window.__VANTAGE__;
   const bundleUrl = `/api/bundle${file ? `?file=${encodeURIComponent(file)}` : ''}${theme ? `${file ? '&' : '?'}theme=${theme}` : ''}`;
   if (!bundle) {
@@ -196,11 +205,11 @@ async function open(mount: HTMLElement, file: string | null, theme: string | nul
     ahead(next);
     return next;
   };
-  if (bundle.hub && app.dock) collab = new Collab(app, { ...bundle, hub: bundle.hub }, refresh, notes);
+  if (bundle.hub && app.dock) collab = new Collab(app, { ...bundle, hub: bundle.hub }, refresh, own, notes);
   if (bundle.hub) wireDocumentActions(app, bundle.hub, bundle.title);
   if (bundle.hub?.canEdit) edits((editor = wireEditor(app, bundle.hub, bundle.theme)));
   if (bundle.recordings) talk = new Talk(app, bundle, (leaf) => besideBundle(bundleUrl, leaf));
-  wired(app);
+  wired(app, bundle);
   if (bundle.live) {
     // A roadmap on the page hears when the items of the kinds it draws move (VAN-3036).
     const kinds = LiveViewPane.kinds(bundle.views, bundle.hub);
@@ -238,14 +247,19 @@ function mountViewer(el: HTMLElement, o: ViewerMountOptions): ViewerMount {
   let cite: CiteControl | undefined;
   let marks: readonly CiteMark[] = [];
   let lit: string | undefined;
-  const wired = (app: App): void => {
+  const own = new Set<string>();
+  const wired = (app: App, bundle: Bundle): void => {
     if (o.under) app.reader.under(o.under.el);
+    if (o.stamp) app.reader.stamped(o.stamp);
+    const { page } = o;
+    if (page) app.reader.onPage((view) => page(view?.id));
+    if (o.edit && bundle.hub?.canEdit) wirePageEdit(app, bundle.hub, o.edit);
     if (!o.cite) return;
     cite = wireCite(app, o.cite);
     cite.marks(marks);
     if (lit !== undefined) cite.light(lit);
   };
-  open(el, o.file, o.theme ?? null, () => life.aborted, (p) => (editor = p), wired, o.under?.moved, o.notes).catch((err: unknown) => life.aborted || broke(el, err));
+  open(el, o.file, o.theme ?? null, () => life.aborted, (p) => (editor = p), wired, o.under?.moved, own, o.notes).catch((err: unknown) => life.aborted || broke(el, err));
   return {
     marks: (list) => {
       marks = list;
@@ -256,6 +270,7 @@ function mountViewer(el: HTMLElement, o: ViewerMountOptions): ViewerMount {
       cite?.light(key);
     },
     slideMode: (on) => cite?.slideMode(on) ?? false,
+    saved: (version) => void own.add(version),
     stop: () => {
       if (life.aborted) return;
       end();

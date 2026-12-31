@@ -141,6 +141,7 @@ export function AdminWorkspace({ view: m }: { readonly view: Ws }) {
       <PageHeader
         tile={{ form: 'space', name: m.name, slug: m.slug }}
         title={m.name}
+        long
         sub={[m.owner, ...m.sub, m.purge ? <Pill key="p" p={m.purge} /> : null]}
         actions={
           <>

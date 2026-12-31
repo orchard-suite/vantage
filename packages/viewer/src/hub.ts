@@ -55,6 +55,43 @@ export interface HubDecision {
   readonly views: readonly string[];
 }
 
+/** A thing a page embeds, as the hub drew it for this reader. */
+export type HubEmbed = { readonly address: string } & (
+  | { readonly status: 'closed' | 'gone' | 'drawing' }
+  | {
+      readonly status: 'ok';
+      readonly kind: 'view' | 'section' | 'slide' | 'item' | 'record' | 'query' | 'line';
+      readonly key?: string;
+      readonly title: string;
+      readonly url?: string;
+      readonly facts?: readonly string[];
+      readonly class?: string;
+      readonly html?: string;
+      readonly svg?: string;
+      readonly theme?: 'light' | 'dark';
+      readonly rows?: readonly { readonly key: string; readonly title: string; readonly url: string; readonly state: string; readonly class: string }[];
+      readonly more?: number;
+    }
+);
+
+/** A link as the document holds it, which a drawn arrow may stand for several of. */
+export interface LinkName {
+  readonly from: string;
+  readonly to: string;
+  readonly label?: string;
+  readonly via?: readonly string[];
+}
+
+/** What names a box or a link, and what goes with it, told before a person takes it out. */
+export interface Cited {
+  readonly name: string;
+  readonly version: string;
+  readonly links: readonly (LinkName & { readonly words: string })[];
+  readonly groups: readonly { readonly title: string; readonly rows: readonly { readonly text: string; readonly sub?: string; readonly href?: string }[] }[];
+  /** Sources in places the reader cannot open. */
+  readonly hidden: number;
+}
+
 export interface OpenCounts {
   readonly total: number;
   readonly byView: Readonly<Record<string, number>>;
@@ -208,6 +245,11 @@ export class HubClient {
     return this.call<SaveResponse>('/steer', { action, expectedVersion: this.version });
   }
 
+  cited(of: { readonly box: string } | { readonly view: string; readonly arrows: readonly string[]; readonly folded: readonly string[] }): Promise<Cited> {
+    const q = new URLSearchParams('box' in of ? { box: of.box } : [['view', of.view], ...of.arrows.map((a) => ['arrow', a]), ...of.folded.map((f) => ['folded', f])]);
+    return this.call<Cited>(`/cited?${q}`);
+  }
+
   restore(version: string): Promise<SaveResponse> {
     return this.call<SaveResponse>('/restore', { version, expectedVersion: this.version });
   }
@@ -263,6 +305,11 @@ export class HubClient {
     const res = await fetch(`${this.api}/links?keys=${encodeURIComponent(keys.join(','))}&document=${encodeURIComponent(this.documentId)}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
     if (!res.ok) throw new HubError(res.status, `request failed (${res.status})`, undefined);
     return (await res.json()) as { links: Record<string, KeyLink> };
+  }
+
+  /** The things a page embeds, each drawn for this reader (VAN-3047). */
+  embeds(addresses: readonly string[]): Promise<{ embeds: HubEmbed[] }> {
+    return this.call('/embeds', { addresses });
   }
 
   /** The page of an item on the hub. */

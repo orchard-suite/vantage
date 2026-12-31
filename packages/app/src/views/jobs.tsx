@@ -321,17 +321,13 @@ export function AdminJobsView({
         tile={{ form: "icon", icon: "play" }}
         title="Jobs"
         sub={[m.summary]}
+        {...(m.installs?.groups.length ? { about: 'Each job with its switch, Run now, last run, and spend, by space. A personal job shows once for each person it serves, and you act for them.' } : {})}
+        actions={<ViewTabs label="Jobs" tabs={m.tabs} />}
       />
-      <ViewTabs label="Jobs" tabs={m.tabs} />
       <MeterError {...(m.error ? { error: m.error } : {})} />
       {m.installs ? (
         m.installs.groups.length ? (
           <>
-            <p className="sec-note">
-              Each job with its switch, Run now, last run, and spend, by
-              space. A personal job shows once for each person it serves,
-              and you act for them.
-            </p>
             {m.installs.groups.map((g) => (
               <Sec key={g.slug} id={`in-${g.slug}`} title={g.name}>
                 <JobTable rows={g.rows} />

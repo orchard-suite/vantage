@@ -3,6 +3,7 @@
  * each folded to one line, its spend this week, and the standing
  * delegations people gave it. Stop all stops every run it works.
  */
+import { usePhone } from '../frame/page-bar.ts';
 import { useState } from 'react';
 import type { FloorRun } from '../../../hub/src/floor/read.ts';
 import { money, runHref, runStatus, shortWhen } from '../../../hub/src/floor/words.ts';
@@ -130,15 +131,22 @@ export function AgentView({ view: m }: { readonly view: ViewOf<'agent'> }) {
       ) : null}
     </>
   );
+  const phone = usePhone();
   return (
-    <div className="fl-page ag-page">
-      <PageHeader tile={{ form: 'sign-in', label: m.name, live: m.status === 'working' }} title={m.name} sub={m.sub} actions={actions} />
+    <div className="fl-page ag-page ag-one">
+      <PageHeader title={m.name} bar {...(phone ? { sub: m.sub, actions } : {})} />
       <WriteError text={error} />
       <div className="ag-cols">
         <div className="ag-main">
           <section aria-labelledby="ag-holds">
             <h2 className="fl-h" id="ag-holds">
               Holds now <span>{`${holds} item${holds === 1 ? '' : 's'}`}</span>
+              {phone ? null : (
+                <span className="ag-top">
+                  <span className="ag-sub">{m.sub.map((s, i) => <span key={i}>{s}</span>)}</span>
+                  {actions}
+                </span>
+              )}
             </h2>
             {holds ? (
               <>

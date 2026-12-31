@@ -43,6 +43,8 @@ export interface MenuItem {
   readonly lead?: ReactNode;
   /** How many the choice holds, at the item's right. */
   readonly count?: number;
+  /** The link is a file to keep, not a page to open. */
+  readonly download?: true;
 }
 
 /** A menu button: bordered, with a chevron, that opens a role=menu popover. A pick of a choice closes it and calls `onPick` with its value. */
@@ -75,7 +77,7 @@ export function MenuButton({ label, items, ariaLabel, align, onPick, current: sh
           const lead = i.lead ?? (i.icon ? <Icon name={i.icon} size={14} /> : null);
           if (i.href)
             return (
-              <a key={n} role="menuitem" href={i.href} onClick={close} {...(i.checked ? { 'aria-current': 'true' as const } : {})}>
+              <a key={n} role="menuitem" href={i.href} onClick={close} {...(i.download ? { download: true, 'data-full': '' } : {})} {...(i.checked ? { 'aria-current': 'true' as const } : {})}>
                 {lead}
                 {i.label}
                 {i.count !== undefined ? <span className="k">{i.count.toLocaleString('en-US')}</span> : null}
@@ -178,6 +180,27 @@ export function AboutPop({ label = 'About this', children }: { readonly label?: 
     <span className="pop-at help-at" ref={at}>
       <button type="button" className="ib help-b" aria-label={label} title={label} aria-expanded={open} {...(open ? { 'aria-controls': id } : {})} onClick={() => setOpen(!open)}>
         <Icon name="info" size={15} />
+      </button>
+      {open ? (
+        <span className="pop help-pop open" id={id} role="dialog" aria-label={label}>
+          {children}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** A button named for the words it opens, for what a page's top explains one part at a time. */
+export function PopButton({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const at = useRef<HTMLSpanElement>(null);
+  useDismiss(open, () => setOpen(false), at);
+  return (
+    <span className="pop-at" ref={at}>
+      <button type="button" className="selbtn" aria-expanded={open} {...(open ? { 'aria-controls': id } : {})} onClick={() => setOpen(!open)}>
+        <span className="lbl">{label}</span>
+        <Icon name="chevron" size={12} />
       </button>
       {open ? (
         <span className="pop help-pop open" id={id} role="dialog" aria-label={label}>

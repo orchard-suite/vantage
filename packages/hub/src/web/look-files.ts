@@ -1,8 +1,8 @@
 /** A person's files (VAN-5028): the Library's tab, a file's page, the marks of a file that lives outside Vantage, and a deck's copy. Every color is a token. */
 export const FILES_CSS = `
-.lib-head{display:flex;flex-direction:column;min-width:0}
-.lib-head>.phead{border-bottom:0;padding-bottom:6px}
-.lib-tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);min-width:0}
+.phead:has(>.pacts>.lib-tabs)>.pacts{flex-wrap:nowrap}
+.lib-line{margin-bottom:4px}
+.lib-tabs{display:flex;gap:18px;min-width:0;margin-right:6px}
 .lib-tabs a{padding:8px 0 10px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--muted);font:var(--w-medium) var(--fs-m) var(--font);text-decoration:none;white-space:nowrap}
 .lib-tabs a:hover{color:var(--ink)}
 .lib-tabs a[aria-current=page]{color:var(--ink);font-weight:590;border-bottom-color:var(--accent)}
@@ -52,6 +52,16 @@ button.fc-line:hover b,.fc-line a:hover{text-decoration:underline;text-underline
 .fc-copy>.ff-b{flex:1 1 160px}
 .fc-acts{display:flex;flex-wrap:wrap;gap:8px}
 .fc-acts .btn{font-weight:var(--w-medium)}
+.pk-at{position:static;margin:0}.pk-at .fc-line{white-space:nowrap}
+.pk-now,.pk-who{padding:14px 16px;font-size:var(--fs-m);line-height:1.5}
+.pk-who{border-top:1px solid var(--line)}
+.pk-now b,.pk-who b{font-weight:590}
+.pk-now ul{margin:6px 0 0;padding-left:18px}
+.pk-now p{margin:6px 0 0;color:var(--muted);font-size:var(--fs-s)}
+.pk-now .fc-acts{margin-top:12px}
+.pk-pop a{color:var(--accent-ink)}
+.pk-who form{display:flex;gap:8px;margin-top:8px}
+.pk-who input{flex:1;min-width:0}
 .fc-keep{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 10px;padding:14px 16px;border-top:1px solid var(--line);font-size:var(--fs-m)}
 .fc-keep b{font-weight:590}
 .fc-keep p{grid-column:1/-1;margin:0;color:var(--muted);font-size:var(--fs-s)}
@@ -63,6 +73,22 @@ button.fc-line:hover b,.fc-line a:hover{text-decoration:underline;text-underline
 .own-rec i{display:block;width:26px;height:2px;border-radius:var(--r-2xs);background:var(--line2)}
 .own-rec i:first-child{width:32px;height:3px;background:var(--ink)}
 .own-seal{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--raise)}
+/* What a page says about itself (VAN-3046): its facts side by side under the title, wrapping where they must; Details closes the line. */
+.fc-at .pgf-line{flex-wrap:wrap;gap:2px 14px;cursor:auto}
+.pgf-line>span{white-space:normal}.pgf-line .warn,.pgf-row .warn{color:var(--warn-ink)}
+.v-read-stamp{display:flex;align-items:baseline;gap:12px}.pk-at.pgf-at{order:1}.pk-at .pgf-line{flex-wrap:nowrap;margin:0}.pgf-last{padding-bottom:0}
+.pgf-last,.pgf-dots{display:none}.pgf-word{display:flex;align-items:center;gap:6px}
+@media (max-width:1000px){.pk-at .pgf-when{display:none}.pgf-last{display:block}}
+@media (max-width:640px){.pk-at .pgf-word{display:none}.pk-at .pgf-dots{display:flex}}
+.pgf-notice{color:var(--ink2);padding:6px 0}.pgf-notice .btn{flex:none}
+.pgf-form{display:grid;gap:10px;margin:0;padding:14px 16px;font-size:var(--fs-m)}
+.pgf-row{display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 12px;align-items:baseline}
+.pgf-row label,.pgf-row dt{color:var(--muted)}.pgf-row dd{margin:0}
+.pgf-row .field{width:100%;box-sizing:border-box}
+.pgf-row p{margin:4px 0 0;color:var(--muted);font-size:var(--fs-s)}
+.pgf-who{display:grid;gap:3px;margin:6px 0 0;padding:0;list-style:none;color:var(--muted);font-size:var(--fs-s)}.pgf-row dd .pgf-who{margin:0;font-size:inherit}
+.pgf-none{margin:0;padding:14px 16px;color:var(--muted);font-size:var(--fs-m)}
+.pgf-at .pk-who form{flex-wrap:wrap}.pgf-at .pk-who input{flex:1 1 220px}
 @media (min-width:641px){.fc-at .fc-line>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 @container main (max-width:560px){.ff-wide{display:none}.ff-ph{display:inline}}
 @media (max-width:640px){.ff-row{min-height:44px}.lib-tabs a{padding:12px 0 12px}.ff-frame{min-height:60vh}}

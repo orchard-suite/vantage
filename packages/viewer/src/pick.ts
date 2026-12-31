@@ -101,23 +101,27 @@ export class Picker implements StagePick {
   }
 }
 
+/** The innermost box that holds a spot. Picture coordinates. */
+export function innermost(boxes: readonly BundleBox[], x: number, y: number): BundleBox | undefined {
+  let inside: BundleBox | undefined;
+  for (const b of boxes) if (x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h && (!inside || b.w * b.h < inside.w * inside.h)) inside = b;
+  return inside;
+}
+
 /**
  * The box a spot means: the innermost box that holds it, else the box whose
  * edge is closest. Picture coordinates.
  */
 export function nearestBox(boxes: readonly BundleBox[], x: number, y: number): string | undefined {
-  let inside: BundleBox | undefined;
   let near: BundleBox | undefined;
   let nearest = Infinity;
   for (const b of boxes) {
     const dx = Math.max(b.x - x, 0, x - (b.x + b.w));
     const dy = Math.max(b.y - y, 0, y - (b.y + b.h));
-    if (dx === 0 && dy === 0) {
-      if (!inside || b.w * b.h < inside.w * inside.h) inside = b;
-    } else if (Math.hypot(dx, dy) < nearest) {
+    if (Math.hypot(dx, dy) < nearest) {
       nearest = Math.hypot(dx, dy);
       near = b;
     }
   }
-  return (inside ?? near)?.id;
+  return (innermost(boxes, x, y) ?? near)?.id;
 }

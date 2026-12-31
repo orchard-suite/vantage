@@ -5,16 +5,17 @@
  * time system is connected, and where Orrery keeps the same numbers. A
  * space's Analytics tab wears the work head; /analytics/<zoom> its own.
  */
+import { usePhone } from '../frame/page-bar.ts';
 import { PageHeader } from '../kit/marks.tsx';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import type { AnalyticsModel, AnTable, AnTile, HoursRow, SegLink } from '../../../hub/src/web/analytics-page.ts';
 import { tileRef } from '../../../hub/src/widgets/tiles.ts';
 import { Icon } from '../kit/icon.tsx';
 import { PinDialog } from '../widgets/pin.tsx';
 import { CostBox } from './analytics-cost.tsx';
 import { SpaceAbove } from './space-head.tsx';
-import { WorkHeader } from './work-head.tsx';
+import { WorkHeader, WorkLooks } from './work-head.tsx';
 
 function Seg({ label, links }: { readonly label: string; readonly links: readonly SegLink[] }) {
   return (
@@ -243,14 +244,13 @@ function Time({ t }: { readonly t: NonNullable<AnalyticsModel['time']> }) {
 }
 
 /** The week's numbers at one zoom. */
-export function AnalyticsBody({ a }: { readonly a: AnalyticsModel }) {
+export function AnalyticsBody({ a, looks }: { readonly a: AnalyticsModel; readonly looks?: ReactNode }) {
   const [agents, people, areas, spaces] = a.tables;
   return (
     <>
-      <div className="runs-bar">
+      <div className="pline runs-bar">
         <Seg label="Zoom" links={a.zooms} />
         <Seg label="Whose" links={a.whose} />
-        <span className="sp" />
         <a className="btn" href={a.earlier}>
           ‹ Earlier
         </a>
@@ -258,6 +258,7 @@ export function AnalyticsBody({ a }: { readonly a: AnalyticsModel }) {
         <a className="btn" href={a.later}>
           Later ›
         </a>
+        {looks}
       </div>
       <section className="runs-box">
         <h2>{a.scope}</h2>
@@ -300,6 +301,7 @@ export function AnalyticsBody({ a }: { readonly a: AnalyticsModel }) {
 }
 
 export function AnalyticsView({ view: v }: { readonly view: ViewOf<'analytics'> }) {
+  const phone = usePhone();
   return (
     <>
       {v.head ? <SpaceAbove h={v.head} /> : null}
@@ -308,7 +310,7 @@ export function AnalyticsView({ view: v }: { readonly view: ViewOf<'analytics'> 
       ) : (
         <PageHeader tile={{ form: 'icon', icon: 'chart' }} title={v.title ?? 'Analytics'} />
       )}
-      {v.analytics ? <AnalyticsBody a={v.analytics} /> : null}
+      {v.analytics ? <AnalyticsBody a={v.analytics} looks={phone && v.work ? <WorkLooks label={v.work.label} tabs={v.work.tabs} /> : null} /> : null}
     </>
   );
 }

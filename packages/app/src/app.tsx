@@ -232,8 +232,8 @@ export function App() {
 
   const act = useCallback(
     (a: string): void => {
-      const [verb, what, where] = a.split(':');
-      if (verb === 'create') setCreate({ form: (what || 'item') as CreateAs, ...(where ? { space: where } : {}) });
+      const [verb, what, where, folder] = a.split(':');
+      if (verb === 'create') setCreate({ form: (what || 'item') as CreateAs, ...(where ? { space: where } : {}), ...(folder ? { folder } : {}) });
       else if (verb === 'pin' && (what === 'item' || what === 'program') && where) setPin({ kind: what, ref: decodeURIComponent(where) });
       else if (verb === 'star' && what) {
         const on = !model?.actions?.find((x) => x.act === a)?.pressed;

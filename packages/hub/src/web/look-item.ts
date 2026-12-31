@@ -137,6 +137,12 @@ form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 .ip-where{margin-left:auto;text-align:right;overflow-wrap:anywhere}
 .ip-card h3{margin:0;font:var(--w-medium) var(--fs-xl)/1.35 var(--font);color:var(--ink);overflow-wrap:anywhere}
 .ip-lead{margin:0;color:var(--ink2);font-size:var(--fs-m)}
+.ip-page{display:grid;gap:8px;min-width:0;font-size:var(--fs-m);line-height:1.5}
+.ip-page ul{margin:0;padding-left:18px;color:var(--ink2)}
+.ip-swap{display:grid;border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden}
+.ip-swap>*{padding:6px 10px;text-decoration:none;white-space:pre-wrap;overflow-wrap:anywhere}
+.ip-swap del{background:var(--bad-bg);color:var(--ink)}
+.ip-swap ins{background:var(--ok-bg);color:var(--ink)}
 .ip-diff{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0;font-size:var(--fs-m)}
 .ip-diff>span{color:var(--muted)}
 .ip-diff del{color:var(--muted)}

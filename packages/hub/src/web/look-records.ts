@@ -1,7 +1,6 @@
 /** A space's records list (records-page.ts), its standard (standard-page.ts), and one exception (exception-page.ts). */
 export const RECORDS_CSS = `
 .records,.standard,.exception{display:flex;flex-direction:column;gap:18px}
-.rc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .rc-bar .sp{flex:1 1 auto}
 .rc-find{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--panel);color:var(--muted);min-width:180px}
 .rc-find input{height:24px;border:0;background:none;outline:none;font:var(--fs-s) var(--font);color:var(--ink);width:100%;min-width:0}
@@ -57,6 +56,8 @@ export const RECORDS_CSS = `
 .bind.should{border:1.5px solid var(--ink2);color:var(--ink)}
 .bind.may{border:1.5px dashed var(--line2);color:var(--muted)}
 .sd-body,.ex-body{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+.sd-body.alone{grid-template-columns:minmax(0,1fr)}
+.sd-body.alone>.sd-main{display:none}
 .sd-main,.ex-main{display:flex;flex-direction:column;gap:14px;min-width:0}
 .sd-bar{display:flex}
 .sd-band{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--sunken)}
@@ -74,6 +75,7 @@ export const RECORDS_CSS = `
 .sd-t p{margin:0;line-height:22px;overflow-wrap:anywhere}
 .sd-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;color:var(--muted);font-size:var(--fs-s)}
 .sd-meta .pill{text-decoration:none;min-height:24px}
+.rec-case .phead .psub>span:empty{display:none}
 .rc-steps{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0 0 -6px;color:var(--muted);font-size:var(--fs-s)}
 .rc-keys{display:inline-flex;align-items:center;gap:4px}
 @media (max-width:640px){.rc-keys{display:none}}
@@ -130,5 +132,5 @@ export const RECORDS_CSS = `
 .ex-none{margin:0;color:var(--muted)}
 @container main (max-width:900px){.sd-body,.ex-body{grid-template-columns:minmax(0,1fr)}.ex-side{padding-left:0;border-left:0;padding-top:14px;border-top:1px solid var(--line)}}
 @container main (max-width:560px){.sd-line,.ex-line{grid-template-columns:auto minmax(0,1fr)}.sd-n{display:none}.bind{min-width:56px}}
-@media (max-width:640px){.ex-acts .btn{min-height:44px}.rc-bar .vt-seg{width:100%;overflow-x:auto}}
+@media (max-width:640px){.exception>.phead{grid-template-columns:minmax(0,1fr)}.exception>.phead>.ptile{display:none}.exception>.phead .psub:not(.whole) .pill{display:inline;padding:0;border:0;background:none;color:inherit;font:inherit}.exception>.phead .psub:not(.whole) .pill::before{content:none}.ex-acts .btn{min-height:44px}}
 `;

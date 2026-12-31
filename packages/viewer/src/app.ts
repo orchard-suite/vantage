@@ -165,7 +165,7 @@ export class App {
     this.tip = new Tip(area);
     this.reader = new Reader({ area, titles: this.header.titles, root: this.root, views: () => this.bundle.views, picture: (id) => pictureById(this.bundle, id), name: (id) => this.bundle.kit?.nodes.find((n) => n.id === id)?.name, drawn: () => this.drawn, select: (id) => this.select(id), light: (ids) => (this.hl.pin(ids), ids && this.frameBoxes(ids)), narrow: () => this.shell.narrow, resized: () => this.relayout() });
     this.slides = new SlideShow({ area, root: this.root, changed: () => this.renderHeader() });
-    this.overview = new Overview({ area, root: this.root, bundle: () => this.bundle, name: (id) => this.bundle.kit?.nodes.find((n) => n.id === id)?.name, marked: (has, open) => this.side.setHome(has, open, this.current?.id) });
+    this.overview = new Overview({ area, root: this.root, bundle: () => this.bundle, name: (id) => this.bundle.kit?.nodes.find((n) => n.id === id)?.name, marked: (has, open) => (this.side.setHome(has, open, this.current?.id), this.reader.covered(open)) });
     showDiagnostics(bundle.diagnostics, area);
     this.root.append(this.header.el, side, main);
     if (this.dock) this.root.appendChild(this.dock);

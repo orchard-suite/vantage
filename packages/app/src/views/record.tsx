@@ -9,6 +9,8 @@
  * next record in its list and K the one before, never while the reader
  * types.
  */
+import { createPortal } from 'react-dom';
+import { useBar, usePhone } from '../frame/page-bar.ts';
 import { Alert } from '../kit/alert.tsx';
 import { Fragment, useEffect } from 'react';
 import type { AskCard } from '../../../hub/src/tracking/questions.ts';
@@ -262,6 +264,8 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
   const around: SceneAround = { part: (r) => ({ gone: goneHere(r, undefined), show: () => lit.set({ key: r.id, page }) }) };
   useSayNotes(m.notes.rows, sceneOf(m.notes, around), page);
   useAwaitSprout(m.notes.rows, m.notes.api);
+  const phone = usePhone();
+  const tail = useBar('tail');
   useEffect(() => {
     if (!steps) return;
     const press = (e: KeyboardEvent): void => {
@@ -277,7 +281,9 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
   const cited = m.rails.find((l) => l.id === 'rl-by');
   return (
     <>
-      {steps ? (
+      {steps && phone ? (
+        tail ? createPortal(<span className="tally">{`${steps.at} of ${steps.total}`}</span>, tail) : null
+      ) : steps ? (
         <p className="rc-steps">
           {steps.at} of {steps.total} in this list
           <span className="rc-keys">
@@ -286,7 +292,7 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
         </p>
       ) : null}
       <div className="case rec-case">
-        <PageHeader tile={{ form: 'record', seal: m.status }} title={m.title} {...(m.waits ? { waits: m.waits } : {})} sub={[<KeyChip key="k" k={m.ref} href={m.href} />, <span key="p" className={`pill${m.pill.tone ? ` ${m.pill.tone}` : ''}`}>{m.pill.text}</span>, m.category, m.day, m.rulers]} />
+        <PageHeader tile={{ form: 'record', seal: m.status }} title={m.title} {...(m.waits ? { waits: m.waits } : {})} sub={[phone ? null : <KeyChip key="k" k={m.ref} href={m.href} />, <span key="p" className={`pill${m.pill.tone ? ` ${m.pill.tone}` : ''}`}>{m.pill.text}</span>, m.category, m.day, m.rulers]} />
         <Banner m={m} />
         <Decide m={m} />
         <Says m={m} />

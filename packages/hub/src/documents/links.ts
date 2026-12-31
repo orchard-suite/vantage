@@ -67,7 +67,7 @@ export async function linkingDocuments(db: Db, documentId: string): Promise<stri
 
 /** The documents this one's pages or decks name: a diagram's docs contract counts those pages (VAN-3110). */
 export async function linkedDocuments(db: Db, documentId: string): Promise<string[]> {
-  return (await db.query<{ id: string }>("select distinct target_id as id from links where source_id = $1 and source_kind = 'document' and rel <> 'cites' and target_id is not null and target_id <> $1", [documentId])).map((r) => r.id);
+  return (await db.query<{ id: string }>("select distinct target_id as id from links where source_id = $1 and source_kind = 'document' and rel in ('box', 'link', 'figure', 'beside') and target_id is not null and target_id <> $1", [documentId])).map((r) => r.id);
 }
 
 /** A page of another document that is read beside a picture of this one (VAN-3110): the picture's Story. */

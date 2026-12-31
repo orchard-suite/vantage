@@ -15,6 +15,8 @@ import { HttpError } from '../http.ts';
 import type { CheckOutput, Finding } from '../render/tasks.ts';
 import { resourceInputs, type Attachment } from './assets.ts';
 import type { ImportMap } from './model.ts';
+import { folderTemplateRef, templateIn } from './folder-template.ts';
+import { spaceOf, templatesFor } from './page-templates.ts';
 import { refOf } from '../decisions/repo.ts';
 import { resolveRecords } from '../identity/records.ts';
 
@@ -54,7 +56,11 @@ export async function checkDocument(ctx: AppContext, scope: CheckScope, text: Ch
   // A check reads no slide picture: a deck of large pictures would fill the process for nothing.
   const resources = await resourceInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, attachments: scope.attachments ?? [], yaml: text.yaml, self: scope.self, together: scope.together, slides: 'none', ...(text.files ? { files: text.files } : {}) });
   lap('check.resources');
-  const out = await ctx.render.run('check', { yaml: text.yaml, imports: text.imports, resources, scores: text.scores, save: text.save, commented: text.commented });
+  const templates = await templatesFor(ctx, scope, text.yaml);
+  // A page's fields come from its folder's template too (VAN-3046); read only for a page that gives one a value.
+  const ref = scope.self !== undefined && /^\s+fields:/m.test(text.yaml) ? await folderTemplateRef(ctx.db, scope.workspaceId, scope.self) : undefined;
+  const folderTemplate = ref === undefined ? undefined : await templateIn(ctx, scope.orgId, await spaceOf(ctx, scope), ref);
+  const out = await ctx.render.run('check', { yaml: text.yaml, imports: text.imports, resources: { ...resources, templates, ...(folderTemplate ? { folderTemplate } : {}) }, scores: text.scores, save: text.save, commented: text.commented });
   lap('check.document');
   // Every citation in one lookup: a record cited by its old number passes with a warning, one that is nowhere fails.
   const found = await resolveRecords(ctx.db, scope.orgId, out.decisions);

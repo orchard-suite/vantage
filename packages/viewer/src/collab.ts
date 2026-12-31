@@ -15,12 +15,14 @@ import { HubClient, HubError, type ReactionKind } from './hub.ts';
 import { Reactions } from './reactions.ts';
 import { Decisions } from './decisions.ts';
 import { Plan } from './plan.ts';
+import { Embeds } from './embeds.ts';
 import { KeyLinker } from './keys.ts';
 import { go, parseRoute } from './router.ts';
 import { SteerPanel } from './steer.ts';
 import { NotesFeed, type NotesHost } from './notes.ts';
 import { HistoryPanel } from './history.ts';
 import { Picker } from './pick.ts';
+import { Hands } from './hands.ts';
 import type { SteerAction } from './steer-actions.ts';
 
 const POLL_MS = 800;
@@ -37,32 +39,36 @@ export class Collab {
   private readonly decisions: Decisions;
   private readonly plan: Plan;
   private readonly keys: KeyLinker;
+  private readonly embeds: Embeds;
+  /** The controls on the picture itself, for a reader who may edit it. */
+  private readonly hands: Hands | undefined;
   private readonly status: HTMLElement;
   private readonly bodies = new Map<string, HTMLElement>();
   private readonly tabs = new Map<string, HTMLButtonElement>();
-  /** Versions this browser saved; a refresh to one of them is ours, any other is someone else's. */
-  private readonly own = new Set<string>();
-
   constructor(
     private readonly app: App,
     bundle: Bundle & { readonly hub: BundleHub },
     /** Fetches the bundle and applies it when it is newer; resolves to what the hub returned. */
     private readonly refresh: () => Promise<Bundle>,
-    notes: NotesHost | undefined,
+    /** Versions this browser saved, here or in the app around it; a refresh to one of them is ours, any other is someone else's. */
+    private readonly own: Set<string>,
+    /** Where the app draws the document's notes. */
+    notes?: NotesHost,
   ) {
     const hub = bundle.hub;
     const dock = app.dock!;
     this.client = new HubClient(hub);
-    this.steer = new SteerPanel({ canEdit: hub.canEdit, send: (a) => this.send(a), styles: () => this.client.styles() });
+    this.steer = new SteerPanel({ canEdit: hub.canEdit, send: async (a) => void (await this.send(a)), styles: () => this.client.styles() });
     this.picker = new Picker({ stage: () => ({ svg: app.main.querySelector<SVGSVGElement>('.v-stage > svg') ?? undefined, view: app.context.drawn }), highlight: (ids) => app.highlight(ids), changed: () => this.notes?.say() });
-    app.picker = this.picker;
     this.reactions = new Reactions({ toggle: (v, b, k, on, text) => this.react(v, b, k, on, text), select: (box) => this.select(box) });
     this.decisions = new Decisions({ select: (box) => this.select(box) });
     this.plan = new Plan({ select: (box) => this.select(box) });
     // A page is drawn after the context changes; its item links are filled in as they appear.
     this.keys = new KeyLinker(this.client);
+    this.embeds = new Embeds(this.client);
     const linking = new MutationObserver(() => {
       void this.keys.link(app.root);
+      void this.embeds.draw(app.root);
       if (!app.root.querySelector('a.v-work-ref[data-item]:not([data-linked])')) return;
       this.plan.link(app.root);
       void this.itemStates();
@@ -108,6 +114,8 @@ export class Collab {
     dock.append(bar, ...panels.map(([, el]) => el), this.status);
     app.main.append(this.history.overlay);
     this.show(panels[0]![0]);
+    this.hands = hub.canEdit ? new Hands(app, { send: (a) => this.send(a), cited: (of) => this.client.cited(of), picker: this.picker }) : undefined;
+    app.picker = this.hands ?? this.picker;
     app.onContext = (ctx) => this.onContext(ctx);
     app.onPresent = () => this.client.did('presented');
     this.onContext(app.context);
@@ -162,6 +170,7 @@ export class Collab {
       this.decisions.paint(stage, this.app.context.view, this.app.context.drawn);
       this.plan.paint(stage, this.app.context.view, this.app.context.drawn);
     }
+    this.hands?.redrawn();
   }
 
   /** The items that plan changes to this document's boxes, and the state of every item its pages name. A reader the hub refuses simply sees none. */
@@ -270,6 +279,7 @@ export class Collab {
     this.paint();
     this.fillPanel(ctx);
     this.history.render(ctx);
+    this.hands?.context(ctx);
   }
 
   private show(name: string): void {
@@ -285,15 +295,18 @@ export class Collab {
     this.status.className = `v-status ${tone}`;
   }
 
-  private async send(action: SteerAction): Promise<void> {
+  /** Saves one act and waits for its picture; answers why the hub refused it, or nothing. */
+  private async send(action: SteerAction): Promise<string | undefined> {
     try {
       const r = await this.client.steer(action);
-      if (r.status === 'unchanged') return this.say('Nothing to change.');
+      if (r.status === 'unchanged') return void this.say('Nothing to change.');
       this.own.add(r.version.id);
       this.say(`Saved: ${r.message ?? r.version.message}. Rendering.`);
       await this.awaitVersion(r.version.id);
+      return undefined;
     } catch (err) {
       await this.failed(err);
+      return this.status.textContent ?? 'The save failed.';
     }
   }
 
