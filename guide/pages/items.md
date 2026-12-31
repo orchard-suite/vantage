@@ -11,7 +11,7 @@
 
 ![From an ask to the proof that it is done](view:slides-an-item)
 
-Every item also has a **key**, here `PAY-100`. Say the key to a teammate, or type it in search, to get to the item.
+Every item also has a **key**, here `PAY-101`. Say the key to a teammate, or type it in search, to get to the item.
 
 ## Have it summed up
 

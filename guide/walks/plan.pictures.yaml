@@ -11,15 +11,15 @@ pictures:
   - {name: program-facts, at: /program/beacon, size: {width: 1100, height: 900}, crop: {width: 900, height: 620}}
   - {name: program-status, at: /status/beacon, size: {width: 1100, height: 900}, crop: {width: 900, height: 560}}
   # Plans
-  - {name: plans-page, at: '/orchestrate?tab=plans&at=BCN-78', crop: {width: 700, height: 660}, marks: [{after: 'css aside.side h3:has-text("Running")'}, {after: 'css aside.side h3:has-text("Ready to start")'}, {after: 'css aside.side h3:has-text("Finished")'}, {after: 'css aside.side h3:has-text("Put away")'}]}
+  - {name: plans-page, at: '/orchestrate?tab=plans&at=BCN-81', size: {width: 1300, height: 1000}, crop: {width: 700, height: 980}, marks: [{after: 'css aside.side h3:has-text("Running")'}, {after: 'css aside.side h3:has-text("Ready to start")'}, {after: 'css aside.side h3:has-text("Finished")'}, {after: 'css aside.side h3:has-text("Put away")'}]}
   - {name: plan-new, at: /orchestrate, crop: {x: 470, height: 420}, steps: [{press: 'button "New plan"'}]}
-  - {name: plan-add, at: '/orchestrate?tab=plans&at=BCN-85', crop: {x: 220, height: 460}, steps: [{press: 'css .oz-work button:has-text("Add work")'}]}
-  - {name: plan-draft, at: '/orchestrate?tab=plans&at=BCN-85', crop: {x: 220, height: 520}, box: ['css .oz-work button:has-text("Refresh")', 'css .oz-work button:has-text("Start anyway")']}
+  - {name: plan-add, at: '/orchestrate?tab=plans&at=BCN-88', crop: {x: 220, height: 460}, steps: [{press: 'css .oz-work button:has-text("Add work")'}]}
+  - {name: plan-draft, at: '/orchestrate?tab=plans&at=BCN-88', crop: {x: 220, height: 520}, box: ['css .oz-work button:has-text("Refresh")', 'css .oz-work button:has-text("Start anyway")']}
   - {name: plan-epic, at: '/orchestrate?tab=plans', of: 'css [aria-label="New plan from an epic"]', pad: 0, steps: [{press: 'css main button:has-text("New plan")'}, {press: 'css button:text-is("An epic")'}, {press: 'css [aria-label="New plan from an epic"] button:has-text("Beacon")'}, {press: 'css .oz-list button:has-text("Ember")'}, {press: 'css button.ep:has-text("An order is packed")'}]}
-  - {name: plan-running, at: '/orchestrate?tab=plans&at=BCN-78', crop: {x: 220, height: 700}}
-  - {name: plan-more, at: '/orchestrate?tab=plans&at=BCN-85', crop: {x: 220, height: 470}, steps: [{press: 'css .oz-work button[aria-label="More"]'}]}
-  - {name: plan-stop, at: '/orchestrate?tab=plans&at=BCN-78', crop: {x: 220, height: 320}, steps: [{press: 'css .oz-work button:has-text("Stop") >> nth=0'}]}
-  - {name: plan-review, at: '/orchestrate?tab=plans&at=BCN-66', crop: {x: 220, height: 780}}
+  - {name: plan-running, at: '/orchestrate?tab=plans&at=BCN-81', crop: {x: 220, height: 700}}
+  - {name: plan-more, at: '/orchestrate?tab=plans&at=BCN-88', crop: {x: 220, height: 470}, steps: [{press: 'css .oz-work button[aria-label="More"]'}]}
+  - {name: plan-stop, at: '/orchestrate?tab=plans&at=BCN-81', crop: {x: 220, height: 320}, steps: [{press: 'css .oz-work button:has-text("Stop") >> nth=0'}]}
+  - {name: plan-review, at: '/orchestrate?tab=plans&at=BCN-69', crop: {x: 220, height: 780}}
   - {name: plan-burndown, at: '/orchestrate?tab=plans', of: css .sc, pad: 14, steps: [{press: 'css aside.side a:has-text("Sprint 2")'}, {press: 'css .rq-fold summary:has-text("How the sprint went")'}]}
   # The work list
   - {name: work-page, at: '/orchestrate?tab=work', crop: {height: 640}}
@@ -27,8 +27,8 @@ pictures:
   - {name: work-whose, at: '/orchestrate?tab=work', crop: {x: 420, height: 240}, steps: [{press: 'css main button:has-text("Mine")'}]}
   - {name: work-filter, at: '/orchestrate?tab=work', crop: {x: 200, height: 640}, steps: [{press: 'css main button[data-filter]'}, {press: 'css .wl-pop button:has-text("Type") >> nth=0'}]}
   - {name: work-display, at: '/orchestrate?tab=work', crop: {x: 560, y: 150, height: 740}, box: ['css .wl-pop button:has-text("Lineup")'], steps: [{press: 'css .wl-bar button:has-text("Display")'}]}
-  - {name: work-pick, at: '/orchestrate?tab=work', crop: {x: 204, y: 300}, steps: [{press: "css .wl-r:has-text('BCN-106') .wl-box button"}, {press: "css .wl-r:has-text('BCN-105') .wl-box button"}]}
-  - {name: work-set, at: '/orchestrate?tab=work', crop: {x: 204, y: 300}, steps: [{press: "css .wl-r:has-text('BCN-106') .wl-box button"}, {press: 'css .wl-tray button:text-is("Set")'}, {press: 'css .wl-pop button:has-text("State")'}]}
+  - {name: work-pick, at: '/orchestrate?tab=work', crop: {x: 204, y: 300}, steps: [{press: "css .wl-r:has-text('BCN-109') .wl-box button"}, {press: "css .wl-r:has-text('BCN-108') .wl-box button"}]}
+  - {name: work-set, at: '/orchestrate?tab=work', crop: {x: 204, y: 300}, steps: [{press: "css .wl-r:has-text('BCN-109') .wl-box button"}, {press: 'css .wl-tray button:text-is("Set")'}, {press: 'css .wl-pop button:has-text("State")'}]}
   - {name: work-save, at: '/orchestrate?tab=work&query=type%3A%20bug%20state%3A%20open', steps: [{press: 'css main button:has-text("Save this view")'}]}
   # Start work
   - {name: start-press, at: /w/beacon/work/BCN-52, of: css .nw, pad: 12, box: ['css .nw-acts button:has-text("Start") >> nth=0']}
@@ -38,23 +38,23 @@ pictures:
   - {name: now-needs, at: '/orchestrate?tab=plans&at=now', size: {width: 1300, height: 2300}, of: css .oz-work, crop: {y: 1080, height: 700}}
   - {name: now-reply, at: '/orchestrate?tab=plans&at=now', of: css .ib-peek, crop: {height: 460}, steps: [{press: 'css .dy-row.waits .dy-acts a:has-text("Reply")'}]}
   - {name: now-limit, at: '/orchestrate?tab=plans&at=now', crop: {x: 220, height: 460}, steps: [{press: 'button "Change the limit"'}]}
-  - {name: now-steer, at: /w/payments/work/PAY-100, of: css .nw, pad: 12, box: ['css .nw-acts button:has-text("Stop the agent")'], steps: [{press: css .nw-menu summary}, {press: 'css .nw-menu .menu button:has-text("Steer the agent")'}]}
+  - {name: now-steer, at: /w/payments/work/PAY-101, of: css .nw, pad: 12, box: ['css .nw-acts button:has-text("Stop the agent")'], steps: [{press: css .nw-menu summary}, {press: 'css .nw-menu .menu button:has-text("Steer the agent")'}]}
   # Forecasts
   - {name: cast-item, at: /w/beacon/work/BCN-1#more, of: css .oi-side, pad: 14, crop: {y: 164, height: 480}}
   - {name: forecast-holds, at: /w/ember/work/EMB-47#more, of: css .oi-side, pad: 14, crop: {y: 226, height: 500}}
   - {name: cast-path, at: '/program/beacon?part=critical-path', size: {width: 1100, height: 900}, crop: {width: 800, height: 300}}
   # The roadmap
-  - {name: road-open, at: /w/beacon, of: css .spaces, crop: {y: 300, height: 340}, box: ["css nav a:has-text('Overview')"]}
+  - {name: road-open, at: /w/beacon, of: css .spaces, crop: {y: 520, height: 340}, box: ["css nav a:has-text('Overview')"]}
   - {name: road-panel, at: /w/beacon, size: {width: 1300, height: 1500}, of: 'css :has(> .sd-hz)', pad: 14, marks: [{after: css .sd-hz >> nth=0}, {after: css .sd-hz >> nth=1}, {after: css .sd-hz >> nth=2}]}
   - {name: road-hours, at: /w/beacon, size: {width: 1300, height: 1500}, of: css .sd-hz >> nth=0, pad: 14, box: ['css .sd-hz .sd-foot']}
-  - {name: road-pick, at: '/orchestrate?tab=work', crop: {x: 204, y: 400}, box: ["css .wl-r:has-text('BCN-106') .wl-box button", "css .wl-tray button:has-text('Add to a plan')"], steps: [{press: "css .wl-r:has-text('BCN-106') .wl-box button"}]}
-  - {name: road-add, at: '/orchestrate?tab=work', crop: {x: 204, y: 440}, box: ["css .wl-pop button:has-text('Ready to start, 5 items')"], steps: [{press: "css .wl-r:has-text('BCN-106') .wl-box button"}, {press: "css .wl-tray button:has-text('Add to a plan')"}]}
+  - {name: road-pick, at: '/orchestrate?tab=work', crop: {x: 204, y: 400}, box: ["css .wl-r:has-text('BCN-109') .wl-box button", "css .wl-tray button:has-text('Add to a plan')"], steps: [{press: "css .wl-r:has-text('BCN-109') .wl-box button"}]}
+  - {name: road-add, at: '/orchestrate?tab=work', crop: {x: 204, y: 440}, box: ["css .wl-pop button:has-text('Ready to start, 5 items')"], steps: [{press: "css .wl-r:has-text('BCN-109') .wl-box button"}, {press: "css .wl-tray button:has-text('Add to a plan')"}]}
   - {name: road-drag, at: '/w/beacon?tab=work&sort=lineup', crop: {height: 460}, steps: [{drag: css .wl-r >> nth=3, to: css .wl-r >> nth=1, drop: false}]}
   - {name: road-sheet, at: '/w/beacon?tab=work&sort=lineup', crop: {x: 204, y: 400}, box: ['css .wl-pop button:has-text("First")'], steps: [{press: css .wl-r .wl-box button >> nth=3}, {press: 'css .wl-tray button:text-is("Set")'}, {press: 'css .wl-pop button:has-text("Lineup")'}]}
-  - {name: road-planned, at: /w/beacon/work/BCN-89, of: css .oi-side, pad: 14, crop: {height: 260}, box: ['css .ic-fact:has-text("Planned for")']}
+  - {name: road-planned, at: /w/beacon/work/BCN-92, of: css .oi-side, pad: 14, crop: {height: 260}, box: ['css .ic-fact:has-text("Planned for")']}
   - {name: road-lineup, at: '/w/beacon?tab=work&sort=lineup', crop: {height: 640}}
   - {name: road-next, at: '/w/beacon?tab=work&group=epic', crop: {height: 640}}
-  - {name: road-risk, at: /w/beacon, size: {width: 1300, height: 1500}, crop: {x: 12, y: 105, width: 600, height: 300}, box: ['link "See the path"']}
+  - {name: road-risk, at: /w/beacon, size: {width: 1300, height: 1500}, crop: {x: 12, y: 230, width: 600, height: 300}, box: ['link "See the path"']}
   - {name: road-levels, at: /w/payments/work/PAY-55/parts, crop: {height: 460}, box: ['css .rm-levels']}
   - {name: road-past, at: /w/payments/work/PAY-55/parts, crop: {y: 224, height: 280}}
   - {name: road-teams, at: '/w/technology/work/TGL-19/parts?roadmap=timeline&lanes=scope', crop: {y: 224, height: 620}, steps: [{press: 'css .rm button:text-is("Month")'}]}
@@ -71,13 +71,13 @@ pictures:
   - {name: goals-table, at: '/goals?view=table', crop: {height: 640}}
   - {name: goals-heat, at: '/goals?view=heat', crop: {height: 460}}
   - {name: goal-new, at: /w/beacon, of: 'css dialog#create form', pad: 14, steps: [{key: c}, {press: 'css dialog#create button:has-text("Tasks")'}, {press: 'css dialog#create .menu.open button:has-text("Beacon goals")'}, {type: Every store prints its own shelf labels, into: "css #create-title"}]}
-  - {name: goal-top, at: /w/beacon/work/BCN-102, size: {width: 1300, height: 1500}, of: css .oi-main, pad: 14, crop: {y: 170, height: 200}}
-  - {name: goal-line, at: /w/beacon/work/BCN-102, size: {width: 1300, height: 1500}, of: 'css #goal-line', pad: 12}
-  - {name: goal-measure, at: /w/beacon/work/BCN-102, size: {width: 1300, height: 1700}, of: css .oi-main, pad: 14, crop: {y: 660, height: 330}}
-  - {name: goal-children, at: /w/beacon/work/BCN-102, size: {width: 1300, height: 1900}, of: css .oi-main, pad: 14, crop: {y: 985, height: 262}}
+  - {name: goal-top, at: /w/beacon/work/BCN-105, size: {width: 1300, height: 1500}, of: css .oi-main, pad: 14, crop: {y: 170, height: 200}}
+  - {name: goal-line, at: /w/beacon/work/BCN-105, size: {width: 1300, height: 1500}, of: 'css #goal-line', pad: 12}
+  - {name: goal-measure, at: /w/beacon/work/BCN-105, size: {width: 1300, height: 1700}, of: css .oi-main, pad: 14, crop: {y: 660, height: 330}}
+  - {name: goal-children, at: /w/beacon/work/BCN-105, size: {width: 1300, height: 1900}, of: css .oi-main, pad: 14, crop: {y: 985, height: 262}}
   - {name: goal-pack, at: '/w/ada/goals/pack/year-end?round=2026', size: {width: 1300, height: 1100}}
   # Insights
-  - {name: insight-page, at: /w/beacon/work/BCN-111, of: css .oi-main, pad: 14}
+  - {name: insight-page, at: /w/beacon/work/BCN-114, of: css .oi-main, pad: 14}
   - {name: insight-inbox, at: '/inbox?tab=upkeep', size: {width: 1440, height: 900}, crop: {x: 470, height: 720}}
   # Analytics
   - {name: numbers-top, at: '/w/beacon?tab=analytics', size: {width: 1300, height: 2300}, crop: {height: 460}}
