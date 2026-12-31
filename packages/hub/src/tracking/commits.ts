@@ -7,8 +7,8 @@
  * any key the item ever held; one of a known code that no item has is answered as a warning for
  * the connector's run, never guessed. A commit that says an item is done
  * moves it, once, to the state its report done move leads to, unless the
- * item still waits on a run or a ruling: whoever goes on after that yes
- * meets what is left. A commit
+ * item still waits on a run or a ruling, or on a person's step that blocks
+ * a line: whoever goes on after that meets what is left. A commit
  * whose Meets line names a line of the item's Done when ticks it (VAN-3128).
  * A commit a beating run stands on claims an item nobody holds for that run
  * (VAN-5035). The items linked, and what names them as proof or
@@ -116,13 +116,15 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
           // The Done when lines it says it meets are ticked with it as evidence, once, when it is first linked (VAN-3128); a closing commit meets every code line still open.
           // Where proof only shows, its word is shown and changes nothing (VAN-3170).
           const closes = !!c.closes && !showsProof(kind.definition) && !(await waitsOnYes(tx, s));
+          let waits = false;
           if (c.meets?.length || closes) {
             const ticked = await tickLines(tx, s, { ...c, closes }, named, orgId);
             s = ticked.state;
+            waits = ticked.waits;
             warnings.push(...ticked.warnings);
           }
           // A commit that says the item is done submits it, once, when it is first linked (VAN-3059).
-          const done = closes ? kind.definition.moves.find((m) => m.from === s!.state && attests(kind.definition, m)) : undefined;
+          const done = closes && !waits ? kind.definition.moves.find((m) => m.from === s!.state && attests(kind.definition, m)) : undefined;
           if (done) {
             const before = s;
             const data = { type: 'moved', from: s.state, to: done.to, class: classOf(kind.definition, done.to)!, note: `done, as commit ${c.repository}@${c.sha.slice(0, 8)} says`, proven: new Date(c.at).toISOString(), submits: { userId: null, agentId: null }, ...(classOf(kind.definition, done.to) === 'done' ? { grade: 'attested' as const } : {}) } as const;
@@ -185,17 +187,20 @@ async function claimForRun(tx: Db, orgId: string, s: ItemState, c: CommitProof, 
 /**
  * Ticks the Done when lines a commit says it meets, with the commit as
  * evidence (VAN-3128). A commit that says the item is done meets every
- * code line still open, named or not, so nobody ticks a list by hand. A
+ * code line still open, named or not, so nobody ticks a list by hand, but
+ * a line a person's open step blocks: the step is what makes it true. A
  * line it names and cannot meet is a warning for the run: a place the
  * list does not have, or a line marked to be met by a check or a picture.
  */
-async function tickLines(tx: Db, s: ItemState, c: CommitProof, named: (x: ItemState) => ReturnType<typeof namedBy>, orgId: string): Promise<{ state: ItemState; warnings: string[] }> {
+async function tickLines(tx: Db, s: ItemState, c: CommitProof, named: (x: ItemState) => ReturnType<typeof namedBy>, orgId: string): Promise<{ state: ItemState; warnings: string[]; waits: boolean }> {
   const body = s.bodyId ? ((await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '') : '';
   const list = criteriaOf(body, s.ticks);
   const short = `${c.repository}@${c.sha.slice(0, 8)}`;
   const warnings: string[] = [];
   let state = s;
   const says = new Set(c.meets ?? []);
+  const blocked = new Set(s.questions.flatMap((q) => (q.step && q.blocks ? [q.blocks] : [])));
+  let waits = false;
   for (const n of new Set([...says, ...(c.closes ? list.map((l) => l.n) : [])])) {
     const line = list[n - 1];
     if (!line) {
@@ -208,7 +213,11 @@ async function tickLines(tx: Db, s: ItemState, c: CommitProof, named: (x: ItemSt
       continue;
     }
     if (line.tick && 'commit' in line.tick.evidence) continue;
+    if (blocked.has(n) && !says.has(n)) {
+      waits ||= !line.tick;
+      continue;
+    }
     state = await append(tx, { orgId, itemId: s.id, before: state, data: { type: 'ticked', text: line.text, evidence: { commit: short } }, actor: HUB, key: undefined, answer: `${s.key} criterion ${n} met by commit ${short}`, named });
   }
-  return { state, warnings };
+  return { state, warnings, waits };
 }
