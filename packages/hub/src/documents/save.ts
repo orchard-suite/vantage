@@ -55,6 +55,7 @@ import { leadNames, leads, leadsOf, NotALead } from '../leads.ts';
 import { proposeSetup } from '../tracking/setup-propose.ts';
 import type { KindChange } from '../tracking/setup-change.ts';
 import type { WorkspaceRow } from '../authz.ts';
+import { commentedViews, followDocument } from '../page-comments/places.ts';
 import { auditCrossing, mayPlace, type Placer } from '../areas/area.ts';
 
 
@@ -206,7 +207,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     if (doc && head && input.writer) await refuseHiddenChange(tx, input.writer, doc, head, { yaml, attachments: offered });
     // The text as it would be stored, after any merge, checked and read once on a render thread: a version with errors is never written, whichever way it came. Its reads go through this transaction.
     const scope = { orgId: input.orgId, workspaceId: input.workspaceId, attachments: offered, self: doc?.slug, together: input.together };
-    const first = await checkDocument({ ...ctx, db: tx }, scope, { yaml, imports, save: true }, (phase) => phases.lap(phase));
+    const commented = doc ? await commentedViews(tx, doc.id) : [];
+    const first = await checkDocument({ ...ctx, db: tx }, scope, { yaml, imports, save: true, commented }, (phase) => phases.lap(phase));
     // A link broken before this save warns; only one it adds refuses it (VANW-910).
     const { out: checked, unmended } = await spareEarlierBreaks({ ...ctx, db: tx }, { ...scope, attachments: head?.attachments ?? [] }, first, head ? { yaml: head.yaml, imports: head.imports } : undefined);
     const facts = checked.save!;
@@ -278,6 +280,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     await tx.query("update documents set head_version_id = $2, name = $3, search = to_tsvector('english', $4), search_text = $4, bind_sources = $5, bind_detail = $8, form = $6, parts = $7, archived = $9, for_agents = $10, replaced_by_id = $11, updated_at = now() where id = $1", [doc.id, id, name, `${name}${facts.searchAfterName}`, JSON.stringify(binds), facts.form, facts.parts ?? null, JSON.stringify(facts.bindDetail), facts.aside.archived, facts.aside.agents, replacedBy]);
     // Every view, box, page, and section keeps its id across saves (VAN-3045).
     await syncParts(tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id }, id, facts.things);
+    // Each comment on a part of it finds its words again, or says they changed (VAN-3048).
+    if (commented.length) await followDocument(tx, log, doc.id, facts.words);
     // A line that matches the workspace's patterns holds this version from bundle readers (VAN-2012).
     await holdIfSensitive(ctx, tx, doc, { id, yaml, attachments }, head);
     // Those who follow a bundle that holds it hear of the change, once a burst of saves settles (VAN-3049).

@@ -5,7 +5,7 @@ There are two, and they do different things.
 | You want | Use |
 |---|---|
 | Something changed | A comment to Sprout. Only you see it. |
-| To talk with other people | A comment on the document. Everyone who can open it sees it. |
+| To talk with other people | A comment for everyone. All who can open the page see it. |
 
 ## Get something changed
 
@@ -27,15 +27,20 @@ Do it here first. Then do it in your own space.
 
 ![Leave a comment](pictures/practices/comment-on-a-diagram.json)
 
-1. Open the document and press the first button at the top right.
+1. Select the words you mean. On a diagram, press a box. On a slide, press **Comment** under it, then press a part.
+2. Press **C**, then **For everyone here**.
+3. Type your comment. Type **@** and a name to get someone's attention.
+4. Press **Post**.
 
-   ![Two comments on a diagram, and the box to add one](pictures/comments-dock.webp)
+The words light up, and a small mark sits at their end. Press the mark to read the talk and answer it.
 
-2. Type your comment. Type **@** and a name to get someone's attention.
-3. On a diagram, press **Pick boxes** and press the boxes you mean.
-4. Press **Comment**.
+![A talk on one line of a page, with an edit Sprout proposes](pictures/comment-thread.webp)
 
-When it is settled, press **Resolve**. The comment closes and is kept.
+To see every talk on a document, press the first button at the top right. You can also write about the whole page there. On a decision, the talks are at the foot of its page.
+
+![Two comments on a diagram, and the box to add one](pictures/comments-dock.webp)
+
+When a talk is over, press **Settle**. You can say in a line what came of it. That line stays, and the talk folds away behind it.
 
 ---
 
@@ -65,13 +70,21 @@ If you may not edit the document, Sprout offers to pass your words on to someone
 
 ## Ask Sprout in front of everyone
 
-Write `@Sprout` in a comment on the document. Its answer comes as a reply that everyone can read.
+Write `@Sprout` in a comment for everyone. Its answer comes as a reply that all can read.
 
-## Answer, close, and open again
+When you ask for a change, Sprout proposes one. The reply shows the old words in red and the new words in green. Nothing changes yet. Someone who can edit the page presses **Accept**, and the page has the new words. **Decline** leaves the page as it is.
 
-Press **Reply** under a comment to keep one talk together. A resolved comment can be opened again. Only you can change your own words.
+A person's own agent can answer and propose edits in the same way.
 
-If a box or a passage is removed, the comments on it stay. They are marked, so you know they point at nothing.
+## Answer, settle, and open again
+
+Type under a comment and press **Reply** to keep one talk together. Settled talks sit under **Settled**. Press one to read it, and **Open again** to go on with it. Only you can change your own words.
+
+## When the words change
+
+A comment stays on its words. If the page is edited and the words move, the comment moves with them.
+
+If the words themselves are changed or taken out, the comment stays in the list. It says that its part changed, and shows the words it was on. If the words come back, so does the mark.
 
 ## Where you can comment
 
@@ -79,11 +92,11 @@ On pages, slides, diagrams, decision records, and items. Anyone who can open a t
 
 ```quiz
 - ask: 'You want a teammate to read your comment. Which kind do you write?'
-  right: 'A comment on the document'
+  right: 'A comment for everyone'
   wrong:
     - 'A comment to Sprout'
     - 'A note for all of them'
-  why: 'Only you see a comment to Sprout. Everyone who can open the document sees the other kind.'
+  why: 'Only you see a comment to Sprout. Everyone who can open the page sees the other kind.'
   part: 'Pick the right kind of comment'
 - ask: 'You marked five places for Sprout. When does it start?'
   right: 'When you press Send'
@@ -100,10 +113,10 @@ On pages, slides, diagrams, decision records, and items. Anyone who can open a t
   why: 'The comment then shows how far the item is.'
   part: 'What comes back'
 - ask: 'A talk on a page is settled. What do you press?'
-  right: 'Resolve'
+  right: 'Settle'
   wrong:
     - 'Delete'
     - 'Pick boxes'
-  why: 'The comment closes and is kept. It can be opened again.'
+  why: 'The talk folds away and is kept. You can open it again.'
   part: 'Talk with other people'
 ```

@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { patch } from '../text/change.ts';
 import { grant, seeded } from './test-kit.ts';
 
 interface Said {
@@ -72,6 +73,19 @@ describe('comments on a record', () => {
     expect((await s.t.app.request(at, { method: 'DELETE', headers: s.me.headers })).status).toBe(204);
   });
 
+  test('a comment on a passage of a record that a rewording leaves behind, or that hides that its words are gone', async () => {
+    const s = await hub();
+    const passage = { kind: 'passage', text: 'writes orders', start: 0, end: 13, prefix: 'Only the Shop API ', suffix: '.' };
+    const c = await s.say({ text: 'Refunds too?', anchor: passage }, s.reader.headers);
+    expect(c.body).toMatchObject({ place: 'found' });
+    const list = async () => ((await s.t.json(`/api/v1/decisions/${s.record.ref}/comments`, { headers: s.me.headers })).body['comments'] as { place: string; anchor: { text: string } }[])[0]!;
+    const change = async (old: string, next: string) => expect((await patch(s.t.ctx, s.me.principal, [{ address: s.record.ref, old, new: next }], { surface: 'api' }))[0]).toMatchObject({ status: 'saved' });
+    await change('Two apps wrote to the orders store.', 'Two apps wrote to the orders store, and drifted.');
+    expect((await list()).place).toBe('found');
+    await change('Only the Shop API writes orders.', 'Only the Shop API takes orders.');
+    expect(await list()).toMatchObject({ place: 'changed', anchor: { text: 'writes orders' } });
+  });
+
   test('agents comment on a record, reply, and read through the review tools', async () => {
     const s = await hub();
     const transport = new StreamableHTTPClientTransport(new URL('http://hub.test/mcp'), { fetch: (input, init) => Promise.resolve(s.t.app.request(String(input), init)), requestInit: { headers: s.me.headers } });
@@ -89,6 +103,17 @@ describe('comments on a record', () => {
     expect(listed).toContain('Check this, @Reader Example');
     expect(listed).not.toContain('view=');
     expect(await call('vantage_comment', { record: s.record.ref, workspace: s.ws.slug, document: 'x', text: 'x' })).toContain('not both');
+    // An agent quotes a passage and proposes an edit; a person accepts it, never the agent.
+    expect(await call('vantage_comment', { record: s.record.ref, text: 'x', quote: 'words it never had' })).toContain('not in the text');
+    const quoted = (await call('vantage_comment', { record: s.record.ref, text: 'One more word.', quote: 'Two apps wrote', edit: { old: 'Two apps wrote', new: 'Two old apps wrote' } })).split(' ')[1]!;
+    const seen = await call('vantage_comments', { record: s.record.ref });
+    expect(seen).toContain('on "Two apps wrote"');
+    expect(seen).toContain('waiting for a yes: "Two apps wrote" -> "Two old apps wrote"');
+    const accept = (headers: Record<string, string>) => s.t.json(`/api/v1/decisions/${s.record.ref}/comments/${quoted}/edit`, { method: 'POST', headers, body: JSON.stringify({ accept: true }) });
+    expect((await accept(s.me.headers)).status).toBe(403);
+    const ruled = await accept((await s.t.bearer('author')).headers);
+    expect(ruled).toMatchObject({ status: 200 });
+    expect(await call('vantage_comments', { record: s.record.ref, include_resolved: true })).toContain('settled: The edit was accepted');
     expect(await call('vantage_resolve_comment', { record: s.record.ref, comment: id })).toBe(`comment ${id} resolved`);
     await client.close();
   });

@@ -9,6 +9,7 @@ import { docPages, docText, documentFiles, MapAssetSource, parseDeck, splitAway,
 import { documentCites, type Cite } from '../decisions/citations.ts';
 import { loadedBindDetail, loadedSources, loadStored, searchText, type BindDetail, type ImportMap } from '../documents/model.ts';
 import { documentForm, documentParts, type DocumentForm } from '../documents/form.ts';
+import { wordsInViews, type ViewWords } from './view-words.ts';
 import { sitesIn } from '../sites/named.ts';
 import { boxHash, type Part } from '../identity/things.ts';
 import type { PageFacts } from '../pages/kept.ts';
@@ -46,6 +47,8 @@ export interface SaveFacts {
   readonly aside: AsideFacts;
   /** What its pages embed, name, and rest on, which says when they go out of date (VAN-3047); absent when it holds no page. */
   readonly page?: PageFacts;
+  /** The words of the views that hold comments on parts of them, so the comments follow the save (VAN-3048). */
+  readonly words: ViewWords;
 }
 
 /** One glossary page of a document: its doc view, its file, where its terms belong, and the terms. */
@@ -143,7 +146,8 @@ export function partsOf(model: Model, assets: AssetSource): Part[] {
   return out;
 }
 
-export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Record<string, Uint8Array>>): SaveFacts {
+/** `commented` names the views whose words the save's comments are looked for in. */
+export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Record<string, Uint8Array>>, commented: readonly string[] = []): SaveFacts {
   const loaded = loadStored(yaml, imports);
   const model = loaded.model;
   const assets = new MapAssetSource({ ...files });
@@ -168,5 +172,6 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
     aside: asideOf(loaded.document),
     glossaries: model ? glossariesOf(model, assets) : [],
     ...(page ? { page } : {}),
+    words: model && commented.length ? wordsInViews(model, assets, commented) : {},
   };
 }

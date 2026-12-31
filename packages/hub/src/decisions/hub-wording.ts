@@ -13,6 +13,7 @@ import { audit } from '../audit.ts';
 import { indexRecord } from './citations.ts';
 import { present, type Reach } from './read.ts';
 import { addRevision, placedById, placedByRef, reindex, updateDecisionRow, type DecisionFields, type RegistryRow } from './repo.ts';
+import { followRecord } from '../page-comments/places.ts';
 import { fieldsOf } from './write.ts';
 
 /** The fix as the stale finding states it: what the record says, and what it says instead; no replacement drops a related record. */
@@ -57,6 +58,7 @@ export async function hubWrite(ctx: AppContext, orgId: string, row: { readonly i
     await updateDecisionRow(tx, row.id, next, true);
     await reindex(tx, row.id);
     await indexRecord(tx, orgId, row.id);
+    await followRecord(tx, ctx.log, row.id);
     const fresh = (await placedById(tx, orgId, row.id))!;
     const snapshot = (await present({ ...ctx, db: tx }, hub, [fresh], await wholeReach({ ...ctx, db: tx }, orgId), true))[0]!;
     await addRevision(tx, { orgId, decisionId: row.id, snapshot, message: line, authorUserId: null, surface: 'system', agent: null });

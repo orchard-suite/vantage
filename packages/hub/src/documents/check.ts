@@ -45,6 +45,8 @@ export interface CheckText {
   readonly scores?: boolean | undefined;
   /** Also answer what a save takes from the model. */
   readonly save?: boolean | undefined;
+  /** The views whose words the save reads, for the comments on parts of them. */
+  readonly commented?: readonly string[] | undefined;
 }
 
 /** Marks the end of a named phase, for a caller that times its own. */
@@ -58,7 +60,7 @@ export async function checkDocument(ctx: AppContext, scope: CheckScope, text: Ch
   // A page's fields come from its folder's template too (VAN-3046); read only for a page that gives one a value.
   const ref = scope.self !== undefined && /^\s+fields:/m.test(text.yaml) ? await folderTemplateRef(ctx.db, scope.workspaceId, scope.self) : undefined;
   const folderTemplate = ref === undefined ? undefined : await templateIn(ctx, scope.orgId, await spaceOf(ctx, scope), ref);
-  const out = await ctx.render.run('check', { yaml: text.yaml, imports: text.imports, resources: { ...resources, templates, ...(folderTemplate ? { folderTemplate } : {}) }, scores: text.scores, save: text.save });
+  const out = await ctx.render.run('check', { yaml: text.yaml, imports: text.imports, resources: { ...resources, templates, ...(folderTemplate ? { folderTemplate } : {}) }, scores: text.scores, save: text.save, commented: text.commented });
   lap('check.document');
   // Every citation in one lookup: a record cited by its old number passes with a warning, one that is nowhere fails.
   const found = await resolveRecords(ctx.db, scope.orgId, out.decisions);

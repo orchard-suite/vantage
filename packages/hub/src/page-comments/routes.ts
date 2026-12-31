@@ -16,8 +16,8 @@ import { body, principal } from '../api/common.ts';
 import { HttpError } from '../http.ts';
 import { ATTACHMENT_MAX_BYTES } from '../sprout/contract.ts';
 import { checkedFile, servedAs } from '../sprout/attachments.ts';
-import { QUOTE_CONTEXT_LENGTH, QUOTE_MAX_TEXT_LENGTH } from '../sprout/quotes.ts';
-import { COMMENT_ID, COMMENT_MAX_LENGTH, PARTS_PER_COMMENT, PICTURES_PER_COMMENT, type CommentPicture, type PartAnchor } from './contract.ts';
+import { Anchor } from './anchor.ts';
+import { COMMENT_ID, COMMENT_MAX_LENGTH, PICTURES_PER_COMMENT, type CommentPicture } from './contract.ts';
 import { Picture } from './picture.ts';
 import { batchOf, commentById, draftPages, draftsOn, dropDraft, pictureHeld, pictureKey, saveDraft, sentOn } from './store.ts';
 import { answerOffer, withWork } from './work.ts';
@@ -26,17 +26,6 @@ import { cropFor, dropCrops } from './crops.ts';
 const PREFIX = '/me/comments';
 
 const Page = z.string().min(1).max(2000).regex(/^\/(?!\/)/, 'a page is an address in the hub, starting with /');
-const Words = z.string().max(300);
-const Fraction = z.number().min(0).max(1);
-const Region = z.object({ x: Fraction, y: Fraction, w: Fraction, h: Fraction }).strict();
-const Anchor = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('passage'), text: z.string().min(1).max(QUOTE_MAX_TEXT_LENGTH), start: z.number().int().min(0), end: z.number().int().min(1), prefix: z.string().max(QUOTE_CONTEXT_LENGTH), suffix: z.string().max(QUOTE_CONTEXT_LENGTH) }).strict(),
-  z.object({ kind: z.literal('box'), view: z.string().min(1).max(200), ids: z.array(z.string().min(1).max(200)).min(1).max(50), names: z.array(Words).max(50) }).strict(),
-  z.object({ kind: z.literal('line'), view: z.string().min(1).max(200), id: z.string().min(1).max(200), from: z.string().min(1).max(200), to: z.string().min(1).max(200), label: Words }).strict(),
-  z.object({ kind: z.literal('slide'), view: z.string().min(1).max(200), slide: z.number().int().min(0).max(999), id: Words.min(1).optional(), beside: z.object({ before: Words.optional(), after: Words.optional() }).strict().optional(), whole: z.literal(true).optional(), region: Region, words: z.string().max(500), title: Words.optional(), parts: z.array(z.object({ name: Words.min(1), region: Region }).strict()).max(PARTS_PER_COMMENT).optional() }).strict(),
-  z.object({ kind: z.literal('picture'), item: z.string().min(1).max(100), file: z.string().min(1).max(100), screen: Words.min(1), region: Region.optional(), finding: z.string().min(1).max(200).optional() }).strict(),
-  z.object({ kind: z.literal('epic'), key: z.string().min(1).max(100), title: Words, alone: z.literal(true).optional() }).strict(),
-]) satisfies z.ZodType<PartAnchor>;
 const Draft = z
   .object({ page: Page, title: z.string().max(300), address: z.string().min(1).max(512).optional(), anchor: Anchor, body: z.string().max(COMMENT_MAX_LENGTH), pictures: z.array(Picture).max(PICTURES_PER_COMMENT) })
   .strict()
