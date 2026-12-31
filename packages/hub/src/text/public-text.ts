@@ -18,6 +18,7 @@ import { beforeFiling, typeLine } from '../tracking/request-types.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { listAddress } from './address.ts';
 import { itemLink, titledLink } from './links.ts';
+import { filesNamed } from './item-files.ts';
 import type { TextThing } from './things.ts';
 
 /** A piece of work in a line: its state, with its title and its link where the reader may have them. */
@@ -34,7 +35,7 @@ const askLineOf = (v: PublicView): string => `${askedText(v.asked)}${v.asks === 
 const urlOf = (ctx: AppContext, v: PublicView): string => itemLink(ctx, v.workspace, v.key);
 
 /** The view as text: a header of its fields, then the asker's words. */
-export function publicText(ctx: AppContext, v: PublicView): string {
+export function publicText(ctx: AppContext, v: PublicView, files: readonly string[] = []): string {
   const header = {
     item: v.key,
     url: urlOf(ctx, v),
@@ -54,6 +55,7 @@ export function publicText(ctx: AppContext, v: PublicView): string {
     ...(v.repeats ? { repeats: workLine(ctx, v.repeats) } : {}),
     ...(v.questions.length ? { asks: v.questions.map(askLine) } : {}),
     counts: `notes ${v.counts.notes}, files ${v.counts.files}, events ${v.counts.events}`,
+    ...(files.length ? { files } : {}),
     moves: v.moves.length ? v.moves.map(moveText) : 'none open to you',
   };
   const text = `---\n${stringify(header, { lineWidth: 0 })}---\n`;
@@ -63,7 +65,7 @@ export function publicText(ctx: AppContext, v: PublicView): string {
 export async function publicThing(ctx: AppContext, p: Principal, f: Found): Promise<TextThing> {
   const v = await publicView(ctx, p, f);
   const link = urlOf(ctx, v);
-  return { address: v.key, version: String(v.version), text: publicText(ctx, v), kind: 'markdown', link, name: titledLink(v.key, v.title, link) };
+  return { address: v.key, version: String(v.version), text: publicText(ctx, v, await filesNamed(ctx, f)), kind: 'markdown', link, name: titledLink(v.key, v.title, link) };
 }
 
 export async function publicOutline(ctx: AppContext, p: Principal, f: Found): Promise<string> {

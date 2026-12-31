@@ -4,15 +4,15 @@
  * as text, where a citation or a key becomes a link to its thing
  * (VAN-0005), and what a proposal waits for.
  */
-import { renderDoc } from '@vantage/render';
+import { renderDoc, type DocAttached } from '@vantage/render';
 import { asideOf, splitKeys, type KeyLinks } from '@vantage/model';
 import { escapeHtml } from './html.ts';
 import type { Decision } from '../decisions/types.ts';
 
 /** Markdown to HTML, with each citation and key a link to its thing, or plain text when it names nothing the reader may open. */
-export function bodyHtml(id: string, markdown: string, links: KeyLinks): string {
+export function bodyHtml(id: string, markdown: string, links: KeyLinks, attached?: DocAttached): string {
   if (!markdown.trim()) return '<p class="none">None recorded.</p>';
-  return renderDoc(id, markdown, undefined, undefined, links).html;
+  return renderDoc(id, markdown, undefined, undefined, links, attached).html;
 }
 
 /** Plain words as HTML, with each key that resolves a link to its thing. */

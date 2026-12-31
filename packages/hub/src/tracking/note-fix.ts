@@ -20,13 +20,14 @@ import { HttpError, badRequest, forbidden } from '../http.ts';
 import { findReadable, requireNotManaged, requireNotStake, type Found } from './access.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { answersAsker } from './audience-rule.ts';
-import type { Audience, AudienceEvent } from './audience.ts';
+import type { Audience, AudienceEvent, NoteFile } from './audience.ts';
 import { isOwner } from './owner.ts';
 import { publicLog } from './public-log.ts';
 import { publicNotes, readerOfPublic } from './public-view.ts';
 import { isRequest } from './risk.ts';
 import { NOTE_MAX, type EventData, type ItemState } from './state.ts';
 import { AUDIENCE_NOW, EDITED, NOTE_EVENT, noteText, UNRETRACTED } from './note-sql.ts';
+import { embedsOf } from './note-write.ts';
 import { actorOf, commit, repeat, type WriteAnswer } from './write.ts';
 
 interface Target {
@@ -34,19 +35,21 @@ interface Target {
   readonly actorId: string | null;
   readonly data: EventData;
   readonly text: string;
+  /** The files it names now. */
+  readonly files: readonly NoteFile[];
   readonly retracted: boolean;
 }
 
 const noNote = (s: Pick<ItemState, 'key'>, id: number): HttpError => new HttpError(404, `${s.key} has no note ${id}; vantage_read ${s.key}#notes names each note's id`);
 
 async function targetOf(tx: Db, s: ItemState, id: number): Promise<Target> {
-  const row = await maybe<{ position: string; actor_id: string | null; data: EventData; edited: string | null; retracted: boolean }>(
+  const row = await maybe<{ position: string; actor_id: string | null; data: EventData; edited: string | null; files: NoteFile[] | null; retracted: boolean }>(
     tx,
-    `select e.position, e.actor_id, e.data, ${EDITED('e')} as edited, not ${UNRETRACTED('e')} as retracted from item_events e where e.item_id = $1 and e.position = $2 and ${NOTE_EVENT('e')}`,
+    `select e.position, e.actor_id, e.data, ${EDITED('e')} as edited, (select x.data -> 'files' from item_events x where x.item_id = e.item_id and x.type = 'note-edited' and (x.data ->> 'note')::bigint = e.position and x.data ? 'files' order by x.position desc limit 1) as files, not ${UNRETRACTED('e')} as retracted from item_events e where e.item_id = $1 and e.position = $2 and ${NOTE_EVENT('e')}`,
     [s.id, id],
   );
   if (!row) throw noNote(s, id);
-  return { position: Number(row.position), actorId: row.actor_id, data: row.data, text: row.edited ?? noteText(row.data) ?? '', retracted: row.retracted };
+  return { position: Number(row.position), actorId: row.actor_id, data: row.data, text: row.edited ?? noteText(row.data) ?? '', files: row.files ?? (row.data.type === 'noted' ? (row.data.files ?? []) : []), retracted: row.retracted };
 }
 
 /** Who asks to change a note. */
@@ -88,6 +91,14 @@ async function audienceChange(tx: Db, f: Found, s: ItemState, n: Target, audienc
   return { type: 'note-audience', note: n.position, audience };
 }
 
+/** The files a note names once its words change, when that changes them: the ones it named beside its words, and the ones its new words embed. */
+async function filesAfter(ctx: AppContext, f: Found, n: Target, text: string): Promise<readonly NoteFile[] | undefined> {
+  if (n.data.type !== 'noted') return undefined;
+  const [was, now] = await Promise.all([embedsOf(ctx, f, n.text), embedsOf(ctx, f, text)]);
+  const files = [...n.files.filter((x) => !was.some((w) => w.id === x.id)), ...now];
+  return files.length === n.files.length && files.every((x) => n.files.some((y) => y.id === x.id)) ? undefined : files;
+}
+
 /** Changes a note's words, or on a request who it is for; the history keeps what it said before, and who made it public. */
 export async function editNote(ctx: AppContext, p: Principal, ref: string, input: { readonly id: number; readonly text?: string | undefined; readonly audience?: Audience | undefined }, key: string | undefined): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
@@ -106,7 +117,8 @@ export async function editNote(ctx: AppContext, p: Principal, ref: string, input
     const who = input.audience ? await audienceChange(tx, f, s, n, input.audience) : undefined;
     if (!words && !who) return { events: [], line: `unchanged: note ${n.position} on ${s.key} already says that`, key: s.key, named };
     // Who it is for goes first where it turns to the team, and last where it turns public, so a feed between the two never shows the wrong words.
-    const edit = words ? [{ id: s.id, data: { type: 'note-edited' as const, note: n.position, text: t, was: n.text } }] : [];
+    const files = words ? await filesAfter(ctx, f, n, t) : undefined;
+    const edit = words ? [{ id: s.id, data: { type: 'note-edited' as const, note: n.position, text: t, was: n.text, ...(files ? { files } : {}) } }] : [];
     const turn = who ? [{ id: s.id, data: who }] : [];
     const said = [...(words ? [`edited note ${n.position} on ${s.key}; its history keeps what it said before`] : []), ...(who ? [`note ${n.position} on ${s.key} is ${who.audience === 'public' ? 'public now: whoever reads it in public reads this too' : 'for the team now'}`] : [])];
     return { events: who?.audience === 'team' ? [...turn, ...edit] : [...edit, ...turn], line: said.join('; '), key: s.key, named };

@@ -49,10 +49,14 @@ function drawWith(m: ItemModel) {
 
 describe('an item', () => {
   test('a file the browser draws opens over the page and pages to the next, any other keeps its download, and the download inside is never taken for a preview', async () => {
-    const file = (id: string, name: string, preview?: 'image' | 'text') => ({ name, href: `${api}/files/${id}${preview ? '/view' : ''}`, size: '9 bytes', ...(preview ? { preview } : {}) });
+    const file = (id: string, name: string, preview?: 'image' | 'text') => ({ name, href: `${api}/files/${id}${preview ? '/view' : ''}`, size: '9 bytes', day: 'today', ...(preview ? { preview } : {}) });
     globalThis.fetch = (async () => new Response('one line of the log')) as unknown as typeof fetch;
     const { container } = drawWith(item({ files: [file('a', 'board.png', 'image'), file('b', 'pack.zip'), file('c', 'build.log', 'text')] }));
     const link = (root: ParentNode, href: string) => root.querySelector(`a[href="${api}/files/${href}"]`)!;
+    // The shut list shows its picture small, and a press opens it whole.
+    expect(fireEvent.click(link(container, 'a/view').querySelector('img')!)).toBe(false);
+    fireEvent.click(document.querySelector('[role=dialog] [aria-label="Close"]')!);
+    await settle();
     fireEvent.click(container.querySelector('[aria-controls=files-in]')!);
     // `click` answers false when the page took the click over.
     expect(fireEvent.click(link(container, 'b'))).toBe(true);

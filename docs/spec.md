@@ -5521,6 +5521,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   each delegation and installs each job; an agent does neither. Their
   instructions are the guide's topics; the runtime's templates point
   there.
+- **Files on an item.** An item shows its files as pictures (VAN-3113). A
+  file keeps a caption, at most 240 characters (else what its shot says),
+  and the day it was attached. The page draws each picture and HTML page
+  small; a press opens it whole, under the bundle policy. A body or a
+  note embeds a file by its name or its id: the newest of a name is
+  drawn, and a name the item does not hold stays words. A note holds the
+  files it embeds, so its reader reads them; a public reader never gets a
+  caption, or a file only the body embeds. The text form lists the
+  newest eight with their captions, days, and the read that opens each,
+  and `#files` lists all.
 - **Showcases.** A done outcome is owed one page for people who were
   not there (VAN-3143, VAN-3178), and nobody has to decide when. An item's
   pieces are its parts that are not steps and the items it names as

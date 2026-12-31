@@ -11,6 +11,8 @@ import type { ProposalView } from '../tracking/proposal.ts';
 import { proposalAsk, type ChangeCard } from '../tracking/proposal-card.ts';
 import type { Prose } from './desk-stage-model.ts';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
+import type { ItemFile } from '../tracking/item-pages.ts';
+import { embedsFrom } from './item-files.ts';
 
 /** The parts of a body, each still Markdown. */
 export interface BodyParts {
@@ -76,7 +78,7 @@ function glance(text: string): { n?: number; first?: string } {
   const lines = text.split('\n').filter((l) => l.trim());
   const items = lines.filter((l) => /^([-*+]|\d+[.)])\s/.test(l)).length;
   if (items && /^([-*+]|\d+[.)])\s/.test(lines[0]!)) return { n: items };
-  const plain = (lines[0] ?? '').replace(/[`*_>#]|\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
+  const plain = (lines[0] ?? '').replace(/[`*_>#]|!?\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
   const sentence = /^(.+?[.!?])(\s|$)/.exec(plain)?.[1] ?? plain;
   const first = sentence.length > FIRST_MAX ? `${sentence.slice(0, FIRST_MAX - 1).replace(/\s+\S*$/, '')}\u2026` : sentence.replace(/[.\s]+$/, '');
   return first ? { first } : {};
@@ -95,10 +97,11 @@ export interface ProposalModel {
   readonly cards: readonly ProposalCard[];
 }
 
-/** What the work is, in its parts, as HTML; a part with nothing written is absent. */
-export function workBody(key: string, body: string, links: KeyLinks): WorkBody {
+/** What the work is, in its parts, as HTML; a part with nothing written is absent. The item's own files draw where it embeds them. */
+export function workBody(key: string, body: string, links: KeyLinks, files: readonly ItemFile[] = []): WorkBody {
+  const attached = embedsFrom(key, files);
   const p = bodyParts(withoutProposal(body));
-  const html = (part: string, md: string): { readonly html: string } => ({ html: bodyHtml(`${key}-${part}`, md, links) });
+  const html = (part: string, md: string): { readonly html: string } => ({ html: bodyHtml(`${key}-${part}`, md, links, attached) });
   // A section's fold is remembered by its heading, so one a person opened stays open on every item that has it.
   const id = (title: string): string => `body:${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}`;
   return {

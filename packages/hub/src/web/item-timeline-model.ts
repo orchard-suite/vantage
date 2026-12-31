@@ -8,6 +8,7 @@
  */
 import type { KeyLinks } from '@vantage/model';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
+import type { FileLookup } from './item-files.ts';
 import { named } from './marks.ts';
 import { nameOf } from './people.ts';
 import type { AgentShown } from '../auth/agent-shown.ts';
@@ -46,8 +47,8 @@ export type TlRow =
       readonly note?: { readonly id: number; readonly text: string };
       /** On a request read whole: who reads the note. */
       readonly audience?: Audience;
-      /** The files the note names. */
-      readonly files?: readonly NoteFile[];
+      /** The files the note names and does not draw, each with where it opens in place while the item holds it. */
+      readonly files?: readonly (NoteFile & { readonly href?: string })[];
       /** What the agent's run spent on the item by this line, in a few words. */
       readonly spent?: string;
     }
@@ -115,26 +116,40 @@ function foldSays(steps: readonly TimelineEntry[]): string {
 const quiet = (e: TimelineEntry): boolean => e.by === 'agent' && !e.text && !e.proof?.length && !e.note;
 
 /** The timeline, newest first; `me` is the reader's address, so an agent acting for them says no "for". */
-export function timelineModel(entries: readonly TimelineEntry[], older: number, keys: KeyLinks, me?: string, states: StateText = () => undefined): TimelineModel {
-  const one = (e: TimelineEntry, i: number): TlRow => ({
-    kind: 'one',
-    by: e.by,
-    who: e.by === 'tracker' ? (e.tracker ?? e.who) : e.who,
-    ...(e.shown ? { shown: e.shown } : {}),
-    name: e.by === 'person' ? (me && e.who === me ? 'You' : nameOf(e.who)) : e.who,
-    ...(e.by === 'tracker' ? { tracker: `From ${trackerName(e.tracker ?? e.who)}` } : {}),
-    ...(e.for && e.for !== me ? { forWhom: nameOf(e.for), forWho: e.for } : {}),
-    what: { html: keyedHtml(e.what, keys, true) },
-    at: e.at,
-    edited: !!e.note?.edited,
-    changes: e.changes.map((c) => changeOf(c, keys, me, states)),
-    ...(e.text ? { text: { html: bodyHtml(`tl-${i}`, e.text, keys) } } : {}),
-    proof: e.proof ?? [],
-    ...(e.note?.audience ? { audience: e.note.audience } : {}),
-    ...(e.files?.length ? { files: e.files } : {}),
-    ...(e.note?.may ? { note: { id: e.note.id, text: e.note.text } } : {}),
-    ...(e.spent ? { spent: spentSays(e.spent) } : {}),
-  });
+export function timelineModel(entries: readonly TimelineEntry[], older: number, keys: KeyLinks, me?: string, states: StateText = () => undefined, attached?: FileLookup): TimelineModel {
+  const one = (e: TimelineEntry, i: number): TlRow => {
+    // A file the words draw is not named again under them.
+    const drawn = new Set<string>();
+    const lookup = attached && ((name: string) => {
+      const f = attached(name);
+      if (f) drawn.add(f.id);
+      return f;
+    });
+    const text = e.text ? { html: bodyHtml(`tl-${i}`, e.text, keys, lookup) } : undefined;
+    const files = (e.files ?? []).filter((f) => !drawn.has(f.id)).map((f) => {
+      const href = attached?.(f.id)?.href;
+      return { id: f.id, name: f.name, ...(href ? { href } : {}) };
+    });
+    return {
+      kind: 'one',
+      by: e.by,
+      who: e.by === 'tracker' ? (e.tracker ?? e.who) : e.who,
+      ...(e.shown ? { shown: e.shown } : {}),
+      name: e.by === 'person' ? (me && e.who === me ? 'You' : nameOf(e.who)) : e.who,
+      ...(e.by === 'tracker' ? { tracker: `From ${trackerName(e.tracker ?? e.who)}` } : {}),
+      ...(e.for && e.for !== me ? { forWhom: nameOf(e.for), forWho: e.for } : {}),
+      what: { html: keyedHtml(e.what, keys, true) },
+      at: e.at,
+      edited: !!e.note?.edited,
+      changes: e.changes.map((c) => changeOf(c, keys, me, states)),
+      ...(text ? { text } : {}),
+      proof: e.proof ?? [],
+      ...(e.note?.audience ? { audience: e.note.audience } : {}),
+      ...(files.length ? { files } : {}),
+      ...(e.note?.may ? { note: { id: e.note.id, text: e.note.text } } : {}),
+      ...(e.spent ? { spent: spentSays(e.spent) } : {}),
+    };
+  };
   const rows: TlRow[] = [];
   const newest = entries.map((e, i) => ({ e, i })).reverse();
   for (let k = 0; k < newest.length; ) {

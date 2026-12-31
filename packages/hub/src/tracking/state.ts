@@ -224,7 +224,7 @@ export type EventData =
   /** `from` is where the note came from, a link: a journal day, a page, another tool (VAN-3085). `to` addresses it to a run: the one working, or `next` for the next round (VAN-3065). */
   | { readonly type: 'noted'; readonly text: string; readonly said?: Said; readonly from?: string; readonly to?: string; /** Who it is for; the team when absent, as on every note from before VAN-3155. */ readonly audience?: Audience; readonly files?: readonly NoteFile[] }
   /** A note's words changed by its author, the item's owner, or a workspace owner (VAN-3006): `note` is the position of the note's event, `was` what it said before. */
-  | { readonly type: 'note-edited'; readonly note: number; readonly text: string; readonly was: string }
+  | { readonly type: 'note-edited'; readonly note: number; readonly text: string; readonly was: string; /** The files the note names now, when the edit changed them. */ readonly files?: readonly NoteFile[] }
   /** A note taken back by the same people: it leaves the notes and every count, and its events stay. */
   | { readonly type: 'note-retracted'; readonly note: number; readonly reason?: string }
   | AudienceEvent | JoinedEvent
@@ -237,7 +237,7 @@ export type EventData =
   /** How sure a goal's owner is of it (VAN-3161): only this sets its `confidence`, and only its owner makes one. */
   | { readonly type: 'confidence'; readonly level: Confidence; readonly note?: string }
   /** `shot` says what a picture shows (VAN-3143): its screen, before or after the change, and the data it was taken on. */
-  | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string; readonly shot?: Shot; /** A file its asker added is public by itself; any other follows the note that names it. */ readonly audience?: 'public' }
+  | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string; readonly caption?: string; readonly shot?: Shot; /** A file its asker added is public by itself; any other follows the note that names it. */ readonly audience?: 'public' }
   /** A file removed from the item, its bytes deleted (detach.ts): which file by name, and why. */
   | { readonly type: 'detached'; readonly fileId: string; readonly name: string; readonly note: string }
   /** A verdict on a done item's showcase (VAN-3143): the page made for it, or that it gets none. */

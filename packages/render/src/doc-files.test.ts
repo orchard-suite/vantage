@@ -75,3 +75,13 @@ test('the pictures a page embeds travel with the document: its files, the viewer
   expect((docEntry(guide(lm), { assets }) as { doc: { html: string } }).doc.html).toContain('src="data:image/png;base64,');
   expect(documentFiles(lm, assets)).toContain(join(dir, 'assets', 'screen.png'));
 });
+
+test("a text's own files draw by name, spaces and all, and a link around one holds no second link", () => {
+  const held = (name: string) => (name === 'board v2.html' ? ({ href: '/f/1', show: 'page' } as const) : name === 'a.png' ? ({ href: '/f/2', show: 'image' } as const) : name === 'log.txt' ? ({ href: '/f/3', show: 'link' } as const) : undefined);
+  const html = (md: string) => renderDoc('x', md, undefined, undefined, undefined, held).html;
+  for (const md of ['![The plan](board v2.html)', '![The plan](board%20v2.html)', '![The plan](<board v2.html>)']) expect(html(md)).toContain('<iframe src="/f/1" sandbox=""');
+  expect(html('[![shot](a.png)](https://example.com)').match(/<a /g)).toHaveLength(1);
+  expect(html('![the log](log.txt)')).toContain('<a class="v-shown-link" href="/f/3" target="_blank" rel="noopener">the log</a>');
+  expect(html('![<b>gone</b>](no such.png) ![gone](gone.png)')).not.toContain('<a ');
+  expect(html('`![The plan](board v2.html)`')).toContain('<code>![The plan](board v2.html)</code>');
+});

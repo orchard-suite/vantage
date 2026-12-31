@@ -157,7 +157,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'measured':
       return `measured ${d.value}${d.from ? ` from ${d.from}` : ''}${d.note ? `: ${line(d.note)}` : ''}`;
     case 'attached':
-      return `attached ${d.name}`;
+      return `attached ${d.name}${d.caption ? `: ${line(d.caption)}` : ''}`;
     case 'detached':
       return `removed ${d.name}${d.note ? `: ${line(d.note)}` : ''}`;
     case 'showcased':
