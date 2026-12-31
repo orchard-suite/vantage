@@ -40,9 +40,10 @@ const indent = (t: string): string =>
     .map((l) => `      ${l}`)
     .join('\n');
 
-/** The first text of a new page or diagram: a page is one doc view with the description as its words; a diagram is one box in one view. */
-export function docYaml(form: 'page' | 'diagram', title: string, desc: string): string {
+/** The first text of a new page or diagram: a page is one doc view with the description as its words, then what its template starts it with (VAN-3046); a diagram is one box in one view. */
+export function docYaml(form: 'page' | 'diagram' | 'board', title: string, desc: string, template?: { readonly ref: string; readonly text: string }): string {
   const t = JSON.stringify(title);
-  if (form === 'page') return `title: ${t}\nviews:\n  - id: ${slugWord(title)}\n    kind: doc\n    title: ${t}\n    text: |\n${indent(desc || 'Write here.')}\n`;
+  if (form === 'page') return `title: ${t}\nviews:\n  - id: ${slugWord(title)}\n    kind: doc\n    title: ${t}\n${template ? `    template: ${template.ref}\n` : ''}    text: |\n${indent(template ? [desc, template.text.trimEnd()].filter(Boolean).join('\n\n') : desc || 'Write here.')}\n`;
+  if (form === 'board') return `title: ${t}\n${desc ? `description: ${JSON.stringify(desc.split('\n')[0])}\n` : ''}views:\n  - id: board\n    kind: board\n    title: ${t}\n    marks: []\n`;
   return `title: ${t}\n${desc ? `description: ${JSON.stringify(desc.split('\n')[0])}\n` : ''}nodes:\n  - name: First box\nviews:\n  - id: overview\n    title: Overview\n`;
 }

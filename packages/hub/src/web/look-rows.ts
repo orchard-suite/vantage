@@ -17,6 +17,7 @@ export const ROWS_CSS = `
 .sc-asked h2 svg{color:var(--warn-ink)}
 .sc-more{display:flex;gap:8px;margin:16px 12px 0}
 .scv-acts{display:flex;gap:8px}
+@media (max-width:640px){.scv>.phead{grid-template-columns:minmax(0,1fr)}.scv>.phead>.ptile{display:none}}
 .scv-due{display:inline-block;margin:0 0 12px}
 .scv-frame{display:block;width:100%;height:max(560px,calc(100dvh - 240px));border:1px solid var(--line);border-radius:var(--r-m);background:${PLAIN.paper};color-scheme:light}
 .ib-list-flat{display:flex;flex-direction:column;gap:1px}
@@ -111,6 +112,14 @@ details[open]>.ap-row.edit>svg{transform:rotate(90deg)}
 .ap-rec-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:0 0 6px;font-size:var(--fs-s)}
 .ap-rec-facts dt{color:var(--muted)}
 .ap-rec-facts dd{margin:0;font:var(--fs-xs)/1.5 var(--mono);color:var(--ink2);overflow-wrap:anywhere}
+.ap-page:has(>.sz){gap:14px}
+.ap-page:has(>.sz) .phead{padding-bottom:0;border:0}
+.ap-page:has(>.sz) .phead h1{font-size:26px}
+.ap-page:has(>.sz) .pabove{flex-wrap:nowrap;overflow:visible}
+.ap-page:has(>.sz) .pabove .ref{white-space:normal}
+.ap-page:has(>.sz) .pabove>*{flex:0 1 auto}
+.ap-page:has(>.sz) .ap-planned{gap:12px;padding-top:14px}
+.ap-page:has(>.sz) .ap-say-all{font-size:21px}
 @container main (max-width:599px){.ap-planned{padding:14px 12px 0}.ap-say-all{font-size:var(--fs-2xl)}.ap-row{grid-template-columns:22px minmax(0,1fr);gap:8px;padding:9px 10px}.ap-tag{display:none}.ap-open{padding:0 10px 10px}.ap-record{margin:0 -12px;padding:0 12px}.ap-rec-facts{grid-template-columns:minmax(0,1fr);gap:0}.ap-rec-facts dd{margin-bottom:6px}}
 .ap-line{margin:0 0 6px}
 .ap-block-t{margin:8px 0 4px;color:var(--muted);font-size:var(--fs-s)}

@@ -13,10 +13,13 @@ import type { WriterMisses } from '../tracking/card-misses.ts';
 import type { Unused } from '../setup/readers.ts';
 import type { SpaceGaps } from './code-gaps.ts';
 import type { AgingWork } from './aging.ts';
+import type { StalePage } from '../pages/stale-pages.ts';
+import type { DarkSpot } from '../estate/spots.ts';
 import type { Rewording } from '../decisions/hub-wording.ts';
 import type { WordRead } from '../decisions/hub-reading.ts';
 import type { PointWorse } from '../friction/point-watch.ts';
 import type { CorrectionKind } from '../sprout/corrections-read.ts';
+import type { MissedWords } from '../searches/missing.ts';
 
 export type Severity = 'high' | 'medium' | 'low';
 
@@ -44,6 +47,14 @@ export interface Finding {
   readonly mend?: Rewording;
   /** A retired word of prose the hub's writing model reads by meaning: it rewrites or keeps it, and the finding ends as news either way (VAN-3195). */
   readonly read?: WordRead;
+  /** The person who answers for it, in place of its scope's steward: who keeps a stale page. */
+  readonly owner?: string;
+  /** Whether that person lets their agents work it, so it goes to their queue. */
+  readonly agents?: boolean;
+  /** The space it is filed in where that space keeps insights; `apart`, only there, since its people alone may read it. */
+  readonly home?: { readonly workspaceId: string; readonly apart: boolean };
+  /** The acts that end it, a line each, for the agent that works it. */
+  readonly acts?: readonly string[];
 }
 
 /** One exact edit, as vantage_patch takes it, and what it does. */
@@ -225,6 +236,22 @@ export interface EstimateFit {
   readonly worst: readonly { readonly key: string; readonly ratio: number }[];
 }
 
+/** A space's acronyms that no glossary reaching it defines, the most used first, each with the pages that use it. */
+export interface UndefinedWords {
+  readonly workspace: string;
+  readonly name: string;
+  readonly scope: string | null;
+  readonly words: readonly { readonly word: string; readonly pages: readonly { readonly address: string; readonly title: string }[] }[];
+}
+
+/** The pages of a space that say the same thing word for word, a group for each text. */
+export interface SameText {
+  readonly workspace: string;
+  readonly name: string;
+  readonly scope: string | null;
+  readonly groups: readonly (readonly { readonly address: string; readonly title: string }[])[];
+}
+
 /** What the detectors read, gathered once per run for one organization. */
 export interface Facts {
   readonly today: string;
@@ -256,6 +283,16 @@ export interface Facts {
   readonly codeGaps: readonly SpaceGaps[];
   /** Open work older than most finished work of its scope and kind (VAN-3055). */
   readonly aging: readonly AgingWork[];
+  /** Spaces whose searches keep finding nothing (VAN-3127). */
+  readonly searchMisses: readonly MissedWords[];
+  /** Spaces whose pages use acronyms nobody defined. */
+  readonly undefinedWords: readonly UndefinedWords[];
+  /** Spaces that hold the same page twice. */
+  readonly sameTexts: readonly SameText[];
+  /** Pages out of date that nobody has answered, the longest first (VAN-3047). */
+  readonly stalePages: readonly StalePage[];
+  /** Diagrams, repositories, and areas with no page, no evidence, no owner, or one author, that nobody has answered (VAN-0004). */
+  readonly darkSpots: readonly DarkSpot[];
 }
 
 export interface Detector {

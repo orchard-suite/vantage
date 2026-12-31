@@ -2,7 +2,7 @@
 
 A kind of work has its own stages. A bug may only need to be fixed and shipped. A contract may need two people to read it.
 
-On any item, press **How it flows**, under the title.
+On any item, press the three dots in the box, then **How it flows**.
 
 ![The stages of a kind of work, drawn as boxes with arrows](pictures/kinds-flow.webp)
 
@@ -75,7 +75,7 @@ A rule can move an item, change its fields or its owner, write a note, make a ne
 
 To add or change one, ask your agent: "When every part of an item is done, close it." A lead of the space says yes.
 
-- What a rule did is in the item's activity, under the rule's name.
+- What a rule did is in the item's history, under the rule's name.
 - A rule that fails five times in a row stops, and the leads are told why. Fix the cause, then press **Turn on again** beside the rule.
 - You cannot remove a stage or a field that a rule uses. Change the rule first.
 

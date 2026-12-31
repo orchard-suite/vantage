@@ -5,6 +5,7 @@
  * whose workspace is archived or deleted (VAN-3077), builds nothing, and
  * the feed turns what the index held of it into removals.
  */
+import { mayLeaveSql } from '../areas/area.ts';
 import { narrowPage, shownPages } from '../access/narrow.ts';
 import { documentHidden, NO_ONE, readerNarrowing } from '../access/narrowing.ts';
 import { EDITED, UNRETRACTED } from '../tracking/note-sql.ts';
@@ -45,7 +46,7 @@ const iconOf = (ctx: AppContext): string => `${ctx.config.PUBLIC_URL.replace(/\/
 
 /** The workspace a thing sits in, if it is in service. */
 export async function workspaceInService(ctx: AppContext, id: string): Promise<IndexWorkspace | undefined> {
-  return maybe<IndexWorkspace>(ctx.dbRead, 'select w.id, w.org_id, w.slug, w.kind, w.owner_user_id, coalesce(u.email, \'\') as owner_email from workspaces w left join users u on u.id = w.owner_user_id where w.id = $1 and w.disabled_at is null and w.level is distinct from \'restricted\'', [id]);
+  return maybe<IndexWorkspace>(ctx.dbRead, 'select w.id, w.org_id, w.slug, w.kind, w.owner_user_id, coalesce(u.email, \'\') as owner_email from workspaces w left join users u on u.id = w.owner_user_id where w.id = $1 and w.disabled_at is null and ' + mayLeaveSql('w'), [id]);
 }
 
 function item(ctx: AppContext, ws: IndexWorkspace, acl: readonly AccessEntry[], kind: IndexKind, id: string, p: Omit<IndexProperties, 'iconUrl' | 'workspace' | 'kind'>, content: string): IndexedItem {

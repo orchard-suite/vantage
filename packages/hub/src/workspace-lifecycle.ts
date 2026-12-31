@@ -1,7 +1,8 @@
 /**
  * A workspace's service (VAN-3077): archived, restored, or deleted. Each is
- * one change to the workspace row and nothing else, so a restore brings the
- * workspace back exactly as it was: its content, members, grants, settings,
+ * one change to the workspace row, and to the rows of its areas in service
+ * (VAN-2033), which are parts of it, so a restore brings the workspace back
+ * exactly as it was: its content, members, grants, settings, areas,
  * and lock. Every surface (REST, MCP, the admin console) calls these.
  */
 import { spaceGone } from './models/kind-counts.ts';
@@ -38,8 +39,8 @@ export async function archiveWorkspace(ctx: AppContext, p: Principal, by: string
   if (ws.kind === 'area') throw badRequest(`${ws.slug} is an area of its space: once it is empty, its space's owner removes it with vantage_workspaces action area, remove`);
   if (ws.mirror_live) throw badRequest(`${ws.slug} is a live mirror; cut it over first, then archive it`);
   await ctx.db.transaction(async (tx) => {
-    await tx.query('update workspaces set disabled_at = now(), purge_after = null where id = $1', [ws.id]);
-    await indexWorkspaceItems(tx, ws.id, false);
+    const out = await tx.query<{ id: string }>('update workspaces set disabled_at = now(), purge_after = null where id = $1 or (area_of = $1 and disabled_at is null) returning id', [ws.id]);
+    for (const w of out) await indexWorkspaceItems(tx, w.id, false);
   });
   await rebuildNow(ctx, p.orgId, by);
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: by, what: 'workspace.archive', surface: p.surface, target: `workspace:${ws.id}` });
@@ -54,8 +55,12 @@ export async function restoreWorkspace(ctx: AppContext, p: Principal, by: string
   if (!ws) throw notFound('workspace');
   const before = workspaceStatus(ws);
   await ctx.db.transaction(async (tx) => {
-    await tx.query('update workspaces set disabled_at = null, purge_after = null where id = $1', [ws.id]);
-    await indexWorkspaceItems(tx, ws.id, true);
+    // An area comes back when it went out of service with the space; one taken away on its own before that stays away, and is only kept from the purge.
+    const areas = await tx.query<{ id: string; with_it: boolean }>('select a.id, a.disabled_at = s.disabled_at as with_it from workspaces a join workspaces s on s.id = a.area_of where s.id = $1 and s.disabled_at is not null and (a.disabled_at = s.disabled_at or a.purge_after = s.purge_after)', [ws.id]);
+    const back = [ws.id, ...areas.filter((a) => a.with_it).map((a) => a.id)];
+    await tx.query('update workspaces set purge_after = null where id = any($1::text[])', [[ws.id, ...areas.map((a) => a.id)]]);
+    await tx.query('update workspaces set disabled_at = null where id = any($1::text[])', [back]);
+    for (const id of back) await indexWorkspaceItems(tx, id, true);
   });
   await rebuildNow(ctx, p.orgId, by);
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: by, what: 'workspace.restore', surface: p.surface, target: `workspace:${ws.id}`, details: { before } });
@@ -70,8 +75,9 @@ export async function deleteWorkspace(ctx: AppContext, p: Principal, by: string,
   if (!ws) throw notFound('workspace');
   const purgeAfter = new Date(Date.now() + (await hubPolicy(ctx, p.orgId)).PURGE_GRACE_DAYS * 86_400_000);
   await ctx.db.transaction(async (tx) => {
-    await tx.query('update workspaces set disabled_at = coalesce(disabled_at, now()), purge_after = $2 where id = $1', [ws.id, purgeAfter]);
-    await indexWorkspaceItems(tx, ws.id, false);
+    // Its areas go with it, each at the same moment, so the purge can take the space's row; one already on its way out keeps its own date.
+    const out = await tx.query<{ id: string }>('update workspaces set disabled_at = coalesce(disabled_at, now()), purge_after = $2 where id = $1 or (area_of = $1 and purge_after is null) returning id', [ws.id, purgeAfter]);
+    for (const w of out) await indexWorkspaceItems(tx, w.id, false);
   });
   await rebuildNow(ctx, p.orgId, by);
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: by, what: 'workspace.disable', surface: p.surface, target: `workspace:${ws.id}`, details: { purgeAfter: purgeAfter.toISOString() } });
@@ -103,7 +109,7 @@ export async function dropTrackedWork(tx: Db, workspaceId: string): Promise<stri
   await placeSpaceGone(tx, workspaceId, above.map((r) => r.id));
   await tx.query('delete from item_apps where workspace_id = $1', [workspaceId]);
   await tx.query('delete from item_kinds where workspace_id = $1', [workspaceId]);
-  await tx.query('delete from style_editions where version_id in (select v.id from versions v join documents d on d.id = v.document_id where d.workspace_id = $1)', [workspaceId]);
+  await tx.query('delete from document_editions where version_id in (select v.id from versions v join documents d on d.id = v.document_id where d.workspace_id = $1)', [workspaceId]);
   return [...new Set(files.map((f) => f.blob_key))];
 }
 

@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { SAMPLE_YAML, spaceSettings, world } from '../testing.ts';
+import { SAMPLE_YAML, pageModel, world } from '../testing.ts';
 
 type Headers = Record<string, string>;
 
@@ -62,7 +62,7 @@ describe('deleting diagrams', () => {
     expect((await t.app.request(`/api/v1/documents/${d.id}`, { method: 'DELETE', headers: grace })).status).toBe(204);
     const left = await t.ctx.db.query<{ n: number }>('select (select count(*) from versions where document_id = $1)::int + (select count(*) from comments where document_id = $1)::int as n', [d.id]);
     expect(left[0]!.n).toBe(0);
-    expect((await spaceSettings(t, slug, grace)).activity).toContainEqual(expect.objectContaining({ verb: 'deleted', subject: 'Gone' }));
+    expect((await pageModel(t, `/w/${slug}/activity`, grace, 'space-activity')).view.lines).toContainEqual(expect.objectContaining({ verb: 'deleted', subject: 'Gone' }));
   });
 
   test('an agent deletes through vantage_delete under the same rule', async () => {

@@ -250,7 +250,8 @@ export const JOURNAL_CSS = `
 .jr .sp{flex:1}
 .jr-year{color:var(--faint)}
 .jr .psub b{color:var(--ink);font-weight:var(--w-strong)}
-.jr-pulse{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;padding-top:16px;border-top:1px solid var(--line)}
+.jr-daypulse{max-width:520px;margin-top:28px;padding-top:16px;border-top:1px solid var(--line)}
+.jr-pick .pop{left:auto;right:0;width:min(680px,calc(100cqw - 48px));padding:14px}
 .jr-pl-head{display:flex;align-items:center;gap:6px;margin-bottom:10px;color:var(--muted);font-size:var(--fs-s)}
 .jr-pl-head b{color:var(--ink);font-size:var(--fs-m);font-weight:var(--w-strong)}
 .jr-chart{position:relative}
@@ -374,8 +375,8 @@ ${RESTRICTED_CSS}
 @media (max-width:700px){
 .jr{gap:16px}
 .jr .pacts .btn,.jr-pl-head .btn{height:44px;min-width:44px;font-size:var(--fs-m)}
-.jr-pulse{grid-template-columns:minmax(0,1fr);gap:0}
-.jr-daypulse{display:none}
+.jr-pick{order:8}.jr-notes-switch{order:9}
+.jr-pick .pop{width:auto}
 .jr-pl-head{flex-wrap:wrap}
 .jr-ribwrap{overflow-x:auto;margin:0 -16px;padding:0 16px;scrollbar-width:none;-webkit-mask:linear-gradient(90deg,transparent,var(--ink) 16px,var(--ink) calc(100% - 16px),transparent);mask:linear-gradient(90deg,transparent,var(--ink) 16px,var(--ink) calc(100% - 16px),transparent)}
 .jr-ribbon{grid-template-columns:repeat(31,26px);width:max-content;gap:3px}

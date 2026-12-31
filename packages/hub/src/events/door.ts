@@ -33,9 +33,12 @@
  * So is the estate's event that things changed: the hub looks again at each
  * open step whose check looks at one of them or watches it, and a step ends
  * only on what that look reads (`tracking/step-wake.ts`).
+ *
+ * Dispatch hands it what people send back, an answer to a notice and mail to
+ * a space's address (`answers.ts`). Those speak for a person, so only the
+ * one client an admin named as Dispatch's sends them.
  */
 import { z } from 'zod';
-import { maskSecrets } from '@vantage/connectors';
 import { CatalogThingSchema } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -51,6 +54,8 @@ import { parseCloudEvent } from './envelope.ts';
 import { sha256 } from '../crypto.ts';
 import { noteOn } from '../tracking/attach-write.ts';
 import { holdFiles, sentFiles, SentFilesSchema } from './sent-files.ts';
+import { sweeper } from './swept.ts';
+import { MAIL_EVENT, REPLY_EVENT, takeAnswer, type AnswerTaken } from './answers.ts';
 import { personVouched } from '../auth/people.ts';
 import { hearWaits, WAITS_EVENT } from '../catalog/waits.ts';
 import { hearRuns, RUNS_EVENT } from '../catalog/runs.ts';
@@ -59,7 +64,7 @@ import { FORGE_EVENT, hearPush } from '../sources/forge-heard.ts';
 import { catalogThing, ENTITIES_EVENT, hearThings, THINGS_EVENT } from '../tracking/step-wake.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 
-/** The one type of event the door takes. */
+/** A request an app files for a person. */
 export const REQUEST_EVENT = 'vantage.request.filed';
 
 /** The source an app's events name: `app:<client id>`, the app whose token sends them. */
@@ -87,18 +92,11 @@ const RequestData = z
 
 /** One request as the door files it: every word swept, and the kinds of secret that were cut out. */
 function sweptWords(d: z.infer<typeof RequestData>): { readonly title: string; readonly body?: string; readonly labels?: Record<string, string | number>; readonly count: number; readonly kinds: readonly string[] } {
-  let count = 0;
-  const kinds = new Set<string>();
-  const m = (text: string, max: number): string => {
-    const r = maskSecrets(text, { outside: true });
-    count += r.count;
-    for (const k of r.kinds) kinds.add(k);
-    return r.count ? r.text.slice(0, max) : text;
-  };
+  const { take: m, cut } = sweeper();
   const title = m(d.title, TITLE_MAX);
-  const body = d.body === undefined ? undefined : m(d.body, Infinity);
+  const body = d.body === undefined ? undefined : m(d.body);
   const labels = d.labels && Object.fromEntries(Object.entries(d.labels).map(([k, v]) => [k, typeof v === 'string' ? m(v, LABEL_TEXT_MAX) : v]));
-  return { title, ...(body !== undefined ? { body } : {}), ...(labels ? { labels } : {}), count, kinds: [...kinds] };
+  return { title, ...(body !== undefined ? { body } : {}), ...(labels ? { labels } : {}), ...cut() };
 }
 
 const WaitsData = z.object({ people: z.array(z.string().min(3).max(320)).min(1).max(1_000) }).strict();
@@ -127,8 +125,8 @@ export interface FiledAnswer extends WriteAnswer {
   readonly files?: number;
 }
 
-/** What the door did with one event: a request filed, or the people whose approvals it reads again. */
-export type DoorAnswer = { readonly event: 'filed'; readonly answer: FiledAnswer } | { readonly event: 'heard'; readonly people: number } | { readonly event: 'heard'; readonly runs: number } | { readonly event: 'heard'; readonly mirrors: number; readonly tickets: number } | { readonly event: 'heard'; readonly connectors: number } | { readonly event: 'heard'; readonly steps: number; readonly found: number; readonly kept: number };
+/** What the door did with one event: a request filed, what it reads again, or what became of what a person sent back. */
+export type DoorAnswer = AnswerTaken | { readonly event: 'filed'; readonly answer: FiledAnswer } | { readonly event: 'heard'; readonly people: number } | { readonly event: 'heard'; readonly runs: number } | { readonly event: 'heard'; readonly mirrors: number; readonly tickets: number } | { readonly event: 'heard'; readonly connectors: number } | { readonly event: 'heard'; readonly steps: number; readonly found: number; readonly kept: number };
 
 /** Takes one event after checking its sender: files the request it carries, or reads again what waits on the people it names. */
 export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Promise<DoorAnswer> {
@@ -143,6 +141,10 @@ export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Pr
   if (event.source !== appSource(app.client_id)) {
     ctx.log.warn('events.door.refused', { client: app.client_id, source: event.source, reason: 'source' });
     throw forbidden(`an event's source names its sender: this app sends as ${appSource(app.client_id)}, not ${event.source}`);
+  }
+  if (event.type === REPLY_EVENT || event.type === MAIL_EVENT) {
+    if (!ctx.config.DISPATCH_CLIENT_ID || app.client_id !== ctx.config.DISPATCH_CLIENT_ID) throw forbidden(`only Dispatch hands the hub what a person sent back, and ${app.name} is not the client this hub knows it by (DISPATCH_CLIENT_ID)`);
+    return takeAnswer(ctx, p, app.client_id, event);
   }
   if (event.type === WAITS_EVENT) {
     const waits = WaitsData.safeParse(event.data);
@@ -186,7 +188,7 @@ export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Pr
     ctx.log.info('events.door.heard', { client: app.client_id, event: event.id, type: event.type, named: changed.data.entities.length, ...heard });
     return { event: 'heard', ...heard };
   }
-  if (event.type !== REQUEST_EVENT) throw badRequest(`the event door takes type ${REQUEST_EVENT}, ${WAITS_EVENT}, ${RUNS_EVENT}, ${TRACKER_EVENT}, ${FORGE_EVENT}, ${THINGS_EVENT}, or ${ENTITIES_EVENT}, not ${event.type}`);
+  if (event.type !== REQUEST_EVENT) throw badRequest(`the event door takes type ${REQUEST_EVENT}, ${WAITS_EVENT}, ${RUNS_EVENT}, ${TRACKER_EVENT}, ${FORGE_EVENT}, ${THINGS_EVENT}, ${ENTITIES_EVENT}, ${REPLY_EVENT}, or ${MAIL_EVENT}, not ${event.type}`);
   const data = RequestData.safeParse(event.data);
   if (!data.success) throw badRequest(`a ${REQUEST_EVENT} event's data is { title, body, scope, asker, for, by, kind, labels, files }: ${data.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
   const d = data.data;

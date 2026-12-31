@@ -6,7 +6,7 @@
  * makes the key that keeps a resent action from landing twice; a model
  * never writes one.
  */
-import { RUN_TEXT_MAX, RUN_TEXT_RULE, tooLongError, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
+import { CAPTION_MAX, RUN_TEXT_MAX, RUN_TEXT_RULE, tooLongError, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 import { z } from 'zod';
 import { GRANT_ACTS, NOT_A_STEP, STEP_LINE_MAX, STEP_NEEDS, STEPS_MAX, StepCheckSchema, StepWatchSchema } from './steps.ts';
 import { CHOICE_LINE_MAX, QuestionFieldsSchema } from './ask-fields.ts';
@@ -83,6 +83,8 @@ const action = {
   to: z.string().max(120).optional().describe('With a note alone: run addresses it to the run that works the item now, which hears it on its next beat and takes it as a steer; or a run by its id'),
   audience: z.enum(['team', 'public']).optional().describe('With a note, or a move of a request that carries one: who reads it (VAN-3155). public: its asker and whoever reads the request read it as a reply; team, as it is when left out: its team alone. Never put a team fact in a public note'),
   files: z.array(z.string().max(64)).max(50).optional().describe('With a note alone: the ids of files on the item the note speaks of, as vantage_read VAN-12#files shows them; whoever reads the note reads them'),
+  reply_to: z.number().int().min(1).optional().describe('With a note alone: the note or question it answers, by the id vantage_read VAN-12#notes shows. It joins that thread, and the people in it are told'),
+  replaces: z.number().int().min(1).optional().describe('With a note alone: the earlier note whose place it takes, by its id. Use it when you say the same thing again with newer facts: the page keeps one note, and the history both'),
   private: z.boolean().optional().describe("A request's asker alone: true keeps it to them and its team, false lets everyone who may file there read its public view, where its type is open"),
   measure: z.number().optional().describe("A goal's value now (VAN-3085), with a note that says why; only a measure sets its current. A goal whose measure reads a source takes its value from there"),
   checkpoint: z
@@ -185,8 +187,8 @@ const action = {
     .strict()
     .optional()
     .describe("In place of item, on your person's word only: this conversation stands for a program (ORC-1025). Work they start for it in a browser wakes this conversation, which opens the worker. One for each person and program; naming another replaces it. Only a conversation on their own machine"),
-  area: z.union([z.string().min(1).max(40), z.literal(false)]).optional().describe("Move it into an area of its space by the area's name (Legal, Security), or false back out to the space (VAN-2033). It keeps its key; the area's people read it from then on. Only the area's steward moves one out, with why. A thing stays in its space unless it surely must be hidden (VAN-2040): read the area's definition first (vantage_workspaces action area, slug its space), and name what the item is with as"),
-  as: z.string().min(1).max(30).optional().describe("With area: what the item is, one of the kinds the area's definition holds (VAN-2040); a move into an area without one is refused with the definition"),
+  area: z.union([z.string().min(1).max(40), z.literal(false)]).optional().describe("Move it into an area of its space by the area's name (Legal, Security), or false back out to the space (VAN-2033). It keeps its key; the area's people read it from then on. Only the area's steward moves one out, with why. A thing stays in its space unless it surely must be hidden (VAN-2040): read the area's definition first (vantage_workspaces action area, slug its space), and name what the item is with as. Everyone is the one area the whole organization reads: a move into it says why, takes no as, and any author of the space takes the item back"),
+  as: z.string().min(1).max(30).optional().describe("With area: what the item is, one of the kinds the area's definition holds (VAN-2040); a move into an area without one is refused with the definition. Not for Everyone"),
   watch: z.boolean().optional().describe('true watches the item for your person: they hear its questions, answers, due dates, and lapsed runs without holding it; false stops'),
   join: z.union([z.literal(true), z.string().min(3).max(254)]).optional().describe('On a request (VAN-3155): true makes your person one of its askers, in place of filing the same thing again; an email adds that person, who may file there. An asker follows it, writes on it, and hears each step'),
   snooze: z.union([z.string().min(1).max(40), z.literal(false)]).optional().describe("Take it off your person's own Inbox and lists until a choice of its space (Later today, Tomorrow, Next week) or a day YYYY-MM-DD; a question, a task, a mention, a stopped run, or going overdue brings it back sooner. false brings it back now (VAN-3141)"),
@@ -312,6 +314,19 @@ const action = {
     .strict()
     .optional()
     .describe('Take a note back, by the people who may edit it: it leaves the notes, the item page, and every count, and its history line stays'),
+  note_settle: z
+    .object({
+      id: z.number().int().min(1).describe('A note of the thread, by the id vantage_read VAN-12#notes shows'),
+      outcome: z.string().min(1).max(300).describe('What came of it, in one line a newcomer follows: it stays on the page as what was decided or done'),
+    })
+    .strict()
+    .optional()
+    .describe('Settle a note and its answers, once nothing about it is open. A question to a person is settled by their answer, never here'),
+  note_reopen: z
+    .object({ id: z.number().int().min(1).describe('The settled note, by its id') })
+    .strict()
+    .optional()
+    .describe('Open a settled note again'),
   suggest: z
     .object({
       move: z.string().describe('The move, by its label or the state it reaches, such as triage'),
@@ -355,7 +370,7 @@ export const ITEM = {
     'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), name this conversation the one work started for a program wakes (stand), move it, put it in an area of its space or take it out (area), ask a person a question on it or withdraw one your side asked, hand a person a step only they can do, as a card on the item (task), finish a run on it, hold or release it, watch it, snooze it out of your Inbox, place it in order, put it in a plan or take it out, delegate it to agents, start it, accept a proposal, measure a goal, keep a round of its checkpoint, say a stale item still holds, tick a criterion of its Done when, give a done item its showcase or mark one for it, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, weigh it against the lines its program wrote down (align), attach or remove a file (detach), or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, tags, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
-      .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64, or upload:<id>'), contentType: z.string().optional(), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional() }).strict())
+      .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64, or upload:<id>'), contentType: z.string().optional(), caption: z.string().max(CAPTION_MAX, tooLongError('caption', `a file's caption is at most ${CAPTION_MAX} characters; say more in a note that embeds the file`)).optional().describe('What it shows, in a few words. A body or a note embeds the file by its name: ![words](board.png)'), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional() }).strict())
       .min(1)
       .max(20),
   },
@@ -374,7 +389,7 @@ export const ITEM = {
           handout: z.unknown().optional(),
           finish: z.looseObject({ seconds: z.number().optional(), cost: z.unknown().optional() }).optional(),
           key: z.string().optional(),
-          attach: z.object({ file: z.string().describe('Absolute path of the file on this machine'), contentType: z.string().optional(), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional(),
+          attach: z.object({ file: z.string().describe('Absolute path of the file on this machine'), contentType: z.string().optional(), caption: z.string().max(CAPTION_MAX, tooLongError('caption', `a file's caption is at most ${CAPTION_MAX} characters; say more in a note that embeds the file`)).optional().describe('What it shows, in a few words. A body or a note embeds the file by its name: ![words](board.png)'), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional(),
         }),
       )
       .min(1)

@@ -26,10 +26,14 @@ import { groundOf, type Ground } from './ground.ts';
 import type { Place } from './rank.ts';
 import { checkLabels, needsLabels } from './labels.ts';
 import { LINK_RELS, WRITTEN_TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
+import { SupportSchema } from '@vantage/model';
+import { evidenceText } from '../graph/item-lines.ts';
+import { findWebQuotes } from '../graph/settle.ts';
 import { proposalLenses, type Lens } from './proposal-lens.ts';
 import { refuseNever } from './proposal-never.ts';
 import { planReshape, SPLIT_MAX, type Plan, type Reshape } from './reshape.ts';
 import { isSetup, resolveSetup, type SetupResolved } from './setup-change.ts';
+import { pageChangeLine, resolvePageChange, type PageResolved } from '../pages/change.ts';
 import { ViewIdSchema } from '../prefs/board-views.ts';
 import { isPlan, planName, planNamed, planPlace, refuseUnplannable } from './plans.ts';
 import { changeCard, type ChangeCard } from './proposal-card.ts';
@@ -71,6 +75,8 @@ const ChangeSchema = z.discriminatedUnion('do', [
   z.object({ id: Id, do: z.literal('board'), space: z.string().min(1), board: z.string().min(1), view: ViewIdSchema, set: z.record(z.string(), z.unknown()).optional(), remove: z.boolean().optional() }).strict(),
   z.object({ id: Id, do: z.literal('query'), space: z.string().min(1), query: z.string().min(1).max(64), unshare: z.literal(true) }).strict(),
   z.object({ id: Id, do: z.literal('dashboard'), space: z.string().min(1), dashboard: z.string().min(1).max(64), remove: z.literal(true) }).strict(),
+  // The words a stale page needs changed (VAN-3047); no edits says it is right as it stands. Accepting it confirms the page.
+  z.object({ id: Id, do: z.literal('page'), page: z.string().min(1), edits: z.array(z.object({ in: z.string().min(1).optional(), old: z.string().min(1).max(20_000), new: z.string().max(20_000) }).strict()).max(40).default([]) }).strict(),
 ]);
 /** At most this long, the one line a proposal says it holds up: what stays stuck until it is accepted. */
 export const HOLDS_MAX = 200;
@@ -79,7 +85,7 @@ export const HOLDS_MAX = 200;
 const CauseSchema = z.object({ cause: z.string().trim().min(1).max(120, tooLongError('cause', 'a cause is one line of at most 120 characters')), behind: z.array(z.string().min(1)).min(1).max(PLAN_MAX), fix: z.string().min(1), says: z.string().trim().min(1).max(200, tooLongError('says', 'says is one line of at most 200 characters')).optional() }).strict();
 const RefreshSchema = z.object({ plan: z.string().min(1), read: z.array(z.string().min(1)).min(1).max(PLAN_MAX), causes: z.array(CauseSchema).max(10).default([]) }).strict();
 
-const BlockSchema = z.object({ reason: z.string().min(1).max(4_000, tooLongError('reason', `a reason is at most 4000 characters`)), evidence: z.array(z.string().max(300)).max(20).default([]), holds: z.string().trim().min(1).max(HOLDS_MAX, tooLongError('holds', `holds is one line of at most ${HOLDS_MAX} characters`)).optional(), refresh: RefreshSchema.optional(), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
+const BlockSchema = z.object({ reason: z.string().min(1).max(4_000, tooLongError('reason', `a reason is at most 4000 characters`)), evidence: z.array(z.union([z.string().max(300), SupportSchema])).max(20).default([]), holds: z.string().trim().min(1).max(HOLDS_MAX, tooLongError('holds', `holds is one line of at most ${HOLDS_MAX} characters`)).optional(), refresh: RefreshSchema.optional(), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
 
 export type Change = z.infer<typeof ChangeSchema>;
 export type Block = z.infer<typeof BlockSchema>;
@@ -172,6 +178,8 @@ export interface Resolved {
   readonly reshape?: Plan;
   /** A change of a space's setup, resolved (VAN-3179). */
   readonly setup?: SetupResolved;
+  /** The words a stale page needs changed, read against the page (VAN-3047). */
+  readonly page?: PageResolved;
   /** A plan change, resolved: the plan the item is in now, and the one it goes to, by its key or, made by this proposal, its change's id. */
   readonly planning?: { readonly from?: string; readonly to?: { readonly key?: string; readonly made?: string; readonly title: string } };
 }
@@ -300,6 +308,7 @@ async function resolveChange(ctx: AppContext, p: Principal, block: Block, c: Cha
     return { change: c, kind, joins: { key: plan.item.key, title: plan.item.title } };
   }
   if (isSetup(c)) return { change: c, setup: await resolveSetup(ctx, p, c) };
+  if (c.do === 'page') return { change: c, page: await resolvePageChange(ctx, p, c).catch(named) };
   if (c.do === 'arrange') return { change: c, target: await planToArrange(ctx, p, c.plan).catch(named) };
   const target = await findItem(ctx, p, c.item).catch(named);
   const def = target.kind.definition;
@@ -371,6 +380,7 @@ export async function planOfProposal(ctx: AppContext, p: Principal, body: string
   if (!ctx.loose) for (const r of resolved) if (r.change.do === 'create' && r.kind) needsLabels(r.kind.definition, r.change.labels ?? {}, `change ${r.change.id}: a new ${r.kind.address} item`);
   await checkRefresh(ctx, p, block, resolved);
   await refuseNever(ctx, p, resolved);
+  await findWebQuotes(ctx, p.orgId, undefined, block.evidence.filter((e) => typeof e !== 'string'));
   return changedIds(resolved);
 }
 
@@ -384,6 +394,7 @@ const placeText = (p: Place): string => (p === 'first' || p === 'last' ? `${p} i
 export function changeLine(r: Resolved): string {
   const c = r.change;
   if (isSetup(c)) return r.setup?.line ?? `${c.id}  ${c.space}: a change of its setup`;
+  if (c.do === 'page') return pageChangeLine(c.id, r.page!);
   if (c.do === 'create') return `${c.id}  new ${c.kind.toUpperCase()} item: ${c.title}${c.labels && Object.keys(c.labels).length ? ` (${Object.entries(c.labels).map(([k, v]) => `${k} ${v}`).join(', ')})` : ''}${c.parent ? `, part of ${c.parent}` : ''}${r.joins ? `, in ${r.joins.key} (${r.joins.title})` : ''}`;
   const s = r.target!.item;
   const same = (a: LabelValue | null | undefined, b: LabelValue | null): string => (value(a) === value(b) ? ' (already so)' : '');
@@ -434,6 +445,7 @@ function reads(r: Resolved, e: EventData): boolean {
   switch (c.do) {
     case 'create':
     case 'arrange':
+    case 'page':
       return false;
     case 'label':
       return label(c.label);
@@ -537,7 +549,7 @@ export async function proposalView(ctx: AppContext, p: Principal, item: ItemStat
     const lines = await l.read(ctx, resolved);
     if (lines.length) read.push({ name: l.name, lines });
   }
-  return { reason: block.reason, evidence: block.evidence, changes: [...resolved.map((r) => ({ id: r.change.id, line: changeLine(r) })), ...gone.map((g) => ({ id: g.id, line: goneLine(g) }))], cards: resolved.map(changeCard), gone: waits ? gone : [], stale, lenses: read };
+  return { reason: block.reason, evidence: block.evidence.map(evidenceText), changes: [...resolved.map((r) => ({ id: r.change.id, line: changeLine(r) })), ...gone.map((g) => ({ id: g.id, line: goneLine(g) }))], cards: resolved.map(changeCard), gone: waits ? gone : [], stale, lenses: read };
 }
 
 /** A proposal's diff as text, for an agent: its reason, each change, what the lenses read, and how to answer it. */

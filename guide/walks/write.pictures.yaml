@@ -11,7 +11,11 @@ pictures:
     size: {width: 1300, height: 900}
     steps: [{press: 'text "More" in css .spaces'}]
     of: css .spaces
-    crop: {y: 300, height: 480}
+    crop: {y: 300, height: 510}
+  - name: space-activity
+    at: /w/beacon/activity
+    of: css main
+    crop: {height: 480}
   - name: space-new
     at: /w/beacon
     size: {width: 1300, height: 900}
@@ -33,6 +37,11 @@ pictures:
     at: /settings/spaces/beacon
     of: 'css #sp-access'
     pad: 10
+  - name: space-everyone
+    at: '/library?space=stores-everyone'
+    size: {width: 1300, height: 900}
+    crop: {height: 560}
+    headers: {x-forwarded-user: eve, x-forwarded-email: eve@example.com, cookie: vt_pass=1}
   - name: space-builders
     at: /settings/spaces/payments
     size: {width: 1300, height: 2400}
@@ -51,10 +60,45 @@ pictures:
     at: '/library?space=beacon'
     of: css main
     crop: {height: 420}
+  - name: library-template
+    at: '/library?space=beacon'
+    size: {width: 1300, height: 900}
+    steps: [{press: 'css button[aria-label="Folder: Every folder"]'}, {press: 'css .folder-chips a:has-text("Meetings")'}, {press: 'css button[aria-label="Folder: Meetings"]'}, {see: css .folder-manage}]
+    of: css main
+  - name: page-fields
+    at: /w/beacon/price-labels-week-12
+    size: {width: 1300, height: 560}
+    of: css main
+  - name: page-details
+    at: /w/beacon/price-labels-week-12
+    size: {width: 1300, height: 760}
+    steps: [{press: 'button "Details"'}]
+    of: css main
+  - name: page-archived
+    at: /w/beacon/printing-paper-labels
+    size: {width: 1300, height: 480}
+    of: css main
+    crop: {height: 380}
   - name: page-new
     at: /w/beacon/beacon-handbook
     steps: [{key: c}, {press: 'text "Page" in css dialog[open]'}, {type: Opening a store, into: 'css dialog[open] textarea >> nth=0'}, {type: Who does what in the first week., into: 'css dialog[open] textarea >> nth=1'}]
     of: 'css dialog[open]'
+  - name: page-start-from
+    at: /w/beacon/beacon-handbook
+    size: {width: 1100, height: 760}
+    steps: [{key: c}, {press: 'text "Page" in css dialog[open]'}, {press: 'css dialog[open] [aria-label="Start from"]'}]
+    of: css body
+    crop: {x: 180, y: 90, width: 760, height: 500}
+  - name: page-edit
+    at: /w/beacon/beacon-handbook
+    size: {width: 1300, height: 760}
+    steps: [{press: css .v-page-edit-btn}, {see: css .ProseMirror}]
+    of: css main
+  - name: page-template
+    at: /w/platform/release-note
+    size: {width: 1300, height: 560}
+    of: css main
+    box: ['button "Publish it"']
   - name: page-read
     at: /w/beacon/beacon-handbook
     size: {width: 1300, height: 560}
@@ -62,6 +106,29 @@ pictures:
   - name: page-links
     at: /guide/at/who-to-ask
     size: {width: 1100, height: 760}
+    of: css main
+  - name: page-words
+    at: /w/beacon/how-a-store-opens
+    size: {width: 1100, height: 760}
+    of: css main
+  - name: page-linked-from
+    at: /w/beacon/how-a-store-opens
+    size: {width: 1100, height: 1400}
+    of: css .v-linked
+    pad: 24
+  - name: page-term-named
+    at: /w/beacon/beacon-words
+    size: {width: 1100, height: 760}
+    steps: [{press: 'css .v-named summary >> nth=0'}]
+    of: css main
+  - name: page-live
+    at: /w/beacon/prices-in-stores
+    size: {width: 1100, height: 900}
+    of: css main
+  - name: page-keeping
+    at: /w/beacon/prices-in-stores
+    size: {width: 1100, height: 640}
+    steps: [{press: css .fc-line}]
     of: css main
   - name: deck-read
     at: /w/beacon/how-a-price-change-reaches-a-shelf
@@ -103,6 +170,22 @@ pictures:
     size: {width: 1100, height: 640}
     steps: [{press: css .v-edit-btn}]
     of: css main
+  - name: diagram-hands
+    at: /w/beacon/beacon-map
+    size: {width: 1100, height: 640}
+    steps: [{press: 'text "Shop API"'}]
+    of: css main
+    box: ['css .v-hands-bar']
+  - name: board-read
+    at: /w/beacon/why-labels-go-wrong
+    size: {width: 1300, height: 760}
+    of: css main
+  - name: board-note
+    at: /w/beacon/why-labels-go-wrong
+    size: {width: 1300, height: 760}
+    steps: [{press: 'text "paper in one box"'}]
+    of: css main
+    box: ['css .v-board-bar']
   - name: diagram-steer
     at: /w/beacon/beacon-map
     size: {width: 1100, height: 640}
@@ -156,6 +239,12 @@ pictures:
     of: css .v-head .v-tools
     pad: 26
     marks: [{above: css .v-dock-btn}, {above: css .v-export-btn}, {above: css .v-edit-btn}, {above: css .v-present-btn}, {above: css .v-share-btn}, {above: 'css .v-more'}]
+  - name: comment-thread
+    at: /w/beacon/opening-a-store
+    size: {width: 1100, height: 700}
+    steps: [{press: 'css .cmark[data-waits]'}, {show: 'text "Proposed edit"'}]
+    of: css main
+    crop: {height: 560}
   - name: page-comment
     at: /w/beacon/beacon-handbook
     size: {width: 1100, height: 700}

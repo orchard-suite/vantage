@@ -78,6 +78,7 @@ function keepLines(f: LifecycleFacts): KeepLine[] {
     { what: 'Versions of a document', keep: `The newest ${f.versions} of each, and always the one live.${own}`, by: 'The nightly cleanup' },
     { what: 'Pictures and files of a version', keep: 'As long as a version kept names them.', by: 'The nightly cleanup' },
     { what: 'Finished jobs, connector reads, sends, and notices', keep: `${plural(f.historyDays, 'day')}.`, by: 'The nightly cleanup' },
+    { what: 'Words searched for', keep: `${plural(f.historyDays, 'day')}, unless a space sets its own.`, by: 'The nightly cleanup' },
     { what: 'Sprout conversations', keep: `${plural(f.sprout.days, 'day')} after each was last touched${f.sprout.records ? ', and longer where the records rules keep it' : ''}.`, by: 'The nightly cleanup', href: '/admin/sprout?tab=settings' },
     { what: 'Words of a journal turn', keep: `${plural(f.turnHoldDays, 'day')} after the turn is written up.`, by: 'The nightly cleanup' },
     { what: 'Archived spaces', keep: 'Whole, until an admin restores or deletes them.', by: 'Nothing on its own' },

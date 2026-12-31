@@ -111,6 +111,7 @@ export class Sidebar {
     if (open) this.home.setAttribute('aria-current', 'page');
     else this.home.removeAttribute('aria-current');
     this.picker.setActive(open ? undefined : currentId);
+    this.tabs.mark(open ? undefined : currentId);
   }
 
   /** Puts the reader in the search box with its words chosen, to type over them. */
@@ -123,6 +124,6 @@ export class Sidebar {
     this.partsRow.hidden = !views.some((v) => v.hidden);
     this.partsBox.checked = state.parts;
     this.picker.render(views, { ...state, filter: this.search.value });
-    this.tabs.render(views, state.currentId, state.parts);
+    this.tabs.render(views, this.home.classList.contains('active') ? undefined : state.currentId, state.parts);
   }
 }

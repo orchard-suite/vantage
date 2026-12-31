@@ -3,8 +3,11 @@
  * asking: every document a workspace, folder, document, or page member
  * reaches, through the bundles it holds at any depth. A page member
  * reaches its document for only that page; the reader's narrowing
- * (VAN-2012) keeps the rest of the document from them.
+ * (VAN-2012) keeps the rest of the document from them. It reaches nothing in
+ * a restricted space or an area, however a member came to sit there (VAN-2033
+ * point 6).
  */
+import { mayLeaveSql } from '../areas/area.ts';
 import type { Db } from '../db/db.ts';
 
 export interface HeldDocument {
@@ -31,10 +34,10 @@ export async function documentsIn(db: Db, bundleId: string): Promise<HeldDocumen
      )
      select distinct d.id, d.slug, d.workspace_id, w.slug as workspace, d.head_version_id, w.slug || '/' || d.slug as address
        from documents d join workspaces w on w.id = d.workspace_id
-      where d.id in (select target from members where kind = 'document')
+      where ${mayLeaveSql('w')} and (d.id in (select target from members where kind = 'document')
          or d.workspace_id in (select target from members where kind = 'workspace')
          or d.folder_id in (select id from folders_under)
-         or d.id in (select t.home_id from things t where t.id in (select target from members where kind = 'page') and t.deleted_at is null)
+         or d.id in (select t.home_id from things t where t.id in (select target from members where kind = 'page') and t.deleted_at is null))
       order by address`,
     [bundleId],
   );
@@ -43,7 +46,7 @@ export async function documentsIn(db: Db, bundleId: string): Promise<HeldDocumen
 /** The bundles that hold a document, directly or through a bundle that holds them. */
 export async function bundlesHolding(db: Db, documentId: string): Promise<{ id: string; slug: string; name: string; org_id: string }[]> {
   return db.query(
-    `with recursive doc as (select id, workspace_id, folder_id from documents where id = $1),
+    `with recursive doc as (select d.id, d.workspace_id, d.folder_id from documents d join workspaces w on w.id = d.workspace_id where d.id = $1 and ${mayLeaveSql('w')}),
      folders_up(id, d) as (
        select folder_id, 0 from doc where folder_id is not null
        union select f.parent_id, u.d + 1 from folders f join folders_up u on f.id = u.id where f.parent_id is not null and u.d < 64

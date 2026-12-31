@@ -69,8 +69,13 @@ export class Reader {
   private current = -1;
   private lit = '';
   private frame = 0;
+  /** The page being edited, and the app's editor that stands where its prose was. */
+  private edited: { readonly view: string; readonly el: HTMLElement } | undefined;
+  private readonly hearers: ((view: BundleView | undefined) => void)[] = [];
+  private underCard = false;
   /** A line of the app's own, under the title the reader sees: the page's, or the title card's. */
   private own: HTMLElement | undefined;
+  private stamp: HTMLElement | undefined;
 
   constructor(private readonly host: ReaderHost) {
     this.el = h('div', 'v-read');
@@ -107,11 +112,33 @@ export class Reader {
     return this.open && this.beside ? this.el.offsetWidth : 0;
   }
 
+  /** The page in front of the person. */
+  get reading(): BundleView | undefined {
+    return this.underCard ? undefined : this.view;
+  }
+
+  /** Tells `hear` the page a person reads now, then each one after it, and none when it closes or the document's front card covers it. */
+  onPage(hear: (view: BundleView | undefined) => void): void {
+    this.hearers.push(hear);
+    hear(this.reading);
+  }
+
+  private turned(): void {
+    for (const hear of this.hearers) hear(this.reading);
+  }
+
+  /** The document's front card came over the page, or left it. */
+  covered(on: boolean): void {
+    this.underCard = on;
+    this.turned();
+  }
+
   /** Shows a doc view's page, or closes the reader. The same page shown again keeps its place. */
   show(view: BundleView | undefined): void {
     const was = this.inset;
     const doc = view?.kind === 'doc' ? view.doc : undefined;
     this.view = doc ? view : undefined;
+    this.turned();
     const base = this.host.picture(view?.beside);
     this.beside = Boolean(doc && base && !this.host.narrow());
     this.lender = this.beside ? (base?.away?.document ?? view?.asDocument) : undefined;
@@ -144,8 +171,47 @@ export class Reader {
     this.place();
   }
 
+  /** Takes a short mark of the app's own, to stand after a page's title from here on; a diagram's title never shows it. */
+  stamped(el: HTMLElement): void {
+    this.stamp = el;
+    el.classList.add('v-read-stamp');
+    this.place();
+  }
+
+  /** Puts the app's editor in place of the open page's prose, or takes it away. It stays with its page: another page read meanwhile shows its own prose. */
+  edit(el: HTMLElement | undefined): void {
+    this.edited?.el.remove();
+    this.edited = el && this.view ? { view: this.view.id, el } : undefined;
+    this.placeEditor();
+    if (!el) this.measure();
+  }
+
+  private placeEditor(): void {
+    const here = this.edited !== undefined && this.edited.view === this.view?.id;
+    this.el.classList.toggle('v-read-editing', here);
+    if (here) this.page.append(this.edited!.el);
+  }
+
+  /** A picture a page may show, by the id it names it with. */
+  pictureOf(id: string): BundleView | undefined {
+    return this.host.picture(id);
+  }
+
+  /** A box's name, drawn or not. */
+  nameOf(id: string): string | undefined {
+    return this.home(id)?.box.name ?? this.host.name(id);
+  }
+
+  /** Where a file of the document is drawn from on the page now. */
+  fileHref(path: string): string | undefined {
+    const el = this.page.querySelector<HTMLImageElement>(`.v-prose [data-file="${attr(path)}"]`);
+    return el?.src;
+  }
+
   /** Puts the app's line under the title on the screen now. */
   private place(): void {
+    if (this.stamp && this.open) this.page.querySelector('.v-read-titles')?.append(this.stamp);
+    else this.stamp?.remove();
     if (!this.own) return;
     if (!this.open) this.host.titles.append(this.own);
     else this.page.querySelector('.v-read-tocbtn')?.before(this.own);
@@ -179,7 +245,9 @@ export class Reader {
     if (view.group) head.appendChild(h('p', 'v-read-group', view.group));
     const title = h('h1', 'v-read-title', view.title);
     title.id = 'v-view-title';
-    head.appendChild(title);
+    const row = h('div', 'v-read-titles');
+    row.appendChild(title);
+    head.appendChild(row);
     if (view.question) head.appendChild(h('p', 'v-read-lede', view.question));
     const tocBtn = button('', () => this.el.classList.toggle('v-toc-open'), 'Show the headings of this page', 'v-btn v-read-tocbtn');
     tocBtn.append(icon('notes'), h('span', undefined, 'On this page'));
@@ -196,8 +264,10 @@ export class Reader {
     }
     // On a phone the view a page is read with leads the page as a figure.
     if (lead) prose.prepend(this.figure(lead.id, undefined, lead.title));
+    this.page.dataset['view'] = view.id;
     this.page.replaceChildren(head, prose);
     this.place();
+    this.placeEditor();
     for (const el of prose.querySelectorAll<HTMLElement>('[data-anchor]')) {
       const a = h('a', 'v-anchor', '#');
       a.href = formatRoute({ view: view.id, node: el.dataset['anchor']! });
@@ -254,6 +324,15 @@ export class Reader {
       const p = span.parentElement;
       if (p && p.tagName === 'P' && p.childNodes.length === 1) p.replaceWith(fig);
       else span.replaceWith(fig);
+    }
+    // A thing of the hub stands in a block of its own; the hub's client draws it for the reader (embeds.ts).
+    for (const span of prose.querySelectorAll<HTMLElement>('span.v-embed')) {
+      const p = span.parentElement;
+      const alone = p?.tagName === 'P' && p.childNodes.length === 1;
+      const fig = h('figure', 'v-embedded', span.textContent ?? '');
+      fig.dataset['embed'] = span.dataset['embed']!;
+      fig.dataset['caption'] = span.dataset['caption'] ?? '';
+      (alone ? p : span).replaceWith(fig);
     }
     prose.addEventListener('click', (e) => {
       const ref = (e.target as Element).closest<HTMLElement>(CHIPS);

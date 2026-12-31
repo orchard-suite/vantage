@@ -11,7 +11,7 @@ import { PAGE_HEADER } from '../web/app-paths.ts';
 import type { Control, SproutChats } from './chats.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
 import { PICKED_AT_START } from './abilities.ts';
-import { untoldSpace } from './space.ts';
+import { spaceText, untoldSpace } from './space.ts';
 import { PAGE_POLICY } from './page.ts';
 
 const ADA = { 'x-forwarded-user': 'ada@example.com' };
@@ -166,12 +166,9 @@ describe("Sprout's routes", () => {
     expect((await h.call(ADA, path, 'POST', { type: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } })).status).toBe(409);
     await append(h.t.ctx.db, c.id, [{ kind: 'ask', ask: 'a1', turn: 't1', body: { kind: 'question', questions: [{ question: 'Which?', header: 'Pick', options: [{ label: 'North', description: 'the north side' }], multiSelect: false }] } }]);
     expect((await h.call(ADA, path, 'POST', { type: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } })).status).toBe(202);
-    // The chat began on its model, level, and persona, and keeps them; its mode still changes.
-    for (const pick of [{ type: 'model', model: 'claude-other' }, { type: 'effort', effort: 'high' }, { type: 'persona', persona: 'clerk' }]) {
-      const late = await h.call(ADA, path, 'POST', pick);
-      expect(late.status).toBe(409);
-      expect(late.body['error']).toBe(PICKED_AT_START);
-    }
+    // The chat began on its persona, and keeps it.
+    const late = await h.call(ADA, path, 'POST', { type: 'persona', persona: 'clerk' });
+    expect([late.status, late.body['error']]).toEqual([409, PICKED_AT_START]);
     // Plan mode is gone (VAN-5092): a send that asks for it is not one.
     expect((await h.call(ADA, path, 'POST', { type: 'mode', mode: 'plan' })).status).toBe(400);
     expect((await h.call(ADA, path, 'POST', { type: 'effort', effort: 'loud' })).status).toBe(400);
@@ -284,7 +281,7 @@ describe("Sprout's routes", () => {
     expect((await h.call(ADA, `${SPROUT_API}/${chat.id}/history`)).status).toBe(404);
     expect((await h.call(ADA, SPROUT_API)).body['conversations']).toEqual([]);
     // Its agent hears the space's own instructions and is told which space it is in, once.
-    expect(await untoldSpace(h.t.ctx.db, chat.id)).toBe('[The person keeps this conversation in the space Shop, /w/shop]');
+    expect(spaceText((await untoldSpace(h.t.ctx.db, chat.id))!.space)).toBe('[The person keeps this conversation in the space Shop, /w/shop]');
     await append(h.t.ctx.db, chat.id, [{ kind: 'turn.started', turn: 't1', message: 'm1' } as never]);
     expect(await untoldSpace(h.t.ctx.db, chat.id)).toBeUndefined();
     // Past a limit, the words are not sent and no empty chat is left.

@@ -12,7 +12,7 @@
  */
 import { createHash } from 'node:crypto';
 import { Hono, type Context } from 'hono';
-import { claimsLines, claimsRead, frame, ownWords, readFrames, stackLine, stampText, standardFolder, standardLine, writeFrames, type ClaimRow, type Frame } from '@vantage/mcp';
+import { RUN_HEADER, claimsLines, claimsRead, frame, ownWords, readFrames, stackLine, stampText, standardFolder, standardLine, writeFrames, type ClaimRow, type Frame } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
@@ -20,6 +20,10 @@ import type { Principal } from '../auth/principal.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { markStacked, runKeyPrincipal } from '../tracking/run-key.ts';
 import { personStack } from '../sprout/stack.ts';
+import { whereText } from '../sprout/stack-text.ts';
+import { conversationSpace } from '../sprout/hosted-where.ts';
+import { apart, compacted, heardApart, heldParts, leftApart, nowHolds, type WherePart } from '../sprout/stack-where.ts';
+import { arrived, newlyIn, spacesNamed } from '../mcp/where.ts';
 import { importOwn } from './standing.ts';
 import { IMPORT_MAX } from '../prefs/model.ts';
 import { listRegistries } from '../decisions/read.ts';
@@ -61,9 +65,9 @@ export function sessionStartRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<
     method: 'post',
     path: '/session/stack',
     summary:
-      "The caller's stack of instructions for a session as it starts (ORC-0080 point 7, VAN-5081), as plain text in named pieces the plugin's shell hook reads: shared (the estate's and the person's layers, for the user memory file), session (the domains and program this session works in), line (what the session hears), brought, and space (the space it read for, or empty). The body, when the hook sends one, is the instruction file it found and the machine's facts, in pieces named file and facts: the person's own words in it come in once, as /me/standing/import brings them, and brought says what became of them. With ?space=<slug> or ?registry=<prefix>, for work in that space; into names the file the shared part goes to, for the line",
+      "The caller's stack of instructions for a session as it starts (ORC-0080 point 7, VAN-5081), as plain text in named pieces the plugin's shell hook reads: shared (all of who the caller is: the organization's, the persona's, the layers handed out with their tools, and their own, for the user memory file), session (the instructions of the space this session works in, and its area; empty in no space, and for a session gone on with that holds them), line (what the session hears), brought, and space (the space it read for, or empty). The body, when the hook sends one, is the instruction file it found and the machine's facts, in pieces named file and facts: the person's own words in it come in once, as /me/standing/import brings them, and brought says what became of them. With ?space=<slug> or ?registry=<prefix>, for work in that space; a session that is a conversation of the person's on the hub, known by its run or by ?thread=<id>, its desktop app's thread, works in the space that conversation is in; into names the file the shared part goes to, for the line; source is why the session starts, as the runtime says it (startup, resume, clear, compact): after a compaction or a clear, a space's instructions the session heard are said again as its work next goes there",
     tag: 'auth',
-    query: ['space', 'registry', 'into', 'hub'],
+    query: ['space', 'registry', 'thread', 'into', 'source', 'hub'],
     body: { text: 'optional, as text/plain: a boundary line, then pieces named file and facts' },
     responses: { '200': 'text/plain: pieces named shared, session, line, brought, and space', '401': 'neither a sign-in nor a run key the hub keeps' },
   });
@@ -82,17 +86,55 @@ export function sessionStartRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<
         ctx.log.warn('session.stack.import_failed', { userId: p.userId, error: (err as Error).message });
       }
     }
-    const space = await spaceOf(p, c.req.query('space'), c.req.query('registry'));
-    const stack = await personStack(ctx, p, space ? { space } : {});
     const run = await markStacked(ctx, p, c.req.raw);
+    const space = (await conversationSpace(ctx.db, p, [run, c.req.query('thread')])) ?? (await spaceOf(p, c.req.query('space'), c.req.query('registry')));
+    const stack = await personStack(ctx, p, space ? { space } : {});
+    const source = c.req.query('source');
+    if (run && (source === 'compact' || source === 'clear')) await compacted(ctx.db, p.orgId, run);
+    const fresh = run ? await nowHolds(ctx.db, p.orgId, run, stack.where) : stack.where;
+    // A session gone on with holds what it heard before; any other start hears where it is.
+    const here = source === 'resume' ? arrived(fresh) : stack.session;
     ctx.log.info('session.stack', { userId: p.userId, run, space, version: stack.version, brought });
     return plain(c, [
       { name: 'shared', text: stack.shared.trim() },
-      { name: 'session', text: stack.session.trim() },
-      { name: 'line', text: stackLine(hubOf(c), { version: stack.version, parts: stack.parts, space, into: c.req.query('into') || undefined }) },
+      { name: 'session', text: here.trim() },
+      { name: 'line', text: stackLine(hubOf(c), { version: stack.version, parts: stack.parts, space, into: c.req.query('into') || undefined, here: here !== '' }) },
       { name: 'brought', text: brought },
       { name: 'space', text: space ?? '' },
     ]);
+  });
+
+  reg.add({
+    method: 'post',
+    path: '/session/where',
+    summary:
+      "The instructions of the space a session's work just went to, and of the area in it, for what no hub tool touches (ORC-0080 point 7): the plugin's hook, as a session enters a repository its estate maps to a space, and the bridge, for a working copy. Plain text in one named piece, where: the layers the session does not hold yet, each said once until a compaction, or nothing. Name the place by ?space=<slug>, ?registry=<prefix>, or ?address=<address>, which may repeat. A subagent is a context of its own, named by ?agent=<id>: with holds=1 it opens, and hears every layer its session holds; with left=<seconds since 1970> it ended, and what was first said since then is said again to its session",
+    tag: 'auth',
+    query: ['space', 'registry', 'address', 'agent', 'holds', 'left'],
+    responses: { '200': 'text/plain: a piece named where', '400': 'the call names no run', '401': 'neither a sign-in nor a run key the hub keeps' },
+  });
+  app.post('/session/where', async (c) => {
+    const p = await caller(c);
+    const run = p.run ?? c.req.header(RUN_HEADER)?.trim();
+    if (!run) throw badRequest(`send the session's id as the run (the ${RUN_HEADER} header): it hears each space's instructions once`);
+    const agent = c.req.query('agent');
+    const left = Number(c.req.query('left') ?? NaN);
+    const say = (parts: readonly WherePart[], text = arrived(parts)) => plain(c, [{ name: 'where', text }]);
+    if (agent && Number.isFinite(left)) {
+      await heardApart(ctx.db, p.orgId, run, new Date(left * 1000));
+      await leftApart(ctx.db, p.orgId, run, agent);
+      return say([]);
+    }
+    if (agent && c.req.query('holds') === '1') {
+      const parts = await heldParts(ctx, p, run);
+      await nowHolds(ctx.db, p.orgId, apart(run, agent), parts);
+      return say(parts, whereText(parts, 'The instructions of where the session you work for is working.'));
+    }
+    const space = await spaceOf(p, c.req.query('space'), c.req.query('registry'));
+    const at = await spacesNamed(ctx, p, [...(space ? [space] : []), ...(c.req.queries('address') ?? [])]);
+    const fresh = await newlyIn(ctx, p, agent ? apart(run, agent) : run, at);
+    if (fresh.length) ctx.log.info('instructions.where', { run, agent, spaces: fresh.map((x) => x.name) });
+    return say(fresh);
   });
 
   reg.add({

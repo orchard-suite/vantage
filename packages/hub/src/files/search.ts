@@ -29,6 +29,9 @@ interface SearchSaid {
 /** An item's id, as the store writes one; a search may give a hit's id and no item's. */
 const ITEM = /^01[A-Z2-7]{32}$/;
 
+/** An address as the store's search writes it, with nothing escaped, made one a browser opens whole: a `#` in a file's name would cut it short. */
+export const escapedUrl = (url: string): string => (/[ #]/.test(url) ? url.replace(/%/g, '%25').replace(/#/g, '%23').replace(/ /g, '%20') : url);
+
 /** What the person typed, as the store's search reads it: each word, or the start of one, and never its own marks. */
 const searchWords = (q: string): string =>
   q
@@ -46,8 +49,9 @@ async function wide(ctx: AppContext, p: Principal, store: Store, q: string, from
   if (!words) return { files: [] };
   const said = await asked<SearchSaid>(store, { method: 'POST', path: SEARCH, body: { requests: [{ entityTypes: ['driveItem'], query: { queryString: `${words} IsDocument:1` }, from, size: FOUND_PAGE }] } });
   const held = said.value?.[0]?.hitsContainers?.[0];
-  const items = (held?.hits ?? []).flatMap(({ hitId, resource: r }) => {
-    if (!r?.name || r.folder) return [];
+  const items = (held?.hits ?? []).flatMap(({ hitId, resource }) => {
+    if (!resource?.name || resource.folder) return [];
+    const r = resource.webUrl ? { ...resource, webUrl: escapedUrl(resource.webUrl) } : resource;
     const id = r.id ?? (hitId && ITEM.test(hitId) && r.parentReference?.driveId ? hitId : undefined);
     return id ? [{ item: { ...r, id }, link: false }] : r.webUrl ? [{ item: { ...r, id: linkId(r.webUrl) }, link: true }] : [];
   });

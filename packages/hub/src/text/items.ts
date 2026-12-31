@@ -37,8 +37,8 @@ import { goalText, isGoal } from '../tracking/goal.ts';
 import { proposalText } from '../tracking/proposal.ts';
 import { findItem, findReadable } from '../tracking/access.ts';
 import { startText } from '../sprout/item-start.ts';
-import { proofShotText, shotText } from '../tracking/showcase-shape.ts';
-import { attestedText, bodyOf, cardOf, describeKind, filesOf, kindsFor, find as findItems, history, notes, type Row } from '../tracking/read.ts';
+import { attestedText, bodyOf, cardOf, describeKind, kindsFor, find as findItems, history, notes, type Row } from '../tracking/read.ts';
+import { quotesSearch } from '../searches/rules.ts';
 import { runsPart } from '../tracking/item-runs.ts';
 import { talkingText } from '../tracking/item-turn.ts';
 import { put } from '../tracking/write.ts';
@@ -46,6 +46,7 @@ import { listAddress, RECORD, WORK, type Address } from './address.ts';
 import { PERSONAL, personalWorkspace } from './workspace-at.ts';
 import { foldedAddress } from '../identity/folded.ts';
 import { permanentAddress } from '../identity/permanent.ts';
+import { filesNamed, filesPart } from './item-files.ts';
 import { COMPUTED, WRITING_TOPIC, itemTemplate, itemText, parseItemText, refuseFixed, withFields } from './item-text.ts';
 import { matchLine } from '../jobs/answers.ts';
 import type { TextThing } from './things.ts';
@@ -143,7 +144,7 @@ export async function itemThing(ctx: AppContext, p: Principal, key: string): Pro
   if (f.publicly) return publicThing(ctx, p, f);
   const card = await cardOf(ctx, p, f);
   const link = itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), f.item.key);
-  return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link), kind: 'markdown', link, name: titledLink(card.key, card.title, link) };
+  return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link, await filesNamed(ctx, f)), kind: 'markdown', link, name: titledLink(card.key, card.title, link) };
 }
 
 const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'line', 'footing', 'frontier', 'criteria', 'steps', 'templates', 'alignment', 'path', 'burndown'] as const;
@@ -166,7 +167,7 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
   switch (part_) {
     case 'notes': {
       const r = await notes(ctx, f, before ? { before } : {});
-      return [`${f.item.key} notes: ${r.total}, newest first`, ...r.lines, ...(r.next ? [`more: vantage_read ${f.item.key}#notes<${r.next}`] : [])].join('\n\n');
+      return [`${f.item.key} notes: ${r.total} ${r.total === 1 ? 'thread' : 'threads'}, what waits on someone first, then what was settled, then the rest, each newest first`, ...r.lines, ...(r.next ? [`more: vantage_read ${f.item.key}#notes<${r.next}`] : [])].join('\n\n');
     }
     case 'history': {
       const r = await history(ctx, f, before ? { before } : {});
@@ -208,17 +209,8 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
       return alignmentText(f.item.key, await alignmentOn(ctx.dbRead, f.item));
     case 'criteria':
       return criteriaText(f.item.key, criteriaOf(await bodyOf(ctx, f.item), f.item.ticks));
-    case 'files': {
-      const files = await filesOf(ctx, f);
-      const proved = new Map((f.publicly ? [] : f.item.ticks).flatMap((t) => ('picture' in t.evidence ? [[t.evidence.picture, t] as const] : [])));
-      const lines = proved.size ? criteriaOf(await bodyOf(ctx, f.item), f.item.ticks) : [];
-      const picture = (x: (typeof files)[number]): string => {
-        if (x.shot) return `  ${shotText(x.shot)}`;
-        const tick = proved.get(x.id);
-        return tick ? `  ${proofShotText(lines.find((c) => c.tick === tick)?.n)}` : '';
-      };
-      return [`${f.item.key} files: ${files.length}${files.some((x) => x.contentType.startsWith('image/')) ? `; see an image itself with vantage_read ${f.item.key}#files/<id>` : ''}`, ...files.map((x) => `${x.name}  ${x.contentType}  ${n(x.size)} bytes  ${ctx.config.PUBLIC_URL}/api/v1/items/${f.item.key}/files/${x.id}${picture(x)}`)].join('\n');
-    }
+    case 'files':
+      return filesPart(ctx, f);
   }
 }
 
@@ -383,14 +375,16 @@ interface ItemHay {
   readonly first: number;
   readonly link?: string;
   readonly name?: string;
+  /** It quotes the words of searches that found nothing, so it is no answer to one (VAN-3127). */
+  readonly quotes?: true;
 }
 
 /** Each item as a thing a find looks through: its text, a few read at a time. */
-async function haysOf(ctx: AppContext, p: Principal, rows: readonly { readonly key: string }[]): Promise<ItemHay[]> {
+async function haysOf(ctx: AppContext, p: Principal, rows: readonly Pick<Row, 'key' | 'labels'>[]): Promise<ItemHay[]> {
   const hays: ItemHay[] = [];
   for (let i = 0; i < rows.length; i += CARD_LANES) {
-    const cards = await Promise.all(rows.slice(i, i + CARD_LANES).map((r) => itemThing(ctx, p, r.key)));
-    for (const t of cards) hays.push({ address: t.address, text: blankUrl(t.text, t.link), first: 1, ...(t.link ? { link: t.link } : {}), ...(t.name ? { name: t.name } : {}) });
+    const cards = await Promise.all(rows.slice(i, i + CARD_LANES).map(async (r) => ({ t: await itemThing(ctx, p, r.key), quotes: quotesSearch(r.labels) })));
+    for (const { t, quotes } of cards) hays.push({ address: t.address, text: blankUrl(t.text, t.link), first: 1, ...(t.link ? { link: t.link } : {}), ...(t.name ? { name: t.name } : {}), ...(quotes ? { quotes } : {}) });
   }
   return hays;
 }

@@ -7,7 +7,9 @@ import type { StyleSource } from './style/style.ts';
 import type { IconSource } from './icons/source.ts';
 import type { DeckRows } from './deck/blocks.ts';
 import type { AwaySource } from './away.ts';
+import type { TemplateSource } from './doc-template.ts';
 import type { KeyLinks } from '@vantage/model';
+import { elsewhereDocument } from '@vantage/model/away';
 
 export interface AssetSource {
   read(ref: string): Uint8Array | undefined;
@@ -60,6 +62,8 @@ export interface DeckResources extends Resources, Linking {
   readonly slides?: SlideSource;
   /** The other documents of the workspace a page or a slide may name (VAN-3040). */
   readonly away?: AwaySource;
+  /** The page templates of spaces its pages were made from (VAN-3046); the ones Vantage ships need no source. */
+  readonly templates?: TemplateSource;
 }
 
 const MIME: Record<string, string> = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
@@ -103,4 +107,20 @@ export function assetHref(ref: string, assets: AssetSource | undefined): string 
   if (at !== undefined) return at;
   const bytes = assets?.read(ref);
   return bytes ? dataUrl(mime, bytes) : undefined;
+}
+
+/** The viewer's address of another document, opened on a view and a box or heading in it; one of another workspace (`workspace/document`) is reached from the workspace above. */
+export function awayHref(document: string, view?: string, target?: string): string {
+  const at = view === undefined ? '' : `#${encodeURIComponent(view)}${target ? `/${encodeURIComponent(target)}` : ''}`;
+  const path = elsewhereDocument(document) ? `../${document.split('/').map(encodeURIComponent).join('/')}` : encodeURIComponent(document);
+  return `${path}${at}`;
+}
+
+/** An address with its percent escapes read; one that does not read stays as written. */
+export function readable(href: string): string {
+  try {
+    return decodeURIComponent(href);
+  } catch {
+    return href;
+  }
 }

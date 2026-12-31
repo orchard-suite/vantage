@@ -1,11 +1,11 @@
 ## Pick the right kind of comment
 
-There are two, and they do different things.
+There are two, and they do different things. One is a comment, the other is a note.
 
 | You want | Use |
 |---|---|
 | Something changed | A comment to Sprout. Only you see it. |
-| To talk with other people | A comment on the document. Everyone who can open it sees it. |
+| To talk with other people | A note for everyone. All who can open the page see it. |
 
 ## Get something changed
 
@@ -25,17 +25,43 @@ Sprout answers each comment and says what it changed.
 
 Do it here first. Then do it in your own space.
 
-![Leave a comment](pictures/practices/comment-on-a-diagram.json)
+![Leave a note](pictures/practices/comment-on-a-diagram.json)
 
-1. Open the document and press the first button at the top right.
+1. Select the words you mean. On a diagram, press a box. On a slide, press **Comment** under it, then press a part.
+2. Press **C**, then **For everyone here**.
+3. Type your comment. Type **@** and a name to get someone's attention.
+4. Press **Post**.
 
-   ![Two comments on a diagram, and the box to add one](pictures/comments-dock.webp)
+The words light up, and a small mark sits at their end. Press the mark to read the note and answer it.
 
-2. Type your comment. Type **@** and a name to get someone's attention.
-3. On a diagram, press **Pick boxes** and press the boxes you mean.
-4. Press **Comment**.
+![A note on one line of a page, with an edit Sprout proposes](pictures/comment-thread.webp)
 
-When it is settled, press **Resolve**. The comment closes and is kept.
+To see every note on a document, press the first button at the top right. You can also write about the whole page there, or press **Pick boxes** and press the boxes you mean. On a decision, the notes are at the foot of its page.
+
+![The notes on a diagram, and the box to add one](pictures/comments-dock.webp)
+
+An item and a goal have the same notes, at the foot of the page.
+
+## Find what still needs someone
+
+Notes sort themselves, so you do not have to read them all.
+
+![The notes on an item: what is open, what was settled, and the rest](pictures/item-notes.webp)
+
+1. **Open** is what still waits: a question nobody has answered, or a note that names someone who has not replied.
+2. **Settled** is what people agreed. Each line is the answer, so you can read it without the talk behind it.
+3. **Notes** is everything else worth knowing.
+4. **Agent work** and **History** are one line each. Press one to see every turn an agent took, or every change to the item.
+
+Press any line to read all of it, with its replies.
+
+## Settle a talk
+
+1. Press the note, then **Settle**.
+2. Write one line that says what was decided, such as "The till keeps the old price for a day."
+3. Press **Settle** again.
+
+The note moves to **Settled** and shows your line. The talk is kept under it. Press **Open again** if it turns out not to be over.
 
 ---
 
@@ -65,25 +91,34 @@ If you may not edit the document, Sprout offers to pass your words on to someone
 
 ## Ask Sprout in front of everyone
 
-Write `@Sprout` in a comment on the document. Its answer comes as a reply that everyone can read.
+Write `@Sprout` in a note. Its answer comes as a reply that all can read.
+If Sprout stops with no answer, the note says so. If you asked, open the note and press **See why in your chat**.
 
-## Answer, close, and open again
+When you ask for a change, Sprout proposes one. The reply shows the old words in red and the new words in green. Nothing changes yet. Someone who can edit the page presses **Accept**, and the page has the new words. **Decline** leaves the page as it is.
 
-Press **Reply** under a comment to keep one talk together. A resolved comment can be opened again. Only you can change your own words.
+A person's own agent can answer and propose edits in the same way.
 
-If a box or a passage is removed, the comments on it stay. They are marked, so you know they point at nothing.
+## Answer a note, or change your own
 
-## Where you can comment
+Press a note, then **Reply**, to keep one talk together. **More** holds the rest: change your words, or **Take it back**. A note you take back leaves the page.
 
-On pages, slides, diagrams, decision records, and items. Anyone who can open a thing can comment on it. Someone with only a [guest link](view:share) cannot.
+## When the words change
+
+A note stays on its words. If the page is edited and the words move, the note moves with them.
+
+If the words themselves are changed or taken out, the note stays in the list. It says that its part changed, and shows the words it was on. If the words come back, so does the mark.
+
+## Where you can write a note
+
+On pages, slides, diagrams, decision records, and items. Anyone who can open a thing can write a note on it. Someone with only a [guest link](view:share) cannot.
 
 ```quiz
-- ask: 'You want a teammate to read your comment. Which kind do you write?'
-  right: 'A comment on the document'
+- ask: 'You want a teammate to read what you write. Which kind do you pick?'
+  right: 'A note for everyone'
   wrong:
     - 'A comment to Sprout'
     - 'A note for all of them'
-  why: 'Only you see a comment to Sprout. Everyone who can open the document sees the other kind.'
+  why: 'Only you see a comment to Sprout. Everyone who can open the page sees a note.'
   part: 'Pick the right kind of comment'
 - ask: 'You marked five places for Sprout. When does it start?'
   right: 'When you press Send'
@@ -99,11 +134,11 @@ On pages, slides, diagrams, decision records, and items. Anyone who can open a t
     - 'You must do it yourself'
   why: 'The comment then shows how far the item is.'
   part: 'What comes back'
-- ask: 'A talk on a page is settled. What do you press?'
-  right: 'Resolve'
+- ask: 'You all agreed on the answer to a note. What do you press?'
+  right: 'Settle, and write the answer in one line'
   wrong:
-    - 'Delete'
+    - 'Take it back'
     - 'Pick boxes'
-  why: 'The comment closes and is kept. It can be opened again.'
-  part: 'Talk with other people'
+  why: 'The next reader sees the answer without the talk. The talk is kept under it.'
+  part: 'Settle a talk'
 ```

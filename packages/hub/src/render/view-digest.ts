@@ -73,7 +73,12 @@ export class ViewDigests {
         const text = view.text !== undefined ? view.text : view.file !== undefined ? this.ctx.file?.(view.file) : undefined;
         if (view.file !== undefined) h.update(this.ctx.file?.(view.file) ?? 'missing');
         // What it draws from other documents is in its HTML, so it reads those too.
-        if (text !== undefined && this.ctx.away) h.update(this.away(renderDoc(view.id, typeof text === 'string' ? text : new TextDecoder().decode(text)).away));
+        if (text !== undefined && this.ctx.away) {
+          const page = renderDoc(view.id, typeof text === 'string' ? text : new TextDecoder().decode(text));
+          h.update(this.away(page.away));
+          const files = page.paths.length ? docAway(this.ctx.away.source, 'light', view.file) : undefined;
+          if (files) h.update(JSON.stringify(page.paths.map((p) => [p, files.page?.(p) ?? null])));
+        }
         return h.digest('hex');
       }
       case 'deck': {
@@ -109,6 +114,9 @@ export class ViewDigests {
       case 'roadmap':
       case 'goals':
         // A roadmap or a goal tree stores no picture: the viewer draws it from the hub's items (VAN-3036, VAN-5054).
+        return h.update(JSON.stringify(view)).digest('hex');
+      case 'board':
+        // A board draws only its own marks; its pictures change `shared`.
         return h.update(JSON.stringify(view)).digest('hex');
       case 'walkthrough':
         return h.update(this.ctx.document).update(JSON.stringify(anchorList(anchors))).digest('hex');

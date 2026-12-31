@@ -10,6 +10,7 @@ import { PAGE_HEADER } from '../web/app-paths.ts';
 import { findItem, findReadable } from './access.ts';
 import { align } from './align.ts';
 import { editNote } from './note-fix.ts';
+import { settleNote } from './note-thread.ts';
 import { answerQuestion, ask } from './questions.ts';
 import { find } from './read.ts';
 import { suggest } from './suggest.ts';
@@ -67,6 +68,15 @@ describe('the public view of a request', () => {
     await file(ada, `${TEAM}-loose.txt`);
     await note(ctx, ada.principal, 'ASK-1', 'Card payments, or cash too?', k(), { audience: 'public', files: [await file(ada, 'choices.txt')] });
     await note(ctx, bob.principal, 'ASK-1', 'Both, please.', k(), { files: [await file(bob, 'receipt.txt')] });
+    // What came of a talk is read by whoever read the talk when it was settled, even once the talk is let out.
+    const noted = async (text: string, more: Parameters<typeof note>[5]) => {
+      await note(ctx, ada.principal, 'ASK-1', text, k(), more);
+      return Number((await ctx.db.query<{ position: string }>("select max(position) as position from item_events where type = 'noted'"))[0]!.position);
+    };
+    const inside = await noted('When can the page open?', { audience: 'team' });
+    await settleNote(ctx, ada.principal, 'ASK-1', { id: inside, outcome: `After the ${TEAM} audit.` }, k());
+    await editNote(ctx, ada.principal, 'ASK-1', { id: inside, audience: 'public' }, k());
+    await settleNote(ctx, ada.principal, 'ASK-1', { id: await noted('Is one page enough?', { audience: 'public' }), outcome: 'One page is enough.' }, k());
     await link(ctx, ada.principal, 'ASK-1', { rel: 'waits-on', target: 'ASK-3', why: `Same ${TEAM} code.` }, k());
     for (const target of ['ASK-2', 'VLT-1']) await link(ctx, ada.principal, 'ASK-1', { rel: 'proof', target }, k());
     await put(ctx, ada.principal, { item: 'ASK-1', owner: 'me' }, k());
@@ -111,6 +121,7 @@ describe('the public view of a request', () => {
     for (const way of ['page', 'page model', 'item', 'list', 'text ', 'found by its title', 'palette', 'Sprout']) expect([way, said[way]!.includes('A refund page')]).toEqual([way, true]);
     for (const way of ['page model', 'notes', 'history', 'text #notes', 'feed']) expect([way, said[way]!.includes('Card payments, or cash too?'), said[way]!.includes('Both, please.')]).toEqual([way, true, true]);
     expect(said['notices']).toContain('Card payments, or cash too?');
+    for (const way of ['page model', 'text #notes']) expect([way, said[way]!.includes('One page is enough.'), said[way]!.includes('When can the page open?')]).toEqual([way, true, true]);
     // The work it became: by its title, and in a restricted space by its state alone.
     const view = JSON.parse(said['item']!) as { body: string; card: { became: { title?: string; key?: string }[]; owner: string } };
     expect(view.card.became.map((w) => w.title)).toEqual(['Build the refund page', undefined]);
@@ -122,9 +133,29 @@ describe('the public view of a request', () => {
     expect(whole).toContain(`Check the ${TEAM} contract first.`);
     expect(whole).toMatch(/public/);
     const team = await (await t.app.request(`/w/${slug}/work/ASK-1`, { headers: { ...ada.headers, [PAGE_HEADER]: '1' } })).text();
-    expect(team).toContain('"notes":"asks"');
+    expect(team).toContain('"as":"asks"');
     expect(team).toContain('"audience":"public"');
     expect(team).toContain('"audience":"team"');
+  });
+
+  test("a picture a public note embeds is its asker's to see while the note embeds it, without what the team said of it", async () => {
+    const { t, ada, bob, slug, k } = await worked();
+    const { ctx } = t;
+    const picture = async (name: string) => (await attach(ctx, ada.principal, 'ASK-1', { name, contentType: 'image/png', body: new TextEncoder().encode(name), caption: `The ${TEAM} plan` }, k())).file!;
+    const plan = await picture('plan.png');
+    const other = await picture('other.png');
+    const opens = async (id: string) => (await t.app.request(`/api/v1/items/ASK-1/files/${id}/view`, { headers: bob.headers })).status;
+    await note(ctx, ada.principal, 'ASK-1', 'Here it is: ![the page](plan.png)', k(), { audience: 'public' });
+    // A name its asker guesses opens nothing.
+    await note(ctx, bob.principal, 'ASK-1', 'And ![this](other.png)?', k());
+    expect([await opens(plan), await opens(other)]).toEqual([200, 404]);
+    const page = await (await t.app.request(`/w/${slug}/work/ASK-1`, { headers: { ...bob.headers, [PAGE_HEADER]: '1' } })).text();
+    expect(page).toContain(`/files/${plan}/view`);
+    expect(page).not.toContain(other);
+    expect(page).not.toContain(TEAM);
+    const [said] = await ctx.db.query<{ position: string }>("select position from item_events where type = 'noted' and data ->> 'text' like 'Here it is%'");
+    await editNote(ctx, ada.principal, 'ASK-1', { id: Number(said!.position), text: 'Here it is: ![the page](other.png)' }, k());
+    expect([await opens(plan), await opens(other)]).toEqual([404, 200]);
   });
 
   test('an open request is read by everyone who may file there, a private one by nobody else, and its asker alone moves it between the two', async () => {

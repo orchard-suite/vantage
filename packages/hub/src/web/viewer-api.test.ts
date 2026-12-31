@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { openCounts } from '../api/viewer.ts';
+import type { Cited } from '../documents/cited.ts';
 import type { CommentRow } from '../comments.ts';
 
 const YAML = `title: Steerable
@@ -61,6 +62,8 @@ describe('viewer api by document id', () => {
       { action: { kind: 'note', view: 'context', text: 'Entry point.', at: 'web-app' }, message: 'steer: note on web-app', expect: '{ text: Entry point., at: web-app }' },
       { action: { kind: 'question', view: 'context', text: 'Who buys?' }, message: 'steer: question for context', expect: 'question: Who buys?' },
       { action: { kind: 'bind', node: 'web-app', bind: 'orrery:app-1' }, message: 'steer: bind web-app', expect: 'bind: orrery:app-1' },
+      { action: { kind: 'rename', node: 'web-app', name: 'Storefront' }, message: 'steer: rename web-app to Storefront', expect: 'name: Storefront # the front' },
+      { action: { kind: 'link', view: 'context', from: 'orders-db', to: 'shoppers', label: 'mails' }, message: 'steer: link orders-db to shoppers', expect: '- {from: orders-db, to: shoppers, label: mails}' },
     ];
     for (const s of steps) {
       const r = await steer(s.action, head);
@@ -85,7 +88,7 @@ describe('viewer api by document id', () => {
     expect(bad.status).toBe(400);
 
     const versions = await t.json(`/api/v1/documents/${id}/versions`, { headers });
-    expect((versions.body['versions'] as { message: string }[]).map((v) => v.message)[0]).toBe('steer: bind web-app');
+    expect((versions.body['versions'] as { message: string }[]).map((v) => v.message)[0]).toBe('steer: link orders-db to shoppers');
     expect((versions.body['versions'] as unknown[]).length).toBe(steps.length + 1);
   });
 
@@ -93,8 +96,31 @@ describe('viewer api by document id', () => {
     const { t, grace, stranger, id, v1 } = await setup();
     const r = await t.json(`/api/v1/documents/${id}/steer`, { method: 'POST', headers: grace, body: JSON.stringify({ action: { kind: 'hide', view: 'context', node: 'shoppers' }, expectedVersion: v1 }) });
     expect(r.status).toBe(403);
+    expect((await t.json(`/api/v1/documents/${id}/cited?box=shoppers`, { headers: grace })).status).toBe(403);
     const hidden = await t.json(`/api/v1/documents/${id}/comments`, { headers: stranger });
     expect(hidden.status).toBe(403);
+  });
+
+  test('a box taken out is first told with what names it, and then no page points at nothing', async () => {
+    const { t, headers, ws, id, v1 } = await setup();
+    const save = (yaml: string, pages: Record<string, string>, slug?: string): Promise<{ status: number; body: Record<string, unknown> }> =>
+      t.json(slug ? `/api/v1/workspaces/${ws}/documents/${slug}` : `/api/v1/workspaces/${ws}/documents`, { method: slug ? 'PUT' : 'POST', headers, body: JSON.stringify({ yaml, pages, message: 'pages', ...(slug ? { expectedVersion: v1 } : {}) }) });
+    const own = await save(`${YAML}  - { id: tour, title: Tour, kind: doc, file: pages/tour.md }\n`, { 'pages/tour.md': '# Tour\n\nBuying starts at the [front](node:web-app).\n' }, 'steerable');
+    expect(own.status).toBe(200);
+    const other = await save('title: Floor\nnodes: [{ name: Desk }]\nviews:\n  - { id: tills, title: Tills, kind: doc, file: pages/tills.md }\n', { 'pages/tills.md': '# Tills\n\nA till calls the [web app](view:steerable>context/web-app).\n' });
+    expect(other.status).toBe(201);
+
+    const cited = (await t.json(`/api/v1/documents/${id}/cited?box=web-app`, { headers })).body as unknown as Cited;
+    const rows = Object.fromEntries(cited.groups.map((g) => [g.title, g.rows.map((r) => r.text)]));
+    expect(rows['Linked from elsewhere']).toEqual(['Floor']);
+    expect(rows['Pages that name it, which keep the words']).toEqual(['Tour']);
+    expect(rows['Views that show it']).toContain('Context');
+    expect(rows['Links that go with it']).toEqual(['Shoppers → Web App, buys', 'Web App → Orders API, calls']);
+
+    const r = await t.json(`/api/v1/documents/${id}/steer`, { method: 'POST', headers, body: JSON.stringify({ action: { kind: 'remove', node: 'web-app' }, expectedVersion: cited.version }) });
+    expect(r.status).toBe(200);
+    const page = await t.app.request(`/api/v1/workspaces/${ws}/documents/steerable/pages?path=pages/tour.md`, { headers });
+    expect(await page.text()).toContain('Buying starts at the front.');
   });
 
   test('a diff names what changed, and a restore saves the old text as a new version', async () => {
@@ -135,9 +161,9 @@ describe('viewer api by document id', () => {
 });
 
 describe('openCounts', () => {
-  test('counts only unresolved comments', () => {
-    const row = (over: Partial<CommentRow>): CommentRow => ({ id: 'c', org_id: 'o', document_id: 'd', decision_id: null, reply_to: null, view_id: 'v', targets: [], text: 't', author_user_id: 'u', agent: null, resolved_by: null, resolved_at: null, created_at: new Date(), ...over });
-    const counts = openCounts([row({}), row({ targets: ['n', 'm'] }), row({ targets: ['n'], resolved_at: new Date(), resolved_by: 'u' })]);
+  test('counts no settled comment, and no reply in a settled thread', () => {
+    const row = (over: Partial<CommentRow>): CommentRow => ({ id: 'c', org_id: 'o', document_id: 'd', decision_id: null, reply_to: null, view_id: 'v', targets: [], text: 't', author_user_id: 'u', agent: null, resolved_by: null, resolved_at: null, settled: null, anchor: null, place: null, edit: null, edit_state: null, edit_by: null, edit_at: null, edited_at: null, created_at: new Date(), ...over });
+    const counts = openCounts([row({}), row({ targets: ['n', 'm'] }), row({ id: 'settled', targets: ['n'], resolved_at: new Date(), resolved_by: 'u' }), row({ id: 'reply', reply_to: 'settled', targets: ['n'] })]);
     expect(counts).toEqual({ total: 2, byView: { v: 2 }, byNode: { n: 1, m: 1 } });
   });
 });

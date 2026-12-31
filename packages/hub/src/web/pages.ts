@@ -3,6 +3,7 @@
  * (the event stream and presence are live-routes.ts), the embed route, guest link entry, the kit page, and
  * the font and brand files the pages load.
  */
+import { namedIn, namedList } from '../identity/linked.ts';
 import { hubRoutes } from './hub-routes.ts';
 import { describe } from '../identity/describe.ts';
 import { analyticsHref, analyticsModel, analyticsView } from './analytics-page.ts';
@@ -13,11 +14,12 @@ import { Hono, type Context } from 'hono';
 import { brandAsset, fontAsset } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
-import { memberWorkspaces, requireWorkspace, workspaceBySlug, type AccessibleWorkspace } from '../authz.ts';
+import { memberWorkspaces, mayWrite, requireWorkspace, workspaceBySlug, type AccessibleWorkspace } from '../authz.ts';
 import { mirrorView } from '../workspace-mirror.ts';
 import type { Principal } from '../auth/principal.ts';
 import { adminRoutes } from './admin-routes.ts';
 import { SETTINGS_TABS, settingsRoutes } from './settings-routes.ts';
+import { spaceActivityHref } from './space-words.ts';
 import { yourSproutPages } from './your-sprout-routes.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { headVersion } from '../documents/repo.ts';
@@ -26,7 +28,9 @@ import { readerIdentity, thumbnailArtifacts } from './home-data.ts';
 import { present, recordUrl, requireDecision } from '../decisions/read.ts';
 import { refOf, revisionsOf } from '../decisions/repo.ts';
 import { itemsOfRecord } from '../decisions/items.ts';
-import { listComments, mentionTokens, onRecord } from '../comments.ts';
+import { listComments, onRecord } from '../comments.ts';
+import { commentNotesModel, commentTalk } from './comment-notes.ts';
+import { lastVisit } from './recent.ts';
 import { shakenByRuling } from '../tracking/shaken.ts';
 import { workOfRevision } from '../tracking/ruling-work.ts';
 import { mayRule, waits } from '../decisions/rule.ts';
@@ -48,6 +52,7 @@ import { docRoutes } from './doc-page.ts';
 import { guideRoutes } from './guide-routes.ts';
 import { profileRoutes } from './profile-page.ts';
 import { stakeholderRoutes } from './stakeholder-page.ts';
+import { thingRoutes } from './thing-page.ts';
 import { kindAmong, kindNamed, kindsIn } from '../tracking/kinds.ts';
 import { workRoutes } from './work-routes.ts';
 import { workTabModel } from './work-model.ts';
@@ -55,6 +60,8 @@ import { movedWork, opensOnBoard, spaceWorkView } from './space-work.ts';
 import { floorRoutes } from './floor-routes.ts';
 import { mapRoutes } from './map-page.ts';
 import { flowRoutes } from './flow-routes.ts';
+import { restsOf } from './rests.ts';
+import { whyRoutes } from './why-routes.ts';
 import { conflictRoutes } from './conflict-routes.ts';
 import { fileRoutes } from './files-routes.ts';
 import { governanceRoutes } from './governance-routes.ts';
@@ -84,7 +91,6 @@ import { readerAudio, readerRecordings } from '../api/recordings.ts';
 import { bundleResponse, fileResponse, headBundle, viewEntryResponse, viewKitResponse } from './bundle-serve.ts';
 import { createRateLimiter } from '../ratelimit.ts';
 import { HttpError, notFound, unauthorized } from '../http.ts';
-import { listMentions, userLabels } from '../mentions.ts';
 import { checkPasscode, closeGuessed, PASSCODE_TRIES, resolveGuestLink } from '../guest.ts';
 import { guess, waitWords } from '../guard/guesses.ts';
 import { addressKey } from '../guard/address.ts';
@@ -203,14 +209,16 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', profileRoutes(ctx));
   // A space opens for its stakeholder on its queue and its roadmap (VAN-3155).
   app.route('/', stakeholderRoutes(ctx));
+  app.route('/', thingRoutes(ctx));
 
   app.get('/w/:workspace', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const workspace = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
-    // Members, connectors, publications, settings, and activity are the space's settings now (VAN-5017).
+    // Members, connectors, publications, and settings are the space's settings now (VAN-5017).
     const moved = SETTINGS_TABS[c.req.query('tab') ?? ''];
     if (moved) return c.redirect(`/settings/spaces/${encodeURIComponent(workspace.slug)}#${moved}`, 301);
+    if (c.req.query('tab') === 'activity') return c.redirect(spaceActivityHref(workspace.slug), 301);
     const workspaces = await memberWorkspaces(ctx.db, p);
     // An admin may open a workspace nobody shared with them; it stays out of their sidebar.
     const visiting = !workspaces.some((w) => w.id === workspace.id);
@@ -282,26 +290,39 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       if (!ws) throw err;
       return { ...ws, role: 'viewer' as const, granted: 'viewer' as const, mirror_live: false };
     });
-    const [d] = await present(ctx, p, [row]);
+    // What needs only the record is asked side by side, in one trip.
+    const [[d], ruler, canEdit, comments, since, revisions, items, everyone, shaken, rests] = await Promise.all([
+      present(ctx, p, [row]),
+      mayRule(ctx.dbRead, p, row),
+      // Whoever may write the record takes a change a note proposes to it.
+      mayWrite(ctx, p, wsSlug),
+      listComments(ctx.dbRead, onRecord(row.id)),
+      lastVisit(ctx, p.userId, 'record', row.id),
+      revisionsOf(ctx.dbRead, row.id),
+      itemsOfRecord(ctx, p, row.id),
+      people(ctx.dbRead, p.orgId),
+      shakenByRuling(ctx, p, { id: row.id, ref: refOf(row), status: row.status }),
+      restsOf(ctx, p, { id: row.id, key: refOf(row), title: row.title }),
+    ]);
     // A person it waits on rules; an admin who is not may rule for them, on the record (VAN-3073).
-    const ruling = (await mayRule(ctx.dbRead, p, row)) || (overrides(p) && !isAgent(p) && waits(row) ? ('admin' as const) : false);
-    const links = await linksFor(ctx, p, keysOf(...recordMarkdown(d!)), row.registry_id, row.workspace_id);
-    const comments = await listComments(ctx.dbRead, onRecord(row.id));
+    const ruling = ruler || (overrides(p) && !isAgent(p) && waits(row) ? ('admin' as const) : false);
+    const talk = await commentTalk(ctx, p, comments, canEdit);
+    const links = await linksFor(ctx, p, [...keysOf(...recordMarkdown(d!)), ...talk.keys], row.registry_id, row.workspace_id);
     const around = {
-      revisions: await revisionsOf(ctx.dbRead, row.id),
-      items: await itemsOfRecord(ctx, p, row.id),
-      comments,
-      labels: await userLabels(ctx.dbRead, comments.flatMap((x) => [x.author_user_id, ...mentionTokens(x.text)])),
-      who: whoNamed(await people(ctx.dbRead, p.orgId)),
-      api: `/api/v1/decisions/${encodeURIComponent(refOf(row))}/comments`,
-      shaken: await shakenByRuling(ctx, p, { id: row.id, ref: refOf(row), status: row.status }),
+      revisions,
+      items,
+      who: whoNamed(everyone),
+      notes: commentNotesModel(talk, `/api/v1/decisions/${encodeURIComponent(refOf(row))}/comments`, links, { reach: 'People who follow this record hear about it. Write @ to name someone.', since, canEdit }),
+      shaken,
       work: d!.status === 'accepted' && d!.revision && !d!.revision.clash ? await workOfRevision(ctx, p, { id: row.id, ref: refOf(row) }, d!.revision.touches) : undefined,
     };
     // J and K step through the records in the order the space's list draws them.
     const steps = recordSteps(await recordListOrder(ctx, p, workspace.slug, row.prefix), d!.ref);
-    const view = recordView(d!, workspace, links, await decisionCitations(ctx, p, refOf(row)), ruling, around, steps);
+    const [cited, naming] = await Promise.all([decisionCitations(ctx, p, refOf(row)), namedIn(ctx, p, p.orgId, row.id)]);
+    const named = await namedList(ctx, p, naming.sources, workspace.id);
+    const view = recordView(d!, workspace, links, cited, ruling, around, steps);
     const stepActs: PageAction[] = steps ? [...(steps.prev ? [{ label: 'Previous record (K)', icon: 'left' as const, href: steps.prev }] : []), ...(steps.next ? [{ label: 'Next record (J)', icon: 'right' as const, href: steps.next }] : [])] : [];
-    return sendPage(ctx, c, { title: `${d!.ref} ${d!.title}`, actions: stepActs, place: { kind: 'workspace', slug: workspace.slug }, recent: { kind: 'record', id: row.id, label: d!.ref, title: d!.title, href: recordUrl(workspace.slug, d!.ref), space: workspace.slug, at: new Date().toISOString() }, node: `records:${row.prefix}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }], view: { kind: 'record', ...view } });
+    return sendPage(ctx, c, { title: `${d!.ref} ${d!.title}`, actions: stepActs, place: { kind: 'workspace', slug: workspace.slug }, recent: { kind: 'record', id: row.id, label: d!.ref, title: d!.title, href: recordUrl(workspace.slug, d!.ref), space: workspace.slug, at: new Date().toISOString() }, node: `records:${row.prefix}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }], view: { kind: 'record', ...view, ...(named.in.length ? { named } : {}), ...(rests ? { rests } : {}) } });
   });
 
   app.route('/', hubRoutes(ctx));
@@ -314,6 +335,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', mapRoutes(ctx));
   app.route('/', flowRoutes(ctx));
   app.route('/', conflictRoutes(ctx));
+  app.route('/', whyRoutes(ctx));
   app.route('/', fileRoutes(ctx));
   app.route('/', governanceRoutes(ctx));
   app.route('/', homesRoutes(ctx));

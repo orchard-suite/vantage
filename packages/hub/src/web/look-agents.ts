@@ -118,6 +118,12 @@ button.dy-name{width:100%;border:0;border-right:1px solid var(--line);font:inher
 @container (max-width:700px){.dy,.dy.ahead{--name:150px}.dy-name,.dy-tr{min-height:44px}.dy-acts .btn.sm{min-width:44px;height:44px;justify-content:center}.dy-al,.dy-ab,.dy-corner span{display:none}.dy-more,.dy-ask{padding:8px 12px}.dy-fold{min-height:44px;margin:-14px 0 -6px}.dy-name .key,.dy-st{display:none}.dy-name{padding-left:12px}.dy-steer{padding:8px 12px}}
 @container main (max-width:900px){.fl-line{white-space:normal;font-size:var(--fs-xl)}.fl-tools{margin-left:0}.fl-bar{padding:12px}}
 .fl-h{margin:0;font-size:var(--fs-m);font-weight:var(--w-strong);color:var(--ink);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+/* An agent's own page: the top bar names it, so its page starts at what it holds, with its facts and its stop on that line. */
+@media (min-width:641px){.ag-one>.phead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+.fl-h:has(>.ag-top){flex-wrap:nowrap;align-items:center;white-space:nowrap}
+.fl-h>.ag-top{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex:1;min-width:0}
+.ag-sub{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ag-sub>span+span::before{content:"·";margin:0 5px}
 .fl-h>span{font-weight:400;color:var(--muted);font-size:var(--fs-s)}
 .fl-note{margin:0;color:var(--muted);font-size:var(--fs-s);max-width:80ch}
 .fl-note.bad{color:var(--bad-ink)}
@@ -169,12 +175,16 @@ button.dy-name{width:100%;border:0;border-right:1px solid var(--line);font:inher
 .ag-id dt{color:var(--muted)}
 .ag-id dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .ag-id dd>a{display:inline-flex;align-items:center;min-height:24px}
-.rn-chips{display:flex;flex-wrap:wrap;gap:8px}
+.rn-sub{margin-left:4px;color:var(--muted);font-size:var(--fs-s)}
 .rn-box{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}
 .rn-box h2{margin:0;font-size:var(--fs-s);font-weight:var(--w-strong);display:flex;gap:8px;flex-wrap:wrap}
 .rn-box h2 span{font-weight:400;color:var(--muted)}
 .rn-box blockquote{margin:0;padding-left:12px;border-left:3px solid var(--accent);white-space:pre-wrap;color:var(--ink)}
 .rn-box p{margin:0}
+.rn-ask{gap:12px}.rn-ask .fl-note{max-width:none}.rn-ask .fl-note a{color:var(--accent-ink);text-decoration:none}.rn-ask .fl-note a:hover{text-decoration:underline}
+.rn-ask .chat-markdown-codeblock-header{display:none}
+.rn-ask .fl-note+.rn-secret{border-top:1px solid var(--line);padding-top:12px}
+.rn-say{display:grid;gap:8px;justify-items:start}.rn-say .field{width:100%}
 .rn-steps li{display:grid;grid-template-columns:4ch minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 12px;border-top:1px solid var(--line);font-size:var(--fs-s)}
 .rn-n{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
 .rn-what{min-width:0;overflow-wrap:anywhere}

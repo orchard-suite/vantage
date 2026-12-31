@@ -4,7 +4,8 @@
  * best matches first. Narrowing by kind or space is an address, so the back
  * button and a shared link keep it.
  */
-import { useState } from 'react';
+import { useBarAbout } from '../frame/page-bar.ts';
+import { useEffect, useState } from 'react';
 import { dayOf, shortDay } from '../../../hub/src/day.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { KIND_ICON, KIND_ONE, KIND_WORD, SEARCH_KINDS, searchHref, type SearchKind, type SearchRow } from '../../../hub/src/web/search-model.ts';
@@ -16,6 +17,7 @@ import { HitMark } from '../frame/palette.tsx';
 import { Time } from '../kit/time.tsx';
 import { Results } from './files.tsx';
 import { didIt } from '../lib/did.ts';
+import { searched } from '../lib/searched.ts';
 import { readsAsQuery } from '../../../hub/src/tracking/query.ts';
 
 /** A passage as Postgres marked it: `<b>` around each match, everything else plain words. */
@@ -87,6 +89,8 @@ function Hit({ r }: { readonly r: SearchRow }) {
             {r.where}
           </span>
         ) : null}
+        {r.aside ? <p className="sr-old">{r.aside[0]!.toUpperCase() + r.aside.slice(1)}</p> : null}
+        {r.stale ? <p className="sr-old">Out of date: {r.stale}</p> : null}
       </div>
       <span className="sr-kind hide-s">{r.on ? <Time at={r.on}>{shortDay(r.on.length > 10 ? dayOf(r.on) : r.on)}</Time> : KIND_ONE[r.kind]}</span>
     </li>
@@ -111,10 +115,22 @@ function SearchBox({ m, count }: { readonly m: ViewOf<'search'>; readonly count:
   );
 }
 
+/** The order of the results, at the end of the filters; a phone says it in the guide beside the page. */
+const ORDER = 'Best matches first.';
+
 export function SearchView({ view: m }: { readonly view: ViewOf<'search'> }) {
+  useBarAbout(ORDER);
   const inSpace = m.space ? m.rows.filter((r) => r.space === m.space) : m.rows;
   const shown = m.only ? inSpace.filter((r) => r.kind === m.only) : inSpace;
   const count = (k: SearchKind): number => inSpace.filter((r) => r.kind === k).length;
+  const narrowed = m.only !== undefined || m.space !== undefined;
+  // The reader's own files sit in no space and are none of these kinds, so they show while nothing narrows the search.
+  const files = Boolean(m.files) && !narrowed;
+  const [filed, setFiled] = useState<{ readonly q: string; readonly found: boolean }>();
+  const found = m.rows.some((r) => !r.quotes) || (files ? (filed?.q === m.q ? filed.found : undefined) : false);
+  useEffect(() => {
+    if (m.q && found !== undefined) searched(m.q, found);
+  }, [m.q, found]);
   // The box is keyed by the words, so a search from the palette fills it anew.
   const box = <SearchBox key={m.q} m={m} count={inSpace.length} />;
   if (!m.q)
@@ -126,18 +142,15 @@ export function SearchView({ view: m }: { readonly view: ViewOf<'search'> }) {
         </p>
       </div>
     );
-  const narrowed = m.only !== undefined || m.space !== undefined;
-  // The reader's own files sit in no space and are none of these kinds, so they show while nothing narrows the search.
-  const files = Boolean(m.files) && !narrowed;
   return (
     <div className="searchpage">
       {box}
-      <div className="sfilters">
+      <div className="sfilters pline">
         <Segmented label="Kind" options={[{ label: `All ${inSpace.length}`, href: searchHref(m, { only: null }), pressed: !m.only }, ...SEARCH_KINDS.filter((k) => count(k) || m.only === k).map((k) => ({ label: `${KIND_WORD[k]} ${count(k)}`, icon: KIND_ICON[k], href: searchHref(m, { only: k }), pressed: m.only === k }))]} />
-        <span className="sp" />
         {m.spaces.length > 1 || m.space ? <MenuButton label="Space" ariaLabel="Space" align="right" items={[{ label: 'Every space', href: searchHref(m, { space: null }), checked: !m.space }, ...m.spaces.map((s) => ({ label: s.name, href: searchHref(m, { space: s.slug }), checked: m.space === s.slug }))]} /> : null}
+        <span className="sp" />
+        <span className="shint">{ORDER}</span>
       </div>
-      <p className="shint">Best matches first.</p>
       {files && shown.length ? <h2 className="lgrp-h sgrp">In Vantage</h2> : null}
       {shown.length ? (
         <ol className="srs">
@@ -168,7 +181,7 @@ export function SearchView({ view: m }: { readonly view: ViewOf<'search'> }) {
           <h2 className="lgrp-h" id="sr-files">
             Your files
           </h2>
-          <Results q={m.q} />
+          <Results q={m.q} onSettled={(q, any) => setFiled({ q, found: any })} />
         </section>
       ) : null}
     </div>

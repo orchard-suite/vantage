@@ -127,7 +127,9 @@ export type TimelineEvent =
   /** Where the conversation was forked from another: what came before is a copy. */
   | { readonly type: 'forked'; readonly from: string; readonly title: string }
   /** Where the conversation began to follow another persona, in one line. */
-  | { readonly type: 'persona'; readonly label: string };
+  | { readonly type: 'persona'; readonly label: string }
+  /** Where another model, or another level, began to answer. */
+  | { readonly type: 'switched'; readonly label: string };
 
 export type TimelineRowOf<K extends TimelineRow['kind']> = Extract<TimelineRow, { readonly kind: K }>;
 export type UserMessageRow = Extract<TimelineRow, { readonly role: 'user' }>;
@@ -262,6 +264,8 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
           return { kind: 'event', id: entry.id, at: entry.at, event: { type: 'forked', from: entry.from, title: entry.title } };
         case 'persona':
           return { kind: 'event', id: entry.id, at: entry.at, event: { type: 'persona', label: entry.line } };
+        case 'switched':
+          return { kind: 'event', id: entry.id, at: entry.at, event: { type: 'switched', label: entry.line } };
       }
     };
 

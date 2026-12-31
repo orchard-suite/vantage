@@ -62,6 +62,9 @@ export interface RunsOnProps {
 /** What the conversation's place can do, as the place named it: nothing beyond the contract's verbs before the hub says where it runs. */
 export const canHere = (at: RunsOnProps | undefined): readonly Ability[] => (at ? placeCan(at, at.host) : []);
 
+/** Whether a chat keeps the model and level it has: it began, where its place cannot change them then. */
+export const modelLocked = (at: RunsOnProps | undefined, began: boolean | undefined): boolean => began === true && !canHere(at).includes('switch');
+
 /** A template's value in the list: no machine may take the shared host's name, so none reads as one. */
 const TEMPLATE_AT = `${SHARED_PLACE}/`;
 

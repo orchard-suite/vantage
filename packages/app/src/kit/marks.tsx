@@ -5,6 +5,7 @@
  * use each; the styles are the hub's (look-grammar.ts).
  */
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { familyFor } from '../../../render/src/kit.ts';
 import type { Row } from '../../../hub/src/tracking/read.ts';
 import type { Look } from '../../../hub/src/tracking/look.ts';
@@ -14,6 +15,7 @@ import type { Waits } from '../../../hub/src/web/waits.ts';
 import { agentWords, initials, nameShow, photoOf, whoName } from '../lib/people.ts';
 import { Icon, type IconName } from './icon.tsx';
 import { AboutPop } from './controls.tsx';
+import { useBar, useBarAbout, useBarName, usePhone } from '../frame/page-bar.ts';
 
 export type RingClass = Row['class'] | 'proposed';
 export type SealStatus = 'proposed' | 'accepted' | 'superseded' | 'deprecated' | 'declined';
@@ -281,7 +283,7 @@ export function MarkTile({ tile: t }: { readonly tile: Tile }) {
   }
 }
 
-/** A page's title alone, for a page about one person, whose title stands beside their face and their badges (VAN-5102). Every other page's is in its PageHeader. */
+/** A page's title alone, for a page with a head of its own: one about a person, whose title stands beside their face and their badges (VAN-5102), and a work item's, whose title stands under its type and key (VAN-5084). Every other page's is in its PageHeader. */
 export function PageTitle({ children }: { readonly children: ReactNode }) {
   return <h1>{children}</h1>;
 }
@@ -306,6 +308,8 @@ export function PageHeader({
   mode,
   line,
   actions,
+  bar,
+  long,
   waits,
 }: {
   readonly tile?: Tile;
@@ -324,13 +328,23 @@ export function PageHeader({
   /** The one line of facts the page leads with, under its title. */
   readonly line?: ReactNode;
   readonly actions?: ReactNode;
+  /** The name a phone's top bar gives the page, in place of this title: `true` when the bar's own step already says it. A title that is the step's words is never said twice; any other stays on the page. */
+  readonly bar?: string | true;
+  /** The facts are too long to stand beside the controls, so they take the whole width under both. */
+  readonly long?: boolean;
   /** What on the page waits on the reader, or that nothing does (waits.ts). */
   readonly waits?: Waits;
 }) {
   const parts = (sub ?? []).filter((s) => s !== null && s !== undefined && s !== false && s !== '');
+  const step = useBar('step');
+  const place = useBar('lead');
+  // On a phone the top bar says the name, so the header does not say it again.
+  const said = usePhone() && !editor && step !== undefined && (bar !== undefined || title === step);
+  useBarName(said && typeof bar === 'string' ? bar : undefined);
+  useBarAbout(about);
   return (
-    <header className={`phead${above ? ' above' : ''}${lead ? ' lead' : tile || above ? '' : ' bare'}`}>
-      {lead ? <div className="plead">{lead}</div> : tile ? <MarkTile tile={tile} /> : null}
+    <header className={`phead${above ? ' above' : ''}${lead ? ' lead' : tile || above ? '' : ' bare'}${said ? ' said' : ''}${long ? ' long' : ''}`}>
+      {lead ? <div className="plead">{lead}</div> : !tile ? null : said ? place && createPortal(<MarkTile tile={tile} />, place) : <MarkTile tile={tile} />}
       <div className="pmain">
         {above ? <div className="pabove">{above}</div> : null}
         <div className="ptitle">
@@ -340,7 +354,7 @@ export function PageHeader({
         </div>
         {line ?? null}
         {parts.length ? (
-          <div className="psub">
+          <div className="psub" onClick={openWhole}>
             {parts.map((s, i) => (
               <span key={i}>{s}</span>
             ))}
@@ -351,6 +365,22 @@ export function PageHeader({
       {actions ? <div className="pacts">{actions}</div> : null}
     </header>
   );
+}
+
+/** On a phone the facts are one line; a press on them, and not on a link in them, opens the line whole. */
+const openWhole = (e: React.MouseEvent<HTMLElement>): void => {
+  if (!(e.target as Element).closest('a,button,summary')) e.currentTarget.classList.toggle('whole');
+};
+
+/** The page's title where the top bar or a row of tabs already shows it: only a reader's voice says it. */
+export function QuietTitle({ title }: { readonly title: string }) {
+  return <h1 className="sr-only">{title}</h1>;
+}
+
+/** The page's main act: its button where it is drawn, and an icon in a phone's top bar. The button leads with its icon. */
+export function InBar({ children }: { readonly children: ReactNode }) {
+  const acts = useBar('acts');
+  return usePhone() && acts ? createPortal(children, acts) : <>{children}</>;
 }
 
 /** What waits on the reader here, under the title: the first ask in a sentence and its one act, or that nothing does. It wraps, never cut. */

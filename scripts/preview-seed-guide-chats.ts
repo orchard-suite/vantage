@@ -2,7 +2,8 @@
  * The conversations the guide shows: one another chat sent a message to, one
  * where Sprout made a page and offers to send word of it, one where it asks
  * its person to choose, one whose card starts work with an agent of its own,
- * one whose run is at work and stopped to ask, and one whose builder works.
+ * one whose run is at work and stopped to ask, one whose builder works, and
+ * one whose person moved it to a stronger model partway through.
  */
 import { SHARED_HOST } from '../packages/hub/src/sprout/hosts.ts';
 import type { EventBody } from '../packages/hub/src/sprout/contract.ts';
@@ -18,14 +19,14 @@ import type { TestApp } from '../packages/hub/src/testing.ts';
 const DECK = 'beacon/how-a-price-change-reaches-a-shelf';
 const LINK = `/w/${DECK}`;
 
-const start = (turn: string, text: string): EventBody[] => [{ kind: 'sent', id: `msg_${turn}`, text }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn, model: 'claude-sonnet' }];
+const start = (turn: string, text: string, model = 'claude-sonnet'): EventBody[] => [{ kind: 'sent', id: `msg_${turn}`, text }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn, model }];
 
 const tool = (turn: string, call: string, name: string, input: unknown, output: string): EventBody[] => [
   { kind: 'tool.started', turn, call, name, input },
   { kind: 'tool.ended', call, output, error: false },
 ];
 
-const end = (turn: string, ms: number): EventBody => ({ kind: 'turn.ended', turn, outcome: 'done', model: 'claude-sonnet', tokens: { input: 2600, output: 210, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.05, ms });
+const end = (turn: string, ms: number, model = 'claude-sonnet'): EventBody => ({ kind: 'turn.ended', turn, outcome: 'done', model, tokens: { input: 2600, output: 210, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.05, ms });
 
 const MADE = ['I made two slides for the store managers:', '', '1. A price changes once, in the Shop API.', '2. Every shelf label shows it within a minute.', '', 'The second slide says who to call when a label stays wrong.'].join('\n');
 
@@ -36,6 +37,20 @@ export async function seedChats(t: TestApp, owner: Owner, space: string): Promis
     await ctx.db.query('update sprout_conversation_rows set title = $2 where id = $1', [c.id, title]);
     return c.id;
   };
+
+  // First, so it is the oldest of the list and moves no other picture.
+  const moved = await chat('Hours for the winter sale');
+  await append(ctx.db, moved, [
+    ...start('trn_hours_1', 'When do our four stores open on Sundays?', 'claude-sonnet-5-6'),
+    { kind: 'text', turn: 'trn_hours_1', block: 1, delta: 'Three open at ten. The harbor store opens at noon.' },
+    end('trn_hours_1', 5_000, 'claude-sonnet-5-6'),
+    { kind: 'state', state: 'done' },
+    { kind: 'model', model: 'opus' },
+    ...start('trn_hours_2', 'Should all four open at ten for the winter sale? Weigh the cost for me.', 'claude-opus-5-6'),
+    { kind: 'text', turn: 'trn_hours_2', block: 1, delta: 'Yes, for the two sale weeks only. The harbor store sells the most coats, and it loses its two busiest hours when it opens at noon.' },
+    end('trn_hours_2', 24_000, 'claude-opus-5-6'),
+    { kind: 'state', state: 'done' },
+  ]);
 
   const choice = await chat('A plan for the label bugs');
   const prices = await chat('The winter price list');

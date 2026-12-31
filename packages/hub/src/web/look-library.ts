@@ -1,11 +1,10 @@
 /** The Library (library-page.ts), the search page (search-page.ts), and a document inside the frame (doc-page.ts). Every color is a token. */
 import { BUNDLE_CSS } from './bundle-page.ts';
 import { STAKE_CSS } from './stakeholder-page.ts';
+import { THING_CSS } from './thing-page.ts';
 
-export const LIBRARY_CSS = `${BUNDLE_CSS}${STAKE_CSS}
+export const LIBRARY_CSS = `${BUNDLE_CSS}${STAKE_CSS}${THING_CSS}
 .libpage,.searchpage{display:flex;flex-direction:column;gap:20px;min-width:0}
-.sfilters{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
-.sfilters .vt-seg{flex-wrap:wrap}
 .libgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;min-width:0}
 .lib-main{display:flex;flex-direction:column;gap:26px;min-width:0}
 .ltiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
@@ -85,6 +84,7 @@ p.sempty{display:block}
 .sr-snip{margin:0;color:var(--ink2);font-size:var(--fs-s);overflow-wrap:anywhere}
 .sr-snip mark{background:var(--accent-soft);color:var(--accent-ink);border-radius:var(--r-2xs);padding:0 2px}
 .sr-where{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:var(--fs-s)}
+.sr-old{margin:2px 0 0;color:var(--warn-ink);font-size:var(--fs-s)}
 .sr-kind{color:var(--muted);font-size:var(--fs-s);white-space:nowrap;line-height:22px}
 
 .nv .t .sub{color:var(--muted);font-size:var(--fs-s)}
@@ -98,7 +98,7 @@ p.sempty{display:block}
   .lr-name{white-space:normal}
 }
 @container main (max-width:720px){
-  .sfilters>.sp{display:none}
+  .sfilters>:is(.sp,.shint){display:none}
 }
 @media (max-width:640px){
   .lstar-row{grid-template-columns:minmax(0,1fr)}

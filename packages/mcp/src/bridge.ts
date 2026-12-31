@@ -26,7 +26,8 @@ import { agentInstructions } from './instructions.ts';
 import { registerGuideDoor, registerLocalTools, type SavedDocuments, type SavedDrawing } from './tools.ts';
 import { drawnFrom } from './draw.ts';
 import { READ, WRITE, WRITE_SHAPE_FILES } from './verbs.ts';
-import { checkout, sync } from './workcopy.ts';
+import { frame, readFrames } from './frames.ts';
+import { checkout, rootsOf, sync } from './workcopy.ts';
 import { restOf, textApiOf } from './hub-http.ts';
 import { staleCopies } from './standard-copy.ts';
 import { sessionRun } from './session-run.ts';
@@ -293,7 +294,7 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
         ...a,
         ...(i === handed ? { handout } : {}),
         key: a.key ?? randomUUID(),
-        ...(attach ? { attach: { name: basename(attach.file), data: readFileSync(resolve(attach.file)).toString('base64'), ...(attach.contentType ? { contentType: attach.contentType } : {}), ...(attach.shot ? { shot: attach.shot } : {}) } } : {}),
+        ...(attach ? { attach: { name: basename(attach.file), data: readFileSync(resolve(attach.file)).toString('base64'), ...(attach.contentType ? { contentType: attach.contentType } : {}), ...(attach.caption ? { caption: attach.caption } : {}), ...(attach.shot ? { shot: attach.shot } : {}) } } : {}),
       }));
       const r = await callHub(ITEM.name, { actions });
       const lines = r.content.map((c) => (c.type === 'text' ? c.text : '')).join('\n').split('\n');
@@ -400,7 +401,18 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
       return stale.length ? { ...r, content: [...r.content, { type: 'text', text: stale.join('\n') }] } : r;
     },
   };
-  const front = createFront(backend, { name: 'vantage', version: BRIDGE_VERSION, instructions: agentInstructions({ laptop: true }), core: [...CORE, ...LAPTOP_CORE], all: opts.all, onCall: opts.onCall });
+  // The hub's own tools bring a space's instructions with their answers; a working copy moves over its text routes, so its first touch of a space asks for them.
+  const beside = async (tool: string, args: Readonly<Record<string, unknown>>): Promise<string | undefined> => {
+    try {
+      const at = tool === 'vantage_checkout' ? [String(args['address'])] : tool === 'vantage_sync' ? rootsOf(String(args['dir']), link.url) : [];
+      if (!at.length) return undefined;
+      return frame(readFrames(await (await rest('POST', `/session/where?${new URLSearchParams(at.map((a) => ['address', a]))}`)).text()), 'where') || undefined;
+    } catch (err) {
+      log(`vantage: the instructions of where this copy is from did not come: ${(err as Error).message}`);
+      return undefined;
+    }
+  };
+  const front = createFront(backend, { name: 'vantage', version: BRIDGE_VERSION, instructions: agentInstructions({ laptop: true }), core: [...CORE, ...LAPTOP_CORE], all: opts.all, onCall: opts.onCall, beside });
   // The agent names itself as it opens the bridge: every call from here says it, and a beat says it now.
   front.oninitialized = () => {
     const agent = front.getClientVersion()?.name;

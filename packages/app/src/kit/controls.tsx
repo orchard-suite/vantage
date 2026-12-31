@@ -43,10 +43,12 @@ export interface MenuItem {
   readonly lead?: ReactNode;
   /** How many the choice holds, at the item's right. */
   readonly count?: number;
+  /** The link is a file to keep, not a page to open. */
+  readonly download?: true;
 }
 
 /** A menu button: bordered, with a chevron, that opens a role=menu popover. A pick of a choice closes it and calls `onPick` with its value. */
-export function MenuButton({ label, items, ariaLabel, align, onPick, current: shown }: { readonly label: string; readonly items: readonly MenuItem[]; readonly ariaLabel?: string; readonly align?: 'left' | 'right'; readonly onPick?: (value: string) => void; readonly current?: ReactNode }) {
+export function MenuButton({ label, items, ariaLabel, align, onPick, current: shown, className }: { readonly label: string; readonly items: readonly MenuItem[]; readonly ariaLabel?: string; readonly align?: 'left' | 'right'; readonly onPick?: (value: string) => void; readonly current?: ReactNode; /** A look of its own for a button that reads as words, with no chevron. */ readonly className?: string }) {
   const [open, setOpen] = useState(false);
   const at = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -66,16 +68,16 @@ export function MenuButton({ label, items, ariaLabel, align, onPick, current: sh
   };
   return (
     <div className={`select${align === 'left' ? ' left' : ''}`} ref={at}>
-      <button type="button" className="selbtn" aria-haspopup="menu" aria-expanded={open} {...(ariaLabel ? { 'aria-label': ariaLabel } : {})} ref={button} onClick={() => setOpen(!open)}>
+      <button type="button" className={className ?? 'selbtn'} aria-haspopup="menu" aria-expanded={open} {...(ariaLabel ? { 'aria-label': ariaLabel } : {})} ref={button} onClick={() => setOpen(!open)}>
         <span className="lbl">{current}</span>
-        <Icon name="chevron" size={12} />
+        {className ? null : <Icon name="chevron" size={12} />}
       </button>
       <div className={`menu${open ? ' open' : ''}`} role="menu" onKeyDown={keys}>
         {items.map((i, n) => {
           const lead = i.lead ?? (i.icon ? <Icon name={i.icon} size={14} /> : null);
           if (i.href)
             return (
-              <a key={n} role="menuitem" href={i.href} onClick={close} {...(i.checked ? { 'aria-current': 'true' as const } : {})}>
+              <a key={n} role="menuitem" href={i.href} onClick={close} {...(i.download ? { download: true, 'data-full': '' } : {})} {...(i.checked ? { 'aria-current': 'true' as const } : {})}>
                 {lead}
                 {i.label}
                 {i.count !== undefined ? <span className="k">{i.count.toLocaleString('en-US')}</span> : null}
@@ -178,6 +180,27 @@ export function AboutPop({ label = 'About this', children }: { readonly label?: 
     <span className="pop-at help-at" ref={at}>
       <button type="button" className="ib help-b" aria-label={label} title={label} aria-expanded={open} {...(open ? { 'aria-controls': id } : {})} onClick={() => setOpen(!open)}>
         <Icon name="info" size={15} />
+      </button>
+      {open ? (
+        <span className="pop help-pop open" id={id} role="dialog" aria-label={label}>
+          {children}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** A button named for the words it opens, for what a page's top explains one part at a time. */
+export function PopButton({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const at = useRef<HTMLSpanElement>(null);
+  useDismiss(open, () => setOpen(false), at);
+  return (
+    <span className="pop-at" ref={at}>
+      <button type="button" className="selbtn" aria-expanded={open} {...(open ? { 'aria-controls': id } : {})} onClick={() => setOpen(!open)}>
+        <span className="lbl">{label}</span>
+        <Icon name="chevron" size={12} />
       </button>
       {open ? (
         <span className="pop help-pop open" id={id} role="dialog" aria-label={label}>

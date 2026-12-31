@@ -26,6 +26,8 @@ test('the secrets check finds each shape a secret takes, by file, and passes fon
       const found = await secretsCheck.run([...site(), docPage('shop/leak.html', { views: [{ id: 'r', doc: { html: `<code>${secret}</code>` } }] })], ctx);
       expect(found).toEqual([{ check: 'secrets', path: 'shop/leak.html', message: `holds ${name}` }]);
     }
+    // a text for agents too
+    expect(await secretsCheck.run([...site(), file('shop/leak.md', `token: ghp_${'a'.repeat(36)}`)], ctx)).toEqual([{ check: 'secrets', path: 'shop/leak.md', message: 'holds a GitHub token' }]);
   }
 });
 

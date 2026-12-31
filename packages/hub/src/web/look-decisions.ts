@@ -178,13 +178,4 @@ export const DECISIONS_CSS = `
 .dec-links a{color:var(--accent-ink);text-decoration:none}
 .dec-history summary{cursor:pointer;color:var(--muted);margin-bottom:8px}
 .dec-history time{font:500 var(--fs-xs) var(--mono);color:var(--faint)}
-.dec-thread{border-left:2px solid var(--line2);padding-left:14px;margin:0 0 16px;display:flex;flex-direction:column;gap:8px}
-.dec-thread.gone{opacity:.7}
-.dec-replies{display:flex;flex-direction:column;gap:8px;padding-left:14px}
-.dec-comment p{margin:0}
-.dec-said{font-size:13px;color:var(--muted)}
-.dec-said b{color:var(--ink);font-weight:600}
-.dec-said time{font:500 var(--fs-xs) var(--mono);color:var(--faint)}
-.dec-say{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin:0 0 12px}
-.dec-say textarea{width:100%}
 `;

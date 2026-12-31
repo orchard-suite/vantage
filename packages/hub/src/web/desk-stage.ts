@@ -10,6 +10,7 @@ import type { RunHistory } from '../desk/history.ts';
 import { eventWhat } from '../tracking/event-text.ts';
 import { lineView } from './criteria-view.ts';
 import { bodyHtml } from './decisions-page.ts';
+import { embedsFrom } from './item-files.ts';
 import { diffLines } from './record-view.ts';
 import { fixAlso, fixCards, fixHeadline } from './conflict-fix.ts';
 import { whyOf } from './approval-why.ts';
@@ -69,7 +70,7 @@ function bareView(s: Stage): StageCore {
       };
     }
     case 'question':
-      return { form: 'question', row: s.row, card: s.card, by: s.by, at: s.at, item: item(s.item), note: s.note ? { at: s.note.at, prose: prose(bodyHtml(`desk-note-${s.item.key}`, s.note.text, new Map())), lead: excerptOf(s.note.text) } : null, acts: s.acts, end: s.end, closed: s.closed, ...(s.step ? { step: s.step } : {}) };
+      return { form: 'question', row: s.row, card: s.card, by: s.by, at: s.at, item: item(s.item), note: s.note ? { at: s.note.at, prose: prose(bodyHtml(`desk-note-${s.item.key}`, s.note.text, new Map(), embedsFrom(s.item.key, s.note.files ?? []))), lead: excerptOf(s.note.text) } : null, acts: s.acts, end: s.end, closed: s.closed, ...(s.step ? { step: s.step } : {}) };
     case 'proposal':
       return { form: 'proposal', row: s.row, reason: s.reason, evidence: s.evidence, cards: s.cards, gone: s.gone, stale: s.stale, item: item(s.item), acts: s.acts, end: s.end, closed: s.closed, ...(s.step ? { step: s.step } : {}) };
     case 'insight':

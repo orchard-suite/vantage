@@ -35,6 +35,7 @@ export function iconButton(name: IconName, title: string, fn: () => void, cls = 
 export function downloadSvg(svg: SVGSVGElement, name: string, keepOpenItems = false): void {
   const copy = svg.cloneNode(true) as SVGSVGElement;
   if (!keepOpenItems) for (const g of copy.querySelectorAll('.v-open')) g.remove();
+  for (const live of copy.querySelectorAll('.v-board-live')) live.remove();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([copy.outerHTML], { type: 'image/svg+xml' }));
   a.download = name;

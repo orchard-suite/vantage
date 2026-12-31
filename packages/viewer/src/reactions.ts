@@ -1,7 +1,7 @@
 /**
- * Reactions on boxes, for review sessions. The Comments panel gets a bar
+ * Reactions on boxes, for review sessions. The Notes panel gets a bar
  * for the selected box (thumbs up, looks wrong, a question; each toggles,
- * and "looks wrong" asks for an optional sentence that goes in a comment)
+ * and "looks wrong" asks for an optional sentence that goes in a note)
  * and a summary of the view's most flagged boxes, orphaned ones marked.
  * The stage gets a small count badge on each box, who on hover. Badges
  * sit in a layer beside the picture, never in it, so no export carries them.
@@ -40,7 +40,19 @@ export function whoText(r: BoxReactions): string {
     .join('\n');
 }
 
+const TALLY: Record<ReactionKind, (n: number) => string> = { wrong: (n) => `${n} look${n === 1 ? 's' : ''} wrong`, question: (n) => `${n} question${n === 1 ? '' : 's'}`, up: (n) => `${n} thumbs up` };
+
+/** How many reacted each way, the ones that need a look first: "1 looks wrong, 2 thumbs up". */
+export function tallyText(r: BoxReactions): string {
+  return (['wrong', 'question', 'up'] as const)
+    .filter((k) => r.kinds[k].count)
+    .map((k) => TALLY[k](r.kinds[k].count))
+    .join(', ');
+}
+
 export class Reactions {
+  /** The bar for the selected box and the view's reactions, under the notes. */
+  readonly el = h('div', 'nt');
   private list: readonly BoxReactions[] = [];
   /** The box whose "looks wrong" sentence is being typed, and the sentence so far. */
   private asking: { box: string; text: string } | undefined;
@@ -51,27 +63,24 @@ export class Reactions {
     this.list = list;
   }
 
-  /** The bar for the selected box and the view's summary, for the Comments panel. */
-  section(ctx: ViewerContext): HTMLElement {
-    const el = h('div', 'v-react');
+  render(ctx: ViewerContext): void {
+    this.el.replaceChildren();
     const view = ctx.view;
-    if (!view) return el;
-    if (ctx.node) el.appendChild(this.bar(view.id, ctx.node.id, ctx.node.name));
+    if (!view) return;
+    if (ctx.node) this.el.appendChild(this.bar(view.id, ctx.node.id, ctx.node.name));
     const top = flagged(this.list, view.id);
-    if (!top.length) return el;
-    el.appendChild(h('h3', undefined, 'Most flagged'));
-    const rows = h('ul', 'v-react-sum');
+    if (!top.length) return;
+    const group = h('div', 'nt-g');
+    const rows = h('ul', 'nt-re');
     for (const r of top.slice(0, SUMMARY_ROWS)) {
       const name = ctx.drawn?.boxes.find((b) => b.id === r.box)?.name ?? view.boxes.find((b) => b.id === r.box)?.name ?? r.box;
-      const row = h('li', r.orphaned ? 'orphaned' : undefined);
-      const label = r.orphaned ? h('span', 'v-react-name', name) : button(name, () => this.host.select(r.box), `Select ${name}`, 'v-link v-react-name');
-      row.append(label, this.counts(r));
-      if (r.orphaned) row.appendChild(h('span', 'v-muted v-react-gone', 'no longer in this view'));
+      const row = h('li');
+      row.append(r.orphaned ? h('span', undefined, `${name}, no longer in this view`) : button(name, () => this.host.select(r.box), `Select ${name}`, 'oi-link'), h('span', undefined, tallyText(r)));
       row.title = whoText(r);
       rows.appendChild(row);
     }
-    el.appendChild(rows);
-    return el;
+    group.append(h('h3', undefined, 'Reactions'), rows);
+    this.el.appendChild(group);
   }
 
   /** Draws a count badge on each box of the view that has reactions, in a layer above the picture. */
@@ -154,7 +163,7 @@ export class Reactions {
         redraw();
       }
     });
-    form.append(input, button('Flag', send, `Flag ${name} as looking wrong and file a comment`, 'v-btn v-btn-primary'));
+    form.append(input, button('Flag', send, `Flag ${name} as looking wrong and leave a note`, 'v-btn v-btn-primary'));
     root.appendChild(form);
     queueMicrotask(() => input.focus());
     return root;

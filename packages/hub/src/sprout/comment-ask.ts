@@ -8,7 +8,9 @@
  */
 import type { AppContext } from '../context.ts';
 import { pickModel } from './model-pick.ts';
+import { maybe, type Db } from '../db/db.ts';
 import type { CommentRow } from '../comments.ts';
+import { anchorLabel } from '../page-comments/contract.ts';
 import type { About } from './contract.ts';
 import { advance } from './hosted.ts';
 import { placeOfPerson } from './start.ts';
@@ -16,6 +18,27 @@ import { append, createConversation, enqueue } from './store.ts';
 
 /** A comment calls Sprout when it names it as a word: `@Sprout`, in any case, never inside an address. */
 export const CALLS_SPROUT = /(^|[^\w.<@])@sprout\b(?![@.\w])/i;
+
+/** How the conversation a comment opened is kept: its one chat, by the comment. */
+const askedBy = (comment: string): string => `comment:${comment}`;
+
+/** How a comment that called Sprout stands: whether an answer is still on its way, and the chat it opened, for the person who asked. */
+export interface Asked {
+  readonly coming: boolean;
+  readonly chat?: string;
+}
+
+/** Which of these comments called Sprout, and how each stands now. */
+export async function askedOf(db: Db, reader: { readonly orgId: string; readonly userId: string }, rows: readonly Pick<CommentRow, 'id' | 'text' | 'agent'>[]): Promise<Map<string, Asked>> {
+  const calls = rows.filter((c) => !c.agent && CALLS_SPROUT.test(c.text)).map((c) => askedBy(c.id));
+  if (!calls.length) return new Map();
+  const found = await db.query<{ id: string; user_id: string; about_key: string; coming: boolean }>(
+    `select c.id, c.user_id, c.about_key, c.state = 'working' or exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state in ('queued', 'taken')) as coming
+       from sprout_conversations c where c.org_id = $1 and c.about_key = any($2::text[])`,
+    [reader.orgId, calls],
+  );
+  return new Map(found.map((f) => [f.about_key.slice(askedBy('').length), { coming: f.coming, ...(f.user_id === reader.userId ? { chat: `/sprout/${f.id}` } : {}) }]));
+}
 
 /** The comment as Sprout is told of it. */
 export interface CommentPlace {
@@ -31,15 +54,17 @@ export interface CommentPlace {
 }
 
 /** The comment that called Sprout, as facts: where it is, and where a reply to it is kept. */
-export function commentAbout(c: Pick<CommentRow, 'id' | 'text' | 'reply_to' | 'view_id' | 'targets'>, at: CommentPlace): About {
+export function commentAbout(c: Pick<CommentRow, 'id' | 'text' | 'reply_to' | 'view_id' | 'targets'>, at: CommentPlace, thread: Pick<CommentRow, 'anchor' | 'place'>): About {
   const on = [c.view_id ? `view ${c.view_id}` : '', c.targets.length ? `boxes ${c.targets.join(', ')}` : ''].filter(Boolean).join(', ');
+  const part = thread.anchor && thread.anchor.kind !== 'box' ? `${anchorLabel(thread.anchor)}${thread.anchor.kind === 'slide' && thread.anchor.words ? `: ${thread.anchor.words}` : ''}` : undefined;
   return {
     href: at.link,
     title: `a comment on ${at.title}`,
     text: [
       `The person wrote a comment on ${at.title} (${at.address}${on ? `, ${on}` : ''}) that calls you, comment ${c.id}${c.reply_to ? `, in the thread of comment ${c.reply_to}` : ''}. Its words are their message below.`,
+      ...(part ? ['', `The thread is on ${thread.anchor!.kind === 'passage' ? 'this passage' : 'this part'}${thread.place === 'changed' ? ', which has changed since' : ''}: ${JSON.stringify(part)}.`] : []),
       '',
-      `They read the comment's thread, not this conversation. A reply in the thread is vantage_comment with ${at.names}, reply_to: ${c.reply_to ?? c.id}; everyone who reads ${at.title} reads it.`,
+      `They read the comment's thread, not this conversation. A reply in the thread is vantage_comment with ${at.names}, reply_to: ${c.reply_to ?? c.id}; everyone who reads ${at.title} reads it. A change to the words goes in that reply as edit, { old, new }, with old as vantage_read gives it: whoever may write ${at.title} accepts it there in one act, and it is made as their change. A comment that asks for a change asks for that edit; making the change with a patch skips their yes.`,
     ].join('\n'),
   };
 }
@@ -57,8 +82,8 @@ export async function askSproutFromComment(ctx: AppContext, author: { readonly o
   const found = await placeOfPerson(ctx, owner);
   if (!found) return undefined;
   const { p, place } = found;
-  const row = await createConversation(ctx.db, owner, (await pickModel(ctx, p, { template: place.template?.name })).model, place.host, place.template?.name, undefined, undefined, undefined, at.space);
-  await append(ctx.db, row.id, [{ kind: 'about', about: commentAbout(c, at) }]);
+  const row = await createConversation(ctx.db, owner, (await pickModel(ctx, p, { template: place.template?.name })).model, place.host, place.template?.name, undefined, undefined, askedBy(c.id), at.space);
+  await append(ctx.db, row.id, [{ kind: 'about', about: commentAbout(c, at, c.reply_to ? ((await maybe<CommentRow>(ctx.db, 'select * from comments where id = $1', [c.reply_to])) ?? c) : c) }]);
   await enqueue(ctx.db, row.id, c.text);
   // Its host hears it now.
   await advance(ctx, row.id);

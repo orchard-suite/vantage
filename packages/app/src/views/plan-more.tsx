@@ -33,7 +33,7 @@ export interface PlanProps {
 }
 
 /** What a plan takes besides its main acts. */
-export function More({ m, run, open, edit, total, first, className = 'btn g' }: Pick<PlanProps, 'm' | 'run' | 'open'> & { /** The lines only the page around it has. */ readonly first?: ReactNode; readonly className?: string; readonly edit: (what: 'name' | 'about') => void; readonly total: number }) {
+export function More({ m, run, go = () => moveTo(m.key, 'running'), open, edit, total, first, className = 'btn g' }: Pick<PlanProps, 'm' | 'run' | 'open'> & { /** Starts it, with the work that comes along. */ readonly go?: () => Promise<unknown>; /** The lines only the page around it has. */ readonly first?: ReactNode; readonly className?: string; readonly edit: (what: 'name' | 'about') => void; readonly total: number }) {
   const may = (x: PlanPageModel['moves'][number]): boolean => m.moves.includes(x);
   const away = !m.locked && (may('away') || (m.state === 'running' && may('stop')));
   const { like } = m.sprint;
@@ -63,7 +63,7 @@ export function More({ m, run, open, edit, total, first, className = 'btn g' }: 
                       () =>
                         void run(`Stopping ${r.title}`, async () => {
                           await stopPlan(r);
-                          await moveTo(m.key, 'running');
+                          await go();
                           return `${r.title} stopped, and ${m.title} is running.`;
                         }),
                     )}

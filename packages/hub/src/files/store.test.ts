@@ -8,8 +8,12 @@ import { wordText } from '../../../office/src/docx.ts';
 import { excelText } from '../../../office/src/xlsx.ts';
 import { cellBody, cellChanges } from './cells.ts';
 import { ALL_TOOLS, driveWorld, etag } from './fixture.ts';
+import { linkId } from './address.ts';
+import { fileLinkId } from './link.ts';
 import { servedBy } from './preview.ts';
-import { makeFile } from './store.ts';
+import { fileView, makeFile } from './store.ts';
+import { settleModels } from '../testing.ts';
+import { FRAME_PATH } from '../web/app-paths.ts';
 
 const mcp = { surface: 'mcp' } as const;
 
@@ -110,11 +114,15 @@ describe('a new file', () => {
 
 describe('finding and seeing a file', () => {
   test('finds files by name, office files first, and reads a card with the versions its store keeps', async () => {
-    const { t, bob, rt } = await driveWorld();
+    const { t, bob, rt, site } = await driveWorld();
     const found = await t.json('/api/v1/files?q=.', { headers: bob.headers });
     expect((found.body['files'] as { name: string }[]).map((f) => f.name)).toEqual(['Rollout.docx', 'Sales.xlsx', 'Menu.pdf']);
     expect(rt.calls[0]!.inputs).toMatchObject({ method: 'POST', path: '/v1.0/search/query', body: { requests: [{ entityTypes: ['driveItem'], from: 0, size: 25 }] } });
     expect((await t.json('/api/v1/files?q=', { headers: bob.headers })).status).toBe(400);
+    // The store's search escapes nothing, so a name with a # or a % must be escaped here or its link opens another address.
+    site.set('HASH1', { name: 'Order #12 at 50%.docx', tag: 1, bytes: new Uint8Array([1]), was: [] });
+    const marked = await t.json('/api/v1/files?q=order', { headers: bob.headers });
+    expect((marked.body['files'] as { open: string }[]).map((f) => f.open)).toEqual(['https://shop.example.com/sites/Counters/Shared%20Documents/Order%20%2312%20at%2050%25.docx']);
     await patch(t.ctx, bob.principal, [{ address: 'files/DOC1', old: 'every counter', new: 'each counter' }], mcp);
     const card = await t.json('/api/v1/files/DOC1', { headers: bob.headers });
     expect(card.body).toMatchObject({ file: { name: 'Rollout.docx', kind: 'word', open: 'https://files.example.com/DOC1' }, versions: [{ id: '2.0' }, { id: '1.0' }] });
@@ -134,6 +142,44 @@ describe('finding and seeing a file', () => {
     expect(pdf.headers.get('content-type')).toBe('application/pdf');
     expect(await pdf.text()).toStartWith('%PDF-');
     expect(rt.calls.at(-1)!.inputs).toMatchObject({ path: '/v1.0/me/drive/items/DOC1/content', query: { format: 'pdf' } });
+  });
+});
+
+describe('a link to a file in a page', () => {
+  test('is told from a folder, a list, a site page, and any other site', () => {
+    const stores = ['https://*.sharepoint.com'];
+    const at = 'https://shop.sharepoint.com';
+    const files = [`${at}/:w:/s/Counters/EaBc?e=1`, `${at}/:x:/r/sites/Counters/Shared%20Documents/Stock.xlsx?web=1`, `${at}/sites/Counters/_layouts/15/Doc.aspx?sourcedoc=%7B1%7D&file=Stock.xlsx`, `${at}/sites/Counters/Shared%20Documents/Caf\u00e9 plan.docx`];
+    expect(files.map((l) => fileLinkId(l, stores))).toEqual(files.map(linkId));
+    for (const l of [`${at}/:f:/s/Counters/EaBc`, `${at}/sites/Counters`, `${at}/sites/Counters/SitePages/Home.aspx`, `${at}/sites/Counters/Shared%20Documents/Forms/AllItems.aspx`, 'https://oats.example/Stock.xlsx', 'not a link']) expect([l, fileLinkId(l, stores)]).toEqual([l, undefined]);
+  });
+
+  test('shows its file as the reader, names nothing they may not open, and puts nothing on their lists', async () => {
+    const { t, ada, bob, rt, db } = await driveWorld().then((w) => ({ ...w, db: w.t.ctx.db }));
+    const id = linkId('https://files.example.com/DOC1');
+    const glance = () => t.json(`/api/v1/files/${id}/glance`, { headers: bob.headers });
+    expect((await glance()).body).toMatchObject({ file: { name: 'Rollout.docx', kind: 'word' }, preview: 'https://preview.example.com/DOC1?key=one-time' });
+    expect(await db.query('select 1 from person_files')).toEqual([]);
+    rt.deny.add('DOC1');
+    expect(await glance()).toMatchObject({ status: 200, body: { closed: true } });
+    expect(JSON.stringify((await glance()).body)).toBe('{"closed":true}');
+    rt.deny.clear();
+    // An admin who looks at the hub as someone never sees that person's file.
+    await expect(fileView(t.ctx, { ...bob.principal, viewAs: { by: ada.principal.userId } }, 'DOC1')).rejects.toMatchObject({ status: 403 });
+  });
+
+  test('has its card only while the file tools are on, and a switch reaches a page already open', async () => {
+    const { t, ada, bob } = await driveWorld();
+    const frame = () => t.json(FRAME_PATH, { headers: bob.headers });
+    // The first load asks for the reader's Inbox row; a frame has a version once the row is there.
+    await frame();
+    await settleModels(t.ctx);
+    const on = (await frame()).body;
+    expect(on['files']).toEqual(['https://*.example.com']);
+    const [s] = await t.ctx.db.query<{ version: number }>("select version from tool_switches where template = 'files'");
+    await t.json('/api/v1/switches/files', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ on: false, version: s!.version }) });
+    const off = (await frame()).body;
+    expect([off['files'], typeof on['tag'], off['tag'] === on['tag']]).toEqual([undefined, 'string', false]);
   });
 });
 

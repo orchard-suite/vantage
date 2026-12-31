@@ -12,6 +12,8 @@ import { ask } from '../tracking/questions.ts';
 import { setTurn } from '../tracking/rest.ts';
 import { beat, endRun } from '../tracking/liveness.ts';
 import { resumeRun, steerRun, stopRun } from './control.ts';
+import { answerRun, runAsksOf } from './run-ask.ts';
+import { ANSWERS_APP, answerId, answersFor, AskBody, dropGoneAsks, openAsk, reportAnswer } from '../tracking/run-asks.ts';
 import { replyOf, replyRun } from './reply.ts';
 import { listenerBeat } from '../tracking/wake.ts';
 import { createConversation } from '../sprout/store.ts';
@@ -158,9 +160,9 @@ describe('an open session whose turn ended waits on its person only with work in
     await claim(t.ctx, b, 'AUTH-2', undefined, 'c2');
     await ask(t.ctx, b, 'AUTH-2', '**How large is the cache?**', 'a1', { asks: 'choice', choices: [{ pick: true, because: 'It is the safer path.', label: 'Small', line: 'Fits the shop today.' }, { label: 'Large', line: 'Room for the sale.' }], header: 'Cache size', why: 'The work waits on it.' });
     await setTurn(t.ctx, b, 'run-b', 'person');
-    expect(await stand('run-b')).toEqual({ lane: 'waits', says: 'waits on you', key: 'AUTH-2' });
+    expect(await stand('run-b')).toEqual({ lane: 'waits', says: 'asks you', key: 'AUTH-2' });
     await endRun(t.ctx, b);
-    expect(await stand('run-b')).toEqual({ lane: 'waits', says: 'waits on you', key: 'AUTH-2' });
+    expect(await stand('run-b')).toEqual({ lane: 'waits', says: 'asks you', key: 'AUTH-2' });
 
     const c = run('run-c');
     await beat(t.ctx, c, undefined);
@@ -315,6 +317,64 @@ describe('a person writes to their agent that stopped with work in its hands', (
     await replyRun(w.t.ctx, w.me, await w.card(), 'Go on again.');
     await stopRun(w.t.ctx, w.me, 'run-a');
     expect(await w.listens()).toEqual([]);
+  });
+
+  test('a question open in its own app is answered from here once by its own person alone, reaches the listener there, and opens again when it did not land', async () => {
+    const w = await stopped();
+    const db = w.t.ctx.db;
+    const questions = [{ question: 'Did the seed run?', options: [{ label: 'Done', description: 'It ran.' }, { label: 'It failed' }] }];
+    const opens = (call: string, more: object = { kind: 'question', questions }) => openAsk(db, w.a, 'run-a', AskBody.parse({ call, ...more }));
+    const listens = (apps: readonly string[] = ['t3', ANSWERS_APP]) => answersFor(db, { orgId: w.me.orgId, userId: w.me.userId, machine: 'laptop-1', apps });
+    const beats = () => listenerBeat(db, { orgId: w.me.orgId, userId: w.me.userId, machine: 'laptop-1', apps: ['t3', ANSWERS_APP] });
+    const box = async () => runAsksOf(db, w.me, await w.card());
+    const says = (outcome: Parameters<typeof reportAnswer>[3], reason?: string) => reportAnswer(db, w.me, answerId('run-a', 'toolu_1'), outcome, reason);
+    await opens('toolu_1');
+    // A listener too old to carry an answer: the question is read here, and answered there.
+    await w.listens();
+    expect(await box()).toMatchObject({ reaches: false, asks: [{ id: 'toolu_1', questions: [{ text: 'Did the seed run?', choices: [{ label: 'Done', line: 'It ran.' }, { label: 'It failed' }] }] }] });
+    expect((await refusal(answerRun(w.t.ctx, w.me, 'run-a', 'toolu_1', 'Done'))).status).toBe(400);
+    await beats();
+    // It is at work on an ask, never stopped with nothing said; and nobody else reads or answers it.
+    expect(await w.offer()).toBeNull();
+    expect(await w.card()).toMatchObject({ asks: { owner: w.me.userId }, item: { key: 'AUTH-1' } });
+    expect(await runAsksOf(db, w.other.principal, await w.card())).toBeNull();
+    expect((await refusal(answerRun(w.t.ctx, w.other.principal, 'run-a', 'toolu_1', 'Done'))).status).toBe(404);
+    expect((await refusal(answerRun(w.t.ctx, w.a, 'run-a', 'toolu_1', 'Done'))).status).toBe(403);
+    await answerRun(w.t.ctx, w.me, 'run-a', 'toolu_1', ' Done ');
+    expect((await refusal(answerRun(w.t.ctx, w.me, 'run-a', 'toolu_1', 'It failed'))).status).toBe(409);
+    expect(await box()).toMatchObject({ asks: [{ sent: 'Done' }] });
+    expect(await listens(['t3'])).toEqual([]);
+    expect((await listens()).map((x) => [x.run, x.call, x.answer, x.seat.app === 't3' && x.seat.thread])).toEqual([['run-a', 'toolu_1', 'Done', 'thread-1']]);
+    expect(await listens()).toEqual([]);
+    // It did not reach it: the question is open here again, and says why.
+    await says('failed', 'it is busy');
+    expect(await box()).toMatchObject({ asks: [{ missed: 'it is busy' }] });
+    await answerRun(w.t.ctx, w.me, 'run-a', 'toolu_1', 'Done');
+    expect(await listens()).toHaveLength(1);
+    // A listener that never said what became of it is handed it again; one that did is not.
+    await db.query("update run_asks set picked_at = now() - interval '5 minutes'");
+    expect(await listens()).toHaveLength(1);
+    await says('landed');
+    await db.query("update run_asks set picked_at = now() - interval '5 minutes'");
+    expect(await listens()).toEqual([]);
+    // Two questions on one card and a plan go to their app alone; one no longer open there closes here.
+    await opens('toolu_2', { kind: 'question', questions: [...questions, ...questions] });
+    expect((await refusal(answerRun(w.t.ctx, w.me, 'run-a', 'toolu_2', 'Done'))).status).toBe(400);
+    expect(await says('no-session')).toBe(true);
+    expect((await box())!.asks.map((x) => x.id)).toEqual(['toolu_2']);
+    // One asked before its session's first beat is kept while that beat is on its way, and let go of when none comes.
+    await db.query("update runs set beats = false, seen_at = null where id = 'run-a'");
+    await db.query("update listeners set awake_since = now() - interval '9 hours'");
+    expect(await dropGoneAsks(db)).toBe(0);
+    await db.query("update run_asks set asked_at = now() - interval '1 minute' where call = 'toolu_2'");
+    expect((await box())?.asks ?? []).toEqual([]);
+    await db.query("update runs set beats = true, seen_at = now() where id = 'run-a'");
+    // Its computer slept with it open: it still stands, and says so. Its person stops the run: nothing is asked.
+    await db.query("update runs set seen_at = now() - interval '3 hours', last_at = now() - interval '3 hours' where id = 'run-a'");
+    await db.query("update listeners set seen_at = now() - interval '3 hours', awake_since = now() - interval '9 hours'");
+    expect(await box()).toMatchObject({ asleep: true, reaches: true });
+    await stopRun(w.t.ctx, w.me, 'run-a');
+    expect(await db.query('select 1 from run_asks')).toEqual([]);
   });
 
   test('a conversation the hub opened takes their words as its next message, in their name', async () => {

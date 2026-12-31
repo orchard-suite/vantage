@@ -83,7 +83,7 @@ export function staleMarkdown(stale: readonly StaleTie[], s: StaleScope): string
   if (!stale.length) return [...lines, '', 'Every box and section is current with the files it was read from.'].join('\n');
   lines.push('A tie is a box or a page section and the files it was read from. Read the files at the head, fix what is now wrong, then move the tie to the head commit.');
   for (const t of stale) {
-    const i = s.ties.indexOf(t.tie);
+    const i = t.tie.at ?? s.ties.indexOf(t.tie);
     lines.push('', `## ${t.tie.to}`, '', `Read ${t.tie.files.join(', ')} at ${short(t.tie.commit)}${t.why === 'unknown' ? ', a commit older than the history read, so every change below counts' : ''}. ${s.fix(i, s.head)}`);
     for (const c of t.commits) {
       lines.push('', `- ${short(c.sha)}${c.at ? ` ${c.at.slice(0, 10)}` : ''} ${c.title ?? ''}: ${c.files.map((f) => f.path).join(', ')}`);

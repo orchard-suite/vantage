@@ -68,6 +68,7 @@ import type { NewView } from './new-page.ts';
 import type { StandardView } from './standard-page.ts';
 import type { ExceptionView } from './exception-page.ts';
 import type { FrontView, LibraryView } from './standards-library-page.ts';
+import type { Rests, WhyPage } from './rests.ts';
 import type { ConflictPage } from './conflict-page.ts';
 import type { FlowView, NewKindView } from './flow-page.ts';
 import type { ImportView } from './import-page.ts';
@@ -81,9 +82,12 @@ import type { PackModel } from './goal-pack-view.ts';
 import type { GuideView } from './guide-model.ts';
 import type { GuideCover } from './guide-routes.ts';
 import type { PeoplePage } from './people-page.ts';
+import type { SpaceActivityPage } from './space-activity.ts';
 import type { BadgesPage, PersonPage } from './profile-page.ts';
+import type { NamedList } from '../identity/linked.ts';
 import type { Asked } from '../tracking/asked.ts';
 import type { StakeholderPage } from './stakeholder-page.ts';
+import type { ThingPage } from './thing-page.ts';
 import type { AdminBadgesModel } from './admin-badges.ts';
 
 export type View =
@@ -100,7 +104,7 @@ export type View =
   | ({ readonly kind: 'journal'; readonly head: SpaceHead } & JournalModel)
   | { readonly kind: 'friction'; readonly friction: FrictionModel }
   | { readonly kind: 'analytics'; readonly head?: SpaceHead; readonly work?: WorkHeadModel; readonly title?: string; readonly analytics?: AnalyticsModel }
-  | { readonly kind: 'item'; readonly item: ItemModel; readonly ask?: RequestSide }
+  | { readonly kind: 'item'; readonly item: ItemModel; readonly ask?: RequestSide; /** What names it. */ readonly named?: NamedList; /** What it rests on, and what of that moved (VAN-3221). */ readonly rests?: Rests }
   /** A request, or a roadmap item for a stakeholder, as its public view shows it (VAN-3155). */
   | { readonly kind: 'asked'; readonly ask: PublicItemModel }
   /** A space as its stakeholder opens it (VAN-3155). */
@@ -112,6 +116,8 @@ export type View =
   | ({ readonly kind: 'text' } & TextPageModel)
   | ({ readonly kind: 'query' } & QueryPage)
   | ({ readonly kind: 'request' } & RequestModel)
+  /** One thing of the estate's catalog, with every item about it. */
+  | ({ readonly kind: 'catalog-thing' } & ThingPage)
   | { readonly kind: 'approval'; readonly approval: ApprovalModel }
   | ({ readonly kind: 'parts' } & PartsModel)
   | ({ readonly kind: 'plan' } & PlanPageModel)
@@ -123,6 +129,7 @@ export type View =
   | ({ readonly kind: 'jobs' } & JobsPage)
   | ({ readonly kind: 'space-jobs' } & SpaceJobsPage)
   | ({ readonly kind: 'people' } & PeoplePage)
+  | ({ readonly kind: 'space-activity' } & SpaceActivityPage)
   | ({ readonly kind: 'person' } & PersonPage)
   | ({ readonly kind: 'badges' } & BadgesPage)
   | ({ readonly kind: 'admin-badges' } & AdminBadgesModel)
@@ -163,14 +170,15 @@ export type View =
   | ({ readonly kind: 'admin-sprout' } & AdminSproutModel)
   | ({ readonly kind: 'sprout-console'; /** The tabs it leads. */ readonly tab?: SproutTabbed } & ConsolePage)
   | ({ readonly kind: 'records' } & RecordsView)
-  | ({ readonly kind: 'record' } & RecordView)
+  | ({ readonly kind: 'record'; /** What names it and does not cite it. */ readonly named?: NamedList; /** What it rests on, and what of that moved (VAN-3221). */ readonly rests?: Rests } & RecordView)
   | ({ readonly kind: 'doc' } & DocView)
   | ({ readonly kind: 'new' } & NewView)
   | ({ readonly kind: 'standard' } & StandardView)
   | ({ readonly kind: 'exception' } & ExceptionView)
   | ({ readonly kind: 'standards' } & LibraryView)
   | ({ readonly kind: 'scope-front' } & FrontView)
-  | ({ readonly kind: 'conflict' } & ConflictPage)
+  | ({ readonly kind: 'conflict'; /** Passages their record no longer says, a sentence each (VAN-3221). */ readonly moved?: readonly string[] } & ConflictPage)
+  | ({ readonly kind: 'why' } & WhyPage)
   | ({ readonly kind: 'flow' } & FlowView)
   | ({ readonly kind: 'new-kind' } & NewKindView)
   | ({ readonly kind: 'import' } & ImportView)

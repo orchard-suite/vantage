@@ -26,6 +26,8 @@ export const UPLOAD_REF = /^upload:(\d{10}-[A-Za-z0-9_-]{16})$/;
 export const CHAT_REF = /^chat:([0-9a-f]{64}\.(?:png|jpg|gif|webp|pdf|txt))$/;
 /** One line that begins as a path on a disk does. */
 export const DISK_PATH = /^(~|\/|[A-Za-z]:\\|file:)[^\n]*$/;
+/** A file in base64 may begin with a slash as a path does: every JPEG begins `/9j/`, and nothing longer than 4096 characters is a path. */
+const BASE64_FILE = /^(?:\/9j\/[A-Za-z0-9+/]*|[A-Za-z0-9+/]{4097,})={0,2}$/;
 
 const keyOf = (orgId: string, id: string): string => `uploads/${orgId}/${id}`;
 const signed = (orgId: string, id: string): string => `upload:${orgId}.${id}`;
@@ -71,7 +73,7 @@ export async function namedFile(ctx: Pick<AppContext, 'blob' | 'config'>, p: Pic
     if (!file) throw badRequest(`${name} was not stored: this conversation holds no file ${s}. Use the chat:<id> its message named`);
     return file.bytes;
   }
-  if (DISK_PATH.test(s)) throw await pathRefusal(ctx, p, name, s);
+  if (DISK_PATH.test(s) && !BASE64_FILE.test(s)) throw await pathRefusal(ctx, p, name, s);
   return undefined;
 }
 

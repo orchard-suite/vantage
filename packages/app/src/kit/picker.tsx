@@ -29,13 +29,14 @@ export interface PickOption {
 /** The least room an open menu keeps from the window's edge, in pixels. */
 const EDGE = 8;
 
-/** The left and right a menu may use: the screen, cut to the pane that scrolls around it, which hides what hangs past its side. */
+/** The left and right a menu may use: the screen, cut to the pane that scrolls around it, which hides what hangs past its side. A pane inside the box the menu is placed from hides none of it. */
 function roomOf(el: HTMLElement): { readonly from: number; readonly to: number } {
   let from = 0;
   let to = document.documentElement.clientWidth;
+  const box = el.offsetParent;
   if (getComputedStyle(el).position !== 'fixed')
     for (let up = el.parentElement; up && up !== document.body; up = up.parentElement)
-      if (getComputedStyle(up).overflowX !== 'visible') {
+      if (up.contains(box) && getComputedStyle(up).overflowX !== 'visible') {
         const r = up.getBoundingClientRect();
         from = Math.max(from, r.left);
         to = Math.min(to, r.right);

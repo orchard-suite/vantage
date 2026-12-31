@@ -141,6 +141,16 @@ export const ROOM_CSS = `
 .sd-lib{margin:6px 0 0;font-size:13px;color:var(--muted)}
 .sd-lib a{color:var(--ink);text-decoration:none}
 .sd-lib a:hover{text-decoration:underline;text-underline-offset:3px}
+.sd-cover{margin-top:10px}.sd-cover dl{margin:4px 0 0;font-size:13px}
+.sd-cover dl>div{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;padding:2px 0}
+.sd-cover dt{color:var(--muted)}
+.sd-cover dd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin:0;font-variant-numeric:tabular-nums}
+.sd-cover i{display:block;height:6px;border-radius:var(--r-xs);background:var(--line)}
+.sd-cover b{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.sd-cover summary{margin-top:4px;min-height:24px;line-height:24px;font-size:var(--fs-s);color:var(--muted);cursor:pointer}
+.sd-cover ul{margin:2px 0 0;padding:0;list-style:none;font-size:13px}
+.sd-cover li{display:flex;justify-content:space-between;gap:10px;min-height:24px;align-items:baseline}
+.sd-cover li>:first-child{min-width:0;overflow-wrap:anywhere}
 .sd-under{margin:6px 0 0;padding:0;list-style:none}
 .sd-under li{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:2px 8px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
 .sd-under li:first-child{border-top:0;padding-top:0}

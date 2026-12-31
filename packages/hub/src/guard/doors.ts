@@ -76,7 +76,7 @@ export const DOORS: readonly Door[] = [
   { method: 'PUT', path: '/api/v1/uploads/:token', why: 'a signed address that takes one file, once', ownLimit: true },
   { method: 'GET', path: '/api/v1/time/schema/:version', why: 'the published shape of a timesheet, for the system that takes it' },
   { method: 'POST', path: '/api/v1/time/submissions/:id/status', why: "the submission's own token, given to the time system alone" },
-  ...['beat', 'turn', 'name', 'commits', 'opened', 'spend', 'pulse', 'stop', 'end', 'stack', 'standard'].map((p) => session(`session/${p}`)),
+  ...['beat', 'turn', 'name', 'commits', 'opened', 'spend', 'pulse', 'ask', 'ask-end', 'stop', 'end', 'stack', 'where', 'standard'].map((p) => session(`session/${p}`)),
   ...['beat', 'wakes'].map((p) => session(`listeners/${p}`)),
 ];
 

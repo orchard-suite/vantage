@@ -3,22 +3,22 @@
  * that hold the rest, and the column of facts and links beside them.
  */
 export const ITEM_CARD_CSS = `
-.oi-cols{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:36px 44px;align-items:start;margin-top:2px}
+.oi-cols{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:36px 44px;align-items:start}
 .oi-main{display:flex;flex-direction:column;min-width:0}
 .oi-main>*{margin:0}
 .oi-side{min-width:0}
 .oi-src{display:inline-flex;align-items:center;gap:6px}
 /* Locked while an agent of the hub's works on it. */
-.oi-lock{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:20px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:var(--r-ml);background:var(--accent-soft)}
+.oi-lock{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:var(--r-ml);background:var(--accent-soft)}
 .oi-lock>svg{flex:none;color:var(--muted)}
 .oi-lock>span{flex:1 1 200px;color:var(--ink2)}
 .oi-lock b{font-weight:var(--w-strong);color:var(--ink)}
 /* The one card. */
-.nw{position:relative;margin-top:20px;border:1px solid var(--line2);border-radius:var(--r-xl);background:var(--panel)}
+.nw{position:relative;border:1px solid var(--line2);border-radius:var(--r-xl);background:var(--panel)}
 .nw-in{padding:18px 20px 16px}
 .nw-in>form,.nw-in>.alert{margin:12px 0 0}
 .nw-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
-.nw-pill{flex:none;display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 10px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--sunken);color:var(--ink2);font:600 12.5px/1 var(--font);letter-spacing:.01em;white-space:nowrap}
+.nw-pill{align-self:flex-start;display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 10px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--sunken);color:var(--ink2);font:600 12.5px/1 var(--font);letter-spacing:.01em;white-space:nowrap}
 .nw-code{display:inline-flex;align-items:center;gap:5px;color:var(--ink2);font:600 12.5px/1 var(--font);white-space:nowrap}
 .nw-code.gap{color:var(--warn-ink)}
 .nw-flame{display:inline-flex;align-items:center;gap:5px;color:var(--warn-ink);font:600 12.5px/1 var(--font);white-space:nowrap}
@@ -29,6 +29,33 @@ export const ITEM_CARD_CSS = `
 .nw-pill.ask{border-color:color-mix(in srgb,var(--path-violet) 40%,transparent);background:color-mix(in srgb,var(--path-violet) 16%,var(--panel));color:var(--path-violet)}
 .nw-pill.stop{border-color:var(--bad-line);background:var(--bad-bg);color:var(--bad-ink)}
 .nw-pill.done{border-color:var(--ok-ink);background:var(--ok-ink);color:var(--ok-bg)}
+.nw-marks{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0}
+/* Any card but an epic's: a dot and a line, and the acts under them, with no footer of their own. */
+.nw.one .nw-in{padding:12px 14px 0}
+.nw.one .nw-say{display:flex;align-items:baseline;gap:10px;margin:0;font:400 15px/1.45 var(--font)}
+.nw.one .nw-say b{font-weight:600}
+.nw.one .nw-say2{margin:4px 0 0 19px;font-size:14px;line-height:1.45}
+.nw.one .nw-way{margin-top:10px}
+.nw.one .nw-acts{padding:10px 14px 12px;border:0;background:none;gap:8px}
+.nw.one .nw-acts .btn{min-height:36px}
+.nw.one .nw-acts>.btn.ghost{padding-inline:6px}
+/* The menu holds the bar's bottom corner, so it never takes a row of its own on a narrow phone. */
+.nw.one:not(.slim,.bare) .nw-acts{position:relative;padding-right:50px}
+.nw.one:not(.slim,.bare) .nw-ends{position:absolute;right:10px;bottom:12px}
+.nw-d{flex:none;width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.nw-d.blocked{background:var(--path-amber)}
+.nw-d:is(.ready,.done){background:var(--path-emerald)}
+.nw-d.work{background:var(--path-blue)}
+.nw-d.ask{background:var(--path-violet)}
+.nw-d.stop{background:var(--bad-ink)}
+.nw-say a{color:inherit;text-decoration:underline 1px;text-decoration-color:var(--faint);text-underline-offset:4px}
+.nw-say a:hover{text-decoration-color:currentColor}
+.nw-say .nw-more{color:inherit}
+/* All it says beside its one button: a single row. */
+.nw.one.slim{display:flex;align-items:center;gap:12px;padding:7px 8px}
+.nw.slim .nw-in{order:1;flex:1;min-width:0;padding:0}
+.nw.slim .nw-acts{display:contents}
+.nw.slim .nw-ends{order:2}
 .nw-road{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;color:var(--faint);font-size:12.5px}
 .nw-road>li{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .nw-road>li:not(:last-child)::after{content:"";width:14px;height:1px;background:var(--line2)}
@@ -56,7 +83,7 @@ export const ITEM_CARD_CSS = `
 .nw-dot.stop{border-color:var(--bad-ink)}
 .nw-dot.done{border-color:var(--path-emerald);background:var(--path-emerald)}
 .nw-dot.plain{border-style:dashed}
-.nw-t{grid-column:2;min-width:0;font-size:15px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
+.nw-t{flex:1;grid-column:2;min-width:0;font-size:15px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
 .nw-t>code{margin-right:8px;white-space:nowrap}
 .nw-s{grid-column:2;color:var(--muted);font-size:13px;line-height:1.45}
 .nw-go{grid-column:3;grid-row:1 / span 2;display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
@@ -108,7 +135,9 @@ export const ITEM_CARD_CSS = `
 .nw-acts .item-more{margin-left:0}
 /* A card whose acts are all inside it (a question, an approval) has no footer: its menu sits in the card's top corner. */
 .nw-acts.bare{position:absolute;top:11px;right:12px;padding:0;border:0;background:none}
-.nw.bare .nw-top{padding-right:48px}
+.nw.bare .nw-say{padding-right:40px}
+.nw.one.bare .nw-in{padding-bottom:12px}
+.nw.one .nw-acts.bare{top:4px;right:8px;padding:0}
 .nw-acts>.nw-else>.menu{left:0;right:auto}
 /* What an item's run holds for its person: a Send, a question, a plan. */
 .nw-held{display:grid;gap:10px;margin-top:12px}
@@ -122,32 +151,31 @@ export const ITEM_CARD_CSS = `
 .rp-h a{color:inherit;text-decoration:none}
 .rp-h a:hover{text-decoration:underline 1px;text-underline-offset:3px}
 .run-panel .nw{margin:0;border:0;background:none}
-.run-panel .nw-in{padding:10px 16px 14px}
-.run-panel .nw-say{margin-top:10px;font-size:18px}
-.run-panel .nw-acts{padding:9px 16px;border-radius:0}
-.run-panel .nw-acts.bare{top:-34px}
+.run-panel .nw.one .nw-in{padding:8px 16px 0}
+.run-panel .nw.one .nw-acts{padding:10px 16px 12px}
+.run-panel .nw.one.bare .nw-in{padding-bottom:14px}
+.run-panel .nw.one .nw-acts.bare{top:-34px;padding:0}
 .rp-part{padding:0 16px;border-top:1px solid var(--line)}
 .rp-part>summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:12px 0;cursor:pointer;list-style:none}
 .rp-part>summary::-webkit-details-marker{display:none}
 .rp-part>summary b{font:600 13px/1 var(--font);letter-spacing:.02em}
 .rp-part>.oi-checks{margin:0 0 12px}
-.rp-part>.item-say{margin:12px 0}
+.rp-part>.nt{margin:12px 0}
+.rp-part .nt-say{margin:0}
 .rp-part>.nw-quiet{margin:12px 0}
 /* A note to the builder: one line, until the person writes in it. */
-.item-say.one-line .field{min-height:0;max-height:14em;field-sizing:content;resize:none}
-.item-say.one-line:not(:focus-within):has(.field:placeholder-shown)>:is(.btn,.work-note-reach){display:none}
 /* A part of the page with its heading open: Parts, Done when. */
-.oi-lead{margin-top:26px}
+.oi-lead{margin-top:20px}
 .oi-lead>h2{margin:0 0 8px;font:600 13px/1 var(--font);letter-spacing:.02em;color:var(--ink)}
 /* Whose words the body holds, over them, when someone else wrote it. */
 .item-case .oi-whose{margin:0 0 8px;font:var(--w-medium) var(--fs-s)/1.4 var(--font);letter-spacing:0;color:var(--muted)}
-.oi-from{display:inline-flex;align-items:center;gap:6px}
 .oi-lead>.rec-body{max-width:none;font-size:15px;line-height:1.5;color:var(--ink2)}
 .oi-lead>.rec-body>:first-child{margin-top:0}
 .oi-lead>.rec-body>:last-child{margin-bottom:0}
 .oi-lead>.rec-body>p:first-child{font-size:17px;color:var(--ink)}
 .oi-lead>.rec-body>p:first-child+p{margin-top:6px}
-.oi-main>.ic-nobody,.oi-main>.ins-card,.oi-main>.gl{margin-top:26px}
+.oi-main>.ic-nobody{margin-top:16px}
+.oi-main>.ins-card,.oi-main>.gl{margin-top:26px}
 .oi-sec{margin-top:20px}
 .oi-sec+.oi-sec{margin-top:14px}
 .oi-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:13px 0;border-top:1px solid var(--line)}
@@ -229,6 +257,8 @@ a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .oi-links li{display:flex;align-items:flex-start;gap:9px;padding:6px 0;color:var(--ink2);font-size:13.5px;line-height:20px}
 .oi-links li>.ring{margin-top:3px}
 .oi-links .oi-key{flex:none;margin:0;font-size:12px;line-height:20px}
+/* A link with no title, such as one to a commit, is all its row says, so it wraps in it. */
+.oi-links .oi-key:not(:has(+.oi-lt)){flex:0 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .oi-lt{min-width:0;overflow-wrap:anywhere}
 .oi-links .oi-m{margin-left:auto;padding-left:8px;font-size:12.5px}
 .oi-side>.oi-add{padding:8px 0}
@@ -240,19 +270,15 @@ a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .oi-parts .oi-pm{grid-column:4}
 }
 @container main (max-width:640px){
-/* The line under the title wraps like a sentence; each link's tap area reaches past its words. */
-.item-case .psub a{position:relative}
-.item-case .psub a::after{content:"";position:absolute;inset:-12px -6px}
-.item-case .pabove{flex-wrap:wrap;overflow:visible;white-space:normal}
-.item-case .pabove>*{flex:0 1 auto}
 .nw-say{font-size:19px}
+.it-act.wide{display:none}
 .nw-way>li{grid-template-columns:auto minmax(0,1fr)}
 .nw-go{grid-column:2;grid-row:auto;justify-content:flex-start;margin-top:6px}
 /* A row's link is as wide as its words, like its Start. */
 .nw-way a.nw-go{justify-self:start}
 .nw-go:has(.pr-ask)>.btn{grid-column:2;grid-row:auto;justify-self:start;margin-top:6px}
 .nw-nums{gap:16px}
-.item-case .nw .btn,.item-case .rj .btn,.item-case .oi-parts .btn,.item-case .oi-side .btn{min-height:44px;min-width:44px}
+.item-case .nw .btn,.nw.one .nw-acts .btn,.item-case .rj .btn,.item-case .oi-parts .btn,.item-case .oi-side .btn{min-height:44px;min-width:44px}
 .item-case .oi-link,.item-case a.oi-key{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
 .item-case .it-choice{min-height:44px;min-width:44px}
 .item-case .oi-add{display:flex;align-items:center;min-height:44px;min-width:44px}.iq-other{display:inline-flex;align-items:center;min-height:44px;padding:0 2px}.iq-opt{min-height:44px}
@@ -260,8 +286,6 @@ a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .oi-links li>.ring{margin-top:0}
 .item-case .oi-checks small>.oi-link{display:flex;margin-left:0}
 .item-case .ic-fact{min-height:48px}
-.item-case .psub{row-gap:0}
-.item-case .phead>.pacts{display:none}
 .oi-head{flex-wrap:nowrap}
 .oi-head>*{flex:none}
 .oi-head>.oi-bar{flex:1 1 40px;max-width:120px}
@@ -269,6 +293,11 @@ a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .nw-note,.oi-n,.oi-m,.fo-n,.fo-r,.oi-quiet,.oi-add,.oi-link{font-size:13px}
 }
 @container main (min-width:641px){.nw-menu .on-phone{display:none}}
+/* The road the work is on, over the menu's acts. */
+.nw-menu>.menu{width:min(320px,calc(100vw - 48px))}
+.nw-way-on{padding:8px 12px 10px;margin-bottom:4px;border-bottom:1px solid var(--line);font-size:12.5px}
+.nw-way-on>.nw-road+a{margin-top:6px}
+.nw-way-on>a{display:inline-block;color:var(--muted);text-decoration:underline 1px;text-underline-offset:3px}
 /* A peek draws the page in one column, its facts under the work. */
 .peek-b .oi-cols{grid-template-columns:minmax(0,1fr)}
 `;

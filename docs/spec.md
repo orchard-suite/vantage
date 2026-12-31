@@ -167,7 +167,7 @@ These are built in the first phase they can apply to and never deferred.
 ## The engine (packages model, layout, render)
 
 Present: model with types, relations, views (relation, sequence, flow,
-walkthrough, page, timeline, doc, deck, and the two a hub draws from its
+walkthrough, page, timeline, doc, deck, board, and the two a hub draws from its
 items, roadmap and goals), story layer (facts, value, bullets, size, note, frames,
 gestures, layers, paths, annotations, highlights, legend), compositor,
 orthogonal router, labels, metrics, explore, SVG, PNG, standalone HTML.
@@ -224,6 +224,60 @@ and they are the only way to group documents. The folder keeps the
 document's slug, so its old address opens the folder and an old link to
 a page opens the page.
 
+A space is one tree (VAN-3046): folders and documents nest to any depth,
+and what sits side by side keeps the order people give it, folders and
+documents in one order. A thing nobody placed sorts after the placed ones,
+by name. Moving a thing in the tree changes no address. A page put into a
+page nests under it: a folder takes the page's name and place and holds
+the page first.
+
+A page template says which sections a page of its kind holds (VAN-3046).
+Vantage ships eight (meeting notes, a how-to, a runbook, a postmortem, a
+system overview, an onboarding guide, a dashboard, a person's page), and a
+space publishes its own, in
+editions, to its scope and everything under it. A page keeps the name of
+its template (`template: runbook`), and the check warns on a section the
+template requires and the page lacks. A new page starts from a template in
+the Create box, or an agent fills one from a box, a repository, an item,
+or notes.
+
+A template defines fields too (VAN-3046): what its pages say about
+themselves beside their words. A field is text, a day, a choice, people,
+links, or who keeps the page. A folder names a template: a new page made in
+it starts from that template, and every page in it, or in a folder inside
+that names none, carries the template's fields after its own template's.
+A page holds its values in its own text (`fields:`), every field may stay
+empty, and the check warns on a value that does not fit
+(`template-field-value`) and on one no template defines
+(`template-field-unknown`). A person is named by their email, and the page
+shows who that is in the directory: a link to them, their role, and their
+manager, read as they are now and never copied into the page. When a page
+was last updated, and by whom, is read from its versions: the last one that
+changed that page. Putting it in a folder, archiving it, or saving its
+document with that page unchanged does not count.
+`GET` and `PATCH /pages/fields` read and change what a page says about
+itself, and a person does it under the page's title.
+
+A document that is no longer in use is archived (`archived: true`), or
+names the one that took its place (`replaced_by: shop/prices`). One written
+for agents says so (`for: agents`). Each leaves its space's main list: the
+tree, the Library's list, and a folder's count. `GET .../tree` answers them
+apart, as `archived` and `agents`, and the Library lists each on ask. Each
+still opens by its address, and search and an outline mark it. An archived
+page is never out of date, files no item, and leaves every reading list.
+
+A person edits a page where they read it, as rich text (VAN-3046), and it
+writes the page's one text, the Markdown an agent patches. A block nobody
+touched goes back byte for byte. A changed one is written as plain
+Markdown and read back before the save: a block that would not read the
+same is never written, and the person is told which. A table, a figure, a
+chart, or a prompt is drawn as readers see it and edited as its own
+Markdown. `GET` and `PUT /documents/:id/page/:view` read and save one page
+with the version it was read from. A save over a newer version is merged
+line by line, and lines both sides changed come back as both, to pick
+from. A page with a part restricted from its reader is not edited this way
+(VAN-2012).
+
 A page or a deck names a box, links a view or a heading, or embeds a view
 of any document of its own workspace, never another, with that document's
 slug and `>` in front (`[[map>catalog]]`, `view:map>seam`) (VAN-3040). A
@@ -239,6 +293,58 @@ its target still exist. It queues a draw of every
 document that names it, and each view's digest reads what it takes from
 the other document, so only the pages and slides that changed draw again.
 A document's outline lists what it links to and what it is linked from.
+
+A page embeds any thing of the hub by its address (`embed:SW-12`,
+`embed:shop/map#requests`) (VAN-3047): a view, a slide, a section of
+another page, an item, a record, a saved query or a set of items, or a
+line of a standard. The page keeps the thing's own id in the link index,
+so a rename never breaks it. The browser asks for the embeds after the
+page has drawn (`POST /documents/:id/embeds`), and the hub draws each for
+the reader who asks: one they may not open says only that.
+
+A whiteboard is a view of kind `board` in a document of its own (VAN-3056):
+notes, shapes, words, pictures, embeds, and arrows, each at the place a
+person or an agent gave it. The layout engine never runs on one; the
+renderer draws the marks where the text says. A hand's changes travel as
+acts, each naming the marks it touches (`POST /documents/:id/board`). The
+hub lays them on the board as it stands and saves a version, so two people's
+acts both stand and none is refused as stale. The browser draws each act at
+once, keeps it over whatever arrives, and sends it a moment later. A mark's
+id is a thing's name like a box's, so comments, links, and items hold it.
+`/board/items` files notes as items of a kind, linked both ways, and the
+note shows the item's live state; `/board/diagram` makes a laid out diagram
+of chosen marks and embeds it on the board. Agents write the board as text
+and take both acts by `vantage_board`. An embed is asked for by the browser
+after the board has drawn, as on a page, so an export draws its name.
+
+Every document that holds a page has a row in `page_keep`: its owner,
+whether that owner's agents may propose its changes, how many days a
+confirmation holds, and each reason it is out of date. The reasons are
+worked out when something changed (a save of the page, a confirmation, a
+run of the detectors), never on a read: code under its evidence changed,
+a record it cites was superseded, an item its words name ended, a thing
+it embeds is gone. A window that ran out is read from its day. A person's
+confirmation is an event in `page_events`; an agent makes none. The
+detector `stale-page` files one insight for each page out of date, owned
+by its keeper, in the page's own space, and hands it to their agents when
+they said so. A proposal's `do: page` change carries the exact words, and
+accepting it changes the page as its owner, confirms it, and ends the
+item. Search marks a page out of date with why, and `reading/<address>`
+is one bounded list for a box, a repository, or an item: positions, then
+records, then pages, the freshest first.
+
+A space shows how much of its estate is documented, fresh, and owned
+(VAN-0004). A save of a document keeps which boxes it holds, which a page
+names, and which files each is tied to (`document_things`); commits keep
+who changed each repository and each box (`repository_authors`, and the
+document's own row); a person named as owner is in `thing_owners`. The
+run of the detectors works the shares out from these into
+`space_coverage`, and a page and `<space>#coverage` only read that row.
+The detector `dark-spot` files one insight for each diagram, repository,
+or area that lacks a page, evidence, an owner, or a second person who
+ever changed it, five to an owner, and ends it once nothing is missing.
+Its acts are a drafted page, a named owner
+(`POST /insights/:item/settle` with `owner`), or why not.
 
 Required additions:
 
@@ -802,7 +908,13 @@ export interface IndexTarget {
   hash, and each document as drawn, by the hash of what it was drawn
   from, so the next send draws only what changed and sends the whole
   site; the destination takes only the files it lacks, and the send
-  takes effect at once. A steward acts on the site through the same
+  takes effect at once. The site carries each document's page as text
+  too, at the page's own address with `.md`: a page of words as Markdown,
+  a picture as its boxes and relations, a deck as its slides, and
+  `llms.txt` at the root lists them all by workspace with a summary each.
+  The text is written from the drawing the page shows, so it holds
+  nothing the page does not, its links open other texts of the site or
+  read as words, and it passes the same checks. A steward acts on the site through the same
   verb, from the bundle's page, `vantage_bundle`, or `vantage bundle`:
   `site` shows each site, its sends, and its holds; `pull` takes a
   workspace, a document, or a page off every site at once and holds it
@@ -1004,6 +1116,30 @@ export interface IndexTarget {
   twin leaves the scope tree. The old address answers
   with the area for the cleared and with nothing for anyone else. An
   agent folds only with `dryRun`.
+- A space's Everyone area (VAN-2033 point 11): one area is wider than its
+  space, for the few things a closed space lets the whole organization
+  read. Its owner or an org admin opens it by the same doors (`area`, or
+  `PUT .../areas/Everyone`), with no members and no steward: a space has
+  at most one, and the estate's definitions never name it. It is an area
+  row at level `general`. Its access is grants, so the one workspace
+  check decides it as it decides every space: `everyone_area_sync`
+  writes a viewer grant for the organization, and an author grant for
+  each author of its space and for its owner, and triggers keep them in
+  step in the transaction that changes the space's. Nobody grants, hands
+  over, or relevels it by hand. A reader outside the space opens the area
+  and sees the space's name in the area's (Shop (Everyone)), and
+  nothing else of the space: no link to it, no count, no parent. An
+  author moves a thing in from a space that is not restricted, by the
+  move's usual doors, in their own session and saying why (`message`, or
+  `why` on the verb); the audit keeps `area.in` with who, why, and where
+  it came from. A thing marked sensitive, or one in a restricted space or
+  another area, is refused, and so is marking a thing that is in it. A
+  type of work never goes in. A new thing written straight into it asks
+  nothing. Any author of the space takes a thing back. It marks no run,
+  since it protects nothing, but it is an area still: no guest link,
+  publication, export, bundle, or outside search index takes a thing from
+  it. An archive, a restore, a delete, or a rename of a space carries its
+  areas with it.
 - Roles: org admin (everything), org reader, workspace author, workspace
   viewer, and a flag an admin sets on a person: may make team workspaces.
   An org reader (VAN-3081) opens every workspace but another person's own
@@ -1743,9 +1879,11 @@ export interface IndexTarget {
   every move open to the reader as a button (the first move on the
   primary one, a move back or aside quiet), its facts on one line (owner,
   size, horizon, when it is likely and surely done, its days), then the
-  work and its Done when, which the body no longer repeats. Its activity
-  (one timeline of people, agents, and proof with each field change old
-  to new), its links, and its properties in groups are folds at its foot.
+  work and its Done when, which the body no longer repeats. Its notes
+  (what is open, what was settled and how, and what only informs, then one
+  line each for its agents' turns and for its history, with each field
+  change old to new), its links, and its properties in groups are folds at
+  its foot.
 - Favorites (VAN-5012) are the panel's Starred, above the spaces: a person's own, starred in
   the panel and ordered by dragging or Alt with an arrow, and the
   workspaces the organization pins for everyone, each at its position (0
@@ -1903,10 +2041,12 @@ export interface IndexTarget {
     connect an agent, and the sign-in ID. `/account` redirects here.
   - A space's settings (`/settings/spaces/:slug`): its name, scope,
     program, and level, its members and invites (authors), its kinds of
-    work, connectors, publications, journal, Authority, source and
-    access, and activity. The workspace page's old tabs
-    (`?tab=members|connectors|publications|settings|activity`) redirect
-    to their section.
+    work, connectors, publications, journal, Authority, and source and
+    access. The workspace page's old tabs
+    (`?tab=members|connectors|publications|settings`) redirect
+    to their section. What happened in a space is a section of the space,
+    Activity (`/w/:slug/activity`), one line in the Spaces panel; its old
+    links (`?tab=activity`, and `#sp-activity` in the settings) open it.
   - First run: a person meets Today, as everyone does (VAN-5066); a
     space that holds nothing yet opens on what it can hold, each with its
     next move.
@@ -2354,12 +2494,27 @@ export interface IndexTarget {
   document's id and the part's name there. A source that is deleted takes
   its links with it; a link to a thing that is deleted waits, as a
   citation that names nothing yet.
+- **What a text names.** The same index holds what a text names with no
+  link (VANW-267): an item's or a record's key, and a person by their
+  whole name. A page, a record, an item, and a journal day each write
+  theirs in the save that changes the text, and a name keeps when the text
+  first said it, which a page's freshness reads (VAN-3047). The words a text uses are kept
+  beside it (`link_words`), so a glossary word is found by its exact
+  letters without reading any page again, and a term defined today is
+  found in every page written before it. A thing filed, or a person named,
+  after a text that says its name is found by the `link-names` job, which
+  also reads the texts from before the index held names.
 - **What links to a thing.** Every thing shows what links to it: its
   outline (documents, pages, records, items) ends with its permanent
   address (`id: x/<id>`) and `linked from:` with each source the reader
   may open and how it links, and `/api/v1/things` answers the same as
   `linkedFrom`. A source in a workspace the reader cannot open is a
-  count, never a name.
+  count, never a name. A page a person reads ends with the same list, by
+  title (`GET /api/v1/documents/:id/linked`), read each time it is drawn;
+  an item, a record, and a person list the pages and passages that name
+  them, and a glossary page lists them under each term. An embed is a link
+  to what it shows: the view, the page, the item, or the record. A journal is
+  named only to the person it is of.
 - **Reorganize at any size, in one act.** A reorganization is a plan of
   many steps, each a thing by any address it had and its new place: a
   record to a number, a category, or a registry in the same scope; a
@@ -2492,7 +2647,14 @@ export interface IndexTarget {
   folder; a page with no folder, or under `_system/`, sits in the folder
   `Ops` (JNL-3001). A new page makes its document and its folders. A
   pages document that still holds many pages is read and written where
-  it stands until the move splits it.
+  it stands until the move splits it. A link on a page to another by its
+  path (`projects/plan.md`, or one relative to the page's own) opens the
+  document that holds that page: the text stays as written, the hub
+  works out where each path leads when it draws, and the link index keeps
+  where it led last (`path:` rows of `links`), so a page that is filed,
+  renamed, moved, added, or taken away draws again every page that links
+  it (the `page-links` job). A path no page holds warns as
+  `doc-unknown-page`. The rule holds in every space.
 - Only a personal journal's owner writes it, or an agent acting for them
   in a session they started (VAN-2018). A background run names itself in
   the `x-vantage-run-kind` header (`delegation:<n>`, `routine:<id>`) and
@@ -2585,9 +2747,21 @@ export interface IndexTarget {
 
 ### Collaboration
 
-- Comments on a view or on any number of its boxes (nodes and groups), or
+- **Notes** are one thing everywhere (VAN-5017): on an item, a request, a
+  goal, a record, a page, and a diagram, a reader sees the same groups.
+  Open is what waits on someone: a question nobody answered, a note
+  that names a person who has not replied, or a change that waits for a
+  yes. Settled is one line for what
+  came of a thread, over the question it answers, with the talk kept
+  under it. Notes is what only informs. On an item, one line each for
+  Agent work and History closes them. A thread is settled by whoever may
+  write there, with that one line, and can be opened again. A person's
+  note on an item reaches everyone who follows it (kind `note`). The mark
+  on a passage, a box, or a slide opens the same note the section draws.
+- What a document or a record holds is kept as comments, on a view, on any
+  number of its boxes (nodes and groups), or
   on a decision record (VAN-3022): author, text, resolved by whom and
-  when. One comments table holds both; a comment is on a document or a
+  when, and what came of it. One comments table holds both; a comment is on a document or a
   record, never both. A reply names the comment it answers (`replyTo`); a
   reply to a reply joins the same thread, and sits where the thread does.
   In the viewer a person points a
@@ -2603,6 +2777,34 @@ export interface IndexTarget {
   comment, with its words sent; Sprout answers with a reply under it, as
   that person, naming what it read with links. An agent's comment never
   calls Sprout.
+- A comment keeps its part (VAN-3048). It may sit on a passage of a page or
+  a record, on boxes or a line, or on a slide or a part of one: its
+  `anchor` is the same part a person's own comments sit on (VAN-5068),
+  with the words it was on and what stood around them. Every save looks
+  for each part again (`page-comments/places.ts`): a part found keeps its
+  comment, moved to where it stands now (`place: found`); one that is gone
+  is `changed`, and the comment shows what it was on; one put back is found
+  again. A passage is matched on its letters and digits, so the hub and the
+  browser find the same words; a short one needs the words around it. A
+  part the hub cannot read, such as one a page draws from elsewhere, has no
+  `place`, and the page itself says whether it holds the words. In the app
+  one card takes both kinds of comment, For Sprout or For everyone here,
+  and one not sent to Sprout yet can be posted for everyone instead. The
+  page lights each open thread's words and marks their end; a document
+  lists its notes in the panel beside it, a record at its foot.
+- A thread settles (VAN-3048): `POST .../comments/:comment/resolve` takes
+  `note`, a line on what came of it. The line stays in sight under Settled,
+  the talk folds behind it, and it can be opened again.
+- An edit proposed in a thread (VAN-3048): a comment may carry `edit`, the
+  exact words to change and what to say instead (`{ old, new, page }`),
+  refused when the old words do not stand there once. The one who answers for the
+  thing is told. A person who may write it accepts it in one act
+  (`POST .../comments/:comment/edit`, `{ accept }`): the change is saved as
+  theirs through the patch every door uses, and the thread settles. An
+  accept over words that moved on is refused, and the edit still waits. An
+  agent never accepts one. A record's edit goes by the record's own rules,
+  so from someone who may not change it alone it waits as a revision
+  (VAN-3087).
 - Mentions: typing `@` in the comment box offers the people who can read
   the document (the workspace's owner, its grants with teams expanded, the
   organization when it is granted, and org admins). A mention is stored in
@@ -2623,7 +2825,7 @@ export interface IndexTarget {
   person per box, toggled. The hub viewer draws the counts as a small badge
   on the box with who on hover; exported pictures never carry them. "Looks
   wrong" takes an optional sentence and files a comment on the box, so it
-  enters the comment flow. The Comments panel sums up the view's
+  enters the comment flow. The Notes panel sums up the view's
   most flagged boxes. A box a later save drops keeps its reactions, marked
   orphaned. Reactions go to open viewers on the document's live channel.
   REST under `.../reactions` (list, add, remove) and `vantage_reactions`.
@@ -3060,9 +3262,15 @@ export interface IndexTarget {
   for the hub's credential (`/api/sprout/models`, kept an hour), and the
   persona, each with the person's default picked. The first message
   starts the conversation with every pick in one call (`POST
-  /api/sprout` takes `model`, `effort`, and `persona`), and from then the
-  conversation keeps them: the box shows each one, locked, and says it
-  was set when the chat began, and a later pick is refused (409). A place
+  /api/sprout` takes `model`, `effort`, and `persona`). The persona stays
+  from then on: the box shows it, locked, and says it was set when the
+  chat began. The model and its level can still change on a place whose
+  host named `switch`: each send carries what its turn runs on (`runs`),
+  so a pick holds from the next message, in the same session, and a rule
+  in the timeline over that message says what changed ("Sonnet 5.6 →
+  Opus 5.6"), read from the model each turn said it ran on. On a place
+  that named no `switch` they stay as the persona does. A pick the
+  conversation cannot take is refused (409). A place
   takes only the picks it named in its host's hello (`sprout/abilities.ts`,
   `docs/host-contract.md`): the hub takes all three, the shared host those
   Graft names, and a person's own machine the model and the level its
@@ -3266,6 +3474,14 @@ export interface IndexTarget {
     takes, and an office file is read by the parts that hold words.
   - A chat's turn handed to the journal job ends with the files it made or
     changed, as links, worked out as the turns are read.
+  - A link to a file in the store, in any words the hub shows, opens a card
+    when the pointer rests on it, the keyboard comes to it, or a finger
+    presses it: the file's name, type, place, and preview
+    (`GET /files/:id/glance`, by the link itself as the id). It is read as
+    the reader when the card opens. A file they cannot open is answered
+    `closed`, with no name, and a glance puts nothing on their lists. The
+    frame names the stores (`files`) while the file tools are on, so with
+    them off a link is a plain one.
   - An outside file shows Microsoft's own icon for its type, loaded from
     Microsoft's network, with a plain one when that does not come; the icon
     of its home stands beside the place's name.
@@ -3472,42 +3688,59 @@ export interface IndexTarget {
   (a shell and files, the web, writing first, a memory of its own, meeting
   transcripts), so that asked for one it says so and offers what it can
   do. The kernel sets no tone, persona, length, or style.
-- Sprout's instructions in five layers (VAN-5042 points 14 and 15,
-  VAN-5046, `packages/hub/src/sprout/layers.ts`). Below the kernel come
-  the estate's layer, then the persona the conversation follows, then
-  the layer of each team workspace the person belongs to, then the
-  person's standing instructions (Preferences, above). Each is told to Sprout under its own tag, with the rule that a
-  lower layer narrows or adds within the ones above and never undoes
-  them: where two disagree, the upper one holds, and none gives Sprout a
-  power or a tool it lacks. The estate's layer is text at `instructions`,
-  which only an admin changes; a workspace's is at
-  `instructions/<workspace>`, which its owner or an admin changes; both
-  are read and written with the five verbs, at most 16,000 characters
-  each. Every version is kept (`sprout_layers`). Every saved version is
-  live at once, and nothing runs on a save: the next session that opens
-  reads it. `restore: <version>` in the header goes back in one act.
-  `instructions/@me` reads what a session of the caller's is told, each
-  part under the layer it came from. A session reads every layer when it
-  opens: a new conversation follows what was written since, and an open
-  one keeps what it began with. Claude Code's own memory is off in every
+- One stack of instructions for every agent (ORC-0080 point 7,
+  `packages/hub/src/sprout/stack.ts`). The hub alone works it out, from
+  three questions; a laptop, Sprout, a builder, and a job all ask it.
+  **Who** (`stack-who.ts`), the same for a whole conversation: the
+  organization's layer (`instructions`), the persona, each layer the
+  estate's shed hands out (`instructions/domain/<layer>`), broadest first,
+  and the person's own facts, cards, and standing words. **Where**
+  (`stack-where.ts`), the only part that changes: the space's layer
+  (`instructions/<space>`), then its area's; none in no space. **What
+  for**: the chief of staff's brief. The runtime's own words come before
+  all of it. Each part is told under its own tag, with the rule that a
+  later layer narrows or adds within the ones before it and never undoes
+  them, and none gives an agent a power or a tool it lacks. Only an admin
+  writes the organization's, a persona's, and a handed-out layer; a
+  space's owner writes the space's and its areas', and an area's steward
+  its own. Each is read and written with the five verbs, at most 16,000
+  characters, and every version is kept (`sprout_layers`): a saved
+  version is live at once, and `restore: <version>` in the header goes
+  back in one act. The whole stack holds at most 44,000 characters
+  (VAN-5081). Claude Code's own memory is off in every
   session (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
   `CLAUDE_CODE_DISABLE_ORG_MEMORY`): what Sprout keeps lives in the hub.
   So is its reminder to speak (`CLAUDE_CODE_SILENT_TURN_REMINDER=0`,
   ORC-0082): left on, Claude Code tells the agent to say what it is doing
   after a few quiet steps, and when Sprout speaks is the layers' to say.
   A new hub has no layer, and Sprout runs on the kernel alone.
-- One stack for every place a person works (ORC-0080 point 7,
-  `packages/hub/src/sprout/stack.ts`). The layers, lowest first: the
-  runtime's own words (Sprout's kernel, or Claude Code's with the agent
-  template's), the estate's layer, each domain's (`instructions/domain/<pack>`,
-  for those who hold the Toolshed pack of that name: the domains the
-  space's header names under `domains:`, else every one they hold;
-  `sprout/domains.ts`), the program's
-  (the space's own layer, or with no space named every team space the
-  person belongs to), and the person's (the persona they follow, their
-  cards, then their standing instructions). Each part carries its version, and the
-  whole a version that moves when any part does. `GET /api/v1/me/stack
-  [?space=]` answers it to the person alone; a space they may not read
+- One manifest hands out tools and layers (`packages/hub/src/toolshed/handed.ts`).
+  Toolshed resolves the estate's shed for a person or a builder, and
+  answers the packs and the layers from the same entries (`GET
+  /v1/people/<person>/packs`, `GET /v1/builders/<name>/packs`, `GET
+  /v1/entries`), so the two can never disagree. The hub keeps the last
+  answer (`handed_out`), so a Toolshed that is down changes nobody's
+  stack, and a process whose settings name no Toolshed answers as the
+  others do. A shed that names no layer yet answers none, and each pack's own
+  name is read as its layer.
+- Where the work is, as it moves (`mcp/where.ts`, `run_layers`). The
+  layers of a space load as a conversation opens there, else beside the
+  first hub tool answer that names something in it, else as a session
+  enters a repository the estate maps to it (`POST /api/v1/session/where`).
+  Each is said once in a conversation and again after a compaction, which
+  the start hook reports as its `source`. What a session was opened with
+  stays through one. A subagent's context is its own.
+- Builders by name (`named-builders.ts`, `start-places.ts`). The shed
+  declares each in an entry, with the agent template it runs on; its
+  stack and its tools follow from that entry. A start takes the builder a
+  person named, else the nearest default: the area's, the space's, the
+  department's, then the organization's. A press, the item tool, a plan,
+  and a restart all resolve it the same way. With none named in a
+  person's own space, it reads the layers that person is handed
+  (`ownWho`), as a job there does, and holds their tools.
+- The stack where a person works. `GET /api/v1/me/stack
+  [?space=][&who=]` answers it to the person alone, and a builder's or an
+  entry's to an admin; a space they may not read
   reads as none named. The shared host's back (`/api/v1/live`) hands a
   hosted conversation its stack and its model, which the runtime puts
   after its own instructions and records with each session. The plugin's
@@ -3516,7 +3749,7 @@ export interface IndexTarget {
   in named pieces (`packages/mcp/src/frames.ts`) and takes the session's
   run key as well as a sign-in, so a laptop with nothing installed hears
   it (VAN-3167). It splits
-  it: the answer's `shared` part (estate and person) is the whole of the
+  it: the answer's `shared` part (all of Who) is the whole of the
   user memory file the runtime loads (`~/.claude/CLAUDE.md`), under the
   machine's facts the estate generates (`VANTAGE_MACHINE_FACTS`). Before
   the first whole write, the text the person wrote in the file (every
@@ -3531,15 +3764,19 @@ export interface IndexTarget {
   writes it again, so an edit by hand is put back. A session the hub hands
   its stack itself names the hub in `VANTAGE_STACK_HANDED`, and the hook
   refuses writes to the runtime's own instruction files there too. A file another tool names (`VANTAGE_STACK_INTO`)
-  keeps the marked block until that tool sets `VANTAGE_MACHINE_FACTS`; its
-  `session` part (domains and program, for the
-  mapped space or none) is the hook's own output, so it reaches that
+  keeps the marked block until that tool sets `VANTAGE_MACHINE_FACTS`; the
+  runtime's own file must then be a link to it, and each session start
+  warns where it is neither. The
+  `session` part (Where: the mapped space's layer, or nothing) is the hook's own output, so it reaches that
   session alone, with a copy at `~/.cache/vantage/stack/<hub>/<space>.md`
   (`_.md` for none). A session part past 9,000 characters is named by its
   path instead, since the runtime moves a longer hook output to a file.
   When the hub does not answer, the copy stays and the hook says how old
   it is; when the shared part changed since the session loaded it, the
-  hook says to read it.
+  hook says to read it. `scripts/subagent.sh` hands each subagent the
+  layers of where its session works, since a hook's words reach the
+  session alone, and tells Explore and Plan, which load no user file,
+  where the rest is.
 - Sprout's personas (VAN-5046, `packages/hub/src/sprout/personas.ts`,
   `persona-follow.ts`). A persona is a named voice an admin keeps: its
   text is a layer in `sprout_layers` under its name, at
@@ -3729,6 +3966,18 @@ export interface IndexTarget {
 - Steer panel: reorder, collapse, expand, hide, pick a gesture, pin or unpin,
   add a note or callout, write the question, bind to an observed entity.
   Each action is a YAML edit saved as a version.
+- On the picture: an author renames a box where it is drawn, drags from one
+  box to another to link them and says what the link does, and takes out a
+  box or a link. Each act is a steer action (`rename`, `link`, `unlink`,
+  `remove`): a YAML edit that passes the save's check and says nothing of
+  position, so the engine lays the view out again (VAN-3056). A box keeps
+  its id when its name changes, so what names it by id still finds it.
+  Before a removal, `GET /api/v1/documents/:id/cited` says what names the
+  box or link: other documents, records, and items that link to it, the
+  document's own pages and views, and what goes with it. A source the
+  reader may not open is counted, never named. After a removal, the
+  document's own pages keep the words and lose the pointer. A box an
+  import brings is changed in its own document.
 - Live: browsers subscribe to the set; a save anywhere updates every open
   viewer in place through SSE fanned out by Postgres NOTIFY.
 - Presence: the viewer header shows who else has the document open, as
@@ -4270,7 +4519,7 @@ by hand, and published in editions (VAN-3018). The code is
   say how long ago the copy was fetched. VAN-5007. A tool call that
   reaches into a repository of another space the session did not start
   in (`scripts/repo-enter.sh`, after the call) says the same once for
-  that space, with its domains and program from the stack hook, so one
+  that space, and again after a compaction, with its instructions, so one
   conversation carries a job across repositories (VAN-0022). Where no
   estate file maps the repository, as in a sandbox, its space is the one
   that holds the registry its `vantage.yaml` names, as the session's hub
@@ -4311,7 +4560,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   outside a running plan) that wait, over the day of runs, on top
   (`web/orchestrate-plans.ts`). It opens on At work now when the address
   names no plan; a plan picked draws beside the list as its own page
-  does. Work is every open thing in the one work list
+  does. Started work that waits is followed down its waits to the last
+  thing that holds it (`tracking/held-up.ts`), and where that is work
+  nobody started, it is the person's move: a row of Needs you, first by
+  how much waits behind it, with one press that adds it to the running
+  plan it holds up, or starts it where no plan of theirs waits. The
+  Inbox asks for that work and never for the work behind it. A plan
+  nobody started names the outside work its items wait on that nobody
+  started (`tracking/plan-along.ts`): Start puts it in the plan first,
+  in order, and Leave it out starts the plan without it. Work is every open thing in the one work list
   (`web/orchestrate-work.ts`, `web/worklist-model.ts`): views that ship,
   the reader's saved ones, filters picked from lists with counts, groups,
   columns that sort, the lineup as one order whose rows are dragged, the
@@ -5001,9 +5258,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   tries at most, before a person sees it. Sprout reads the steps nobody who asked is there
   for. It never takes one back: it says a step may not be needed and
   notes whoever asked.
-  An item's page holds one shut line above its card, Summarize with
-  Sprout (`desk/summary.ts`, VAN-5021 point 12, VAN-5084). Opening it is
-  the press: `POST /items/<item>/summary` answers with words that still
+  The top of an item's page is three lines over its card (VAN-5084): its
+  type, priority, and size; its title; and what it is part of. The card is
+  a dot and one line, with its buttons under it. Start on work that
+  something blocks starts everything unstarted in its way, in order, with
+  the item last (`startChain`, `tracking/start-first.ts`): each keeps its
+  waits, so each begins when the one before it is done. Start this one
+  anyway goes past them.
+  Summarize, at the end of the first line, opens a summary above the card
+  (`desk/summary.ts`, VAN-5021 point 12, VAN-5084). Opening it is the
+  press: `POST /items/<item>/summary` answers with words that still
   hold, or with an ask the page waits on (`GET ...?ask=`), written by the
   same writer in one metered call. Sprout writes the work's story in one
   paragraph (the bigger work it is part of, why someone wanted it, what
@@ -5160,6 +5424,29 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the answer to an agent's filing names what is
   close to it; and the request's own page offers its team the help pages,
   each sent to the asker as a public note in one press.
+- **What people send back.** Where an admin named the client Dispatch
+  signs in with (`DISPATCH_CLIENT_ID`), each notice of a request carries
+  a reply token (VAN-3155 point 15) that names the request, its person,
+  and the notice (`notify/reply-token.ts`). The hub keeps its hash and
+  never the token. Dispatch hands an answer to the event door as
+  `dispatch.reply.received`, with the token and whether the service that
+  carried it vouched for its sender (`events/answers.ts`). It becomes the
+  sender's public note, or their answer in words when the notice asked a
+  question that is still open. It never moves a request: a yes to an
+  approval or a start is pressed, so words on one are a note. It is taken
+  from the person the notice told and from whoever may write on the
+  request themselves. The token ends when its person stops watching or
+  can no longer read the request, and Dispatch then tells the sender it
+  was not taken. A team space names an address in `settings.mail`, held
+  by one space alone, and the hub registers its whole set with Dispatch,
+  on each change and once a day. Mail to it (`dispatch.mail.received`) is
+  a request its sender files, by mail, with the subject as its title. One
+  who may not file there is mailed whom to ask. A sender nobody vouched
+  for, or one the hub has not met, gets no answer. Words are swept for
+  secrets first, and a file is read from Dispatch by the `file-sweep`
+  job, at most 10 MB. `vantage.answers` counts each by kind, outcome, and
+  reason. Dispatch reads the mailbox, drops what a machine sent, and
+  takes the quoted text off.
 - **A job that does what was asked** (VAN-3155 point 20). The jobs are a
   source of that same read (`jobs/answers.ts`): the installs in the spaces
   the asker opens, the ones that name them, and the templates that fit
@@ -5341,6 +5628,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   each delegation and installs each job; an agent does neither. Their
   instructions are the guide's topics; the runtime's templates point
   there.
+- **Files on an item.** An item shows its files as pictures (VAN-3113). A
+  file keeps a caption, at most 240 characters (else what its shot says),
+  and the day it was attached. The page draws each picture and HTML page
+  small; a press opens it whole, under the bundle policy. A body or a
+  note embeds a file by its name or its id: the newest of a name is
+  drawn, and a name the item does not hold stays words. A note holds the
+  files it embeds, so its reader reads them; a public reader never gets a
+  caption, or a file only the body embeds. The text form lists the
+  newest eight with their captions, days, and the read that opens each,
+  and `#files` lists all.
 - **Showcases.** A done outcome is owed one page for people who were
   not there (VAN-3143, VAN-3178), and nobody has to decide when. An item's
   pieces are its parts that are not steps and the items it names as
@@ -6061,8 +6358,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   range is only what happens if it is sent back; the work it waits on
   and the work it frees, each with its state; its Done when as one
   checklist with a meter and each met line's proof under it; the work
-  itself; and then its activity (the agent's runs, newest heard first,
-  then its history), links, fields, and files. The trail of what it is
+  itself; and then its notes (what is open, what was settled, the rest, the
+  agent's turns and runs, then its history), links, fields, and files. The trail of what it is
   part of names each step by its title. Every date and time reads on the
   hub's clock, and every sentence is worked out from what the hub keeps.
 - **Item notices.** An item event becomes a notification for the people
@@ -6500,9 +6797,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person's catalog entry lists in the scope setting's `gitIdentities`
   fields). Commits show in the totals and each day as context; a
   person's own count shows in the rows by person only to those who may
-  read numbers about them (VAN-3094). No lines changed are kept. A day is recounted whole from the log: the hub recounts the
-  days of events written since its mark, and today, before a read and
-  before the detectors run; the nightly net recounts the last five weeks.
+  read numbers about them (VAN-3094). No lines changed are kept. A day is recounted whole from the log: the worker recounts the
+  days of events written since its mark, and today, a few seconds after
+  they are written and before the detectors run, and a read never counts
+  (VAN-3123); the nightly net recounts the last five weeks.
   `analytics/<zoom>` answers a week of them for a workspace, a scope with
   every scope under it, `~` (every workspace the reader belongs to), or
   `estate` (every workspace, for org admins and org readers), with `#mine` for the
@@ -6530,11 +6828,27 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Vantage keeps no reports (ORC-0053): `GET /api/v1/analytics/tables`
   lists them (runs by week and agent, items shipped by week and scope,
   waits by week and scope, AI spend by week, space, and person, and in all by
-  week and by day), and `GET /api/v1/analytics/tables/<id>`
+  week and by day, and the top searches by week), and `GET /api/v1/analytics/tables/<id>`
   answers one as `{ columns, rows }`, typed columns and rows in their
   order, newest week first, counted over what the caller may open and
   kept under 60,000 bytes by dropping the oldest weeks, with
   `X-Vantage-Weeks` saying how many it kept.
+- **Searches and misses.** The hub counts every search it answers, by its
+  pages, `vantage_find`, the API, the plugin's bridge, and Sprout
+  (VAN-3127): the words, where they were aimed (a workspace, a document, a
+  registry, or the whole hub), the door, a person or an agent, the day, and
+  whether it found anything. It keeps no name, address, or agent. Case and
+  order fold; a pattern stands as written. `analytics/<zoom>` lists both
+  the searches and the misses, each place's words to whoever may open it,
+  the whole hub's at `estate` alone, and a personal workspace's to its
+  owner alone. Words that miss as often as the workspace's `searchMisses`
+  (5 unless it says; 0 for never) raise an insight for its scope's steward,
+  which ends once they find something. The Health room lists the top
+  searches, and `vantage_searches_weekly` hands them to Orrery, with no
+  personal or restricted workspace's words in either. The telemetry counts
+  searches by door, and no words leave the hub in it. A search is kept for
+  the workspace's `searchDays`, or `HISTORY_DAYS`. A static site sends a
+  miss to the telemetry its publication names, never to the hub.
 - **Time and utilization.** A time system connector reads whole periods,
   read only: hours and planned hours by person, charge line, and day,
   each project's labor cost by month as the time system computes it, and
@@ -6610,7 +6924,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   call, its person's while a tool asks them something (a question, a
   plan to approve, a secret) and once a turn ends with nothing left for
   the agent; a live run whose turn is its person's, with no act since,
-  reads in Builders' Today as waiting on them, not working. The hooks
+  reads in Builders' Today as waiting on them, not working. What the
+  tool asks goes to the hub as it opens (`POST /session/ask`, VANW-7789):
+  the question or the plan as the tool draws it, and of a secret its
+  label alone (VAN-2044). It lives in `run_asks` only while it is open
+  there: `POST /session/ask-end`, the next turn, or the end of the
+  session deletes it. Its person alone reads it, on the agent's panel
+  and under Needs you, and answers one question there
+  (`POST /runs/<run>/answer`); the listener on that computer carries the
+  answer to T3 Code. Several questions on one card, a plan, a secret, and
+  a session in a terminal are shown, and answered in their own app. The hooks
   report each commit a session's shell call made, read from the log the
   checkout keeps of its own HEAD, so a quiet commit counts
   (`POST /session/commits`, VANW-1426), with its message and the files it
@@ -7391,7 +7714,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   milestones, work under way, refused standard editions, what each
   size of a kind took in run records, work under way older than the 85th
   percentile of its scope's finished cycle time for its kind (VAN-3055),
-  and roadmap health: each kind with a
+  the acronyms a space's pages use that no
+  glossary defines, the pages of a space that say the same thing word for
+  word (VANW-267), and roadmap health: each kind with a
   horizon and its open items, the records that owe work, and the records
   on no seam of the spine) with fixture tests. Roadmap health (VAN-3067)
   is nine detectors, each ending its own card once the roadmap no longer
@@ -7565,7 +7890,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   opens the listener's routes alone, or with a saved token. It beats like a bridge and
   hears only the wakes of its person's sessions started on that machine;
   it resumes a T3 Code thread with `t3 thread send` and a terminal Claude
-  Code session with `claude --resume`. The beat answers plain lines to a
+  Code session with `claude --resume`. It also carries the answer a
+  person gave in Vantage to a question open in T3 Code there
+  (`tracking/run-asks.ts`), only while T3 Code says that very question is
+  open, and says what became of it, so one that did not land opens to its
+  person again. The beat answers plain lines to a
   call that asks for text. Only an admin turns it off (ORC-0076), for the
   hub in Hub settings or for one person in People; its beat then answers
   off and no wakes. The hub keeps what became of each wake (VANW-1940):
@@ -7744,6 +8073,25 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   workspace's counts and bytes, a day of Sprout's use, a claim that
   lapsed. An entity the catalog refused is not kept as sent, so that
   build sends it again.
+- **One thing of the catalog.** Any item, in any space, says which thing
+  of the catalog it is about with an `about` link (VAN-3160): a customer,
+  a laptop, a service, whatever the catalog calls it. The link holds
+  `catalog:<kind>:<key>`, the hub's own read of the catalog, or the same
+  through a catalog connector of the item's space; the two name one
+  thing. A thing named through `catalog` is one its writer can see there.
+  A new item takes `about` as it is made, and so does a request and its
+  draft. The thing has a page at `/catalog/<kind>/<key>` (VAN-3222), and
+  the same path is its address in the text space, for Sprout and for
+  agents: every item about it that the reader may read, open ones
+  first, then its facts, what it is tied to, and its history. The
+  catalog is asked each time, as the reader (`for=`, ORC-1012), before
+  the hub's own list is read. One it does not show them has no page, and
+  the hub never says it is there. The hub holds the link and nothing else
+  of the thing: no title, no fact, no change, in no table and no memory.
+  A catalog that does not answer is said as that. Every kind is drawn the same way, by
+  the names its blueprint gives, so no kind has code of its own. Sprout's
+  eval case `knows-the-thing` holds its answer on such a page to the
+  catalog and the items its person may read.
 - **Not in the hub.** A module's fields, layouts, and exports. What runs
   because an item moved is the hub's own and nothing else: worked state,
   notices, forecasts, and detectors.
@@ -7840,6 +8188,35 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   document already holds: it takes them out of the source in one version
   and keeps each view's old place as its alias, so the source's page with `?view=` of
   one redirects to the document that holds it.
+
+### Claims and what they rest on (VAN-3221)
+
+- **One index.** `supports` holds one row for each reason of anything the
+  hub holds as true: a document's `claims:` and `evidence:`, a record's
+  `rests_on:`, `inherits:`, and `said:`, an item's pins and ticks, a
+  proposal's evidence, and a conflict's passages. The holder's text stays
+  the source; its rows are written again in the transaction that writes
+  it. `packages/hub/src/graph/`.
+- **A line** has a kind (proof, measurement, observation, test, quote,
+  inference) or is a leaf (axiom, observation, assumption), and may name a
+  source, a quote, words, an author, a field, and the day it was read. A
+  source is a thing of the hub and its part, a web page, a watched entity,
+  or code at a commit.
+- **Checked by code.** A write with a writer is refused when a source is
+  not there or not theirs to open, or its words are not in the text it
+  names. A web page is read before the transaction and only its marks are
+  kept (`web_sources`), never its text.
+- **Staleness is read, never stored.** A line keeps the version of the
+  part it was judged on. It is out of date when that part, or anything
+  under it, moved. The `reasons-again` job reads quoted web pages again
+  daily, and finds a source that was not there when its line was written.
+- **Trust is worked out.** The roads of a claim are its lines that hold,
+  joined where they share a source or an author. The answer is a sentence
+  with the reasons, never a number.
+- **Doors.** `why/<address>`, `breaks/<address>`, and `stale[/<space>]`
+  as text; `/why?of=<address>` as a page; the reasons on the record, item,
+  document, and conflict pages. A reader is told nothing of a source they
+  may not open.
 
 ### Guides (VAN-5098)
 
@@ -7987,6 +8364,12 @@ same anchors the page draws).
   or a record, and a box's `terms:`, resolve through `linksFor` as the key
   `term:<words>`, from the workspace the text sits in (`/links?at=` or
   `document=`), to the term's heading, its definition the title.
+- **Words with no markup.** A page links the first use of each term that
+  reaches its space, by its name or another name, when the letters match
+  exactly, capitals too. A word in code, a link, or a heading is left
+  alone, and a term the page already names by markup is not linked again.
+  The reader does it as the page is drawn, from the words the hub answers
+  for that reader, so the page's text never changes.
 - **Text.** `glossary`, `glossary/<workspace>`, and `#<word>` are read
   only; a term is written on its page.
 - **Catalog.** Each term is a `vantage_term` in the inventory, with its
@@ -8166,7 +8549,9 @@ same anchors the page draws).
   something changed, is a piece of work too, named for its loop or its
   channel, so no time is spent under no name; what still is shows as
   its own check. What a gauge reads at each export of the metrics is
-  the loop `gauges`, and a release's migrations and backfills are the
+  the loop `gauges`: a gauge that counts what the whole hub holds is read
+  by one process at a time, which keeps the turn until it stops, and
+  each process reports only itself beside it; and a release's migrations and backfills are the
   loop `migrate`. Each piece of work's time is kept down to the
   statement, by an id of the statement's text, and the ledger is added
   up by the day beside the hour. Each kind of work counts its trips to

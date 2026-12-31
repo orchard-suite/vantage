@@ -2,7 +2,7 @@
  * Create (VAN-5017): C anywhere but in a field, "+ New" in the top bar, or
  * the bottom bar's round button. Title first, then what it is (an item of
  * any kind the reader may file in, a record in a registry they write, a
- * page, or a diagram), and the space. An item may go straight to the
+ * page, a diagram, or a whiteboard), and the space. An item may go straight to the
  * reader's agents. It writes through the hub's own APIs and opens what it
  * made. The full diagram editor and Import stay one link away. A project
  * (VAN-0007) is a name and a starter, in a new space or one the reader
@@ -10,6 +10,8 @@
  */
 import { WriteError } from '../kit/controls.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { StartFrom, useTemplates } from './create-template.tsx';
+import type { OfferedTemplate } from '../../../hub/src/documents/page-templates.ts';
 import { docYaml, type CreateSpace } from '../../../hub/src/web/create-model.ts';
 import { PROJECT_STARTERS, type ProjectStarter } from '../../../hub/src/tracking/project-starters.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -19,18 +21,22 @@ import { send } from '../lib/api.ts';
 import { Field } from '../views/desk-stage-needs.tsx';
 import { navigate } from '../lib/router.ts';
 
-export type CreateAs = 'item' | 'record' | 'page' | 'diagram' | 'project';
+export type CreateAs = 'item' | 'record' | 'page' | 'diagram' | 'board' | 'project';
 
 /** What opens create: the space to start in, what to make, and, from a link (VAN-5076), what it starts filled in with. */
 export interface CreateOpen {
   readonly space?: string;
   readonly form?: CreateAs;
+  /** The folder of that space a new page or diagram is filed in, by its id. */
+  readonly folder?: string;
   /** The work type of a new item, by its address. */
   readonly kind?: string;
   readonly title?: string;
   readonly desc?: string;
   /** Labels the new item takes from where it was added, such as the column of a board. */
   readonly labels?: Readonly<Record<string, string>>;
+  /** The thing of the catalog a new item is about: the target its link takes, and its name. */
+  readonly about?: { readonly target: string; readonly title: string };
   /** What to do with the new item's key in place of opening its page. */
   readonly made?: (key: string) => Promise<void>;
 }
@@ -40,10 +46,11 @@ const FORMS: readonly (readonly [CreateAs, string, ReactNode])[] = [
   ['record', 'Record', <Seal key="r" />],
   ['page', 'Page', <Icon key="p" name="page" size={14} />],
   ['diagram', 'Diagram', <Icon key="d" name="diagram" size={14} />],
+  ['board', 'Whiteboard', <Icon key="b" name="sticky" size={14} />],
   ['project', 'Project', <Icon key="j" name="layers" size={14} />],
 ];
 
-const PLACEHOLDER: Record<CreateAs, string> = { item: 'Add a description, what done looks like', record: 'The decision in a sentence or two', page: 'The first words of the page', diagram: 'What the diagram shows', project: 'Add a description, what done looks like' };
+const PLACEHOLDER: Record<CreateAs, string> = { board: 'What the board is for, in a sentence', item: 'Add a description, what done looks like', record: 'The decision in a sentence or two', page: 'The first words of the page', diagram: 'What the diagram shows', project: 'Add a description, what done looks like' };
 const NEW_SPACE: CreateSpace = { slug: '', name: 'A new space', kinds: [], registries: [], starters: [] };
 
 /** One choice: what picking it sends, its name, and the short code shown before the name when it has one (a registry's prefix, a category's digit; a kind has none). */
@@ -79,14 +86,14 @@ function Pick({ label, list, cur, space, onPick }: { readonly label: string; rea
 }
 
 /** Where a project, an item, a record, or a document lands once made; null when whoever asked for it stays where they are. */
-async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; /** It is a request, which goes to its type's owner, never to whoever asks (VAN-3155). */ asks: boolean; reg: string; cat: string; as: string; who: 'self' | 'agent'; agent: string | undefined; starter: ProjectStarter; labels: Readonly<Record<string, string>>; made: CreateOpen['made']; key: string }): Promise<string | null> {
+async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; /** It is a request, which goes to its type's owner, never to whoever asks (VAN-3155). */ asks: boolean; reg: string; cat: string; as: string; who: 'self' | 'agent'; agent: string | undefined; starter: ProjectStarter; labels: Readonly<Record<string, string>>; about: string | undefined; made: CreateOpen['made']; folder: string | undefined; template: OfferedTemplate | undefined; key: string }): Promise<string | null> {
   const ws = encodeURIComponent(o.space);
   if (o.form === 'project') {
     const j = await send<{ space: string; kinds: { kind: string }[] }>('POST', '/api/v1/projects', { name: o.title, starter: o.starter, ...(o.space ? { space: o.space } : {}) });
     return `/w/${encodeURIComponent(j.space)}?tab=work&kind=${encodeURIComponent((j.kinds[0]?.kind ?? '').replace(/^[^/]*\//, ''))}`;
   }
   if (o.form === 'item') {
-    const j = await send<{ key?: string; line?: string }>('PUT', '/api/v1/items', { kind: o.kind, title: o.title, ...(o.asks ? {} : { owner: 'me' }), ...(Object.keys(o.labels).length ? { labels: o.labels } : {}), ...(o.desc ? { body: o.desc } : {}), ...(o.who === 'agent' && o.agent ? { delegate: o.agent } : {}) }, { 'idempotency-key': o.key });
+    const j = await send<{ key?: string; line?: string }>('PUT', '/api/v1/items', { kind: o.kind, title: o.title, ...(o.asks ? {} : { owner: 'me' }), ...(Object.keys(o.labels).length ? { labels: o.labels } : {}), ...(o.desc ? { body: o.desc } : {}), ...(o.about ? { about: [o.about] } : {}), ...(o.who === 'agent' && o.agent ? { delegate: o.agent } : {}) }, { 'idempotency-key': o.key });
     if (!j.key) throw new Error(j.line ?? 'Could not save. Try again.');
     if (o.made) {
       await o.made(j.key);
@@ -98,7 +105,7 @@ async function make(o: { form: CreateAs; title: string; desc: string; space: str
     const j = await send<{ decision: { ref: string } }>('POST', `/api/v1/registries/${encodeURIComponent(o.reg)}/decisions${o.as ? `?as=${encodeURIComponent(o.as)}` : ''}`, { title: o.title, status: 'proposed', category: Number(o.cat), decidedOn: new Date().toLocaleDateString('en-CA'), context: '', decision: o.desc, consequences: '' });
     return `/w/${ws}/decisions/${encodeURIComponent(j.decision.ref)}`;
   }
-  const j = await send<{ document: { slug: string } }>('POST', `/api/v1/workspaces/${ws}/documents`, { name: o.title, yaml: docYaml(o.form, o.title, o.desc), message: 'Created in Vantage', ...(o.as ? { as: o.as } : {}) });
+  const j = await send<{ document: { slug: string } }>('POST', `/api/v1/workspaces/${ws}/documents`, { name: o.title, yaml: docYaml(o.form, o.title, o.desc, o.form === 'page' ? o.template : undefined), message: 'Created in Vantage', ...(o.folder ? { folder: o.folder } : {}), ...(o.as ? { as: o.as } : {}) });
   return `/w/${ws}/${encodeURIComponent(j.document.slug)}`;
 }
 
@@ -116,6 +123,8 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   const [type, setType] = useState('');
   const [must, setMust] = useState<Readonly<Record<string, string>>>({});
   const [who, setWho] = useState<'self' | 'agent'>('self');
+  // What a page starts from: the folder's own template until the person picks.
+  const [from, setFrom] = useState<string>();
   const [starter, setStarter] = useState<ProjectStarter>(PROJECT_STARTERS[0].id);
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
@@ -128,6 +137,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
     if (open && !d.open) {
       setSay(null);
       key.current = null;
+      setFrom(undefined);
       const f = open.form ?? form;
       setForm(f);
       if (open.title !== undefined) setTitle(open.title);
@@ -160,8 +170,11 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   const cats: Keyed[] = r ? r.categories.map((c) => ({ value: String(c.digit), code: String(c.digit), name: c.name })) : [];
   const c = cats.find((x) => x.value === cat)?.value ?? cats[0]?.value ?? '';
   // A page, a diagram, or a record made in an area of a space says what it is, one of the kinds the area holds (VAN-2040).
-  const holds = s.holds && (form === 'page' || form === 'diagram' || form === 'record') ? s.holds : undefined;
+  const holds = s.holds && (form === 'page' || form === 'diagram' || form === 'board' || form === 'record') ? s.holds : undefined;
   const held = holds?.find((x) => x.kind === what) ?? holds?.[0];
+  const folder = open?.space === space ? open.folder : undefined;
+  const { templates, folder: folders } = useTemplates(form === 'page' ? space : '', folder);
+  const startsFrom = templates.find((t) => t.ref === (from ?? folders));
   const blocked = (form === 'item' && !k) || (form === 'record' && !r) || (form !== 'project' && !space) || (holds !== undefined && !held);
   const pickForm = (f: CreateAs): void => {
     setForm(f);
@@ -189,10 +202,11 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
     setBusy(true);
     setSay(null);
     key.current ??= crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`;
-    make({ form, title: t, desc: desc.trim(), space, kind: k, asks, reg: r?.prefix ?? '', cat: c, as: held?.kind ?? '', who: handing ? 'agent' : 'self', agent: starts?.agent, starter, labels: { ...(open?.labels ?? {}), ...(typed ? { type: typed.name } : {}), ...Object.fromEntries(fields.map((f) => [f.name, must[f.name]!.trim()])) }, made: open?.made, key: key.current })
+    make({ form, title: t, desc: desc.trim(), space, kind: k, asks, reg: r?.prefix ?? '', cat: c, as: held?.kind ?? '', who: handing ? 'agent' : 'self', agent: starts?.agent, starter, labels: { ...(open?.labels ?? {}), ...(typed ? { type: typed.name } : {}), ...Object.fromEntries(fields.map((f) => [f.name, must[f.name]!.trim()])) }, about: open?.about?.target, made: open?.made, folder, template: startsFrom, key: key.current })
       .then((href) => {
         setTitle('');
         setDesc('');
+        setFrom(undefined);
         setBusy(false);
         setType('');
         setMust({});
@@ -252,7 +266,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
         <label className="sr-only" htmlFor="create-desc">
           Description
         </label>
-        <textarea className="desc" id="create-desc" name="desc" rows={2} maxLength={20000} placeholder={PLACEHOLDER[form]} value={desc} onChange={(e) => setDesc(e.target.value)} />
+        <textarea className="desc" id="create-desc" name="desc" rows={2} maxLength={20000} placeholder={form === 'page' && startsFrom ? 'What the page is about, in a sentence or two' : PLACEHOLDER[form]} value={desc} onChange={(e) => setDesc(e.target.value)} />
         <div className="chips">
           {form === 'item' ? <Pick label="kinds of work" list={s.kinds.map((x) => ({ value: x.address, name: x.name }))} cur={k} space={s.name} onPick={setKind} /> : null}
           {types ? (
@@ -267,13 +281,14 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
           {typed?.asks ? (
             <span className="f-hint">
               {typed.text} asks a few things more.{' '}
-              <a className="link" href={`/request/${encodeURIComponent(s.slug)}`} onClick={onClose}>
+              <a className="link" href={`/request/${encodeURIComponent(s.slug)}${open?.about ? `?about=${encodeURIComponent(open.about.target)}` : ''}`} onClick={onClose}>
                 Fill in its form
               </a>
             </span>
           ) : null}
           {form === 'record' ? <Pick label="decision registries" list={s.registries.map((x) => ({ value: x.prefix, code: x.prefix, name: x.name }))} cur={r?.prefix ?? ''} space={s.name} onPick={setReg} /> : null}
           {form === 'record' && r ? <Pick label="categories" list={cats} cur={c} space={s.name} onPick={setCat} /> : null}
+          {form === 'item' && open?.about ? <span className="f-hint">{`It is about ${open.about.title}.`}</span> : null}
           {holds ? <Pick label="kinds it holds" list={holds.map((x) => ({ value: x.kind, name: x.kind }))} cur={held?.kind ?? ''} space={s.name} onPick={setWhat} /> : null}
         </div>
         {fields.length ? (
@@ -286,6 +301,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
             ))}
           </div>
         ) : null}
+        {form === 'page' ? <StartFrom templates={templates} at={startsFrom} onPick={setFrom} /> : null}
         {held ? <p className="f-hint">{`It is ${held.means}. Keep it in the space unless it must be hidden.`}</p> : null}
         {form === 'item' && starts ? (
           <div className="who">

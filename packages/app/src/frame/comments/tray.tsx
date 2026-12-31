@@ -19,6 +19,7 @@ import { CommentCard } from './comment-card.tsx';
 import { SentView, type Placed } from './marks.tsx';
 import { useComments } from './model.ts';
 import { CommentRows } from './rows.tsx';
+import { useOpenToAll } from './shared.ts';
 
 /** Where Send puts the comments: the dock's conversation, today's unless the reader picks another. */
 function Destination() {
@@ -48,6 +49,7 @@ function Destination() {
 function DraftActs({ p }: { readonly p: Placed }) {
   const [editing, setEditing] = useState(false);
   const comments = useComments();
+  const openToAll = useOpenToAll();
   const c = p.comment;
   if (editing)
     return (
@@ -56,6 +58,7 @@ function DraftActs({ p }: { readonly p: Placed }) {
           quote={anchorLabel(c.anchor)}
           start={{ body: c.body, pictures: c.pictures }}
           saveLabel="Save"
+          everyone={openToAll(p, () => void comments.remove(c))}
           onSave={(w) => {
             const { id: _id, createdAt: _c, updatedAt: _u, ...draft } = c;
             void comments.save(c.id, { ...draft, body: w.body, pictures: w.pictures });

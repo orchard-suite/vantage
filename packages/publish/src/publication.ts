@@ -16,7 +16,7 @@ export const TriggerSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('manual') }).strict(),
 ]);
 
-/** A browser telemetry service a site sends page views and errors to, by its public connection value (VAN-3089). */
+/** A browser telemetry service a site sends page views, errors, and searches that found nothing (VAN-3127) to, by its public connection value (VAN-3089). */
 export const SiteTelemetrySchema = z.discriminatedUnion('service', [
   z.object({ service: z.literal('app-insights'), connection: z.string().min(1).describe('The Application Insights connection string; it is public in every page that sends to it') }).strict(),
 ]);

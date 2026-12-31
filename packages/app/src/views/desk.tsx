@@ -15,6 +15,7 @@
  * opens at once, from the card read ahead of it; the stage is empty only
  * when no row is left. j and k step through the rows.
  */
+import { usePhone } from '../frame/page-bar.ts';
 import { AskChief } from '../frame/ask-chief.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { Fragment, use, useEffect, useState } from 'react';
@@ -102,7 +103,7 @@ export function Upkeep({ batches, here, head = true }: { readonly batches: reado
 function AdminLine({ asks, here }: { readonly asks: readonly AdminAsk[]; readonly here: Here }) {
   const more = asks.length - 1;
   return (
-    <a className={`ib-adl ${asks[0]!.tone}`} href={hrefOf({ tab: 'admin', view: here.view })}>
+    <a role="status" className={`ib-adl ${asks[0]!.tone}`} href={hrefOf({ tab: 'admin', view: here.view })}>
       <span>
         <b>{asks[0]!.title}</b>
         {more ? `, and ${more} more for an admin` : ', for an admin'}
@@ -189,9 +190,18 @@ function tabCounts(m: DeskModel): Readonly<Record<InboxTab, number>> {
 
 const TAB_WORD: Readonly<Record<InboxTab, string>> = { needs: 'Needs you', upkeep: 'Upkeep', updates: 'Updates', requests: 'Your requests', snoozed: 'Snoozed', admin: 'Admin' };
 
+/** All the reader's work, which Orchestrate's Work holds: on the title line, and at the end of the tabs on a phone. */
+const AllWork = ({ m }: { readonly m: DeskModel }) => (
+  <a className="ib-all" href={m.work.href}>
+    All your work <b>{m.work.n.toLocaleString('en-US')} open</b>
+    <Icon name="right" size={12} />
+  </a>
+);
+
 /** The tabs, each with its count. */
 function Tabs({ m, here }: { readonly m: DeskModel; readonly here: Here }) {
   const n = tabCounts(m);
+  const phone = usePhone();
   return (
     <nav className="ib-tabs" aria-label="Inbox">
       {INBOX_TABS.filter((t) => t !== 'admin' || m.admin).map((t) => (
@@ -200,6 +210,7 @@ function Tabs({ m, here }: { readonly m: DeskModel; readonly here: Here }) {
           <span>{n[t]}</span>
         </a>
       ))}
+      {phone ? <AllWork m={m} /> : null}
     </nav>
   );
 }
@@ -207,21 +218,21 @@ function Tabs({ m, here }: { readonly m: DeskModel; readonly here: Here }) {
 /** The list a tab shows. */
 function List({ m, list, here }: { readonly m: DeskModel; readonly list: readonly DeskRow[]; readonly here: Here }) {
   const d = m.desk;
+  // One lane alone: its heading ends with the way back to every lane.
+  const back = m.lane ? (
+    <a className="link" href={hrefOf({ tab: 'needs', view: here.view })}>
+      <Icon name="left" size={12} />
+      Every ask
+    </a>
+  ) : undefined;
   return (
     <section className="ib-list" aria-label={TAB_WORD[m.tab]}>
       {m.tab === 'needs' ? (
         <>
-          {m.lane ? (
-            <p className="dq-filter">
-              <a className="link" href={hrefOf({ tab: 'needs', view: here.view })}>
-                <Icon name="left" size={12} />
-                Every ask
-              </a>
-            </p>
-          ) : null}
+          {back && !list.length ? <p className="dq-filter">{back}</p> : null}
           {m.lane || !m.admin?.length ? null : <AdminLine asks={m.admin} here={here} />}
           {LANES.filter(isAsk).map((l) => (
-            <LaneGroup key={l} lane={l} rows={list.filter((r) => r.lane === l)} here={here} open={m.open} />
+            <LaneGroup key={l} lane={l} rows={list.filter((r) => r.lane === l)} here={here} open={m.open} back={back} />
           ))}
           {list.length ? null : <p className="dq-none">Nothing asks you for anything.</p>}
         </>
@@ -278,6 +289,7 @@ const VIEW_WORD: Readonly<Record<InboxView, string>> = { inbox: 'Inbox', focus: 
 /** The head: the page's name and the switch for how it shows, which the reader keeps. */
 function Head({ m, here, open }: { readonly m: DeskModel; readonly here: Here; readonly open: string | undefined }) {
   const { refresh, say } = useActs();
+  const phone = usePhone();
   const pick = (v: string): void => {
     const view = INBOX_VIEWS.find((x) => x === v);
     if (!view) return;
@@ -292,15 +304,12 @@ function Head({ m, here, open }: { readonly m: DeskModel; readonly here: Here; r
     <PageHeader
       tile={{ form: 'desk' }}
       title="Inbox"
-      actions={
+      actions={phone ? null : (
         <span className="ib-head">
-          <a className="ib-all" href={m.work.href}>
-            All your work <b>{m.work.n.toLocaleString('en-US')} open</b>
-            <Icon name="right" size={12} />
-          </a>
+          <AllWork m={m} />
           <Segmented label="How the Inbox shows, kept for you" className="ib-views" options={INBOX_VIEWS.map((v) => ({ label: VIEW_WORD[v], value: v, pressed: m.view === v }))} onPick={pick} />
         </span>
-      }
+      )}
     />
   );
 }

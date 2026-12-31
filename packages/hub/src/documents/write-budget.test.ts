@@ -12,8 +12,8 @@ import { agent, type Agent } from '../mcp/testing.ts';
 import type { Db } from '../db/db.ts';
 import { rebuildNow } from '../standards/publish.ts';
 
-// One of each is the read of the words records retired, which the answer names when the text sent holds one, one the read of the agent its token names, since whoever calls /mcp is an agent (VAN-2009), and one the ask for a look at the steps whose check reads this hub (VAN-3188).
-const BUDGETS = { write: 54, patch: 57 };
+// One of each is the read of the words records retired, which the answer names when the text sent holds one, one the read of the agent its token names, since whoever calls /mcp is an agent (VAN-2009), one the ask for a look at the steps whose check reads this hub (VAN-3188), and one the write of what a document says of the estate (VAN-0004).
+const BUDGETS = { write: 54, patch: 58 };
 const SCOPES = 40;
 
 let t: TestApp;
@@ -64,6 +64,8 @@ beforeAll(async () => {
   // A rewrite names the version its session read.
   await ada.call('vantage_read', { addresses: ['shop/note-3'] });
   Object.assign(t.ctx, { db: counting(t.ctx.db) });
+  // The first save reads the facts every process then holds, such as who is here.
+  await ada.call('vantage_patch', { edits: [{ address: 'shop/small/pages/p0.md', old: 'Line 0 ends', new: 'Line none ends' }] });
 });
 
 test('a patch of one line sends as many statements on a document of twenty pages as on one of two, within its budget', async () => {

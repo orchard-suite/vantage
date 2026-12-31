@@ -75,7 +75,7 @@ function Diagrams({ m }: { readonly m: Ws }) {
   return (
     <div className="a-table">
       <div className="a-head d-cols" aria-hidden="true">
-        {['Diagram', 'Disk', 'Views', 'Score', 'Versions', 'Comments', 'Reaches', 'Changed', ''].map((h, i) => (
+        {['Diagram', 'Disk', 'Views', 'Score', 'Versions', 'Notes', 'Reaches', 'Changed', ''].map((h, i) => (
           <span key={i}>{h}</span>
         ))}
       </div>
@@ -141,6 +141,7 @@ export function AdminWorkspace({ view: m }: { readonly view: Ws }) {
       <PageHeader
         tile={{ form: 'space', name: m.name, slug: m.slug }}
         title={m.name}
+        long
         sub={[m.owner, ...m.sub, m.purge ? <Pill key="p" p={m.purge} /> : null]}
         actions={
           <>

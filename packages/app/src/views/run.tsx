@@ -12,6 +12,7 @@ import { KeyChip, PageHeader, PersonLine } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
 import { ItemQuestion } from './item-question.tsx';
 import { ReplyBox } from './run-reply.tsx';
+import { RunAskCards } from './run-ask.tsx';
 import { FloorCard } from './floor-card.tsx';
 import { AskButton } from './desk-stage-ends.tsx';
 import { useWrite } from '../lib/write.ts';
@@ -152,12 +153,13 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
   const h = m.handout;
   return (
     <div className="fl-page ag-page">
-      <PageHeader tile={{ form: 'agent', agent: m.agent.shown, live: m.agent.live }} title={m.title} sub={[sub]} />
-      <div className="rn-chips">
+      <PageHeader tile={{ form: 'agent', agent: m.agent.shown, live: m.agent.live }} title={m.title} />
+      <div className="rn-chips pline">
         <span className={`pill${TONE[m.status.tone] ? ` ${TONE[m.status.tone]}` : ''}`}>{m.status.text}</span>
         {m.took ? <span className="pill">{m.took}</span> : null}
         <span className="pill">{`${m.total} step${m.total === 1 ? '' : 's'}`}</span>
         {m.spend ? <span className="pill">{m.spend}</span> : null}
+        <span className="rn-sub">{sub}</span>
       </div>
       <div className="ag-cols">
         <div className="ag-main">
@@ -165,6 +167,7 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
           {m.asks.map((a) => (
             <ItemQuestion key={a.id ?? 'question'} card={a} />
           ))}
+          {m.inApp ? <RunAskCards run={m.run} m={m.inApp} /> : null}
           {m.reply ? <ReplyBox run={m.run} r={m.reply} /> : null}
           {m.ended ? <EndedBox e={m.ended} /> : null}
           {m.job ? <JobBox j={m.job} /> : null}
@@ -299,7 +302,7 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
         <aside className="ag-side">
           {m.floor ? (
             <section aria-label="Now">
-              <FloorCard r={m.floor} reader={m.reader} own steers={!m.reply} />
+              <FloorCard r={m.floor} reader={m.reader} own steers={!m.reply && !m.inApp} />
             </section>
           ) : null}
           <section aria-labelledby="rn-run">

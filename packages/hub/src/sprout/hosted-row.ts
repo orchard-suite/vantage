@@ -19,7 +19,7 @@ export interface Hosted {
   /** The day it is its person's chief of staff for; none for any other. */
   readonly day: string | null;
   readonly template: string | null;
-  /** The model its start took, and how hard it thinks where its person picked. */
+  /** The model picked in it, empty for none, and how hard it thinks where its person picked. */
   readonly model: string;
   readonly effort: string | null;
   /** The fired job's run it is, whose turns its install's budget pays for (ORC-0077 point 1). */
@@ -28,6 +28,8 @@ export interface Hosted {
   readonly works: string | null;
   /** The persona its person picked in it (VAN-5046). */
   readonly persona: string | null;
+  /** The builder it is, by the name the estate's shed declares. */
+  readonly builder: string | null;
   /** Seconds since the ask that opens the conversation on its host, while the hub still times its start. */
   waited: number | null;
   state: 'closed' | 'opening' | 'open';
@@ -47,7 +49,7 @@ export interface Hosted {
 export async function lock(tx: Db, id: string, cap: number): Promise<Hosted | undefined> {
   return maybe<Hosted>(
     tx,
-    `select c.id, c.org_id, c.user_id, c.host, c.title, c.day, c.template, c.model, c.effort, c.job_run, c.works, c.persona, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.recall, h.in_view, h.marks, $2::int as cap
+    `select c.id, c.org_id, c.user_id, c.host, c.title, c.day, c.template, c.model, c.effort, c.job_run, c.works, c.persona, c.builder, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.recall, h.in_view, h.marks, $2::int as cap
        from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
       where h.conversation_id = $1 and c.host is not null for update of h`,
     [id, cap],

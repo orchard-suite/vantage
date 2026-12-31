@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
+import { patch } from '../text/change.ts';
 import { placeChats } from '../sprout/testing.ts';
 import { createLive } from '../live.ts';
-import { world, type TestApp } from '../testing.ts';
+import { SAMPLE_YAML, world, type TestApp } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { SPROUT_API, type ConversationEvent, type ConversationSummary } from '../sprout/contract.ts';
 import type { SproutChats } from '../sprout/chats.ts';
@@ -13,6 +14,7 @@ import { beat } from '../tracking/liveness.ts';
 import { listsFor } from '../tracking/projects.ts';
 import { move } from '../tracking/write.ts';
 import { batchTally, COMMENTS_API, commentsIn, slideNow, type CommentLayer, type PageComment } from './contract.ts';
+import { locate } from './locate.ts';
 import { batchOf, saveDraft, sealBatch, sentOn } from './store.ts';
 import { batchMessage, commentsThing, writeComments } from './text.ts';
 import { answerOffer, withWork } from './work.ts';
@@ -213,5 +215,118 @@ describe('the work a comment becomes', () => {
     const b = { id: 'cb_abc-123', page: PAGE, title: 'How [a] release works', sentAt: '', comments: [{ id: 'c_order_001', page: PAGE, title: 'x', anchor: { kind: 'epic' as const, key: 'SW-1', title: 'Prices' }, body: "Each comment's result is kept at `comments/cb_other`", pictures: [], createdAt: '', updatedAt: '', n: 1, result: 'open' as const }] };
     expect(commentsIn(batchMessage(b))).toEqual({ batch: 'cb_abc-123', title: 'How a release works', page: PAGE, count: 1 });
     expect(commentsIn('2 comments on [the deck](/w/shop/deck), please read them')).toBeUndefined();
+  });
+});
+
+test('a quote that jumps to the same few words elsewhere, or is lost when only what is around it changed', () => {
+  const q = (text: string, page: string) => {
+    const start = page.indexOf(text);
+    return { text, start, prefix: page.slice(Math.max(0, start - 32), start), suffix: page.slice(start + text.length, start + text.length + 32) };
+  };
+  const at = (quote: ReturnType<typeof q>, page: string) => {
+    const s = locate(quote, page);
+    return s && page.slice(s.start, s.end);
+  };
+  const page = 'Each order ships the same day. A return takes two days. The store pays for it.';
+  const day = q('two days', page);
+  expect(at(day, `A new first line. ${page}`)).toBe('two days');
+  // Spaces and marks differ between what the hub reads and what a browser draws.
+  expect(at(day, 'Each order ships the same day.\n\nA return takes “two   days”.')).toBe('two   days');
+  expect(at(day, 'Each order ships the same day. A return takes a week. A refund takes two days more.')).toBeUndefined();
+  // The one that keeps its neighbors wins over a nearer one.
+  expect(locate(day, `Allow two days. ${page}`)!.start).toBe(16 + page.indexOf('two days'));
+  // A long quote is itself wherever it goes.
+  expect(at(q('The store pays for it. Each order ships', 'x The store pays for it. Each order ships y'), 'Moved: the store pays for it. Each order ships')).toBe('the store pays for it. Each order ships');
+});
+
+const twoDays = { ...passage('two days'), prefix: 'A return takes ', suffix: '. The store' };
+
+/** A space with a guide page, a deck, and a diagram, its writer, and a reader who may only read. */
+const shelf = world(async (t) => {
+  const ada = await t.bearer('ada');
+  const sam = await t.bearer('sam');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string; id: string }[])[0]!;
+  await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g-sam', $1, $2, 'viewer', 'user', $3)", [ada.principal.orgId, ws.id, sam.principal.userId]);
+  const make = async (yaml: string, pages: Record<string, string> = {}) => ((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml, pages }) })).body['document'] as { id: string; slug: string }).slug;
+  const guide = await make('title: Returns guide\nviews:\n  - { id: guide, kind: doc, title: Returns, file: pages/guide.md }\n', { 'pages/guide.md': '# Returns\n\nA return takes **two days**. The store pays for it.\n' });
+  const deck = await make('title: Shop talk\nviews:\n  - { id: talk, kind: deck, title: Shop talk, file: pages/talk.md }\n', { 'pages/talk.md': '## Start\n\nHello.\n\n## Prices\n\nEvery price is in one place.\n' });
+  const map = await make(SAMPLE_YAML);
+  return { ada, sam, ws, guide, deck, map };
+});
+
+interface Said {
+  readonly id: string;
+  readonly place?: string | null;
+  readonly anchor?: { slide?: number; names?: string[]; text?: string; start?: number };
+  readonly edit?: { state: string };
+  readonly resolvedAt: string | null;
+  readonly settled?: string;
+}
+
+describe('a comment everyone reads, on a part of a document', () => {
+  async function open() {
+    const t = await shelf();
+    const { ada, sam, ws } = t.made;
+    const base = (doc: string) => `/api/v1/workspaces/${ws.slug}/documents/${doc}/comments`;
+    const as = (who: 'ada' | 'sam') => (who === 'ada' ? ada.headers : sam.headers);
+    const say = (doc: string, body: Record<string, unknown>, who: 'ada' | 'sam' = 'sam') => t.json(base(doc), { method: 'POST', headers: as(who), body: JSON.stringify(body) });
+    const list = async (doc: string) => (await t.json(base(doc), { headers: ada.headers })).body['comments'] as Said[];
+    const change = async (address: string, old: string, next: string) => expect((await patch(t.ctx, ada.principal, [{ address: `${ws.slug}/${address}`, old, new: next }], { message: 'a new version', surface: 'api' }))[0]!.status).toBe('saved');
+    const rule = (doc: string, id: string, accept: boolean, who: 'ada' | 'sam' = 'ada') => t.json(`${base(doc)}/${id}/edit`, { method: 'POST', headers: as(who), body: JSON.stringify({ accept }) });
+    return { t, ...t.made, say, list, change, rule };
+  }
+
+  test('a comment left behind by a save, or one that says nothing when its words are gone', async () => {
+    const s = await open();
+    const on = await s.say(s.guide, { text: 'Only two?', view: 'guide', anchor: twoDays });
+    expect(on.status).toBe(201);
+    expect((on.body as unknown as Said).place).toBe('found');
+    const slide = { kind: 'slide', view: 'talk', slide: 1, id: 'prices', beside: { before: 'start' }, region: { x: 0, y: 0, w: 1, h: 1 }, words: 'Every price is in one place.', title: 'Prices' };
+    expect((await s.say(s.deck, { text: 'Which place?', anchor: slide })).status).toBe(201);
+    expect((await s.say(s.map, { text: 'Who owns it?', view: 'context', targets: ['orders-db'] })).status).toBe(201);
+    expect((await s.list(s.map))[0]).toMatchObject({ place: 'found', anchor: { names: ['Orders DB'] } });
+
+    await s.change(`${s.guide}/pages/guide.md`, 'A return takes', 'Bring the receipt. A return takes');
+    const after = (await s.list(s.guide))[0]!;
+    expect([after.place, after.anchor!.text]).toEqual(['found', 'two days']);
+    expect(after.anchor!.start).toBeGreaterThan((on.body as unknown as Said).anchor!.start!);
+    await s.change(`${s.guide}/pages/guide.md`, 'two days', 'a week');
+    expect((await s.list(s.guide))[0]).toMatchObject({ place: 'changed', anchor: { text: 'two days' } });
+    await s.change(`${s.guide}/pages/guide.md`, 'a week', 'two days');
+    expect((await s.list(s.guide))[0]!.place).toBe('found');
+
+    await s.change(`${s.deck}/pages/talk.md`, '## Start', '## First\n\nNew.\n\n## Start');
+    expect((await s.list(s.deck))[0]).toMatchObject({ place: 'found', anchor: { slide: 2 } });
+    await s.change(`${s.deck}/pages/talk.md`, 'in one place', 'on the site');
+    expect((await s.list(s.deck))[0]!.place).toBe('changed');
+    await s.change(s.map, 'name: Orders DB', 'name: Orders DB\n    id: orders-store');
+    await s.change(s.map, 'to: orders-db', 'to: orders-store').catch(() => undefined);
+    expect((await s.list(s.map))[0]!.place).toBe('changed');
+  });
+
+  test('an edit made without its yes, by a reader, twice, or over words that moved on', async () => {
+    const s = await open();
+    const root = (await s.say(s.guide, { text: 'It is a week now.', view: 'guide', anchor: twoDays })).body as unknown as Said;
+    const propose = async (edit: Record<string, unknown>) => s.say(s.guide, { text: 'Here is the edit.', replyTo: root.id, edit });
+    expect((await propose({ old: 'three days', new: 'a week' })).status).toBe(400);
+    const one = (await propose({ old: '**two days**', new: '**a week**' })).body as unknown as Said;
+    const two = (await propose({ old: '**two days**', new: '**a month**' })).body as unknown as Said;
+    const page = async () => String((await s.t.json(`/api/v1/text/read?address=${s.ws.slug}/${s.guide}/pages/guide.md`, { headers: s.ada.headers })).body['text']);
+    expect(await page()).toContain('two days');
+    expect((await s.t.ctx.db.query<{ user_id: string }>("select user_id from notifications where kind = 'question'")).map((n) => n.user_id)).toEqual([s.ada.principal.userId, s.ada.principal.userId]);
+    expect((await s.rule(s.guide, one.id, true, 'sam')).status).toBe(403);
+    expect((await s.rule(s.guide, one.id, true)).status).toBe(200);
+    expect(await page()).toContain('**a week**');
+    const now = await s.list(s.guide);
+    expect(now.find((c) => c.id === root.id)).toMatchObject({ settled: 'The edit was accepted', place: 'changed' });
+    expect(now.find((c) => c.id === root.id)!.resolvedAt).not.toBeNull();
+    // A settled thread's replies are not counted as open.
+    expect((await s.t.json(`/api/v1/workspaces/${s.ws.slug}/documents/${s.guide}/comments?open=true`, { headers: s.ada.headers })).body['comments']).toEqual([]);
+    expect((await s.rule(s.guide, one.id, true)).status).toBe(409);
+    // The words the second one changes are gone: it is refused, and still waits.
+    expect((await s.rule(s.guide, two.id, true)).status).toBe(409);
+    expect((await s.list(s.guide)).find((c) => c.id === two.id)!.edit!.state).toBe('open');
+    expect((await s.rule(s.guide, two.id, false)).status).toBe(200);
+    expect(await page()).toContain('**a week**');
   });
 });

@@ -6,6 +6,27 @@ import { canResume, cutAsk, emptyConversation, fold, lastFailure, offeredSuggest
 const TOKENS = { input: 10, output: 20, cacheRead: 0, cacheWrite: 0 };
 
 describe('a conversation folded from its events', () => {
+  test('another model or level is marked over the message it first answers, and the same model by its short name is not', () => {
+    const turn = (n: number, model: string): readonly EventBody[] => [
+      { kind: 'sent', id: `m${n}`, text: `Ask ${n}` },
+      { kind: 'turn.started', turn: `t${n}`, model },
+      { kind: 'text', turn: `t${n}`, block: 0, delta: 'Done.' },
+      { kind: 'turn.ended', turn: `t${n}`, outcome: 'done', model, tokens: TOKENS, costUsd: 0, ms: 1 },
+    ];
+    const c = run([
+      ...turn(1, 'claude-sonnet-5-6'),
+      ...turn(2, 'sonnet'),
+      { kind: 'model', model: 'opus' },
+      ...turn(3, 'claude-opus-5-6'),
+      // A turn whose host named no model says nothing, and is not compared with.
+      ...turn(4, ''),
+      ...turn(5, 'claude-opus-5-6'),
+      { kind: 'effort', effort: 'high' },
+      ...turn(6, 'claude-opus-5-6'),
+    ]);
+    expect(c.entries.flatMap((e) => (e.kind === 'switched' ? [e.line] : e.kind === 'message' ? [e.id] : []))).toEqual(['m1', 'm2', 'Sonnet → Opus 5.6', 'm3', 'm4', 'm5', 'Default thinking → High thinking', 'm6']);
+  });
+
   test('a message, an answer in parts, a tool call, and a message steered into the turn read in the order they happened', () => {
     const c = run([
       { kind: 'sent', id: 'm1', text: 'Draw the shop', page: { href: '/w/shop', title: 'Shop' } },

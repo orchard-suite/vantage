@@ -158,6 +158,22 @@ const withStore = (store: FakeStore, rest: typeof fetch): typeof fetch =>
     { preconnect: () => undefined },
   );
 
+const CATALOG = 'https://catalog.example.com';
+const CATALOG_SECRET = 'catalog-ask';
+const CATALOG_ENV = { CATALOG_ASK: JSON.stringify({ url: CATALOG, token: CATALOG_SECRET, web: 'https://orrery.example.com' }) };
+
+/** The hub's fetch with the case's catalog beside it, which answers the case's people alone, as the catalog does. */
+const withCatalog = (holds: Readonly<Record<string, unknown>>, rest: typeof fetch): typeof fetch =>
+  Object.assign(
+    async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.origin !== CATALOG) return await rest(input, init);
+      const answer = /^(ada|bob)@example\.com$/.test(url.searchParams.get('for') ?? '') ? holds[decodeURIComponent(url.pathname)] : undefined;
+      return answer === undefined ? Response.json({ error: 'not found' }, { status: 404 }) : Response.json(answer);
+    },
+    { preconnect: () => undefined },
+  );
+
 /** One run of one case, on a hub in memory of its own. */
 export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> {
   const files = c.files ? fakeStore() : undefined;
@@ -165,7 +181,8 @@ export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> 
     files.drive.clear();
     c.files!(files);
   }
-  const { ctx, hub: served } = await serveHub(async (url) => ({ ...(await scratchContext({ env: { ...o.credential, PUBLIC_URL: url, ...RUNTIME_ENV, ...(files ? STORE_ENV : {}) }, fetch: files ? withStore(files, noNetwork()) : noNetwork() })), loose: true as const }));
+  const store = files ? withStore(files, noNetwork()) : noNetwork();
+  const { ctx, hub: served } = await serveHub(async (url) => ({ ...(await scratchContext({ env: { ...o.credential, PUBLIC_URL: url, ...RUNTIME_ENV, ...(files ? STORE_ENV : {}), ...(c.catalog ? CATALOG_ENV : {}) }, fetch: c.catalog ? withCatalog(c.catalog, store) : store })), loose: true as const }));
   const hub = caseHub(ctx);
   try {
     // The runtime's own agent is a Platform admin's, who turns the shared host on before the case is seeded.
@@ -175,6 +192,7 @@ export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> 
       await putSecret(ctx.db, ctx.config.SECRETS_KEY, graft.orgId, STORE_SECRET, 'gate-token');
       await setSwitch(ctx, graft, FILE_TOOLS.key, { on: true, version: 1 });
     }
+    if (c.catalog) await putSecret(ctx.db, ctx.config.SECRETS_KEY, graft.orgId, CATALOG_SECRET, 'catalog-token');
     const ada = await hub.as('ada', { admin: c.admin ?? false });
     if (c.estate) await saveLayer(ctx.db, DEFAULT_ORG, ESTATE, c.estate, null);
     if (c.persona || c.called) await saveLayer(ctx.db, DEFAULT_ORG, personaLayer(DEFAULT_PERSONA), c.persona ?? '', null, { called: c.called });

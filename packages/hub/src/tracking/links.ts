@@ -5,6 +5,7 @@
  * waited on or became), so a rename or a move never breaks a link. A target is checked when the link is made, never when it
  * is taken away: a box deleted since still leaves a link its item can drop.
  */
+import { boxNames } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
@@ -18,6 +19,7 @@ import type { Discarded, LinkRel } from './state.ts';
 import { stateRead } from './state-read.ts';
 import { discardedMark } from './discarded.ts';
 import { isMilestone } from './milestone.ts';
+import { aboutTarget } from './about.ts';
 import { isGoal, yearOf } from './goal.ts';
 import { goalSettings } from './goal-settings.ts';
 import { rootOf, takesPart, type KindRow } from './kinds.ts';
@@ -67,7 +69,7 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
     if (other.item.id === f.item.id) throw badRequest(`${f.item.key} cannot become itself`);
     return other.item.id;
   }
-  if (rel === 'about') return aboutTarget(ctx, f, t);
+  if (rel === 'about') return aboutTarget(ctx, p, f.item.workspaceId, t);
   // The work that adds a feature the catalog still calls planned names it, so work that names the feature waits on it (VAN-3211).
   if (FEATURE.test(t)) {
     if (rel !== 'adds') throw badRequest(`only adds names a feature (adds: feature:<key>): the item that builds a feature that is still planned. Work that changes a feature names it in its feature label`);
@@ -108,7 +110,7 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
   if (!at?.head) throw badRequest(`no saved document ${m[1]}/${m[2]}`);
   const model = loadStored(at.head.yaml, at.head.imports).model;
   const id = m[3]!;
-  if (rel !== 'view' && !model?.nodes.has(id)) throw badRequest(`${m[1]}/${m[2]} has no box ${id}; vantage_outline ${m[1]}/${m[2]} lists its boxes`);
+  if (rel !== 'view' && !(model && boxNames(model).has(id))) throw badRequest(`${m[1]}/${m[2]} has no box ${id}; vantage_outline ${m[1]}/${m[2]} lists its boxes`);
   if (rel === 'view' && !model?.views.some((v) => v.id === id)) throw badRequest(`${m[1]}/${m[2]} has no view ${id}; vantage_outline ${m[1]}/${m[2]} lists its views`);
   return `${at.doc.id}#${id}`;
 }
@@ -116,23 +118,6 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
 /** A feature of the catalog as the target of `adds`: `feature:<key>`. */
 const FEATURE = /^feature:\S{1,300}$/;
 export const featureTarget = (key: string): string => `feature:${key}`;
-
-/** `<connector>:<entity>`, as a bound box names a thing a connector reads. */
-const ABOUT = /^([a-z0-9][a-z0-9-]*):(.+)$/;
-
-/**
- * An `about` link names a thing in the estate's catalog (VAN-3160), as a
- * bound box names it: a catalog connector of the item's own space, then its
- * entity, `catalog:sw_service:github/acme/shop`. Kept as written.
- */
-async function aboutTarget(ctx: AppContext, f: Found, t: string): Promise<string> {
-  const m = ABOUT.exec(t);
-  if (!m) throw badRequest(`about names a thing in the catalog as a bound box names it, <connector>:<entity>, such as catalog:sw_service:github/acme/shop; got ${t}`);
-  const source = await maybe<{ connector: string }>(ctx.db, 'select connector from sources where workspace_id = $1 and slug = $2', [f.item.workspaceId, m[1]]);
-  if (!source) throw badRequest(`this space has no connector ${m[1]}; about names a thing through a catalog connector of the item's own space`);
-  if (source.connector !== 'orrery') throw badRequest(`${m[1]} reads ${source.connector}, not the catalog; about names a thing through a catalog connector`);
-  return t;
-}
 
 /** Refuses a goal that carries on something that is no goal, a goal of its own year or a later one, or the goal that carries it on. */
 function refuseNotCarried(item: Found['item'], other: Found): void {

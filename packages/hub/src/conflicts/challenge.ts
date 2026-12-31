@@ -6,6 +6,7 @@
  * records. Its rulers change the record, or rule that it stands and say
  * why, and the same challenge is then not raised again.
  */
+import { squash } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { badRequest } from '../http.ts';
 import { dayOf } from '../day.ts';
@@ -18,7 +19,6 @@ import { once } from '../load/loader.ts';
 export const isChallenge = (c: Pick<ConflictRow, 'kind' | 'lines'>): boolean => c.kind === 'records' && c.lines.length === 1;
 
 /** Words as two passages are compared: marks and spacing aside. */
-export const squash = (s: string): string => s.replace(/[`*_]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 
 /** Refuses a challenge that quotes anything but the record's Decision, or that names no better way. */
 export function checkChallenge(row: PlacedRow, passages: readonly ConflictPassage[], pick: ConflictPick): void {

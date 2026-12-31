@@ -61,8 +61,8 @@ function SweepCard({ s, url }: { readonly s: Sweep; readonly url: string }) {
 export function AdminData({ view: m }: { readonly view: ViewOf<'admin-data'> }) {
   return (
     <div className="adm lc">
-      <PageHeader tile={{ form: 'icon', icon: 'layers' }} title="Data lifecycle" sub={[m.sum]} />
-      <AdmSec title="What the hub keeps, and for how long" note="Each kind of data, how long it stays, and what lets it go.">
+      <PageHeader tile={{ form: 'icon', icon: 'layers' }} title="Data lifecycle" sub={[m.sum]} bar />
+      <AdmSec title="What the hub keeps, and for how long" about="Each kind of data, how long it stays, and what lets it go.">
         <dl className="lc-keeps">
           {m.keeps.map((k) => (
             <div key={k.what}>

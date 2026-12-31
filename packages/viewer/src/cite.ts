@@ -48,6 +48,8 @@ export interface CiteMark {
   readonly key: string;
   readonly n: number;
   readonly anchor: BoxAnchor | LineAnchor | SlideAnchor;
+  /** Set on a thread everyone reads, and says whose it is; its number is how many comments it holds. */
+  readonly shared?: string | undefined;
   /** A sent comment's result; none for one not sent. */
   readonly result?: Result | undefined;
 }
@@ -71,8 +73,9 @@ function markGroup(m: CiteMark, x: number, y: number, r: number, host: CiteHost)
   g.setAttribute('class', 'v-cmark');
   g.setAttribute('role', 'button');
   g.setAttribute('tabindex', '0');
-  g.setAttribute('aria-label', `Comment ${m.n}${m.result ? `, ${m.result}` : ', not sent'}`);
+  g.setAttribute('aria-label', m.shared ?? `Comment ${m.n}${m.result ? `, ${m.result}` : ', not sent'}`);
   if (m.result) g.dataset['result'] = m.result;
+  if (m.shared) g.dataset['shared'] = '';
   const c = document.createElementNS(SVG, 'circle');
   c.setAttribute('cx', String(x));
   c.setAttribute('cy', String(y));
@@ -95,7 +98,7 @@ function markGroup(m: CiteMark, x: number, y: number, r: number, host: CiteHost)
 }
 
 /** The middle of a drawn line, in the picture's own units and on screen. */
-function middleOf(edge: Element): { x: number; y: number; screen: DOMRect } | undefined {
+export function middleOf(edge: Element): { x: number; y: number; screen: DOMRect } | undefined {
   const path = edge.querySelector<SVGPathElement>('.v-edge-line');
   if (!path) return undefined;
   const p = path.getPointAtLength(path.getTotalLength() / 2);
@@ -127,17 +130,32 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
 
   // A selected box goes to the app; whatever else listened before still hears.
   const before = app.onContext;
+  const tellBox = (): void => {
+    const { node: b, view } = app.context;
+    const el = b ? app.root.querySelector(`.v-box[data-id="${CSS.escape(b.id)}"]`) : null;
+    host.selected(b && view && el ? { anchor: { kind: 'box', view: view.id, ids: [b.id], names: [b.name] }, rect: el.getBoundingClientRect() } : undefined);
+  };
+  // A box reached from a link or a search is told while the picture still glides to it, so it is told again where it stops.
+  let gliding = false;
   app.onContext = (ctx) => {
     before?.(ctx);
     unpick();
-    const b = ctx.node;
-    const el = b ? app.root.querySelector(`.v-box[data-id="${CSS.escape(b.id)}"]`) : null;
-    host.selected(b && ctx.view && el ? { anchor: { kind: 'box', view: ctx.view.id, ids: [b.id], names: [b.name] }, rect: el.getBoundingClientRect() } : undefined);
+    gliding = ctx.node !== undefined;
+    tellBox();
   };
+  const settled = (e: TransitionEvent): void => {
+    if (!gliding || !(e.target instanceof Element) || !e.target.matches('.v-stage')) return;
+    gliding = false;
+    tellBox();
+  };
+  app.main.addEventListener('transitionend', settled);
 
   // A click on a line picks it; a drag across the picture is a pan, not a pick.
   let down: { x: number; y: number } | undefined;
-  const pressed = (e: PointerEvent): void => void (down = { x: e.clientX, y: e.clientY });
+  const pressed = (e: PointerEvent): void => {
+    down = { x: e.clientX, y: e.clientY };
+    gliding = false;
+  };
   const clicked = (e: MouseEvent): void => {
     const el = e.target instanceof Element ? e.target.closest('.v-stage > svg .v-edge') : null;
     const view = app.context.drawn;
@@ -173,6 +191,7 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
     const g = document.createElementNS(SVG, 'g');
     g.setAttribute('class', 'v-cregion');
     if (m.result) g.dataset['result'] = m.result;
+    if (m.shared) g.dataset['shared'] = '';
     for (const r of a.parts?.length ? a.parts.map((x) => x.region) : [a.region]) {
       const el = outline(a.whole ? { x: edge, y: edge, w: W - edge * 2, h: H - edge * 2 } : { x: r.x * W, y: r.y * H, w: r.w * W, h: r.h * H }, W * 0.006);
       if (!a.whole && !a.parts?.length) el.setAttribute('class', 'area');
@@ -352,6 +371,7 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
     watch.disconnect();
     app.main.removeEventListener('pointerdown', pressed, true);
     app.main.removeEventListener('click', clicked);
+    app.main.removeEventListener('transitionend', settled);
     cancelAnimationFrame(frame);
     leave();
     document.removeEventListener('keydown', keys, true);

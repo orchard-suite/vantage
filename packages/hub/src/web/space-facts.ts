@@ -37,6 +37,7 @@ import { keepsBelow } from '../tracking/owner.ts';
 import { requireWorkspaceById } from '../authz.ts';
 import { HttpError } from '../http.ts';
 import { plural } from './library-model.ts';
+import type { CoverageShown } from '../estate/measure.ts';
 import { dayOf } from '../day.ts';
 import { maybe } from '../db/db.ts';
 import { paceGoals, statusOf, UNDER_SHOWN, underTitle, type OverviewHealth } from './overview.ts';
@@ -110,8 +111,8 @@ export interface SpaceFacts {
   readonly elsewhere?: BuiltElsewhere;
   /** The scopes directly under it, worst first, and where the program read lists them all. */
   readonly under?: { readonly rows: readonly UnderRow[]; readonly href: string };
-  /** How many records it keeps, and the edition of the standard that binds it. */
-  readonly library: { readonly records: number; readonly standard?: number };
+  /** How many records it keeps, the edition of the standard that binds it, and how much of its estate is documented, fresh, and owned (VAN-0004). */
+  readonly library: { readonly records: number; readonly standard?: number; readonly coverage?: CoverageShown };
   /** The year's goals, when the space keeps a goal kind or is a personal space (VAN-3085, VAN-3108). */
   readonly goals?: GoalsView;
   /** Those goals against the year's pace, the furthest behind first. */
@@ -149,7 +150,7 @@ export async function spaceBasics(ctx: AppContext, p: Principal, ws: AccessibleW
 
 export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, visiting: boolean, b: SpaceBasics): Promise<SpaceFacts> {
   const { kinds, registries, scope, program } = b;
-  const docs = b.documents.filter((d) => d.form !== 'kind');
+  const docs = b.documents.filter((d) => d.form !== 'kind' && !d.aside);
   // Goals are not work (VAN-3085): the space counts only work, and shows the year's goals on their own; a personal one shows its owner's goals from every workspace (VAN-3108).
   const work = kinds.filter((k) => !isGoal(k.definition));
   const keepsGoals = spaceHolds(ws, kinds).goals;
@@ -172,7 +173,12 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
           return [r.view, r.view.programs.length ? await underRows(ctx, p, r) : undefined, mine] as const;
         })
       : Promise.resolve([undefined, undefined, undefined] as const),
-    maybe<{ v: number }>(ctx.dbRead, "select max(version)::int as v from standard_editions where org_id = $1 and scope = $2 and state = 'published'", [p.orgId, bindingKey(scope?.id ?? '', program?.id ?? null)]),
+    maybe<{ v: number | null; coverage: CoverageShown | null }>(
+      ctx.dbRead,
+      `select (select max(version)::int from standard_editions where org_id = $1 and scope = $2 and state = 'published') as v,
+              (select jsonb_build_object('parts', c.parts, 'documented', c.documented, 'fresh', c.fresh, 'owned', c.owned, 'missing', c.missing) from space_coverage c where c.workspace_id = $3 and c.parts > 0) as coverage`,
+      [p.orgId, bindingKey(scope?.id ?? '', program?.id ?? null), ws.id],
+    ),
     live.length ? mirrorCounts(ctx, p, live.map((c) => c.slug)) : Promise.resolve(undefined),
     b.holdsItems ? spaceSprints(ctx, p, ws, today) : Promise.resolve<Awaited<ReturnType<typeof spaceSprints>>>({}),
     b.holdsItems ? capacityOf(ctx, p, { space: ws.id }) : Promise.resolve([]),
@@ -227,7 +233,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
     ...(capacity.length ? { capacity } : {}),
     ...(elsewhere?.rows.length ? { elsewhere } : {}),
     ...(under ? { under } : {}),
-    library: { records: room.records, ...(edition?.v ? { standard: Number(edition.v) } : {}) },
+    library: { records: room.records, ...(edition?.v ? { standard: Number(edition.v) } : {}), ...(edition?.coverage ? { coverage: edition.coverage } : {}) },
     ...(goals ? { goals: goals.shown } : {}),
     ...(pace ? { pace } : {}),
     health,

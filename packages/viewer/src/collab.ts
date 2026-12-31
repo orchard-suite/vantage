@@ -1,27 +1,32 @@
 /**
- * Hub mode: the dock with the Steer, Comments, and History panels, the hub
- * client behind them, the box picker comments point with, reactions on
- * boxes with their
- * badges on the stage, the decision records that govern boxes (a badge,
+ * Hub mode: the dock with the Notes, Steer, and History panels, the hub
+ * client behind them, the box picker notes point with, reactions on
+ * boxes with their badges on the stage, the decision records that govern boxes (a badge,
  * a panel section, and links on doc pages), and the live refresh that keeps the stage, the
  * selection, and the panels in step with saves and reactions from anywhere.
  */
 import { alive, atEnd } from './life.ts';
 import type { App } from './app.ts';
-import type { ViewerContext } from './bundle.ts';
+import { firstView, type ViewerContext } from './bundle.ts';
 import type { Bundle, BundleHub } from './bundle.ts';
 import { button, h } from './dom.ts';
 import { COMPACT } from './compact.ts';
-import { HubClient, HubError, type HubPerson, type ReactionKind } from './hub.ts';
+import { HubClient, HubError, type ReactionKind } from './hub.ts';
 import { Reactions } from './reactions.ts';
 import { Decisions } from './decisions.ts';
 import { Plan } from './plan.ts';
+import { Embeds } from './embeds.ts';
 import { KeyLinker } from './keys.ts';
+import { Linked } from './linked.ts';
 import { go, parseRoute } from './router.ts';
 import { SteerPanel } from './steer.ts';
-import { CommentsPanel } from './comments.ts';
+import { NotesFeed, type NotesHost } from './notes.ts';
 import { HistoryPanel } from './history.ts';
 import { Picker } from './pick.ts';
+import { Hands } from './hands.ts';
+import { Board } from './board.ts';
+import { BoardHands } from './board-hands.ts';
+import type { LayoutKit } from '@vantage/render/engine';
 import type { SteerAction } from './steer-actions.ts';
 
 const POLL_MS = 800;
@@ -30,52 +35,57 @@ const POLL_TRIES = 25;
 export class Collab {
   private readonly client: HubClient;
   private readonly steer: SteerPanel;
-  private readonly comments: CommentsPanel;
+  /** The notes, where the app around the viewer draws them. */
+  private readonly notes: NotesFeed | undefined;
   private readonly history: HistoryPanel;
   private readonly picker: Picker;
   private readonly reactions: Reactions;
   private readonly decisions: Decisions;
   private readonly plan: Plan;
   private readonly keys: KeyLinker;
-  private people: Promise<readonly HubPerson[]> | undefined;
+  private readonly embeds: Embeds;
+  /** The controls on the picture itself, for a reader who may edit it. */
+  private readonly hands: Hands | undefined;
+  /** The whiteboards of the document, and the hand on the one shown. */
+  private readonly board: Board;
+  private readonly boardHands: BoardHands | undefined;
   private readonly status: HTMLElement;
   private readonly bodies = new Map<string, HTMLElement>();
   private readonly tabs = new Map<string, HTMLButtonElement>();
-  /** Versions this browser saved; a refresh to one of them is ours, any other is someone else's. */
-  private readonly own = new Set<string>();
-
   constructor(
     private readonly app: App,
     bundle: Bundle & { readonly hub: BundleHub },
     /** Fetches the bundle and applies it when it is newer; resolves to what the hub returned. */
     private readonly refresh: () => Promise<Bundle>,
+    /** Versions this browser saved, here or in the app around it; a refresh to one of them is ours, any other is someone else's. */
+    private readonly own: Set<string>,
+    /** Where the app draws the document's notes. */
+    notes?: NotesHost,
   ) {
     const hub = bundle.hub;
     const dock = app.dock!;
     this.client = new HubClient(hub);
-    this.steer = new SteerPanel({ canEdit: hub.canEdit, send: (a) => this.send(a), styles: () => this.client.styles() });
-    this.picker = new Picker({ stage: () => ({ svg: app.main.querySelector<SVGSVGElement>('.v-stage > svg') ?? undefined, view: app.context.drawn }), highlight: (ids) => app.highlight(ids), changed: () => this.comments.render(app.context) });
-    app.picker = this.picker;
+    this.steer = new SteerPanel({ canEdit: hub.canEdit, send: async (a) => void (await this.send(a)), styles: () => this.client.styles() });
+    this.picker = new Picker({ stage: () => ({ svg: app.main.querySelector<SVGSVGElement>('.v-stage > svg') ?? undefined, view: app.context.drawn }), highlight: (ids) => app.highlight(ids), changed: () => this.notes?.say() });
     this.reactions = new Reactions({ toggle: (v, b, k, on, text) => this.react(v, b, k, on, text), select: (box) => this.select(box) });
     this.decisions = new Decisions({ select: (box) => this.select(box) });
     this.plan = new Plan({ select: (box) => this.select(box) });
     // A page is drawn after the context changes; its item links are filled in as they appear.
     this.keys = new KeyLinker(this.client);
+    const linked = new Linked(this.client, (view) => firstView(app.bundle.views)?.id === view);
+    void linked.show(app.root);
+    this.embeds = new Embeds(this.client);
     const linking = new MutationObserver(() => {
       void this.keys.link(app.root);
+      void linked.show(app.root);
+      void this.embeds.draw(app.root);
       if (!app.root.querySelector('a.v-work-ref[data-item]:not([data-linked])')) return;
       this.plan.link(app.root);
       void this.itemStates();
     });
     linking.observe(app.root, { childList: true, subtree: true });
     atEnd(() => linking.disconnect());
-    this.comments = new CommentsPanel({
-      add: (v, t, text) => this.addComment(v, t, text),
-      resolve: (id, r) => this.resolveComment(id, r),
-      picker: this.picker,
-      people: () => (this.people ??= this.client.people().then((r) => r.people)),
-      reactions: this.reactions,
-    });
+    this.notes = notes && new NotesFeed(notes, this.client.commentsUrl, hub.canEdit, () => app.views.map((v) => v.id), this.picker, () => this.refreshNotes());
     this.history = new HistoryPanel({
       canEdit: hub.canEdit,
       restore: (v) => this.restore(v),
@@ -89,7 +99,9 @@ export class Collab {
     });
     const tabs = h('div', 'v-tabs');
     tabs.setAttribute('role', 'tablist');
-    const panels: [string, HTMLElement][] = hub.canEdit ? [['Comments', this.comments.el], ['Steer', this.steer.el], ['History', this.history.el]] : [['Comments', this.comments.el], ['History', this.history.el]];
+    const said = h('div');
+    said.append(...(notes ? [notes.el] : []), this.reactions.el);
+    const panels: [string, HTMLElement][] = [['Notes', said], ...(hub.canEdit ? [['Steer', this.steer.el] as [string, HTMLElement]] : []), ['History', this.history.el]];
     for (const [name, el] of panels) {
       const tab = button(name, () => this.show(name), undefined, 'v-tab');
       tab.setAttribute('role', 'tab');
@@ -112,12 +124,22 @@ export class Collab {
     dock.append(bar, ...panels.map(([, el]) => el), this.status);
     app.main.append(this.history.overlay);
     this.show(panels[0]![0]);
+    this.hands = hub.canEdit ? new Hands(app, { send: (a) => this.send(a), cited: (of) => this.client.cited(of), picker: this.picker }) : undefined;
+    this.board = new Board(app, {
+      client: this.client,
+      own: (v) => void own.add(v),
+      say: (text, tone) => this.say(text, tone),
+      refresh: (stage) => this.readAgain(stage),
+    });
+    this.boardHands = this.hands && new BoardHands(app, this.board, { client: this.client, space: hub.workspace?.url.split('/w/')[1]?.split('/')[0], rest: this.hands, picking: () => this.picker.active });
+    app.picker = this.boardHands ?? this.picker;
     app.onContext = (ctx) => this.onContext(ctx);
     app.onPresent = () => this.client.did('presented');
     this.onContext(app.context);
-    void this.refreshComments();
+    void this.refreshNotes();
     void this.refreshHistory().then(() => this.changedSince());
-    addEventListener('hashchange', () => this.changedSince(), { signal: alive() });
+    this.noteNamed();
+    addEventListener('hashchange', () => (this.changedSince(), this.noteNamed()), { signal: alive() });
     void this.refreshReactions();
     void this.refreshDecisions(bundle);
     void this.refreshPlan();
@@ -131,17 +153,21 @@ export class Collab {
     }
   }
 
-  /** Takes a live message about reactions; answers false for one the bundle refresh handles. */
+  /** Takes a live message about notes or reactions; answers false for one the bundle refresh handles. */
   live(data: string): boolean {
-    let msg: { reactions?: unknown };
+    let msg: { reactions?: unknown; comments?: unknown };
     try {
-      msg = JSON.parse(data) as { reactions?: unknown };
+      msg = JSON.parse(data) as typeof msg;
     } catch {
       return false;
     }
+    if (msg.comments === true) {
+      void this.refreshNotes();
+      return true;
+    }
     if (msg.reactions !== true) return false;
     void this.refreshReactions();
-    void this.refreshComments();
+    void this.refreshNotes();
     return true;
   }
 
@@ -161,6 +187,27 @@ export class Collab {
       this.decisions.paint(stage, this.app.context.view, this.app.context.drawn);
       this.plan.paint(stage, this.app.context.view, this.app.context.drawn);
     }
+    this.hands?.redrawn();
+    this.board.dress();
+    this.boardHands?.redrawn();
+  }
+
+  /** The items a stage names and the things it embeds are read again: something moved. */
+  private readAgain(stage: HTMLElement): void {
+    for (const a of stage.querySelectorAll<HTMLElement>('a.v-work-ref[data-item]')) this.asked.delete(a.dataset['item'] ?? '');
+    for (const f of stage.querySelectorAll<HTMLElement>('figure.v-embedded[data-asked]')) delete f.dataset['asked'];
+    void this.itemStates();
+    void this.embeds.draw(stage);
+  }
+
+  /** Items of a kind this document shows moved. */
+  itemsMoved(): void {
+    this.board.refresh();
+  }
+
+  /** The text of a version the hub still draws is here. */
+  kitCame(version: string, kit: LayoutKit): void {
+    this.board.kitCame(version, kit);
   }
 
   /** The items that plan changes to this document's boxes, and the state of every item its pages name. A reader the hub refuses simply sees none. */
@@ -192,7 +239,6 @@ export class Collab {
       const gone = r.items.flatMap((x) => ('card' in x ? [] : [x.key]));
       if (gone.length) for (const [k, l] of Object.entries((await this.client.links(gone)).links)) if (l.aside) this.plan.addState(k, { state: l.aside, class: 'discarded', title: l.aside, url: l.url });
       this.plan.link(this.app.root);
-    void this.itemStates();
     } catch {
       // A reader the hub refuses sees plain keys.
     }
@@ -231,7 +277,7 @@ export class Collab {
     try {
       this.reactions.set((await this.client.reactions()).reactions);
       this.paint();
-      this.comments.render(this.app.context);
+      this.reactions.render(this.app.context);
     } catch (err) {
       this.say(`Reactions could not be loaded: ${(err as Error).message}`, 'error');
     }
@@ -242,20 +288,21 @@ export class Collab {
       if (on) await this.client.addReaction(view, box, kind, text);
       else await this.client.removeReaction(view, box, kind);
       await this.refreshReactions();
-      if (on && kind === 'wrong') await this.refreshComments();
+      if (on && kind === 'wrong') await this.refreshNotes();
     } catch (err) {
       this.say((err as Error).message, 'error');
-      this.comments.render(this.app.context);
+      this.reactions.render(this.app.context);
     }
   }
 
   /** Called after any bundle refresh; notices a head that moved and says whose save it was. */
   onBundle(bundle: Bundle): void {
+    this.board.onBundle(bundle);
     const v = bundle.hub?.version;
     if (!v || v === this.client.version) return;
     this.client.version = v;
     if (this.own.has(v)) this.say('Saved and rendered.');
-    else this.say('Updated by someone else. The view refreshed; your selection is kept.', 'warn');
+    else this.say('There is a newer version. The view refreshed; your selection is kept.', 'warn');
     void this.refreshHistory();
     void this.refreshDecisions(bundle);
     void this.refreshPlan();
@@ -264,10 +311,13 @@ export class Collab {
   private onContext(ctx: ViewerContext): void {
     this.picker.refresh();
     this.steer.render(ctx);
-    this.comments.render(ctx);
+    this.notes?.show(ctx);
+    this.reactions.render(ctx);
     this.paint();
     this.fillPanel(ctx);
     this.history.render(ctx);
+    this.hands?.context(ctx);
+    this.boardHands?.context(ctx);
   }
 
   private show(name: string): void {
@@ -283,15 +333,18 @@ export class Collab {
     this.status.className = `v-status ${tone}`;
   }
 
-  private async send(action: SteerAction): Promise<void> {
+  /** Saves one act and waits for its picture; answers why the hub refused it, or nothing. */
+  private async send(action: SteerAction): Promise<string | undefined> {
     try {
       const r = await this.client.steer(action);
-      if (r.status === 'unchanged') return this.say('Nothing to change.');
+      if (r.status === 'unchanged') return void this.say('Nothing to change.');
       this.own.add(r.version.id);
       this.say(`Saved: ${r.message ?? r.version.message}. Rendering.`);
       await this.awaitVersion(r.version.id);
+      return undefined;
     } catch (err) {
       await this.failed(err);
+      return this.status.textContent ?? 'The save failed.';
     }
   }
 
@@ -328,14 +381,22 @@ export class Collab {
     if (this.client.version !== id) this.say('Saved. The picture is still rendering; it will appear when ready.', 'warn');
   }
 
-  private async refreshComments(): Promise<void> {
+  private async refreshNotes(): Promise<void> {
     try {
-      const { comments, counts } = await this.client.comments();
-      this.comments.setComments(comments);
+      const { notes, counts } = await this.client.notes();
+      this.notes?.set(notes);
       this.app.setBadges(counts.byView, counts.total);
     } catch (err) {
-      this.say(`Comments could not be loaded: ${(err as Error).message}`, 'error');
+      this.say(`Notes could not be loaded: ${(err as Error).message}`, 'error');
     }
+  }
+
+  /** Brings up the note an address names, with the panel it is in. */
+  private noteNamed(): void {
+    const { note } = parseRoute(location.hash);
+    if (!note || !this.notes) return;
+    this.show('Notes');
+    this.app.shell.showDock();
   }
 
   /** Opens the comparison an address asks for: what changed in its view since a time. */
@@ -350,24 +411,6 @@ export class Collab {
       this.history.setVersions(head, versions);
     } catch (err) {
       this.say(`History could not be loaded: ${(err as Error).message}`, 'error');
-    }
-  }
-
-  private async addComment(view: string, targets: readonly string[], text: string): Promise<void> {
-    try {
-      await this.client.addComment(view, targets, text);
-      await this.refreshComments();
-    } catch (err) {
-      this.say((err as Error).message, 'error');
-    }
-  }
-
-  private async resolveComment(id: string, resolved: boolean): Promise<void> {
-    try {
-      await this.client.resolveComment(id, resolved);
-      await this.refreshComments();
-    } catch (err) {
-      this.say((err as Error).message, 'error');
     }
   }
 }

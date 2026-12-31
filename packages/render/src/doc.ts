@@ -14,20 +14,27 @@
  * model on the page. A key written bare (`VAN-12`, `SHOP-2001`) links to
  * its thing through `links`, when the page is drawn for one reader, and
  * stays plain text where it names nothing that reader may open; drawn for
- * every reader, it is marked for the hub to link (VAN-0005). A picture is a web address or a file attached to the
+ * every reader, it is marked for the hub to link (VAN-0005). It embeds any thing of the
+ * hub by its address (`![caption](embed:SW-12)`, VAN-3047), which the hub draws for each
+ * reader as they read. A picture is a web address or a file attached to the
  * document (`![caption](assets/screen.png)`), drawn from what `files` answers
  * for its path; a path that leaves the document's folder draws nothing.
  *
- * Raw HTML in the Markdown is shown as text, never run. Runs in a browser too.
+ * Raw HTML in the Markdown is shown as text, never run. Runs in a browser
+ * too: it imports only what a browser can load.
  */
 import MarkdownIt from 'markdown-it';
 import cjkFriendly from 'markdown-it-cjk-friendly';
 import type Token from 'markdown-it/lib/token.mjs';
-import { asideOf, isDocumentPath, isPractice, KEYS_MAX, splitKeys, termKey, type KeyLinks } from '@vantage/model';
-import { awayHref, splitAway } from './away.ts';
-import { isFilm, stillOf } from './hrefs.ts';
+import { splitAway } from '@vantage/model/away';
+import { termKey } from '@vantage/model/glossary';
+import { asideOf, KEYS_MAX, splitKeys, type KeyLinks } from '@vantage/model/keys';
+import { pagePathOf, type PagePath } from '@vantage/model/page-paths';
+import { isDocumentPath, isPractice } from '@vantage/model/resolved';
+import { awayHref, isFilm, readable, stillOf } from './hrefs.ts';
 import { promptHtml, promptOf, type DocPrompt } from './doc-prompt.ts';
 import { restrictedBlocks } from './doc-restricted.ts';
+import { attachedHtml, attachedRule, linkedAt, type DocAttached } from './doc-attached.ts';
 import { ansiHtml, hasAnsi, stripAnsi } from './ansi.ts';
 
 export interface DocHeading {
@@ -72,6 +79,10 @@ export interface DocPage {
   readonly sections: readonly DocSection[];
   /** What the page names in other documents of its workspace, in order of first mention. */
   readonly away: readonly AwayMention[];
+  /** The things of the hub the page embeds, by address as written, in order of first mention (VAN-3047). */
+  readonly embeds: readonly string[];
+  /** The links the page writes as the path of a page file (`projects/plan.md`), in order of first mention; a hub says which page each leads to. */
+  readonly paths: readonly PagePath[];
 }
 
 /** A reference into another document of the workspace (VAN-3040): a box it names, a view or heading it links, or a view it embeds. */
@@ -92,6 +103,8 @@ export interface DocAway {
   link(document: string, link: DocLink): string | undefined;
   /** An embedded view's picture as SVG. */
   figure(document: string, id: string): string | undefined;
+  /** Where a link to a page file leads: its address, or a view of this document; null when no page is at that path, and undefined when nothing says. */
+  page?(to: PagePath): string | DocLink | null | undefined;
 }
 
 /** One heading and the prose under it, up to the next heading of any level; the part before the first heading has the id `''`. */
@@ -105,6 +118,8 @@ export interface DocSection {
   /** Its prose as plain text: no code, no link targets. */
   readonly text: string;
   readonly words: number;
+  /** What it names outside its document, its heading included, each once: `item:SHOP-12`, `decision:SHOP-2001`, `term:cost plus`, or a web or mail address. */
+  readonly names: readonly string[];
 }
 
 /** What a page's attached pictures are drawn from: a path inside the document's folder to an href, or undefined when there is no such picture. */
@@ -126,8 +141,12 @@ interface Env {
   readonly refused: string[];
   readonly prompts: DocPrompt[];
   readonly draw: DocFiles | undefined;
+  /** The thing's own files, by name; a text with none draws a picture from `draw` alone. */
+  readonly attached: DocAttached | undefined;
   readonly taken: Set<string>;
   readonly awayRefs: AwayMention[];
+  readonly embeds: string[];
+  readonly paths: PagePath[];
   /** Undefined when nothing says what the workspace holds: a reference into another document is drawn as a plain link and left for the hub to check. */
   readonly away: DocAway | undefined;
 }
@@ -165,6 +184,17 @@ export function docFilePath(src: string): string | undefined {
   return isDocumentPath(path) ? path : undefined;
 }
 
+/** The address an embed names (`embed:SW-12`), without its mark; undefined for any other picture. */
+export function embedOf(src: string): string | undefined {
+  const m = /^embed:(.+)$/i.exec(src);
+  if (!m) return undefined;
+  try {
+    return decodeURIComponent(m[1]!).trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function note<T>(list: T[], item: T, same: (a: T) => boolean): void {
   if (!list.some(same)) list.push(item);
 }
@@ -182,7 +212,7 @@ function build(): MarkdownIt {
   md.linkify.set({ fuzzyLink: false });
   const esc = md.utils.escapeHtml;
   const allowed = md.validateLink.bind(md);
-  md.validateLink = (url) => /^(node|view|decision|item|term):/i.test(url) || allowed(url);
+  md.validateLink = (url) => /^(node|view|decision|item|term|embed):/i.test(url) || allowed(url);
   // Pasted terminal output: a code block draws its color codes in the theme's colors, and prose drops them.
   const fence = md.renderer.rules.fence!;
   md.renderer.rules.fence = (tokens, i, o, env: Env, self) => {
@@ -302,6 +332,10 @@ function build(): MarkdownIt {
     return href === undefined ? `<a class="v-away-broken" data-document="${esc(document)}" title="${esc(`${document} has no ${l.view}${l.target ? ` ${l.target}` : ''}`)}">` : `<a class="v-away" data-document="${esc(document)}" href="${esc(href)}">`;
   };
 
+  const go = (l: DocLink): string => `<a class="v-go" data-view="${esc(l.view)}"${l.target ? ` data-target="${esc(l.target)}"` : ''} href="${esc(routeOf(l))}">`;
+
+  attachedRule(md);
+
   // Headings take their anchor from `{#id}`, else from their words.
   md.core.ruler.push('doc_headings', (state) => {
     const env = state.env as Env;
@@ -353,7 +387,15 @@ function build(): MarkdownIt {
     if (/^view:/i.test(href) || href.startsWith('#')) {
       const l = href.startsWith('#') ? ({ view: env.viewId, target: decodeURIComponent(href.slice(1)), kind: 'anchor' } as const) : parseViewRef(decodeURIComponent(href.slice(5)));
       note(env.links, l, (a) => a.view === l.view && a.target === l.target);
-      return `<a class="v-go" data-view="${esc(l.view)}"${l.target ? ` data-target="${esc(l.target)}"` : ''} href="${esc(routeOf(l))}">`;
+      return go(l);
+    }
+    const file = pagePathOf(href);
+    if (file) {
+      note(env.paths, file, (p) => p.path === file.path && p.heading === file.heading);
+      const to = env.away?.page?.(file);
+      if (to === null) return `<a class="v-away-broken" title="${esc(`no page is at ${file.path}`)}">`;
+      if (typeof to === 'string') return `<a class="v-away" href="${esc(to)}">`;
+      if (to) return go(to);
     }
     // A page in the hub draws where it goes beside it (VANW-7790); a copy that leaves the hub shows it plain.
     t.attrJoin('class', 'v-link');
@@ -381,8 +423,15 @@ function build(): MarkdownIt {
       note(env.figures, l.view, (v) => v === l.view);
       return `<span class="v-fig" data-view="${esc(l.view)}"${l.target ? ` data-target="${esc(l.target)}"` : ''} data-caption="${esc(alt)}"></span>`;
     }
+    // A thing of the hub, drawn for the reader when they read the page: its words stand in until then, and in a copy that leaves the hub.
+    const embed = embedOf(src);
+    if (embed) {
+      note(env.embeds, embed, (e) => e === embed);
+      return `<span class="v-embed" data-embed="${esc(embed)}" data-caption="${esc(alt)}">${esc(alt || embed)}</span>`;
+    }
     if (/^https?:/i.test(src)) return `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" referrerpolicy="no-referrer">`;
     const missing = `<span class="v-fig-missing">${esc(alt || src)}</span>`;
+    if (env.attached && !/^[a-z][a-z0-9+.-]*:/i.test(src)) return attachedHtml(env.attached, src, alt, linkedAt(tokens, i), esc) ?? missing;
     const path = /^[a-z][a-z0-9+.-]*:/i.test(src) ? undefined : docFilePath(src);
     if (path === undefined) {
       note(env.refused, src, (r) => r === src);
@@ -412,14 +461,21 @@ let shared: MarkdownIt | undefined;
 /**
  * Renders one doc view's Markdown. `viewId` is the view's own id, so
  * `#heading` links stay on the page. Without `files` an attached picture
- * draws as missing; the page still lists it.
+ * draws as missing; the page still lists it. `attached` answers the files
+ * the text's own thing carries, each embedded by its bare name.
  */
-export function renderDoc(viewId: string, markdown: string, files?: DocFiles, away?: DocAway, links?: KeyLinks): DocPage {
+export function renderDoc(viewId: string, markdown: string, files?: DocFiles, away?: DocAway, links?: KeyLinks, attached?: DocAttached): DocPage {
   shared ??= build();
-  const env = envOf(viewId, files, away, links);
+  const env = envOf(viewId, files, away, links, attached);
   const tokens: Token[] = shared.parse(markdown, env);
   const html = shared.renderer.render(tokens, shared.options, env);
-  return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, keys: env.keys, terms: env.terms, files: env.files, refused: env.refused, prompts: env.prompts, sections: sectionsOf(tokens), away: env.awayRefs };
+  return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, keys: env.keys, terms: env.terms, files: env.files, refused: env.refused, prompts: env.prompts, sections: sectionsOf(tokens), away: env.awayRefs, embeds: env.embeds, paths: env.paths };
+}
+
+/** A page's Markdown as the blocks and marks it is drawn from, for the page editor to read a page the way a reader's page does. */
+export function docTokens(markdown: string): Token[] {
+  shared ??= build();
+  return shared.parse(markdown, envOf('', undefined, undefined, undefined));
 }
 
 /** One line of Markdown as HTML with no block around it: its links, keys, bold, and code are drawn, and a mark that would open a block stays words. */
@@ -428,18 +484,27 @@ export function renderLine(markdown: string, links?: KeyLinks): string {
   return shared.renderInline(markdown, envOf('', undefined, undefined, links));
 }
 
-function envOf(viewId: string, files: DocFiles | undefined, away: DocAway | undefined, links: KeyLinks | undefined): Env {
-  return { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: links, files: [], refused: [], prompts: [], draw: files, taken: new Set(), awayRefs: [], away };
+function envOf(viewId: string, files: DocFiles | undefined, away: DocAway | undefined, links: KeyLinks | undefined, attached?: DocAttached): Env {
+  return { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: links, files: [], refused: [], prompts: [], draw: files, attached, taken: new Set(), awayRefs: [], embeds: [], paths: [], away };
+}
+
+/** What one piece of prose names outside its document: a key, a marked item, record, or term, or a web or mail address. */
+function nameOf(t: Token): string | undefined {
+  if (t.type === 'keyref') return `item:${t.content}`;
+  const ref = t.type === 'noderef' ? (t.meta as { node: string }).node : t.type === 'link_open' ? (t.attrGet('href') ?? '') : '';
+  const marked = /^(item|decision|term):(.+)$/i.exec(t.type === 'link_open' ? readable(ref) : ref);
+  if (marked) return `${marked[1]!.toLowerCase()}:${marked[2]!.trim()}`;
+  return t.type === 'link_open' && /^(https?:|mailto:|\/)/i.test(ref) ? ref : undefined;
 }
 
 /** Cuts the parsed page at its headings, after the heading rule gave each its anchor. */
 function sectionsOf(tokens: readonly Token[]): DocSection[] {
-  interface Open { id: string; heading: string; nodes: string[]; views: string[]; text: string[] }
-  const out: Open[] = [{ id: '', heading: '', nodes: [], views: [], text: [] }];
+  interface Open { id: string; heading: string; nodes: string[]; views: string[]; text: string[]; names: string[] }
+  const out: Open[] = [{ id: '', heading: '', nodes: [], views: [], text: [], names: [] }];
   let inHeading = false;
   for (const t of tokens) {
     if (t.type === 'heading_open') {
-      out.push({ id: t.attrGet('data-anchor') ?? '', heading: '', nodes: [], views: [], text: [] });
+      out.push({ id: t.attrGet('data-anchor') ?? '', heading: '', nodes: [], views: [], text: [], names: [] });
       inHeading = true;
       continue;
     }
@@ -452,6 +517,8 @@ function sectionsOf(tokens: readonly Token[]): DocSection[] {
     // A key and the words around it were one run of text before the key was cut out, and read as one again.
     let run = false;
     for (const k of t.children ?? []) {
+      const named = nameOf(k);
+      if (named !== undefined) note(cur.names, named, (n) => n === named);
       const words = k.type === 'text' || k.type === 'keyref';
       if (words && run && !inHeading) {
         cur.text[cur.text.length - 1] += k.content;
@@ -480,10 +547,10 @@ function sectionsOf(tokens: readonly Token[]): DocSection[] {
     }
   }
   return out
-    .filter((s) => s.id !== '' || s.text.length || s.nodes.length || s.views.length)
+    .filter((s) => s.id !== '' || s.text.length || s.nodes.length || s.views.length || s.names.length)
     .map((s) => {
       const text = s.text.join(' ').replace(/\s+/g, ' ').trim();
-      return { id: s.id, heading: s.heading.trim(), nodes: s.nodes, views: s.views, text, words: text ? text.split(' ').length : 0 };
+      return { id: s.id, heading: s.heading.trim(), nodes: s.nodes, views: s.views, text, words: text ? text.split(' ').length : 0, names: s.names };
     });
 }
 
@@ -518,7 +585,7 @@ export function sectionText(markdown: string, anchor: string): { readonly headin
 /** Each heading's section as a span of lines: from its heading to the next heading of the same or a higher level. */
 function sectionSpans(markdown: string): { readonly heading: DocHeading; readonly from: number; readonly to: number }[] {
   shared ??= build();
-  const env: Env = { viewId: '', headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: undefined, files: [], refused: [], prompts: [], draw: undefined, taken: new Set(), awayRefs: [], away: undefined };
+  const env = envOf('', undefined, undefined, undefined);
   const tokens: Token[] = shared.parse(markdown, env);
   const total = markdown.split('\n').length;
   const starts: { line: number; heading: DocHeading }[] = [];

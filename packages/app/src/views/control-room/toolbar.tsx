@@ -1,5 +1,6 @@
 /** The one line over the grid: find somebody or something, what the columns are, what the rows stand under, which columns show, and the lists an admin asks for most. */
-import { useRef, useState } from 'react';
+import { Icon } from '../../kit/icon.tsx';
+import { useRef, useState, type ReactNode } from 'react';
 import { MenuItem, MenuSection, Popover } from '@orchard-suite/ui';
 import { ACROSS, GROUPS, LISTS, NARROWS, type Across, type GroupBy } from '../../../../hub/src/web/admin-pane/paths.ts';
 import type { PaneModel } from '../../../../hub/src/web/admin-pane/shape.ts';
@@ -116,14 +117,18 @@ function ColumnsMenu({ all, hidden, onHide }: { readonly all: readonly { readonl
   );
 }
 
-export function Toolbar({ x, go, hidden, onHide }: { readonly x: Shown; readonly go: Go; readonly hidden: ReadonlySet<string>; readonly onHide: (ids: readonly string[]) => void }) {
+export function Toolbar({ month, x, go, hidden, onHide }: { /** The month's menu, first of a phone's one line; a wide page has it on the title line. */ readonly month?: ReactNode; readonly x: Shown; readonly go: Go; readonly hidden: ReadonlySet<string>; readonly onHide: (ids: readonly string[]) => void }) {
   const { m, s } = x;
   const tool = nameOf(m, 'tool', s.tool);
   const across = s.across ?? 'tools';
-  const all = across === 'tools' ? m.tools.map((t) => ({ id: `${TOOL}${t.id}`, name: t.name })) : across === 'spaces' ? m.spaces.map((w) => ({ id: `${SPACE}${w.id}`, name: w.name })) : [];
+  const all = across === 'tools' ? m.tools.filter((t) => !t.nobody).map((t) => ({ id: `${TOOL}${t.id}`, name: t.name })) : across === 'spaces' ? m.spaces.map((w) => ({ id: `${SPACE}${w.id}`, name: w.name })) : [];
   return (
-    <div className="scope">
-      <Finder m={m} go={go} />
+    <div className="scope pline">
+      {month}
+      <span className="find-ic">
+        <Icon name="search" size={16} />
+        <Finder m={m} go={go} />
+      </span>
       <div className="seg" role="group" aria-label="What the columns are">
         {ACROSS.map((k) => (
           <button key={k} type="button" aria-pressed={across === k} onClick={() => go({ across: k })}>

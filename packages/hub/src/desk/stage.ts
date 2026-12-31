@@ -49,10 +49,12 @@ import { batchOf, type Asker, type DeskRow } from './queue.ts';
 import { batchWaitingOn, type BatchRow } from '../decisions/batch.ts';
 import { runHistory, type RunHistory } from './history.ts';
 import { gateActs, gateId, isRelease, waitingGates, type Gate } from './gates.ts';
-import { personBody, subjectKey } from '../web/insight-view.ts';
+import { personBody, spotActs, subjectKey } from '../web/insight-view.ts';
+import { isSpotCard } from '../insights/settle.ts';
 import { groundOf } from '../tracking/ground.ts';
 import { newestEvent } from '../tracking/newest-event.ts';
 import { FATE_TEXT, workOfRevision } from '../tracking/ruling-work.ts';
+import { filesOf, type ItemFile } from '../tracking/item-pages.ts';
 import { needsOf, type ActNeeds } from './needs.ts';
 import { publicAsk } from './public-stage.ts';
 import { repeatOf, type Repeat } from './repeats.ts';
@@ -271,11 +273,15 @@ export async function askCardOf(ctx: AppContext, f: Found, key: string, card: Qu
 export interface LastNote {
   readonly text: string;
   readonly at: string;
+  /** The item's files, when its words embed one. */
+  readonly files?: readonly ItemFile[];
 }
 
 export async function lastNoteOf(ctx: AppContext, f: Found): Promise<LastNote | null> {
   const n = await newestEvent<{ at: Date; text: string | null }>(ctx.dbRead, 'note', f.item.id);
-  return n?.text ? { text: n.text, at: new Date(n.at).toISOString() } : null;
+  if (!n?.text) return null;
+  const files = n.text.includes('![') ? await filesOf(ctx, f) : [];
+  return { text: n.text, at: new Date(n.at).toISOString(), ...(files.length ? { files } : {}) };
 }
 
 /** The newest run record the item carries, and its proof links. */
@@ -330,9 +336,12 @@ async function insightStage(ctx: AppContext, p: Principal, row: DeskRow, x: Extr
   const s = await subjectItem(ctx, p, f.item.labels['subject']);
   const about = s ? await x.facts(s, `/w/${encodeURIComponent(await workspaceSlug(ctx, s.item.workspaceId))}/work/${encodeURIComponent(s.item.key)}`) : null;
   const dismiss = (await movesOf(ctx, p, f)).find((m) => classOf(f.kind.definition, m.to) === 'parked');
+  const spot = isSpotCard(f.item.labels) ? await spotActs(ctx, f) : {};
   const acts: Act[] = [
+    ...(spot.draft ? [{ label: 'Have an agent draft it', key: 'a' as const, icon: 'chat' as const, method: 'POST' as const, api: spot.draft, body: {}, primary: true, result: 'an agent drafts the page' }] : []),
+    ...(spot.owner && spot.unowned ? [{ label: 'I own it', icon: 'check' as const, method: 'POST' as const, api: spot.owner, body: { owner: 'me' }, ...(spot.draft ? {} : { key: 'a' as const, primary: true }), result: 'you answer for it' }] : []),
     ...(about ? [{ label: `Follow up in ${about.key}`, key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api: itemApi(about.key, 'links'), body: { rel: 'came-from', target: row.key }, primary: true, result: `a lead on ${about.key}` }] : []),
-    ...(dismiss ? [{ ...moveAct(itemApi(row.key, 'move'), dismiss, { label: 'Nothing to do', key: 'd', icon: 'close', ...(about ? {} : { primary: true }) }), result: 'never raised again' }] : []),
+    ...(dismiss ? [{ ...moveAct(itemApi(row.key, 'move'), dismiss, { label: isSpotCard(f.item.labels) ? 'It is fine as it is' : 'Nothing to do', key: 'd', icon: 'close', ...(about || spot.draft || (spot.owner && spot.unowned) ? {} : { primary: true }) }), result: 'never raised again' }] : []),
   ];
   return { form: 'insight', row, lead, seen, about, acts };
 }

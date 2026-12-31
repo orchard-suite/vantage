@@ -19,12 +19,13 @@
 import { PREFIX_PATTERN, isUlid } from '@vantage/model';
 import { badRequest } from '../http.ts';
 import { chatOfLink } from '../sprout/chat-links.ts';
+import { thingPath, type ThingRef } from '../tracking/thing-ref.ts';
 
 /** The roots of the addresses Sprout's own text layer answers: its settings, its instruction layers, its skills, writing voices, a person's comments on pages, and their open chats (sprout/text.ts). */
 const SPROUT_ROOTS = ['sprout', 'instructions', 'skills', 'voice', 'comments', 'chats'] as const;
 
 /** Every first word of an address the hub claims for itself: no workspace takes one as its slug, or its address would mean the hub's thing. */
-export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'help', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'features', 'timesheet', 'admin', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals', 'people', 'request']);
+export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'help', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'features', 'catalog', 'timesheet', 'admin', ...SPROUT_ROOTS, 'glossary', 'page-templates', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals', 'people', 'request', 'reading', 'why', 'breaks', 'stale']);
 const isSproutAddress = (head: string): boolean => SPROUT_ROOTS.some((root) => head === root || head.startsWith(`${root}/`));
 
 /** The windows the load is read over, by the address's last step. */
@@ -113,6 +114,8 @@ export type Address =
   /** What changed each feature (VAN-3201): `features` counts them, and a write there ties past commits; `features/<key>` is one, with its items and its changes. */
   | { readonly kind: 'features'; readonly part?: string }
   | { readonly kind: 'feature'; readonly key: string; readonly part?: string }
+  /** One thing in the estate's catalog, `catalog/<kind>/<key>`, read as the caller each time (VAN-3222): its facts, its history, and every item about it. The key is written as its web address writes it, so a `#` in one is `%23`. */
+  | { readonly kind: 'catalog-thing'; readonly thing: ThingRef; readonly part?: string }
   | { readonly kind: 'hub-settings'; readonly part?: string }
   /** The organization's time settings (VAN-3095): expected hours, categories, and each program's charge lines. */
   | { readonly kind: 'time'; readonly part?: string }
@@ -122,6 +125,8 @@ export type Address =
   | { readonly kind: 'utilization'; readonly id: string; readonly part?: string }
   /** The glossary (VAN-3099): every term the reader sees at `glossary`, the terms that reach a workspace nearest first at `glossary/<workspace>`; `#<word>` reads one word. */
   | { readonly kind: 'glossary'; readonly workspace?: string; readonly part?: string }
+  /** The templates pages are made from (VAN-3046): the ones the reader may use at `page-templates`, and one with how to fill it at `page-templates/<name>`. */
+  | { readonly kind: 'page-templates'; readonly ref?: string; readonly part?: string }
   /** What shapes Sprout (VAN-5042): `sprout` its settings, `instructions[/<workspace>|/@me]` its instruction layers, `skills[/<space>/<name>]` the skills written here. `path` is the whole address. */
   | { readonly kind: 'sprout'; readonly path: string; readonly part?: string }
   /** The reader's own day (VAN-3157): `day` today, `day/<YYYY-MM-DD>` another; `#<HH:MM>` reads a chapter in full, `#transcript:<ref>` a meeting's transcript. */
@@ -134,6 +139,12 @@ export type Address =
   | { readonly kind: 'person'; readonly who?: string; readonly part?: string }
   /** A space's front door (VAN-3155): `request/<space>`, or `request/<PREFIX>` for one kind of request. Its read says what it takes; a find in it says what already answers a draft. `request` alone lists every space that takes one from the reader. */
   | { readonly kind: 'request'; readonly at?: string }
+  /** What to read before work on one thing (VAN-3047), bounded: `reading/<space>/<document>#<box>`, `reading/<host>/<owner>/<repository>`, or `reading/<KEY>`. Its `#` is part of what it is about. */
+  | { readonly kind: 'reading'; readonly of: string }
+  /** What one thing rests on, and what falls if it is false (VAN-3221): `why/SHOP-2001`, `breaks/shop/salt#claims.low-salt`. Its `#` is part of what it is about. */
+  | { readonly kind: 'why' | 'breaks'; readonly of: string }
+  /** Every claim whose reason moved, in every space the reader opens or in one, a page at a time. */
+  | { readonly kind: 'stale'; readonly space?: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. `#requests` is everything they asked for (VAN-3155), a page at a time. */
   | { readonly kind: 'mine'; readonly part?: string }
   /** A set of items named by the item query (VAN-3042): `?owner: me state: open`. Its `#` is part of the query. */
@@ -178,6 +189,9 @@ export const DOCUMENTS_PART = /^documents(?::(\d{1,6}))?$/;
 /** A workspace's unused setup (VAN-3179 point 8), over 90 days or the days it names. */
 export const UNUSED_PART = /^unused(?::(\d{1,4}))?$/;
 
+/** How much of a workspace's estate is documented, fresh, and owned (VAN-0004), and what lacks what. */
+export const COVERAGE_PART = /^coverage$/;
+
 /** The rules a workspace's kinds hold (VAN-3176), with how each stands. */
 export const RULES_PART = /^rules$/;
 
@@ -189,6 +203,15 @@ const PERMANENT = /^x\/[A-Za-z0-9_-]{8,64}$/;
 
 /** A record's citation or an item's key: they share one namespace of prefixes, and the hub tells them apart by the prefix. */
 export const RECORD = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/;
+
+/** A key as its web address writes it, read back; one written plainly reads as it stands. */
+function unwritten(key: string): string {
+  try {
+    return decodeURIComponent(key);
+  } catch {
+    return key;
+  }
+}
 
 export function parseAddress(text: string | undefined): Address {
   const raw = (text ?? '').trim();
@@ -224,6 +247,8 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'friction') return { kind: 'friction', ...withPart };
   if (head === 'features') return { kind: 'features', ...withPart };
   if (head.startsWith('features/')) return { kind: 'feature', key: head.slice('features/'.length), ...withPart };
+  const thing = /^catalog\/([a-z][a-z0-9_]*)\/(.+)$/.exec(head);
+  if (thing) return { kind: 'catalog-thing', thing: { kind: thing[1]!, key: unwritten(thing[2]!) }, ...withPart };
   if (head === 'friction/points') return { kind: 'friction-points' };
   if (head.startsWith('friction/points/') && head.length > 'friction/points/'.length) return { kind: 'friction-point', slug: head.slice('friction/points/'.length) };
   if (head === LOAD_BUDGETS) return { kind: 'load-budgets', ...withPart };
@@ -244,11 +269,18 @@ export function parseAddress(text: string | undefined): Address {
   if (isSproutAddress(head)) return { kind: 'sprout', path: head.replace(/\/+$/, ''), ...withPart };
   if (head.startsWith('files/') && head.length > 'files/'.length) return { kind: 'file', id: head.slice('files/'.length), ...withPart };
   if (head === 'glossary') return { kind: 'glossary', ...withPart };
+  if (head === 'page-templates') return { kind: 'page-templates', ...withPart };
+  if (head.startsWith('page-templates/') && head.length > 'page-templates/'.length) return { kind: 'page-templates', ref: head.slice('page-templates/'.length), ...withPart };
   if (head.startsWith('glossary/') && head.length > 'glossary/'.length) return { kind: 'glossary', workspace: head.slice('glossary/'.length), ...withPart };
   if (head === 'goals') return { kind: 'goals', ...withPart };
   if (head.startsWith('goals/') && head.length > 'goals/'.length) return { kind: 'goals', cut: head.slice('goals/'.length), ...withPart };
   if (head === 'request') return { kind: 'request' };
   if (head.startsWith('request/') && head.length > 'request/'.length) return { kind: 'request', at: head.slice('request/'.length) };
+  if (head === 'reading' || head.startsWith('reading/')) return { kind: 'reading', of: `${head.slice('reading/'.length)}${part === undefined ? '' : `#${part}`}` };
+  const about = /^(why|breaks)(?:\/|$)/.exec(head);
+  if (about) return { kind: about[1] as 'why' | 'breaks', of: `${head.slice(about[0].length)}${part === undefined ? '' : `#${part}`}` };
+  if (head === 'stale') return { kind: 'stale', ...withPart };
+  if (head.startsWith('stale/') && head.length > 'stale/'.length) return { kind: 'stale', space: head.slice('stale/'.length), ...withPart };
   if (head === 'queries') return { kind: 'queries' };
   if (head.startsWith('queries/') && head.length > 'queries/'.length) return { kind: 'query', slug: head.slice('queries/'.length) };
   if (head.startsWith('status/') && head.length > 'status/'.length) return { kind: 'status', at: head.slice('status/'.length), ...withPart };
@@ -305,7 +337,7 @@ export function parseAddress(text: string | undefined): Address {
   const [workspace, document, ...rest] = head.split('/');
   if (!workspace) throw badRequest(`${raw} is not an address`);
   if (document === undefined) {
-    if (part !== undefined && !GOALS_PART.test(part) && !PACK_PART.test(part) && !MAP_PART.test(part) && !DOCUMENTS_PART.test(part) && !UNUSED_PART.test(part) && !RULES_PART.test(part)) throw badRequest(`a space has five parts: its goals for a year (${workspace}#goals:${new Date().getUTCFullYear()}, and a checkpoint's pack at ${workspace}#goals.<checkpoint>, guide#goals), its Orchestrate (${workspace}#orchestrate or ${workspace}#orchestrate:everything, guide#orchestrate), its documents from the nth (${workspace}#documents:61), its setup nobody used (${workspace}#unused, or #unused:30 for 30 days, guide#unused-setup), and the rules its kinds hold (${workspace}#rules, guide#rules); for anything else name a document: ${workspace}/<document>#${part}`);
+    if (part !== undefined && !GOALS_PART.test(part) && !PACK_PART.test(part) && !MAP_PART.test(part) && !DOCUMENTS_PART.test(part) && !UNUSED_PART.test(part) && !RULES_PART.test(part) && !COVERAGE_PART.test(part)) throw badRequest(`a space has six parts: its goals for a year (${workspace}#goals:${new Date().getUTCFullYear()}, and a checkpoint's pack at ${workspace}#goals.<checkpoint>, guide#goals), its Orchestrate (${workspace}#orchestrate or ${workspace}#orchestrate:everything, guide#orchestrate), its documents from the nth (${workspace}#documents:61), its setup nobody used (${workspace}#unused, or #unused:30 for 30 days, guide#unused-setup), how much of it is documented, fresh, and owned (${workspace}#coverage, guide#dark-spots), and the rules its kinds hold (${workspace}#rules, guide#rules); for anything else name a document: ${workspace}/<document>#${part}`);
     return { kind: 'workspace', workspace, ...withPart };
   }
   if (!document) throw badRequest(`${raw} is not an address`);
@@ -399,6 +431,8 @@ export function thingAddress(a: Address): string {
       return 'features';
     case 'feature':
       return `features/${a.key}`;
+    case 'catalog-thing':
+      return thingPath(a.thing);
     case 'friction-points':
       return 'friction/points';
     case 'friction-point':
@@ -407,6 +441,8 @@ export function thingAddress(a: Address): string {
       return HUB_SETTINGS;
     case 'timesheet':
       return ['timesheet', a.period, a.person].filter(Boolean).join('/');
+    case 'page-templates':
+      return a.ref ? `page-templates/${a.ref}` : 'page-templates';
     case 'glossary':
       return a.workspace ? `glossary/${a.workspace}` : 'glossary';
     case 'sprout':
@@ -421,6 +457,13 @@ export function thingAddress(a: Address): string {
       return a.cut ? `goals/${a.cut}` : 'goals';
     case 'request':
       return a.at ? `request/${a.at}` : 'request';
+    case 'reading':
+      return `reading/${a.of}`;
+    case 'why':
+    case 'breaks':
+      return `${a.kind}/${a.of}`;
+    case 'stale':
+      return a.space ? `stale/${a.space}` : 'stale';
     case 'mine':
       return MINE;
     case 'ask':

@@ -21,7 +21,7 @@ import { delegationRows } from './account-delegations.ts';
 import { grantsModel } from '../grants/model.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { kindSetup } from './work-routes.ts';
-import { workspaceActivity, workspaceInvites, workspaceMembers, workspacePublications, workspaceSources } from './workspace-data.ts';
+import { workspaceInvites, workspaceMembers, workspacePublications, workspaceSources } from './workspace-data.ts';
 import { workspaceAuthority } from '../governance/workspace-authority.ts';
 import { workspaceScope } from '../scopes/outline.ts';
 import { moveReportOf } from '../sources/move-report.ts';
@@ -38,17 +38,20 @@ import { jobsPage } from './jobs.ts';
 import { ownedTeamSpaces, sendSettings } from './settings-send.ts';
 import { jobsData } from './jobs-data.ts';
 import { jobActsIn } from '../jobs/triage.ts';
+import { takesAnswers } from '../notify/reply-token.ts';
 import { helpDocument, pagedDocuments } from '../tracking/help-pages.ts';
 import { lanesView } from '../tracking/lanes.ts';
 import { levelsOf, spaceSteps } from '../tracking/steps.ts';
 import { builderLimits } from './builder-limits.ts';
+import { buildersHere, declaredBuilders, namedBuilders } from '../sprout/named-builders.ts';
+import { setsLayer } from '../sprout/layers-text.ts';
 import { spaceSections, spaceSettingsModel } from './space-settings.ts';
 import { layerVersions, workspaceLayer } from '../sprout/layers.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { can, overrides } from '../roles.ts';
 
 /** The workspace tabs whose content is a space's settings now, and the section each one opens. */
-export const SETTINGS_TABS: Readonly<Record<string, string>> = { members: 'sp-members', connectors: 'sp-connectors', publications: 'sp-pubs', settings: 'sp-general', activity: 'sp-activity' };
+export const SETTINGS_TABS: Readonly<Record<string, string>> = { members: 'sp-members', connectors: 'sp-connectors', publications: 'sp-pubs', settings: 'sp-general' };
 
 export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -116,13 +119,12 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     const author = workspace.granted === 'author';
     const kinds = await kindsIn(ctx.dbRead, p.orgId, [workspace.id]);
     const owner = isWorkspaceOwner(p, workspace);
-    const [workspaces, sources, publications, members, invites, activity, setup, authority, source, scope, program, ownerPerson, scopes, jobs, layer, builders, move] = await Promise.all([
+    const [workspaces, sources, publications, members, invites, setup, authority, source, scope, program, ownerPerson, scopes, jobs, layer, builders, move] = await Promise.all([
       memberWorkspaces(ctx.db, p),
       workspaceSources(ctx, workspace),
       workspacePublications(ctx.db, workspace),
       author ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined),
       author ? workspaceInvites(ctx.db, workspace) : Promise.resolve(undefined),
-      workspaceActivity(ctx.db, workspace, p.userId),
       kinds.length ? kindSetup(ctx, p, workspace.slug, kinds) : Promise.resolve([]),
       workspace.kind === 'team' ? workspaceAuthority(ctx.dbRead, p, workspace) : Promise.resolve(undefined),
       mirrorView(ctx, workspace),
@@ -138,6 +140,8 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     ctx.log.debug('settings.space', { userId: p.userId, workspace: workspace.slug, owner });
     const code = await spaceCode(ctx.dbRead, workspace.id);
     const fixed = code ? await codeFixed(ctx.dbRead, workspace) : undefined;
+    const [declared, here, sets] = workspace.kind === 'personal' ? [[], undefined, owner] : await Promise.all([declaredBuilders(ctx, p.orgId), buildersHere(ctx, p.orgId, workspace.id), setsLayer(ctx, p, workspace)]);
+    const named = namedBuilders(workspace.settings);
     const [lanes, help, paged] = await Promise.all([lanesView(ctx.dbRead, workspace), helpDocument(ctx.dbRead, workspace.id), owner ? pagedDocuments(ctx.dbRead, workspace.id) : Promise.resolve([])]);
     const view = spaceSettingsModel({
       workspace,
@@ -148,7 +152,6 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       publications,
       approvalRequired: (await hubPolicy(ctx, p.orgId)).PUBLICATION_APPROVAL,
       connectorApproval: (await hubPolicy(ctx, p.orgId)).CONNECTOR_APPROVAL,
-      activity,
       setup,
       source,
       ...(move ? { move } : {}),
@@ -158,9 +161,12 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       lanes,
       ...(help ? { help } : {}),
       paged,
+      takesMail: takesAnswers(ctx.config),
       levels: levelsOf(undefined, spaceSteps(workspace.settings)),
       ...(layer ? { sprout: { text: layer.text, version: layer.version, at: layer.created_at, by: layer.author } } : {}),
       ...(builders ? { builders } : {}),
+      setsSprout: sets,
+      ...(declared.length ? { spaceBuilders: { ...(named.builder ? { own: named.builder } : {}), ...(here?.default ? { takes: { name: here.default.name, from: here.from ?? here.default.entry } } : {}), others: named.builders, all: declared.map((b) => b.name) } } : {}),
       ...(ownerPerson ? { ownerPerson } : {}),
       ...(members ? { members } : {}),
       ...(invites ? { invites } : {}),

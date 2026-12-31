@@ -3,8 +3,10 @@
  * Each query runs as the steward who added it, so a bundle shares only
  * items that person could see, and only in the kinds the query names. A
  * bundle reader reads a matching item read only; an item in a workspace
- * marked sensitive (VAN-2012) never travels.
+ * marked sensitive (VAN-2012), in a restricted one, or in an area (VAN-2033
+ * point 6) never travels.
  */
+import { mayLeaveSql } from '../areas/area.ts';
 import type { AppContext } from '../context.ts';
 import { memberTeams } from '../auth/identity.ts';
 import type { Db } from '../db/db.ts';
@@ -37,12 +39,13 @@ async function asAdder(db: Db, m: QueryMember): Promise<Principal | undefined> {
   return { userId: m.added_by, orgId: m.org_id, subject: u.subject, ...(u.system_role ? { system: u.system_role } : {}), teamIds, surface: 'system', via: 'none' };
 }
 
-const sensitive = async (db: Db, workspaceId: string): Promise<boolean> => (await db.query("select 1 as x from sensitive_marks where target_kind = 'workspace' and target_id = $1 limit 1", [workspaceId])).length > 0;
+/** Whether a space keeps its items out of every bundle: it is marked sensitive, or nothing leaves it. */
+const kept = async (db: Db, workspaceId: string): Promise<boolean> => (await db.query(`select 1 as x from workspaces w where w.id = $1 and (not ${mayLeaveSql('w')} or exists (select 1 from sensitive_marks s where s.target_kind = 'workspace' and s.target_id = w.id))`, [workspaceId])).length > 0;
 
 /** Whether a bundle the reader reads shares this item through one of its queries. */
 export async function bundledItem(ctx: AppContext, p: Pick<Principal, 'userId' | 'teamIds' | 'orgId'>, item: { readonly id: string; readonly workspaceId: string }): Promise<boolean> {
   const queries = (await queriesFor(ctx.db, p)).filter((m) => m.org_id === p.orgId);
-  if (!queries.length || (await sensitive(ctx.db, item.workspaceId))) return false;
+  if (!queries.length || (await kept(ctx.db, item.workspaceId))) return false;
   for (const m of queries) {
     const as = await asAdder(ctx.db, m);
     if (!as) continue;
@@ -70,7 +73,7 @@ export async function sharedItems(ctx: AppContext, m: { readonly bundleId: strin
   const items: SharedItem[] = [];
   for (const x of r.rows) {
     const ws = await maybe<{ workspace_id: string }>(ctx.db, 'select workspace_id from item_rows where org_id = $1 and key = $2', [row!.org_id, x.key]);
-    if (ws && !(await sensitive(ctx.db, ws.workspace_id))) items.push({ key: x.key, title: x.title, workspace: x.workspace });
+    if (ws && !(await kept(ctx.db, ws.workspace_id))) items.push({ key: x.key, title: x.title, workspace: x.workspace });
   }
   return { items, total: r.total };
 }

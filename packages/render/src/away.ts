@@ -9,7 +9,7 @@
  */
 import { computeVisible, figureOf, layoutView } from '@vantage/layout';
 import { elsewhereDocument, isLiveView, splitAway, type AwayRef, type Model, type ResolvedView } from '@vantage/model';
-import type { Resources } from './hrefs.ts';
+import { awayHref, type Resources } from './hrefs.ts';
 import { renderSvg } from './render-svg.ts';
 import type { ThemeName } from './theme.ts';
 
@@ -23,18 +23,13 @@ export interface AwaySource {
   readonly self?: string | undefined;
   /** The other documents whose pages name this one: the pages its docs contract counts (VAN-3110). */
   readers?(): readonly string[];
+  /** The page a link on one of its own page files leads to, by the path it writes (`projects/plan.md`): null when none is there, undefined when the source cannot say. */
+  page?(file: string, path: string): { readonly document: string; readonly view: string } | null | undefined;
   /** The source sees only some of the workspace (a folder on a disk): a document it lacks is left for the hub to check. */
   readonly partial?: boolean;
 }
 
-export { splitAway, type AwayRef };
-
-/** The viewer's address of another document, opened on a view and a box or heading in it; one of another workspace (`workspace/document`) is reached from the workspace above. */
-export function awayHref(document: string, view?: string, target?: string): string {
-  const at = view === undefined ? '' : `#${encodeURIComponent(view)}${target ? `/${encodeURIComponent(target)}` : ''}`;
-  const path = elsewhereDocument(document) ? `../${document.split('/').map(encodeURIComponent).join('/')}` : encodeURIComponent(document);
-  return `${path}${at}`;
-}
+export { awayHref, splitAway, type AwayRef };
 
 /** A box of another document as a page shows it: its name, its description, and the first picture that draws it. */
 export function awayBox(away: AwaySource, document: string, id: string): { name: string; description?: string; href: string } | undefined {

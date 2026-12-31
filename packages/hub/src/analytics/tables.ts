@@ -16,11 +16,11 @@ import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { dayOf, instantOf } from '../day.ts';
 import { weekStart } from '../insights/work-facts.ts';
-import { refreshFacts } from './count.ts';
 import { personReach, readsEstate } from '../authz.ts';
 import { factsWhere, personWhere, zoomOf, type Zoom } from './read.ts';
 import { sharedScopes } from './sharing.ts';
 import { NO_SPACE, SPEND_TABLES } from './spend-tables.ts';
+import { SEARCH_TABLE } from './search-table.ts';
 
 /** What one tool call carries (Orrery's dataset contract); a table stays under it with room to spare. */
 export const TABLE_BYTES = 60_000;
@@ -121,6 +121,7 @@ export const TABLES: readonly TableDef[] = [
       where f.day >= $1::date and f.day < $2::date and f.fact in ('ask', 'approval') and ${where} group by 1, 2 order by 1 desc, 2`,
   },
   ...SPEND_TABLES,
+  SEARCH_TABLE,
 ];
 
 const DAY_MS = 86_400_000;
@@ -138,7 +139,6 @@ export async function tableOf(ctx: AppContext, p: Principal, id: string, opts: {
   const asked = opts.weeks ?? DEFAULT_WEEKS;
   if (!Number.isInteger(asked) || asked < 1 || asked > MAX_WEEKS) throw badRequest(`weeks is a whole number from 1 to ${MAX_WEEKS}`);
   const zoom: Zoom = await zoomOf(ctx, p, opts.zoom ?? (readsEstate(p) ? 'estate' : '~'));
-  await refreshFacts(ctx.db, p.orgId);
   const thisWeek = weekStart(dayOf());
   const all = def.noSpace && !zoom.scope && zoom.kind === 'estate' ? { ...zoom, workspaces: [...zoom.workspaces, NO_SPACE] } : zoom;
   const w = factsWhere(p, all, { mine: false }, 3);

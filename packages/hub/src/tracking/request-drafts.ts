@@ -31,6 +31,7 @@ export const DraftBody = z
     labels: z.record(z.string().max(64), z.union([z.string().max(4_000), z.number()])).refine((l) => Object.keys(l).length <= 40, 'at most 40 labels').optional(),
     private: z.boolean().optional(),
     for: z.string().max(254).optional(),
+    about: z.array(z.string().min(3).max(500)).max(20).optional(),
   })
   .strict();
 export type DraftBody = z.infer<typeof DraftBody>;
@@ -48,6 +49,8 @@ export interface RequestDraft {
   readonly private?: boolean;
   /** Who asked, when it is written for someone else. */
   readonly for?: string;
+  /** The things of the catalog it is about, as its links will name them. */
+  readonly about?: readonly string[];
   readonly edited: string;
 }
 
@@ -69,13 +72,14 @@ interface DraftRow {
   readonly labels: Record<string, LabelValue>;
   readonly private: boolean | null;
   readonly for_email: string | null;
+  readonly about: readonly string[] | null;
   readonly updated_at: Date;
 }
 
-const DRAFT = `select d.id, k.address as kind, w.slug, w.name as space, d.title, d.body, d.labels, d.private, d.for_email, d.updated_at
+const DRAFT = `select d.id, k.address as kind, w.slug, w.name as space, d.title, d.body, d.labels, d.private, d.for_email, d.about, d.updated_at
   from request_drafts d join item_kinds k on k.id = d.kind_id join workspaces w on w.id = k.workspace_id`;
 
-const draftOf = (r: DraftRow): RequestDraft => ({ id: r.id, kind: r.kind, workspace: r.slug, space: r.space, title: r.title, body: r.body, labels: r.labels, ...(r.private !== null ? { private: r.private } : {}), ...(r.for_email ? { for: r.for_email } : {}), edited: new Date(r.updated_at).toISOString() });
+const draftOf = (r: DraftRow): RequestDraft => ({ id: r.id, kind: r.kind, workspace: r.slug, space: r.space, title: r.title, body: r.body, labels: r.labels, ...(r.private !== null ? { private: r.private } : {}), ...(r.for_email ? { for: r.for_email } : {}), ...(r.about?.length ? { about: r.about } : {}), edited: new Date(r.updated_at).toISOString() });
 
 /** Drafts are a person's: an app or an automation has none. */
 const isPerson = (p: Principal): boolean => !p.module && p.token?.kind !== 'automation';
@@ -130,9 +134,9 @@ export async function keepDraft(ctx: AppContext, p: Principal, id: string, d: Dr
     if (held?.item_id) throw new HttpError(409, 'that draft is already sent; say more on the request it became');
     if (!held && Number((await maybe<{ n: number }>(tx, 'select count(*)::int as n from request_drafts where user_id = $1 and item_id is null', [p.userId]))?.n ?? 0) >= DRAFTS_MOST) throw new HttpError(409, `you keep up to ${DRAFTS_MOST} drafts; send or remove one first`);
     await tx.query(
-      `insert into request_drafts (id, org_id, user_id, kind_id, title, body, labels, private, for_email) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       on conflict (id) do update set kind_id = excluded.kind_id, title = excluded.title, body = excluded.body, labels = excluded.labels, private = excluded.private, for_email = excluded.for_email, updated_at = now()`,
-      [id, p.orgId, p.userId, kind.id, d.title, d.body ?? '', JSON.stringify(d.labels ?? {}), d.private ?? null, d.for || null],
+      `insert into request_drafts (id, org_id, user_id, kind_id, title, body, labels, private, for_email, about) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       on conflict (id) do update set kind_id = excluded.kind_id, title = excluded.title, body = excluded.body, labels = excluded.labels, private = excluded.private, for_email = excluded.for_email, about = excluded.about, updated_at = now()`,
+      [id, p.orgId, p.userId, kind.id, d.title, d.body ?? '', JSON.stringify(d.labels ?? {}), d.private ?? null, d.for || null, d.about?.length ? d.about : null],
     );
   });
   return (await draftFor(ctx, p, id)) as RequestDraft;
@@ -143,8 +147,8 @@ export async function sendDraft(ctx: AppContext, p: Principal, id: string): Prom
   const d = await draftFor(ctx, p, id);
   if ('key' in d) return d;
   // The draft's id is the write's key: a second press, or one after a fall, answers the request the first one filed.
-  const a = await put(ctx, p, { kind: d.kind, title: d.title, body: d.body, ...(Object.keys(d.labels).length ? { labels: d.labels } : {}), ...(d.private !== undefined ? { private: d.private } : {}), ...(d.for ? { for: d.for } : {}) }, `request-draft:${id}`);
-  await ctx.db.query("update request_drafts set item_id = (select i.id from item_rows i where i.org_id = $3 and i.key = $4), sent_at = now(), title = '', body = '', labels = '{}', for_email = null, updated_at = now() where id = $1 and user_id = $2 and item_id is null", [id, p.userId, p.orgId, a.key]);
+  const a = await put(ctx, p, { kind: d.kind, title: d.title, body: d.body, ...(Object.keys(d.labels).length ? { labels: d.labels } : {}), ...(d.private !== undefined ? { private: d.private } : {}), ...(d.for ? { for: d.for } : {}), ...(d.about ? { about: d.about } : {}) }, `request-draft:${id}`);
+  await ctx.db.query("update request_drafts set item_id = (select i.id from item_rows i where i.org_id = $3 and i.key = $4), sent_at = now(), title = '', body = '', labels = '{}', for_email = null, about = null, updated_at = now() where id = $1 and user_id = $2 and item_id is null", [id, p.userId, p.orgId, a.key]);
   return { key: a.key, workspace: d.workspace };
 }
 

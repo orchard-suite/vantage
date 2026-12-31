@@ -25,6 +25,7 @@ import { setTimeZone } from '../packages/hub/src/day.ts';
 import { fileStep } from '../packages/hub/src/tracking/step-ask.ts';
 import { seedDocuments } from './preview-seed-docs.ts';
 import { rendererEndpoint, seedComments } from './preview-seed-comments.ts';
+import { seedShared } from './preview-seed-shared.ts';
 import { seedConflicts } from './preview-seed-conflicts.ts';
 import { seedRevision } from './preview-seed-revision.ts';
 import { seedStandard } from './preview-seed-standard.ts';
@@ -36,9 +37,11 @@ import { CALLS_ENV, callsEndpoint } from './preview-seed-calls.ts';
 import { seedJournal } from './preview-seed-journal.ts';
 import { seedShowcases } from './preview-seed-showcases.ts';
 import { SPROUT_ENV, startSprout } from './preview-seed-summary.ts';
+import { seedSpots } from './preview-seed-spots.ts';
+import { ASKS_RUN, seedAsks } from './preview-seed-asks.ts';
 import { seedStarted } from './preview-seed-started.ts';
 import { seedStops } from './preview-seed-stops.ts';
-import { seedOwnDesk, seedRequestList, seedPictures, seedStakeholder } from './preview-seed-pictures.ts';
+import { seedOwnDesk, seedEveryone, seedRequestList, seedPictures, seedStakeholder } from './preview-seed-pictures.ts';
 import { DEPARTMENT_TEAMS, seedDepartment } from './preview-seed-department.ts';
 import { seedPlans } from './preview-seed-plans.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
@@ -57,21 +60,29 @@ import { seedGoalLines } from './preview-seed-goals.ts';
 import { seedSessions } from './preview-seed-sessions.ts';
 import { guideEndpoint, seedGuide } from './preview-seed-guide.ts';
 import { seedHandbook } from './preview-seed-handbook.ts';
+import { seedPageFacts, seedPages } from './preview-seed-pages.ts';
 import { dashboardsEndpoint, seedDashboards } from './preview-seed-dashboards.ts';
 import { panelsEndpoint, seedPanels } from './preview-seed-panels.ts';
 import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
-import { SHED_ENV, seedPlaces, seedToolUses, shedEndpoint } from './preview-seed-shed.ts';
+import { declareBuilders, SHED_ENV, seedLayers, seedPlaces, seedToolUses, shedEndpoint } from './preview-seed-shed.ts';
 import { seedSpend } from './preview-seed-spend.ts';
+import { seedSearches } from './preview-seed-searches.ts';
 import { EPIC_RUNS, seedEpics } from './preview-seed-epic.ts';
 import { seedBadges } from './preview-seed-badges.ts';
 import { seedInsights } from './preview-seed-insights.ts';
 import { seedHolds } from './preview-seed-holds.ts';
 import { seedOrder } from './preview-seed-order.ts';
 import { seedReturns } from './preview-seed-returns.ts';
+import { seedNotes } from './preview-seed-notes.ts';
 import { seedMirror } from './preview-seed-mirror.ts';
+import { seedClaims } from './preview-seed-claims.ts';
+import { seedLinks } from './preview-seed-links.ts';
+import { seedBoard } from './preview-seed-board.ts';
+import { MAIL_ENV, mailEndpoint } from './preview-seed-mail.ts';
 import { deskEndpoint, seedDesk } from './preview-seed-desk.ts';
-import { approvalsEndpoint } from './preview-seed-approvals.ts';
-import { holdStage, seedStage, type Stage } from './preview-agent.ts';
+import { approvalsEndpoint, seedApprovals } from './preview-seed-approvals.ts';
+import { createHubApp, sproutParts } from '../packages/hub/src/web/app.ts';
+import { holdStage, seedStage, STAGE_MODELS, type Stage } from './preview-agent.ts';
 import { findChrome } from '../packages/renderer/src/index.ts';
 import { serve as serveRenderer } from '../packages/renderer/src/server.ts';
 
@@ -386,10 +397,12 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedCorrections(t, [ada, sam, bob, cy]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
+  await seedLayers((m, path, b) => call(t, ada.headers, m, path, b));
   // Only a person signed in changes these, so they go as the browser's own calls do, never on her token.
   const press = (m: string, path: string, b?: unknown): Promise<Record<string, unknown>> => call(t, { 'x-forwarded-user': READER.subject, 'x-forwarded-email': READER.email, origin: `http://localhost:${port}` }, m, path, b);
   await seedYourSprout(t, ada.principal, press, platform.slug);
   await seedStarted((h, m, path, b) => call(t, h, m, path, b), vantage('run-started'), { machine: [keys[13]!, keys[14]!], agent: [keys[12]!], asked: drafted.key }, { headers: sam.headers, items: [keys[24]!, keys[25]!, 'PAY-2'] });
+  await declareBuilders(t.ctx, DEFAULT_ORG);
   await seedPlans(t, (h, m, path, b) => call(t, h, m, path, b), ada, sam, vantage('run-plans'), beacon.slug);
   // Parts agents stopped on more than once, under the roadmap's last open item, filed last so every key above keeps its number.
   await seedStops(t, ada, async (title) => ((await call(t, ada.headers, 'PUT', '/items', { kind: 'BCD', title, parent: keys[11], owner: ada.email })) as { key: string }).key, `${keys[11]!} (${TITLES[11]!})`);
@@ -456,15 +469,18 @@ async function seed(t: TestApp): Promise<Stage> {
   // After the worker gave Ada's space its task list: her review round asks her, with a pack drafted from the record.
   await seedPack(t, ada.principal, goalKeys);
   await seedDashboards((h, m, path, b) => call(t, h, m, path, b), { ada, sam }, { platform: platform.slug, payments: payments.slug });
-  await seedPanels((h, m, path, b) => call(t, h, m, path, b), ada, platform.slug);
   await seedDrift(t);
   // What the guide's pictures need, before the money below spends the house's cap and no agent may take an item.
   await seedPictures(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob, sam }, vantage, await agentFor(t, bob.id, 'claude', 'shop-laptop'), payments.slug);
+  await seedPanels((h, m, path, b) => call(t, h, m, path, b), ada, platform.slug);
   // Nine people on the AI gateway this month, and Ada's and Cy's agent runs (Money).
   const [eve, fay, gus, hal] = await Promise.all([person(t, 'eve', 'Eve'), person(t, 'fay', 'Fay'), person(t, 'gus', 'Gus'), person(t, 'hal', 'Hal')]);
   const gateway = { ada, bob, cy, dee, sam, eve, fay, gus, hal };
+  // Before the money: an agent past its cap takes no work.
+  await seedAsks(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage(ASKS_RUN), beacon.slug);
   await seedMoney(t, (h, m, path, b) => call(t, h, m, path, b), gateway, { ada: comets, cy: await agentFor(t, cy.id, 'cy-agent', 'cy-mac') }, { busy: payments.slug, calm: platform.slug, admin: ada.headers });
   await seedSpend(t, (h, m, path, b) => call(t, h, m, path, b), ada, [ada, bob, cy], { platform: platform.slug, technology: technology.slug, programs: [beacon.slug, comet.slug] });
+  await seedSearches(t, ada.principal, beacon.slug);
   await seedInsights((h, m, path, b) => call(t, h, m, path, b), ada, beacon.slug, { trouble: keys[8]!, size: keys[9]! });
   await seedGuide(t, (m, path, b) => call(t, ada.headers, m, path, b), ada.principal, beacon.slug, keys.slice(6, 10));
   // What the guide's films need that no page above holds.
@@ -484,13 +500,23 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedBadges(t, DEFAULT_ORG, { ada: ada.id, sam: sam.id, bob: bob.id, cy: cy.id, dee: dee.id, eve: eve.id, fay: fay.id });
   await seedHolds(t, (h, m, path, b) => call(t, h, m, path, b), ada, { done: sam.email, open: bob.email, late: cy.email }, ember.slug);
   await seedTargets(t, (m, path, b) => call(t, ada.headers, m, path, b), ada.principal, beacon.slug);
+  await seedShared(t, (h, m, path, b) => call(t, h, m, path, b), { ada, sam, bob }, beacon);
+  await seedApprovals((h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
   // A rule Ada pressed, so an item's activity shows what it did.
   await call(t, ada.headers, 'POST', `/items/${keys[17]!}/rule`, { rule: 'second-look' });
   await seedStakeholder((h, m, path, b) => call(t, h, m, path, b), sam, bob, [cy, dee]);
   await seedRequestList((h, m, path, b) => call(t, h, m, path, b), sam, bob, eve);
+  await seedEveryone((h, m, path, b) => call(t, h, m, path, b), sam);
   const [own] = await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [cy.id]);
   await seedOwnDesk((h, m, path, b) => call(t, h, m, path, b), own!.slug, cy, dee);
+  await seedLinks((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { item: 'BCN-10', record: 'BEA-3001', person: 'Sam Sample' });
+  await seedBoard((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug);
+  await seedPages(t, (m, path, b) => call(t, ada.headers, m, path, b), beacon.slug);
+  await seedPageFacts((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { ada: ada.email, bob: bob.email, cy: cy.email });
+  await seedClaims((m, path, b) => call(t, ada.headers, m, path, b), ada.email);
   await seedMirror(t, (h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
+  await seedSpots(t, (m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { ada: ada.email, bob: bob.email });
+  await seedNotes(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob, sam }, vantage, beacon.slug);
   return stage;
 }
 
@@ -498,7 +524,9 @@ async function seed(t: TestApp): Promise<Stage> {
 const chrome = findChrome();
 const RENDERER = process.env['SLIDE_RENDERER_URL'] ?? (chrome ? `http://127.0.0.1:${serveRenderer({ port: 0, chrome, browsers: 2 }).port}` : undefined);
 const started = performance.now();
-const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...CALLS_ENV, ...MONEY_ENV, ...SHED_ENV, ...SPROUT_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, guideEndpoint(deskEndpoint(approvalsEndpoint(shedEndpoint(moneyEndpoint(panelsEndpoint(callsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(timeEndpoint))))))))))) });
+const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...CALLS_ENV, ...MONEY_ENV, ...SHED_ENV, ...SPROUT_ENV, ...MAIL_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, guideEndpoint(deskEndpoint(approvalsEndpoint(shedEndpoint(moneyEndpoint(panelsEndpoint(callsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(mailEndpoint(timeEndpoint)))))))))))) });
+// The pages' own app offers the models a person may pick, which no credential here could list.
+const app = createHubApp(t.ctx, { sprout: { ...sproutParts(t.ctx), models: async () => STAGE_MODELS } });
 // The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.
 setTimeZone(t.ctx.config.TIME_ZONE);
 const stage = await seed(t);
@@ -512,7 +540,7 @@ Bun.serve({
       headers.set('x-forwarded-user', READER.subject);
       headers.set('x-forwarded-email', READER.email);
     }
-    return t.app.fetch(new Request(req, { headers }));
+    return app.fetch(new Request(req, { headers }));
   },
 });
 // The worker keeps drawing what a page or an agent saves while the preview runs, as the hub's own worker would.

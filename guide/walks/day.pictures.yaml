@@ -125,7 +125,7 @@ pictures:
   - name: notify-mention
     at: /w/beacon/beacon-handbook
     size: {width: 1100, height: 800}
-    steps: [{press: css .v-dock-btn}, {type: '@', into: css .v-dock textarea}]
+    steps: [{press: css .v-dock-btn}, {type: '@', into: 'css .v-dock .nt-field textarea'}]
     of: css .v-dock
     crop: {height: 400}
   - name: time-week

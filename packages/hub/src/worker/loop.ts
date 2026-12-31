@@ -12,6 +12,7 @@
  * end every few seconds (VAN-3080). The passes that follow the hub's
  * changes run beside it (follow.ts).
  */
+import { lookAgain as lookAgainAtReasons } from '../graph/again.ts';
 import { endPlans } from '../tracking/plan-run.ts';
 import { returnShelved, SHELF_MS } from '../tracking/shelf.ts';
 import { sweepDrops } from '../tracking/step-secret.ts';
@@ -74,6 +75,7 @@ import { readCause, readWaits, waitsNet } from '../catalog/waits.ts';
 import { readRun, runCause, runsNet } from '../catalog/runs.ts';
 import { shipsNet } from '../tracking/ship-waits.ts';
 import { keepSites } from '../sites/linked.ts';
+import { namesPass } from '../identity/names-pass.ts';
 import { readSaved } from '../sites/saved.ts';
 import { runIndex } from '../indexing/feed.ts';
 import { continueHeld, reconcileIndex } from '../indexing/reconcile.ts';
@@ -96,6 +98,7 @@ import { shippedGuide } from '../guide/shipped.ts';
 import { HOMES, isProving } from '../proving/org.ts';
 import { sweepSpaces } from '../proving/open.ts';
 import { sweepFile } from '../events/file-sweep.ts';
+import { runPageLinks } from '../documents/page-links.ts';
 
 /** How often a worker makes the log's coming month pieces, and how far ahead (VAN-3122). */
 const MONTHS_EVERY_MS = 3_600_000;
@@ -249,6 +252,12 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     if (job.kind === 'step-look') return stepPass(ctx, job.org_id, job.payload['when'] === 'net' ? 'net' : 'saved');
     // The icons of sites a save linked to, or one batch of the links saved before the hub kept them (VANW-7790).
     if (job.kind === 'site-icons') return job.payload['saved'] ? readSaved(ctx, job.org_id, job.payload['saved']) : keepSites(ctx, job.payload['sites'] as string[]);
+    // Where a space's links to page files lead, after one of its pages moved.
+    if (job.kind === 'page-links') return runPageLinks(ctx, job.org_id, job.payload);
+    // The saved text, read again for a glossary's new terms and a new person's name (VANW-267).
+    if (job.kind === 'link-names') return namesPass(ctx, job.org_id, job.payload);
+    // What lines rest on outside the hub, and what they named before the hub had it (VAN-3221).
+    if (job.kind === 'reasons-again') return lookAgainAtReasons(ctx, job.org_id);
     if (job.kind === 'index') return runIndex(ctx, job.org_id);
     // The scheduled pass checks the day's round; one a person asked for checks everything. A job that carries where a pass's check stands goes on with it.
     if (job.kind === 'index-reconcile') return job.payload['held'] ? continueHeld(ctx, job.org_id, job.payload['held']) : reconcileIndex(ctx, job.org_id, typeof job.payload['who'] === 'string' ? 'whole' : 'round');

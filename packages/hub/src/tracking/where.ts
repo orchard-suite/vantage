@@ -8,7 +8,8 @@ import { kindIsNamed, kindNames } from './kinds.ts';
 import type { BaseKind } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { likeText, maybe } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
+import { typedWhere } from './typed.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { requireDecision } from '../decisions/read.ts';
 import { blended, findItem, visibleWhere, type Reach } from './access.ts';
@@ -25,6 +26,7 @@ import type { Sort } from './query.ts';
 import { personByAddress } from '../auth/people.ts';
 import { RUN_GONE_SQL } from './liveness.ts';
 import { publicArm } from './public-rows.ts';
+import { aboutForms } from './about.ts';
 import { ITEM_GROUND } from './sql-rules.ts';
 
 /** What `rests-on:` names: a record by its citation, else an item by its key. */
@@ -97,6 +99,8 @@ export interface FindQuery {
   readonly restsOn?: string;
   /** Links the item makes: of a relation, to a target in the form the hub keeps it, when one is named. */
   readonly links?: readonly { readonly rel: LinkRel; readonly target?: string }[];
+  /** Items about one thing of the catalog (VAN-3160), as `<kind>:<key>`, whichever form their link names it in. `seen`: the catalog just showed the reader the thing, so a request they read in public is told to be about it. */
+  readonly about?: { readonly thing: string; readonly seen?: true };
   /** Items with proof (parts, or links named as proof), or with none. */
   readonly proof?: boolean;
   /** Done items by their showcase (VAN-3143): owed one, with one, ruled to get none, or asked for by a person. */
@@ -133,6 +137,8 @@ export interface FindQuery {
   readonly sort?: { readonly by: Sort; readonly desc: boolean; readonly scope?: string };
   readonly limit?: number;
   readonly offset?: number;
+  /** The caller shows no total: `total` is then only how many rows were read, and nothing is counted for it. */
+  readonly uncounted?: boolean;
   /** Answer counts by this field instead of rows. */
   readonly countBy?: 'state' | 'class' | 'kind' | 'holder' | 'asker' | 'owner' | 'type' | 'plan' | 'epic' | 'readiness';
   /** Answer the first `each` rows of every group by where its items stand, in the hub's order of the groups, and how many each holds as counts. */
@@ -271,6 +277,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     if (l.target === undefined) where.push(`exists (select 1 from item_links l where l.item_id = i.id and l.rel = $${rel})`);
     else add((n) => `exists (select 1 from item_links l where l.item_id = i.id and l.rel = $${rel} and l.target = $${n})`, l.target);
   }
+  if (q.about) add((n) => `i.id = any(array(select l.item_id from item_links l where l.rel = 'about' and l.target = any($${n}::text[])))`, await aboutForms(ctx.db, p.orgId, q.about.thing));
   if (q.showcase) where.push(showcaseWhere(q.showcase));
   if (q.proof !== undefined) where.push(`${q.proof ? '' : 'not '}(exists (select 1 from items c where c.parent_id = i.id) or exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'proof'))`);
   // A day starts at midnight on the estate's clock, never at midnight UTC: an item filed this evening was filed today.
@@ -286,7 +293,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     add((n) => `(split_part(i.key, '-', 1) > $${n - 1} or (split_part(i.key, '-', 1) = $${n - 1} and i.number > $${n}::int))`, Number(m[2]));
   }
   if (q.q?.trim()) add((n) => `i.search @@ plainto_tsquery('english', $${n})`, q.q.trim());
-  if (q.typed?.trim()) add((n) => `(i.key ilike $${n} || '%' or i.title ilike '%' || $${n} || '%')`, likeText(q.typed.trim()));
+  if (q.typed?.trim()) where.push(typedWhere(q.typed.trim(), (text) => `$${params.push(text)}`));
   if (q.due) {
     const d = dueWhere(q.due, params.length + 1, dayOf(), ctx.config.DUE_SOON_DAYS);
     params.push(...d.params);

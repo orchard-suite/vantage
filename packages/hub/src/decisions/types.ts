@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import { TopicName } from '../scopes/topics.ts';
-import { isRegistryPrefix } from '@vantage/model';
+import { isRegistryPrefix, SupportSchema, SUPPORTS_MAX, type SupportLine } from '@vantage/model';
 import { MARKS, type Marks } from '../tracking/footing.ts';
 import { AskSchema, SAID_MAX, type RecordAsk } from './ask.ts';
 
@@ -177,6 +177,8 @@ const fields = {
   amends: z.array(z.string().trim().min(1)).max(50),
   inherits: z.array(InheritSchema).max(100),
   retires: z.array(RetireSchema).max(20),
+  /** What the decision rests on (VAN-3221): a line for each reason, with its source. */
+  restsOn: z.array(SupportSchema).max(SUPPORTS_MAX),
   /** Write only, never kept: the writer read the records on the record's seams of the spine and changes none it does not name (VAN-3072). */
   changes: z.literal('none').optional(),
   /** Write only, never kept: the words of the old record's Decision a successor abandons, its 180 (VAN-3087). */
@@ -214,6 +216,7 @@ export const DecisionCreateSchema = z
     amends: fields.amends.optional(),
     inherits: fields.inherits.default([]),
     retires: fields.retires.default([]),
+    restsOn: fields.restsOn.default([]),
   })
   .strict();
 export type DecisionCreate = z.input<typeof DecisionCreateSchema>;
@@ -244,6 +247,7 @@ export const DecisionPatchSchema = z
     amends: fields.amends.optional(),
     inherits: fields.inherits.optional(),
     retires: fields.retires.optional(),
+    restsOn: fields.restsOn.optional(),
     changes: fields.changes,
     reverses: fields.reverses,
     carries: fields.carries,
@@ -362,6 +366,8 @@ export interface Decision {
   readonly inherits: readonly { readonly line: DecisionStub; readonly stance: Stance; readonly edition: string }[];
   /** The names it retires, each with what replaces it (VAN-3072). */
   readonly retires: readonly Retire[];
+  /** What it rests on, as its writer wrote each line (VAN-3221); the graph says which still holds. */
+  readonly restsOn: readonly SupportLine[];
   /** The other ends of typed relations, kept by the records that name this one. */
   readonly refinedBy: readonly DecisionStub[];
   readonly departedBy: readonly DecisionStub[];

@@ -13,6 +13,7 @@
  * path (`workspace` with `folder: "Plans / 2027"`), `workspace/document`,
  * `workspace/document/pages/x.md`, or `workspace/document/pages/x.md#heading`.
  */
+import { everyoneArea } from '../areas/area.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { once } from '../load/loader.ts';
@@ -140,6 +141,7 @@ export async function namedReaders(db: Db, orgId: string, names: readonly string
 
 /** Marks a thing sensitive, or clears the mark. A bundle never shows a sensitive thing (VAN-2012). */
 export async function markSensitive(ctx: AppContext, p: Principal, t: Target, on: boolean): Promise<string> {
+  if (on && everyoneArea(t.workspace)) throw badRequest(`the whole organization reads ${t.workspace.slug}, so nothing in it is marked sensitive (VAN-2033): move ${t.label} back to its space first, then mark it there`);
   const changed = await ctx.db.transaction(async (tx) => {
     const rows = on
       ? await tx.query('insert into sensitive_marks (org_id, workspace_id, target_kind, target_id, set_by) values ($1, $2, $3, $4, $5) on conflict do nothing returning target_id', [p.orgId, t.workspace.id, t.kind, t.id, p.userId])

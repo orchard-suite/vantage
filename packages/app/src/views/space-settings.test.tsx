@@ -25,7 +25,7 @@ const owner = (o: Partial<Space> = {}): Space => ({
     rename: 'Harbor',
     owner: { who: 'Ada (user@example.com)', team: true, handOver: true },
     place: { area: false, edit: true, scopeId: null, programId: null, level: 'internal', levelWho: 'everyone in the organization', levels: ['general', 'internal', 'restricted'], workKind: null, scopes: [{ id: 'retail', name: 'Retail', kind: 'department' }], kinds: [{ address: 'harbor/shipment', name: 'Shipment' }] },
-    keeping: { edit: true, keep: 20, guest: true, hubGuest: true, area: false },
+    keeping: { edit: true, keep: 20, guest: true, hubGuest: true },
   },
   members: {
     team: true,
@@ -46,7 +46,6 @@ const owner = (o: Partial<Space> = {}): Space => ({
   journal: { team: true, setting: 'journal', on: false, owner: true },
   authority: { layer: 'workspace:harbor', canEdit: true, rulers: ['owner'], fields: [{ label: 'Who rules', value: 'owner', from: 'set by this space' }], own: { rulers: ['owner'] }, audience: [{ who: 'user@example.com', role: 'owner' }] },
   access: { api: API, readOnly: { on: false, why: 'Nobody can change it while this is on.', usable: true }, archive: { why: 'Hides it from every list.', usable: true, confirm: 'Archive Harbor?' } },
-  activity: [{ who: 'user@example.com', verb: 'saved a new version of', subject: 'Map', at: '2026-12-01T15:00:00.000Z', when: 'Dec 1' }],
   ...o,
 });
 
@@ -68,6 +67,11 @@ afterEach(() => {
 });
 
 describe("a space's settings, for its owner", () => {
+  test('an old link to the Activity section here opens the space’s own', () => {
+    history.replaceState(null, '', '/settings/spaces/harbor#sp-activity');
+    drawIn(<SpaceSettingsView view={owner()} />);
+    expect(`${location.pathname}${location.hash}`).toBe('/w/harbor/activity');
+  });
 
   test('removing a member asks first, and a no sends nothing', async () => {
     const sent = wire();

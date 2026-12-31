@@ -2,14 +2,15 @@
  * A space's settings (VAN-5017): its name, owner, and where it sits, how
  * it keeps diagrams, its members, kinds of work, connectors, and
  * publications, where its notices go, its journal, who rules its records,
- * its source and access, and what happened in it. The hub's model says
- * which parts the reader sees and which they may change; a restricted area
- * keeps only its name and place, its journal, and its activity (VAN-2025).
+ * and its source and access. The hub's model says which parts the reader
+ * sees and which they may change; a restricted area keeps only its name and
+ * place, and its journal (VAN-2025).
  */
 import { Alert } from '../kit/alert.tsx';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { spaceApi } from '../../../hub/src/web/space-words.ts';
+import { spaceActivityHref, spaceApi } from '../../../hub/src/web/space-words.ts';
+import { navigate, useHash } from '../lib/router.ts';
 import { Icon } from '../kit/icon.tsx';
 import { PageHeader, PersonLine } from '../kit/marks.tsx';
 import { Segmented } from '../kit/controls.tsx';
@@ -19,9 +20,10 @@ import { BuildersSec, LimitReached } from './space-builders.tsx';
 import { FoldInto, foldLine } from './space-fold.tsx';
 import { MoveReportSec } from './move-report.tsx';
 import { HelpSec } from './space-help.tsx';
+import { MailSec } from './space-mail.tsx';
 import { LanesSec } from './space-lanes.tsx';
 import { SpaceSproutSec } from './space-sprout.tsx';
-import { ACTIVITY_COLS, AuthoritySec, ConnectorsSec, KindsSec, MembersSec, PublicationsSec } from './space-settings-parts.tsx';
+import { AuthoritySec, ConnectorsSec, KindsSec, MembersSec, PublicationsSec } from './space-settings-parts.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
 type Space = ViewOf<'space-settings'>;
@@ -69,11 +71,18 @@ function ScopeSelect({ id, name, none, p, current }: { readonly id: string; read
 
 const LevelPill = ({ level }: { readonly level: string }) => <span className={`pill${level === 'restricted' ? ' warn' : ''}`}>{cap(level)}</span>;
 
+/** What an area is part of, and who reads it. */
+const PART_OF = {
+  person: 'Your own space. Only you and your own agents see what is here, and nothing in it leaves you.',
+  cleared: 'Its space. Only the people it clears see what is here, and nothing in it leaves the hub.',
+  everyone: 'Its space. The whole organization reads what is here, and the authors of the space write it.',
+} as const;
+
 function PlaceRows({ slug, p }: { readonly slug: string; readonly p: Place }) {
   const { call } = useCall();
   if (p.area)
     return (
-      <Row label="Part of" small="Your own space. Only you and your own agents see what is here, and nothing in it leaves you.">
+      <Row label="Part of" small={PART_OF[p.readers]}>
         <LevelPill level={p.level} />
       </Row>
     );
@@ -122,13 +131,18 @@ function PlaceRows({ slug, p }: { readonly slug: string; readonly p: Place }) {
   );
 }
 
+const missed = (n: number): string => (n ? `The steward hears of words that found nothing ${n === 1 ? 'once' : `${n} times`} here.` : 'The steward never hears of them.');
+
 function KeepingRows({ slug, k }: { readonly slug: string; readonly k: Space['general']['keeping'] }) {
   const { call } = useCall();
   const kept = k.keep ? `The last ${k.keep} versions of each diagram.` : 'As many as the hub keeps.';
+  const searches = k.searchDays ? `${k.searchDays} days.` : 'As long as the hub keeps its history.';
   if (!k.edit)
     return (
       <>
         <Row label="Versions kept" small={kept} />
+        {k.misses === undefined ? null : <Row label="Searches that find nothing" small={missed(k.misses)} />}
+        <Row label="Searches kept" small={searches} />
         <Row label="Guest links" small={k.hubGuest ? (k.guest ? 'Allowed.' : 'Off in this space.') : 'Off on this hub.'} />
       </>
     );
@@ -147,8 +161,22 @@ function KeepingRows({ slug, k }: { readonly slug: string; readonly k: Space['ge
         </label>
         <input className="field" id="sp-fresh" name="fresh" type="number" min={1} max={365} step={1} defaultValue={k.fresh ?? ''} placeholder="Days" required />
       </FormRow>
+      {k.misses === undefined ? null : (
+        <FormRow label="Searches that find nothing" small={`${missed(k.misses)} Set 0 for never.`} method="PATCH" url={api} body={(f) => ({ settings: { searchMisses: numOf(f.get('misses')) } })}>
+          <label className="sr-only" htmlFor="sp-misses">
+            Times words find nothing before the steward hears
+          </label>
+          <input className="field" id="sp-misses" name="misses" type="number" min={0} max={1000} step={1} defaultValue={k.misses} placeholder="Times" required />
+        </FormRow>
+      )}
+      <FormRow label="Searches kept" small={`${searches} Older ones are cleared.`} method="PATCH" url={api} body={(f) => ({ settings: { searchDays: numOf(f.get('searches')) } })}>
+        <label className="sr-only" htmlFor="sp-searches">
+          Days a search is kept
+        </label>
+        <input className="field" id="sp-searches" name="searches" type="number" min={1} max={365} step={1} defaultValue={k.searchDays ?? ''} placeholder="Days" required />
+      </FormRow>
       {k.area ? (
-        <Row label="Guest links" small="Never. Nothing in a restricted area leaves you." />
+        <Row label="Guest links" small={k.area === 'person' ? 'Never. Nothing in a restricted area leaves you.' : 'Never. Nothing in an area leaves the hub.'} />
       ) : k.hubGuest ? (
         <Row label="Guest links" small="Let authors share a diagram with someone who has no account.">
           <Segmented
@@ -395,40 +423,6 @@ function AccessSec({ a }: { readonly a: NonNullable<Space['access']> }) {
   );
 }
 
-function ActivitySec({ list }: { readonly list: Space['activity'] }) {
-  return (
-    <Sec id="sp-activity" title="Activity" lead="Saves, comments, publications, and access changes, newest first.">
-      {list.length ? (
-        <div className="st-tbl" style={ACTIVITY_COLS}>
-          {list.map((a, i) => (
-            <div key={i} className="st-tr">
-              <div className="st-td">
-                <span>
-                  <b>
-                    <PersonLine who={toWho(a.who)} />
-                  </b>{' '}
-                  {a.verb}
-                  {a.subject ? (
-                    <>
-                      {' '}
-                      <b>{a.subject}</b>
-                    </>
-                  ) : null}
-                </span>
-              </div>
-              <div className="st-td end">
-                <Time at={a.at}>{a.when}</Time>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <Note>Nothing has happened here yet.</Note>
-      )}
-    </Sec>
-  );
-}
-
 /** Why a locked space takes no change: a live copy from a tracker, or read-only. */
 function Lock({ l }: { readonly l: NonNullable<Space['lock']> }) {
   return (
@@ -451,9 +445,14 @@ function Lock({ l }: { readonly l: NonNullable<Space['lock']> }) {
 }
 
 export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
+  // Activity was a section here. The hub never sees a link's #, so an old one is sent on from here.
+  const old = useHash() === '#sp-activity';
+  useEffect(() => {
+    if (old) navigate(spaceActivityHref(m.slug), { replace: true });
+  }, [old, m.slug]);
   return (
     <>
-      <PageHeader tile={{ form: 'space', name: m.name, slug: m.slug }} title={m.name} sub={[m.sub]} />
+      <PageHeader tile={{ form: 'space', name: m.name, slug: m.slug }} title={m.name} about={m.sub} />
       {m.lock ? <Lock l={m.lock} /> : null}
       {m.builders?.full ? <LimitReached b={m.builders} /> : null}
       <General m={m} />
@@ -462,6 +461,7 @@ export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
       {m.steps ? <StepsSec slug={m.slug} s={m.steps} /> : null}
       {m.lanes ? <LanesSec slug={m.slug} l={m.lanes} /> : null}
       {m.help ? <HelpSec slug={m.slug} h={m.help} /> : null}
+      {m.mail ? <MailSec slug={m.slug} m={m.mail} /> : null}
       {m.builders ? <BuildersSec slug={m.slug} b={m.builders} /> : null}
       {m.sprout ? <SpaceSproutSec key={m.sprout.version} s={m.sprout} /> : null}
       {m.voice ? (
@@ -480,7 +480,6 @@ export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
       {m.authority ? <AuthoritySec a={m.authority} /> : null}
       {m.access ? <AccessSec a={m.access} /> : null}
       {m.move ? <MoveReportSec m={m.move} /> : null}
-      <ActivitySec list={m.activity} />
     </>
   );
 }

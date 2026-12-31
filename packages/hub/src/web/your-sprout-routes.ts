@@ -20,6 +20,7 @@ import { followedPersona } from '../sprout/persona-follow.ts';
 import { fillFromDirectory } from '../sprout/admin/person.ts';
 import { chatsOn, sproutSettings } from '../sprout/settings.ts';
 import { personStack } from '../sprout/stack.ts';
+import { stackAsked, stackPicks } from '../sprout/stack-see.ts';
 import { mayChange, personVoice, teamVoice, voiceVersions, type Owner } from '../voice/store.ts';
 import { studyOf } from '../voice/study.ts';
 import { openCount, openSuggestions } from '../voice/suggestions.ts';
@@ -69,8 +70,9 @@ export function yourSproutPages(ctx: AppContext): Hono<HubEnv> {
 
   app.get('/settings/sprout/reads', async (c) => {
     const { p, form } = await reader(c);
-    const stack = await personStack(ctx, p);
-    return send(c, p, form, { title: 'What Sprout reads' }, { kind: 'sprout-reads', ...sproutReadsModel(stack, readsMeter(stack, BUDGET.standing.stack)) });
+    const [who, at] = [c.req.query('who') ?? '', c.req.query('at') ?? ''];
+    const [stack, picks] = await Promise.all([stackAsked(ctx, p, who, at), stackPicks(ctx, p)]);
+    return send(c, p, form, { title: 'What Sprout reads' }, { kind: 'sprout-reads', ...sproutReadsModel(stack, readsMeter(stack, BUDGET.standing.stack), { who, at, picks }) });
   });
 
   app.get('/settings/sprout/talk', async (c) => {

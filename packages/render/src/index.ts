@@ -19,7 +19,9 @@ export { t3Theme, T3_THEME_ID, type T3Theme, type T3Roles } from './t3-theme.ts'
 export { familyFor, kitCss, markSvg } from './kit.ts';
 export { brandAsset } from './brand.ts';
 export { renderDoc, renderLine, cutSections, sectionText, anchorSlug, type AwayMention, type DocAway, type DocPage, type DocHeading, type DocLink, type DocSection } from './doc.ts';
+export type { AttachedFile, DocAttached } from './doc-attached.ts';
 export { ansiHtml, hasAnsi, stripAnsi } from './ansi.ts';
+export { missingSections, templateFrom, templateSections, unwrittenSections, type TemplateSection, type TemplateSource } from './doc-template.ts';
 export { docCoverage, COVERAGE_CHECKS, type CoverageCheck } from './doc-coverage.ts';
 export { PROMPT_CSS, promptFence, visibleText, type DocPrompt } from './doc-prompt.ts';
 export { hasRestricted, RESTRICTED_CSS, withoutRestricted } from './doc-restricted.ts';
@@ -39,4 +41,5 @@ export { drawGoals, goalsPicture, type GoalsPicture } from './goals.ts';
 export { awayBox, awayHref, awayPicture, awayView, splitAway, type AwayRef, type AwaySource } from './away.ts';
 export { pageCard } from './page-card.ts';
 export { pageCopy, printPage, type PageCopyInput } from './page-copy.ts';
+export { siteWords, type SiteWords, type ViewWords } from './site-words.ts';
 export { matchSite, plainText, SITE_TEXT_LIMIT, type SiteEntry, type SiteIndex } from './site-index.ts';

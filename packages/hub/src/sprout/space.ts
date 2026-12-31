@@ -69,15 +69,14 @@ export async function moveTo(ctx: Pick<AppContext, 'db'>, p: Principal, row: Con
 }
 
 /** Where the person keeps the conversation, while Sprout has not yet been told: the newest `space` event with no turn after it. */
-export async function untoldSpace(db: Db, conversationId: string): Promise<string | undefined> {
-  const r = await maybe<{ space: Told }>(
+export async function untoldSpace(db: Db, conversationId: string): Promise<{ readonly space: Told } | undefined> {
+  return maybe<{ space: Told }>(
     db,
     `select body->'space' as space from sprout_events a where a.conversation_id = $1 and a.body->>'kind' = 'space'
        and not exists (select 1 from sprout_events t where t.conversation_id = a.conversation_id and t.seq > a.seq and t.body->>'kind' = 'turn.started')
      order by a.seq desc limit 1`,
     [conversationId],
   );
-  return r ? spaceText(r.space) : undefined;
 }
 
 /** The space as the words Sprout reads before the person's own. */

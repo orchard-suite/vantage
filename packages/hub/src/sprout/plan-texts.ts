@@ -32,7 +32,7 @@ const cut = (text: string, max: number, more: string): string => (text.length <=
 async function itemText(ctx: AppContext, p: Principal, key: string, written: string | undefined): Promise<string> {
   const f = await findItem(ctx, p, key);
   const s = f.item;
-  const [near, body, said] = await Promise.all([relatedOf(ctx, p, f, LINKS), bodyOf(ctx, s), s.notes ? notes(ctx, f, { limit: NOTES }) : undefined]);
+  const [near, body, said] = await Promise.all([relatedOf(ctx, p, f, LINKS), bodyOf(ctx, s), notes(ctx, f, { limit: NOTES })]);
   const labels = ['type', 'priority', 'size', 'feature'].flatMap((l) => (s.labels[l] === undefined || s.labels[l] === null ? [] : [`${l} ${s.labels[l]}`]));
   const links = near.links.map((g) => `${g.label}: ${g.targets.slice(0, LINKS).map((t) => `${t.text}${t.title ? ` (${t.title}${t.state ? `; ${t.state.text}` : ''})` : ''}`).join('; ')}${g.targets.length > LINKS ? `; and ${g.targets.length - LINKS} more` : ''}`);
   return [
@@ -43,7 +43,7 @@ async function itemText(ctx: AppContext, p: Principal, key: string, written: str
     ...links,
     '',
     cut(body?.trim() || 'It has no description.', BODY_MAX, `vantage_read ${s.key}`),
-    ...(said?.lines.length ? ['', `Its last notes, newest first${said.total > said.lines.length ? ` (${said.lines.length} of ${said.total})` : ''}:`, ...said.lines.map((x) => cut(x.replace(/^### /, ''), NOTE_MAX, `vantage_read ${s.key}#notes`))] : []),
+    ...(said.lines.length ? ['', `Its last notes, what waits on someone first${said.total > said.lines.length ? ` (${said.lines.length} of ${said.total})` : ''}:`, ...said.lines.map((x) => cut(x.replace(/^### /, ''), NOTE_MAX, `vantage_read ${s.key}#notes`))] : []),
   ].join('\n');
 }
 

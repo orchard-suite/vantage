@@ -23,7 +23,7 @@ import type { ItemState, LabelValue } from './state.ts';
 import type { FindQuery } from './where.ts';
 
 /** The clauses that ask only about what the public view shows, and those that shape the answer. */
-const SHOWN: ReadonlySet<keyof FindQuery> = new Set(['publicly', 'kinds', 'bases', 'state', 'states', 'class', 'classes', 'holder', 'held', 'owner', 'open', 'keys', 'ids', 'workspaces', 'typed', 'after', 'limit', 'offset']);
+const SHOWN: ReadonlySet<keyof FindQuery> = new Set(['publicly', 'kinds', 'bases', 'state', 'states', 'class', 'classes', 'holder', 'held', 'owner', 'open', 'keys', 'ids', 'workspaces', 'typed', 'after', 'limit', 'offset', 'uncounted']);
 const SORTS: ReadonlySet<string> = new Set(['created', 'age', 'key', 'rank']);
 const COUNTS: ReadonlySet<string> = new Set(['state', 'class', 'kind', 'holder', 'owner']);
 
@@ -38,6 +38,9 @@ function shownOnly(q: FindQuery, open: boolean): boolean {
       case 'asker':
       case 'watcher':
         return v === 'me';
+      // What a request is about is told where its reader was just shown the thing itself.
+      case 'about':
+        return q.about!.seen === true;
       case 'labels':
         return Object.keys(q.labels!).every((l) => l === 'type');
       case 'dates':
@@ -65,13 +68,14 @@ const held = (q: FindQuery): FindQuery[] => [q, ...(q.not ?? []).flatMap((n) => 
  * The condition that adds public rows to a list of items (aliased `i`), its
  * parameters pushed onto `params`; undefined when the query takes none in.
  * An open request, and a roadmap item a stakeholder reads, is listed where
- * a person looks for it, by its space, its kind, or its words, or once they
+ * a person looks for it, by its space, its kind, the thing it is about, or
+ * its words, or once they
  * watch it, and never fills a list of their own work.
  */
 export function publicArm(reach: Reach, q: FindQuery, params: unknown[]): string | undefined {
   if (!q.publicly || reach.appKinds || !shownOnly(q, true)) return undefined;
   const parts = held(q);
-  const looks = parts.some((x) => x.kinds?.length || x.workspaces?.length || x.keys?.length || x.ids?.length || x.q?.trim() || x.typed?.trim() || x.watcher === 'me');
+  const looks = parts.some((x) => x.kinds?.length || x.workspaces?.length || x.keys?.length || x.ids?.length || x.q?.trim() || x.typed?.trim() || x.watcher === 'me' || x.about);
   const pub = publicWhere(reach, params.length + 1, looks);
   params.push(...pub.params);
   const words = parts.flatMap((x) => (x.q?.trim() ? [x.q.trim()] : []));

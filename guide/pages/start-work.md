@@ -11,6 +11,8 @@ Do it here first. Then do it in your own space.
 
 The card says how long work like this usually takes. If something could go wrong, it says so before you press. For example, it warns you when another agent is working beside it.
 
+If other work is in its way, the button starts that work too. [See each choice](view:items#start-in-order).
+
 After you press Start:
 
 1. The item says **Building** and who is on it.
@@ -57,7 +59,15 @@ Further down is **Needs you**. These have stopped, and no agent is on them.
 
 ![Work that has stopped until you answer](pictures/now-needs.webp)
 
-Press **Answer** on each one. The question opens in a panel beside the page, and you send your answer there. This is the part of the page to look at every day.
+The first row is the one that frees the most work. "3 wait on it" means three items start by themselves once you act.
+
+| The row says | What to do |
+|---|---|
+| **Asks** and a question | Press **Answer**. The question opens in a panel beside the page, and you send your answer there |
+| **Nobody started it** | Started work waits for this item, and it was left out. Press **Add it to the plan**. If your plan does not hold the work, the button is **Start** |
+| **Its agent is open in T3 Code** | Press **Answer**. [You can answer here or there](#asks-in-its-app) |
+
+This is the part of the page to look at every day.
 
 ## Write to an agent that waits on you {#agent-waits}
 
@@ -73,6 +83,26 @@ Press **Answer** on each one. The question opens in a panel beside the page, and
 It goes on in the same conversation, with everything it knew. If its computer is asleep, your message waits until it wakes.
 
 Sometimes nothing can reach the agent, for example when its computer does not listen for Vantage. Then the panel says why. Press **Stop**, then press **Start** on the item to give the work to a new agent.
+
+## Answer an agent on your own computer {#asks-in-its-app}
+
+An agent in T3 Code, on your computer, can stop to ask you something. The same question opens in Vantage, for you alone. You do not have to go back to that computer.
+
+1. Under **Needs you**, press **Answer**.
+2. Read the question. If it has a command, run it first.
+3. Press one of its answers, or press **Say something else** and write your own.
+
+![A question an agent asks in T3 Code, open in Vantage](pictures/now-ask.webp)
+
+The agent goes on in up to half a minute, and the question closes in both places. If you answer in T3 Code first, it closes here.
+
+| What you see | What it means |
+|---|---|
+| The computer **is asleep** | Answer now. Your answer waits here and goes when the computer wakes |
+| **Your last answer did not reach it** | Press an answer again, or answer it in T3 Code |
+| Several questions on one card, or a plan | Read them here. Answer them in T3 Code |
+| **It needs a secret** | Type it in T3 Code only. Vantage never sees it |
+| It is open in **a terminal** | Read it here. Answer it in the terminal |
 
 ## Change what an agent is doing
 
@@ -98,7 +128,7 @@ If an agent never began, press Start again. You get a fresh one, and the old one
 
 | Choice | What happens |
 |---|---|
-| **Start** | The space's usual agent takes it |
+| **Start** | The space's usual builder takes it |
 | **Start on** and a name | That agent takes it. Some run in the cloud and some on [your own computer](view:connect-agents). If the item was paused somewhere else, that run ends and this one begins |
 | **Shape this** | An agent works out how to do it and writes that down. It builds nothing |
 | **I'm working on it** | Tells others you have it, with no agent |

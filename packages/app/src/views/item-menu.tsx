@@ -1,6 +1,7 @@
 /**
- * The menu at the end of an item's card (VAN-5084): every act the card does
- * not put on its bar. The moves the hub placed here, taking the work or
+ * The menu at the end of an item's card (VAN-5084). The road the work is on
+ * comes first, then every act the card does not put on its bar: the other
+ * ways to start it, the moves the hub placed here, taking the work or
  * letting it go, watching it, snoozing it, pinning it, the reader's other
  * Sprout conversations on it, the buttons its kind's rules put here
  * (VAN-3176), the lesser tools, what is wrong
@@ -11,13 +12,35 @@
  */
 import { useState, type ReactNode } from 'react';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
+import type { CardBtn } from '../../../hub/src/web/item-acts.ts';
+import type { TrackStep } from '../../../hub/src/web/item-track.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { dock } from '../frame/dock-store.ts';
+import { SproutStart } from '../frame/sprout-start.tsx';
+import { STEP_SAYS } from './desk-stage-ends.tsx';
 import { SnoozeChoices } from './snooze-menu.tsx';
 import type { Panel, Starts } from './item-card.tsx';
 import type { Title } from './item-title.tsx';
+
+/** The work type's road to done: what it passed, where it stands, what is ahead. */
+function Road({ steps, flow }: { readonly steps: readonly TrackStep[] | undefined; readonly flow: ItemModel['flow'] }) {
+  return (
+    <div className="nw-way-on">
+      {steps ? (
+        <ol className="nw-road" aria-label="The road it is on">
+          {steps.map((s) => (
+            <li key={s.text} className={s.at} {...(s.at === 'now' ? { 'aria-current': 'step' as const } : {})}>
+              {s.text}
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {flow ? <a href={flow.href}>{flow.text}</a> : null}
+    </div>
+  );
+}
 
 export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemModel; readonly press: (to: string) => void; readonly starts: Starts; readonly open: (p: Panel) => void; readonly title?: Title }) {
   const w = useWrite();
@@ -38,6 +61,22 @@ export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemMo
     const o = m.state.moves.find((x) => x.to === to);
     return o ? item(o.button, () => press(to), o.label) : null;
   };
+  const extra = (b: CardBtn): ReactNode => {
+    switch (b.kind) {
+      case 'start':
+        return item(b.label, b.own ? starts.again : b.now ? starts.now : starts.press);
+      case 'chain':
+        return item(b.label, () => starts.chain(b.goals), `Starts ${b.goals.join(', then ')}`);
+      case 'later':
+        return item(b.label, starts.later, 'It goes on by itself once what it waits on is done');
+      case 'first':
+        return item(b.label, starts.first);
+      case 'sprout':
+        return <SproutStart key="sprout" about={{ item: m.key, step: true }} label={b.label} says={STEP_SAYS} menu={shut} opens={m.sprout?.open?.id} />;
+      default:
+        return null;
+    }
+  };
   const onBar = (kind: string): boolean => c.bar.some((b) => b.kind === kind);
   const floor = m.agents?.floor;
   const talks = (m.start?.runs ?? []).filter((r) => r.id !== m.sprout?.open?.id);
@@ -51,6 +90,8 @@ export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemMo
           <SnoozeChoices items={[m.key]} choices={m.snooze.choices} onDone={shut} />
         ) : (
           <>
+            {m.flow || (m.track && !m.got) ? <Road steps={m.got ? undefined : m.track} flow={m.flow} /> : null}
+            {m.locked ? null : c.more.map(extra)}
             {c.menuStart && !m.locked && (m.builds || m.start?.default) ? item(m.ahead?.ask ? 'Ask to start' : 'Start', starts.menu, 'Start it: it says what to know first, and you decide') : null}
             {c.menuPlaces && !m.locked ? starts.others.map((x) => item(`Start on ${x.title}`, () => starts.on(x))) : null}
             {(m.ahead?.warnings ?? []).flatMap((x) => x.fixes.flatMap((f) => (f.call ? [item(f.label, () => void w.run(f.call!.method, f.call!.url, f.call!.body), 'It runs in the same plan, before this one')] : [])))}

@@ -1,4 +1,5 @@
 /** Everything a request handler or a job needs, built once at start. */
+import type { Resolve } from './guard/outbound.ts';
 import type { Tracer } from '@opentelemetry/api';
 import type { ConnectorRegistry } from '@vantage/connectors';
 import type { IndexTargetRegistry, TargetRegistry } from '@vantage/publish';
@@ -39,6 +40,8 @@ export interface AppContext {
   readonly indexTargets: IndexTargetRegistry;
   /** What connectors and targets reach the network with; tests hand in a recorded one. */
   readonly fetch: typeof fetch;
+  /** How the addresses of an outside page's host are found; DNS, when it is left out. */
+  readonly resolveHost?: Resolve;
   /** Where drawing runs, off the event loop. */
   readonly render: RenderPool;
   /** The model API the organization pays for, when AI_BASE_URL is set; revisions call it. */

@@ -8,11 +8,15 @@ import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { runAction } from '../mcp/item-tools.ts';
+import { itemTalk } from '../web/item-notes.ts';
 import { timelineOf } from '../web/item-timeline.ts';
 import { findItem } from './access.ts';
 import { history, notes } from './read.ts';
 import { move, note, put } from './write.ts';
 import { editNote, retractNote } from './note-fix.ts';
+import { reopenNote, settleNote } from './note-thread.ts';
+import { threadsOf, type TalkEvent } from './note-threads.ts';
+import { NEXT_ROUND, type EventData } from './state.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -75,9 +79,10 @@ describe('edit and retract a note (VAN-3006)', () => {
     expect(n.total).toBe(1);
     expect(n.lines).toHaveLength(1);
     expect(n.lines[0]).toContain(`(note ${wrong})`);
-    const page = await timelineOf(t.ctx, f, ada);
-    expect(page.entries.some((e) => e.text?.includes('Correction'))).toBe(false);
-    expect(page.entries.find((e) => e.what === 'retracted a note')?.text).toBe('It talks about the conversation.');
+    const page = await timelineOf(t.ctx, f);
+    const talk = await itemTalk(t.ctx, ada, f, page);
+    expect(talk.threads.flatMap((x) => x.said.map((w) => w.text))).toEqual(['The cache waits for approval.']);
+    expect(page.entries.find((e) => e.what === 'took a note back')?.text).toBe('It talks about the conversation.');
     expect((await history(t.ctx, f)).lines.join('\n')).toContain(`retracted note ${correction}: It talks about the conversation.`);
     // Once retracted, it is not retracted again and takes no edit.
     expect((await retractNote(t.ctx, bob, 'ADA-1', { id: correction }, 'r2')).status).toBe('unchanged');
@@ -105,9 +110,12 @@ describe('edit and retract a note (VAN-3006)', () => {
     expect((await refusal(retractNote(t.ctx, dee, 'ADA-1', { id: wrong }, 'r1'))).status).toBe(403);
     expect((await editNote(t.ctx, ada, 'ADA-1', { id: wrong, text: 'Fixed by the owner.' }, 'e2')).status).toBe('done');
     // The page offers the change only to people who may make it.
-    const f = await findItem(t.ctx, dee, 'ADA-1');
-    expect((await timelineOf(t.ctx, f, dee)).entries.filter((e) => e.note).every((e) => e.note!.may === false)).toBe(true);
-    expect((await timelineOf(t.ctx, await findItem(t.ctx, ada, 'ADA-1'), ada)).entries.filter((e) => e.note).every((e) => e.note!.may)).toBe(true);
+    const offered = async (p: typeof ada) => {
+      const f = await findItem(t.ctx, p, 'ADA-1');
+      return (await itemTalk(t.ctx, p, f, await timelineOf(t.ctx, f))).threads.flatMap((x) => x.said.map((w) => w.edit !== undefined));
+    };
+    expect(await offered(dee)).toEqual([false, false]);
+    expect(await offered(ada)).toEqual([true, true]);
   });
 
   test('a note that is not on the item is refused with where to find the ids', async () => {
@@ -131,5 +139,45 @@ describe('edit and retract a note (VAN-3006)', () => {
     const yes = await t.json(`/api/v1/items/ADA-1/notes/${wrong}/retract`, { method: 'POST', headers: { ...bob.headers, 'idempotency-key': 'h3' }, body: JSON.stringify({}) });
     expect(yes.status).toBe(200);
     expect((await findItem(t.ctx, cy, 'ADA-1')).item.notes).toBe(0);
+  });
+
+  test('a talk that loses its thread, a settled note that still reads open, or a report said twice', async () => {
+    const { t, ada, bob, cy, dee, wrong } = await seeded();
+    const rows = async (p = ada) => {
+      const f = await findItem(t.ctx, p, 'ADA-1');
+      const talk = await itemTalk(t.ctx, p, f, await timelineOf(t.ctx, f));
+      return talk.threads.map((x) => ({ id: Number(x.id), said: x.said.map((w) => w.text), ...(x.waits ? { you: x.waits.you } : {}), ...(x.settled ? { came: x.settled.outcome } : {}) }));
+    };
+    const last = async () => Number((await t.ctx.db.query<{ position: string }>("select max(position) as position from item_events where type = 'noted'"))[0]!.position);
+    // A note that names someone waits on them, on their page as theirs, until they answer. An answer to an answer joins the one thread.
+    await note(t.ctx, cy, 'ADA-1', `Who warms the cache, <@${bob.userId}>?`, 'a1');
+    const asked = await last();
+    expect([(await rows(bob))[0], (await rows())[0]]).toMatchObject([{ id: asked, you: true }, { id: asked, you: false }]);
+    await note(t.ctx, bob, 'ADA-1', 'The feed does.', 'a2', { replyTo: asked });
+    await note(t.ctx, cy, 'ADA-1', 'Good.', 'a3', { replyTo: await last() });
+    expect((await rows())[0]).toEqual({ id: asked, said: ['Who warms the cache, @bob?', 'The feed does.', 'Good.'] });
+    // Settling any of it settles the whole, in one line, and opening it again takes the line away.
+    expect((await settleNote(t.ctx, dee, 'ADA-1', { id: await last(), outcome: ' The feed warms\nthe cache. ' }, 's1')).line).toBe(`settled note ${asked} on ADA-1: The feed warms the cache.`);
+    expect((await rows())[0]?.came).toBe('The feed warms the cache.');
+    expect((await notes(t.ctx, await findItem(t.ctx, ada, 'ADA-1'))).lines.join('\n')).toContain('The feed warms the cache.');
+    expect((await reopenNote(t.ctx, bob, 'ADA-1', { id: asked }, 's2')).status).toBe('done');
+    expect((await rows())[0]?.came).toBeUndefined();
+    expect((await refusal(settleNote(t.ctx, bob, 'ADA-1', { id: asked, outcome: ' ' }, 's3'))).status).toBe(400);
+    // A newer note takes the place of its writer's old one, and nobody else's.
+    expect((await refusal(note(t.ctx, dee, 'ADA-1', 'It is live.', 'r1', { replaces: wrong }))).status).toBe(403);
+    await note(t.ctx, cy, 'ADA-1', 'The cache is live.', 'r2', { replaces: wrong });
+    const said = (await rows()).flatMap((x) => x.said);
+    expect([said.includes('The cache is live.'), said.includes('The cache waits for approval.')]).toEqual([true, false]);
+    expect((await refusal(note(t.ctx, cy, 'ADA-1', 'x', 'r3', { replaces: wrong, replyTo: asked }))).status).toBe(400);
+  });
+
+  test('what one agent told another fills the notes a person reads, or is lost to the agent it was for', () => {
+    const e = (position: number, data: EventData, agentId: string | null = 'g'): TalkEvent => ({ position, at: new Date(Date.UTC(2026, 2, 2, 9, position)).toISOString(), actorId: 'u', agentId, hub: false, data });
+    const log = [e(1, { type: 'noted', text: 'Leave guests out.', to: 'run-a' }), e(2, { type: 'noted', text: 'Why?', to: 'run-a' }, null), e(3, { type: 'noted', text: 'Use the new day.', to: 'run-a' }), e(4, { type: 'noted', text: 'Which?', re: 3 }, null), e(5, { type: 'noted', text: 'Start with the mail.', to: NEXT_ROUND })];
+    const roots = (events: readonly TalkEvent[], whole = false) => threadsOf(events, { whole }).map((t) => t.root);
+    // A person's words to it, an answered one, and one no agent has read yet stay.
+    expect(roots(log)).toEqual([2, 3, 5]);
+    expect(roots([...log, e(6, { type: 'claimed', userId: 'u', until: '2026-03-02T10:00:00Z' })])).toEqual([2, 3]);
+    expect(roots(log, true)).toEqual([1, 2, 3, 5]);
   });
 });

@@ -18,6 +18,8 @@ import { REVIEW_STYLES } from './styles-review.ts';
 import { READ_STYLES } from './styles-read.ts';
 import { SLIDE_STYLES } from './styles-slides.ts';
 import { OVERVIEW_STYLES } from './styles-overview.ts';
+import { HANDS_STYLES } from './styles-hands.ts';
+import { BOARD_STYLES } from './styles-board.ts';
 import { FRAME_STYLES } from './styles-frame.ts';
 
 /** The page the viewer owns alone: the whole document is its. Inside the hub's frame the same rules hold only inside the viewer (FRAMED_STYLES). */
@@ -36,7 +38,7 @@ kbd{font:510 var(--fs-xs)/1 var(--mono);color:var(--muted);background:var(--sunk
 /** The same rules scoped to the viewer, for a document inside the hub's frame, whose page is the hub's. */
 const IN_FRAME = `
 .v-app{font:var(--fs-m)/1.45 var(--font);color:var(--ink)}
-.v-app button{font:inherit;color:inherit}
+.v-app button:not(:where([data-comment-talk] *)){font:inherit;color:inherit}
 .v-app,.v-app *{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 .v-app kbd{font:510 var(--fs-xs)/1 var(--mono);color:var(--muted);background:var(--sunken);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--r-xs);padding:3px 5px;min-width:20px;text-align:center;display:inline-block}
 `;
@@ -189,7 +191,7 @@ a.v-brand:hover{background:var(--hover)}
 .v-menu-info b{font:590 var(--fs-s) var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
 `;
 
-const PARTS = BASE + SIDEBAR + HEADER + STAGE_STYLES + OPEN_STYLES + DOCK_STYLES + DIALOG_STYLES + PRESENCE_STYLES + EDIT_STYLES + TALK_STYLES + REVIEW_STYLES + READ_STYLES + SLIDE_STYLES + OVERVIEW_STYLES;
+const PARTS = BASE + SIDEBAR + HEADER + STAGE_STYLES + OPEN_STYLES + DOCK_STYLES + DIALOG_STYLES + PRESENCE_STYLES + EDIT_STYLES + TALK_STYLES + REVIEW_STYLES + READ_STYLES + SLIDE_STYLES + OVERVIEW_STYLES + HANDS_STYLES + BOARD_STYLES;
 
 /** The kit comes before the viewer's own rules, so a v- class always wins where the two meet. */
 export const STYLES = tokenCss('attribute') + kitCss('attribute') + PAGE + PARTS;

@@ -234,7 +234,8 @@ Relations come from evidence (code, config, logs), never from plausibility.
 ## Views
 
 Every view answers one question and answers it with arrows. A view with no
-relations is an inventory, not a story, and the linter says so.
+relations is an inventory, not a story, and the linter says so. Thinking
+that has no shape yet goes on a whiteboard (guide#whiteboard).
 
 ### Relation view
 
@@ -498,6 +499,8 @@ In the Markdown:
 | `[[map>orders-api]]`, `[words](view:map>requests)`, `![caption](view:map>requests)` | name a box, link a view or heading, or embed a view of another document of the same space: its slug, then `>`, then what you would write in that document |
 | `::: restricted` on a line of its own, then the words, then `:::` on a line of its own | mark a restricted block: the page draws it as a marked block, and the open copy its person makes of a document in their restricted area leaves it out. A block nobody closes runs to the end of the page |
 | a fenced block whose language is `prompt`, with a name after it or none | a prompt a reader can run (below) |
+| `[the count](https://shop.sharepoint.com/:x:/s/Counters/EaBc)` | link a file in OneDrive or SharePoint by the link its app gives; where people have file tools, a rest on it shows the file's name, type, and preview, read as the person who looks |
+| `![What is open](embed:SW-12)` | embed a live thing of the hub by its address: an item, a record, a view, a slide, a section, a saved query, a line of a standard (see Embeds) |
 
 ### A prompt a reader can run
 
@@ -548,6 +551,32 @@ Do not delete anything.
 - `?prompt=<name>` on a page's address brings that prompt into view and
   lights it. It never sends it.
 
+### Embeds {#embeds}
+
+A page shows a thing of the hub inside it, as it stands when the page is
+read (VAN-3047). Write a picture whose place is `embed:` and an address:
+
+| Write | What the reader sees |
+|---|---|
+| `![How an order moves](embed:shop/map#requests)` | a view of any document, a roadmap look or a goal tree among them |
+| `![](embed:shop/launch#talk/price)` | one slide of a deck: the deck's view, then the slide's anchor |
+| `![](embed:shop/run-book#guide/restart)` | one section of another page: the page's view, then the heading's anchor |
+| `![](embed:SW-12)`, `![](embed:SHOP-2001)` | an item with its state and owner; a record with its decision |
+| `![Open bugs](embed:queries/open-bugs)` | the items a saved query names |
+| `![Open bugs](<embed:?type: bug state: open>)` | the items a query names; one with spaces goes in `< >` |
+| `![](embed:standard/shop#SHOP-2001)` | a line of a standard, by its record or its area |
+
+- The caption is the text in the brackets; leave it out and the thing's
+  own title stands there.
+- Each reader sees it with what they may open. One who may not open it
+  reads that it is closed to them, and no name.
+- It is kept by the thing's own id, so a rename or a move never breaks it.
+- A save refuses an embed that names nothing you can open. One whose thing
+  is gone later stays, says so, and puts the page out of date.
+- A figure of the page's own document, or of one beside it, is still
+  `view:` (above): it is drawn into the page. An embed is live, so an
+  export and a guest's page show its caption and a link.
+
 ### Pages and decks across documents
 
 A page or a deck reaches every document of its own space, never
@@ -574,7 +603,13 @@ and `![The seam](view:map>seam)` to embed its picture. A reference with no
 - A page that names another document draws again when that document
   changes what it reads: a box's name, a view's picture.
 - The outline of a document says what it `links to` and what it is
-  `linked from`.
+  `linked from`, each with its title. A person reads the same list at the
+  end of the page. Write a key or a person's whole name in a page and the
+  hub indexes it: the item, the record, or the person then lists the page
+  under Named in, with no link to add. An embed counts as a link to what it
+  shows.
+- A link may also name a page by the path of its file, as a folder of
+  Markdown files does ("A link to a page file", below).
 - `beside` takes the same form (VAN-3110): `beside: map>requests` keeps
   the view `requests` of the document `map` beside the page. Name that
   document's boxes as `[[map>orders-api]]`; they light up on the picture
@@ -585,6 +620,31 @@ and `![The seam](view:map>seam)` to embed its picture. A reference with no
   alone, or the page with the picture beside it.
 
 So a page or a deck does not have to live in the diagram it talks about.
+
+### A link to a page file
+
+A link written as the path of a page file, such as
+`[the plan](projects/plan.md)` or `[next](../plan.md#next-steps)`, opens
+the document that holds that page. So a folder of Markdown files keeps
+its links when it is written here: send each page as it is, and never
+rewrite a link first.
+
+- The path is read against the page's own path, then from the top. A
+  page's path is its top folder and its file: `pages/plan.md` in a
+  document filed anywhere inside the folder `projects` is
+  `projects/plan.md`. In a document that sits in no folder, the
+  document's slug is the first folder.
+- The page keeps its words, and the link follows the page. It may be
+  filed anywhere inside its top folder, or take a new slug. Filed under
+  another top folder it has another path, so the link finds it no more.
+- `#next-steps` opens the page at that heading. A heading the page does
+  not have opens it at the top.
+- A path that leads to no page warns (`doc-unknown-page`), naming the
+  page and the path, and never refuses the save: a folder arrives a few
+  pages at a time. The reader sees that link struck through until the
+  page is written, and then it opens with no other save.
+- To name a page when you write one here, `view:document>page` is still
+  the way: the save refuses it when nothing is there.
 
 ### Where a page or deck lives
 
@@ -612,7 +672,8 @@ VAN-3110). Its form is read from what it holds:
   needs the same way.
 - One page, one document. A guide of ten pages is ten documents in one
   folder. Folders nest, and they are the only way to group pages: a
-  space's outline names the folder each document sits in. A page
+  space's outline lists its documents in the order people gave the tree,
+  each with the folder it sits in. A page
   links another as `[the runbook](view:runbook>runbook)`.
 - A deck is a document of its own: one talk, for one audience. It embeds
   the diagram's views with `![](view:map>seam)`.
@@ -711,7 +772,139 @@ page embeds is a file in the working copy, or goes in `assets` once: one
 already attached stays while a page still names it, and goes with the save
 that stops naming it. A page someone else changed since you read it is
 merged line by line; when both changed the same lines the conflict comes
-back and nothing is saved.
+back and nothing is saved. A person may edit the same page in the browser
+(VAN-3046): it writes this same Markdown, and leaves every block they did
+not touch as you wrote it, byte for byte.
+
+### Page templates
+
+A page template says what a page of its kind must hold: its sections and
+who reads it (VAN-3046). `vantage_outline page-templates` lists the ones
+you may use. Vantage ships `meeting-notes`, `how-to`, `runbook`,
+`postmortem`, `system-overview`, `onboarding-guide`, `dashboard`, and
+`person-page`, and a space publishes its own.
+
+To write a page from one, read `page-templates/<name>` and what you were
+given (a box, an item, a page of notes, a repository's files) in one
+`vantage_read`. The answer holds the document to write, the page it starts
+as, and how the page names its evidence. Then write it, whole:
+
+```yaml
+title: Orders are late
+views:
+  - id: page
+    kind: doc
+    title: Orders are late
+    template: runbook          # stays on the page, so the check knows what it owes
+    file: pages/page.md
+    beside: map>requests       # the picture of the box it was filled from
+evidence:
+  - { to: page#fix-it, files: [ops/orders/], commit: 4f1c2ab }
+```
+
+- The page keeps its template. A section the template requires and the
+  page lacks is a warning that names the section
+  (`template-section-missing`), on every save. A section is found by its
+  anchor: reword a heading and keep the anchor, `## Put it right {#fix-it}`.
+- A section that still says only what the template said is a note
+  (`template-section-unwritten`).
+- A template that does not reach the page's space is a warning
+  (`template-unknown`).
+
+A template of a space's own is a document with a `template:` block and one
+page. Its `##` headings are the sections, and the words under each say what
+goes there:
+
+```yaml
+title: Release note
+template:
+  line: Tell people what changed in a release   # when to use it
+  audience: Everyone who uses the shop
+  optional: [known-faults]                       # every other ## section is required
+views:
+  - { id: page, kind: doc, title: Release note, file: pages/page.md }
+```
+
+An author of the space publishes it as a style is published, in editions:
+`vantage_styles` with its address and `publish: "<note>"`. It reaches the
+space itself and every space whose owner is this space's scope or sits
+under it. A page names it `template: shop/release-note` and is held to its
+newest edition, or `shop/release-note@2` for one that never changes. In the
+hub, people pick a template when they create a page, and publish one from
+its own page.
+
+### Page fields {#page-fields}
+
+A template may define fields: what a page says about itself beside its
+words (VAN-3046). A page carries the fields of its own template, then those
+of its folder's.
+
+```yaml
+template:
+  line: Tell people what changed in a release
+  audience: Everyone who uses the shop
+  fields:
+    - { id: shipped, name: Shipped, type: date }
+    - { id: state, name: State, type: choice, choices: [Draft, Sent] }
+    - { id: writers, name: Writers, type: person }
+```
+
+| Type | What the page writes | What a reader sees |
+|---|---|---|
+| `text` | words | the words |
+| `date` | a day, `2026-03-18` | the day |
+| `choice` | one of `choices` | the choice |
+| `person` | an email, or a list of them | the person, linked to the directory, with their role and manager |
+| `link` | a key, `space/document`, or a web address, or a list | the title, as a link |
+| `owner` | nothing: it is who keeps the page (guide#keeping-a-page) | the keeper |
+
+The page holds its values on its view:
+
+```yaml
+views:
+  - id: page
+    kind: doc
+    title: Price labels, week 12
+    fields:
+      date: 2026-03-18
+      attendees: [ada@example.com, bob@example.com]
+      series: Price labels
+    file: pages/page.md
+```
+
+- **Give a folder its template** with a folder step of a `vantage_move`
+  plan: `{ thing: shop, from: Meetings, template: meeting-notes }`, and an
+  empty `template` for none. Folders inside that name none take it too. It
+  gives pages fields and a new page its start; it never makes a page owe
+  sections.
+- Every field may stay empty. A value that does not fit is a warning
+  (`template-field-value`), and so is one no template defines
+  (`template-field-unknown`). Neither stops a save.
+- `vantage_outline shop/price-labels-week-12` lists each page's fields,
+  who each person is, and when the page was last updated and by whom. That
+  is read from its versions: never write "last updated" in a page, and
+  never copy a person's role or manager into one.
+
+### Archived pages, and pages for agents {#archived-pages}
+
+Three lines at the top of a document take it out of its space's list. It
+keeps its address, its history, and every link to it.
+
+```yaml
+title: Printing paper labels
+replaced_by: shop/prices-in-stores   # archived, and says where to go instead
+```
+
+| Line | When |
+|---|---|
+| `archived: true` | nobody uses it now, and nothing took its place |
+| `replaced_by: space/document` | a newer document took its place |
+| `for: agents` | it is written for agents, and people browsing do not need it |
+
+Patch the line in: a page that was replaced is archived, never deleted.
+Search and an outline mark an archived document and name what replaced it:
+read that one instead. An archived page is never out of date. A document
+`for: agents` is read, searched, and kept as any other.
 
 ### Glossary
 
@@ -775,6 +968,11 @@ Known so far: it covers benefits and payroll tax.
   sits in, with the definition on hover. A link names a term by its
   words, so a term you rename keeps its old name under `Other names`
   while links still use it.
+- **With no markup.** The first use of a term on a page links itself, by
+  its name or another name, when the letters match exactly, capitals too.
+  Never in code, a link, or a heading. Mark a term only when the page says
+  it another way. Reading one word (`glossary/<workspace>#<word>`) ends
+  with `Named in`: each page and journal passage that names it.
 - **An existing page** shaped this way (one term per heading, with its
   definition, other names, steward, and source) becomes a glossary with
   one line: `glossary: true` on its doc view.
@@ -1709,6 +1907,71 @@ dates unless another order keeps arrows off bars and labels. The axis ticks
 every day for spans up to two weeks, every Monday up to four months, and
 every month beyond.
 
+### Whiteboard
+
+Notes, shapes, words, pictures, live things, and arrows, each where a
+person put it (VAN-3056). It is where thinking starts, before anyone knows
+the shape of the answer. The engine never moves a mark on a board, and a
+diagram never takes a place set by hand: want it laid out, and it is a
+diagram.
+
+A whiteboard is a document of its own, with one view of kind `board`:
+
+```yaml
+title: Why labels go wrong
+views:
+  - id: board
+    kind: board
+    title: Why do price labels go wrong?
+    marks:
+      - { id: seen, text: What we see, heading: true, at: [0, 0] }
+      - { id: old-price, note: "Labels still show last week's price", at: [0, 56] }
+      - { id: wrong-size, note: Two sizes of paper in one box, at: [200, 56], color: pink }
+      - { id: hub, shape: rounded, text: Store hub, at: [440, 56], size: [140, 88] }
+      - { id: shelf, picture: assets/shelf.png, title: The shelf on Monday, at: [0, 200], size: [180, 112] }
+      - { id: orders, embed: shop/map#requests, at: [640, 0], size: [440, 240] }
+    arrows:
+      - { from: old-price, to: hub, label: asks }
+      - { from: hub, to: [700, 300] }
+```
+
+- **A mark is one thing:** a `note`, a `shape` with `text` in it (`box`,
+  `rounded`, `ellipse`, `diamond`, `pill`, `cylinder`, `hexagon`, `cloud`,
+  `document`), `text` alone (`heading: true` draws it large), a `picture`
+  (a file beside the document, or a URL), or an `embed`.
+- **`at` is its top left corner** in pixels, right and down being more.
+  `size` is `[width, height]`; without it each kind has its own (a note is
+  180 by 112), and a note grows to hold its words. Later marks lie over
+  earlier ones.
+- **An `embed` is any thing by its address**, drawn live as each reader may
+  see it: a view or a box (`shop/map#requests`, `shop/map#orders-api`), an
+  item (`SHOP-12`), a record, or one section of a page (guide#embeds).
+- **An arrow runs from a mark or a point to another**, and follows its marks
+  when they move. `both: true` puts a head at each end.
+- **An id is permanent.** Comments, links, and items name a mark by it as
+  they name a box: `shop/why-labels#old-price`.
+
+**Put marks where they read well.** Nothing spaces them for you: leave 20
+pixels between notes, line up rows and columns, and give each group a
+`heading` over it. Add to a person's board beside what is there, and never
+move or reword their marks unless they ask.
+
+**Notes become work in one move.** `vantage_board` with `do: items`, the
+ids of the notes as `marks`, and a `kind` files each note as an item of that
+kind. Each item links to its note, and the note holds its key (`item:`) and
+shows its live state. A note that is an item already stays as it is. Filing
+work follows the same rule here as anywhere: do it when your person asks.
+
+**A settled board becomes a diagram.** `vantage_board` with `do: diagram`
+and the `marks` that matter (every note and shape when you name none) makes a
+diagram of them and the arrows between them, laid out by the engine, in the
+same space. The board then shows it, live. The board stays as it was, and
+the two part ways: change the diagram as a diagram.
+
+A person does all of this by hand on the board. People may work on it while
+you write: patch the marks you change, and never write the whole board over
+theirs.
+
 ### Roadmap view
 
 A type's items, live, for people (VAN-3036, VAN-3166). The view holds no
@@ -2165,6 +2428,11 @@ in the diagram, a section's in the document that holds its page. A
 diagram whose contract asks for `evidence` reads both. A folder ends in `/`; `*` is one path
 segment and `**` any depth.
 
+An entry can name a reason in place of files: `{ to: orders-api, kind:
+quote, from: SHOP-2001#decision, quote: "one API writes every order" }`.
+Its fields, and what marks it out of date, are in
+guide#claims-and-what-they-rest-on.
+
 A `git` connector reads a repository's history from GitHub (github.com
 or an Enterprise server), from GitLab (gitlab.com or a self-hosted
 server, API v4), or from Azure DevOps (Services or a server):
@@ -2197,6 +2465,109 @@ lists every change in it.
 In the session that changes the code, do not wait for the merge:
 `vantage_find` the changed paths in the document (`in: platform/shop`)
 and fix the ties they hit before you finish.
+
+### Keeping a page {#keeping-a-page}
+
+Every document that holds a page has a keeper, a person: whoever made
+it, until someone names another. The mark after a page's title says
+whether it is fresh, and opens to why and who keeps it (VAN-3047). Nobody
+types that: a page is out of date when
+
+- code under its evidence changed (above),
+- a record it cites was superseded, or an item its words name shipped or
+  was dropped, after the page said so,
+- a thing it embeds is gone, or
+- nobody confirmed it within its window: 180 days, or the days its keeper
+  set; a page in a person's own space has no window.
+
+A person confirms a page: they read it whole and it is right. It is kept
+as an event with who and when, it moves the page's evidence to the code
+as it stands, and every reason before it ends. An agent never confirms
+one.
+
+`vantage_read platform/run-book/stale` says who keeps the page, when it
+was confirmed, and each reason it is out of date with its link. Patch the
+same address to change its keeping: `{ address: platform/run-book/stale,
+op: set, path: owner, value: user@example.com }`, `path: window` with a
+number of days (0 for good), or `path: agents` with `false`. Only the
+keeper or a lead of the space changes these, and only a person turns
+`agents` on, for their own agents.
+
+A page out of date is work. The hub files one item for it, owned by its
+keeper, in its space's insights: one that says each reason. With
+`agents` on, the item is offered to the keeper's agents. Work it so:
+
+1. Read the page, and what each reason names: the commits, the new record,
+   the item.
+2. Write one proposal with a change `do: page`: `page` is the document,
+   and `edits` swaps exact words, each with `old`, `new`, and `in`, the
+   page's file, or its view's id where the document holds the words itself,
+   when there is more than one. No edits says the
+   page is right as it stands. Its `evidence` names the commits, records,
+   and items that made the page stale.
+3. Link the proposal `came-from` the item.
+
+```yaml
+changes:
+  - id: c1
+    do: page
+    page: platform/run-book
+    edits:
+      - { old: Restart the worker by hand., new: The worker restarts itself. }
+```
+
+The keeper accepts it in one act: the words change as their own edit, the
+page is confirmed, and the item ends. When the hub files the item again it
+is for a new reason: the same facts, answered once, are never filed twice.
+
+### Dark spots {#dark-spots}
+
+A dark spot is a part of the estate nobody wrote down: a box, a
+repository, or an area with no page, no evidence, no owner, or one person
+who ever changed it. `vantage_read platform#coverage` answers a space's
+three shares (documented, fresh, owned) over its boxes and repositories,
+then each thing with what it lacks.
+
+- **No page**: no page names the box as `[[box]]`; no page is about the
+  repository.
+- **No evidence**: nothing ties the box to files, and no line says what it
+  rests on (guide#evidence-and-what-may-be-stale).
+- **No owner**: nobody was named, its page has no keeper, and its area
+  has no steward.
+- **One person**: one person made every commit Vantage has seen on it, five
+  or more for a box's files and twenty for a repository, in an
+  organization where two or more people commit.
+
+The hub files one item for each diagram, repository, or area, and ends it
+by itself once nothing is missing. Handed one, do its first act: read the
+code, tie each box to its files, and write the page. Say only what the
+code says. Its owner confirms it, never you. When a person says who owns
+the thing, patch `{ address: platform#coverage, op: set, path: run-book,
+value: user@example.com }`, where `path` is a document of the space or a
+repository. An author of the space may name the first owner; after that,
+its owner or a lead does. When it needs no page, dismiss the item with why:
+the same facts never raise it again.
+
+`vantage_find` and the search page mark each hit in a page that is out of
+date, with why. Trust such a page less than the record or the code it
+cites.
+
+### A reading list {#a-reading-list}
+
+Before you work on a thing you do not know, read one list, never a search
+of your own:
+
+| Address | What it is about |
+|---|---|
+| `reading/shop/map#orders-api` | a box |
+| `reading/github.com/acme/shop` | a repository, by its `docs.repository` |
+| `reading/SW-12` | an item: it, the items above it, and the boxes it links |
+
+It names at most 5 lines of the standard, 6 records, and 6 pages, each
+with its link and its size, in the order of their authority: a line of
+the standard settles what a record says, and a record settles what a page
+says. The fresh pages come first, and one that is out of date says why. A
+record that was superseded is listed as the one that took its place.
 
 ### A repository's pointer: vantage.yaml
 
@@ -2252,6 +2623,116 @@ with `docs.kind` set and no repository. It keeps a page named
 why, and when to undo it, citing a decision record where one exists. A
 conversation changes such a document only when it decides something, and
 then changes the smallest part that is now wrong, and adds the entry.
+
+## Claims and what they rest on
+
+Vantage holds why a thing is believed, not only what is said (VAN-3221).
+A claim is anything that is true or false: a decision, a box, a section
+of a page, a line of a standard, an item, or a sentence of its own about
+any subject. What it rests on is a list of **lines**, one for each
+reason. All the lines of the hub are one graph, so a change to a source
+reaches every claim that stands on it, however far up.
+
+You write the reasons. People decide. Never ask a person how sure they
+are: the hub works out how a claim stands from its lines, and says why.
+
+### A line
+
+```yaml
+- { kind: quote, from: SHOP-2001#decision, quote: "one API writes every order" }
+- { kind: measurement, from: shop/checkout#speed, says: "A card check takes 1800 ms at noon.", by: Payments team, read: 2026-03-02 }
+- { kind: inference, from: "#claims.trial", says: "What holds for adults holds for the staff." }
+- { leaf: assumption, says: "Staff do not add the salt back." }
+```
+
+| Field | What it says |
+|---|---|
+| `kind` | what the reason is, strongest first: `proof`, `measurement`, `observation`, `test`, `quote`, `inference` |
+| `leaf` | in place of `kind`, where the chain ends on purpose: `axiom`, `observation` (anyone could see it again), `assumption` |
+| `from` | the source: an address in the hub, with the part it rests on (`SHOP-2001#decision`, `shop/map#orders-api`, `shop/salt#claims.trial`; `#claims.trial` in the same document), an `https` page, or a watched entity as `source:id` |
+| `quote` | the source's exact words, 8 characters or more |
+| `says` | the reason in your own words |
+| `by` | who found it: an author, a team, a lab |
+| `field` | the field it is from, such as nutrition or statistics |
+| `read` | the day you read the source |
+
+- **A quote is checked.** The save looks for the words in the source, a
+  web page too, and refuses the write when they are not there. No model
+  reads it. Quote what the source says, or give the reason in `says` with
+  another kind.
+- **Name the part you rest on**, never the whole thing. A line on
+  `SHOP-2001#decision` moves only when the Decision does.
+- **Link a paper, never copy it.** Name its page and quote the one
+  sentence you need.
+- **Say what you only assume.** An assumption with its name is worth more
+  than a source that does not say it.
+- **`by` and `field` are how independence is seen.** Lines that share an
+  author or a source count as one reason. Two that share neither are the
+  strongest support there is, most of all from two fields.
+
+### Where lines go
+
+| What rests | Where its lines go |
+|---|---|
+| a sentence about any subject | `claims:` in a document, each with an `id`, `says`, and `rests_on` |
+| a box, a view, a page, a section | an entry of its document's `evidence:`, with `to` and a line's fields |
+| a decision | `rests_on:` in the record's header |
+| a line of a standard | the record that sets it, and `inherits:` for the line it stands on |
+| a proposal | its block's `evidence:`: an address as before, or a line |
+| an item | what the hub holds already: what it was approved on, and each Done when line's evidence |
+
+A claim with no line is refused. A document may hold claims and nothing
+else, in a space about anything, health as well as code: it reads as a
+page, a heading for each claim.
+
+```yaml
+title: Salt in the canteen
+claims:
+  - id: trial
+    says: Less salt lowers blood pressure in adults.
+    rests_on:
+      - { kind: quote, from: canteen/salt-notes#main, quote: "blood pressure fell by five points", by: Harbor Clinic, field: medicine }
+      - { kind: measurement, says: "The city clinic saw the same fall in its own patients.", by: City Clinic, field: public health }
+views: []
+```
+
+Look for a claim before you add one (`vantage_find`). When a save's answer
+names a claim that says nearly what yours does, rest on that one and take
+yours out.
+
+### Reading the graph
+
+| Address | What it answers |
+|---|---|
+| `why/<address>` | what a thing rests on, down to where its chains end, which reason moved, and what holds it up now |
+| `breaks/<address>` | what falls if it is false, what is weaker and still held up, and which approvals to look at again |
+| `stale`, `stale/<space>` | every claim whose reason moved, those with a moved reason of their own first |
+
+`<address>` is a record, an item, a document, or a part of one:
+`why/SHOP-2001`, `breaks/shop/salt#claims.trial`. Read `breaks/` before
+you change or retire what others may rest on. You are told only of what
+you may open.
+
+### When a source moves
+
+A line keeps the version of its source it was judged on. It is **out of
+date** when the part it names says something else, its quoted words are
+gone, its record is superseded, or its source is deleted, and when a
+reason further down moved. Only the claims above the line that moved are
+marked. Nobody types this in, and a line that is out of date holds
+nothing up until it is judged again. A decision with one says so on its
+page.
+
+Work one: read the source as it is now.
+
+- The reason still holds: patch the line's `quote`, and its `read` to
+  today. That judges it again.
+- It does not: take the line out, or put the better reason in its place.
+- The claim no longer stands: change the claim, or tell the person whose
+  decision rests on it. Never change a decision to fit.
+
+The hub reads each quoted web page again once a day, and looks again for
+a source that was not there when its line was written.
 
 ## Vantage's words {#vantages-words}
 
@@ -2536,6 +3017,9 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `goals`, `goals/<cut>` | the Goals place: your goals, a scope's on your own chain, or every goal you may see, nested, for a year (`#2027`) (guide#goals) |
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the spaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` spaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
+| `why/<address>`, `breaks/<address>` | what a thing rests on, with each reason that moved, and what falls if it is false (guide#claims-and-what-they-rest-on) |
+| `stale`, `stale/<space>` | every claim whose reason moved since it was judged |
+| `reading/<address>` | what to read before work on a box, a repository, or an item, bounded and in order (guide#a-reading-list) |
 | `day`, `day/<YYYY-MM-DD>` | the person's day so far, told in chapters: mail in and sent, meetings and calls with their transcripts, and items closed, with their Teams chats beside them, from the hub's copy of what their own tools read (VAN-3192). `day#<HH:MM>` reads one chapter or folded run in full; `day#transcript:<ref>` reads a meeting's transcript (guide#your-day) |
 | `people`, `people/<space>` | everyone here by team, or who runs a space and who works in it: each person's role, the spaces they run and build in, what to ask them, and their first badges. Read it to learn who to ask (help: badges) |
 | `people/<address>`, `people/@me` | a person's page as its reader may see it: their role, team, and office, who they report to, who they lead or work beside, where to write to them, what to ask them, what they run and build in, what they did lately, and their badges. `people/@me` is your own person's, with the badges close to landing and what to try next. An agent only reads it: a badge comes from the work itself, and only a person presses prestige (help: badges) |
@@ -2581,7 +3065,8 @@ where it stopped (`platform#documents:121`).
 A space with kinds also reads `<space>#unused`: its stages,
 rules, board views, and shared saved queries nobody used in 90 days
 (guide#unused-setup); and `<space>#rules`: the rules its types run
-(guide#rules).
+(guide#rules). Every space reads `<space>#coverage`: how much of its
+estate is documented, fresh, and owned, and what is not (guide#dark-spots).
 
 Climb, and stop as soon as you can act:
 
@@ -2903,7 +3388,7 @@ an outline ends with it and with what links to the thing.
 
 A plan also files documents into folders and moves folders, which
 changes no address and rewrites no link (VAN-3045). A folder is named by
-its names from the top, split by `/` (`NetSuite / Knowledge`); an empty
+its names from the top, split by `/` (`Orders / Knowledge`); an empty
 path is the top of the space. A folder's name holds no `/`.
 
 - File a document: its step names the document and `folder`, the folder
@@ -2918,6 +3403,11 @@ path is the top of the space. A folder's name holds no `/`.
 - Make an empty folder: the space as `thing` and its path as
   `folder`. Drop one: `from` and `drop: true`; it must hold nothing as
   the plan leaves it.
+- Order what sits side by side: `before` on any of these steps, or alone.
+  Documents and folders beside each other share one order, the one people
+  see (VAN-3046). `before` takes the slug of the document or the name of
+  the folder the thing goes just before; empty puts it last. A thing
+  nobody placed comes after the placed ones, by name.
 
 Folders are made and moved first, then documents are filed, then folders
 dropped, so a document names its folder as the plan leaves the folders,
@@ -2925,15 +3415,15 @@ and a folder the plan empties can drop in the same act:
 
 ```json
 {"plan": [
-  {"thing": "ops", "from": "netsuite-kb", "folder": "NetSuite / Knowledge"},
-  {"thing": "ops/netsuite-today", "folder": "NetSuite"},
+  {"thing": "ops", "from": "orders-kb", "folder": "Orders / Knowledge"},
+  {"thing": "ops/orders-today", "folder": "Orders", "before": "Knowledge"},
   {"thing": "ops", "from": "one-off", "drop": true}
 ], "dryRun": true}
 ```
 
 A plan of only these steps you apply yourself, after its dry run; one
 that also changes an address waits for a person. Undo puts every
-document and folder back, and drops the folders the plan made.
+document and folder back in its old place, and drops the folders the plan made.
 
 A split moves some of a document's views into another document: write
 each view there first, with the boxes, relations, and page it draws, then
@@ -3408,7 +3898,10 @@ Settings, and nobody writes a team journal yet; it only reads.
   link each other goes in one call, `write_page` with `pages` (a list of
   `path`, `revision`, and `page` or `edits`, at most 20): they are
   checked against each other as they will stand, and a page that moved
-  since its revision writes none of them. A page is found anywhere inside its top
+  since its revision writes none of them. A page may link another by its
+  path (`[the plan](projects/plan.md)`), as its Markdown file does, and
+  the answer names each path that leads to no page yet (guide#a-link-to-a-page-file).
+  A page is found anywhere inside its top
   folder, so a person may sort it into a folder there. A pages document
   that still holds many pages is read and written where it stands until
   the hub's move splits it. A path inside `journal/` is refused; a day
@@ -3439,11 +3932,29 @@ names a document with `workspace` and `document`, or a record with
 lists the open ones, a page at a time (`from` reads the next); each line names its view and the ids of the boxes it
 is about (`view=context boxes=orders-api,orders-db`), and a reply names
 the comment it answers (`reply-to=c_1`). Carry a comment out
-with `vantage_patch`, then resolve it with `vantage_resolve_comment`. To
-leave one yourself, `vantage_comment` takes the view and, for boxes, their
+with `vantage_patch`, then settle it with `vantage_resolve_comment`,
+with `outcome`: one line that says what came of it ("Yes. The web store
+reads the same feed."). The page shows that line in place of the talk, so
+write the answer, never "done". The page calls these notes, and shows
+them under Open and Settled. To leave one yourself, `vantage_comment` takes the view and, for boxes, their
 ids in `targets`; a comment on a record takes no view. To answer a
 comment, give its id in `reply_to`: the reply joins that thread and sits
 where it does.
+
+A comment can sit on words. Give `quote`, the exact words as the page
+shows them, with the page's `view` (a record takes no view); they must
+stand there once. The comment follows its words through every save, and
+says so when they changed: `vantage_comments` then shows what it was on.
+
+Asked in a thread for a change, propose it: reply with `edit`,
+`{ old, new }`, where `old` is the text as `vantage_read` gives it and
+stands there once (`page` names the file when it is not the one the
+thread is on). Nothing changes until a person who may write the thing
+presses Accept; it is then saved as their change and the thread settles.
+An agent never accepts one. Patch the thing yourself only when your own
+person asked you to, outside the thread. `note` on
+`vantage_resolve_comment` says in a line what came of the thread, which
+stays in sight when it folds away.
 
 To mention a person, write `<@id>` in the text with an id from
 `vantage_people`, which lists who can read the document or the record. The hub tells
@@ -3627,6 +4138,16 @@ The record's outline also says who accepted it, the items that link it
 how many comments are open on it. Its page shows the same: who accepted
 it in its header, then its roadmap items, its history, and its comments
 with their replies.
+
+`rests_on:` in the header says why the decision is right, one line for
+each reason, and the hub marks the record when one goes out of date
+(guide#claims-and-what-they-rest-on):
+
+```yaml
+rests_on:
+  - { kind: measurement, from: shop/checkout#speed, says: "A card check takes 1800 ms at noon." }
+  - { leaf: assumption, says: "Card checks stay slow." }
+```
 
 Relations have types. `related:` is a list of citations;
 `inherits:` says how the record stands against the lines that reach its
@@ -5471,6 +5992,40 @@ its end:
   picture, a PDF, an HTML page, Markdown, or text up to 1 MB opens in
   place, with its download beside it. Any other file only downloads, so
   attach what a person should read in one of those forms (VAN-3113).
+
+### Files on an item
+
+A mockup, a picture, or a page agreed in a conversation stays on its
+item, so whoever builds it sees it. Attach it with a caption, then embed
+it where the words speak of it.
+
+- `caption` says what the file shows, in at most 240 characters:
+  `"attach": {"file": "/abs/path/board.html", "caption": "The board we agreed on"}`.
+  A picture with a `shot` and no caption is captioned by its shot. Over
+  HTTP it is the `caption` query parameter of the upload.
+- The item's page shows each picture and HTML page small, in the order
+  they came, with its caption and the day it was attached. A press opens
+  it whole.
+- A body or a note embeds a file by its name: `![The board](board.html)`.
+  A picture and an HTML page draw there, any other file is a link, and a
+  name the item does not hold stays words. The newest file of a name is
+  the one drawn; a file's id in place of its name picks one for good.
+  Attach first, then write the words.
+- A note says where its file came from with `from`, the link to the page
+  or the conversation:
+  `{"item": "SW-12", "note": "Agreed today: ![the board](board.html)", "from": "https://..."}`.
+- A note names the files it embeds, so whoever reads a public note sees
+  its pictures (guide#who-reads-a-request). A file that only the body
+  embeds stays with the team, and a public reader sees its words alone. A
+  caption is the team's too.
+- `vantage_read SW-12` lists the newest eight in `files`, each with its
+  caption, its day, and the read that opens it; `SW-12#files` lists all.
+  `SW-12#files/<id>` opens one: a picture as a picture, and an HTML page,
+  Markdown, or text as its text.
+- A mockup shows the plan, never what shipped. When the work ships,
+  attach its real picture with a `shot` (guide#pictures-as-proof), so the
+  item shows both side by side.
+
 ### Removing a file
 
 A file attached by mistake (a screenshot that shows private data, the
@@ -5487,7 +6042,7 @@ Over HTTP: `DELETE /api/v1/items/SW-12/files/<id>` with the body
   each with its id. A name two files share is refused with their ids.
 - Its bytes are deleted from storage, not hidden: nothing keeps a copy.
   The history keeps one line, who removed which file name, when, and
-  why, and the line that attached it keeps its name.
+  why, and the line that attached it keeps its name and caption.
 - The books stay honest: a Done when line the file was the picture of
   opens again, and a showcase it was the page of is taken away, in the
   same write. Attach a clean picture and tick the line again.
@@ -5669,7 +6224,9 @@ the item that replaced it.
   decisions, boxes, views, proof), each with its link. A thing you may not
   see is counted, never named. Its parts are read a page at a time:
   `SW-12#parts`, `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
-  A picture among its files reads as a picture at `SW-12#files/<id>`.
+  `files` in its header names its newest files, and `SW-12#files/<id>`
+  opens one: a picture as a picture, a page or text as its text
+  (guide#files-on-an-item).
   Each note names its id, which edits or retracts it
   (guide#notes-on-an-item).
   `SW-12#stage`, and `SHOP-2001#stage` on a record, is what it is and
@@ -5935,7 +6492,9 @@ the item that replaced it.
   (`workspace/document#id`), `decision` (`SHOP-2001`), or `about` (a
   thing in the catalog, as a bound box names it:
   `catalog:sw_service:github/acme/shop`, through a connector of the
-  item's own space that reads the catalog). <!-- bridge -->`attach` takes the file's path.<!-- /bridge --> `detach` removes a file, with why (guide#removing-a-file).
+  item's own space that reads the catalog). <!-- bridge -->`attach` takes the file's path.<!-- /bridge --> A
+  `caption` on `attach` says what the file shows (guide#files-on-an-item).
+  `detach` removes a file, with why (guide#removing-a-file).
 - `place` puts an item in order among the items of its type in its
   horizon: `{"item": "SW-12", "place": "first"}`, `"last"`, `{"before":
   "SW-9"}`, or `{"after": "SW-9"}`. It is an event on the item, and it
@@ -6690,7 +7249,8 @@ up later. Note one of these, in a few lines:
 - a blocker, and what it waits on;
 - a link to proof or a diagram.
 
-Long evidence goes in a page or a file on the item, linked from the note.
+Long evidence goes in a page or a file on the item, linked from the note
+or embedded by its name (guide#files-on-an-item).
 The finish summary is the closing note.
 
 Notes stay true:
@@ -6718,13 +7278,33 @@ is refused.
 {"item": "SW-12", "note_retract": {"id": 4821, "reason": "It named a state that is no longer true."}}
 ```
 
+People read an item's notes under three names (VAN-5017): **Open** is what
+waits on someone, **Settled** is what came of a question, **Notes** is what
+only informs. Your turns and every change are one line each under them. A
+note's first sentence is its line on the page, so write the finding there
+and the detail after it. Keep a talk in one thread, and close it:
+
+- **Answer under the note**: `"reply_to": 4821` beside `note`. A fresh
+  note about an old one leaves the old one open.
+- **Settle what is decided**: `note_settle` with the note's id and
+  `outcome`, one line that says the answer, never that there is one. Only
+  settle what its people decided. `note_reopen` puts it back.
+- **Report the same thing once**: a note that brings an earlier one of
+  yours up to date names it in `"replaces": 4821`, and takes its place.
+
+```json
+{"item": "SW-12", "note": "The test store took a full day in four minutes.", "reply_to": 4821}
+{"item": "SW-12", "note_settle": {"id": 4821, "outcome": "Yes. A store takes a full day of changes in four minutes."}}
+```
+
 Both are events: `SW-12#history` keeps the old words and who changed
 them, and an edited note reads `(note 4821, edited)`. A retracted note
 leaves `#notes`, the item page, and every count; its history line stays.
 A note a move carried is retracted the same way, and the move stays. Over
 HTTP: `PATCH /items/SW-12/notes/4821` with `{"text"}`, and `POST
-/items/SW-12/notes/4821/retract` with `{"reason"}`. On the item's page, a
-note you may change has Edit or retract under it. On a request each note
+/items/SW-12/notes/4821/retract` with `{"reason"}`, `.../settle` with
+`{"outcome"}`, and `.../reopen`. On the item's page, a note you may change
+has Edit and Take it back in its menu. On a request each note
 also says who reads it (guide#who-reads-a-request).
 
 ### Agents on items
@@ -7643,6 +8223,39 @@ reads the rule, names each commit with no item, and fails. It passes
 where the space asks items of features alone, so any repository may
 run it.
 
+### One thing in the catalog
+
+An item says what it is about with an `about` link: one thing in the
+estate's catalog, such as a customer, a laptop, or a service
+(VAN-3160). Any item of any space may carry one, and more than one. The
+link names the thing by its kind and its key there:
+
+```json
+{"actions": [{"item": "SW-12", "link": {"rel": "about", "target": "catalog:sw_service:github/acme/shop"}}]}
+```
+
+- **`catalog` is the hub's own read of the catalog**, asked as the person
+  you act for. The hub refuses a thing they cannot see there. In a
+  space with a catalog connector of its own, the connector's name works
+  too, and names the same thing.
+- **On a new item** made through the API, `PUT /api/v1/items` takes
+  `"about": ["catalog:<kind>:<key>"]` with the rest of it. A request
+  takes it the same way.
+- **Its page** is `/catalog/<kind>/<key>` on the hub, and the same words
+  are its address: `vantage_read catalog/sw_service/github/acme/shop`.
+  It answers every item about the thing that your person may read, open
+  ones first, then its facts, what it is tied to, and its history. The
+  list goes on at `#items:2`.
+- **The hub keeps only the link.** The thing's title, facts, and history
+  are read from the catalog as your person each time, and nothing of them
+  is stored. A thing the catalog does not show your person has no page
+  for them, and never a word that says it is there.
+- **To list them in a query**: `link: about=catalog:sw_service:github/acme/shop`
+  (guide#queries).
+- Asked about a thing on its page, answer from that read. Never copy a
+  fact of the thing into the item: name the thing, and the facts stay
+  true by themselves.
+
 ### The hub keeps the books
 
 An agent does the work, and the hub keeps the books from what it can
@@ -7740,8 +8353,9 @@ item, items that came back after they shipped (a move out of a done
 state), how long asks and approvals waited (an approval is a move its
 lifecycle marks `approval`), what run records cost, and commits that
 landed on a repository's default branch (VAN-3098). The facts are
-kept counted, not counted again on every read: the hub recounts the days
-new events fall on, and the nightly net the last five weeks. The
+kept counted, not counted again on a read: the worker recounts the days
+new events fall on within seconds, so a read right after a write may not
+hold it yet, and the nightly net the last five weeks. The
 analytics view, the insight detectors, and the dataset tables read the
 same rows, so a chart and an insight never disagree.
 
@@ -7768,6 +8382,20 @@ same rows, so a chart and an insight never disagree.
   gateway, `unreported` is what it counted for a person and no agent
   reported, and work on a subscription is left out. Dollars are the ones
   the limits count.
+- **Searches and misses** (VAN-3127) are the last two sections: the words
+  searched for in the week, and the ones that found nothing, each with how
+  many times, on how many days, and the last. A miss is what is missing
+  there, or goes by another name. The hub counts each search of its pages,
+  of `vantage_find`, of the API, and of Sprout, and keeps the words, the
+  place they were aimed at, the door, whether a person or an agent asked,
+  and the day. It never keeps who asked, so `#mine` holds none. Case and
+  word order fold (`Refund policy` and `policy refund` are one line); a
+  pattern stands as written, and the same words twice in a row on a page
+  are one search. A search aimed at a space, a document, or a registry
+  shows to whoever may open that place. A search of the whole hub shows at
+  `estate` alone. A personal space's words, and what you look for in your
+  own work, day, and files, are yours alone. An agent never reads a
+  restricted area's words here.
 - Counts cover only spaces you may open, at every zoom. A program
   whose spaces you cannot all open counts the ones you can.
 - **Commits are counted, not measured** (VAN-3098). Every commit a `git`
@@ -7808,8 +8436,8 @@ same rows, so a chart and an insight never disagree.
 
 - Name the lens after `#`, comma separated: `mine` keeps the facts of
   your own runs and agents, `week:2026-11-23` names the seven days from
-  that day, and `agents`, `people`, `scopes`, `workspaces`, or `load`
-  reads that breakdown whole, up to a hundred rows. The answer names the weeks
+  that day, and `agents`, `people`, `scopes`, `workspaces`, `load`,
+  `searches`, or `misses` reads that part whole, up to a hundred rows. The answer names the weeks
   before and after, the switch between yours and everyone's, and the
   read for each breakdown it cut.
 - Over HTTP the same answer is `GET /api/v1/analytics/<zoom>?p=mine,week:2026-11-23`,
@@ -7843,7 +8471,12 @@ same rows, so a chart and an insight never disagree.
     `talking_part`, the percent of it that was talking, and `unreported`;
   - `vantage_spend_daily`: a row a day: `building`, `talking`, `usd`, and
     `unreported`. In all three `usd` holds `unreported` too, and beside a
-    gateway work on a subscription is left out.
+    gateway work on a subscription is left out;
+  - `vantage_searches_weekly`: a row a week and set of words, the hundred
+    searched most: `words`, `searches`, `missed` (how many found nothing),
+    `days`, and `last`. It never says who asked, and it holds no personal
+    or restricted space's words. Searches of the whole hub are in it only
+    for a reader of the whole estate.
 - `GET /api/v1/analytics/tables/<id>?weeks=12` answers one as
   `{ columns, rows }`, each column with its type (`string`, `number`,
   `datetime`) and each row its cells in the columns' order, the newest
@@ -7898,11 +8531,22 @@ what it is told, and the skills it may load.
 
 #### Its instructions
 
-Sprout is told its instructions in five
-layers, each set by someone else (VAN-5042 points 14 and 15, VAN-5046).
-The kernel is the hub's own and says only how to work the hub. Below it:
+An agent's instructions come in layers, each set by someone else. The hub
+alone works out which layers an agent reads, for a laptop, Sprout, a
+builder, and a job alike, from three questions:
 
-- `instructions`: the estate's layer. Anyone reads it; only an admin
+1. **Who.** The organization, the persona, each layer the estate hands
+   out with its tools (broadest first), and the person's own words last.
+   It is the same for a whole conversation.
+2. **Where.** The space the work is in, then the area in it. It is the
+   only part that changes as the work moves. In no space there is none.
+3. **What for.** The chief of staff's brief, in the conversation that is
+   one.
+
+The runtime's own words come first and are its own: Sprout's kernel, or
+Claude Code's. Each layer is text at an address:
+
+- `instructions`: the organization's layer. Anyone reads it; only an admin
   writes it. A saved text is live at once: the next conversation that
   opens follows it, and nothing runs first. Its header also lists every
   persona.
@@ -7919,21 +8563,22 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   a comment stay the same. A hub starts with one empty
   persona, `default`; `persona:` at `sprout` names the organization's
   default. A conversation follows the persona picked in it, else the
-  person's own default (their `sprout.persona` preference) when it is on
-  and open to them, else the organization's. It keeps that persona; when
+  person's own default (their `sprout.persona` preference), else the one
+  their entry of the shed names, else the organization's, each when it is
+  on and open to them. It keeps that persona; when
   it is turned off or closed to the person, the next turn falls back and
   the conversation says so.
-- `instructions/domain/<pack>`: a domain's layer (ORC-0080 point 7),
-  named as the Toolshed pack that holds the domain's tools. It reaches
-  everyone who holds that pack, as Toolshed's rings say; the hub keeps no
-  member list of its own. Anyone reads it; only an admin writes it, and
-  writing a new name makes one. The estate's header lists every domain.
-- `instructions/<workspace>`: a team space's layer, for the people
-  in it. Its owner or an admin writes it, and it is live as it is saved.
-  Its header's `domains:` names the domains work in the space reads, by
-  pack name (`domains: [engineering]`; `[]` for none), and changes no
-  text. A space that names none, and a session in no space, read every
-  domain the person holds; `domains: null` clears the list.
+- `instructions/domain/<layer>`: the text of a layer the estate hands
+  out: a division's, a department's, a team's, or a role's. The estate's
+  shed says who gets it and what it sits under (below); the text lives
+  here, live as an admin saves it. Anyone reads it; only an admin writes
+  it, and writing a new name makes one. The organization's header lists
+  every one. Each is whole and its own: none includes another's text.
+- `instructions/<space>`, `instructions/<space>/<area>`: the layer of a
+  team space, and of an area in it. The space's owner or an admin writes
+  either, and an area's steward writes the area's. It is live as it is
+  saved. Its header's `builder:` and `builders:` name the builders a
+  start there takes (below) and change no text.
 - The person's own: their cards (below), and their `sprout.instructions`
   preference, "In my own words", which only they set, signed in, on Your
   Sprout in their preferences. Beside it, their facts
@@ -7943,8 +8588,8 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   their agents to work. Both keep every version: the page lists them,
   shows any one, and restores one in one act (VAN-5081). A save holds at
   most 40,000 characters, and never more than the person's whole stack
-  leaves: every layer's text together, the estate's through their own,
-  holds at most 44,000 characters (VAN-0027), so a long layer above
+  leaves: every layer's text together, the organization's through their
+  own, holds at most 44,000 characters (VAN-5081), so a long layer above
   takes room from theirs. When one grows past their room, they may still
   save a text no longer than the one they hold. Only the first import from a laptop holds
   more, and the person trims it below that before any save. A version over the
@@ -7956,8 +8601,8 @@ The kernel is the hub's own and says only how to work the hub. Below it:
 - `instructions/@me/cards`: the person's cards, the short forms on their
   Your Sprout page (VAN-5096). See below.
 
-A lower layer narrows or adds within the ones above and never undoes
-them: where two disagree, the upper one holds. A write takes the text,
+A later layer narrows or adds within the ones before it and never undoes
+them: where two disagree, the earlier one holds. A write takes the text,
 with or without the header a read gives (at most 16,000 characters,
 whichever layer it is); a
 patch swaps a line like any text. To go back, write only a header with
@@ -7970,6 +8615,102 @@ what it began with.
 restore: 3
 ---
 ```
+
+#### Who gets which layer: the shed {#the-shed-hands-out-layers}
+
+One file hands out tools and layers together: the estate's shed, the
+manifest Toolshed serves. Each entry of it (a pack) names what its people
+get: tools, a layer, a persona, and builders, each said out loud. An entry
+may hand out tools and no layer, a layer and no tools, or both. It holds
+no text: a layer's words stay on the hub.
+
+```yaml
+chart: chart.yaml            # the org chart, where an entry follows it
+packs:
+  - name: technology
+    under: organization      # by hand: not where the org chart has it
+    layer: technology        # its text: instructions/domain/technology
+    persona: engineer
+  - name: platform
+    under: chart             # as the org chart has it: under technology
+    layer: platform
+    tools: [deploy]
+    builders:
+      - {name: platform-builder, template: builder}
+    rings: [{name: platform, groups: [platform-people]}]
+```
+
+- `under` is another entry, `organization`, or `chart`. A person's layers
+  are those of their entries and of everything those sit under, broadest
+  first, each once. The org chart is a source an entry may point to,
+  never a rule: an entry put under the organization by hand gets no layer
+  of the division the chart has over it.
+- Needing one tool of another department's never brings its rules: that
+  tool goes in your own entry.
+- A role, such as leaders, is an entry like any other: a group, its
+  layer, and the entry it sits under.
+- `toolshed shed check <file> --hub <hub>` refuses a loop, an entry under
+  one that does not exist, a layer with no text here, and a persona, a
+  template, or a unit this hub does not know. `GET /api/v1/stack/words`
+  answers it those names.
+
+A shed that names no `layer:` yet reads each pack's own name as its
+layer, so nothing is lost while an estate moves over.
+
+#### Where the work is {#where-the-work-is}
+
+A space's layer, then its area's, load when a conversation opens there,
+or in a repository the estate maps there. Else they load the first time
+the work goes there: with the answer of the hub tool that read or wrote
+something in it, or as a session enters one of its repositories. They
+come before your next step, once in a conversation, and again after a
+compaction. A search of the whole hub, or an outline of every space,
+brings none. Entering another department's space brings that space's
+layer, never that department's own. A subagent is a context of its own,
+and hears each for itself.
+
+#### Builders by name {#builders-by-name}
+
+A builder is declared in its department's or team's entry: a `name`, the
+agent `template` it runs on, and a `persona` where it differs from the
+entry's. Its layers and its tools follow from that entry and what it sits
+under, and are never listed again. It reads those and the layers of where
+its item is. It reads no person's cards, facts, or standing words, and
+its tools still act with the access of the person who started it.
+
+The builder of an item is the one a person named, else the nearest
+default: its area's, its space's, its department's, then the
+organization's (the template the item's type names, else the hub's own).
+A space or an area names its default, and the others a start there may
+pick, in its settings, or in its layer's header:
+
+```markdown
+---
+builder: payables-builder
+builders: [docs-builder]
+---
+```
+
+However a start comes (the item's page, the item tool, a plan, or the hub
+starting stopped work again), it is the same builder.
+
+An item in a person's own space seldom has a builder by name. Its builder
+reads the layers and the persona that person is handed, and holds that
+person's tools. In a team's space with no builder by name, it reads the
+organization's layer and the space's.
+
+A job reads what its space's default builder reads. One installed in a
+person's own space reads the layers that person is handed. None of these
+reads the person's own words.
+
+#### See the stack {#see-the-stack}
+
+Preferences, Your Sprout, What Sprout reads (`/settings/sprout/reads`)
+shows the stack as it would load, for any space or area you may open, or
+a builder a start there may take: each layer, its version, its size, and
+who sets it. An admin sees it for any builder and any entry of the shed.
+`GET /api/v1/me/stack` answers the same, with `?space=<slug>` and
+`?who=chief`, `?who=builder:<name>`, or `?who=role:<entry>`.
 
 #### Your Sprout: a person's cards {#your-sprout}
 
@@ -8035,38 +8776,42 @@ space's owners'; the organization's is an admin's.
 
 The same layers reach every place a person works (ORC-0080): Sprout,
 every conversation the shared host opens for them, and the agent on
-their laptop. Lowest first: the runtime's own words (Sprout's kernel, or
-Claude Code's with its template's), the estate (`instructions`), each
-domain whose pack the person holds (those the space names, else every
-one), the program (`instructions/<workspace>`), and the person (their
-persona, then their standing instructions). Each part carries its
-version, so a session can say which it ran.
+their laptop. Each part carries its version, so a session can say which
+it ran.
 
-On a laptop, the plugin's session-start hook reads your stack from the
-hub your sessions reach, in two parts. It needs only a shell and `curl`:
-it signs in as your session's own connection does, so a laptop with
-nothing installed hears its instructions. The estate's layer and yours are
-alike for every session: they are the whole of your user memory file
-(`~/.claude/CLAUDE.md`), with the machine's facts the estate generates on
-top (the file `VANTAGE_MACHINE_FACTS` names). Nothing in it is written by
+On a laptop, all of who you are is your user memory file
+(`~/.claude/CLAUDE.md`), which Claude Code loads whole in every folder
+and hands to its subagents: the machine's facts the estate generates on
+top (the file `VANTAGE_MACHINE_FACTS` names), then the organization's
+layer, the persona, the layers handed out with your tools, and your own
+words. The plugin writes it at each session start with only a shell and
+`curl`: it signs in as your session's own connection does, so a laptop
+with nothing installed hears its instructions. Nothing in it is written by
 hand (VAN-5081): the first time, what you had written there goes to the
 hub as your standing instructions, or, when you already saved your own,
 as your original to read and copy from, and from then an edit to the
 file is replaced. The file is read-only, and an agent that tries to
 write it is refused and told where to go. Edit your instructions on your
-settings page, Preferences, For you. A file
+settings page, Preferences, Your Sprout. A file
 another tool names (`VANTAGE_STACK_INTO`) gets only a block between two
-marker lines until that tool hands the machine's facts over. The domains and the program
-follow where a session works: in a repository its estate maps to a
-space, that space's; elsewhere, every domain you hold and each team
-space's. The hook hands them to that session alone, as its own words, so
-two sessions in two programs never read each other's, and keeps a copy
-at `~/.cache/vantage/stack/<hub>/<space>.md` (`_.md` for no space). A
-part too long for a hook to hand over (9,000 characters) is named by its
-path, to read whole. Then one line: the version, or how old the copy is
-when the hub does not answer. When it says your memory's part changed
-since the session loaded it, read that file: it replaces what was
-loaded.
+marker lines until that tool hands the machine's facts over, and
+`~/.claude/CLAUDE.md` must then be a link to it: a session where it is
+neither says so as it starts.
+
+A hook says only where the session works: the space its estate maps the
+repository to, and nothing in no space. A chat opened in a space on the
+hub, which the person's own machine runs, is told that space as it
+starts, whatever folder it is in. So two sessions in two spaces never
+read each other's. Claude Code cuts one hook's words at 10,000
+characters, so a longer layer is a file the session is told to read
+whole, kept at `~/.cache/vantage/stack/<hub>/<space>.md`. Then one line:
+the version, or how old the copy is when the hub does not answer. When it
+says your instructions changed since the session loaded them, read that
+file: it replaces what was loaded. A subagent is handed the layers of
+where its session works, and Explore and Plan, which load no user file,
+are told where the rest is. A session that was handed its whole stack as
+it opened, as a builder's is, carries `VANTAGE_STACK_HANDED`: the plugin
+then says and writes nothing.
 
 #### Its model
 
@@ -8805,7 +9550,9 @@ gets its Proposals list with the first one written there (VAN-3201),
 so an outline that finds no list is no reason to look elsewhere.
 
 - Its body holds the changes in a `proposal` block, with a reason and
-  the addresses of the evidence. When work stays stuck until it is
+  the evidence: an address, or a line that quotes it (`{ kind: quote,
+  from: SHOP-2001#decision, quote: "..." }`,
+  guide#claims-and-what-they-rest-on). When work stays stuck until it is
   accepted, `holds` says what, in one line of at most 200 characters
   (`every agent stays on an older plugin until this is fixed`): the
   Inbox shows that line on the row and puts it first in its lane.
@@ -8876,7 +9623,9 @@ so an outline that finds no list is no reason to look elsewhere.
   leads do
   (guide#a-space-s-leads): the hub writes these when an author who does
   not lead the space saves one, and accepting one saves it as the lead's
-  own change.
+  own change. `page` (`page`, `edits`) changes the words of a page that is
+  out of date, and accepting it confirms the page
+  (guide#keeping-a-page).
   Each change resolves against the plan when it is written,
   and one that names nothing there, or a value its type refuses, is
   refused with its id.
@@ -9166,11 +9915,14 @@ presses Start on its page, or calls `POST /api/v1/items/<key>/start` with
 `{"template": "<name>"}` or `{"host": "<machine>"}`. Every template the
 owner may use may run any item, on the shared host; Start
 also offers each machine the owner named as a host. The shared host runs
-only a template its person may use (ORC-0077 point 13). A
+only a template its person may use (ORC-0077 point 13). Where the estate
+declares builders (guide#builders-by-name), a start picks among those of
+the item's space, `{"builder": "<name>"}`. A
 person holds five conversations open there at once, unless the hub sets
 another number; a quiet one counts for nothing. Past that the next waits
 until one goes quiet, and says so: a person's own machine runs more. With no pick, the run
-takes the template the item's type names:
+takes the default builder of the item's area, its space, or its
+department, else the template the item's type names:
 
 ```yaml
 kind: { prefix: CR, name: Customer request, base: work-item, template: brief-writer }
@@ -9200,7 +9952,7 @@ again only when they speak there or start the item.
 - `vantage_read SW-12#templates` lists, for its owner, every template and
   machine a run of it may go to, one line each, marks the default, and
   names the action that starts one: `{"item": "SW-12", "delegate":
-  "brief-writer"}`. Its owner or an agent acting as them takes it.
+  "brief-writer"}`, a builder's name or a template's. Its owner or an agent acting as them takes it.
 - `GET /api/v1/items/<key>/templates` answers the same: `picks`, the
   `default`, and `says`, why there is none.
 
@@ -9829,6 +10581,11 @@ triage says nothing. So:
 - One request alone stops with `{"item": "REQ-4", "watch": false}`,
   **Stop watching** on its page, or the stop link in each email, which
   needs no sign-in.
+- They may reply to the notice, by mail or in chat. The reply is their
+  public note, or their answer when the notice asked a question, with its
+  files. It moves nothing, so read what it says before you act: "please
+  close it" in a reply closes nothing. An approval is never given by a
+  reply. A notice takes no answer once its person stopped watching.
 - What the asker writes, answers, takes back, or answers back tells the
   request's owner and whoever holds it. You need not pass it on.
 
@@ -10058,6 +10815,21 @@ settings page or with
 - The team sends a page to an asker from the request's page in one press,
   as a public note with its link. You do it with a note whose `audience`
   is `public`.
+
+### Requests by mail
+
+A team space takes requests at a mail address when its owner names one, on
+the space's settings page or with `PATCH /api/v1/workspaces/<space>`
+`{"settings": {"mail": "desk+shop@example.com"}}`; `null` takes it away.
+The address must reach the mailbox the hub's mail is read from, and one
+space holds it. Dispatch's own reason comes back when it refuses one. The
+request form, the space's outline, and `request/<space>` show it.
+
+- A mail there is filed for whoever sent it, with the subject as its title
+  and its files, each read for secrets first. It says it came by mail. It
+  names no type, so set the type in triage.
+- A sender the hub knows who may not file there is mailed whom to ask. One
+  it does not know, or cannot be sure of, gets no answer.
 
 ### Stakeholders
 
@@ -12439,6 +13211,24 @@ and the broker carries it as `vantage.item.woke`.
   the hub needs before it takes a conversation. One it could not update
   takes none, and Your machines says why.
 
+#### Asking in your app {#asking-in-your-app}
+
+A question you ask with your app's own question tool, in T3 Code or a
+terminal, opens in Vantage too, for your person alone. The plugin sends
+it as the tool opens; you send nothing. Your item stands under Needs you
+on their Orchestrate, and your panel shows the question.
+
+- One question in T3 Code is answered in either place, and closes in
+  both. You hear one answer, as you would in the app. So ask one
+  question to a card: a card of several is only shown in Vantage, and
+  answered in the app.
+- Put the question in its first sentence, then what your person needs to
+  answer it, with any command in a code block. The first sentence is the
+  title of the card and the line on Orchestrate.
+- A plan to approve is shown, and approved in the app. A secret is named
+  by its label alone, and typed in the app; Vantage never holds it.
+- An answer given while the computer sleeps goes once it wakes.
+
 #### Whether a wake landed
 
 The hub keeps what became of every wake. The listener says whether it
@@ -12673,7 +13463,10 @@ At work now over them. A plan opens beside the list:
   agent work it holds, and when someone last checked it. Its rows stand
   in the order they run, Ready first and then Waiting, and a row is
   dragged to its place. Add work, Refresh (guide#refreshing-a-plan), and
-  Start are at its head. Start starts all of it (guide#starting-work).
+  Start are at its head. Start starts all of it (guide#starting-work),
+  and brings along the work outside it that its items wait on and nobody
+  started: the plan names each one first, and "Leave it out" starts the
+  plan without it.
 - A running plan shows what shipped, who is at work, what needs the
   reader, who started it, and when it is likely done, with its work in five groups:
   Needs you, Building, Ready, Waiting, and Shipped. Stop asks first, and
@@ -12685,7 +13478,10 @@ At work now over them. A plan opens beside the list:
   at once, over today's runs. "Walk-ins" are the builders on work started
   outside a plan. Started work no builder is at is never under a builder's
   group: "Needs you" is what stops until the reader acts, in a plan or
-  not, with its question and Answer, and "Waiting" is the rest, a walk-in
+  not, with its question and Answer, the one that frees the most work
+  first. Work nobody started that started work waits for is there too,
+  with "Add it to the plan"; so is work whose agent asks its person in
+  the app it runs in (guide#asking-in-your-app). "Waiting" is the rest, a walk-in
   as a row with whose move it is or what it "starts after", and a running
   plan's as a count that opens the plan.
 - Up next, on today's runs, is the started work that waits for other
@@ -12991,6 +13787,12 @@ views: []
     held against finished items with parts; one that waits only on its
     proof is left out. Its act is to finish, split, unblock, or drop each.
     It ends on its own once none is past the line;
+  - `undefined-acronym`: pages of a space use acronyms no glossary that
+    reaches it defines. One card a space names each with a page that uses
+    it. Its act is to define them on a glossary page; it ends on its own
+    once each is defined or gone;
+  - `same-page`: pages of one space say the same thing word for word. Its
+    act is to keep one of each and link to it;
   - `spend-rise`: the week under way's run cost on a scope is more than
     half again the mean of the four weeks before, and more than any of
     them;
@@ -13019,6 +13821,19 @@ views: []
     twice or more in 30 days (guide#what-people-correct-sprout-on). One
     card at a time, for the heaviest reason nobody works on. Its act is to find what
     lets it happen and fix it there;
+  - `search-misses`: the same words found nothing in a space as often as
+    its setting `searchMisses` says, 5 when it says nothing and 0 for
+    never (guide#analytics). One card a space, for its scope's steward. It
+    names the words where the card's readers may open the space, and
+    counts them where they may not; a personal or a restricted space
+    raises none. Its act is to write what they look for, or put their
+    words on the page that has it. It ends by itself once the words find
+    something;
+  - `dark-spot`: a diagram's boxes, a repository, or an area has no page,
+    no evidence, no owner, or one person who ever changed it (VAN-0004,
+    guide#dark-spots). One card for each diagram, repository, or area,
+    five to an owner, low severity. Its acts are to draft the page from
+    the code, to name an owner, or to say why not;
   - `milestone-late`: a milestone's forecast passes its date (see
     Forecasts);
   - `standard-departure`: a line departs from another with no exception,
@@ -14974,6 +15789,23 @@ team's own scope (VAN-3075).
   document of its own, linked from where it stood). `vantage_access`
   `restrict` and `open` only say so. To keep a thing out of every bundle,
   mark it sensitive.
+- **A space's Everyone area** is the one area wider than its space: the
+  whole organization reads it, and the space's authors write it. Use it
+  for the few things of a closed space that everyone should read, such as
+  how to ask the team for help; a space most people should read is
+  `general` instead. The space's owner or an org admin opens it
+  (`vantage_workspaces` action `area`, `area: "Everyone"`, with no
+  `members`, `replace`, or `steward`). An author moves a thing in by its
+  usual move, saying why the whole organization should read it:
+  `vantage_move` to `<space>-everyone` with `message`, or the work verb
+  `area` with `why` (`{"item": "SW-12", "area": "Everyone", "why":
+  "..."}`). It takes no `as`. A move in that says no why, comes from a
+  background run, carries a sensitive mark, or comes from a restricted
+  space or a Legal or Security area is refused. Move a thing there only
+  when your person asks for it: everyone reads it at once. Any author of
+  the space moves it back. It marks no run. It is still an area, so a
+  guest link, a publication, an export, or a bundle never takes a thing
+  from it.
 - **A twin restricted space folds into its space**, never kept beside
   it: `vantage_workspaces` action `fold`, `slug` the twin, `into` the
   space, `area` the area it becomes (Legal), and `split` for what goes

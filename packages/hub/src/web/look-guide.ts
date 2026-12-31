@@ -111,7 +111,7 @@ export const GUIDE_CSS = `
 .g-hb{display:inline-grid;flex:none;place-items:center;width:32px;height:32px;padding:0;border-radius:var(--r-m);border:0;background:none;color:var(--muted);cursor:pointer}
 .g-hb:hover{background:var(--hover);color:var(--ink)}
 .g-hb.on{background:var(--accent-soft);color:var(--accent-ink)}
-.g-m{display:inline-grid;place-items:center;width:20px;height:20px;margin-left:2px;border:0;background:none;color:var(--faint);vertical-align:middle;border-radius:var(--r-xs);padding:0;cursor:pointer}
+.g-m{display:inline-grid;place-items:center;width:24px;height:24px;margin:-2px -2px -2px 0;border:0;background:none;color:var(--faint);vertical-align:middle;border-radius:var(--r-xs);padding:0;cursor:pointer}
 .g-m:hover{color:var(--ink)}
 .g-m.on{color:var(--accent-ink);background:var(--accent-soft)}
 .g-tip{position:fixed;z-index:60;width:min(340px,calc(100vw - 20px));max-height:60dvh;overflow:auto;background:var(--raise);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow3);padding:14px 16px;font-size:13.5px;line-height:1.5;color:var(--ink2)}
@@ -128,6 +128,7 @@ export const GUIDE_CSS = `
 .g-p h2{font-size:19px;line-height:1.25;color:var(--ink);margin:0 0 6px;font-weight:var(--w-strong)}
 .g-p h3{font-size:13px;color:var(--muted);font-weight:var(--w-medium);margin:20px 0 6px}
 .g-p>p{margin:0 0 12px}
+.g-about{margin:0 0 16px;padding:10px 12px;border-radius:var(--r-m);background:var(--sunken);color:var(--ink)}.g-about p{margin:0}.g-about p+p{margin-top:8px}
 .g-says{font-size:12.5px;color:var(--muted);margin-top:6px}
 .g-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);color:var(--ink);cursor:pointer;list-style:none}
 .g-row::-webkit-details-marker{display:none}
@@ -185,4 +186,6 @@ export const GUIDE_CSS = `
 .g-l>span:not(.acts){grid-column:1/-1}
 .g-l .acts{grid-column:1/-1;margin-top:4px}
 }
+/* On a phone the tree opens from the top bar. */
+@media (max-width:640px){.g-here{display:none}}
 `;

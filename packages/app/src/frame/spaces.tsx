@@ -33,7 +33,7 @@ import { RailTip, RailTips } from './rail-tip.tsx';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
 
 /** The icon each form of document wears, in the panel, the Library, and the document page. */
-export const FORM_ICON: Record<DocumentForm, IconName> = { diagram: 'diagram', pages: 'page', guide: 'book', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
+export const FORM_ICON: Record<DocumentForm, IconName> = { diagram: 'diagram', board: 'sticky', pages: 'page', guide: 'book', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
 
 type FavMark = Pick<Favorite, 'pinned' | 'removable'>;
 const STAR_LABEL = { add: 'Star {}', remove: 'Unstar {}', hide: 'Hide {} from your Starred', unhide: 'Show {} in your Starred again' } as const;
@@ -149,6 +149,7 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
       {s?.personal ? orchestrate : null}
       {s?.standard !== undefined ? <Line lead={<Icon name="standard" size={14} />} label="Standard" href={`${base}/standard`} on={n === 'standard'} ct={`ed. ${s.standard}`} /> : null}
       {s?.personal ? null : docs}
+      <Line lead={<Icon name="timeline" size={14} />} label="Activity" href={`${base}/activity`} on={n === 'activity'} />
       {inner}
       {/* The places people open less sit one fold down (VAN-5059): nothing leaves the space. */}
       <Fold label="More" on={n === 'jobs' || (watch !== undefined && n === `work:${watch.address}`) || parts.some(([t]) => n === `part:${t}`)}>

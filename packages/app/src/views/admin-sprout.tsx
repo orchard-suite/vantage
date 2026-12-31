@@ -11,9 +11,8 @@ import { useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { SproutText } from '../../../hub/src/web/admin-sprout.ts';
 import { SPROUT_UNDER } from '../../../hub/src/web/sprout-paths.ts';
-import { SproutTabs } from './sprout-tabs.tsx';
+import { SproutHead } from './sprout-tabs.tsx';
 import { SPROUT_NAME } from '../../../hub/src/sprout/contract.ts';
-import { PageHeader } from '../kit/marks.tsx';
 import { useCall } from '../kit/settings.tsx';
 import { AdmSec, GovTable } from '../kit/admin.tsx';
 import { Personas } from './admin-sprout-personas.tsx';
@@ -144,8 +143,7 @@ function Body({ m }: { readonly m: Model }) {
 export function AdminSprout({ view: m }: { readonly view: Model }) {
   return (
     <div className="adm spr">
-      <SproutTabs at={m.under} />
-      <PageHeader title={SPROUT_UNDER[m.under]} />
+      <SproutHead at={m.under} title={SPROUT_UNDER[m.under]} />
       <Body m={m} />
     </div>
   );

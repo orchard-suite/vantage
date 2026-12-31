@@ -14,6 +14,8 @@ export interface PaneTool {
   readonly on: RunsIn;
   /** The Toolshed gives and takes it. */
   readonly gives?: true;
+  /** Nobody holds it: it stands where somebody can be given it, and is no column. */
+  readonly nobody?: true;
 }
 
 export interface PaneTeam {

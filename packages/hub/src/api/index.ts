@@ -8,8 +8,12 @@ import { OpenApiRegistry, type RouteDoc } from './openapi.ts';
 import { workspaceRoutes } from './workspaces.ts';
 import { documentRoutes } from './documents.ts';
 import { collabRoutes } from './collab.ts';
+import { pageRoutes } from './pages.ts';
 import { viewerRoutes } from './viewer.ts';
 import { styleRoutes } from './styles.ts';
+import { boardRoutes } from './boards.ts';
+import { pageEditRoutes } from './page-edit.ts';
+import { pageTemplateRoutes } from './page-templates.ts';
 import { tokenRoutes } from './tokens.ts';
 import { adminPaneRoutes } from './admin-pane.ts';
 import { adminRoutes } from './admin.ts';
@@ -49,9 +53,11 @@ import { recordingRoutes } from './recordings.ts';
 import { reviewRoutes } from './review.ts';
 import { decisionRoutes } from './decisions.ts';
 import { itemRoutes } from './items.ts';
+import { itemNoteRoutes } from './item-notes.ts';
 import { askerRoutes } from './askers.ts';
 import { requestAnswerRoutes } from './request-answers.ts';
 import { requestDraftRoutes } from './request-drafts.ts';
+import { catalogThingRoutes } from './catalog-things.ts';
 import { queryRoutes } from './queries.ts';
 import { goalRoutes } from './goals.ts';
 import { runRoutes } from './runs.ts';
@@ -89,9 +95,10 @@ import { stackRoutes } from './stack.ts';
 import { yourSproutRoutes } from './your-sprout.ts';
 import { displayRoutes } from './displays.ts';
 import { paletteRoutes } from './palette.ts';
+import { linkedRoutes } from './linked.ts';
 import { thingRoutes } from './things.ts';
 
-export const API_VERSION = '2.19.0';
+export const API_VERSION = '2.20.0';
 
 export interface Api {
   readonly app: Hono<HubEnv>;
@@ -108,7 +115,11 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', bundleRoutes(ctx, reg));
   app.route('/', collabRoutes(ctx, reg));
   app.route('/', viewerRoutes(ctx, reg));
+  app.route('/', pageRoutes(ctx, reg));
   app.route('/', styleRoutes(ctx, reg));
+  app.route('/', pageTemplateRoutes(ctx, reg));
+  app.route('/', pageEditRoutes(ctx, reg));
+  app.route('/', boardRoutes(ctx, reg));
   app.route('/', tokenRoutes(ctx, reg));
   app.route('/', prefRoutes(ctx, reg));
   app.route('/', standingRoutes(ctx, reg));
@@ -127,6 +138,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', secretRoutes(ctx, reg));
   app.route('/', transferRoutes(ctx, reg));
   app.route('/', thingRoutes(ctx, reg));
+  app.route('/', linkedRoutes(ctx, reg));
   app.route('/', iconRoutes(ctx, reg));
   app.route('/', shareRoutes(ctx, reg));
   app.route('/', previewRoutes(ctx, reg));
@@ -165,9 +177,11 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', timeRoutes(ctx, reg));
   app.route('/', dayRoutes(ctx, reg));
   app.route('/', itemRoutes(ctx, reg));
+  app.route('/', itemNoteRoutes(ctx, reg));
   app.route('/', askerRoutes(ctx, reg));
   app.route('/', requestAnswerRoutes(ctx, reg));
   app.route('/', requestDraftRoutes(ctx, reg));
+  app.route('/', catalogThingRoutes(ctx, reg));
   app.route('/', delegationRoutes(ctx, reg));
   app.route('/', grantRoutes(ctx, reg));
   app.route('/', installRoutes(ctx, reg));

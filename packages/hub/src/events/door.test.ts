@@ -6,6 +6,10 @@ import { findItem } from '../tracking/access.ts';
 import { cardOf } from '../tracking/read.ts';
 import { createWorker } from '../worker/loop.ts';
 import { parseCloudEvent } from './envelope.ts';
+import { createHash } from 'node:crypto';
+import { ask as questionOn } from '../tracking/questions.ts';
+import { note, put, watch } from '../tracking/write.ts';
+import { retractNote } from '../tracking/note-fix.ts';
 import { gitConnector, type Connector } from '@vantage/connectors';
 
 const ASKS = `title: Shop requests
@@ -16,6 +20,7 @@ kind:
   labels: [{ name: offering, type: text }, { name: way, type: choice, choices: [ask_us, talk_to_us] }, { name: page, type: text }, { name: version, type: text }]
   types:
     - { name: question, nature: question, hint: You want an answer. }
+    - { name: idea, nature: change, hint: You want it changed., open: true }
     - { name: feedback, title: Feedback, nature: problem, hint: Something to say about a page of the shop., asks: [page, version] }
 views: []
 `;
@@ -218,6 +223,169 @@ const forwarder = world(async (t) => {
   expect((await t.json('/api/v1/apps', { method: 'POST', headers: admin.headers, body: JSON.stringify({ clientId: 'fwd', name: 'Forwarder', workspace: ws.slug, kinds: [] }) })).status).toBe(200);
   return {};
 }, { connectors: [gitConnector as Connector] });
+
+/** The Shop's requests on a hub joined to a Dispatch that keeps what it is sent and holds one text file; the space takes mail at desk+shop@example.com. */
+async function answered(o: { readonly refuses?: string } = {}) {
+  type Notice = { readonly key: string; readonly title: string; readonly text: string; readonly to: readonly { readonly person: string }[]; readonly reply?: { readonly token: string } };
+  const notices: Notice[] = [];
+  const sets: string[][] = [];
+  const held = `The till printed ${TOKEN} on it.`;
+  const t = await formsApp({
+    env: { DISPATCH_URL: 'https://dispatch.example.com', DISPATCH_TOKEN: 'tok', DISPATCH_CLIENT_ID: 'dispatch-client' },
+    fetch: (async (url: string | URL | Request, init?: RequestInit) => {
+      const { pathname } = new URL(String(url));
+      if (pathname === '/v1/answers/a1/files/0') return new Response(held);
+      const body = JSON.parse(String(init?.body)) as Notice & { addresses?: string[] };
+      if (pathname === '/v1/addresses') {
+        if (o.refuses) return Response.json({ error: o.refuses }, { status: 409 });
+        sets.push(body.addresses!);
+        return Response.json({ addresses: body.addresses!.length });
+      }
+      notices.push(body);
+      return Response.json({ messages: 1 });
+    }) as typeof fetch,
+  });
+  const admin = await t.bearer('admin', { admin: true });
+  const bob = await t.bearer('bob');
+  const { slug } = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where name = 'Shop'"))[0]!;
+  expect((await t.json('/api/v1/apps', { method: 'POST', headers: admin.headers, body: JSON.stringify({ clientId: 'dispatch-client', name: 'Dispatch', workspace: slug, kinds: [] }) })).status).toBe(200);
+  const setMail = (mail: string | null, by = admin) => t.json(`/api/v1/workspaces/${slug}`, { method: 'PATCH', headers: by.headers, body: JSON.stringify({ settings: { mail } }) });
+  const dispatch = await t.connector('dispatch-client', { roles: [TEST_MODULE_ROLE] });
+  let n = 0;
+  const send = (type: 'reply' | 'mail', data: Record<string, unknown>, id = `a${n++}`, by = { headers: dispatch, client: 'dispatch-client' }) =>
+    t.json('/api/v1/events', { method: 'POST', headers: { ...by.headers, 'content-type': 'application/cloudevents+json' }, body: JSON.stringify({ specversion: '1.0', id, source: `app:${by.client}`, type: `dispatch.${type}.received`, time: '2026-12-01T10:00:00Z', actor: 'person:bob@example.com', authority: 'app:dispatch-client', cause: 'mail', data: { medium: 'email', from: 'Bob@example.com', vouched: true, text: 'Card.', files: [], ...data } }) });
+  /** The newest notice to someone, once every one of theirs has gone out. */
+  const last = async (email: string): Promise<Notice> => {
+    for (let i = 0; i < 5_000 && (await t.ctx.db.query("select 1 from notifications where user_id is not null and kind in ('request', 'mention') and delivered = '[]'::jsonb limit 1")).length; i++) await new Promise((r) => setImmediate(r));
+    return notices.filter((x) => x.to.some((p) => p.person === email)).at(-1)!;
+  };
+  /** What was said on a request, in order, by whom. */
+  const said = (key: string) => t.ctx.db.query<{ type: string; by: string; text: string; audience: string | null }>("select e.type, e.actor_id as by, coalesce(e.data ->> 'text', e.data ->> 'name') as text, e.data ->> 'audience' as audience from item_events e join item_rows i on i.id = e.item_id where i.key = $1 and e.type in ('noted', 'answered', 'attached', 'moved') order by e.position", [key]);
+  const ask = async () => {
+    await put(t.ctx, bob.principal, { kind: 'ASK', title: 'A refund page', labels: { type: 'idea' } }, 'r1');
+    return 'SHOP-1';
+  };
+  const file = { name: 'receipt.txt', type: 'text/plain', size: held.length, sha256: createHash('sha256').update(held).digest('hex'), path: '/v1/answers/a1/files/0' };
+  return { t, admin, bob, slug, setMail, send, last, said, ask, file, notices, sets, forms: { headers: await t.connector('forms-client', { roles: [TEST_MODULE_ROLE] }), client: 'forms-client' } };
+}
+
+describe('what a person sends back', () => {
+  test('a reply is lost, lands twice, moves the request, or keeps its token in the clear', async () => {
+    const { t, admin, bob, send, last, said, ask, file } = await answered();
+    const key = await ask();
+    await questionOn(t.ctx, admin.principal, key, 'Card or cash?', 'q1', { header: 'Card or cash', words: true, why: 'We build one first.' });
+    const { reply } = await last('bob@example.com');
+    expect(JSON.stringify(await t.ctx.db.query('select * from reply_tokens'))).not.toContain(reply!.token);
+
+    // It answers what the notice asked, once, with its file read for secrets.
+    const took = await send('reply', { token: reply!.token, files: [file] }, 'once');
+    expect(took).toMatchObject({ status: 202, body: { event: 'taken', key } });
+    expect((await send('reply', { token: reply!.token, files: [file] }, 'once')).status).toBe(202);
+    await createWorker(t.ctx).drain();
+    const who = bob.principal.userId;
+    expect(await said(key)).toEqual([
+      { type: 'answered', by: who, text: 'Card.', audience: null },
+      { type: 'attached', by: who, text: 'receipt.txt', audience: 'public' },
+    ]);
+    const blob = (await t.ctx.db.query<{ blob_key: string }>('select blob_key from item_files'))[0]!.blob_key;
+    expect(new TextDecoder().decode((await t.ctx.blob.get(blob))!)).toBe('The till printed [masked secret] on it.');
+
+    // The question is closed, so more words on the same notice are a public note, and the request has not moved.
+    expect((await send('reply', { token: reply!.token, text: `Use ${TOKEN}` })).status).toBe(202);
+    expect((await said(key)).at(-1)).toEqual({ type: 'noted', by: who, text: 'Use [masked secret]', audience: 'public' });
+    expect((await findItem(t.ctx, admin.principal, key)).item.state).toBe('new');
+  });
+
+  test('a reply to what only the team reads is shown to the asker, or lands outside its talk', async () => {
+    const { t, admin, send, last, said, ask, slug } = await answered();
+    const cy = await t.bearer('cy');
+    await t.ctx.db.query(`update users set notify = '{"mention": "email"}' where email = 'cy@example.com'`);
+    expect((await t.json(`/api/v1/workspaces/${slug}/members`, { method: 'PUT', headers: admin.headers, body: JSON.stringify({ members: [{ who: 'cy@example.com', role: 'author' }] }) })).status).toBe(200);
+    const key = await ask();
+    await note(t.ctx, admin.principal, key, `The till vendor is late again, <@${cy.principal.userId}>?`, 'n1');
+    const token = (await last('cy@example.com')).reply!.token;
+    expect((await send('reply', { token, from: 'cy@example.com', text: 'Two weeks late.' })).body['event']).toBe('taken');
+    expect((await said(key)).at(-1)).toMatchObject({ by: cy.principal.userId, text: 'Two weeks late.', audience: null });
+    const talk = await t.ctx.db.query<{ position: string; re: string | null }>("select position, data ->> 're' as re from item_events where type = 'noted' order by position");
+    expect(talk[1]!.re).toBe(String(talk[0]!.position));
+    // Once the note that began it is taken back, the answer still never leaves the team.
+    await retractNote(t.ctx, admin.principal, key, { id: Number(talk[0]!.position) }, 'r2');
+    expect((await send('reply', { token, from: 'cy@example.com', text: 'They wrote back.' })).body['event']).toBe('taken');
+    expect((await said(key)).at(-1)).toMatchObject({ text: 'They wrote back.', audience: null });
+  });
+
+  test('a reply is taken from someone nobody vouched for, a stranger, a person the notice did not tell, or another app', async () => {
+    const { t, admin, bob, send, last, said, ask, forms } = await answered();
+    const cy = await t.bearer('cy');
+    const key = await ask();
+    await note(t.ctx, admin.principal, key, 'We start on Monday.', 'n1', { audience: 'public' });
+    const token = (await last('bob@example.com')).reply!.token;
+    const before = await said(key);
+    const reason = async (data: Record<string, unknown>) => (await send('reply', { token, ...data })).body;
+    expect(await reason({ vouched: false })).toEqual({ event: 'dropped', reason: 'unvouched' });
+    expect(await reason({ from: 'stranger@example.org' })).toEqual({ event: 'dropped', reason: 'stranger' });
+    expect(await reason({ from: 'cy@example.com' })).toEqual({ event: 'dropped', reason: 'not-theirs' });
+    expect(await reason({ text: '  ' })).toEqual({ event: 'dropped', reason: 'empty' });
+    expect((await send('reply', { token }, 'x', forms)).status).toBe(403);
+    expect((await t.ctx.db.query("select 1 from users where email = 'stranger@example.org'")).length).toBe(0);
+    expect(await said(key)).toEqual(before);
+
+    // One of the team it was passed on to writes on the request themselves, so theirs is taken as theirs.
+    expect((await reason({ from: 'admin@example.com', text: 'Noted.' })).event).toBe('taken');
+    expect((await said(key)).at(-1)).toMatchObject({ by: admin.principal.userId, audience: 'public' });
+
+    // Someone who only follows it may answer what they were told, until they stop.
+    await watch(t.ctx, cy.principal, key, true, 'w1');
+    await note(t.ctx, admin.principal, key, 'It is drawn.', 'n2', { audience: 'public' });
+    const theirs = (await last('cy@example.com')).reply!.token;
+    expect((await send('reply', { token: theirs, from: 'cy@example.com', text: 'I need it too.' })).body['event']).toBe('taken');
+    await watch(t.ctx, cy.principal, key, false, 'w2');
+    expect((await send('reply', { token: theirs, from: 'cy@example.com' })).status).toBe(410);
+    expect((await send('reply', { token: 'made-up' })).status).toBe(410);
+    expect((await said(key)).filter((e) => e.by === bob.principal.userId)).toEqual([]);
+  });
+
+  test('mail to a space is filed for nobody, for a stranger, or for someone who may not file there and is told nothing', async () => {
+    const { t, admin, bob, slug, setMail, send, last, file, notices, sets } = await answered();
+    const address = 'desk+shop@example.com';
+    expect((await send('mail', { address })).status).toBe(409);
+    expect((await setMail(address, bob)).status).toBe(403);
+    expect((await setMail('Desk+Shop@example.com')).body).toMatchObject({ settings: { mail: address } });
+    expect(sets).toEqual([[address]]);
+    expect((await t.json('/api/v1/workspaces', { method: 'POST', headers: { 'idempotency-key': 'w2', ...admin.headers }, body: JSON.stringify({ name: 'Returns' }) })).status).toBe(201);
+    expect((await t.json('/api/v1/workspaces/returns', { method: 'PATCH', headers: admin.headers, body: JSON.stringify({ settings: { mail: address } }) })).status).toBe(409);
+
+    const filed = await send('mail', { address, subject: 'Re: FWD: The till is stuck', text: 'It shows a red light.', files: [file] }, 'm1');
+    expect(filed).toMatchObject({ status: 202, body: { event: 'taken', key: 'SHOP-1' } });
+    expect((await send('mail', { address, subject: 'The till is stuck', files: [file] }, 'm1')).body).toEqual(filed.body);
+    await createWorker(t.ctx).drain();
+    const f = await findItem(t.ctx, admin.principal, 'SHOP-1');
+    expect(f.item).toMatchObject({ title: 'The till is stuck', askerId: bob.principal.userId, state: 'new' });
+    expect((await cardOf(t.ctx, admin.principal, f)).filing?.how).toBe('by mail');
+    expect(await t.ctx.db.query('select name from item_files')).toEqual([{ name: 'receipt.txt' }]);
+    expect((await send('mail', { address, from: 'stranger@example.org' })).body).toEqual({ event: 'dropped', reason: 'stranger' });
+
+    // With the door closed to the organization, Bob is told whom to ask, by mail whatever he picked, once for one mail.
+    await t.ctx.db.query("delete from filers where subject_kind = 'org'");
+    await t.ctx.db.query(`update users set notify = '{"request": "off"}' where email = 'bob@example.com'`);
+    const count = notices.length;
+    for (const _ of [1, 2]) expect((await send('mail', { address, subject: 'Another' }, 'm2')).body).toEqual({ event: 'dropped', reason: 'may-not-file' });
+    expect((await last('bob@example.com')).text).toContain('Ask its owner, admin, to add you');
+    expect(notices.length).toBe(count + 1);
+    expect((await t.ctx.db.query("select 1 from items where key like 'SHOP-%'")).length).toBe(1);
+
+    expect((await t.json(`/api/v1/workspaces/${slug}`, { method: 'PATCH', headers: admin.headers, body: JSON.stringify({ settings: { mail: null } }) })).body['settings']).not.toHaveProperty('mail');
+    expect(sets.at(-1)).toEqual([]);
+  });
+
+  test('an address Dispatch does not take is kept in the settings', async () => {
+    const { t, setMail } = await answered({ refuses: 'desk+shop@example.com is held by returns' });
+    const refused = await setMail('desk+shop@example.com');
+    expect(refused.status).toBe(409);
+    expect(refused.body['error']).toContain('is held by returns');
+    expect((await t.ctx.db.query("select 1 from workspaces where settings ? 'mail'")).length).toBe(0);
+  });
+});
 
 describe('a forge push', () => {
   test('runs each git connector that reads the repository on the branch pushed, and data with no repository is refused', async () => {

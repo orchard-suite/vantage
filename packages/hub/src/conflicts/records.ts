@@ -22,7 +22,9 @@ import { recordFields } from '../decisions/citations.ts';
 import { rulersOf } from '../decisions/authority.ts';
 import { lockStandards, type ConflictPassage, type ConflictPick, type ConflictRow } from '../standards/repo.ts';
 import { personOf } from '../standards/steward.ts';
-import { checkChallenge, refuseRepeat, squash } from './challenge.ts';
+import { saysQuote } from '@vantage/model';
+import { checkChallenge, refuseRepeat } from './challenge.ts';
+import { holdLines } from '../graph/lines.ts';
 import { GONE, REPLACED } from './replaced.ts';
 import { applySwaps, fieldHolding, swapsOf, SWAPS_MAX } from './swaps.ts';
 
@@ -163,8 +165,8 @@ function passagesOf(value: unknown, rows: readonly PlacedRow[]): ConflictPassage
     const quote = typeof x['quote'] === 'string' ? x['quote'].trim() : '';
     if (quote.length < 8) throw badRequest(`passages.${i}.quote is the words ${refOf(row)} says, as its text has them`);
     // A Design binds nobody (VAN-0015), so it clashes with nothing and nobody rules on it: an agent betters it where it is.
-    if (!squash(proseOf(row)).includes(squash(quote)) && squash(row.design).includes(squash(quote))) throw badRequest(`passages.${i}: "${quote.slice(0, 80)}" is in the Design of ${refOf(row)}, which binds nobody. Change it there, with a vantage_patch and a message that says why your way is better; no conflict and no ruling is needed (guide#a-records-two-parts)`);
-    if (!squash(proseOf(row)).includes(squash(quote))) throw badRequest(`passages.${i}: ${refOf(row)} does not say "${quote.slice(0, 80)}"; quote its words as vantage_read ${refOf(row)} shows them`);
+    if (!saysQuote(proseOf(row), quote) && saysQuote(row.design, quote)) throw badRequest(`passages.${i}: "${quote.slice(0, 80)}" is in the Design of ${refOf(row)}, which binds nobody. Change it there, with a vantage_patch and a message that says why your way is better; no conflict and no ruling is needed (guide#a-records-two-parts)`);
+    if (!saysQuote(proseOf(row), quote)) throw badRequest(`passages.${i}: ${refOf(row)} does not say "${quote.slice(0, 80)}"; quote its words as vantage_read ${refOf(row)} shows them`);
     return { record: row.id, quote };
   });
   const bare = rows.filter((r) => !out.some((p) => p.record === r.id));
@@ -265,6 +267,7 @@ export async function fileRecordConflict(ctx: AppContext, p: Principal, text: st
       "insert into standard_conflicts (org_id, number, kind, scope, lines, stewards, why, filed_by, filed_agent, passages, evidence, pick, against, pair) values ($1, $2, 'records', '', $3, '[]', $4, $5, $6, $7, $8, $9, $10, $11)",
       [p.orgId, n, JSON.stringify(rows.map((r) => r.id)), sections.Why, who, p.agent?.label ?? null, JSON.stringify(passages), sections.Evidence, JSON.stringify(pick), sections.Against, pair],
     );
+    await holdLines(tx, { kind: 'conflict', id: `conflict:${p.orgId}:${n}`, orgId: p.orgId, workspaceId: null }, ['passage'], passages.map((x) => ({ claim: `conflict:${n}`, place: '', slot: 'passage', about: sections.Why, kind: 'quote', source_kind: 'record', source: x.record, quote: x.quote })));
     return n;
   });
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who, what: 'record.conflict', surface, target: `conflicts/${number}`, details: { records: rows.map(refOf), way: pick.way, confidence: pick.confidence } });

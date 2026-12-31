@@ -16,6 +16,7 @@ import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { likeText } from '../db/db.ts';
 import { find, type Row } from '../tracking/read.ts';
+import { typedColumn, typedQuery } from '../tracking/typed.ts';
 import { readsAsQuery } from '../tracking/query.ts';
 import { runQuery } from '../tracking/query-read.ts';
 import { kindsIn, stateOf } from '../tracking/kinds.ts';
@@ -31,6 +32,7 @@ import type { StateClass } from '@vantage/model';
 import { accessView, documentShown } from '../access/narrowing.ts';
 import { guideHits } from '../guide/hits.ts';
 import { orgHits } from '../guide/org.ts';
+import { quotesSearch } from '../searches/rules.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 
 /** How many of each kind one answer holds; the full search page has the rest. */
@@ -41,7 +43,7 @@ const GUIDE_EACH = 3;
 export type PaletteMark =
   | { readonly ring: StateClass }
   | { readonly seal: string }
-  | { readonly icon: 'diagram' | 'page' | 'book' | 'deck' | 'road' | 'gear' | 'layers' }
+  | { readonly icon: 'diagram' | 'page' | 'book' | 'deck' | 'road' | 'gear' | 'sticky' | 'layers' }
   | { readonly space: string; readonly letter: string; readonly fam: string }
   | { readonly person: Who };
 
@@ -59,6 +61,8 @@ export interface PaletteHit {
   readonly mark: PaletteMark;
   /** A person whose name starts with what was typed: they lead the answer. */
   readonly first?: true;
+  /** It quotes the words of searches that found nothing, so it is no answer to one (VAN-3127). */
+  readonly quotes?: true;
 }
 
 /** What a typed query names: how many items, the first few, or why the hub cannot read it. */
@@ -86,7 +90,7 @@ export interface PaletteAnswer {
 }
 
 /** The mark each form of document wears in the palette and on the search page. */
-export const PALETTE_ICON: Record<DocumentForm, 'diagram' | 'page' | 'book' | 'deck' | 'road' | 'gear'> = { diagram: 'diagram', pages: 'page', guide: 'book', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
+export const PALETTE_ICON: Record<DocumentForm, 'diagram' | 'page' | 'book' | 'deck' | 'road' | 'gear' | 'sticky'> = { board: 'sticky', diagram: 'diagram', pages: 'page', guide: 'book', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
 
 /** An item as a hit: its key, title, space, and state in its kind's words. */
 async function itemHits(ctx: AppContext, p: Principal, rows: readonly Row[], ids: readonly string[], names: ReadonlyMap<string, string>): Promise<PaletteHit[]> {
@@ -96,7 +100,7 @@ async function itemHits(ctx: AppContext, p: Principal, rows: readonly Row[], ids
     const def = defs.get(kind);
     return (def && stateOf(def, state)?.text) ?? state;
   };
-  return rows.map((r) => ({ key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), where: names.get(r.workspace) ?? r.workspace, state: words(r.kind, r.state), filter: `under: ${r.key}`, mark: { ring: r.class } }));
+  return rows.map((r) => ({ key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), where: names.get(r.workspace) ?? r.workspace, state: words(r.kind, r.state), filter: `under: ${r.key}`, mark: { ring: r.class }, ...(quotesSearch(r.labels) ? { quotes: true as const } : {}) }));
 }
 
 /** The items a typed query names, the first `each` of them, or the hub's words for why it cannot read it. */
@@ -112,7 +116,7 @@ async function queryHits(ctx: AppContext, p: Principal, text: string, each: numb
 
 /** The items a typed name finds: what the reader reads whole, the newest change first, then the requests they read in public, whose changes are their team's to know. */
 async function typedItems(ctx: AppContext, p: Principal, typed: string, limit: number): Promise<readonly Row[]> {
-  const [whole, shown] = await Promise.all([find(ctx, p, { typed, limit, sort: { by: 'updated', desc: true } }), find(ctx, p, { typed, publicly: true, limit, sort: { by: 'created', desc: true } })]);
+  const [whole, shown] = await Promise.all([find(ctx, p, typedQuery(typed, limit, 'updated')), find(ctx, p, { ...typedQuery(typed, limit, 'created'), publicly: true })]);
   return [...whole.rows, ...shown.rows.filter((r) => r.public)].slice(0, limit);
 }
 
@@ -156,7 +160,7 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
         )
       : Promise.resolve([]),
     peopleHits(ctx, p, q, like, starts, each),
-    themesOf(ctx, p, ids, like, starts, each, names),
+    themesOf(ctx, p, ids, q, each, names),
   ]);
 
   return {
@@ -198,30 +202,31 @@ const planAt = (key: string): string => pageHref('/orchestrate', 'everything', {
 const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /** The epics, sprints, and tags whose names hold what was typed, each with where it stands. */
-async function themesOf(ctx: AppContext, p: Principal, ids: readonly string[], like: string, starts: string, each: number, names: ReadonlyMap<string, string>): Promise<Pick<PaletteAnswer, 'epics' | 'sprints' | 'tags'>> {
+async function themesOf(ctx: AppContext, p: Principal, ids: readonly string[], q: string, each: number, names: ReadonlyMap<string, string>): Promise<Pick<PaletteAnswer, 'epics' | 'sprints' | 'tags'>> {
   if (!ids.length) return { epics: [], sprints: [], tags: [] };
   const vis = visibleWhere(await reachOf(ctx, p), 6);
-  const args = [p.orgId, [...ids], like, starts, each, ...vis.params];
+  const args = [p.orgId, [...ids], `%${likeText(q)}%`, `${likeText(q)}%`, each, ...vis.params];
+  const [key, title, short] = ['i.key', 'i.title', "(i.labels ->> 'short')"].map((c) => typedColumn(c, q));
   const [epics, sprints, tags] = await Promise.all([
     ctx.dbRead.query<{ key: string; title: string; short: string | null; class: StateClass; workspace: string; n: string | number; done: string | number }>(
       `select i.key, i.title, i.labels ->> 'short' as short, i.class, w.slug as workspace,
               (select count(*) from items x where x.parent_id = i.id) as n, (select count(*) from items x where x.parent_id = i.id and x.class = 'done') as done
-         from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
-        where i.org_id = $1 and i.workspace_id = any($2::text[]) and k.root = 'roadmap-item' and i.parent_id is null and i.class <> 'parked'
-          and (i.title ilike $3 or i.labels ->> 'short' ilike $3 or i.key ilike $4) and ${vis.sql}
-        order by (i.class = 'done'), (i.title ilike $4 or i.labels ->> 'short' ilike $4) desc, i.updated_at desc limit $5`,
+         from items i join workspaces w on w.id = i.workspace_id
+        where i.org_id = $1 and i.workspace_id = any($2::text[]) and i.kind_id = any(array(select x.id from item_kinds x where x.org_id = $1 and x.root = 'roadmap-item')) and i.parent_id is null and i.class <> 'parked'
+          and (${title} ilike $3 or ${short} ilike $3 or ${key} ilike $4) and ${vis.sql}
+        order by (i.class = 'done'), (i.title ilike $4 or i.labels ->> 'short' ilike $4) desc, i.updated_at desc, i.key limit $5`,
       args,
     ),
     ctx.dbRead.query<{ key: string; title: string; class: StateClass; state: string; workspace: string; start: string | null; end: string | null; n: string | number }>(
       `select i.key, i.title, i.class, i.state, w.slug as workspace, i.labels ->> 'start' as start, i.labels ->> 'end' as end, (select count(*) from items x where x.plan_id = i.id) as n
-         from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
-        where i.org_id = $1 and i.workspace_id = any($2::text[]) and k.root = 'plan' and i.class <> 'parked' and (i.title ilike $3 or i.key ilike $4) and ${vis.sql}
+         from items i join workspaces w on w.id = i.workspace_id
+        where i.org_id = $1 and i.workspace_id = any($2::text[]) and i.kind_id = any(array(select x.id from item_kinds x where x.org_id = $1 and x.root = 'plan')) and i.class <> 'parked' and (${title} ilike $3 or ${key} ilike $4) and ${vis.sql}
         order by (i.class = 'done'), i.labels ->> 'end' desc nulls last limit $5`,
       args,
     ),
     ctx.dbRead.query<{ tag: string; n: string | number }>(
       `select t as tag, count(*) as n from items i cross join unnest(i.tags) t
-        where i.org_id = $1 and i.workspace_id = any($2::text[]) and t ilike $3 and ${vis.sql}
+        where i.org_id = $1 and i.workspace_id = any($2::text[]) and i.tags <> '{}' and t ilike $3 and ${vis.sql}
         group by t order by (t ilike $4) desc, count(*) desc limit $5`,
       args,
     ),

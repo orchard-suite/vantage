@@ -6,7 +6,9 @@
  * Everything an author can write is defined here, once, with zod. The JSON
  * Schema shipped to agents is generated from these definitions.
  */
+import { DOCUMENT_REF, FIELD_ID, FieldValueSchema, PageTemplateSchema, TEMPLATE_REF } from './schema-template.ts';
 import { DeckStyleSchema } from './schema-style.ts';
+import { ClaimSchema } from './schema-support.ts';
 import { ArtifactSchema, DocsSchema, EvidenceSchema } from './schema-docs.ts';
 import { GuideSchema } from './schema-guide.ts';
 import { z } from 'zod';
@@ -17,6 +19,7 @@ import { StepLevelsSchema, KindSproutSchema } from './schema-steps.ts';
 import { KindChangesSchema, LifecycleMoveSchema, LifecycleStateSchema } from './schema-lifecycle.ts';
 import { AnnotationSchema, FactSchema, FrameSchema, HighlightSchema, MatrixSchema, PanelSchema, PathSchema, PinsSchema, SizeSchema } from './schema-story.ts';
 import { ObserveSchema } from './schema-observe.ts';
+import { BOARD_MAX, BoardArrowSchema, BoardMarkSchema } from './schema-board.ts';
 import { NodeOpenItemSchema } from './schema-open.ts';
 import { KindChecksSchema } from './schema-evidence.ts';
 import { KindRulesSchema } from './schema-rules.ts';
@@ -324,6 +327,8 @@ export const DocViewSchema = viewBase
     teaches: z.array(z.string().min(1)).optional().describe('The words this page of a guide teaches: the basics of no page before it, on any path, may use one'),
     was: z.array(z.string().min(1)).optional().describe('The ids this page of a guide had before, or of the pages folded into it: their old addresses open this one'),
     beside: z.string().optional().describe('A picture kept beside the prose while it is read, in this document or another of its workspace (map>requests); the boxes a passage names light up as it scrolls by'),
+    template: z.string().regex(TEMPLATE_REF, 'a template is one Vantage ships (runbook), or a space\'s own by its address (shop/release-note, shop/release-note@2)').optional().describe('The page template this page was made from, by name (runbook) or by its document (shop/release-note), with @N to pin an edition: the check warns on a section it requires and the page lacks'),
+    fields: z.record(z.string().regex(FIELD_ID), FieldValueSchema).optional().describe("The page's own values for the fields its template defines, or the template of its folder: { date: 2026-03-04, attendees: [ada@example.com] }"),
     glossary: GlossaryScopeSchema.optional().describe("The page is a glossary: each ## heading one term (VAN-3099). true or owner puts its terms at the workspace's owner scope, program at the program it serves, workspace at the workspace alone"),
   })
   .strict();
@@ -388,6 +393,15 @@ export const GoalsViewSchema = viewBase
   })
   .strict();
 
+/** A whiteboard (VAN-3056): marks and arrows where people put them. The engine never lays one out. */
+export const BoardViewSchema = viewBase
+  .extend({
+    kind: z.literal('board'),
+    marks: z.array(BoardMarkSchema).max(BOARD_MAX).default([]).describe('Notes, shapes, text, pictures, and embeds; a later one is drawn over an earlier one'),
+    arrows: z.array(BoardArrowSchema).max(BOARD_MAX).default([]).describe('Arrows between marks or points'),
+  })
+  .strict();
+
 export const LifecycleViewSchema = viewBase
   .extend({
     kind: z.literal('lifecycle'),
@@ -411,6 +425,7 @@ export const ViewSchema = z.discriminatedUnion('kind', [
   LifecycleViewSchema,
   RoadmapViewSchema,
   GoalsViewSchema,
+  BoardViewSchema,
 ]);
 
 /** The kinds the hub ships, which a kind may build on. */
@@ -493,6 +508,10 @@ export const DocumentSchema = z
     imports: z.array(ImportSchema).optional(),
     kind: KindSchema.optional().describe('This file defines a kind of tracked item: its labels, roles, and the lifecycle view it follows'),
     style: DeckStyleSchema.optional().describe('This file is a style decks are drawn in: colors, a font, a logo, and the frame every slide carries (VAN-3034)'),
+    template: PageTemplateSchema.optional().describe('This file is a page template (VAN-3046): its one page is what a new page starts as, and its ## headings are the sections each page made from it must have'),
+    archived: z.boolean().optional().describe("The document is kept and no longer in use: it leaves its space's main list, and still opens by its address"),
+    replaced_by: z.string().regex(DOCUMENT_REF, 'a document is named space/document').optional().describe('The document that took this one\'s place, as space/document: this one is archived, and says where to go instead'),
+    for: z.enum(['agents']).optional().describe("agents: the document is written for agents. It leaves its space's main list, and an agent finds and reads it as any other"),
     types: z.record(z.string(), TypeDefSchema).optional(),
     nodes: z.array(NodeSchema).default([]),
     relations: z.array(RelationSchema).optional(),
@@ -500,7 +519,8 @@ export const DocumentSchema = z
     docs: DocsSchema.optional().describe('The docs contract: what the document is about, the pages it must have, its readers, and the checks every save enforces'),
     guide: GuideSchema.optional().describe('This file is a guide: its pages in the order a reader takes them, and the paths through them'),
     artifacts: z.array(ArtifactSchema).optional().describe('Files the document keeps and versions but never draws, such as an analyzer\'s specification, under artifacts/'),
-    evidence: z.array(EvidenceSchema).optional().describe('What each box or page section was read from: repository files and the commit they were checked at'),
+    evidence: z.array(EvidenceSchema).optional().describe('What each box or page section rests on: the repository files and commit it was read from, or a support line (kind, from, quote or says)'),
+    claims: z.array(ClaimSchema).max(500).optional().describe('What the document holds to be true, about any subject, each with what it rests on (VAN-3221)'),
   })
   .strict();
 
@@ -527,6 +547,7 @@ export type DocView = z.output<typeof DocViewSchema>;
 export type DeckView = z.output<typeof DeckViewSchema>;
 export type RoadmapView = z.output<typeof RoadmapViewSchema>;
 export type GoalsView = z.output<typeof GoalsViewSchema>;
+export type BoardView = z.output<typeof BoardViewSchema>;
 export type TimelineItem = z.output<typeof TimelineItemSchema>;
 export type SequenceStep = SequenceStepOutput;
 export type Arrangement = z.output<typeof ArrangementSchema>;

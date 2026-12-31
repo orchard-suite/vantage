@@ -4,8 +4,8 @@
  * abilities in their hello. A conversation can do what its place named and the hub
  * carries to a host: a person asking for anything else is told so, in plain
  * words. A conversation takes its picks before its first message, in the
- * start that makes it, and keeps them from then on: the chat shows them, and
- * changes none.
+ * start that makes it. Its persona stays from then on, and so do its model
+ * and its level where the place cannot `switch`: the chat shows them locked.
  */
 import type { Ability } from '@vantage/host/contract';
 import type { Effort } from './contract.ts';
@@ -16,7 +16,7 @@ export type { Ability } from '@vantage/host/contract';
 export const SHARED_PLACE = 'sandbox';
 
 /** What the hub carries to a host of what a host may name: each other ability waits on the hub to carry it. */
-export const CARRIED: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'grow', 'secrets', 'model', 'effort', 'persona', 'worktree', 'hold', 'names'];
+export const CARRIED: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'grow', 'secrets', 'model', 'effort', 'switch', 'persona', 'worktree', 'hold', 'names', 'stack'];
 
 /** What a conversation on a host can do, of all its hello named. */
 export const carried = (named: readonly string[]): Ability[] => CARRIED.filter((a) => named.includes(a));
@@ -55,14 +55,16 @@ const ASKED: Readonly<Record<Ability, string>> = {
   secrets: 'ask for a secret on a card',
   model: 'change its model',
   effort: 'change how hard its model thinks',
+  switch: 'change its model once the chat has begun',
   persona: 'change its persona',
   worktree: 'build in a worktree of its own',
   hold: 'keep the chat in view while its work waits',
   names: 'follow a new name',
+  stack: 'read instructions of its own',
 };
 
 /** Why a conversation on `where` does not do what was asked, as its person reads it. */
 export const cannot = (where: string, a: Ability): string => `This chat runs ${where === SHARED_PLACE ? "in Sprout's sandbox" : `on ${where}`}, which cannot ${ASKED[a]} yet.`;
 
-/** Why a pick is refused once the conversation began. */
-export const PICKED_AT_START = 'the model, its level of thought, and the persona are set when the chat begins, and stay as they were';
+/** Why another persona is refused once the conversation began. */
+export const PICKED_AT_START = 'the persona is set when the chat begins, and stays as it was';

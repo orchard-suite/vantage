@@ -41,7 +41,7 @@ const READ = `select i.id, ${STALE} as stale,
   from item_rows i join item_kinds k on k.id = i.kind_id where i.id = any($1::text[])`;
 
 /** Every table the footing reads, so a write to one in the request reads it again. */
-const FOOTING_TABLES = ['item_rows', 'item_links', 'item_kinds', 'item_events', 'item_keys', 'decisions', 'decision_registries', 'standard_editions', 'standard_conflicts', 'links', 'spine_seams', 'things', 'box_shipments', 'observed_items', 'source_runs', 'catalog_runs'];
+const FOOTING_TABLES = ['item_rows', 'item_links', 'item_kinds', 'item_events', 'item_keys', 'decisions', 'decision_registries', 'standard_editions', 'standard_conflicts', 'links', 'spine_seams', 'things', 'box_shipments', 'observed_items', 'source_runs', 'catalog_runs', 'supports'];
 
 interface Footing {
   readonly id: string;

@@ -16,6 +16,7 @@ import { EmptyState } from '../kit/empty-state.tsx';
 import { GoalBars } from './instruments.tsx';
 import { Missing } from './pinned.tsx';
 import { None, Part } from './space.tsx';
+import type { CoverageShown } from '../../../hub/src/estate/measure.ts';
 
 type Ok<K extends keyof WidgetData> = Exclude<WidgetData[K], { readonly missing: string }>;
 
@@ -208,6 +209,46 @@ export function UnderWidget({ data }: { readonly data: WidgetData['space-under']
   );
 }
 
+/** How much of its boxes and repositories is documented, fresh, and owned (VAN-0004), and what lacks the most. */
+export function CoverageRows({ c }: { readonly c: CoverageShown }) {
+  const rows = [
+    ['Documented', c.documented, 'A page names it'],
+    ['Fresh', c.fresh, 'Its page is not out of date'],
+    ['Owned', c.owned, 'Someone answers for it'],
+  ] as const;
+  return (
+    <div className="sd-cover">
+      <p className="sd-foot">{`Its ${c.parts === 1 ? 'one box or repository' : `${c.parts} boxes and repositories`}`}</p>
+      <dl>
+        {rows.map(([name, n, why]) => (
+          <div key={name} title={why}>
+            <dt>{name}</dt>
+            <dd>
+              <i aria-hidden="true">
+                <b style={{ width: `${Math.round((100 * n) / c.parts)}%` }} />
+              </i>
+              {`${n} of ${c.parts}`}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {c.missing.length ? (
+        <details>
+          <summary>What is missing most</summary>
+          <ul>
+            {c.missing.map((m) => (
+              <li key={m.address ?? m.name}>
+                {m.address ? <a href={`/w/${m.address}`}>{m.name}</a> : <span>{m.name}</span>}
+                <span className="sd-s">{m.says}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
 /** Its library in one line: docs, the standard that binds it, and its records, each a link. */
 export function LibrarySide({ data }: { readonly data: Ok<'space-docs'> }) {
   const { library: l, docsTotal } = data;
@@ -225,6 +266,7 @@ export function LibrarySide({ data }: { readonly data: Ok<'space-docs'> }) {
         {' · '}
         <a href={`${base}/records`}>{plural(l.records, 'record')}</a>
       </p>
+      {l.coverage ? <CoverageRows c={l.coverage} /> : null}
     </Part>
   );
 }

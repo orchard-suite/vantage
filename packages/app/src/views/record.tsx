@@ -9,6 +9,8 @@
  * next record in its list and K the one before, never while the reader
  * types.
  */
+import { createPortal } from 'react-dom';
+import { useBar, usePhone } from '../frame/page-bar.ts';
 import { Alert } from '../kit/alert.tsx';
 import { Fragment, useEffect } from 'react';
 import type { AskCard } from '../../../hub/src/tracking/questions.ts';
@@ -17,9 +19,16 @@ import type { PropValue, RailList, RailRow } from '../../../hub/src/web/record-v
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip, PageHeader, PersonLine, PersonName, Ring, Seal } from '../kit/marks.tsx';
 import { CopyButton } from '../kit/controls.tsx';
+import { RestsOn } from '../kit/rests-on.tsx';
+import { Notes, sceneOf, useSince, type SceneAround } from '../kit/notes.tsx';
+import { NamedIn } from '../kit/named-in.tsx';
 import { Time } from '../kit/time.tsx';
-import { Comments, Diff, Ruling } from '../kit/record.tsx';
-import { navigate } from '../lib/router.ts';
+import { Diff, Ruling } from '../kit/record.tsx';
+import { lit } from '../frame/comments/lit.ts';
+import { bare } from '../frame/comments/model.ts';
+import { goneHere } from '../frame/comments/shared-marks.tsx';
+import { useRecordSprout, useSayNotes } from '../frame/comments/shared.ts';
+import { here, navigate } from '../lib/router.ts';
 import { typing } from '../lib/keys.ts';
 import { ProseBlock } from './desk-marks.tsx';
 import { RecordMap } from './record-map.tsx';
@@ -202,6 +211,17 @@ function Banner({ m }: { readonly m: Rec }) {
   );
 }
 
+/** The reason that no longer holds, when one moved; a decision whose reasons hold says nothing here. */
+function Moved({ m }: { readonly m: Rec }) {
+  const [first, ...more] = m.rests?.claim.stale ?? [];
+  if (!first) return null;
+  return (
+    <Alert tone="warn" closable={false} act={<a href="#rc-rests">What it rests on</a>}>
+      {`${more.length ? `${more.length + 1} of its reasons are` : 'A reason for this decision is'} out of date: ${first}.`}
+    </Alert>
+  );
+}
+
 /** What it decides: the sentence, the rule it adds to the standard, the work it owes with each item's state, and the work accepting it moves. */
 function Says({ m }: { readonly m: Rec }) {
   const c = m.changes;
@@ -252,6 +272,13 @@ function Says({ m }: { readonly m: Rec }) {
 
 export function RecordView({ view: m }: { readonly view: Rec }) {
   const steps = m.steps;
+  const seen = useSince(m.notes.api, m.notes.since);
+  const page = bare(here());
+  const around: SceneAround = { part: (r) => ({ gone: goneHere(r, undefined), show: () => lit.set({ key: r.id, page }) }) };
+  useSayNotes(m.notes.rows, sceneOf(m.notes, around), page);
+  useRecordSprout(m.notes.rows, m.notes.api);
+  const phone = usePhone();
+  const tail = useBar('tail');
   useEffect(() => {
     if (!steps) return;
     const press = (e: KeyboardEvent): void => {
@@ -267,7 +294,9 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
   const cited = m.rails.find((l) => l.id === 'rl-by');
   return (
     <>
-      {steps ? (
+      {steps && phone ? (
+        tail ? createPortal(<span className="tally">{`${steps.at} of ${steps.total}`}</span>, tail) : null
+      ) : steps ? (
         <p className="rc-steps">
           {steps.at} of {steps.total} in this list
           <span className="rc-keys">
@@ -276,12 +305,13 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
         </p>
       ) : null}
       <div className="case rec-case">
-        <PageHeader tile={{ form: 'record', seal: m.status }} title={m.title} {...(m.waits ? { waits: m.waits } : {})} sub={[<KeyChip key="k" k={m.ref} href={m.href} />, <span key="p" className={`pill${m.pill.tone ? ` ${m.pill.tone}` : ''}`}>{m.pill.text}</span>, m.category, m.day, m.rulers]} />
+        <PageHeader tile={{ form: 'record', seal: m.status }} title={m.title} {...(m.waits ? { waits: m.waits } : {})} sub={[phone ? null : <KeyChip key="k" k={m.ref} href={m.href} />, <span key="p" className={`pill${m.pill.tone ? ` ${m.pill.tone}` : ''}`}>{m.pill.text}</span>, m.category, m.day, m.rulers]} />
         <Banner m={m} />
+        <Moved m={m} />
         <Decide m={m} />
         <Says m={m} />
         <div className="rc-body">
-          <article className="dec-body rec-body rc-text">
+          <article className="dec-body rec-body rc-text" data-comment-body="">
             <section id="rc-context">
               <h2>Context</h2>
               <ProseBlock p={m.context} className="cs-prose" />
@@ -308,6 +338,12 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
                     ) : null}
                   </div>
                 ) : null}
+              </section>
+            ) : null}
+            {m.rests ? (
+              <section id="rc-rests">
+                <h2>What it rests on</h2>
+                <RestsOn claim={m.rests.claim} href={m.rests.href} />
               </section>
             ) : null}
             {m.challenges ? (
@@ -360,6 +396,12 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
               <h2>Cited by</h2>
               {cited ? <Rail l={cited} bare /> : <p className="rl-none">Nothing cites it yet.</p>}
             </section>
+            {m.named ? (
+              <section id="rc-named">
+                <h2>Named in</h2>
+                <NamedIn list={m.named} />
+              </section>
+            ) : null}
             <section id="rc-history" className="rec-around">
               <h2>History</h2>
               {m.history.length ? (
@@ -379,8 +421,9 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
                 <p className="none">No revisions kept.</p>
               )}
             </section>
-            <section className="rec-around">
-              <Comments m={m.comments} />
+            <section className="rec-around" id="notes" data-comment-talk="">
+              <h2 id="comments">Notes</h2>
+              <Notes m={m.notes} since={seen} start scene={around} />
             </section>
           </article>
           <aside className="rc-side" aria-label="How it connects">

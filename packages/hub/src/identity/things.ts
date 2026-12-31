@@ -4,16 +4,16 @@
  * holds where each thing is now: its home (what it sits in) and its name
  * there. Workspaces, documents, records, items, and comments keep their
  * own rows' ids, and the database keeps their places here as their rows
- * change. The parts of a document (views, boxes, pages, sections) have no
+ * change. The parts of a document (views, boxes, claims, pages, sections) have no
  * rows of their own: each save names them, and syncParts keeps their ids.
  */
 import { createHash } from 'node:crypto';
-import { formatNumber, type ModelNode } from '@vantage/model';
+import { formatNumber, markKind, markName, squash, type BoardMark, type ModelNode } from '@vantage/model';
 import { canonicalJson } from '../canonical.ts';
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 
-export const THING_KINDS = ['workspace', 'document', 'page', 'section', 'view', 'box', 'record', 'item', 'comment', 'bundle'] as const;
+export const THING_KINDS = ['workspace', 'document', 'page', 'section', 'view', 'box', 'claim', 'record', 'item', 'comment', 'bundle'] as const;
 export type ThingKind = (typeof THING_KINDS)[number];
 
 export interface Thing {
@@ -24,8 +24,10 @@ export interface Thing {
   readonly name: string;
   /** A view's file, when it shows a page. */
   readonly path: string | null;
-  /** A box's hash of what it says; null for every other part. */
+  /** A box's or a claim's hash of what it says, and a page view's of its text; null for every other part, and for a page too short to tell. */
   readonly hash: string | null;
+  /** A view's title. */
+  readonly title: string | null;
   readonly workspace_id: string | null;
   readonly created_at: Date;
   readonly deleted_at: Date | null;
@@ -33,9 +35,11 @@ export interface Thing {
 
 /** A part a document's version holds, as the save reads it. */
 export type Part =
-  | { readonly kind: 'view'; readonly name: string; readonly path?: string | undefined }
+  | { readonly kind: 'view'; readonly name: string; readonly path?: string | undefined; readonly title?: string; /** Its page's text, for a doc view. */ readonly hash?: string | undefined }
   /** A box keeps the hash of what it says, which an approved item pins (VAN-3111). */
   | { readonly kind: 'box'; readonly name: string; readonly hash?: string }
+  /** A claim, by its place in the document, `claims.<id>`: a decision that rests on one goes stale when it says something else (VAN-3221). */
+  | { readonly kind: 'claim'; readonly name: string; readonly hash: string }
   | { readonly kind: 'page'; readonly name: string }
   /** A heading of a page, by its file, or of a doc view with its text inline, by the view's id. */
   | { readonly kind: 'section'; readonly name: string; readonly in: { readonly page: string } | { readonly view: string } };
@@ -46,13 +50,30 @@ export function boxHash(n: ModelNode): string {
   return createHash('sha256').update(canonicalJson(said)).digest('hex').slice(0, 16);
 }
 
+/** What a mark on a whiteboard says, whatever its place and color: a mark that took another id is found by it. */
+export function markHash(m: BoardMark): string {
+  return createHash('sha256').update(canonicalJson({ kind: markKind(m), says: markName(m), picture: m.picture, embed: m.embed })).digest('hex').slice(0, 16);
+}
+
+/** What a claim says, as one hash, whatever its spacing. */
+export const claimHash = (says: string): string => createHash('sha256').update(squash(says)).digest('hex').slice(0, 16);
+
+/** The fewest words a page has before another that reads the same is worth naming: a stub reads like every stub. */
+const PAGE_WORDS = 20;
+
+/** What a page says, as one hash: its words, whatever its line breaks and spacing. */
+export function pageHash(text: string): string | undefined {
+  const words = text.trim().split(/\s+/);
+  return words.length < PAGE_WORDS ? undefined : createHash('sha256').update(words.join(' ')).digest('hex').slice(0, 16);
+}
+
 /** The address of a thing by its id alone: it never changes, so a link that must never break names it. */
 export const permanentAddress = (id: string): string => `x/${id}`;
 
 /** The permanent link in the hub's web pages. */
 export const permanentPath = (id: string): string => `/x/${encodeURIComponent(id)}`;
 
-const THING = 'select id, org_id, kind, home_id, name, path, hash, workspace_id, created_at, deleted_at from things';
+const THING = 'select id, org_id, kind, home_id, name, path, hash, title, workspace_id, created_at, deleted_at from things';
 
 export async function thingsById(db: Db, orgId: string, ids: readonly string[]): Promise<Thing[]> {
   if (!ids.length) return [];
@@ -68,7 +89,7 @@ export async function thingAt(db: Db, orgId: string, kinds: readonly ThingKind[]
   const live = await db.query<Thing>(`${THING} where org_id = $1 and kind = any($2::text[]) and home_id = $3 and name = $4 and deleted_at is null order by array_position($2::text[], kind) limit 1`, [orgId, [...kinds], homeId, name]);
   if (live[0]) return { thing: live[0], alias: false };
   const moved = await db.query<Thing>(
-    `select t.id, t.org_id, t.kind, t.home_id, t.name, t.path, t.workspace_id, t.created_at, t.deleted_at from thing_aliases a join things t on t.id = a.thing_id
+    `select t.id, t.org_id, t.kind, t.home_id, t.name, t.path, t.hash, t.title, t.workspace_id, t.created_at, t.deleted_at from thing_aliases a join things t on t.id = a.thing_id
       where a.org_id = $1 and a.kind = any($2::text[]) and a.home_id = $3 and a.name = $4 order by array_position($2::text[], a.kind) limit 1`,
     [orgId, [...kinds], homeId, name],
   );
@@ -117,7 +138,7 @@ export async function addressesOf(db: Db, orgId: string, things: readonly Thing[
     else if (t.kind === 'workspace') out = t.name;
     else if (t.kind === 'document') out = joined(home(), '/', t.name);
     else if (t.kind === 'page') out = joined(home(), '/', t.name);
-    else if (t.kind === 'view' || t.kind === 'box' || t.kind === 'section') out = joined(home(), '#', t.name);
+    else if (t.kind === 'view' || t.kind === 'box' || t.kind === 'claim' || t.kind === 'section') out = joined(home(), '#', t.name);
     else if (t.kind === 'record') out = prefixes.has(t.home_id) ? `${prefixes.get(t.home_id)}-${formatNumber(Number(t.name))}` : undefined;
     else if (t.kind === 'item') out = prefixes.has(t.home_id) ? `${prefixes.get(t.home_id)}-${t.name}` : undefined;
     else if (t.kind === 'comment') out = joined(home(), '#comment-', t.id);
@@ -138,7 +159,7 @@ function joined(home: string | undefined, sep: string, name: string): string | u
 }
 
 /** The kinds whose address starts at their home's. */
-const NESTED: ReadonlySet<ThingKind> = new Set(['document', 'page', 'view', 'box', 'section', 'comment']);
+const NESTED: ReadonlySet<ThingKind> = new Set(['document', 'page', 'view', 'box', 'claim', 'section', 'comment']);
 
 function homesWanted(byId: ReadonlyMap<string, Thing>): string[] {
   const out = new Set<string>();
@@ -158,14 +179,14 @@ export async function addressOf(db: Db, orgId: string, thing: Thing): Promise<st
  */
 export async function syncParts(tx: Db, doc: { readonly id: string; readonly org_id: string; readonly workspace_id: string }, versionId: string, parts: readonly Part[]): Promise<void> {
   const flat = parts.filter((p): p is Exclude<Part, { kind: 'section' }> => p.kind !== 'section');
-  const pageIds = (await placeAll(tx, doc, [{ homeId: doc.id, kinds: ['view', 'box', 'page'], wanted: flat.map((p) => ({ kind: p.kind, name: p.name, path: p.kind === 'view' ? (p.path ?? null) : null, hash: p.kind === 'box' ? (p.hash ?? null) : null })) }]))[0] ?? new Map<string, string>();
+  const pageIds = (await placeAll(tx, doc, [{ homeId: doc.id, kinds: ['view', 'box', 'claim', 'page'], wanted: flat.map((p) => ({ kind: p.kind, name: p.name, path: p.kind === 'view' ? (p.path ?? null) : null, hash: p.kind === 'page' ? null : (p.hash ?? null), title: p.kind === 'view' ? (p.title ?? null) : null })) }]))[0] ?? new Map<string, string>();
   // A section sits in its page's thing, or in its view's when the page is the view's own text.
   const byHome = new Map<string, Wanted[]>();
   for (const p of parts) {
     if (p.kind !== 'section') continue;
     const home = 'page' in p.in ? pageIds.get(`page\0${p.in.page}`) : pageIds.get(`view\0${p.in.view}`);
     if (!home) continue;
-    byHome.set(home, [...(byHome.get(home) ?? []), { kind: 'section', name: p.name, path: null, hash: null }]);
+    byHome.set(home, [...(byHome.get(home) ?? []), { kind: 'section', name: p.name, path: null, hash: null, title: null }]);
   }
   await placeAll(tx, doc, [...pageIds.values()].map((homeId) => ({ homeId, kinds: ['section'], wanted: byHome.get(homeId) ?? [] })));
   await tx.query('update documents set parts_version_id = $2 where id = $1', [doc.id, versionId]);
@@ -176,6 +197,7 @@ interface Wanted {
   readonly name: string;
   readonly path: string | null;
   readonly hash: string | null;
+  readonly title: string | null;
 }
 
 /** One home's parts of the kinds it keeps, exactly as they should stand. */
@@ -197,11 +219,10 @@ async function placeAll(tx: Db, doc: { readonly org_id: string; readonly workspa
   const key = (kind: string, name: string): string => `${kind}\0${name}`;
   const heldBy = new Map<string, Thing[]>();
   for (const t of held) heldBy.set(t.home_id, [...(heldBy.get(t.home_id) ?? []), t]);
-  const fresh: { id: string; home: string; kind: ThingKind; name: string; path: string | null; hash: string | null }[] = [];
+  const fresh: ({ id: string; home: string } & Wanted)[] = [];
   const back: string[] = [];
   const leaving: string[] = [];
-  const repath: { id: string; path: string | null }[] = [];
-  const rehash: { id: string; hash: string | null }[] = [];
+  const changed: Pick<Thing, 'id' | 'path' | 'hash' | 'title'>[] = [];
   const answers = homes.map((home) => {
     const live = new Map<string, Thing>();
     const gone = new Map<string, Thing>();
@@ -226,8 +247,7 @@ async function placeAll(tx: Db, doc: { readonly org_id: string; readonly workspa
       }
       out.set(k, t.id);
       if (t.deleted_at !== null) back.push(t.id);
-      if (t.path !== w.path) repath.push({ id: t.id, path: w.path });
-      if (t.hash !== w.hash) rehash.push({ id: t.id, hash: w.hash });
+      if (t.path !== w.path || t.hash !== w.hash || t.title !== w.title) changed.push({ id: t.id, path: w.path, hash: w.hash, title: w.title });
     }
     for (const [k, t] of live) if (!seen.has(k)) leaving.push(t.id);
     return out;
@@ -236,12 +256,11 @@ async function placeAll(tx: Db, doc: { readonly org_id: string; readonly workspa
   if (back.length) await tx.query('update things set deleted_at = null, workspace_id = $2 where id = any($1::text[])', [back, doc.workspace_id]);
   if (fresh.length) {
     await tx.query(
-      `insert into things (id, org_id, kind, home_id, name, path, hash, workspace_id)
-         select t.id, $1, t.kind, t.home, t.name, t.path, t.hash, $2 from jsonb_to_recordset($3::jsonb) as t(id text, home text, kind text, name text, path text, hash text)`,
+      `insert into things (id, org_id, kind, home_id, name, path, hash, title, workspace_id)
+         select t.id, $1, t.kind, t.home, t.name, t.path, t.hash, t.title, $2 from jsonb_to_recordset($3::jsonb) as t(id text, home text, kind text, name text, path text, hash text, title text)`,
       [doc.org_id, doc.workspace_id, JSON.stringify(fresh)],
     );
   }
-  if (repath.length) await tx.query('update things t set path = r.path from jsonb_to_recordset($1::jsonb) as r(id text, path text) where t.id = r.id', [JSON.stringify(repath)]);
-  if (rehash.length) await tx.query('update things t set hash = r.hash from jsonb_to_recordset($1::jsonb) as r(id text, hash text) where t.id = r.id', [JSON.stringify(rehash)]);
+  if (changed.length) await tx.query('update things t set path = r.path, hash = r.hash, title = r.title from jsonb_to_recordset($1::jsonb) as r(id text, path text, hash text, title text) where t.id = r.id', [JSON.stringify(changed)]);
   return answers;
 }

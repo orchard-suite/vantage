@@ -11,11 +11,15 @@ import { shownDocument } from '../access/narrowing.ts';
 import { timeThing } from '../time/settings.ts';
 import { timesheetLink, timesheetThing } from '../time/text.ts';
 import { glossaryThing } from '../glossary/text.ts';
+import { pageTemplateThing } from '../documents/page-template-text.ts';
 import { sproutThing } from '../sprout/text.ts';
 import { fileThing } from '../files/files.ts';
 import { personThing } from '../people/text.ts';
 import { yourDayThing } from '../day/text.ts';
 import { STALE, staleOf } from './stale.ts';
+import { pageState, pageStateText } from '../pages/read.ts';
+import { readingThing } from '../pages/reading.ts';
+import { breaksThing, staleThing, whyThing } from '../graph/say.ts';
 import { mineAt } from './mine-text.ts';
 import type { AppContext } from '../context.ts';
 import { guideDoor, type Principal, type Role } from '../auth/principal.ts';
@@ -55,6 +59,7 @@ import { consoleThing } from '../web/sprout-console/text.ts';
 import { wakesThing } from '../tracking/wakes-text.ts';
 import { frictionThing } from '../friction/text.ts';
 import { featuresThing, featureThing } from '../catalog/feature-text.ts';
+import { catalogThingText } from '../catalog/thing-items.ts';
 import { pointsText, pointThing } from '../friction/point-text.ts';
 import { frictionRoomOf } from '../web/friction-room-data.ts';
 import { frictionRoomText } from '../web/friction-room-text.ts';
@@ -248,6 +253,14 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return dashboardThing(ctx, p, a.workspace, a.slug);
     case 'request':
       return { address: thingAddress(a), version: String(Date.now()), text: await doorText(ctx, p, a.at), kind: 'markdown' };
+    case 'reading':
+      return { ...(await readingThing(ctx, p, a.of)), kind: 'markdown' };
+    case 'why':
+      return { ...(await whyThing(ctx, p, a.of)), kind: 'markdown' };
+    case 'breaks':
+      return { ...(await breaksThing(ctx, p, a.of)), kind: 'markdown' };
+    case 'stale':
+      return { ...(await staleThing(ctx, p, a.space, a.part)), kind: 'markdown' };
     case 'mine':
       return { address: MINE, version: String(Date.now()), text: await mineAt(ctx, p), kind: 'markdown' };
     case 'document': {
@@ -260,9 +273,11 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       if (a.page === STALE) {
         // A guide's coverage counts what its ties say too (guide#a-guide).
         const book = await guideFor(ctx, p, ws.slug, doc, head);
-        if (book) return { address: `${ws.slug}/${doc.slug}/${STALE}`, version: `${head.id}.${Date.now()}`, text: await guideCoverage(ctx, p, ws, book, await coveredFeatures(ctx, p, ws, book)), kind: 'markdown', link: documentLink(ctx, ws.slug, doc.slug) };
+        const state = await pageState(ctx, p, { workspace: ws, document: doc });
+        const top = state ? `${pageStateText(`${ws.slug}/${doc.slug}`, state)}\n\n` : '';
+        if (book) return { address: `${ws.slug}/${doc.slug}/${STALE}`, version: `${head.id}.${Date.now()}`, text: top + (await guideCoverage(ctx, p, ws, book, await coveredFeatures(ctx, p, ws, book))), kind: 'markdown', link: documentLink(ctx, ws.slug, doc.slug) };
         const s = await staleOf(ctx, doc.org_id, `${ws.slug}/${doc.slug}`, head.yaml);
-        return { address: `${ws.slug}/${doc.slug}/${STALE}`, version: `${head.id}.${s.head?.slice(0, 12) ?? 'none'}`, text: s.text, kind: 'markdown', link: documentLink(ctx, ws.slug, doc.slug) };
+        return { address: `${ws.slug}/${doc.slug}/${STALE}`, version: `${head.id}.${s.head?.slice(0, 12) ?? 'none'}${state ? `.${Date.now()}` : ''}`, text: top + s.text, kind: 'markdown', link: documentLink(ctx, ws.slug, doc.slug) };
       }
       const n = await readerNarrowing(ctx.db, p, doc);
       const read = await readPage(ctx, head, a.page);
@@ -297,6 +312,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { ...(await featuresThing(ctx, p)), kind: 'markdown' };
     case 'feature':
       return { ...(await featureThing(ctx, p, a.key)), kind: 'markdown' };
+    case 'catalog-thing':
+      return { ...(await catalogThingText(ctx, p, a.thing)), kind: 'markdown' };
     case 'friction-point':
       return { ...(await pointThing(ctx, p, a.slug)), kind: 'yaml' };
     case 'hub-settings':
@@ -305,6 +322,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       const t = await timesheetThing(ctx, p, a.period, a.person);
       return { address: t.address, version: t.version, text: t.text, kind: 'yaml', link: timesheetLink(ctx, t.period, a.person) };
     }
+    case 'page-templates':
+      return { ...(await pageTemplateThing(ctx, p, a.ref)), kind: 'markdown' };
     case 'glossary':
       return { ...(await glossaryThing(ctx, p, a.workspace)), kind: 'markdown' };
     case 'goals':

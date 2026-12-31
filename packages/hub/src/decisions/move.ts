@@ -31,10 +31,10 @@ import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument, type SaveResult } from '../documents/save.ts';
 import { incomingFiles } from '../documents/pages.ts';
 import { categoryName, categoryOf, nextNumber, numberProblem, schemeText } from './numbering.ts';
-import { aliasesOf, lockRegistry, moveRow, placedById, placedByIds, refOf, setPromotion, takenNumbers, updateDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
+import { fieldsOf, aliasesOf, lockRegistry, moveRow, placedById, placedByIds, refOf, setPromotion, takenNumbers, updateDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
 import { present, recordUrl, requireDecision, requireRegistry } from './read.ts';
 import type { Decision } from './types.ts';
-import { fieldsOf, remember, whoOf } from './write.ts';
+import { remember, whoOf } from './write.ts';
 import { documentUrl } from './backlinks.ts';
 import { pageBytes } from './citations.ts';
 import { fromRef, rewriteDocumentText, rewriteRecordText, toRef, type Move, type Writer } from './rewrite.ts';
@@ -233,7 +233,7 @@ export async function moveDecision(ctx: AppContext, p: Principal, ref: string, i
   if (to.workspace_id !== row.workspace_id) {
     const [leaving, into] = await Promise.all([maybe<WorkspaceRow>(ctx.db, 'select * from workspaces where id = $1', [row.workspace_id]), maybe<WorkspaceRow>(ctx.db, 'select * from workspaces where id = $1', [to.workspace_id])]);
     const mover = { userId: p.userId, inSession: inSession(p), why: v.message, as: v.as };
-    if (leaving && into) exit = await mayGo(ctx.db, p.orgId, mover, refOf(row), leaving, into);
+    if (leaving && into) exit = await mayGo(ctx.db, p.orgId, mover, { label: refOf(row) }, leaving, into);
   }
   const fromScope = await workspaceScope(ctx.db, row.workspace_id);
   const toScope = to.workspace_id === row.workspace_id ? fromScope : await workspaceScope(ctx.db, to.workspace_id);

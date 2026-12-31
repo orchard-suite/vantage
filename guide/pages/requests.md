@@ -22,6 +22,8 @@ Did the team send you a link? It opens their own form, with the team already set
 
 You do not need to be a member of the space. By default, everyone in the organization can ask.
 
+Does the form show an email address at the bottom? You can write to that instead. The subject of your email becomes the title, and the rest says why. Files come along. Send it from the email address you use for Vantage.
+
 ### How Vantage finds the team {#which-team}
 
 Vantage looks for three things in your words, in this order:
@@ -162,6 +164,24 @@ If the team has a question for you, it comes to your [Inbox](view:inbox). Answer
 
 ![A request as the person who sent it sees it, with the work it became and the box to write back](pictures/request-asked.webp)
 
+### Answer from your email {#answer-by-email}
+
+You do not have to open Vantage to answer. Just reply to the email.
+
+- Did the team ask you something? Your reply is your answer.
+- Did they only tell you something? Your reply is added to **What was said**, where the team sees it.
+- Add a file or a picture to your reply, and it goes on the request too.
+
+Reply from the email address you use for Vantage. Write your words at the top. Vantage leaves out the old email below them.
+
+A reply never closes or approves a request. To do that, open it and press the button.
+
+If you pressed **Stop hearing about this request**, replies to its old emails no longer reach the team.
+
+You can answer in chat the same way, if your organization sends you these messages there.
+
+> This works if your admin turned it on. If a reply does not get through, open the request and write there.
+
 ### See everything you asked for {#your-requests}
 
 Open your [Inbox](view:inbox), then press **Your requests**. One list holds every request you sent or joined, in every space. Open ones come first.
@@ -223,7 +243,7 @@ When your request is done, the page shows your words beside what was made. If it
 
    ![One request, with the choices for answering it](pictures/request-page.webp)
 
-3. Read the lines under the title. They say who asked, when, and how it came in. They also say if that person is a member of the space. Under **Asked by** you see everyone who asked.
+3. Look at **Asked by**: you see everyone who asked. Press **More details** to see when and how it came in, and if that person is a member of the space.
 4. Read what they need. It is under **In the words of**, with their name, so you know who "I" is.
 5. Choose one of three answers.
 
@@ -243,7 +263,7 @@ When you mark a request as a duplicate, the people who asked for it move to the 
 
 Is the request for another team? Do not decline it. Send it on.
 
-1. Open the request and go to **Activity**. Under the box for a note, press **Not yours to answer? Send it on**.
+1. Open the request and go to **Notes**. Under the box for a note, press **Not yours to answer? Send it on**.
 2. Vantage reads the request and picks a team. Choose another if you know better.
 3. Say why, in a few words. Everyone who follows the request reads it.
 4. Press **Send it on**.
@@ -295,12 +315,14 @@ Each row shows the person's group, the type, and the **Time left**, such as "3h 
 
 ### Write to the person who asked, or only to your team {#write-a-note}
 
-Open **Activity** on the request and write your note. Then pick who it is for.
+Open **Notes** on the request and write your note. Then pick who it is for.
 
 ![The box for a note on a request, with a button for the team and one for the person who asked](pictures/request-note.webp)
 
 - **Note for the team** is read only by your team.
 - **Reply to the asker** is read by the person who asked, and by everyone else who can read the request. The person who asked gets it by email, so write it as you would write to them.
+
+Did you get an email about a note? Reply to it, and your words join that note's thread. A reply to a note for the team is read only by the team.
 
 **Does a help page answer it?** The pages that fit are under the box. Press **Send to the asker** beside one. The person who asked gets a reply with a link to it. The other pages are under **Other help pages**.
 
@@ -308,7 +330,7 @@ Open **Activity** on the request and write your note. Then pick who it is for.
 
 You see this when your space has [help pages](#help-pages).
 
-A file you add is read by the same people as its note. Each note says **Team** or **Public**. If you picked the wrong one, open **Edit or retract** under the note and change it. The page keeps a line that says you did. A note that was public for a while may have been read.
+A file you add is read by the same people as its note. Each note says **Team** or **Public**. If you picked the wrong one, press the note, then the three dots, and change it. The page keeps a line that says you did. A note that was public for a while may have been read.
 
 ---
 
@@ -441,6 +463,27 @@ From then on:
 The space's owner and Platform admins can change it. Pick **None** to stop. The document stays where it is, and people outside the space can no longer open it.
 
 Give each page a title in the words people use when they ask, such as "When a delivery is late". The form looks at the title first, then at the headings, then at the rest.
+
+## Take requests by email {#by-email}
+
+Some people would rather write an email than fill in a form. Give your space its own address, and each email to it becomes a request.
+
+1. Ask your admin which addresses reach the mailbox that Vantage reads.
+2. Open the space's **Settings**, then **Requests by mail**.
+3. Type the address, such as `desk+shop@example.com`, and press **Save**.
+
+![The address of a space, in its settings](pictures/space-mail.webp)
+
+From then on:
+
+- The request form shows the address.
+- An email to it lands in **Incoming**, from the person who sent it, with its files. The page says it came **by mail**.
+- Someone who may not ask your team gets an email that says whom to ask.
+- An email from someone Vantage does not know, or that may be a fake, gets no answer. So does one a machine sent, such as an out of office reply.
+
+Each space needs its own address. An email does not say which type of request it is, so pick the type when you answer it.
+
+The space's owner and Platform admins can change the address. To end it, press **Stop** beside **Stop taking mail**. Don't see **Requests by mail**? Your admin has not turned it on.
 
 ## Choose what people can ask for {#types}
 

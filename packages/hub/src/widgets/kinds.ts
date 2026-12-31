@@ -126,7 +126,7 @@ export const WIDGETS: Readonly<Record<WidgetKind, WidgetInfo>> = {
   // The id saved layouts hold from before VAN-3211; it shows started work.
   'space-orders': { name: 'In motion', need: 'always', icon: 'send', sizes: ['s', 'm', 'l'], shows: { s: 'The 3 newest items started here, each with where it stands', m: 'The 3 newest items started here, with whose move it is', l: 'Every open item started here, with whose move it is' }, spans: { s: 4, m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
   'space-start': { name: 'Start something new', need: 'always', icon: 'plus', sizes: ['l'], shows: { l: 'The ways to start something new here: file work, shape an epic, write a decision or a doc' }, spans: { l: 12 }, ref: 'space', here: true, shelf: 'space' },
-  'space-docs': { name: 'Docs', need: 'always', icon: 'page', sizes: ['s', 'm', 'l'], shows: { s: 'How many docs and records it keeps, and its standard', m: 'Its 4 newest documents', l: 'Its 6 newest documents, side by side' }, spans: { s: 4, m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
+  'space-docs': { name: 'Docs', need: 'always', icon: 'page', sizes: ['s', 'm', 'l'], shows: { s: 'How many docs and records it keeps, its standard, and how much of its systems is documented', m: 'Its 4 newest documents, and how much of its systems is documented', l: 'Its 6 newest documents, side by side, and how much of its systems is documented' }, spans: { s: 4, m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
 };
 
 /** Where a widget sits on Today: the stage across the top, the asks' column, or the column of instruments beside it. */

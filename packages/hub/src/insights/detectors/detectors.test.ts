@@ -19,15 +19,19 @@ import { cardMisses } from './card-misses.ts';
 import { gradeLow } from './grade-low.ts';
 import { sproutCorrections } from './sprout-corrections.ts';
 import { agingWork } from './aging-work.ts';
+import { undefinedAcronym } from './undefined-acronym.ts';
+import { samePage } from './same-page.ts';
+import { darkSpot, SPOTS_EACH } from './dark-spot.ts';
+import type { Thing } from '../../estate/measure.ts';
 
-const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] }, grades: [], frictionWorse: [], corrections: [], codeGaps: [], aging: [] };
+const NONE: Facts = { today: '2026-12-01', stalePages: [], darkSpots: [], undefinedWords: [], sameTexts: [], ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] }, grades: [], frictionWorse: [], corrections: [], codeGaps: [], aging: [], searchMisses: [] };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
     expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(DETECTORS.length);
-    expect(DETECTORS.length).toBe(23);
+    expect(DETECTORS.length).toBe(28);
     // A person's load is a fact shown to them, never an insight (VAN-3088).
     expect(DETECTORS.map((d) => d.id)).not.toContain('owner-load');
   });
@@ -41,6 +45,17 @@ describe('detectors', () => {
     expect(found(3).facts).toEqual(found(2).facts);
     expect(found(4).facts).not.toEqual(found(2).facts);
     expect(found(31).evidence.at(-1)!.line).toBe('1 more, newer than these');
+  });
+
+  test('undefined-acronym and same-page: one finding a space, with where to read each, that ends by itself and comes back only once it has doubled', () => {
+    const words = (n: number) => Array.from({ length: n }, (_, i) => ({ word: `CP${i}`, pages: [{ address: 'quay/guide/pages/guide.md', title: 'Guide' }] }));
+    const found = (n: number) => undefinedAcronym.detect(facts({ undefinedWords: [{ workspace: 'quay', name: 'Quay', scope: 'payments', words: words(n) }] }))[0]!;
+    expect(found(1)).toMatchObject({ subject: 'quay#acronyms', scope: 'payments', title: 'Quay uses an acronym no glossary defines: CP0', evidence: [{ line: 'CP0 is used on Guide', address: 'quay/guide/pages/guide.md' }] });
+    expect(found(5).title).toBe('Quay uses 5 acronyms no glossary defines: CP0, CP1, CP2, and more');
+    expect(found(5).facts).toEqual(found(4).facts);
+    expect(found(25).evidence.at(-1)!.line).toBe('5 more, used on fewer pages');
+    const same = samePage.detect(facts({ sameTexts: [{ workspace: 'quay', name: 'Quay', scope: null, groups: [[{ address: 'quay/a/pages/a.md', title: 'Night' }, { address: 'quay/b/pages/b.md', title: 'Night shift' }]] }] }))[0]!;
+    expect(same).toMatchObject({ title: 'Quay has 2 pages that say the same thing: Night', evidence: [{ line: 'Night and Night shift' }] });
   });
 
   test('ticket-hold: one finding per open ticket that held its chain past two weeks', () => {
@@ -226,5 +241,20 @@ describe('detectors', () => {
     expect(found(kind('a', 9, { downs: 2 }), kind('b', 8))).toMatchObject([{ subject: 'sprout:a', title: 'People keep correcting Sprout: Answers longer than the question needs', severity: 'medium' }]);
     expect(found(kind('a', 9))[0]!.facts).toEqual(found(kind('a', 6))[0]!.facts);
     expect(found(kind('a', 10))[0]!.facts).not.toEqual(found(kind('a', 9))[0]!.facts);
+  });
+
+  test('dark-spot: a diagram names each box and what it lacks, a repository and an area say it of themselves, a person holds a few, and one set aside comes back only once far more is missing', () => {
+    const spot = (thing: Thing) => ({ thing, workspaceId: 'ws1', workspace: 'shop', scope: 'payments', apart: false });
+    const ada = { kind: 'user' as const, id: 'ada' };
+    const map = (n: number): Thing => ({ kind: 'diagram', key: 'd1', name: 'Shop map', address: 'shop/map', owner: ada, boxes: 40, repository: 'github.com/acme/shop', gaps: Array.from({ length: n }, (_, i) => ({ id: `b${i}`, name: `Box ${i}`, page: true as const, ...(i ? {} : { evidence: true as const, one: 'Grace' }) })) });
+    const one = (thing: Thing) => darkSpot.detect(facts({ darkSpots: [spot(thing)] }))[0]!;
+    expect(one(map(12))).toMatchObject({ subject: 'diagram:d1', title: '12 boxes in Shop map have no page', owner: 'ada', scope: 'payments', lead: 'Have an agent draft the page from the code, or say why it is fine.', evidence: [{ line: 'Box 0 has no page and no evidence, and every commit Vantage has seen on it is from Grace', address: 'shop/map#b0' }, ...Array.from({ length: 9 }, () => ({})), { line: '2 more', address: 'shop#coverage' }] });
+    expect(one(map(12)).facts).toEqual(one(map(8)).facts);
+    expect(one(map(16)).facts).not.toEqual(one(map(8)).facts);
+    const repository = one({ kind: 'repository', key: 'github.com/acme/shop', name: 'acme/shop', owner: null, commits: 60 });
+    expect(repository).toMatchObject({ title: 'Nobody owns acme/shop', lead: 'Name an owner, or say why it is fine.' });
+    expect(repository.owner).toBeUndefined();
+    expect(one({ kind: 'area', key: 'payments', name: 'Payments', owner: null, page: true })).toMatchObject({ title: 'Payments has no page', evidence: [{ address: 'scopes/payments' }] });
+    expect(darkSpot.detect(facts({ darkSpots: Array.from({ length: SPOTS_EACH + 3 }, (_, i) => spot({ ...map(1), key: `d${i}` } as Thing)) }))).toHaveLength(SPOTS_EACH);
   });
 });

@@ -4,16 +4,17 @@ import type { Principal } from '../auth/principal.ts';
 import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { writePrefs } from '../prefs/repo.ts';
-import { sessionLayers } from './layers-text.ts';
 import { pickModel } from './model-pick.ts';
 import { personStack } from './stack.ts';
+
+/** The words of one part of a stack. */
+const said = async (t: TestApp, p: Principal, name: string, space?: string): Promise<string | undefined> => (await personStack(t.ctx, p, { space })).parts.find((x) => x.name === name)?.text;
 
 describe("Sprout's instruction layers", () => {
   let t: TestApp;
   let admin: Agent;
   let bob: Agent;
   let eve: Agent;
-  let adminP: Principal;
   let eveP: Principal;
   let eveId: string;
 
@@ -22,7 +23,7 @@ describe("Sprout's instruction layers", () => {
     const a = await t.bearer('ada', { admin: true });
     const b = await t.bearer('bob');
     const e = await t.bearer('eve');
-    [adminP, eveP, eveId] = [a.principal, e.principal, e.principal.userId];
+    [eveP, eveId] = [e.principal, e.principal.userId];
     [admin, bob, eve] = await Promise.all([agent(t, a.headers), agent(t, b.headers), agent(t, e.headers)]);
     await bob.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Shop', slug: 'shop' } });
   });
@@ -36,14 +37,14 @@ describe("Sprout's instruction layers", () => {
     const saved = await admin.call('vantage_write', { writes: [{ address: 'instructions', text: 'Answer in plain words, short.' }] });
     expect(saved).toContain('saved instructions as version 1; it is live, and every Sprout conversation that opens from now on follows it');
     // The next session is told it, with nothing run first.
-    expect((await sessionLayers(t.ctx, eveP)).estate).toBe('Answer in plain words, short.');
+    expect(await said(t, eveP, 'estate')).toBe('Answer in plain words, short.');
     const read = await eve.call('vantage_read', { addresses: ['instructions'] });
     expect(read).toContain('live: version 1');
     expect(read).not.toContain('checking');
     expect(read).toEndWith('---\nAnswer in plain words, short.\n');
     // One word changed is one more version, live as saved.
     await admin.call('vantage_patch', { edits: [{ address: 'instructions', old: 'short', new: 'brief' }] });
-    expect((await sessionLayers(t.ctx, eveP)).estate).toBe('Answer in plain words, brief.');
+    expect(await said(t, eveP, 'estate')).toBe('Answer in plain words, brief.');
     expect(await admin.call('vantage_read', { addresses: ['instructions'] })).toContain('1: past, by ada@example.com');
   });
 
@@ -64,9 +65,11 @@ describe("Sprout's instruction layers", () => {
     // A patch changes it too, like any text.
     await bob.call('vantage_patch', { edits: [{ address: 'instructions/shop', old: 'tickets', new: 'jobs' }] });
     expect(await eve.call('vantage_read', { addresses: ['instructions/shop'] })).toContain('live: version 2');
-    expect((await sessionLayers(t.ctx, eveP)).workspaces).toEqual([{ slug: 'shop', name: 'Shop', text: 'Call orders jobs.' }]);
+    expect(await said(t, eveP, 'shop', 'shop')).toBe('Call orders jobs.');
+    // In no space, no space's layer is read.
+    expect(await said(t, eveP, 'shop')).toBeUndefined();
     // Someone outside the workspace is told none of it.
-    expect((await sessionLayers(t.ctx, adminP)).workspaces.map((w) => w.slug)).not.toContain('shop');
+    expect(await said(t, (await t.bearer('cal')).principal, 'shop', 'shop')).toBeUndefined();
   });
 
   test("a read of a session's instructions names the layer each part came from, the person's own last", async () => {
@@ -74,9 +77,10 @@ describe("Sprout's instruction layers", () => {
     const mine = await eve.call('vantage_read', { addresses: ['instructions/@me'] });
     const at = (s: string): number => mine.indexOf(s);
     expect(at("## Kernel: Vantage's own, in its code")).toBeGreaterThan(-1);
-    expect(at('## Estate: set by its admins, at instructions\n\nAnswer in plain words, short.')).toBeGreaterThan(at('## Kernel'));
-    expect(at('## Space shop: set by its owners, at instructions/shop\n\nCall orders jobs.')).toBeGreaterThan(at('## Estate'));
-    expect(at('## You: your own, the sprout.instructions preference on your settings page\n\nCall me Eve.')).toBeGreaterThan(at('## Space shop'));
+    expect(at('## Organization: set by its admins, at instructions\n\nAnswer in plain words, short.')).toBeGreaterThan(at('## Kernel'));
+    expect(at('## You: your own, the sprout.instructions preference on your settings page\n\nCall me Eve.')).toBeGreaterThan(at('## Organization'));
+    // It is what they read anywhere, so no space's is in it.
+    expect(mine).not.toContain('Call orders jobs.');
     expect((await eve.attempt('vantage_write', { writes: [{ address: 'instructions/@me', text: 'x' }] })).text).toContain('instructions/@me is read only');
   });
 
@@ -94,11 +98,11 @@ describe("Sprout's instruction layers", () => {
 
   test("a person's stack is the estate's, then the space's, then their own, and never a space they may not read", async () => {
     const stack = await personStack(t.ctx, eveP, { space: 'shop' });
-    expect(stack.parts.map((x) => `${x.layer} ${x.name}`)).toEqual(['estate estate', 'program shop', 'person standing']);
-    expect(stack.text.indexOf('<estate-instructions')).toBeLessThan(stack.text.indexOf('<program-instructions name="shop"'));
-    expect(stack.text.indexOf('<program-instructions')).toBeLessThan(stack.text.indexOf('<person-instructions name="standing"'));
+    expect(stack.parts.map((x) => `${x.layer} ${x.name}`)).toEqual(['estate estate', 'space shop', 'person standing']);
+    expect(stack.text.indexOf('<estate-instructions')).toBeLessThan(stack.text.indexOf('<space-instructions name="shop"'));
+    expect(stack.text.indexOf('<space-instructions')).toBeLessThan(stack.text.indexOf('<person-instructions name="standing"'));
     const cal = (await t.bearer('cal')).principal;
-    expect((await personStack(t.ctx, cal, { space: 'shop' })).parts.map((x) => x.layer)).not.toContain('program');
+    expect((await personStack(t.ctx, cal, { space: 'shop' })).parts.map((x) => x.layer)).not.toContain('space');
     // Any part that moves moves the version a session records.
     await writePrefs(t.ctx.db, eveId, { 'sprout.instructions': 'Call me Eve, please.' });
     expect((await personStack(t.ctx, eveP, { space: 'shop' })).version).not.toBe(stack.version);

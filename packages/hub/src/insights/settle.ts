@@ -5,7 +5,8 @@
  * record's Last updated stays) and ends the card; or keep it as is, which
  * dismisses it with a reason, so the same facts never raise it again. An
  * agent does the same with vantage_patch and vantage_item, as the card's
- * body says.
+ * body says. A dark spot (VAN-0004) takes one act here too: a person names
+ * who owns the thing, and the card ends once nothing else is missing.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -16,7 +17,9 @@ import { placedByRef } from '../decisions/repo.ts';
 import { patch } from '../text/change.ts';
 import { staleRefs } from './facts.ts';
 import { staleFinding, staleReference } from './detectors/stale-reference.ts';
-import { endByRecord, isInsight } from './insight.ts';
+import { dismissByHub, endByRecord, isInsight } from './insight.ts';
+import { nameOwner } from '../estate/owner.ts';
+import { DARK_SPOT, isDark, spotNamed } from '../estate/spots.ts';
 
 /** What a person sends: update the link, or keep it with an optional reason. */
 export type StaleAct = { readonly update: true } | { readonly keep: string };
@@ -50,4 +53,26 @@ export async function settleStale(ctx: AppContext, p: Principal, key: string, ac
   const ended = await endByRecord(ctx, p.orgId, f.item.id, subject);
   const cited = subject.split(' ')[0];
   return { line: `${now?.fix ? `${cited} updated` : `${cited} no longer says it`}; ${ended.join(', ') || f.item.key} ended` };
+}
+
+/** Whether an item is a dark spot's card. */
+export const isSpotCard = (labels: Readonly<Record<string, unknown>>): boolean => labels['detector'] === DARK_SPOT;
+
+/** Names who owns the thing an open dark-spot card is about; the card ends when that was all it lacked. */
+export async function settleSpot(ctx: AppContext, p: Principal, key: string, owner: string): Promise<{ line: string }> {
+  const f = await findItem(ctx, p, key);
+  if (!isInsight(f.kind.definition) || !isSpotCard(f.item.labels)) throw badRequest(`${f.item.key} is not about a diagram or a repository that needs an owner`);
+  if (f.item.class !== 'not-started') throw conflict(`${f.item.key} has ended already (${f.item.state})`);
+  const spot = await spotNamed(ctx.db, p.orgId, String(f.item.labels['subject'] ?? ''));
+  if (!spot) throw conflict(`${f.item.key} names nothing that is still on the hub`);
+  const now = await nameOwner(ctx, p, spot, owner, p.surface);
+  if (now && isDark(now.thing)) return { line: `${spot.thing.name} has an owner now; ${f.item.key} stays open for the rest` };
+  await dismissByHub(ctx, p.orgId, f.item.id, 'It has an owner now, and nothing else was missing.', 'its owner was named');
+  return { line: `${spot.thing.name} has an owner now; ${f.item.key} ended` };
+}
+
+/** Ends or answers one card, by what the person sent: an owner for a dark spot, else an act on a stale reference. */
+export async function settle(ctx: AppContext, p: Principal, key: string, body: unknown, idem: string | undefined): Promise<{ line: string }> {
+  const owner = ((body ?? {}) as Record<string, unknown>)['owner'];
+  return typeof owner === 'string' && owner.trim() ? settleSpot(ctx, p, key, owner.trim().slice(0, 200)) : settleStale(ctx, p, key, parseStaleAct(body), idem);
 }

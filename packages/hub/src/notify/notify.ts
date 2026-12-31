@@ -35,6 +35,7 @@ import { namesIn } from '../auth/address.ts';
 import { currentCaller } from '../audit.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { asEvent, type NoticeAsk } from './ask.ts';
+import { mintReply, takesAnswers, type Replies } from './reply-token.ts';
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
@@ -60,6 +61,7 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   job: 'A job of yours finished, with its report',
   rule: 'A rule of a space tells you something, or one you lead stopped',
   mention: 'Someone mentions you',
+  note: 'Someone writes a note on something you follow, or answers or settles yours',
   assigned: 'You are given an item',
   delegated: 'An item is handed to your agents',
   waiting: 'An item needs you',
@@ -105,6 +107,7 @@ export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
   job: 'inbox',
   rule: 'inbox',
   mention: 'inbox',
+  note: 'inbox',
   assigned: 'inbox',
   delegated: 'inbox',
   waiting: 'inbox',
@@ -175,6 +178,8 @@ export interface Notification {
   readonly ask?: NoticeAsk;
   /** The link that ends its person's watch of the request it is a step of, for the email alone. */
   readonly unfollow?: string;
+  /** What an answer to it lands on: a notice of a request, which its person answers where they read it. */
+  readonly replies?: Replies;
   /** The bundle a notice is about, by slug, as a label Dispatch can route on. */
   readonly bundle?: string;
 }
@@ -216,7 +221,7 @@ async function workspaceNotifying(ctx: AppContext, workspaceId: string | null): 
 }
 
 /** Dispatch's event kind for a notification: vantage.drift, vantage.item.overdue. */
-const eventKind = (k: NotificationKind): string => ((ITEM_NOTICE_KINDS as readonly string[]).includes(k) && k !== 'mention' ? `vantage.item.${k.replace('-', '_')}` : `vantage.${k.replace('-', '_')}`);
+const eventKind = (k: NotificationKind): string => ((ITEM_NOTICE_KINDS as readonly string[]).includes(k) && k !== 'mention' && k !== 'note' ? `vantage.item.${k.replace('-', '_')}` : `vantage.${k.replace('-', '_')}`);
 const WARNING: readonly NotificationKind[] = ['drift', 'publication-failed', 'overdue', 'target', 'lapsed', 'tools', 'security'];
 const DISPATCH_TIMEOUT_MS = 10_000;
 
@@ -242,9 +247,11 @@ async function dispatch(ctx: AppContext, log: Logger, id: string, n: Notificatio
   };
   const post = (event: Record<string, unknown>): Promise<Response> => ctx.fetch(`${base}/v1/events`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(event), signal: AbortSignal.timeout(DISPATCH_TIMEOUT_MS) });
   try {
-    let res = await post(n.ask ? { ...plain, ...asEvent(n.title, n.ask, said) } : plain);
-    // A Dispatch that cannot draw the question still brings its news: the link opens its card.
-    if (n.ask && res.status === 400) {
+    const reply = n.replies && takesAnswers(ctx.config) ? { reply: { token: await mintReply(ctx.db, id, n.replies) } } : {};
+    const whole = { ...plain, ...(n.ask ? asEvent(n.title, n.ask, said) : {}), ...reply };
+    let res = await post(whole);
+    // A Dispatch that cannot draw the question, or take an answer, still brings its news: the link opens its card.
+    if ((n.ask || 'reply' in whole) && res.status === 400) {
       log.warn('notify.dispatch.undrawn', { id, status: res.status });
       res = await post(plain);
     }
@@ -311,6 +318,8 @@ export interface PersonNotification extends Notification {
   readonly once?: string;
   /** An admin asked for it to reach someone who has not signed in yet; the hub's own notices never do (VAN-3024). */
   readonly invite?: true;
+  /** It answers a mail its person sent just now, so it goes back by mail whatever they hear by, signed in or not (VAN-3155). */
+  readonly answers?: true;
 }
 
 export interface PersonNotified {
@@ -329,8 +338,8 @@ export interface PersonNotified {
 export async function notifyPerson(ctx: AppContext, n: PersonNotification): Promise<PersonNotified> {
   const log = ctx.log.child({ workspaceId: n.workspaceId, kind: n.kind, userId: n.userId });
   // A pending person (VAN-3024) has not signed in, so the hub does not write to them yet, save of a request they follow (VAN-3155).
-  const person = await maybe<{ email: string | null; notify: ChannelPicks | null }>(ctx.db, 'select email, notify from users where id = $1 and disabled_at is null and (pending_since is null or $2)', [n.userId, n.invite === true || n.unfollow !== undefined]);
-  const picked = person ? channelOf(person.notify, n.kind) : 'off';
+  const person = await maybe<{ email: string | null; notify: ChannelPicks | null }>(ctx.db, 'select email, notify from users where id = $1 and disabled_at is null and (pending_since is null or $2)', [n.userId, n.invite === true || n.answers === true || n.unfollow !== undefined]);
+  const picked = !person ? 'off' : n.answers ? 'email' : channelOf(person.notify, n.kind);
   if (!person || picked === 'off') {
     log.info('notify.person.skipped', { reason: person ? 'kind turned off' : 'no such person, or not signed in yet' });
     return { row: null, delivery: Promise.resolve() };

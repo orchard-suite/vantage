@@ -8,6 +8,8 @@
  * reads the same rows as text.
  */
 import type { AccessibleWorkspace } from '../authz.ts';
+import { areaReaders, ownSpace, type AreaReaders } from '../areas/area.ts';
+import { SEARCH_MISSES } from '../searches/rules.ts';
 import { levelOf, levelsFor, whoSees, type Level } from '../scopes/level.ts';
 import type { WorkspaceScope } from '../scopes/outline.ts';
 import { DEFAULT_CHANNEL, KIND_WORDS, NOTIFICATION_KINDS, NotificationSettingsSchema, spaceGoverns, type NotificationKind, type Target } from '../notify/notify.ts';
@@ -23,7 +25,7 @@ export interface ScopeChoice {
 /** Where the space sits, as the reader may change it. */
 export type PlaceModel =
   /** The restricted area sits inside its person's space, restricted, under no scope (VAN-2025). */
-  | { readonly area: true; readonly level: Level }
+  | { readonly area: true; readonly level: Level; readonly readers: AreaReaders }
   | {
       readonly area: false;
       /** The owner or a Platform admin: every part is a picker. */
@@ -48,10 +50,14 @@ export interface KeepingModel {
   readonly edit: boolean;
   readonly keep?: number;
   readonly fresh?: number;
+  /** How many misses raise an insight here; absent where none ever does, a person's own space and a restricted one. */
+  readonly misses?: number;
+  /** Days its searches are kept, when it sets its own. */
+  readonly searchDays?: number;
   /** The space allows guest links; the hub allows them at all; a restricted area never does. */
   readonly guest: boolean;
   readonly hubGuest: boolean;
-  readonly area: boolean;
+  readonly area?: AreaReaders;
 }
 
 export interface GeneralModel {
@@ -86,17 +92,20 @@ export function generalModel(m: {
   const ws = m.workspace;
   const s = ws.settings;
   const level = levelOf(ws.level);
+  const readers = areaReaders(ws);
   const p = m.ownerPerson;
   const keep = typeof s['retentionVersions'] === 'number' ? s['retentionVersions'] : undefined;
   const fresh = typeof s['freshnessDays'] === 'number' ? s['freshnessDays'] : undefined;
+  const misses = typeof s['searchMisses'] === 'number' ? s['searchMisses'] : SEARCH_MISSES;
+  const searchDays = typeof s['searchDays'] === 'number' ? s['searchDays'] : undefined;
   return {
     name: m.name,
     ...(ws.role === 'author' && ws.kind === 'team' ? { rename: ws.name } : {}),
     ...(m.code ? { code: { code: m.code.code, edit: m.owner && !m.code.fixed, ...(m.code.fixed ? { fixed: m.code.fixed } : {}) } } : {}),
     owner: { who: p ? `${p.name}${p.email && p.email !== p.name ? ` (${p.email})` : ''}` : 'Nobody', team: ws.kind === 'team', handOver: ws.kind === 'team' && m.owner },
     place:
-      ws.kind === 'area'
-        ? { area: true, level }
+      readers
+        ? { area: true, level, readers }
         : {
             area: false,
             edit: m.owner,
@@ -111,7 +120,7 @@ export function generalModel(m: {
             scopes: m.owner ? m.scopes : [],
             kinds: m.owner ? m.setup.map((k) => ({ address: k.address, name: k.name })) : [],
           },
-    keeping: { edit: ws.role === 'author', ...(keep !== undefined ? { keep } : {}), ...(fresh !== undefined ? { fresh } : {}), guest: s['guestLinks'] !== false, hubGuest: m.guestLinks, area: ws.kind === 'area' },
+    keeping: { edit: ws.role === 'author', ...(keep !== undefined ? { keep } : {}), ...(fresh !== undefined ? { fresh } : {}), ...(ownSpace(ws) || level === 'restricted' ? {} : { misses }), ...(searchDays !== undefined ? { searchDays } : {}), guest: s['guestLinks'] !== false, hubGuest: m.guestLinks, ...(readers ? { area: readers } : {}) },
   };
 }
 

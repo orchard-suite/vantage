@@ -29,6 +29,8 @@ import { sweepLive } from '../live/session.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { dropLapsedUploads } from '../uploads.ts';
 import { dropHeldFiles } from '../events/file-sweep.ts';
+import { pruneSearches } from '../searches/rules.ts';
+import { resendAddresses } from '../tracking/space-mail.ts';
 
 export interface GcOutcome {
   readonly versionsRemoved: number;
@@ -84,6 +86,7 @@ export async function runGc(ctx: AppContext, orgId: string, jlog: JobLog): Promi
   blobsRemoved += await dropOrphanRecordings(ctx, orgId);
   blobsRemoved += await dropLapsedUploads(ctx, orgId);
   blobsRemoved += await dropHeldFiles(ctx, orgId);
+  await resendAddresses(ctx);
   const history = await pruneHistory(ctx, orgId);
   // A watch nobody moved past its check day leaves the agent watchlist between releases too (VAN-3201).
   const watches = await dropStaleWatches(ctx, orgId);
@@ -144,6 +147,8 @@ async function pruneHistory(ctx: AppContext, orgId: string): Promise<{ jobsRemov
   const conversationsRemoved = await sweepConversations(ctx, orgId);
   const liveRemoved = await sweepLive(ctx, orgId);
   if (liveRemoved) ctx.log.info('gc.live.removed', { orgId, removed: liveRemoved });
+  const searchesRemoved = await pruneSearches(ctx.db, orgId, ctx.config.HISTORY_DAYS);
+  if (searchesRemoved) ctx.log.info('gc.searches.removed', { orgId, removed: searchesRemoved });
   const leasesRemoved = await pruneLeases(ctx.db, orgId);
   if (leasesRemoved) ctx.log.info('gc.leases.removed', { orgId, removed: leasesRemoved });
   return { jobsRemoved, runsRemoved, notificationsRemoved, signInsRemoved, conversationsRemoved };
@@ -176,7 +181,8 @@ export async function releaseFiles(ctx: AppContext, orgId: string, assets: Reado
 export async function runPurge(ctx: AppContext, orgId: string, jlog: JobLog): Promise<{ purged: number }> {
   const log = ctx.log.child({ task: 'purge', orgId });
   log.info('purge.start', {});
-  const due = await ctx.db.query<{ id: string; slug: string }>('select id, slug from workspaces where org_id = $1 and disabled_at is not null and purge_after is not null and purge_after <= now()', [orgId]);
+  // Its areas before a space: each names the space it is part of.
+  const due = await ctx.db.query<{ id: string; slug: string }>('select id, slug from workspaces where org_id = $1 and disabled_at is not null and purge_after is not null and purge_after <= now() order by area_of is null', [orgId]);
   const assets = new Set<string>();
   const icons = new Set<string>();
   for (const w of due) {

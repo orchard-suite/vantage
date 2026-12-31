@@ -1,6 +1,6 @@
 /**
- * What Summarize with Sprout shows on an item's page, as the hub answers it
- * and the page draws it. This file imports nothing, so the app reads it too.
+ * What Summarize shows on an item's page, and Explain with Sprout on an
+ * approval, as the hub answers it and the page draws it. This file imports nothing, so the app reads it too.
  */
 
 /** Words with the other work they name, each as a link by its title. */
@@ -17,12 +17,21 @@ export interface SummaryText {
   readonly way?: Said;
 }
 
-/** Where an item's summary stands for one reader: written, being written, failed, or none that is still true. */
-export interface Summary {
-  readonly said?: SummaryText;
-  /** When it was written. */
+/** Where the words on one thing stand for one reader: written, being written, failed, or none that is still true. */
+export interface Words<T> {
+  readonly said?: T;
+  /** When they were written. */
   readonly at?: string;
-  /** Sprout is writing it: what the page asks again by. */
+  /** Sprout is writing them: what the page asks again by. */
   readonly ask?: string;
   readonly failed?: true;
 }
+
+export type Summary = Words<SummaryText>;
+
+/** What Explain with Sprout says of an approval: the story, and what a yes and a no each lead to. Neither is ever a recommendation. */
+export type ApprovalText = Pick<SummaryText, 'lead'> & Required<Pick<SummaryText, 'pick'>>;
+export type ApprovalWords = Words<ApprovalText> & {
+  /** Where the reader asks Sprout more about this approval, in Vantage. */
+  readonly more?: string;
+};

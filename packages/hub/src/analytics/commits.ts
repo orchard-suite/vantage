@@ -40,6 +40,18 @@ export function countedCommits(changes: readonly Changes[]): CountedCommit[] {
   );
 }
 
+/** Counts who commits to each repository again, from the commits kept: those named, or, on the nightly run, all of them. */
+export async function countAuthors(db: Db, orgId: string, repositories?: readonly string[]): Promise<void> {
+  await db.query(
+    `insert into repository_authors (org_id, repository, email, name, commits, first_at, last_at, workspace_id)
+       select org_id, repository, author_email, (array_agg(author_name order by at desc) filter (where author_name is not null))[1], count(*), min(at), max(at), (array_agg(workspace_id order by at desc))[1]
+         from repository_commits where org_id = $1 and author_email is not null and ($2::text[] is null or repository = any($2::text[])) group by org_id, repository, author_email
+     on conflict (org_id, repository, email) do update set name = excluded.name, commits = excluded.commits, first_at = excluded.first_at, last_at = excluded.last_at, workspace_id = excluded.workspace_id
+       where (repository_authors.commits, repository_authors.last_at) is distinct from (excluded.commits, excluded.last_at)`,
+    [orgId, repositories ?? null],
+  );
+}
+
 /** Keeps the commits of a batch that count, each once, and counts the days the new ones landed on again; answers how many were new. */
 export async function keepCommits(db: Db, source: Pick<SourceRow, 'id' | 'org_id' | 'workspace_id'>, changes: readonly Changes[]): Promise<{ kept: number; days: number }> {
   const commits = countedCommits(changes);
@@ -53,6 +65,7 @@ export async function keepCommits(db: Db, source: Pick<SourceRow, 'id' | 'org_id
     [source.org_id, source.workspace_id, source.id, JSON.stringify(commits), timeZone()],
   );
   const rows = told.filter((r) => r.fresh);
+  if (rows.length) await countAuthors(db, source.org_id, [...new Set(commits.map((c) => c.repository))]);
   const days = await recountDays(db, source.org_id, rows.map((r) => r.day));
   return { kept: rows.length, days };
 }

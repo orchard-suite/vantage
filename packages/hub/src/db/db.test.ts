@@ -65,7 +65,9 @@ describe('db', () => {
     const jobs = await db.query<{ kind: string; payload: Record<string, unknown> }>('select kind, payload from jobs order by kind');
     expect(jobs).toEqual([
       { kind: 'drop-files', payload: { keys: ['h/r/main.variants.json.gz'] } },
+      { kind: 'link-names', payload: { all: true } },
       { kind: 'overlay', payload: { documentId: 'd1', reason: 'viewer lays out in the browser' } },
+      { kind: 'page-links', payload: { after: '' } },
       { kind: 'site-icons', payload: { saved: {} } },
     ]);
     await expect(db.query("insert into artifacts (id, org_id, version_hash, view_id, kind, blob_key, bytes, content_type) values ('a3', 'default', 'h', 'x', 'variants', 'k', 1, 'application/json')")).rejects.toThrow();

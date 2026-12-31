@@ -28,7 +28,8 @@ export const PLAN_CSS = `
 .sc-fold[open] summary svg{rotate:90deg}
 .sc-fold summary b{color:var(--ink);font-weight:var(--w-strong)}
 .sc-fold .sc{padding:2px 0 18px}
-.spl{display:grid;gap:6px;margin:0 0 12px}
+.spl-box{display:grid;gap:8px;min-width:0;scroll-margin-top:16px}
+.spl{display:grid;gap:6px;margin:0}
 .spl-l{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:9px 12px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--raise);font-size:var(--fs-m);color:var(--ink2);text-decoration:none}
 .spl-l:hover{border-color:var(--line);background:var(--hover)}
 .spl-l .nm,.spl-l>b{color:var(--ink);font-weight:var(--w-strong)}

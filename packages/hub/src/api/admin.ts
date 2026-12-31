@@ -9,8 +9,7 @@ import { adminOffReason, switchedOff, switchOff, turnOn } from '../insights/scor
 import { DETECTORS } from '../insights/detectors/index.ts';
 import { emptyChanges, emptyFor, writeEmpty } from '../widgets/empty-settings.ts';
 import { emptyWords } from '../widgets/empty.ts';
-import { MODELS } from '../models/models.ts';
-import { lags } from '../models/model.ts';
+import { feedLags } from '../models/models.ts';
 import { renameFor } from '../tracking/roster.ts';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -284,7 +283,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   reg.add({ method: 'get', path: '/admin/load', summary: 'What the hub spent its time on over a window of 24, 168, or 720 hours, and what it holds, with how many checks stand each way and each one that needs a look (VAN-3107); `flame` is one hour of work split down to the statement, the fullest unless `hour` names one, by database time unless `by` is hub or statements. The Health room reads the same', tag: 'admin', query: ['hours', 'hour', 'by'], auth: 'admin' });
   app.get('/admin/load', async (c) => {
     const p = principal(c);
-    const [kept, models] = await Promise.all([loadCopy(ctx, p.orgId, windowOf(c.req.query('hours'))), lags(ctx.db, MODELS)]);
+    const [kept, models] = await Promise.all([loadCopy(ctx, p.orgId, windowOf(c.req.query('hours'))), feedLags(ctx.db)]);
     const { checks, ...view } = kept.view;
     const asked = Date.parse(c.req.query('hour') ?? '');
     const hour = Number.isFinite(asked) ? new Date(Math.floor(asked / 3_600_000) * 3_600_000).toISOString() : openingHour(kept);

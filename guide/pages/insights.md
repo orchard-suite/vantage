@@ -57,7 +57,27 @@ If the facts change later, it can come back. For example, "Labels take twice as 
 | A decision still points at an older one | Bring it up to date |
 | A program names a steward who is not in Vantage | Name someone who is |
 | A space has boards or stages nobody has used in 90 days | Tidy them away |
+| Pages use short names, such as POS, that no glossary explains | Add each one to a glossary page. Every page that uses it then links to what it means |
+| Two pages in a space say the same thing word for word | Keep one, and link to it |
 | Someone's questions to people are often unclear | Read a few, and change how that agent asks |
+| A diagram's boxes, a repository, or an area has no page, no evidence, no owner, or one person who ever changed it | [Have an agent draft the page, name an owner, or say why it is fine](view:insights#dark-spots) |
+| The same words keep finding nothing when people search | [Write what is missing](view:analytics#searches), or put their words on the page that has it |
+
+## Fill in what nobody wrote down {#dark-spots}
+
+Some parts of your estate have no page, or nobody who answers for them, or one person who knows them. Vantage looks for these each night. It makes one insight for each diagram, repository, or area, and you hold at most five at a time.
+
+![An insight about boxes with no page](pictures/dark-spot.webp)
+
+Open it, read what is missing, and pick one:
+
+- **Have an agent draft it.** An agent reads the code and writes the page. Read what it wrote, then confirm it. The insight closes by itself once nothing is missing.
+- **Name an owner.** Type the email of the person who answers for it. In your Inbox, press **I own it** when that is you.
+- **It is fine as it is.** Say why in one sentence. It comes back only if a good deal more goes missing.
+
+"Every commit is from one person" counts the commits Vantage has seen. The fix is a page the next person can read, or a second person who works on it.
+
+The [Overview of a space](view:spaces) shows how much is documented, fresh, and owned.
 
 ## Clear many at once
 

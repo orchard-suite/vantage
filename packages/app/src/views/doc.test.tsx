@@ -17,7 +17,7 @@ function stubViewer() {
     mount: (el, o) => {
       seen.mounted.push(o);
       seen.on.push(el);
-      return { stop: () => seen.stopped++, unsaved: () => seen.unsaved, marks: () => undefined, light: () => undefined, slideMode: () => false };
+      return { stop: () => seen.stopped++, unsaved: () => seen.unsaved, marks: () => undefined, light: () => undefined, slideMode: () => false, saved: () => undefined };
     },
   };
   window.vantageViewer = bundle;
@@ -31,8 +31,8 @@ afterEach(() => {
 describe("a document's page", () => {
 
   test('asks before the app leaves while the YAML holds a change not yet saved', async () => {
-    // A page answers its readers' comments as an empty layer; every other read as an empty answer.
-    wire((url) => (url.startsWith(COMMENTS_API) ? { drafts: [], sent: [] } : {}));
+    // A page answers its readers' comments as an empty layer, and says nothing of itself; every other read is an empty answer.
+    wire((url) => (url.startsWith(COMMENTS_API) ? { drafts: [], sent: [] } : url.startsWith('/api/v1/pages/fields') ? { pages: [] } : {}));
     const v = stubViewer();
     history.replaceState(null, '', '/w/harbor/orders');
     drawIn(<DocView view={{ kind: 'doc', file: 'harbor/orders' }} />);

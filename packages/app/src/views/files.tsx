@@ -12,7 +12,7 @@ import type { FilePage, FileRow, FilesHome, ListState } from '../../../hub/src/f
 import type { FoundFiles } from '../../../hub/src/files/search.ts';
 import { libraryTabs } from '../../../hub/src/web/files-model.ts';
 import { useMediaQuery } from '../chat/lib/use-media-query.ts';
-import { Alert } from '../kit/alert.tsx';
+import { FilesRefusal } from '../kit/files-refusal.tsx';
 import { PageHeader } from '../kit/marks.tsx';
 import { dock } from '../frame/dock-store.ts';
 import { Refused, get } from '../lib/api.ts';
@@ -45,29 +45,6 @@ function Foot({ children, again }: { readonly children: ReactNode; readonly agai
         </button>
       ) : null}
     </div>
-  );
-}
-
-/** What stands between the person and their files, as one line: a sign-in with its link, or the hub's own words. */
-export function FilesRefusal({ words }: { readonly words: string }) {
-  const link = /:?\s*(https?:\/\/\S+)\s*$/.exec(words);
-  const line = link ? words.slice(0, link.index) : words;
-  return (
-    <Alert
-      tone="warn"
-      closable={false}
-      {...(link
-        ? {
-            act: (
-              <a className="btn sm" href={link[1]} target="_blank" rel="noopener noreferrer">
-                Sign in
-              </a>
-            ),
-          }
-        : {})}
-    >
-      {`${line.charAt(0).toUpperCase()}${line.slice(1).replace(/\.$/, '')}.`}
-    </Alert>
   );
 }
 
@@ -225,7 +202,7 @@ function useSearch(q: string): { readonly s: Search; readonly again: () => void;
 }
 
 /** What a search finds of the person's files, under this tab's box and the search page's. */
-export function Results({ q }: { readonly q: string }) {
+export function Results({ q, onSettled }: { readonly q: string; readonly onSettled?: (q: string, found: boolean) => void }) {
   const { s, again, more } = useSearch(q);
   const rows = useMemo(() => {
     const seen = new Set<string>();
@@ -234,6 +211,9 @@ export function Results({ q }: { readonly q: string }) {
   }, [s.known, s.found]);
   const at = useNear<HTMLDivElement>(s.state === 'done' && s.next !== undefined ? `${q} ${s.next}` : undefined, more);
   const end = s.state;
+  useEffect(() => {
+    if (end !== 'looking') onSettled?.(q, rows.length > 0);
+  }, [q, end, rows.length]);
   return (
     <section aria-label="Files found">
       {rows.length ? (

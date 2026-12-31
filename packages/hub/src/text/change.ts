@@ -47,6 +47,9 @@ import { DELEGATIONS } from '../tracking/standing.ts';
 import { QUERIES, savedLink, writeSaved } from '../tracking/saved-query.ts';
 import { commitDashboard } from '../dashboards/text.ts';
 import { describeBroken, describeStranded } from '../documents/links.ts';
+import { describeMissing } from '../documents/page-links.ts';
+import { isKeepEdit, patchKeeping } from '../pages/text.ts';
+import { isOwnerEdit, patchOwners } from '../estate/text.ts';
 import { baseOf, rememberWrites, withLeases } from './rewrite.ts';
 import { withoutReadNotes } from './read-lines.ts';
 import { journalDayForPatch, writeJournalDay } from '../journal/text.ts';
@@ -55,6 +58,7 @@ import type { AwayData } from '../documents/away.ts';
 import { changeLine } from './change-lines.ts';
 import { standingTogether } from './together.ts';
 import { refuseGovernanceWrite, refusePatch } from './refuse-patch.ts';
+import { nearClaims } from '../graph/twins.ts';
 import { markedText, proposalHolds } from '../tracking/held.ts';
 
 export interface ChangeResult {
@@ -129,9 +133,12 @@ async function commitDocument(ctx: AppContext, p: Principal, w: DocumentWork, as
   });
   const address = `${ws.slug}/${r.document.slug}`;
   if (r.status === 'conflict') return { address, status: 'conflict', version: r.head.id, message: `conflict${r.path ? ` in page ${r.path}` : ''}: ${r.conflicts} region(s) changed on both sides; the head is ${r.head.id}. Read it again and patch the text as it stands`, preview: r.preview, ...(r.path ? { path: r.path } : {}) };
-  const moved = (r.moved.length ? ` These records moved; cite them as they are now: ${r.moved.map((m) => `${m.cited} is ${m.ref}`).join(', ')}.` : '') + (r.broken.length ? ` Warning: pages in other documents now name what this save took away; fix them: ${r.broken.slice(0, 12).map(describeBroken).join('; ')}${r.broken.length > 12 ? `; and ${r.broken.length - 12} more` : ''}.` : '') + (r.status === 'saved' && r.unmended?.length ? ` Warning: links broken before this save are still broken: ${r.unmended.slice(0, 12).map((f) => f.message).join('; ')}.` : '') + (r.status === 'saved' && r.gates?.length ? ` Warning: this space checks by proof, and this kind draws its own gate that only a person passes, so its items wait there for them: ${r.gates.join('; ')}. Keep it on purpose, or draw it as the check (step: check) so the space's setting decides (guide#who-does-each-step).` : '') + (r.stranded.length ? ` Warning: items still link to boxes or views this save took away; relink or unlink them with vantage_item: ${r.stranded.slice(0, 12).map(describeStranded).join('; ')}${r.stranded.length > 12 ? `; and ${r.stranded.length - 12} more` : ''}.` : '');
+  const moved = (r.moved.length ? ` These records moved; cite them as they are now: ${r.moved.map((m) => `${m.cited} is ${m.ref}`).join(', ')}.` : '') + (r.broken.length ? ` Warning: pages in other documents now name what this save took away; fix them: ${r.broken.slice(0, 12).map(describeBroken).join('; ')}${r.broken.length > 12 ? `; and ${r.broken.length - 12} more` : ''}.` : '') + (r.status === 'saved' && r.unmended?.length ? ` Warning: links broken before this save are still broken: ${r.unmended.slice(0, 12).map((f) => f.message).join('; ')}.` : '') + (r.status === 'saved' && r.owed?.length ? ` Warning: ${r.owed.map((f) => `${f.message}${f.hint ? `. ${f.hint}` : ''}`).join('; ')}.` : '') + (r.status === 'saved' && r.gates?.length ? ` Warning: this space checks by proof, and this kind draws its own gate that only a person passes, so its items wait there for them: ${r.gates.join('; ')}. Keep it on purpose, or draw it as the check (step: check) so the space's setting decides (guide#who-does-each-step).` : '') + (r.stranded.length ? ` Warning: items still link to boxes or views this save took away; relink or unlink them with vantage_item: ${r.stranded.slice(0, 12).map(describeStranded).join('; ')}${r.stranded.length > 12 ? `; and ${r.stranded.length - 12} more` : ''}.` : '');
+  const lost = r.status === 'saved' ? (r.missing ?? []) : [];
+  const nowhere = [...new Set(lost.map((m) => m.file))].map((file) => ` Warning: ${describeMissing(file || address, lost.filter((m) => m.file === file).map((m) => m.path))}.`).join('');
+  const near = r.status === 'saved' && r.claimed?.length ? (await nearClaims(ctx, p, r.claimed)).map((n) => `\n"${n.near}" says nearly what ${n.address} says: "${n.says}". If they are one claim, rest on that one and take yours out.`).join('') : '';
   if (r.status === 'unchanged') return { address, status: 'unchanged', version: r.version.id, link: documentLink(ctx, ws.slug, r.document.slug), message: `unchanged: ${address} is still version ${r.version.id}.${moved}` };
-  return { address, status: at ? 'saved' : 'created', version: r.version.id, link: documentLink(ctx, ws.slug, r.document.slug), message: `saved ${address} version ${r.version.id}${r.merged ? ' (merged with a change made since you read it)' : ''}.${moved}` };
+  return { address, status: at ? 'saved' : 'created', version: r.version.id, link: documentLink(ctx, ws.slug, r.document.slug), message: `saved ${address} version ${r.version.id}${r.merged ? ' (merged with a change made since you read it)' : ''}.${moved}${nowhere}${near}` };
 }
 
 
@@ -356,6 +363,12 @@ interface Open {
 
 /** Applies edits to the text as it stands and saves each thing they touch: whole, or not at all. */
 export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[], opts: ChangeOptions): Promise<ChangeResult[]> {
+  // Who keeps a page, and how, is set at its stale address and is no text of the page (VAN-3047).
+  const keeping = edits.filter(isKeepEdit);
+  if (keeping.length) return [...(await patchKeeping(ctx, p, keeping, opts.surface)), ...(keeping.length < edits.length ? await patch(ctx, p, edits.filter((e) => !isKeepEdit(e)), opts) : [])];
+  // Who answers for a diagram or a repository is set at its space's coverage (VAN-0004).
+  const owners = edits.filter(isOwnerEdit);
+  if (owners.length) return [...(await patchOwners(ctx, p, owners, opts.surface)), ...(owners.length < edits.length ? await patch(ctx, p, edits.filter((e) => !isOwnerEdit(e)), opts) : [])];
   const open = new Map<string, Open>();
   const order: string[] = [];
   const thing = async (a: Address): Promise<Open> => {

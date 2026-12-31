@@ -141,7 +141,7 @@ export const FRAME_CSS = `
 .kbtn kbd,.newbtn kbd{border-bottom-width:1px;padding:2px 5px}
 .tabbar{display:none}
 .pal,.create{padding:0;border:0;background:transparent;color:var(--ink);width:min(640px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 24vh);margin:12vh auto auto;overflow:visible}
-.create{width:min(720px,calc(100vw - 32px))}
+.create{width:min(800px,calc(100vw - 32px))}
 .pal::backdrop,.create::backdrop{background:var(--scrim)}
 .pal{display:none;flex-direction:column;background:var(--raise);border-radius:var(--r-xl);box-shadow:var(--shadow3);overflow:hidden}
 .pal[open]{display:flex}
@@ -172,7 +172,7 @@ export const FRAME_CSS = `
 .create .tt{font:600 20px/1.3 var(--font);letter-spacing:var(--tight);padding:14px 16px 4px;min-height:44px}
 .create .desc{font:400 var(--fs-m)/1.5 var(--font);color:var(--ink2);padding:2px 16px 10px;min-height:40px;overflow-y:auto}
 .create .tt::placeholder,.create .desc::placeholder{color:var(--faint)}
-.create .chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 12px}
+.create .chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 16px 12px}
 .create .chips:empty{display:none}
 .create .who{border-top:1px solid var(--line);padding:12px 16px;display:flex;flex-direction:column;gap:8px}
 .create .who .f-hint{margin:0}
@@ -187,7 +187,7 @@ export const FRAME_CSS = `
 .create .sf kbd{margin-left:4px;background:transparent;color:inherit;border-color:var(--on-accent-line)}
 @media (max-width:1100px){
 .shell.panel-open{grid-template-columns:var(--rail) minmax(0,1fr)}
-.shell.panel-open .spaces{display:none}
+.shell.panel-open:not(.panel-over) .spaces{display:none}
 }
 @container main (max-width:900px){
 .topbar .crumb{display:none}
@@ -196,9 +196,29 @@ export const FRAME_CSS = `
 .crumb-ph a:hover{background:var(--hover);color:var(--ink)}
 .crumb-ph b{color:var(--ink);font-weight:var(--w-medium);flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbtn{min-width:0;width:30px;padding:0;justify-content:center}.kbtn .sp,.kbtn kbd{display:none}
+.tb-name{display:flex;min-width:0;align-items:center}
+.crumb-ph.whole b{white-space:normal;overflow-wrap:anywhere}
+.crumb-ph .ptile{width:22px;height:22px;margin:0 4px 0 0}
+.crumb-ph .ptile svg{width:13px;height:13px}
 }
+.tb-lead:empty,.tb-tail:empty.tb-tail,.tb-acts:empty,.ph-only{display:none}
 @media (max-width:640px){
 :root{--fs-xs:12px}
+/* A page's own part of the bar: its picker lies over its name, and its main act is an icon. */
+.crumb-ph{position:relative}
+.tb-tail{display:inline-flex;align-items:center}
+.tb-pick{display:inline-flex;align-items:center;gap:4px;margin-left:2px;color:var(--ink)}
+.tb-pick .tally{font-family:var(--mono);font-size:var(--fs-xs)}
+.tb-pick :is(select,button){position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0;font-size:16px}
+.crumb-ph>a{z-index:1}.crumb-ph>a~.tb-tail :is(select,button){left:44px;width:calc(100% - 44px)}
+.crumb-ph:has(.tb-pick) .tb-lead{display:none}
+.crumb-ph:has(.tb-pick :focus-visible){outline:2px solid var(--focus,var(--accent));outline-offset:-4px;border-radius:var(--r-m)}
+.ph-only{display:inline}
+.tb-acts{display:flex;flex:none}
+.tb-acts :is(.btn,.selbtn){width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border:0;background:none;box-shadow:none;color:var(--ink);font-size:0;gap:0;justify-content:center}
+.tb-acts .btn svg{width:18px;height:18px}
+.topbar:has(.tb-find) .kbtn{display:none}
+
 .shell,.shell.panel-open{grid-template-columns:minmax(0,1fr)}
 .rail{display:none}
 .main{padding-bottom:calc(72px + env(safe-area-inset-bottom));--dock-inset:0px}

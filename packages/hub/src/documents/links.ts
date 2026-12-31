@@ -6,10 +6,13 @@
  * never refuses: one document's owner is never held by another's pages.
  * A tracked item linked to a box or view the save took away is named the
  * same way and left as it is: only the item's own history drops a link.
+ * A link written as the path of a page file is kept beside these, by
+ * `page-links.ts`: it follows the page wherever it is filed.
  */
 import type { Db } from '../db/db.ts';
-import type { AwayLink } from '../render/save-facts.ts';
+import type { AwayLink, PageLink } from '../render/save-facts.ts';
 import { namedDocuments } from './away.ts';
+import { indexPageLinks } from './page-links.ts';
 
 /** A page in another document that names what a save took away. */
 export interface BrokenLink {
@@ -21,8 +24,8 @@ export interface BrokenLink {
   readonly ref: string;
 }
 
-/** Writes what a document's head names in other documents of its workspace, in place of what it named before. */
-export async function indexLinks(tx: Db, orgId: string, workspaceId: string, documentId: string, links: readonly AwayLink[]): Promise<void> {
+/** Writes what a document's head names in other documents of its workspace, in place of what it named before, and answers its links to page files that lead to no page. */
+export async function indexLinks(tx: Db, orgId: string, workspaceId: string, documentId: string, links: readonly AwayLink[], paths: readonly PageLink[]): Promise<PageLink[]> {
   await tx.query("delete from links where source_id = $1 and rel in ('box', 'link', 'figure', 'beside')", [documentId]);
   const docs = await namedDocuments(tx, orgId, workspaceId, [...new Set(links.map((l) => l.document))]);
   const rows: { target: string; view: string; kind: string; ref: string; written: string }[] = [];
@@ -30,13 +33,14 @@ export async function indexLinks(tx: Db, orgId: string, workspaceId: string, doc
     const target = docs.get(l.document)?.id;
     if (target !== undefined && target !== documentId) rows.push({ target, view: l.view, kind: l.kind, ref: l.ref, written: `${l.document}>${l.ref}` });
   }
-  if (!rows.length) return;
-  const version = (await tx.query<{ head_version_id: string | null }>('select head_version_id from documents where id = $1', [documentId]))[0]?.head_version_id ?? null;
+  const missing = paths.length ? await indexPageLinks(tx, { orgId, workspaceId, id: documentId }, paths) : [];
+  if (!rows.length) return missing;
   await tx.query(
     `insert into links (org_id, source_kind, source_id, version_id, place_kind, place_id, rel, target_id, target_ref, written_as)
-       select distinct $1, 'document', $2, $3, 'view', r.view, r.kind, r.target, r.ref, r.written from jsonb_to_recordset($4::jsonb) as r(target text, view text, kind text, ref text, written text)`,
-    [orgId, documentId, version, JSON.stringify(rows)],
+       select distinct $1, 'document', $2, (select head_version_id from documents where id = $2), 'view', r.view, r.kind, r.target, r.ref, r.written from jsonb_to_recordset($3::jsonb) as r(target text, view text, kind text, ref text, written text)`,
+    [orgId, documentId, JSON.stringify(rows)],
   );
+  return missing;
 }
 
 /** Whether a reference still finds what it names among what the document holds. */
@@ -67,7 +71,7 @@ export async function linkingDocuments(db: Db, documentId: string): Promise<stri
 
 /** The documents this one's pages or decks name: a diagram's docs contract counts those pages (VAN-3110). */
 export async function linkedDocuments(db: Db, documentId: string): Promise<string[]> {
-  return (await db.query<{ id: string }>("select distinct target_id as id from links where source_id = $1 and source_kind = 'document' and rel <> 'cites' and target_id is not null and target_id <> $1", [documentId])).map((r) => r.id);
+  return (await db.query<{ id: string }>("select distinct target_id as id from links where source_id = $1 and source_kind = 'document' and rel in ('box', 'link', 'figure', 'beside') and target_id is not null and target_id <> $1", [documentId])).map((r) => r.id);
 }
 
 /** A page of another document that is read beside a picture of this one (VAN-3110): the picture's Story. */

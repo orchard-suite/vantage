@@ -35,6 +35,8 @@ import { splitOf, type StartSplit } from './start-words.ts';
 import { reviewPageOf } from '../review/read.ts';
 import type { ReviewPage } from '../review/contract.ts';
 import { itemUrl } from './work-views.ts';
+import type { PlanAlong } from './plan-along.ts';
+import { alongOf } from './plan-needs.ts';
 import { sprintFacts, type SprintFacts } from './sprint-page.ts';
 
 /** What a plan holds that a page draws in one list. */
@@ -114,6 +116,8 @@ export interface PlanPageModel {
   readonly adds?: string;
   /** The reader may fill it: a draft they write, or a running plan of their own. */
   readonly fills: boolean;
+  /** Unstarted work outside it that some of its work waits behind: a draft's start brings it along, and a running plan takes it in one press (plan-along.ts). */
+  readonly along?: PlanAlong;
   /** The plans that run now, one of which it may start in place of. */
   readonly running: readonly { readonly key: string; readonly title: string }[];
   /** What it did, once it closed, with its owner's review of it (review/read.ts). */
@@ -189,6 +193,12 @@ async function graphOf(ctx: AppContext, p: Principal, f: Found, state: PlanState
   return rows.map((r): PlanRow => (r.done ? r : held.has(r.key) ? { ...r, starts: 'waits', waits: held.get(r.key)! } : { ...r, starts: now.get(r.key) ? 'own' : now.has(r.key) ? 'now' : 'working' }));
 }
 
+/** What a press on Start does to one row its reader may not start: a row whose owner reads its space alone may still ask. */
+export function barredOn(press: ReadonlyMap<string, Press>, r: ItemRow, p: Pick<Principal, 'userId'>): Pick<PlanRow, 'yes' | 'no'> {
+  const at = r.class === 'done' || r.class === 'parked' || !builderTakes(r.root) ? undefined : press.get(r.workspace_id);
+  return !at ? {} : at.reads && r.owner_user !== p.userId ? { no: true } : { yes: at.who };
+}
+
 /** A plan's work by group, with its fit and each row's hours: what its page and its one line on Today and an Overview read alike. */
 export async function sprintRead(ctx: AppContext, p: Principal, f: Found, today: string = dayOf()) {
   const { item } = f;
@@ -202,12 +212,7 @@ export async function sprintRead(ctx: AppContext, p: Principal, f: Found, today:
   const fit = await fitOf(ctx, p, { scope: item.scope, ...(start ? { start } : {}), ...(end ? { end } : {}) }, open.map((o) => fitItem(o.r)), today, open.map((o) => o.need));
   const state = stateOf(item);
   const [graph, press] = await Promise.all([rowsOf(ctx, p, rows, needs).then((r) => graphOf(ctx, p, f, state, r)), state === 'closed' ? new Map<string, Press>() : pressIn(ctx, p, open.filter((o) => builderTakes(o.r.root)).map((o) => o.r.workspace_id))]);
-  /** What a press on Start does to one row its reader may not start: a row whose owner reads its space alone may still ask. */
-  const barred = (r: ItemRow): Pick<PlanRow, 'yes' | 'no'> => {
-    const at = r.class === 'done' || r.class === 'parked' || !builderTakes(r.root) ? undefined : press.get(r.workspace_id);
-    return !at ? {} : at.reads && r.owner_user !== p.userId ? { no: true } : { yes: at.who };
-  };
-  const sprint = await sprintFacts(ctx, p, item, f.kind.address, state, rows.map((r, i) => ({ row: { ...graph[i]!, ...barred(r) }, root: r.root, class: r.class, ownerUser: r.owner_user, ...(label(r.labels['size']) ? { size: label(r.labels['size'])! } : {}) })), fit, today);
+  const sprint = await sprintFacts(ctx, p, item, f.kind.address, state, rows.map((r, i) => ({ row: { ...graph[i]!, ...barredOn(press, r, p) }, root: r.root, class: r.class, ownerUser: r.owner_user, ...(label(r.labels['size']) ? { size: label(r.labels['size'])! } : {}) })), fit, today);
   const roots = new Map(rows.map((r) => [r.key, r.root]));
   // What a builder has, and a start that stands, are nobody's to start again.
   const starting = splitOf(sprint.rows.filter((r) => (r.group === 'ready' || r.group === 'waiting') && builderTakes(roots.get(r.key)) && r.starts !== 'working' && (!r.starting || r.starting.step === 'failed')));
@@ -304,6 +309,8 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
           limit ?? open.length,
         )
       : undefined;
+  // Nothing in a plan an agent holds changes, and only whoever fills it brings work in.
+  const along = !lock && ((state === 'draft' && author && moves.includes('run')) || (state === 'running' && own && author)) && outside ? await alongOf(ctx, p, item.id) : undefined;
   const at = left === undefined ? undefined : new Date(Date.now() + left * 60_000);
   const likely = at ? (dayOf(at) === today ? whenText(at, today) : nearDay(dayOf(at), today)) : state === 'running' && sprint.head.likely?.startsWith('Likely done ') ? sprint.head.likely.slice('Likely done '.length) : undefined;
   return {
@@ -332,6 +339,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     edit: `${itemUrl(space.slug, item.key)}?as=item`,
     ...(adds ? { adds: adds.address } : {}),
     fills: author && (state === 'draft' || (state === 'running' && own)),
+    ...(along ? { along } : {}),
     running: running.filter((r) => r.key !== item.key),
     ...(review ? { review } : {}),
     ...(charts ? { charts } : {}),

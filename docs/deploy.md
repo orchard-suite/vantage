@@ -20,7 +20,7 @@ malformed value stops the process with the variable named.
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_GROUPS_CLAIM` | Required when `AUTH_MODE=oidc`; groups map to teams |
 | `OIDC_CLIENT_ASSERTION_FILE` | Instead of `OIDC_CLIENT_SECRET`: a file holding a signed token the issuer trusts as the client's credential, read on every use (Entra workload identity) |
 | `OIDC_API_SCOPE` | Optional; the scope the hub exposes at the issuer (Entra: `access_as_user`). Set with `OIDC_ISSUER`, every bearer route also takes access tokens the issuer signs for the hub, under `oidc` or `proxy` sign-in, so an agent or a module acts as the person (see "Agents that sign in with the issuer" and "Modules") |
-| `OIDC_API_AUDIENCE` | Optional; the hub's application URI, accepted as an audience beside `OIDC_CLIENT_ID`. Default `api://<OIDC_CLIENT_ID>`. A front door hub with no `OIDC_CLIENT_ID` names itself with this alone |
+| `OIDC_API_AUDIENCE` | Optional; the hub's application URI, accepted as an audience beside `OIDC_CLIENT_ID`. Default `api://<OIDC_CLIENT_ID>`. A front door hub with no `OIDC_CLIENT_ID` names itself with this alone. When the front door hands an app the person's own token, set `OIDC_CLIENT_ID` to the front door's client too, or register that client as a module: a token through any other client is an agent's, and the hub refuses it what only a person's press may do, such as Explain on an approval |
 | `OIDC_OBJECT_ID_CLAIM` | The claim that carries a person's object id in the identity provider. Default `oid`, Entra's. The hub keeps it from each sign-in, and a search index names people by it (VAN-3084) |
 | `OIDC_PERSON_CLAIM` | The claim that names a person the same in every app's tokens. Default `sub`; set `oid` on Entra, whose `sub` differs per app. A browser sign-in, a front door, and every app's token then reach one user (VAN-2006) |
 | `SIGN_IN_GROUPS` | Optional, comma separated; only people in one of these groups (the OIDC groups claim, or the front door's groups header) may sign in |
@@ -55,7 +55,7 @@ malformed value stops the process with the variable named.
 | `LANES_PORT` | A port the web pods answer `GET /lanes` on: each lane's due jobs and how long its oldest has waited, for an autoscaler inside the cluster. Default 0 opens none |
 | `JOB_LEASE_SECONDS` | Default 120; a worker renews the lease on what it runs, and another worker takes back a job whose lease lapsed |
 | `SHUTDOWN_GRACE_SECONDS` | Default 20; a stopping worker waits this long for its jobs, then puts them back in the queue. Keep the pod's termination grace above it |
-| `HISTORY_DAYS` | Default 30; finished jobs, connector and publication runs, and notifications older than this are pruned. The audit log is kept |
+| `HISTORY_DAYS` | Default 30; finished jobs, connector and publication runs, notifications, and the words searched for (unless a space sets its own `searchDays`) older than this are pruned. The audit log is kept |
 | `OBSERVED_RETENTION_DAYS` | Default 3; an entity or relation a connector stopped reporting is dropped after this many days |
 | `DB_CORES` | Default 4; the database's cores. The whole hub holds eight connections for each, and every web and worker process takes its share, to each of the primary and the read URL (see Connections) |
 | `DB_PROCESSES` | Default `web=2,worker=2`; the most processes of each role the hub runs (an autoscaler's maximum, every lane's pods added up), so each share is sized for them all. A web that runs its worker itself counts none for it. Set it on every pod |
@@ -66,6 +66,7 @@ malformed value stops the process with the variable named.
 | `FARO_URL`, `FARO_API_KEY` | The Grafana Faro collector the hub pages' browser telemetry is relayed to, as `vantage-web`, through `POST /api/telemetry`; the browser never holds the key. Without both, batches are accepted and dropped, counted in `vantage.browser.batches` by outcome. Exported and embedded copies carry no telemetry |
 | `SLIDE_RENDERER_URL` | The slide renderer that draws a deck's HTML slides (see The slide renderer). Unset, an HTML slide shows as an empty frame, and a picture or a PDF an app sends with a request is deleted, since nothing can read it for secrets |
 | `DISPATCH_URL`, `DISPATCH_TOKEN` | Dispatch's API base and a token its desk issued; together they deliver notifications through Dispatch (see Notifications). Unset, notifications are stored only |
+| `DISPATCH_CLIENT_ID` | The client Dispatch signs its events in with. With it, people answer a request's notice by replying to it, and a space may take requests by mail (see Answers and mail). Unset, neither |
 | `TALLY_URL`, `TALLY_TOKEN` | Tally's API base and a token for its gateway reader; together the Money room reads what the AI gateway counted for each key and what each person's machines sent Tally, beside what agent runs reported, and shows the gaps. A run that finishes takes its agent time from Tally, counted from when its work on the item began, and its cost when it sent none (VAN-3124); Tally lets the token do that when its `RUN_TOKENS` holds the token's SHA-256. With no `TALLY_URL` it shows only what runs reported; with the URL and no token the hub starts, and the room says the gateway could not be read |
 | `BROKER`, `BROKER_CONFIG` | The estate's broker, `azure-service-bus` or `http`, and its settings as JSON; every item, delegation, and status edition event goes onto it (see Events on the broker). Unset, nothing is kept for one |
 | `JOB_RUNNER` | The agent runtime that runs installed jobs, as JSON (see Jobs an agent runtime runs). Unset, an install can be made and switched but nothing fires |
@@ -87,7 +88,7 @@ malformed value stops the process with the variable named.
 | `SPROUT_BIG_JOB_USD` | Default 20; what a turn that turns out to be a big job may cost, in US dollars. A turn that nears `SPROUT_TURN_USD` or `SPROUT_TURN_STEPS` and still gets somewhere moves to this budget by itself and goes on. It still never spends more than its person, or the organization, has left. An admin may set it in Hub settings, which then wins; this is the default |
 | `SPROUT_BIG_JOB_STEPS` | Default 400; the steps a turn that turns out to be a big job may take. An admin may set it in Hub settings, which then wins; this is the default |
 | `SPROUT_HOSTED_PER_PERSON` | Default 5; the conversations one person holds open on the shared host at once. A quiet one holds no sandbox and does not count, and neither does a job's. Their next waits until one goes quiet, and its chat says so and names their own machine as the way to run more. The chart sets it from `sprout.hostedPerPerson` |
-| `TOOLSHED_URL` | The estate's Toolshed, which says what each person holds, on laptops and in sessions (ORC-0080): a person's settings show their own, and the Control room shows everyone's. Unset, neither shows any. The hub keeps no copy |
+| `TOOLSHED_URL` | The estate's Toolshed, which says what each person holds, on laptops and in sessions (ORC-0080): a person's settings show their own, and the Control room shows everyone's. Unset, neither shows any. Set it, with its token, on the web and on every worker: a worker reads whose tools moved, and what a job or a builder is handed. The hub keeps the last answer it read, and a process without the two goes by that |
 | `TOOLSHED_TOKEN` | The token Toolshed gave the hub, sent as a bearer. A viewer's (`toolshed token vantage viewer`) reads; an admin's (`toolshed token vantage admin`) also lets a Platform admin give a tool or take it back from the Control room, in their own name. The Toolshed decides which gives wait for a second yes. Every five minutes the hub also reads whose tools moved with a change of team, and tells the Platform admins. Needed with `TOOLSHED_URL`; a secret |
 | `DEVICE_CA` | The estate's device authority, its root certificates as PEM. With it, Tender, the suite's device agent, may tell how the computers people run chats on are doing (`/tender/v1/readers/vantage`, behind each device's own certificate), and the admin page Running now shows it. Roots are public, so the text goes in the chart's `config`. The hub reads each authority's revocation list at the address its certificates name, so it must reach it. Unset, the hub takes no device |
 | `DEVICE_ID_FROM` | Default `cn`; where in a device's certificate its id is, tried in order: `cn`, `email`, `upn`, `dns`, `uri`, or `uri:<scheme>` |
@@ -198,6 +199,16 @@ parameters `shared_preload_libraries` and `azure.extensions`), then run
 `create extension pg_stat_statements;` in the hub's database as an admin.
 Without it the room says the database keeps no counters, and every split
 reads unread.
+
+Search finds a word anywhere in an item's title by an index of three-letter
+pieces, which needs Postgres's own `pg_trgm`. The hub's migrations make the
+extension and the index themselves. A managed server must allow the
+extension first (on Azure, add `PG_TRGM` to the server parameter
+`azure.extensions`), and the hub's role must be able to create in its
+database. Where it cannot, the migrations go on without them, and a search
+finds the same items but reads every item to do it. To add them later, run
+`create extension pg_trgm;` and then the `create index item_rows_typed`
+statement of `packages/hub/migrations/0405_typed_words.sql`.
 
 What grows and where it stops:
 
@@ -772,6 +783,32 @@ Dispatch's answer, or its refusal, is stored on the notification
 (`GET /api/v1/workspaces/<ws>/notifications`), so a refused event (a group
 Dispatch does not know) shows where it happened.
 
+### Answers and mail
+
+A person answers a notice of a request by replying to it, and a space
+takes requests at a mail address of its own. Dispatch reads the mailbox;
+the hub decides what an answer may do. To turn both on:
+
+1. Give Dispatch a mailbox to read (`MAIL_INBOX`, the mailbox of its
+   `MAIL_FROM`), one that takes plus addresses or aliases.
+2. Name the hub's door in Dispatch's `ANSWERS_TO`:
+   `<producer>=<PUBLIC_URL>/api/v1/events|<the hub's scope>`, where
+   `<producer>` is the name of this hub's token there.
+3. Let the client Dispatch signs in as hold the hub's module role, and
+   register it with `POST /api/v1/apps`; it needs no kinds.
+4. Set the hub's `DISPATCH_CLIENT_ID` to that client. No other app may
+   hand the hub an answer or a mail, since each speaks for a person.
+
+An owner then names the space's address in its settings, such as
+`desk+shop@example.com`. The hub registers its addresses with Dispatch
+(`PUT <DISPATCH_URL>/v1/addresses`) as one is saved, and again in the
+daily clean-up. Dispatch's reason shows when it refuses one.
+
+`vantage.answers` counts each reply and mail by `kind`, `outcome`
+(`taken`, `dropped`, `refused`), and `reason`: `unvouched`, `stranger`,
+`not-theirs`, `empty`, `may-not-file`, `ended`. What a machine sent never
+reaches the hub: Dispatch drops and counts it.
+
 ## Events on the broker
 
 With `BROKER` set, the hub puts every item event (items, proposals, and
@@ -988,10 +1025,12 @@ where. Every site passes the built-in checks:
 
 - `outside`: a link to a page the site does not carry, any mention of the
   hub's own address, or a picture, frame, or script drawn from another
-  site. A link a reader follows to another site is fine.
+  site. A link a reader follows to another site is fine. The site's texts
+  for agents (each `.md` and `llms.txt`) are held to the same.
 - `secrets`: a private key, or a token in a shape its issuer gives it.
 - `render`: a document whose drawing reports an error, or that did not
-  draw.
+  draw. A page whose text is missing or empty, or that `llms.txt` does not
+  list.
 
 An estate adds its own as commands in `SITE_CHECKS`, on the workers:
 
@@ -1254,6 +1293,11 @@ pass the door: route these paths around it, and strip any
 `X-Forwarded-User`, `X-Forwarded-Email`, `X-Forwarded-Groups`, and
 `X-Forwarded-Photo` a caller sent on them.
 
+When a person's sign-in at the door runs out while a page is open, the app
+opens `/signin?return=<page>`. The door must answer a page with its own
+sign-in and a script's request with a 401. Once the door lets the person
+through, the hub sends them straight back to the page they were on.
+
 A door that knows each person's photo names it in `X-Forwarded-Photo`:
 the first 32 hex digits of the bytes' SHA-256, a dot, and the picture's
 extension (`jpg`, `png`, `gif`, `webp`), or empty for a person who keeps
@@ -1287,7 +1331,12 @@ for each pod and two pods never write over each other. A dashboard adds a
 counter up across instances. For a gauge each process reports for itself,
 it adds up only the instances that
 reported in the last minute or two, because a pod that is gone leaves its
-last value behind for as long as the store looks back.
+last value behind for as long as the store looks back. A gauge of what
+the whole hub holds (the queue, the read models, spend, plans) comes from
+one process at a time, web or worker: the others send none, and when that
+process stops another takes over at its next export, within a minute and a
+half. A chart of one takes the highest across instances, so a change of
+process never shows as a double.
 `OTEL_RESOURCE_ATTRIBUTES` names another instance where two processes
 share a host. Every request is a span named by its route pattern. What the load ledger
 times reaches the metrics by the minute (VAN-6005), each in seconds:

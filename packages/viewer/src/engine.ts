@@ -33,7 +33,7 @@ interface Entry {
 }
 
 function keyOf(r: PictureRequest): string {
-  return JSON.stringify([r.view, r.detail ?? null, [...r.open].sort(), [...r.shut].sort(), r.zoom ?? null]);
+  return JSON.stringify([r.view, r.detail ?? null, [...r.open].sort(), [...r.shut].sort(), r.zoom ?? null, r.board ?? null]);
 }
 
 export class LayoutEngine {
@@ -138,7 +138,8 @@ export class LayoutEngine {
     e.picture = picture;
     e.done = true;
     for (const w of e.waiting.splice(0)) w(picture);
-    if (picture === undefined) this.entries.delete(e.key);
+    // A board is drawn once as it stands; the next act draws another.
+    if (picture === undefined || e.req.board) this.entries.delete(e.key);
     for (const [key, old] of this.entries) {
       if (this.entries.size <= KEEP) break;
       if (old.done) this.entries.delete(key);

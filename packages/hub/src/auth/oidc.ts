@@ -103,7 +103,11 @@ export function assertionAuth(path: string): oidc.ClientAuth {
   };
 }
 
-/** Only same-origin paths are honoured as a return target. */
+/** Only same-origin paths are honoured as a return target, read as a browser reads them: it takes a backslash for a slash and drops tabs and line ends. */
 export function safeReturn(path: string | undefined): string {
-  return path && path.startsWith('/') && !path.startsWith('//') ? path : '/';
+  const here = 'http://hub.invalid';
+  if (!path?.startsWith('/') || !URL.canParse(path, here)) return '/';
+  const url = new URL(path, here);
+  const back = `${url.pathname}${url.search}${url.hash}`;
+  return url.origin === here && !back.startsWith('//') ? back : '/';
 }

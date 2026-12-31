@@ -152,6 +152,14 @@ features:
   surfaces:
     api:
     - GET /api/sites/:host/icon
+    - GET /api/v1/documents/:id/page/:view
+    - PUT /api/v1/documents/:id/page/:view
+    - POST /api/v1/documents/:id/embeds
+    - POST /api/v1/pages/confirm
+    - GET /api/v1/pages/fields
+    - PATCH /api/v1/pages/fields
+    - GET /api/v1/pages/keeping
+    - PATCH /api/v1/pages/keeping
     - GET /api/v1/workspaces/:workspace/documents/:doc/pages
     - PUT /api/v1/workspaces/:workspace/documents/:doc/pages
     jobs: [site-icons]
@@ -173,6 +181,7 @@ features:
   status: released
   surfaces:
     api:
+    - GET /api/v1/documents/:id/cited
     - POST /api/v1/documents/:id/merge
     - POST /api/v1/documents/:id/preview
     - GET /api/v1/documents/:id/source
@@ -292,6 +301,16 @@ features:
     - GET /api/v1/help/mark
     pages: [/guide, /guide/:page, /guide/at, /guide/at/:page, /admin/organization/guide]
     commands: [vantage film]
+- id: whiteboards
+  title: Whiteboards
+  domain: diagrams
+  status: released
+  surfaces:
+    api:
+    - POST /api/v1/documents/:id/board
+    - POST /api/v1/documents/:id/board/items
+    - POST /api/v1/documents/:id/board/diagram
+    tools: [vantage_board]
 # Decks
 - id: decks
   title: Decks
@@ -325,14 +344,19 @@ features:
     - POST /api/v1/decisions/:ref/comments
     - DELETE /api/v1/decisions/:ref/comments/:comment
     - PATCH /api/v1/decisions/:ref/comments/:comment
+    - POST /api/v1/decisions/:ref/comments/:comment/edit
     - POST /api/v1/decisions/:ref/comments/:comment/resolve
     - GET /api/v1/documents/:id/comments
     - POST /api/v1/documents/:id/comments
+    - DELETE /api/v1/documents/:id/comments/:comment
+    - PATCH /api/v1/documents/:id/comments/:comment
+    - POST /api/v1/documents/:id/comments/:comment/edit
     - POST /api/v1/documents/:id/comments/:comment/resolve
     - GET /api/v1/workspaces/:workspace/documents/:doc/comments
     - POST /api/v1/workspaces/:workspace/documents/:doc/comments
     - DELETE /api/v1/workspaces/:workspace/documents/:doc/comments/:comment
     - PATCH /api/v1/workspaces/:workspace/documents/:doc/comments/:comment
+    - POST /api/v1/workspaces/:workspace/documents/:doc/comments/:comment/edit
     - POST /api/v1/workspaces/:workspace/documents/:doc/comments/:comment/resolve
     tools: [vantage_comments, vantage_comment, vantage_resolve_comment]
 - id: mentions
@@ -343,6 +367,7 @@ features:
     api:
     - GET /api/v1/decisions/:ref/people
     - GET /api/v1/documents/:id/people
+    - GET /api/v1/items/:item/people
     - GET /api/v1/me/mentions
     - GET /api/v1/workspaces/:workspace/documents/:doc/people
     pages: ["/?show=mentions"]
@@ -431,6 +456,13 @@ features:
     - POST /api/v1/registries/:prefix/import
     - POST /api/v1/workspaces/:workspace/registries
     tools: [vantage_registries, vantage_decision_import]
+- id: claims
+  title: Claims and what they rest on
+  domain: decisions
+  status: released
+  surfaces:
+    pages: [/why]
+    jobs: [reasons-again]
 - id: ruling
   title: Ruling and policies
   domain: decisions
@@ -515,7 +547,9 @@ features:
     - GET /api/v1/items/:item/notes
     - POST /api/v1/items/:item/notes
     - PATCH /api/v1/items/:item/notes/:note
+    - POST /api/v1/items/:item/notes/:note/reopen
     - POST /api/v1/items/:item/notes/:note/retract
+    - POST /api/v1/items/:item/notes/:note/settle
     - POST /api/v1/items/:item/release
     - POST /api/v1/items/:item/restore
     - GET /api/v1/items/:item/summary
@@ -606,6 +640,8 @@ features:
     - POST /api/v1/approvals/act
     - POST /api/v1/approvals/card/:item
     - POST /api/v1/approvals/decide
+    - POST /api/v1/approvals/explain
+    - GET /api/v1/approvals/explain/:ask
     pages: [/approval]
 - id: showcases
   title: Showcases
@@ -733,6 +769,7 @@ features:
     - POST /api/v1/runs/:id/spend
     - POST /api/v1/runs/:id/spend/restate
     - POST /api/v1/runs/:id/turn
+    - POST /api/v1/runs/:run/answer
     - POST /api/v1/runs/:run/pick-up
     - POST /api/v1/runs/:run/reply
     - POST /api/v1/runs/:run/resume
@@ -741,6 +778,8 @@ features:
     - POST /api/v1/runs/:run/undo
     - POST /api/v1/runs/beat
     - POST /api/v1/runs/end
+    - POST /api/v1/session/ask
+    - POST /api/v1/session/ask-end
     - POST /api/v1/session/beat
     - POST /api/v1/session/commits
     - POST /api/v1/session/end
@@ -751,6 +790,7 @@ features:
     - POST /api/v1/session/stack
     - POST /api/v1/session/stop
     - POST /api/v1/session/turn
+    - POST /api/v1/session/where
     pages: [/runs/:id, "/w/:workspace?tab=runs"]
 - id: routines
   title: Routines
@@ -850,6 +890,8 @@ features:
     - POST /api/v1/items/:item/align
     - POST /api/v1/items/:item/askers
     - POST /api/v1/items/:item/suggest
+    - GET /api/v1/catalog/things
+    - "GET /api/v1/catalog/things/:kind/:key{.+}"
     - PUT /api/v1/me/request-drafts/:id
     - DELETE /api/v1/me/request-drafts/:id
     - POST /api/v1/me/request-drafts/:id/send
@@ -857,7 +899,7 @@ features:
     - POST /api/v1/requests/route
     - GET /api/v1/requests/:space
     - POST /api/v1/requests/:space/answers
-    pages: [/request, /request/:at]
+    pages: [/request, /request/:at, "/catalog/:kind/:key{.+}"]
     jobs: [job-intake, target-notice]
 - id: insights
   title: Insights
@@ -1091,6 +1133,7 @@ features:
   status: released
   surfaces:
     tools: [list_pages, read_page, write_page]
+    jobs: [page-links]
 # Connectors and live docs
 - id: connectors
   title: Connectors
@@ -1217,17 +1260,30 @@ features:
     - POST /api/v1/workspaces/:workspace/folders
     - DELETE /api/v1/workspaces/:workspace/folders/:folder
     - PATCH /api/v1/workspaces/:workspace/folders/:folder
+    - GET /api/v1/workspaces/:workspace/tree
+    - POST /api/v1/workspaces/:workspace/tree/move
     pages: [/library, "/?show=all", "/?show=shared", "/?show=starred", "/w/:workspace?tab=documents"]
+- id: page-templates
+  title: Page templates
+  domain: workspaces
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/workspaces/:workspace/page-templates
+    - POST /api/v1/documents/:id/template
 - id: search
   title: Search
   domain: workspaces
   status: released
   surfaces:
     api:
+    - GET /api/v1/documents/:id/linked
     - GET /api/v1/palette
     - GET /api/v1/search
+    - POST /api/v1/searches
     - GET /api/v1/things
     - GET /api/v1/x/:id
+    jobs: [link-names]
     pages: [/search, /x/:id]
 - id: favorites
   title: Favorites
@@ -1253,7 +1309,7 @@ features:
     - PUT /api/v1/workspaces/:workspace/leads
     - PUT /api/v1/workspaces/:workspace/owner
     - PUT /api/v1/workspaces/:workspace/read-only
-    pages: [/w/:workspace, /settings/spaces/:workspace, "/w/:workspace?tab=activity", "/w/:workspace?tab=settings"]
+    pages: [/w/:workspace, /settings/spaces/:workspace, /w/:workspace/activity, "/w/:workspace?tab=settings"]
     tools: [vantage_workspaces]
     jobs: [space-lists]
 - id: members
@@ -1313,6 +1369,7 @@ features:
     - GET /api/v1/files
     - POST /api/v1/files
     - GET /api/v1/files/:id
+    - GET /api/v1/files/:id/glance
     - GET /api/v1/files/:id/pdf
     - POST /api/v1/files/:id/restore
     - GET /api/v1/files/:id/view
@@ -1419,6 +1476,7 @@ features:
     - GET /api/v1/me/standing
     - POST /api/v1/me/standing/import
     - POST /api/v1/me/standing/suggest
+    - GET /api/v1/stack/words
 - id: jobs
   title: Jobs
   domain: agents

@@ -12,7 +12,7 @@
 import { renderDoc } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import type { AccessibleWorkspace } from '../authz.ts';
+import { protects, type AccessibleWorkspace } from '../authz.ts';
 import { instantOf, wallOf } from '../day.ts';
 import { deliveredBetween, deliveryMark, isJournal, type ThingKind } from '../desk/delivery.ts';
 import { readPage } from '../documents/pages.ts';
@@ -77,7 +77,7 @@ async function pagesAsDelivered(ctx: AppContext, p: Principal, href: string, unt
     const texts = await Promise.all(shownPages(n, pagePaths(version)).map(async (path) => narrowPage(n, path, (await readPage(ctx, version, path)) ?? '') ?? ''));
     const text = texts.filter(Boolean).join('\n\n');
     const cut = text.length > PAGE_CHARS ? `${text.slice(0, PAGE_CHARS)}\n\n…` : text;
-    return { html: cut ? unanchored(renderDoc(`delivery-${doc.id}`, cut).html) : '', restricted: ws.kind === 'area' };
+    return { html: cut ? unanchored(renderDoc(`delivery-${doc.id}`, cut).html) : '', restricted: protects(ws) };
   } catch {
     // A page taken away or moved out of the reader's reach since shows only as its link.
     return undefined;

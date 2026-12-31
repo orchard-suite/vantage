@@ -33,6 +33,7 @@ import { FileMark } from '../kit/file-marks.tsx';
 import { filterHref, listFilter, phraseClause } from './list-filter.ts';
 import { useItemCommands, type ItemCall, type ItemCommand } from './palette-item.ts';
 import { didIt } from '../lib/did.ts';
+import { searched } from '../lib/searched.ts';
 
 export type CreateForm = 'item' | 'record' | 'diagram' | 'page';
 export type PaletteAct = 'theme' | 'panel' | 'chat' | `create:${CreateForm}`;
@@ -370,7 +371,20 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
         Nothing you can open matches. Press Enter to search everything.
       </p>,
     );
+  // A search ends as its words are cleared or the palette closes on them, unless they went on to the search page, Sprout, a filter, or a command (VAN-3127). Escape clears the box before it closes it.
+  const ended = useRef<{ readonly words: string; readonly found: boolean } | undefined>(undefined);
+  if (open && q) {
+    const any = hits([...WORK, ...RECORDS, ...DOCS, ...GO, ...THEMES.map(([k]) => k)]).some((h) => !h.quotes) || (files.q === q && files.files.length > 0);
+    ended.current = answer?.q === q && !querying && !askedFor && (any || asking || files.q === q) ? { words: q, found: any } : undefined;
+  }
+  useEffect(() => {
+    if ((open && q) || !ended.current) return;
+    // One letter left in the box is a word being erased.
+    if (ended.current.words.length > 1) searched(ended.current.words, ended.current.found);
+    ended.current = undefined;
+  }, [open, q]);
   function run(r: Row): void {
+    if (!('hit' in r || 'file' in r)) ended.current = undefined;
     onClose();
     if ('ask' in r) {
       didIt('quick-question');
@@ -401,6 +415,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
       const clause = clauseOf(rows[sel]);
       if (!clause) return;
       e.preventDefault();
+      ended.current = undefined;
       onClose();
       if (querying) didIt('power-search');
       navigate(filterHref(list, clause));
@@ -416,6 +431,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
       const r = rows[sel];
       if (r) run(r);
       else if (q) {
+        ended.current = undefined;
         onClose();
         navigate(`/search?q=${encodeURIComponent(q)}`);
       }

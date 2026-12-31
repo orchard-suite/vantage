@@ -1,6 +1,6 @@
 /**
  * The preview hub's Sprout, for the words it writes on a page: a summary of
- * an item, or an explanation of a card. The preview has no model, so the
+ * an item, the story of a change that waits, or an explanation of a card. The preview has no model, so the
  * answer is this script's own, made from the facts the hub handed it, and
  * the hub holds it to those facts as it would Sprout's.
  */
@@ -8,10 +8,11 @@ import type { TestApp } from '../packages/hub/src/testing.ts';
 import type { ReadAsk } from '../packages/hub/src/sprout/desk-read.ts';
 import { explains } from '../packages/hub/src/sprout/explain-run.ts';
 import { SUMMARY_JOB } from '../packages/hub/src/desk/summary.ts';
+import { APPROVAL_JOB } from '../packages/hub/src/desk/approval-words.ts';
 import type { Written } from '../packages/hub/src/desk/summary-words.ts';
 
 /** A credential no call is ever made on, so the pages that need Sprout show as they do on a hub that has it. */
-export const SPROUT_ENV: Record<string, string> = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'preview', AI_MODEL: 'claude-preview' };
+export const SPROUT_ENV: Record<string, string> = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'preview', AI_MODEL: 'claude-preview', SPROUT_HOSTED_PER_PERSON: '12' };
 /** About as long as a short call takes, so the page shows its wait. */
 const THINKS_MS = 2_500;
 
@@ -39,9 +40,26 @@ const summary = (facts: string): Written => {
   return SAYS[title]?.(facts) ?? { lead: `${title}.`, pick: '', stands: `It is in ${read(facts, /Where it stands: ([^,\n]+)/)}.`, way: '' };
 };
 
+const SHOP = {
+  lead: 'The shop is getting ready for its spring sale. On busy days in November, the sign-in cache filled up, and shoppers were signed out while they were buying. The team then decided to give sign-ins a cache of their own, one that can grow. This change makes the cache again at a bigger size, with a private path to it. It also keeps 3 copies of the website running, not 1, and lets the website read the keys of the shop. An old store of export files goes away. Nothing has run yet.',
+  pick: 'The agent asks for this now so the cache is ready before the sale. A yes signs every shopper out once and deletes the old export files for good. A no keeps the small cache, so busy days can still sign shoppers out.',
+  told: { a: 'deletes the old export files for good', b: 'This change makes the cache again', c: 'lets the website read the keys of the shop' },
+};
+
+/** A change nobody gave a story: what it does, and that nobody wrote down where it came from. */
+const change = (facts: string): typeof SHOP | { lead: string; pick: string; told: Record<string, string> } => {
+  if (/Shoppers stay signed in/.test(facts)) return SHOP;
+  const musts = [...facts.matchAll(/^- ([a-z])\) ([^:\n]+): (.+)$/gm)].map(([, id, head, what]) => ({ id: id!, says: `${what!.replace(/[.,;:].*$/, '')} ${/^Gets/.test(head!) ? 'is a right this change gives' : 'goes away'}` }));
+  return {
+    lead: ['Nobody wrote down where this change came from.', ...musts.map((m) => `In it, ${m.says}.`), 'Nothing has run yet.'].join(' '),
+    pick: 'A yes runs it as it stands. A no leaves everything as it is.',
+    told: Object.fromEntries(musts.map((m) => [m.id, m.says])),
+  };
+};
+
 const ask: ReadAsk = async (req) => {
   await new Promise((r) => setTimeout(r, THINKS_MS));
-  const said = req.system.endsWith(SUMMARY_JOB) ? summary(req.prompt) : { what: 'The work stopped to ask a person one thing.', do: 'Read the question above and pick an answer.', left: 'An agent goes on from there.' };
+  const said = req.system.endsWith(SUMMARY_JOB) ? summary(req.prompt) : req.system.endsWith(APPROVAL_JOB) ? change(req.prompt) : { what: 'The work stopped to ask a person one thing.', do: 'Read the question above and pick an answer.', left: 'An agent goes on from there.' };
   return { text: JSON.stringify(said), model: req.model, usage: { input: 900, output: 120, cacheRead: 0, cacheWrite: 0 } };
 };
 

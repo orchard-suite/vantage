@@ -183,6 +183,8 @@ export const BADGES: readonly Badge[] = [
 /** Features no badge and no first covers, each with its reason. */
 export const NO_BADGE: Readonly<Record<string, string>> = {
   icons: 'Part of drawing. Mapmaker covers it.',
+  'page-templates': 'Part of writing. First Draft covers it.',
+  whiteboards: 'A count would pay for clutter. A note made work counts for Groundbreaker.',
   viewer: 'Reading is not an act to reward.',
   bundles: 'A plain tool.',
   exceptions: 'A badge must never pay for a way around a rule.',
@@ -201,5 +203,6 @@ export const NO_BADGE: Readonly<Record<string, string>> = {
   audit: 'A page to look at.',
   'sign-in': 'Everyone does it.',
   rules: 'Runs by itself. The hub does the act, so nobody earns it.',
+  claims: 'Agents write the reasons, and a count of them would pay for weak ones.',
   filing: 'A rule a space sets. The agent keeps it, so nobody earns it.',
 };

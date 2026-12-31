@@ -14,6 +14,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { accessibleWorkspaces } from '../authz.ts';
+import { thingHref, type ThingRef } from '../tracking/thing-ref.ts';
 import { reachOf, publicWhere, visibleWhere } from '../tracking/access.ts';
 import { refOf } from '../decisions/repo.ts';
 import { resolveRecords } from '../identity/records.ts';
@@ -42,6 +43,9 @@ export const recordLink = (ctx: Pick<AppContext, 'config'>, workspace: string, r
 export const standardLink = (ctx: Pick<AppContext, 'config'>, workspace: string): string => at(ctx, workspace, 'standard');
 
 export const itemLink = (ctx: Pick<AppContext, 'config'>, workspace: string, key: string): string => at(ctx, workspace, 'work', key);
+
+/** The page of a thing in the catalog: its facts, its history, and every item about it. */
+export const thingLink = (ctx: Pick<AppContext, 'config'>, thing: ThingRef): string => `${ctx.config.PUBLIC_URL}${thingHref(thing)}`;
 
 /** A kind's board: its items in the Work tab of the workspace that holds it. */
 export const boardLink = (ctx: Pick<AppContext, 'config'>, workspace: string, kind: string): string => `${ctx.config.PUBLIC_URL}/w/${encodeURIComponent(workspace)}?tab=work&kind=${encodeURIComponent(kind.slice(kind.indexOf('/') + 1))}`;

@@ -18,3 +18,6 @@ export const percentAcross = (c: { readonly across: number; readonly total: numb
 
 /** The address of a space's move report. */
 export const moveReportHref = (slug: string): string => `/settings/spaces/${encodeURIComponent(slug)}#sp-move`;
+
+/** The address of a space's Activity. */
+export const spaceActivityHref = (slug: string): string => `/w/${encodeURIComponent(slug)}/activity`;

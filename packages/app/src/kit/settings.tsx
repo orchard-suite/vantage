@@ -6,6 +6,8 @@
  * waits on each. Where there is no room beside the page, it is one list to
  * pick a page from.
  */
+import { AboutPop } from './controls.tsx';
+import { createPortal } from 'react-dom';
 import { createContext, Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Refused, send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
@@ -15,6 +17,7 @@ import { ACCOUNT_LINKS, ADMIN_MENU, type AdminLine, CONTROL_ROOM, sameOn, spaceS
 import { useFrame } from '../lib/frame.ts';
 import { SproutFace } from '../frame/sprout-face.tsx';
 import { Icon } from './icon.tsx';
+import { useBar, usePhone } from '../frame/page-bar.ts';
 import { SpaceTile } from './marks.tsx';
 import { GuideMark, type GuideAt } from '../frame/guide-dock.tsx';
 
@@ -40,6 +43,15 @@ function Sections({ nav }: { readonly nav: SettingsNavModel }) {
   ) : null;
 }
 
+/** What makes a page's name in a phone's top bar a picker: how many it holds, a chevron, and the list itself, which lies over the name. */
+export const BarPick = ({ count, children }: { readonly count?: string; readonly children: ReactNode }) => (
+  <span className="tb-pick">
+    {count ? <span className="tally">{count}</span> : null}
+    <Icon name="chevron" size={14} />
+    {children}
+  </span>
+);
+
 /** Every line of Admin's menu in one list, in place of it where there is no room beside the page. */
 function AdminPick({ nav }: { readonly nav: SettingsNavModel }) {
   const option = (l: AdminLine): ReactNode => (
@@ -48,9 +60,11 @@ function AdminPick({ nav }: { readonly nav: SettingsNavModel }) {
       {nav.counts?.[l.href] ? ` (${nav.counts[l.href]!.n})` : ''}
     </option>
   );
-  return (
-    <div className="st-pagepick">
-      <select className="field" aria-label="Admin page" value={nav.at ?? ''} onChange={(e) => navigate(e.target.value)}>
+  const tail = useBar('tail');
+  const phone = usePhone();
+  const count = nav.at ? nav.counts?.[nav.at]?.n : undefined;
+  const pick = (
+    <select className="field" aria-label="Admin page" value={nav.at ?? ''} onChange={(e) => navigate(e.target.value)}>
         {nav.at ? null : (
           <option value="" disabled hidden>
             Pick a page
@@ -62,9 +76,11 @@ function AdminPick({ nav }: { readonly nav: SettingsNavModel }) {
             {g.lines.map(option)}
           </optgroup>
         ))}
-      </select>
-    </div>
+    </select>
   );
+  // On a phone the page's name in the top bar is the picker.
+  if (phone) return tail ? createPortal(<BarPick {...(count ? { count: String(count) } : {})}>{pick}</BarPick>, tail) : null;
+  return <div className="st-pagepick">{pick}</div>;
 }
 
 /** How far the reader had scrolled Admin's menu, so it stands still as they go from page to page. */
@@ -210,12 +226,13 @@ export function SettingsShell({ nav, asks = false, children }: { readonly nav: S
 }
 
 /** A section of a settings page: its anchor, its heading, and what it says first. */
-export function Sec({ id, title, guide, lead, count, act, className, children }: { readonly id: string; readonly title: string; readonly guide?: GuideAt; readonly lead?: ReactNode; readonly count?: number | string; readonly act?: ReactNode; readonly className?: string; readonly children: ReactNode }) {
+export function Sec({ id, title, guide, about, lead, count, act, className, children }: { readonly id: string; readonly title: string; readonly guide?: GuideAt; /** What explains the section, behind an i on its heading. */ readonly about?: ReactNode; readonly lead?: ReactNode; readonly count?: number | string; readonly act?: ReactNode; readonly className?: string; readonly children: ReactNode }) {
   return (
     <section className={`st-sec${className ? ` ${className}` : ''}`} id={id} aria-labelledby={`h-${id}`}>
       <div className="st-h">
         <h2 id={`h-${id}`}>{title}</h2>
         {guide ? <GuideMark at={guide} /> : null}
+        {about ? <AboutPop>{about}</AboutPop> : null}
         {count !== undefined && count !== '' ? <span className="n">{count}</span> : null}
         {act ? (
           <>

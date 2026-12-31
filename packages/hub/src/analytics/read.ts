@@ -25,9 +25,9 @@ import { dayOf } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { whereOf } from '../tracking/runs.ts';
 import { weekStart } from '../insights/work-facts.ts';
-import { refreshFacts } from './count.ts';
 import { costOf, type Cost } from './spend.ts';
 import { byLoad, loadsOf, type Load } from '../people/load.ts';
+import { searchLines, type Counted, type SearchLine, type SearchLines } from '../searches/read.ts';
 
 const DAY_MS = 86_400_000;
 const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
@@ -38,8 +38,8 @@ export const PART_ROWS = 100;
 /** The breakdowns a part may name. */
 export const BREAKDOWNS = ['agents', 'people', 'scopes', 'workspaces'] as const;
 export type Breakdown = (typeof BREAKDOWNS)[number];
-/** What a part may read whole: a breakdown, or the load table (VAN-3088). */
-export const PARTS = [...BREAKDOWNS, 'load'] as const;
+/** What a part may read whole: a breakdown, the load table (VAN-3088), or what was searched for and what found nothing (VAN-3127). */
+export const PARTS = [...BREAKDOWNS, 'load', 'searches', 'misses'] as const;
 export type Part = (typeof PARTS)[number];
 
 /** What the facts are summed over: its address, its name, and the workspaces it reads. */
@@ -72,7 +72,7 @@ export async function zoomOf(ctx: AppContext, p: Principal, id: string): Promise
 export interface Lens {
   readonly week: string;
   readonly mine: boolean;
-  /** A breakdown or the load table read whole, in place of the whole answer. */
+  /** A breakdown, the load table, or a list of searches read whole, in place of the whole answer. */
   readonly part?: Part;
 }
 
@@ -148,6 +148,9 @@ export interface AnalyticsAnswer {
   readonly sizes: Readonly<Record<Part, number>>;
   /** Each person who owns open work in the zoom, the heaviest first: a fact a steward reads when they want it, never a finding (VAN-3088). */
   readonly load: readonly Load[];
+  /** What was searched for this week, and what found nothing, the most often first (VAN-3127); none on the reader's own lens, since a search keeps no asker. */
+  readonly searches: readonly SearchLine[];
+  readonly misses: readonly SearchLine[];
   /** Whose numbers by person the reader sees here (VAN-3094). */
   readonly reach: PersonReach;
 }
@@ -257,9 +260,8 @@ const G_WORKSPACE = 0b1111011;
 const G_KIND_SIZE = 0b1111100;
 const G_DAY_WORKSPACE = 0b0111011;
 
-/** The facts of a zoom in a week, summed every way the view draws them. Brings the facts up to the log first. */
+/** The facts of a zoom in a week, summed every way the view draws them, as the counts pass last kept them: a read never counts (VAN-3123). */
 export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Lens): Promise<AnalyticsAnswer> {
-  await refreshFacts(ctx.db, p.orgId);
   const days = Array.from({ length: 7 }, (_, i) => addDays(l.week, i));
   const w = factsWhere(p, z, l, 3);
   const reach = await personReach(ctx.dbRead, p, z.workspaces);
@@ -287,6 +289,9 @@ export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Len
   const cut = <T>(list: readonly T[], b: Part): T[] => list.slice(0, l.part === b ? PART_ROWS : BREAKDOWN_ROWS);
   // Load counts what is open now in the zoom's workspaces, the reader's own under Mine; it is no week's fact.
   const load = await loadSeen(ctx, p, z, l, reach);
+  const searched = async (c: Counted): Promise<SearchLines> => (l.mine ? { rows: [], all: 0 } : searchLines(ctx, p, z, c, { from: l.week, before: addDays(l.week, 7) }, l.part === c ? PART_ROWS : BREAKDOWN_ROWS));
+  const searches = await searched('searches');
+  const misses = await searched('misses');
   return {
     zoom: z,
     lens: l,
@@ -301,8 +306,10 @@ export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Len
     people: cut(people, 'people'),
     scopes: cut(scopes, 'scopes'),
     workspaces: cut(workspaces, 'workspaces'),
-    sizes: { agents: agents.length, people: people.length, scopes: scopes.length, workspaces: workspaces.length, load: load.length },
+    sizes: { agents: agents.length, people: people.length, scopes: scopes.length, workspaces: workspaces.length, load: load.length, searches: searches.all, misses: misses.all },
     load: cut(load, 'load'),
+    searches: searches.rows,
+    misses: misses.rows,
     reach,
   };
 }

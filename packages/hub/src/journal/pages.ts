@@ -23,6 +23,7 @@ import { slug as slugOf } from '@vantage/model';
 import { whoOf } from '../decisions/write.ts';
 import { folderAt, folderIn, foldersOf, type FolderRow } from '../documents/folders.ts';
 import { readPage } from '../documents/pages.ts';
+import { describeMissing, missingPages } from '../documents/page-links.ts';
 import { documentBySlug, documentsWithHeads, headVersion, type DocumentRow, type VersionRow } from '../documents/repo.ts';
 import { documentMovedTo } from '../identity/resolve.ts';
 import { pagePaths } from '../text/things.ts';
@@ -30,20 +31,8 @@ import { personalWorkspace } from '../text/workspace-at.ts';
 import { write } from '../text/change.ts';
 import { JOURNAL, journalRevision } from './store.ts';
 import { OPS, isPagesDocument } from './ops.ts';
+import { homeOf, PAGES, pathOf, segmentOf, SLUG, topNamed, type PageHome } from './paths.ts';
 import { composed, listText, namedPageText, namedStaleText, namedWrittenText, writeArgs, type Edit } from './contract.ts';
-
-/** The folder of `ops` that keeps its own name inside it. */
-const SYSTEM = '_system';
-/** Where a pages document keeps its pages. */
-const PAGES = 'pages/';
-/** A folder that names a pages document: a document's slug. */
-const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
-
-/** Where a contract path lives: the document and the page inside it. */
-export interface PageHome {
-  readonly document: string;
-  readonly page: string;
-}
 
 /** A path in its plain form, refused with a reason when the contract says it is not a page (or, for a folder, holds none). */
 export function plainPath(raw: string, arg: 'path' | 'dir'): string {
@@ -63,27 +52,14 @@ export function plainPath(raw: string, arg: 'path' | 'dir'): string {
   return clean;
 }
 
-/** The document and page a clean page path lives at. */
+/** The document and page a clean page path lives at, refused when its first folder names none. */
 export function pageHome(clean: string): PageHome {
+  const home = homeOf(clean);
   const parts = clean.split('/');
-  if (parts.length === 1 || parts[0]!.toLowerCase() === SYSTEM) return { document: OPS, page: PAGES + clean };
-  const document = parts[0]!.toLowerCase();
-  if (!SLUG.test(document)) throw badRequest(`"${clean}": its first folder (${parts[0]}) names a pages document, so it is lower case letters, digits, and dashes, at most 64`);
-  if (document === OPS) throw badRequest(`"${clean}": the ops document holds the pages with no folder and _system/; write ${parts.slice(1).join('/')} instead`);
-  return { document, page: PAGES + parts.slice(1).join('/') };
+  if (!SLUG.test(home.document)) throw badRequest(`"${clean}": its first folder (${parts[0]}) names a pages document, so it is lower case letters, digits, and dashes, at most 64`);
+  if (parts.length > 1 && parts[0]!.toLowerCase() === OPS) throw badRequest(`"${clean}": the ops document holds the pages with no folder and _system/; write ${parts.slice(1).join('/')} instead`);
+  return home;
 }
-
-/** The contract path a document's page is listed at; undefined for a page no path reaches. */
-export function pathOf(document: string, page: string): string | undefined {
-  if (!page.startsWith(PAGES) || !/\.md$/i.test(page)) return undefined;
-  const rest = page.slice(PAGES.length);
-  if (document !== OPS) return `${document}/${rest}`;
-  const parts = rest.split('/');
-  return parts.length === 1 || parts[0]!.toLowerCase() === SYSTEM ? rest : undefined;
-}
-
-/** The first folder of a path that a top folder answers to: its slug, or the slug of its name. */
-const segmentOf = (f: FolderRow): string => f.slug ?? slugOf(f.name);
 
 /** A page where it lives now: its document, that document's head, and the page's file there. */
 interface Placed {
@@ -97,7 +73,7 @@ async function placed(ctx: AppContext, ws: AccessibleWorkspace, home: PageHome):
   const old = await documentBySlug(ctx.db, ws.id, home.document);
   const held = old ? await headVersion(ctx.db, old) : undefined;
   if (old && held && isPagesDocument(held.yaml) && pagePaths(held).includes(home.page)) return { doc: old, head: held, page: home.page };
-  const top = (await foldersOf(ctx.db, ws.id)).filter((f) => f.parent_id === null && segmentOf(f) === home.document).sort((a, b) => Number(b.slug !== null) - Number(a.slug !== null))[0];
+  const top = topNamed(await foldersOf(ctx.db, ws.id), home.document);
   if (!top) return undefined;
   const rows = await ctx.db.query<DocumentRow>(
     `with recursive tree(id) as (select $2::text union select f.id from folders f join tree on f.parent_id = tree.id)
@@ -139,8 +115,7 @@ async function file(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, home
   const actor = { orgId: p.orgId, who: whoOf(p), surface };
   const dirs = home.page.slice(PAGES.length).split('/').slice(0, -1);
   await ctx.db.transaction(async (tx) => {
-    const tops = (await foldersOf(tx, ws.id)).filter((f) => f.parent_id === null && segmentOf(f) === home.document).sort((a, b) => Number(b.slug !== null) - Number(a.slug !== null));
-    const top = tops[0]?.id ?? (await folderIn(tx, ctx.log, actor, ws.id, null, home.document === OPS ? 'Ops' : home.document, home.document));
+    const top = topNamed(await foldersOf(tx, ws.id), home.document)?.id ?? (await folderIn(tx, ctx.log, actor, ws.id, null, home.document === OPS ? 'Ops' : home.document, home.document));
     await tx.query('update documents set folder_id = $3 where workspace_id = $1 and slug = $2', [ws.id, slug, await folderAt(tx, ctx.log, actor, ws.id, top, dirs)]);
   });
 }
@@ -224,7 +199,7 @@ export async function writeContractPages(ctx: AppContext, p: Principal, reqs: re
   }
   const results = await write(ctx, p, plan.map((x) => ({ address: `${ws.slug}/${x.slug}/${x.before.at?.page ?? x.home.page}`, text: `${x.next}\n`, base: x.before.version })), undefined, { surface, message: plan.length === 1 ? `write_page ${plan[0]!.clean}` : `write_page ${plan.map((x) => x.clean).join(', ')}` });
   const bySlug = new Map(results.map((r) => [r.address.slice(r.address.indexOf('/') + 1), r]));
-  const written: string[] = [];
+  const written: { path: string; id: string; text: string }[] = [];
   const failed: string[] = [];
   for (const x of plan) {
     const r = bySlug.get(x.slug);
@@ -238,11 +213,18 @@ export async function writeContractPages(ctx: AppContext, p: Principal, reqs: re
     if (!x.before.at) await file(ctx, p, ws, x.home, x.slug, surface);
     const landed = await pageNow(ctx, ws, x.home);
     if (landed.text !== x.next) throw badRequest(`the page ${x.clean} in Vantage does not match what was written`);
-    written.push(namedWrittenText(x.clean, r.link ?? `${ws.slug}/${x.slug}`, x.before.text, x.next));
+    written.push({ path: x.clean, id: landed.at!.doc.id, text: namedWrittenText(x.clean, r.link ?? `${ws.slug}/${x.slug}`, x.before.text, x.next) });
   }
-  if (plan.length === 1) return written[0]!;
+  // Read once every page of the write is filed, so pages that link each other find each other.
+  const missing = await missingPages(ctx.db, ws.id, written.map((w) => w.id));
+  const texts = written.map((w) => {
+    const file = pageHome(w.path).page;
+    const nowhere = missing.filter((m) => m.source === w.id && m.file === file).map((m) => m.path);
+    return nowhere.length ? `${w.text}\n${describeMissing(w.path, nowhere)}.` : w.text;
+  });
+  if (plan.length === 1) return texts[0]!;
   const head = failed.length ? `Wrote ${written.length} of ${plan.length} pages; the rest were not written.` : `Wrote ${plan.length} pages.`;
-  const text = [head, ...written, ...failed].join('\n\n');
+  const text = [head, ...texts, ...failed].join('\n\n');
   if (failed.length) throw new ContractRefusal(text);
   return text;
 }

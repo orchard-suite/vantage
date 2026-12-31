@@ -128,7 +128,7 @@ describe('references across a space (VAN-3040)', () => {
     // Each document's outline says what it links to and what links to it.
     const map = await outline(t.ctx, me.principal, parseAddress(`${slug}/map`));
     expect(map).toContain('linked from: 1 thing');
-    expect(map).toContain(`  ${slug}/guide: view guide box, view guide figure, view guide link`);
+    expect(map).toContain(`  ${slug}/guide (Guide): view guide box, view guide figure, view guide link`);
     expect(await outline(t.ctx, me.principal, parseAddress(`${slug}/guide`))).toContain(`links to: ${slug}/map (3)`);
   });
 });

@@ -4,7 +4,7 @@
  * its repository. Worked out on every read, so a save that moves a tie to
  * the head clears it at once, and nothing is stored that could drift.
  */
-import { parseDocumentText, staleMarkdown, staleTies, type DocsContract, type EvidenceTie } from '@vantage/model';
+import { codeTies, parseDocumentText, staleMarkdown, staleTies, type DocsContract, type EvidenceTie } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import { readHistory } from '../sources/history.ts';
 
@@ -21,12 +21,12 @@ export interface StaleAnswer {
 
 function docsOf(yaml: string): { docs?: DocsContract | undefined; evidence: readonly EvidenceTie[] } {
   const d = parseDocumentText(yaml).document;
-  return { docs: d?.docs, evidence: d?.evidence ?? [] };
+  return { docs: d?.docs, evidence: codeTies(d?.evidence) };
 }
 
 export async function staleOf(ctx: AppContext, orgId: string, address: string, yaml: string): Promise<StaleAnswer> {
   const { docs, evidence } = docsOf(yaml);
-  if (!evidence.length) return { text: `${address} records no evidence, so nothing can go stale. Tie each box and page section to the files it came from: evidence (guide#docs-that-stay-true).` };
+  if (!evidence.length) return { text: `${address} records no evidence, so a change to the code it is about is not seen. Tie each box and page section to the files it came from: evidence (guide#docs-that-stay-true).` };
   if (!docs?.repository) return { text: `${address} has ${evidence.length} evidence ties and no docs.repository to read them against. Name it: docs: { repository: host/owner/name }.` };
   const history = await readHistory(ctx, orgId, docs.repository);
   if (!history) return { text: `The hub has no history for ${docs.repository}. A git connector that reads it keeps one (vantage_tool lists vantage_connector_save; guide#docs-that-stay-true).` };

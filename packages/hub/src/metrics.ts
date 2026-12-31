@@ -28,6 +28,8 @@ export interface HubMetrics {
   readonly refusals: Counter;
   /** One per caller that tried many different things it may not have, by `kind` (keys, passcode, probing). */
   readonly suspected: Counter;
+  /** One per search the hub answered, by `door` (web, tools, cli, api, sprout), `who` (person, agent), and `outcome` (found, missed); never its words. */
+  readonly searches: Counter;
   /** One per telemetry batch a browser posts, by `outcome`. */
   readonly browserBatches: Counter;
   /** One per render, in seconds from its start until its picture is stored, by `pass` (`picture`) and `trigger`. */
@@ -91,6 +93,8 @@ export interface HubMetrics {
   readonly mentions: Counter;
   /** Emails that told someone a step of a request, by `outcome` (sent, failed) (VAN-3155). */
   readonly requestNotices: Counter;
+  /** What people sent back to the hub, by `kind` (reply, mail), `outcome` (taken, dropped, refused), and `reason` (VAN-3155). */
+  readonly answers: Counter;
   /** One per reaction put on or taken off a box, by `kind` and `change` (add, remove). */
   readonly reactions: Counter;
   /** One per agent tool call, by `tool`, `outcome` (ok, error), and `listed` (core, on_demand). */
@@ -170,6 +174,7 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     auth: meter.createCounter('vantage.auth', { description: 'Requests that carried a sign-in, by result (ok, refused, expired, revoked) and surface.' }),
     refusals: meter.createCounter('vantage.refusals', { description: 'Requests the hub refused, by reason: unsigned, forbidden, limited, cross_site, passcode, guest_link, device_code, sign_in_code, refresh_reused.' }),
     suspected: meter.createCounter('vantage.abuse.suspected', { description: 'Callers that tried many different things they may not have, by kind: keys, passcode, probing.' }),
+    searches: meter.createCounter('vantage.searches', { description: 'Searches answered, by door, by a person or an agent, and by whether anything was found.' }),
     browserBatches: meter.createCounter('vantage.browser.batches', { description: "Telemetry batches from readers' browsers, by result." }),
     renderPass: meter.createHistogram('vantage.render.pass.duration', { unit: 's', description: 'How long one render pass took until its picture was stored.', advice: { explicitBucketBoundaries: RENDER_SECONDS } }),
     firstPicture: meter.createHistogram('vantage.render.first_picture.duration', { unit: 's', description: 'From a save until the first picture of the new version was stored.', advice: { explicitBucketBoundaries: RENDER_SECONDS } }),
@@ -201,6 +206,7 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     recordingBytes: meter.createCounter('vantage.recording.bytes', { unit: 'By', description: 'Audio bytes voice walkthroughs stored in and released from the blob store, by action.' }),
     mentions: meter.createCounter('vantage.mentions', { description: 'People a comment newly mentioned and told, by surface.' }),
     requestNotices: meter.createCounter('vantage.request.notices', { description: 'Emails that told someone a step of a request, by `outcome`: sent, or failed (VAN-3155).' }),
+    answers: meter.createCounter('vantage.answers', { description: 'Replies to a notice and mail to a space, by `kind`, `outcome` (taken, dropped, refused), and `reason` (VAN-3155).' }),
     reactions: meter.createCounter('vantage.reactions', { description: 'Reactions put on or taken off boxes, by kind and change.' }),
     agentCalls: meter.createCounter('vantage.agent.calls', { description: 'Agent tool calls, by tool, result, and whether the tool is in the core list.' }),
     journalTurns: meter.createCounter('vantage.journal.turns', { description: 'Finished turns the hub took in for a journal job, and how the job settled them, by source and `outcome`: received, written, passed (JNL-5002).' }),

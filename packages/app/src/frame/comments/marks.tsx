@@ -20,6 +20,7 @@ import { CommentCard } from './comment-card.tsx';
 import { lightRow, lit, useLit } from './lit.ts';
 import { useComments } from './model.ts';
 import { CommentRow } from './rows.tsx';
+import { useOpenToAll } from './shared.ts';
 
 /** A comment on the page and where it is drawn: its number, and its range, or none when its words are gone. */
 export interface Placed {
@@ -47,8 +48,8 @@ function rangeOf(main: HTMLElement, c: PageComment): Range | null {
   return resolveQuoteRange(part ?? main, c.anchor) ?? (part ? resolveQuoteRange(main, c.anchor) : null);
 }
 
-/** The reader's comments on the page, numbered and found again; drawn anew when the layer changes or the page's words do. */
-export function usePlaced(layer: CommentLayer, ready: boolean): readonly Placed[] {
+/** Counts up each time the page's words change, so what is drawn on them is found again. */
+export function usePageTick(ready: boolean): number {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const main = pageRoot();
@@ -64,6 +65,12 @@ export function usePlaced(layer: CommentLayer, ready: boolean): readonly Placed[
       o.disconnect();
     };
   }, [ready]);
+  return tick;
+}
+
+/** The reader's comments on the page, numbered and found again; drawn anew when the layer changes or the page's words do. */
+export function usePlaced(layer: CommentLayer, ready: boolean): readonly Placed[] {
+  const tick = usePageTick(ready);
   return useMemo(() => {
     const main = ready ? pageRoot() : null;
     const drafts = layer.drafts.map((c, i): Placed => ({ key: c.id, n: i + 1, comment: c, range: main ? rangeOf(main, c) : null }));
@@ -76,43 +83,57 @@ export function usePlaced(layer: CommentLayer, ready: boolean): readonly Placed[
 
 const resultOf = (p: Placed): Result | undefined => (p.batch ? (p.comment as SentComment).result : undefined);
 
+/** Lights these words under one of the page's own highlights; the answer takes it off again. */
+export function lightNamed(name: string, ranges: readonly Range[]): () => void {
+  const h = highlights();
+  const Ctor = (globalThis as unknown as { Highlight?: HighlightCtor }).Highlight;
+  if (h && Ctor && ranges.length) h.set(name, new Ctor(...ranges));
+  return () => void h?.delete(name);
+}
+
 /** Lights every placed passage, a comment not sent warm and a sent one by its result. */
 function useLights(placed: readonly Placed[]): void {
   useEffect(() => {
-    const h = highlights();
-    const Ctor = (globalThis as unknown as { Highlight?: HighlightCtor }).Highlight;
-    if (!h || !Ctor) return;
-    for (const name of HIGHLIGHTS) {
-      const ranges = placed.filter((p) => p.range && (name === 'comment-mark' ? !p.batch : `comment-${resultOf(p)}` === name)).map((p) => p.range!);
-      if (ranges.length) h.set(name, new Ctor(...ranges));
-      else h.delete(name);
-    }
-    return () => HIGHLIGHTS.forEach((name) => h.delete(name));
+    const off = HIGHLIGHTS.map((name) => lightNamed(name, placed.flatMap((p) => (p.range && (name === 'comment-mark' ? !p.batch : `comment-${resultOf(p)}` === name) ? [p.range] : []))));
+    return () => off.forEach((f) => f());
   }, [placed]);
 }
 
 /** Brings the lit comment's words into view once, and lights them over the rest. */
-function useLitPassage(key: string | undefined, range: Range | null | undefined): void {
+export function useLitPassage(key: string | undefined, range: Range | null | undefined): void {
   const shown = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!key || !range) {
       shown.current = undefined;
       return;
     }
-    const h = highlights();
-    const Ctor = (globalThis as unknown as { Highlight?: HighlightCtor }).Highlight;
-    if (h && Ctor) h.set(LIT, new Ctor(range));
+    const off = lightNamed(LIT, [range]);
     if (shown.current !== key) {
       shown.current = key;
       const r = range.getBoundingClientRect();
       if (r.top < 0 || r.bottom > innerHeight) range.startContainer.parentElement?.scrollIntoView({ block: 'center' });
     }
-    return () => void h?.delete(LIT);
+    return off;
   }, [key, range]);
 }
 
-/** Where each badge sits: at the end of its passage's last line, kept there as the page scrolls or reflows. */
-function useSpots(placed: readonly Placed[]): ReadonlyMap<string, { readonly x: number; readonly y: number }> {
+/** The part of the screen a passage may be seen in: what the panes that scroll around it leave in sight. */
+function sightOf(range: Range): { readonly top: number; readonly bottom: number } {
+  let top = 0, bottom = innerHeight;
+  for (let e = range.startContainer.parentElement; e && e !== document.body; e = e.parentElement) {
+    if (!/auto|scroll|hidden|clip/.test(getComputedStyle(e).overflowY)) continue;
+    const r = e.getBoundingClientRect();
+    top = Math.max(top, r.top);
+    bottom = Math.min(bottom, r.bottom);
+  }
+  return { top, bottom };
+}
+
+/** The room a badge keeps at the screen's edge, so its count is never cut. */
+const EDGE = 44;
+
+/** Where each badge sits: at the end of its passage's last line, kept there as the page scrolls or reflows, and gone while that line is out of sight. */
+export function useSpots(placed: readonly { readonly key: string; readonly range: Range | null }[]): ReadonlyMap<string, { readonly x: number; readonly y: number }> {
   const [spots, setSpots] = useState<ReadonlyMap<string, { x: number; y: number }>>(new Map());
   const frame = useRef(0);
   useLayoutEffect(() => {
@@ -121,7 +142,9 @@ function useSpots(placed: readonly Placed[]): ReadonlyMap<string, { readonly x: 
       for (const p of placed) {
         const rects = p.range?.getClientRects();
         const last = rects?.[rects.length - 1];
-        if (last && last.width + last.height > 0) next.set(p.key, { x: last.right, y: last.top });
+        if (!last || last.width + last.height <= 0) continue;
+        const sight = sightOf(p.range!);
+        if (last.bottom > sight.top && last.top < sight.bottom) next.set(p.key, { x: Math.min(last.right, innerWidth - EDGE), y: last.top });
       }
       setSpots(next);
     };
@@ -135,6 +158,8 @@ function useSpots(placed: readonly Placed[]): ReadonlyMap<string, { readonly x: 
     const main = pageRoot();
     const ro = main ? new ResizeObserver(later) : undefined;
     if (main) ro?.observe(main);
+    // A panel that opens beside the words wraps them anew and leaves the page as wide as it was.
+    for (const p of placed) if (p.range?.startContainer.parentElement) ro?.observe(p.range.startContainer.parentElement);
     return () => {
       cancelAnimationFrame(frame.current);
       removeEventListener('scroll', later, { capture: true });
@@ -189,6 +214,7 @@ export function SentView({ p }: { readonly p: Placed }) {
 function Badge({ p, at, here }: { readonly p: Placed; /** The lit comment is on this page. */ readonly here: boolean; readonly at: { readonly x: number; readonly y: number } }) {
   const [open, setOpen] = useState(false);
   const comments = useComments();
+  const openToAll = useOpenToAll();
   const result = resultOf(p);
   const c = p.comment;
   const on = useLit()?.key;
@@ -213,6 +239,10 @@ function Badge({ p, at, here }: { readonly p: Placed; /** The lit comment is on 
               quote={anchorLabel(c.anchor)}
               start={{ body: c.body, pictures: c.pictures }}
               saveLabel="Save"
+              everyone={openToAll(p, () => {
+                void comments.remove(c);
+                turn(false);
+              })}
               onSave={(w) => {
                 const { id: _id, createdAt: _c, updatedAt: _u, ...draft } = c;
                 void comments.save(c.id, { ...draft, body: w.body, pictures: w.pictures });

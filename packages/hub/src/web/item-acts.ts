@@ -1,8 +1,8 @@
 /**
- * An item's one card, as its page draws it (VAN-0029, VAN-5084): a word
- * for where it stands, one sentence, what is in its way as rows with the
- * root first, and every act the reader has, at most one of them the main
- * button. Every part that has a say (a question, an approval, a run that
+ * An item's one card, as its page draws it (VAN-0029, VAN-5084): one line
+ * where little is in its way (item-card-line.ts), else a word for where it
+ * stands, a sentence, and what is in its way as rows with the root first;
+ * then every act the reader has, at most one of them the main button. Every part that has a say (a question, an approval, a run that
  * stopped, its parent's ask, a proposal, what it was approved on, the
  * go that holds it, the run at work, what its start waits on, the moves its gate
  * opens) is folded here, once, into one state. The page draws what this
@@ -10,10 +10,9 @@
  *
  * The rules the fold keeps. Open work the reader may change always has a
  * way forward on its card. Start is there whenever a builder takes the
- * work (VAN-3211: a person's start wins): it leads when nothing is in the
- * way, and stands quiet beside the row that clears what is. A move that
- * ends the work is never hidden: it sits at the bar's end, or in the menu
- * while an answer or a step is owed. "Should we do this?" is asked only
+ * work (VAN-3211: a person's start wins): it leads, and where work is in
+ * the way it brings that work in first, in order. A move that ends the
+ * work is in the menu, but for an item made of parts, whose bar keeps it. "Should we do this?" is asked only
  * of a request the team did not file (VAN-3214). Nothing is said to work
  * while nothing does (VAN-5085): the reader's Start run with Sprout counts
  * only while its turn runs or it waits on their reply. Between turns it
@@ -30,6 +29,8 @@ import { named } from './marks.ts';
 import { escapeHtml } from './html.ts';
 import type { ItemModel, MoveModel } from './item-model.ts';
 import type { StepDot } from './item-start.ts';
+import { blockedBtns, inLineLine, knowLines, readyLine, waitsLine, type CardLine } from './item-card-line.ts';
+import { waitOnIt } from './go-words.ts';
 import { num, nth, plural, WORDS } from './item-card-words.ts';
 import { goesOn, splitSays, type SplitLast } from './item-epic.ts';
 import { todoOf } from './item-todo.ts';
@@ -61,6 +62,12 @@ export type CardBtn =
   | { readonly kind: 'move'; readonly to: string; readonly label: string; readonly tone: Tone }
   /** Start: a builder takes it, or it runs on the reader's own place. `waits` says something is in its way or beside it, and the card names it. */
   | { readonly kind: 'start'; readonly label: string; readonly tone: Tone; readonly waits: boolean; /** The press wakes the reader's own run of it, which rests, and asks nothing first. */ readonly own?: true; /** It is in line, and the press goes past all it waits on. */ readonly now?: true; /** The second choice beside the plan: words alone, with no icon. */ readonly bare?: boolean }
+  /** Start everything in its way that nobody started, in order, and it last. */
+  | { readonly kind: 'chain'; readonly goals: readonly string[]; readonly label: string; readonly tone: Tone }
+  /** Start it so it goes on by itself once what it waits on is done. */
+  | { readonly kind: 'later'; readonly label: string; readonly tone: Tone }
+  /** Start only the first thing in its way. */
+  | { readonly kind: 'first'; readonly key: string; readonly api: string; readonly label: string; readonly tone: Tone; /** The press asks for a yes. */ readonly asks?: true }
   /** Start it once the builders on other parts of its parent finish (tracking/start.ts). */
   | { readonly kind: 'after'; readonly label: string }
   /** Start on another place of the reader's, where the card has no Start: beside one, the places are in the menu. */
@@ -97,6 +104,8 @@ export interface OneCard {
   /** The state the fold landed in, for the walk test and the page's hooks. */
   readonly at: string;
   readonly pill: { readonly word: string; readonly look: PillLook };
+  /** All a slim card says, in place of its word, its sentence, and its rows, which its count opens. */
+  readonly line?: CardLine;
   readonly say: string;
   /** Under the sentence, in plain words. */
   readonly say2?: string;
@@ -117,7 +126,9 @@ export interface OneCard {
   /** What the whole of an epic needs before it can finish, that no start gives it. */
   readonly last?: readonly SplitLast[];
   readonly bar: readonly CardBtn[];
-  /** The moves at the bar's end: the one that ends the work, and the one that drops it. */
+  /** The buttons the menu holds, first in it. */
+  readonly more: readonly CardBtn[];
+  /** The moves at the bar's end, on an item made of parts alone: the one that ends the work, and the one that drops it. Any other item's are in its menu. */
   readonly ends: readonly { readonly to: string; readonly label: string }[];
   /** The moves in the menu. */
   readonly menu: readonly string[];
@@ -185,20 +196,12 @@ interface Draft {
   readonly note?: string | undefined;
   readonly rows?: readonly CardRow[];
   readonly last?: OneCard['last'];
+  readonly line?: CardLine;
   readonly bar: readonly (CardBtn | undefined | false)[];
+  /** Acts for the menu. */
+  readonly more?: readonly (CardBtn | undefined)[];
   /** Which moves stand at the bar's end: both ends of the work, only the one that ends it, or none. */
   readonly ends: 'both' | 'done' | 'none';
-}
-
-/** The sentence of work that can start: what holds its start, or what is beside it, or that nothing is. A `part` could also start with the whole, so it says nobody has put it in line. */
-function readySays(a: StartAhead | undefined, part: boolean): string {
-  const landed = a?.warnings.find((w) => w.id === 'landed');
-  if (landed) return `${landed.head}. Is there more to build?`;
-  if (a?.ask) return `Ready to start, with a yes from ${a.ask.who}.`;
-  if (a?.queue) return `Ready to start when ${a.queue.limit === 'spend' ? 'spend allows' : 'a builder is free'}.`;
-  const heads = [...new Set((a?.warnings ?? []).map((w) => w.head))];
-  if (!heads.length) return part ? 'Ready to start. It is not in line yet.' : 'Ready to start. Nothing is in its way.';
-  return heads.length === 1 ? `Ready to start. ${heads[0]!}.` : `Ready to start. ${num(heads.length)} things to know first.`;
 }
 
 /** What stands beside a start, as rows: another part a builder is on, or a plan that holds more than fits. What it waits on has its own row, from its blockers. */
@@ -211,8 +214,11 @@ const startLabel = (label: string, a: StartAhead): string => (a.ask || label ===
 /** Its own start stands: nobody paused it, nothing bars it, and no yes holds it. */
 const standing = (m: ItemFacts): boolean => !!m.go && !m.go.above && !m.go.paused && !m.go.stuck && !m.go.asks;
 
-/** Its own start is given, and only a wait or a limit holds it: it starts by itself, and a second press would change nothing. */
-const inLine = (m: ItemFacts): boolean => standing(m) && !!m.ahead && (!!m.ahead.ask || m.ahead.go.label !== 'Start') && !m.ahead.warnings.some((w) => w.id === 'waits');
+/** Its own start is given, and only a wait or a limit holds it: it starts by itself, and a second press would change nothing. Work in its way that nobody started is no line. */
+const inLine = (m: ItemFacts): boolean => standing(m) && !!m.ahead && !m.ahead.chain && (!!m.ahead.ask || m.ahead.go.label !== 'Start') && !m.ahead.warnings.some((w) => w.id === 'waits');
+
+/** The line of work under way to its start. One past its waits, or that a person holds, starts at its turn. */
+const lineOf = (m: ItemFacts): CardLine => inLineLine(m.go?.past ? [] : (m.blockers?.steps ?? []), m.ahead, m.go?.move === 'person' || !onlyWork(m));
 
 /** What work in line starts after: the work it waits on, or the limit that holds it. */
 function startsAfter(m: ItemFacts): string {
@@ -222,6 +228,9 @@ function startsAfter(m: ItemFacts): string {
   const limit = m.ahead?.queue?.limit;
   return limit ? `when ${limit === 'spend' ? 'spend allows' : 'a builder is free'}` : 'when its turn comes';
 }
+
+/** How much started work waits for work nobody started. */
+const heldWords = (n: number): string => `Started work is held up: ${waitOnIt(n)}.`;
 
 /** Everything in its way is work, which a start carries: no answer, approval, or day. */
 const onlyWork = (m: ItemFacts): boolean => (m.blockers?.steps ?? []).every((x) => x.id.startsWith('w:') && !x.card);
@@ -381,7 +390,7 @@ export function oneCard(m: ItemFacts): OneCard {
     // 10. Delivery failed on a stage's evidence and sent it back (VAN-3064).
     if (m.failed && open) return { at: 'release-failed', pill: ['Stopped', 'stop'], say: `It failed at ${m.failed.stage}, so it went back to ${m.state.text}.`, say2: `Failed at ${m.failed.stage}: ${m.failed.what.replace(/[.\s]+$/, '')}. It clears when a newer try at ${m.failed.stage} succeeds.`, bar: [m.failed.link ? { kind: 'link', href: m.failed.link, label: 'See what failed', tone: 'primary' } : undefined, talk('plain'), start('Start again', m.failed.link ? 'plain' : 'primary')], ends: byClass === 'both' ? 'done' : byClass };
     // 11. A go on an item above it holds it: it starts by itself.
-    if (m.go?.above && open) return { at: 'in-line', pill: ['In line', 'work'], say: m.go.move === 'person' || !onlyWork(m) ? 'It is in line. It starts by itself when its turn comes.' : `Nothing to do. It starts by itself ${startsAfter(m)}.`, html2: `Started with ${link(m.go.above.url, `${m.go.above.key} (${m.go.above.title})`)}. ${escapeHtml(m.go.says)}`, bar: [{ kind: 'link', href: m.go.above.url, label: `Open ${m.go.above.key}`, tone: 'plain' }, m.go.past ? undefined : skip], ends: byClass };
+    if (m.go?.above && open && !(m.ahead?.chain && m.cls === 'not-started')) return { at: 'in-line', pill: ['In line', 'work'], line: lineOf(m), say: m.go.move === 'person' || !onlyWork(m) ? 'It is in line. It starts by itself when its turn comes.' : `Nothing to do. It starts by itself ${startsAfter(m)}.`, rows: m.go.past ? [] : inWay(false), bar: [], more: [m.go.past ? undefined : skip], ends: byClass };
     // 12. What it waits on was set aside: it cannot be built as written.
     if (m.dropped?.length) return { at: 'blocked-dropped', pill: ['Blocked', 'stop'], say: 'What it waits on was set aside. It cannot be built as written.', rows: m.dropped.map((x) => ({ id: `x:${x.key}`, dot: 'plain' as const, key: x.key, html: link(x.url, x.title ?? x.key), says: `${cap(x.state)}${x.since ? ` ${on(x.since)}` : ''}.`, ...(x.url ? { open: { href: x.url, label: 'Open', tone: 'ghost' as const } } : {}) })), bar: [sprout('primary', 'Change its design'), mv(dropMv, 'plain')], ends: 'done' };
     // 13. Its asker's request is live: what they asked for stands beside what they got.
@@ -476,24 +485,21 @@ export function oneCard(m: ItemFacts): OneCard {
       const when = own.when?.replace(/^By /, 'due ');
       return { at: 'your-part', pill: ['Needs you', 'ask'], say: 'Your part of it is yours to move.', ...(m.owner && m.owner !== m.me ? { say2: `The rest is with ${m.owner}.` } : {}), rows: [{ id: `p:${own.key}`, dot: own.cls === 'in-progress' ? 'work' : 'go', key: own.key, html: link(own.url, own.title), says: `${own.state}.${own.setsDate ? ` It sets the date${when ? `, ${when}` : ''}.` : when ? ` It is ${when}.` : ''}`, open: { href: own.url, label: `Open ${own.key}`, tone: 'primary' } }], bar: [], ends: 'none' };
     }
-    // 19a. It is started, and only work or a limit is ahead of it: it is in line, and leaving it alone is the right move.
+    // 19a. It is started, and only started work or a limit is ahead of it: it is in line, and leaving it alone is the right move. Behind work nobody started it would stay there, so that is blocked (20).
     const waitsWork = !!m.blockers?.steps.length && !m.go?.past;
-    if (inLine(m) && m.cls === 'not-started' && m.go!.move !== 'person' && onlyWork(m)) {
-      const by = `${cap(m.go!.by)} started it`;
-      const plan = m.go!.plan;
-      const why = !waitsWork && m.ahead!.queue ? ` ${m.ahead!.queue.why.replace(/ It goes first in line\.$/, '')}` : '';
+    const heldBy = m.go?.past ? undefined : m.heldUp?.by;
+    if (inLine(m) && m.cls === 'not-started' && m.go!.move !== 'person' && onlyWork(m) && !heldBy) {
       // A limit holds every start alike, so only work it waits on can be gone past.
-      return { at: 'in-line', pill: ['In line', 'work'], say: `Nothing to do. It starts by itself ${startsAfter(m)}.`, ...(plan ? { html2: `${escapeHtml(named(by))} with the plan ${link(plan.url, plan.title)}.${escapeHtml(why)}` } : { say2: `${by}.${why}` }), bar: [plan ? { kind: 'link', href: plan.url, label: 'Open the plan', tone: 'plain' } : undefined, waitsWork ? skip : undefined, sprout('ghost')], ends: byClass };
+      return { at: 'in-line', pill: ['In line', 'work'], line: lineOf(m), say: `Nothing to do. It starts by itself ${startsAfter(m)}.`, rows: waitsWork ? inWay(false) : [], bar: [], more: [waitsWork ? skip : undefined, sprout('ghost')], ends: byClass };
     }
+    const behind = m.heldUp?.behind ? [heldWords(m.heldUp.behind)] : [];
     // 19b. It is in a plan nobody has run: running the plan is what puts it in line, so the plan leads.
     if (m.draftPlan && !standing(m) && offers && m.cls === 'not-started' && !m.task && onlyWork(m)) {
       const d = m.draftPlan;
-      return { at: 'in-plan', pill: ['In a plan', 'plain'], say: 'Its plan has not been started.', html2: `It gets in line when ${m.ahead?.ask ? `the plan ${link(d.url, d.title)} is started` : `you start the plan ${link(d.url, d.title)}`}.`, rows: inWay(false), bar: [{ kind: 'link', href: d.url, label: 'Open the plan', tone: 'primary' }, start(WORDS.alone, 'ghost', waitsWork, true), press ? undefined : elsewhere, sprout('ghost')], ends: byClass };
+      return { at: 'in-plan', pill: ['In a plan', 'plain'], line: { dot: 'plain', html: 'Its plan has not started', under: behind }, say: 'Its plan has not started.', bar: [{ kind: 'link', href: d.url, label: 'Open the plan', tone: 'primary' }, start(WORDS.alone, 'ghost', waitsWork, true), press ? undefined : elsewhere], more: [sprout('ghost')], ends: byClass };
     }
     // 20. Things have to finish before it can (VAN-0024): each a row, the root first.
     const sb = m.blockers;
-    // Started with nothing above it: no start of the whole is still to come.
-    const top = sb?.handout && !standing(m) ? link(sb.handout.href, sb.handout.title) : undefined;
     if (sb?.steps.length && m.cls === 'not-started') {
       const one = sb.steps[0]!;
       // The root is a decision the reader makes: it is answered here, and the rest waits under it.
@@ -502,21 +508,20 @@ export function oneCard(m: ItemFacts): OneCard {
         const ask = sentenceOf(one.card.text);
         return { at: 'decide', pill: ['Needs your answer', 'ask'], say: rest.length ? `A decision has to be made first. Then ${rest.length === 1 ? 'one more thing has' : `${num(rest.length).toLowerCase()} more things have`} to finish.` : 'A decision has to be made before this can start.', say2: `${ask ? `${ask} ` : ''}This work is built on the answer.`, asked: { ask: !!ask }, embed: 'ask', ask: one.card, rows: rest, note: one.card.choices.length ? `One press answers it.${rest.length ? '' : ' Then it is ready to start.'}` : undefined, bar: [], ends: 'none' };
       }
-      const rows = inWay(true);
-      const n = rows.length;
-      return { at: 'blocked', pill: ['Blocked', 'blocked'], say: n === 1 ? `One thing has to finish before this can.${one.dot === 'work' ? ' It is being built now.' : ''}` : `${num(n)} things have to finish before this can. Start at the top.`, ...(inLine(m) ? { say2: `${cap(m.go!.by)} started it. It starts by itself when ${n === 1 ? 'that is' : 'they are'} done.` } : top ? { html2: `It is not in line yet. Start all of ${top}, and it starts by itself when its turn comes.` } : {}), rows, bar: [inLine(m) ? undefined : start(WORDS.anyway, 'plain', true), n === 1 && one.start && one.open ? { kind: 'link', href: one.open.href, label: one.open.label, tone: 'ghost' } : undefined, sprout('ghost')], ends: byClass };
+      const n = sb.steps.length;
+      const btns = blockedBtns({ key: m.key, steps: sb.steps, ahead: m.ahead, press: offers && press, standing: standing(m) });
+      // What a start does not bring in says where it stands: a person's step, or work the reader may not start.
+      const stands = one.says && !(one.id.startsWith('w:') && (one.dot === 'work' || !!one.start || (!!one.key && m.ahead?.chain?.includes(one.key)))) ? [escapeHtml(named(one.says))] : [];
+      const going = standing(m) && !m.ahead?.chain ? [...(heldBy ? [`Nobody started ${named(heldBy.join(' and '))}.`] : []), 'It is started, and goes on by itself when that is done.'] : [];
+      return { at: 'blocked', pill: ['Blocked', 'blocked'], line: waitsLine(sb.steps, [...stands, ...going, ...(btns.bar.length ? knowLines(m.ahead) : [])]), say: n === 1 ? `One thing has to finish before this can.${one.dot === 'work' ? ' It is being built now.' : ''}` : `${num(n)} things have to finish before this can.`, rows: inWay(false), bar: btns.bar, more: [...btns.more, sprout('ghost')], ends: byClass };
     }
     // 21. Nothing is in its way.
-    if (inLine(m) && m.cls === 'not-started') return { at: 'in-line', pill: ['In line', 'work'], say: 'It is in line. It starts by itself when its turn comes.', say2: `${cap(m.go!.by)} started it.${m.ahead!.queue ? ` ${m.ahead!.queue.why.replace(/ It goes first in line\.$/, '')}` : ''}`, bar: [sprout('ghost')], ends: byClass };
+    if (inLine(m) && m.cls === 'not-started') return { at: 'in-line', pill: ['In line', 'work'], line: lineOf(m), say: 'It is in line. It starts by itself when its turn comes.', bar: [], more: [sprout('ghost')], ends: byClass };
     if (offers && m.cls === 'not-started' && !m.task) {
       // Its work is in already, so a start is there and never pushed.
       const landed = m.ahead?.warnings.some((w) => w.id === 'landed');
-      const frees = (m.links?.groups.find((g) => g.label === 'Frees')?.targets ?? []).filter((t) => t.state?.cls !== 'done' && t.state?.cls !== 'parked').length;
-      const span = sb ? `About ${sb.span} of agent time.` : '';
-      const carries = m.run ? (m.run.whole ? ` Start gives one builder its ${plural(m.run.next.length + m.run.more, 'open part')}.${m.run.free ? ` ${m.run.free} can start now.` : ''}` : m.run.why ? ` ${m.run.why}` : '') : '';
-      const queued = m.ahead?.queue ? `${m.ahead.queue.why} ` : '';
-      const says = `${span}${carries}${frees ? ` Starting it frees ${plural(frees, 'other item')}.` : ''}`.trim();
-      return { at: 'ready', pill: ['Ready', 'ready'], say: m.locked ? 'Ready to start.' : readySays(m.ahead, !!top), ...(top ? { html2: m.ahead?.ask ? `It waits until it is started, or all of ${top} is.` : `It waits until you start it, or start all of ${top}.` } : !landed && (queued || says) ? { say2: `${queued}${says}`.trim() } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', landed ? 'plain' : 'primary'), elsewhere, sprout('ghost')], ends: byClass };
+      const carries = m.run ? (m.run.whole ? `Start gives one builder its ${plural(m.run.next.length + m.run.more, 'open part')}.${m.run.free ? ` ${m.run.free} can start now.` : ''}` : (m.run.why ?? '')) : '';
+      return { at: 'ready', pill: ['Ready', 'ready'], line: readyLine(m.ahead, carries, behind), say: landed ? 'Its work has landed already. Is there more to build?' : 'Ready to start.', ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', landed ? 'plain' : 'primary'), elsewhere], more: [sprout('ghost')], ends: byClass };
     }
     // 22. Someone else moves it next.
     if (m.mover && !m.state.yours) return { at: 'waiting', pill: ['Waiting', 'plain'], say: `${m.mover.name} ${m.mover.checks ? 'checks' : 'moves'} it next.`, say2: 'It is not your move. You will hear when it moves.', bar: [{ kind: 'watch' }, ...moves.filter((o) => o.way === 'on' && !o.done && !o.byHand).map((o) => mv(o, 'plain'))], ends: 'none' };
@@ -531,15 +536,18 @@ export function oneCard(m: ItemFacts): OneCard {
   const starts = draft.bar.some((b) => !!b && b.kind === 'start' && !b.own && !b.now);
   const ahead = starts ? m.ahead : undefined;
   const bar = draft.bar.filter((b): b is CardBtn => !!b).flatMap((b): CardBtn[] => (ahead && b.kind === 'start' && !b.own && !b.now ? [{ ...b, label: startLabel(b.label, ahead), waits: b.waits || ahead.warnings.length > 0 }, ...(ahead.after ? [{ kind: 'after' as const, label: ahead.after.label }] : [])] : [b]));
-  const rows = [...(draft.rows ?? []), ...knowRows(ahead).filter((r) => !draft.rows?.some((x) => x.key === r.key))];
+  // A slim card's line says what stands beside a start, so its rows are only what the line counts.
+  const rows = [...(draft.rows ?? []), ...(draft.line ? [] : knowRows(ahead).filter((r) => !draft.rows?.some((x) => x.key === r.key)))];
   const primary = bar.findIndex((b) => 'tone' in b && b.tone === 'primary');
   const one = bar.map((b, i) => ('tone' in b && b.tone === 'primary' && i !== primary ? { ...b, tone: 'plain' as const } : b));
   const placed = new Set(one.flatMap((b) => (b.kind === 'move' ? [b.to] : [])));
-  const ends = (draft.ends === 'both' ? [doneMv, dropMv] : draft.ends === 'done' ? [doneMv] : []).filter((o): o is MoveModel => !!o && !placed.has(o.to));
+  const ends = (!m.epic ? [] : draft.ends === 'both' ? [doneMv, dropMv] : draft.ends === 'done' ? [doneMv] : []).filter((o): o is MoveModel => !!o && !placed.has(o.to));
+  const more = (draft.more ?? []).filter((b): b is CardBtn => !!b);
   const rest = moves.filter((o) => !placed.has(o.to) && !ends.includes(o));
   return {
     at: draft.at,
     pill: { word: draft.pill[0], look: draft.pill[1] },
+    ...(draft.line ? { line: draft.line } : {}),
     // A sentence names a person as the name they go by, never as their address (VAN-5010).
     say: named(draft.say),
     ...(draft.say2 ? { say2: named(draft.say2) } : {}),
@@ -554,11 +562,12 @@ export function oneCard(m: ItemFacts): OneCard {
     ...(draft.note ? { note: draft.note } : {}),
     ...(draft.last?.length ? { last: draft.last } : {}),
     bar: one,
+    more,
     // The one that ends an epic names it, so no one takes it for a part's.
     ends: ends.map((o) => ({ to: o.to, label: m.epic && o.done ? label(o).replace(/^(\w+) done$/, '$1 epic done') : label(o) })),
     menu: rest.filter((o) => !o.byHand).map((o) => o.to),
     hand: rest.filter((o) => o.byHand).map((o) => o.to),
-    menuStart: offers && draft.at !== 'epic' && !one.some((b) => b.kind === 'start' || b.kind === 'elsewhere' || b.kind === 'resume'),
+    menuStart: offers && draft.at !== 'epic' && ![...one, ...more].some((b) => b.kind === 'start' || b.kind === 'later' || b.kind === 'elsewhere' || b.kind === 'resume'),
     menuPlaces: places && !one.some((b) => b.kind === 'elsewhere'),
     todo: named(todoOf(m, { at: draft.at, pill: { word: draft.pill[0], look: draft.pill[1] }, say: draft.say, rows, bar: one })),
   };
@@ -574,7 +583,7 @@ export function stuck(m: ItemFacts, c: OneCard): string | undefined {
   const reach = new Set([...c.bar.flatMap((b) => (b.kind === 'move' ? [b.to] : [])), ...c.ends.map((e) => e.to), ...c.menu, ...c.hand, ...(m.agents?.runs?.decides ?? [])]);
   const lost = m.state.moves.find((o) => !reach.has(o.to));
   if (lost) return `${lost.button} is a move the reader has and it is nowhere on the card`;
-  const starts = c.bar.some((b) => b.kind === 'start' || b.kind === 'resume') || c.menuStart;
+  const starts = [...c.bar, ...c.more].some((b) => b.kind === 'start' || b.kind === 'later' || b.kind === 'resume') || c.menuStart;
   if (m.builds && !worksNow(m) && !starts && c.at !== 'epic') return 'a builder takes it and Start is not on the card';
   if (c.bar.filter((b) => 'tone' in b && b.tone === 'primary').length + c.rows.filter((r) => (r.start ?? r.open)?.tone === 'primary').length > 1) return 'the card has more than one main button';
   return undefined;

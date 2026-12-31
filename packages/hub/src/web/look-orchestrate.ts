@@ -68,6 +68,7 @@ export const ORCHESTRATE_CSS = `
 .oz .ph{padding:18px var(--gap) 14px;display:grid;gap:8px}
 .oz .ph .r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .oz .ph h2{font:400 30px/1.1 var(--display);letter-spacing:0;margin:0;flex:1 1 300px;overflow-wrap:anywhere}
+.oz .ph .pl-acts{display:contents}
 .oz .ph p{margin:0;color:var(--ink2);max-width:78ch}
 .oz .ph p a,.oz .olink{color:var(--accent-ink)}
 .oz .ph p a:hover,.oz .olink:hover{text-decoration:underline;text-underline-offset:3px}
@@ -84,6 +85,11 @@ export const ORCHESTRATE_CSS = `
 .oz :is(.oz-about,.oz-add,.oz-ask) :is(input,select),.oz-find{height:32px;width:100%;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--sunken);color:var(--ink);padding:0 10px;font:inherit}
 .oz-add{display:flex;gap:8px;padding:0 var(--gap) 14px}
 .oz .oz-add input{flex:1;min-width:0}
+.oz .alert.along{margin:0 var(--gap) 14px;border-color:transparent;border-radius:var(--r-ml);color:var(--ink);font-size:inherit;line-height:inherit}
+.oz .along .alert-line{gap:12px;padding:8px 10px 8px 12px}
+.oz .along .alert-line>svg{display:none}
+.oz .along .alert-line::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--group-ready)}
+.oz .along b{font-weight:var(--w-strong)}
 .oz .note{margin:0 var(--gap) 14px;border:1px solid ${EDGE};background:var(--accent-soft);border-radius:var(--r-ml)}
 .oz .note .h{display:flex;align-items:center;gap:10px;padding:10px 14px;flex-wrap:wrap}
 .oz .note .h b{font-weight:var(--w-strong)}
@@ -125,6 +131,7 @@ export const ORCHESTRATE_CSS = `
 .oz .sz{color:var(--muted);text-align:center}
 .oz .row :is(.t,.m){min-width:0;overflow-wrap:anywhere}
 .oz .row .j{display:block;color:var(--muted);font-size:var(--fs-s)}
+.oz .slim{display:none}
 .oz-out{position:absolute;right:2px;top:50%;translate:0 -50%;display:grid;place-items:center;width:22px;height:22px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);cursor:pointer;opacity:0}
 .oz .row:is(:hover,:focus-within) .oz-out{opacity:1}
 .oz-out:hover{background:var(--press);color:var(--ink)}
@@ -197,10 +204,10 @@ export const ORCHESTRATE_CSS = `
 @container main (max-width:700px){
 .oz{--gap:16px}
 .oz .btn,.oz .btn.s{height:44px;min-width:44px;justify-content:center;padding:0 13px}
-.oz .top{height:auto;flex-wrap:wrap;gap:6px 10px;padding:10px 14px 0}
+.oz .top{height:auto;flex-wrap:nowrap;gap:6px;padding:0 14px}
 .oz .top .oz-drop:has(>.hide){display:none}
-.oz .otabs{order:9;width:100%;height:44px}
-.oz .otabs a{min-width:64px;justify-content:center}
+.oz .otabs{height:52px;margin-left:auto}
+.oz .otabs a{min-width:44px;padding-inline:6px;justify-content:center}
 .oz .fchip{height:36px}
 .oz .fchip button{width:28px;height:34px}
 .oz-body{display:block;overflow:auto}
@@ -209,8 +216,12 @@ export const ORCHESTRATE_CSS = `
 .oz-two:not(.in) .side{display:flex}
 .oz-two:not(.in) .oz-work{display:none}
 .oz .oz-work{position:static;overflow:visible}
-.oz .ph{padding:14px 16px}
+.oz .ph{padding:14px 16px;grid-template-columns:minmax(0,1fr)}
 .oz .ph h2,.oz-title{flex-basis:100%;font-size:26px}
+.oz .ph .r>.pl-acts{display:flex;flex:1 1 100%;gap:8px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.oz .pl-acts>*{flex:none}
+.oz .top .act-w{display:none}
+.oz .top :has(>.act-w){border:0;background:none;padding:0;width:44px}
 .oz-title input{font-size:26px}
 .oz .row{grid-template-columns:22px minmax(0,1fr) 26px;padding:9px 16px}
 .oz .row .n{grid-area:1/1}
@@ -222,6 +233,8 @@ export const ORCHESTRATE_CSS = `
 .oz .row .el{display:none}
 .oz .row{row-gap:2px}
 .oz .row :is(a.k,.olink),.oz .gh a{display:inline-flex;align-items:center;min-height:24px;justify-self:start}
+.oz :is(.gh,.row) .wide{display:none}
+.oz .slim{display:inline}
 .oz .sl{min-height:44px}
 .oz .row .m:empty{display:none}
 .oz-out{opacity:1;right:14px;top:auto;bottom:6px;translate:none;width:32px;height:32px}

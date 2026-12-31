@@ -39,7 +39,8 @@ practices:
     done: Each line says who did what, and when.
     yours: {label: See your changes, href: /admin/changes}
     steps:
-      - {pick: 'bob@example.com', from: 'combobox "Who"', say: 'You want to know what Bob did. Press Who, and pick Bob.'}
+      - {press: 'css button[aria-label^="Who:"]', say: 'You want to know what Bob did. Press Everyone.'}
+      - {press: 'css .pk-menu.open [role=menuitemradio]:has-text("Bob")', say: 'Pick Bob.'}
   - name: make-a-team
     title: Put people in a team
     at: /admin/organization?tab=teams

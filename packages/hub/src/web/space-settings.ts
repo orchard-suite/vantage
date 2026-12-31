@@ -5,23 +5,22 @@
  * journal, who does each step of its work (VAN-3135), its groups of
  * askers (VAN-3155), what agents may
  * spend building in it, who rules its
- * records (VAN-2017), its source and access, and
- * its activity. Its owner reaches it from Spaces you own; anyone who may
+ * records (VAN-2017), and its source and access. Its owner reaches it from Spaces you own; anyone who may
  * open the space may read it, and the old workspace tabs send here. A
- * restricted area keeps only its name and place, its journal, and its
- * activity (VAN-2025).
+ * restricted area keeps only its name and place, and its journal (VAN-2025).
  */
+import { everyoneArea } from '../areas/area.ts';
 import { isWorkspaceOwner, type AccessibleWorkspace } from '../authz.ts';
 import type { WorkspaceScope } from '../scopes/outline.ts';
 import type { MirrorView } from '../workspace-mirror.ts';
 import type { AuthorityView } from '../governance/workspace-authority.ts';
-import type { Activity, Member, PendingInvite, WorkspacePublication, WorkspaceSource } from './workspace-data.ts';
+import type { Member, PendingInvite, WorkspacePublication, WorkspaceSource } from './workspace-data.ts';
 import { teamVoiceHref, type SettingsSection } from './settings-model.ts';
 import { accessModel, lockModel, trackerName, type AccessModel, type LockModel } from './mirror-view.ts';
 import type { MoveReport } from '../sources/move-report.ts';
 import { authorityModel, type AuthorityModel } from './authority.ts';
 import { spaceName } from './library.ts';
-import { activityLines, connectorCards, journalModel, membersModel, publicationLines, type ActivityLine, type ConnectorCard, type JournalModel, type KindSetup, type MembersModel, type PublicationLine } from './space-settings-parts.ts';
+import { connectorCards, journalModel, membersModel, publicationLines, type ConnectorCard, type JournalModel, type KindSetup, type MembersModel, type PublicationLine } from './space-settings-parts.ts';
 import { generalModel, spaceNotifyModel, type GeneralModel, type ScopeChoice, type SpaceNotifyModel } from './space-settings-general.ts';
 import type { BuilderLimitsModel } from './builder-limits.ts';
 import type { StepLevels } from '@vantage/model';
@@ -62,6 +61,20 @@ export interface SpaceSproutModel {
   readonly at?: string;
   readonly when?: string;
   readonly by?: string;
+  /** Who builds its items; none where the estate's shed declares no builder. */
+  readonly builders?: SpaceBuildersModel;
+}
+
+/** The builder a start in the space takes, and the others a person may pick (named-builders.ts). */
+export interface SpaceBuildersModel {
+  /** Its own default, by name; none takes the nearest above it. */
+  readonly own?: string;
+  /** The one a start takes now, and where it comes from. */
+  readonly takes?: { readonly name: string; readonly from: string };
+  /** The others it names. */
+  readonly others: readonly string[];
+  /** Every builder the shed declares, for whoever may set it. */
+  readonly all: readonly string[];
 }
 
 /** The move report as the page draws it. */
@@ -93,6 +106,8 @@ export interface SpaceSettingsModel {
   readonly lanes?: LanesModel;
   /** The document everyone who may file here reads (VAN-3155), and the ones its owner may name. */
   readonly help?: HelpModel;
+  /** The address it takes requests by mail at (VAN-3155). */
+  readonly mail?: MailModel;
   readonly sprout?: SpaceSproutModel;
   /** What agents may spend building in it, for its owner and admins. */
   readonly builders?: BuilderLimitsModel;
@@ -102,7 +117,6 @@ export interface SpaceSettingsModel {
   readonly access?: AccessModel;
   /** What its team uses in the tracker it copies, and what Vantage does in each thing's place. */
   readonly move?: MoveModel;
-  readonly activity: readonly ActivityLine[];
 }
 
 export interface HelpModel {
@@ -110,6 +124,11 @@ export interface HelpModel {
   readonly now?: HelpDocument & { readonly href: string };
   /** The space's documents that hold pages, by name. */
   readonly from: readonly HelpDocument[];
+}
+
+export interface MailModel {
+  readonly owner: boolean;
+  readonly now?: string;
 }
 
 /** What the page draws from, as the route reads it. */
@@ -125,7 +144,6 @@ export interface SpaceSettingsData {
   /** PUBLICATION_APPROVAL and CONNECTOR_APPROVAL: new ones wait for an admin. */
   readonly approvalRequired: boolean;
   readonly connectorApproval: boolean;
-  readonly activity: readonly Activity[];
   readonly setup: readonly KindSetup[];
   /** The space's key code, and why it is not set by hand when it is not. */
   readonly code?: { readonly code: string; readonly fixed?: string };
@@ -147,10 +165,15 @@ export interface SpaceSettingsData {
   /** The document it names as its help pages, and its own documents that hold pages. */
   readonly help?: HelpDocument;
   readonly paged: readonly HelpDocument[];
+  /** Whether the hub takes mail at all: an admin joined it to Dispatch's mailbox. */
+  readonly takesMail: boolean;
   /** Its builder limits, for a reader who may see them. */
   readonly builders?: BuilderLimitsModel;
   /** The live version of the space's layer of Sprout's instructions, when it has one. */
   readonly sprout?: { readonly text: string; readonly version: number; readonly at: Date; readonly by: string | null };
+  /** Who builds its items, and whether the reader sets that and its instructions. */
+  readonly spaceBuilders?: SpaceBuildersModel;
+  readonly setsSprout?: boolean;
 }
 
 const SECTIONS: readonly SettingsSection[] = [
@@ -160,6 +183,7 @@ const SECTIONS: readonly SettingsSection[] = [
   { label: 'Who does each step', id: 'sp-steps' },
   { label: 'Who asks', id: 'sp-lanes' },
   { label: 'Help pages', id: 'sp-help' },
+  { label: 'Requests by mail', id: 'sp-mail' },
   { label: 'Builder limits', id: 'sp-builders' },
   { label: 'Sprout', id: 'sp-sprout' },
   { label: 'Publishing voice', id: 'sp-voice' },
@@ -170,7 +194,6 @@ const SECTIONS: readonly SettingsSection[] = [
   { label: 'Authority', id: 'sp-authority' },
   { label: 'Source and access', id: 'sp-access' },
   { label: 'Move report', id: 'sp-move' },
-  { label: 'Activity', id: 'sp-activity' },
 ];
 
 /** The sections the page holds, in the nav's order. */
@@ -182,6 +205,7 @@ export function spaceSections(m: SpaceSettingsModel): SettingsSection[] {
     'sp-steps': m.steps !== undefined,
     'sp-lanes': m.lanes !== undefined,
     'sp-help': m.help !== undefined,
+    'sp-mail': m.mail !== undefined,
     'sp-builders': m.builders !== undefined,
     'sp-sprout': m.sprout !== undefined,
     'sp-voice': m.voice !== undefined,
@@ -192,7 +216,6 @@ export function spaceSections(m: SpaceSettingsModel): SettingsSection[] {
     'sp-authority': m.authority !== undefined,
     'sp-access': m.access !== undefined,
     'sp-move': m.move !== undefined,
-    'sp-activity': true,
   };
   return SECTIONS.filter((s) => has[s.id]);
 }
@@ -204,24 +227,27 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
   // The restricted area is a part of its person's space (VAN-2025): none of a team space's setup, and nothing that sends its content out.
   const area = ws.kind === 'area';
   const lock = lockModel(ws, d.source);
+  const sprout: SpaceSproutModel = { address: instructionsAddress(ws.slug), owner: d.setsSprout ?? owner, text: d.sprout?.text ?? '', version: d.sprout?.version ?? 0, ...(d.sprout ? { at: d.sprout.at.toISOString(), when: when(d.sprout.at, now), ...(d.sprout.by ? { by: d.sprout.by } : {}) } : {}), ...(d.spaceBuilders ? { builders: d.spaceBuilders } : {}) };
   const sisters = d.workspaces.filter((w) => w.id !== ws.id && w.kind === 'team' && !w.sister_id).map((w) => ({ slug: w.slug, name: w.name }));
   return {
     slug: ws.slug,
     name,
     spaceKind: ws.kind,
-    sub: area ? (ws.owner_user_id ? 'Only you and your own agents see this area. A Platform admin turns it on and off.' : 'An area of its space. Its space’s owner clears people for it and names its steward.') : owner ? 'Members, work, connectors, publishing, and who approves its decisions.' : 'How this space is set. Its owner and authors change it.',
+    sub: area ? (ws.owner_user_id ? 'Only you and your own agents see this area. A Platform admin turns it on and off.' : everyoneArea(ws) ? 'The whole organization reads this area, and the authors of its space write it.' : 'An area of its space. Its space’s owner clears people for it and names its steward.') : owner ? 'Members, work, connectors, publishing, and who approves its decisions.' : 'How this space is set. Its owner and authors change it.',
     ...(lock ? { lock } : {}),
     general: generalModel({ workspace: ws, name, owner, scopes: d.scopes, setup: d.setup, guestLinks: d.guestLinks, ...(d.code ? { code: d.code } : {}), ...(d.ownerPerson ? { ownerPerson: d.ownerPerson } : {}), ...(d.scope ? { scope: d.scope } : {}), ...(d.program ? { program: d.program } : {}) }),
     ...(!area && d.members ? { members: membersModel(ws, d.members, d.invites ?? [], owner, d.user.id, ws.kind !== 'personal' && d.setup.some((k) => k.door)) } : {}),
     ...(area
-      ? {}
+      ? // An area of a team's space holds a layer of its own; a person's own area holds none.
+        ws.owner_user_id ? {} : { sprout }
       : {
           kinds: { add: ws.role === 'author', list: d.setup },
           steps: { owner, triage: d.triage ? 'agent' : 'person', levels: d.levels },
           lanes: ws.kind === 'personal' ? { owner: false, own: false, list: d.lanes, person: true as const } : { owner, own: ws.settings['lanes'] !== undefined, list: d.lanes },
           ...(ws.kind !== 'personal' && d.setup.some((k) => k.door) ? { help: { owner, ...(d.help ? { now: { ...d.help, href: `/w/${encodeURIComponent(ws.slug)}/${encodeURIComponent(d.help.slug)}` } } : {}), from: d.paged } } : {}),
+          ...(d.takesMail && ws.kind === 'team' && d.setup.some((k) => k.door) ? { mail: { owner, ...(typeof ws.settings['mail'] === 'string' ? { now: ws.settings['mail'] } : {}) } } : {}),
           ...(d.builders ? { builders: d.builders } : {}),
-          sprout: { address: instructionsAddress(ws.slug), owner, text: d.sprout?.text ?? '', version: d.sprout?.version ?? 0, ...(d.sprout ? { at: d.sprout.at.toISOString(), when: when(d.sprout.at, now), ...(d.sprout.by ? { by: d.sprout.by } : {}) } : {}) },
+          sprout,
           ...(ws.kind === 'team' ? { voice: teamVoiceHref(ws.slug) } : {}),
           connectors: { approval: d.connectorApproval, cards: connectorCards(ws, d.sources, d.connectorApproval, now) },
           publications: { approval: d.approvalRequired, lines: publicationLines(ws, d.publications, d.approvalRequired, now) },
@@ -231,6 +257,5 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
           ...(d.move && d.source.mirror ? { move: { tracker: trackerName(d.source.mirror.tracker), project: d.source.mirror.project, when: when(new Date(d.move.read), now), report: d.move } } : {}),
         }),
     ...(ws.kind === 'team' || owner ? { journal: journalModel(ws, owner) } : {}),
-    activity: activityLines(d.activity, now),
   };
 }

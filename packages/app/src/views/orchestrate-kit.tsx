@@ -199,6 +199,16 @@ export async function waitsOn(keys: readonly string[], target: string, remove?: 
   return { changed, refused };
 }
 
+/** Puts work in a plan, in order, in as few calls as it takes; a put the hub refuses is thrown, in its own words. */
+export async function putAll(actions: readonly Readonly<Record<string, unknown>>[]): Promise<void> {
+  const refused: string[] = [];
+  for (let i = 0; i < actions.length; i += BATCH) {
+    const { results } = await send<{ results: readonly { status: string; line: string }[] }>('POST', '/api/v1/items/batch', { actions: actions.slice(i, i + BATCH).map((a) => ({ ...a, verb: 'put', key: crypto.randomUUID() })) });
+    refused.push(...results.filter((r) => r.status === 'refused').map((r) => r.line));
+  }
+  if (refused.length) throw new Error(refused.join(' '));
+}
+
 /** The moves open to the reader on one item now. */
 const movesOf = (key: string): Promise<{ readonly moves: readonly MoveOption[] }> => get(`${item(key)}/moves`);
 

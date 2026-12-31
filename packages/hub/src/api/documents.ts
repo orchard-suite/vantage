@@ -12,6 +12,8 @@ import { inSession } from '../areas/area.ts';
 import { openCopy } from '../areas/open-copy.ts';
 import { movedAct } from '../desk/acts.ts';
 import { deleteDocument } from '../documents/delete.ts';
+import { fileDocument } from '../documents/folders.ts';
+import { maybe } from '../db/db.ts';
 import { moveDocument } from '../documents/move.ts';
 import { intoDocument, splitViews } from '../documents/split.ts';
 import { artifactsFor, documentBySlug, headVersion, listDocuments, listVersions, versionById, type ArtifactKind, type ArtifactRow, type VersionSummary } from '../documents/repo.ts';
@@ -31,6 +33,7 @@ const SaveBody = z.object({
   imports: z.record(z.string(), z.string()).optional(),
   assets: z.record(z.string(), z.string()).optional(),
   pages: z.record(z.string(), z.string().max(2_000_000)).optional(),
+  folder: z.string().min(1).max(200).optional(),
   pins: z.record(z.string(), z.unknown()).optional(),
   message: z.string().max(2000).optional(),
   expectedVersion: z.string().optional(),
@@ -60,14 +63,16 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     return c.json({ documents: docs.map((d) => ({ id: d.id, slug: d.slug, name: d.name, headVersion: d.head_version_id, updatedAt: d.updated_at })) });
   });
 
-  reg.add({ method: 'post', path: base, summary: `Create a document from YAML and its pages; the first version is queued for rendering. ${REFUSES}`, tag: 'documents', params: ['workspace'], body: { name: 'optional; defaults to the document title', yaml: 'the .vantage.yaml text', imports: 'map of import path to yaml text', assets: 'map of file path (as the document names it) to base64 bytes: pictures and custom icon files', pages: 'map of page path (as a doc view names it in file) to Markdown text', message: 'commit message', as: "into an area of a space: what it is, one of the kinds the area's definition holds (VAN-2040)" }, auth: 'author', responses: { '201': 'created', ...REFUSED } });
+  reg.add({ method: 'post', path: base, summary: `Create a document from YAML and its pages; the first version is queued for rendering. ${REFUSES}`, tag: 'documents', params: ['workspace'], body: { name: 'optional; defaults to the document title', yaml: 'the .vantage.yaml text', imports: 'map of import path to yaml text', assets: 'map of file path (as the document names it) to base64 bytes: pictures and custom icon files', pages: 'map of page path (as a doc view names it in file) to Markdown text', message: 'commit message', folder: 'optional: the id of the folder of this space it is filed in', as: "into an area of a space: what it is, one of the kinds the area's definition holds (VAN-2040)" }, auth: 'author', responses: { '201': 'created', ...REFUSED } });
   app.post(base, async (c) => {
     const p = c.get('principal')!;
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
     const input = await body(c, SaveBody);
     const bytes = { ...(await decodeAssets(ctx, p, input.assets)), ...pageFiles(input.pages) };
     const files = incomingFiles(ctx, p.orgId, bytes);
+    if (input.folder !== undefined && !(await maybe(ctx.db, 'select 1 as x from folders where id = $1 and workspace_id = $2', [input.folder, ws.id]))) throw badRequest('that folder is not in this space');
     const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, name: input.name, yaml: input.yaml, imports: input.imports, pins: input.pins, files, message: input.message, authorUserId: p.userId.startsWith('source:') ? null : p.userId, writer: p, placed: { as: input.as }, who: who(p), surface: p.surface });
+    if (input.folder !== undefined) await fileDocument(ctx.db, r.document.id, input.folder);
     return c.json(saveJson(r), 201);
   });
 
@@ -78,7 +83,7 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const input = await body(c, SaveBody.extend({ document: z.string().optional(), scores: z.boolean().optional() }));
     const target = input.document ? await documentBySlug(ctx.db, ws.id, input.document) : undefined;
     const head = target ? await headVersion(ctx.db, target) : undefined;
-    return c.json(await checkDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, attachments: head?.attachments }, { yaml: input.yaml, imports: input.imports ?? head?.imports, files: { ...(await decodeAssets(ctx, p, input.assets)), ...pageFiles(input.pages) }, scores: input.scores }));
+    return c.json(await checkDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, attachments: head?.attachments, self: target?.slug }, { yaml: input.yaml, imports: input.imports ?? head?.imports, files: { ...(await decodeAssets(ctx, p, input.assets)), ...pageFiles(input.pages) }, scores: input.scores }));
   });
 
   reg.add({ method: 'get', path: `${base}/:doc`, summary: 'One document with its head version, and whether the caller may delete it', tag: 'documents', params: ['workspace', 'doc'], auth: 'viewer' });
@@ -126,7 +131,7 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     return c.body(null, 204);
   });
 
-  reg.add({ method: 'post', path: '/documents/:id/move', summary: "Move a document to another space of the organization, give it a new slug, or both, or split some of its views into another document, with its versions, comments, stars, guest links, publications, and walkthroughs; the old address stays an alias that sends people and tools to the new one. A document that changes space leaves its folder, and the space icons it names come along. The caller must be able to delete it where it is (the same rule as a delete) and author where it goes; Platform admins always may", tag: 'documents', params: ['id'], body: { workspace: 'optional: the slug of the space it goes to; default the one it is in', slug: 'optional: the slug it takes; default the one it has. Name at least one', views: 'a split, in place of space and slug: the view ids that now live in into; they are taken out of this document in one version, and an old link that names one by ?view= opens into', into: 'with views: workspace/document that already holds each view', why: 'why it leaves an area of its space; its steward says so, and the audit keeps it (VAN-2033)', as: "into an area of a space: what it is, one of the kinds the area's definition holds (VAN-2040)" }, auth: 'author', responses: { '200': 'moved; the answer names its new space, slug, and link. Split: the views it now sends to into, the ones it took out, and into', '400': 'neither space nor slug, or a slug a new document could not take', '403': 'the delete rule or the new space does not let the caller', '409': 'the space already has a document at that slug' } });
+  reg.add({ method: 'post', path: '/documents/:id/move', summary: "Move a document to another space of the organization, give it a new slug, or both, or split some of its views into another document, with its versions, comments, stars, guest links, publications, and walkthroughs; the old address stays an alias that sends people and tools to the new one. A document that changes space leaves its folder, and the space icons it names come along. The caller must be able to delete it where it is (the same rule as a delete) and author where it goes; Platform admins always may", tag: 'documents', params: ['id'], body: { workspace: 'optional: the slug of the space it goes to; default the one it is in', slug: 'optional: the slug it takes; default the one it has. Name at least one', views: 'a split, in place of space and slug: the view ids that now live in into; they are taken out of this document in one version, and an old link that names one by ?view= opens into', into: 'with views: workspace/document that already holds each view', why: 'why it leaves an area of its space, or why the whole organization should read it where it goes into an Everyone area; the audit keeps it (VAN-2033)', as: "into an area of a space: what it is, one of the kinds the area's definition holds (VAN-2040); an Everyone area takes none" }, auth: 'author', responses: { '200': 'moved; the answer names its new space, slug, and link. Split: the views it now sends to into, the ones it took out, and into', '400': 'neither space nor slug, or a slug a new document could not take', '403': 'the delete rule or the new space does not let the caller', '409': 'the space already has a document at that slug' } });
   app.post('/documents/:id/move', async (c) => {
     const input = await body(c, MoveBody);
     // A move to another workspace is a write there, checked below; a split or a rename writes here.
@@ -270,5 +275,5 @@ function artifactJson(a: { view_id: string; kind: string; bytes: number; content
 export function saveJson(r: SaveResult): Record<string, unknown> {
   const document = { id: r.document.id, slug: r.document.slug, name: r.document.name };
   if (r.status === 'conflict') return { status: 'conflict', document, head: summary(r.head), conflicts: r.conflicts, diff: r.diff, preview: r.preview, ...(r.path !== undefined ? { page: r.path } : {}) };
-  return { status: r.status, document, version: summary(r.version), ...(r.status === 'saved' ? { merged: r.merged } : {}), ...(r.moved.length ? { movedDecisions: r.moved } : {}), ...(r.broken.length ? { brokenLinks: r.broken } : {}), ...(r.stranded.length ? { strandedItems: r.stranded } : {}) };
+  return { status: r.status, document, version: summary(r.version), ...(r.status === 'saved' ? { merged: r.merged, ...(r.owed ? { owed: r.owed } : {}) } : {}), ...(r.moved.length ? { movedDecisions: r.moved } : {}), ...(r.broken.length ? { brokenLinks: r.broken } : {}), ...(r.stranded.length ? { strandedItems: r.stranded } : {}) };
 }

@@ -27,7 +27,6 @@ import { personReach, readsPeopleUnder, type PersonReach } from '../authz.ts';
 import { badRequest } from '../http.ts';
 import { dayOf } from '../day.ts';
 import { weekStart } from '../insights/work-facts.ts';
-import { refreshFacts } from '../analytics/count.ts';
 import { factsWhere, type Zoom } from '../analytics/read.ts';
 import { expectedOn, timeSetting, type TimeSetting } from './settings.ts';
 import { programOf } from './charge.ts';
@@ -212,7 +211,6 @@ export async function utilizationOf(ctx: AppContext, p: Principal, z: Zoom, w: W
     const xs = inZoom.filter((r) => r.day >= from && r.day < addDays(from, 7));
     weeks.push({ from, ...useOf(xs, [...group(xs, (r) => r.key).keys()].reduce((n, k) => n + cap(k, within), 0)) });
   }
-  await refreshFacts(ctx.db, org);
   const f = factsWhere(p, z, { mine: false }, 3);
   const shipped = Number((await ctx.dbRead.query<{ n: string }>(`select count(*) as n from work_facts f where f.fact = 'shipped' and f.day >= $1::date and f.day < $2::date and ${f.sql}`, [w.from, w.to, ...f.params]))[0]?.n ?? 0);
   const cut = <T>(xs: readonly T[], b: TimePart): T[] => xs.slice(0, w.part === b ? TIME_PART_ROWS : TIME_ROWS);

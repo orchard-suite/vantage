@@ -36,7 +36,7 @@ import { DASHBOARDS } from '../dashboards/model.ts';
 import type { WorkspaceRow } from '../authz.ts';
 import { maybe } from '../db/db.ts';
 import { addressHeld } from '../identity/things.ts';
-import { auditCrossing, mayGo, type AreaCrossing, type Leaving, type Mover } from '../areas/area.ts';
+import { auditCrossing, everyoneArea, mayGo, type AreaCrossing, type Leaving, type Mover } from '../areas/area.ts';
 import { relinkMoved, type Relinked } from './relink.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 
@@ -70,7 +70,7 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
   if (across) {
     // A thing goes only into a workspace at its level or higher (VAN-2015): its level is the one it leaves.
     const from = await maybe<Leaving>(ctx.db, 'select id, slug, level, area_of, owner_user_id, steward_user_id from workspaces where id = $1', [document.workspace_id]);
-    if (from) exit = await mayGo(ctx.db, actor.orgId, actor, document.slug, from, to);
+    if (from) exit = await mayGo(ctx.db, actor.orgId, actor, { label: document.slug, document: document.id }, from, to);
   }
   const head = across ? await headVersion(ctx.db, document) : undefined;
   // A workspace icon is named as pack/name; the head's text says which ones it uses.
@@ -92,7 +92,7 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
     }
     // A rename in place keeps its folder; a document that leaves its workspace leaves its folder too.
     const rows = await tx.query<DocumentRow>(
-      'update documents set workspace_id = $2, slug = $3, folder_id = case when workspace_id = $2 then folder_id else null end where id = $1 returning *',
+      'update documents set workspace_id = $2, slug = $3, folder_id = case when workspace_id = $2 then folder_id end, place = case when workspace_id = $2 then place end where id = $1 returning *',
       [document.id, to.id, slug],
     );
     await tx.query('update publications set workspace_id = $2 where document_id = $1', [document.id, to.id]);
@@ -101,6 +101,7 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
     const kept = across ? await tx.query<{ key: string; area: string }>("select i.key, w.slug as area from item_rows i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where k.document_id = $1 and w.kind = 'area' and i.workspace_id <> $2 order by i.key", [document.id, document.workspace_id]) : [];
     if (kept.length) throw badRequest(`${document.slug} defines a kind whose items ${kept.map((k) => `${k.key} (in ${k.area})`).join(', ')} sit in an area, and a kind's items go where it goes: the area's steward brings each back to the space first (vantage_item area false, with why)`);
     const kinds = await tx.query<{ id: string; series_id: string | null }>('update item_kinds set workspace_id = $2 where document_id = $1 returning id, series_id', [document.id, to.id]);
+    if (kinds.length && everyoneArea(to)) throw badRequest(`${document.slug} defines a kind, and ${to.slug} holds things to read, never a kind: its items would all go with it. Move the items the organization should read, one by one`);
     const items = kinds.length ? await tx.query<{ key: string }>('update item_rows set workspace_id = $2 where kind_id = any($1::text[]) returning key', [kinds.map((k) => k.id), to.id]) : [];
     // A kind that keeps numbers of its own takes them along; any other gives its items to the code of the space it goes to, and each old key still finds its item (VAN-3144).
     for (const k of across ? kinds : []) {

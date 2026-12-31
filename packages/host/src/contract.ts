@@ -32,13 +32,15 @@ export const HOST_CONTRACT = 1;
  * `grow`: a send's limits may name a bigger budget (`limits.more`), which the host moves the turn to by itself when it nears a limit and still gets somewhere.
  * `secrets`: the agent asks its person for a secret on a card.
  * `model`, `effort`, `persona`: the picks a conversation takes before its first message. A start or a resume on a person's machine names the first two, and the host runs that model, never another in its place.
+ * `switch`: a send says what its turn runs on (`runs`), so a conversation moves to another model or level between two turns, in the session it has.
  * `worktree`: a start or a resume names the repository the conversation builds in (`repository`), and the host runs it in a worktree of that repository made for it alone.
+ * `stack`: a start or a resume may carry the words the conversation reads (`stack`), whole: the host puts them after its agent's own, and keeps its person's own instruction files out of the session.
  * `names`: a start or a resume says which mark leads the conversation's name (`mark`), a `rename` changes either, and the host tells a name its person gave it there (`NamedFrame`).
  * `hold`: a send keeps its conversation in its person's list on the host until the hub settles it (`settle`), and a turn that ends says whether work it left goes on (`running`).
  */
-export type Ability = 'files' | 'limits' | 'rewind' | 'fork' | 'grow' | 'secrets' | 'model' | 'effort' | 'persona' | 'worktree' | 'hold' | 'names';
+export type Ability = 'files' | 'limits' | 'rewind' | 'fork' | 'grow' | 'secrets' | 'model' | 'effort' | 'switch' | 'persona' | 'worktree' | 'hold' | 'names' | 'stack';
 
-export const ABILITIES: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'grow', 'secrets', 'model', 'effort', 'persona', 'worktree', 'hold', 'names'];
+export const ABILITIES: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'grow', 'secrets', 'model', 'effort', 'switch', 'persona', 'worktree', 'hold', 'names', 'stack'];
 
 /**
  * Why a host refuses a command.
@@ -77,6 +79,8 @@ interface Opens extends Named {
   readonly model?: string;
   /** How hard that model thinks, to a person's machine that named `effort`; none is the model's own. */
   readonly effort?: string;
+  /** Every instruction the conversation reads, as one text, to a person's machine that named `stack`: an item's builder's, which hold none of its person's words, or their chief of staff's. The host puts them after its agent's own words and keeps its person's own instruction files out of the session, on a resume too. None for any other conversation, which reads what its person's own sessions there do. The shared host reads its own back from the hub. */
+  readonly stack?: string;
 }
 
 /** What the hub says to a host. */
@@ -85,8 +89,8 @@ export type Command =
   | (Opens & { readonly do: 'start' })
   /** Opens a conversation in a session the host kept: it goes on knowing what was said, or, to a host that named `rewind`, from an earlier point of it, or of another conversation's, to one that named `fork`. */
   | (Opens & { readonly do: 'resume'; readonly session: string; readonly from?: ResumeFrom })
-  /** One message of the person's, which begins the turn the hub named, with the files it carries, to a host that named `files`, and what its turn may take, to one that named `limits`. Refused while a turn runs: the hub keeps the line. With `hold`, to a host that named it, the conversation stays in its person's list on the host while it rests, until a `settle`: the hub knows what it waits for, and the host does not. */
-  | (Named & { readonly do: 'send'; readonly turn: string; readonly message: string; readonly words: string; readonly files?: readonly HostFile[]; readonly limits?: TurnLimits; readonly hold?: true })
+  /** One message of the person's, which begins the turn the hub named, with the files it carries, to a host that named `files`, and what its turn may take, to one that named `limits`. `runs`, to one that named `switch`, is what the turn runs on: the host moves the session there first, and what the session left running goes on. A turn that cannot run on it fails with why. Refused while a turn runs: the hub keeps the line. With `hold`, to a host that named it, the conversation stays in its person's list on the host while it rests, until a `settle`: the hub knows what it waits for, and the host does not. */
+  | (Named & { readonly do: 'send'; readonly turn: string; readonly message: string; readonly words: string; readonly files?: readonly HostFile[]; readonly limits?: TurnLimits; readonly runs?: TurnRuns; readonly hold?: true })
   /** One message of the person's into the turn under way, which the agent reads as an instruction between its steps (ORC-0077 point 12). Refused as `no-turn` when that turn is not running. */
   | (Named & { readonly do: 'steer'; readonly turn: string; readonly message: string; readonly words: string })
   /** The person's answer to the question the agent asked in `call` (an `asked` event): the turn goes on with it. Refused as `no-turn` when no question waits on that call. */
@@ -129,6 +133,14 @@ export interface TurnLimits extends TurnBudget {
   readonly more?: TurnBudget;
 }
 
+/** All of what a turn runs on, as the hub decided it, so a field left out is a word too. */
+export interface TurnRuns {
+  /** A model as a start names it; empty is the host's own. */
+  readonly model: string;
+  /** How hard it thinks; none is the model's own level. */
+  readonly effort?: string;
+}
+
 /** Where a resume goes on from: a point of the session, the newest entry a turn wrote (`point` on its end), and for a side conversation the conversation whose session it goes on from, in a session of its own. */
 export interface ResumeFrom {
   /** The entry to go on after; none goes on in a new session that knows nothing said. */
@@ -138,7 +150,7 @@ export interface ResumeFrom {
 }
 
 /** Each field of a command that only a host that named an ability is sent, by verb. */
-const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { start: { mark: 'names', repository: 'worktree', model: 'model', effort: 'effort' }, send: { files: 'files', limits: 'limits', hold: 'hold' }, resume: { mark: 'names', from: 'rewind', repository: 'worktree', model: 'model', effort: 'effort' } };
+const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { start: { mark: 'names', repository: 'worktree', model: 'model', effort: 'effort', stack: 'stack' }, send: { files: 'files', limits: 'limits', runs: 'switch', hold: 'hold' }, resume: { mark: 'names', from: 'rewind', repository: 'worktree', model: 'model', effort: 'effort', stack: 'stack' } };
 
 /** A command as a host that names `can` takes it: each field it did not name an ability for is left out. */
 export function fitTo<C extends { readonly do: Verb }>(command: C, can: readonly Ability[]): C {
@@ -353,7 +365,7 @@ function commandFits(o: Fields): boolean {
     case 'resume':
       return filled(o, 'person') && str(o, 'name') && filled(o, 'session') && (o['mark'] === undefined || filled(o, 'mark')) && (o['from'] === undefined || isFrom(o['from']));
     case 'send':
-      return filled(o, 'turn') && filled(o, 'message') && str(o, 'words') && (o['files'] === undefined || (Array.isArray(o['files']) && o['files'].every(isFile))) && (o['limits'] === undefined || isLimits(o['limits'])) && (o['hold'] === undefined || o['hold'] === true);
+      return filled(o, 'turn') && filled(o, 'message') && str(o, 'words') && (o['files'] === undefined || (Array.isArray(o['files']) && o['files'].every(isFile))) && (o['limits'] === undefined || isLimits(o['limits'])) && (o['runs'] === undefined || isRuns(o['runs'])) && (o['hold'] === undefined || o['hold'] === true);
     case 'steer':
       return filled(o, 'turn') && filled(o, 'message') && str(o, 'words');
     case 'answer':
@@ -375,6 +387,7 @@ function commandFits(o: Fields): boolean {
 const isFile = (v: unknown): boolean => isObject(v) && filled(v, 'name') && str(v, 'type') && count(v, 'size') && filled(v, 'path') && String(v['path']).startsWith('/') && !('data' in v);
 
 const isFrom = (v: unknown): boolean => isObject(v) && (v['at'] === null || filled(v, 'at')) && (v['fork'] === undefined || filled(v, 'fork'));
+const isRuns = (v: unknown): boolean => isObject(v) && str(v, 'model') && optStr(v, 'effort');
 const isBudget = (v: unknown): v is Fields => isObject(v) && num(v, 'usd') && (v['usd'] as number) >= 0 && count(v, 'steps');
 const isLimits = (v: unknown): boolean => isBudget(v) && (v['more'] === undefined || isBudget(v['more']));
 
