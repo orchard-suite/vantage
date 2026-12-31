@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.177.1](https://github.com/orchard-suite/vantage/compare/v11.177.0...v11.177.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** say one builder and one person right ([f4af3ee](https://github.com/orchard-suite/vantage/commit/f4af3eec01f20c3d1613bf471978fdb70cdb94a9))
+
 ## [11.177.0](https://github.com/orchard-suite/vantage/compare/v11.176.2...v11.177.0) (2026-12-31)
 
 ### Features
