@@ -14,7 +14,6 @@
 import { isAgent, type Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
-import { requireFiles } from '../filers.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { itemLink, titledLink } from '../text/links.ts';
 import { readsHard } from '../writing/on-write.ts';
@@ -25,8 +24,9 @@ import { askersOf, isAsker, peopleWords } from './asker-shape.ts';
 import { PUBLIC_BODY } from './audience.ts';
 import { closest, telling, type Said } from './closest.ts';
 import { helpPages, stemsOf, type HelpPage, type SaidPage } from './help-pages.ts';
-import { jobKindOf, kindById, kindNamed, stateOf, type KindRow } from './kinds.ts';
+import { kindById, stateOf, type KindRow } from './kinds.ts';
 import { bodyOf } from './read.ts';
+import { requestDoor } from './request-door.ts';
 import { beforeFiling, isOpen, typeLine } from './request-types.ts';
 import { isRequest } from './risk.ts';
 import type { ItemState } from './state.ts';
@@ -75,17 +75,9 @@ export interface Door {
   readonly kind: KindRow;
 }
 
-/** The request kind an address of the front door names: a space's one, by the space, or a kind by its prefix. */
-export async function requestKindAt(ctx: AppContext, orgId: string, at: string): Promise<KindRow> {
-  const kind = (await kindNamed(ctx.db, orgId, at)) ?? (await jobKindOf(ctx.db, orgId, { slug: at }, 'request'));
-  if (!kind || !isRequest(kind.definition)) throw new HttpError(404, `no space or kind of request ${at}`);
-  return kind;
-}
-
 /** The front door an address names, for a caller who may file there; anyone else is told whom to ask. */
 export async function doorAt(ctx: AppContext, p: Principal, at: string): Promise<Door> {
-  const kind = await requestKindAt(ctx, p.orgId, at);
-  await requireFiles(ctx.db, p, kind.workspace_id);
+  const { kind } = await requestDoor(ctx, p, at);
   const ws = await maybe<{ slug: string; name: string }>(ctx.db, 'select slug, name from workspaces where id = $1', [kind.workspace_id]);
   if (!ws) throw new HttpError(404, `no space or kind of request ${at}`);
   return { id: kind.workspace_id, slug: ws.slug, name: ws.name, kind };

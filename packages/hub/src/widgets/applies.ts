@@ -16,23 +16,27 @@ import { GOAL_ROOT } from '../tracking/my-goals.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { liveWorkspace } from '../in-service.ts';
+import { filesSql, writerSql } from '../tracking/sql-rules.ts';
 import type { Facts } from './needs.ts';
 
 /** The reader's facts, read once a request. */
 export async function factsOf(ctx: AppContext, p: Principal, year = new Date().getUTCFullYear()): Promise<Facts> {
-  return once(`facts\n${p.userId}\n${year}`, ['agents', 'items', 'item_rows', 'scopes', 'person_addresses', 'grants', 'workspaces'], async () => {
+  return once(`facts\n${p.userId}\n${year}`, ['agents', 'items', 'item_rows', 'scopes', 'person_addresses', 'grants', 'filers', 'team_members', 'person_managers', 'item_kinds', 'workspaces'], async () => {
     const scopes = await listScopes(ctx.dbRead, p.orgId, (await scopeSetting(ctx.dbRead, p.orgId)).source);
     const stewards = addressesIn(scopes.filter((s) => s.kind === 'program' && s.steward).flatMap((s) => [s.steward!, ...(s.stewardAddresses ?? [])]));
     const vis = visibleWhere(await reachOf(ctx, p), 7);
-    const [row] = await ctx.dbRead.query<Facts>(
+    const [row] = await ctx.dbRead.query<Omit<Facts, 'asker'> & { readonly asker: boolean }>(
       `select exists (select 1 from agents where org_id = $1 and user_id = $2) as agents,
          exists (select 1 from item_rows where org_id = $1 and ((owner_kind = 'user' and owner_id = $2) or claim_user = $2)) as work,
          exists (select 1 from person_addresses where org_id = $1 and user_id = $2 and address = any($3::text[])) as programs,
          exists (select 1 from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
            where i.org_id = $1 and ${GOAL_ROOT} and ${liveWorkspace('w')} and i.state <> 'dropped'
-             and (i.labels ->> 'year' = $4 or (i.labels ->> 'start' <= $6 and i.labels ->> 'end' >= $5)) and ${vis.sql}) as goals`,
+             and (i.labels ->> 'year' = $4 or (i.labels ->> 'start' <= $6 and i.labels ->> 'end' >= $5)) and ${vis.sql}) as goals,
+         not exists (select 1 from workspaces aw where aw.org_id = $1 and aw.kind <> 'personal' and ${liveWorkspace('aw')} and ${writerSql('aw.id', '$2::text')})
+           and (exists (select 1 from items ai join item_kinds ak on ak.id = ai.kind_id where ai.org_id = $1 and ak.root = 'request' and (ai.asker_id = $2 or ai.askers ? $2))
+             or exists (select 1 from item_kinds dk join workspaces dw on dw.id = dk.workspace_id where dw.org_id = $1 and dk.root = 'request' and dw.kind <> 'personal' and ${liveWorkspace('dw')} and ${filesSql('dw.id', '$2::text')})) as asker`,
       [p.orgId, p.userId, stewards, String(year), `${year}-01-01`, `${year}-12-31`, ...vis.params],
     );
-    return { agents: row?.agents === true, work: row?.work === true, programs: row?.programs === true, goals: row?.goals === true };
+    return { agents: row?.agents === true, work: row?.work === true, programs: row?.programs === true, goals: row?.goals === true, ...(row?.asker ? { asker: true as const } : {}) };
   });
 }

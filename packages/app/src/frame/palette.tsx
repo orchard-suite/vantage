@@ -46,7 +46,7 @@ interface Command {
 }
 
 export const COMMANDS: readonly Command[] = [
-  { label: 'Go to Today', icon: 'home', href: RAIL.today },
+  { label: 'Go to Today', icon: 'home', href: `${RAIL.today}?show=today` },
   { label: 'Go to the Inbox', icon: 'inbox', href: RAIL.inbox },
   { label: 'Go to Orchestrate', icon: 'road', href: RAIL.orchestrate },
   { label: 'Go to all work', icon: 'list', href: `${RAIL.orchestrate}?tab=work` },
@@ -54,6 +54,7 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Open my starred documents', icon: 'star', href: '/library?query=is%3A%20starred' },
   { label: 'Go to Preferences', icon: 'sliders', href: RAIL.settings },
   { label: 'Open what waits for my answer', icon: 'check', href: '/inbox?tab=answer' },
+  { label: 'Open your requests', icon: 'send', href: '/inbox?tab=requests' },
   { label: 'Open mentions of me', icon: 'at', href: '/inbox?tab=mentioned' },
   { label: 'Open what others shared with me', icon: 'users', href: '/library?query=is%3A%20shared' },
   { label: 'Open analytics across my spaces', icon: 'chart', href: '/analytics/~' },

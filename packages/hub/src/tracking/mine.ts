@@ -338,8 +338,8 @@ export function asksPage(m: Mine, limit: number): Mine {
   return { ...m, waiting: { ...cut(w), records: cut(w.records), conflicts: cut(w.conflicts) } };
 }
 
-/** The person's own work as text, for an agent: each list with its total, and the read that goes on. `root` makes a record's link absolute. */
-export function mineText(m: Mine, root = ''): string {
+/** The person's own work as text, for an agent: each list with its total, and the read that goes on. `root` makes a record's link absolute; `asked` is what they asked for, as asked.ts says it. */
+export function mineText(m: Mine, root = '', asked = ''): string {
   const rec = m.waiting.records;
   const section = (title: string, l: MineList, more: string, why?: Readonly<Record<string, readonly string[]>>): string[] => [
     `${title} (${l.total}):`,
@@ -359,6 +359,7 @@ export function mineText(m: Mine, root = ''): string {
     `Insights that wait on you, by space and detector; act on each or dismiss it, or hand them to a program agent (vantage_read one for its evidence and act):`,
     ...(m.waiting.insights.length ? m.waiting.insights.map((g) => `  ${g.workspace}  ${g.detector}  ${g.total} card${g.total === 1 ? '' : 's'}  first ${g.first.key} ${g.first.title}  more: vantage_outline "?label: detector=${g.detector} state: open"`) : ['  none']),
     ...elsewhereText(m.elsewhere),
+    ...(asked ? ['', asked] : []),
     ...(m.start?.total ? ['', ...section('Yours to start, or hand to your agents: nobody holds them and none is delegated', m.start, 'vantage_outline @me')] : []),
     '',
     `You wait on, each with who moves it next and since when (${m.waits?.total ?? 0}):`,

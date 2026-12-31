@@ -91,6 +91,7 @@ import { SproutConsoleView } from './sprout-console/page.tsx';
 import { FilesView } from './files.tsx';
 import { FileView } from './file.tsx';
 import { GoView } from './go.tsx';
+import { YourRequestsView } from './your-requests.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -115,6 +116,7 @@ const VIEWS: Views = {
   item: ItemView,
   asked: AskedView,
   stakeholder: StakeholderView,
+  'your-requests': YourRequestsView,
   work: WorkView,
   'space-work': SpaceWorkView,
   text: TextPageView,

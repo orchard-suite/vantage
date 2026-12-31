@@ -100,6 +100,10 @@ Jobs of the same kind come as one batch, with one button. The keys under it are 
 
 ![Updates: news on the left, and the agents at work on the right](pictures/inbox-updates.webp)
 
+## Look up what you asked for {#your-requests}
+
+Press **Your requests**. It lists every request you sent or joined, in every space, with where each one stands. It holds your drafts too. The number beside it counts your open requests and drafts. It is not part of the number on the Inbox, because nothing there waits for you unless a row asks you a question. See [everything you asked for](view:requests#your-requests).
+
 ## Check what an agent made, and undo it
 
 1. Open **Updates**, then **Delivered**.

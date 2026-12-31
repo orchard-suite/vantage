@@ -1,6 +1,6 @@
 /** Who reads what of a request (VAN-3155 points 10 to 12): its team reads it whole, and its asker, a watcher, and while it is open everyone who may file there read its public view, on every way out. */
 import { describe, expect, test } from 'bun:test';
-import { personCheck, world } from '../testing.ts';
+import { pageModel, personCheck, world } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError } from '../http.ts';
 import { agent } from '../mcp/testing.ts';
@@ -15,6 +15,7 @@ import { find } from './read.ts';
 import { suggest } from './suggest.ts';
 import { claim, finish } from './work.ts';
 import { attach, link, move, note, put, watch } from './write.ts';
+import { askedBy } from './asked.ts';
 
 /** In every word the team keeps to itself. */
 const TEAM = 'zebra';
@@ -213,5 +214,77 @@ describe('the public view of a request', () => {
     const after = (await findItem(ctx, ada.principal, 'ASK-1')).item;
     expect(after.state).toBe('duplicate');
     expect((await t.json('/api/v1/items/ASK-1', { headers: bob.headers })).body).toMatchObject({ card: { repeats: { key: 'ASK-4', title: 'Refunds for shoppers' } } });
+  });
+});
+
+describe('everything a person asked for, in one list (VAN-3155 point 14)', () => {
+  test('holds what they filed and joined in every space, open first, each as its public view says it, even where they open the space whole', async () => {
+    const { t, ada, bob, cy, slug, k } = await worked();
+    const { ctx } = t;
+    const depot = (await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Depot' }) })).body as { slug: string };
+    expect((await t.json(`/api/v1/workspaces/${depot.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Depot requests\nkind: { prefix: DEP, name: Depot requests, base: request }\nviews: []\n' }) })).status).toBe(201);
+    await put(ctx, bob.principal, { kind: 'DEP', title: 'A wider door', labels: { type: 'change' } }, k());
+    await put(ctx, cy.principal, { kind: 'DEP', title: 'A ramp', labels: { type: 'change' } }, k());
+    await put(ctx, cy.principal, { kind: 'DEP', title: 'Not his', labels: { type: 'change' } }, k());
+    const joined = await t.json('/api/v1/items/DEP-2/askers', { method: 'POST', headers: { ...bob.headers, 'content-type': 'application/json', 'idempotency-key': k() }, body: JSON.stringify({}) });
+    expect([joined.status, joined.body]).toMatchObject([200, { key: 'DEP-2' }]);
+    await put(ctx, bob.principal, { kind: 'ASK', title: 'Never mind this', labels: { type: 'change' } }, k());
+    await move(ctx, ada.principal, 'ASK-4', { to: 'declined', note: 'Not now.' }, k());
+    // bob joins the shop's team, so he may read all of ASK-1; the list still says its public view alone.
+    await t.json(`/api/v1/workspaces/${slug}/members`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ members: [{ who: 'ada@example.com', role: 'admin' }, { who: 'bob@example.com', role: 'viewer' }] }) });
+    await note(ctx, ada.principal, 'ASK-1', 'We start on Monday.', k(), { audience: 'public' });
+    await note(ctx, ada.principal, 'ASK-1', `The ${TEAM} budget is short.`, k());
+    await put(ctx, ada.principal, { item: 'ASK-1', owner: 'me' }, k());
+    await (await agent(t, ada.headers)).call('vantage_item', { actions: [{ item: 'ASK-1', ask: `Does ASK-3 replace the ${TEAM} vendor?`, asks: 'ruling', header: 'The vendor', why: `The ${TEAM} work waits on it.`, choices: [{ label: 'Keep it', line: 'It stays.', pick: true, because: 'It works.' }, { label: 'Replace it', line: 'It goes.' }] }] });
+    const his = await agent(t, bob.headers);
+
+    const a = await askedBy(ctx, bob.principal);
+    expect(a.rows.map((r) => [r.key, r.space, r.joined ?? false])).toEqual([['DEP-2', 'Depot', true], ['DEP-1', 'Depot', false], ['ASK-1', 'Shop', false], ['ASK-4', 'Shop', false]]);
+    expect([a.open, a.closed]).toEqual([3, 1]);
+    expect(a.rows.find((r) => r.key === 'ASK-1')!.note).toMatchObject({ text: 'We start on Monday.' });
+    const said = { list: JSON.stringify(a), inbox: JSON.stringify((await pageModel(t, '/inbox?tab=requests', bob.headers, 'desk')).view.requests), api: await (await t.app.request('/api/v1/items?list=asked', { headers: bob.headers })).text(), whole: (await his.call('vantage_read', { addresses: ['@me'] })), part: (await his.call('vantage_read', { addresses: ['@me#requests'] })) };
+    for (const [way, words] of Object.entries(said)) expect([way, words.includes('A wider door'), words.includes('A ramp'), words.includes('We start on Monday.'), words.toLowerCase().includes(TEAM), words.includes('Not his')]).toEqual([way, true, true, true, false, false]);
+  });
+
+  test('a question on one waits in its row, is answered from there, and leaves', async () => {
+    const { t, ada, bob, k } = await worked();
+    await ask(t.ctx, ada.principal, 'ASK-1', 'Card or cash?', k(), { header: 'Payment', why: 'The page needs one.', choices: [{ label: 'Card', line: 'Card alone.', pick: true, because: 'Most pay so.' }, { label: 'Cash', line: 'Cash alone.' }] });
+    const card = async () => (await askedBy(t.ctx, bob.principal)).rows[0]!.card;
+    const open = await card();
+    expect(open?.text).toBe('Card or cash?');
+    await answerQuestion(t.ctx, bob.principal, 'ASK-1', { option: 'Card', question: open!.id! }, k());
+    expect(await card()).toBeUndefined();
+  });
+
+  test('a draft is its writer\'s alone, a send files it once however often it is pressed, and the list says which request it became', async () => {
+    const { t, bob, cy } = await worked();
+    const at = '/api/v1/me/request-drafts/draft-0001';
+    const call = (who: { headers: Record<string, string> }, method: string, path: string, body?: unknown) => t.json(path, { method, headers: { ...who.headers, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const words = { kind: 'ASK', title: 'A gift card', body: 'For birthdays.', private: true, labels: { type: 'no-such-type' } };
+    expect((await call(bob, 'PUT', at, words)).status).toBe(200);
+    // Nobody else reads it, changes it, sends it, or takes it away, and it is no request yet.
+    expect((await askedBy(t.ctx, cy.principal)).drafts).toEqual([]);
+    for (const [method, path, body] of [['PUT', at, words], ['POST', `${at}/send`], ['DELETE', at]] as const) expect([method, (await call(cy, method, path, body)).status]).toEqual([method, 404]);
+    expect((await find(t.ctx, bob.principal, { q: 'gift', publicly: true })).rows).toEqual([]);
+    // Refused for a type the shop does not take, it stays as he wrote it.
+    expect((await call(bob, 'POST', `${at}/send`)).status).toBe(400);
+    expect((await askedBy(t.ctx, bob.principal)).drafts.map((d) => [d.title, d.body])).toEqual([['A gift card', 'For birthdays.']]);
+    await call(bob, 'PUT', at, { ...words, labels: { type: 'change' } });
+    const sent = await Promise.all([call(bob, 'POST', `${at}/send`), call(bob, 'POST', `${at}/send`)]);
+    expect(sent.some((s) => s.status === 200)).toBe(true);
+    const again = await call(bob, 'POST', `${at}/send`);
+    expect(again.body).toMatchObject({ key: 'ASK-4' });
+    const list = await askedBy(t.ctx, bob.principal);
+    expect([list.drafts, list.sent.map((s) => [s.key, s.title])]).toEqual([[], [['ASK-4', 'A gift card']]]);
+    expect(list.rows.filter((r) => r.title === 'A gift card').map((r) => r.key)).toEqual(['ASK-4']);
+    // The words are the request's now, so an erase of it leaves none behind.
+    expect(JSON.stringify(await t.ctx.db.query('select * from request_drafts'))).not.toContain('gift');
+  });
+
+  test('is the home of a person who writes in no space, and of no one who does', async () => {
+    const { t, ada, bob } = await worked();
+    expect((await pageModel(t, '/', bob.headers, 'your-requests')).view.rows.map((r) => r.key)).toEqual(['ASK-1']);
+    await pageModel(t, '/?show=today', bob.headers, 'today');
+    await pageModel(t, '/', ada.headers, 'today');
   });
 });

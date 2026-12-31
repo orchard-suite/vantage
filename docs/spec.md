@@ -1245,8 +1245,8 @@ export interface IndexTarget {
   someone else moves next, is work, not an ask, and lives in
   Orchestrate's Work tab. Started work, a request, a follow-up, a question, and
   an approval are rows, never parts of their own. Its tabs are Needs you,
-  Upkeep, Updates, and Snoozed, each with its count; an admin also has
-  Admin.
+  Upkeep, Updates, Your requests, and Snoozed, each with its count; an
+  admin also has Admin.
   Upkeep (what the hub found to
   tidy: shipped and unclosed, runs that stopped,
   what Vantage noticed, and due soon) shows as
@@ -7412,7 +7412,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and a review of their own work), their agents' live runs, what they own and is not
   done, what of theirs (owned, held, or watched) is overdue or due soon,
   what they watch, the notices the hub sent them, and their load in one
-  line (VAN-3088). With `CATALOG_ASK`
+  line (VAN-3088). What they asked for, filed or joined, in every space is
+  one read beside it (`tracking/asked.ts`, VAN-3155 point 14): open first,
+  each row built from the request's public view alone, even where the
+  reader opens the space whole, a question on one answered in its row, and
+  the drafts they keep (`request_drafts`, private to them, sent once as an
+  ordinary filing, and shown for 30 days as the request each became). The
+  Inbox draws it as Your requests, it is the whole home of a person who
+  writes in no space but their own (`Facts.asker`), and an agent and
+  Sprout read it at `@me#requests`. With `CATALOG_ASK`
   set, what waits on them in the estate's approvals inbox from other
   systems joins Waits on you, decided on the Desk's stage by running the
   record's own row action for them, so the owning system's rules decide

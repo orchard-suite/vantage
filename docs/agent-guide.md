@@ -5639,6 +5639,8 @@ the item that replaced it.
   or at its link: name it to them, never act on it.
   Over HTTP it is `GET /items?list=mine` (those under `elsewhere`);
   people read the same in their Inbox, with the notices the hub sent them.
+  It also holds what they asked for, in every space, the open ones first
+  (guide#how-their-requests-are-going).
   A worker keeps it from the feed, so it can be a moment behind another's
   change, never behind your own: under your run header your read waits
   for what your run wrote.
@@ -9797,6 +9799,31 @@ back, and close it as a repeat of another request they can read: link
 `duplicates` to it, then move to `duplicate`. A person who joined later
 adds notes with files and may stop watching; the rest stays the first
 asker's.
+
+### How their requests are going
+
+When your person asks how their requests are going, read
+`vantage_read @me#requests`. It is everything they asked for, filed or
+joined, in every space, 20 a page (`@me#requests:2` is the next): open
+ones first, newest first in each half. Each line has the plain state, the
+space, the latest public note, and a question that waits on them, with its
+choices. It ends with the drafts they have not sent, and the ones they
+sent lately with the request each became. `@me` shows its first 8.
+
+- Every line is the request's public view (guide#who-reads-a-request),
+  even where your person opens the space whole. For the team's side of
+  one, read its own key.
+- Your person answers the question; you never do. Put it to them in their
+  words, with the link.
+- They read the same list in the Inbox's **Your requests** tab
+  (`/inbox?tab=requests`), and a person who writes in no space but their
+  own has it as their home page. Over HTTP it is
+  `GET /api/v1/items?list=asked&page=1`.
+- A draft is private to the person who wrote it, and only they send it.
+  Over HTTP: `PUT /api/v1/me/request-drafts/<id>` with an id you make and
+  the kind, title, body, and labels a request takes keeps one,
+  `POST .../send` files it once however often it is sent, and `DELETE`
+  removes it.
 
 ### Who asks for a request
 

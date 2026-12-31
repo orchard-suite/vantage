@@ -145,6 +145,10 @@ export const stakedSpacesSql = (user: string, teams: string): string => {
       with recursive below (id) as (select pm.user_id from person_managers pm where pm.org_id = ${org} and pm.manager_id = ${user} union select pm.user_id from below join person_managers pm on pm.org_id = ${org} and pm.manager_id = below.id) select below.id from below))`;
 };
 
+/** SQL for whether a person (`user`) may file a request into a space (`ws`): a member of it, one of its filers, or a stakeholder of it, named or by managing its owner. */
+export const filesSql = (ws: string, user: string): string =>
+  `exists (select 1 from workspaces lw where lw.id = ${ws} and (lw.owner_user_id = ${user} or exists (select 1 from grants fg where fg.workspace_id = lw.id and ${subjectSql('fg', user)}) or exists (select 1 from filers ff where ff.workspace_id = lw.id and ${subjectSql('ff', user)}) or ${impliedSql(user)}))`;
+
 /** SQL for whether one holder of a lane (`h.who`) of the space aliased `lw` is the person `user`. */
 const holdsSql = (user: string): string =>
   `case h.who when 'org' then true when 'writers' then ${writesSql(user)}

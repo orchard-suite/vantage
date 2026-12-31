@@ -76,8 +76,7 @@ import { shippedJob, shippedJobsOutline, shippedJobText } from '../jobs/shipped.
 import { readBudgets } from '../tracking/budget-text.ts';
 import { scopeOutline } from '../scopes/profile.ts';
 import { dayOf } from '../day.ts';
-import { mineText } from '../tracking/mine.ts';
-import { openWork } from '../desk/held.ts';
+import { mineAt } from './mine-text.ts';
 import { statusOutline } from '../status/write.ts';
 import { programThing } from '../program/thing.ts';
 import { runsThing } from '../tracking/runs-text.ts';
@@ -457,7 +456,7 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
     case 'request':
       return fit((await doorText(ctx, p, a.at)).split('\n'), `vantage_find in: request/${a.at}`);
     case 'mine':
-      return fit(mineText(await openWork(ctx, p), ctx.config.PUBLIC_URL).split('\n'), 'GET /api/v1/items?list=mine');
+      return fit((await mineAt(ctx, p, a.part)).split('\n'), a.part === undefined ? 'GET /api/v1/items?list=mine' : `vantage_read @me#${a.part}`);
     case 'workspace':
       if (a.part && DOCUMENTS_PART.test(a.part)) return workspace(ctx, p, a.workspace, Number(DOCUMENTS_PART.exec(a.part)![1] ?? 1));
       if (a.part && UNUSED_PART.test(a.part)) return fit((await workspaceUnused(ctx, p, a.workspace, a.part)).split('\n'), `vantage_read ${a.workspace}#unused`);

@@ -134,8 +134,8 @@ export type Address =
   | { readonly kind: 'person'; readonly who?: string; readonly part?: string }
   /** A space's front door (VAN-3155): `request/<space>`, or `request/<PREFIX>` for one kind of request. Its read says what it takes; a find in it says what already answers a draft. */
   | { readonly kind: 'request'; readonly at: string }
-  /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
-  | { readonly kind: 'mine' }
+  /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. `#requests` is everything they asked for (VAN-3155), a page at a time. */
+  | { readonly kind: 'mine'; readonly part?: string }
   /** A set of items named by the item query (VAN-3042): `?owner: me state: open`. Its `#` is part of the query. */
   | { readonly kind: 'ask'; readonly text: string }
   /** The saved queries, yours first; a write to `queries/<slug>` saves one. */
@@ -163,6 +163,8 @@ export type Address =
 
 /** The caller's own work across every workspace, in an address. */
 export const MINE = '@me';
+/** The one part of `@me`: everything the caller asked for (VAN-3155 point 14), `requests`, or `requests:2` for its next page. */
+export const REQUESTS_PART = /^requests(?::([1-9]\d{0,3}))?$/;
 
 
 /** A workspace's goals, for this year or a year it names. */
@@ -255,8 +257,8 @@ export function parseAddress(text: string | undefined): Address {
   if (head.startsWith('utilization/') && head.length > 'utilization/'.length) return { kind: 'utilization', id: head.slice('utilization/'.length), ...withPart };
   // No workspace slug starts with @, so the caller's own work never shadows one.
   if (head === MINE) {
-    if (part !== undefined) throw badRequest(`${MINE} has no parts; vantage_outline ${MINE} lists your work`);
-    return { kind: 'mine' };
+    if (part !== undefined && !REQUESTS_PART.test(part)) throw badRequest(`${MINE} has one part, ${MINE}#requests: every request you asked or joined, a page at a time (${MINE}#requests:2); vantage_outline ${MINE} lists your work`);
+    return { kind: 'mine', ...withPart };
   }
   if (head === 'exceptions') return { kind: 'exceptions', ...withPart };
   if (head.startsWith('exceptions/')) {
