@@ -1,0 +1,1 @@
+{"title":"Start an item","done":"An agent has it now. A question of its own comes to your Inbox.","yours":{"label":"Find one to start","href":"/orchestrate?tab=work"},"width":1280,"height":760,"steps":[{"img":"start-an-item-1.webp","say":"It is ready. Press Start.","box":{"x":0.0789,"y":0.211,"w":0.0623,"h":0.0474}}],"end":"start-an-item-2.webp"}

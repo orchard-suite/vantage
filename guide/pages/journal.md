@@ -22,6 +22,8 @@ Before you go home, read it once. If something is wrong, change it.
 
 ## Go to another day
 
+The arrows at the top right go one day back or forward. To see a whole month, press the name of the month beside them.
+
 ![A month in the journal: one bar for each day](pictures/journal-month.webp)
 
 Each bar is a day. A tall bar is a day with a lot in it. Press one to open it. The arrows beside the month go back and forward.

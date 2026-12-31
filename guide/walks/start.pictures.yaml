@@ -9,15 +9,15 @@ pictures:
     marks: [{after: 'text "Decisions"'}, {after: 'text "+ Add a link"'}]
   - name: start-pieces
     at: /w/beacon/work/BCN-38
-    of: css main
+    of: ['css header.topbar', css main]
     pad: 0
-    crop: {y: 14, height: 250}
-    marks: [{before: 'css .item-case > :first-child'}, {before: 'link "BCN-38" in css main'}, {after: 'text "Owner"'}]
+    crop: {height: 255}
+    marks: [{after: 'text "BCN-38" in css header.topbar'}, {after: 'text "0 of 2 done"'}, {after: 'text "Owner"'}]
   - name: start-today-line
     at: /
-    of: css main header.phead
-    pad: 12
-    crop: {width: 700}
+    of: ['css header.topbar .phead', css .td-facts]
+    pad: 10
+    crop: {width: 780}
   - name: start-inbox-first
     at: /inbox
     of: css main

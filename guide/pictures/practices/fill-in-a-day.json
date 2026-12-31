@@ -1,0 +1,1 @@
+{"title":"Fill in a day on the time sheet","done":"The hours are in, and Logged counts them.","yours":{"label":"Open your time sheet","href":"/time"},"width":1280,"height":760,"steps":[{"img":"fill-in-a-day-1.webp","say":"You worked on BCN-1 for six hours. Press its box for Tuesday.","box":{"x":0.6304,"y":0.4849,"w":0.0406,"h":0.0368}}],"end":"fill-in-a-day-2.webp"}

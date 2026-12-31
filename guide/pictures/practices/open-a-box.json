@@ -1,0 +1,1 @@
+{"title":"See what a box is","done":"The panel says what it is, and what it is joined to.","yours":{"label":"Find a diagram of yours","href":"/library"},"width":1280,"height":760,"steps":[{"img":"open-a-box-1.webp","say":"Press the box named Shop API.","box":{"x":0.5022,"y":0.5154,"w":0.0704,"h":0.0332}}],"end":"open-a-box-2.webp"}
