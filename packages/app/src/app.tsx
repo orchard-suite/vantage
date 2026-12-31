@@ -41,6 +41,8 @@ import { declare } from './frame/page-sprout.ts';
 import { PromptRuns, promptMode } from './frame/prompt-run.tsx';
 import { PromptsContext } from './frame/prompts-context.ts';
 import { PageCite, usePageQuoteReveal } from './frame/page-cite.tsx';
+import { SharedHere, sharedOn } from './frame/comments/shared.ts';
+import { SharedMarks } from './frame/comments/shared-marks.tsx';
 import { bare as commentPageOf, useCommentLayer } from './frame/comments/model.ts';
 import { CommentMarks, usePlaced } from './frame/comments/marks.tsx';
 import { CommentsButton } from './frame/comments/tray.tsx';
@@ -253,6 +255,8 @@ export function App() {
   const commentPage = pageAt ? commentPageOf(pageAt.href) : undefined;
   const commentLayer = useCommentLayer(commentPage);
   const placed = usePlaced(commentLayer, !loading && pageAt !== undefined);
+  // The comments everyone reads, on a document or a record (VAN-3048).
+  const shares = useMemo(() => sharedOn(model?.view), [model?.view]);
   const acts = useMemo<Acts>(
     () => ({
       act,
@@ -355,7 +359,7 @@ export function App() {
                 <ReleaseNotice />
               </>
             }
-            list={top.list} close={top.close} actions={model?.actions ?? []} comments={docks && commentPage ? <CommentsButton page={commentPage} placed={placed} /> : null} creates={creates} settings={settings} guide={reads ? null : <GuideButton />} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
+            list={top.list} close={top.close} actions={model?.actions ?? []} comments={docks && commentPage ? <SharedHere value={shares}><CommentsButton page={commentPage} placed={placed} /></SharedHere> : null} creates={creates} settings={settings} guide={reads ? null : <GuideButton />} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
           <main className="wrap" id="main" data-sprout-cite="">
             {fetched?.kind === 'error' ? (
               <Refusal status={fetched.status} message={fetched.message} />
@@ -379,8 +383,9 @@ export function App() {
         {docks ? <SproutDock configured={frame.sprout.configured} page={pageAt} space={open} /> : null}
         <GuideDock view={model?.view} />
         <PromptRuns frame={frame} page={pageAt} space={open} docks={docks} loading={loading} say={toast.say} />
-        {docks ? <PageCite page={pageAt} /> : null}
-        {docks && commentPage ? <CommentMarks placed={placed} /> : null}
+        {docks ? <PageCite page={pageAt} on={shares} /> : null}
+        {docks && commentPage ? <SharedHere value={shares}><CommentMarks placed={placed} /></SharedHere> : null}
+        {commentPage && shares && !loading ? <ActsContext.Provider value={acts}><SharedMarks on={shares} page={commentPage} /></ActsContext.Provider> : null}
         {docks && commentPage ? <LeaveAsk page={commentPage} drafts={commentLayer.drafts.length} /> : null}
       </div>
       <TabBar me={frame.user.id} on={here} shell={frame.shell} sprout={<SproutButton form="tab" at={!docks} />} hub={frame.user.hub} creates={creates} onPanel={togglePanel} onCreate={() => setCreate({})} />

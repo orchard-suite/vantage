@@ -55,7 +55,7 @@ export async function recordMentionScope(ctx: AppContext, p: Principal, ref: str
 }
 
 /** What the comment is on, in the words a notice uses. */
-const scopeName = (scope: MentionScope): string => ('record' in scope ? `${scope.record.ref} ${scope.record.title}` : scope.document.name);
+export const scopeName = (scope: MentionScope): string => ('record' in scope ? `${scope.record.ref} ${scope.record.title}` : scope.document.name);
 
 /** A text with each `<@id>` written as `@Name`, for mail and for agents. */
 export function renderMentions(text: string, labels: ReadonlyMap<string, string>): string {
@@ -120,21 +120,21 @@ export interface Mentioned {
 /** What was sent: it settles when every email has gone or has failed, and never rejects. */
 type Sent = Pick<Mentioned, 'delivery'>;
 
-/** Adds a comment, records whom it mentions, and tells each of them. */
-export async function postComment(ctx: AppContext, actor: Actor, scope: MentionScope, input: NewComment): Promise<Mentioned> {
+/** Adds a comment, records whom it mentions, and tells each of them; `heard` hears of it another way. */
+export async function postComment(ctx: AppContext, actor: Actor, scope: MentionScope, input: NewComment, heard: readonly string[] = []): Promise<Mentioned> {
   const { text, ids } = await prepareMentions(ctx.db, actor.orgId, scope.workspace.id, input.text);
   const comment = await addComment(ctx.db, ctx.log, actor, subjectOf(scope), { ...input, text });
   const told = await syncMentions(ctx, actor, scope, comment, ids);
-  const heard = await tellFollowers(ctx, actor, scope, comment, ids);
+  const news = await tellFollowers(ctx, actor, scope, comment, [...ids, ...heard]);
   await askSproutFromComment(ctx, actor, comment, placeOf(ctx.config.PUBLIC_URL, scope, comment));
-  return { ...told, delivery: Promise.all([told.delivery, heard.delivery]).then(() => undefined) };
+  return { ...told, delivery: Promise.all([told.delivery, news.delivery]).then(() => undefined) };
 }
 
 /** Settles a comment's thread, or opens it again, and tells whoever began it what came of it. */
-export async function settleComment(ctx: AppContext, actor: Actor, scope: MentionScope, id: string, input: { readonly resolved: boolean; readonly outcome?: string | undefined }): Promise<Mentioned> {
-  const comment = await resolveComment(ctx.db, ctx.log, actor, subjectOf(scope), id, input.resolved, input.outcome);
+export async function settleComment(ctx: AppContext, actor: Actor, scope: MentionScope, id: string, input: { readonly resolved: boolean; readonly note?: string | undefined }): Promise<Mentioned> {
+  const comment = await resolveComment(ctx.db, ctx.log, actor, subjectOf(scope), id, input.resolved, input.note);
   if (!input.resolved || !comment.author_user_id) return { comment, notified: [], delivery: Promise.resolve() };
-  return { comment, notified: [], ...(await tell(ctx, actor, scope, comment, [comment.author_user_id], (by) => `${by} settled your note on ${scopeName(scope)}`, comment.outcome ?? 'It is settled.')) };
+  return { comment, notified: [], ...(await tell(ctx, actor, scope, comment, [comment.author_user_id], (by) => `${by} settled your note on ${scopeName(scope)}`, comment.settled ?? 'It is settled.')) };
 }
 
 /** Tells the people a new comment reaches: everyone in its thread for an answer, else whoever follows the place. Those it names hear that instead. */

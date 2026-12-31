@@ -14,6 +14,7 @@ import { loadBundle } from '../lib/bundles.ts';
 import { useFrame } from '../lib/frame.ts';
 import { addLeaveGuard } from '../lib/router.ts';
 import type { ViewerMount } from '../../../viewer/src/main.ts';
+import { shown } from '../frame/comments/shared.ts';
 import { useDiagramCite } from '../frame/comments/diagram-cite.tsx';
 import { CopiesLine, useCopies } from './deck-copy.tsx';
 import { DocNotes, type Beside } from './doc-notes.tsx';
@@ -34,7 +35,7 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
   // Its notes, in the panel beside it: the viewer says what is shown and picked, and this page draws them.
   const [said] = useState(() => document.createElement('div'));
   const [beside, setBeside] = useState<Beside>();
-  const notes = useMemo((): NotesHost => ({ el: said, changed: (state, acts) => setBeside({ state, acts }) }), [said]);
+  const notes = useMemo((): NotesHost => ({ el: said, changed: (state, acts) => (shown.set({ view: state.view, views: state.views, node: state.node }), setBeside({ state, acts })) }), [said]);
   const marks = useRef(cite.marks);
   marks.current = cite.marks;
   const lit = useRef(cite.lit);
@@ -61,6 +62,7 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
       });
     return () => {
       gone = true;
+      shown.set(undefined);
       unguard?.();
       stop?.();
       mounted.current = undefined;

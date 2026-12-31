@@ -10,6 +10,9 @@ export interface Nameable {
   readonly label: string;
 }
 
+/** Sprout, offered beside the people: it answers in the thread. It is called by its name, which the hub reads as it stands. */
+export const SPROUT: Nameable = { id: 'sprout', label: 'Sprout' };
+
 /** How far back from the caret an `@` still starts a name. */
 const MAX_QUERY = 40;
 const MAX_OFFERED = 6;

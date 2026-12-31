@@ -13,7 +13,7 @@ import { Hono, type Context } from 'hono';
 import { brandAsset, fontAsset } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
-import { memberWorkspaces, requireWorkspace, workspaceBySlug, type AccessibleWorkspace } from '../authz.ts';
+import { memberWorkspaces, mayWrite, requireWorkspace, workspaceBySlug, type AccessibleWorkspace } from '../authz.ts';
 import { mirrorView } from '../workspace-mirror.ts';
 import type { Principal } from '../auth/principal.ts';
 import { adminRoutes } from './admin-routes.ts';
@@ -86,7 +86,6 @@ import { readerAudio, readerRecordings } from '../api/recordings.ts';
 import { bundleResponse, fileResponse, headBundle, viewEntryResponse, viewKitResponse } from './bundle-serve.ts';
 import { createRateLimiter } from '../ratelimit.ts';
 import { HttpError, notFound, unauthorized } from '../http.ts';
-import { listMentions } from '../mentions.ts';
 import { checkPasscode, closeGuessed, PASSCODE_TRIES, resolveGuestLink } from '../guest.ts';
 import { guess, waitWords } from '../guard/guesses.ts';
 import { addressKey } from '../guard/address.ts';
@@ -287,13 +286,15 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const [d] = await present(ctx, p, [row]);
     // A person it waits on rules; an admin who is not may rule for them, on the record (VAN-3073).
     const ruling = (await mayRule(ctx.dbRead, p, row)) || (overrides(p) && !isAgent(p) && waits(row) ? ('admin' as const) : false);
-    const [talk, since] = await Promise.all([listComments(ctx.dbRead, onRecord(row.id)).then((rows) => commentTalk(ctx, p, rows)), lastVisit(ctx, p.userId, 'record', row.id)]);
+    // Whoever may write the record takes a change a note proposes to it.
+    const canEdit = await mayWrite(ctx, p, wsSlug);
+    const [talk, since] = await Promise.all([listComments(ctx.dbRead, onRecord(row.id)).then((rows) => commentTalk(ctx, p, rows, canEdit)), lastVisit(ctx, p.userId, 'record', row.id)]);
     const links = await linksFor(ctx, p, [...keysOf(...recordMarkdown(d!)), ...talk.keys], row.registry_id, row.workspace_id);
     const around = {
       revisions: await revisionsOf(ctx.dbRead, row.id),
       items: await itemsOfRecord(ctx, p, row.id),
       who: whoNamed(await people(ctx.dbRead, p.orgId)),
-      notes: commentNotesModel(talk, `/api/v1/decisions/${encodeURIComponent(refOf(row))}/comments`, links, { reach: 'People who follow this record hear about it. Write @ to name someone.', since }),
+      notes: commentNotesModel(talk, `/api/v1/decisions/${encodeURIComponent(refOf(row))}/comments`, links, { reach: 'People who follow this record hear about it. Write @ to name someone.', since, canEdit }),
       shaken: await shakenByRuling(ctx, p, { id: row.id, ref: refOf(row), status: row.status }),
       work: d!.status === 'accepted' && d!.revision && !d!.revision.clash ? await workOfRevision(ctx, p, { id: row.id, ref: refOf(row) }, d!.revision.touches) : undefined,
     };

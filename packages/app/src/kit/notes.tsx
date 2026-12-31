@@ -160,6 +160,9 @@ function QuietRow({ id, head, at, children }: { readonly id: string; readonly he
   );
 }
 
+/** What the page around the notes adds to each. */
+export type SceneAround = Partial<Pick<NoteScene, 'link' | 'about' | 'part' | 'peek' | 'after' | 'extra'>>;
+
 export interface NotesAround {
   /** What the box says under its words: what a new note points at. */
   readonly about?: NoteAbout;
@@ -170,8 +173,7 @@ export interface NotesAround {
   readonly work?: { readonly head: string; readonly at: string; readonly body: ReactNode } | undefined;
   /** Open threads start opened, on a page that has few. */
   readonly start?: boolean;
-  /** What the page around it adds to each note. */
-  readonly scene?: Partial<Pick<NoteScene, 'link' | 'about' | 'peek' | 'after' | 'extra'>>;
+  readonly scene?: SceneAround;
   /** More parts, after the last. */
   readonly children?: ReactNode;
 }
@@ -179,8 +181,11 @@ export interface NotesAround {
 /** Where a note is on this page. */
 const linkHere = (r: NoteRow): string => `${location.origin}${location.pathname}${location.search}#${r.anchor}`;
 
+/** What every note of a page shares, which a note opened somewhere else on it reads too. */
+export const sceneOf = (m: NotesModel, around: SceneAround = {}): NoteScene => ({ port: m.port, api: m.api, as: m.write?.as ?? 'note', ...(m.write?.to ? { to: m.write.to } : {}), may: !!m.write, canEdit: !!m.canEdit, link: linkHere, ...around });
+
 export function Notes({ m, since, about, onDone, under, work, start = false, scene: more, children }: { readonly m: NotesModel; readonly since: string | undefined } & NotesAround) {
-  const scene: NoteScene = { port: m.port, api: m.api, as: m.write?.as ?? 'note', ...(m.write?.to ? { to: m.write.to } : {}), may: !!m.write, link: linkHere, ...more };
+  const scene = sceneOf(m, more);
   const of = (group: NoteRow['group']): readonly NoteRow[] => m.rows.filter((r) => r.group === group);
   const last = m.turns?.turns[0];
   const h = m.history;

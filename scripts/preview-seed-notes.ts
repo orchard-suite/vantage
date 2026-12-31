@@ -76,7 +76,7 @@ async function record(call: Call, { ada, bob }: { readonly ada: Person; readonly
   const how = await at(bob.headers, 'How long does a store keep the last price it had?');
   await at(ada.headers, 'Until it is back. We can look at a limit once two stores have run it.', how);
   const who = await at(bob.headers, 'Does the web store read the same feed?');
-  await call(ada.headers, 'POST', `${notes}/${who}/resolve`, { resolved: true, outcome: 'Yes. The web store reads the same feed.' });
+  await call(ada.headers, 'POST', `${notes}/${who}/resolve`, { resolved: true, note: 'Yes. The web store reads the same feed.' });
 }
 
 async function diagram(t: TestApp, call: Call, { ada, bob, sam }: { readonly ada: Person; readonly bob: Person; readonly sam: Person }, space: string): Promise<void> {
@@ -98,7 +98,7 @@ views:
   const notes = `/documents/${doc!.id}/comments`;
   const at = async (h: Headers, text: string, more: Record<string, unknown> = {}): Promise<string> => ((await call(h, 'POST', notes, { text, view: 'price', ...more })) as { id: string }).id;
   const mail = await at(sam.headers, 'Is the nightly copy still here?', { targets: ['orders-api'] });
-  await call(ada.headers, 'POST', `${notes}/${mail}/resolve`, { resolved: true, outcome: 'No, it left when the feed came.' });
+  await call(ada.headers, 'POST', `${notes}/${mail}/resolve`, { resolved: true, note: 'No, it left when the feed came.' });
   const front = await at(ada.headers, 'The cache should sit in front of both stores. Today only the web store reads it.', { targets: ['price-cache', 'web-store'] });
   await at(bob.headers, 'Agreed. I will move it.', { replyTo: front });
   await at(bob.headers, 'Does this still call the old label service?', { targets: ['label-printer'] });

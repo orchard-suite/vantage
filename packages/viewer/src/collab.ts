@@ -69,7 +69,7 @@ export class Collab {
     });
     linking.observe(app.root, { childList: true, subtree: true });
     atEnd(() => linking.disconnect());
-    this.notes = notes && new NotesFeed(notes, this.client.commentsUrl, this.picker, () => this.refreshNotes());
+    this.notes = notes && new NotesFeed(notes, this.client.commentsUrl, hub.canEdit, () => app.views.map((v) => v.id), this.picker, () => this.refreshNotes());
     this.history = new HistoryPanel({
       canEdit: hub.canEdit,
       restore: (v) => this.restore(v),
@@ -128,13 +128,17 @@ export class Collab {
     }
   }
 
-  /** Takes a live message about reactions; answers false for one the bundle refresh handles. */
+  /** Takes a live message about notes or reactions; answers false for one the bundle refresh handles. */
   live(data: string): boolean {
-    let msg: { reactions?: unknown };
+    let msg: { reactions?: unknown; comments?: unknown };
     try {
-      msg = JSON.parse(data) as { reactions?: unknown };
+      msg = JSON.parse(data) as typeof msg;
     } catch {
       return false;
+    }
+    if (msg.comments === true) {
+      void this.refreshNotes();
+      return true;
     }
     if (msg.reactions !== true) return false;
     void this.refreshReactions();
@@ -252,7 +256,7 @@ export class Collab {
     if (!v || v === this.client.version) return;
     this.client.version = v;
     if (this.own.has(v)) this.say('Saved and rendered.');
-    else this.say('Updated by someone else. The view refreshed; your selection is kept.', 'warn');
+    else this.say('There is a newer version. The view refreshed; your selection is kept.', 'warn');
     void this.refreshHistory();
     void this.refreshDecisions(bundle);
     void this.refreshPlan();

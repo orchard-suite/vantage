@@ -42,6 +42,10 @@ export const NOTES_CSS = `
 .nt-g{display:grid;grid-template-columns:92px minmax(0,1fr);gap:0 16px;border-top:1px solid var(--line2)}
 .nt .nt-g>.nt-more{grid-column:2;justify-self:start;margin:4px 0 14px 32px}
 .nt-r+.nt-r{border-top:1px solid var(--line)}
+.nt-pop{padding:0 10px}
+.nt.nt-pop>ul{list-style:none;margin:0;padding:0}
+.nt-pop .nt-in{padding-left:0}
+.nt-names small{margin-left:8px;color:var(--muted);font-size:13px}
 .nt-b{display:grid;grid-template-columns:20px minmax(0,1fr) auto 10px;gap:0 12px;align-items:start;width:100%;padding:11px 0;border:0;background:none;font:inherit;line-height:22px;color:inherit;text-align:left;cursor:pointer}
 .nt-l{display:grid;place-items:center;height:22px}
 .nt-f{display:grid;place-items:center;transform:scale(.84)}
@@ -76,6 +80,18 @@ export const NOTES_CSS = `
 .nt-w :is(ul,ol){padding-left:20px}
 .nt-w ul{list-style:disc}
 .nt-w :is(h1,h2,h3,h4){font:590 14px/22px var(--font);color:var(--ink)}
+.nt-on{box-sizing:border-box;width:100%;max-width:540px;margin:0;padding:0 0 0 10px;border:0;border-left:2px solid var(--accent);background:none;font:inherit;font-size:13px;line-height:20px;color:var(--muted);text-align:start;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+button.nt-on{cursor:pointer}
+button.nt-on:hover{color:var(--ink)}
+.nt-on.nt-gone{display:block;padding:8px 10px;border-left:0;border-radius:var(--r-s);background:var(--warn-bg);color:var(--warn-ink)}
+.nt-gone>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;color:var(--ink)}
+.nt-fix{max-width:540px;overflow:hidden;border:1px solid var(--line2);border-radius:var(--r-m);font-size:13px;line-height:20px}
+.nt-was{max-height:224px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.nt-was>*{display:block;padding:6px 10px;text-decoration:none}
+.nt-was>del{background:var(--bad-bg);color:var(--bad-ink)}
+.nt-was>ins{background:var(--ok-bg);color:var(--ok-ink)}
+.nt-fix>p{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;padding:6px 10px;border-top:1px solid var(--line);color:var(--muted)}
+.nt-fix>p>span{flex:1 1 120px}
 .nt-links{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
 .nt-links a{color:var(--accent-ink);text-underline-offset:3px;overflow-wrap:anywhere}
 .nt-acts{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:2px}

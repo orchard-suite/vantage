@@ -25,7 +25,7 @@ export function findQuoteSourceAnchor(document: Document, quote: Quote): QuoteSo
 }
 
 const CONTROL_SELECTOR = 'button, input, textarea, select, [role=button], [contenteditable]';
-const EXCLUDED_SELECTOR = `${CONTROL_SELECTOR}, ${MARKDOWN_CHROME_SELECTOR}, [hidden], [aria-hidden=true], script, style, template, noscript, svg`;
+const EXCLUDED_SELECTOR = `${CONTROL_SELECTOR}, ${MARKDOWN_CHROME_SELECTOR}, [hidden], [aria-hidden=true], [data-comment-talk], script, style, template, noscript, svg`;
 const BLOCK_SELECTOR =
   'address, article, aside, blockquote, dd, div, dl, dt, figcaption, figure, footer, h1, h2, h3, h4, h5, h6, header, hr, li, main, nav, ol, p, pre, section, table, td, th, tr, ul';
 
@@ -197,13 +197,19 @@ export function resolveQuoteRange(
   root: HTMLElement,
   selector: QuoteSelector,
 ): Range | null {
+  return rangeWhere(root, (text) => {
+    const match = findQuoteText(text, selector);
+    return match && { start: rawTextOffset(text, match.start), end: rawTextOffset(text, match.end) };
+  });
+}
+
+/** The range of the words `find` picks out of the text `root` shows. */
+export function rangeWhere(root: HTMLElement, find: (text: string) => { readonly start: number; readonly end: number } | null | undefined): Range | null {
   if (excludedAncestor(root) !== null) return null;
   const stream = readAssistantText(root);
-  const match = findQuoteText(stream.text, selector);
-  if (match === null) return null;
-
-  const start = rawTextOffset(stream.text, match.start);
-  const end = rawTextOffset(stream.text, match.end);
+  const span = find(stream.text);
+  if (!span) return null;
+  const { start, end } = span;
   const first = stream.chunks.find((chunk) => chunk.end > start);
   const last = stream.chunks.findLast((chunk) => chunk.start < end);
   if (first === undefined || last === undefined) return null;

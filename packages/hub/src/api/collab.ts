@@ -7,12 +7,15 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, scopedDocument, who } from './common.ts';
 import { searchDocuments } from '../search.ts';
-import { COMMENT_TARGETS, COMMENT_TEXT, deleteComment, listComments, mayEditComment, onDocument, onRecord, publicComment, RESOLVE_BODY, RESOLVE_SAYS, wroteAlone } from '../comments.ts';
-import { documentReaders, editComment, postComment, recordMentionScope, settleComment } from '../mentions.ts';
+import { COMMENT_TEXT, deleteComment, listComments, mayEditComment, onDocument, onRecord, publicComment, wroteAlone } from '../comments.ts';
+import { DocumentComment, EDIT_BODY, postShared, RecordComment, Settle, SETTLE_BODY } from '../page-comments/post.ts';
+import { ruleEdit } from '../page-comments/edits.ts';
+import { labelled } from '../page-comments/threads.ts';
+import { documentReaders, editComment, recordMentionScope, settleComment } from '../mentions.ts';
 import { mentionScope } from './review.ts';
 import { createGuestLink, guestLinksAllowed, listGuestLinks, publicGuestLink, revokeGuestLink, PASSCODE_MIN } from '../guest.ts';
 import { listAudit } from '../audit.ts';
-import { requireWorkspace } from '../authz.ts';
+import { mayWrite, requireWorkspace } from '../authz.ts';
 import { requireRoom } from '../roles.ts';
 import { forbidden } from '../http.ts';
 import { overrides } from '../roles.ts';
@@ -33,18 +36,17 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.json({ query: q, hits, decisions });
   });
 
-  reg.add({ method: 'get', path: `${DOC}/comments`, summary: 'Comments on a document; ?view= and ?open=true filter', tag: 'comments', params: ['workspace', 'doc'], query: ['view', 'open'], auth: 'viewer' });
+  reg.add({ method: 'get', path: `${DOC}/comments`, summary: 'Comments on a document; ?view= and ?open=true filter. One on a part of it carries the part in anchor, and in place whether the last save still held it (found, changed, or null where the hub cannot read it)', tag: 'comments', params: ['workspace', 'doc'], query: ['view', 'open'], auth: 'viewer' });
   app.get(`${DOC}/comments`, async (c) => {
-    const { document } = await scopedDocument(ctx, c, 'viewer');
+    const { workspace, document } = await scopedDocument(ctx, c, 'viewer');
     const rows = await listComments(ctx.db, onDocument(document.id), { view: c.req.query('view'), open: c.req.query('open') === 'true' });
-    return c.json({ comments: rows.map(publicComment) });
+    return c.json({ comments: await labelled(ctx.db, rows), canEdit: workspace.role !== 'viewer' });
   });
 
-  reg.add({ method: 'post', path: `${DOC}/comments`, summary: 'Add a comment to a document, a view, or boxes in a view, or a reply to one. <@id> or <@email> in the text mentions a person who can read the document (see .../people) and tells them; a mention of anyone else is refused with 400', tag: 'comments', params: ['workspace', 'doc'], body: { text: 'markdown; <@id> mentions a person', view: 'optional view id', targets: 'optional box ids (nodes and groups) in the view', replyTo: 'optional: the comment this answers; a reply sits where its thread does' }, auth: 'viewer', responses: { '201': 'created; mentions lists the user ids it names', '400': 'a mention names someone who cannot read the document' } });
+  reg.add({ method: 'post', path: `${DOC}/comments`, summary: 'Add a comment to a document, a view, or boxes in a view, or a reply to one. <@id> or <@email> in the text mentions a person who can read the document (see .../people) and tells them; a mention of anyone else is refused with 400', tag: 'comments', params: ['workspace', 'doc'], body: { text: 'markdown; <@id> mentions a person', view: 'optional view id', targets: 'optional box ids (nodes and groups) in the view', replyTo: 'optional: the comment this answers; a reply sits where its thread does', anchor: 'optional: the part it is on, as { kind: passage | box | line | slide }; a passage names its page in view', edit: EDIT_BODY }, auth: 'viewer', responses: { '201': 'created; mentions lists the user ids it names', '400': 'a mention names someone who cannot read the document, or the edit is to words that are not there' } });
   app.post(`${DOC}/comments`, async (c) => {
     const s = await scopedDocument(ctx, c, 'viewer');
-    const input = await body(c, z.object({ text: COMMENT_TEXT, view: z.string().optional(), targets: COMMENT_TARGETS, replyTo: z.string().optional() }));
-    const { comment } = await postComment(ctx, actor(s.p), mentionScope(s), { text: input.text, viewId: input.view, targets: input.targets, replyTo: input.replyTo });
+    const { comment } = await postShared(ctx, s.p, actor(s.p), mentionScope(s), await body(c, DocumentComment));
     return c.json(publicComment(comment), 201);
   });
 
@@ -56,11 +58,18 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.json(publicComment((await editComment(ctx, actor(s.p), mentionScope(s), c.req.param('comment'), input.text)).comment));
   });
 
-  reg.add({ method: 'post', path: `${DOC}/comments/:comment/resolve`, summary: 'Settle (or reopen with {"resolved": false}) the thread of a comment', tag: 'comments', params: ['workspace', 'doc', 'comment'], body: RESOLVE_SAYS, auth: 'viewer' });
+  reg.add({ method: 'post', path: `${DOC}/comments/:comment/resolve`, summary: 'Settle (or reopen with {"resolved": false}) the thread of a comment', tag: 'comments', params: ['workspace', 'doc', 'comment'], body: SETTLE_BODY, auth: 'viewer' });
   app.post(`${DOC}/comments/:comment/resolve`, async (c) => {
     const s = await scopedDocument(ctx, c, 'viewer');
-    const input = await body(c, RESOLVE_BODY);
+    const input = await body(c, Settle);
     return c.json(publicComment((await settleComment(ctx, actor(s.p), mentionScope(s), c.req.param('comment'), input)).comment));
+  });
+
+  reg.add({ method: 'post', path: `${DOC}/comments/:comment/edit`, summary: 'Accept or decline the edit a comment proposes. Accepting saves it as the caller\'s change and settles the thread', tag: 'comments', params: ['workspace', 'doc', 'comment'], body: { accept: 'true or false' }, auth: 'author', responses: { '200': 'the comment, ruled on', '409': 'it was ruled on already, or the words it changes are no longer there' } });
+  app.post(`${DOC}/comments/:comment/edit`, async (c) => {
+    const s = await scopedDocument(ctx, c, 'author');
+    const { accept } = await body(c, z.object({ accept: z.boolean() }).strict());
+    return c.json(publicComment(await ruleEdit(ctx, s.p, actor(s.p), mentionScope(s), c.req.param('comment'), accept)));
   });
 
   reg.add({ method: 'delete', path: `${DOC}/comments/:comment`, summary: 'Take a comment back: its writer, or an author of the space; ?why= is kept in the audit log', tag: 'comments', params: ['workspace', 'doc', 'comment'], query: ['why'], auth: 'viewer', responses: { '204': 'deleted' } });
@@ -74,9 +83,10 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
   // A record takes the same comments a document does (VAN-3022): replies and mentions, with no view or boxes.
   reg.add({ method: 'get', path: `${RECORD}/comments`, summary: 'Comments on a decision record, oldest first; ?open=true keeps the open ones. A reply names the comment it answers in replyTo', tag: 'comments', params: ['ref'], query: ['open'], auth: 'viewer' });
   app.get(`${RECORD}/comments`, async (c) => {
-    const s = await recordMentionScope(ctx, principal(c), c.req.param('ref'), 'viewer');
+    const p = principal(c);
+    const s = await recordMentionScope(ctx, p, c.req.param('ref'), 'viewer');
     const rows = await listComments(ctx.db, onRecord(s.record.id), { open: c.req.query('open') === 'true' });
-    return c.json({ comments: rows.map(publicComment) });
+    return c.json({ comments: await labelled(ctx.db, rows), canEdit: await mayWrite(ctx, p, s.workspace.slug) });
   });
 
   reg.add({ method: 'get', path: `${RECORD}/people`, summary: 'People who can read the record, so a comment can mention them as <@id>', tag: 'comments', params: ['ref'], auth: 'viewer' });
@@ -86,13 +96,11 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.json({ people: (await documentReaders(ctx.db, p.orgId, s.workspace.id)).map((r) => ({ id: r.id, label: r.label })) });
   });
 
-  reg.add({ method: 'post', path: `${RECORD}/comments`, summary: 'Comment on a decision record, or reply to a comment on it. <@id> or <@email> mentions a person who can read the record (see .../people) and tells them; a mention of anyone else is refused with 400', tag: 'comments', params: ['ref'], body: { text: 'markdown; <@id> mentions a person', replyTo: 'optional: the comment this answers' }, auth: 'viewer', responses: { '201': 'created; mentions lists the user ids it names', '400': 'a mention names someone who cannot read the record' } });
+  reg.add({ method: 'post', path: `${RECORD}/comments`, summary: 'Comment on a decision record, or reply to a comment on it. <@id> or <@email> mentions a person who can read the record (see .../people) and tells them; a mention of anyone else is refused with 400', tag: 'comments', params: ['ref'], body: { text: 'markdown; <@id> mentions a person', replyTo: 'optional: the comment this answers', anchor: 'optional: the passage it is on, as { kind: passage }', edit: EDIT_BODY }, auth: 'viewer', responses: { '201': 'created; mentions lists the user ids it names', '400': 'a mention names someone who cannot read the record' } });
   app.post(`${RECORD}/comments`, async (c) => {
     const p = principal(c);
     const s = await recordMentionScope(ctx, p, c.req.param('ref'), 'viewer');
-    // A record has no view or boxes: a body that names them is refused, not read past.
-    const input = await body(c, z.object({ text: COMMENT_TEXT, replyTo: z.string().optional() }).strict());
-    const { comment } = await postComment(ctx, actor(p), s, { text: input.text, replyTo: input.replyTo });
+    const { comment } = await postShared(ctx, p, actor(p), s, await body(c, RecordComment));
     return c.json(publicComment(comment), 201);
   });
 
@@ -105,12 +113,20 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.json(publicComment((await editComment(ctx, actor(p), s, c.req.param('comment'), input.text)).comment));
   });
 
-  reg.add({ method: 'post', path: `${RECORD}/comments/:comment/resolve`, summary: 'Settle (or reopen with {"resolved": false}) the thread of a comment on a record', tag: 'comments', params: ['ref', 'comment'], body: RESOLVE_SAYS, auth: 'viewer' });
+  reg.add({ method: 'post', path: `${RECORD}/comments/:comment/resolve`, summary: 'Settle (or reopen with {"resolved": false}) the thread of a comment on a record', tag: 'comments', params: ['ref', 'comment'], body: SETTLE_BODY, auth: 'viewer' });
   app.post(`${RECORD}/comments/:comment/resolve`, async (c) => {
     const p = principal(c);
     const s = await recordMentionScope(ctx, p, c.req.param('ref'), 'viewer');
-    const input = await body(c, RESOLVE_BODY);
+    const input = await body(c, Settle);
     return c.json(publicComment((await settleComment(ctx, actor(p), s, c.req.param('comment'), input)).comment));
+  });
+
+  reg.add({ method: 'post', path: `${RECORD}/comments/:comment/edit`, summary: 'Accept or decline the edit a comment on a record proposes. Accepting saves it as the caller\'s change, under the same rules as any change to the record, and settles the thread', tag: 'comments', params: ['ref', 'comment'], body: { accept: 'true or false' }, auth: 'author', responses: { '200': 'the comment, ruled on', '409': 'it was ruled on already, or the words it changes are no longer there' } });
+  app.post(`${RECORD}/comments/:comment/edit`, async (c) => {
+    const p = principal(c);
+    const s = await recordMentionScope(ctx, p, c.req.param('ref'), 'author');
+    const { accept } = await body(c, z.object({ accept: z.boolean() }).strict());
+    return c.json(publicComment(await ruleEdit(ctx, p, actor(p), s, c.req.param('comment'), accept)));
   });
 
   reg.add({ method: 'delete', path: `${RECORD}/comments/:comment`, summary: 'Take a comment on a record back, with its replies: its writer, or an author of the space; ?why= is kept in the audit log', tag: 'comments', params: ['ref', 'comment'], query: ['why'], auth: 'viewer', responses: { '204': 'deleted' } });

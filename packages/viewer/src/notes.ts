@@ -1,6 +1,6 @@
 /**
  * The notes beside a document (VAN-5017), as the viewer knows them: the
- * notes on the shown view, the boxes a new one would point at, and what
+ * document's notes, the view shown, the boxes a new one would point at, and what
  * the diagram can do for them (pick boxes, light a note's boxes). The app
  * around the viewer draws them on an element of its own, the same way it
  * draws every page's notes; the viewer only says what changed.
@@ -17,12 +17,18 @@ export interface Pointed {
 
 export interface NotesState {
   readonly view: string;
+  /** Every view the document has now. */
+  readonly views: readonly string[];
+  /** The box selected. */
+  readonly node?: string;
   /** What the reader looks at, in words. */
   readonly noun: 'diagram' | 'page' | 'deck';
   /** The routes its notes are written to. */
   readonly api: string;
-  /** The view's own notes and the document's; those about the selected box come first. */
+  /** Every note of the document, whichever view it is on. */
   readonly rows: readonly NoteRow[];
+  /** The reader may accept a change a note proposes. */
+  readonly canEdit: boolean;
   /** The boxes a new note points at: the picked ones, else the selected one. */
   readonly about: readonly Pointed[];
   readonly picked: boolean;
@@ -56,6 +62,8 @@ export class NotesFeed {
   constructor(
     private readonly host: NotesHost,
     private readonly api: string,
+    private readonly canEdit: boolean,
+    private readonly views: () => readonly string[],
     private readonly picker: Picker,
     again: () => Promise<void>,
   ) {
@@ -78,14 +86,15 @@ export class NotesFeed {
     if (!view) return;
     const nameOf = (id: string): string => drawn?.boxes.find((b) => b.id === id)?.name ?? id;
     const about = this.picker.ids.length ? this.picker.ids : node ? [node.id] : [];
-    const onBox = (r: NoteRow): number => Number(!!node && !!r.targets?.includes(node.id));
     this.host.changed(
       {
         view: view.id,
+        views: this.views(),
+        ...(node ? { node: node.id } : {}),
         noun: view.kind === 'doc' ? 'page' : view.kind === 'deck' ? 'deck' : 'diagram',
         api: this.api,
-        // A note written on no view is about the whole document, so every view shows it.
-        rows: this.rows.filter((r) => !r.view || r.view === view.id).sort((a, b) => onBox(b) - onBox(a)),
+        rows: this.rows,
+        canEdit: this.canEdit,
         about: about.map((id) => ({ id, name: nameOf(id) })),
         picked: this.picker.ids.length > 0,
         picking: this.picker.active,

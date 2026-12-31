@@ -11,7 +11,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, ty
 import type { NotesModel, NoteWrite } from '../../../hub/src/web/notes-model.ts';
 import { sendBytes } from '../lib/api.ts';
 import { useDraft } from '../lib/draft.ts';
-import { encodeMentions, matchPeople, mentionQuery, peopleAt, type Nameable } from '../lib/mention.ts';
+import { useFrame } from '../lib/frame.ts';
+import { encodeMentions, matchPeople, mentionQuery, peopleAt, SPROUT, type Nameable } from '../lib/mention.ts';
 import { useWrite, type Write } from '../lib/write.ts';
 import { WriteError } from './controls.tsx';
 import { Icon } from './icon.tsx';
@@ -69,9 +70,11 @@ export function useWords(at: NotePlace, draft: string, first = '', names: readon
   const el = useGrow(text);
   const list = useId();
   const url = peopleUrl(at);
+  // Sprout answers in a comment's thread; an item's agents are its own.
+  const sprout = useFrame().sprout.configured && at.port === 'comments' ? [SPROUT] : [];
   const look = async (now: string, caret: number): Promise<void> => {
     const q = url ? mentionQuery(now, caret) : undefined;
-    setOffered(q ? matchPeople(await peopleAt(url!), q.query) : []);
+    setOffered(q ? matchPeople([...sprout, ...(await peopleAt(url!))], q.query) : []);
     setActive(0);
   };
   const pick = (p: Nameable): void => {
@@ -80,7 +83,7 @@ export function useWords(at: NotePlace, draft: string, first = '', names: readon
     setOffered([]);
     if (!q) return;
     const put = `@${p.label} `;
-    picked.current.set(p.label, p.id);
+    if (p !== SPROUT) picked.current.set(p.label, p.id);
     set(text.slice(0, q.start) + put + text.slice(box.selectionStart));
     const caret = q.start + put.length;
     requestAnimationFrame(() => {
@@ -143,6 +146,7 @@ export function useWords(at: NotePlace, draft: string, first = '', names: readon
                 }}
               >
                 {p.label}
+                {p === SPROUT ? <small>answers here</small> : null}
               </li>
             ))}
           </ul>
@@ -293,10 +297,11 @@ const Cancel = ({ onClick }: { readonly onClick: () => void }) => (
 export function ReplyBox({ at, to, onClose }: { readonly at: NotePlace; readonly to: string; readonly onClose: () => void }) {
   const w = useWrite();
   const words = useWords(at, `reply:${at.api}:${to}`);
+  const field = useId();
   const say = useSay(at, words, w, { replyTo: to, done: onClose });
   return (
     <form className="nt-settle" onSubmit={(e) => void say.submit(e)}>
-      {words.field({ id: `reply-${to}`, label: 'Write a reply', placeholder: 'Write a reply', rows: 2, max: WORDS_MAX[at.port], auto: true })}
+      {words.field({ id: field, label: 'Write a reply', placeholder: 'Write a reply', rows: 2, max: WORDS_MAX[at.port], auto: true })}
       <div className="nt-two">
         <SendButtons as={at.as} label="Reply" off={say.off} primary />
         <Cancel onClick={onClose} />
@@ -309,6 +314,7 @@ export function ReplyBox({ at, to, onClose }: { readonly at: NotePlace; readonly
 /** The box that changes a note's words where they stand. */
 export function EditBox({ at, call, id, text, names, onClose }: { readonly at: NotePlace; readonly call: readonly [method: string, url: string]; readonly id: string; readonly text: string; readonly names?: readonly Nameable[] | undefined; readonly onClose: () => void }) {
   const w = useWrite({ held: true });
+  const field = useId();
   const words = useWords(at, `edit:${at.api}:${id}`, text, names);
   const close = (): void => {
     words.set('');
@@ -322,7 +328,7 @@ export function EditBox({ at, call, id, text, names, onClose }: { readonly at: N
   };
   return (
     <form className="nt-settle" onSubmit={(e) => void save(e)}>
-      {words.field({ id: `edit-${id}`, label: 'The note', rows: 2, max: WORDS_MAX[at.port], auto: true })}
+      {words.field({ id: field, label: 'The note', rows: 2, max: WORDS_MAX[at.port], auto: true })}
       <div className="nt-two">
         <button className="btn sm primary" disabled={w.busy}>
           Save

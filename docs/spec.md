@@ -2589,14 +2589,16 @@ export interface IndexTarget {
 
 - **Notes** are one thing everywhere (VAN-5017): on an item, a request, a
   goal, a record, a page, and a diagram, a reader sees the same groups.
-  Open is what waits on someone: a question nobody answered, or a note
-  that names a person who has not replied. Settled is one line for what
+  Open is what waits on someone: a question nobody answered, a note
+  that names a person who has not replied, or a change that waits for a
+  yes. Settled is one line for what
   came of a thread, over the question it answers, with the talk kept
   under it. Notes is what only informs. On an item, one line each for
   Agent work and History closes them. A thread is settled by whoever may
   write there, with that one line, and can be opened again. A person's
-  note on an item reaches everyone who follows it (kind `note`).
-- What a document or a record holds is kept as comments, on a view or on any
+  note on an item reaches everyone who follows it (kind `note`). The mark
+  on a passage, a box, or a slide opens the same note the section draws.
+- What a document or a record holds is kept as comments, on a view, on any
   number of its boxes (nodes and groups), or
   on a decision record (VAN-3022): author, text, resolved by whom and
   when, and what came of it. One comments table holds both; a comment is on a document or a
@@ -2615,6 +2617,34 @@ export interface IndexTarget {
   comment, with its words sent; Sprout answers with a reply under it, as
   that person, naming what it read with links. An agent's comment never
   calls Sprout.
+- A comment keeps its part (VAN-3048). It may sit on a passage of a page or
+  a record, on boxes or a line, or on a slide or a part of one: its
+  `anchor` is the same part a person's own comments sit on (VAN-5068),
+  with the words it was on and what stood around them. Every save looks
+  for each part again (`page-comments/places.ts`): a part found keeps its
+  comment, moved to where it stands now (`place: found`); one that is gone
+  is `changed`, and the comment shows what it was on; one put back is found
+  again. A passage is matched on its letters and digits, so the hub and the
+  browser find the same words; a short one needs the words around it. A
+  part the hub cannot read, such as one a page draws from elsewhere, has no
+  `place`, and the page itself says whether it holds the words. In the app
+  one card takes both kinds of comment, For Sprout or For everyone here,
+  and one not sent to Sprout yet can be posted for everyone instead. The
+  page lights each open thread's words and marks their end; a document
+  lists its notes in the panel beside it, a record at its foot.
+- A thread settles (VAN-3048): `POST .../comments/:comment/resolve` takes
+  `note`, a line on what came of it. The line stays in sight under Settled,
+  the talk folds behind it, and it can be opened again.
+- An edit proposed in a thread (VAN-3048): a comment may carry `edit`, the
+  exact words to change and what to say instead (`{ old, new, page }`),
+  refused when the old words do not stand there once. The one who answers for the
+  thing is told. A person who may write it accepts it in one act
+  (`POST .../comments/:comment/edit`, `{ accept }`): the change is saved as
+  theirs through the patch every door uses, and the thread settles. An
+  accept over words that moved on is refused, and the edit still waits. An
+  agent never accepts one. A record's edit goes by the record's own rules,
+  so from someone who may not change it alone it waits as a revision
+  (VAN-3087).
 - Mentions: typing `@` in the comment box offers the people who can read
   the document (the workspace's owner, its grants with teams expanded, the
   organization when it is granted, and org admins). A mention is stored in

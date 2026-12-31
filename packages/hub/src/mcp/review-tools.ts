@@ -16,10 +16,12 @@ import { badRequest, HttpError } from '../http.ts';
 import { BUDGET } from '@vantage/mcp';
 import { guardFor } from './run.ts';
 import { OUTCOME_MAX } from '../tracking/note-events.ts';
-import { listComments, mentionTokens } from '../comments.ts';
-import { documentReaders, listMentions, postComment, recordMentionScope, renderMentions, subjectOf, settleComment, userLabels, type MentionScope } from '../mentions.ts';
+import { listComments, mentionTokens, type CommentRow, type ProposedEdit } from '../comments.ts';
+import { documentReaders, listMentions, recordMentionScope, renderMentions, settleComment, subjectOf, userLabels, type MentionScope } from '../mentions.ts';
 import { addReaction, listReactions, reactionsText, ReactionKindSchema, removeReaction, type ReactionKind } from '../reactions.ts';
 import { clockOf } from '../day.ts';
+import { Edit, postShared } from '../page-comments/post.ts';
+import { anchorLabel } from '../page-comments/contract.ts';
 import { listRecordings } from '../recordings.ts';
 
 interface On {
@@ -60,9 +62,18 @@ export function registerReviewTools(server: McpServer, ctx: AppContext, p: Princ
   };
   const where = (a: On): Record<string, string> => (a.record !== undefined ? { record: a.record } : { workspace: a.workspace ?? '', document: a.document ?? '' });
 
+  /** The words a comment is on, and whether they are still there. */
+  const partOf = (c: CommentRow): string => {
+    if (!c.anchor || c.anchor.kind === 'box') return c.place === 'changed' ? '\n  its boxes are no longer there' : '';
+    const said = JSON.stringify(anchorLabel(c.anchor));
+    const words = c.anchor.kind === 'slide' && c.anchor.words ? `, ${JSON.stringify(c.anchor.words)}` : '';
+    return c.place === 'changed' ? `\n  its passage changed; it was on ${said}${words}` : `\n  on ${said}${words}`;
+  };
+  const editOf = (c: CommentRow): string => `${c.edit ? `\n  proposes an edit${c.edit.page ? ` to ${c.edit.page}` : ''}, ${c.edit_state === 'open' ? 'waiting for a yes' : c.edit_state}: ${JSON.stringify(c.edit.old)} -> ${JSON.stringify(c.edit.new)}` : ''}${c.settled ? `\n  settled: ${c.settled}` : ''}`;
+
   server.registerTool(
     'vantage_comments',
-    { description: 'Comments on a document or a decision record, oldest first, a page at a time; open ones by default. A reply names the comment it answers as reply-to.', inputSchema: { ...on, view: z.string().optional(), include_resolved: z.boolean().optional(), from: z.number().int().min(0).optional().describe('Skip this many; the answer names the next') } },
+    { description: 'Comments on a document or a decision record, oldest first, a page at a time; open ones by default. A reply names the comment it answers as reply-to. One on a passage quotes it; one whose passage is gone says it changed and shows what it said.', inputSchema: { ...on, view: z.string().optional(), include_resolved: z.boolean().optional(), from: z.number().int().min(0).optional().describe('Skip this many; the answer names the next') } },
     guarded<On & { view?: string | undefined; include_resolved?: boolean | undefined; from?: number | undefined }>('vantage_comments', async (args) => {
       const s = await place(args);
       const all = await listComments(ctx.db, subjectOf(s), { view: args.view, open: !args.include_resolved });
@@ -76,7 +87,7 @@ export function registerReviewTools(server: McpServer, ctx: AppContext, p: Princ
         return ids.length ? `  mentions=${ids.map((id) => `${labels.get(id) ?? id} <@${id}>`).join(',')}` : '';
       };
       const at = (c: (typeof rows)[number]): string => ('record' in s ? '' : `  view=${c.view_id ?? '-'} boxes=${c.targets.join(',') || '-'}`);
-      const lines = rows.map((c) => `${c.id}  ${settled.has(c.reply_to ?? c.id) ? 'settled' : 'open'}${c.outcome ? `: ${c.outcome}` : ''}${c.reply_to ? `  reply-to=${c.reply_to}` : ''}${at(c)}  by ${c.author_user_id ?? '-'}${c.agent ? ` (${c.agent} for them)` : ''}${mentions(c)}\n  ${renderMentions(c.text, labels).replace(/\n/g, '\n  ')}`);
+      const lines = rows.map((c) => `${c.id}  ${settled.has(c.reply_to ?? c.id) ? 'settled' : 'open'}${c.reply_to ? `  reply-to=${c.reply_to}` : ''}${at(c)}  by ${c.author_user_id ?? '-'}${c.agent ? ` (${c.agent} for them)` : ''}${mentions(c)}\n${partOf(c)}\n  ${renderMentions(c.text, labels).replace(/\n/g, '\n  ')}${editOf(c)}`);
       if (more > 0) lines.push(`${more} more comment${more === 1 ? '' : 's'}. more: vantage_comments ${JSON.stringify({ ...where(args), ...(args.view ? { view: args.view } : {}), ...(args.include_resolved ? { include_resolved: true } : {}), from: from + rows.length })}`);
       return text(lines.join('\n') || 'no comments');
     }),
@@ -86,20 +97,20 @@ export function registerReviewTools(server: McpServer, ctx: AppContext, p: Princ
     'vantage_comment',
     {
       description:
-        'Add a comment to a document, a view, boxes in a view, or a decision record, or reply to one with reply_to. A comment on boxes names the view and the ids of the nodes or groups it is about; a comment on a record names the record and no view. To mention a person, write <@id> or <@email> in the text with an id from vantage_people; they are told by the hub. Only people who can read what the comment is on can be mentioned; any other mention refuses the comment.',
-      inputSchema: { ...on, text: z.string().describe('The comment; <@id> mentions a person'), view: z.string().optional(), targets: z.array(z.string()).optional().describe('Ids of the nodes or groups in the view the comment is about'), reply_to: z.string().optional().describe('The comment this answers; a reply sits where its thread does') },
+        'Add a comment to a document, a view, boxes in a view, or a decision record, or reply to one with reply_to. A comment on a passage quotes its words in quote; it stays on them as the text around them changes. To propose a change to the text, send edit with a reply: a person accepts it in one act, and nothing changes until then. A comment on boxes names the view and the ids of the nodes or groups it is about; a comment on a record names the record and no view. To mention a person, write <@id> or <@email> in the text with an id from vantage_people; they are told by the hub. Only people who can read what the comment is on can be mentioned; any other mention refuses the comment.',
+      inputSchema: { ...on, text: z.string().describe('The comment; <@id> mentions a person'), view: z.string().optional(), targets: z.array(z.string()).optional().describe('Ids of the nodes or groups in the view the comment is about'), reply_to: z.string().optional().describe('The comment this answers; a reply sits where its thread does'), quote: z.string().min(1).max(8000).optional().describe('The passage it is on, word for word as the page or record reads; with a page, name it in view'), edit: Edit.optional().describe('A change to propose: old is the exact text as vantage_read gives it, there once, and new is what to say instead; page is the file, when it is not the one the thread is on') },
     },
-    guarded<On & { text: string; view?: string | undefined; targets?: string[] | undefined; reply_to?: string | undefined }>('vantage_comment', async (args) => {
-      const r = await postComment(ctx, actor, await place(args), { text: args.text, viewId: args.view, targets: args.targets, replyTo: args.reply_to });
-      return text(`comment ${r.comment.id} added${r.notified.length ? `; told ${r.notified.length} mentioned ${r.notified.length === 1 ? 'person' : 'people'}` : ''}`);
+    guarded<On & { text: string; view?: string | undefined; targets?: string[] | undefined; reply_to?: string | undefined; quote?: string | undefined; edit?: ProposedEdit | undefined }>('vantage_comment', async (args) => {
+      const r = await postShared(ctx, p, actor, await place(args), { text: args.text, view: args.view, targets: args.targets, replyTo: args.reply_to, quote: args.quote, edit: args.edit });
+      return text(`comment ${r.comment.id} added${r.comment.edit ? ', its edit waiting for a person to accept' : ''}${r.notified.length ? `; told ${r.notified.length} mentioned ${r.notified.length === 1 ? 'person' : 'people'}` : ''}`);
     }),
   );
 
   server.registerTool(
     'vantage_resolve_comment',
-    { description: 'Settle the thread of a comment on a document or a record after addressing it, or open it again with reopen: true.', inputSchema: { ...on, comment: z.string(), outcome: z.string().max(OUTCOME_MAX).optional().describe('What came of it, in one line: whoever began the thread is told'), reopen: z.boolean().optional() } },
-    guarded<On & { comment: string; outcome?: string | undefined; reopen?: boolean | undefined }>('vantage_resolve_comment', async (args) => {
-      await settleComment(ctx, actor, await place(args), args.comment, { resolved: !args.reopen, outcome: args.outcome });
+    { description: 'Settle the thread of a comment on a document or a record after addressing it, or open it again with reopen: true. note says what came of it, and stays in sight when the thread folds away.', inputSchema: { ...on, comment: z.string(), note: z.string().max(OUTCOME_MAX).optional().describe('What came of it, in one line: whoever began the thread is told'), reopen: z.boolean().optional() } },
+    guarded<On & { comment: string; note?: string | undefined; reopen?: boolean | undefined }>('vantage_resolve_comment', async (args) => {
+      await settleComment(ctx, actor, await place(args), args.comment, { resolved: !args.reopen, note: args.note });
       return text(`comment ${args.comment} ${args.reopen ? 'open again' : 'settled'}`);
     }),
   );

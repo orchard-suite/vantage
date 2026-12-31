@@ -11,7 +11,9 @@ import type { KeyLinks } from '@vantage/model';
 import type { AgentShown } from '../auth/agent-shown.ts';
 import { agentShort } from '../auth/agent-shown.ts';
 import type { Audience, NoteFile } from '../tracking/audience.ts';
-import { MENTION_TOKEN } from '../comments.ts';
+import { MENTION_TOKEN, type ProposedEdit } from '../comments.ts';
+import type { SharedAnchor } from '../page-comments/locate.ts';
+import type { Place } from '../page-comments/places.ts';
 import { SECRET_TYPED, STEP_DONE, STEP_FOUND } from '../tracking/question-shape.ts';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
 import type { HistoryModel } from './item-history-model.ts';
@@ -38,6 +40,19 @@ export interface Named {
   readonly label: string;
 }
 
+/** The part of its thing a note is on, and whether the thing still says it. */
+export interface NotePart {
+  readonly on: SharedAnchor;
+  /** What the part reads as: the words, the boxes, the place on a slide. */
+  readonly words: string;
+  readonly place: Place | null;
+}
+
+/** A change to the thing's words that something said proposes, and where that stands. */
+export interface NoteEdit extends ProposedEdit {
+  readonly state: 'open' | 'accepted' | 'declined';
+}
+
 /** One thing said in a thread, as its source holds it. */
 export interface Word {
   readonly id: string;
@@ -57,6 +72,7 @@ export interface Word {
   readonly drop?: boolean;
   readonly audience?: Audience;
   readonly files?: readonly NoteFile[];
+  readonly proposes?: NoteEdit;
 }
 
 /** A thread, whichever store it came from. */
@@ -67,13 +83,14 @@ export interface Talked {
   readonly ask: boolean;
   readonly said: readonly Word[];
   /** Whom it waits on, in words, and whether that is the reader. */
-  readonly waits?: { readonly says: string; readonly you: boolean };
+  readonly waits?: { readonly says: string; readonly you: boolean; /** Sprout is writing the answer now. */ readonly sprout?: true };
   readonly settled?: { readonly by: NoteWriter; readonly at: string; readonly mine: boolean; readonly outcome?: string };
   /** How many earlier notes it stands in place of. */
   readonly replaced?: number;
   /** The boxes a comment points at, and the view it was written on. */
   readonly targets?: readonly string[];
   readonly view?: string;
+  readonly part?: NotePart;
 }
 
 /** One thing said, as the opened note draws it. */
@@ -90,6 +107,7 @@ export interface NoteSaid {
   readonly drop?: true;
   readonly audience?: Audience;
   readonly files?: readonly NoteFile[];
+  readonly proposes?: NoteEdit;
 }
 
 export type NoteGroup = 'open' | 'settled' | 'notes';
@@ -112,6 +130,9 @@ export interface NoteRow {
   readonly ask: boolean;
   readonly targets?: readonly string[];
   readonly view?: string;
+  readonly part?: NotePart;
+  /** Sprout is writing an answer: the page looks again until it is there. */
+  readonly sprout?: true;
 }
 
 /** Whom the box that writes a note writes to. */
@@ -134,6 +155,8 @@ export interface NotesModel {
   readonly write?: NoteWrite;
   /** When the reader last opened the page before now; none on a first visit. */
   readonly since?: string;
+  /** The reader may accept a change a note proposes. */
+  readonly canEdit?: true;
   readonly turns?: AgentTurns;
   readonly history?: HistoryModel;
 }
@@ -208,6 +231,7 @@ export function noteRow(t: Talked, keys: KeyLinks): NoteRow {
     ...(w.edit !== undefined && w.drop !== false ? { drop: true as const } : {}),
     ...(w.audience ? { audience: w.audience } : {}),
     ...(w.files?.length ? { files: w.files } : {}),
+    ...(w.proposes ? { proposes: w.proposes } : {}),
   });
   const said = [first!, ...rest].map(saidOf);
   // A settling in words is the last thing said; one that only closed the thread says who did, too.
@@ -228,6 +252,8 @@ export function noteRow(t: Talked, keys: KeyLinks): NoteRow {
     ask: t.ask && !settled,
     ...(t.targets?.length ? { targets: t.targets } : {}),
     ...(t.view ? { view: t.view } : {}),
+    ...(t.part ? { part: t.part } : {}),
+    ...(t.waits?.sprout ? { sprout: true as const } : {}),
   };
 }
 

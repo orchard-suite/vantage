@@ -13,8 +13,10 @@ import { headVersion, versionById, type VersionSummary } from '../documents/repo
 import { saveDocument } from '../documents/save.ts';
 import { applySteer, SteerActionSchema } from '../documents/steer.ts';
 import { visualDiff } from '../documents/visual-diff.ts';
-import { COMMENT_TARGETS, COMMENT_TEXT, deleteComment, listComments, mayEditComment, onDocument, publicComment, RESOLVE_BODY, RESOLVE_SAYS, wroteAlone, type CommentRow } from '../comments.ts';
-import { editComment, postComment, settleComment } from '../mentions.ts';
+import { COMMENT_TEXT, deleteComment, listComments, mayEditComment, onDocument, publicComment, wroteAlone, type CommentRow } from '../comments.ts';
+import { editComment, settleComment } from '../mentions.ts';
+import { DocumentComment, EDIT_BODY, postShared, Settle, SETTLE_BODY } from '../page-comments/post.ts';
+import { ruleEdit } from '../page-comments/edits.ts';
 import { linksFor } from '../text/links.ts';
 import { commentRows, commentTalk } from '../web/comment-notes.ts';
 import { mentionScope, reviewActor } from './review.ts';
@@ -79,17 +81,16 @@ export function viewerRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
 
   reg.add({ method: 'get', path: `${DOC}/comments`, summary: 'Notes on a document, each thread as its page draws it, with open counts per view and node', tag: 'comments', params: ['id'], auth: 'viewer' });
   app.get(`${DOC}/comments`, async (c) => {
-    const { p, document } = await scopedDocumentById(ctx, c, 'viewer');
+    const { p, workspace, document } = await scopedDocumentById(ctx, c, 'viewer');
     const rows = await listComments(ctx.db, onDocument(document.id));
-    const talk = await commentTalk(ctx, p, rows);
+    const talk = await commentTalk(ctx, p, rows, workspace.role !== 'viewer');
     return c.json({ notes: commentRows(talk, await linksFor(ctx, p, talk.keys, undefined, document.workspace_id)), comments: rows.map(publicComment), counts: openCounts(rows) });
   });
 
-  reg.add({ method: 'post', path: `${DOC}/comments`, summary: 'Write a note on a view or on boxes in it, or answer one; <@id> mentions a person who can read the document and tells them', tag: 'comments', params: ['id'], body: { text: 'markdown; <@id> mentions a person', view: 'the view it is on; none when it answers a note', targets: 'optional box ids (nodes and groups) in the view', replyTo: 'optional: the note this answers; an answer sits where its thread does' }, auth: 'viewer', responses: { '201': 'created', '400': 'a mention names someone who cannot read the document' } });
+  reg.add({ method: 'post', path: `${DOC}/comments`, summary: 'Write a note on a view or on boxes in it, or answer one; <@id> mentions a person who can read the document and tells them', tag: 'comments', params: ['id'], body: { text: 'markdown; <@id> mentions a person', view: 'the view it is on; none when it answers a note', targets: 'optional box ids (nodes and groups) in the view', replyTo: 'optional: the note this answers; an answer sits where its thread does', anchor: 'optional: the part it is on, as { kind: passage | box | line | slide }', edit: EDIT_BODY }, auth: 'viewer', responses: { '201': 'created', '400': 'a mention names someone who cannot read the document' } });
   app.post(`${DOC}/comments`, async (c) => {
     const s = await scopedDocumentById(ctx, c, 'viewer');
-    const input = await body(c, z.object({ text: COMMENT_TEXT, view: z.string().min(1).optional(), targets: COMMENT_TARGETS, replyTo: z.string().optional() }));
-    const { comment } = await postComment(ctx, reviewActor(s.p), mentionScope(s), { text: input.text, viewId: input.view, targets: input.targets, replyTo: input.replyTo });
+    const { comment } = await postShared(ctx, s.p, reviewActor(s.p), mentionScope(s), await body(c, DocumentComment));
     return c.json(publicComment(comment), 201);
   });
 
@@ -109,11 +110,18 @@ export function viewerRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.body(null, 204);
   });
 
-  reg.add({ method: 'post', path: `${DOC}/comments/:comment/resolve`, summary: 'Settle or reopen the thread of a comment', tag: 'comments', params: ['id', 'comment'], body: RESOLVE_SAYS, auth: 'viewer' });
+  reg.add({ method: 'post', path: `${DOC}/comments/:comment/resolve`, summary: 'Settle or reopen the thread of a comment', tag: 'comments', params: ['id', 'comment'], body: SETTLE_BODY, auth: 'viewer' });
   app.post(`${DOC}/comments/:comment/resolve`, async (c) => {
     const s = await scopedDocumentById(ctx, c, 'viewer');
-    const input = await body(c, RESOLVE_BODY);
+    const input = await body(c, Settle);
     return c.json(publicComment((await settleComment(ctx, reviewActor(s.p), mentionScope(s), c.req.param('comment'), input)).comment));
+  });
+
+  reg.add({ method: 'post', path: `${DOC}/comments/:comment/edit`, summary: 'Accept or decline the edit a note proposes. Accepting saves it as the caller\'s change and settles the thread', tag: 'comments', params: ['id', 'comment'], body: { accept: 'true or false' }, auth: 'author', responses: { '200': 'the note, ruled on', '409': 'it was ruled on already, or the words it changes are no longer there' } });
+  app.post(`${DOC}/comments/:comment/edit`, async (c) => {
+    const s = await scopedDocumentById(ctx, c, 'author');
+    const { accept } = await body(c, z.object({ accept: z.boolean() }).strict());
+    return c.json(publicComment(await ruleEdit(ctx, s.p, reviewActor(s.p), mentionScope(s), c.req.param('comment'), accept)));
   });
 
   reg.add({ method: 'get', path: `${DOC}/versions`, summary: 'Version history, newest first, with author label and layout score per view', tag: 'versions', params: ['id'], query: ['limit'], auth: 'viewer' });

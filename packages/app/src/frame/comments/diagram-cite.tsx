@@ -3,12 +3,14 @@
  * app which box or line is selected, or which part of a slide was picked in comment
  * mode, and the app shows the same Comment bar and card the page's text
  * has. The reader's comments go back to the viewer as numbered marks, and
- * a mark opens its comment here.
+ * a mark opens its comment here. The notes everyone reads (VAN-3048) are
+ * marked and opened the same way.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { anchorLabel, type BoxAnchor, type LineAnchor, type SlideAnchor } from '../../../../hub/src/page-comments/contract.ts';
+import type { NoteRow } from '../../../../hub/src/web/notes-model.ts';
 import type { CiteHost, CiteMark, SlidePick } from '../../../../viewer/src/cite.ts';
 import { Button } from '../../chat/ui/button.tsx';
 import { cn } from '../../chat/ui/cn.ts';
@@ -16,10 +18,12 @@ import { LAYER, SURFACE } from '../../chat/ui/layers.ts';
 import { Icon } from '../../kit/icon.tsx';
 import { pageKey, type Fetched } from '../../lib/api.ts';
 import { here } from '../../lib/router.ts';
-import { CommentCard, Crops, SlidePartHead } from './comment-card.tsx';
+import { CommentCard, Crops, SlidePartHead, type Everyone } from './comment-card.tsx';
 import { lightRow, lit, useLit } from './lit.ts';
 import { SentView, type Placed } from './marks.tsx';
 import { Crop } from './rows.tsx';
+import { markSays, saidIn, SharedNote } from './shared-note.tsx';
+import { documentOn, useNotesHere } from './shared.ts';
 import { bare, newCommentId, useCommentLayer, useComments } from './model.ts';
 
 type Held = { readonly kind: 'bar' | 'card'; readonly anchor: BoxAnchor | LineAnchor | SlideAnchor; readonly rect: DOMRect; /** The parts of a slide being picked, which picks on while the card is open. */ readonly pick?: SlidePick } | { readonly kind: 'mark'; readonly key: string; readonly rect: DOMRect };
@@ -32,11 +36,20 @@ function spot(r: DOMRect, most: number): { left: number; top: number } {
   return { left, top };
 }
 
+/** The open notes on a box, a line, or a slide, as marks for the viewer; a changed one is in the list alone. */
+const sharedMarks = (rows: readonly NoteRow[]): CiteMark[] =>
+  rows.flatMap((r) => {
+    const a = r.part?.on;
+    return !a || a.kind === 'passage' || r.group !== 'open' || r.part?.place === 'changed' ? [] : [{ key: r.id, n: saidIn(r), anchor: a, shared: markSays(r) }];
+  });
+
 /** The host the viewer is mounted with, and what to draw over the picture. */
 export function useDiagramCite(file: string): { readonly host: CiteHost; readonly marks: readonly CiteMark[]; readonly lit: string | undefined; readonly overlay: React.ReactNode } {
   const page = bare(here());
   const layer = useCommentLayer(page);
   const comments = useComments();
+  const on = useMemo(() => documentOn(file), [file]);
+  const { rows } = useNotesHere();
   const client = useQueryClient();
   const [held, setHeld] = useState<Held | null>(null);
   const setter = useRef(setHeld);
@@ -66,10 +79,10 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
     ],
     [layer],
   );
-  const marks = useMemo<readonly CiteMark[]>(() => placed.flatMap((p) => (p.comment.anchor.kind === 'passage' || p.comment.anchor.kind === 'picture' || p.comment.anchor.kind === 'epic' ? [] : [{ key: p.key, n: p.n, anchor: p.comment.anchor, result: p.batch && 'result' in p.comment ? p.comment.result : undefined }])), [placed]);
+  const marks = useMemo<readonly CiteMark[]>(() => [...sharedMarks(rows), ...placed.flatMap((p) => (p.comment.anchor.kind === 'passage' || p.comment.anchor.kind === 'picture' || p.comment.anchor.kind === 'epic' ? [] : [{ key: p.key, n: p.n, anchor: p.comment.anchor, result: p.batch && 'result' in p.comment ? p.comment.result : undefined }]))], [placed, rows]);
 
-  const on = useLit();
-  const litHere = on?.page === page ? on.key : undefined;
+  const now = useLit();
+  const litHere = now?.page === page ? now.key : undefined;
 
   // C comments on the selected box or line, ahead of the app's own C.
   useEffect(() => {
@@ -96,6 +109,7 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
   };
   let body: React.ReactNode = null;
   let width = 384;
+  const everyone = (part: Everyone['part'], posted: () => void): Everyone => ({ on, part, posted });
   if (held?.kind === 'bar') {
     width = 120;
     body = (
@@ -107,10 +121,17 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
   } else if (held?.kind === 'card') {
     const anchor = held.anchor;
     const head = anchor.kind === 'slide' ? <SlidePartHead a={anchor}>{held.pick ? <Crops of={held.pick.crops} /> : null}</SlidePartHead> : undefined;
-    body = <CommentCard quote={anchorLabel(anchor)} head={head} onCancel={close} onSave={(w) => (void comments.save(newCommentId(), { page, title: title(), address: file, anchor, body: w.body, pictures: w.pictures }), close())} />;
+    body = <CommentCard quote={anchorLabel(anchor)} head={head} everyone={everyone({ view: anchor.view, anchor }, close)} onCancel={close} onSave={(w) => (void comments.save(newCommentId(), { page, title: title(), address: file, anchor, body: w.body, pictures: w.pictures }), close())} />;
   } else if (held?.kind === 'mark') {
     const p = placed.find((x) => x.key === held.key);
-    if (p?.batch) body = <SentView p={p} />;
+    const r = rows.find((x) => x.id === held.key);
+    if (r)
+      body = (
+        <div className="max-h-[min(60vh,520px)] overflow-y-auto p-1.5">
+          <SharedNote r={r} />
+        </div>
+      );
+    else if (p?.batch) body = <SentView p={p} />;
     else if (p) {
       const c = p.comment;
       body = (
@@ -119,6 +140,7 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
           head={c.anchor.kind === 'slide' ? <SlidePartHead a={c.anchor}><Crop c={c} /></SlidePartHead> : undefined}
           start={{ body: c.body, pictures: c.pictures }}
           saveLabel="Save"
+          everyone={c.anchor.kind === 'passage' || c.anchor.kind === 'picture' || c.anchor.kind === 'epic' ? undefined : everyone({ view: c.anchor.view, anchor: c.anchor }, () => (void comments.remove(c), close()))}
           onCancel={close}
           onRemove={() => (void comments.remove(c), close())}
           onSave={(w) => {

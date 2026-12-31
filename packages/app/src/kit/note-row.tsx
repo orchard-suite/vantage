@@ -9,7 +9,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { toWho } from '../../../hub/src/auth/address.ts';
 import { dayOf, minuteText, nearDay } from '../../../hub/src/day.ts';
 import { OUTCOME_MAX } from '../../../hub/src/tracking/note-events.ts';
-import type { NoteRow, NoteSaid, NoteWriter } from '../../../hub/src/web/notes-model.ts';
+import type { NoteEdit, NoteRow, NoteSaid, NoteWriter } from '../../../hub/src/web/notes-model.ts';
 import { useActs } from '../lib/acts.tsx';
 import { agentWords } from '../lib/people.ts';
 import { useWrite } from '../lib/write.ts';
@@ -30,6 +30,10 @@ export interface NoteScene extends NotePlace {
   readonly link: (r: NoteRow) => string;
   /** What a row says before its own words under the headline: the boxes it points at. */
   readonly about?: (r: NoteRow) => string | undefined;
+  /** Where the part a note is on stands: gone from the page, or how to show it there. */
+  readonly part?: (r: NoteRow) => { readonly gone: boolean; readonly show?: (() => void) | undefined };
+  /** The reader may accept a change a note proposes. */
+  readonly canEdit?: boolean;
   /** The reader rests on a row, or leaves it. */
   readonly peek?: (r: NoteRow | undefined) => void;
 }
@@ -96,10 +100,75 @@ const CALLS = {
   comments: {
     note: (api: string, id: string) => `${api}/${enc(id)}`,
     drop: (at: string, why: string) => ['DELETE', `${at}${why ? `?why=${enc(why)}` : ''}`, undefined] as const,
-    settle: (at: string, outcome: string) => ['POST', `${at}/resolve`, { resolved: true, outcome }] as const,
+    settle: (at: string, note: string) => ['POST', `${at}/resolve`, { resolved: true, note }] as const,
     reopen: (at: string) => ['POST', `${at}/resolve`, { resolved: false }] as const,
   },
 };
+
+/** How much of a passage a closed row quotes. */
+const QUOTED = 90;
+const goneOf = (r: NoteRow, scene: NoteScene): boolean => scene.part?.(r).gone ?? r.part?.place === 'changed';
+
+/** What a note is on, for the line under its headline. */
+function onSays(r: NoteRow, scene: NoteScene): string | undefined {
+  const p = r.part;
+  if (p && goneOf(r, scene)) return 'The part it was on has changed';
+  if (p?.on.kind === 'passage') {
+    const words = p.words.replace(/\s+/g, ' ').trim();
+    return `On \u201c${words.length > QUOTED ? `${words.slice(0, QUOTED).trimEnd()}\u2026` : words}\u201d`;
+  }
+  return p && p.on.kind !== 'box' ? `About ${p.words}` : scene.about?.(r);
+}
+
+/** The words of the page a note is on: a press shows them there. Once they are gone, what they said. */
+function On({ r, scene }: { readonly r: NoteRow; readonly scene: NoteScene }) {
+  const p = r.part;
+  if (!p) return null;
+  if (goneOf(r, scene))
+    return (
+      <p className="nt-on nt-gone">
+        This part changed since. It was on:
+        <span dir="auto">{p.words}</span>
+      </p>
+    );
+  if (p.on.kind !== 'passage' && p.on.kind !== 'slide') return null;
+  const show = scene.part?.(r).show;
+  return show ? (
+    <button type="button" className="nt-on" dir="auto" title="Show it on the page" onClick={show}>
+      {p.words}
+    </button>
+  ) : (
+    <p className="nt-on" dir="auto">
+      {p.words}
+    </p>
+  );
+}
+
+/** A change to the page's words that a note proposes: what goes, what comes, and the yes it waits for. */
+function Proposed({ e, may, busy, rule }: { readonly e: NoteEdit; readonly may: boolean; readonly busy: boolean; readonly rule: (accept: boolean) => void }) {
+  const says = e.state === 'accepted' ? 'Accepted. The page says this now.' : e.state === 'declined' ? 'Declined' : may ? 'Proposed edit' : 'Waits for someone who can edit the page';
+  return (
+    <div className="nt-fix" role="group" aria-label="Proposed edit">
+      <div className="nt-was">
+        <del dir="auto">{e.old}</del>
+        {e.new ? <ins dir="auto">{e.new}</ins> : null}
+      </div>
+      <p>
+        <span>{says}</span>
+        {e.state === 'open' && may ? (
+          <>
+            <button type="button" className="btn sm" disabled={busy} onClick={() => rule(false)}>
+              Decline
+            </button>
+            <button type="button" className="btn sm primary" disabled={busy} onClick={() => rule(true)}>
+              Accept
+            </button>
+          </>
+        ) : null}
+      </p>
+    </div>
+  );
+}
 
 function Opened({ r, scene }: { readonly r: NoteRow; readonly scene: NoteScene }) {
   const w = useWrite();
@@ -137,10 +206,12 @@ function Opened({ r, scene }: { readonly r: NoteRow; readonly scene: NoteScene }
   };
   return (
     <div className="nt-in" id={`${r.anchor}-in`}>
+      <On r={r} scene={scene} />
       {r.said.map((s, i) => (
         <div key={s.id} className="nt-one">
           <By s={s} first={i === 0} />
           {doing?.act === 'edit' && doing.said.id === s.id ? <EditBox at={scene} call={['PATCH', at(s.id)]} id={s.id} text={s.edit!.text} names={s.edit!.names} onClose={done} /> : s.html ? <div className="nt-w" dangerouslySetInnerHTML={{ __html: s.html }} /> : null}
+          {s.proposes ? <Proposed e={s.proposes} may={!!scene.canEdit && r.group === 'open'} busy={w.busy} rule={(accept) => void w.run('POST', `${at(s.id)}/edit`, { accept }, scene.after)} /> : null}
           {s.files?.length ? (
             <p className="nt-links">
               {s.files.map((f) => (
@@ -223,7 +294,8 @@ export function NoteItem({ r, scene, fresh, start = false }: { readonly r: NoteR
     setOn(true);
     document.getElementById(r.anchor)?.scrollIntoView({ block: 'center' });
   }, [named, r.anchor]);
-  const about = scene.about?.(r);
+  // Opened, the note shows the part itself.
+  const about = on && (r.part?.on.kind === 'passage' || (r.part && goneOf(r, scene))) ? undefined : onSays(r, scene);
   const sub = [about, r.sub].filter(Boolean).join('. ');
   return (
     <OpenRow
@@ -245,7 +317,7 @@ export function NoteItem({ r, scene, fresh, start = false }: { readonly r: NoteR
       at={r.at}
       on={on}
       press={() => setOn(!on)}
-      onRest={scene.peek && r.targets?.length ? (here) => scene.peek!(here ? r : undefined) : undefined}
+      onRest={scene.peek && (r.targets?.length || r.part?.on.kind === 'line') ? (here) => scene.peek!(here ? r : undefined) : undefined}
     >
       <Opened r={r} scene={scene} />
     </OpenRow>

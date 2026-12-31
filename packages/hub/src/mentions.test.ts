@@ -60,7 +60,8 @@ describe('mentions', () => {
     expect(mine.length).toBe(1);
     expect(mine[0]!.text).toBe('please check @reader');
     expect(mine[0]!.authorLabel).toBe('author');
-    expect(mine[0]!.link).toBe(`http://hub.test/w/${ws.slug}/sample#context/shop-api`);
+    // The link opens the note itself, beside the box it is on.
+    expect(mine[0]!.link).toMatch(new RegExp(`^http://hub\\.test/w/${ws.slug}/sample#context/shop-api\\?note=[\\w-]+$`));
     expect(((await t.json('/api/v1/me/mentions', { headers: author.headers })).body['mentions'] as unknown[]).length).toBe(0);
     const page = await pageModel(t, '/inbox?tab=mentioned', reader.headers, 'desk');
     expect(page.place).toEqual({ kind: 'inbox' });

@@ -13,9 +13,11 @@ import type { Principal } from '../auth/principal.ts';
 import { mentionTokens, type CommentRow } from '../comments.ts';
 import type { AppContext } from '../context.ts';
 import { userLabels } from '../mentions.ts';
+import { anchorLabel } from '../page-comments/contract.ts';
 import { overrides } from '../roles.ts';
+import { CALLS_SPROUT } from '../sprout/comment-ask.ts';
 import { keysOf } from './decisions-page.ts';
-import { namedWords, noteRow, notesSay, shortName, type NoteRow, type NotesModel, type NoteWriter, type Talked, type Word } from './notes-model.ts';
+import { namedWords, noteRow, notesSay, shortName, type NotePart, type NoteRow, type NotesModel, type NoteWriter, type Talked, type Word } from './notes-model.ts';
 import { nameOf } from './people.ts';
 
 /** A thing's comments, read and named, before the keys in their words are looked up. */
@@ -30,8 +32,26 @@ const SPROUT: AgentShown = { label: 'Sprout', job: 'Sprout' };
 /** Newest first within what waits and within what is settled. */
 const newest = (a: Talked, b: Talked): number => (b.settled?.at ?? b.said[0]!.at).localeCompare(a.settled?.at ?? a.said[0]!.at);
 
+/** How long an answer from Sprout is waited for before its thread says it is not coming. */
+const SPROUT_MS = 10 * 60_000;
+
+/** The part a thread is on. A slide's own label counts slides, which move; its words do not. */
+const partOf = (c: CommentRow): NotePart | undefined => {
+  const a = c.anchor;
+  if (!a) return undefined;
+  return { on: a, words: c.place === 'changed' && a.kind === 'slide' && !a.whole && a.words ? a.words : anchorLabel(a), place: c.place };
+};
+
+/** What a thread nobody settled waits for. */
+function waiting(root: CommentRow, replies: readonly CommentRow[], last: Word, canEdit: boolean): NonNullable<Talked['waits']> {
+  if ([root, ...replies].some((c) => c.edit_state === 'open')) return canEdit ? { says: 'A change waits for your yes', you: true } : { says: 'A change waits for someone who can edit this', you: false };
+  const spoke = replies.at(-1) ?? root;
+  if (!spoke.agent && CALLS_SPROUT.test(spoke.text) && Date.now() - spoke.created_at.getTime() < SPROUT_MS) return { says: 'Sprout is reading it', you: false, sprout: true };
+  return replies.length ? { says: `${shortName(last.writer)} replied`, you: false } : { says: 'Nobody has answered it', you: true };
+}
+
 /** Every comment on a thing, oldest first, as its threads for one reader. */
-export async function commentTalk(ctx: AppContext, p: Principal, rows: readonly CommentRow[]): Promise<CommentTalk> {
+export async function commentTalk(ctx: AppContext, p: Principal, rows: readonly CommentRow[], canEdit: boolean): Promise<CommentTalk> {
   if (!rows.length) return { threads: [], keys: [] };
   const people = rows.flatMap((c) => [c.author_user_id, c.resolved_by]);
   const agents = rows.flatMap((c) => (c.agent && c.agent !== 'sprout' ? [{ agent: c.agent, user: c.author_user_id }] : []));
@@ -57,6 +77,7 @@ export async function commentTalk(ctx: AppContext, p: Principal, rows: readonly 
       ...(names.length ? { names } : {}),
       ...(c.edited_at ? { edited: true } : {}),
       ...(c.author_user_id === p.userId || overrides(p) ? { edit: text, drop: alone } : {}),
+      ...(c.edit && c.edit_state ? { proposes: { ...c.edit, state: c.edit_state } } : {}),
     };
   };
   const threads = rows
@@ -64,16 +85,18 @@ export async function commentTalk(ctx: AppContext, p: Principal, rows: readonly 
     .map((root): Talked => {
       const replies = rows.filter((c) => c.reply_to === root.id);
       const said = [word(root, replies.every((c) => c.author_user_id === root.author_user_id && !c.agent)), ...replies.map((c) => word(c, true))];
+      const part = partOf(root);
       return {
         id: root.id,
         anchor: `note-${root.id}`,
         ask: false,
         said,
         ...(root.resolved_at
-          ? { settled: { by: person(root.resolved_by), at: root.resolved_at.toISOString(), mine: root.resolved_by === p.userId, ...(root.outcome ? { outcome: root.outcome } : {}) } }
-          : { waits: replies.length ? { says: `${shortName(said.at(-1)!.writer)} replied`, you: false } : { says: 'Nobody has answered it', you: true } }),
+          ? { settled: { by: person(root.resolved_by), at: root.resolved_at.toISOString(), mine: root.resolved_by === p.userId, ...(root.settled ? { outcome: root.settled } : {}) } }
+          : { waits: waiting(root, replies, said.at(-1)!, canEdit) }),
         ...(root.targets.length ? { targets: root.targets } : {}),
         ...(root.view_id ? { view: root.view_id } : {}),
+        ...(part ? { part } : {}),
       };
     });
   const texts = threads.flatMap((t) => t.said.map((w) => w.text));
@@ -83,8 +106,8 @@ export async function commentTalk(ctx: AppContext, p: Principal, rows: readonly 
 export const commentRows = (talk: CommentTalk, keys: KeyLinks): NoteRow[] => talk.threads.map((t) => noteRow(t, keys));
 
 /** The section a record's page draws. */
-export function commentNotesModel(talk: CommentTalk, api: string, keys: KeyLinks, { reach, since }: { readonly reach: string; readonly since?: string | undefined }): NotesModel {
+export function commentNotesModel(talk: CommentTalk, api: string, keys: KeyLinks, { reach, since, canEdit }: { readonly reach: string; readonly since?: string | undefined; readonly canEdit: boolean }): NotesModel {
   const rows = commentRows(talk, keys);
   const says = notesSay(rows);
-  return { port: 'comments', api, rows, ...(says ? { says } : {}), write: { as: 'note', reach }, ...(since ? { since } : {}) };
+  return { port: 'comments', api, rows, ...(says ? { says } : {}), write: { as: 'note', reach }, ...(since ? { since } : {}), ...(canEdit ? { canEdit: true as const } : {}) };
 }
