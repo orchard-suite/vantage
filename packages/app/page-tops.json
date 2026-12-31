@@ -340,6 +340,20 @@
       }
     },
     {
+      "path": "/why?of=canteen/salt-in-the-canteen",
+      "view": "why",
+      "for": "what it rests on",
+      "at": ".why-page .ro",
+      "wide": {
+        "above": 3,
+        "starts": "out of date"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "out of date"
+      }
+    },
+    {
       "path": "/dashboard/ada/launch-week",
       "view": "dashboard",
       "for": "the board",

@@ -56,6 +56,7 @@ export const GUIDE_PAGES: Names = {
   records: 'decisions',
   record: 'decisions',
   conflict: 'ruling',
+  why: 'claims',
   standard: 'standards',
   standards: 'standards',
   'scope-front': 'programs',

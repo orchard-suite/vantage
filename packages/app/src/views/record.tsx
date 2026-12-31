@@ -19,6 +19,7 @@ import type { PropValue, RailList, RailRow } from '../../../hub/src/web/record-v
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip, PageHeader, PersonLine, PersonName, Ring, Seal } from '../kit/marks.tsx';
 import { CopyButton } from '../kit/controls.tsx';
+import { RestsOn } from '../kit/rests-on.tsx';
 import { NamedIn } from '../kit/named-in.tsx';
 import { Time } from '../kit/time.tsx';
 import { Diff, Ruling } from '../kit/record.tsx';
@@ -206,6 +207,17 @@ function Banner({ m }: { readonly m: Rec }) {
   );
 }
 
+/** The reason that no longer holds, when one moved; a decision whose reasons hold says nothing here. */
+function Moved({ m }: { readonly m: Rec }) {
+  const [first, ...more] = m.rests?.claim.stale ?? [];
+  if (!first) return null;
+  return (
+    <Alert tone="warn" closable={false} act={<a href="#rc-rests">What it rests on</a>}>
+      {`${more.length ? `${more.length + 1} of its reasons are` : 'A reason for this decision is'} out of date: ${first}.`}
+    </Alert>
+  );
+}
+
 /** What it decides: the sentence, the rule it adds to the standard, the work it owes with each item's state, and the work accepting it moves. */
 function Says({ m }: { readonly m: Rec }) {
   const c = m.changes;
@@ -286,6 +298,7 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
       <div className="case rec-case">
         <PageHeader tile={{ form: 'record', seal: m.status }} title={m.title} {...(m.waits ? { waits: m.waits } : {})} sub={[phone ? null : <KeyChip key="k" k={m.ref} href={m.href} />, <span key="p" className={`pill${m.pill.tone ? ` ${m.pill.tone}` : ''}`}>{m.pill.text}</span>, m.category, m.day, m.rulers]} />
         <Banner m={m} />
+        <Moved m={m} />
         <Decide m={m} />
         <Says m={m} />
         <div className="rc-body">
@@ -316,6 +329,12 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
                     ) : null}
                   </div>
                 ) : null}
+              </section>
+            ) : null}
+            {m.rests ? (
+              <section id="rc-rests">
+                <h2>What it rests on</h2>
+                <RestsOn claim={m.rests.claim} href={m.rests.href} />
               </section>
             ) : null}
             {m.challenges ? (

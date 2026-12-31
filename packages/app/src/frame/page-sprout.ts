@@ -157,6 +157,7 @@ export const DECLARATIONS: Declarations = {
   'scope-front': page('scope'),
   standards: page('standards'),
   conflict: page('conflict'),
+  why: (v) => ({ things: [{ kind: 'why something is believed', title: v.of.name, ...(v.of.address ? { address: `why/${v.of.address}` } : {}) }], acts: READS }),
   flow: page('flow'),
   'new-kind': page('flow'),
   import: page('import'),

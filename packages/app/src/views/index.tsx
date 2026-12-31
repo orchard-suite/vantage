@@ -78,6 +78,7 @@ import { NewView } from './new.tsx';
 import { StandardView } from './standard.tsx';
 import { ExceptionView } from './exception.tsx';
 import { ScopeFrontView, StandardsView } from './standards.tsx';
+import { WhyView } from './why.tsx';
 import { ConflictView } from './conflict.tsx';
 import { FlowView, NewKindView } from './flow.tsx';
 import { ImportView } from './import.tsx';
@@ -181,6 +182,7 @@ const VIEWS: Views = {
   standards: StandardsView,
   'scope-front': ScopeFrontView,
   conflict: ConflictView,
+  why: WhyView,
   flow: FlowView,
   'new-kind': NewKindView,
   import: ImportView,
