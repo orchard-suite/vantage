@@ -26,8 +26,8 @@ export const StepLevelsSchema = z
   })
   .strict();
 
-/** Who a lane may name beside a person or a team: the space's owner and writers, its owner's managers up the org tree, the filers it names, or everyone in the organization. */
-export const LANE_GROUPS = ['writers', 'managers', 'filers', 'org'] as const;
+/** Who a lane may name beside a person or a team: the space's owner and writers, its owner's managers up the org tree, its stakeholders, the filers it names, or everyone in the organization. */
+export const LANE_GROUPS = ['writers', 'managers', 'stakeholders', 'filers', 'org'] as const;
 export type LaneGroup = (typeof LANE_GROUPS)[number];
 
 /** The most lanes a space keeps, and the most holders one names. */
@@ -47,7 +47,7 @@ export const LaneGateSchema = z
 export const LaneSchema = z
   .object({
     name: z.string().trim().min(1).max(40).describe('What the space calls this group of askers: Managers'),
-    holders: z.array(z.string().trim().min(1).max(254)).max(HOLDERS_MAX).describe('Who is in it: an email, team:<slug>, writers, managers, filers, or org. The last lane takes everyone the others leave, so it may name nobody'),
+    holders: z.array(z.string().trim().min(1).max(254)).max(HOLDERS_MAX).describe('Who is in it: an email, team:<slug>, writers, managers, stakeholders, filers, or org. The last lane takes everyone the others leave, so it may name nobody'),
     gate: LaneGateSchema,
   })
   .strict();
