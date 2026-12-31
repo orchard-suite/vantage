@@ -100,5 +100,6 @@ export const CASE_CSS = `
 .tl-pf{display:flex;flex-wrap:wrap;gap:6px;margin:0}
 .tl-pf code{font:var(--fs-s) var(--mono);padding:1px 6px;border-radius:var(--r-xs);background:var(--sunken)}
 @container main (max-width:960px){.cs-body{grid-template-columns:minmax(0,1fr)}.cs-side{position:static;order:-1}.rec-case .cs-side{order:0}}
+@container main (max-width:520px){.tl-h .ag-place{display:flex;margin-left:0}.tl-h .ag-place+*{margin-left:0}}
 @media (max-width:640px){.cs-paper{padding:16px}.cs-lead{font-size:19px}.cs-btns{width:100%}.cs-btns>*{flex:1 1 auto}}
 `;
