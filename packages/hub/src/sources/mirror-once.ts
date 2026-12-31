@@ -12,6 +12,7 @@
  * each run while the mark stands (`servedConfig`), and finishes it only on
  * a run that read them all (`full`) with none of that run's pushes failed.
  */
+import { takeOverDesk } from './mirror-desk.ts';
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { enqueue, type JobLog } from '../worker/jobs.ts';
@@ -85,6 +86,7 @@ export async function finishCopy(ctx: AppContext, payload: Record<string, unknow
   await ctx.db.transaction(async (tx) => {
     await tx.query('update workspace_mirrors set live = false, cut_at = now(), read_all = false where workspace_id = $1', [m.workspace_id]);
     if (m.source_id) await tx.query('update sources set enabled = false, updated_at = now() where id = $1', [m.source_id]);
+    await takeOverDesk(tx, m);
     if (m.once === 'archive') {
       await tx.query('update workspaces set disabled_at = now(), purge_after = null where id = $1', [m.workspace_id]);
       await indexWorkspaceItems(tx, m.workspace_id, false);

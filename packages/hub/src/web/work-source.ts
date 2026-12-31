@@ -10,6 +10,7 @@
  * (work-day.ts) and narrows by its filer (VAN-5073).
  */
 import { jobOf, roleWords, shippedDef, type KindDef, type KindRow } from '../tracking/kinds.ts';
+import { typeSaid } from '../tracking/kind-words.ts';
 import { lookOf } from '../tracking/look.ts';
 import { shownStates } from '../tracking/steps.ts';
 import type { StepLevel } from '@vantage/model';
@@ -144,6 +145,8 @@ function nextCell(r: ItemRow): Cell | undefined {
 /** A label's title as a heading says it. */
 const titleOf = (l: { readonly name: string; readonly title?: string | undefined }): string => l.title ?? l.name.charAt(0).toUpperCase() + l.name.slice(1);
 /** A label's value as a group's id: empty when it has none. */
+/** A label's value as a person reads it: a type in words, any other as it is. */
+const labelSaid = (name: string, v: string): string => (name === 'type' ? typeSaid(v) : v);
 const labelText = (v: unknown): string => (v === undefined || v === null ? '' : String(v));
 /** The item a row is part of, from the column the page read; none when it is not part of one. */
 const parentOf = (r: ItemRow): string | undefined => (r.columns?.['parent'] && r.columns['parent'] !== 'none' ? r.columns['parent'] : undefined);
@@ -179,7 +182,7 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
   const classes: Grouping = { id: 'class', text: 'State', groups: CLASSES.map((c) => ({ id: c.id, text: c.text, mark: ring(c.id), ...(c.id === 'parked' ? { folded: true } : {}) })) };
   const cap = (v: string): string => v.charAt(0).toUpperCase() + v.slice(1);
   // Across kinds a row may hold a value its own kind names and the shared list does not: it groups under that value, and no drop sets it.
-  const labels: Grouping[] = choiceLabels(k).map((l) => ({ id: `l-${l.name}`, text: l.title ?? cap(l.name), groups: [...l.choices!.map((v) => ({ id: v, text: cap(v), drop: { label: l.name, value: v } })), ...seen((r) => labelText(r.labels[l.name])).filter((g) => !l.choices!.includes(g.id)).map((g) => ({ ...g, text: cap(g.text) })), { id: '', text: `No ${(l.title ?? l.name).toLowerCase()}`, drop: { label: l.name, value: '' } }] }));
+  const labels: Grouping[] = choiceLabels(k).map((l) => ({ id: `l-${l.name}`, text: l.title ?? cap(l.name), groups: [...l.choices!.map((v) => ({ id: v, text: cap(labelSaid(l.name, v)), drop: { label: l.name, value: v } })), ...seen((r) => labelText(r.labels[l.name])).filter((g) => !l.choices!.includes(g.id)).map((g) => ({ ...g, text: cap(labelSaid(l.name, g.text)) })), { id: '', text: `No ${(l.title ?? l.name).toLowerCase()}`, drop: { label: l.name, value: '' } }] }));
   // An epic's group says its title where the page read it.
   const titled = (g: Group): Group => ({ ...g, text: opts.titles?.get(g.id) ? `${g.id} ${opts.titles.get(g.id)}` : g.id });
   const epics: Grouping = { id: 'epic', text: 'Epic', groups: [...seen(epicGroup).map(titled), { id: '', text: 'No epic' }] };
@@ -240,7 +243,8 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   for (const l of labelsOf(own)) {
     const v = r.labels[l.name];
     if (v === undefined || v === null || l.name === 'due' || SITED.has(l.name)) continue;
-    cells[`l-${l.name}`] = text(String(v), { tone: l.name === 'size' ? 'size' : 'tag', title: `${l.title ?? l.name}: ${String(v)}` });
+    const said = labelSaid(l.name, String(v));
+    cells[`l-${l.name}`] = text(said, { tone: l.name === 'size' ? 'size' : 'tag', title: `${l.title ?? l.name}: ${said}` });
   }
   // Where it sits in the product, by name: Domain › Feature (VAN-3211).
   const sited = featureCell(r.labels, facts);

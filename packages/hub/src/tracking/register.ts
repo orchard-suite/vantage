@@ -361,7 +361,8 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
     const has = others.find((k) => jobOf(k.definition) === job);
     if (has) throw badRequest(`this space already has a ${job} kind, ${has.address} (${has.name}); a space keeps one kind for each of ${Object.keys(ONE_PER_SPACE).join(', ')} (VAN-3103). Add what you need to its kind block instead`, { kind: has.address });
     // A space's first request kind opens its door to the organization (VAN-2027); its owner closes it by taking that filer away.
-    if (job === 'request') await openDoor(tx, input.orgId, input.workspaceId);
+    // A live mirror is locked, so a desk it brings opens as its space takes over (sources/mirror-desk.ts).
+    if (job === 'request' && !input.writer?.mirror) await openDoor(tx, input.orgId, input.workspaceId);
   }
   for (const r of counted) {
     if (!def.states.some((s) => s.id === r.state) && def.restate?.[r.state] === undefined) throw badRequest(`${r.n} item(s) of kind ${address} are in state ${r.state}, which the lifecycle no longer draws; keep the state, move them out first, or name the state each takes under kind.restate (${r.state}: <state>)`);

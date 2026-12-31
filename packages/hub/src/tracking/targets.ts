@@ -24,6 +24,7 @@ import { natureOf } from './request-types.ts';
 import { writerSql } from './sql-rules.ts';
 import type { EventData, ItemState } from './state.ts';
 import type { ActorKind } from './store.ts';
+import { trackerCourse } from './tracker-course.ts';
 
 export type TargetName = 'answer' | 'resolve';
 /** Each target as a person reads it. */
@@ -221,5 +222,5 @@ export async function requestTargets(db: Db, orgId: string, ids: readonly string
   ]);
   const logs = new Map<string, TargetEvent[]>();
   for (const r of rows) logs.set(r.item_id, [...(logs.get(r.item_id) ?? []), { position: Number(r.position), at: +r.at, data: r.data, actorId: r.actor_id, actorKind: r.actor_kind, team: r.team }]);
-  return new Map(held.map((r) => [r.id, targetsOf({ def: defs.get(r.kind_id)!, askerId: r.asker_id, type: r.type, lane: r.lane, promised: r.promised, events: logs.get(r.id) ?? [], calendar, now })]));
+  return new Map(held.map((r) => [r.id, targetsOf({ def: defs.get(r.kind_id)!, askerId: r.asker_id, type: r.type, lane: r.lane, promised: r.promised, events: trackerCourse(r.asker_id, logs.get(r.id) ?? []), calendar, now })]));
 }

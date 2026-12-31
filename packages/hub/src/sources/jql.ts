@@ -18,6 +18,16 @@
  * filter asks for is the board's look, not its slice, and is left out.
  */
 
+/** A field a filter names, as the label it fills here: its values to the label's, and each of its values, in lower case, that is any of several here. */
+export interface JqlLabel {
+  readonly label: string;
+  readonly values?: Readonly<Record<string, string>> | undefined;
+  readonly several?: Readonly<Record<string, readonly string[]>> | undefined;
+}
+
+/** What a value of the field is here; a value may name its place in brackets, as a request type does its portal. */
+const meant = (l: JqlLabel, v: string): readonly string[] => l.several?.[v.toLowerCase()] ?? l.several?.[v.toLowerCase().replace(/\s*\([^()]*\)$/, '')] ?? [l.values?.[v] ?? v];
+
 /** What the translation needs of the mirror: its project and how it names states, people, and the fields it keeps as labels. */
 export interface JqlPlace {
   readonly project: string;
@@ -34,7 +44,7 @@ export interface JqlPlace {
   /** The key of the item each parent a filter names became, by its ticket's key in upper case; without it, no parent is read. */
   readonly parents?: ReadonlyMap<string, string>;
   /** A field the mapping fills as a label, by its name in lower case: the label, and its values to the label's where the mapping maps them. */
-  readonly labels?: ReadonlyMap<string, { readonly label: string; readonly values?: Readonly<Record<string, string>> | undefined }>;
+  readonly labels?: ReadonlyMap<string, JqlLabel>;
   /** The ticket types the items this is asked of come from, in lower case; without them, a type is a field like any other. */
   readonly types?: ReadonlySet<string>;
   /** Asked of items as the hub keeps them once the tracker no longer does (a rule), so an item with no owner is one nobody holds. */
@@ -315,7 +325,7 @@ class Reader {
           return `${op === 'is' ? '-' : ''}label: ${l.label}=*`;
         }
         if (!['=', '!=', 'in', 'not in'].includes(op)) return stop(`its clause ${say} asks for more or less than a value, which this reading does not follow`);
-        const each = values.map((v) => `label: ${quoted(`${l.label}=${l.values?.[v] ?? v}`)}`);
+        const each = [...new Set(values.flatMap((v) => meant(l, v)))].map((v) => `label: ${quoted(`${l.label}=${v}`)}`);
         return not ? [...each.map((x) => `-${x}`), `label: ${l.label}=*`].join(' ') : anyOf(each);
       }
     }

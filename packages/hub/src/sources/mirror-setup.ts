@@ -20,7 +20,7 @@
  */
 import type { SetupDashboards, TrackerSetup } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
-import { maybe } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import { dayOf } from '../day.ts';
 import { boardViewsAt, keepBoardViews } from '../prefs/board-views.ts';
 import { placeOf } from '../prefs/display.ts';
@@ -28,7 +28,12 @@ import { isShipped, kindById, kindNamed, shippedDef, type KindDef, type KindRow 
 import { parseMapping, type Mapping } from '../tracking/import-map.ts';
 import { inKindTerms } from '../tracking/import-kinds.ts';
 import { newNeeds, NO_ASKS, type KeptAsks, type LeftField } from './mirror-asks.ts';
-import { placedKinds, requireLabels, withStandardLabels } from './mirror-kind.ts';
+import { dropLabels, placedKinds, requireLabels, withStandardLabels } from './mirror-kind.ts';
+import { contactFields, contactLabels, contactMapping, sweepContacts, type FieldNames, type KeptContacts } from './mirror-contacts.ts';
+import { deskJql, deskTargets, deskTypes, keepTargets, queueBoards, withAsks, type MirrorDesk } from './mirror-desk.ts';
+import type { JqlLabel } from './jql.ts';
+import { holdsContacts } from '../tracking/contacts.ts';
+import { workCalendar } from '../time/working.ts';
 import { liveMirrorBySource, writerOf, type MirrorRow } from './mirror.ts';
 import { mirrorDashboards, type DashboardsOutcome } from './mirror-dashboards.ts';
 import { tilePlace } from './mirror-place.ts';
@@ -39,7 +44,7 @@ import { jqlsOf, mirrorRules } from './mirror-rules.ts';
 import { placeAt, placeKept, siblingsOf, whomAndWhat, type KeptPlace } from './mirror-span.ts';
 import type { SetupOutcome } from './move-report.ts';
 import { drawsOwn, drawsWorkflow, drawWorkflow, holdsWorkflow, kindStatuses, remapped, typeIsOf, workflowOf, type FlowTarget, type Workflow } from './mirror-workflow.ts';
-import { isBase, nearestBase, onBase } from './mirror-base.ts';
+import { DESK_BASES, isBase, nearestBase, onBase } from './mirror-base.ts';
 import { keptMoves, movesOf, typesOf, type FlowRead } from './mirror-moves.ts';
 import { spaceTeams } from './mirror-who.ts';
 import { sharedFlow } from './mirror-shared.ts';
@@ -59,12 +64,16 @@ export interface MirrorSetup {
   readonly versions?: boolean;
   /** What it wrote of the tracker's own asks on each kind, by its address, so the next run tells them from an owner's. */
   readonly asks?: Readonly<Record<string, KeptAsks>>;
+  /** What it keeps of a service desk (`mirror-desk.ts`); absent for a project that is none. */
+  readonly desk?: MirrorDesk;
+  /** The contact fields its tickets showed, and the ones it swept from its items (`mirror-contacts.ts`). */
+  readonly contacts?: KeptContacts;
 }
 
 /** Each field the mapping fills as a label, by its name in lower case as a board's filter names it: as the mapping names it, and a custom field by its id also by its name on the site. */
-function labelFields(mapping: Mapping, setup: TrackerSetup): Map<string, { label: string; values?: Readonly<Record<string, string>> | undefined }> {
+function labelFields(mapping: Mapping, setup: TrackerSetup, desk: MirrorDesk | undefined): Map<string, JqlLabel> {
   const names = new Map((setup.fields ?? []).map((f) => [f.id.toLowerCase(), f.name.toLowerCase()]));
-  const out = new Map<string, { label: string; values?: Readonly<Record<string, string>> | undefined }>();
+  const out = new Map<string, JqlLabel>();
   for (const [field, map] of Object.entries(mapping.labels)) {
     if (!map || !('label' in map)) continue;
     const l = { label: map.label, ...(map.values ? { values: map.values } : {}) };
@@ -75,6 +84,7 @@ function labelFields(mapping: Mapping, setup: TrackerSetup): Map<string, { label
   // A filter names the issue type by any of three names.
   const type = out.get('issue type');
   if (type) for (const name of ['issuetype', 'type']) if (!out.has(name)) out.set(name, type);
+  if (desk) deskJql(setup, desk, out);
   return out;
 }
 
@@ -111,7 +121,12 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   const p = writerOf(source, m);
   const { mapping, written } = await inKindTerms(ctx.db, m.org_id, parseMapping(m.mapping), home.address.split('/')[0]);
   // A board's filter, and a dashboard's, also names the fields every mirror carries.
-  const carried = withStandardLabels(mapping, m.standard);
+  const standard = withStandardLabels(mapping, m.standard);
+  const before = m.setup?.desk;
+  const names = { ...before?.names, ...Object.fromEntries((setup.fields ?? []).map((f) => [f.id.toLowerCase(), f.name])) };
+  const isDesk = setup.desk !== undefined || before !== undefined;
+  const carried = contactMapping(standard, isDesk ? { names, fields: m.setup?.contacts?.fields ?? [] } : undefined);
+  let desk: MirrorDesk | undefined = isDesk ? { tickets: {}, requests: {}, ...before, names } : undefined;
   const lines: string[] = [];
   const teams = await spaceTeams(ctx.db, m.org_id, m.workspace_id);
   const drawn: string[] = [];
@@ -152,7 +167,10 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     unasked.push(...fresh.left);
     if (fresh.unread) unreadAsks.add(fresh.unread);
     const read = movesOf(setup, isOf, raw.states, raw.stateOf, teams, { mapping: carried, def: must.def });
-    const landing = nearestBase({ ...raw, moves: read.moves }, raw.chosen);
+    // A service desk's own kind is a request kind, whatever its statuses are called (VAN-3155 point 18).
+    const typed = desk && kind.id === home.id ? deskTypes(setup, kind.definition, isOf, before, await heldTypes(ctx.db, kind.id)) : undefined;
+    const landing = nearestBase({ ...raw, moves: read.moves }, raw.chosen, typed && DESK_BASES);
+    const listed = typed && withAsks(typed.types, must.def.labels.filter((l) => l.required).map((l) => l.name));
     const had = drawsOwn(kind) ? kind.definition : undefined;
     const laid = onBase({ ...raw, moves: read.moves, roles: read.roles }, landing, had, wrote.moves);
     // A run that could not read the moves keeps the ones an earlier run did.
@@ -161,11 +179,11 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     lines.push(...(read.unread ? [movesUnread(kind.address, read.unread, !!kept)] : read.lines.filter((l) => !lines.includes(l))));
     moves.push(...read.flows);
     if (read.unread) unreadMoves.add(read.unread);
-    const own: FlowTarget = { base: landing.base, own: true };
+    const own: FlowTarget = { base: landing.base, own: true, ...(listed ? { types: listed } : {}) };
     const fit = diffWords(landing.diff);
     const said = `workflow of ${kind.address}: lands on ${landing.base}${fit ? `; what fits it poorly: ${fit}` : ', as it stands'}`;
-    const asBase = isBase(landing) && !w.moves;
-    const shared = asBase ? undefined : await sharedFlow(ctx, p, kind, w, landing).catch((err: unknown) => {
+    const asBase = !listed && isBase(landing) && !w.moves;
+    const shared = asBase || listed ? undefined : await sharedFlow(ctx, p, kind, w, landing).catch((err: unknown) => {
       if (!(err instanceof HttpError) || err.status >= 500) throw err;
       lines.push(`workflow of ${kind.address}: draws its workflow itself, as the hub made no shared one: ${err.message}`);
       return undefined;
@@ -190,6 +208,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
       }
       drawn.push(kind.address);
     }
+    if (typed) desk = { ...desk!, tickets: typed.tickets, requests: typed.requests };
     if (on === target) lines.push(shared ? `${said}; shared with ${shared.others.join(', ')}, so it builds on ${shared.kind.address}` : said);
     const added = await require(kind, must.on, []);
     asks[kind.address] = { moves: kept ? wrote.moves : laid.wrote, required: [...wrote.required.filter((l) => !must.off.includes(l)), ...(added ? must.on : [])] };
@@ -198,19 +217,26 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   const text = remapped(m.mapping, mapping, new Map([...flows].map(([k, v]) => [k, v.w])), written);
   // A new mapping owes a full read, and starts the list of what it could not place again.
   if (text !== undefined) await ctx.db.query("update workspace_mirrors set mapping = $2, read_all = true, unmapped = '{}'::jsonb where workspace_id = $1", [m.workspace_id, text]);
+  // A kind that lists new types owes every item its own, which only a full read of its tickets says.
+  else if (desk && !(sameKeys(before?.tickets, desk.tickets) && sameKeys(before?.requests, desk.requests))) await ctx.db.query('update workspace_mirrors set read_all = true where workspace_id = $1', [m.workspace_id]);
+  const contacts = await settleContacts(ctx, p, m, { mapping: standard, now: carried, names, placed }, lines);
+  const promised = setup.desk ? deskTargets(setup.desk.targets, (await workCalendar(ctx.db, m.org_id)).dayHours) : undefined;
+  if (promised && !setup.desk!.unread?.some((u) => u.part === 'targets')) desk = { ...desk!, targets: await keepTargets(ctx.db, m.workspace_id, promised.promised, before?.targets) };
+  for (const t of promised?.became ?? []) if (t.answer !== 'comes across') lines.push(`target ${t.name}: ${t.says}`);
   let views = 0;
-  const labels = labelFields(carried, setup);
+  const labels = labelFields(carried, setup, desk);
+  const queues = queueBoards(setup);
   const boards: ReadonlyMap<string, BoardOutcome>[] = [];
   const settings = ws ? ((await maybe<{ settings: Record<string, unknown> }>(ctx.db, 'select settings from workspaces where id = $1', [m.workspace_id]))?.settings ?? {}) : {};
   const places = [...flows.values()].map(({ kind, w }) => placeKept(setup, kind.address, w, labels));
-  const named = await whomAndWhat(ctx.db, m, [...setup.boards.flatMap((b) => b.filter ?? []), ...jqlsOf(setup.automations?.list)]);
+  const named = await whomAndWhat(ctx.db, m, [...[...setup.boards, ...queues].flatMap((b) => b.filter ?? []), ...jqlsOf(setup.automations?.list)]);
   const own = places.map((k) => placeAt(m.project, k, mapping.people, named));
   const siblings = await siblingsOf(ctx.db, m, named);
   for (const { kind, w } of flows.values()) {
     if (!ws) break;
     const place = placeOf(ws.slug, kind.address);
     const before = boardViewsAt(settings, place);
-    const made = boardViews(setup, kind, w, { own: own.find((x) => x.kind === kind.address)!, kin: own.filter((x) => x.kind !== kind.address), siblings }, by, dayOf(), before);
+    const made = boardViews(kind.id === home.id ? { ...setup, boards: [...setup.boards, ...queues] } : setup, kind, w, { own: own.find((x) => x.kind === kind.address)!, kin: own.filter((x) => x.kind !== kind.address), siblings }, by, dayOf(), before);
     lines.push(...made.lines);
     boards.push(made.boards);
     views += made.views.length;
@@ -223,10 +249,44 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   const known = await keepVersions(ctx, p, m, setup, lines);
   const tiles = setup.dashboards ? tilePlace(m.project, setup, setup.dashboards, { placed, undrawn: placed.some((k) => !flows.has(k.address) && kindStatuses(setup, mapping, k, home).length > 0), flows: [...flows.values()], mapping, labels }) : undefined;
   const drew = setup.dashboards && ws && tiles ? await keepDashboards(ctx, m, ws.slug, setup.dashboards, tiles, lines) : undefined;
-  await ctx.db.query('update workspace_mirrors set setup = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify({ read: new Date().toISOString(), lines, places, ...(known ? { versions: true } : {}), ...(Object.keys(asks).length ? { asks } : {}) } satisfies MirrorSetup)]);
+  await ctx.db.query('update workspace_mirrors set setup = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify({ read: new Date().toISOString(), lines, places, ...(known ? { versions: true } : {}), ...(Object.keys(asks).length ? { asks } : {}), ...(desk ? { desk } : {}), ...(contacts ? { contacts } : {}) } satisfies MirrorSetup)]);
   ctx.log.info('mirror.setup.kept', { workspaceId: m.workspace_id, sourceId: source.id, statuses: setup.statuses.length, boards: setup.boards.length, drawn: drawn.length, remapped: text !== undefined, views, rules: rules.written, lines: lines.length });
-  const outcome: SetupOutcome = { mapping: carried, place: tiles?.jql ?? (own.find((x) => x.kind === home.address) ?? own[0])?.at, boards: boardOutcomes(setup.boards, boards), undrawn, moves, movesUnread: [...unreadMoves], unasked, asksUnread: [...unreadAsks], rules: rules.became, ...(drew ? { drew } : {}), lines };
+  const outcome: SetupOutcome = { mapping: carried, place: tiles?.jql ?? (own.find((x) => x.kind === home.address) ?? own[0])?.at, boards: boardOutcomes(setup.boards, boards), undrawn, moves, movesUnread: [...unreadMoves], unasked, asksUnread: [...unreadAsks], rules: rules.became, ...(setup.desk ? { desk: { requests: desk!.requests, queues: boardOutcomes(queues, boards), targets: promised!.became, approvals: flows.has(home.address) } } : {}), contacts: { fields: contactFields(carried), held: holdsContacts(ws?.level), names }, ...(drew ? { drew } : {}), lines };
   return { drawn, remapped: text !== undefined, views, lines, outcome };
+}
+
+const sameKeys = (a: Readonly<Record<string, string>> | undefined, b: Readonly<Record<string, string>>): boolean => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b).sort());
+
+/** The types a kind's items hold now. */
+const heldTypes = async (db: Db, kindId: string): Promise<Set<string>> => new Set((await db.query<{ type: string }>("select distinct labels ->> 'type' as type from item_rows where kind_id = $1 and labels ? 'type'", [kindId])).map((r) => r.type));
+
+/** Takes the contact details an earlier run kept as labels off the mirror's items and its kinds, once for each field, and says where they are now. */
+async function settleContacts(ctx: AppContext, p: Principal, m: MirrorRow, at: { readonly mapping: Mapping; readonly now: Mapping; readonly names: FieldNames; readonly placed: readonly KindRow[] }, lines: string[]): Promise<KeptContacts | undefined> {
+  const was = m.setup?.contacts;
+  const fields = contactFields(at.now);
+  if (!fields.length) return was;
+  const owed = fields.filter((x) => !was?.swept?.includes(x));
+  const labels = contactLabels(at.mapping, at.now, owed);
+  let swept = owed;
+  if (owed.length) {
+    const items = await sweepContacts(ctx, m.workspace_id, labels, owed, at.names);
+    for (const kind of at.placed) {
+      try {
+        const now = await kindById(ctx.db, kind.id);
+        if (now && labels.length) await dropLabels(ctx, p, now, labels);
+      } catch (err) {
+        if (!(err instanceof HttpError) || err.status >= 500) throw err;
+        lines.push(`contact details: ${kind.address} still lists ${labels.join(', ')}, which no item holds now: ${err.message}`);
+        swept = [];
+      }
+    }
+    // A value it could not place may be one of these, and only a full read brings each item its details.
+    await ctx.db.query("update workspace_mirrors set unmapped = '{}'::jsonb, read_all = true where workspace_id = $1", [m.workspace_id]);
+    ctx.log.info('mirror.contacts.swept', { workspaceId: m.workspace_id, fields: owed.length, labels: labels.length, items });
+  }
+  const held = holdsContacts((await workspaceById(ctx.db, m.workspace_id))?.level);
+  lines.push(`contact details: ${fields.map((x) => at.names[x.toLowerCase()] ?? x).join(', ')} ${fields.length === 1 ? 'is' : 'are'} no label; ${held ? 'each item keeps them as its contact details' : "they stay in the tracker, as only a restricted space holds a customer's contact details"}`);
+  return { ...was, swept: fields.filter((x) => was?.swept?.includes(x) || swept.includes(x)) };
 }
 
 /** Writes the setup's versions as milestones, adding what did not come across to the setup's lines; answers whether the mirror knows its versions now. */

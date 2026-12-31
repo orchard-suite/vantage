@@ -43,7 +43,7 @@ function placeOf(field: SetupField, { mapping, def }: AskTerms): Place {
   if (field.id === 'comment') return { to: 'note' };
   if (is(mapping.owner)) return { to: 'owner' };
   const at = Object.entries(mapping.labels).find(([name]) => is(name));
-  if (!at) return { why: is(mapping.holder) ? 'it says who holds the item, which no move asks for' : 'the mapping does not place it' };
+  if (!at) return { why: Object.entries(mapping.contacts).some(([name, kept]) => kept && is(name)) ? "it holds a customer's contact details, which are no label" : is(mapping.holder) ? 'it says who holds the item, which no move asks for' : 'the mapping does not place it' };
   const map = at[1];
   if (map === null) return { why: 'the mapping leaves it out' };
   if ('scope' in map) return { to: 'scope' };

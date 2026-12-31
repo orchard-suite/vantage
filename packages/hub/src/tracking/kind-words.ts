@@ -32,8 +32,11 @@ export function kindWords(name: string, job: BaseKind | undefined): { readonly o
 /** The words for the hub's own types whose names are not how a person says them: a story, and the change or the problem a request asks about. A tracker's Story, with its capital, keeps its tracker's word. */
 const TYPE_WORD: Readonly<Record<string, string>> = { story: 'Feature', change: 'Feature', problem: 'Bug' };
 
-/** What a piece of work is, as a person reads it: a feature, a bug, or its type's own word. */
-export function typeWord(type: string): string {
-  const t = type.trim();
-  return TYPE_WORD[t] ?? t.charAt(0).toUpperCase() + t.slice(1);
+/** A type's own word as a person reads it: a name the hub made (`report-a-broken-till`) as words, and a tracker's as it is written there. */
+export function typeSaid(type: string): string {
+  const t = /^[a-z][a-z0-9_-]*$/.test(type.trim()) ? type.trim().replace(/[-_]+/g, ' ') : type.trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
+
+/** What a piece of work is, as a person reads it: a feature, a bug, or its type's own word. */
+export const typeWord = (type: string): string => TYPE_WORD[type.trim()] ?? typeSaid(type);

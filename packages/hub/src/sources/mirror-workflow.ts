@@ -17,7 +17,7 @@
  */
 import { isMap, isSeq, parseDocument, type Document as YamlDocument, type YAMLMap } from 'yaml';
 import type { SetupStatus, TrackerSetup } from '@vantage/connectors';
-import type { KindLabel, LifecycleMove, LifecycleState } from '@vantage/model';
+import type { KindLabel, LifecycleMove, LifecycleState, RequestTypeBlock } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError } from '../http.ts';
@@ -29,6 +29,7 @@ import type { Lifecycle } from '../tracking/kind-changes.ts';
 import { writeSteps } from '../tracking/kind-whole.ts';
 import type { Mapping } from '../tracking/import-map.ts';
 import { ruleNames } from '../tracking/rules.ts';
+import { APPROVERS_LABEL, sameTypes } from './mirror-desk.ts';
 import { stateIdOf } from './mirror-ids.ts';
 import { mirrorRoles, moveMarks, type KindRoles } from './mirror-moves.ts';
 
@@ -79,6 +80,8 @@ export interface Workflow {
 export interface FlowTarget {
   readonly base: string;
   readonly own: boolean;
+  /** For a service desk's kind, the types it lists. */
+  readonly types?: readonly RequestTypeBlock[];
 }
 
 export function workflowOf(setup: TrackerSetup, statuses: readonly SetupStatus[], kind: KindRow, mapping: Mapping): Workflow {
@@ -121,6 +124,7 @@ function sameMoves(d: KindDef, w: Workflow): boolean {
 export function drawsWorkflow(kind: KindRow, w: Workflow, target: FlowTarget): boolean {
   const d = kind.definition;
   if (d.base !== target.base || drawsOwn(kind) !== target.own) return false;
+  if (target.types && !sameTypes(d, target.types)) return false;
   // A kind that follows its base draws the states in the base's order.
   const at = (i: number) => (target.own ? w.states[i] : w.states.find((s) => s.id === d.states[i]!.id));
   if (!sameMoves(d, w)) return false;
@@ -166,6 +170,17 @@ function setRoles(text: YamlDocument, block: YAMLMap, kind: KindRow, roles: Kind
   if (isMap(left) && !left.items.length) block.delete('roles');
 }
 
+/** Gives a desk's kind its types, whose names are its type label's values, and the label that names who approves a request. */
+function setTypes(text: YamlDocument, block: YAMLMap, kind: KindRow, types: readonly RequestTypeBlock[]): void {
+  const labels = block.get('labels');
+  if (isSeq(labels)) labels.items = labels.items.filter((l) => !(isMap(l) && l.get('name') === 'type'));
+  if (!kind.definition.labels.some((l) => l.name === APPROVERS_LABEL)) {
+    if (!isSeq(block.get('labels'))) block.set('labels', text.createNode([]));
+    text.addIn(['kind', 'labels'], text.createNode({ name: APPROVERS_LABEL, type: 'text', title: 'Approvers', hint: 'Who approves it, as its service desk names them' }, { flow: true }));
+  }
+  block.set('types', text.createNode(types));
+}
+
 /** Puts the kind on its target: names the base, names what the workflow changes from it, keeps its labels, and restates what it no longer draws. */
 export async function drawWorkflow(ctx: AppContext, p: Principal, kind: KindRow, w: Workflow, mapping: Mapping, target: FlowTarget, base: KindDef): Promise<void> {
   const doc = kind.document_id ? await documentById(ctx.db, kind.document_id) : undefined;
@@ -184,9 +199,10 @@ export async function drawWorkflow(ctx: AppContext, p: Principal, kind: KindRow,
   // Its people move its cards, before and after its cutover, until its owner turns moving on (VAN-3170).
   if (!block.has('proof')) block.set('proof', 'shows');
   writeSteps(text, base, target.own ? stepsOfWorkflow(w) : base);
+  if (target.types) setTypes(text, block, kind, target.types);
   const labels = block.get('labels');
   const own = new Set(isSeq(labels) ? labels.items.flatMap((l) => (isMap(l) ? [String(l.get('name'))] : [])) : []);
-  const keep = keptLabels(kind, base, own);
+  const keep = keptLabels(kind, base, own).filter((l) => !(target.types && l.name === 'type'));
   if (keep.length && !isSeq(labels)) block.set('labels', text.createNode([]));
   for (const l of keep) text.addIn(['kind', 'labels'], text.createNode(l, { flow: true }));
   const restate = restateOf(kind, w, mapping);

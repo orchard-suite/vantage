@@ -82,6 +82,7 @@ export async function erase(ctx: AppContext, p: Principal, ref: string, reason: 
     await tx.query("update item_bodies set text = '' where item_id = $1", [f.item.id]);
     await tx.query("update item_files set name = '(erased)' where item_id = $1", [f.item.id]);
     await tx.query('delete from item_summaries where item_id = $1', [f.item.id]);
+    await tx.query('delete from item_contacts where item_id = $1', [f.item.id]);
     await append(tx, { orgId: p.orgId, itemId: f.item.id, before, data: { type: 'erased', reason: reason.trim().slice(0, 500) }, actor: actorOf(p), key, answer: `erased ${before.key}`, named: (x) => namedBy(f.kind.definition, x, members) });
     return { status: 'done' as const, line: `erased ${before.key}`, key: before.key };
   });

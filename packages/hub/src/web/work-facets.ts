@@ -10,6 +10,7 @@
 import type { IconName } from './icons.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { jobOf } from '../tracking/kinds.ts';
+import { typeSaid } from '../tracking/kind-words.ts';
 import { clauseText } from '../tracking/query.ts';
 import type { ItemState } from '../tracking/state.ts';
 import { nameOf } from './people.ts';
@@ -73,7 +74,7 @@ export function facetsOf(o: { readonly kinds: readonly KindRow[]; readonly curre
   const q = o.query;
   const to = (fields: readonly string[], put?: string): string => o.href(withClause(q, fields, put));
   const titled = (key: string): string => o.counts.titles?.[key] ?? key;
-  const types = placeMenu('type', 'Any type', 'No type', o.counts.types, q, to, (v) => v.charAt(0).toUpperCase() + v.slice(1));
+  const types = placeMenu('type', 'Any type', 'No type', o.counts.types, q, to, typeSaid);
   const plans = placeMenu('plan', 'Any plan', 'In no plan', o.counts.plans, q, to, titled);
   const epics = placeMenu('epic', 'Any epic', 'In no epic', o.counts.epics, q, to, titled);
   const owners = placeMenu('owner', 'Anyone', 'No owner', o.counts.owners, q, to, (v) => (v === o.me ? 'You' : v.startsWith('team:') ? v.slice(5) : nameOf(v)), (v) => (v === o.me ? 'me' : v));
