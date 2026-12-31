@@ -4,6 +4,7 @@
  * readers of the insight may read them. A new set of words brings a
  * dismissed one back. It ends by itself once the words find something.
  */
+import { MISSES_DETECTOR } from '../../searches/rules.ts';
 import type { Detector } from '../detector.ts';
 import { weekStart } from '../work-facts.ts';
 
@@ -11,7 +12,7 @@ import { weekStart } from '../work-facts.ts';
 const NAMED = 10;
 
 export const searchMisses: Detector = {
-  id: 'search-misses',
+  id: MISSES_DETECTOR,
   about: 'searches in a space keep finding nothing',
   endsWhenGone: 'reason',
   detect(f) {
