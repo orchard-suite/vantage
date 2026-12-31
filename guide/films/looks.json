@@ -1,7 +1,7 @@
 {
   "films/comment-on-a-slide.mp4": {
     "look": "ca602921334b1503",
-    "seconds": 27.4
+    "seconds": 29
   },
   "films/explain-as-a-deck.mp4": {
     "look": "9802641420000809",
@@ -491,7 +491,7 @@
     "height": 420
   },
   "pictures/epic-page.webp": {
-    "look": "80848180008286a0",
+    "look": "8084818000c686a0",
     "width": 642,
     "height": 700
   },
@@ -516,7 +516,7 @@
     "height": 596
   },
   "pictures/forecast-holds.webp": {
-    "look": "a0b03038aa303030",
+    "look": "a0b03038b4303830",
     "width": 298,
     "height": 500
   },
@@ -1135,7 +1135,7 @@
     "height": 560
   },
   "pictures/lists-board.webp": {
-    "look": "082c252c2dac2469",
+    "look": "082c252c2d2ca429",
     "width": 976,
     "height": 700
   },
@@ -1230,7 +1230,7 @@
     "height": 400
   },
   "pictures/now-ask.webp": {
-    "look": "12c000a090909000",
+    "look": "12d010a090909000",
     "width": 560,
     "height": 560
   },
@@ -1275,7 +1275,7 @@
     "height": 344
   },
   "pictures/numbers-tables.webp": {
-    "look": "c0808ccece080c08",
+    "look": "c0808ccecc080c08",
     "width": 976,
     "height": 500
   },
@@ -1310,7 +1310,7 @@
     "height": 674
   },
   "pictures/one-page.webp": {
-    "look": "a350504c6c4c4874",
+    "look": "a350504c6c4c4854",
     "width": 1138,
     "height": 1150
   },
@@ -1335,7 +1335,7 @@
     "height": 292
   },
   "pictures/one-who.webp": {
-    "look": "5050604c44484e70",
+    "look": "50506044444a4e70",
     "width": 1130,
     "height": 874
   },
@@ -1592,10 +1592,10 @@
     "look": "0c002c8000808000"
   },
   "pictures/practices/fill-in-a-day.json": {
-    "look": "0e03080809090909"
+    "look": "0e03080809080909"
   },
   "pictures/practices/find-a-record.json": {
-    "look": "8e88828042824242"
+    "look": "8a88828042824242"
   },
   "pictures/practices/find-by-name.json": {
     "look": "0e22266676666500"
@@ -1619,7 +1619,7 @@
     "look": "2c180828084a0a0a"
   },
   "pictures/practices/make-a-dashboard.json": {
-    "look": "030c0eac1c9c9c0c"
+    "look": "020c0eac1c9c9c0c"
   },
   "pictures/practices/make-a-space.json": {
     "look": "0c04260e26202425"
@@ -1709,7 +1709,7 @@
     "look": "0f82920606860804"
   },
   "pictures/practices/turn-off-an-email.json": {
-    "look": "0400222222022222"
+    "look": "0c00222222022222"
   },
   "pictures/practices/turn-the-lights-down.json": {
     "look": "0e44306000000000"
@@ -1725,7 +1725,7 @@
     "height": 760
   },
   "pictures/prefs-look.webp": {
-    "look": "00c602e606868783",
+    "look": "00c602e626868783",
     "width": 732,
     "height": 951
   },
@@ -2111,7 +2111,7 @@
     "height": 280
   },
   "pictures/road-pick.webp": {
-    "look": "50b080a1313333c1",
+    "look": "50b080a1313331c1",
     "width": 772,
     "height": 500
   },
@@ -2693,7 +2693,7 @@
     "height": 420
   },
   "pictures/start-board.webp": {
-    "look": "2829286828882068",
+    "look": "28292828a86820a8",
     "width": 1032,
     "height": 520
   },
@@ -2797,7 +2797,7 @@
     "height": 77
   },
   "pictures/start-pulse-card.webp": {
-    "look": "0525e015894460c2",
+    "look": "0525e015894040c2",
     "width": 424,
     "height": 586
   },
@@ -3051,7 +3051,7 @@
     "height": 260
   },
   "pictures/today-day.webp": {
-    "look": "d245631153117371",
+    "look": "d245631153117361",
     "width": 790,
     "height": 869
   },
@@ -3081,9 +3081,9 @@
     "height": 83
   },
   "pictures/today-panels.webp": {
-    "look": "2497840744356108",
+    "look": "25a8a5f4202028c4",
     "width": 1000,
-    "height": 778
+    "height": 736
   },
   "pictures/today-slim.webp": {
     "look": "6064cbb493c90ab3",
