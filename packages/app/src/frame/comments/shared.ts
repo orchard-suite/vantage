@@ -57,7 +57,6 @@ export function useOpenToAll(): (p: Pick<Placed, 'comment' | 'range'>, posted: (
 }
 
 const WAIT_MS = 4_000;
-const WAIT_FOR_MS = 10 * 60_000;
 const NONE: SharedComments = { comments: [], canEdit: false };
 export const sharedKey = (on: SharedOn | undefined): readonly unknown[] => ['shared-comments', on?.api];
 
@@ -67,11 +66,9 @@ export function threadsOf(all: readonly SharedComment[]): readonly SharedThread[
 
 const last = (t: SharedThread): SharedComment => t.replies[t.replies.length - 1] ?? t.root;
 
-/** Sprout was called by the last word of the thread, and has not answered yet. */
-export function waitsOnSprout(t: SharedThread): boolean {
-  const c = last(t);
-  return !t.root.resolvedAt && !c.agent && /(^|\s)@sprout\b/i.test(c.text) && Date.now() - Date.parse(c.createdAt) < WAIT_FOR_MS;
-}
+/** How Sprout stands where the last word of an open thread called it, and it has not answered. */
+export const sproutOn = (t: SharedThread): SharedComment['sprout'] => (t.root.resolvedAt ? undefined : last(t).sprout);
+const waitsOnSprout = (t: SharedThread): boolean => sproutOn(t)?.coming === true;
 
 export interface Shared {
   readonly threads: readonly SharedThread[];

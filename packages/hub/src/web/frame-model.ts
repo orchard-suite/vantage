@@ -30,6 +30,7 @@ import { photoPath, readPhoto } from '../auth/photos.ts';
 import { requestPeople } from './people.ts';
 import { dayOf, timeZone } from '../day.ts';
 import { sproutConfigured } from '../sprout/credential.ts';
+import { switchedOn } from '../live/switches.ts';
 import { chatsOn, sproutSettings } from '../sprout/settings.ts';
 import { answerTag, holds, tagHeaders, type Versioned } from '../shared/tag.ts';
 
@@ -89,6 +90,8 @@ export interface FrameModel {
   readonly shape?: string;
   /** Sprout's dock on every page (VAN-5042): whether the hub holds a model credential, so a message can be sent. */
   readonly sprout: { readonly configured: boolean; /** The hub holds a key Sprout writes on by itself, as when it sums an item up. */ readonly writes: boolean };
+  /** Where the reader's files live, as origins, when their file tools are on: a link there shows its file (VAN-5028). */
+  readonly files?: readonly string[];
   /** The frame's version (shared/tag.ts): the app sends it back, and an unchanged frame is answered 304. Absent where none can be trusted. */
   readonly tag?: string;
 }
@@ -104,7 +107,7 @@ const FRAME_SETS: readonly Versioned[] = ['kinds', 'scopes', 'spaces', 'teams', 
  * are, so a frame is never older than its version.
  */
 export function frameTag(ctx: AppContext, p: Principal, csrf: string | undefined): Promise<string | undefined> {
-  return answerTag(ctx.dbRead, p, FRAME_SETS, [HUB_VERSION, timeZone(), dayOf(), new Date().getUTCFullYear(), csrf ?? null, ctx.config.PUBLIC_URL, ctx.config.AGENT_SETUP ?? null, ctx.config.TEAM_WORKSPACES ?? null], { inbox: true });
+  return answerTag(ctx.dbRead, p, FRAME_SETS, [HUB_VERSION, timeZone(), dayOf(), new Date().getUTCFullYear(), csrf ?? null, ctx.config.PUBLIC_URL, ctx.config.AGENT_SETUP ?? null, ctx.config.TEAM_WORKSPACES ?? null, ctx.config.SPROUT_FILES_PREVIEWS], { inbox: true });
 }
 
 /** The reader's frame. desk is the Desk's counts when the page read it already, so the rail's badge asks nothing again. */
@@ -112,7 +115,7 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
   // The version is read before anything it covers, so what follows is at least as new.
   const tag = await frameTag(ctx, p, csrf);
   const [workspaces, beyond] = await Promise.all([memberWorkspaces(ctx.db, p), beyondWorkspaces(ctx.db, p)]);
-  const [identity, counts, makes, favorites, shell, viewing, people] = await Promise.all([
+  const [identity, counts, makes, favorites, shell, viewing, people, files] = await Promise.all([
     readerIdentity(ctx.db, p),
     homeCounts(ctx.dbRead, workspaces, p),
     mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p),
@@ -120,6 +123,7 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
     shellNav(ctx, p, desk),
     p.viewAs ? viewingOf(ctx, p, p.viewAs.by) : Promise.resolve(undefined),
     requestPeople() ?? orgPeople(ctx.dbRead, p.orgId),
+    p.viewAs ? false : switchedOn(ctx.dbRead, p.orgId, ctx.config.SPROUT_FILES_TEMPLATE),
   ]);
   const shape = frameShape();
   const { spaces, shared, starred } = frameWorkspaces(workspaces, counts, p.userId);
@@ -139,6 +143,7 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
     version: HUB_VERSION,
     ...(shape ? { shape } : {}),
     sprout: { configured: chatsOn(await sproutSettings(ctx.db, p.orgId)), writes: sproutConfigured(ctx.config) },
+    ...(files ? { files: ctx.config.SPROUT_FILES_PREVIEWS } : {}),
     ...(tag ? { tag } : {}),
   };
 }

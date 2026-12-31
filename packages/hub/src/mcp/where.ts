@@ -7,6 +7,7 @@
  * the caller's own work bring none.
  */
 import type { AppContext } from '../context.ts';
+import { workspaceBySlug } from '../authz.ts';
 import { hostedConversation, isAgent, type Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { placedByRef } from '../decisions/repo.ts';
@@ -45,7 +46,7 @@ export function namedIn(tool: string, args: Readonly<Record<string, unknown>>): 
 
 /** The space a placed address is in, by id; none for the hub's own things, and the caller's personal space, which has no layer. */
 async function workspaceIn(ctx: AppContext, p: Principal, a: Address): Promise<string | undefined> {
-  const bySlug = async (slug: string | undefined): Promise<string | undefined> => (slug && slug !== PERSONAL ? (await maybe<{ id: string }>(ctx.db, 'select id from workspaces where org_id = $1 and slug = $2', [p.orgId, slug]))?.id : undefined);
+  const bySlug = async (slug: string | undefined): Promise<string | undefined> => (slug && slug !== PERSONAL ? (await workspaceBySlug(ctx.db, p.orgId, slug))?.id : undefined);
   switch (a.kind) {
     case 'item': {
       const id = await itemByKeyRead(ctx.db, p.orgId, a.key);

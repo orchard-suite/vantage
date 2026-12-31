@@ -47,12 +47,13 @@ export const NUMBERED = {
   ...SETS,
   reach: ['person_managers', 'analytics_grants', 'filers'],
   crew: ['space_leads', 'space_builders', 'person_roles'],
-  settings: ['orgs', 'org_prefs', 'agents', 'standing_delegations', 'job_installs', 'decision_registries'],
+  settings: ['orgs', 'org_prefs', 'agents', 'standing_delegations', 'job_installs', 'tool_switches', 'decision_registries'],
   rules: ['steering', 'budgets', 'routines'],
   documents: ['documents', 'folders', 'things', 'restrictions', 'sensitive_marks', 'bundle_members'],
   records: ['decisions', 'standard_editions'],
   journals: ['journal_days'],
   items: ['item_rows', 'item_events', 'item_links', 'kind_counts'],
+  layers: ['sprout_layers'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type NumberedSet = keyof typeof NUMBERED;

@@ -16,6 +16,9 @@ import { partsText } from '../text/item-related.ts';
 import { unmark } from './mark.ts';
 import { reorganize } from '../identity/reorganize.ts';
 import { write } from '../text/change.ts';
+import { markSensitive } from '../access/narrowing.ts';
+import { deleteWorkspace, restoreWorkspace } from '../workspace-lifecycle.ts';
+import { runPurge } from '../worker/gc.ts';
 import { ASK_YAML } from '../decisions/test-kit.ts';
 
 const RECORD = `---\ntitle: Counsel on the supplier terms\ncategory: 0\nstatus: proposed\n${ASK_YAML}decided: 2026-01-05\n---\n\n## Context\n\nThe supplier sent terms.\n\n## Decision\n\nWe sign them.\n`;
@@ -92,7 +95,7 @@ describe("a space's areas", () => {
     expect([bare!.status, named!.status]).toEqual(['refused', 'created']);
     expect(bare!.message).toContain('It holds contract');
     expect((await t.ctx.db.query<{ details: { as: string } }>("select details from audit where what = 'area.in' order by at")).map((r) => r.details.as)).toEqual(['contract', 'advice']);
-    const ws = (await t.ctx.db.query<{ level: string; settings: Record<string, unknown> }>("select level, settings from workspaces where slug = 'shop-legal'"))[0]!;
+    const ws = (await t.ctx.db.query<{ level: string; area_of: string; settings: Record<string, unknown> }>("select level, area_of, settings from workspaces where slug = 'shop-legal'"))[0]!;
     expect(guestLinksAllowed({ GUEST_LINKS: true }, ws)).toBe(false);
     const pub = await t.json('/api/v1/workspaces/shop-legal/publications', { method: 'POST', headers: bo.headers, body: JSON.stringify({ name: 'Out', document: 'supplier-contract', formats: ['svg'], target: 'download', config: {}, trigger: { kind: 'manual' } }) });
     expect(pub.status).toBe(403);
@@ -194,5 +197,130 @@ describe("a space's areas", () => {
     await t.ctx.db.query("delete from documents where slug = 'supplier-contract'");
     expect((await t.json('/api/v1/workspaces/shop/areas/Legal', { method: 'DELETE', headers: bo.headers })).status).toBe(200);
     expect((await t.json('/api/v1/workspaces/shop/areas', { headers: bo.headers })).body['areas']).toEqual([]);
+  });
+
+  test('the whole organization reads its Everyone area and nothing else of the space; who writes it follows the space', async () => {
+    const { t, ada, bo, cy, dee, area } = await hub();
+    const fay = await t.bearer('fay');
+    const role = async (p: Principal, slug: string) => (await accessibleWorkspaces(t.ctx.db, p)).find((w) => w.slug === slug)?.role;
+    expect((await area(cy.headers, 'Everyone')).status).toBe(403);
+    expect(String((await area(bo.headers, 'Everyone', { members: [{ who: 'cy@example.com', role: 'viewer' }] })).body['error'])).toContain('clears nobody by name');
+    expect(String((await area(bo.headers, 'everyone')).body['message'])).toContain('opened Everyone in shop as shop-everyone');
+    // A Platform admin may too, and a space has one.
+    expect(String((await area(ada.headers, 'Everyone')).body['message'])).toContain('nothing changed');
+    expect((await t.ctx.db.query("select 1 from workspaces where area_name = 'Everyone'")).length).toBe(1);
+    expect([await role(fay.principal, 'shop-everyone'), await role(cy.principal, 'shop-everyone'), await role(bo.principal, 'shop-everyone')]).toEqual(['viewer', 'author', 'author']);
+    expect((await t.json('/api/v1/workspaces/shop-everyone/documents', { method: 'POST', headers: cy.headers, body: JSON.stringify({ name: 'How we ship', yaml: SAMPLE_YAML }) })).status).toBe(201);
+    await t.json('/api/v1/workspaces/shop/documents', { method: 'POST', headers: cy.headers, body: JSON.stringify({ name: 'Next quarter', yaml: SAMPLE_YAML }) });
+    expect((await t.json('/api/v1/workspaces/shop-everyone/documents/how-we-ship', { headers: fay.headers })).status).toBe(200);
+    expect((await t.json('/api/v1/workspaces/shop/documents/next-quarter', { headers: fay.headers })).status).toBe(403);
+    expect((await t.json('/api/v1/workspaces/shop/areas', { headers: fay.headers })).status).toBe(403);
+    // The reader outside the space knows it by the space's name, and no list of theirs holds the space.
+    const f = await frameOf(t, fay.headers);
+    expect(f.workspaces.filter((w) => w.slug.startsWith('shop')).map((w) => w.name)).toEqual(['Shop (Everyone)']);
+    expect(JSON.stringify(f)).not.toContain('shop-tasks');
+    // A run that read it still writes elsewhere: it protects nothing.
+    await requireWorkspace(t.ctx.db, agentOf(cy.principal), 'shop-everyone', 'viewer');
+    await requireWorkspace(t.ctx.db, agentOf(cy.principal), 'shop', 'author');
+    // An author added, lowered, or taken off, and a new owner, change who writes it in the same act.
+    const members = (list: { who: string; role: string }[]) => t.json('/api/v1/workspaces/shop/members', { method: 'PUT', headers: bo.headers, body: JSON.stringify({ members: list, replace: true }) });
+    expect((await members([{ who: 'cy@example.com', role: 'viewer' }, { who: 'fay@example.com', role: 'author' }])).status).toBe(200);
+    expect([await role(fay.principal, 'shop-everyone'), await role(cy.principal, 'shop-everyone'), await role(dee.principal, 'shop-everyone')]).toEqual(['author', 'viewer', 'viewer']);
+    await t.ctx.db.query("update workspaces set owner_user_id = $1 where slug = 'shop'", [dee.principal.userId]);
+    await t.ctx.db.query("delete from grants where subject_id = $1 and workspace_id = (select id from workspaces where slug = 'shop')", [bo.principal.userId]);
+    const own = await t.ctx.db.query<{ subject_id: string; starts: boolean }>("select subject_id, starts from grants where role = 'author' and workspace_id = (select id from workspaces where slug = 'shop-everyone')");
+    expect(own.map((g) => [g.subject_id, g.starts]).sort()).toEqual([[dee.principal.userId, true], [fay.principal.userId, false]].sort());
+    // It takes no grant of its own.
+    expect((await t.json('/api/v1/workspaces/shop-everyone/grants', { method: 'POST', headers: ada.headers, body: JSON.stringify({ role: 'author', subjectKind: 'user', subjectId: cy.principal.userId }) })).status).toBe(403);
+    // A new name for the space is the one its readers outside it see.
+    expect((await t.json('/api/v1/workspaces/shop', { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ name: 'Store' }) })).status).toBe(200);
+    expect((await frameOf(t, cy.headers)).workspaces.map((w) => w.name)).toContain('Store');
+    expect((await t.ctx.db.query<{ name: string }>("select name from workspaces where slug = 'shop-everyone'"))[0]!.name).toBe('Store (Everyone)');
+  });
+
+  test('an author moves a thing into the Everyone area on purpose, kept with who and why; a sensitive thing, a restricted one, or a background run is refused', async () => {
+    const { t, bo, cy, area } = await hub();
+    const fay = await t.bearer('fay');
+    await area(bo.headers, 'Everyone');
+    await area(bo.headers, 'Legal', { members: [{ who: 'cy@example.com', role: 'author' }] });
+    for (const name of ['How we ship', 'Price list']) await t.json('/api/v1/workspaces/shop/documents', { method: 'POST', headers: cy.headers, body: JSON.stringify({ name, yaml: SAMPLE_YAML }) });
+    await t.json('/api/v1/workspaces/shop-legal/documents', { method: 'POST', headers: cy.headers, body: JSON.stringify({ name: 'Supplier contract', yaml: SAMPLE_YAML, as: 'contract' }) });
+    const docAt = async (slug: string) => (await documentById(t.ctx.db, (await t.ctx.db.query<{ id: string }>('select id from documents where slug = $1', [slug]))[0]!.id))!;
+    const wide = await requireWorkspace(t.ctx.db, cy.principal, 'shop-everyone', 'author');
+    const move = async (slug: string, o: { inSession?: boolean; why?: string }) => moveDocument(t.ctx, { orgId: cy.principal.orgId, userId: cy.principal.userId, who: cy.principal.userId, surface: 'api', inSession: o.inSession ?? true, why: o.why }, await docAt(slug), { workspace: wide });
+    const why = 'every team asks us how we ship';
+    expect((await refusal(move('how-we-ship', {}))).message).toContain('say why the whole organization should read');
+    expect((await refusal(move('how-we-ship', { inSession: false, why }))).message).toContain('never a background run');
+    expect((await refusal(move('supplier-contract', { why }))).message).toContain('which is restricted');
+    // A mark on the thing itself, a folder above it, a page or a section in it, or its space keeps it out.
+    const mark = async (kind: string, id: string) => t.ctx.db.query("insert into sensitive_marks (org_id, workspace_id, target_kind, target_id, set_by) select org_id, id, $1, $2, 'x' from workspaces where slug = 'shop'", [kind, id]);
+    const prices = await docAt('price-list');
+    await t.ctx.db.query("insert into folders (id, org_id, workspace_id, parent_id, name) values ('f1', $1, $2, null, 'Plans'), ('f2', $1, $2, 'f1', '2027')", [prices.org_id, prices.workspace_id]);
+    await t.ctx.db.query("update documents set folder_id = 'f2' where id = $1", [prices.id]);
+    await t.ctx.db.query("insert into things (id, org_id, kind, home_id, name) values ('p1', $1, 'page', $2, 'pages/a.md'), ('s1', $1, 'section', 'p1', 'terms')", [prices.org_id, prices.id]);
+    for (const [kind, id, said] of [['document', prices.id, 'it is marked'], ['folder', 'f1', 'a folder'], ['page', 'p1', 'a page'], ['section', 's1', 'a section'], ['workspace', prices.workspace_id, 'its space']] as const) {
+      await mark(kind, id);
+      expect((await refusal(move('price-list', { why }))).message).toContain(said);
+      await t.ctx.db.query('delete from sensitive_marks');
+    }
+    expect((await t.json('/api/v1/workspaces/shop/documents/how-we-ship', { headers: fay.headers })).status).toBe(403);
+    await move('how-we-ship', { why });
+    expect((await t.json('/api/v1/workspaces/shop-everyone/documents/how-we-ship', { headers: fay.headers })).status).toBe(200);
+    // An item goes the same way, and any author brings it back.
+    await put(t.ctx, cy.principal, { kind: 'TSK', title: 'Publish the price list' }, 'k1');
+    expect((await refusal(findItem(t.ctx, fay.principal, 'TSK-1'))).status).toBe(404);
+    expect((await refusal(runAction(t.ctx, cy.principal, { item: 'TSK-1', area: 'Everyone' }))).message).toContain('say why');
+    await runAction(t.ctx, cy.principal, { item: 'TSK-1', area: 'Everyone', why });
+    expect((await findItem(t.ctx, fay.principal, 'TSK-1')).item.key).toBe('TSK-1');
+    await runAction(t.ctx, cy.principal, { item: 'TSK-1', area: false });
+    expect((await refusal(findItem(t.ctx, fay.principal, 'TSK-1'))).status).toBe(404);
+    const kept = await t.ctx.db.query<{ who: string; details: Record<string, string> }>("select who, details from audit where what = 'area.in' and details ? 'why' order by at");
+    expect(kept.map((r) => [r.who, r.details['what'], r.details['from'], r.details['why']])).toEqual([[cy.principal.userId, 'how-we-ship', 'shop', why], [cy.principal.userId, 'TSK-1', 'shop', why]]);
+    // Nothing there is marked sensitive, and a kind never goes in: its items would all go with it.
+    expect((await refusal(markSensitive(t.ctx, cy.principal, { kind: 'workspace', id: wide.id, workspace: wide, label: 'shop-everyone' }, true))).message).toContain('back to its space first');
+    expect((await refusal(move('shop-tasks', { why }))).message).toContain('never a kind');
+  });
+
+  test('no way out takes a thing from an area: a guest link, a publication, an export, or a bundle, made there or carried in', async () => {
+    const { t, bo, area } = await hub();
+    const fay = await t.bearer('fay');
+    await area(bo.headers, 'Everyone');
+    await area(bo.headers, 'Legal');
+    await t.json('/api/v1/workspaces/shop/documents', { method: 'POST', headers: bo.headers, body: JSON.stringify({ name: 'Supplier contract', yaml: SAMPLE_YAML }) });
+    const bundle = (address: string) => t.json('/api/v1/bundles/partners', { method: 'POST', headers: bo.headers, body: JSON.stringify({ act: 'add', members: [{ address }] }) });
+    expect((await t.json('/api/v1/bundles/partners', { method: 'POST', headers: bo.headers, body: JSON.stringify({ act: 'save', name: 'Partners', audience: ['org'] }) })).status).toBeLessThan(300);
+    expect((await bundle('shop/supplier-contract')).status).toBeLessThan(300);
+    expect((await t.json('/api/v1/workspaces/shop/documents/supplier-contract', { headers: fay.headers })).status).toBe(200);
+    // A bundle that held it before it was protected opens it to nobody after.
+    await reorganize(t.ctx, bo.principal, { steps: [{ thing: 'shop/supplier-contract', workspace: 'shop-legal', as: 'contract' }] });
+    expect((await t.json('/api/v1/workspaces/shop-legal/documents/supplier-contract', { headers: fay.headers })).status).toBe(404);
+    expect(String((await bundle('shop-legal/supplier-contract')).body['error'])).toContain('never leaves it');
+    for (const slug of ['shop-everyone', 'shop-legal']) {
+      const ws = (await t.ctx.db.query<{ level: string; area_of: string; settings: Record<string, unknown> }>('select level, area_of, settings from workspaces where slug = $1', [slug]))[0]!;
+      expect(guestLinksAllowed({ GUEST_LINKS: true }, ws)).toBe(false);
+      expect((await t.app.request(`/api/v1/workspaces/${slug}/export`, { headers: bo.headers })).status).toBe(403);
+      expect((await bundle(slug)).status).toBe(403);
+    }
+  });
+
+  test('an area goes out of service with its space, and comes back with it', async () => {
+    const { t, ada, bo, area } = await hub();
+    const fay = await t.bearer('fay');
+    await area(bo.headers, 'Everyone');
+    await area(bo.headers, 'Legal');
+    await t.json('/api/v1/workspaces/shop-everyone/documents', { method: 'POST', headers: bo.headers, body: JSON.stringify({ name: 'How we ship', yaml: SAMPLE_YAML }) });
+    await t.json('/api/v1/workspaces/shop/areas/Legal', { method: 'DELETE', headers: bo.headers });
+    const seen = async () => (await t.json('/api/v1/workspaces/shop-everyone/documents/how-we-ship', { headers: fay.headers })).status;
+    const live = async () => (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where disabled_at is null and slug like 'shop%' order by slug")).map((w) => w.slug);
+    expect(await seen()).toBe(200);
+    expect((await t.json('/api/v1/workspaces/shop/archive', { method: 'POST', headers: bo.headers })).status).toBe(200);
+    expect([await seen(), await live()]).toEqual([404, []]);
+    await restoreWorkspace(t.ctx, ada.principal, ada.principal.userId, 'shop');
+    expect([await seen(), await live()]).toEqual([200, ['shop', 'shop-everyone']]);
+    // Deleted, the space and its areas purge together.
+    await deleteWorkspace(t.ctx, ada.principal, ada.principal.userId, 'shop');
+    await t.ctx.db.query("update workspaces set purge_after = now() - interval '1 hour' where slug like 'shop%'");
+    await runPurge(t.ctx, ada.principal.orgId, { add: () => undefined } as unknown as Parameters<typeof runPurge>[2]);
+    expect((await t.ctx.db.query("select 1 from workspaces where slug like 'shop%'")).length).toBe(0);
   });
 });

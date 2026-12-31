@@ -25,7 +25,7 @@ import { fileCards } from '../files/home.ts';
 import { knownFiles, listPage, listState } from '../files/listed.ts';
 import { madeResult, newFile } from '../files/make.ts';
 import { findFiles } from '../files/search.ts';
-import { fileCard, filePdf, fileView, makeFile, restoreFile } from '../files/store.ts';
+import { fileCard, fileGlance, filePdf, fileView, makeFile, restoreFile } from '../files/store.ts';
 import { parseAddress } from '../text/address.ts';
 import { requireDocumentAt } from '../text/things.ts';
 
@@ -138,6 +138,12 @@ export function fileRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   app.get('/files/:id/view', async (c) => {
     c.header('cache-control', 'private, no-store');
     return c.json(await fileView(ctx, principal(c), c.req.param('id'), c.req.raw.signal));
+  });
+
+  reg.add({ method: 'get', path: '/files/{id}/glance', summary: "What a link to a file shows its reader before they open it: the file and its preview as the view answers them, or closed when their store lets them open none. It puts the file on no list of theirs", tag, params: ['id'] });
+  app.get('/files/:id/glance', async (c) => {
+    c.header('cache-control', 'private, no-store');
+    return c.json(await fileGlance(ctx, principal(c), c.req.param('id'), c.req.raw.signal));
   });
 
   reg.add({ method: 'get', path: '/files/{id}/pdf', summary: 'A PDF copy of a file, as its store converts it', tag, params: ['id'] });

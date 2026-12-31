@@ -6,7 +6,7 @@
  * profiles. The Overview and an empty space share it.
  */
 import { workspaceLock, type AccessibleWorkspace, type WorkspaceKind } from '../authz.ts';
-import { personalArea, spaceArea } from '../areas/area.ts';
+import { areaReaders, everyoneArea, personalArea, spaceArea, type AreaReaders } from '../areas/area.ts';
 import type { Carried, MirrorView } from '../workspace-mirror.ts';
 import type { WorkspaceScope } from '../scopes/outline.ts';
 import { levelOf, whoSees } from '../scopes/level.ts';
@@ -40,6 +40,8 @@ export interface SpaceHead {
   readonly slug: string;
   readonly name: string;
   readonly kind: WorkspaceKind;
+  /** Who reads it, when it is an area. */
+  readonly readers?: AreaReaders;
   /** The reader may edit it. */
   readonly author: boolean;
   /** A Platform admin opened a space nobody shared with them. */
@@ -84,6 +86,7 @@ function scopeCard(s: WorkspaceScope, axis: ScopeCard['axis'], space: string, sh
 /** The line under a space's title: where it sits, or who reads an area. */
 function whereOf(ws: AccessibleWorkspace, scope: WorkspaceScope | undefined, program: WorkspaceScope | undefined): string {
   if (personalArea(ws)) return 'Only you and your own agents see this. Nothing in it leaves you.';
+  if (everyoneArea(ws)) return 'The whole organization reads this. The authors of its space write it.';
   if (ws.kind === 'area') return 'Only the people this area clears see it. Nothing in it leaves the hub.';
   if (program) return `Program in ${scope?.name ?? program.above[program.above.length - 1]?.name ?? 'the estate'}`;
   if (scope) return `${ws.kind === 'personal' ? 'Personal space' : 'Space'} in ${scope.name}`;
@@ -95,11 +98,14 @@ export function spaceHead(o: { readonly ws: AccessibleWorkspace; readonly userId
   const lock = workspaceLock(ws);
   const where = whereOf(ws, o.scope, o.program);
   const home = ws.kind === 'area' ? o.workspaces.find((w) => w.id === ws.area_of) : undefined;
-  const name = spaceArea(ws) && ws.area_name ? ws.area_name : spaceName(ws, o.userId);
+  const readers = areaReaders(ws);
+  // Under its space an area goes by its own name; a reader who does not see the space needs the space's name with it.
+  const name = home && spaceArea(ws) && ws.area_name ? ws.area_name : spaceName(ws, o.userId);
   return {
     slug: ws.slug,
     name,
     kind: ws.kind,
+    ...(readers ? { readers } : {}),
     author: ws.role === 'author',
     visiting: o.visiting,
     ...(where ? { where } : {}),

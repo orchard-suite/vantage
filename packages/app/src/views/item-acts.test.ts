@@ -107,6 +107,10 @@ describe('what a person can do with an item', () => {
     const root = { id: 'w:SW-7', html: 'Read the price feed', dot: 'work', key: 'SW-7' } as const;
     const held = item({ cls: 'not-started', ...planned, ...blockers({ ready: false, steps: [root] }), builds: true, go, ahead: { warnings: [], go: { label: 'Start after SW-7' } } }).card;
     expect([held.at, held.line, held.bar, held.more.map((b) => ('label' in b ? b.label : b.kind))]).toEqual(['in-line', { dot: 'work', html: 'Starts by itself when Read the price feed is done', under: [] }, [], ['Start ahead of its turn']]);
+    // Held by work nobody started, it never says there is nothing to do: that work's own Start leads.
+    const idle = { ...root, dot: 'go', start: { key: 'SW-7', api: '/api/v1/items/SW-7' } } as const;
+    const stuck = item({ cls: 'not-started', ...planned, ...blockers({ ready: false, steps: [idle] }), builds: true, go, ahead: { warnings: [], go: { label: 'Start after SW-7' } }, heldUp: { by: ['SW-7'] } }).card;
+    expect([stuck.at, stuck.line?.dot, stuck.line?.under, stuck.bar.map((b) => ('label' in b ? [b.label, 'tone' in b ? b.tone : ''] : b.kind))]).toEqual(['blocked', 'blocked', ['Nobody started SW-7.', 'It is started, and goes on by itself when that is done.'], [['Start SW-7', 'primary']]]);
   });
 
   test('a card never says a part is in line when nobody started it, and never pushes a start past a line or a plan', () => {

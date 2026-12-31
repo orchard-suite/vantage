@@ -18,6 +18,9 @@ export interface Started {
 /** It waits on this reader's own hands. */
 export const YOUR_TURN = 'waits on you';
 
+/** How many started items wait on a thing, as its row says it. */
+export const waitOnIt = (n: number): string => (n === 1 ? '1 waits on it' : `${n} wait on it`);
+
 /** Who started it and whose move it is, by its go; `answer` says whose an open question on it is. */
 export function whoseTurn(by: string, go: Pick<Go, 'move' | 'paused' | 'held'>, answer?: 'yours' | 'theirs'): Started {
   const you = by === 'you';

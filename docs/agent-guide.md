@@ -498,6 +498,7 @@ In the Markdown:
 | `[[map>orders-api]]`, `[words](view:map>requests)`, `![caption](view:map>requests)` | name a box, link a view or heading, or embed a view of another document of the same space: its slug, then `>`, then what you would write in that document |
 | `::: restricted` on a line of its own, then the words, then `:::` on a line of its own | mark a restricted block: the page draws it as a marked block, and the open copy its person makes of a document in their restricted area leaves it out. A block nobody closes runs to the end of the page |
 | a fenced block whose language is `prompt`, with a name after it or none | a prompt a reader can run (below) |
+| `[the count](https://shop.sharepoint.com/:x:/s/Counters/EaBc)` | link a file in OneDrive or SharePoint by the link its app gives; where people have file tools, a rest on it shows the file's name, type, and preview, read as the person who looks |
 | `![What is open](embed:SW-12)` | embed a live thing of the hub by its address: an item, a record, a view, a slide, a section, a saved query, a line of a standard (see Embeds) |
 
 ### A prompt a reader can run
@@ -8073,8 +8074,9 @@ item, items that came back after they shipped (a move out of a done
 state), how long asks and approvals waited (an approval is a move its
 lifecycle marks `approval`), what run records cost, and commits that
 landed on a repository's default branch (VAN-3098). The facts are
-kept counted, not counted again on every read: the hub recounts the days
-new events fall on, and the nightly net the last five weeks. The
+kept counted, not counted again on a read: the worker recounts the days
+new events fall on within seconds, so a read right after a write may not
+hold it yet, and the nightly net the last five weeks. The
 analytics view, the insight detectors, and the dataset tables read the
 same rows, so a chart and an insight never disagree.
 
@@ -12902,6 +12904,24 @@ and the broker carries it as `vantage.item.woke`.
   the hub needs before it takes a conversation. One it could not update
   takes none, and Your machines says why.
 
+#### Asking in your app {#asking-in-your-app}
+
+A question you ask with your app's own question tool, in T3 Code or a
+terminal, opens in Vantage too, for your person alone. The plugin sends
+it as the tool opens; you send nothing. Your item stands under Needs you
+on their Orchestrate, and your panel shows the question.
+
+- One question in T3 Code is answered in either place, and closes in
+  both. You hear one answer, as you would in the app. So ask one
+  question to a card: a card of several is only shown in Vantage, and
+  answered in the app.
+- Put the question in its first sentence, then what your person needs to
+  answer it, with any command in a code block. The first sentence is the
+  title of the card and the line on Orchestrate.
+- A plan to approve is shown, and approved in the app. A secret is named
+  by its label alone, and typed in the app; Vantage never holds it.
+- An answer given while the computer sleeps goes once it wakes.
+
 #### Whether a wake landed
 
 The hub keeps what became of every wake. The listener says whether it
@@ -13136,7 +13156,10 @@ At work now over them. A plan opens beside the list:
   agent work it holds, and when someone last checked it. Its rows stand
   in the order they run, Ready first and then Waiting, and a row is
   dragged to its place. Add work, Refresh (guide#refreshing-a-plan), and
-  Start are at its head. Start starts all of it (guide#starting-work).
+  Start are at its head. Start starts all of it (guide#starting-work),
+  and brings along the work outside it that its items wait on and nobody
+  started: the plan names each one first, and "Leave it out" starts the
+  plan without it.
 - A running plan shows what shipped, who is at work, what needs the
   reader, who started it, and when it is likely done, with its work in five groups:
   Needs you, Building, Ready, Waiting, and Shipped. Stop asks first, and
@@ -13148,7 +13171,10 @@ At work now over them. A plan opens beside the list:
   at once, over today's runs. "Walk-ins" are the builders on work started
   outside a plan. Started work no builder is at is never under a builder's
   group: "Needs you" is what stops until the reader acts, in a plan or
-  not, with its question and Answer, and "Waiting" is the rest, a walk-in
+  not, with its question and Answer, the one that frees the most work
+  first. Work nobody started that started work waits for is there too,
+  with "Add it to the plan"; so is work whose agent asks its person in
+  the app it runs in (guide#asking-in-your-app). "Waiting" is the rest, a walk-in
   as a row with whose move it is or what it "starts after", and a running
   plan's as a count that opens the plan.
 - Up next, on today's runs, is the started work that waits for other
@@ -15451,6 +15477,23 @@ team's own scope (VAN-3075).
   document of its own, linked from where it stood). `vantage_access`
   `restrict` and `open` only say so. To keep a thing out of every bundle,
   mark it sensitive.
+- **A space's Everyone area** is the one area wider than its space: the
+  whole organization reads it, and the space's authors write it. Use it
+  for the few things of a closed space that everyone should read, such as
+  how to ask the team for help; a space most people should read is
+  `general` instead. The space's owner or an org admin opens it
+  (`vantage_workspaces` action `area`, `area: "Everyone"`, with no
+  `members`, `replace`, or `steward`). An author moves a thing in by its
+  usual move, saying why the whole organization should read it:
+  `vantage_move` to `<space>-everyone` with `message`, or the work verb
+  `area` with `why` (`{"item": "SW-12", "area": "Everyone", "why":
+  "..."}`). It takes no `as`. A move in that says no why, comes from a
+  background run, carries a sensitive mark, or comes from a restricted
+  space or a Legal or Security area is refused. Move a thing there only
+  when your person asks for it: everyone reads it at once. Any author of
+  the space moves it back. It marks no run. It is still an area, so a
+  guest link, a publication, an export, or a bundle never takes a thing
+  from it.
 - **A twin restricted space folds into its space**, never kept beside
   it: `vantage_workspaces` action `fold`, `slug` the twin, `into` the
   space, `area` the area it becomes (Legal), and `split` for what goes

@@ -122,6 +122,8 @@ const ENDED = 'the file store stopped answering; try again';
 
 /** Runs `use` with the person's file store. */
 export async function withStore<T>(ctx: AppContext, p: Principal, use: (store: Store) => Promise<T>, by: Asking = {}): Promise<T> {
+  // The store answers the person it is opened as, so an admin who looks at the hub as someone never reaches theirs.
+  if (p.viewAs) throw forbidden('only the person themselves sees their files');
   const asking: Asking = { ...ownLimit(p), ...by };
   const template = ctx.config.SPROUT_FILES_TEMPLATE;
   const held: (() => void)[] = [];
@@ -261,6 +263,8 @@ export function refused(said: GateSaid): HttpError {
 /** A call's JSON answer; a refusal throws as its reader gets it. */
 export async function asked<T>(store: Pick<Store, 'call'>, inputs: Record<string, unknown>, tool: Tool = 'read'): Promise<T> {
   const said = await store.call(tool, inputs);
+  // A file the store will not let this person read is, to them, not there.
+  if (tool === 'read' && said.state !== 'succeeded' && answerOf(said.text).status === 403) throw new HttpError(404, 'no such file in your store');
   if (said.state !== 'succeeded') throw refused(said);
   const body = answerOf(said.text).body.trim();
   return (body ? JSON.parse(body) : {}) as T;

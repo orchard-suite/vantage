@@ -89,8 +89,8 @@ export async function publish(ctx: AppContext, pub: PublicationRow, opts: Publis
   const log = ctx.log.child({ publicationId: pub.id, documentId: pub.document_id, bundleId: pub.bundle_id, target: pub.target, trigger: opts.trigger });
   const started = new Date();
   log.info('publication.start', { formats: pub.formats, views: pub.views, audience: pub.audience });
-  const ws = await ctx.db.query<{ slug: string; level: string | null }>('select slug, level from workspaces where id = $1', [pub.workspace_id]);
-  // A publication made before its workspace became restricted never runs again (VAN-2023).
+  const ws = await ctx.db.query<{ slug: string; level: string | null; area_of: string | null }>('select slug, level, area_of from workspaces where id = $1', [pub.workspace_id]);
+  // A publication made before its workspace became restricted, or its document moved into an area, never runs again (VAN-2023).
   if (ws[0]) staysIn(ws[0], 'a publication');
   const warnings: string[] = [];
   const onWarning = (m: string): void => void warnings.push(m);

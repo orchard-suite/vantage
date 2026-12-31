@@ -25,7 +25,7 @@ import { REFUSED, REFUSES } from '../documents/check.ts';
 import { storeAssets } from '../documents/assets.ts';
 import { requireWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
-import { staysIn } from '../areas/area.ts';
+import { areaReaders, staysIn } from '../areas/area.ts';
 import { HttpError, badRequest, forbidden, notFound } from '../http.ts';
 
 const DOC = '/documents/:id';
@@ -121,7 +121,7 @@ export function shareRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
       guestLinksOnHub: ctx.config.GUEST_LINKS,
       guestLinks: links.map(publicGuestLink),
       embedBase: `${ctx.config.PUBLIC_URL}/embed/${encodeURIComponent(workspace.slug)}/${encodeURIComponent(document.slug)}`,
-      workspace: { slug: workspace.slug, name: workspace.name, kind: workspace.kind, url: `${ctx.config.PUBLIC_URL}/settings/spaces/${encodeURIComponent(workspace.slug)}#sp-members` },
+      workspace: { slug: workspace.slug, name: workspace.name, kind: workspace.kind, ...(areaReaders(workspace) ? { readers: areaReaders(workspace) } : {}), url: `${ctx.config.PUBLIC_URL}/settings/spaces/${encodeURIComponent(workspace.slug)}#sp-members` },
     });
   });
 

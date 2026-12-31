@@ -23,6 +23,7 @@ import { purseOf } from '../sprout/purse.ts';
 import { seatsOf, steeringOf, treeOf, type Tree } from '../steering/rules.ts';
 import { reached, reachedText, tellAtWork, tellReached, type Standing, type Whose } from './budget.ts';
 import { AT_WORK, GO_OPEN } from './go.ts';
+import { runAsks } from './run-asks.ts';
 import { spacesOver, tellSpaces } from './space-budget.ts';
 
 /** An item a builder works now, as the builder limit counts it. */
@@ -39,13 +40,14 @@ export interface AtWork {
 
 /**
  * Every builder at work in the organization: an item with an open go,
- * planned or walk-in, that a builder is at (`AT_WORK`).
+ * planned or walk-in, that a builder is at (`AT_WORK`) and has not stopped
+ * at to ask its person in the app it runs in.
  */
 export async function buildersAtWork(db: Db, orgId: string): Promise<AtWork[]> {
   return db.query<AtWork>(
     `select g.key, g.title, coalesce(g.scope, w.scope) as scope, w.slug as workspace, g.parent_id as parent
        from items g join workspaces w on w.id = g.workspace_id
-      where g.org_id = $1 and ${GO_OPEN} and ${AT_WORK}
+      where g.org_id = $1 and ${GO_OPEN} and ${AT_WORK} and not ${runAsks('g')}
       order by g.id`,
     [orgId],
   );

@@ -21,7 +21,7 @@ import { guideDoor, type Principal } from '../auth/principal.ts';
 import { writingSetting } from '../writing/settings.ts';
 import { guideWith } from '../writing/topic.ts';
 import { readPage } from '../documents/pages.ts';
-import { headVersion, listDocuments } from '../documents/repo.ts';
+import { headVersion, listDocuments, versionsById, type DocumentRow, type VersionRow } from '../documents/repo.ts';
 import { listDecisions, listRegistries, searchDecisions } from '../decisions/read.ts';
 import { searchDocuments } from '../search.ts';
 import { badRequest } from '../http.ts';
@@ -101,7 +101,11 @@ async function thingHay(ctx: AppContext, p: Principal, a: Address): Promise<Hay>
 }
 
 async function documentHays(ctx: AppContext, p: Principal, a: { workspace: string; document: string }): Promise<Hay[]> {
-  const { ws, doc, head } = await requireDocumentAt(ctx, p, a, 'viewer');
+  return textHays(ctx, p, await requireDocumentAt(ctx, p, a, 'viewer'));
+}
+
+/** A document's text and each of its pages, as the reader sees them, from the row and the version in hand. */
+async function textHays(ctx: AppContext, p: Principal, { ws, doc, head }: { readonly ws: { readonly slug: string }; readonly doc: DocumentRow; readonly head: VersionRow }): Promise<Hay[]> {
   const base = `${ws.slug}/${doc.slug}`;
   const link = documentLink(ctx, ws.slug, doc.slug);
   const n = await readerNarrowing(ctx.db, p, doc);
@@ -237,7 +241,11 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
       const rest = items.more;
       hays.push(...items.hays);
       if (docs.length <= SCAN_ALL) {
-        for (const d of docs) hays.push(...(await documentHays(ctx, p, { workspace: ws.slug, document: d.slug })));
+        const heads = await versionsById(ctx.db, docs.flatMap((d) => d.head_version_id ?? []));
+        for (const doc of docs) {
+          const head = heads.get(doc.head_version_id ?? '');
+          if (head) hays.push(...(await textHays(ctx, p, { ws, doc, head })));
+        }
         return { hays, ...(said ? { said } : {}), ...(rest ? { rest } : {}) };
       }
       const inSpace = async (q: string) => (await searchDocuments(ctx.dbRead, p, q, 100)).filter((h) => h.workspaceSlug === ws.slug);

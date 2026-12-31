@@ -11,6 +11,13 @@ import { icon } from './icons.ts';
 
 type Tab = 'link' | 'embed' | 'people';
 
+/** What the People tab says of a document in an area. */
+const AREA_LEDE = {
+  person: 'This lives in your restricted area. Only you and your own agents see it, and it is never shared.',
+  cleared: 'This lives in an area of its space. Only the people the area clears see it, and it is never shared.',
+  everyone: 'Everyone in the organization can open this. The authors of its space can change it.',
+} as const;
+
 const EXPIRY = [['24', '1 day'], ['168', '7 days'], ['720', '30 days']] as const;
 
 export class ShareDialog {
@@ -169,7 +176,7 @@ export class ShareDialog {
     const ws = this.info!.workspace;
     const a = h('a', 'btn', 'See who has access');
     a.href = ws.url;
-    const lede = ws.kind === 'area' ? 'This lives in your restricted area. Only you and your own agents see it, and it is never shared.' : ws.kind === 'personal' ? `This lives in ${ws.name}, a personal space. Move it to a team space to edit it together.` : `Everyone with a role in ${ws.name} can open this. Authors there can change it.`;
+    const lede = ws.readers ? AREA_LEDE[ws.readers] : ws.kind === 'personal' ? `This lives in ${ws.name}, a personal space. Move it to a team space to edit it together.` : `Everyone with a role in ${ws.name} can open this. Authors there can change it.`;
     const row = h('div', 'v-share-acts');
     row.appendChild(a);
     return [h('p', 'v-share-lede', lede), row];
