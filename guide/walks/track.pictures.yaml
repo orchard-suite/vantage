@@ -5,12 +5,12 @@ hide: ['.rail-recent']
 pictures:
   # Items
   - name: item-page
-    at: /w/payments/work/PAY-100
+    at: /w/payments/work/PAY-101
     pad: 0
     crop: {x: 12, y: 12, height: 790}
-    marks: [{after: css .it-mark}, {after: css .nw-say}, {after: css .oi-lead p}, {after: 'css #done-when .oi-n'}, {after: 'css #activity .fo-n'}, {after: css .ic-facts dt >> nth=0}]
+    marks: [{after: css .it-mark}, {after: css .nw-say}, {after: css .oi-lead p}, {after: 'css #done-when .oi-n'}, {after: 'css #notes .fo-t'}, {after: css .ic-facts dt >> nth=0}]
   - name: item-summary
-    at: /w/payments/work/PAY-100
+    at: /w/payments/work/PAY-101
     of: css .sz
     pad: 12
     steps: [{press: 'button "Summarize"'}, {see: css .sz-lead, within: 20}]
@@ -19,7 +19,7 @@ pictures:
     of: 'css dialog[open]'
     steps: [{key: c}, {press: 'text "Item" in css dialog[open]'}, {type: The queue shows every order, into: 'css dialog[open] textarea >> nth=0'}, {type: Clerks miss orders that wait on a second page., into: 'css dialog[open] textarea >> nth=1'}]
   - name: item-act
-    at: /w/payments/work/PAY-100
+    at: /w/payments/work/PAY-101
     of: css .nw
     pad: 12
     box: [css .nw-acts a.btn.primary]
@@ -28,11 +28,17 @@ pictures:
     crop: {x: 12, y: 60, width: 650, height: 620}
     steps: [{press: css .nw-menu summary}]
   - name: item-facts
-    at: /w/payments/work/PAY-100
+    at: /w/payments/work/PAY-101
     of: css .oi-side
     pad: 14
+  - name: item-notes
+    at: /w/beacon/work/BCN-141#notes
+    size: {width: 1300, height: 1900}
+    of: 'css #notes'
+    pad: 14
+    marks: [{after: 'css #notes .nt-g h3 >> nth=0'}, {after: 'css #notes .nt-g h3 >> nth=1'}, {after: 'css #notes .nt-g h3 >> nth=2'}, {after: 'css #notes .nt-g h3 >> nth=3'}]
   - name: item-details
-    at: /w/payments/work/PAY-100#more
+    at: /w/payments/work/PAY-101#more
     of: 'css #more'
     pad: 14
   - name: item-aside
@@ -40,8 +46,9 @@ pictures:
     of: css .nw
     pad: 12
     steps: [{press: css .nw-menu summary}, {press: 'css .nw-menu .menu button:has-text("Set aside")'}]
+  - {name: thing-page, at: /catalog/service/refund-settler, size: {width: 1300, height: 1000}, crop: {height: 700}}
   - name: item-link
-    at: /w/payments/work/PAY-100
+    at: /w/payments/work/PAY-101
     of: css .it-link
     pad: 10
     steps: [{press: 'button "+ Add a link"'}]
@@ -66,11 +73,11 @@ pictures:
     pad: 12
   # Proof
   - name: proof-list
-    at: /w/payments/work/PAY-100
+    at: /w/payments/work/PAY-101
     of: 'css #done-when'
     pad: 16
   - name: proof-mark
-    at: /w/payments/work/PAY-100
+    at: /w/payments/work/PAY-101
     of: 'css #done-when'
     pad: 16
     steps: [{press: 'button "Mark a line met"'}]
@@ -90,7 +97,7 @@ pictures:
     of: css .nw
     pad: 12
   - name: question-block
-    at: /w/payments/work/PAY-100
+    at: /w/payments/work/PAY-101
     of: css .oi-side
     pad: 14
     crop: {y: 340, height: 160}

@@ -13,6 +13,11 @@ export const SEARCH_MISSES_MAX = 1000;
 /** The longest a space may keep its searches, in days. */
 export const SEARCH_DAYS_MAX = 365;
 
+/** The detector whose cards name the words that keep finding nothing. */
+export const MISSES_DETECTOR = 'search-misses';
+/** Whether an item is such a card. It quotes the words, so it is no answer to them: a search that finds it alone found nothing. */
+export const quotesSearch = (labels: Readonly<Record<string, unknown>>): boolean => labels['detector'] === MISSES_DETECTOR;
+
 /** SQL: whether a space (aliased `w`) is shared and may have its words told outside it: no person's own, and none restricted. */
 export const TOLD_SPACE = "(w.kind <> 'personal' and not (w.kind = 'area' and w.owner_user_id is not null) and w.level is distinct from 'restricted')";
 /** SQL: whether a search (aliased `s`) was aimed at a document no restriction may cover. */

@@ -24,7 +24,9 @@ export function blank(d: EventData): EventData {
     case 'noted':
       return { type: 'noted', text: '' };
     case 'note-edited':
-      return { type: 'note-edited', note: d.note, text: '', was: '' };
+      return { type: 'note-edited', note: d.note, text: '', was: '', ...(d.names ? { names: d.names } : {}) };
+    case 'note-settled':
+      return { ...d, outcome: '' };
     case 'note-retracted': {
       const { reason: _reason, ...rest } = d;
       return rest;

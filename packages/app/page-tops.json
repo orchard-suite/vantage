@@ -270,6 +270,20 @@
       }
     },
     {
+      "path": "/catalog/service/refund-settler",
+      "view": "catalog-thing",
+      "for": "the requests and work about one thing of the catalog",
+      "at": ".ib-list-flat",
+      "wide": {
+        "above": 3,
+        "starts": "show store when"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "show store when"
+      }
+    },
+    {
       "path": "/request/beacon",
       "view": "request",
       "for": "the request form",
@@ -654,11 +668,11 @@
       "at": ".cg-list, .adm.cg ol, .adm.cg table, .adm.cg ul",
       "wide": {
         "above": 3,
-        "starts": "ada example workspace"
+        "starts": "sam sample reacted on"
       },
       "phone": {
         "above": 3,
-        "starts": "ada example workspace"
+        "starts": "sam sample reacted on"
       }
     },
     {
@@ -1088,11 +1102,11 @@
       "at": ".st-tbl",
       "wide": {
         "above": 1,
-        "starts": "ae ada example"
+        "starts": "ss sam sample"
       },
       "phone": {
         "above": 0,
-        "starts": "ae ada example"
+        "starts": "ss sam sample"
       }
     },
     {

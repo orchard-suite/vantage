@@ -15,7 +15,7 @@ import { chatSource } from '../lib/chat-link.ts';
 import { useConversationList, LIST_KEY } from '../list/use-list.ts';
 import { deleteConversation } from '../state/api.ts';
 import { conversations, useConversation } from '../state/store.ts';
-import { TO_BUILDER } from '../../views/item-timeline.tsx';
+import { TO_BUILDER } from '../../kit/note-box.tsx';
 import { ChatView } from '../thread/chat-view.tsx';
 import { Button } from '../ui/button.tsx';
 import { AlertDialog, AlertDialogClose, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogPopup, AlertDialogTitle } from '../ui/dialog.tsx';

@@ -19,6 +19,7 @@ import type { TermRow } from '../glossary/store.ts';
 import { termScope } from '../glossary/reach.ts';
 import { levelOf } from '../scopes/level.ts';
 import { goalsOf } from './goals.ts';
+import { HUB_CATALOG } from '../tracking/thing-ref.ts';
 import { itemsOf } from './items.ts';
 
 /** One entity as the catalog's ingest takes it. */
@@ -258,7 +259,8 @@ export async function goalRowsOf(w: Where, movers: readonly ItemMover[]): Promis
   const readers = new Map((await w.db.query<{ ws: string; slug: string }>("select workspace_id as ws, slug from sources where org_id = $1 and connector = 'orrery'", [w.orgId])).map((s) => [`${s.ws}/${s.slug}`, true]));
   const catalogId = (ws: string, named: string): string | undefined => {
     const at = named.indexOf(':');
-    return at > 0 && readers.has(`${ws}/${named.slice(0, at)}`) ? named.slice(at + 1) : undefined;
+    // The hub's own read of the catalog names a thing from any space.
+    return at > 0 && (named.startsWith(`${HUB_CATALOG}:`) || readers.has(`${ws}/${named.slice(0, at)}`)) ? named.slice(at + 1) : undefined;
   };
   const byKey = new Map(movers.map((m) => [w.k(m.item.key), m]));
   return (await goalsOf(w.db, w.orgId, w.k, w.at, catalogId)).map((entity) => {

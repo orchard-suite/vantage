@@ -14,7 +14,7 @@ import { Hono, type Context } from 'hono';
 import { brandAsset, fontAsset } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
-import { memberWorkspaces, requireWorkspace, workspaceBySlug, type AccessibleWorkspace } from '../authz.ts';
+import { memberWorkspaces, mayWrite, requireWorkspace, workspaceBySlug, type AccessibleWorkspace } from '../authz.ts';
 import { mirrorView } from '../workspace-mirror.ts';
 import type { Principal } from '../auth/principal.ts';
 import { adminRoutes } from './admin-routes.ts';
@@ -28,6 +28,9 @@ import { readerIdentity, thumbnailArtifacts } from './home-data.ts';
 import { present, recordUrl, requireDecision } from '../decisions/read.ts';
 import { refOf, revisionsOf } from '../decisions/repo.ts';
 import { itemsOfRecord } from '../decisions/items.ts';
+import { listComments, onRecord } from '../comments.ts';
+import { commentNotesModel, commentTalk } from './comment-notes.ts';
+import { lastVisit } from './recent.ts';
 import { shakenByRuling } from '../tracking/shaken.ts';
 import { workOfRevision } from '../tracking/ruling-work.ts';
 import { mayRule, waits } from '../decisions/rule.ts';
@@ -49,6 +52,7 @@ import { docRoutes } from './doc-page.ts';
 import { guideRoutes } from './guide-routes.ts';
 import { profileRoutes } from './profile-page.ts';
 import { stakeholderRoutes } from './stakeholder-page.ts';
+import { thingRoutes } from './thing-page.ts';
 import { kindAmong, kindNamed, kindsIn } from '../tracking/kinds.ts';
 import { workRoutes } from './work-routes.ts';
 import { workTabModel } from './work-model.ts';
@@ -203,6 +207,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', profileRoutes(ctx));
   // A space opens for its stakeholder on its queue and its roadmap (VAN-3155).
   app.route('/', stakeholderRoutes(ctx));
+  app.route('/', thingRoutes(ctx));
 
   app.get('/w/:workspace', async (c) => {
     const p = c.get('principal');
@@ -283,15 +288,29 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       if (!ws) throw err;
       return { ...ws, role: 'viewer' as const, granted: 'viewer' as const, mirror_live: false };
     });
-    const [d] = await present(ctx, p, [row]);
+    // What needs only the record is asked side by side, in one trip.
+    const [[d], ruler, canEdit, comments, since, revisions, items, everyone, shaken] = await Promise.all([
+      present(ctx, p, [row]),
+      mayRule(ctx.dbRead, p, row),
+      // Whoever may write the record takes a change a note proposes to it.
+      mayWrite(ctx, p, wsSlug),
+      listComments(ctx.dbRead, onRecord(row.id)),
+      lastVisit(ctx, p.userId, 'record', row.id),
+      revisionsOf(ctx.dbRead, row.id),
+      itemsOfRecord(ctx, p, row.id),
+      people(ctx.dbRead, p.orgId),
+      shakenByRuling(ctx, p, { id: row.id, ref: refOf(row), status: row.status }),
+    ]);
     // A person it waits on rules; an admin who is not may rule for them, on the record (VAN-3073).
-    const ruling = (await mayRule(ctx.dbRead, p, row)) || (overrides(p) && !isAgent(p) && waits(row) ? ('admin' as const) : false);
-    const links = await linksFor(ctx, p, keysOf(...recordMarkdown(d!)), row.registry_id, row.workspace_id);
+    const ruling = ruler || (overrides(p) && !isAgent(p) && waits(row) ? ('admin' as const) : false);
+    const talk = await commentTalk(ctx, p, comments, canEdit);
+    const links = await linksFor(ctx, p, [...keysOf(...recordMarkdown(d!)), ...talk.keys], row.registry_id, row.workspace_id);
     const around = {
-      revisions: await revisionsOf(ctx.dbRead, row.id),
-      items: await itemsOfRecord(ctx, p, row.id),
-      who: whoNamed(await people(ctx.dbRead, p.orgId)),
-      shaken: await shakenByRuling(ctx, p, { id: row.id, ref: refOf(row), status: row.status }),
+      revisions,
+      items,
+      who: whoNamed(everyone),
+      notes: commentNotesModel(talk, `/api/v1/decisions/${encodeURIComponent(refOf(row))}/comments`, links, { reach: 'People who follow this record hear about it. Write @ to name someone.', since, canEdit }),
+      shaken,
       work: d!.status === 'accepted' && d!.revision && !d!.revision.clash ? await workOfRevision(ctx, p, { id: row.id, ref: refOf(row) }, d!.revision.touches) : undefined,
     };
     // J and K step through the records in the order the space's list draws them.

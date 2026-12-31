@@ -1,7 +1,8 @@
 /**
  * The parts of a record's page that the hub keeps beside the record
- * (VAN-3022): who accepted it, its history, and the roadmap items it leaves
- * owed. record-view.ts shapes the record itself and places these.
+ * (VAN-3022): who accepted it, its history, the roadmap items it leaves
+ * owed, and its notes (comment-notes.ts). record-view.ts shapes the
+ * record itself and places these.
  */
 import type { RecordItem } from '../decisions/items.ts';
 import type { RevisionRow } from '../decisions/repo.ts';
@@ -9,12 +10,15 @@ import type { Shaken } from '../tracking/shaken.ts';
 import type { RulingWork } from '../tracking/ruling-work.ts';
 import type { Acceptance } from '../decisions/types.ts';
 import { clockOf } from '../day.ts';
+import type { NotesModel } from './notes-model.ts';
 import { userWho, type Who } from '../auth/address.ts';
 
 /** Everything the record's page shows beyond the record. */
 export interface RecordAround {
   readonly revisions: readonly RevisionRow[];
   readonly items: readonly RecordItem[];
+  /** Its notes, as the section at its end draws them. */
+  readonly notes: NotesModel;
   /** Whom a name on the record is, so each leads to their page (VAN-5102). */
   readonly who: (raw: string) => Who;
   /** The approved work that goes stale if the proposed record is accepted (VAN-3111), and how many more the reader cannot open. */

@@ -23,6 +23,8 @@ export const COMMENTS_CSS = `
 .cmark[data-waits]{background:var(--accent);color:var(--panel)}
 .cmark[data-lit=false],.v-cmark[data-lit=false]{opacity:.35}
 .cmark:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body:has(.v-scrim.show) .cmark{display:none}
+@media (max-width:760px){.cmark,.cmark[data-shared]{min-width:24px;height:24px}}
 .sdock-notsent{border-bottom:1px solid var(--line);padding:4px 8px}
 .sdock-notsent-line{display:flex;align-items:center;gap:6px;width:100%;padding:4px 6px;border:0;border-radius:var(--r-s);background:none;color:var(--warn-ink);font:inherit;font-size:var(--fs-m);cursor:pointer;text-align:left}
 .sdock-notsent-line span{flex:1}

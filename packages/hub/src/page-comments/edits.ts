@@ -10,11 +10,11 @@ import type { Principal } from '../auth/principal.ts';
 import { peopleByAddress } from '../auth/people.ts';
 import { normalAddress } from '../auth/address.ts';
 import { audit } from '../audit.ts';
-import { announce, commentOn, resolveComment, threadOf, wantMentioned, type Actor, type CommentRow, type ProposedEdit } from '../comments.ts';
+import { announce, commentOn, threadOf, wantMentioned, type Actor, type CommentRow, type ProposedEdit } from '../comments.ts';
 import { headVersion, type DocumentRow } from '../documents/repo.ts';
 import { loadStored } from '../documents/model.ts';
 import { badRequest, forbidden, HttpError, notFound } from '../http.ts';
-import { commentLink, documentReaders, scopeName, subjectOf, userLabels, type MentionScope } from '../mentions.ts';
+import { commentLink, documentReaders, scopeName, settleComment, subjectOf, userLabels, type MentionScope } from '../mentions.ts';
 import { notifyPerson } from '../notify/notify.ts';
 import { parseAddress } from '../text/address.ts';
 import { patch } from '../text/change.ts';
@@ -49,13 +49,16 @@ export async function readyEdit(ctx: AppContext, p: Principal, scope: MentionSco
   return { ...(page === undefined ? {} : { page }), old: edit.old, new: edit.new };
 }
 
-/** Tells whoever answers for the thing that an edit waits for their yes, when they are not the one who proposed it. */
-export async function tellOwner(ctx: AppContext, actor: Actor, scope: MentionScope, c: CommentRow): Promise<void> {
-  if (!c.edit) return;
+/** Whoever answers for the thing, who is asked for a yes to an edit; none when they are the one who proposed it, or cannot read it. */
+export async function ownerToAsk(ctx: AppContext, actor: Actor, scope: MentionScope): Promise<string | undefined> {
   const row = 'record' in scope ? await maybe<{ owner: string | null }>(ctx.db, 'select owner from decisions where id = $1', [scope.record.id]) : await maybe<{ owner: string | null }>(ctx.db, 'select created_by as owner from documents where id = $1', [scope.document.id]);
   const named = row?.owner;
   const owner = named && 'record' in scope ? (await peopleByAddress(ctx.db, actor.orgId, [named])).get(normalAddress(named) ?? '') : named;
-  if (!owner || owner === actor.userId || !(await documentReaders(ctx.db, actor.orgId, scope.workspace.id)).some((r) => r.id === owner)) return;
+  return owner && owner !== actor.userId && (await documentReaders(ctx.db, actor.orgId, scope.workspace.id)).some((r) => r.id === owner) ? owner : undefined;
+}
+
+/** Tells whoever answers for the thing that an edit waits for their yes. */
+export async function tellOwner(ctx: AppContext, actor: Actor, scope: MentionScope, owner: string, c: CommentRow & { readonly edit: ProposedEdit }): Promise<void> {
   const by = (await userLabels(ctx.db, [actor.userId])).get(actor.userId) ?? 'Someone';
   await notifyPerson(ctx, { orgId: actor.orgId, workspaceId: scope.workspace.id, userId: owner, kind: 'question', title: `${by} proposed an edit to ${scopeName(scope)}`, body: `From: ${c.edit.old}\nTo: ${c.edit.new}`.slice(0, 2000), link: commentLink(ctx.config.PUBLIC_URL, scope, c) });
 }
@@ -84,7 +87,7 @@ export async function ruleEdit(ctx: AppContext, p: Principal, actor: Actor, scop
     }
   }
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: actor.who, what: accept ? 'comment.edit.accept' : 'comment.edit.decline', surface: p.surface, target: `${on.kind === 'document' ? 'document' : 'decision'}:${on.id}`, details: { commentId: id } });
-  if (accept) await resolveComment(ctx.db, ctx.log, actor, on, c.reply_to ?? id, true, came);
+  if (accept) await settleComment(ctx, actor, scope, id, { resolved: true, note: came });
   else {
     await announce(ctx.db, on);
     await wantMentioned(ctx.db, actor, c.reply_to ?? id);

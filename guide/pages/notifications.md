@@ -20,14 +20,14 @@ A choice is saved when you press it.
 
 ## Get someone's attention
 
-1. Open the comments of a page, a slide, or an item.
+1. Open the notes of a page, a slide, or an item.
 2. Type **@** and pick a name.
 
-   ![The list of people that opens after you type @ in a comment](pictures/notify-mention.webp)
+   ![The list of people that opens after you type @ in a note](pictures/notify-mention.webp)
 
 3. Write what you need, and send it.
 
-The person gets it in their Inbox. If you asked something, it stays under **Needs you** until they answer.
+The person gets it in their Inbox. If you asked something, it stays under **Needs you** until they answer. Everyone who follows an item also hears of a new note on it, in their Inbox.
 
 ---
 
@@ -90,7 +90,7 @@ A space's owner chooses what the space sends out, on the space's **Settings** pa
   why: 'You can mention only people who can open the page. Let them in first.'
   part: 'Why a name is not in the list'
 - ask: 'How do you get a teammate''s attention on a page?'
-  right: 'Write a comment with @ and their name'
+  right: 'Write a note with @ and their name'
   wrong:
     - 'Star the page'
     - 'Change its title'

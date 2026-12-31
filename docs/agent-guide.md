@@ -3720,8 +3720,11 @@ names a document with `workspace` and `document`, or a record with
 lists the open ones, a page at a time (`from` reads the next); each line names its view and the ids of the boxes it
 is about (`view=context boxes=orders-api,orders-db`), and a reply names
 the comment it answers (`reply-to=c_1`). Carry a comment out
-with `vantage_patch`, then resolve it with `vantage_resolve_comment`. To
-leave one yourself, `vantage_comment` takes the view and, for boxes, their
+with `vantage_patch`, then settle it with `vantage_resolve_comment`,
+with `outcome`: one line that says what came of it ("Yes. The web store
+reads the same feed."). The page shows that line in place of the talk, so
+write the answer, never "done". The page calls these notes, and shows
+them under Open and Settled. To leave one yourself, `vantage_comment` takes the view and, for boxes, their
 ids in `targets`; a comment on a record takes no view. To answer a
 comment, give its id in `reply_to`: the reply joins that thread and sits
 where it does.
@@ -7049,13 +7052,33 @@ is refused.
 {"item": "SW-12", "note_retract": {"id": 4821, "reason": "It named a state that is no longer true."}}
 ```
 
+People read an item's notes under three names (VAN-5017): **Open** is what
+waits on someone, **Settled** is what came of a question, **Notes** is what
+only informs. Your turns and every change are one line each under them. A
+note's first sentence is its line on the page, so write the finding there
+and the detail after it. Keep a talk in one thread, and close it:
+
+- **Answer under the note**: `"reply_to": 4821` beside `note`. A fresh
+  note about an old one leaves the old one open.
+- **Settle what is decided**: `note_settle` with the note's id and
+  `outcome`, one line that says the answer, never that there is one. Only
+  settle what its people decided. `note_reopen` puts it back.
+- **Report the same thing once**: a note that brings an earlier one of
+  yours up to date names it in `"replaces": 4821`, and takes its place.
+
+```json
+{"item": "SW-12", "note": "The test store took a full day in four minutes.", "reply_to": 4821}
+{"item": "SW-12", "note_settle": {"id": 4821, "outcome": "Yes. A store takes a full day of changes in four minutes."}}
+```
+
 Both are events: `SW-12#history` keeps the old words and who changed
 them, and an edited note reads `(note 4821, edited)`. A retracted note
 leaves `#notes`, the item page, and every count; its history line stays.
 A note a move carried is retracted the same way, and the move stays. Over
 HTTP: `PATCH /items/SW-12/notes/4821` with `{"text"}`, and `POST
-/items/SW-12/notes/4821/retract` with `{"reason"}`. On the item's page, a
-note you may change has Edit or retract under it. On a request each note
+/items/SW-12/notes/4821/retract` with `{"reason"}`, `.../settle` with
+`{"outcome"}`, and `.../reopen`. On the item's page, a note you may change
+has Edit and Take it back in its menu. On a request each note
 also says who reads it (guide#who-reads-a-request).
 
 ### Agents on items
@@ -7974,6 +7997,39 @@ reads the rule, names each commit with no item, and fails. It passes
 where the space asks items of features alone, so any repository may
 run it.
 
+### One thing in the catalog
+
+An item says what it is about with an `about` link: one thing in the
+estate's catalog, such as a customer, a laptop, or a service
+(VAN-3160). Any item of any space may carry one, and more than one. The
+link names the thing by its kind and its key there:
+
+```json
+{"actions": [{"item": "SW-12", "link": {"rel": "about", "target": "catalog:sw_service:github/acme/shop"}}]}
+```
+
+- **`catalog` is the hub's own read of the catalog**, asked as the person
+  you act for. The hub refuses a thing they cannot see there. In a
+  space with a catalog connector of its own, the connector's name works
+  too, and names the same thing.
+- **On a new item** made through the API, `PUT /api/v1/items` takes
+  `"about": ["catalog:<kind>:<key>"]` with the rest of it. A request
+  takes it the same way.
+- **Its page** is `/catalog/<kind>/<key>` on the hub, and the same words
+  are its address: `vantage_read catalog/sw_service/github/acme/shop`.
+  It answers every item about the thing that your person may read, open
+  ones first, then its facts, what it is tied to, and its history. The
+  list goes on at `#items:2`.
+- **The hub keeps only the link.** The thing's title, facts, and history
+  are read from the catalog as your person each time, and nothing of them
+  is stored. A thing the catalog does not show your person has no page
+  for them, and never a word that says it is there.
+- **To list them in a query**: `link: about=catalog:sw_service:github/acme/shop`
+  (guide#queries).
+- Asked about a thing on its page, answer from that read. Never copy a
+  fact of the thing into the item: name the thing, and the facts stay
+  true by themselves.
+
 ### The hub keeps the books
 
 An agent does the work, and the hub keeps the books from what it can
@@ -8509,8 +8565,10 @@ marker lines until that tool hands the machine's facts over, and
 neither says so as it starts.
 
 A hook says only where the session works: the space its estate maps the
-repository to, and nothing in no space. So two sessions in two spaces
-never read each other's. Claude Code cuts one hook's words at 10,000
+repository to, and nothing in no space. A chat opened in a space on the
+hub, which the person's own machine runs, is told that space as it
+starts, whatever folder it is in. So two sessions in two spaces never
+read each other's. Claude Code cuts one hook's words at 10,000
 characters, so a longer layer is a file the session is told to read
 whole, kept at `~/.cache/vantage/stack/<hub>/<space>.md`. Then one line:
 the version, or how old the copy is when the hub does not answer. When it

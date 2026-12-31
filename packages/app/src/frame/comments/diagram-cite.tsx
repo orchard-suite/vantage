@@ -3,13 +3,14 @@
  * app which box or line is selected, or which part of a slide was picked in comment
  * mode, and the app shows the same Comment bar and card the page's text
  * has. The reader's comments go back to the viewer as numbered marks, and
- * a mark opens its comment here. The threads everyone reads (VAN-3048) are
+ * a mark opens its comment here. The notes everyone reads (VAN-3048) are
  * marked and opened the same way.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { anchorLabel, type BoxAnchor, type LineAnchor, type SlideAnchor } from '../../../../hub/src/page-comments/contract.ts';
+import type { NoteRow } from '../../../../hub/src/web/notes-model.ts';
 import type { CiteHost, CiteMark, SlidePick } from '../../../../viewer/src/cite.ts';
 import { Button } from '../../chat/ui/button.tsx';
 import { cn } from '../../chat/ui/cn.ts';
@@ -21,8 +22,8 @@ import { CommentCard, Crops, SlidePartHead, type Everyone } from './comment-card
 import { lightRow, lit, useLit } from './lit.ts';
 import { SentView, type Placed } from './marks.tsx';
 import { Crop } from './rows.tsx';
-import { documentOn, useShared, type SharedThread } from './shared.ts';
-import { Thread } from './thread.tsx';
+import { markSays, saidIn, SharedNote } from './shared-note.tsx';
+import { documentOn, useNotesHere } from './shared.ts';
 import { bare, newCommentId, useCommentLayer, useComments } from './model.ts';
 
 type Held = { readonly kind: 'bar' | 'card'; readonly anchor: BoxAnchor | LineAnchor | SlideAnchor; readonly rect: DOMRect; /** The parts of a slide being picked, which picks on while the card is open. */ readonly pick?: SlidePick } | { readonly kind: 'mark'; readonly key: string; readonly rect: DOMRect };
@@ -35,11 +36,11 @@ function spot(r: DOMRect, most: number): { left: number; top: number } {
   return { left, top };
 }
 
-/** The open threads on a box, a line, or a slide, as marks for the viewer; a changed one is in the list alone. */
-const sharedMarks = (threads: readonly SharedThread[]): CiteMark[] =>
-  threads.flatMap(({ root, replies }) => {
-    const a = root.anchor;
-    return !a || a.kind === 'passage' || root.resolvedAt || root.place === 'changed' ? [] : [{ key: root.id, n: 1 + replies.length, anchor: a, shared: `Comment from ${root.authorLabel ?? 'someone'}` }];
+/** The open notes on a box, a line, or a slide, as marks for the viewer; a changed one is in the list alone. */
+const sharedMarks = (rows: readonly NoteRow[]): CiteMark[] =>
+  rows.flatMap((r) => {
+    const a = r.part?.on;
+    return !a || a.kind === 'passage' || r.group !== 'open' || r.part?.place === 'changed' ? [] : [{ key: r.id, n: saidIn(r), anchor: a, shared: markSays(r) }];
   });
 
 /** The host the viewer is mounted with, and what to draw over the picture. */
@@ -48,7 +49,7 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
   const layer = useCommentLayer(page);
   const comments = useComments();
   const on = useMemo(() => documentOn(file), [file]);
-  const shared = useShared(on);
+  const { rows } = useNotesHere();
   const client = useQueryClient();
   const [held, setHeld] = useState<Held | null>(null);
   const setter = useRef(setHeld);
@@ -78,7 +79,7 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
     ],
     [layer],
   );
-  const marks = useMemo<readonly CiteMark[]>(() => [...sharedMarks(shared.threads), ...placed.flatMap((p) => (p.comment.anchor.kind === 'passage' || p.comment.anchor.kind === 'picture' || p.comment.anchor.kind === 'epic' ? [] : [{ key: p.key, n: p.n, anchor: p.comment.anchor, result: p.batch && 'result' in p.comment ? p.comment.result : undefined }]))], [placed, shared.threads]);
+  const marks = useMemo<readonly CiteMark[]>(() => [...sharedMarks(rows), ...placed.flatMap((p) => (p.comment.anchor.kind === 'passage' || p.comment.anchor.kind === 'picture' || p.comment.anchor.kind === 'epic' ? [] : [{ key: p.key, n: p.n, anchor: p.comment.anchor, result: p.batch && 'result' in p.comment ? p.comment.result : undefined }]))], [placed, rows]);
 
   const now = useLit();
   const litHere = now?.page === page ? now.key : undefined;
@@ -123,11 +124,11 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
     body = <CommentCard quote={anchorLabel(anchor)} head={head} everyone={everyone({ view: anchor.view, anchor }, close)} onCancel={close} onSave={(w) => (void comments.save(newCommentId(), { page, title: title(), address: file, anchor, body: w.body, pictures: w.pictures }), close())} />;
   } else if (held?.kind === 'mark') {
     const p = placed.find((x) => x.key === held.key);
-    const t = shared.threads.find((x) => x.root.id === held.key);
-    if (t)
+    const r = rows.find((x) => x.id === held.key);
+    if (r)
       body = (
         <div className="max-h-[min(60vh,520px)] overflow-y-auto p-1.5">
-          <Thread on={on} t={t} canEdit={shared.canEdit} />
+          <SharedNote r={r} />
         </div>
       );
     else if (p?.batch) body = <SentView p={p} />;

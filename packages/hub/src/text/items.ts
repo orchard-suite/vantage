@@ -38,6 +38,7 @@ import { proposalText } from '../tracking/proposal.ts';
 import { findItem, findReadable } from '../tracking/access.ts';
 import { startText } from '../sprout/item-start.ts';
 import { attestedText, bodyOf, cardOf, describeKind, kindsFor, find as findItems, history, notes, type Row } from '../tracking/read.ts';
+import { quotesSearch } from '../searches/rules.ts';
 import { runsPart } from '../tracking/item-runs.ts';
 import { talkingText } from '../tracking/item-turn.ts';
 import { put } from '../tracking/write.ts';
@@ -166,7 +167,7 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
   switch (part_) {
     case 'notes': {
       const r = await notes(ctx, f, before ? { before } : {});
-      return [`${f.item.key} notes: ${r.total}, newest first`, ...r.lines, ...(r.next ? [`more: vantage_read ${f.item.key}#notes<${r.next}`] : [])].join('\n\n');
+      return [`${f.item.key} notes: ${r.total} ${r.total === 1 ? 'thread' : 'threads'}, what waits on someone first, then what was settled, then the rest, each newest first`, ...r.lines, ...(r.next ? [`more: vantage_read ${f.item.key}#notes<${r.next}`] : [])].join('\n\n');
     }
     case 'history': {
       const r = await history(ctx, f, before ? { before } : {});
@@ -374,14 +375,16 @@ interface ItemHay {
   readonly first: number;
   readonly link?: string;
   readonly name?: string;
+  /** It quotes the words of searches that found nothing, so it is no answer to one (VAN-3127). */
+  readonly quotes?: true;
 }
 
 /** Each item as a thing a find looks through: its text, a few read at a time. */
-async function haysOf(ctx: AppContext, p: Principal, rows: readonly { readonly key: string }[]): Promise<ItemHay[]> {
+async function haysOf(ctx: AppContext, p: Principal, rows: readonly Pick<Row, 'key' | 'labels'>[]): Promise<ItemHay[]> {
   const hays: ItemHay[] = [];
   for (let i = 0; i < rows.length; i += CARD_LANES) {
-    const cards = await Promise.all(rows.slice(i, i + CARD_LANES).map((r) => itemThing(ctx, p, r.key)));
-    for (const t of cards) hays.push({ address: t.address, text: blankUrl(t.text, t.link), first: 1, ...(t.link ? { link: t.link } : {}), ...(t.name ? { name: t.name } : {}) });
+    const cards = await Promise.all(rows.slice(i, i + CARD_LANES).map(async (r) => ({ t: await itemThing(ctx, p, r.key), quotes: quotesSearch(r.labels) })));
+    for (const { t, quotes } of cards) hays.push({ address: t.address, text: blankUrl(t.text, t.link), first: 1, ...(t.link ? { link: t.link } : {}), ...(t.name ? { name: t.name } : {}), ...(quotes ? { quotes } : {}) });
   }
   return hays;
 }

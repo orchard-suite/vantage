@@ -16,6 +16,8 @@ export interface Replies {
   readonly item: string;
   /** The question the notice asked. */
   readonly question?: string;
+  /** The note the notice was about: an answer joins its thread, and `team` says only the team reads it. */
+  readonly note?: { readonly id: number; readonly team: boolean };
   /** Its person was told because they watch the request, so the token ends when they stop. */
   readonly follows?: true;
 }
@@ -26,7 +28,7 @@ export const takesAnswers = (config: Pick<Config, 'DISPATCH_URL' | 'DISPATCH_CLI
 /** Makes the token of one stored notice. */
 export async function mintReply(db: Db, notificationId: string, r: Replies): Promise<string> {
   const token = newToken('vry');
-  await db.query('insert into reply_tokens (token_hash, item_id, notification_id, question_id, follows) values ($1, $2, $3, $4, $5)', [await sha256(token), r.item, notificationId, r.question ?? null, r.follows ?? false]);
+  await db.query('insert into reply_tokens (token_hash, item_id, notification_id, question_id, follows, note_id, note_team) values ($1, $2, $3, $4, $5, $6, $7)', [await sha256(token), r.item, notificationId, r.question ?? null, r.follows ?? false, r.note?.id ?? null, r.note?.team ?? false]);
   return token;
 }
 
@@ -35,8 +37,10 @@ export interface ReplyToken {
   readonly user_id: string;
   readonly question_id: string | null;
   readonly follows: boolean;
+  readonly note_id: number | null;
+  readonly note_team: boolean;
 }
 
 /** What a token names; undefined for one this organization never made, or whose request is gone. */
 export const replyToken = async (db: Db, orgId: string, token: string): Promise<ReplyToken | undefined> =>
-  maybe<ReplyToken>(db, 'select r.item_id, n.user_id, r.question_id, r.follows from reply_tokens r join notifications n on n.id = r.notification_id where r.token_hash = $1 and n.org_id = $2 and n.user_id is not null', [await sha256(token), orgId]);
+  maybe<ReplyToken>(db, 'select r.item_id, n.user_id, r.question_id, r.follows, r.note_id, r.note_team from reply_tokens r join notifications n on n.id = r.notification_id where r.token_hash = $1 and n.org_id = $2 and n.user_id is not null', [await sha256(token), orgId]);

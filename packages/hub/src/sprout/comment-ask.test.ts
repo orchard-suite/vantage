@@ -44,9 +44,13 @@ describe('@Sprout in a comment', () => {
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g-sam', $1, $2, 'viewer', 'user', $3)", [DEFAULT_ORG, ws.id, sam.principal.userId]);
     const stands = async (who: typeof ada) => ((await t.json(`${base}/comments`, { headers: who.headers })).body['comments'] as { sprout?: unknown }[])[0]!.sprout;
     expect(await stands(ada)).toEqual({ coming: true, chat: `/sprout/${c!.id}` });
+    const row = async (who: typeof ada) => ((await t.json(`/api/v1/documents/${doc.id}/comments`, { headers: who.headers })).body['notes'] as unknown[])[0];
+    expect(await row(sam)).toMatchObject({ sub: 'Sprout is reading it', yours: false, sprout: true });
     await t.ctx.db.query("update sprout_queue set state = 'done' where conversation_id = $1", [c!.id]);
     await t.ctx.db.query("update sprout_conversation_rows set state = 'done' where id = $1", [c!.id]);
     expect(await stands(sam)).toEqual({ coming: false });
+    expect(await row(ada)).toMatchObject({ sub: 'Sprout stopped without an answer', yours: true, chat: `/sprout/${c!.id}` });
+    expect(await row(sam)).not.toHaveProperty('chat');
     // What that chat posts is signed Sprout, on whichever machine it runs.
     const agent = { id: 'agt_ada', label: 'claude-code on studio-mac' };
     const scope = { workspace: ws, document: doc };

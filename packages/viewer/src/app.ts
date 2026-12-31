@@ -53,7 +53,7 @@ export class App {
   private readonly sheet: Sheet;
   private readonly story: HTMLElement;
   private readonly tip: Tip;
-  private readonly shell: Shell;
+  readonly shell: Shell;
   private readonly help = new Help();
   private readonly empty: HTMLElement;
   private readonly panzoom: PanZoom;
@@ -79,17 +79,17 @@ export class App {
   private readonly overview: Overview;
   /** The stage area; overlays such as the visual diff mount here. */
   readonly main: HTMLElement;
-  /** Hub mode only: the column the steer, comments, and history panels mount in. */
+  /** Hub mode only: the column the notes, steer, and history panels mount in. */
   readonly dock: HTMLElement | undefined;
   /** Hub mode only: the close button for the collaboration column or drawer. */
   readonly dockClose: HTMLButtonElement;
-  /** Hub mode only: open comment counts per view, drawn as badges in the picker. */
+  /** Hub mode only: open note counts per view, drawn as badges in the picker. */
   private badges: Readonly<Record<string, number>> = {};
   /** Fires when a deck goes up on the full screen. */
   onPresent?: () => void;
   /** Fires when the view or the selected box changes. */
   onContext: ((ctx: ViewerContext) => void) | undefined;
-  /** Hub mode only: picks boxes for a comment; while it picks, it takes clicks on the stage and Escape first. */
+  /** Hub mode only: picks boxes for a note; while it picks, it takes clicks on the stage and Escape first. */
   picker: StagePick | undefined;
   /** Fires when the reader's seat may have moved: the camera, the view, the step, or the picture. */
   onSeat: (() => void) | undefined;

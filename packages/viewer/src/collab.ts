@@ -1,8 +1,7 @@
 /**
- * Hub mode: the dock with the Steer, Comments, and History panels, the hub
- * client behind them, the box picker comments point with, reactions on
- * boxes with their
- * badges on the stage, the decision records that govern boxes (a badge,
+ * Hub mode: the dock with the Notes, Steer, and History panels, the hub
+ * client behind them, the box picker notes point with, reactions on
+ * boxes with their badges on the stage, the decision records that govern boxes (a badge,
  * a panel section, and links on doc pages), and the live refresh that keeps the stage, the
  * selection, and the panels in step with saves and reactions from anywhere.
  */
@@ -12,7 +11,7 @@ import { firstView, type ViewerContext } from './bundle.ts';
 import type { Bundle, BundleHub } from './bundle.ts';
 import { button, h } from './dom.ts';
 import { COMPACT } from './compact.ts';
-import { HubClient, HubError, type HubPerson, type ReactionKind } from './hub.ts';
+import { HubClient, HubError, type ReactionKind } from './hub.ts';
 import { Reactions } from './reactions.ts';
 import { Decisions } from './decisions.ts';
 import { Plan } from './plan.ts';
@@ -21,7 +20,7 @@ import { KeyLinker } from './keys.ts';
 import { Linked } from './linked.ts';
 import { go, parseRoute } from './router.ts';
 import { SteerPanel } from './steer.ts';
-import { CommentsPanel, type ThreadsHost } from './comments.ts';
+import { NotesFeed, type NotesHost } from './notes.ts';
 import { HistoryPanel } from './history.ts';
 import { Picker } from './pick.ts';
 import { Hands } from './hands.ts';
@@ -33,7 +32,8 @@ const POLL_TRIES = 25;
 export class Collab {
   private readonly client: HubClient;
   private readonly steer: SteerPanel;
-  private readonly comments: CommentsPanel;
+  /** The notes, where the app around the viewer draws them. */
+  private readonly notes: NotesFeed | undefined;
   private readonly history: HistoryPanel;
   private readonly picker: Picker;
   private readonly reactions: Reactions;
@@ -43,7 +43,6 @@ export class Collab {
   private readonly embeds: Embeds;
   /** The controls on the picture itself, for a reader who may edit it. */
   private readonly hands: Hands | undefined;
-  private people: Promise<readonly HubPerson[]> | undefined;
   private readonly status: HTMLElement;
   private readonly bodies = new Map<string, HTMLElement>();
   private readonly tabs = new Map<string, HTMLButtonElement>();
@@ -54,14 +53,14 @@ export class Collab {
     private readonly refresh: () => Promise<Bundle>,
     /** Versions this browser saved, here or in the app around it; a refresh to one of them is ours, any other is someone else's. */
     private readonly own: Set<string>,
-    /** The app's threads, for the Comments panel. */
-    private readonly threads?: ThreadsHost,
+    /** Where the app draws the document's notes. */
+    notes?: NotesHost,
   ) {
     const hub = bundle.hub;
     const dock = app.dock!;
     this.client = new HubClient(hub);
     this.steer = new SteerPanel({ canEdit: hub.canEdit, send: async (a) => void (await this.send(a)), styles: () => this.client.styles() });
-    this.picker = new Picker({ stage: () => ({ svg: app.main.querySelector<SVGSVGElement>('.v-stage > svg') ?? undefined, view: app.context.drawn }), highlight: (ids) => app.highlight(ids), changed: () => this.comments.render(app.context) });
+    this.picker = new Picker({ stage: () => ({ svg: app.main.querySelector<SVGSVGElement>('.v-stage > svg') ?? undefined, view: app.context.drawn }), highlight: (ids) => app.highlight(ids), changed: () => this.notes?.say() });
     this.reactions = new Reactions({ toggle: (v, b, k, on, text) => this.react(v, b, k, on, text), select: (box) => this.select(box) });
     this.decisions = new Decisions({ select: (box) => this.select(box) });
     this.plan = new Plan({ select: (box) => this.select(box) });
@@ -80,14 +79,7 @@ export class Collab {
     });
     linking.observe(app.root, { childList: true, subtree: true });
     atEnd(() => linking.disconnect());
-    this.comments = new CommentsPanel({
-      add: (v, t, text) => this.addComment(v, t, text),
-      threads: this.threads,
-      views: () => this.app.views.map((v) => v.id),
-      picker: this.picker,
-      people: () => (this.people ??= this.client.people().then((r) => r.people)),
-      reactions: this.reactions,
-    });
+    this.notes = notes && new NotesFeed(notes, this.client.commentsUrl, hub.canEdit, () => app.views.map((v) => v.id), this.picker, () => this.refreshNotes());
     this.history = new HistoryPanel({
       canEdit: hub.canEdit,
       restore: (v) => this.restore(v),
@@ -101,7 +93,9 @@ export class Collab {
     });
     const tabs = h('div', 'v-tabs');
     tabs.setAttribute('role', 'tablist');
-    const panels: [string, HTMLElement][] = hub.canEdit ? [['Comments', this.comments.el], ['Steer', this.steer.el], ['History', this.history.el]] : [['Comments', this.comments.el], ['History', this.history.el]];
+    const said = h('div');
+    said.append(...(notes ? [notes.el] : []), this.reactions.el);
+    const panels: [string, HTMLElement][] = [['Notes', said], ...(hub.canEdit ? [['Steer', this.steer.el] as [string, HTMLElement]] : []), ['History', this.history.el]];
     for (const [name, el] of panels) {
       const tab = button(name, () => this.show(name), undefined, 'v-tab');
       tab.setAttribute('role', 'tab');
@@ -129,9 +123,10 @@ export class Collab {
     app.onContext = (ctx) => this.onContext(ctx);
     app.onPresent = () => this.client.did('presented');
     this.onContext(app.context);
-    void this.refreshComments();
+    void this.refreshNotes();
     void this.refreshHistory().then(() => this.changedSince());
-    addEventListener('hashchange', () => this.changedSince(), { signal: alive() });
+    this.noteNamed();
+    addEventListener('hashchange', () => (this.changedSince(), this.noteNamed()), { signal: alive() });
     void this.refreshReactions();
     void this.refreshDecisions(bundle);
     void this.refreshPlan();
@@ -145,7 +140,7 @@ export class Collab {
     }
   }
 
-  /** Takes a live message about comments or reactions; answers false for one the bundle refresh handles. */
+  /** Takes a live message about notes or reactions; answers false for one the bundle refresh handles. */
   live(data: string): boolean {
     let msg: { reactions?: unknown; comments?: unknown };
     try {
@@ -154,12 +149,12 @@ export class Collab {
       return false;
     }
     if (msg.comments === true) {
-      void this.refreshComments();
+      void this.refreshNotes();
       return true;
     }
     if (msg.reactions !== true) return false;
     void this.refreshReactions();
-    void this.refreshComments();
+    void this.refreshNotes();
     return true;
   }
 
@@ -250,7 +245,7 @@ export class Collab {
     try {
       this.reactions.set((await this.client.reactions()).reactions);
       this.paint();
-      this.comments.render(this.app.context);
+      this.reactions.render(this.app.context);
     } catch (err) {
       this.say(`Reactions could not be loaded: ${(err as Error).message}`, 'error');
     }
@@ -261,10 +256,10 @@ export class Collab {
       if (on) await this.client.addReaction(view, box, kind, text);
       else await this.client.removeReaction(view, box, kind);
       await this.refreshReactions();
-      if (on && kind === 'wrong') await this.refreshComments();
+      if (on && kind === 'wrong') await this.refreshNotes();
     } catch (err) {
       this.say((err as Error).message, 'error');
-      this.comments.render(this.app.context);
+      this.reactions.render(this.app.context);
     }
   }
 
@@ -283,7 +278,8 @@ export class Collab {
   private onContext(ctx: ViewerContext): void {
     this.picker.refresh();
     this.steer.render(ctx);
-    this.comments.render(ctx);
+    this.notes?.show(ctx);
+    this.reactions.render(ctx);
     this.paint();
     this.fillPanel(ctx);
     this.history.render(ctx);
@@ -351,14 +347,22 @@ export class Collab {
     if (this.client.version !== id) this.say('Saved. The picture is still rendering; it will appear when ready.', 'warn');
   }
 
-  private async refreshComments(): Promise<void> {
+  private async refreshNotes(): Promise<void> {
     try {
-      const { counts, ...all } = await this.client.comments();
-      this.threads?.changed(all);
+      const { notes, counts } = await this.client.notes();
+      this.notes?.set(notes);
       this.app.setBadges(counts.byView, counts.total);
     } catch (err) {
-      this.say(`Comments could not be loaded: ${(err as Error).message}`, 'error');
+      this.say(`Notes could not be loaded: ${(err as Error).message}`, 'error');
     }
+  }
+
+  /** Brings up the note an address names, with the panel it is in. */
+  private noteNamed(): void {
+    const { note } = parseRoute(location.hash);
+    if (!note || !this.notes) return;
+    this.show('Notes');
+    this.app.shell.showDock();
   }
 
   /** Opens the comparison an address asks for: what changed in its view since a time. */
@@ -375,14 +379,4 @@ export class Collab {
       this.say(`History could not be loaded: ${(err as Error).message}`, 'error');
     }
   }
-
-  private async addComment(view: string, targets: readonly string[], text: string): Promise<void> {
-    try {
-      await this.client.addComment(view, targets, text);
-      await this.refreshComments();
-    } catch (err) {
-      this.say((err as Error).message, 'error');
-    }
-  }
-
 }

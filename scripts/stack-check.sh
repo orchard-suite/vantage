@@ -17,9 +17,10 @@
 # take is left as it is. A session whose runtime loads another file is told.
 #
 # Where the session works, it says here, so it reaches this session alone:
-# the instructions of the space its estate maps the repository to (where no
-# map places it, the space that holds the registry its vantage.yaml names),
-# and none in no space. A space the work goes to later is said then
+# the instructions of the space its conversation on the hub is in (told by
+# its own id, or by its desktop app's thread), else of the space its estate
+# maps the repository to (where no map places it, the space that holds the
+# registry its vantage.yaml names), and none in no space. A space the work goes to later is said then
 # (repo-enter.sh, and the hub's own tool answers). Then one line: the
 # version, or how old the copy is when the hub does not answer. The hub
 # works it out (POST /session/stack).
@@ -41,11 +42,12 @@ space="$at_space"
 run="$(printf '%s' "$input" | vantage_field session_id)"
 source="$(printf '%s' "$input" | vantage_field source)"
 case "$source" in startup | resume | clear | compact) ;; *) source="" ;; esac
-state=""
+state="" thread=""
 if pid="$(vantage_pid)" && state="$(vantage_claim "$pid")"; then
   [ -n "$run" ] || run="$(cat "$state/run" 2>/dev/null || true)"
   # What the conversation heard of the repositories it entered went with its context.
   case "$source" in clear | compact) rm -f "$state/entered" ;; esac
+  thread="$(vantage_thread "$pid")"
 else
   state=""
 fi
@@ -59,6 +61,7 @@ into="$(vantage_into)"
 q="into=$(vantage_uri "$into")&hub=$(vantage_uri "$h_url")"
 [ -z "$source" ] || q="$q&source=$source"
 [ -z "$space" ] || q="$q&space=$(vantage_uri "$space")"
+[ -z "$thread" ] || q="$q&thread=$(vantage_uri "$thread")"
 [ -z "$at_registry" ] || q="$q&registry=$(vantage_uri "$at_registry")"
 if [ -n "${VANTAGE_STACK_HANDED:-}" ]; then
   vantage_post "/session/stack?$q" "$tmp/answer"
