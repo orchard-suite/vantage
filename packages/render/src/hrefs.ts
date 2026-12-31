@@ -115,3 +115,12 @@ export function awayHref(document: string, view?: string, target?: string): stri
   const path = elsewhereDocument(document) ? `../${document.split('/').map(encodeURIComponent).join('/')}` : encodeURIComponent(document);
   return `${path}${at}`;
 }
+
+/** An address with its percent escapes read; one that does not read stays as written. */
+export function readable(href: string): string {
+  try {
+    return decodeURIComponent(href);
+  } catch {
+    return href;
+  }
+}

@@ -40,10 +40,11 @@ import { indexSeams, SPINE } from '../conflicts/seams.ts';
 import { rebuildFor } from '../standards/publish.ts';
 import { checkDocument, refuseErrors, spareEarlierBreaks } from './check.ts';
 import type { Finding } from '../render/tasks.ts';
+import type { PageLink } from '../render/save-facts.ts';
 import { addressHeld, syncParts } from '../identity/things.ts';
 import { findDocumentQuotes, holdDocument } from '../graph/document-lines.ts';
 import { heldPage, keepPage } from '../pages/links.ts';
-import { keepThings } from '../estate/keep.ts';
+import { thingsInsert, thingsOf } from '../estate/keep.ts';
 import { refreshAfterSave } from '../pages/refresh.ts';
 import { replacementId } from '../pages/aside.ts';
 import { keepUpdated } from '../pages/updated.ts';
@@ -114,7 +115,7 @@ export interface SaveInput {
 }
 
 export type SaveResult =
-  | { status: 'saved'; document: DocumentRow; version: VersionRow; merged: boolean; /** It holds a page, whose freshness is worked out after the save. */ pages?: true; /** Decision citations that name a record by a number it held before it moved. */ moved: readonly MovedCitation[]; /** Pages in other documents that name what this save took away (VAN-3040). */ broken: readonly BrokenLink[]; /** Tracked items still linked to a box or view this save took away. */ stranded: readonly StrandedLink[]; /** Links its pages had broken before this save, which it kept (VANW-910). */ unmended?: readonly Finding[]; /** The gates of its own a kind draws that no space setting reaches, in a space that checks by proof (VAN-3152). */ gates?: readonly string[]; /** What its pages owe the templates they were made from (VAN-3046). */ owed?: readonly Finding[]; /** The claims this save added, by id (VAN-3221). */ claimed?: readonly string[] }
+  | { status: 'saved'; document: DocumentRow; version: VersionRow; merged: boolean; /** It holds a page, whose freshness is worked out after the save. */ pages?: true; /** Decision citations that name a record by a number it held before it moved. */ moved: readonly MovedCitation[]; /** Pages in other documents that name what this save took away (VAN-3040). */ broken: readonly BrokenLink[]; /** Tracked items still linked to a box or view this save took away. */ stranded: readonly StrandedLink[]; /** Links its pages had broken before this save, which it kept (VANW-910). */ unmended?: readonly Finding[]; /** The gates of its own a kind draws that no space setting reaches, in a space that checks by proof (VAN-3152). */ gates?: readonly string[]; /** What its pages owe the templates they were made from (VAN-3046). */ owed?: readonly Finding[]; /** The claims this save added, by id (VAN-3221). */ claimed?: readonly string[]; /** Its links to page files that lead to no page yet. */ missing?: readonly PageLink[] }
   | { status: 'unchanged'; document: DocumentRow; version: VersionRow; moved: readonly MovedCitation[]; broken: readonly BrokenLink[]; stranded: readonly StrandedLink[] }
   | { status: 'conflict'; document: DocumentRow; head: VersionRow; diff: string; preview: string; conflicts: number; /** The page in conflict; absent when it is the YAML. */ path?: string };
 
@@ -255,7 +256,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     const id = randomId();
     // A document a job's run makes or writes shows in its delivery on its person's Desk, once per run (VAN-5022, VAN-5040).
     if (input.writer) await recordAct(ctx, tx, input.writer, { kind: 'made', title: doc.name, thing: `document:${doc.id}`, workspaceId: doc.workspace_id });
-    const [made] = await tx.query<{ created_at: Date }>('insert into versions (id, org_id, document_id, hash, yaml, imports, pins, attachments, author_user_id, surface, message, parent_id, conversation_id, credit_user_id, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, greatest(least(coalesce($15::timestamptz, now()), now()), $16::timestamptz)) returning created_at', [
+    // What it says of the estate, which a run of the detectors measures (VAN-0004), goes with it in one statement.
+    const [made] = await tx.query<{ created_at: Date }>(`with things as (${thingsInsert({ doc: 3, org: 2, from: 17 }, 'replace')}) insert into versions (id, org_id, document_id, hash, yaml, imports, pins, attachments, author_user_id, surface, message, parent_id, conversation_id, credit_user_id, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, greatest(least(coalesce($15::timestamptz, now()), now()), $16::timestamptz)) returning created_at`, [
       id,
       input.orgId,
       doc.id,
@@ -272,6 +274,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       creditOf(input, head),
       input.at ?? null,
       head?.created_at ?? null,
+      ...thingsOf(facts.estate),
     ]);
     // A version Sprout saves in a conversation is noted for the card of the step that saved it (VAN-5042 point 11).
     if (input.writer?.conversation) {
@@ -312,11 +315,9 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     phases.lap('kind');
     const owed = checked.warnings.filter((w) => w.code.startsWith('template-'));
     // What its pages name elsewhere in the workspace, and the pages elsewhere that name what it took away (VAN-3040).
-    await indexLinks(tx, input.orgId, input.workspaceId, doc.id, facts.away);
+    const missing = await indexLinks(tx, input.orgId, input.workspaceId, doc.id, facts.away, facts.paths);
     // What its pages embed, name, and rest on, which says when they go out of date (VAN-3047).
     if (pages) await keepPage(ctx, tx, { orgId: input.orgId, id: doc.id, workspaceId: input.workspaceId, versionId: id, form: facts.form }, facts.page, input.writer, new Set(Object.keys(input.together ?? {})));
-    // What it says of the estate, which a run of the detectors measures (VAN-0004).
-    const estate = keepThings(tx, { orgId: input.orgId, id: doc.id }, facts.estate);
     // Which version last changed each page, and who made it (VAN-3046).
     if (pages) await keepUpdated(tx, doc.id, { id, yaml, attachments, at: made!.created_at, userId: creditOf(input, head) }, input.credit === 'carry' && head !== undefined);
     await askSites(tx, input.orgId, facts.sites);
@@ -325,7 +326,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     if (terms) log.info('save.glossary', { documentId: doc.id, terms });
     // Everything its pages name, its own new terms among them (VANW-267).
     const names = indexNames(tx, input.orgId, { kind: 'document', id: doc.id, version: id }, facts.names);
-    const [broken, stranded] = await Promise.all([brokenLinks(tx, doc.id, facts.holds), strandedItems(tx, doc.id, facts.holds), names, estate]);
+    const [broken, stranded] = await Promise.all([brokenLinks(tx, doc.id, facts.holds), strandedItems(tx, doc.id, facts.holds), names]);
     if (broken.length) log.info('save.links.broken', { documentId: doc.id, broken: broken.length });
     if (stranded.length) log.info('save.links.stranded', { documentId: doc.id, stranded: stranded.length });
     phases.lap('links');
@@ -345,7 +346,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     phases.lap('draw');
     const version = (await versionById(tx, id))!;
     log.info('save.version.created', { documentId: doc.id, versionId: id, parent: head?.id ?? null, merged, renderJob: jobId, binds, files: attachments.length, });
-    return { status: 'saved', document: { ...doc, head_version_id: id, name }, version, merged, moved, broken, stranded, ...(facts.page ? { pages: true } : {}), ...(owed.length ? { owed } : {}), ...(unmended.length ? { unmended } : {}), ...(gates.length ? { gates } : {}), ...(claimed.length ? { claimed } : {}) } satisfies SaveResult;
+    return { status: 'saved', document: { ...doc, head_version_id: id, name }, version, merged, moved, broken, stranded, ...(facts.page ? { pages: true } : {}), ...(owed.length ? { owed } : {}), ...(missing.length ? { missing } : {}), ...(unmended.length ? { unmended } : {}), ...(gates.length ? { gates } : {}), ...(claimed.length ? { claimed } : {}) } satisfies SaveResult;
   });
 }
 

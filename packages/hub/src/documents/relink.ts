@@ -12,6 +12,7 @@ import type { AppContext } from '../context.ts';
 import { readAttachments } from './assets.ts';
 import { incomingFiles } from './pages.ts';
 import { documentById, headVersion, type DocumentRow } from './repo.ts';
+import { isPageLink, pathWritten } from './page-links.ts';
 import { saveDocument } from './save.ts';
 import type { MoveActor } from './move.ts';
 
@@ -35,6 +36,7 @@ interface LinkRow {
   readonly target_id: string;
   readonly rel: string;
   readonly place_id: string;
+  readonly target_ref: string;
   readonly written_as: string;
 }
 
@@ -73,7 +75,7 @@ async function rewrite(ctx: AppContext, actor: MoveActor, doc: DocumentRow, swap
 export async function relinkMoved(ctx: AppContext, actor: MoveActor, moved: DocumentRow, was: { readonly slug: string; readonly workspace: string }, now: { readonly workspace: string }): Promise<Relinked> {
   const rewritten: string[] = [];
   const left: string[] = [];
-  const rows = await ctx.db.query<LinkRow>("select source_id, target_id, rel, place_id, written_as from links where source_kind = 'document' and rel in ('box', 'link', 'figure', 'beside') and (target_id = $1 or source_id = $1) and source_id <> target_id", [moved.id]);
+  const rows = await ctx.db.query<LinkRow>("select source_id, target_id, rel, place_id, target_ref, written_as from links where source_kind = 'document' and rel in ('box', 'link', 'figure', 'beside') and (target_id = $1 or source_id = $1) and source_id <> target_id", [moved.id]);
   const slugs = new Map((await ctx.db.query<{ id: string; ws: string; slug: string }>('select d.id, w.slug as ws, d.slug from documents d join workspaces w on w.id = d.workspace_id where d.id = any($1::text[])', [[...new Set(rows.flatMap((r) => [r.source_id, r.target_id]))]])).map((d) => [d.id, d]));
   const bySource = new Map<string, LinkRow[]>();
   for (const r of rows) (bySource.get(r.source_id) ?? bySource.set(r.source_id, []).get(r.source_id)!).push(r);
@@ -84,6 +86,11 @@ export async function relinkMoved(ctx: AppContext, actor: MoveActor, moved: Docu
     for (const l of links) {
       const target = slugs.get(l.target_id);
       if (!target) continue;
+      // A link to a page file follows the page inside its space by itself, and never out of it.
+      if (isPageLink(l.written_as)) {
+        if (target.ws !== source.ws) left.push(`${source.ws}/${source.slug}#${l.place_id}: link ${pathWritten(l.written_as)} (its page is in another space now; link it as view:${target.ws}/${target.slug}>${l.target_ref})`);
+        continue;
+      }
       const written = l.written_as.slice(0, l.written_as.indexOf('>'));
       // The form that names the target from where the source is now.
       const to = target.ws === source.ws ? target.slug : `${target.ws}/${target.slug}`;

@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.168.1](https://github.com/orchard-suite/vantage/compare/v11.168.0...v11.168.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** keep estate facts in the save's write ([772b423](https://github.com/orchard-suite/vantage/commit/772b423ef5aed5c682af25e18a5beaa4dea8ed3c))
+
+## [11.168.0](https://github.com/orchard-suite/vantage/compare/v11.167.1...v11.168.0) (2026-12-31)
+
+### Features
+
+* **vantage:** open links to page files in the hub ([cf334dd](https://github.com/orchard-suite/vantage/commit/cf334dd72922bf632b9fce5cc20bb4828e9d7f90))
+
+### Bug Fixes
+
+* **vantage:** read old page links where a hub has any ([8a7ed80](https://github.com/orchard-suite/vantage/commit/8a7ed8047e209ff4af78afd5d6145efcf2dd9614))
+* **vantage:** save a page in one statement less ([194351c](https://github.com/orchard-suite/vantage/commit/194351cae971185c68d24eeea0c3642a39b4171f))
+
 ## [11.167.1](https://github.com/orchard-suite/vantage/compare/v11.167.0...v11.167.1) (2026-12-31)
 
 ### Bug Fixes

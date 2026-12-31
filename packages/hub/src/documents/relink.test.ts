@@ -83,6 +83,14 @@ describe('moves and splits leave a trail, and old broken links never block a sav
     expect(relinked.rewritten).toEqual([`${s.team}/guide`]);
     expect(relinked.left.join('\n')).toContain(`${s.team}/story#story: figure map>seam`);
     expect(await s.page(s.team, 'guide')).toContain(`view:${s.other}/map>seam`);
+
+    // A link by the path of a page's file finds only a page of its own space, so its words stay and it is listed.
+    expect((await s.create(s.team, { yaml: PAGE('index'), pages: { 'pages/index.md': 'See [the guide](../guide/guide.md).' } })).status).toBe(201);
+    const guide = (await s.t.ctx.db.query<{ id: string }>("select id from documents where slug = 'guide'"))[0]!.id;
+    const gone = await s.t.json(`/api/v1/documents/${guide}/move`, { method: 'POST', headers: s.me.headers, body: JSON.stringify({ workspace: s.other }) });
+    expect(gone.status).toBe(200);
+    expect((gone.body['relinked'] as { left: string[] }).left.join('\n')).toContain('guide/guide.md');
+    expect(await s.page(s.team, 'index')).toContain('(../guide/guide.md)');
   });
 
   test('a move leaves the links it rewrites credited to their author, and an admin credits their cleanup to the author (VAN-3185)', async () => {

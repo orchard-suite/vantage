@@ -29,8 +29,9 @@ import type Token from 'markdown-it/lib/token.mjs';
 import { splitAway } from '@vantage/model/away';
 import { termKey } from '@vantage/model/glossary';
 import { asideOf, KEYS_MAX, splitKeys, type KeyLinks } from '@vantage/model/keys';
+import { pagePathOf, type PagePath } from '@vantage/model/page-paths';
 import { isDocumentPath, isPractice } from '@vantage/model/resolved';
-import { awayHref, isFilm, stillOf } from './hrefs.ts';
+import { awayHref, isFilm, readable, stillOf } from './hrefs.ts';
 import { promptHtml, promptOf, type DocPrompt } from './doc-prompt.ts';
 import { restrictedBlocks } from './doc-restricted.ts';
 import { attachedHtml, attachedRule, linkedAt, type DocAttached } from './doc-attached.ts';
@@ -80,6 +81,8 @@ export interface DocPage {
   readonly away: readonly AwayMention[];
   /** The things of the hub the page embeds, by address as written, in order of first mention (VAN-3047). */
   readonly embeds: readonly string[];
+  /** The links the page writes as the path of a page file (`projects/plan.md`), in order of first mention; a hub says which page each leads to. */
+  readonly paths: readonly PagePath[];
 }
 
 /** A reference into another document of the workspace (VAN-3040): a box it names, a view or heading it links, or a view it embeds. */
@@ -100,6 +103,8 @@ export interface DocAway {
   link(document: string, link: DocLink): string | undefined;
   /** An embedded view's picture as SVG. */
   figure(document: string, id: string): string | undefined;
+  /** Where a link to a page file leads: its address, or a view of this document; null when no page is at that path, and undefined when nothing says. */
+  page?(to: PagePath): string | DocLink | null | undefined;
 }
 
 /** One heading and the prose under it, up to the next heading of any level; the part before the first heading has the id `''`. */
@@ -141,6 +146,7 @@ interface Env {
   readonly taken: Set<string>;
   readonly awayRefs: AwayMention[];
   readonly embeds: string[];
+  readonly paths: PagePath[];
   /** Undefined when nothing says what the workspace holds: a reference into another document is drawn as a plain link and left for the hub to check. */
   readonly away: DocAway | undefined;
 }
@@ -326,6 +332,8 @@ function build(): MarkdownIt {
     return href === undefined ? `<a class="v-away-broken" data-document="${esc(document)}" title="${esc(`${document} has no ${l.view}${l.target ? ` ${l.target}` : ''}`)}">` : `<a class="v-away" data-document="${esc(document)}" href="${esc(href)}">`;
   };
 
+  const go = (l: DocLink): string => `<a class="v-go" data-view="${esc(l.view)}"${l.target ? ` data-target="${esc(l.target)}"` : ''} href="${esc(routeOf(l))}">`;
+
   attachedRule(md);
 
   // Headings take their anchor from `{#id}`, else from their words.
@@ -379,7 +387,15 @@ function build(): MarkdownIt {
     if (/^view:/i.test(href) || href.startsWith('#')) {
       const l = href.startsWith('#') ? ({ view: env.viewId, target: decodeURIComponent(href.slice(1)), kind: 'anchor' } as const) : parseViewRef(decodeURIComponent(href.slice(5)));
       note(env.links, l, (a) => a.view === l.view && a.target === l.target);
-      return `<a class="v-go" data-view="${esc(l.view)}"${l.target ? ` data-target="${esc(l.target)}"` : ''} href="${esc(routeOf(l))}">`;
+      return go(l);
+    }
+    const file = pagePathOf(href);
+    if (file) {
+      note(env.paths, file, (p) => p.path === file.path && p.heading === file.heading);
+      const to = env.away?.page?.(file);
+      if (to === null) return `<a class="v-away-broken" title="${esc(`no page is at ${file.path}`)}">`;
+      if (typeof to === 'string') return `<a class="v-away" href="${esc(to)}">`;
+      if (to) return go(to);
     }
     // A page in the hub draws where it goes beside it (VANW-7790); a copy that leaves the hub shows it plain.
     t.attrJoin('class', 'v-link');
@@ -453,7 +469,7 @@ export function renderDoc(viewId: string, markdown: string, files?: DocFiles, aw
   const env = envOf(viewId, files, away, links, attached);
   const tokens: Token[] = shared.parse(markdown, env);
   const html = shared.renderer.render(tokens, shared.options, env);
-  return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, keys: env.keys, terms: env.terms, files: env.files, refused: env.refused, prompts: env.prompts, sections: sectionsOf(tokens), away: env.awayRefs, embeds: env.embeds };
+  return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, keys: env.keys, terms: env.terms, files: env.files, refused: env.refused, prompts: env.prompts, sections: sectionsOf(tokens), away: env.awayRefs, embeds: env.embeds, paths: env.paths };
 }
 
 /** A page's Markdown as the blocks and marks it is drawn from, for the page editor to read a page the way a reader's page does. */
@@ -469,7 +485,7 @@ export function renderLine(markdown: string, links?: KeyLinks): string {
 }
 
 function envOf(viewId: string, files: DocFiles | undefined, away: DocAway | undefined, links: KeyLinks | undefined, attached?: DocAttached): Env {
-  return { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: links, files: [], refused: [], prompts: [], draw: files, attached, taken: new Set(), awayRefs: [], embeds: [], away };
+  return { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: links, files: [], refused: [], prompts: [], draw: files, attached, taken: new Set(), awayRefs: [], embeds: [], paths: [], away };
 }
 
 /** What one piece of prose names outside its document: a key, a marked item, record, or term, or a web or mail address. */
@@ -479,15 +495,6 @@ function nameOf(t: Token): string | undefined {
   const marked = /^(item|decision|term):(.+)$/i.exec(t.type === 'link_open' ? readable(ref) : ref);
   if (marked) return `${marked[1]!.toLowerCase()}:${marked[2]!.trim()}`;
   return t.type === 'link_open' && /^(https?:|mailto:|\/)/i.test(ref) ? ref : undefined;
-}
-
-/** An address with its percent escapes read; one that does not read stays as written. */
-function readable(href: string): string {
-  try {
-    return decodeURIComponent(href);
-  } catch {
-    return href;
-  }
 }
 
 /** Cuts the parsed page at its headings, after the heading rule gave each its anchor. */
@@ -578,7 +585,7 @@ export function sectionText(markdown: string, anchor: string): { readonly headin
 /** Each heading's section as a span of lines: from its heading to the next heading of the same or a higher level. */
 function sectionSpans(markdown: string): { readonly heading: DocHeading; readonly from: number; readonly to: number }[] {
   shared ??= build();
-  const env: Env = { viewId: '', headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: undefined, files: [], refused: [], prompts: [], draw: undefined, attached: undefined, taken: new Set(), awayRefs: [], embeds: [], away: undefined };
+  const env = envOf('', undefined, undefined, undefined);
   const tokens: Token[] = shared.parse(markdown, env);
   const total = markdown.split('\n').length;
   const starts: { line: number; heading: DocHeading }[] = [];

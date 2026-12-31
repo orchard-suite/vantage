@@ -83,7 +83,7 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const input = await body(c, SaveBody.extend({ document: z.string().optional(), scores: z.boolean().optional() }));
     const target = input.document ? await documentBySlug(ctx.db, ws.id, input.document) : undefined;
     const head = target ? await headVersion(ctx.db, target) : undefined;
-    return c.json(await checkDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, attachments: head?.attachments }, { yaml: input.yaml, imports: input.imports ?? head?.imports, files: { ...(await decodeAssets(ctx, p, input.assets)), ...pageFiles(input.pages) }, scores: input.scores }));
+    return c.json(await checkDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, attachments: head?.attachments, self: target?.slug }, { yaml: input.yaml, imports: input.imports ?? head?.imports, files: { ...(await decodeAssets(ctx, p, input.assets)), ...pageFiles(input.pages) }, scores: input.scores }));
   });
 
   reg.add({ method: 'get', path: `${base}/:doc`, summary: 'One document with its head version, and whether the caller may delete it', tag: 'documents', params: ['workspace', 'doc'], auth: 'viewer' });

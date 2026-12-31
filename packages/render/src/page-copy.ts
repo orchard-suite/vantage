@@ -30,7 +30,7 @@ export interface PageCopyInput {
 export function pageCopy(c: PageCopyInput): string | undefined {
   const views = c.model.views.filter((v): v is DocView => v.kind === 'doc' && (c.views === undefined || c.views.includes(v.id)));
   const pages = views.flatMap((v) => {
-    const page = docPage(v, c.assets, true, c.away ? docAway(c.away, 'light') : undefined, c.keys);
+    const page = docPage(v, c.assets, true, c.away ? docAway(c.away, 'light', v.file) : undefined, c.keys);
     return page ? [{ v, page }] : [];
   });
   if (!pages.length) return undefined;
