@@ -33,7 +33,7 @@ A view is a list with its filters already set. Press one on the left.
 | **In no plan** | Work you have not planned yet |
 | **Bugs** | Items of the type Bug |
 | **No type yet** | Items nobody sorted |
-| **Requests** | What other people asked for |
+| **Requests** | What other people asked for, with [the one to answer first](view:requests#queue) at the top |
 | **Everything open** | All open work, newest first |
 | **Everything, with finished** | All of it, with finished work too |
 
@@ -131,6 +131,7 @@ If you see **Check order**, more than half of the parts do not say what they wai
 | **Filed by**, **Filed** | Who added it, and when |
 | **Updated**, **Since it moved** | When it last changed, and how long it has stood where it is |
 | **Waits on**, **Frees** | What must finish first, and how many items it holds up |
+| **Asker group**, **Time left** | For a request: which group the person is in, and [how long the team has](view:requests#promises) |
 | **Due**, **Forecast** | The date it is promised for, and the date it will probably be done |
 
 Vantage remembers what you choose for each view. **Back to how it came** undoes it.

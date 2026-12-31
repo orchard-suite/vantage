@@ -9,6 +9,7 @@ import { askedText } from '../tracking/asker-shape.ts';
 import type { ItemModel, Prop, PropValue } from './item-model.ts';
 import type { ItemPageModel } from './item-page.ts';
 import { partDaysText, spanText } from '../tracking/dates.ts';
+import { TARGET_WORDS } from '../tracking/targets.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { dueText } from '../tracking/due.ts';
 import { moneyLine } from '../money/outcome.ts';
@@ -48,6 +49,7 @@ export function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan'
     // The Delegation section says it whole where the page has one; the row is for an item with none.
     ...(c.delegated && !m.agents?.delegation ? [row('Given to agents', { kind: 'text', text: named(c.delegated) })] : []),
     ...(c.lane ? [row('Asker group', { kind: 'text', text: c.lane })] : []),
+    ...(c.targets ?? []).map((t) => row(cap(TARGET_WORDS[t.what]), { kind: 'text', text: t.text, ...(t.late && t.state === 'missed' ? { bad: 'Late' } : {}) })),
     ...(c.askers ? [row('Also asked', { kind: 'people', who: c.askers })] : []),
     ...(c.askedBy ? [row(askedText(c.askedBy.who.length + c.askedBy.more), { kind: 'people', who: c.askedBy.who, also: [askedLanes(c.askedBy)] })] : []),
     ...(c.watchers.length ? [row('Watching', { kind: 'faces', who: c.watchers })] : []),

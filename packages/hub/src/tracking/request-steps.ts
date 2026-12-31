@@ -61,15 +61,22 @@ export function stepOf(x: StepInput): Step | undefined {
   }
 }
 
-function moved(x: StepInput, d: Extract<EventData, { type: 'moved' }>): Step | undefined {
+type Move = Extract<EventData, { type: 'moved' }>;
+
+/** Whether a move is a step by itself, with no word beside it: it takes the request on, closes it, or opens it again. Its first is a first answer (targets.ts). */
+export function movesStep(def: KindDef, d: Move, from: ItemState['class'] | undefined): boolean {
+  const over = (c: ItemState['class'] | undefined): boolean => c === 'done' || c === 'parked';
+  return over(d.class) !== over(from) || (over(d.class) && d.class !== from) || def.moves.some((m) => m.from === d.from && m.to === d.to && namesWork(m));
+}
+
+function moved(x: StepInput, d: Move): Step | undefined {
   const { def, before, after, who, byHub, yours, line, shipped } = x;
   const title = clip(after.title, 120);
   const into = stateOf(def, d.to)?.text ?? d.to;
   const it = yours ? 'your request' : x.asks ? 'the request you joined' : 'the request';
   const note = d.note && !byHub ? ` ${d.note}` : '';
   if (closed(before) && !closed(after)) return { title: `${after.key} is open again: ${title}`, text: clip(`${who} moved ${it} from ${stateOf(def, d.from)?.text ?? d.from} back to ${into}.${note}`) };
-  const taken = def.moves.some((m) => m.from === d.from && m.to === d.to && namesWork(m));
-  if (!taken && (!closed(after) || before?.class === after.class)) return note ? { title: `${who} replied on ${after.key}: ${title}`, text: clip(note) } : undefined;
+  if (!movesStep(def, d, before?.class)) return note ? { title: `${who} replied on ${after.key}: ${title}`, text: clip(note) } : undefined;
   const cited = line ? ` It goes against a line of ${line.ref}: "${line.quote}"${/[.!?]$/.test(line.quote) ? '' : '.'}` : '';
   const done = shipped?.length ? ` What it became is done: ${shipped.join('; ')}.` : '';
   const back = yours || x.asks ? def.moves.find((m) => m.from === d.to && m.who?.includes('asker') && closed(after)) : undefined;

@@ -46,6 +46,7 @@ import { seedStepChats } from './preview-seed-chats.ts';
 import { seedSources } from './preview-seed-sources.ts';
 import { seedChats } from './preview-seed-guide-chats.ts';
 import { seedSet } from './preview-seed-set.ts';
+import { seedTargets } from './preview-seed-targets.ts';
 import { seedSproutAdmin } from './preview-seed-sprout-admin.ts';
 import { seedRoom } from './preview-seed-room.ts';
 import { seedCorrections, seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
@@ -477,6 +478,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedRoom(t, { ada: ada.id, sam: sam.id, cy: cy.id, dee: dee.id });
   await seedBadges(t, DEFAULT_ORG, { ada: ada.id, sam: sam.id, bob: bob.id, cy: cy.id, dee: dee.id, eve: eve.id, fay: fay.id });
   await seedHolds(t, (h, m, path, b) => call(t, h, m, path, b), ada, { done: sam.email, open: bob.email, late: cy.email }, ember.slug);
+  await seedTargets(t, (m, path, b) => call(t, ada.headers, m, path, b), ada.principal, beacon.slug);
   // A rule Ada pressed, so an item's activity shows what it did.
   await call(t, ada.headers, 'POST', `/items/${keys[17]!}/rule`, { rule: 'second-look' });
   return stage;

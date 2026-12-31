@@ -9,7 +9,7 @@
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 
-export type JobKind = 'render' | 'gc' | 'purge' | 'ingest' | 'overlay' | 'redraw' | 'pictures' | 'release-redraw' | 'publication-run' | 'review' | 'drop-files' | 'revise' | 'generate' | 'connector-run' | 'exception-end' | 'due-notices' | 'proving-sweep' | 'insights' | 'broker' | 'catalog' | 'mirror-once' | 'index' | 'index-reconcile' | 'routines' | 'rules' | 'job-pass' | 'go-pass' | 'steering-lift' | 'job-stale' | 'job-plan' | 'job-released' | 'job-intake' | 'job-showcase' | 'job-check' | 'job-send' | 'job-rules' | 'job-grant' | 'job-ends' | 'load-census' | 'bundle-notices' | 'space-lists' | 'rekey' | 'catalog-read' | 'catalog-net' | 'catalog-run' | 'catalog-runs' | 'ship-waits' | 'forecast' | 'kind-rework' | 'tool-switches' | 'agent-names' | 'secret-sweep' | 'step-look' | 'job-after' | 'job-templates' | 'gateway-read' | 'tool-moves' | 'run-notice' | 'file-sweep';
+export type JobKind = 'render' | 'gc' | 'purge' | 'ingest' | 'overlay' | 'redraw' | 'pictures' | 'release-redraw' | 'publication-run' | 'review' | 'drop-files' | 'revise' | 'generate' | 'connector-run' | 'exception-end' | 'due-notices' | 'proving-sweep' | 'insights' | 'broker' | 'catalog' | 'mirror-once' | 'index' | 'index-reconcile' | 'routines' | 'rules' | 'job-pass' | 'go-pass' | 'steering-lift' | 'job-stale' | 'job-plan' | 'job-released' | 'job-intake' | 'job-showcase' | 'job-check' | 'job-send' | 'job-rules' | 'job-grant' | 'job-ends' | 'load-census' | 'bundle-notices' | 'space-lists' | 'rekey' | 'catalog-read' | 'catalog-net' | 'catalog-run' | 'catalog-runs' | 'ship-waits' | 'forecast' | 'kind-rework' | 'tool-switches' | 'agent-names' | 'secret-sweep' | 'step-look' | 'job-after' | 'job-templates' | 'gateway-read' | 'tool-moves' | 'run-notice' | 'file-sweep' | 'target-notice';
 
 /** The kind the shared connector pool runs, which holds the connectors' sign-in; no lane of the hub's takes it. */
 export const POOL_KIND = 'connector-run';
@@ -76,7 +76,7 @@ function kept(gone: string, state: string, log = 'log', error = 'last_error'): s
  * failed run, and its schedule runs it again. Rendering, a pushed batch's
  * ingest, a release's redraws, and maintenance retry.
  */
-export const DEFAULT_ATTEMPTS: Record<JobKind, number> = { render: 3, gc: 3, purge: 3, ingest: 3, overlay: 3, redraw: 2, pictures: 2, 'release-redraw': 3, 'publication-run': 1, review: 2, 'drop-files': 3, revise: 1, generate: 1, 'connector-run': 1, 'exception-end': 3, 'proving-sweep': 1, 'due-notices': 3, insights: 1, broker: 3, catalog: 3, 'mirror-once': 3, index: 3, 'index-reconcile': 2, routines: 3, rules: 3, 'job-pass': 3, 'go-pass': 3, 'steering-lift': 3, 'job-stale': 3, 'job-plan': 3, 'job-released': 3, 'job-intake': 3, 'job-showcase': 3, 'job-check': 3, 'job-send': 3, 'job-rules': 3, 'job-grant': 3, 'job-ends': 3, 'load-census': 2, 'bundle-notices': 3, 'space-lists': 3, rekey: 3, 'catalog-read': 2, 'catalog-net': 1, 'catalog-run': 2, 'catalog-runs': 1, 'ship-waits': 1, forecast: 2, 'kind-rework': 3, 'tool-switches': 3, 'agent-names': 1, 'secret-sweep': 3, 'step-look': 1, 'job-after': 3, 'job-templates': 3, 'gateway-read': 1, 'tool-moves': 1, 'run-notice': 3, 'file-sweep': 5 };
+export const DEFAULT_ATTEMPTS: Record<JobKind, number> = { render: 3, gc: 3, purge: 3, ingest: 3, overlay: 3, redraw: 2, pictures: 2, 'release-redraw': 3, 'publication-run': 1, review: 2, 'drop-files': 3, revise: 1, generate: 1, 'connector-run': 1, 'exception-end': 3, 'proving-sweep': 1, 'due-notices': 3, insights: 1, broker: 3, catalog: 3, 'mirror-once': 3, index: 3, 'index-reconcile': 2, routines: 3, rules: 3, 'job-pass': 3, 'go-pass': 3, 'steering-lift': 3, 'job-stale': 3, 'job-plan': 3, 'job-released': 3, 'job-intake': 3, 'job-showcase': 3, 'job-check': 3, 'job-send': 3, 'job-rules': 3, 'job-grant': 3, 'job-ends': 3, 'load-census': 2, 'bundle-notices': 3, 'space-lists': 3, rekey: 3, 'catalog-read': 2, 'catalog-net': 1, 'catalog-run': 2, 'catalog-runs': 1, 'ship-waits': 1, forecast: 2, 'kind-rework': 3, 'tool-switches': 3, 'agent-names': 1, 'secret-sweep': 3, 'step-look': 1, 'job-after': 3, 'job-templates': 3, 'gateway-read': 1, 'tool-moves': 1, 'run-notice': 3, 'file-sweep': 5, 'target-notice': 3 };
 
 export interface NewJob {
   readonly orgId: string;
@@ -97,6 +97,16 @@ export interface NewJob {
    * source runs draws it once, on one worker.
    */
   readonly dedupeKey?: string;
+}
+
+/** Queues a job, or brings the one that waits under its key forward when this one is due before it; the waiting one keeps its payload. */
+export async function enqueueSooner(db: Db, job: NewJob & { readonly runAt: Date; readonly dedupeKey: string }): Promise<void> {
+  await db.query(
+    `insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key) values ($1, $2, $3, $4, $5, $6, $7)
+       on conflict (dedupe_key) where state = 'queued' do update set run_at = least(jobs.run_at, excluded.run_at), updated_at = now()`,
+    [randomId(), job.orgId, job.kind, JSON.stringify(job.payload), job.runAt, job.maxAttempts ?? DEFAULT_ATTEMPTS[job.kind], job.dedupeKey],
+  );
+  if (+job.runAt <= Date.now()) await wakeWorkers(db);
 }
 
 /** The key every draw of one document shares. */

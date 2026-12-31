@@ -58,6 +58,7 @@ import { unmadeList } from './projects.ts';
 import { horizonSql, READINESS_SQL } from './item-facts.ts';
 import { releaseField, releaseUnder, showcaseLine } from './showcase-rules.ts';
 import { orderOf } from './list-order.ts';
+import { queueFacts, requestCard, type QueueFact, type TargetLine } from './request-queue.ts';
 import { actingText, askText, bodyOf, itemTurn, moverLine, people, type Talking, type Working } from './item-turn.ts';
 import { oneByOne } from './turn-reads.ts';
 export { actingText, bodyOf, people, type Working } from './item-turn.ts';
@@ -88,6 +89,8 @@ export interface Card {
   readonly filing?: Filing;
   /** The lane of its space's askers a request is in, worked out now, and the one work took from the request it came from (VAN-3155). */
   readonly lane?: string;
+  /** For a request whose lane promises something: each target, and how it stands now (VAN-3155 point 16). */
+  readonly targets?: readonly TargetLine[];
   /** On a piece of work: everyone who asked for it, through each request it is the work of (VAN-3211). */
   readonly askedBy?: AskedWork;
   /** For a request: who else asked for it, after its first asker (VAN-3155). */ readonly askers?: readonly string[];
@@ -221,7 +224,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const def = kind.definition;
   const parentId = item.links.find((l) => l.rel === 'part-of')?.target;
   // Every read the card makes is asked at once, so the loader sends what it can together (VAN-3123 point 6).
-  const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, stage, askedBy, sited, filing, lane, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, money] = await Promise.all([
+  const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, stage, askedBy, sited, filing, lane, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, money, owed] = await Promise.all([
     people(ctx, [...item.watchers, ...item.askers]),
     membersOf(ctx.db, item.orgId, def),
     daysUnder(ctx.db, item.id),
@@ -249,6 +252,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     alignmentOn(ctx.dbRead, item),
     resumeOf(ctx, item),
     moneyOf(ctx, p, item, def),
+    requestCard(ctx.db, def, item),
   ]);
   const { owner, asker, holders, claim, criteria, talking } = said;
   const [mover, milestone, goal, proposal, out, teams] = await Promise.all([
@@ -276,6 +280,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(onPeopleWork(def) ? { trackerWords: true as const } : {}),
     ...(filing ? { filing } : {}),
     ...(lane ? { lane } : {}),
+    ...owed,
     ...(isRequest(def) ? { private: !isOpen(def, item) } : {}),
     owner,
     scope,
@@ -388,6 +393,8 @@ export interface Row {
   readonly due?: Due;
   /** For a risk: likelihood times impact (VAN-3029). */
   readonly exposure?: number;
+  /** For an open request: its lane, whose move it is, and the time its team has left. */
+  readonly queue?: QueueFact;
 }
 
 export const FIND_LIMIT = 100;
@@ -413,12 +420,12 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   }
   const limit = Math.min(Math.max(1, q.limit ?? 20), FIND_LIMIT);
   const offset = Math.max(0, q.offset ?? 0);
-  const order = await orderOf(ctx, p, q, params);
+  const order = await orderOf(ctx, p, q, params, [...reach.roles.keys()]);
   // By groups, the items are ranked within where they stand once, light, and only each group's first rows are read whole.
   const each = q.groupsOf?.each;
   const ranked = each ? `with ranked as (select i.id as id_, ${READINESS_SQL} as group_, (count(*) over (partition by ${READINESS_SQL}))::int as in_group_, row_number() over (partition by ${READINESS_SQL} order by ${order}) as at_ from ${table} i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}) ` : '';
-  const rows = await ctx.dbRead.query<{ whole: boolean; kind_id: string; state_since: Date; group_?: string; in_group_?: number; key: string; kind: string; kind_name: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; claim_beats: boolean | null; resume_agent: string | null; resume_until: Date | null; failed: ItemState['failed']; labels: Record<string, LabelValue>; tags: string[] | null; active_at: Date; created_at: Date; asker_id: string | null; proof_at: Date | null; attested: string | null; grade: Grade | null; span: Span | null; root: string | null; workspace: string }>(
-    `${ranked}select ${whole ?? 'true'} as whole, i.kind_id, i.state_since, i.key, k.address as kind, k.name as kind_name, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.tags, i.failed, i.active_at, i.created_at, i.asker_id, to_char(i.attested, 'YYYY-MM-DD') as attested, i.grade, k.root as root,
+  const rows = await ctx.dbRead.query<{ whole: boolean; id: string; kind_id: string; state_since: Date; group_?: string; in_group_?: number; key: string; kind: string; kind_name: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; claim_beats: boolean | null; resume_agent: string | null; resume_until: Date | null; failed: ItemState['failed']; labels: Record<string, LabelValue>; tags: string[] | null; active_at: Date; created_at: Date; asker_id: string | null; proof_at: Date | null; attested: string | null; grade: Grade | null; span: Span | null; root: string | null; workspace: string }>(
+    `${ranked}select ${whole ?? 'true'} as whole, i.id, i.kind_id, i.state_since, i.key, k.address as kind, k.name as kind_name, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.tags, i.failed, i.active_at, i.created_at, i.asker_id, to_char(i.attested, 'YYYY-MM-DD') as attested, i.grade, k.root as root,
             case when i.claim_until > now() and not coalesce(gone.gone, false) then i.claim_user end as claim_user, case when i.claim_until > now() and not coalesce(gone.gone, false) then i.claim_agent end as claim_agent, i.claim_until, gone.beats as claim_beats,
             case when i.resume_until > now() and i.claim_user is null then i.resume_agent end as resume_agent, i.resume_until,
             ${proofAtSql('i.id', true)} as proof_at,
@@ -433,13 +440,14 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   const who = await people(ctx, [...rows.flatMap((x) => x.holders), ...rows.map((x) => x.claim_user), ...rows.map((x) => x.asker_id)]);
   const owners = await ownerLabels(ctx.dbRead, rows.map((x) => (x.owner_kind && x.owner_id ? { kind: x.owner_kind, id: x.owner_id } : null)));
   const agents = await agentLabels(ctx.dbRead, rows.flatMap((x) => [x.claim_agent, x.resume_agent]));
+  const queue = await queueFacts(ctx.dbRead, p.orgId, rows.flatMap((x) => (x.whole && x.root === 'request' && x.class !== 'done' && x.class !== 'parked' ? [x.id] : [])));
   return {
     rows: await Promise.all(rows.map(async (x) => {
       const span = spanFrom(x.span);
       const owner = x.owner_kind && x.owner_id ? owners.get(`${x.owner_kind}:${x.owner_id}`) : undefined;
       const run = x.claim_user && x.claim_until ? `${actingText(who.get(x.claim_user) ?? 'a person', x.claim_agent ? agents.get(x.claim_agent) : undefined)} ${x.claim_beats ? 'working now' : `until ${clockOf(x.claim_until)}`}` : undefined;
       const resume = x.resume_agent && x.resume_until ? `${agents.get(x.resume_agent) ?? 'Its agent'} picks it up again by ${whenText(x.resume_until)}` : undefined;
-      const row: Row = { key: x.key, kind: x.kind, kindName: x.kind_name, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), ...(run && x.claim_beats ? { beats: true as const } : {}), ...(resume ? { resume } : {}), ...(x.failed ? { failed: x.failed } : {}), ...(x.claim_agent && run ? { agent: agents.get(x.claim_agent) ?? 'an agent', agentFor: who.get(x.claim_user!) ?? 'a person' } : x.resume_agent && resume ? { agent: agents.get(x.resume_agent) ?? 'an agent' } : {}), labels: x.labels, tags: x.tags ?? [], updated: dayOf(x.active_at), created: dayOf(x.created_at), ...(x.asker_id && who.get(x.asker_id) ? { asker: who.get(x.asker_id)! } : {}), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
+      const row: Row = { key: x.key, kind: x.kind, kindName: x.kind_name, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), ...(run && x.claim_beats ? { beats: true as const } : {}), ...(resume ? { resume } : {}), ...(x.failed ? { failed: x.failed } : {}), ...(x.claim_agent && run ? { agent: agents.get(x.claim_agent) ?? 'an agent', agentFor: who.get(x.claim_user!) ?? 'a person' } : x.resume_agent && resume ? { agent: agents.get(x.resume_agent) ?? 'an agent' } : {}), labels: x.labels, tags: x.tags ?? [], updated: dayOf(x.active_at), created: dayOf(x.created_at), ...(x.asker_id && who.get(x.asker_id) ? { asker: who.get(x.asker_id)! } : {}), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}), ...(queue.has(x.id) ? { queue: queue.get(x.id)! } : {}) };
       return x.whole ? row : publicRow(ctx.dbRead, row, x.kind_id, x.state_since, x.labels);
     })),
     total,
