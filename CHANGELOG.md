@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.144.1](https://github.com/orchard-suite/vantage/compare/v11.144.0...v11.144.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** wake a builder in the answer's write ([60f931e](https://github.com/orchard-suite/vantage/commit/60f931eaff4dea718464ecf97d478f9d7340917e))
+
 ## [11.144.0](https://github.com/orchard-suite/vantage/compare/v11.143.1...v11.144.0) (2026-12-31)
 
 ### Features
