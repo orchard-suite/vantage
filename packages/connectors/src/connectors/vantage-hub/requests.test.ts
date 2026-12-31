@@ -13,7 +13,7 @@ function hub() {
     const u = new URL(String(input));
     if ((init?.headers as Record<string, string>)['authorization'] !== 'Bearer hub-token') return Response.json({ error: 'sign in' }, { status: 401 });
     if (u.pathname === '/api/v1/text/read') return Response.json({ address: u.searchParams.get('address'), version: '1', text: `---\nitem: ${u.searchParams.get('address')}\n---\n\nShow the sale price.\n` });
-    if (u.pathname === '/api/v1/items/SW-7') return Response.json({ card: { key: 'SW-7', kind: 'shop/work', title: 'Sale prices', stateText: 'Building', class: 'in-progress' } });
+    if (u.searchParams.has('keys')) return Response.json({ items: u.searchParams.get('keys')!.split(',').map((key) => (key === 'SW-7' ? { card: { key, kind: 'shop/work', title: 'Sale prices', stateText: 'Building', class: 'in-progress' } } : { key, error: 'no such item' })) });
     const q = u.searchParams.get('query') ?? '';
     if (q) asked.push(q);
     if (q.startsWith('kind: ops/requests')) {

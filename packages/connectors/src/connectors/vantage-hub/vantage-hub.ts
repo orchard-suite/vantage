@@ -67,6 +67,24 @@ export function carries(running: string, tag: string): boolean {
   return true;
 }
 
+/** The tickets one request asks for: few enough that the other hub answers fast. */
+const TICKETS_A_READ = 10;
+
+/** Each ticket's card, in order; none for one the token cannot read. They are asked for in groups: one request a ticket reads as a crawl to a firewall in front of the other hub, which then bans this one. */
+async function cardsOf(ctx: ConnectorContext<VantageHubConfig>, hub: { readonly base: string; readonly headers: Readonly<Record<string, string>> }, keys: readonly string[]): Promise<(HubCard | undefined)[]> {
+  const out: (HubCard | undefined)[] = [];
+  for (let at = 0; at < keys.length; at += TICKETS_A_READ) {
+    const some = keys.slice(at, at + TICKETS_A_READ);
+    const url = `${hub.base}/api/v1/items?keys=${some.map(encodeURIComponent).join(',')}&fields=key,kind,title,stateText,class,release,grade,criteria`;
+    const res = await ctx.fetch(url, { headers: hub.headers, signal: ctx.signal });
+    if (!res.ok) throw new HttpError(res.status, url, await res.text());
+    const { items } = (await res.json()) as { items: readonly { readonly card?: HubCard }[] };
+    if (items.length !== some.length) throw new Error(`${url} answered ${items.length} items for ${some.length} keys`);
+    out.push(...items.map((i) => i.card));
+  }
+  return out;
+}
+
 /** How a dropped item ended on its hub; nothing from a hub too old to say. */
 async function endedThere(ctx: ConnectorContext<VantageHubConfig>, hub: { readonly base: string; readonly headers: Readonly<Record<string, string>> }, key: string): Promise<Ended | undefined> {
   const url = `${hub.base}/api/v1/items/${encodeURIComponent(key)}/ended`;
@@ -99,17 +117,15 @@ export const vantageHubConnector: Connector<VantageHubConfig> = {
       running = ((await res.json()) as { version?: string }).version;
       if (!running) throw new Error(`${config.running} answered no version`);
     }
-    for (const key of tickets) {
-      const url = `${base}/api/v1/items/${encodeURIComponent(key)}?fields=key,kind,title,stateText,class,release,grade,criteria`;
-      const res = await ctx.fetch(url, { headers, signal: ctx.signal });
-      if (res.status === 404 || res.status === 403) {
-        log.warn('vantage-hub cannot read ticket', { ticket: key, status: res.status });
+    const cards = await cardsOf(ctx, hub, tickets);
+    for (const [n, key] of tickets.entries()) {
+      const card = cards[n];
+      if (!card) {
+        log.warn('vantage-hub cannot read ticket', { ticket: key });
         count.unreadable++;
-        items.push(unreadableTicketItem(key, undefined, String(res.status)));
+        items.push(unreadableTicketItem(key, undefined, '404'));
         continue;
       }
-      if (!res.ok) throw new HttpError(res.status, url, await res.text());
-      const card = ((await res.json()) as { card: HubCard }).card;
       const page = `${base}/w/${encodeURIComponent(card.kind.split('/')[0]!)}/work/${encodeURIComponent(card.key)}`;
       if (card.class === 'done') {
         const mine = !!card.release && (!config.repository || card.release.repository === config.repository);
