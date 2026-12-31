@@ -15,8 +15,8 @@ export const SPINE = 'title: Spine\nviews:\n  - { id: spine, kind: doc, title: T
 export const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
 /** A published edition of a scope's standard, with what it changed. */
-export const edition = (t: TestApp, orgId: string, scope: string, version: number, changes: unknown[]) =>
-  t.ctx.db.query("insert into standard_editions (org_id, scope, version, state, hash, body, manifest, changes) values ($1, $2, $3, 'published', $4, '{}', '{}', $5::jsonb)", [orgId, scope, version, `sha256:${version}`, JSON.stringify(changes)]);
+export const edition = (t: TestApp, orgId: string, scope: string, version: number, changes: unknown[], body: unknown = {}) =>
+  t.ctx.db.query("insert into standard_editions (org_id, scope, version, state, hash, body, manifest, changes) values ($1, $2, $3, 'published', $4, $6::jsonb, '{}', $5::jsonb)", [orgId, scope, version, `sha256:${version}`, JSON.stringify(changes), JSON.stringify(body)]);
 
 /** A body that meets the approval's contract (VAN-0007): its Done when names what done looks like. */
 export const SHAPED = '## Done when\n\n- A price shows in a second.\n';

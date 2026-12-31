@@ -26,6 +26,8 @@ import type { StartAhead } from '../tracking/start.ts';
 import { NEEDS_SOMEONE } from '../tracking/run-shape.ts';
 import { agentSays, agentShort } from '../auth/agent-shown.ts';
 import { named } from './marks.ts';
+import type { FootingChange } from '../tracking/footing-changes.ts';
+import { changedSays } from './item-changes.ts';
 import { escapeHtml } from './html.ts';
 import type { ItemModel, MoveModel } from './item-model.ts';
 import type { StepDot } from './item-start.ts';
@@ -91,7 +93,8 @@ export type CardBtn =
   | { readonly kind: 'proof'; readonly tone: Tone }
   | { readonly kind: 'watch' }
   /** Say what it was approved on still holds. */
-  | { readonly kind: 'holds' };
+  /** It still holds, on the changes the card shows: `read` marks them, so a change since is never answered unread. */
+  | { readonly kind: 'holds'; readonly read: string };
 
 /** The parts of a question a card may say in its own words. */
 export interface Asked {
@@ -114,6 +117,8 @@ export interface OneCard {
   /** Under the sentence, as prose the hub rendered. */
   readonly html2?: string;
   readonly rows: readonly CardRow[];
+  /** What changed under it since its approval, each in its own words, and a line for what the reader cannot open. */
+  readonly changes?: { readonly list: readonly FootingChange[]; readonly hidden?: string };
   /** What the card holds under its sentence: the open question, the approvals, or the proposal's changes. */
   readonly embed?: 'question' | 'approvals' | 'proposal' | 'ask';
   /** What of the question it holds the card's own words say already, so nothing is said twice: the question, why it is asked now, or why the asker picks what they pick. */
@@ -195,6 +200,7 @@ interface Draft {
   readonly nums?: OneCard['nums'];
   readonly note?: string | undefined;
   readonly rows?: readonly CardRow[];
+  readonly changes?: OneCard['changes'];
   readonly last?: OneCard['last'];
   readonly line?: CardLine;
   readonly bar: readonly (CardBtn | undefined | false)[];
@@ -335,12 +341,7 @@ export function oneCard(m: ItemFacts): OneCard {
     // 6. An open proposal: its owner answers on its changes.
     if (m.proposal?.open) return { at: 'proposal', pill: ['Needs your answer', 'ask'], say: m.proposal.ask, ...(m.proposal.reason ? { html2: m.proposal.reason.html } : {}), embed: 'proposal', note: m.proposal.cards.length > 1 ? 'Untick one to accept only some.' : undefined, bar: [{ kind: 'accept' }, ...moves.filter((o) => !o.done || o.way !== 'on').map((o) => mv(o, 'plain'))], ends: 'none' };
     // 7. What it was approved on changed (VAN-3111).
-    if (m.stale && open) {
-      const rows: CardRow[] = m.stale.moved.map((x, i) => ({ id: `m:${i}`, dot: 'stop', html: link(x.url ?? undefined, x.name), says: `${cap(x.change)}.`, ...(x.url ? { open: { href: x.url, label: 'Read it', tone: 'ghost' as const } } : {}) }));
-      const rest = m.stale.more + m.stale.hidden;
-      const reshape = moves.find((o) => o.way === 'back' && o.to === 'shaping') ?? backMv;
-      return { at: 'stale', pill: ['Stopped', 'stop'], say: 'Out of date. Something it was approved on changed.', say2: `No agent picks it up until ${m.author ? 'you say it still holds, or send' : 'its owner says it still holds, or sends'} it back to be shaped.`, rows: rest ? [...rows, { id: 'm:more', dot: 'plain', html: `${rest} more changed` }] : rows, bar: m.author ? [{ kind: 'holds' }, mv(reshape, 'plain', 'Send it back to be shaped')] : [{ kind: 'watch' }], ends: byClass };
-    }
+    if (m.stale && open) return { ...changedSays(m.stale, m.author), bar: m.author ? [{ kind: 'holds', read: m.stale.read }, mv(moves.find((o) => o.way === 'back' && o.to === 'shaping') ?? backMv, 'plain', 'Send it back to be shaped')] : [{ kind: 'watch' }], ends: byClass };
     // 8. Nothing can start the go that holds it.
     if (m.go?.stuck && !working) return { at: 'go-stuck', pill: ['Stopped', 'stop'], say: m.go.above ? `Nothing can start ${m.go.above.key}, the work it was started with.` : 'It was started, and nothing can start it.', say2: m.go.stuck.why, fixes: m.go.stuck.fixes, bar: [m.go.above ? { kind: 'link', href: m.go.above.url, label: `Open ${m.go.above.key}`, tone: 'primary' } : undefined, elsewhere], ends: byClass };
     // 8b. Its start waits for a yes from someone who may start builders here; whoever may starts it from here.
@@ -554,6 +555,7 @@ export function oneCard(m: ItemFacts): OneCard {
     ...(draft.live ? { live: draft.live } : {}),
     ...(draft.html2 ? { html2: draft.html2 } : {}),
     rows: rows.map((r) => (r.says ? { ...r, says: named(r.says) } : r)),
+    ...(draft.changes ? { changes: draft.changes } : {}),
     ...(draft.embed ? { embed: draft.embed } : {}),
     ...(draft.asked ? { asked: draft.asked } : {}),
     ...(draft.ask ? { ask: draft.ask } : {}),

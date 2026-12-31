@@ -3,6 +3,7 @@
  * moves, its timeline, and everything around it. item-model.ts lays it out
  * for the app, which draws it as a case file.
  */
+import type { FootingChanges } from '../tracking/footing-changes.ts';
 import type { ItemFile } from '../tracking/item-pages.ts';
 import type { ItemLock } from './item-lock.ts';
 import type { CommentShown } from '../page-comments/contract.ts';
@@ -35,6 +36,8 @@ import type { ParentTurn } from './item-parent.ts';
 
 export interface ItemPageModel {
   readonly card: Card;
+  /** What changed under it since its approval, when it is stale (footing-changes.ts). */
+  readonly changed?: FootingChanges | undefined;
   /** Its parent's parts and what it waits on the reader to do (item-parent.ts). */
   readonly parent?: ParentTurn | undefined;
   /** Every step to its done, across programs, beside its forecast (VAN-3182). */
