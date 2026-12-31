@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.180.4](https://github.com/orchard-suite/vantage/compare/v11.180.3...v11.180.4) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** sprout says what it showed plainly ([47fd5d9](https://github.com/orchard-suite/vantage/commit/47fd5d9eaf8233b1c0c10036497def7cba0b58ff))
+
 ## [11.180.3](https://github.com/orchard-suite/vantage/compare/v11.180.2...v11.180.3) (2026-12-31)
 
 ### Bug Fixes
