@@ -7,7 +7,7 @@
  */
 import type { Db } from '../db/db.ts';
 import type { Grade } from './grade.ts';
-import type { ItemState } from './state.ts';
+import type { ItemState, LinkRel } from './state.ts';
 
 /** A run as a page names it: its action's title, its page in the catalog, and where it stands in words. */
 export interface RunWork {
@@ -33,11 +33,11 @@ export const isRun = (target: string): boolean => target.startsWith('run:');
 const SAYS: Readonly<Record<string, string>> = { succeeded: 'Done', declined: 'Declined', cancelled: 'Cancelled', returned: 'Sent back' };
 
 /** Where a run stands, in words anyone reads. */
-const saysOf = (r: Pick<Row, 'state' | 'ended_at'> | undefined): string => (!r?.ended_at ? 'Under way' : (SAYS[r.state ?? ''] ?? 'Did not finish'));
+const saysOf = (r: Pick<Row, 'state' | 'ended_at'> | undefined): string => (!r?.ended_at ? (r?.state === 'awaiting' ? 'Needs a yes' : 'Under way') : (SAYS[r.state ?? ''] ?? 'Did not finish'));
 
-/** Each run an item names as its proof, oldest first, as a piece of its proof. */
-export async function runItems(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promise<{ key: string; class: ItemState['class']; since: string; grade: Grade | null; run: RunWork }[]> {
-  const targets = item.links.filter((l) => l.rel === 'proof' && isRun(l.target)).map((l) => l.target);
+/** Each run an item names as its proof, or as what it waits on when asked for those too, oldest first, as a piece of work. */
+export async function runItems(db: Db, item: Pick<ItemState, 'id' | 'links'>, rels: readonly LinkRel[] = ['proof']): Promise<{ key: string; class: ItemState['class']; since: string; grade: Grade | null; run: RunWork }[]> {
+  const targets = item.links.filter((l) => rels.includes(l.rel) && isRun(l.target)).map((l) => l.target);
   if (!targets.length) return [];
   const idOf = (target: string): string => target.slice(target.indexOf('#') + 1);
   const rows = await db.query<Row>('select r.run_id, r.state, r.title, r.link, r.asked, r.ended_at, r.read_at from catalog_runs r join item_rows i on i.org_id = r.org_id where i.id = $1 and r.run_id = any($2::text[])', [item.id, targets.map(idOf)]);

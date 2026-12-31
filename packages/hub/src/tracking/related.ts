@@ -115,6 +115,9 @@ const IN: Partial<Record<LinkRel, string>> = {
 const ORDER = ['About', 'Waits on', 'Frees', 'Relates to', 'Duplicates', 'Duplicated by', 'Toward', 'Worked toward by', 'Came from', 'Led to', 'Threatens', 'Threatened by', 'Became', 'Came of', 'Carries on', 'Carried on by', 'Decisions', 'Boxes', 'Views', 'Adds', 'Changes', 'Retires', 'Proof', 'Proves'];
 
 /** An item's state in its kind's words, with its class. */
+/** What a link to a run in the catalog is called. */
+export const RUN_TEXT = 'Orrery run';
+
 const stateWords = (r: Neighbour): NonNullable<LinkTarget['state']> => ({ text: stateOf(r.definition, r.state)?.text ?? r.state, cls: r.class, ...(r.class === 'parked' ? { since: dayOf(r.state_since) } : {}) });
 
 /** The chain of parents above an item, top first, stopping below the first one the reader may not see. */
@@ -140,7 +143,7 @@ async function targetsOf(ctx: AppContext, p: Principal, near: Neighbours, itemId
   const docs = docIds.length ? await ctx.dbRead.query<{ id: string; slug: string; workspace_id: string; yaml: string | null; imports: ImportMap | null }>('select d.id, d.slug, d.workspace_id, v.yaml, v.imports from documents d left join versions v on v.id = d.head_version_id where d.id = any($1::text[])', [docIds]) : [];
   const docById = new Map(docs.map((d) => [d.id, d]));
   // What each linked document holds now: a box or view deleted since the link was made is marked gone, never dropped.
-  const runs = new Map((await runItems(ctx.dbRead, { id: itemId, links })).map((x) => [x.run.target, x]));
+  const runs = new Map((await runItems(ctx.dbRead, { id: itemId, links }, ['proof', 'waits-on'])).map((x) => [x.run.target, x]));
   const holds = new Map(docs.map((d) => {
     const model = d.yaml === null ? undefined : loadStored(d.yaml, d.imports ?? {}).model;
     return [d.id, { boxes: new Set(model ? boxNames(model).keys() : []), views: new Set(model?.views.map((v) => v.id)) }];
@@ -179,11 +182,11 @@ async function targetsOf(ctx: AppContext, p: Principal, near: Neighbours, itemId
       if (!t.includes(':') && !t.includes('#')) return void hidden++;
       // A ticket: named in the hub's words, with its title, its page there, and where it stands, as its connector last read it.
       if (isTicketTarget(t)) return { text: await linkText(ctx, l.rel, t), ...(await ticketShown(ctx.dbRead, itemId, l.rel, t)) };
-      // The run of the action that fulfils it: by the action's title, with its page and where it stands.
-      const ran = l.rel === 'proof' ? runs.get(t) : undefined;
+      // A run, of the action that fulfils it or one it waits on: by the action's title, with its page and where it stands.
+      const ran = l.rel === 'proof' || l.rel === 'waits-on' ? runs.get(t) : undefined;
       if (ran) {
         const url = runPage(ctx, ran.run);
-        return { text: 'Orrery run', ...(url ? { url } : {}), title: ran.run.title, state: { text: ran.run.says, cls: ran.class } };
+        return { text: RUN_TEXT, ...(url ? { url } : {}), title: ran.run.title, state: { text: ran.run.says, cls: ran.class } };
       }
       // An incident: named in the hub's words, with no page of its own here.
       return { text: await linkText(ctx, l.rel, t) };

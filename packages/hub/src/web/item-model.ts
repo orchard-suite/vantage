@@ -23,7 +23,7 @@ import { calendarDay, dayText, whenText } from '../day.ts';
 import { heroOf, type Hero } from './item-hero.ts';
 import { backSays } from './item-back.ts';
 import type { Look } from '../tracking/look.ts';
-import type { LinkGroup } from '../tracking/related.ts';
+import { RUN_TEXT, type LinkGroup } from '../tracking/related.ts';
 import type { FootingChanges } from '../tracking/footing-changes.ts';
 import { proposalModel, workBody, type ProposalModel, type WorkBody } from './item-body.ts';
 import type { FloorRun } from '../floor/read.ts';
@@ -349,11 +349,11 @@ const startsIt = (m: ItemPageModel): boolean => m.card.moving?.kind === 'queue' 
 /** Whether the next press is the reader's (ORC-4026): the move is theirs, it is their own agents' and they start them, or a step before its start is theirs. */
 const yoursOf = (m: ItemPageModel): boolean => (m.card.moving?.kind === 'person' && m.card.moving.who === m.reader) || startsIt(m) || !!m.blockers?.steps.some((s) => s.yours);
 
-/** The work an open item waits on that was set aside: it cannot be built as written. */
+/** The work an open item waits on that was set aside: it cannot be built as written. A run that did not finish only ends the wait. */
 function droppedOf(c: Card): NonNullable<ItemModel['dropped']> {
   if (c.class === 'done' || c.class === 'parked') return [];
   const waits = c.related.links.find((g) => g.label === 'Waits on')?.targets ?? [];
-  return waits.filter((t) => t.state?.cls === 'parked').map((t) => ({ key: t.text, ...(t.url ? { url: t.url } : {}), ...(t.title ? { title: t.title } : {}), state: t.state!.text.toLowerCase(), ...(t.state!.since ? { since: dayText(t.state!.since) } : {}) }));
+  return waits.filter((t) => t.state?.cls === 'parked' && t.text !== RUN_TEXT).map((t) => ({ key: t.text, ...(t.url ? { url: t.url } : {}), ...(t.title ? { title: t.title } : {}), state: t.state!.text.toLowerCase(), ...(t.state!.since ? { since: dayText(t.state!.since) } : {}) }));
 }
 
 /** The near days a sentence says bare: "since today", not "since on today". */

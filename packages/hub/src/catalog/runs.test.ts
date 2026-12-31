@@ -12,6 +12,7 @@ import { queue } from '../tracking/queue.ts';
 import { NOBODY_LOOKED } from '../tracking/waited.ts';
 import { readRun, RUN_ASK, runCause, runsNet, RUNS_EVENT } from './runs.ts';
 import { actedOn, readWaits, waitingElsewhere } from './waits.ts';
+import { relatedOf } from '../tracking/related.ts';
 import { backOf } from '../tracking/waking.ts';
 
 const ASK = { url: 'https://catalog.example.com/', token: 'catalog-ask' };
@@ -123,6 +124,9 @@ describe('an item that waits on a catalog run', () => {
     expect(await w.work()).toEqual([{ ended: false, missed: false, items: 1 }]);
     expect(w.net.calls.at(-1)!.url).toBe('https://catalog.example.com/v1/action-runs/r1?for=ada%40example.com');
     const outline = await itemOutline(w.t.ctx, w.p, 'ADA-1');
+    // Its page names the run in words while it blocks, and as over once it ended.
+    const named = async () => (await relatedOf(w.t.ctx, w.p, await findItem(w.t.ctx, w.p, 'ADA-1'), 20)).links.find((g) => g.label === 'Waits on')?.targets;
+    expect(await named()).toMatchObject([{ text: 'Orrery run', title: 'Apply on shop network', state: { text: 'Needs a yes', cls: 'in-progress' } }]);
     expect(outline).toContain('the catalog runs it waits on: run:orrery#r1 (Apply on shop network), waiting for ada@example.com to decide it');
     // The catalog says the run ended well: one event, carried to the broker, and no longer blocked.
     w.net.run.state = 'succeeded';
@@ -131,6 +135,7 @@ describe('an item that waits on a catalog run', () => {
     expect(heard.body).toMatchObject({ event: 'heard', runs: 1 });
     expect(await w.work()).toEqual([{ ended: true, missed: false, items: 1 }]);
     expect(await w.blocked()).toBe(false);
+    expect(await named()).toMatchObject([{ state: { text: 'Done', cls: 'done' } }]);
     expect(await w.events()).toMatchObject([{ type: 'waited', actor_kind: 'system', data: { target: 'run:orrery#r1', state: 'succeeded', well: true, link: 'https://catalog.example.com/actions/runs/r1' } }]);
     expect(await w.outbox()).toBe(1);
     // A second event for a run already ended reads nothing again.
