@@ -1,10 +1,11 @@
 /**
  * What a page says about itself (VAN-3046), on one line under its title:
  * the fields its template and its folder's define, and when it was last
- * updated. Details opens every field; an author fills them in there,
+ * updated. A page with no field filled in says it on its title's own row. Details opens every field; an author fills them in there,
  * archives the page, names the one that takes its place, or keeps it for
  * agents. A page out of its space's list says so on a line of its own.
  */
+import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { PageFacts, ShownField, ShownPage, ShownValue } from '../../../hub/src/pages/fields.ts';
 import { calendarDay, dayOf, nearDay } from '../../../hub/src/day.ts';
@@ -131,8 +132,8 @@ const typed = (f: ShownField, text: string): string | string[] | null => {
   return all.length === 0 ? null : all.length === 1 ? all[0]! : all;
 };
 
-/** What stands under the title: a notice for a document out of its space's list, then the open page's facts. */
-export function PageFields({ document, view, facts, read, set, saved }: { readonly document: string; readonly view: string | undefined; /** Told of each version this saved. */ readonly saved: (version: string) => void } & ReturnType<typeof useFacts>) {
+/** What stands under the title: a notice for a document out of its space's list, then the open page's facts, on the title's row (`stamp`) when there is no field to show. */
+export function PageFields({ document, view, stamp, facts, read, set, saved }: { readonly stamp: HTMLElement; readonly document: string; readonly view: string | undefined; /** Told of each version this saved. */ readonly saved: (version: string) => void } & ReturnType<typeof useFacts>) {
   const { say } = useActs();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -179,79 +180,92 @@ export function PageFields({ document, view, facts, read, set, saved }: { readon
     const by = String(new FormData(e.currentTarget).get('by') ?? '').trim().replace(/^https?:\/\/[^/]+\/w\//, '').replace(/[?#].*$/, '');
     if (by) write({ replacedBy: by }, 'Replaced. It is out of the list, and points to the new one.');
   };
+  const line = (
+    <div className={filled.length ? 'fc-at pgf-at' : 'fc-at pk-at pgf-at'} ref={at}>
+      <p className="fc-line pgf-line">
+        {shown.map((f) => (
+          <span key={f.id} className={f.wrong ? 'warn' : undefined}>
+            {f.name} <Values f={f} most={2} />
+          </span>
+        ))}
+        {page.updated ? (
+          <span className="pgf-when">
+            Updated <Updated u={page.updated} />
+          </span>
+        ) : null}
+        {facts.mayEdit || filled.length > shown.length || filled.some((f) => f.values.length > 1) ? (
+          <button type="button" className="fc-line" aria-label="Details" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+            <span className="pgf-word">
+              Details
+              <Icon name="chevron" size={12} />
+            </span>
+            <span className="pgf-dots">
+              <Icon name="more" size={14} />
+            </span>
+          </button>
+        ) : null}
+      </p>
+      {open ? (
+        <div className="fc-pop pk-pop" id={id} role="dialog" aria-label="What this page says about itself">
+          {page.updated && !filled.length ? (
+            <p className="pgf-none pgf-last">
+              Updated <Updated u={page.updated} />
+            </p>
+          ) : null}
+          {facts.mayEdit ? (
+            page.fields.length ? (
+              <form className="pgf-form" onSubmit={fill}>
+                {page.fields.map((f) => (
+                  <Fill key={f.id} f={f} />
+                ))}
+                <div className="fc-acts">
+                  <button type="submit" className="btn sm primary" disabled={busy}>
+                    Save
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <p className="pgf-none">This page has no fields. Give its folder a page template in Docs, and its pages carry that template's fields.</p>
+            )
+          ) : (
+            <dl className="pgf-form">
+              {filled.map((f) => (
+                <div key={f.id} className="pgf-row">
+                  <dt>{f.name}</dt>
+                  <dd>{f.type === 'person' && f.values.length > 1 ? <Whole f={f} /> : <Values f={f} />}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {facts.mayEdit && !facts.archived ? (
+            <div className="pk-who">
+              <b>No longer in use?</b>
+              <form onSubmit={replace}>
+                <input className="field" name="by" aria-label="The page that takes its place" placeholder="The page that takes its place: space/page" />
+                <button type="submit" className="btn sm" disabled={busy}>
+                  Replace
+                </button>
+                <button type="button" className="btn sm" disabled={busy} onClick={() => write({ archived: true }, 'Archived. It is out of the list, and still opens here.')}>
+                  Archive
+                </button>
+              </form>
+            </div>
+          ) : null}
+          {facts.mayEdit ? (
+            <div className="fc-keep">
+              <Switch on={facts.agents} label="For agents only" disabled={busy} onFlip={(agents) => write({ agents }, agents ? 'For agents only. It is out of the list, and agents still read it.' : 'Back in the list for everyone.')} />
+              <b>For agents only</b>
+              <p>It leaves the list people browse. Agents still find it and read it.</p>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
   return (
     <>
       {notice}
-      <div className="fc-at pgf-at" ref={at}>
-        <p className="fc-line pgf-line">
-          {shown.map((f) => (
-            <span key={f.id} className={f.wrong ? 'warn' : undefined}>
-              {f.name} <Values f={f} most={2} />
-            </span>
-          ))}
-          {page.updated ? (
-            <span>
-              Updated <Updated u={page.updated} />
-            </span>
-          ) : null}
-          {facts.mayEdit || filled.length > shown.length || filled.some((f) => f.values.length > 1) ? (
-            <button type="button" className="fc-line" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-              Details
-              <Icon name="chevron" size={12} />
-            </button>
-          ) : null}
-        </p>
-        {open ? (
-          <div className="fc-pop pk-pop" id={id} role="dialog" aria-label="What this page says about itself">
-            {facts.mayEdit ? (
-              page.fields.length ? (
-                <form className="pgf-form" onSubmit={fill}>
-                  {page.fields.map((f) => (
-                    <Fill key={f.id} f={f} />
-                  ))}
-                  <div className="fc-acts">
-                    <button type="submit" className="btn sm primary" disabled={busy}>
-                      Save
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <p className="pgf-none">This page has no fields. Give its folder a page template in Docs, and its pages carry that template's fields.</p>
-              )
-            ) : (
-              <dl className="pgf-form">
-                {filled.map((f) => (
-                  <div key={f.id} className="pgf-row">
-                    <dt>{f.name}</dt>
-                    <dd>{f.type === 'person' && f.values.length > 1 ? <Whole f={f} /> : <Values f={f} />}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {facts.mayEdit && !facts.archived ? (
-              <div className="pk-who">
-                <b>No longer in use?</b>
-                <form onSubmit={replace}>
-                  <input className="field" name="by" aria-label="The page that takes its place" placeholder="The page that takes its place: space/page" />
-                  <button type="submit" className="btn sm" disabled={busy}>
-                    Replace
-                  </button>
-                  <button type="button" className="btn sm" disabled={busy} onClick={() => write({ archived: true }, 'Archived. It is out of the list, and still opens here.')}>
-                    Archive
-                  </button>
-                </form>
-              </div>
-            ) : null}
-            {facts.mayEdit ? (
-              <div className="fc-keep">
-                <Switch on={facts.agents} label="For agents only" disabled={busy} onFlip={(agents) => write({ agents }, agents ? 'For agents only. It is out of the list, and agents still read it.' : 'Back in the list for everyone.')} />
-                <b>For agents only</b>
-                <p>It leaves the list people browse. Agents still find it and read it.</p>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+      {filled.length ? line : createPortal(line, stamp)}
     </>
   );
 }

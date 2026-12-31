@@ -100,7 +100,7 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
         : null}
       {createPortal(
         <>
-          <PageFields key={`facts ${m.file}`} document={m.file} view={page} {...facts} saved={(version) => (saved(version), keeping.read())} />
+          <PageFields key={`facts ${m.file}`} document={m.file} view={page} stamp={stamp} {...facts} saved={(version) => (saved(version), keeping.read())} />
           {m.template ? <TemplateLine key={m.template.id} standing={m.template} /> : null}
           <CopiesLine key={m.file} copies={copies} read={read} />
         </>,

@@ -76,6 +76,10 @@ button.fc-line:hover b,.fc-line a:hover{text-decoration:underline;text-underline
 /* What a page says about itself (VAN-3046): its facts side by side under the title, wrapping where they must; Details closes the line. */
 .fc-at .pgf-line{flex-wrap:wrap;gap:2px 14px;cursor:auto}
 .pgf-line>span{white-space:normal}.pgf-line .warn,.pgf-row .warn{color:var(--warn-ink)}
+.v-read-stamp{display:flex;align-items:baseline;gap:12px}.pk-at.pgf-at{order:1}.pk-at .pgf-line{flex-wrap:nowrap;margin:0}.pgf-last{padding-bottom:0}
+.pgf-last,.pgf-dots{display:none}.pgf-word{display:flex;align-items:center;gap:6px}
+@media (max-width:1000px){.pk-at .pgf-when{display:none}.pgf-last{display:block}}
+@media (max-width:640px){.pk-at .pgf-word{display:none}.pk-at .pgf-dots{display:flex}}
 .pgf-notice{color:var(--ink2);padding:6px 0}.pgf-notice .btn{flex:none}
 .pgf-form{display:grid;gap:10px;margin:0;padding:14px 16px;font-size:var(--fs-m)}
 .pgf-row{display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 12px;align-items:baseline}

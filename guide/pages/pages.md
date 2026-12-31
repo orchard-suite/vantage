@@ -168,7 +168,7 @@ Press the words beside the title, type the person's email address, and press **H
 
 ## Show a date, a status, or people under the title {#page-fields}
 
-The line under a page's title says facts about the page. Every page says when it was last updated, and by whom. A page can say more, such as the date of a meeting and who was there.
+Every page says when it was last updated, and by whom, beside its title. On a phone, press the three dots beside the title to see it. A page can say more under its title, such as the date of a meeting and who was there.
 
 ![A page of meeting notes, with its date, its attendees, and its series under the title](pictures/page-fields.webp)
 
@@ -176,7 +176,7 @@ These facts are called fields. A page gets them from its template, or from the t
 
 To fill them in:
 
-1. Press **Details** under the title.
+1. Press **Details**, under the title or beside it.
 2. Fill in what you know. You can leave any of them empty.
 
    ![The fields of a page, open to be filled in](pictures/page-details.webp)
@@ -198,7 +198,7 @@ For a template of your own, tell Sprout which fields you want: "Give our release
 
 ## Take a page out of the list {#archive-a-page}
 
-An old page gets in the way. You do not have to delete it. Press **Details** under its title, then pick one:
+An old page gets in the way. You do not have to delete it. Press **Details**, then pick one:
 
 | You want | Do this |
 |---|---|
