@@ -365,6 +365,28 @@ export const RULES = {
   /** Path badges along an edge: the clearance beside a label, the step outward, and the disc kept clear around one. */
   badges: { labelClear: 6, step: 14, discPad: 3, clearance: 6 },
   /** Timeline text and arrows: a lane title's inset, tick marks and labels, an item's label room, and where an arrow leaves and enters. */
+  /**
+   * A whiteboard (VAN-3056): the size a mark takes when its file gives none,
+   * a note's padding and its least height, the strip at a note's foot that
+   * shows its item, how small a mark may be made, the gap between arrows
+   * that share their ends, how far words of their own may run before they
+   * wrap, and the room an empty board shows.
+   */
+  board: {
+    note: { w: 180, h: 112, pad: 12, foot: 26, size: 14, small: 11 },
+    shape: { w: 160, h: 88, pad: 12, size: 14 },
+    text: { w: 320, size: 14, heading: 22, pad: 4 },
+    picture: { w: 280, h: 180 },
+    embed: { w: 420, h: 280, pad: 14 },
+    min: { w: 48, h: 32 },
+    line: 1.35,
+    labelLines: 3,
+    labelWidth: 180,
+    labelPad: 5,
+    beside: 16,
+    sharedLabel: 0.3,
+    empty: { w: 960, h: 540 },
+  },
   timelineText: { titleInset: 20, titleX: 12, tickRise: 6, tickLabelTop: 10, labelRoom: 20, labelInset: 16, exitMax: 12, entryClear: 6, entryInset: 10, near: 6 },
   /** Roadmap views (VAN-3036, VAN-3125): type sizes, the initiative timeline's lanes and scale, and an initiative's path of stops. Days are spans, not pixels. */
   roadmap: {
