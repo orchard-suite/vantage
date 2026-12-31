@@ -16,6 +16,9 @@ export const nth = (n: number): string => PLACES[n] ?? `${n}th`;
 
 export const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 
+/** The button that starts everything in an item's way, in order. `own` says the item itself is one of them. */
+export const chainLabel = (n: number, own: boolean): string => (own ? (n === 2 ? 'Start both, in order' : `Start all ${n}, in order`) : n === 1 ? 'Start what it waits on' : `Start the ${num(n).toLowerCase()} it waits on`);
+
 export const WORDS = {
   /** Start past what it waits on. */
   anyway: 'Start this one anyway',

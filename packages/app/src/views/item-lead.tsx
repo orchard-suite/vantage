@@ -1,7 +1,6 @@
 /**
  * What an item's page leads with (VAN-5044), as item-model.ts lays it out:
- * the line that names what it is part of, its parent first, with the
- * parent's state and its parts done; one fact of its side column; and the
+ * the line that names what it is part of, with how much of that is done; one fact of its side column; and the
  * go that started it.
  */
 import { useState, type ReactNode } from 'react';
@@ -24,43 +23,37 @@ export function Fact({ label, children }: { readonly label: string; readonly chi
 }
 
 /**
- * What it is part of, above the title: the parent named as such, with its
- * state and its parts done, marked when its move is the reader's; the
- * steps above it fold into one quiet trail before it.
+ * What it is part of, under the title, on one line: the parent by name,
+ * how much of it is done, and a mark when its move is the reader's. The
+ * steps above the parent open on a press.
  */
 export function ParentLine({ p }: { readonly p: Of<'partOf'> }) {
   const [open, setOpen] = useState(false);
   const up = p.parent;
-  // A deep chain shows its top and the parent; the steps between open on a press.
-  const hidden = p.above.length > 2 && !open ? p.above.slice(1) : [];
-  const above = hidden.length ? [p.above[0]!] : p.above;
   return (
-    <nav className="ic-up" aria-label="Part of">
-      <span className="ic-up-l">Part of</span>
-      {above.map((x, i) => (
-        <span key={x.key} className="ic-up-step">
-          <a href={x.url} title={`${x.key}, ${x.state.text}`}>
-            {x.title}
-          </a>
-          {i === 0 && hidden.length ? (
-            <button type="button" className="ic-up-more" onClick={() => setOpen(true)} aria-label={`Show the ${hidden.length} steps between`}>
+    <nav className={open ? 'ic-up open' : 'ic-up'} aria-label="Part of">
+      <span>Part of</span>
+      {open
+        ? p.above.map((x) => (
+            <span key={x.key} className="ic-up-step">
+              <a href={x.url} title={`${x.key}, ${x.state.text}`}>
+                {x.title}
+              </a>
               <Icon name="right" size={12} />
-              {`${hidden.length} more`}
-            </button>
-          ) : null}
-          <Icon name="right" size={12} />
-        </span>
-      ))}
-      <a className={up.asks ? 'ic-parent asks' : 'ic-parent'} href={up.url}>
+            </span>
+          ))
+        : null}
+      <a className="ic-parent" href={up.url} title={`${up.key}, ${up.idle ? 'nothing running' : up.state.text}`}>
         <Ring cls={up.state.cls} />
-        <span className="key">{up.key}</span>
         <span className="t">{up.title}</span>
-        <span className="ic-up-st">
-          {up.idle ? 'Nothing running' : up.state.text}
-          {up.parts ? `, ${up.parts.done} of ${up.parts.total} ${up.parts.total === 1 ? 'part' : 'parts'} done` : ''}
-        </span>
-        {up.asks ? <span className="ic-up-ask">Waits on you</span> : null}
       </a>
+      {up.parts ? <span className="ic-up-st">{`${up.parts.done} of ${up.parts.total} done`}</span> : null}
+      {up.asks ? <span className="ic-up-ask">Waits on you</span> : null}
+      {p.above.length && !open ? (
+        <button type="button" className="ic-up-more" onClick={() => setOpen(true)} aria-label="Show what that is part of">
+          <Icon name="more" size={14} />
+        </button>
+      ) : null}
     </nav>
   );
 }

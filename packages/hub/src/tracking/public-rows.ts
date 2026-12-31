@@ -23,7 +23,7 @@ import type { ItemState, LabelValue } from './state.ts';
 import type { FindQuery } from './where.ts';
 
 /** The clauses that ask only about what the public view shows, and those that shape the answer. */
-const SHOWN: ReadonlySet<keyof FindQuery> = new Set(['publicly', 'kinds', 'bases', 'state', 'states', 'class', 'classes', 'holder', 'held', 'owner', 'open', 'keys', 'ids', 'workspaces', 'typed', 'after', 'limit', 'offset']);
+const SHOWN: ReadonlySet<keyof FindQuery> = new Set(['publicly', 'kinds', 'bases', 'state', 'states', 'class', 'classes', 'holder', 'held', 'owner', 'open', 'keys', 'ids', 'workspaces', 'typed', 'after', 'limit', 'offset', 'uncounted']);
 const SORTS: ReadonlySet<string> = new Set(['created', 'age', 'key', 'rank']);
 const COUNTS: ReadonlySet<string> = new Set(['state', 'class', 'kind', 'holder', 'owner']);
 

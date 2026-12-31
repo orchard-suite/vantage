@@ -7,6 +7,7 @@
  */
 import { trace, type Meter } from '@opentelemetry/api';
 import { PGlite, type PGliteOptions } from '@electric-sql/pglite';
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { createRegistry, type Connector } from '@vantage/connectors';
 import { defaultTargets, IndexTargetRegistry, type IndexTarget } from '@vantage/publish';
 import { syncBroker } from './events/outbox.ts';
@@ -64,7 +65,7 @@ let template: Promise<Template> | undefined;
 export async function compiledPostgres(): Promise<PGliteOptions> {
   const file = (name: string) => Bun.file(new URL(name, import.meta.resolve('@electric-sql/pglite')));
   const [pglite, initdb, data] = await Promise.all([file('pglite.wasm').arrayBuffer(), file('initdb.wasm').arrayBuffer(), file('pglite.data').arrayBuffer()]);
-  return { pgliteWasmModule: await WebAssembly.compile(pglite), initdbWasmModule: await WebAssembly.compile(initdb), fsBundle: new Blob([data]) };
+  return { pgliteWasmModule: await WebAssembly.compile(pglite), initdbWasmModule: await WebAssembly.compile(initdb), fsBundle: new Blob([data]), extensions: { pg_trgm } };
 }
 
 /**

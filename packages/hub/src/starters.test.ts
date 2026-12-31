@@ -89,6 +89,10 @@ describe('who may start builders in a space', () => {
       return page;
     }));
     expect(presses).toEqual(['starts', 'asks', undefined, 'starts']);
+    // One press on blocked work starts what is in its way too, but only what the presser may start: di only edits Dock, and bo starts nothing (VAN-5084).
+    for (const on of [w.one, w.berth]) await link(w.t.ctx, w.di.principal, w.two, { rel: 'waits-on', target: on }, `way-${on}`);
+    const chains = await Promise.all([w.di, w.bo, w.cy].map(async ({ principal: p }) => (await startAnswer(w.t.ctx, p, await findItem(w.t.ctx, p, w.two))).chain));
+    expect(chains).toEqual([[w.one, w.two], undefined, undefined]);
     // A space opened to the whole organization gives its writers no start, and an app never starts.
     await w.t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g-all', org_id, id, 'org', org_id, 'author' from workspaces where slug = 'shop'");
     await w.t.ctx.db.query("update grants set starts = true where id = 'g-all'");

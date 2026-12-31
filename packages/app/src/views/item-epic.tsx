@@ -18,7 +18,7 @@ import { useChain } from './item-run.tsx';
 import { Fold } from './item-fold.tsx';
 import { AddPart, PartMenu, PartsRest } from './item-parts.tsx';
 
-/** What an epic is, above its title: the word, and how many parts it has. */
+/** What an epic is, over its title: the word, and how many parts it has. */
 export function EpicMark({ n }: { readonly n: number }) {
   return (
     <span className="ep-id">

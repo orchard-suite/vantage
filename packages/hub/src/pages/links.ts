@@ -45,10 +45,8 @@ async function comesWith(db: Db, workspaceId: string, address: string, together:
 }
 
 /** Writes what a document's pages embed, in place of what they did before. `together` holds the documents the same pass writes that are not here yet. */
-async function indexPageLinks(ctx: AppContext, tx: Db, doc: { readonly orgId: string; readonly id: string; readonly workspaceId: string; readonly versionId: string }, page: PageFacts | undefined, kept: boolean, writer: Principal | undefined, together: ReadonlySet<string>): Promise<void> {
-  // A document whose last page is gone is kept no more: one statement forgets both.
-  const forget = kept ? '' : 'with gone as (delete from page_keep where document_id = $1) ';
-  const before = await tx.query<Row>(`${forget}delete from links where source_id = $1 and source_kind = 'document' and rel = 'embed' returning place_id, target_id, target_ref, since`, [doc.id]);
+async function indexPageLinks(ctx: AppContext, tx: Db, doc: { readonly orgId: string; readonly id: string; readonly workspaceId: string; readonly versionId: string }, page: PageFacts | undefined, writer: Principal | undefined, together: ReadonlySet<string>): Promise<void> {
+  const before = await tx.query<Row>("delete from links where source_id = $1 and source_kind = 'document' and rel = 'embed' returning place_id, target_id, target_ref, since", [doc.id]);
   if (!page?.embeds.length) return;
   const was = new Map<string, Row>();
   for (const b of before) {
@@ -87,11 +85,17 @@ async function indexPageLinks(ctx: AppContext, tx: Db, doc: { readonly orgId: st
   );
 }
 
-/** Keeps a document's pages as a save leaves them, and answers whether it holds any: what they embed, and the evidence they rest on. A document whose last page is gone is kept no more. */
-export async function keepPage(ctx: AppContext, tx: Db, doc: Parameters<typeof indexPageLinks>[2] & { readonly form: DocumentForm }, page: PageFacts | undefined, writer: Principal | undefined, together: ReadonlySet<string>): Promise<boolean> {
-  const kept = page !== undefined && isKept(doc.form, true);
-  await indexPageLinks(ctx, tx, doc, page, kept, writer, together);
-  if (!kept) return false;
+/** Whether a document held a page before this save: a save of one that never did writes nothing about pages. */
+export const heldPage = async (tx: Db, documentId: string): Promise<boolean> =>
+  (await maybe<{ held: boolean }>(tx, "select exists (select 1 from page_keep where document_id = $1) or exists (select 1 from page_updates where document_id = $1) or exists (select 1 from links where source_id = $1 and source_kind = 'document' and rel = 'embed') as held", [documentId]))!.held;
+
+/** Keeps a document's pages as a save leaves them: what they embed, and the evidence they rest on. A document whose last page is gone is kept no more. */
+export async function keepPage(ctx: AppContext, tx: Db, doc: Parameters<typeof indexPageLinks>[2] & { readonly form: DocumentForm }, page: PageFacts | undefined, writer: Principal | undefined, together: ReadonlySet<string>): Promise<void> {
+  await indexPageLinks(ctx, tx, doc, page, writer, together);
+  if (!page || !isKept(doc.form, true)) {
+    await tx.query('delete from page_keep where document_id = $1', [doc.id]);
+    return;
+  }
   // A guide reads its own evidence, feature by feature, and drafts the page itself (guide/coverage.ts): its code is never told of twice.
   const rests = doc.form !== 'guide';
   await tx.query(
@@ -99,5 +103,4 @@ export async function keepPage(ctx: AppContext, tx: Db, doc: Parameters<typeof i
        on conflict (document_id) do update set repository = excluded.repository, ties = excluded.ties, read_version_id = excluded.read_version_id`,
     [doc.id, doc.orgId, (rests && page.repository) || null, JSON.stringify(rests ? page.ties : []), doc.versionId],
   );
-  return true;
 }
