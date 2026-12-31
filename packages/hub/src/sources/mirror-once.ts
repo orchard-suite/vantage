@@ -18,7 +18,12 @@ import { maybe, type Db } from '../db/db.ts';
 import { enqueue, type JobLog } from '../worker/jobs.ts';
 import { audit } from '../audit.ts';
 import { rebuildNow } from '../standards/publish.ts';
-import { liveMirrorBySource } from './mirror.ts';
+import { liveMirrorBySource, type MirrorRow } from './mirror.ts';
+import { foldsInto, plannedFold, startFold } from './mirror-fold.ts';
+import { isWorkspaceOwner, type WorkspaceRow } from '../authz.ts';
+import { asPerson } from '../files/as-person.ts';
+import { forbidden, HttpError } from '../http.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 import { indexWorkspaceItems } from '../tracking/store.ts';
 import type { Batch } from '@vantage/connectors';
 
@@ -82,6 +87,8 @@ export async function finishCopy(ctx: AppContext, payload: Record<string, unknow
     ctx.log.info('mirror.once.owed', { sourceId, workspaceId: m.workspace_id });
     return 'incomplete';
   }
+  const ws = (await workspaceById(ctx.db, m.workspace_id))!;
+  if (await foldsInto(ctx.db, ws, m)) return foldedCopy(ctx, ws, m, jlog);
   const items = Number((await maybe<{ n: number }>(ctx.db, 'select count(*)::int as n from items where workspace_id = $1', [m.workspace_id]))?.n ?? 0);
   await ctx.db.transaction(async (tx) => {
     await tx.query('update workspace_mirrors set live = false, cut_at = now(), read_all = false where workspace_id = $1', [m.workspace_id]);
@@ -97,4 +104,22 @@ export async function finishCopy(ctx: AppContext, payload: Record<string, unknow
   jlog.add('info', `copied ${items} items from ${m.project}${m.once === 'archive' ? ' and archived the space' : ''}`, { workspaceId: m.workspace_id });
   ctx.log.info('mirror.once.finished', { workspaceId: m.workspace_id, project: m.project, items, then: m.once });
   return 'finished';
+}
+
+/** A copy that sits under a team's space ends as a cutover does (VAN-3209): its work moves there, for the person who started the copy, while they may still do both. */
+async function foldedCopy(ctx: AppContext, ws: WorkspaceRow, m: MirrorRow, jlog: JobLog): Promise<CopyOutcome> {
+  if (m.folding_at) return 'finished';
+  try {
+    const p = m.started_by ? await asPerson(ctx.db, m.org_id, m.started_by) : undefined;
+    if (!p || !isWorkspaceOwner(p, ws)) throw forbidden(`whoever started this copy no longer owns ${ws.slug}; its owner switches it over`);
+    await startFold(ctx, p, ws, m, (await plannedFold(ctx, p, ws, m))!);
+    jlog.add('info', `copied everything from ${m.project}; it moves into its team's space now`, { workspaceId: ws.id });
+    return 'finished';
+  } catch (err) {
+    if (!(err instanceof HttpError)) throw err;
+    await ctx.db.query('update workspace_mirrors set fold_error = $2 where workspace_id = $1', [ws.id, err.message.slice(0, 1000)]);
+    jlog.add('warn', `the copy is whole and cannot move yet; its owner settles it and switches over: ${err.message}`, { workspaceId: ws.id });
+    ctx.log.warn('mirror.once.held', { workspaceId: ws.id, why: err.message });
+    return 'incomplete';
+  }
 }

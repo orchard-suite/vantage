@@ -106,7 +106,7 @@ export interface DocumentAt {
 export async function documentAt(ctx: AppContext, p: Principal, a: { workspace: string; document: string }, role: Role): Promise<DocumentAt | undefined> {
   // A bundle reader comes in through the bundle door, to read only, at the last passed version (VAN-3049).
   const ws = a.workspace === PERSONAL ? await workspaceAt(ctx, p, a.workspace, role) : await workspaceForDocument(ctx.db, p, a.workspace, role);
-  const shown = await shownDocument(ctx.db, p, ws.id, a.document);
+  const shown = ws.disabled_at ? undefined : await shownDocument(ctx.db, p, ws.id, a.document);
   const doc = shown ? await asReadThrough(ctx.db, ws, shown) : undefined;
   return doc ? { ws, doc, head: await headVersion(ctx.db, doc) } : undefined;
 }

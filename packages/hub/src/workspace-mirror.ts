@@ -21,6 +21,8 @@ import { parseMapping, type Mapping } from './tracking/import-map.ts';
 import { inKindTerms } from './tracking/import-kinds.ts';
 import { connectorBySlug } from './tracking/tickets.ts';
 import { mirrorOfWorkspace, type MirrorRow } from './sources/mirror.ts';
+import { plannedFold, startFold } from './sources/mirror-fold.ts';
+import { foldText, type FoldPlan } from './sources/fold-plan.ts';
 import { declareMirrorLabels, STANDARD_LABELS, withStandardLabels } from './sources/mirror-kind.ts';
 import { parseWikiMapping } from './sources/wiki-map.ts';
 import { trackerName } from './tracking/mirrored.ts';
@@ -104,6 +106,7 @@ export interface MirrorStarted {
 export async function startMirror(ctx: AppContext, p: Principal, slug: string, input: MirrorInput): Promise<MirrorStarted> {
   const ws = await owned(ctx, p, slug);
   const before = await mirrorOfWorkspace(ctx.db, ws.id);
+  if (before?.folding_at) throw new HttpError(409, `${ws.slug} is moving into its team's space; it copies nothing until that ends`);
   const rearm = before !== undefined && !before.live;
   if (rearm) {
     const w = await otherWrite(ctx, ws.id, before.source_id, before.cut_at);
@@ -165,11 +168,32 @@ export async function steerOnly(ctx: AppContext, ws: AccessibleWorkspace, s: Sou
   throw forbidden(`${await lockText(ctx.db, ws)}; its owner or a Platform admin may switch ${s.slug} on or off, set its schedule (every), and run it now, and nothing else of it changes while the mirror is live`);
 }
 
-/** Cuts the mirror over: the connector stops, every item and its provenance stays, and the workspace takes writes at once. */
-export async function cutMirror(ctx: AppContext, p: Principal, slug: string): Promise<{ readonly mirror: MirrorRow; readonly items: number }> {
+/** A mirror after its cutover, and, when its work moves into its team's space, the plan of that move. */
+export interface MirrorCut {
+  readonly mirror: MirrorRow;
+  readonly items: number;
+  readonly folding?: FoldPlan;
+}
+
+/** What a cutover would do, with nothing written: the move into the space it sits under (VAN-3209), or none when it stays where it is. */
+export async function cutoverPlan(ctx: AppContext, p: Principal, slug: string): Promise<{ readonly ws: AccessibleWorkspace; readonly mirror: MirrorRow; readonly plan?: FoldPlan }> {
   const ws = await owned(ctx, p, slug);
-  const m = await mirrorOfWorkspace(ctx.db, ws.id);
-  if (!m) throw badRequest(`${ws.slug} mirrors nothing`);
+  const mirror = await mirrorOfWorkspace(ctx.db, ws.id);
+  if (!mirror) throw badRequest(`${ws.slug} mirrors nothing`);
+  const plan = await plannedFold(ctx, p, ws, mirror);
+  return { ws, mirror, ...(plan ? { plan } : {}) };
+}
+
+/**
+ * Cuts the mirror over: the connector stops and every item and its provenance stays. A Jira mirror that sits under a
+ * team's space moves whole into it (`sources/mirror-fold.ts`), also one that was cut over before; any other takes writes at once.
+ */
+export async function cutMirror(ctx: AppContext, p: Principal, slug: string): Promise<MirrorCut> {
+  const { ws, mirror: m, plan } = await cutoverPlan(ctx, p, slug);
+  if (plan) {
+    await startFold(ctx, p, ws, m, plan);
+    return { mirror: (await mirrorOfWorkspace(ctx.db, ws.id))!, items: await itemCount(ctx, ws.id), folding: plan };
+  }
   if (!m.live) return { mirror: m, items: await itemCount(ctx, ws.id) };
   await ctx.db.transaction(async (tx) => {
     await tx.query('update workspace_mirrors set live = false, cut_by = $2, cut_at = now() where workspace_id = $1', [ws.id, p.userId.startsWith('connector:') ? null : p.userId]);
@@ -198,6 +222,8 @@ export async function setReadOnly(ctx: AppContext, p: Principal, slug: string, o
 /** The native workspace a mirror sits under, or none. A sister is native: it mirrors nothing and has no sister itself. */
 export async function setSister(ctx: AppContext, p: Principal, slug: string, sister: string | null): Promise<void> {
   const ws = await owned(ctx, p, slug);
+  const m = await mirrorOfWorkspace(ctx.db, ws.id);
+  if (m?.folding_at && (sister !== null || m.fold_moving)) throw new HttpError(409, m.fold_moving ? `the work of ${ws.slug} has begun to move, so it goes on: switch over again when it stopped` : `${ws.slug} is moving into its team's space; take that space away to call the move off, then name another`);
   let sisterId: string | null = null;
   if (sister !== null) {
     const s = await requireWorkspace(ctx.db, p, sister, 'viewer', { over: 'membership' });
@@ -206,7 +232,16 @@ export async function setSister(ctx: AppContext, p: Principal, slug: string, sis
     if (await maybe(ctx.db, 'select 1 as x from workspaces where sister_id = $1', [ws.id])) throw badRequest(`${ws.slug} has mirrors of its own; it is a sister, not a mirror`);
     sisterId = s.id;
   }
-  await ctx.db.query('update workspaces set sister_id = $2 where id = $1', [ws.id, sisterId]);
+  await ctx.db.transaction(async (tx) => {
+    // A move that has not begun to move anything is called off: a live mirror copies again, and one cut over before takes writes again.
+    if (m?.fold_error && !m.folding_at) await tx.query('update workspace_mirrors set fold_error = null where workspace_id = $1', [ws.id]);
+    if (m?.folding_at) {
+      const off = await tx.query('update workspace_mirrors set live = cut_at is null, folding_at = null, folding_by = null, fold_error = null where workspace_id = $1 and not fold_moving returning 1 as x', [ws.id]);
+      if (!off.length) throw new HttpError(409, `the work of ${ws.slug} has begun to move, so it goes on`);
+      if (m.source_id && !m.cut_at) await tx.query('update sources set enabled = true, updated_at = now() where id = $1', [m.source_id]);
+    }
+    await tx.query('update workspaces set sister_id = $2 where id = $1', [ws.id, sisterId]);
+  });
   await say(ctx, p, 'workspace.sister', ws, { sister });
 }
 
@@ -243,7 +278,7 @@ export async function mirrorsOf(ctx: AppContext, workspaceId: string): Promise<M
 }
 
 /** One act on a workspace's setup, as an agent asks for it through MCP, answered in a line or two. */
-export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, a: { readonly action: 'members' | 'owner' | 'leads' | 'starters' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive'; readonly owner?: string | undefined; readonly leads?: readonly string[] | undefined; readonly starters?: readonly string[] | undefined; readonly remove?: boolean | undefined; readonly members?: readonly Member[] | undefined; readonly replace?: boolean | undefined; readonly connector?: string | undefined; readonly kind?: string | undefined; readonly mapping?: string | undefined; readonly sister?: string | null | undefined; readonly on?: boolean | undefined; readonly once?: 'cut' | 'archive' | undefined }): Promise<string> {
+export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, a: { readonly action: 'members' | 'owner' | 'leads' | 'starters' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive'; readonly owner?: string | undefined; readonly leads?: readonly string[] | undefined; readonly starters?: readonly string[] | undefined; readonly remove?: boolean | undefined; readonly members?: readonly Member[] | undefined; readonly replace?: boolean | undefined; readonly connector?: string | undefined; readonly kind?: string | undefined; readonly mapping?: string | undefined; readonly sister?: string | null | undefined; readonly on?: boolean | undefined; readonly once?: 'cut' | 'archive' | undefined; readonly dryRun?: boolean | undefined }): Promise<string> {
   switch (a.action) {
     case 'members': {
       if (!a.members?.length) throw badRequest('members lists who, each { who: email, team:<slug>, or group:<name>, role: viewer|author }');
@@ -270,7 +305,15 @@ export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, 
       return `${line}${declared.length ? `\ndeclared labels: ${declared.join('; ')}` : ''}${m.read_all ? `\nits next run reads every ${each} again` : ''}`;
     }
     case 'cutover': {
-      const { mirror, items } = await cutMirror(ctx, p, slug);
+      if (a.dryRun) {
+        const { mirror: m, plan } = await cutoverPlan(ctx, p, slug);
+        const now = await foldingOf(ctx, m);
+        const how = now?.error ? `the move stopped: ${now.error}. Settle it, then cut over again and it goes on\n` : now ? `moving now, ${now.left} item${now.left === 1 ? '' : 's'} to go; what is left:\n` : '';
+        if (plan) return `${how}${foldText(plan)}`;
+        return m.live ? `cutting ${slug} over stops its connector; its items stay in it, and it takes writes. Name the team's space as its sister first, and its work moves there` : `${slug} is cut over already, and sits under no space its work could move into`;
+      }
+      const { mirror, items, folding } = await cutMirror(ctx, p, slug);
+      if (folding) return `${foldText(folding, true)}\n${slug} stays locked until the move ends. cutover with dryRun says how far it is`;
       if (mirror.tracker === 'confluence') return `${slug} is cut over from Confluence space ${mirror.project}: its connector stopped, its pages and ${items} items stay, and it takes writes now. Make the Confluence space read-only in Confluence, so nobody keeps writing there`;
       return `${slug} is cut over from Jira project ${mirror.project}: its connector stopped, its ${items} items keep their Jira keys, and it takes writes now`;
     }
@@ -288,9 +331,22 @@ export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, 
   }
 }
 
+/** A move into the team's space under way: when it began, the items still to go, and what stopped it, for its owner to settle. */
+export interface Folding {
+  /** When it was asked for; none for a one-time copy that is whole and could not start its move. */
+  readonly since?: Date;
+  readonly left: number;
+  readonly error?: string;
+}
+
+/** The move of a mirror's work under way, or none. */
+export async function foldingOf(ctx: AppContext, m: MirrorRow): Promise<Folding | undefined> {
+  return m.folding_at || m.fold_error ? { ...(m.folding_at ? { since: m.folding_at } : {}), left: await itemCount(ctx, m.workspace_id), ...(m.fold_error ? { error: m.fold_error } : {}) } : undefined;
+}
+
 /** What a workspace's pages show of its source, its sister, and the mirrors under it. */
 export interface MirrorView {
-  readonly mirror?: { readonly tracker: string; readonly site: string; readonly project: string; readonly live: boolean; readonly cutAt?: Date; readonly unmapped: Readonly<Record<string, Readonly<Record<string, number>>>>; readonly notCarried: readonly string[]; readonly carried?: Carried };
+  readonly mirror?: { readonly tracker: string; readonly site: string; readonly project: string; readonly live: boolean; readonly cutAt?: Date; readonly unmapped: Readonly<Record<string, Readonly<Record<string, number>>>>; readonly notCarried: readonly string[]; readonly carried?: Carried; readonly folding?: Folding };
   readonly sister?: { readonly slug: string; readonly name: string };
   readonly mirrors: readonly MirrorUnder[];
 }
@@ -306,5 +362,6 @@ async function readMirrorView(ctx: AppContext, ws: Pick<AccessibleWorkspace, 'id
   const m = !held || held.mirrors.has(ws.id) ? await mirrorOfWorkspace(ctx.db, ws.id) : undefined;
   const sisterRow = ws.sister_id ? (held?.byId.get(ws.sister_id) ?? (await workspaceById(ctx.db, ws.sister_id))) : undefined;
   const sister = sisterRow ? { slug: sisterRow.slug, name: sisterRow.name } : undefined;
-  return { ...(m ? { mirror: { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.cut_at ? { cutAt: m.cut_at } : {}), unmapped: m.unmapped, notCarried: [...(m.setup?.lines ?? []), ...(m.tracker === 'confluence' ? wikiLines(await wikiFacts(ctx.db, ws.id)) : [])], ...carriedOf(m) } } : {}), ...(sister ? { sister } : {}), mirrors: await mirrorsOf(ctx, ws.id) };
+  const folding = m ? await foldingOf(ctx, m) : undefined;
+  return { ...(m ? { mirror: { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.cut_at ? { cutAt: m.cut_at } : {}), unmapped: m.unmapped, notCarried: [...(m.setup?.lines ?? []), ...(m.tracker === 'confluence' ? wikiLines(await wikiFacts(ctx.db, ws.id)) : [])], ...carriedOf(m), ...(folding ? { folding } : {}) } } : {}), ...(sister ? { sister } : {}), mirrors: await mirrorsOf(ctx, ws.id) };
 }

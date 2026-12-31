@@ -44,6 +44,7 @@ import { talkingText } from '../tracking/item-turn.ts';
 import { put } from '../tracking/write.ts';
 import { listAddress, RECORD, WORK, type Address } from './address.ts';
 import { PERSONAL, personalWorkspace } from './workspace-at.ts';
+import { foldedAddress } from '../identity/folded.ts';
 import { permanentAddress } from '../identity/permanent.ts';
 import { COMPUTED, WRITING_TOPIC, itemTemplate, itemText, parseItemText, refuseFixed, withFields } from './item-text.ts';
 import { matchLine } from '../jobs/answers.ts';
@@ -88,6 +89,7 @@ async function refuseSpaceCode(ctx: AppContext, p: Principal, code: string): Pro
 /** Turns a prefix or a key the hub knows as a kind's into a kind or an item address. */
 export async function placeAddress(ctx: AppContext, p: Principal, a: Address): Promise<Address> {
   if (a.kind === 'permanent') return placeAddress(ctx, p, await permanentAddress(ctx, p, a.id, a.part));
+  if ('workspace' in a) return foldedAddress(ctx.db, p, a);
   if (a.kind === 'kind') {
     const [space, tail] = [a.prefix.slice(0, a.prefix.indexOf('/')), a.prefix.slice(a.prefix.indexOf('/') + 1)];
     // An item's key under a list, as its page's link reads (`<space>/work/SW-12`), is the item.

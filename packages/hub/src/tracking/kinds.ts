@@ -109,6 +109,8 @@ export interface KindRow {
   readonly series_id: string | null;
   /** The shipped kind a list with no document is. */
   readonly builtin: BaseKind | null;
+  /** Every address it had before, and that of each kind whose items it took: each still names it, until another kind takes it. */
+  readonly was: readonly string[];
 }
 
 export const SHIPPED_DIR = join(import.meta.dir, '..', '..', 'kinds');
@@ -459,7 +461,8 @@ export async function kindNamed(db: Db, orgId: string, name: string, home?: stri
 
 /** The kind at an address, or the one whose document held it before a rename or a move (VAN-3045). */
 async function kindAt(db: Db, orgId: string, address: string): Promise<KindRow | undefined> {
-  const at = (await kinds(db, orgId)).rows.find((k) => k.address === address.toLowerCase());
+  const { rows } = await kinds(db, orgId);
+  const at = rows.find((k) => k.was.includes(address.toLowerCase())) ?? rows.find((k) => k.address === address.toLowerCase());
   if (at) return at;
   const [ws, doc] = address.toLowerCase().split('/');
   return maybe<KindRow>(
@@ -503,7 +506,9 @@ export async function kindsIn(db: Db, orgId: string, workspaceIds: readonly stri
 /** The one kind a space keeps for a job (VAN-3103), by the space's slug or id, or undefined when the space has none. */
 export async function jobKindOf(db: Db, orgId: string, space: { readonly slug: string } | { readonly id: string }, job: BaseKind): Promise<KindRow | undefined> {
   const held = await spaces(db, orgId);
-  const w = 'slug' in space ? held.bySlug.get(space.slug) : held.byId.get(space.id);
+  const named = 'slug' in space ? held.bySlug.get(space.slug) : held.byId.get(space.id);
+  // An archived mirror's work is in its team's space (VAN-3209).
+  const w = named?.folded_into ? held.byId.get(named.folded_into) : named;
   if (!w || w.disabled_at) return undefined;
   return (await kinds(db, orgId)).rows.find((k) => k.workspace_id === w.id && jobOf(k.definition) === job);
 }
@@ -561,12 +566,12 @@ export const takesPart = (parent: Pick<KindRow, 'definition'>, child: Pick<KindR
 
 /**
  * SQL that holds for a kind row `alias` named by any of the names in
- * parameter `$n`: its address, or a code that was once its prefix. Pass
+ * parameter `$n`: its address, one it had before, or a code that was once its prefix. Pass
  * the parameter through `kindNames`. The codes are read once, as a set of
  * (organization, kind) pairs, so a statement that tests every kind of an
  * organization never reads the codes again for each one.
  */
-export const kindIsNamed = (alias: string, n: number): string => `(${alias}.address = any($${n}::text[]) or (${alias}.org_id, ${alias}.id) in (select kc.org_id, kc.kind_id from key_codes kc where kc.code = any($${n}::text[])))`;
+export const kindIsNamed = (alias: string, n: number): string => `(${alias}.address = any($${n}::text[]) or ${alias}.was && $${n}::text[] or (${alias}.org_id, ${alias}.id) in (select kc.org_id, kc.kind_id from key_codes kc where kc.code = any($${n}::text[])))`;
 
 /** Kind names as `kindIsNamed` reads them: each as given, for an address, its list's address as the kind's (`shop/work/bugs`), and in upper case, for a code. */
 export const kindNames = (names: readonly string[]): string[] => [...new Set(names.flatMap((x) => [x.trim().replace(/^([a-z0-9][a-z0-9-]*)\/work\/([a-z0-9][a-z0-9-]*)$/, '$1/$2'), x.trim().toUpperCase()]))];

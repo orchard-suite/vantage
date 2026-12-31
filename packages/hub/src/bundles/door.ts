@@ -40,6 +40,11 @@ export async function workspaceForDocument(db: Db, p: Principal | undefined, slu
   try {
     return await requireWorkspace(db, p, slug, role);
   } catch (err) {
+    if (p && err instanceof HttpError && err.details?.['moved']) {
+      // An archived mirror's documents are in its team's space now: the caller finds each there, at the role that space gives (VAN-3209).
+      const row = await workspaceBySlug(db, p.orgId, slug);
+      if (row) return { ...row, role: 'viewer', granted: 'viewer', mirror_live: false };
+    }
     if (role !== 'viewer' || !p || !(err instanceof HttpError) || (err.status !== 403 && err.status !== 404)) throw err;
     const row = await workspaceBySlug(db, p.orgId, slug);
     const through = !row ? undefined : (await bundleReachesWorkspace(db, p, row.id)) ? 'bundle' : (await helpDocumentFor(db, p, row.id)) ? 'help' : undefined;

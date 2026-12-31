@@ -151,6 +151,7 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     expect((await kind()).definition.proof).toBe('shows');
     const on = async () => (await m.t.json(`/api/v1/kinds/${m.mirror}:shop/proof`, { method: 'PUT', headers: m.ada.headers, body: JSON.stringify({ proof: 'moves', expectedVersion: (await kind()).version_id }) })).status;
     expect(await on()).toBe(403);
+    await m.t.json(`/api/v1/workspaces/${m.mirror}/sister`, { method: 'PUT', headers: m.ada.headers, body: JSON.stringify({ sister: null }) });
     expect((await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror`, { method: 'DELETE', headers: m.ada.headers })).status).toBe(200);
     expect((await kind()).definition.proof).toBe('shows');
     expect(await on()).toBe(200);

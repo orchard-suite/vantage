@@ -13,6 +13,9 @@ export function broughtAt(imported: Imported | undefined, at: string): Pick<Item
   return { trackedAt: tracked, activeAt: tracked };
 }
 
+/** The events by which the hub moves an item between types, spaces, and keys. */
+const MOVES: ReadonlySet<ItemEvent['data']['type']> = new Set(['renumbered', 'rekinded', 'relabeled', 'scoped', 'placed']);
+
 /**
  * An item's tracker time and last activity after an event. The tracker's own
  * time, when a mirror's read names it, is the item's activity; any other write
@@ -25,6 +28,8 @@ export function lastActive(before: ItemState, e: ItemEvent): Pick<ItemState, 'tr
   const tracked = e.data.type === 'mirrored' ? e.data.tracked : undefined;
   if (tracked) return { trackedAt: tracked, activeAt: before.trackedAt === null || Date.parse(before.activeAt) < Date.parse(tracked) ? tracked : before.activeAt };
   if ((e.by === 'app' || e.by === 'import') && before.trackedAt !== null) return { trackedAt: before.trackedAt, activeAt: before.activeAt };
+  // The hub giving it a new key or a new home is no work on it (VAN-3209).
+  if (e.by === 'system' && MOVES.has(e.data.type)) return { trackedAt: before.trackedAt, activeAt: before.activeAt };
   // The watch an asker starts with is part of the filing (VAN-3155), whenever it is laid on.
   if (e.data.type === 'watched' && e.data.asked) return { trackedAt: before.trackedAt, activeAt: before.activeAt };
   return { trackedAt: before.trackedAt, activeAt: e.at };

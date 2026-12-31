@@ -26,11 +26,11 @@ export interface Carrier {
   readonly why: string;
 }
 
-/** Moves a document into an area, filed under the same folder path it had. */
-export async function carryDocument(ctx: AppContext, by: Carrier, documentId: string, area: WorkspaceRow): Promise<void> {
+/** Moves a document into an area or another space, filed under the same folder path it had, at its own slug or the one given. */
+export async function carryDocument(ctx: AppContext, by: Carrier, documentId: string, area: WorkspaceRow, slug?: string): Promise<void> {
   const doc = (await documentById(ctx.db, documentId))!;
   const path = doc.folder_id ? (folderPaths(await foldersOf(ctx.db, doc.workspace_id)).get(doc.folder_id) ?? []) : [];
-  await moveDocument(ctx, { ...by, inSession: true, carried: true }, doc, { workspace: area });
+  await moveDocument(ctx, { ...by, inSession: true, carried: true }, doc, { workspace: area, ...(slug === undefined ? {} : { slug }) });
   if (!path.length) return;
   await ctx.db.transaction(async (tx) => {
     let at: string | null = null;

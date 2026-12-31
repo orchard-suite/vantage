@@ -5,6 +5,8 @@ import { boardViewsAt } from '../prefs/board-views.ts';
 import { setWorkspaceLevel } from '../scopes/repo.ts';
 import { cutMirror } from '../workspace-mirror.ts';
 import { agent } from '../mcp/testing.ts';
+import { createWorker } from '../worker/loop.ts';
+import type { FoldPlan } from './fold-plan.ts';
 import { pageModel } from '../testing.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { kindNamed } from '../tracking/kinds.ts';
@@ -201,8 +203,32 @@ describe('a Jira service desk mirrors into a request kind (VAN-3155 point 18)', 
     await m.apply();
     expect(await m.db.query('select 1 from filers where workspace_id = $1', [m.workspaceId])).toEqual([]);
     const ada = (await workspaceById(m.db, m.workspaceId))!.owner_user_id!;
+    await m.db.query('update workspaces set sister_id = null where id = $1', [m.workspaceId]);
     await cutMirror(m.t.ctx, { userId: ada, orgId: m.source.org_id, subject: 'ada', teamIds: [], surface: 'api', via: 'none' }, m.mirror);
     expect(await m.db.query('select subject_kind from filers where workspace_id = $1', [m.workspaceId])).toEqual([{ subject_kind: 'org' }]);
+  });
+
+  test('one that moves into a space with a desk of its own joins it: every value, stage, asker, and way in comes along (VAN-3209)', async () => {
+    const m = await desk();
+    const DESK = `title: Requests\nkind:\n  name: Requests\n  base: request\n  labels:\n    - { name: priority, type: choice, choices: [urgent] }\n    - { name: till, type: number }\nviews: []\n`;
+    expect((await m.t.json(`/api/v1/workspaces/${m.native}/documents`, { method: 'POST', headers: m.ada.headers, body: JSON.stringify({ yaml: DESK }) })).status).toBe(201);
+    await m.push([request('SHOP-1'), request('SHOP-2', { fields: { Status: f('Resolved') } })]);
+    await m.apply();
+    await m.push([request('SHOP-1'), request('SHOP-2', { fields: { Status: f('Resolved') } })]);
+    const { plan } = (await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror/cutover`, { headers: m.ada.headers })).body as unknown as { plan: FoldPlan };
+    expect(plan.merges).toMatchObject([{ from: 'shop-jira/shop', into: 'shop/requests', items: 2, states: [{ from: 'resolved', to: 'resolved', items: 1 }, { from: 'waiting-for-support', to: 'new', items: 1 }], renamed: [{ from: 'till', to: 'shop_jira_till' }] }]);
+    expect((await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror`, { method: 'DELETE', headers: m.ada.headers })).status).toBe(202);
+    await createWorker(m.t.ctx).drain();
+    // Its text till had no place in a number, so it is a field of its own; a priority the desk lacked is one it has now.
+    const labels = { type: 'report-a-broken-till', priority: 'high', shop_jira_till: 'Till 4' };
+    expect(await m.item('SHOP-1')).toMatchObject({ state: 'new', labels, asker: 'ada@example.com' });
+    expect(await m.item('SHOP-2')).toMatchObject({ state: 'resolved', labels });
+    const one = (await kindNamed(m.db, m.source.org_id, 'shop/requests'))!;
+    expect(one.definition.labels.find((l) => l.name === 'priority')?.choices).toEqual(expect.arrayContaining(['urgent', 'high', 'medium', 'low']));
+    expect(await m.db.query("select k.address, count(*)::int as n from item_rows i join item_kinds k on k.id = i.kind_id where i.ref like 'SHOP-%' group by 1")).toEqual([{ address: 'shop/requests', n: 2 }]);
+    // The form people had for it is the team's own now, and its queues are views there.
+    expect((await m.t.app.request('/request/shop-jira', { headers: { ...m.ada.headers, accept: 'text/html' } })).status).toBe(200);
+    expect(boardViewsAt((await workspaceById(m.db, one.workspace_id))!.settings, 'shop/requests').map((v) => v.name)).toEqual(expect.arrayContaining(['Open incidents', 'Shop logins']));
   });
 
   test('a contact field is told by its name, and a machine\'s address is none', () => {

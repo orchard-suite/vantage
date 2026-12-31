@@ -15,6 +15,7 @@ import type { Watch } from '../guard/watch.ts';
 import { followDoorPhoto } from '../auth/photos.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
+import { foldedPath } from '../identity/folded.ts';
 import type { HubEnv } from './env.ts';
 import { calledBy, callerFields, type Surface } from '../audit.ts';
 import { PictureTooLargeError } from '@vantage/render';
@@ -256,9 +257,14 @@ export function refusedQuery(url: string): Record<string, string> | undefined {
 }
 
 export function errorHandler(ctx: AppContext) {
-  return (err: Error, c: Context<HubEnv>): Response => {
+  return async (err: Error, c: Context<HubEnv>): Promise<Response> => {
     if (err instanceof HttpError) {
       ctx.log.info('request.error', { requestId: c.get('requestId'), status: err.status, message: err.message, page: isPageRequest(c), path: quietPath(c.req.path), address: c.get('address'), query: refusedQuery(c.req.url) });
+      // An address in an archived mirror opens the same thing in its team's space (VAN-3209).
+      const moved = err.details?.['moved'];
+      const p = c.get('principal');
+      const to = typeof moved === 'string' && p && (c.req.method === 'GET' || c.req.method === 'HEAD') ? await foldedPath(ctx.db, p, new URL(c.req.url), String(err.details?.['from'])) : undefined;
+      if (to) return c.redirect(to, isPageRequest(c) ? 302 : 307);
       if (isPageRequest(c)) return pageError(c, ctx.config, err.status, err.details?.['exists'] === true ? err.message : undefined);
       // A refusal that time alone lifts, such as a budget until the hour turns, says when to ask again.
       const retry = err.details?.['retryAfter'];

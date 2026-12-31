@@ -23,7 +23,7 @@ import type { Db } from './db/db.ts';
 import { maybe } from './db/db.ts';
 import { scopeReaches, type Principal, type Role } from './auth/principal.ts';
 import type { Config } from './config.ts';
-import { forbidden, notFound, unauthorized } from './http.ts';
+import { forbidden, HttpError, notFound, unauthorized } from './http.ts';
 import { workspaceStatus } from './in-service.ts';
 import { grants, people, spaces, type HeldGrant } from './shared/facts.ts';
 import { shared } from './shared/held.ts';
@@ -65,6 +65,8 @@ export interface WorkspaceRow {
   readonly read_only: boolean;
   /** The native workspace a mirror sits under (VAN-3076). */
   readonly sister_id: string | null;
+  /** The space everything in it moved into, once its tracker was left (VAN-3209); its old addresses lead there. */
+  readonly folded_into: string | null;
   /** The space this area belongs to: a person's own space, or a team's (VAN-2023, VAN-2033); null for every other workspace. */
   readonly area_of: string | null;
   /** An area's name in its space: Restricted for a person's own, else what it protects (VAN-2033); null for every other workspace. */
@@ -103,6 +105,8 @@ export async function lockText(db: Db, ws: LockedWorkspace): Promise<string> {
   const lock = workspaceLock(ws);
   if (lock === 'archived') return `${ws.slug} is archived: nothing in it changes until a System admin restores it from the Spaces room`;
   if (lock === 'mirror') {
+    const moving = await maybe<{ slug: string | null }>(db, 'select s.slug from workspace_mirrors m join workspaces w on w.id = m.workspace_id left join workspaces s on s.id = w.sister_id where m.workspace_id = $1 and m.folding_at is not null', [ws.id]);
+    if (moving) return `${ws.slug} is moving into ${moving.slug ?? 'its team’s space'}: nothing in it changes until the move ends`;
     const held = await heldSpacesOf(db, ws.id);
     const m = held ? held.mirrors.get(ws.id) : await maybe<{ tracker: string; site: string; project: string }>(db, 'select tracker, site, project from workspace_mirrors where workspace_id = $1', [ws.id]);
     return `${ws.slug} is a live mirror of ${m ? `${trackerName(m.tracker)} ${m.tracker === 'confluence' ? 'space' : 'project'} ${m.project} (${m.site})` : 'a tracker'}: only its connector writes it, until its owner cuts it over`;
@@ -290,8 +294,13 @@ export async function requireWorkspace(db: Db, p: Principal | undefined, slug: s
   if (!p) throw unauthorized();
   const row = await workspaceBySlug(db, p.orgId, slug);
   if (!row) throw notFound('workspace');
-  const ws = (await accessibleWorkspaces(db, p)).find((w) => w.id === row.id);
-  if (!ws) throw await closedAnswer(db, row.id, `space ${row.slug}`, p, { space: true });
+  const all = await accessibleWorkspaces(db, p);
+  const ws = all.find((w) => w.id === row.id);
+  if (!ws) {
+    const into = row.disabled_at && row.folded_into ? all.find((w) => w.id === row.folded_into) : undefined;
+    if (into) throw new HttpError(410, `${row.slug} moved into ${into.slug}: everything it held is there, and it is archived. Name ${into.slug} instead`, { from: row.slug, moved: into.slug, exists: true });
+    throw await closedAnswer(db, row.id, `space ${row.slug}`, p, { space: true });
+  }
   return fenced(db, p, await checked(db, ws, role, o), role, o);
 }
 

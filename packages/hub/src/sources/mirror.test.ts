@@ -97,8 +97,9 @@ describe('a Jira project mirrors into a space of its own (VAN-3076)', () => {
     expect(listed.find((w) => w.slug === s.mirror)).toMatchObject({ role: 'viewer', lock: 'mirror', sister: s.native });
   });
 
-  test('cutover keeps every item and its provenance, stops the connector, and the space takes writes at once', async () => {
+  test('cutover of a mirror under no space keeps every item and its provenance, stops the connector, and the space takes writes at once', async () => {
     const s = await seeded();
+    await s.t.json(`/api/v1/workspaces/${s.mirror}/sister`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ sister: null }) });
     await s.push([ticket('SHOP-1')]);
     const cut = await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'DELETE', headers: s.ada.headers });
     expect(cut.body).toMatchObject({ live: false, items: 1, project: 'SHOP' });
@@ -122,6 +123,7 @@ describe('a Jira project mirrors into a space of its own (VAN-3076)', () => {
     expect((await s.t.json(`/api/v1/workspaces/${s.native}/read-only`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ on: false }) })).status).toBe(204);
     expect((await s.t.json(`/api/v1/workspaces/${s.native}/documents`, { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ yaml: 'title: Notes\nnodes: [{ name: A }]\nviews: []\n' }) })).status).toBe(201);
     // Once the mirror is cut over its own switch works.
+    await s.t.json(`/api/v1/workspaces/${s.mirror}/sister`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ sister: null }) });
     await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'DELETE', headers: s.ada.headers });
     expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/read-only`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ on: true }) })).status).toBe(204);
   });

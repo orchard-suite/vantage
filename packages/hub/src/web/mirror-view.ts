@@ -35,6 +35,8 @@ export interface AccessModel {
     readonly notCarried: readonly string[];
     /** Ends the copying, for the owner of a live copy: what the confirm asks. */
     readonly switchOver?: string;
+    /** The team's space its work moves into (VAN-3209), for the owner of a Jira copy that sits under one: a move under way, how much is left, and what stopped it. */
+    readonly fold?: { readonly tracker: string; readonly into: string; readonly live: boolean; readonly moving: boolean; readonly left?: number; readonly error?: string };
   };
   /** The workspace a copy sits under, for its owner, and the ones it may. */
   readonly sister?: { readonly current?: { readonly slug: string; readonly name: string }; readonly options: readonly { readonly slug: string; readonly name: string }[] };
@@ -45,28 +47,30 @@ export function accessModel(ws: AccessibleWorkspace, v: MirrorView, user: { read
   const owner = isWorkspaceOwner({ userId: user.id, ...(user.admin ? { system: 'platform' as const } : {}) }, ws);
   const m = v.mirror;
   const live = m?.live === true;
+  const folds = owner && m?.tracker === 'jira' && v.sister !== undefined;
   const gaps = m ? Object.entries(m.unmapped) : [];
   return {
     api: `/api/v1/workspaces/${encodeURIComponent(ws.slug)}`,
-    readOnly: { on: ws.read_only, why: live ? 'This is a copy from another tool. Switch over first, then this works.' : owner ? 'Nobody can change it while this is on. It still shows in lists and search.' : 'Only its owner or a Platform admin can change this.', usable: !live && owner },
+    readOnly: { on: ws.read_only, why: m?.folding?.since ? 'Its work is moving. Nothing here changes until that ends.' : live ? 'This is a copy from another tool. Switch over first, then this works.' : owner ? 'Nobody can change it while this is on. It still shows in lists and search.' : 'Only its owner or a Platform admin can change this.', usable: !live && owner },
     ...(m
       ? {
           source: {
             tracker: trackerName(m.tracker),
             live,
             project: m.project,
-            line: `${m.site}${live ? '. It updates from there on a schedule.' : `. Switched over ${m.cutAt ? m.cutAt.toISOString().slice(0, 10) : ''}. Every item keeps its ${trackerName(m.tracker)} key and link.`}`,
+            line: `${m.site}${m.folding?.since ? '. It no longer updates from there.' : live ? '. It updates from there on a schedule.' : `. Switched over ${m.cutAt ? m.cutAt.toISOString().slice(0, 10) : ''}. Every item keeps its ${trackerName(m.tracker)} key and link.`}`,
             ...(gaps.length ? { notCopied: `Not copied: ${gaps.map(([what, values]) => `${what} (${Object.keys(values).slice(0, 6).join(', ')})`).join('; ')}.` } : {}),
             // The move report says it whole, once there is one.
             notCarried: m.carried ? [] : m.notCarried,
-            ...(live && owner ? { switchOver: `Switch over from ${trackerName(m.tracker)} ${m.project}? Copying stops for good, and you can edit here right away.` } : {}),
+            ...(folds ? { fold: { tracker: trackerName(m.tracker), into: v.sister!.name, live: live && !m.cutAt, moving: m.folding?.since !== undefined, ...(m.folding ? { left: m.folding.left } : {}), ...(m.folding?.error ? { error: m.folding.error } : {}) } } : {}),
+            ...(live && owner && !folds ? { switchOver: `Switch over from ${trackerName(m.tracker)} ${m.project}? Copying stops for good, and you can edit here right away.` } : {}),
           },
         }
       : {}),
     // A copy sits under the native workspace its team works in; a workspace with copies of its own is a sister, never under one.
     ...(owner && (m || v.sister) && !v.mirrors.length ? { sister: { ...(v.sister ? { current: v.sister } : {}), options: sisters } } : {}),
     ...(ws.kind === 'team'
-      ? { archive: { why: live ? 'Switch over before you archive it.' : owner ? 'Hides it from every list and search, and makes it read-only. A Platform admin can restore it.' : 'Only its owner or a Platform admin can archive it.', usable: !live && owner, confirm: `Archive ${ws.name}? Nobody sees it anywhere, you too, until a Platform admin restores it.` } }
+      ? { archive: { why: m?.folding?.since ? 'It is archived by itself when its work has moved.' : live ? 'Switch over before you archive it.' : owner ? 'Hides it from every list and search, and makes it read-only. A Platform admin can restore it.' : 'Only its owner or a Platform admin can archive it.', usable: !live && owner, confirm: `Archive ${ws.name}? Nobody sees it anywhere, you too, until a Platform admin restores it.` } }
       : {}),
   };
 }

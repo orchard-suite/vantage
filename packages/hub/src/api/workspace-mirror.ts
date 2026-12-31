@@ -11,8 +11,9 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { requireWorkspace, workspaceLock, type AccessibleWorkspace } from '../authz.ts';
 import { maybe } from '../db/db.ts';
-import { cutMirror, mirrorsOf, setReadOnly, setSister, startMirror } from '../workspace-mirror.ts';
+import { cutMirror, cutoverPlan, foldingOf, mirrorsOf, setReadOnly, setSister, startMirror } from '../workspace-mirror.ts';
 import { MEMBERS_MAX, MemberSchema, setMembers } from '../workspace-members.ts';
+import { foldText } from '../sources/fold-plan.ts';
 import { moveReportOf } from '../sources/move-report.ts';
 import { mirrorOfWorkspace, type MirrorRow } from '../sources/mirror.ts';
 import { wikiFacts } from '../sources/wiki-mirror.ts';
@@ -22,7 +23,8 @@ import { workspaceById } from '../workspace-by-id.ts';
 /** A mirror as the API answers it; `withMapping` adds its mapping file, which only the mirror's own answer carries (VAN-3090). */
 export async function mirrorJson(ctx: AppContext, m: MirrorRow, withMapping = false): Promise<Record<string, unknown>> {
   const filling = await owedFill(ctx, m);
-  return { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.once ? { once: m.once } : {}), ...(m.read_all ? { readAll: true } : {}), ...(filling.length ? { filling } : {}), startedAt: m.started_at, ...(m.cut_at ? { cutAt: m.cut_at } : {}), ...(withMapping ? { mapping: m.mapping } : {}), unmapped: m.unmapped, ...(m.uses_total ? { carried: { across: m.uses_across ?? 0, total: m.uses_total } } : {}), ...(m.setup?.read ? { setup: { read: m.setup.read, notCarried: m.setup.lines ?? [] } } : {}) };
+  const folding = await foldingOf(ctx, m);
+  return { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(folding ? { folding } : {}), ...(m.once ? { once: m.once } : {}), ...(m.read_all ? { readAll: true } : {}), ...(filling.length ? { filling } : {}), startedAt: m.started_at, ...(m.cut_at ? { cutAt: m.cut_at } : {}), ...(withMapping ? { mapping: m.mapping } : {}), unmapped: m.unmapped, ...(m.uses_total ? { carried: { across: m.uses_across ?? 0, total: m.uses_total } } : {}), ...(m.setup?.read ? { setup: { read: m.setup.read, notCarried: m.setup.lines ?? [] } } : {}) };
 }
 
 /** What a workspace's answer says of its lock, its mirror, its sister, and the mirrors under it. */
@@ -53,10 +55,16 @@ export function mirrorRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.json({ ...(await mirrorJson(ctx, mirror)), ...(declared.length ? { declared } : {}) });
   });
 
-  reg.add({ method: 'delete', path, summary: 'Cut the mirror over (VAN-3076): its connector stops, every item keeps its ticket and link back, and the space takes writes at once. Owner or Platform admin', tag: 'workspaces', params: ['workspace'], auth: 'user', responses: { '200': 'cut over' } });
+  reg.add({ method: 'get', path: `${path}/cutover`, summary: "What cutting the mirror over would do, with nothing written (VAN-3209): for a Jira mirror under a native space, everything in it moves into that space, and the plan says each item with the key it takes, each type, document, and dashboard with where it goes, the types that join one the space has, what stays, who reads the mirror and cannot open that space, and blocks, what stands in the way; text is the same as an agent reads it. No plan when it would stay a space of its own. Owner or Platform admin, who is an author of that space", tag: 'workspaces', params: ['workspace'], auth: 'user', responses: { '200': 'plan and text, or neither' } });
+  app.get(`${path}/cutover`, async (c) => {
+    const { plan } = await cutoverPlan(ctx, principal(c), c.req.param('workspace'));
+    return c.json(plan ? { plan, text: foldText(plan) } : {});
+  });
+
+  reg.add({ method: 'delete', path, summary: "Cut the mirror over (VAN-3076): its connector stops, and every item keeps its ticket and link back. A Jira mirror under a native space moves whole into it (VAN-3209), also one cut over before: a job does it, folding says how far it is, and at its end the empty mirror is archived and its old addresses lead there. Any other takes writes at once. Owner or Platform admin", tag: 'workspaces', params: ['workspace'], auth: 'user', responses: { '200': 'cut over', '202': 'its work is moving into the space it sits under', '409': 'something stands in the way; details.plan.blocks says what' } });
   app.delete(path, async (c) => {
-    const { mirror, items } = await cutMirror(ctx, principal(c), c.req.param('workspace'));
-    return c.json({ ...(await mirrorJson(ctx, mirror)), items });
+    const { mirror, items, folding } = await cutMirror(ctx, principal(c), c.req.param('workspace'));
+    return c.json({ ...(await mirrorJson(ctx, mirror)), items, ...(folding ? { into: folding.into.slug } : {}) }, folding ? 202 : 200);
   });
 
   reg.add({ method: 'put', path: '/workspaces/:workspace/read-only', summary: 'Make the space read-only, or take it back (VAN-3076): no one changes its content while it is. Refused on a live mirror. Owner or Platform admin', tag: 'workspaces', params: ['workspace'], body: { on: 'true or false' }, auth: 'user', responses: { '204': 'set', '409': 'a live mirror' } });

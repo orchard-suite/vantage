@@ -51,6 +51,8 @@ export const SPACE_CSS = `
 .mv-part ul{margin:0;padding:0;list-style:none;background:var(--sunken)}
 .mv-part li{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:8px 14px 8px 32px;border-top:1px solid var(--line);font-size:var(--fs-s)}
 .mv-part li>span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}.mv-part li b{font-weight:var(--w-medium)}.mv-part li small{color:var(--muted);font-size:inherit}.mv-part li .pill{flex:none}
+.fold-plan{display:flex;flex-direction:column;gap:12px;padding:12px 0 0;border-top:1px solid var(--line)}.fold-plan>p{margin:0 16px;font-size:var(--fs-s);color:var(--ink2)}.fold-plan .mv-parts{margin-bottom:0}
+.fold-acts{display:flex;justify-content:flex-end;gap:8px;padding:0 16px 14px}
 .ws-mirrors{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;font-size:var(--fs-s);color:var(--ink2)}
 .ws-mirrors li{display:flex;align-items:center;gap:8px}
 .set-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}
