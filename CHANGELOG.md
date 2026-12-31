@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.137.0](https://github.com/orchard-suite/vantage/compare/v11.136.2...v11.137.0) (2026-12-31)
+
+### Features
+
+* **vantage:** let sprout answer or file a request ([ac4227f](https://github.com/orchard-suite/vantage/commit/ac4227f5bdff4c1151b2d6bbce89b3a90a6532c2))
+
 ## [11.136.2](https://github.com/orchard-suite/vantage/compare/v11.136.1...v11.136.2) (2026-12-31)
 
 ### Bug Fixes
