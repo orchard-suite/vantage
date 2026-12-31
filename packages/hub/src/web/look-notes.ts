@@ -91,7 +91,7 @@ button.nt-on:hover{color:var(--ink)}
 .nt-was>del{background:var(--bad-bg);color:var(--bad-ink)}
 .nt-was>ins{background:var(--ok-bg);color:var(--ok-ink)}
 .nt-fix>p{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;padding:6px 10px;border-top:1px solid var(--line);color:var(--muted)}
-.nt-fix>p>span{flex:1 1 64px}
+.nt-fix>p>span{flex:1 1 54px}
 .nt-links{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
 .nt-links a{color:var(--accent-ink);text-underline-offset:3px;overflow-wrap:anywhere}
 .nt-acts{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:2px}
