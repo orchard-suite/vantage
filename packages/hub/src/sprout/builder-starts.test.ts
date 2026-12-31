@@ -86,6 +86,17 @@ describe('the builder an item starts as', () => {
     expect(await seated(named)).toEqual({ builder: 'platform-builder', template: 'code-fixer' });
   });
 
+  test("a space's settings show whose default it is, and a header by itself sets the builder and leaves the words", async () => {
+    const page = async () => ((await (await t.app.request('/settings/spaces/shop', { headers: { 'x-forwarded-user': 'ada', 'x-forwarded-email': 'ada@example.com', 'x-vantage-page': '1', accept: 'application/json' } })).json()) as { view: { sprout?: { text: string; builders?: unknown } } }).view.sprout;
+    const before = await page();
+    expect(before?.builders).toEqual({ own: 'finance-builder', takes: { name: 'finance-builder', from: 'shop' }, others: ['platform-builder', 'audit-builder'], all: ['audit-builder', 'finance-builder', 'platform-builder'] });
+    await lead.call('vantage_write', { writes: [{ address: 'instructions/shop', text: '---\nbuilder: null\n---\n' }] });
+    const after = await page();
+    expect(after?.text).toBe('Call orders tickets.');
+    expect(after?.builders).toMatchObject({ takes: { name: 'platform-builder', from: 'platform' }, others: ['platform-builder', 'audit-builder'] });
+    await lead.call('vantage_write', { writes: [{ address: 'instructions/shop', text: '---\nbuilder: finance-builder\n---\n' }] });
+  });
+
   test('a start the hub carries out later is the same builder', async () => {
     const key = await work('Started by the check');
     await runAction(t.ctx, ada.principal, { item: key, start: true });

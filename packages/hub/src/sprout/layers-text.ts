@@ -339,6 +339,11 @@ export async function writeInstructions(ctx: AppContext, p: Principal, rest: str
   }
   const over = overLayer(next.length);
   if (over) throw badRequest(over);
+  // A header sent by itself sets what it names, and leaves the words as they are.
+  if (state && !next && restore === undefined && called === undefined) {
+    const live = (await layerVersions(ctx.db, p.orgId, key, 1)).find((r) => r.state === 'live');
+    return { address, status: 'saved', version: String(live?.version ?? 0), message: `${state}; its text is unchanged` };
+  }
   const saved = await saveLayer(ctx.db, p.orgId, key, next, p.userId, { called });
   if (saved.same) return { address, status: state ? 'saved' : 'unchanged', version: String(saved.version), message: state ? `${state}; its text is unchanged, version ${saved.version}` : `${address} already says that; version ${saved.version} is live` };
   const target = ws ? `workspace:${ws.id}` : t.kind === 'persona' ? `persona:${t.name}` : t.kind === 'domain' ? `domain:${t.name}` : 'estate';

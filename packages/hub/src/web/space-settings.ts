@@ -62,6 +62,20 @@ export interface SpaceSproutModel {
   readonly at?: string;
   readonly when?: string;
   readonly by?: string;
+  /** Who builds its items; none where the estate's shed declares no builder. */
+  readonly builders?: SpaceBuildersModel;
+}
+
+/** The builder a start in the space takes, and the others a person may pick (named-builders.ts). */
+export interface SpaceBuildersModel {
+  /** Its own default, by name; none takes the nearest above it. */
+  readonly own?: string;
+  /** The one a start takes now, and where it comes from. */
+  readonly takes?: { readonly name: string; readonly from: string };
+  /** The others it names. */
+  readonly others: readonly string[];
+  /** Every builder the shed declares, for whoever may set it. */
+  readonly all: readonly string[];
 }
 
 /** The move report as the page draws it. */
@@ -151,6 +165,9 @@ export interface SpaceSettingsData {
   readonly builders?: BuilderLimitsModel;
   /** The live version of the space's layer of Sprout's instructions, when it has one. */
   readonly sprout?: { readonly text: string; readonly version: number; readonly at: Date; readonly by: string | null };
+  /** Who builds its items, and whether the reader sets that and its instructions. */
+  readonly spaceBuilders?: SpaceBuildersModel;
+  readonly setsSprout?: boolean;
 }
 
 const SECTIONS: readonly SettingsSection[] = [
@@ -204,6 +221,7 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
   // The restricted area is a part of its person's space (VAN-2025): none of a team space's setup, and nothing that sends its content out.
   const area = ws.kind === 'area';
   const lock = lockModel(ws, d.source);
+  const sprout: SpaceSproutModel = { address: instructionsAddress(ws.slug), owner: d.setsSprout ?? owner, text: d.sprout?.text ?? '', version: d.sprout?.version ?? 0, ...(d.sprout ? { at: d.sprout.at.toISOString(), when: when(d.sprout.at, now), ...(d.sprout.by ? { by: d.sprout.by } : {}) } : {}), ...(d.spaceBuilders ? { builders: d.spaceBuilders } : {}) };
   const sisters = d.workspaces.filter((w) => w.id !== ws.id && w.kind === 'team' && !w.sister_id).map((w) => ({ slug: w.slug, name: w.name }));
   return {
     slug: ws.slug,
@@ -214,14 +232,15 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
     general: generalModel({ workspace: ws, name, owner, scopes: d.scopes, setup: d.setup, guestLinks: d.guestLinks, ...(d.code ? { code: d.code } : {}), ...(d.ownerPerson ? { ownerPerson: d.ownerPerson } : {}), ...(d.scope ? { scope: d.scope } : {}), ...(d.program ? { program: d.program } : {}) }),
     ...(!area && d.members ? { members: membersModel(ws, d.members, d.invites ?? [], owner, d.user.id, ws.kind !== 'personal' && d.setup.some((k) => k.door)) } : {}),
     ...(area
-      ? {}
+      ? // An area of a team's space holds a layer of its own; a person's own area holds none.
+        ws.owner_user_id ? {} : { sprout }
       : {
           kinds: { add: ws.role === 'author', list: d.setup },
           steps: { owner, triage: d.triage ? 'agent' : 'person', levels: d.levels },
           lanes: ws.kind === 'personal' ? { owner: false, own: false, list: d.lanes, person: true as const } : { owner, own: ws.settings['lanes'] !== undefined, list: d.lanes },
           ...(ws.kind !== 'personal' && d.setup.some((k) => k.door) ? { help: { owner, ...(d.help ? { now: { ...d.help, href: `/w/${encodeURIComponent(ws.slug)}/${encodeURIComponent(d.help.slug)}` } } : {}), from: d.paged } } : {}),
           ...(d.builders ? { builders: d.builders } : {}),
-          sprout: { address: instructionsAddress(ws.slug), owner, text: d.sprout?.text ?? '', version: d.sprout?.version ?? 0, ...(d.sprout ? { at: d.sprout.at.toISOString(), when: when(d.sprout.at, now), ...(d.sprout.by ? { by: d.sprout.by } : {}) } : {}) },
+          sprout,
           ...(ws.kind === 'team' ? { voice: teamVoiceHref(ws.slug) } : {}),
           connectors: { approval: d.connectorApproval, cards: connectorCards(ws, d.sources, d.connectorApproval, now) },
           publications: { approval: d.approvalRequired, lines: publicationLines(ws, d.publications, d.approvalRequired, now) },
