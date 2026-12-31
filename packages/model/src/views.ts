@@ -9,6 +9,7 @@ import type { ModelNode, ModelRelation, ResolvedPath, ResolvedView, ResolvedRela
 import type { DiagnosticBag } from './diagnostics.ts';
 import { expandRelation, type RefResolver } from './resolve.ts';
 import { splitAway } from './away.ts';
+import { namedArrows } from './board.ts';
 
 type Views = Document['views'];
 
@@ -265,6 +266,8 @@ export function resolveViews(
   const ids = new Set<string>();
   const cache = new Map<string, ResolvedRelationView>();
   const out: ResolvedView[] = [];
+  /** The marks of the boards already read: a mark's id is its own across the document. */
+  const placed = new Set<string>();
   all.forEach((view, i) => {
     const path = `views[${i}]`;
     if (ids.has(view.id)) {
@@ -326,6 +329,25 @@ export function resolveViews(
           for (const end of [d.from, d.to]) if (!ids.has(end)) bag.error('unknown-item', `dependency refers to unknown item ${end}`, { path: `${path}.dependencies[${j}]` });
         });
         out.push({ ...view, tags: view.tags ?? [] });
+        break;
+      }
+      case 'board': {
+        const marks = new Set<string>();
+        view.marks.forEach((m, j) => {
+          if (marks.has(m.id) || placed.has(m.id)) bag.error('board-id', `two marks are named ${m.id}`, { path: `${path}.marks[${j}].id`, hint: 'Give each mark an id of its own, across every board of the document' });
+          else if (nodes.has(m.id)) bag.error('board-id', `mark ${m.id} has the id of a box`, { path: `${path}.marks[${j}].id`, hint: 'A comment or a link names a thing by its id, so each needs its own' });
+          marks.add(m.id);
+        });
+        for (const id of marks) placed.add(id);
+        const arrows = namedArrows(view.arrows);
+        const ids = new Set<string>();
+        arrows.forEach((a, j) => {
+          if (ids.has(a.id) || marks.has(a.id)) bag.error('board-id', `arrow ${a.id} has an id that is taken`, { path: `${path}.arrows[${j}].id` });
+          ids.add(a.id);
+          for (const end of [a.from, a.to]) if (typeof end === 'string' && !marks.has(end)) bag.error('board-arrow', `an arrow names ${end}, which is no mark of this board`, { path: `${path}.arrows[${j}]`, hint: 'Name a mark by its id, or give a point as [x, y]' });
+        });
+        if (all.some((v) => v.kind !== 'board')) bag.warn('board-alone', `whiteboard ${view.id} shares its document with other views`, { path, hint: 'Keep a whiteboard in a document of its own, and embed the others on it by address' });
+        out.push({ ...view, tags: view.tags ?? [], arrows });
         break;
       }
       case 'page': {

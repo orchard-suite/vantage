@@ -5,12 +5,17 @@
 import type { Artifact, DocsContract, EvidenceTie } from './schema-docs.ts';
 import type { GuideDefinition } from './schema-guide.ts';
 import type { NodeRole, NodeShape } from './types.ts';
-import type { Arrangement, DeckView, Direction, DocView, EdgeStyle, FlowView, GoalsView, Head, PageView, Provenance, RelationKind, RoadmapLook, RoadmapView, SequenceView, Style, TimelineView, WalkthroughView } from './schema.ts';
+import { markName, type NamedArrow } from './board.ts';
+import type { BoardMark } from './schema-board.ts';
+import type { Arrangement, BoardView, DeckView, Direction, DocView, EdgeStyle, FlowView, GoalsView, Head, PageView, Provenance, RelationKind, RoadmapLook, RoadmapView, SequenceView, Style, TimelineView, WalkthroughView } from './schema.ts';
 import type { Annotation, Fact, Highlight, NodeSize, Pins, StoryPath } from './schema-story.ts';
 import type { Diagnostic } from './diagnostics.ts';
 import type { DeckStyle } from './schema-style.ts';
 import type { PageTemplate } from './schema-template.ts';
 import type { NodeOpenItem } from './schema-open.ts';
+
+export { BOARD_SHAPES, MARK_KINDS, markKind, markName, namedArrows, applyBoard, type BoardOp, type BoardShape, type BoardState, type MarkKind, type NamedArrow } from './board.ts';
+export type { BoardMark } from './schema-board.ts';
 
 export interface ModelNode {
   readonly id: string;
@@ -147,6 +152,13 @@ export interface ResolvedGoalsView extends Omit<GoalsView, 'tags'> {
   readonly tags: readonly string[];
 }
 
+/** A whiteboard: every mark where its file puts it, and every arrow with an id (VAN-3056). */
+export interface ResolvedBoardView extends Omit<BoardView, 'tags' | 'marks' | 'arrows'> {
+  readonly tags: readonly string[];
+  readonly marks: readonly BoardMark[];
+  readonly arrows: readonly NamedArrow[];
+}
+
 /** A page of prose: Markdown from a file beside the document or written in it, read alone or beside a view. */
 export interface ResolvedDocView extends Omit<DocView, 'tags'> {
   readonly tags: readonly string[];
@@ -164,7 +176,7 @@ export interface ResolvedDeckView extends Omit<DeckView, 'tags'> {
 /** A view whose content is Markdown: a doc view's page or a deck's slides. */
 export type ResolvedProseView = ResolvedDocView | ResolvedDeckView;
 
-export type ResolvedView = ResolvedRelationView | ResolvedSequenceView | ResolvedFlowView | ResolvedWalkthroughView | ResolvedPageView | ResolvedTimelineView | ResolvedDocView | ResolvedDeckView | ResolvedRoadmapView | ResolvedGoalsView;
+export type ResolvedView = ResolvedRelationView | ResolvedSequenceView | ResolvedFlowView | ResolvedWalkthroughView | ResolvedPageView | ResolvedTimelineView | ResolvedDocView | ResolvedDeckView | ResolvedRoadmapView | ResolvedGoalsView | ResolvedBoardView;
 
 /** Whether a view's content is Markdown the document carries: a doc view or a deck. */
 export function isProseView<V extends { readonly kind: string }>(v: V): v is Extract<V, { readonly kind: 'doc' | 'deck' }> {
@@ -224,11 +236,22 @@ export function docRefs(model: Pick<Model, 'views'>): string[] {
   return [...new Set(model.views.flatMap((v) => (isProseView(v) && v.file !== undefined ? [v.file] : [])))].sort();
 }
 
+/** Every mark of every whiteboard the document holds. */
+export function boardMarks(model: Pick<Model, 'views'>): BoardMark[] {
+  return model.views.flatMap((v) => (v.kind === 'board' ? v.marks : []));
+}
+
+/** Every thing a link or a comment may name as a box: the nodes, and the marks of a whiteboard. */
+export function boxNames(model: Pick<Model, 'views' | 'nodes'>): Map<string, string> {
+  return new Map([...[...model.nodes.values()].map((n) => [n.id, n.name] as const), ...boardMarks(model).map((m) => [m.id, markName(m)] as const)]);
+}
+
 /** The files a model reads: custom icon files, pictures, the Markdown of its doc views, and its artifacts. URLs and data URLs are not files. */
 export function assetRefs(model: Model): string[] {
   const refs = new Set<string>(docRefs(model));
   for (const ref of model.icons.values()) if (!REMOTE.test(ref)) refs.add(ref);
   for (const n of model.nodes.values()) if (n.image !== undefined && !REMOTE.test(n.image)) refs.add(n.image);
+  for (const m of boardMarks(model)) if (m.picture !== undefined && !REMOTE.test(m.picture)) refs.add(m.picture);
   for (const a of model.artifacts) refs.add(a.file);
   return [...refs].sort();
 }
