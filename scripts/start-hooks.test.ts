@@ -225,6 +225,15 @@ describe('where the work is', () => {
     expect(await s.start('stack-check.sh', at, 'compact')).toContain(SHOP);
   }, 20_000);
 
+  test('needs no vantage.yaml where the estate maps the repository, and stays away from one that declined', async () => {
+    const s = await session(spaces);
+    const orders = clone(s.home, 'orders');
+    rmSync(join(orders, 'vantage.yaml'));
+    expect(await s.start('stack-check.sh', { CLAUDE_PROJECT_DIR: orders })).toContain(SHOP);
+    writeFileSync(join(orders, 'vantage.yaml'), 'vantage: false\n');
+    expect(await s.start('stack-check.sh', { CLAUDE_PROJECT_DIR: orders })).not.toContain(SHOP);
+  }, 20_000);
+
   test('arrives once as the work enters a repository of another space, and again after a compaction', async () => {
     const s = await session(spaces);
     const orders = clone(s.home, 'orders', { 'AGENTS.md': '' });

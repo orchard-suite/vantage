@@ -146,9 +146,10 @@ vantage_age() {
 }
 
 # Where a repository's work belongs ($1 is its root), as its pointer says:
-# at_hub and at_space where the estate maps it, else at_registry, the
-# registry its vantage.yaml names, whose space the hub answers (as in a
-# sandbox, which no map reaches). All three are empty for any other folder.
+# at_hub and at_space where the estate maps it, with a vantage.yaml of its
+# own or none, else at_registry, the registry its vantage.yaml names, whose
+# space the hub answers (as in a sandbox, which no map reaches). All three
+# are empty for any other folder, and for a repository that declined.
 # at_say answers any other key the pointer holds.
 vantage_place() {
   at_hub=""
@@ -156,7 +157,7 @@ vantage_place() {
   at_registry=""
   v_at="$(sh "$here/pointer.sh" "$1")"
   at_say() { printf '%s\n' "$v_at" | sed -n "s/^$1: //p" | head -1; }
-  [ "$(at_say pointer)" = "present" ] || return 0
+  [ "$(at_say pointer)" != "declined" ] || return 0
   at_hub="$(at_say hub)"
   at_space="$(at_say workspace)"
   if [ -n "$at_hub" ] && [ -n "$at_space" ]; then return 0; fi

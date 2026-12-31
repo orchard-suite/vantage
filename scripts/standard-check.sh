@@ -21,6 +21,8 @@ input=""
 dir="${1:-${CLAUDE_PROJECT_DIR:-$PWD}}"
 root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || exit 0
 vantage_place "$root"
+# Only a repository that names Vantage in a vantage.yaml of its own keeps a copy.
+[ "$(at_say pointer)" = "present" ] || exit 0
 wanted="$at_hub"
 workspace="$at_space"
 registry="$at_registry"
