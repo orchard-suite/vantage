@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.165.0](https://github.com/orchard-suite/vantage/compare/v11.164.1...v11.165.0) (2026-12-31)
+
+### Features
+
+* **vantage:** give a catalog thing its own page ([956370c](https://github.com/orchard-suite/vantage/commit/956370c9440a9ef3f45e3e662d1bef20ef80eace))
+* **vantage:** judge sprout on a catalog thing's page ([c570af2](https://github.com/orchard-suite/vantage/commit/c570af2102f41d48be3ecb61b9e8133e5c1fbaf1))
+
 ## [11.164.1](https://github.com/orchard-suite/vantage/compare/v11.164.0...v11.164.1) (2026-12-31)
 
 ### Bug Fixes
