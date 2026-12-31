@@ -4,6 +4,7 @@
  * where it comes from. Its features and its domain are the rail's Feature
  * fact (VAN-3211), so they are not said again here.
  */
+import { agentSays } from '../auth/agent-shown.ts';
 import { askedLanes } from '../tracking/request-status.ts';
 import { askedText } from '../tracking/asker-shape.ts';
 import type { ItemModel, Prop, PropValue } from './item-model.ts';
@@ -22,6 +23,9 @@ import { waitWords } from '../floor/words.ts';
 import { AGENT_LABELS } from './insight-view.ts';
 import { CONFIDENCE_LABELS } from '../tracking/goal-owner.ts';
 import { carriedText } from '../tracking/plans.ts';
+
+/** Who works it, inside a sentence: "Claude" for the reader's own agent, "Claude for Ada" for someone else's, or a person by their address. */
+export const workerSays = (w: NonNullable<ItemPageModel['card']['working']>, me: string | undefined): string => (w.agent ? agentSays(w.agent, me !== undefined && w.by.endsWith(` for ${me}`)) : w.by);
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** A scope the tree does not name, as a person says it: "program:shop" is "shop, a program". */
@@ -47,9 +51,9 @@ export function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan'
     row(c.trackerWords ? 'Assignee' : c.filing?.routed ? 'Routed to' : 'Owner', c.owner ? { kind: 'people', who: [c.owner], ...(also.length ? { also } : {}) } : { kind: 'nobody' }),
     row('Working on it', people(c.holders)),
     // A run whose bridge beats works it now; one with no bridge holds it until its claim runs out (VAN-3080).
-    ...(c.working ? [row('Working', { kind: 'agent', who: c.working.by, words: named(halts ? `${c.working.by}, ${halts}` : c.working.seen ? `${c.working.by}, working now` : `${c.working.by}, until ${whenText(c.working.until)}`) })] : []),
-    ...(c.talking ?? []).map((t) => row('In Sprout', { kind: 'agent', who: 'Sprout', words: `${t.by === m.me ? 'You' : t.by}, ${t.works === 'step' ? 'on this step' : 'working it'}, since ${whenText(t.since)}` })),
-    ...(c.resume ? [row('Working', { kind: 'agent', who: c.resume.agent, words: `Paused. ${c.resume.agent} can pick it up again until ${whenText(c.resume.until)}.` })] : []),
+    ...(c.working ? [row('Working', c.working.agent ? { kind: 'agent', shown: c.working.agent, words: named(halts ?? (c.working.seen ? 'working now' : `until ${whenText(c.working.until)}`)) } : { kind: 'people', who: [c.working.by] })] : []),
+    ...(c.talking ?? []).map((t) => row('In Sprout', { kind: 'sprout', words: `${t.by === m.me ? 'You' : t.by}, ${t.works === 'step' ? 'on this step' : 'working it'}, since ${whenText(t.since)}` })),
+    ...(c.resume ? [row('Working', { kind: 'agent', shown: c.resume.shown, words: `paused, it can pick this up again until ${whenText(c.resume.until)}` })] : []),
     // The Delegation section says it whole where the page has one; the row is for an item with none.
     ...(c.delegated && !m.agents?.delegation ? [row('Given to agents', { kind: 'text', text: named(c.delegated) })] : []),
     // A customer's contact details, by the names their desk gives them, beside whom they reach.

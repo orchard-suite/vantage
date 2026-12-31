@@ -7,6 +7,8 @@
  * `/runs/estate`, `/runs/<scope>`, `/runs/<workspace>`) lead to the same
  * place, with the same narrowing.
  */
+import { agentShort } from '../auth/agent-shown.ts';
+import { agentsShown } from '../auth/agents-shown.ts';
 import { Hono } from 'hono';
 import { kindsIn } from '../tracking/kinds.ts';
 import type { AppContext } from '../context.ts';
@@ -225,9 +227,11 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     const whole = await runWhole(ctx, p, id, c.req.query('steps') === 'last' ? { tail: true } : after && /^\d+$/.test(after) ? { after: Number(after) } : {});
     const [floor, row] = await Promise.all([runOnFloor(ctx, p, id), maybe<{ agent_id: string | null; facts: RunPlace | null }>(ctx.dbRead, 'select agent_id, facts from runs where org_id = $1 and id = $2', [p.orgId, id])]);
     const links = await linksFor(ctx, p, [...whole.items.map((i) => i.key), ...whole.filed.map((x) => x.key), ...whole.events.map((e) => e.key), ...(whole.handout?.items ?? []), ...(floor?.left.map((l) => l.key) ?? [])]);
-    const name = agentName({ name: whole.agent ?? 'an agent', host: whole.machine });
+    const ref = { run: id, agent: row?.agent_id };
+    const shown = (await agentsShown(ctx.dbRead, p.orgId, [ref]))(ref);
+    const name = agentShort(shown);
     const [pickUp, asks, reply] = floor ? await Promise.all([pickUpOf(ctx.dbRead, p, floor), runCards(ctx, p, floor), replyOf(ctx.dbRead, p, floor)]) : [null, [], null];
-    const view = runView({ whole, floor, agentId: row?.agent_id ?? null, links, place: row?.facts ?? null, reader: p.userId, pickUp, asks, reply, ...(job ? { job } : {}), ...(whole.next !== undefined ? { more: `/runs/${encodeURIComponent(id)}?after=${whole.next}` } : {}) });
+    const view = runView({ whole, floor, agentId: row?.agent_id ?? null, shown, links, place: row?.facts ?? null, reader: p.userId, pickUp, asks, reply, ...(job ? { job } : {}), ...(whole.next !== undefined ? { more: `/runs/${encodeURIComponent(id)}?after=${whole.next}` } : {}) });
     return sendPage(ctx, c, { title: `Run ${whole.name}`, place, view: { kind: 'run', ...view }, crumbs: [BUILDERS_CRUMB, row?.agent_id ? { label: name, href: `/agents/${encodeURIComponent(row.agent_id)}` } : { label: name }, { label: 'Run' }], actions: [{ label: 'Copy link', icon: 'link', copy: `${ctx.config.PUBLIC_URL}/runs/${encodeURIComponent(id)}` }] });
   });
 

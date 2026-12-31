@@ -7,6 +7,7 @@
  * and how it ended; an item's own page keeps each run by its agent.
  */
 import type { LaneRun, LaneRunState, RunMoment } from '@vantage/layout/core';
+import { agentShort } from '../auth/agent-shown.ts';
 import type { Db } from '../db/db.ts';
 import type { FloorRun } from './read.ts';
 import { runHref } from './words.ts';
@@ -30,7 +31,7 @@ export function laneRunOf(r: FloorRun, w: LaneWindow, now: number = Date.now()):
   const state: LaneRunState = r.state === 'working' ? (r.waits || r.asks ? 'waiting' : 'working') : r.state;
   return {
     id: `run:${r.id}`,
-    title: r.agent.name,
+    title: agentShort(r.agent.shown),
     ...(r.item ? { key: r.item.key } : {}),
     href: runHref(r.id),
     state,
@@ -54,21 +55,21 @@ const MOMENTS = 400;
 export async function momentsOf(db: Db, orgId: string, runs: readonly FloorRun[], w: LaneWindow): Promise<ItemMoment[]> {
   const keys = [...new Set(runs.flatMap((r) => (r.item ? [r.item.key] : [])))];
   if (!keys.length) return [];
-  const rows = await db.query<{ key: string; at: Date; type: string; text: string | null; agent: string | null }>(
-    `select i.key, e.at, e.type, e.data ->> 'text' as text, a.name as agent
+  const rows = await db.query<{ key: string; at: Date; type: string; text: string | null; run: string | null }>(
+    `select i.key, e.at, e.type, e.data ->> 'text' as text, e.data ->> 'run' as run
        from items i join item_events e on e.item_id = i.id
-       left join agents a on a.id = e.data ->> 'agentId'
       where i.org_id = $1 and i.key = any($2::text[]) and e.at >= $3 and e.at < $4
         and (e.type = 'answered' or (e.type = 'asked' and (e.data ->> 'agent' is not null or e.data ->> 'run' is not null))
           or (e.type = 'claimed' and coalesce(e.data ->> 'agentId', '') <> '') or (e.type = 'moved' and e.data ->> 'class' = 'done'))
       order by e.position desc limit $5`,
     [orgId, keys, new Date(w.start), new Date(w.end), MOMENTS],
   );
+  const says = new Map(runs.map((r) => [r.id, agentShort(r.agent.shown)]));
   return rows.reverse().map((r): ItemMoment => {
     const at = r.at.toISOString();
     if (r.type === 'asked') return { key: r.key, at, kind: 'asked', words: r.text ? `Asked: ${r.text}` : 'Asked a question' };
     if (r.type === 'answered') return { key: r.key, at, kind: 'answered', words: 'Got an answer' };
-    if (r.type === 'claimed') return { key: r.key, at, kind: 'claimed', words: `Claimed by ${r.agent ?? 'an agent'}` };
+    if (r.type === 'claimed') return { key: r.key, at, kind: 'claimed', words: `Claimed by ${says.get(r.run ?? '') ?? 'an agent'}` };
     return { key: r.key, at, kind: 'shipped', words: 'Shipped' };
   });
 }
@@ -102,7 +103,7 @@ function pieceOf(runs: readonly FloorRun[], moments: readonly ItemMoment[], w: L
     state,
     start,
     end,
-    agent: newest.agent.name,
+    agent: agentShort(newest.agent.shown),
     runs: runs.map((r) => r.id),
     moments: [...moments.map(({ key: _k, ...m }): RunMoment => m), ...stops].sort((a, b) => a.at.localeCompare(b.at)),
     ...(since ? { waits: since } : {}),

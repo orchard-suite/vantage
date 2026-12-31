@@ -9,7 +9,8 @@ import type { Prose } from '../web/desk-stage-model.ts';
 import { itemHref } from '../web/item-href.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { agentLabels } from '../auth/agents.ts';
+import { agentTitle } from '../auth/agent-shown.ts';
+import { agentsShown } from '../auth/agents-shown.ts';
 import { classOf, kindById, stateOf, type KindDef } from '../tracking/kinds.ts';
 import type { EventData } from '../tracking/state.ts';
 import { eventWhat } from '../tracking/event-text.ts';
@@ -199,12 +200,17 @@ async function itemEntries(ctx: AppContext, p: Principal, delivered: ReadonlySet
       order by e.at desc`,
     [p.orgId, p.userId, PANEL_DAYS, QUIET, TIMELINE_SHOWN],
   );
-  const labels = await agentLabels(ctx.dbRead, rows.map((r) => r.agent_id));
+  const refOf = (r: EventRow) => ({ agent: r.agent_id, run: r.run });
+  const shown = await agentsShown(ctx.dbRead, p.orgId, rows.filter((r) => r.agent_id).map(refOf));
+  const agentOf = (r: EventRow): Entry['who'] => {
+    const label = agentTitle(shown(refOf(r)), p.userId);
+    return { id: `agent:${label}`, label, kind: 'agent' };
+  };
   return rows.filter((r) => !r.run || !delivered.has(r.run)).map((r) => ({
     id: `e${r.position}`,
     at: r.at,
     kind: entryKind(r.type),
-    who: r.agent_id ? { id: `agent:${r.agent_id}`, label: labels.get(r.agent_id) ?? 'an agent', kind: 'agent' } : { id: 'you', label: 'You', kind: 'you' },
+    who: r.agent_id ? agentOf(r) : { id: 'you', label: 'You', kind: 'you' },
     space: { slug: r.slug, name: r.name },
     text: `${r.key} (${r.title}): ${eventWhat(r.data)}`,
     href: itemHref(r.slug, r.key),

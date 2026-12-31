@@ -14,6 +14,7 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
+import { aiOf } from '../auth/agent-shown.ts';
 import { pricesOf } from '../revise/prices.ts';
 import { keyed } from '../models/event-keys.ts';
 import { ChangedSchema, placeRun, type Changed } from './spend-place.ts';
@@ -85,6 +86,9 @@ export async function reportSpend(ctx: AppContext, p: Principal, run: string, re
   const prices = pricesOf(ctx.config);
   const usd = report.usage.reduce((s, m) => s + prices.cost(m.model, { input: m.input, output: m.output, cacheRead: m.cacheRead, cacheWrite: m.cacheWrite, cacheWrite1h: m.cacheWrite1h ?? 0 }), 0);
   await ctx.db.query('insert into run_spend (org_id, run, usage, tokens, usd, peak, paid, changed) values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict do nothing', [p.orgId, run, JSON.stringify(report.usage), tokens, usd, report.peak ?? null, report.paid ?? null, report.changed ? JSON.stringify(report.changed) : null]);
+  // A session that never said which AI it is says it with the first model it reports.
+  const ai = aiOf(report.usage[0]?.model);
+  if (ai) await ctx.db.query('update runs set ai = $3 where org_id = $1 and id = $2 and ai is null', [p.orgId, run, ai]);
   await placeRun(ctx.db, p.orgId, run);
   ctx.log.info('run.spend', { run, tokens, usd: Number(usd.toFixed(6)), peak: report.peak, paid: report.paid, models: report.usage.map((m) => m.model) });
   return { kept: true, usd };

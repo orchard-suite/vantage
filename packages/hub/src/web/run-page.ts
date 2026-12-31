@@ -11,6 +11,7 @@ import type { Links } from '../text/links.ts';
 import { eventWhat } from '../tracking/event-text.ts';
 import { whenText } from '../day.ts';
 import { tookText } from '../tracking/took.ts';
+import { agentShort, jobName, SANDBOX, type AgentShown } from '../auth/agent-shown.ts';
 import { agentName, money, runHref, runStatus, shortWhen } from '../floor/words.ts';
 import { hubNamed } from '../auth/principal.ts';
 import type { PickUp } from '../floor/pick-up.ts';
@@ -33,6 +34,8 @@ export interface RunInput {
   /** The run as the Floor reads it, when the reader may see it there. */
   readonly floor: FloorRun | undefined;
   readonly agentId: string | null;
+  /** The agent it was, as a page draws it. */
+  readonly shown: AgentShown;
   readonly links: Links;
   readonly place: RunPlace | null;
   readonly reader: string;
@@ -57,7 +60,7 @@ export interface RunKey {
 
 export interface RunView {
   readonly title: string;
-  readonly agent: { readonly name: string; readonly href?: string; readonly live: boolean };
+  readonly agent: { readonly name: string; readonly shown: AgentShown; readonly href?: string; readonly live: boolean };
   readonly sub: string;
   /** The first two items it worked, and how many more. */
   readonly on: readonly RunKey[];
@@ -204,7 +207,7 @@ export function jobOnlyView(j: DeskRun, reader: string): RunView {
   const from = t?.started ?? j.at.toISOString();
   return {
     title: j.space ? `${j.template} in ${j.space}` : j.template,
-    agent: { name: j.template, live: false },
+    agent: { name: j.template, shown: { label: j.template, job: jobName(j.template), place: { on: 'server', text: SANDBOX } }, live: false },
     sub: `Work by the job ${j.template}${j.space ? ` for ${j.space}` : ''}`,
     on: [],
     onMore: 0,
@@ -249,9 +252,9 @@ export function runView(v: RunInput): RunView {
   const loose = hubNamed(r.id);
   const shownTo = r.first + r.events.length - 1;
   return {
-    title: h?.name ?? (loose ? `Calls ${name} made outside a session` : (r.items[0]?.title ?? r.name)),
-    agent: { name, ...(v.agentId ? { href: `/agents/${encodeURIComponent(v.agentId)}` } : {}), live: !!f?.live },
-    sub: `Work by ${name} for ${f?.person.name ?? r.person}`,
+    title: h?.name ?? (loose ? `Calls ${agentShort(v.shown)} made outside a session` : (r.items[0]?.title ?? r.name)),
+    agent: { name, shown: v.shown, ...(v.agentId ? { href: `/agents/${encodeURIComponent(v.agentId)}` } : {}), live: !!f?.live },
+    sub: v.shown.job ? `Work by ${v.shown.job}` : `Work by ${agentShort(v.shown)} for ${f?.person.id === v.reader ? 'you' : (f?.person.name ?? r.person)}`,
     on: r.items.slice(0, 2).map((i) => key(i.key)),
     onMore: Math.max(0, r.items.length - 2),
     started: whenText(r.started),

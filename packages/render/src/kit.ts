@@ -134,8 +134,6 @@ select.field{appearance:none;padding-right:30px;cursor:pointer;background-image:
 .seal.accepted::before{border-color:var(--path-violet);background:var(--path-violet)}
 .seal.accepted::after{content:"";position:absolute;left:5.5px;top:5.5px;width:3px;height:3px;border-radius:var(--r-pill);background:var(--panel)}
 .seal.superseded::before,.seal.deprecated::before{background:linear-gradient(135deg,transparent 45%,var(--faint) 45% 58%,transparent 58%)}
-.agent-face{position:relative;display:inline-block;width:20px;height:20px;flex:none;border-radius:var(--r-s);background:linear-gradient(135deg,var(--logo-coral),var(--logo-amber) 55%,var(--logo-blue))}
-.agent-face.live::after{content:"";position:absolute;right:-2px;bottom:-2px;width:7px;height:7px;border-radius:var(--r-pill);background:var(--path-emerald);box-shadow:0 0 0 2px var(--panel)}
 
 .pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--raise);color:var(--muted);font:590 var(--fs-xs) var(--font);white-space:nowrap}
 .pill::before{content:"";width:6px;height:6px;border-radius:var(--r-pill);background:currentColor}

@@ -102,7 +102,7 @@ import type { QuestionKind } from './item-tree.ts';
 import { frontierOf } from '../tracking/frontier.ts';
 import { stepsOf } from '../forecast/steps.ts';
 import { itemPlan } from '../tracking/schedule.ts';
-import { runSheet } from './item-run.ts';
+import { runSheet, shownSheet } from './item-run.ts';
 import { approvalOn, approvalSays } from '../tracking/approval-read.ts';
 import { askedOutside } from '../tracking/align-read.ts';
 import { levelOf, shownStates } from '../tracking/steps.ts';
@@ -369,7 +369,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       stamp: card.related.partsTotal && !card.goal && f.caller.role === 'author' && !f.locked ? { starter: startersOf(ws?.settings ?? {}).includes(f.item.id) } : undefined,
       presses: f.caller.role === 'author' && !f.locked ? await pressRules(ctx.dbRead, p.orgId, f.kind) : undefined,
       steps: card.related.partsTotal && !card.goal ? await stepsOf(ctx, p, f) : undefined,
-      ...(plan ? { plan, run: runSheet(plan.schedule, f.item.key, card.holders[0]) } : {}),
+      ...(plan ? { plan, run: await shownSheet(ctx.dbRead, p.orgId, runSheet(plan.schedule, f.item.key, card.holders[0])) } : {}),
       go: f.item.class === 'done' || f.item.class === 'parked' ? undefined : await goLeadOf(ctx, p, f),
       draftPlan: f.item.class === 'not-started' ? await draftPlanOf(ctx, p, f) : undefined,
       questionKind: f.caller.role === 'author' ? questionOffer(taskKindIn(await kindsIn(ctx.db, p.orgId, [f.item.workspaceId]))) : undefined,

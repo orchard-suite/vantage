@@ -8,7 +8,7 @@
  * line starts one Chromium a draw.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, normalize } from 'node:path';
 
@@ -33,9 +33,25 @@ export const DRAW_TIMEOUT_MS = 20_000;
 /** How long a draw waits for its page when that means starting Chromium, which on a busy node takes many seconds before any slide. */
 export const START_TIMEOUT_MS = 60_000;
 
-/** Where Chromium is: CHROME_PATH, else the usual places on Linux and macOS. */
+/**
+ * Chrome for Testing as Playwright keeps it on a Mac, newest first. It
+ * carries no updater. Google Chrome does, and runs its installer soon after
+ * it opens on a new profile: installers at the same time delete the updater
+ * under one another, and macOS says it could not verify GoogleUpdater.app.
+ */
+function testingChromes(home: string | undefined): string[] {
+  if (!home) return [];
+  const cache = join(home, 'Library/Caches/ms-playwright');
+  if (!existsSync(cache)) return [];
+  return readdirSync(cache)
+    .flatMap((name) => /^chromium-(\d+)$/.exec(name)?.[1] ?? [])
+    .sort((a, b) => Number(b) - Number(a))
+    .map((build) => join(cache, `chromium-${build}`, `chrome-mac-${process.arch}`, 'Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'));
+}
+
+/** Where Chromium is: CHROME_PATH, else the usual places on Linux and macOS, with the person's own Google Chrome last. */
 export function findChrome(env: Record<string, string | undefined> = process.env): string | undefined {
-  const places = [env['CHROME_PATH'], '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium'];
+  const places = [env['CHROME_PATH'], '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', ...testingChromes(env['HOME']), '/Applications/Chromium.app/Contents/MacOS/Chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
   return places.find((p): p is string => p !== undefined && p !== '' && existsSync(p));
 }
 

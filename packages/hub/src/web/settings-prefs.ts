@@ -11,6 +11,7 @@
  * own (your-sprout.ts), which draw from this model too. The reader's saved
  * views list here too, each with where it shows and a way to remove it.
  */
+import type { AgentShown } from '../auth/agent-shown.ts';
 import { STANDING_MAX, type Prefs, type PrefName } from '../prefs/model.ts';
 import type { PrefSource } from '../prefs/repo.ts';
 import type { ReaderTheme } from '../theme.ts';
@@ -28,7 +29,7 @@ export interface PrefsSample {
   readonly title: string;
   readonly cls: Row['class'];
   /** The agent on it, and whether it works now; or the person who owns it. */
-  readonly agent?: { readonly label: string; readonly live: boolean };
+  readonly agent?: { readonly shown: AgentShown; readonly live: boolean };
   readonly owner?: string;
 }
 
@@ -140,7 +141,7 @@ export function prefsModel(o: {
       href: `/w/${encodeURIComponent(r.workspace)}/work/${encodeURIComponent(r.key)}`,
       title: r.title,
       cls: r.class,
-      ...(r.agent ? { agent: { label: r.agent, live: r.run !== undefined } } : r.owner ? { owner: r.owner } : {}),
+      ...(r.agent ? { agent: { shown: r.agentShown ?? { label: r.agent }, live: r.run !== undefined } } : r.owner ? { owner: r.owner } : {}),
     })),
     at: updated && !Number.isNaN(Date.parse(updated)) ? new Date(updated).toISOString() : new Date(o.now).toISOString(),
     deputies: o.deputies,

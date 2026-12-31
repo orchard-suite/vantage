@@ -16,6 +16,7 @@ import { shownStates } from '../tracking/steps.ts';
 import type { StepLevel } from '@vantage/model';
 import type { Row } from '../tracking/read.ts';
 import { nameOf } from './people.ts';
+import { agentLine } from '../auth/agent-shown.ts';
 import { itemUrl } from './work-views.ts';
 import type { Choice, DisplayOptions, ViewId } from './list/display.ts';
 import { hueOf, moveDrop, type Cell, type Group, type Grouping, type ListRow, type Mark, type Prop, type RowSub } from './list/model.ts';
@@ -139,7 +140,7 @@ function nextCell(r: ItemRow): Cell | undefined {
   if (s?.stands === 'ready') return s.builds || s.frees ? { kind: 'next', ...(s.builds ? { start: { key: r.key, api: `/api/v1/items/${encodeURIComponent(r.key)}`, ...(s.asks ? { asks: true as const } : {}) } } : {}), ...(s.frees ? { frees: s.frees } : {}) } : undefined;
   if (s?.stands === 'blocked') return { kind: 'next', after: s.after.map((a) => ({ text: a.text, ...(a.key && a.workspace ? { href: itemUrl(a.workspace, a.key) } : {}), ...(a.title ? { title: a.title } : {}) })), ...(s.day ? { day: shortDay(s.day) } : {}) };
   if (s?.stands !== 'moving') return undefined;
-  const on: Mark | undefined = r.agent ? { kind: 'agent', who: r.agent, live: r.beats === true } : r.holders[0] ? { kind: 'person', who: r.holders[0] } : undefined;
+  const on: Mark | undefined = r.agentShown ? { kind: 'agent', shown: r.agentShown, live: r.beats === true } : r.holders[0] ? { kind: 'person', who: r.holders[0] } : undefined;
   if (on || r.working?.href) return { kind: 'next', ...(on ? { on } : {}), ...(r.working?.href ? { talk: r.working.href } : {}) };
   return s.line ? { kind: 'next', line: { href: itemUrl(s.line.workspace, s.line.key), key: s.line.key, title: s.line.title } } : undefined;
 }
@@ -167,7 +168,10 @@ const choiceLabels = (k: KindDef | undefined) => labelsOf(k).filter((l) => l.typ
 export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], opts: { readonly stateCounts?: Readonly<Record<string, number>>; readonly stateTotals?: Readonly<Record<string, number>>; readonly stateMore?: (state: string) => string; readonly weekNote?: string; /** The day grouping, which reads every row it holds (work-day.ts). */ readonly days?: Grouping; /** Each epic's and each plan's title by its key, for the groups of the Epic and Plan groupings. */ readonly titles?: ReadonlyMap<string, string>; /** The space's check level: a free lifecycle shows its review only where a check asks for one (VAN-3154). */ readonly check?: StepLevel<'check'>; /** The features and domains the rows name, read live from the catalog, where the list groups by them. */ readonly facts?: Facts; /** How many stand in each place for a person who wants to start work, and where the rest of each is, where the page counted them. */ readonly startCounts?: Readonly<Record<string, number>>; readonly startMore?: (stands: string) => string }): Grouping[] {
   const seen = (f: (r: ItemRow) => string): Group[] => [...new Set(rows.map(f))].filter(Boolean).sort().map((v) => ({ id: v, text: v }));
   const owners = seen((r) => r.owner ?? '').map((g): Group => ({ ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
-  const holders = seen((r) => r.agent ?? r.holders[0] ?? '').map((g): Group => (rows.some((r) => r.agent === g.id) ? { ...g, mark: { kind: 'agent', who: g.id, live: false } } : { ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
+  const holders = seen((r) => r.agent ?? r.holders[0] ?? '').map((g): Group => {
+    const agent = rows.find((r) => r.agent === g.id)?.agentShown;
+    return agent ? { ...g, mark: { kind: 'agent', shown: agent, live: false }, text: agentLine(agent, undefined, (w) => nameOf(w.name)) } : { ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) };
+  });
   const nobodyGroup: Group = { id: '', text: 'Nobody' };
   const askers = seen((r) => r.asker ?? '').map((g): Group => ({ ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
   const states: Grouping | undefined = k && {
@@ -214,7 +218,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   const waits = cols['waits-on'] && cols['waits-on'] !== 'none' ? cols['waits-on'].split(', ') : [];
   // No one holding it leaves the cell empty: an empty ring on most rows says nothing. A finished item is no one's to work on.
   const closed = r.class === 'done' || r.class === 'parked';
-  const holder: Cell | undefined = closed ? undefined : r.agent ? { kind: 'agent', who: r.agent, live: r.beats === true } : r.holders[0] ? face(r.holders[0]) : undefined;
+  const holder: Cell | undefined = closed ? undefined : r.agentShown ? { kind: 'agent', shown: r.agentShown, live: r.beats === true } : r.holders[0] ? face(r.holders[0]) : undefined;
   // At S the state carries what stops it: a failed delivery, or the items it waits on (the item page's blocked line, in a word).
   const state: Cell = r.failed ? { kind: 'pill', tone: 'bad', text: `${stateText}, failed`, title: `${r.failed.what}, at ${r.failed.stage}` } : waits.length ? text(`${stateText}, blocked`, { tone: 'late', title: `Waits on ${waits.join(', ')}` }) : text(stateText);
   const cells: Record<string, Cell> = {
@@ -242,7 +246,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   const age = ageCell(cols['moved'], r.class, today);
   if (age) cells['age'] = age;
   const faceOf = (who: string | undefined): Cell => ({ kind: 'face', mark: who ? { kind: 'person', who } : { kind: 'nobody' } });
-  const brief: Record<string, Cell> = { ...(closed ? {} : r.agent ? { holder: { kind: 'face', mark: { kind: 'agent', who: r.agent, live: r.beats === true } } } : r.holders[0] ? { holder: faceOf(r.holders[0]) } : {}), owner: faceOf(r.owner) };
+  const brief: Record<string, Cell> = { ...(closed ? {} : r.agentShown ? { holder: { kind: 'face', mark: { kind: 'agent', shown: r.agentShown, live: r.beats === true } } } : r.holders[0] ? { holder: faceOf(r.holders[0]) } : {}), owner: faceOf(r.owner) };
   for (const l of labelsOf(own)) {
     const v = r.labels[l.name];
     if (v === undefined || v === null || l.name === 'due' || SITED.has(l.name)) continue;

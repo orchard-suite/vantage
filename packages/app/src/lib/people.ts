@@ -4,6 +4,7 @@
  * shows the name that person goes by, from the organization's names the
  * frame carries. An address with no name behind it shows its name part.
  */
+import { agentTitle, type AgentShown } from '../../../hub/src/auth/agent-shown.ts';
 import type { Prefs } from '../../../hub/src/prefs/model.ts';
 import { namesIn, normalAddress, type Who } from '../../../hub/src/auth/address.ts';
 
@@ -15,13 +16,15 @@ let known: ReadonlyMap<string, string> = new Map();
 let photos: ReadonlyMap<string, string> = new Map();
 let accounts: ReadonlyMap<string, string> = new Map();
 let show: NameShow = 'full';
+let reader: string | undefined;
 
-/** The organization's names and photos, and how the reader asked people to read in rows. */
-export function setPeople(names: Readonly<Record<string, string>>, how: NameShow, faces: Readonly<Record<string, string>> = {}, ids: Readonly<Record<string, string>> = {}): void {
+/** The organization's names and photos, how the reader asked people to read in rows, and who the reader is, by id. */
+export function setPeople(names: Readonly<Record<string, string>>, how: NameShow, faces: Readonly<Record<string, string>> = {}, ids: Readonly<Record<string, string>> = {}, me?: string): void {
   known = new Map(Object.entries(names));
   photos = new Map(Object.entries(faces));
   accounts = new Map(Object.entries(ids));
   show = how;
+  reader = me;
 }
 
 /** The address a person goes by: theirs, or their account's by their id; undefined for words that name no one the hub knows. */
@@ -38,6 +41,9 @@ export function whoName(who: Who): string {
   const a = addressOf(who);
   return (a && known.get(a)) || (typeof who === 'string' ? nameOf(who) : who.name);
 }
+
+/** An agent as the reader reads it: "Claude, for you". */
+export const agentWords = (a: AgentShown): string => agentTitle(a, reader, whoName);
 
 /** How the reader reads people in rows. */
 export const nameShow = (): NameShow => show;

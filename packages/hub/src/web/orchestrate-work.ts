@@ -29,7 +29,8 @@ import type { SchedulePlace } from '../tracking/schedule.ts';
 import { TOP_DAYS } from '../friction/tops.ts';
 import { SIZE_SAMPLE } from '../tracking/size-scale.ts';
 import { sizeTimesIn } from '../tracking/sizes.ts';
-import { agentLabels } from '../auth/agents.ts';
+import { agentTitle } from '../auth/agent-shown.ts';
+import { agentsShown } from '../auth/agents-shown.ts';
 import { addDays, dueDay } from '../tracking/due.ts';
 import { people, spaces as spacesOf, teams } from '../shared/facts.ts';
 import { mapPlaces } from '../tracking/scope-map.ts';
@@ -268,7 +269,7 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
     const says = aside ? (w.until && w.until !== 'owner' ? `Back ${/^\d{4}-/.test(w.until) ? `on ${calendarDay(w.until, dayOf())}` : `when ${w.until} is done`}` : undefined) : starting ? startingWords(starting) : group === 'ready' && i.state === 'shaping' ? (stateText ?? 'Shaping') : group === 'waiting' && !row.waits ? 'waits on an answer' : undefined;
     const frees = Math.max(i.frees, a?.row.weight.frees ?? 0);
     const owner = w.owner_kind === 'team' ? grouped.byId.get(w.owner_id ?? '')?.name : person(w.owner_id)?.name;
-    const holder = w.agent ? (agents.get(w.agent) ?? 'An agent') : person(w.holder)?.name;
+    const holder = w.agent ? agentTitle(agents({ agent: w.agent, run: w.agent_run }), p.userId, (x) => person(x.id ?? null)?.name ?? x.name) : person(w.holder)?.name;
     const dueOn = w.placed ? dueDay(w.placed) : undefined;
     const site = w.placed ? siteOf(w.placed) : undefined;
     return {
@@ -337,7 +338,7 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
   const shown = drawing.flatMap((c) => words.get(c.i.id) ?? []);
   const wide = WIDE.filter((c) => shape?.cols.includes(c));
   const [agents, { sites, everything }, far] = await Promise.all([
-    agentLabels(ctx.dbRead, shown.map((w) => w.agent)),
+    agentsShown(ctx.dbRead, p.orgId, shown.filter((w) => w.agent).map((w) => ({ agent: w.agent, run: w.agent_run }))),
     // A space says how much it holds, so its places are read for all of that and not for the rows alone.
     (roots === 'listed' ? heldIn(ctx, p, spaces, roots) : Promise.resolve(undefined)).then(async (all) => ({ everything: all?.n, sites: await sitesOf(ctx, p, all?.named ?? shown.flatMap((w) => (w.placed ? [w.placed] : []))) })),
     wide.length ? wideOf(ctx, p, [...drawing.map((c) => c.i.key), ...(found?.extra ?? []).map((r) => r.key)], wide) : undefined,

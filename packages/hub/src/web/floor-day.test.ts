@@ -9,7 +9,7 @@ const at = (min: number): string => new Date(Date.now() - min * 60_000).toISOStr
 const run: FloorRun = {
   id: 'run-a',
   name: 'Take the next item',
-  agent: { id: 'agt_1', name: 'beacon', host: 'studio-mac', client: 'claude-code' },
+  agent: { id: 'agt_1', name: 'beacon', host: 'studio-mac', client: 'claude-code', shown: { label: 'beacon on studio-mac', ai: 'claude' } },
   person: { id: 'u1', name: 'Ada Example' },
   state: 'working',
   live: true,

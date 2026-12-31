@@ -52,7 +52,8 @@ import type { RunSheet } from './item-run.ts';
 import { goesOn, splitOf, type Split } from './item-epic.ts';
 import { itemTeams, type ItemTeams } from './item-teams.ts';
 import type { GoLead } from './item-go.ts';
-import { kindSaid, sideOf } from './item-side.ts';
+import { kindSaid, sideOf, workerSays } from './item-side.ts';
+import { agentShort, type AgentShown } from '../auth/agent-shown.ts';
 import { trackOf, type TrackStep } from './item-track.ts';
 import type { ItemLock } from './item-lock.ts';
 import { oneCard, type OneCard } from './item-acts.ts';
@@ -100,7 +101,8 @@ export interface MoveModel {
 export type PropValue =
   | { readonly kind: 'people'; readonly who: readonly string[]; readonly also?: readonly string[] }
   | { readonly kind: 'nobody' }
-  | { readonly kind: 'agent'; readonly who: string; readonly words: string }
+  | { readonly kind: 'agent'; readonly shown: AgentShown; readonly words: string }
+  | { readonly kind: 'sprout'; readonly words: string }
   | { readonly kind: 'faces'; readonly who: readonly string[] }
   | { readonly kind: 'state'; readonly cls: Card['class']; readonly text: string; readonly since: string }
   | { readonly kind: 'text'; readonly text: string; readonly bad?: string }
@@ -308,8 +310,7 @@ export function standsOf(c: Card, me?: string, starts = false, filedBy?: string,
   // Where it was filed, nothing has moved it: who filed it and when says more than its state's name.
   const head = filedBy ? `Filed by ${filedBy === me ? 'you' : filedBy} ${on}.` : c.class === 'done' ? `${cap(c.stateText)} ${on}.` : `${cap(c.stateText)} since ${day}.`;
   const people = c.holders.map((h) => (h === me ? 'you' : h));
-  // An agent working for the reader says no "for": the page names the reader as you.
-  const by = c.working && me ? c.working.by.replace(` for ${me}`, '') : c.working?.by;
+  const by = c.working && workerSays(c.working, me);
   // Sprout working it says so: its claim alone would name only its person. A Start run that rests says so only when no one else works it.
   const who = c.talking?.[0]?.works === 'start' && (!c.working || c.talking[0].state === 'working' || c.talking[0].state === 'waiting')
     ? talkingSays(c.talking, me)
@@ -318,7 +319,7 @@ export function standsOf(c: Card, me?: string, starts = false, filedBy?: string,
     : c.talking
       ? talkingSays(c.talking, me)
     : c.resume
-      ? `Paused: ${c.resume.agent} can pick it up again until ${whenText(c.resume.until)}.`
+      ? `Paused: ${agentShort(c.resume.shown)} can pick it up again until ${whenText(c.resume.until)}.`
       : people.length
         ? named(`${cap(list(people))} ${people.length > 1 || people[0] === 'you' ? 'are' : 'is'} on it.`)
         : starts
@@ -481,7 +482,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     filed: dayText(c.filed),
     since: dayText(c.since),
     ...(came && came.by === 'person' ? { sinceBy: came.who } : {}),
-    ...(c.resume ? { resume: c.resume.agent } : {}),
+    ...(c.resume ? { resume: agentShort(c.resume.shown) } : {}),
     ...(m.incoming ? { incoming: true as const } : {}),
     ...(m.approval ? { approval: m.approval } : {}),
     ...(m.weighs ? { weighs: true as const } : {}),

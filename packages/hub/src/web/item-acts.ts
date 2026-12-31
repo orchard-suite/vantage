@@ -25,6 +25,7 @@ import { sentenceOf } from '../tracking/card-box.ts';
 import type { AskCard, QuestionCard } from '../tracking/questions.ts';
 import type { StartAhead } from '../tracking/start.ts';
 import { NEEDS_SOMEONE } from '../tracking/run-shape.ts';
+import { agentSays, agentShort } from '../auth/agent-shown.ts';
 import { named } from './marks.ts';
 import { escapeHtml } from './html.ts';
 import type { ItemModel, MoveModel } from './item-model.ts';
@@ -349,7 +350,7 @@ export function oneCard(m: ItemFacts): OneCard {
     const after = m.fenced?.approves ? ' You can approve the design when it stops.' : '';
     if (halts && floor && !part) {
       const reads = floor.person.id === m.reader;
-      const by = `${floor.agent.name}${floor.agent.host ? ` on ${floor.agent.host}` : ''}`;
+      const by = agentSays(floor.agent.shown, reads);
       const at = floor.waits ? `, since ${since(floor.waits)}` : '';
       return { at: 'agent-waits', pill: reads ? ['Needs you', 'ask'] : ['Waiting', 'plain'], say: `Its agent has stopped, and ${halts.replace(/, since .*$/, '')}.`, say2: `${by}${at}. ${reads ? 'It goes on when you answer in its conversation.' : 'Nobody works on it until then.'}${m.fenced?.approves ? ' To approve the design first, stop the agent.' : ''}`, ...under, bar: m.author ? [talk(reads ? 'primary' : 'plain'), stop] : [{ kind: 'watch' }], ends: m.author ? 'done' : 'none' };
     }
@@ -358,7 +359,7 @@ export function oneCard(m: ItemFacts): OneCard {
       return { at: m.author ? 'building' : 'reading', pill: ['Building', 'work'], say: WORDS.on, say2: WORDS.away, live: { chat: mine.id, inChat: WORDS.awayInChat }, ...under, bar: m.author ? [{ kind: 'talk', id: mine.id, label: WORDS.watch, tone: 'plain' }, stop && { ...stop, tone: 'ghost' }] : [{ kind: 'watch' }], ends: 'none' };
     }
     if (working || (part && !epic)) {
-      const who = floor ? `${floor.agent.name}${floor.agent.host ? ` on ${floor.agent.host}` : ''}` : live && live.outcome === null ? (live.agent ?? live.runtime) : undefined;
+      const who = floor ? agentShort(floor.agent.shown) : undefined;
       const at = floor?.started ?? (live && live.outcome === null ? live.startedAt : undefined);
       const step = live && live.outcome === null && live.step ? ` Step ${live.steps}: ${live.step.replace(/[.\s]+$/, '')}.` : '';
       const own = !floor?.person.id || floor.person.id === m.reader;
@@ -367,7 +368,7 @@ export function oneCard(m: ItemFacts): OneCard {
       const say = part && m.run ? `${done ? `${num(done)} of its ${m.run.total} parts ${done === 1 ? 'is' : 'are'} done. ` : ''}An agent is building ${done ? `the ${nth(done + 1)}` : `the first of its ${m.run.total} parts`}.` : building ? 'An agent is building it.' : 'An agent is working on it.';
       const left = m.run ? /^Likely (.+?) of agent time/.exec(m.run.left)?.[1] : undefined;
       const say2 = part
-        ? `${part.builder ? `${part.builder} is` : 'An agent is'} on ${part.key}${at ? `, since ${since(at)}` : ''}.${left ? ` About ${left} of agent time is left.` : ''}`
+        ? `${part.shown ? `${agentSays(part.shown, part.shown.person?.id === m.reader)} is` : part.builder ? `${part.builder} is` : 'An agent is'} on ${part.key}${at ? `, since ${since(at)}` : ''}.${left ? ` About ${left} of agent time is left.` : ''}`
         : `${own ? (who ?? 'Its agent') : `For ${floor!.person.name}`}${at ? `, since ${since(at)}` : ''}.${m.author ? `${step}${after}` : ' You can read this item, not change it.'}`;
       return { at: part ? 'parts-building' : m.author ? 'building' : 'reading', pill: [building ? 'Building' : m.state.text, 'work'], say, say2, ...(part ? {} : under), bar: m.author ? [(part && rests ? undefined : talk('primary')) ?? (part?.url ? { kind: 'link', href: part.url, label: `Open ${part.key}`, tone: 'primary' } : undefined), stop] : [{ kind: 'watch' }], ends: m.author ? 'done' : 'none' };
     }

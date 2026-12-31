@@ -13,6 +13,7 @@
  * space's dashboard, or on a person's own, names the space it shows.
  * Titles wrap and never cut.
  */
+import { agentWords } from '../lib/people.ts';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { SpaceRef } from '../../../hub/src/web/space-facts.ts';
 import type { RoomRun } from '../../../hub/src/web/room.ts';
@@ -30,7 +31,7 @@ import { AskChief } from '../frame/ask-chief.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { Segmented } from '../kit/controls.tsx';
-import { AgentFace, KeyChip, PersonName, Seal } from '../kit/marks.tsx';
+import { AgentMark, KeyChip, PersonName, Seal } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
 import { movesText, StartedList } from '../views/started.tsx';
 import { Few, Head, type More } from './frame.tsx';
@@ -340,7 +341,7 @@ const RUN_LINE: Readonly<Record<RoomRun['state'], string>> = { working: 'Working
 function Run({ r }: { readonly r: RoomRun }) {
   return (
     <li data-state={r.state}>
-      <AgentFace label={r.agent} live={r.live} size="sm" />
+      <AgentMark a={r.agent} live={r.live} />
       <span className="ov-rw">
         {r.item ? (
           <>
@@ -348,14 +349,12 @@ function Run({ r }: { readonly r: RoomRun }) {
             <a href={itemHref(r.item.workspace, r.item.key)}>{r.item.title}</a>
           </>
         ) : (
-          r.agent
+          agentWords(r.agent)
         )}
       </span>
       <Time at={r.at}>{whenText(r.at)}</Time>
       <span className="ov-ra">
-        {`${r.agent}, for `}
-        <PersonName who={r.for} />
-        {'. '}
+        {`${agentWords(r.agent)}. `}
         {r.summary ?? RUN_LINE[r.state]} <a href={runHref(r.id)}>{r.state === 'stopped' ? 'See where it stopped' : "See the agent's work"}</a>
       </span>
     </li>

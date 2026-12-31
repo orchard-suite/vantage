@@ -8,6 +8,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { HOSTED_RUN } from '../auth/principal.ts';
+import { aiSql } from '../auth/agent-shown.ts';
 import { SPROUT_AGENT } from './agent.ts';
 import { HOST_AWAY_MS, SHARED_HOST } from './hosts.ts';
 import { servedBy } from '../proving/org.ts';
@@ -18,8 +19,8 @@ export const hostedRun = (conversationId: string): string => `${HOSTED_RUN}${con
 /** Makes the conversation's run, or says it is at work again. */
 export async function keepHostedRun(db: Db, at: { readonly id: string; readonly org_id: string; readonly user_id: string }): Promise<void> {
   await db.query(
-    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events) select $1, $2, $3, $4, c.created_at, now(), 0 from sprout_conversation_rows c where c.id = $5
-       on conflict (org_id, id) do update set agent_id = coalesce(runs.agent_id, excluded.agent_id), last_at = greatest(runs.last_at, excluded.last_at), ended = null, ended_at = null`,
+    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, ai) select $1, $2, $3, $4, c.created_at, now(), 0, ${aiSql('coalesce(c.ran, c.model)')} from sprout_conversation_rows c where c.id = $5
+       on conflict (org_id, id) do update set agent_id = coalesce(runs.agent_id, excluded.agent_id), last_at = greatest(runs.last_at, excluded.last_at), ai = coalesce(excluded.ai, runs.ai), ended = null, ended_at = null`,
     [at.org_id, hostedRun(at.id), at.user_id, SPROUT_AGENT.id, at.id],
   );
 }

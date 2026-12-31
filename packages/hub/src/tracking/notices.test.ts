@@ -64,7 +64,7 @@ describe('item notices', () => {
     const agent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp' };
     await ask(t.ctx, agent, 'ADA-1', 'Which cache, the old one or the new one?', 'q1', { header: 'A question', why: 'The work waits on it.', words: true, asks: 'yours' });
     expect(await kinds(bob)).toEqual(['assigned', 'question']);
-    expect((await told(bob))[1]!.title).toBe('claude-code on laptop-1 for ada@example.com asks you on ADA-1: Read through the cache');
+    expect((await told(bob))[1]!.title).toBe('Claude for ada asks you on ADA-1: Read through the cache');
     expect(await kinds(carol)).toEqual(['question']);
     await answerQuestion(t.ctx, bob.principal, 'ADA-1', { text: 'The new one.' }, 'a1');
     // The agent asked for ada, and bob answered, so ada hears it; bob made the answer and hears nothing of it.
@@ -190,7 +190,7 @@ views:
     expect(await runsPass(t.ctx)).toEqual({ lost: 0, lapsed: 1 });
     expect(await runsPass(t.ctx)).toEqual({ lost: 0, lapsed: 0 });
     expect((await kinds(ada)).filter((k) => k === 'lapsed')).toEqual(['lapsed']);
-    expect((await told(ada)).find((n) => n.kind === 'lapsed')!.body).toContain('claude-code on laptop-1 stopped at');
+    expect((await told(ada)).find((n) => n.kind === 'lapsed')!.body).toContain('Claude for ada stopped at');
     // Bob made the item and gave it away; he no longer answers for it and hears nothing of the lapse.
     expect(await kinds(bob)).toEqual([]);
   });

@@ -100,7 +100,7 @@ async function person(t: TestApp, subject: string, name: string, admin = false):
 async function agentFor(t: TestApp, userId: string, name: string, host: string): Promise<(run: string) => Headers> {
   const a = await createAgent(t.ctx.db, { orgId: DEFAULT_ORG, userId, name, client: 'claude-code', host });
   const { plaintext } = await createToken(t.ctx.db, { orgId: DEFAULT_ORG, userId, kind: 'personal', name: `${name} on ${host}`, agentId: a.id });
-  return (run) => ({ authorization: `Bearer ${plaintext}`, 'x-vantage-run': run });
+  return (run) => ({ authorization: `Bearer ${plaintext}`, 'x-vantage-run': run, 'x-vantage-agent': 'claude-code' });
 }
 
 const TITLES = [
@@ -227,7 +227,7 @@ async function seed(t: TestApp): Promise<Stage> {
   // The Map's lanes (VAN-3172): run-live works an order, so an order; run-walk took an item outside any order, so a walk-in.
   await call(t, vantage('run-live'), 'POST', `/items/${keys[0]}/hold`, { claim: 120, handout: { name: 'The first queue read', words: 'Take the next open Beacon item.', items: [keys[0], keys[15]] } });
   await call(t, vantage('run-live'), 'POST', `/items/${keys[0]}/move`, { to: 'doing' });
-  await call(t, vantage('run-live'), 'POST', '/runs/beat', {});
+  await call(t, vantage('run-live'), 'POST', '/runs/beat', { seat: { machine: 'studio-mac', app: 't3', session: 'session-live', thread: 'thread-live' } });
   await call(t, vantage('run-walk'), 'POST', `/items/${keys[16]}/hold`, { claim: 120 });
   await call(t, vantage('run-walk'), 'POST', `/items/${keys[16]}/move`, { to: 'doing' });
   await call(t, vantage('run-walk'), 'POST', '/runs/beat', {});

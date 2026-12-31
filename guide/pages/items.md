@@ -95,7 +95,19 @@ A note you were writing is safe. It is still there after you press **Reload**.
 
 ![The facts at the side of an item](pictures/item-facts.webp)
 
-Press the name beside **Owner** to give the item to someone else. The owner is the person who answers for it. The one under **Working on it** may be another person, or an agent. A green dot on an agent means it is at work now. An agent that stopped has no dot, and the words say whom it waits for and since when.
+Press the name beside **Owner** to give the item to someone else. The owner is the person who answers for it. The one under **Working on it** may be another person, or an agent. An agent that stopped says whom it waits for and since when.
+
+The same small picture shows who did something everywhere in Vantage:
+
+| You see | It means |
+|---|---|
+| A face alone | That person did it by hand |
+| A face with a small logo on its corner | An agent works for that person. The logo says which AI it is, such as Claude. |
+| A face with a small robot on its corner | An agent works for that person, and Vantage does not know which AI it is |
+| A bee | A job that runs by itself. Nobody started it by hand. |
+| A green dot | It is at work now |
+
+Under an agent's name you see where it runs: a computer, or a server.
 
 **Done by** is worked out for you. You cannot type a date there. [Forecasts](view:forecasts) explains where it comes from.
 

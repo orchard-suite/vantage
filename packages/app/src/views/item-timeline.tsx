@@ -6,6 +6,7 @@
  * row. A segmented filter shows one kind of writer at a time, and a note
  * the reader may change opens to edit or retract it.
  */
+import { agentWords } from '../lib/people.ts';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { TimelineModel, TlChange, TlRow } from '../../../hub/src/web/item-timeline-model.ts';
 import type { Audience } from '../../../hub/src/tracking/audience.ts';
@@ -14,7 +15,7 @@ import { whenText } from '../../../hub/src/day.ts';
 import { useWrite } from '../lib/write.ts';
 import { Segmented, WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
-import { AgentFace, PersonFace, PersonName } from '../kit/marks.tsx';
+import { AgentMark, AgentPlace, PersonFace, PersonName } from '../kit/marks.tsx';
 import { ReplyForm } from './item-reply.tsx';
 import { Time } from '../kit/time.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
@@ -40,8 +41,8 @@ function Change({ c }: { readonly c: TlChange }) {
 }
 
 function Face({ r }: { readonly r: Extract<TlRow, { kind: 'one' }> }) {
-  if (r.by === 'agent') return <AgentFace label={r.who} />;
-  if (r.by === 'person') return <PersonFace who={toWho(r.who)} />;
+  if (r.by === 'agent') return <AgentMark a={r.shown ?? { label: r.who }} />;
+  if (r.by === 'person') return <PersonFace who={toWho(r.who)} size="row" />;
   if (r.by === 'tracker')
     return (
       <span className="src-mark" title={r.tracker} role="img" aria-label={r.tracker}>
@@ -136,15 +137,16 @@ export function NoteForm({ api, reach, id = 'work-note', inChat = false, toBuild
 
 function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
   if (r.kind === 'fold') {
+    const shown = r.shown ?? { label: r.who };
     const span = whenText(r.first) === whenText(r.last) ? whenText(r.last) : `${whenText(r.first)} to ${whenText(r.last)}`;
     return (
       <li data-by="agent" className="tl-fold">
-        <AgentFace label={r.who} />
+        <AgentMark a={shown} />
         <div className="tl-b">
           <details>
             <summary className="tl-h">
-              <b>{r.who}</b>
-              <span className="tl-tag tl-by-agent">agent</span>
+              <b>{agentWords(shown)}</b>
+              <AgentPlace a={shown} />
               <span className="tl-what">{r.says}</span>
               <Time at={r.last}>{span}</Time>
             </summary>
@@ -175,13 +177,14 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
       <Face r={r} />
       <div className="tl-b">
         <p className="tl-h">
-          <b>{r.by === 'person' ? <PersonName who={r.who}>{r.name}</PersonName> : r.name}</b>
-          {r.forWhom ? (
+          <b>{r.by === 'person' ? <PersonName who={r.who}>{r.name}</PersonName> : r.by === 'agent' ? agentWords(r.shown ?? { label: r.who }) : r.name}</b>
+          {r.shown ? <AgentPlace a={r.shown} /> : null}
+          {r.forWhom && r.by !== 'agent' ? (
             <span className="tl-for">
               {r.by === 'rule' ? 'pressed by' : 'for'} <PersonName who={r.forWho ?? r.forWhom}>{r.forWhom}</PersonName>
             </span>
           ) : null}
-          {r.by === 'agent' || r.by === 'tracker' || r.by === 'rule' ? <span className={`tl-tag tl-by-${r.by}`}>{r.by}</span> : null}
+          {r.by === 'tracker' || r.by === 'rule' ? <span className={`tl-tag tl-by-${r.by}`}>{r.by}</span> : null}
           <Keyed className="tl-what" html={r.what.html} />
           {r.audience ? <span className={r.audience === 'public' ? 'tl-tag tl-by-proof' : 'tl-tag'}>{r.audience === 'public' ? 'Public' : 'Team'}</span> : null}
           {r.spent ? <span className="tl-spent">{r.spent}</span> : null}

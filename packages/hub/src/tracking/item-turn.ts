@@ -8,7 +8,8 @@ import { RULE_ACTOR, ruleLabels } from './rules.ts';
 import { oneByOne, type TurnReads } from './turn-reads.ts';
 import type { AppContext } from '../context.ts';
 import { personLabels } from '../auth/people.ts';
-import { agentLabels } from '../auth/agents.ts';
+import { agentsShown } from '../auth/agents-shown.ts';
+import type { AgentShown } from '../auth/agent-shown.ts';
 import { maybe } from '../db/db.ts';
 import { byId } from '../load/loader.ts';
 import { clockOf } from '../day.ts';
@@ -43,6 +44,8 @@ export const actingText = (person: string, agent: string | undefined): string =>
 /** Who works an item now: who, the instant the claim ends, and when a beating run was last heard. */
 export interface Working {
   readonly by: string;
+  /** The agent that works it, as a page draws it; none for a person's own claim. */
+  readonly agent?: AgentShown;
   readonly until: string;
   /** For a run whose bridge beats: when it was last heard; its claim lasts while it beats, not until `until`. */
   readonly seen?: string;
@@ -53,12 +56,14 @@ export async function claimOf(ctx: AppContext, item: ItemState): Promise<{ claim
   const c = item.claim;
   if (!c || !(await claimHolds(ctx.dbRead, item.orgId, c))) return {};
   const person = (await people(ctx, [c.userId])).get(c.userId) ?? 'a person';
-  const agent = c.agentId ? (await agentLabels(ctx.db, [c.agentId])).get(c.agentId) : undefined;
-  const by = actingText(person, agent);
+  const ref = { agent: c.agentId, run: c.run, user: c.userId };
+  const agent = c.agentId ? (await agentsShown(ctx.dbRead, item.orgId, [ref]))(ref) : undefined;
+  const by = actingText(person, agent?.label);
+  const at = { by, ...(agent ? { agent } : {}), until: c.until };
   const run = await maybe<{ seen: Date | null }>(ctx.dbRead, 'select greatest(seen_at, last_at) as seen from runs where org_id = $1 and id = $2 and beats', [item.orgId, c.run]);
   const short = c.run.replace(/^(user|agent):/, '').slice(0, 8);
-  if (run?.seen) return { claim: `${by}, working now, last heard ${clockOf(run.seen)}, run ${short}`, working: { by, until: c.until, seen: new Date(run.seen).toISOString() } };
-  return { claim: `${by} until ${clockOf(c.until)}, run ${short}`, working: { by, until: c.until } };
+  if (run?.seen) return { claim: `${by}, working now, last heard ${clockOf(run.seen)}, run ${short}`, working: { ...at, seen: new Date(run.seen).toISOString() } };
+  return { claim: `${by} until ${clockOf(c.until)}, run ${short}`, working: at };
 }
 
 

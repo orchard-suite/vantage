@@ -20,7 +20,8 @@ import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner, 
 import { DONE, RELEASED, stateWords, RUN_ACTED, RUN_ENDED, joinedText, openedText, taggedText } from '../tracking/event-text.ts';
 import { maskedWords, withheldWords } from '../tracking/masked.ts';
 import { people } from '../tracking/read.ts';
-import { agentLabels } from '../auth/agents.ts';
+import { agentsShown, type AgentRef } from '../auth/agents-shown.ts';
+import type { AgentShown } from '../auth/agent-shown.ts';
 import { ownerKey, ownerLabels } from '../tracking/owner.ts';
 import { linkText } from '../tracking/links.ts';
 import { spendOnItem, type Spent } from '../tracking/spend.ts';
@@ -68,6 +69,8 @@ export interface TimelineEntry {
   readonly who: string;
   /** For an agent: the person it acts for; for a rule, who pressed its button. */
   readonly for?: string;
+  /** For an agent: how a page draws it. */
+  readonly shown?: AgentShown;
   /** For a tracker's entry: which tracker, for its mark. */
   readonly tracker?: string;
   /** What happened, in a few words, with no one named. */
@@ -104,6 +107,8 @@ export interface RawEvent {
   readonly data: EventData;
   readonly actor?: string;
   readonly agent?: string;
+  /** That agent as a page draws it. */
+  readonly shown?: AgentShown;
   /** Set when a tracker's mirror wrote it: the tracker. */
   readonly tracker?: string;
   /** A rule of the item's kind made it, and who pressed its button, when someone did. */
@@ -177,7 +182,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
     const mark: Partial<Pick<TimelineEntry, 'note'>> = !gone && e.position !== undefined && words !== undefined ? { note: { id: e.position, text: words, edited: edits.has(e.position), may: may(e.position), ...(request ? { audience: audiences.get(e.position) ?? 'team' } : {}) } } : {};
     const by: TimelineBy = e.tracker ? 'tracker' : e.rule ? 'rule' : e.agent ? 'agent' : e.actor ? 'person' : 'proof';
     const who = e.tracker ? trackerName(e.tracker) : (e.agent ?? e.actor ?? 'Vantage');
-    const base = { at: e.at, by, who, ...(e.agent && e.actor ? { for: e.actor } : e.rule?.pressed ? { for: e.rule.pressed } : {}), ...(e.tracker ? { tracker: e.tracker } : {}), ...(e.agent && e.run ? { run: e.run } : {}) };
+    const base = { at: e.at, by, who, ...(e.agent && e.actor ? { for: e.actor } : e.rule?.pressed ? { for: e.rule.pressed } : {}), ...(e.tracker ? { tracker: e.tracker } : {}), ...(e.agent && e.run ? { run: e.run } : {}), ...(e.agent && e.shown ? { shown: e.shown } : {}) };
     const push = (what: string, changes: FieldChange[] = [], extra: Partial<Pick<TimelineEntry, 'text' | 'proof' | 'files'>> = {}): void => {
       out.push({ ...base, what, changes, ...extra, ...mark });
     };
@@ -451,11 +456,12 @@ async function pressedBy(ctx: AppContext, runs: readonly string[]): Promise<Map<
 export async function timelineOf(ctx: AppContext, f: Found, reader?: NoteChanger): Promise<{ entries: TimelineEntry[]; older: number }> {
   const rows = await historyOf(ctx, f);
   const ids = rows.flatMap((r) => [r.actor_id, ...peopleIn(r.data)]);
+  const refOf = (r: HistoryRow): AgentRef => ({ agent: r.agent_id, run: r.run, user: r.actor_id });
   const source = rows.find((r) => r.data.type === 'created')?.data;
   const tracker = source?.type === 'created' ? source.imported?.tracker : undefined;
   const [names, agents, owners] = await Promise.all([
     people(ctx, ids),
-    agentLabels(ctx.dbRead, rows.map((r) => r.agent_id)),
+    agentsShown(ctx.dbRead, f.item.orgId, rows.filter((r) => r.agent_id).map(refOf)),
     ownerLabels(ctx.dbRead, rows.map((r) => (r.data.type === 'created' || r.data.type === 'assigned' || r.data.type === 'mirrored' ? (r.data.owner ?? null) : null))),
   ]);
   const pressed = await pressedBy(ctx, rows.flatMap((r) => (r.surface?.startsWith(RULE_SURFACE) ? [r.surface.slice(RULE_SURFACE.length)] : [])));
@@ -473,7 +479,7 @@ export async function timelineOf(ctx: AppContext, f: Found, reader?: NoteChanger
     data: r.data,
     ...(tracker && r.actor_id?.startsWith('connector:') ? { tracker } : r.actor_id && !KEPT_OUT.has(r.data.type) ? { actor: names.get(r.actor_id) ?? apps.get(r.actor_id) ?? 'a person' } : {}),
     ...(r.surface?.startsWith(RULE_SURFACE) ? { rule: { pressed: pressed.get(r.surface.slice(RULE_SURFACE.length)) } } : {}),
-    ...(r.agent_id ? { agent: agents.get(r.agent_id) ?? 'an agent' } : {}),
+    ...(r.agent_id ? { agent: agents(refOf(r)).label, shown: agents(refOf(r)) } : {}),
     ...(r.data.type === 'linked' || r.data.type === 'unlinked' ? { target: targets.get(r.data.target) ?? r.data.target } : {}),
     ...(r.agent_id && r.run ? { run: r.run } : {}),
   }));

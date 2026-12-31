@@ -21,7 +21,7 @@ import { RUN_NOTICE_KINDS } from './notice-kinds.ts';
 import { wake } from '../desk/snooze.ts';
 import { documentReaders } from '../mentions.ts';
 import { MENTION_TOKEN } from '../comments.ts';
-import { agentLabels } from '../auth/agents.ts';
+import { saysAgent } from '../auth/agents-shown.ts';
 import { clockOf, dayOf } from '../day.ts';
 import { itemLink, workspaceSlug } from '../text/links.ts';
 import { membersOf, selfApprovalOffIn } from './gate.ts';
@@ -70,13 +70,12 @@ async function mentionedIn(db: Db, orgId: string, workspaceId: string, text: str
   return [...new Set(tokens.map((t) => byAddress.get(normalAddress(t) ?? '') ?? t).filter((id) => readers.has(id)))];
 }
 
-/** How a notice names who acted: "<agent> for <person>", or the person alone, whom the public view names. */
-async function actorNamed(db: Db, actor: Actor): Promise<{ readonly label: string; readonly name?: string }> {
+/** How a notice names who acted: "Claude for Ada", or the person alone, whom the public view names. */
+async function actorNamed(db: Db, orgId: string, actor: Actor): Promise<{ readonly label: string; readonly name?: string }> {
   if (actor.kind === 'system') return { label: 'The hub' };
   if (actor.kind === 'app' || !actor.userId) return { label: (actor.userId && (await ruleLabels(db, [actor.userId])).get(actor.userId)) || 'An app' };
   const person = (await maybe<{ label: string }>(db, 'select coalesce(email, display_name, subject) as label from users where id = $1', [actor.userId]))?.label ?? 'Someone';
-  const agent = actor.agentId ? (await agentLabels(db, [actor.agentId])).get(actor.agentId) : undefined;
-  return agent ? { label: `${agent} for ${person}`, name: person } : { label: person };
+  return actor.agentId ? { label: await saysAgent(db, orgId, { agent: actor.agentId, run: actor.run, user: actor.userId }, undefined), name: person } : { label: person };
 }
 
 /** Stores and sends each notice to each of its people, with the item's link, which opens a question at its card. One of a run skips whoever has the item in front of them. Answers the deliveries, which never reject. */
@@ -113,7 +112,7 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
     const names = new Map<Actor, Awaited<ReturnType<typeof actorNamed>>>();
     for (const a of appended) {
       const by = a.actor ?? actor;
-      const named = names.get(by) ?? names.set(by, await actorNamed(ctx.db, by)).get(by)!;
+      const named = names.get(by) ?? names.set(by, await actorNamed(ctx.db, a.after.orgId, by)).get(by)!;
       const kind = await kindById(ctx.db, a.after.kindId);
       if (!kind) continue;
       const def = kind.definition;
@@ -202,7 +201,7 @@ const STOPPED_TEXT: Record<'exited' | 'lost' | 'lapsed', (by: string, at: string
 export async function noticeUnfinished(ctx: AppContext, s: Pick<ItemState, 'id' | 'orgId' | 'workspaceId' | 'key' | 'title' | 'kindId' | 'owner' | 'watchers'>, claim: NonNullable<ItemState['claim']>, how: 'exited' | 'lost' | 'lapsed', at: string): Promise<void> {
   try {
     const teams = await teamPeople(ctx.db, s.owner?.kind === 'team' ? [s.owner.id] : []);
-    const agent = claim.agentId ? (await agentLabels(ctx.db, [claim.agentId])).get(claim.agentId) : undefined;
+    const agent = claim.agentId ? await saysAgent(ctx.db, s.orgId, { agent: claim.agentId, run: claim.run, user: claim.userId }, undefined) : undefined;
     const def = (await kindById(ctx.db, s.kindId))?.definition;
     const people = [...new Set([claim.userId, ...ownerPeople(s.owner, teams), ...s.watchers])];
     // A run is its team's to know of.

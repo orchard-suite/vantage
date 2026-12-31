@@ -66,12 +66,13 @@ export const CASE_CSS = `
 .tl-steps li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
 .tl-steps small{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}
 .tl-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;position:relative}
-.tl-list>li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;padding:10px 0;position:relative}
-.tl-list>li:not(:last-child)::before{content:"";position:absolute;left:9.5px;top:34px;bottom:-4px;width:1px;background:var(--line)}
-.tl-list>li>.avatar,.tl-list>li>.ag-face{margin-top:1px}
+.tl-list>li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:14px;padding:10px 0;position:relative}
+.tl-list>li:not(:last-child)::before{content:"";position:absolute;left:11.5px;top:40px;bottom:-4px;width:1px;background:var(--line)}
+.tl-list>li>:is(.tl-proof,.src-mark){justify-self:center;margin-top:2px}
+.tl-h .ag-place{vertical-align:top;line-height:24px}.tl-h .ag-place>svg{margin-top:5px}
 .tl-proof{width:20px;height:20px;border-radius:var(--r-pill);display:grid;place-items:center;background:var(--ok-bg);color:var(--ok-ink);box-shadow:inset 0 0 0 1px var(--ok-line)}
 .tl-b{display:flex;flex-direction:column;gap:6px;min-width:0}
-.tl-h{margin:0;font-size:var(--fs-m);line-height:20px}
+.tl-h{margin:0;font-size:var(--fs-m);line-height:24px}
 .tl-h>*+*{margin-left:8px}
 .tl-h b{font-weight:var(--w-medium)}
 .tl-h a.key{color:inherit;text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px}
@@ -99,5 +100,6 @@ export const CASE_CSS = `
 .tl-pf{display:flex;flex-wrap:wrap;gap:6px;margin:0}
 .tl-pf code{font:var(--fs-s) var(--mono);padding:1px 6px;border-radius:var(--r-xs);background:var(--sunken)}
 @container main (max-width:960px){.cs-body{grid-template-columns:minmax(0,1fr)}.cs-side{position:static;order:-1}.rec-case .cs-side{order:0}}
+@container main (max-width:520px){.tl-h .ag-place{display:flex;margin-left:0}.tl-h .ag-place+*{margin-left:0}}
 @media (max-width:640px){.cs-paper{padding:16px}.cs-lead{font-size:19px}.cs-btns{width:100%}.cs-btns>*{flex:1 1 auto}}
 `;

@@ -10,7 +10,7 @@ import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import { useWrite } from '../lib/write.ts';
 import { everyone } from '../lib/people.ts';
 import { WriteError } from '../kit/controls.tsx';
-import { AgentFace, Nobody, PersonLine } from '../kit/marks.tsx';
+import { AgentLine, AgentMark, Nobody, PersonLine } from '../kit/marks.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 import { waitWords } from '../../../hub/src/floor/words.ts';
 import { Fact } from './item-lead.tsx';
@@ -36,7 +36,7 @@ const personIn = (e: FormEvent<HTMLFormElement>): string => String(new FormData(
 export function OwnerFact({ m }: { readonly m: ItemModel }) {
   const w = useWrite();
   const [open, setOpen] = useState(false);
-  const who = m.owner ? <PersonLine who={toWho(m.owner)} me={m.me} /> : <Nobody />;
+  const who = m.owner ? <PersonLine who={toWho(m.owner)} me={m.me} size="row" /> : <Nobody size="row" />;
   const label = m.filing?.routed && !m.filing.mine ? 'Routed to' : 'Owner';
   const decide = m.filing?.routed === 'to-decide' && !m.filing.mine && m.owner ? <span className="role">to decide</span> : null;
   if (!m.assign?.owner)
@@ -87,28 +87,30 @@ export function HoldersFact({ m }: { readonly m: ItemModel }) {
   const [open, setOpen] = useState(false);
   // An agent at work is who works on it: the person it works for is said by the card, and is not said twice here.
   const floor = m.agents?.floor && m.agents.floor.state !== 'stopped' ? m.agents.floor : undefined;
-  const part = m.run?.live && m.run.live.key !== m.key ? m.run.live.builder : undefined;
+  const part = m.run?.live && m.run.live.key !== m.key ? m.run.live.shown : undefined;
   // An epic's parts have a builder each: with several at work, their count says who is on it.
   const many = m.split?.epic && m.split.agents > 1 ? `${m.split.agents} agents` : undefined;
-  const agent = many ?? (floor ? `${floor.agent.name}${floor.agent.host ? ` on ${floor.agent.host}` : ''}` : part);
+  const agent = floor?.agent.shown ?? part;
   // One that stopped to wait on a person has no live mark, and says whom it waits for.
   const halts = floor && !many ? waitWords(floor, m.reader) : undefined;
   const people = floor && floor.person.id === m.reader ? m.holders.filter((h) => h !== m.me) : m.holders;
   const who =
-    agent || people.length ? (
+    many || agent || people.length ? (
       <>
-        {agent ? (
+        {many ? (
           <span className="who-line">
-            <AgentFace label={agent} live={!halts} size="sm" />
-            <span>{halts ? `${agent}, ${halts}` : agent}</span>
+            <AgentMark a={{ label: many }} live />
+            <span>{many}</span>
           </span>
+        ) : agent ? (
+          <AgentLine a={agent} live={!halts} note={halts} />
         ) : null}
         {people.map((h) => (
-          <PersonLine key={h} who={toWho(h)} me={m.me} />
+          <PersonLine key={h} who={toWho(h)} me={m.me} size="row" />
         ))}
       </>
     ) : (
-      <Nobody />
+      <Nobody size="row" />
     );
   if (!m.assign?.hold) return <Fact label="Working on it">{who}</Fact>;
   const hold = (person: string): void => void w.run('POST', `${m.api}/hold`, { person }).then((ok) => ok && setOpen(false));
@@ -126,7 +128,7 @@ export function HoldersFact({ m }: { readonly m: ItemModel }) {
         <form className="work-move it-note it-assign" onSubmit={submit} aria-label="Working on it">
           {m.holders.map((h) => (
             <span key={h} className="it-holder">
-              <PersonLine who={toWho(h)} me={m.me} />
+              <PersonLine who={toWho(h)} me={m.me} size="row" />
               <button type="button" className="btn sm ghost" disabled={w.busy} onClick={() => release(h)}>
                 Take off
               </button>

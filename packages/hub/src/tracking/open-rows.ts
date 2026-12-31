@@ -86,6 +86,7 @@ export interface RowWords extends Pick<WorkRow, 'title' | 'short' | 'size' | 'ho
   readonly owner_id: string | null;
   readonly holder: string | null;
   readonly agent: string | null;
+  readonly agent_run: string | null;
   /** What it says of when it is due, and where it sits in the product. */
   readonly placed: Readonly<Record<string, LabelValue>> | null;
   readonly since: Date | null;
@@ -170,7 +171,7 @@ const WORK = `i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.cl
 const PLACED = "case when i.labels ?| array['due', 'quarter', 'feature', 'domain'] then jsonb_strip_nulls(jsonb_build_object('due', i.labels -> 'due', 'quarter', i.labels -> 'quarter', 'year', i.labels -> 'year', 'feature', i.labels -> 'feature', 'domain', i.labels -> 'domain')) end";
 /** What a page writes of an item. */
 const WORDS = `i.title, i.labels ->> 'short' as short, i.labels ->> 'size' as size, ${HORIZON}, i.labels ->> 'priority' as priority, i.tags,
-                i.labels ->> 'shelf' as until, i.entered_from as back, i.owner_kind, i.owner_id, i.holders ->> 0 as holder, case when i.claim_until > now() then i.claim_agent end as agent,
+                i.labels ->> 'shelf' as until, i.entered_from as back, i.owner_kind, i.owner_id, i.holders ->> 0 as holder, case when i.claim_until > now() then i.claim_agent end as agent, i.claim_run as agent_run,
                 ${PLACED} as placed, i.state_since as since`;
 
 /** The open work of these spaces, as a list and a map draw it. */

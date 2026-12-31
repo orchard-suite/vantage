@@ -113,6 +113,8 @@ export const IMPORT_HEADER = 'x-vantage-import';
 export const INSTALL_HEADER = 'x-vantage-install';
 /** The header that says which door a call comes through: `bridge`, the plugin's bridge, which works on files, or `direct`; the hub serves that door's guide. */
 export const DOOR_HEADER = 'x-vantage-door';
+/** The header that says which agent a session runs, as that agent names itself to a server it opens (`claude-code`, `codex`), so a page draws the work with that agent's logo (VAN-5010). */
+export const AGENT_HEADER = 'x-vantage-agent';
 /** The header that carries a hub token where Authorization cannot: a Claude Code plugin's static header, since a static Authorization, set at all, turns off the client's own sign-in. The hub tries it before Authorization. */
 export const TOKEN_HEADER = 'x-vantage-token';
 const answer = (t: string, isError = false): CallToolResult => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError } : {}) });
@@ -399,6 +401,13 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
     },
   };
   const front = createFront(backend, { name: 'vantage', version: BRIDGE_VERSION, instructions: agentInstructions({ laptop: true }), core: [...CORE, ...LAPTOP_CORE], all: opts.all, onCall: opts.onCall });
+  // The agent names itself as it opens the bridge: every call from here says it, and a beat says it now.
+  front.oninitialized = () => {
+    const agent = front.getClientVersion()?.name;
+    if (!agent) return;
+    sent[AGENT_HEADER] = agent;
+    void beatOnce();
+  };
   // When the session ends the bridge ends its run, and the hub lets its claims go at once.
   const closed = front.onclose;
   front.onclose = () => {

@@ -14,6 +14,7 @@ import type { Prose } from '../desk-stage-model.ts';
 import type { Choice, DisplayOptions, MountedView, ViewId } from './display.ts';
 import type { Parts } from '../../tracking/goal-parts.ts';
 import type { PaceMark, Past } from '../../tracking/goal-pace.ts';
+import type { AgentShown } from '../../auth/agent-shown.ts';
 import type { Look } from '../../tracking/look.ts';
 
 /** A ring's class: the state class of an item. */
@@ -23,7 +24,7 @@ export type RowClass = ItemState['class'];
 export type Mark =
   | { readonly kind: 'ring'; readonly cls: RowClass }
   | { readonly kind: 'person'; readonly who: string }
-  | { readonly kind: 'agent'; readonly who: string; readonly live: boolean }
+  | { readonly kind: 'agent'; readonly shown: AgentShown; readonly live: boolean }
   | { readonly kind: 'nobody' };
 
 /** One property's cell on a row, a card, or a table. */
@@ -33,7 +34,7 @@ export type Cell =
   /** A person's face and name; `href` makes the name a link, to the list narrowed to them; `you` names the reader "You", as the day's sentence does. */
   | { readonly kind: 'person'; readonly who: string; readonly href?: string; readonly you?: true }
   /** An agent's face and name; live while it beats. */
-  | { readonly kind: 'agent'; readonly who: string; readonly live: boolean }
+  | { readonly kind: 'agent'; readonly shown: AgentShown; readonly live: boolean }
   /** Nobody, with its empty face. */
   | { readonly kind: 'nobody' }
   /** A face alone, for a dense row or a card. */

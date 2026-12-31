@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { messages, SlideBrowser, type Message } from './browser.ts';
 import { findChrome } from './chrome.ts';
@@ -126,6 +126,21 @@ test('a draw a caller waits on goes before the draws queued in the background, n
   free();
   await Promise.all([back, queued]);
   expect(held).toEqual(['back:b', 'waiting:a', 'queued:b']);
+});
+
+test.skipIf(process.platform !== 'darwin')('on a Mac the newest Chrome for Testing is picked before Google Chrome, and CHROME_PATH before both', () => {
+  const home = mkdtempSync(join(tmpdir(), 'vantage-home-'));
+  const at = (build: number): string => join(home, `Library/Caches/ms-playwright/chromium-${build}/chrome-mac-${process.arch}/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`);
+  try {
+    for (const build of [999, 1259]) {
+      mkdirSync(dirname(at(build)), { recursive: true });
+      writeFileSync(at(build), '');
+    }
+    expect(findChrome({ HOME: home })).toBe(at(1259));
+    expect(findChrome({ HOME: home, CHROME_PATH: at(999) })).toBe(at(999));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });
 
 const chrome = findChrome();

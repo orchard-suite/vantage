@@ -12,6 +12,7 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { agentLabels } from '../auth/agents.ts';
+import { saysAgent } from '../auth/agents-shown.ts';
 import type { Found } from '../tracking/access.ts';
 import { classOf, stateOf, type KindDef } from '../tracking/kinds.ts';
 import { checkMove, mayMake, shapedMoves, type Caller, type Members } from '../tracking/gate.ts';
@@ -73,9 +74,9 @@ async function lastRelease(db: Db, itemId: string): Promise<ReleaseHow | undefin
 }
 
 /** Who holds the item now, as a name: the agent its claim names, or the person. */
-async function holderName(db: Db, s: ItemState, people: (ids: readonly string[]) => Promise<Map<string, string>>): Promise<string> {
+async function holderName(db: Db, s: ItemState, reader: string, people: (ids: readonly string[]) => Promise<Map<string, string>>): Promise<string> {
   const c = s.claim!;
-  if (c.agentId) return (await agentLabels(db, [c.agentId])).get(c.agentId) ?? 'an agent';
+  if (c.agentId) return saysAgent(db, s.orgId, { agent: c.agentId, run: c.run, user: c.userId }, reader);
   return (await people([c.userId])).get(c.userId) ?? 'a person';
 }
 
@@ -90,7 +91,7 @@ export async function otherEndOf(ctx: AppContext, f: Found, asker: Asker | null,
   // Who works it now is the fold's (ORC-4026), so the card and the item's mover never disagree.
   const worker = workerOf(s, live(s, now) ? s.updatedAt : undefined);
   if (worker && s.claim && live(s, now)) {
-    const who = await holderName(ctx.dbRead, s, people);
+    const who = await holderName(ctx.dbRead, s, f.caller.userId, people);
     if (worker.kind === 'person') return { where: 'person', line: `${who} is on ${s.key}.` };
     const run = worker.who.startsWith('user:') ? {} : { run: runHref(worker.who) };
     return waits ? { where: 'waiting', line: `${who} is on ${s.key}, and waits for your answer.`, ...run } : { where: 'running', line: `${who} is working on ${s.key} now.`, ...run };
@@ -183,7 +184,7 @@ async function answerGoes(ctx: AppContext, f: Found, word: string): Promise<Outc
   const left = s.questions.length - 1;
   if (left && starts) return { reach: 'queue', before: `${word} is kept on ${s.key}. The work goes on once the ${left === 1 ? 'other question on it is' : `other ${left} questions on it are`} answered.`, after: `Kept on ${s.key}. The work goes on once the rest is answered.` };
   if (q.agent) {
-    const who = (await agentLabels(ctx.dbRead, [q.agent])).get(q.agent) ?? 'the agent that asked';
+    const who = await saysAgent(ctx.dbRead, s.orgId, { agent: q.agent, run: q.run }, f.caller.userId);
     if (s.waiter?.run === q.run && !left) return { reach: 'run', before: `${word} wakes the session of ${who} that asked, and it goes on with ${s.key}. ${starts ? 'If that session is gone, a new one starts with your answer.' : `If that session cannot resume, ${s.key} waits first in ${who}'s queue.`}`, after: `Sent. The session that asked wakes and goes on with ${s.key}.` };
     if (starts) return begins(s.key, word, 'The session that asked is gone. ');
     return { reach: 'queue', before: `${word} goes back to ${who}, which asked. ${s.key} waits first in its queue, and its next session reads your answer.`, after: `Sent back to ${who}. ${s.key} waits first in its queue.` };
