@@ -7956,7 +7956,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the hub never says it is there. The hub holds the link and nothing else
   of the thing: no title, no fact, no change, in no table and no memory.
   A catalog that does not answer is said as that. Every kind is drawn the same way, by
-  the names its blueprint gives, so no kind has code of its own.
+  the names its blueprint gives, so no kind has code of its own. Sprout's
+  eval case `knows-the-thing` holds its answer on such a page to the
+  catalog and the items its person may read.
 - **Not in the hub.** A module's fields, layouts, and exports. What runs
   because an item moved is the hub's own and nothing else: worked state,
   notices, forecasts, and detectors.
