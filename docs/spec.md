@@ -6702,9 +6702,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person's catalog entry lists in the scope setting's `gitIdentities`
   fields). Commits show in the totals and each day as context; a
   person's own count shows in the rows by person only to those who may
-  read numbers about them (VAN-3094). No lines changed are kept. A day is recounted whole from the log: the hub recounts the
-  days of events written since its mark, and today, before a read and
-  before the detectors run; the nightly net recounts the last five weeks.
+  read numbers about them (VAN-3094). No lines changed are kept. A day is recounted whole from the log: the worker recounts the
+  days of events written since its mark, and today, a few seconds after
+  they are written and before the detectors run, and a read never counts
+  (VAN-3123); the nightly net recounts the last five weeks.
   `analytics/<zoom>` answers a week of them for a workspace, a scope with
   every scope under it, `~` (every workspace the reader belongs to), or
   `estate` (every workspace, for org admins and org readers), with `#mine` for the
