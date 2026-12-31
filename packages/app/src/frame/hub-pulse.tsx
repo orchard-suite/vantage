@@ -35,12 +35,9 @@ const READ_MS = 30_000;
 type Step = 'full' | 'count' | 'graph';
 const STEPS: readonly Step[] = ['full', 'count', 'graph'];
 
-/** The last pulse the page heard, so a bar drawn again starts from it. */
-let heard: HubPulseNow | undefined;
-
 function useNow(): HubPulseNow | undefined {
-  const [now, setNow] = useState(heard);
-  useEffect(() => hearPerson('hub', (data) => setNow((heard = JSON.parse(data) as HubPulseNow))), []);
+  const [now, setNow] = useState<HubPulseNow>();
+  useEffect(() => hearPerson('hub', (data) => setNow(JSON.parse(data) as HubPulseNow)), []);
   return now;
 }
 

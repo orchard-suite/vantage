@@ -37,6 +37,8 @@ export async function seedPulse(t: TestApp, orgId: string, by: string): Promise<
        on conflict (org_id, process) do update set users = excluded.users, at = now()`,
       [orgId, PEOPLE],
     );
+  // The floor keeps working while the preview runs, so the bar moves as a busy hub's does.
+  const works = (): Promise<void> => keepPulse(t.ctx.db, { orgId, userId: by }, { run: 'run-floor' }, new Map([[minuteOf(Date.now()), 12]]));
   await here();
-  setInterval(() => void here().catch(() => undefined), RENEW_MS).unref?.();
+  setInterval(() => void Promise.all([here(), works()]).catch(() => undefined), RENEW_MS).unref?.();
 }
