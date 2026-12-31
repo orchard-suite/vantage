@@ -84,6 +84,14 @@ export function shownOf(m: PaneModel, s: Scope): Shown {
   const people = m.people.filter((p) => inScope(p, s));
   return { m, s, people, apart: scoped(s) ? [] : m.apart, needs: m.needs.filter((n) => about(n, m, s, people)) };
 }
+/** How many people shown have money that is on no line here, since it is not the reader's to see (VAN-3094): a total leaves them out, and is never said as if it were whole. */
+export const leftOut = ({ people, apart }: Pick<Shown, 'people' | 'apart'>): number => (apart.some((a) => a.people) ? 0 : people.filter((p) => p.hidden).length);
+/** Whether what this one person used is here to show. */
+export const showsOwn = (m: PaneModel, p: PanePerson): boolean => !p.hidden && (!m.everybody || !!m.team);
+/** Whether anybody's is. */
+export const showsUse = (m: PaneModel): boolean => m.people.some((p) => showsOwn(m, p));
+/** Whom the counts of everybody together stand for. */
+export const countedIn = (m: PaneModel): readonly PanePerson[] => m.people.filter((p) => !p.away && !(m.everybody?.few && p.hidden));
 export const changesOf = ({ m, s, people }: Shown): PaneModel['changes'] => m.changes.filter((c) => about(c, m, s, people));
 
 const named = (list: readonly { readonly id: string; readonly name: string }[], id: string | undefined): string | undefined => (id === undefined ? undefined : list.find((x) => x.id === id)?.name);
@@ -102,11 +110,13 @@ export function sentence(x: Shown): string {
   const { m, s, people } = x;
   const bad = x.needs.filter((n) => n.tone === 'bad').length;
   const waits = x.needs.length - bad;
-  const tail = [bad ? `${pl(bad, 'thing')} ${bad === 1 ? 'is' : 'are'} broken` : '', waits ? `${bad ? waits.toLocaleString('en-US') : pl(waits, 'thing')} ${waits === 1 ? 'waits' : 'wait'} for you` : ''].filter(Boolean).join(' and ');
+  const whom = m.team === undefined ? 'you' : 'an admin';
+  const tail = [bad ? `${pl(bad, 'thing')} ${bad === 1 ? 'is' : 'are'} broken` : '', waits ? `${bad ? waits.toLocaleString('en-US') : pl(waits, 'thing')} ${waits === 1 ? 'waits' : 'wait'} for ${whom}` : ''].filter(Boolean).join(' and ');
   const tools = m.tools.filter((t) => people.some((p) => p.hold[t.id])).length;
   const spent = money(sum([...people, ...x.apart].map(used)));
-  const name = scopeName(m, s);
-  return `${name ? `${name}: ` : ''}${pl(people.length, 'person', 'people')}, ${pl(tools, 'tool')}, ${spent} ${m.month === m.months[0]?.key ? 'this month' : `in ${m.monthName}`}. ${tail ? `${tail}.` : 'Nothing is broken and nothing waits for you.'}`;
+  const name = scopeName(m, s) || m.team;
+  const when = m.month === m.months[0]?.key ? 'this month' : `in ${m.monthName}`;
+  return `${name ? `${name}: ` : ''}${pl(people.length, 'person', 'people')}, ${pl(tools, 'tool')}${leftOut(x) ? '' : `, ${spent} ${when}`}. ${tail ? `${tail}.` : `Nothing is broken and nothing waits for ${whom}.`}`;
 }
 
 /** Each day of the month, added up over the rows given. */

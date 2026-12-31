@@ -14,7 +14,7 @@ import { reachOf } from '../../governance/access.ts';
 import { people } from '../../shared/facts.ts';
 import { WEB_APP } from '../../sprout/watch/act-name.ts';
 import { everybodyHolds, givable } from '../../toolshed/holdings.ts';
-import { adminFootprint, EVERYONE } from '../admin-data.ts';
+import { adminFootprint } from '../admin-data.ts';
 import type { AdminCall } from '../admin-flows.ts';
 import { adminPersonModel } from '../admin-person.ts';
 import { wsAdminHref } from '../admin-view.ts';
@@ -27,6 +27,7 @@ import { askActs } from '../sprout-console/limits.ts';
 import { API, at, roster, toggle } from '../sprout-console/page-kit.ts';
 import { CONNECT } from './needs.ts';
 import type { Sheet, SheetAct } from './shape.ts';
+import { waysInto } from './ways.ts';
 
 /** Gives and takes tools. */
 export const TOOLS_URL = '/api/v1/admin/tools';
@@ -64,15 +65,8 @@ export async function personSheet(ctx: AppContext, p: Principal, id: string): Pr
   const line = personFacts(facts, reach.person);
   const holds = holdsOf(reach);
   const starts = new Set(reach.workspaces.filter((w) => w.starts).map((w) => w.slug));
-  const through = new Map((footprint.memberships.get(id) ?? []).map((w) => [w.workspace.id, w.via]));
   const m = adminPersonModel({ me: p.userId, caller: p.viewAs ? undefined : p.system, granted: ctx.config.TEAM_WORKSPACES === 'granted', person, owned: footprint.workspaces.filter((w) => w.ownerId === id), memberships: footprint.memberships.get(id) ?? [] });
-  const ways = Object.fromEntries(
-    footprint.workspaces.flatMap((w): [string, string][] => {
-      const via = through.get(w.id);
-      const says = [!via ? '' : via === m.name ? 'by their own grant' : via === EVERYONE ? 'as everyone can' : `through ${via}`, starts.has(w.slug) ? 'starts builders' : ''].filter(Boolean).join(', ');
-      return says ? [[w.id, says]] : [];
-    }),
-  );
+  const ways = waysInto(footprint, id, m.name, starts);
   const sprout = can(p, 'sprout', 'act') && !person.disabled;
   const url = `${API}/people/${encodeURIComponent(id)}`;
   const ask = sprout ? await maybe<{ id: string }>(db, "select id from sprout_limit_asks where org_id = $1 and user_id = $2 and state = 'open' order by at limit 1", [p.orgId, id]) : undefined;

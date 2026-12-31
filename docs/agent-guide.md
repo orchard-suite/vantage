@@ -3034,7 +3034,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `people`, `people/<space>` | everyone here by team, or who runs a space and who works in it: each person's role, the spaces they run and build in, what to ask them, and their first badges. Read it to learn who to ask (help: badges) |
 | `people/<address>`, `people/@me` | a person's page as its reader may see it: their role, team, and office, who they report to, who they lead or work beside, where to write to them, what to ask them, what they run and build in, what they did lately, and their badges. `people/@me` is your own person's, with the badges close to landing and what to try next. An agent only reads it: a badge comes from the work itself, and only a person presses prestige (help: badges) |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
-| `hub` | the Control room for every system role (guide#system-roles), as sections: `hub#who-has-what` (each tool, how many hold it, use it, and miss it), `hub#people` (each person once, under their department: their teams, what they hold, open, and cost), `hub#money`, `hub#use`, `hub#what-fails`, `hub#what-runs`, `hub#needs-an-admin` (worst first), and `hub#changed-by-people` with the call that undoes one. For a reader who may not see numbers about a person, the counts are the hub's together (guide#who-has-what) |
+| `hub` | the Control room for every system role (guide#system-roles), as sections: `hub#who-has-what` (each tool, how many hold it, use it, and miss it), `hub#people` (each person once, under their department: their teams, what they hold, open, and cost), `hub#money`, `hub#use`, `hub#what-fails`, `hub#what-runs`, `hub#needs-an-admin` (worst first), and `hub#changed-by-people` with the call that undoes one. For a reader who may not see numbers about a person, the counts are the hub's together. A scope's steward with no system role reads it as their team alone, with no `hub#what-runs` and no `hub#changed-by-people` (guide#who-has-what) |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
 | `hub/settings` | the hub's own settings, which every system role reads and a System admin changes: whether connectors and publications wait for an admin, how many versions each document keeps, and how long a deleted space waits for its purge (guide#hub-settings) |
 | `analytics-grants` | who reads numbers about people in each space and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
@@ -15605,6 +15605,15 @@ the tools, `hub#people` for one name.
 - What each person used, cost, and failed at is shown only to a reader who
   may see numbers about a person (guide#analytics). Anyone else gets the
   hub's counts together, and `hub` says so.
+- A steward with no system role reads `hub` too, narrowed to the people who
+  work in the scopes they lead (VAN-5048 point 8): those people, their
+  tools, the scopes' own spaces, and what fails and waits for them. Every
+  total counts that team alone, and nothing says another team is there.
+  Numbers they may not see per person stand in one line, "The rest of the
+  team, together"; under three such people they are in no total, and `hub`
+  says how many it leaves out. The sheets of a person and a tool answer for
+  the team alone, and there is no act and no part of the hub to open. The
+  reach is the person's own: a token made for a job never carries it.
 - To send a person there, link `/hub?team=<id>`, `/hub?person=<id>`,
   `/hub?tool=<id>`, or `/hub?list=gap`: the page opens narrowed to it.
 

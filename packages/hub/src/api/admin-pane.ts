@@ -10,8 +10,8 @@ import type { AppContext } from '../context.ts';
 import { notFound } from '../http.ts';
 import { requireRoom } from '../roles.ts';
 import { giveTools, undoTools } from '../toolshed/give.ts';
+import { openPerson, openTool } from '../web/admin-pane/open.ts';
 import { partSheet } from '../web/admin-pane/part-sheets.ts';
-import { personSheet, toolSheet } from '../web/admin-pane/sheets.ts';
 import { PARTS } from '../web/admin-pane/shape.ts';
 import { body, principal } from './common.ts';
 import type { OpenApiRegistry } from './openapi.ts';
@@ -27,17 +27,9 @@ export function adminPaneRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
   const app = new Hono<HubEnv>();
   const sheet = 'What it holds past the Control room itself: a sentence, its acts, and its rows';
   reg.add({ method: 'get', path: '/admin/pane/person/:user', summary: `One person's sheet of the Control room. ${sheet}`, tag: 'admin', params: ['user'], auth: 'admin' });
-  app.get('/admin/pane/person/:user', async (c) => {
-    const p = principal(c);
-    requireRoom(p, 'people', 'read');
-    return c.json(await personSheet(ctx, p, c.req.param('user')));
-  });
+  app.get('/admin/pane/person/:user', async (c) => c.json(await openPerson(ctx, principal(c), c.req.param('user'))));
   reg.add({ method: 'get', path: '/admin/pane/tool/:tool', summary: `One tool's sheet of the Control room. ${sheet}`, tag: 'admin', params: ['tool'], auth: 'admin' });
-  app.get('/admin/pane/tool/:tool', async (c) => {
-    const p = principal(c);
-    requireRoom(p, 'sprout', 'read');
-    return c.json(await toolSheet(ctx, p, c.req.param('tool').toLowerCase()));
-  });
+  app.get('/admin/pane/tool/:tool', async (c) => c.json(await openTool(ctx, principal(c), c.req.param('tool').toLowerCase())));
   reg.add({ method: 'get', path: '/admin/pane/part/:part', summary: `One part of the hub, as the Control room opens it: ${PARTS.join(', ')}. ${sheet}`, tag: 'admin', params: ['part'], auth: 'admin' });
   app.get('/admin/pane/part/:part', async (c) => {
     const p = principal(c);

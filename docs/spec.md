@@ -2106,7 +2106,17 @@ export interface IndexTarget {
     of its processes reads again after one.
   - Numbers about a person are in the model only for a reader who may see
     them (VAN-3094); anyone else gets the hub's counts together, and the
-    page says so. An org reader with no system role opens no part of it.
+    page says so. An org reader with no system role opens no part of it,
+    unless they look after a team.
+  - A scope's steward with no system role opens the same page as their team
+    alone (point 8; `open.ts` is the one gate for the page, its text, and
+    its sheets, and `team.ts` narrows the model on the hub): the people who
+    work in the scopes they lead, and those scopes' spaces. What the reader
+    may not see of one person stands in one line for the rest of the team,
+    and in no total at all under three people, so a sum never names one.
+    Other spaces' money has no name. What runs, what people changed, the
+    seats, and every act stay with the system roles. Their admin menu holds
+    Records and standards and Organization.
   - Agents read the same page at the text address `hub`, by section.
     `/admin` redirects here, and `/admin?q=` to Workspaces. The pages it
     took in answer 301 to where their answer is now: `/admin/people`,
@@ -2409,8 +2419,8 @@ export interface IndexTarget {
   makes, sees, and revokes their own under Tokens and connections (`/settings/tokens`),
   which also shows the ID their sign-in service gave them.
 - The person's menu: their face at the foot of the rail opens one menu
-  with their name and email, Preferences (`/settings`), Admin for org
-  admins and readers (a flyout with the Control room and every room, by
+  with their name and email, Preferences (`/settings`), Admin for
+  system roles and for whoever looks after a team (a flyout with the Control room and every room, by
   group, so a room is one move away), the Timesheet, Tokens and
   connections, the API, View as for admins, the look (Auto, Light, Dark),
   sign out, and the release the hub runs (VAN-5075). The face is lit on

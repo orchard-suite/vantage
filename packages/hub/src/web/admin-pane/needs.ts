@@ -55,12 +55,29 @@ export interface NeedsAsk {
   /** What is left of Sprout's setup. */
   readonly setup?: PaneNeed;
   readonly spaceId: (slug: string) => string | undefined;
+  /** The people here are one team, so only what is about one of them is asked for. */
+  readonly team?: boolean;
+}
+
+/** What is wrong with a source the whole page reads, or with everybody's agents together. */
+function hubWide(o: NeedsAsk): PaneNeed[] {
+  const out: PaneNeed[] = [];
+  const g = o.spent.gateway;
+  if (g.state === 'failed') out.push({ id: 'gateway', tone: 'bad', title: 'The AI gateway was not read', detail: `What people used is not known. ${g.error}` });
+  else if (g.state === 'read' && g.error) out.push({ id: 'gateway', tone: 'warn', title: 'The AI gateway was not read again', detail: `Money is from the last read that worked. ${g.error}` });
+  const u = o.spent.unstacked;
+  if (u.runs) out.push({ id: 'unstacked', tone: 'warn', title: `${plural(u.runs, 'agent session')} started without instructions`, detail: `${plural(u.people, 'person', 'people')} ran agents this month that never asked for what they must follow.`, act: partAct('agents', 'Look') });
+  const s = o.spent.silent;
+  if (g.state !== 'read' && s.people) out.push({ id: 'silent', tone: 'warn', title: `${s.people} of ${plural(s.of, 'person', 'people')} ran agents and sent no cost`, detail: 'Their agents’ work reaches the hub, but what it cost never does.', act: { label: 'How to fix it', href: CONNECT } });
+  if (o.held.shed.state === 'failed' && !o.held.shed.coming) out.push({ id: 'toolshed', tone: 'bad', title: 'The Toolshed could not be read', detail: `Who holds which tool is not all here. ${o.held.shed.error}` });
+  if (o.setup) out.push(o.setup);
+  return out;
 }
 
 export function needsOf(o: NeedsAsk): PaneNeed[] {
-  const out: PaneNeed[] = o.hub.filter((n) => !EACH.has(n.id)).map((n) => hubNeed(n, o.facts, o.problems, o.spaceId));
+  const out: PaneNeed[] = (o.team ? [] : o.hub).filter((n) => !EACH.has(n.id)).map((n) => hubNeed(n, o.facts, o.problems, o.spaceId));
   const about = (p: PanePerson): Pick<PaneNeed, 'person'> => ({ person: p.id });
-  const open = (p: PanePerson, label: string): NonNullable<PaneNeed['act']> => ({ label, open: `person:${p.id}` });
+  const open = (p: PanePerson, label: string): NonNullable<PaneNeed['act']> => ({ label: o.team ? 'Look' : label, open: `person:${p.id}` });
   const holds = (p: PanePerson): number => Object.keys(p.hold).length;
   const left = o.people.filter((p) => p.left && holds(p));
   const waits = (p: PanePerson): string => (o.stranded.has(p.id) ? ' Their personal space waits too.' : '');
@@ -77,15 +94,7 @@ export function needsOf(o: NeedsAsk): PaneNeed[] {
     const things = tools.length > 2 ? plural(tools.length, 'tool') : tools.map(o.title).join(' and ');
     out.push({ id: `tools:${w.id}`, tone: 'warn', title: `${things} for ${whom.length > 1 ? plural(whom.length, 'person', 'people') : (whom[0] ?? 'somebody')} ${tools.length === 1 ? 'waits' : 'wait'} for a second yes`, detail: (w.reasons ?? []).join(' '), gated: true, ...(p ? about(p) : {}), ...(tools.length === 1 ? { tool: tools[0]! } : {}), ...(w.url ? { act: { label: 'Decide', href: w.url } } : {}) });
   }
-  const g = o.spent.gateway;
-  if (g.state === 'failed') out.push({ id: 'gateway', tone: 'bad', title: 'The AI gateway was not read', detail: `What people used is not known. ${g.error}` });
-  else if (g.state === 'read' && g.error) out.push({ id: 'gateway', tone: 'warn', title: 'The AI gateway was not read again', detail: `Money is from the last read that worked. ${g.error}` });
-  const u = o.spent.unstacked;
-  if (u.runs) out.push({ id: 'unstacked', tone: 'warn', title: `${plural(u.runs, 'agent session')} started without instructions`, detail: `${plural(u.people, 'person', 'people')} ran agents this month that never asked for what they must follow.`, act: partAct('agents', 'Look') });
-  const s = o.spent.silent;
-  if (g.state !== 'read' && s.people) out.push({ id: 'silent', tone: 'warn', title: `${s.people} of ${plural(s.of, 'person', 'people')} ran agents and sent no cost`, detail: 'Their agents’ work reaches the hub, but what it cost never does.', act: { label: 'How to fix it', href: CONNECT } });
-  if (o.held.shed.state === 'failed' && !o.held.shed.coming) out.push({ id: 'toolshed', tone: 'bad', title: 'The Toolshed could not be read', detail: `Who holds which tool is not all here. ${o.held.shed.error}` });
-  if (o.setup) out.push(o.setup);
-  const loud = (n: PaneNeed): number => (n.person ? sum(o.people.find((p) => p.id === n.person)?.spend ?? []) : 0);
+  if (!o.team) out.push(...hubWide(o));
+  const loud = (n: PaneNeed): number => (n.person && !o.team ? sum(o.people.find((p) => p.id === n.person)?.spend ?? []) : 0);
   return out.sort((a, b) => rankOf(a) - rankOf(b) || loud(b) - loud(a)).slice(0, SHOWN);
 }

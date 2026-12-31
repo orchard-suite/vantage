@@ -105,6 +105,12 @@ export const ADMIN_MENU: readonly { readonly title: string; readonly lines: read
   },
 ];
 
+/** The rooms whoever looks after a team opens beside the Control room, each narrowed to what they lead (VAN-5048 point 8). */
+const TEAM_ROOMS: ReadonlySet<AdminPage | undefined> = new Set<AdminPage>(['records', 'organization']);
+const TEAM_MENU: typeof ADMIN_MENU = [{ title: 'Your team', lines: ADMIN_MENU.flatMap((g) => g.lines.filter((l) => TEAM_ROOMS.has(l.room))) }];
+/** The menu past the Control room: all of it for a system role, and only the pages that open to them for whoever looks after a team. */
+export const adminMenu = (leads: boolean | undefined): typeof ADMIN_MENU => (leads ? TEAM_MENU : ADMIN_MENU);
+
 const LINES: readonly AdminLine[] = [CONTROL_ROOM, ...ADMIN_MENU.flatMap((g) => g.lines)];
 const pathOf = (href: string): string => href.split('?')[0]!;
 
@@ -164,6 +170,8 @@ export interface SettingsNavModel {
   readonly wide: boolean;
   /** An admin room the reader only reads (VAN-2034): what the page says of it. Its acts are off. */
   readonly reads?: string;
+  /** On an admin page: the reader looks after a team, so the menu holds only what opens to them. */
+  readonly leads?: true;
   /** On an admin page: the line of the menu it is, or is under. */
   readonly at?: string;
   /** On an admin page: what waits on each page of the menu, by the line's address. */

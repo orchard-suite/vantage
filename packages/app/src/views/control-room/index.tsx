@@ -2,7 +2,8 @@
  * The Control room (VAN-5048): one page that says who has what, what it
  * costs, what fails, and what runs. Everything on it is about whoever the
  * address narrows it to, so a link opens the same view for the next admin,
- * and narrowing asks the hub for nothing.
+ * and narrowing asks the hub for nothing. Whoever looks after one team gets
+ * the page of that team alone, without the parts the whole hub shares.
  */
 import { usePhone } from '../../frame/page-bar.ts';
 import { useMemo } from 'react';
@@ -68,12 +69,14 @@ export function ControlRoomView({ view: m }: { readonly view: PaneModel }) {
             <Fails x={x} go={go} />
           </div>
         </div>
-        <div className="base">
-          <div className="bpans">
-            <Runs x={x} go={go} />
-            <Changed x={x} />
+        {m.team === undefined ? (
+          <div className="base">
+            <div className="bpans">
+              <Runs x={x} go={go} />
+              <Changed x={x} />
+            </div>
           </div>
-        </div>
+        ) : null}
       </div>
       {s.sheet ? <SideSheet m={m} at={s.sheet} go={go} close={() => navigate(paneHref({ ...s, sheet: undefined }), { replace: true })} /> : null}
     </div>

@@ -25,7 +25,7 @@ import type { FrameModel } from '../lib/frame.ts';
 import { SPROUT_NAME, SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
 import { SproutFace } from './sprout-face.tsx';
 import { RAIL_NEEDS } from '../../../hub/src/widgets/needs.ts';
-import { ADMIN_MENU, CONTROL_ROOM } from '../../../hub/src/web/settings-model.ts';
+import { adminMenu, CONTROL_ROOM } from '../../../hub/src/web/settings-model.ts';
 import type { RecentThing } from '../../../hub/src/web/recent-model.ts';
 import { RailTip, RailTips } from './rail-tip.tsx';
 import { Recent, useMoreBelow } from './recent.tsx';
@@ -127,7 +127,7 @@ export function ThemePick({ theme, onChange }: { readonly theme: ReaderTheme; re
 }
 
 /** Admin from the reader's menu: a press opens the Control room, and the list beside it is Admin's menu (VAN-5075 point 6). */
-function AdminItem({ go }: { readonly go: () => void }) {
+function AdminItem({ leads, go }: { readonly leads: boolean | undefined; readonly go: () => void }) {
   return (
     <div className="me-sub">
       <a role="menuitem" href={CONTROL_ROOM.href} aria-haspopup="menu" onClick={go}>
@@ -140,7 +140,7 @@ function AdminItem({ go }: { readonly go: () => void }) {
           <Icon name={CONTROL_ROOM.icon} size={15} />
           {CONTROL_ROOM.label}
         </a>
-        {ADMIN_MENU.map((g) => (
+        {adminMenu(leads).map((g) => (
           <div key={g.title} role="group" aria-label={g.title}>
             <div className="group caps">{g.title}</div>
             {g.lines.map((l) => (
@@ -187,7 +187,7 @@ function MeMenu({ frame, on }: { readonly frame: FrameModel; readonly on: RailPl
             <Icon name="sliders" size={15} />
             Preferences
           </a>
-          {u.hub ? <AdminItem go={go} /> : null}
+          {u.hub ? <AdminItem leads={u.leads} go={go} /> : null}
           <a role="menuitem" href="/time" onClick={go}>
             <Icon name="clock" size={15} />
             Timesheet

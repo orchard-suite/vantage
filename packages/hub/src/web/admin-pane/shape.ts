@@ -52,6 +52,8 @@ export interface PanePerson {
   readonly teams: readonly string[];
   /** Their system role, in words. */
   readonly role: string;
+  /** What they used, cost, and asked is not the reader's to see (VAN-3094), so those numbers are not here. */
+  readonly hidden?: true;
   readonly left?: true;
   /** They left and hold nothing, so only a search finds them. */
   readonly away?: true;
@@ -85,6 +87,8 @@ export interface PanePerson {
 /** Money no person stands for: an app's own key, or a space's job. */
 export interface Apart {
   readonly name: string;
+  /** How many people it stands for together, where it is theirs and not an app's. */
+  readonly people?: number;
   readonly spend: readonly number[];
   readonly rep: readonly number[];
   readonly seen?: readonly number[];
@@ -136,6 +140,8 @@ export interface Everybody {
   readonly asked: readonly number[];
   readonly active: number;
   readonly week: number;
+  /** The counts leave out whoever's own numbers the reader may not see: too few of them for a total not to say whose it is. */
+  readonly few?: true;
   /** Each tool's calls and failures in the last 30 days. */
   readonly tools: Readonly<Record<string, readonly [number, number]>>;
 }
@@ -152,6 +158,8 @@ export interface PaneModel {
   /** YYYY-MM. */
   readonly month: string;
   readonly monthName: string;
+  /** What the reader leads, by name, where the page is only that and not the whole hub (VAN-5048 point 8). */
+  readonly team?: string;
   /** Months a person may pick, newest first. */
   readonly months: readonly { readonly key: string; readonly label: string }[];
   /** The month's days up to today, each as people say it: Dec 1. */
