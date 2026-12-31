@@ -34,6 +34,7 @@ import { gateAnswered, mayTryAgain } from './start-asks.ts';
 import { approvalAnswered } from './approvals.ts';
 import type { CommentPicture } from '../page-comments/contract.ts';
 import { answerStarts } from './answer-starts.ts';
+import { answerPass } from './answer-go.ts';
 import { renewIfSpent } from '../sprout/run-budget.ts';
 import { answeredIn, chatThatAsked, sendAnswer, turnChat, type AnsweredData, type AskingChat } from '../sprout/answer-back.ts';
 import { landPictures, withPictures } from './answer-pictures.ts';
@@ -487,7 +488,7 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
   const members = await membersOf(ctx.db, p.orgId, def);
   // The answer that starts a request's action again starts it first: one Orrery refuses leaves the question open.
   if (picked.includes(START_AGAIN)) await startedByAnswer(ctx, p, f, members, input.question);
-  const back: { chat?: AskingChat | undefined } = {};
+  const back: { chat?: AskingChat | undefined; starts?: boolean } = {};
   const done = await withPictures(ctx, p, f.item.id, input.pictures, (kept) => commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {
     const s = before!;
     const q = input.question ? s.questions.find((x) => x.id === input.question) : questionFor(s, p);
@@ -521,6 +522,7 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     const chat = (back.chat = acts ? undefined : await chatThatAsked(tx, s, q));
     const data: AnsweredData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}), ...(kept.length ? { files: kept.map((k) => ({ id: k.fileId, name: k.name })) } : {}), ...verify, ...acts?.marks, ...(values && Object.keys(values).length ? { values } : {}), ...(chat ? answeredIn(chat) : !acts && (await answerStarts(tx, f, s, q, p)) ? { go: p.userId } : {}) };
     if (chat) await sendAnswer(tx, s, q, chat, data);
+    back.starts = data.go !== undefined;
     // The hub's own question of who owns the item acts on its answer: the person picked owns it (VAN-0014 point 4).
     if (acts) return { events: [...(await landPictures(tx, s.id, kept)).map((d) => ({ id: s.id, data: d })), { id: s.id, data }, ...acts.events], line: `${s.key} answered: ${chose[0] ?? 'in words'}; ${acts.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
     const owner = !s.owner && q.by === null && chose.length === 1 ? q.choices?.find((c) => c.label === chose[0])?.owner : undefined;
@@ -528,6 +530,8 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     return { events: events.map((d) => ({ id: s.id, data: d })), line: `${s.key} answered${chose.length ? `: ${chose.join(', ')}` : ''}${owner ? ', who owns it now' : ''}${kept.length ? ` with ${kept.length === 1 ? 'a picture' : `${kept.length} pictures`}` : ''}; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
   }));
   if (back.chat && !back.chat.left) await turnChat(ctx, back.chat.id);
+  // With no session left to wake, the answer starts an agent now, not on the next pass.
+  if (back.starts) await answerPass(ctx, p.orgId, f.item.id);
   return done;
 }
 

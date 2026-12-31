@@ -25,6 +25,8 @@ import { link } from './link-write.ts';
 import { listsFor } from './projects.ts';
 import { startAnswer, startItem } from './start.ts';
 import { answerPass } from './answer-go.ts';
+import { goLeadOf } from '../web/item-go.ts';
+import { wakingOf } from './waking.ts';
 import { answerQuestion, ask } from './questions.ts';
 import { startingOf } from './starting.ts';
 import { nextUp } from '../floor/next.ts';
@@ -331,6 +333,42 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     expect(await stands()).toEqual([1, 'finished', 'ready']);
   });
 
+  test('an answer to a builder at rest is its next message in the same write, and a Start pressed then sends no second one', async () => {
+    const w = await pressed();
+    const { ctx } = w.t;
+    await w.press(w.one);
+    await w.pass();
+    const [chat] = await w.chats(w.one);
+    const rest = async () => {
+      await ctx.db.query("update sprout_queue set state = 'dropped' where conversation_id = $1", [chat!.id]);
+      await appendEvents(ctx.db, chat!.id, [{ kind: 'turn.ended', turn: 't1', outcome: 'done', model: '', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 0 }, { kind: 'state', state: 'done' }]);
+    };
+    const queued = async () => (await ctx.db.query<{ text: string }>("select text from sprout_queue where conversation_id = $1 and state in ('queued', 'taken')", [chat!.id])).map((x) => x.text);
+    const lead = async () => (await goLeadOf(ctx, w.p, await findItem(ctx, w.p, w.one)))?.move;
+    await ctx.db.query('update sprout_hosted set session = $2 where conversation_id = $1', [chat!.id, SEAT.thread]);
+    await claim(ctx, w.session, w.one, undefined, 'c1');
+    await ask(ctx, w.session, w.one, 'Should the cache live a week?', 'a1', { header: 'A question', why: 'The work waits on it.', words: true, asks: 'yours' });
+    await release(ctx, w.session, w.one, undefined, 'r1');
+    await rest();
+    await w.pass();
+    expect([await queued(), await lead()]).toEqual([[], 'person']);
+    await answerQuestion(ctx, w.p, w.one, { text: 'A week, never more.' }, 'ans1');
+    // Read before any pass ran: the page has a builder on it, and the side panel says so with it.
+    expect([(await queued()).length, await lead()]).toEqual([1, 'run']);
+    expect((await queued())[0]).toContain('A week, never more.');
+    await w.press(w.one, 2);
+    await w.pass();
+    expect((await queued()).length).toBe(1);
+    // Its machine is away: the message waits there, however long, and nobody is said to be at work.
+    const waking = async () => wakingOf(ctx, (await findItem(ctx, w.p, w.one)).item);
+    await ctx.db.query('update sprout_hosted set away = false');
+    expect(await waking()).toEqual({ answeredBy: w.p.userId });
+    await ctx.db.query('update sprout_hosted set away = true');
+    await ctx.db.query("update wake_outcomes set outcome_at = now() - interval '1 day'");
+    await ctx.db.query("update item_rows set resume_until = now() - interval '20 hours' where key = $1", [w.one]);
+    expect(await waking()).toEqual({ answeredBy: w.p.userId, away: true });
+  });
+
   test('an answer whose session is gone starts one builder, which reads the answer first, and never a second; one whose session may still wake starts none', async () => {
     const w = await pressed();
     const { ctx } = w.t;
@@ -345,7 +383,7 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     // The session that asked is on the line: the answer is its own to read.
     expect(await run()).toEqual([0, 0]);
     await ctx.db.query("update runs set seen_at = now() - interval '1 hour', last_at = now() - interval '1 hour'");
-    await ctx.db.query('update item_rows set resume_until = null, waiter = null where key = $1', [one]);
+    await ctx.db.query('update item_rows set resume_run = null, resume_agent = null, resume_until = null, resume_woke = false, waiter = null where key = $1', [one]);
     expect(await run()).toEqual([1, 1]);
     const [chat] = await w.chats(one);
     const [{ told }] = (await ctx.db.query<{ told: string }>("select body -> 'about' ->> 'text' as told from sprout_events where conversation_id = $1 and body ->> 'kind' = 'about'", [chat!.id])) as [{ told: string }];
