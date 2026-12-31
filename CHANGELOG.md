@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.139.0](https://github.com/orchard-suite/vantage/compare/v11.138.0...v11.139.0) (2026-12-31)
+
+### Features
+
+* **vantage:** let a manager ask one of their people ([11325d3](https://github.com/orchard-suite/vantage/commit/11325d3c8684480d6bb1e352d646821f3125010c))
+* **vantage:** show a request to a person ([409017d](https://github.com/orchard-suite/vantage/commit/409017ded974dd7cb044384e6685cb568b44d0df))
+
+### Bug Fixes
+
+* **vantage:** name a missing request list right ([0a7bae3](https://github.com/orchard-suite/vantage/commit/0a7bae37275204da92d7d511ba9b8571689f32f8))
+
 ## [11.138.0](https://github.com/orchard-suite/vantage/compare/v11.137.0...v11.138.0) (2026-12-31)
 
 ### Features
