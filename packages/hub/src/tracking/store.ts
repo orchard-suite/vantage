@@ -22,6 +22,8 @@ import { HttpError } from '../http.ts';
 import type { Surface } from '../audit.ts';
 import { fold, parentOf, replay, type EventData, type ItemEvent, type ItemState } from './state.ts';
 import { openLines, type OpenLines } from './open-lines.ts';
+import { askSites } from '../sites/linked.ts';
+import { sitesIn } from '../sites/named.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { stateById } from './state-read.ts';
 export { stateById, stateByKeyRead, stateRead, statesByIds } from './state-read.ts';
@@ -160,6 +162,7 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
       [id, input.orgId, input.itemId, kindId, input.data.type, input.actor.userId, input.actor.kind, input.actor.surface, JSON.stringify(data), input.key ?? null, input.answer, input.actor.agentId, input.under ?? null, input.proposal ?? null, input.actor.run ?? null, input.actor.tokenId ?? null],
     )
   )[0]!;
+  await askSites(tx, input.orgId, sitesIn(JSON.stringify(data)));
   await keepWhole(tx, { id, position: row.position, orgId: input.orgId, key: input.key ?? null, itemId: input.itemId, actorId: input.actor.userId, answer: input.answer });
   if (input.actor.run) await keepRun(tx, input.orgId, input.actor, row.at, row.position, input.data.type === 'ran');
   // A question is counted against whoever wrote its card (VAN-0014 point 9).

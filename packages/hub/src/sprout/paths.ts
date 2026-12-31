@@ -38,5 +38,3 @@ export interface FirstDay {
   readonly try: readonly string[];
 }
 
-/** The icon of a site a conversation read a page of. */
-export const siteIconPath = (conversation: string, site: string): string => `${SPROUT_API}/${encodeURIComponent(conversation)}/site-icons/${encodeURIComponent(site)}`;

@@ -5,6 +5,7 @@
  * after. A refusal stays on the form, in the system's own words.
  */
 import { PageHeader } from '../kit/marks.tsx';
+import { WebLink } from '../kit/web-link.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { Fragment, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -111,9 +112,9 @@ export function ApprovalView({ view }: { readonly view: ViewOf<'approval'> }) {
             <>
               {' '}
               Decide it in{' '}
-              <a href={m.url} target="_blank" rel="noopener">
+              <WebLink href={m.url}>
                 {m.source}
-              </a>
+              </WebLink>
               .
             </>
           ) : null}

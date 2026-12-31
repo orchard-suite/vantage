@@ -26,7 +26,6 @@ import { setOrgSetting } from '../org-settings.ts';
 import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retention.ts';
 import { usd } from '../revise/prices.ts';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_HOSTS_API, SPROUT_MODELS_API, SPROUT_PAGE, SPROUT_PERSONAS_API, SPROUT_SEARCH_API, STREAM_EVENT, PAGE_ACTS, PAGE_LIMITS, RATINGS, type ConversationEvent, type SproutHosts, type ConversationSummary, type About, type Effort, type PageRef, type Send, type SproutAttachment, type SproutModels, type SproutPersonas } from './contract.ts';
-import { siteIcon } from './site-icons.ts';
 import { forgetAttachments, holdsAttachments, keepAttachment, readAttachment } from './attachments.ts';
 import { bodyLimit } from 'hono/body-limit';
 import { sendPage, type PageModel } from '../web/app-page.ts';
@@ -364,16 +363,6 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
         'content-security-policy': "default-src 'none'; sandbox",
         'cache-control': 'private, max-age=31536000, immutable',
       },
-    });
-  });
-
-  // The icon of a site this conversation read a page of, which the hub fetched and keeps (site-icons.ts).
-  app.get(`${SPROUT_API}/:id/site-icons/:host`, async (c) => {
-    const { row } = await joinedConversation(ctx, person(c), c.req.param('id'));
-    const icon = await siteIcon(ctx, row.id, c.req.param('host').toLowerCase());
-    if (!icon) throw new HttpError(404, 'no icon is kept for this site');
-    return new Response(icon.bytes.slice(), {
-      headers: { 'content-type': icon.type, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'cache-control': 'private, max-age=604800' },
     });
   });
 

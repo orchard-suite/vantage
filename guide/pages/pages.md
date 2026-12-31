@@ -141,6 +141,24 @@ Write a key, such as `BCN-10`, anywhere in a page. It becomes a link when the pa
 
 A word from your organization's glossary can be a link too. Point at it to read what it means.
 
+## See where a link goes {#where-a-link-goes}
+
+Every link shows where it goes before you press it.
+
+![A page with links to Teams, SharePoint, GitHub, another site, and a page in Vantage](pictures/page-links.webp)
+
+| What you see | What it means |
+|---|---|
+| A small book, a ring, or a diamond before the words | It opens a page, a work item, or a decision here in Vantage. It opens in the same tab. |
+| A site's own icon before the words, and a small arrow after them | You leave Vantage. It opens in a new tab. |
+| A globe before the words | The site has no icon Vantage could get. You still leave. |
+
+Point at a link that leaves to read the site's name.
+
+You do nothing to get the icons. Write a link the usual way, `[the words](https://the-address)`. Vantage gets the site's icon when the page is saved, so a site never learns who reads your page.
+
+It works the same on every page, work item, and decision, and in what Sprout writes.
+
 ## Share a page but keep parts of it private
 
 Your own space has a closed area for private things, such as notes on a contract. A page there can have blocks marked **Restricted**. To share the rest, find the page in the [Library](view:library) under **Tiles**, press its three dots, and press **Make an open copy**. The copy leaves those blocks out.

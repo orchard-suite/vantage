@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { HoverCards } from '../kit/hover-card.tsx';
 import { Refused } from '../lib/api.ts';
 import { carrySession } from '../lib/door.ts';
 import { FRAME_KEY, fetchFrame } from '../lib/frame.ts';
@@ -108,6 +109,7 @@ export function Pane({ door, origin, storage = localStorage }: { readonly door: 
       <div className="spane">
         <SproutDock configured={state.configured} page={undefined} from={paneDock} inPane pointsNow={pointsNow} starters={starters} />
         <SpacePicker />
+        <HoverCards />
       </div>
     );
   return (

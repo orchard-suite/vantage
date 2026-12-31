@@ -8,6 +8,7 @@
  * item is this same card (views/item-run-waits.tsx).
  */
 import { createContext, use, useState, type ReactNode } from 'react';
+import { WebLink } from '../../kit/web-link.tsx';
 import type { ActOutcome, HeldAct } from '../../../../hub/src/sprout/contract.ts';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
@@ -35,9 +36,9 @@ const LINK = /(https?:\/\/[^\s]+[^\s.,;:)])/;
 function withLinks(text: string): ReactNode[] {
   return text.split(LINK).map((part, index) =>
     index % 2 === 1 ? (
-      <a key={index} href={part} target="_blank" rel="noreferrer" className="text-accent-ink underline underline-offset-2">
+      <WebLink key={index} href={part}>
         {part}
-      </a>
+      </WebLink>
     ) : (
       part
     ),
