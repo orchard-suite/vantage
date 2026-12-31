@@ -5082,7 +5082,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **Lanes.** A space's owner or an org admin names its groups of askers
   in `settings.lanes`, highest first (VAN-3155 points 1 to 3): each a
   name, its holders (people, teams, the space's writers, its owner's
-  managers up the org tree, its filers, or the organization), and its
+  managers up the org tree, its stakeholders, its filers, or the
+  organization), and its
   gate (whether a change is weighed on arrival, and the least its plan
   and its check take). A space that names none has three: its team, its
   owner's managers, and everyone else, who alone are weighed; a person
@@ -6900,7 +6901,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   open, mitigating, accepted, closed, realized. A request is filed by
   the space's members and the filers it names (VAN-2027: a filer
   files, reads requests in public, and opens nothing else; the organization's filer row, which a
-  space gets with its first request kind, is the open door), with its title, its body, its type, and the labels that type asks, from
+  space gets with its first request kind, is the open door), and by its
+  stakeholders. A stakeholder (VAN-3155 point 13) stands on the filers'
+  roster, never among the grants: they also read the space's open requests
+  and every item of its roadmap in the public view, and no note, document,
+  or other kind, and every write but filing and watching is refused by
+  name. The managers of a team space's owner are its stakeholders unless
+  the space gives them more or is restricted, and the space opens for one
+  on its queue, then its roadmap. A request comes with its title, its body, its type, and the labels that type asks, from
   `/request/<space>`, the verbs, or a module. The types are a list in
   the kind block (`types`: a name, a nature, the labels its form asks,
   an owner, and whether its requests are open); the shipped kind lists a
