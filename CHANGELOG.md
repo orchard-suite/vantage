@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.6](https://github.com/orchard-suite/vantage/compare/v11.184.5...v11.184.6) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** hear the pulse's first count first ([f797525](https://github.com/orchard-suite/vantage/commit/f7975250c8691af8d5b5ff8c0fd6053d4cda9c64))
+
 ## [11.184.5](https://github.com/orchard-suite/vantage/compare/v11.184.4...v11.184.5) (2026-12-31)
 
 ### Bug Fixes
