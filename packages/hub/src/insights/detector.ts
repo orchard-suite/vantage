@@ -106,10 +106,12 @@ export interface RunTrouble {
   readonly failed: number;
 }
 
-/** What a scope is called in a title: "the shop program" for `program:shop`, and the whole organization for none. */
-export function scopeWords(scope: string | null): string {
-  const [kind, name] = (scope ?? '').split(/:(.*)/s);
-  return !scope ? 'the whole organization' : name ? `the ${name} ${kind}` : scope;
+/** What a scope is called in a title: "the Card Shop program" for `program:shop`, by the name people gave it, and the whole organization for none. */
+export function scopeWords(scope: string | null, names: ReadonlyMap<string, string>): string {
+  if (!scope) return 'the whole organization';
+  const [kind, id] = scope.split(/:(.*)/s);
+  const name = names.get(scope) ?? id;
+  return name && id ? `the ${name} ${kind}` : (name ?? scope);
 }
 
 /** What runs cost in one scope, per week, oldest first; the last week is the one under way. */
@@ -263,6 +265,8 @@ export interface Facts {
   readonly today: string;
   readonly ticketWaits: readonly TicketWait[];
   readonly runs: readonly RunTrouble[];
+  /** What people call each scope, by its id: an id can be a number. */
+  readonly scopeNames: ReadonlyMap<string, string>;
   readonly spend: readonly ScopeSpend[];
   readonly cameBack: readonly CameBack[];
   readonly waits: readonly ScopeWaits[];
