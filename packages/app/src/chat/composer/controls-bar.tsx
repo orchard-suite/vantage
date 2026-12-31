@@ -10,13 +10,13 @@
  */
 import { ModelPicker, type ModelPickerProps } from '../model/model-picker.tsx';
 import { PersonaPicker, type PersonaPickerProps } from './persona-picker.tsx';
-import { canHere, type RunsOnProps } from './runs-on.tsx';
+import { canHere, modelLocked, type RunsOnProps } from './runs-on.tsx';
 
 export function ComposerControlsBar({ modelPicker, personaPicker, runsOn, pickerOpen, onPickerOpenChange, hidden }: {
   readonly modelPicker: ModelPickerProps | undefined;
   /** The persona the conversation follows, beside the model (VAN-5046). */
   readonly personaPicker?: PersonaPickerProps | undefined;
-  /** Where the conversation runs (ORC-0077). A place shows only the picks it named: a machine's agent keeps its own model and persona, so its runner names neither. */
+  /** Where the conversation runs (ORC-0077). A place shows only the picks it named: a machine's agent keeps its own persona, so its runner names none. */
   readonly runsOn?: RunsOnProps | undefined;
   readonly pickerOpen: boolean;
   readonly onPickerOpenChange: (open: boolean) => void;
@@ -26,7 +26,7 @@ export function ComposerControlsBar({ modelPicker, personaPicker, runsOn, picker
   const can = canHere(runsOn);
   return (
     <>
-      {modelPicker && can.includes('model') ? <ModelPicker {...modelPicker} open={pickerOpen && !hidden} onOpenChange={onPickerOpenChange} /> : null}
+      {modelPicker && can.includes('model') ? <ModelPicker {...modelPicker} locked={modelLocked(runsOn, modelPicker.locked)} open={pickerOpen && !hidden} onOpenChange={onPickerOpenChange} /> : null}
       {personaPicker && can.includes('persona') ? <PersonaPicker {...personaPicker} hidden={hidden} /> : null}
     </>
   );

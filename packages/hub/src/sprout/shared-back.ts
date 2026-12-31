@@ -132,7 +132,7 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string, open
   const web = set && apps[WEB_APP] === 'none' ? { ...set, on: false } : set;
   const who = person ? await maybe<{ name: string; display_name: string | null; email: string | null; admin: boolean }>(ctx.db, "select coalesce(display_name, subject) as name, display_name, email, system_role = 'platform' as admin from users where id = $1", [r.user_id]) : undefined;
   const chat = person ? sproutKernel({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, called: stack?.called, web: web?.on ?? false }) : undefined;
-  // An admin's lock holds from the next session on, and a conversation that picked none takes its person's default as it is now.
+  // The session opens on this, and each message says what its turn runs on (hosted-words.ts). A conversation that picked none takes its person's default as it is now.
   const model = person && !check ? (await pickModel(ctx, person, { pick: r.model, template: r.template ?? undefined })).model : r.model;
   const template = r.template ? await templateBack(ctx, r.org_id, r.template, person, check?.trials) : undefined;
   return {

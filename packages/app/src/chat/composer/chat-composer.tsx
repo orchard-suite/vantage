@@ -20,7 +20,7 @@ import type { ShortcutContext } from '../keys/shortcut.ts';
 import { composerDrafts, useComposerDraft, type DraftStore } from './draft-store.ts';
 import type { ModelPickerProps } from '../model/model-picker.tsx';
 import type { PersonaPickerProps } from './persona-picker.tsx';
-import { canHere, RunsOn, type RunsOnProps } from './runs-on.tsx';
+import { canHere, modelLocked, RunsOn, type RunsOnProps } from './runs-on.tsx';
 import { ComposerControlsBar } from './controls-bar.tsx';
 import { useRestingComposerControlsLayout } from './use-resting-layout.ts';
 import { useComposerRestingTransition } from './use-resting-transition.ts';
@@ -259,7 +259,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, off, roo
     openComposerControl(surface.current?.closest('[data-slot="composer-shell"]') ?? surface.current, command);
   });
   const stepEffortNow = useStableCallback((direction: 1 | -1): void => {
-    if (!modelPicker || answering || editingQueued) return;
+    if (!modelPicker || modelLocked(runsOn, modelPicker.locked) || answering || editingQueued) return;
     const efforts = modelOf(modelPicker.models, modelPicker.model)?.efforts ?? [];
     const next = stepEffort(efforts, effortOn(efforts, modelPicker.effort), direction);
     if (next !== undefined) modelPicker.onEffort(next);

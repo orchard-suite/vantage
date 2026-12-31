@@ -15,9 +15,10 @@
  * the shared host; a person's own machine tells its agent the time
  * itself. A host that cannot put a question to its person has its agent
  * told to ask in words. The files the person sent go beside the words,
- * by their path at the hub, and what the turn may take goes with them.
+ * by their path at the hub, and what the turn may take and runs on goes
+ * with them.
  */
-import type { HostFile, TurnLimits } from '@vantage/host/contract';
+import type { HostFile, TurnLimits, TurnRuns } from '@vantage/host/contract';
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { withPoints, type GoPoints } from '../go/acts.ts';
@@ -33,6 +34,7 @@ import { runRoom } from './run-budget.ts';
 import { spaceText, untoldSpace } from './space.ts';
 import { movedInto } from './hosted-where.ts';
 import { cannotAt } from './hosts.ts';
+import { pickModel } from './model-pick.ts';
 import { CUT_OPENING, cutWords } from './hosted-cut.ts';
 import type { PageRef, SproutAttachment } from './contract.ts';
 import { withPlace, zoneOf } from './instructions.ts';
@@ -131,13 +133,28 @@ export async function limitsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: Han
   return more.usd > first.usd || more.steps > first.steps ? { ...first, more } : first;
 }
 
-/** A message as its host is handed it: its words, the files it carries, what its turn may take, and, for one that builds an item, that its conversation stays in view until the hub is through with it. The command fits each to what its host can do. */
-export async function handed(ctx: AppContext, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string, fresh = false): Promise<{ words: string; files?: HostFile[]; limits?: TurnLimits; hold?: true }> {
+/** What a conversation picked to run on, and the agent template it runs on. */
+export interface Picked extends Pick<HandedIn, 'org_id' | 'user_id' | 'job_run'> {
+  readonly model: string;
+  readonly effort: string | null;
+  readonly template: string | null;
+}
+
+/** What a conversation's next turn runs on, by the hub's own order (model-pick.ts), as it stands now: so a pick, an admin's lock, or a new default holds from the next message. None for a job, whose install says. On the shared host its template's own model comes before the hub's; a machine runs no template of the hub's. */
+export async function runsNow(tx: Db, at: Picked, shared: boolean): Promise<TurnRuns | undefined> {
+  if (at.job_run !== null) return undefined;
+  const { model } = await pickModel({ db: tx }, { orgId: at.org_id, userId: at.user_id }, { pick: at.model, template: (shared && at.template) || undefined });
+  return { model, ...(at.effort ? { effort: at.effort } : {}) };
+}
+
+/** A message as its host is handed it: its words, the files it carries, what its turn may take and runs on, and, for one that builds an item, that its conversation stays in view until the hub is through with it. The command fits each to what its host can do. */
+export async function handed(ctx: AppContext, tx: Db, at: HandedIn & Picked, m: Handed, shared: boolean, past?: string, fresh = false): Promise<{ words: string; files?: HostFile[]; limits?: TurnLimits; runs?: TurnRuns; hold?: true }> {
   const words = await wordsFor(ctx, tx, at, m, shared, past, fresh);
   // A file's path is the shared host's to fetch.
   const files = shared ? filesOf(at.id, m) : [];
   const limits = await limitsFor(ctx, tx, at, shared);
-  return { words, ...(files.length ? { files } : {}), ...(limits ? { limits } : {}), ...(at.works === 'start' ? { hold: true as const } : {}) };
+  const runs = await runsNow(tx, at, shared);
+  return { words, ...(files.length ? { files } : {}), ...(limits ? { limits } : {}), ...(runs ? { runs } : {}), ...(at.works === 'start' ? { hold: true as const } : {}) };
 }
 
 /** The message a turn answers, as its host is handed it. */

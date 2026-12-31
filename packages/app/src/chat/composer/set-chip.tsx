@@ -1,7 +1,7 @@
 /**
- * A pick under the box that cannot change: a conversation's model or
- * persona once its first message went, which it keeps (abilities.ts),
- * or the one persona open to a person. It shows the pick, and a locked
+ * A pick under the box that cannot change: a conversation's persona once
+ * its first message went, its model where its place cannot change one then
+ * (abilities.ts), or the one persona open to a person. It shows the pick, and a locked
  * one says it was set when the chat began.
  */
 import { LockIcon } from '../ui/icons.tsx';
