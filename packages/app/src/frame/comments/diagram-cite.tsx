@@ -28,10 +28,10 @@ import { bare, newCommentId, useCommentLayer, useComments } from './model.ts';
 type Held = { readonly kind: 'bar' | 'card'; readonly anchor: BoxAnchor | LineAnchor | SlideAnchor; readonly rect: DOMRect; /** The parts of a slide being picked, which picks on while the card is open. */ readonly pick?: SlidePick } | { readonly kind: 'mark'; readonly key: string; readonly rect: DOMRect };
 
 /** Where a floating card sits: under the part, else over it; at the screen's foot for a part too tall for either. */
-function spot(r: DOMRect, most: number): { left: number; top: number } {
+function spot(r: DOMRect, most: number, tall: number): { left: number; top: number } {
   const width = Math.min(most, innerWidth - 16);
   const left = Math.min(Math.max(8, r.left + r.width / 2 - width / 2), innerWidth - width - 8);
-  const top = r.bottom + 8 + 260 <= innerHeight ? r.bottom + 8 : r.top - 268 >= 8 ? r.top - 268 : Math.max(8, innerHeight - 268);
+  const top = r.bottom + 8 + tall <= innerHeight ? r.bottom + 8 : r.top - tall - 8 >= 8 ? r.top - tall - 8 : Math.max(8, innerHeight - tall - 8);
   return { left, top };
 }
 
@@ -151,7 +151,7 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
       );
     }
   }
-  const at = held ? spot(held.rect, width) : undefined;
+  const at = held ? spot(held.rect, width, held.kind === 'bar' ? 40 : 260) : undefined;
   const overlay =
     body && at
       ? createPortal(

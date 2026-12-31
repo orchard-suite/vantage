@@ -2,7 +2,7 @@
  * Create (VAN-5017): C anywhere but in a field, "+ New" in the top bar, or
  * the bottom bar's round button. Title first, then what it is (an item of
  * any kind the reader may file in, a record in a registry they write, a
- * page, or a diagram), and the space. An item may go straight to the
+ * page, a diagram, or a whiteboard), and the space. An item may go straight to the
  * reader's agents. It writes through the hub's own APIs and opens what it
  * made. The full diagram editor and Import stay one link away. A project
  * (VAN-0007) is a name and a starter, in a new space or one the reader
@@ -21,7 +21,7 @@ import { send } from '../lib/api.ts';
 import { Field } from '../views/desk-stage-needs.tsx';
 import { navigate } from '../lib/router.ts';
 
-export type CreateAs = 'item' | 'record' | 'page' | 'diagram' | 'project';
+export type CreateAs = 'item' | 'record' | 'page' | 'diagram' | 'board' | 'project';
 
 /** What opens create: the space to start in, what to make, and, from a link (VAN-5076), what it starts filled in with. */
 export interface CreateOpen {
@@ -44,10 +44,11 @@ const FORMS: readonly (readonly [CreateAs, string, ReactNode])[] = [
   ['record', 'Record', <Seal key="r" />],
   ['page', 'Page', <Icon key="p" name="page" size={14} />],
   ['diagram', 'Diagram', <Icon key="d" name="diagram" size={14} />],
+  ['board', 'Whiteboard', <Icon key="b" name="sticky" size={14} />],
   ['project', 'Project', <Icon key="j" name="layers" size={14} />],
 ];
 
-const PLACEHOLDER: Record<CreateAs, string> = { item: 'Add a description, what done looks like', record: 'The decision in a sentence or two', page: 'The first words of the page', diagram: 'What the diagram shows', project: 'Add a description, what done looks like' };
+const PLACEHOLDER: Record<CreateAs, string> = { board: 'What the board is for, in a sentence', item: 'Add a description, what done looks like', record: 'The decision in a sentence or two', page: 'The first words of the page', diagram: 'What the diagram shows', project: 'Add a description, what done looks like' };
 const NEW_SPACE: CreateSpace = { slug: '', name: 'A new space', kinds: [], registries: [], starters: [] };
 
 /** One choice: what picking it sends, its name, and the short code shown before the name when it has one (a registry's prefix, a category's digit; a kind has none). */
@@ -167,7 +168,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   const cats: Keyed[] = r ? r.categories.map((c) => ({ value: String(c.digit), code: String(c.digit), name: c.name })) : [];
   const c = cats.find((x) => x.value === cat)?.value ?? cats[0]?.value ?? '';
   // A page, a diagram, or a record made in an area of a space says what it is, one of the kinds the area holds (VAN-2040).
-  const holds = s.holds && (form === 'page' || form === 'diagram' || form === 'record') ? s.holds : undefined;
+  const holds = s.holds && (form === 'page' || form === 'diagram' || form === 'board' || form === 'record') ? s.holds : undefined;
   const held = holds?.find((x) => x.kind === what) ?? holds?.[0];
   const folder = open?.space === space ? open.folder : undefined;
   const { templates, folder: folders } = useTemplates(form === 'page' ? space : '', folder);
