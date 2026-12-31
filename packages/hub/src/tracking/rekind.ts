@@ -8,10 +8,11 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
+import { requireFiles } from '../filers.ts';
 import { badRequest } from '../http.ts';
 import { requireWorkspaceById } from '../authz.ts';
 import { auditCrossing, inSession, mayGo } from '../areas/area.ts';
-import { workspaceById } from '../workspace-by-id.ts';
+import { inOwnSpace, workspaceById } from '../workspace-by-id.ts';
 import { listAddress } from '../text/address.ts';
 import { requireAuthor, type Found } from './access.ts';
 import { membersOf, namedBy } from './gate.ts';
@@ -19,6 +20,7 @@ import { mint } from './codes.ts';
 import { takesPart, type KindRow } from './kinds.ts';
 import { checkLabels, withRequired } from './labels.ts';
 import type { EventData, ItemState } from './state.ts';
+import { isRequest } from './risk.ts';
 import { spaceTags, tagEvent } from './tags.ts';
 import { commit, type WriteAnswer } from './write.ts';
 
@@ -68,9 +70,12 @@ export async function rekind(ctx: AppContext, p: Principal, f: Found, kind: Kind
   if (parent && !takesPart(parent, kind)) throw badRequest(`${f.item.key} is part of ${parent.key}, whose kind takes no ${kind.definition.name} as a part; take it out of ${parent.key} first`);
   const misfit = rows.filter((r) => r.child && !takesPart(kind, { id: r.kind_id }));
   if (misfit.length) throw badRequest(`${kind.definition.name} takes no part of the kind of ${misfit.slice(0, 5).map((r) => r.key).join(', ')}; move ${misfit.length === 1 ? 'it' : 'them'} out of ${f.item.key} first`);
+  // What becomes a request in a person's own space was asked by their manager, or it is not a request to them (VAN-3155 point 19).
+  const own = isRequest(kind.definition) && (await inOwnSpace(ctx.db, kind.workspace_id));
+  if (own && !(isRequest(from.definition) && kind.workspace_id === from.workspace_id)) await requireFiles(ctx.db, p, kind.workspace_id, { asker: f.item.askerId ?? '' });
   const members = await membersOf(ctx.db, p.orgId, kind.definition);
   // An item kept in an area of its space changes kind there; a kind of any other space takes the item along.
-  if (kind.workspace_id !== from.workspace_id) return across(ctx, p, f, kind, members, key, why);
+  if (kind.workspace_id !== from.workspace_id) return across(ctx, p, f, kind, members, key, why, own);
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
     const to = stateIn(kind, s.state, s.class);
@@ -84,7 +89,7 @@ export async function rekind(ctx: AppContext, p: Principal, f: Found, kind: Kind
 }
 
 /** Moves an item to a kind of another space, in one act: its mover writes both spaces, and the space it goes to is at its level or higher (VAN-2015). */
-async function across(ctx: AppContext, p: Principal, f: Found, kind: KindRow, members: Awaited<ReturnType<typeof membersOf>>, key: string | undefined, why: string | undefined): Promise<WriteAnswer> {
+async function across(ctx: AppContext, p: Principal, f: Found, kind: KindRow, members: Awaited<ReturnType<typeof membersOf>>, key: string | undefined, why: string | undefined, own: boolean): Promise<WriteAnswer> {
   const here = (await workspaceById(ctx.db, f.item.workspaceId))!;
   const to = await requireWorkspaceById(ctx.db, p, kind.workspace_id, 'author');
   const exit = await mayGo(ctx.db, p.orgId, { userId: p.userId, inSession: inSession(p), why }, f.item.key, here, to);
@@ -105,6 +110,8 @@ async function across(ctx: AppContext, p: Principal, f: Found, kind: KindRow, me
       ...(s.rank !== null ? [{ type: 'placed' as const, rank: null }] : []),
       // One that served its old space's scope, or none, serves the scope of the space it goes to; a scope set by hand stands.
       ...(serves ? [{ type: 'scoped' as const, scope: to.scope }] : []),
+      // Nobody but the person and their manager reads a request to the person.
+      ...(own && s.open ? [{ type: 'opened' as const, open: false }] : []),
       { type: 'rekinded', kindId: kind.id, from: f.kind.id, state: at.id, class: at.class, workspaceId: to.id },
       { type: 'renumbered', series: m.series, number: m.number, key: m.key, from: s.key },
       ...filled(kind, s.labels, stray),

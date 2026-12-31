@@ -9,6 +9,7 @@
 import type { AppContext } from '../context.ts';
 import { nearDay } from '../day.ts';
 import type { Principal } from '../auth/principal.ts';
+import { inOwnSpace } from '../workspace-by-id.ts';
 import { askerActs } from '../tracking/asker-join.ts';
 import { askersOf } from '../tracking/asker-shape.ts';
 import { notesAsAsker, ownsAsk, type Found } from '../tracking/access.ts';
@@ -128,7 +129,7 @@ const apiOf = (key: string): string => `/api/v1/items/${encodeURIComponent(key)}
 const duplicateOf = (moves: readonly MoveOption[]): string | undefined => moves.find((m) => m.needs.includes('link:duplicates'))?.to;
 
 /** What the asker of a request may change, from the moves open to them and the words as they read them. */
-function ownOf(f: Found, moves: readonly MoveOption[], body: string): OwnRequest {
+async function ownOf(ctx: AppContext, f: Found, moves: readonly MoveOption[], body: string): Promise<OwnRequest> {
   const def = f.kind.definition;
   const to = duplicateOf(moves);
   return {
@@ -136,7 +137,7 @@ function ownOf(f: Found, moves: readonly MoveOption[], body: string): OwnRequest
     api: apiOf(f.item.key),
     title: f.item.title,
     words: body,
-    ...(typeNamed(def, f.item.labels['type'])?.open ? { open: isOpen(def, f.item) } : {}),
+    ...(typeNamed(def, f.item.labels['type'])?.open && !(await inOwnSpace(ctx.db, f.item.workspaceId)) ? { open: isOpen(def, f.item) } : {}),
     ...(to ? { duplicate: to } : {}),
   };
 }
@@ -148,7 +149,7 @@ export async function requestSide(ctx: AppContext, p: Principal, f: Found, moves
   const askers = askersOf(f.item);
   const [names, acts, help] = await Promise.all([people(ctx, askers), askerActs(ctx, p, f), mine ? undefined : helpToSend(ctx, p, f)]);
   const asking: Asking = { api: apiOf(f.item.key), count: askers.length, mine, who: askers.map((a) => names.get(a) ?? 'a person'), ...acts };
-  return { notes: mine ? 'own' : 'asks', asking, ...(help ? { help } : {}), ...(ownsAsk(f) ? { own: ownOf(f, moves, await bodyOf(ctx, f.item)) } : {}) };
+  return { notes: mine ? 'own' : 'asks', asking, ...(help ? { help } : {}), ...(ownsAsk(f) ? { own: await ownOf(ctx, f, moves, await bodyOf(ctx, f.item)) } : {}) };
 }
 
 /** The activity of a request as the public reads it, from its public stream. */
@@ -198,6 +199,6 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
     moves: v.moves.filter((m) => m.to !== duplicateOf(v.moves)).map((m) => ({ to: m.to, label: `${m.label.charAt(0).toUpperCase()}${m.label.slice(1)}`, note: asksNote(m.needs) })),
     files: files.map((x) => ({ name: x.name, ...fileLink(v.key, x), size: `${x.size.toLocaleString('en-US')} bytes` })),
     timeline: await activity(ctx, p, f, v, keys, stream),
-    ...(ownsAsk(f) ? { own: ownOf(f, v.moves, publicBody(await bodyOf(ctx, f.item))) } : {}),
+    ...(ownsAsk(f) ? { own: await ownOf(ctx, f, v.moves, publicBody(await bodyOf(ctx, f.item))) } : {}),
   };
 }

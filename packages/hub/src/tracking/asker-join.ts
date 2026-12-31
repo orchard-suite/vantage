@@ -11,6 +11,7 @@ import type { LifecycleMove } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { personByAddress } from '../auth/people.ts';
 import { requireFiles } from '../filers.ts';
+import { inOwnSpace } from '../workspace-by-id.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { findReadable, notesAsAsker, ownsAsk, requireNotManaged, requireNotStake, type Found } from './access.ts';
 import { personWhoMayAsk } from './asker-person.ts';
@@ -46,7 +47,8 @@ function refuse(f: Found, s: ItemState, self: boolean): void {
 export async function askerActs(ctx: AppContext, p: Principal, f: Found): Promise<{ readonly join: boolean; readonly add: boolean }> {
   if (f.locked || f.managed || f.bundled) return { join: false, add: false };
   const join = !isAsker(f.item, p.userId) && !whyNot(f, f.item, true) && (await requireFiles(ctx.db, p, f.item.workspaceId).then(() => true, () => false));
-  return { join, add: !whyNot(f, f.item, false) };
+  // A request to a person is between them and their manager, so there is nobody to add.
+  return { join, add: !whyNot(f, f.item, false) && !(await inOwnSpace(ctx.db, f.item.workspaceId)) };
 }
 
 /** Joins the caller to a request, or adds the person named; one who asks for it already changes nothing. */

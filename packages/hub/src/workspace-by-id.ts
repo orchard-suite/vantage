@@ -13,6 +13,9 @@ export async function workspaceById(db: Db, id: string): Promise<WorkspaceRow | 
   return held ?? byId('workspace', id, ['workspaces'], async (ids) => new Map((await db.query<WorkspaceRow>('select * from workspaces where id = any($1::text[])', [[...ids]])).map((w) => [w.id, w])));
 }
 
+/** Whether a space is a person's own. */
+export const inOwnSpace = async (db: Db, id: string): Promise<boolean> => (await workspaceById(db, id))?.kind === 'personal';
+
 /** The spaces the process holds for the request's organization, when that organization holds this space; none for work that is no request, or a space of another. */
 export async function heldSpacesOf(db: Db, id: string): Promise<Spaces | undefined> {
   const org = requestOrg();

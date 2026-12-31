@@ -12,6 +12,9 @@
  * file as a filer does, and also read the space's open requests and its
  * roadmap in the public view. A team space's owner's managers are its
  * stakeholders though nobody names them, unless it gives them more.
+ *
+ * A person's own space is a desk of one (VAN-3155 point 19): it keeps no
+ * roster, and only the person's manager and a Platform admin file there.
  */
 import type { Lane } from '@vantage/model';
 import type { Principal } from './auth/principal.ts';
@@ -19,9 +22,9 @@ import { memberTeams } from './auth/identity.ts';
 import { scopeReaches } from './auth/principal.ts';
 import { randomId } from './crypto.ts';
 import { maybe, type Db } from './db/db.ts';
-import { forbidden } from './http.ts';
+import { badRequest, forbidden } from './http.ts';
 import { once } from './load/loader.ts';
-import { LANE_READS, laneSql, managersHold, managerStakeSql, stakedSpacesSql, stakeholderSql, writerSql } from './tracking/sql-rules.ts';
+import { LANE_READS, laneSql, managersHold, managerStakeSql, ownManagerSql, stakedSpacesSql, stakeholderSql, writerSql } from './tracking/sql-rules.ts';
 
 export type SubjectKind = 'user' | 'team' | 'org';
 
@@ -30,28 +33,35 @@ export type FilerRole = 'filer' | 'stakeholder';
 
 export const isFilerRole = (role: string): role is FilerRole => role === 'filer' || role === 'stakeholder';
 
-/** How a person stands in a space: one of its members, one of its stakeholders, one of its filers, or none of these. */
-export type AskerStanding = 'member' | FilerRole | 'neither';
+/** How a person stands in a space: one of its members, one of its stakeholders, one of its filers, the manager of the person whose own space it is, a Platform admin it gives nothing, or none of these. */
+export type AskerStanding = 'member' | FilerRole | 'manager' | 'admin' | 'neither';
 
 /** A space as these checks read it. */
 export interface Space {
   readonly id: string;
   readonly org_id: string;
+  readonly kind: string;
   readonly owner_user_id: string | null;
 }
 
 const SUBJECT = `((subject_kind = 'org' and subject_id = $2) or (subject_kind = 'user' and subject_id = $3) or (subject_kind = 'team' and subject_id = any($4::text[])))`;
 
-/** Adds a row to the roster, leaving any grant the subject holds as it is. A row that is there is never lowered: a stakeholder named a filer again stays one. */
+/** Refuses a place on the roster of a person's own space, which keeps none. */
+export function refuseOwnRoster(space: Pick<Space, 'kind'>, role: string): void {
+  if (space.kind === 'personal' && isFilerRole(role)) throw badRequest("a person's own space names nobody who files requests: only the person's manager and a Platform admin file there (VAN-3155); ask a team's space for what belongs to a team");
+}
+
+/** Adds a row to the roster, leaving any grant the subject holds as it is; a person's own space takes none. A row that is there is never lowered: a stakeholder named a filer again stays one. */
 export async function addFiler(db: Db, orgId: string, workspaceId: string, kind: SubjectKind, subjectId: string, role: FilerRole = 'filer'): Promise<void> {
   await db.query(
-    "insert into filers (id, org_id, workspace_id, subject_kind, subject_id, role) values ($1, $2, $3, $4, $5, $6) on conflict (workspace_id, subject_kind, subject_id) do update set role = excluded.role where excluded.role = 'stakeholder' and filers.role <> 'stakeholder'",
+    "insert into filers (id, org_id, workspace_id, subject_kind, subject_id, role) select $1, $2, w.id, $4, $5, $6 from workspaces w where w.id = $3 and w.kind <> 'personal' on conflict (workspace_id, subject_kind, subject_id) do update set role = excluded.role where excluded.role = 'stakeholder' and filers.role <> 'stakeholder'",
     [randomId(), orgId, workspaceId, kind, subjectId, role],
   );
 }
 
 /** Names a filer or a stakeholder, in place of any other role the subject holds there; the space's owner stays its owner. */
 export async function setFiler(db: Db, space: Space, kind: SubjectKind, subjectId: string, role: FilerRole): Promise<void> {
+  refuseOwnRoster(space, role);
   if (kind === 'user' && subjectId === space.owner_user_id) return;
   await db.query('delete from grants where workspace_id = $1 and subject_kind = $2 and subject_id = $3', [space.id, kind, subjectId]);
   await db.query(
@@ -65,12 +75,13 @@ export async function dropFiler(db: Db, workspaceId: string, kind: SubjectKind, 
   await db.query('delete from filers where workspace_id = $1 and subject_kind = $2 and subject_id = $3', [workspaceId, kind, subjectId]);
 }
 
-/** Opens a space's door to the organization, as its first request kind is saved. */
+/** Opens a space's door to the organization, as its first request kind is saved; a person's own space has none. */
 export const openDoor = (db: Db, orgId: string, workspaceId: string): Promise<void> => addFiler(db, orgId, workspaceId, 'org', orgId);
 
-/** How a person stands in a space, from its owner, its grants, and its filers. */
+/** How a person stands in a space, from its owner, its grants, its filers, and who manages its owner. */
 export async function standingIn(db: Db, space: Space, userId: string, teamIds?: readonly string[]): Promise<AskerStanding> {
   if (space.owner_user_id === userId) return 'member';
+  if (space.kind === 'personal' && (await maybe(db, `select 1 as x where ${ownManagerSql('$1::text', '$2::text')}`, [space.id, userId]))) return 'manager';
   const params = [space.id, space.org_id, userId, [...(teamIds ?? (await memberTeams(db, userId, space.org_id)))]];
   if (await maybe(db, `select 1 as x from grants where workspace_id = $1 and ${SUBJECT} limit 1`, params)) return 'member';
   const named = await maybe<{ files: boolean; stakes: boolean }>(
@@ -78,7 +89,16 @@ export async function standingIn(db: Db, space: Space, userId: string, teamIds?:
     `select exists (select 1 from filers where workspace_id = $1 and ${SUBJECT}) as files, exists (select 1 from filers where workspace_id = $1 and role = 'stakeholder' and ${SUBJECT}) or ${managerStakeSql('$1::text', '$3::text')} as stakes`,
     params,
   );
-  return named?.stakes ? 'stakeholder' : named?.files ? 'filer' : 'neither';
+  return named?.stakes ? 'stakeholder' : named?.files ? 'filer' : (await isAdmin(db, userId)) ? 'admin' : 'neither';
+}
+
+const isAdmin = async (db: Db, userId: string): Promise<boolean> => (await maybe(db, "select 1 as x from users where id = $1 and system_role = 'platform'", [userId])) !== undefined;
+
+/** Whether a person may file a request into a space. Into a person's own, only their manager and a Platform admin do: never the person, nor anyone they let in. */
+export async function filesInto(db: Db, space: Space, userId: string, teamIds?: readonly string[]): Promise<boolean> {
+  const stands = await standingIn(db, space, userId, teamIds);
+  if (space.kind !== 'personal') return stands !== 'neither';
+  return stands === 'manager' || stands === 'admin' || (stands === 'member' && (await isAdmin(db, userId)));
 }
 
 /** What a stakeholder may do, as every refusal to one says it. */
@@ -94,20 +114,20 @@ export async function refuseStakeholder(db: Db, p: Pick<Principal, 'userId' | 't
 /** How a request's asker stands in the space that holds it, read now (VAN-2027). */
 export async function askerStanding(db: Db, workspaceId: string, userId: string): Promise<AskerStanding> {
   // Asked once a request for each space and asker, so a page of cards with the same asker reads it once.
-  return once(`asker-standing\n${workspaceId}\n${userId}`, ['workspaces', 'grants', 'filers', 'team_members', 'person_managers'], async () => {
-    const space = await maybe<Space>(db, 'select id, org_id, owner_user_id from workspaces where id = $1', [workspaceId]);
+  return once(`asker-standing\n${workspaceId}\n${userId}`, ['workspaces', 'grants', 'filers', 'team_members', 'person_managers', 'users'], async () => {
+    const space = await maybe<Space>(db, 'select id, org_id, kind, owner_user_id from workspaces where id = $1', [workspaceId]);
     return space ? standingIn(db, space, userId) : 'neither';
   });
 }
 
-/** The lane a person enters in a space (VAN-3155 point 1): the first of its lanes that holds them, else its last, read now. The card, the gate, and the answer a product gets all read this one rule. */
+/** The lane a person enters in a space (VAN-3155 point 1): the first of its lanes that holds them, else its last, read now. A person's own space puts nobody but their manager in one. The card, the gate, and the answer a product gets all read this one rule. */
 export async function laneOf(db: Db, workspaceId: string, userId: string): Promise<Lane | undefined> {
   return once(`lane\n${workspaceId}\n${userId}`, LANE_READS, async () => (await maybe<{ lane: Lane | null }>(db, `select ${laneSql('$1::text', '$2::text')} as lane`, [workspaceId, userId]))?.lane ?? undefined);
 }
 
 /** Whether a person's own filing takes work on in a space (VAN-3214): they write the space, and their lane is not weighed first. */
 export async function takesOn(db: Db, workspaceId: string, userId: string): Promise<boolean> {
-  if ((await laneOf(db, workspaceId, userId))?.gate.weigh !== false) return false;
+  if ((await laneOf(db, workspaceId, userId))?.gate.weigh) return false;
   return (await maybe(db, `select 1 as x where ${writerSql('$1::text', '$2::text')}`, [workspaceId, userId])) !== undefined;
 }
 
@@ -151,18 +171,21 @@ async function whomToAsk(db: Db, space: Space & { readonly name: string }): Prom
 /**
  * A request is a space's front door (VAN-3029): throws 403 unless the
  * caller, or for an app the asker it names, may file into the space, as
- * one of its members, its stakeholders, or its filers. A caller the space opens to is let in
- * before this. An automation token files only where its scope reaches,
+ * one of its members, its stakeholders, or its filers. A caller a team's space opens to is let in
+ * before this; into a person's own space only their manager files. An automation token files only where its scope reaches,
  * and a Platform admin files anywhere.
  */
 export async function requireFiles(db: Db, p: Principal, workspaceId: string, o: { readonly asker?: string } = {}): Promise<void> {
-  const space = await maybe<Space & { readonly name: string }>(db, 'select id, org_id, owner_user_id, name from workspaces where id = $1', [workspaceId]);
+  const space = await maybe<Space & { readonly name: string }>(db, 'select id, org_id, kind, owner_user_id, name from workspaces where id = $1', [workspaceId]);
   if (!space) throw forbidden('that space is gone');
   if (p.token?.kind === 'automation' && !p.module && !scopeReaches(p.token.scope, space.id)) throw forbidden(`this token's scope does not reach ${space.name}, so it files no request there`);
   const userId = o.asker ?? p.userId;
   const teams = o.asker ? undefined : p.teamIds;
-  if ((await standingIn(db, space, userId, teams)) !== 'neither') return;
-  if (await maybe(db, "select 1 as x from users where id = $1 and system_role = 'platform'", [userId])) return;
+  if (await filesInto(db, space, userId, teams)) return;
   const who = o.asker ? 'the person this request is for' : 'you';
+  if (space.kind === 'personal') {
+    if (space.owner_user_id === userId) throw forbidden(`${space.name} is ${o.asker ? "that person's" : 'your'} own space, which takes requests from ${o.asker ? 'their' : 'your'} manager alone (VAN-3155); add what ${o.asker ? 'they' : 'you'} will do yourself to its Tasks or its Work`);
+    throw forbidden(`${who} may not file requests into ${space.name}: it is a person's own space, and only their manager and a Platform admin file there (VAN-3155); ask the space of their team for work that belongs to the team`);
+  }
   throw forbidden(`${who} may not file requests into ${space.name}: only its members, its stakeholders, and the filers it names do (VAN-2027); ask ${await whomToAsk(db, space)} to add ${o.asker ? 'them' : 'you'} as a filer, or a member to file it`);
 }

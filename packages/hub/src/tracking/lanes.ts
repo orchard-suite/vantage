@@ -7,12 +7,13 @@
  * lane's work takes for its plan and its check is laid with the space's and
  * the kind's, and the stricter holds (`stepsFor`).
  */
-import { DEFAULT_LANES, LANE_GROUPS, LanesSchema, type Lane, type LaneGate, type LaneGroup, type LaneTargets } from '@vantage/model';
+import { DEFAULT_LANES, LANE_GROUPS, LanesSchema, OWN_LANES, type Lane, type LaneGate, type LaneGroup, type LaneTargets } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { subjectOf } from '../auth/subjects.ts';
 import { personByAddress } from '../auth/people.ts';
 import { requireWorkspace } from '../authz.ts';
+import type { WorkspaceRow } from '../authz.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { laneOf, requireFiles } from '../filers.ts';
@@ -24,9 +25,13 @@ import { kindById } from './kinds.ts';
 import { LANE_READS, laneSql } from './sql-rules.ts';
 import { laySteps, stepsIn, type SomeLevels } from './steps.ts';
 
-/** The lanes a space's settings name, or the three every space starts with; a list the settings do not say right reads as none named. */
-export function spaceLanes(settings: unknown): readonly Lane[] {
-  const r = LanesSchema.safeParse((settings as { lanes?: unknown } | null)?.lanes);
+/** A space as its lanes are read. */
+export type LanedSpace = Pick<WorkspaceRow, 'kind' | 'settings'>;
+
+/** The lanes a space's settings name, or the three every space starts with; a list the settings do not say right reads as none named. A person's own space has its manager's alone, whatever its settings say (VAN-3155 point 19). */
+export function spaceLanes(space: LanedSpace | undefined): readonly Lane[] {
+  if (space?.kind === 'personal') return OWN_LANES;
+  const r = LanesSchema.safeParse((space?.settings as { lanes?: unknown } | null | undefined)?.lanes);
   return r.success ? r.data : DEFAULT_LANES;
 }
 
@@ -54,7 +59,7 @@ interface Laid {
 /** The items whose lane could ask for a level: each that came from something, or whose own space has a lane that names one. */
 async function mayAsk(db: Db, items: readonly Laid[]): Promise<string[]> {
   const spaces = new Set(items.filter((i) => i.links && !i.links.some((l) => l.rel === 'came-from')).map((i) => i.workspaceId));
-  const asks = new Map(await Promise.all([...spaces].map(async (id) => [id, spaceLanes((await workspaceById(db, id))?.settings).some((l) => l.gate.plan || l.gate.check)] as const)));
+  const asks = new Map(await Promise.all([...spaces].map(async (id) => [id, spaceLanes(await workspaceById(db, id)).some((l) => l.gate.plan || l.gate.check)] as const)));
   return items.filter((i) => !i.links || i.links.some((l) => l.rel === 'came-from') || asks.get(i.workspaceId)).map((i) => i.id);
 }
 
@@ -105,13 +110,17 @@ export interface LaneView {
   readonly holders: readonly HolderView[];
   readonly gate: LaneGate;
   readonly targets?: LaneTargets;
+  /** It takes everyone no other lane names: a space's last, and none of a person's own space. */
+  readonly rest?: true;
 }
 
 const GROUP_WORDS: Readonly<Record<LaneGroup, string>> = { writers: 'its owner and writers', managers: "its owner's managers", stakeholders: 'its stakeholders', filers: 'the people it lets ask', org: 'everyone in the organization' };
 
 /** A space's lanes with each holder's name. */
-export async function lanesView(db: Db, settings: unknown): Promise<LaneView[]> {
-  const lanes = spaceLanes(settings);
+export async function lanesView(db: Db, space: LanedSpace | undefined): Promise<LaneView[]> {
+  const lanes = spaceLanes(space);
+  const own = space?.kind === 'personal';
+  const words = own ? { ...GROUP_WORDS, managers: "the person's manager" } : GROUP_WORDS;
   const ids = lanes.flatMap((l) => l.holders).filter((h) => !isGroup(h));
   const rows = ids.length
     ? await db.query<{ id: string; ref: string; name: string }>(
@@ -121,7 +130,7 @@ export async function lanesView(db: Db, settings: unknown): Promise<LaneView[]> 
       )
     : [];
   const named = new Map(rows.map((r) => [r.id, { ref: r.ref, name: r.name }]));
-  return lanes.map((l) => ({ name: l.name, gate: l.gate, ...(l.targets ? { targets: l.targets } : {}), holders: l.holders.flatMap((h) => (isGroup(h) ? [{ ref: h, name: GROUP_WORDS[h] }] : named.has(h) ? [named.get(h)!] : [])) }));
+  return lanes.map((l, i) => ({ name: l.name, gate: l.gate, ...(!own && i === lanes.length - 1 ? { rest: true as const } : {}), ...(l.targets ? { targets: l.targets } : {}), holders: l.holders.flatMap((h) => (isGroup(h) ? [{ ref: h, name: words[h] }] : named.has(h) ? [named.get(h)!] : [])) }));
 }
 
 const PLAN_WORDS = { agent: 'an agent approves the plan', person: 'a person approves the plan' } as const;
@@ -137,7 +146,7 @@ export const promiseText = (t: LaneTargets | undefined): string => [...(t?.answe
 
 /** A space's lanes in one line, highest first, as its outline says them. */
 export function lanesText(lanes: readonly LaneView[]): string {
-  return lanes.map((l, i) => `${l.name} (${[...l.holders.map((h) => (isGroup(h.ref) ? h.name : h.ref)), ...(i === lanes.length - 1 ? ['everyone else'] : [])].join(', ') || 'nobody'}; ${[gateText(l.gate), promiseText(l.targets)].filter(Boolean).join('; ')})`).join(' > ');
+  return lanes.map((l) => `${l.name} (${[...l.holders.map((h) => (isGroup(h.ref) ? h.name : h.ref)), ...(l.rest ? ['everyone else'] : [])].join(', ') || 'nobody'}; ${[gateText(l.gate), promiseText(l.targets)].filter(Boolean).join('; ')})`).join(' > ');
 }
 
 /** Which lane a person enters in a space, and its gate: what a product asks before it files for them. */
@@ -163,7 +172,7 @@ export async function lanesAnswer(ctx: AppContext, p: Principal, slug: string, p
     if (!ws || (ws.id !== app.workspace_id && !kinds.some((k) => k?.workspace_id === ws.id))) throw notFound('space');
     return ws.id;
   };
-  if (person === undefined) return { lanes: await lanesView(ctx.db, (await workspaceById(ctx.db, await at()))?.settings) };
+  if (person === undefined) return { lanes: await lanesView(ctx.db, await workspaceById(ctx.db, await at())) };
   const who = await personByAddress(ctx.db, p.orgId, person);
   if (!who) throw badRequest(`${person} has not signed in to this hub`);
   let id: string;
@@ -174,6 +183,6 @@ export async function lanesAnswer(ctx: AppContext, p: Principal, slug: string, p
     id = ws.id;
   } else id = await at();
   const lane = await laneOf(ctx.db, id, who);
-  if (!lane) throw forbidden('that space is gone');
+  if (!lane) throw forbidden((await workspaceById(ctx.db, id))?.kind === 'personal' ? `${person} is in no group of ${slug}: a person's own space takes requests from their manager alone` : 'that space is gone');
   return { person, lane: lane.name, gate: lane.gate, ...(lane.targets ? { targets: lane.targets } : {}) };
 }
