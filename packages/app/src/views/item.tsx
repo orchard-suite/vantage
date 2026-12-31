@@ -32,7 +32,7 @@ import { EpicAbout } from './item-epic.tsx';
 import { Runs } from './item-runs.tsx';
 import { MyChats } from './item-chats.tsx';
 import { Alignment, Frontier, Insight, Standing, Steps } from './item-sections.tsx';
-import { Files } from './item-files.tsx';
+import { Files, FileStrip } from './item-files.tsx';
 import { OwnRequestActs } from './item-own.tsx';
 import { GoalSection } from './item-goal.tsx';
 import { JobsThatDoIt } from './item-jobs.tsx';
@@ -127,7 +127,7 @@ export function ItemCase({ m, ask, named }: { readonly m: ItemModel; readonly as
             <div className="oi-folds">
               {epic ? null : written}
               {m.files.length ? (
-                <Fold id="files" title="Files" n={m.files.length} right={m.folds.files}>
+                <Fold id="files" title="Files" n={m.files.length} right={m.folds.files} glance={<FileStrip files={m.files} />}>
                   <Files files={m.files} />
                 </Fold>
               ) : null}

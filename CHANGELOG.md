@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.157.0](https://github.com/orchard-suite/vantage/compare/v11.156.1...v11.157.0) (2026-12-31)
+
+### Features
+
+* **vantage:** report a public site's missed search ([1c7de5f](https://github.com/orchard-suite/vantage/commit/1c7de5f3b242918771404dc9fe3f5bf682ac6811))
+* **vantage:** count searches and what they missed ([15b36e1](https://github.com/orchard-suite/vantage/commit/15b36e1950dd6f1017e4360001dd9dcfc11ffba9))
+* **vantage:** show searches and misses ([3452cfc](https://github.com/orchard-suite/vantage/commit/3452cfc079728cc85eee3ac72e27c7c99b99ae67))
+
+### Bug Fixes
+
+* **vantage:** say what the catalog holds of searches ([c3b818b](https://github.com/orchard-suite/vantage/commit/c3b818b8aaeefecea57acd70403c5328a421e29a))
+
 ## [11.156.1](https://github.com/orchard-suite/vantage/compare/v11.156.0...v11.156.1) (2026-12-31)
 
 ### Bug Fixes

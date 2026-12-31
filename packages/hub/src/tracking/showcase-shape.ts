@@ -81,6 +81,9 @@ export const shotOf = (i: ShotInput): Shot => ({ screen: i.screen.trim(), when: 
 /** A shot in a line of text: `picture: after, Checkout (on Demo shop)`. */
 export const shotText = (s: Shot): string => `picture: ${s.when}, ${s.screen}${s.data ? ` (on ${s.data})` : ''}`;
 
+/** A shot as a person reads it under its picture: `Checkout, after the change, on Demo shop`. */
+export const shotSays = (s: Shot): string => `${s.screen}, ${s.when} the change${s.data ? `, on ${s.data}` : ''}`;
+
 /** The line of a picture that met a criterion, which is of the finished work: `picture: after, proves line 2`. With no number, the line was reworded since. */
 export const proofShotText = (line: number | undefined): string => `picture: after, ${line === undefined ? 'proved a line reworded since' : `proves line ${line}`}`;
 

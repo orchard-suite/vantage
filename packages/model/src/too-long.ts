@@ -19,6 +19,9 @@ export const WRITTEN_TITLE_MAX = 80;
 /** What a written title is, as a refusal says it. */
 export const WRITTEN_TITLE_RULE = `a title is 1 to ${WRITTEN_TITLE_MAX} characters: one short line in plain words; the detail goes in the body (guide#writing-for-a-person)`;
 
+/** The longest caption a file on an item carries: a sentence or two under a small picture. */
+export const CAPTION_MAX = 240;
+
 /** The longest run summary and handoff note, a few plain sentences a person reads on the Desk (VAN-0010); a longer account is a file on the item. */
 export const RUN_TEXT_MAX = 400;
 

@@ -207,7 +207,7 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
         {r.files?.length ? (
           <p className="tl-pf">
             {r.files.map((f) => (
-              <a key={f.id} href={`${api}/files/${encodeURIComponent(f.id)}`}>
+              <a key={f.id} href={f.href ?? `${api}/files/${encodeURIComponent(f.id)}`}>
                 {f.name}
               </a>
             ))}
