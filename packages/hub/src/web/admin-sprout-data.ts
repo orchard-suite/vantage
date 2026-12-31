@@ -42,6 +42,8 @@ export interface SproutAdminData {
   readonly web: WebSettings & { readonly refused?: string };
   readonly layers: {
     readonly estate: readonly LayerVersion[];
+    /** What the entries of the estate's shed hand their people: a department's, a team's, a role's. */
+    readonly entries: readonly { readonly name: string; readonly version: number; readonly at: Date }[];
     readonly workspaces: readonly { readonly slug: string; readonly name: string; readonly version: number; readonly at: Date }[];
   };
   readonly skills: {
@@ -59,10 +61,11 @@ const n = (v: unknown): number => Number(v ?? 0);
 
 export async function sproutAdminData(ctx: AppContext, p: Principal): Promise<SproutAdminData> {
   const db = ctx.dbRead;
-  const [settings, estate, wsLayers, skills, uses, orgTeams, personaList] = await Promise.all([
+  const [settings, estate, wsLayers, entries, skills, uses, orgTeams, personaList] = await Promise.all([
     sproutSettings(db, p.orgId),
     layerVersions(db, p.orgId, ESTATE, 20),
     db.query<{ slug: string; name: string; version: number; at: Date }>("select w.slug, w.name, l.version, l.created_at as at from sprout_layers l join workspaces w on w.id = l.workspace_id where l.org_id = $1 and l.state = 'live' order by w.name", [p.orgId]),
+    db.query<{ name: string; version: number; at: Date }>("select domain as name, version, created_at as at from sprout_layers where org_id = $1 and domain is not null and state = 'live' order by domain", [p.orgId]),
     liveSkills(db, p.orgId),
     skillUses(db, p.orgId, new Date(Date.now() - 30 * DAY_MS)),
     db.query<{ id: string; slug: string; name: string }>("select id, slug, name from workspaces where org_id = $1 and kind = 'team' and disabled_at is null order by name", [p.orgId]),
@@ -74,7 +77,7 @@ export async function sproutAdminData(ctx: AppContext, p: Principal): Promise<Sp
   const route = webRoute(ctx.config);
   return {
     web: { ...settings.web, ...(route ? { refused: route } : {}) },
-    layers: { estate: estate.map(versionOf), workspaces: wsLayers },
+    layers: { estate: estate.map(versionOf), entries, workspaces: wsLayers },
     personas: { rows: personas, default: settings.persona, teams: orgTeams.map(({ slug, name }) => ({ slug, name })) },
     skills: {
       workspaces: teams.map((t) => t.slug),
