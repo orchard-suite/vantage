@@ -65,11 +65,13 @@ type CardSays = Pick<OneCard, 'at' | 'pill' | 'say' | 'bar'> & { readonly rows: 
 /** What the reader does next, as HTML with its links; "Nothing right now." when nothing waits on them. A goal is reached by the work under it, so its start is no act of theirs. */
 export function todoOf(m: Pick<ItemFacts, 'agents' | 'blockers' | 'author' | 'goal'>, card: CardSays): string {
   // Work in line starts by itself, and so does what it waits on: none of it is the reader's to start.
-  const steps = elsewhere((m.blockers?.steps ?? []).filter((s) => s.yours && !(card.at === 'in-line' && s.id.startsWith('w:'))));
+  // A start that brings in what is in its way starts the rest too.
+  const brings = card.bar.some((b) => b.kind === 'chain');
+  const steps = elsewhere((m.blockers?.steps ?? []).filter((s) => s.yours && !((card.at === 'in-line' || brings) && s.id.startsWith('w:'))));
   // A card about other work names the reader's steps there in its rows, so they are said once.
   const own = steps.length && card.rows.length ? undefined : here(m, card);
   const said = [...(own ? [own] : []), ...steps];
   if (said.length) return said.join(' ');
-  const [start] = m.goal ? [] : card.bar.flatMap((b) => (b.kind === 'start' && b.tone === 'primary' ? [b.label] : []));
+  const [start] = m.goal ? [] : card.bar.flatMap((b) => ((b.kind === 'start' || b.kind === 'chain' || b.kind === 'later') && b.tone === 'primary' ? [b.label] : []));
   return start ? `Nothing waits on you. Press “${escapeHtml(start)}” on the card below to set it going.` : NOTHING;
 }

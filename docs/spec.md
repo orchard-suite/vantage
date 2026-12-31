@@ -5133,9 +5133,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   tries at most, before a person sees it. Sprout reads the steps nobody who asked is there
   for. It never takes one back: it says a step may not be needed and
   notes whoever asked.
-  An item's page holds one shut line above its card, Summarize with
-  Sprout (`desk/summary.ts`, VAN-5021 point 12, VAN-5084). Opening it is
-  the press: `POST /items/<item>/summary` answers with words that still
+  The top of an item's page is three lines over its card (VAN-5084): its
+  type, priority, and size; its title; and what it is part of. The card is
+  a dot and one line, with its buttons under it. Start on work that
+  something blocks starts everything unstarted in its way, in order, with
+  the item last (`startChain`, `tracking/start-first.ts`): each keeps its
+  waits, so each begins when the one before it is done. Start this one
+  anyway goes past them.
+  Summarize, at the end of the first line, opens a summary above the card
+  (`desk/summary.ts`, VAN-5021 point 12, VAN-5084). Opening it is the
+  press: `POST /items/<item>/summary` answers with words that still
   hold, or with an ask the page waits on (`GET ...?ask=`), written by the
   same writer in one metered call. Sprout writes the work's story in one
   paragraph (the bigger work it is part of, why someone wanted it, what

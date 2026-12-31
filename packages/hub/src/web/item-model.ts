@@ -53,7 +53,7 @@ import type { RunSheet } from './item-run.ts';
 import { goesOn, splitOf, type Split } from './item-epic.ts';
 import { itemTeams, type ItemTeams } from './item-teams.ts';
 import type { GoLead } from './item-go.ts';
-import { kindSaid, sideOf, workerSays } from './item-side.ts';
+import { kindSaid, sideOf, workerSays } from './item-side.ts'; import { typeOf, type RowFact } from '../tracking/row-facts.ts';
 import { agentShort, type AgentShown } from '../auth/agent-shown.ts';
 import { trackOf, type TrackStep } from './item-track.ts';
 import type { ItemLock } from './item-lock.ts';
@@ -141,7 +141,7 @@ export interface ItemModel {
   readonly api: string;
   /** Its own page, for its key chip. */
   readonly href?: string;
-  readonly kind: string;
+  readonly kind: string; /** What it is, at a glance: its type as the lists say it, how much it matters, and its size. */ readonly mark?: { readonly type: NonNullable<RowFact['type']>; readonly facts: readonly string[] };
   readonly flow?: { readonly href: string; readonly text: string };
   readonly plan?: string;
   readonly source?: { readonly said: string; readonly ticket: string; readonly url: string };
@@ -462,7 +462,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     cls: c.class,
     api,
     ...(ws ? { href: itemUrl(ws.slug, c.key) } : {}),
-    kind: kindSaid(c),
+    kind: kindSaid(c), mark: { type: typeOf(c.labels['type'], c.kindName, m.root ?? null, !!r.partsTotal && !r.chain.length && !c.goal)!, facts: [...(label('priority') ? [`${cap(label('priority')!)} priority`] : []), ...(size ? [`Size ${size}`] : [])] },
     ...(flow ? { flow } : {}),
     ...(ws && r.partsTotal ? { plan: partsHref(ws.slug, c.key) } : {}),
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
