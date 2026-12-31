@@ -105,6 +105,8 @@ export interface DocSection {
   /** Its prose as plain text: no code, no link targets. */
   readonly text: string;
   readonly words: number;
+  /** What it names outside its document, its heading included, each once: `item:SHOP-12`, `decision:SHOP-2001`, `term:cost plus`, or a web or mail address. */
+  readonly names: readonly string[];
 }
 
 /** What a page's attached pictures are drawn from: a path inside the document's folder to an href, or undefined when there is no such picture. */
@@ -432,14 +434,32 @@ function envOf(viewId: string, files: DocFiles | undefined, away: DocAway | unde
   return { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: links, files: [], refused: [], prompts: [], draw: files, taken: new Set(), awayRefs: [], away };
 }
 
+/** What one piece of prose names outside its document: a key, a marked item, record, or term, or a web or mail address. */
+function nameOf(t: Token): string | undefined {
+  if (t.type === 'keyref') return `item:${t.content}`;
+  const ref = t.type === 'noderef' ? (t.meta as { node: string }).node : t.type === 'link_open' ? (t.attrGet('href') ?? '') : '';
+  const marked = /^(item|decision|term):(.+)$/i.exec(t.type === 'link_open' ? readable(ref) : ref);
+  if (marked) return `${marked[1]!.toLowerCase()}:${marked[2]!.trim()}`;
+  return t.type === 'link_open' && /^(https?:|mailto:|\/)/i.test(ref) ? ref : undefined;
+}
+
+/** An address with its percent escapes read; one that does not read stays as written. */
+function readable(href: string): string {
+  try {
+    return decodeURIComponent(href);
+  } catch {
+    return href;
+  }
+}
+
 /** Cuts the parsed page at its headings, after the heading rule gave each its anchor. */
 function sectionsOf(tokens: readonly Token[]): DocSection[] {
-  interface Open { id: string; heading: string; nodes: string[]; views: string[]; text: string[] }
-  const out: Open[] = [{ id: '', heading: '', nodes: [], views: [], text: [] }];
+  interface Open { id: string; heading: string; nodes: string[]; views: string[]; text: string[]; names: string[] }
+  const out: Open[] = [{ id: '', heading: '', nodes: [], views: [], text: [], names: [] }];
   let inHeading = false;
   for (const t of tokens) {
     if (t.type === 'heading_open') {
-      out.push({ id: t.attrGet('data-anchor') ?? '', heading: '', nodes: [], views: [], text: [] });
+      out.push({ id: t.attrGet('data-anchor') ?? '', heading: '', nodes: [], views: [], text: [], names: [] });
       inHeading = true;
       continue;
     }
@@ -452,6 +472,8 @@ function sectionsOf(tokens: readonly Token[]): DocSection[] {
     // A key and the words around it were one run of text before the key was cut out, and read as one again.
     let run = false;
     for (const k of t.children ?? []) {
+      const named = nameOf(k);
+      if (named !== undefined) note(cur.names, named, (n) => n === named);
       const words = k.type === 'text' || k.type === 'keyref';
       if (words && run && !inHeading) {
         cur.text[cur.text.length - 1] += k.content;
@@ -480,10 +502,10 @@ function sectionsOf(tokens: readonly Token[]): DocSection[] {
     }
   }
   return out
-    .filter((s) => s.id !== '' || s.text.length || s.nodes.length || s.views.length)
+    .filter((s) => s.id !== '' || s.text.length || s.nodes.length || s.views.length || s.names.length)
     .map((s) => {
       const text = s.text.join(' ').replace(/\s+/g, ' ').trim();
-      return { id: s.id, heading: s.heading.trim(), nodes: s.nodes, views: s.views, text, words: text ? text.split(' ').length : 0 };
+      return { id: s.id, heading: s.heading.trim(), nodes: s.nodes, views: s.views, text, words: text ? text.split(' ').length : 0, names: s.names };
     });
 }
 

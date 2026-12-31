@@ -2354,12 +2354,25 @@ export interface IndexTarget {
   document's id and the part's name there. A source that is deleted takes
   its links with it; a link to a thing that is deleted waits, as a
   citation that names nothing yet.
+- **What a text names.** The same index holds what a text names with no
+  link (VANW-267): an item's or a record's key, and a person by their
+  whole name. A page, a record, an item, and a journal day each write
+  theirs in the save that changes the text. The words a text uses are kept
+  beside it (`link_words`), so a glossary word is found by its exact
+  letters without reading any page again, and a term defined today is
+  found in every page written before it. A thing filed, or a person named,
+  after a text that says its name is found by the `link-names` job, which
+  also reads the texts from before the index held names.
 - **What links to a thing.** Every thing shows what links to it: its
   outline (documents, pages, records, items) ends with its permanent
   address (`id: x/<id>`) and `linked from:` with each source the reader
   may open and how it links, and `/api/v1/things` answers the same as
   `linkedFrom`. A source in a workspace the reader cannot open is a
-  count, never a name.
+  count, never a name. A page a person reads ends with the same list, by
+  title (`GET /api/v1/documents/:id/linked`), read each time it is drawn;
+  an item, a record, and a person list the pages and passages that name
+  them, and a glossary page lists them under each term. A journal is
+  named only to the person it is of.
 - **Reorganize at any size, in one act.** A reorganization is a plan of
   many steps, each a thing by any address it had and its new place: a
   record to a number, a category, or a registry in the same scope; a
@@ -7428,7 +7441,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   milestones, work under way, refused standard editions, what each
   size of a kind took in run records, work under way older than the 85th
   percentile of its scope's finished cycle time for its kind (VAN-3055),
-  and roadmap health: each kind with a
+  the acronyms a space's pages use that no
+  glossary defines, the pages of a space that say the same thing word for
+  word (VANW-267), and roadmap health: each kind with a
   horizon and its open items, the records that owe work, and the records
   on no seam of the spine) with fixture tests. Roadmap health (VAN-3067)
   is nine detectors, each ending its own card once the roadmap no longer
@@ -8024,6 +8039,12 @@ same anchors the page draws).
   or a record, and a box's `terms:`, resolve through `linksFor` as the key
   `term:<words>`, from the workspace the text sits in (`/links?at=` or
   `document=`), to the term's heading, its definition the title.
+- **Words with no markup.** A page links the first use of each term that
+  reaches its space, by its name or another name, when the letters match
+  exactly, capitals too. A word in code, a link, or a heading is left
+  alone, and a term the page already names by markup is not linked again.
+  The reader does it as the page is drawn, from the words the hub answers
+  for that reader, so the page's text never changes.
 - **Text.** `glossary`, `glossary/<workspace>`, and `#<word>` are read
   only; a term is written on its page.
 - **Catalog.** Each term is a `vantage_term` in the inventory, with its

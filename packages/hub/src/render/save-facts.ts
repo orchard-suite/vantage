@@ -11,7 +11,8 @@ import { loadedBindDetail, loadedSources, loadStored, searchText, type BindDetai
 import { documentForm, documentParts, type DocumentForm } from '../documents/form.ts';
 import { wordsInViews, type ViewWords } from './view-words.ts';
 import { sitesIn } from '../sites/named.ts';
-import { boxHash, type Part } from '../identity/things.ts';
+import { boxHash, pageHash, type Part } from '../identity/things.ts';
+import { pageNames, type PlaceNames } from '../identity/names-in.ts';
 
 export interface SaveFacts {
   readonly title: string | undefined;
@@ -41,6 +42,8 @@ export interface SaveFacts {
   readonly things: readonly Part[];
   /** Its glossary pages and their terms (VAN-3099). */
   readonly glossaries: readonly GlossaryFacts[];
+  /** What each of its pages names, for the link index (VANW-267). */
+  readonly names: readonly PlaceNames[];
   /** The words of the views that hold comments on parts of them, so the comments follow the save (VAN-3048). */
   readonly words: ViewWords;
 }
@@ -106,6 +109,9 @@ function holdings(model: Model, assets: AssetSource): string[] {
   return out;
 }
 
+/** What each page of a document names. */
+export const namesOf = (model: Model, assets: AssetSource): PlaceNames[] => [...docPages(model, assets)].map(([view, page]) => pageNames(view, page));
+
 /** The parts a version holds: every view and box, each page file, and each page's headings. */
 export function partsOf(model: Model, assets: AssetSource): Part[] {
   const out: Part[] = [...[...model.nodes.values()].map((n): Part => ({ kind: 'box', name: n.id, hash: boxHash(n) }))];
@@ -113,7 +119,8 @@ export function partsOf(model: Model, assets: AssetSource): Part[] {
   for (const v of model.views) {
     const file = v.kind === 'doc' && v.text === undefined ? v.file : undefined;
     if (file !== undefined) files.set(v.id, file);
-    out.push({ kind: 'view', name: v.id, path: file });
+    const text = v.kind === 'doc' ? docText(v, assets) : undefined;
+    out.push({ kind: 'view', name: v.id, path: file, title: v.title, hash: text === undefined ? undefined : pageHash(text) });
   }
   for (const file of new Set(files.values())) out.push({ kind: 'page', name: file });
   for (const [view, page] of docPages(model, assets)) {
@@ -146,6 +153,7 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
     parts: documentParts(model, form, assets),
     things: model ? partsOf(model, assets) : [],
     glossaries: model ? glossariesOf(model, assets) : [],
+    names: model ? namesOf(model, assets) : [],
     words: model && commented.length ? wordsInViews(model, assets, commented) : {},
   };
 }

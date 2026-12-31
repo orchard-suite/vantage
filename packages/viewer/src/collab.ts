@@ -8,7 +8,7 @@
  */
 import { alive, atEnd } from './life.ts';
 import type { App } from './app.ts';
-import type { ViewerContext } from './bundle.ts';
+import { firstView, type ViewerContext } from './bundle.ts';
 import type { Bundle, BundleHub } from './bundle.ts';
 import { button, h } from './dom.ts';
 import { COMPACT } from './compact.ts';
@@ -17,6 +17,7 @@ import { Reactions } from './reactions.ts';
 import { Decisions } from './decisions.ts';
 import { Plan } from './plan.ts';
 import { KeyLinker } from './keys.ts';
+import { Linked } from './linked.ts';
 import { go, parseRoute } from './router.ts';
 import { SteerPanel } from './steer.ts';
 import { CommentsPanel, type ThreadsHost } from './comments.ts';
@@ -63,8 +64,11 @@ export class Collab {
     this.plan = new Plan({ select: (box) => this.select(box) });
     // A page is drawn after the context changes; its item links are filled in as they appear.
     this.keys = new KeyLinker(this.client);
+    const linked = new Linked(this.client, (view) => firstView(app.bundle.views)?.id === view);
+    void linked.show(app.root);
     const linking = new MutationObserver(() => {
       void this.keys.link(app.root);
+      void linked.show(app.root);
       if (!app.root.querySelector('a.v-work-ref[data-item]:not([data-linked])')) return;
       this.plan.link(app.root);
       void this.itemStates();

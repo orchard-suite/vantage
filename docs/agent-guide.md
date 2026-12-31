@@ -574,7 +574,10 @@ and `![The seam](view:map>seam)` to embed its picture. A reference with no
 - A page that names another document draws again when that document
   changes what it reads: a box's name, a view's picture.
 - The outline of a document says what it `links to` and what it is
-  `linked from`.
+  `linked from`, each with its title. A person reads the same list at the
+  end of the page. Write a key or a person's whole name in a page and the
+  hub indexes it: the item, the record, or the person then lists the page
+  under Named in, with no link to add.
 - `beside` takes the same form (VAN-3110): `beside: map>requests` keeps
   the view `requests` of the document `map` beside the page. Name that
   document's boxes as `[[map>orders-api]]`; they light up on the picture
@@ -775,6 +778,11 @@ Known so far: it covers benefits and payroll tax.
   sits in, with the definition on hover. A link names a term by its
   words, so a term you rename keeps its old name under `Other names`
   while links still use it.
+- **With no markup.** The first use of a term on a page links itself, by
+  its name or another name, when the letters match exactly, capitals too.
+  Never in code, a link, or a heading. Mark a term only when the page says
+  it another way. Reading one word (`glossary/<workspace>#<word>`) ends
+  with `Named in`: each page and journal passage that names it.
 - **An existing page** shaped this way (one term per heading, with its
   definition, other names, steward, and source) becomes a glossary with
   one line: `glossary: true` on its doc view.
@@ -13006,6 +13014,12 @@ views: []
     held against finished items with parts; one that waits only on its
     proof is left out. Its act is to finish, split, unblock, or drop each.
     It ends on its own once none is past the line;
+  - `undefined-acronym`: pages of a space use acronyms no glossary that
+    reaches it defines. One card a space names each with a page that uses
+    it. Its act is to define them on a glossary page; it ends on its own
+    once each is defined or gone;
+  - `same-page`: pages of one space say the same thing word for word. Its
+    act is to keep one of each and link to it;
   - `spend-rise`: the week under way's run cost on a scope is more than
     half again the mean of the four weeks before, and more than any of
     them;

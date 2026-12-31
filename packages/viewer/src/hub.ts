@@ -2,6 +2,7 @@
 import type { RoadmapData } from '@vantage/layout/core';
 import type { BundleHub, BundleView } from './bundle.ts';
 import type { SteerAction } from './steer-actions.ts';
+import type { LinkedAnswer } from './linked.ts';
 import type { DraftDiagnostic } from './editor/marks.ts';
 import type { SharedComments } from '../../hub/src/page-comments/threads.ts';
 import type { KeyLink } from '@vantage/model/keys';
@@ -239,6 +240,11 @@ export class HubClient {
   /** The records that govern this document, and what each citation in `cite` names (citation to record id). */
   decisions(cite: readonly string[]): Promise<{ decisions: HubDecision[]; cited: Record<string, string> }> {
     return this.call(`/decisions${cite.length ? `?cite=${encodeURIComponent(cite.join(','))}` : ''}`);
+  }
+
+  /** What links to a page, and the glossary words it uses, as this reader may see them. */
+  linked(view: string, opens: boolean): Promise<LinkedAnswer> {
+    return this.call(`/linked?view=${encodeURIComponent(view)}${opens ? '&opens=1' : ''}`);
   }
 
   /** The items the reader may see that add, change, or retire this document's boxes and views. */

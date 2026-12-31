@@ -358,6 +358,8 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   index_push: none('machinery'),
   index_schemas: none('machinery'),
   link_index: none('machinery'),
+  link_names: none('machinery'),
+  link_words: none('machinery'),
   kind_counted: none('machinery'),
   item_facts: none('machinery'),
   item_parts: none('machinery'),

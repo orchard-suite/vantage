@@ -196,6 +196,7 @@ export class Reader {
     }
     // On a phone the view a page is read with leads the page as a figure.
     if (lead) prose.prepend(this.figure(lead.id, undefined, lead.title));
+    this.page.dataset['view'] = view.id;
     this.page.replaceChildren(head, prose);
     this.place();
     for (const el of prose.querySelectorAll<HTMLElement>('[data-anchor]')) {

@@ -46,6 +46,7 @@ import { recordAct } from '../desk/acts.ts';
 import { noteMade } from '../sprout/made.ts';
 import { documentLink } from '../text/links.ts';
 import { askSites } from '../sites/linked.ts';
+import { indexNames } from '../identity/index-names.ts';
 import { gatesAtProof } from '../tracking/gates.ts';
 import { leadNames, leads, leadsOf, NotALead } from '../leads.ts';
 import { proposeSetup } from '../tracking/setup-propose.ts';
@@ -297,6 +298,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     holdContracts(ctx, holders, held, await contractFailures(txCtx, holders));
     const terms = await indexGlossary(tx, input.orgId, doc.id, facts.glossaries);
     if (terms) log.info('save.glossary', { documentId: doc.id, terms });
+    // Everything its pages name, its own new terms among them (VANW-267).
+    await indexNames(tx, input.orgId, { kind: 'document', id: doc.id, version: id }, facts.names);
     const broken = await brokenLinks(tx, doc.id, facts.holds);
     if (broken.length) log.info('save.links.broken', { documentId: doc.id, broken: broken.length });
     const stranded = await strandedItems(tx, doc.id, facts.holds);

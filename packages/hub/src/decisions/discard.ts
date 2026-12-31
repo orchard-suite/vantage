@@ -155,6 +155,8 @@ export async function discardDecision(ctx: AppContext, p: Principal, ref: string
     const record = (await present({ ...ctx, db: tx }, p, [fresh], undefined, true))[0]!;
     // Its governs links, its revisions, and its own citations go with it.
     const line = await linesAmong(tx, p.orgId, [row.id]);
+    // A text that names its number names whichever record takes the number next.
+    await tx.query("update links set target_id = null where target_id = $1 and rel = 'key'", [row.id]);
     await tx.query('delete from decisions where id = $1', [row.id]);
     if (line) await rebuildStandards(ctx, tx, p.orgId, whoOf(p));
     await audit(tx, ctx.log, {

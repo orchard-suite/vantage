@@ -69,6 +69,17 @@ ${PROMPT_CSS}
 .v-figure figcaption{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid var(--line);background:var(--sunken);font-size:var(--fs-s);color:var(--ink2)}
 .v-figure figcaption span{flex:1;min-width:0}
 .v-fig-missing{color:var(--bad-ink);font-size:var(--fs-s)}
+.v-linked{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);font-size:var(--fs-m)}
+.v-linked h2{margin:0 0 6px;font-size:var(--fs-l);font-weight:590}
+.v-linked p{margin:0;color:var(--muted)}
+.v-linked ul,.v-named ul{list-style:none;margin:0;padding:0}
+.v-linked li,.v-named li{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;margin:0;padding:6px 0}
+.v-linked a,.v-named a{color:var(--accent-ink);text-decoration:none;overflow-wrap:anywhere}
+.v-linked a:hover,.v-named a:hover{text-decoration:underline;text-underline-offset:2.5px}
+.v-linked li>span,.v-named li>span,.v-linked-more{color:var(--muted);font-size:var(--fs-s)}
+.v-named{margin:0 0 1em;font-size:var(--fs-m)}
+.v-named>summary{width:fit-content;padding:4px 0;color:var(--muted);cursor:pointer}
+.v-named>summary:hover{color:var(--ink)}
 .v-read-toc{flex:none;width:272px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
 .v-read-toc h4{font:var(--caps);letter-spacing:var(--caps-track);color:var(--muted);margin:0;padding:16px 16px 8px}
 .v-read-find{margin:0 12px 8px;height:30px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--sunken);color:var(--ink);font:inherit;outline:none}
