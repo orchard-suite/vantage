@@ -1,13 +1,26 @@
 /**
  * A link or an embed outside the bundle: a relative address the site does
  * not carry, any mention of the hub, or a picture, frame, or script drawn
- * from another site. A link a reader follows to another site is fine.
+ * from another site. A link a reader follows to another site is fine. The
+ * site's texts for agents are held to the same: each `.md`, and `llms.txt`.
  */
 import type { Check, Finding } from '../check.ts';
 import { pageBundle, textOf } from '../check.ts';
 
 const EMBEDS = new Set(['img', 'iframe', 'script', 'embed', 'object', 'source', 'video', 'audio', 'link']);
 const ATTR = /<([a-z]+)\b[^>]*?\s(href|src)="([^"]*)"/gi;
+
+const FENCE = /^( *(?:> ?)*)(`{3,})([^`\n]*)\n([\s\S]*?)^\1\2 *$/gm;
+const MD_LINK = /(?<!\\)(!?)\[(?:[^\[\]\\]|\\.|\[[^\]]*\])*\]\(([^()\s]+)\)/g;
+
+/** The addresses a text links to or draws: none in an example of code, and each one in a picture's own words. */
+function textRefs(markdown: string): { readonly ref: string; readonly drawn: boolean }[] {
+  const words = markdown.replace(FENCE, (_, _by, _marks, opens: string, body: string) => (opens === 'yaml picture' ? body : '')).replace(/(?<![`\\])(`+)(?!`)[^\n]*?(?<!`)\1(?!`)/g, '');
+  return [
+    ...[...words.matchAll(MD_LINK)].map(([, mark, ref]) => ({ ref: ref!, drawn: mark === '!' })),
+    ...[...words.matchAll(/^[ -]*url: "?([^\s"]+)"?$/gm)].map(([, ref]) => ({ ref: ref!, drawn: false })),
+  ];
+}
 
 /** Where a file is served: `index.html` at its folder, any other page without `.html`. */
 export function servedAt(path: string): string {
@@ -29,20 +42,22 @@ export const outsideCheck: Check = {
       const text = textOf(f);
       if (text === undefined || f.filename === '_headers') continue;
       if (hub && text.includes(hub)) out.push({ check: 'outside', path: f.filename, message: `names the hub (${hub})` });
-      if (!f.contentType.startsWith('text/html')) continue;
-      const bundle = pageBundle(text);
-      const html = bundle === undefined ? text : `${text}${bundle.replace(/\\"/g, '"').replace(/\\\//g, '/')}`;
       const base = new URL(servedAt(f.filename), site);
-      for (const [, tag, , ref] of html.matchAll(ATTR)) {
-        if (!ref || ref.startsWith('#') || /^(data|blob|mailto|tel):/i.test(ref)) continue;
+      const judge = (ref: string, drawn: boolean): void => {
+        if (!ref || ref.startsWith('#') || /^(data|blob|mailto|tel):/i.test(ref)) return;
         const url = new URL(ref, base);
         if (url.origin !== site.origin) {
-          if (EMBEDS.has(tag!.toLowerCase())) out.push({ check: 'outside', path: f.filename, message: `draws ${ref} from another site` });
-          continue;
+          if (drawn) out.push({ check: 'outside', path: f.filename, message: `draws ${ref} from another site` });
+          return;
         }
         const path = decodeURIComponent(url.pathname);
         if (!served.has(path) && !served.has(`${path.replace(/\/$/, '')}/`)) out.push({ check: 'outside', path: f.filename, message: `links to ${ref}, which the site does not carry` });
-      }
+      };
+      if (f.contentType.startsWith('text/markdown') || f.filename === 'llms.txt') for (const r of textRefs(text)) judge(r.ref, r.drawn);
+      if (!f.contentType.startsWith('text/html')) continue;
+      const bundle = pageBundle(text);
+      const html = bundle === undefined ? text : `${text}${bundle.replace(/\\"/g, '"').replace(/\\\//g, '/')}`;
+      for (const [, tag, , ref] of html.matchAll(ATTR)) judge(ref!, EMBEDS.has(tag!.toLowerCase()));
     }
     return out;
   },

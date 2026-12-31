@@ -880,7 +880,13 @@ export interface IndexTarget {
   hash, and each document as drawn, by the hash of what it was drawn
   from, so the next send draws only what changed and sends the whole
   site; the destination takes only the files it lacks, and the send
-  takes effect at once. A steward acts on the site through the same
+  takes effect at once. The site carries each document's page as text
+  too, at the page's own address with `.md`: a page of words as Markdown,
+  a picture as its boxes and relations, a deck as its slides, and
+  `llms.txt` at the root lists them all by workspace with a summary each.
+  The text is written from the drawing the page shows, so it holds
+  nothing the page does not, its links open other texts of the site or
+  read as words, and it passes the same checks. A steward acts on the site through the same
   verb, from the bundle's page, `vantage_bundle`, or `vantage bundle`:
   `site` shows each site, its sends, and its holds; `pull` takes a
   workspace, a document, or a page off every site at once and holds it

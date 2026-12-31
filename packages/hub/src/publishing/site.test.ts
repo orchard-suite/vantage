@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { agent } from '../mcp/testing.ts';
 import { world } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
+import { manifestsOf } from './site-manifest.ts';
 
 const GUIDE_YAML = `title: Guide Book
 views:
@@ -20,7 +21,7 @@ views:
 `;
 const GUIDE = '# Guide\n\nShoppers buy here. The till is [[map>till]]; the books are [[ledger>books]].\n\n## Prices {#prices}\n\nThe margin is forty percent.\n\n## Returns {#returns}\n\nThirty days.\n';
 const PLANS = '# Plans\n\nWe open a second store.\n';
-const MAP = 'title: Map\nnodes:\n  - name: Till\n    type: service\n    tags: [floor]\nviews:\n  - id: floor\n    title: Floor\n    include: { tags: [floor] }\n';
+const MAP = 'title: Map\nnodes:\n  - name: Till\n    type: service\n    tags: [floor]\nviews:\n  - id: floor\n    title: Floor\n    include: { nodes: [till] }\n';
 const LEDGER = 'title: Ledger\nnodes:\n  - name: Books\n    type: database\nviews: []\n';
 
 const walk = (dir: string, at = ''): string[] => readdirSync(join(dir, at), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(dir, join(at, e.name)) : [join(at, e.name)]));
@@ -91,6 +92,24 @@ describe('a public bundle as a static site', () => {
       expect(read('search.json')).not.toContain('forty percent');
       expect(existsSync(join(dir, 'shop/ledger.html'))).toBe(false);
 
+      // The same page as text: what is held back is held back there, and only a member is a link.
+      const text = read('shop/guide-book.md');
+      expect(text).toContain('Shoppers buy here. The till is [Till](map.md); the books are books.');
+      expect(text).toContain('Thirty days');
+      expect(text).not.toMatch(/forty percent|second store|ledger|\/api\/|example\.com\/w\//);
+      expect(read('shop/map.md')).toContain('- id: till\n    name: Till\n    type: service');
+      expect(read('llms.txt')).toBe('# Shop Guides\n\n> How the shop sells.\n\n## Shop\n\n- [Guide Book](https://docs.example.com/shop/guide-book.md) (page): Shoppers buy here. The till is Till; the books are books.\n- [Map](https://docs.example.com/shop/map.md) (view): Shows Till\n');
+
+      // The manifest names each text by its hash, so a change to one page moves no other's.
+      const id = made.body['id'] as string;
+      const sent = async (): Promise<Record<string, string>> => Object.fromEntries((await manifestsOf(t.ctx.db, id))[0]!.files.map((f) => [f.path, f.hash]));
+      const before = await sent();
+      await a.call('vantage_patch', { edits: [{ address: 'shop/map', old: 'name: Till\n', new: 'name: Till\n    description: Takes the money\n' }] });
+      expect(await run(id)).toMatchObject({ status: 'ok' });
+      const after = await sent();
+      expect(read('shop/map.md')).toContain('description: Takes the money');
+      expect(Object.keys(after).filter((f) => f.endsWith('.md') || f === 'llms.txt').sort()).toEqual(['llms.txt', 'shop/guide-book.md', 'shop/map.md']);
+      expect(Object.keys(after).filter((f) => f.endsWith('.md') && after[f] !== before[f])).toEqual(['shop/map.md']);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -120,17 +139,17 @@ describe('a public bundle as a static site', () => {
   test("a site the estate's own check fails ships nothing, and its stewards hear what failed and where", async () => {
     const dir = mkdtempSync(join(tmpdir(), 'vantage-site-'));
     try {
-      const checks = [{ name: 'no-maps', command: ['sh', '-c', 'test ! -f "$0/shop/map.html" || { echo "shop/map.html: a map may not go out"; exit 1; }'] }];
+      const checks = [{ name: 'no-maps', command: ['sh', '-c', 'test ! -f "$0/shop/map.md" || { echo "shop/map.md: a map may not go out"; exit 1; }'] }];
       const { t, adaId, site, run } = await shop({ SITE_CHECKS: JSON.stringify(checks) });
       const id = (await site(dir)).body['id'] as string;
       const failed = await run(id);
       expect(failed.status).toBe('failed');
-      expect(failed.error).toContain('no-maps: shop/map.html: a map may not go out');
+      expect(failed.error).toContain('no-maps: shop/map.md: a map may not go out');
       expect(walk(dir)).toEqual([]);
       const told = await t.ctx.db.query<{ kind: string; title: string; body: string }>('select kind, title, body from notifications where user_id = $1 order by created_at', [adaId]);
       const notice = told.find((n) => n.title.includes('did not ship'));
       expect(notice).toMatchObject({ kind: 'publication-failed', title: 'Shop Guides: its site did not ship' });
-      expect(notice!.body).toContain('- no-maps: shop/map.html: a map may not go out');
+      expect(notice!.body).toContain('- no-maps: shop/map.md: a map may not go out');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -153,6 +172,9 @@ describe('a public bundle as a static site', () => {
       expect(has('shop/map.html')).toBe(false);
       expect(has('shop/guide-book.html')).toBe(true);
       expect(read('shop/index.html')).not.toContain('Map');
+      expect(has('shop/map.md')).toBe(false);
+      expect(read('llms.txt')).not.toContain('map.md');
+      expect(read('shop/guide-book.md')).toContain('The till is Till;');
       expect(await run(id)).toMatchObject({ status: 'ok' });
       expect(has('shop/map.html')).toBe(false);
 
@@ -161,6 +183,7 @@ describe('a public bundle as a static site', () => {
       await worker.drain();
       expect(read('shop/guide-book.html')).not.toContain('Thirty days');
       expect(read('search.json')).not.toContain('Thirty days');
+      expect(read('shop/guide-book.md')).not.toContain('Thirty days');
 
       await act({ act: 'release', address: 'shop/map' });
       await act({ act: 'release', address: 'shop/guide-book/pages/guide.md' });

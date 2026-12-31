@@ -3,7 +3,7 @@
  * its layout and drawn, the views it embeds drawn from the model, and what
  * does not fit reported as an error the save refuses, with its line.
  */
-import { figureOf, layoutSlide, layoutView, RULES, type SlideFigure, type SlideFrame } from '@vantage/layout';
+import { figureOf, layoutSlide, layoutView, RULES, type SlideContent, type SlideFigure, type SlideFrame } from '@vantage/layout';
 import { isLiveView, type Diagnostic, type Model, type ResolvedDeckView } from '@vantage/model';
 import { renderSvg } from '../render-svg.ts';
 import { assetHref, dataUrl, mimeOf, type DeckResources } from '../hrefs.ts';
@@ -65,6 +65,14 @@ export function namesSlide(name: string, id: string, i: number): boolean {
   return id === name || String(i + 1) === name;
 }
 
+const readDeck = (model: Model, view: ResolvedDeckView, text: string, res: DeckResources): ParsedDeck => parseDeck(text, (id) => boxName(model, id, res.away), deckSets(view, res));
+
+/** What a deck's slides say, its box names and data sets filled in, with nothing drawn; undefined when its Markdown is missing. */
+export function deckSlides(model: Model, view: ResolvedDeckView, res: DeckResources): readonly SlideContent[] | undefined {
+  const text = docText(view, res.assets);
+  return text === undefined ? undefined : readDeck(model, view, text, res).slides;
+}
+
 /** A deck's slides placed and drawn, or given `only`, the one slide it names; undefined when its Markdown is missing. */
 export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResources & { readonly theme?: ThemeName }, opts: { readonly only?: string | undefined } = {}): DrawnDeck | undefined {
   const text = docText(view, res.assets);
@@ -74,7 +82,7 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
   const style = resolved.style;
   const theme = styledTheme(res.theme ?? (model.theme === 'dark' ? 'dark' : 'light'), style);
   const chrome = styledChrome(style, view.title);
-  const parsed = parseDeck(text, (id) => boxName(model, id, res.away), deckSets(view, res));
+  const parsed = readDeck(model, view, text, res);
   const pictures = new Map<string, { svg: string; w: number; h: number } | undefined>();
   const viewPicture = (id: string): { svg: string; w: number; h: number } | undefined => {
     // A view of another document of the workspace is drawn from that document's head (VAN-3040).
