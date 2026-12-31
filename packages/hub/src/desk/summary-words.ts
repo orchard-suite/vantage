@@ -40,33 +40,47 @@ function numbersIn(text: string): string[] {
   return [...(bare.match(/\d+(?:,\d{3})*(?:\.\d+)?/g) ?? []).map((n) => String(Number(n.replace(/,/g, '')))), ...(bare.match(COUNT) ?? []).map((w) => String(COUNTS.indexOf(w.toLowerCase()) + 2))];
 }
 
+/** What some words say that the facts do not hold: a number, or a name. */
+export function unheld(text: string, facts: string, names: number): string[] {
+  const held = new Set(numbersIn(facts));
+  return [
+    ...[...new Set(numbersIn(text))].filter((n) => !held.has(n)).map((n) => `the number ${n} is not in the facts; use only a number the facts give, as they give it`),
+    ...[...text.matchAll(NAME)].filter((m) => Number(m[1]) < 1 || Number(m[1]) > names).map((m) => `${m[0]} names nothing in the facts`),
+  ];
+}
+
 /** What in a summary the facts do not hold: a number, a name, or a recommendation nobody made. One of these is never shown. */
 export function untrue(w: Written, facts: string, names: number): string[] {
-  const held = new Set(numbersIn(facts));
-  const all = [w.lead, w.pick, w.stands, w.way].join('\n');
   return [
-    ...[...new Set(numbersIn(all))].filter((n) => !held.has(n)).map((n) => `the number ${n} is not in the facts; use only a number the facts give, as they give it`),
-    ...[...all.matchAll(NAME)].filter((m) => Number(m[1]) < 1 || Number(m[1]) > names).map((m) => `${m[0]} names nothing in the facts`),
+    ...unheld([w.lead, w.pick, w.stands, w.way].join('\n'), facts, names),
     ...(w.pick.trim() && !facts.includes(PICKED) ? ['nobody recommends anything in the facts, so "pick" is an empty string'] : []),
   ];
 }
 
-/** What keeps a summary from saying what whoever asked recommends, from being plain, or from reading true for everyone who opens it. */
-export function summaryFaults(w: Written, facts: string): string[] {
-  const parts = [['lead', w.lead, LEAD_WORDS, STORY_LINE_WORDS], ['pick', w.pick, PICK_WORDS, STORY_LINE_WORDS], ['stands', w.stands, SAY_WORDS, LINE_WORDS], ['way', w.way, SAY_WORDS, LINE_WORDS]] as const;
-  const quiet = !w.pick.trim() && facts.includes(PICKED) ? ['"pick" is empty, and the facts say what whoever asked recommends'] : [];
-  const named = [['lead', w.lead], ['pick', w.pick]].flatMap(([name, text]) => (/\[\d+\]/.test(text!) ? [`"${name}" names work by its number, which draws its whole title; say what it is in a few plain words`] : []));
-  return [...quiet, ...named, ...parts.flatMap(([name, text, most, line]) => [
+/** One part of what Sprout wrote: its name, its words, and the most words it and each of its sentences may hold. */
+export type Part = readonly [name: string, text: string, most: number, line: number];
+
+/** What keeps some parts from being plain, or from reading true for everyone who opens them, whenever they do. */
+export const partFaults = (parts: readonly Part[]): string[] =>
+  parts.flatMap(([name, text, most, line]) => [
     ...wordFaults(name, text, most, line),
     ...(/\b(you|your|yours)\b/i.test(text) ? [`"${name}" says "you"; more than one person reads it, so say who`] : []),
     ...(/\b(today|yesterday|tomorrow|just now|right now|this morning)\b/i.test(text) ? [`"${name}" names a day by when it was written; it is read later too`] : []),
     ...(/\bthe facts\b/i.test(text) ? [`"${name}" speaks of "the facts", which the reader never sees; say the thing itself, or leave it out`] : []),
     ...(/[\u2013\u2014]/.test(text) ? [`"${name}" holds a dash; use a comma or a full stop`] : []),
-  ])];
+  ]);
+
+/** What keeps a story and its advice from saying what other work is in plain words. */
+export const numberedFaults = (parts: readonly (readonly [string, string])[]): string[] => parts.flatMap(([name, text]) => (/\[\d+\]/.test(text) ? [`"${name}" names work by its number, which draws its whole title; say what it is in a few plain words`] : []));
+
+/** What keeps a summary from saying what whoever asked recommends, from being plain, or from reading true for everyone who opens it. */
+export function summaryFaults(w: Written, facts: string): string[] {
+  const quiet = !w.pick.trim() && facts.includes(PICKED) ? ['"pick" is empty, and the facts say what whoever asked recommends'] : [];
+  return [...quiet, ...numberedFaults([['lead', w.lead], ['pick', w.pick]]), ...partFaults([['lead', w.lead, LEAD_WORDS, STORY_LINE_WORDS], ['pick', w.pick, PICK_WORDS, STORY_LINE_WORDS], ['stands', w.stands, SAY_WORDS, LINE_WORDS], ['way', w.way, SAY_WORDS, LINE_WORDS]])];
 }
 
 /** Words with each number that names work drawn as a link by its title. */
-function linked(text: string, names: readonly Named[]): Said {
+export function linked(text: string, names: readonly Named[]): Said {
   return text
     .replace(/\s+/g, ' ')
     .trim()

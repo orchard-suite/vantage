@@ -618,6 +618,8 @@ features:
     - POST /api/v1/approvals/act
     - POST /api/v1/approvals/card/:item
     - POST /api/v1/approvals/decide
+    - POST /api/v1/approvals/explain
+    - GET /api/v1/approvals/explain/:ask
     pages: [/approval]
 - id: showcases
   title: Showcases

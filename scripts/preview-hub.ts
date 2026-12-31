@@ -74,7 +74,7 @@ import { seedMirror } from './preview-seed-mirror.ts';
 import { seedLinks } from './preview-seed-links.ts';
 import { MAIL_ENV, mailEndpoint } from './preview-seed-mail.ts';
 import { deskEndpoint, seedDesk } from './preview-seed-desk.ts';
-import { approvalsEndpoint } from './preview-seed-approvals.ts';
+import { approvalsEndpoint, seedApprovals } from './preview-seed-approvals.ts';
 import { holdStage, seedStage, type Stage } from './preview-agent.ts';
 import { findChrome } from '../packages/renderer/src/index.ts';
 import { serve as serveRenderer } from '../packages/renderer/src/server.ts';
@@ -491,6 +491,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedHolds(t, (h, m, path, b) => call(t, h, m, path, b), ada, { done: sam.email, open: bob.email, late: cy.email }, ember.slug);
   await seedTargets(t, (m, path, b) => call(t, ada.headers, m, path, b), ada.principal, beacon.slug);
   await seedShared(t, (h, m, path, b) => call(t, h, m, path, b), { ada, sam, bob }, beacon);
+  await seedApprovals((h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
   // A rule Ada pressed, so an item's activity shows what it did.
   await call(t, ada.headers, 'POST', `/items/${keys[17]!}/rule`, { rule: 'second-look' });
   await seedStakeholder((h, m, path, b) => call(t, h, m, path, b), sam, bob, [cy, dee]);

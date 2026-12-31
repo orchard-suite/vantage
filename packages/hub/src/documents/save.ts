@@ -176,7 +176,9 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
   const { db, log } = ctx;
   return db.transaction(async (tx) => {
     phases.lap('begin');
-    let doc = input.documentId ? await maybe<DocumentRow>(tx, 'select * from documents where id = $1 for update', [input.documentId]) : undefined;
+    // Asked for together, so they are one trip: the document, and the views whose comments follow this save.
+    const [locked, commented] = input.documentId ? await Promise.all([maybe<DocumentRow>(tx, 'select * from documents where id = $1 for update', [input.documentId]), commentedViews(tx, input.documentId)]) : [undefined, []];
+    let doc = locked;
     if (input.documentId && !doc) throw new Error(`document ${input.documentId} not found`);
     const head = doc?.head_version_id ? await versionById(tx, doc.head_version_id) : undefined;
     phases.lap('lock');
@@ -208,7 +210,6 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     if (doc && head && input.writer) await refuseHiddenChange(tx, input.writer, doc, head, { yaml, attachments: offered });
     // The text as it would be stored, after any merge, checked and read once on a render thread: a version with errors is never written, whichever way it came. Its reads go through this transaction.
     const scope = { orgId: input.orgId, workspaceId: input.workspaceId, attachments: offered, self: doc?.slug, together: input.together };
-    const commented = doc ? await commentedViews(tx, doc.id) : [];
     const first = await checkDocument({ ...ctx, db: tx }, scope, { yaml, imports, save: true, commented }, (phase) => phases.lap(phase));
     // A link broken before this save warns; only one it adds refuses it (VANW-910).
     const { out: checked, unmended } = await spareEarlierBreaks({ ...ctx, db: tx }, { ...scope, attachments: head?.attachments ?? [] }, first, head ? { yaml: head.yaml, imports: head.imports } : undefined);
