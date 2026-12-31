@@ -88,7 +88,6 @@ export const ORCHESTRATE_CSS = `
 .oz .along .alert-line{gap:12px;padding:8px 10px 8px 12px}
 .oz .along .alert-line>svg{display:none}
 .oz .along .alert-line::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--group-ready)}
-.oz .along .alert-t{white-space:normal;overflow-wrap:anywhere}
 .oz .along b{font-weight:var(--w-strong)}
 .oz .note{margin:0 var(--gap) 14px;border:1px solid ${EDGE};background:var(--accent-soft);border-radius:var(--r-ml)}
 .oz .note .h{display:flex;align-items:center;gap:10px;padding:10px 14px;flex-wrap:wrap}
