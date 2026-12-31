@@ -50,7 +50,7 @@ describe("a person's own space", () => {
   test('takes a request from their manager and a Platform admin alone, by the form, the verb, and a draft, and is offered to nobody else', async () => {
     const { t, slug, as, file, filed, lists } = await seeded();
     // The person's list is made with the first request, and a look at the form makes none.
-    expect((await pageModel(t, `/request/${slug}`, t.made.bob.headers, 'request')).view).toMatchObject({ workspace: slug, person: expect.any(String), asks: { address: `${slug}/requests` } });
+    expect((await pageModel(t, `/request/${slug}`, t.made.bob.headers, 'request')).view).toMatchObject({ form: { workspace: slug, person: expect.any(String), asks: { address: `${slug}/requests` } } });
     for (const who of ['ada', 'cy', 'dan'] as const) {
       expect([who, (await as(who)('GET', `/request/${slug}`)).status]).toEqual([who, 403]);
       const r = await file(who, 'A price list');
@@ -172,7 +172,7 @@ describe("a person's own space", () => {
     const [dans, bobs] = [await ask('dan'), await ask('bob')];
     expect((await as('ada')('PUT', '/api/v1/items', { item: dans, kind: `${slug}/requests` })).status).toBe(403);
     const moved = await as('ada')('PUT', '/api/v1/items', { item: bobs, kind: `${slug}/requests` });
-    expect([moved.status, moved.text]).toEqual([201, expect.stringContaining('moved to')]);
+    expect([moved.status, moved.text]).toEqual([201, expect.stringContaining('was sent on to')]);
     expect((await as('ada')('GET', `/api/v1/items/${bobs}`)).text).toContain('"private":true');
     const lanes = (await spaceSettings(t, slug, t.made.ada.headers)).lanes!;
     expect([lanes.person, lanes.owner, lanes.list.map((l) => [l.name, l.rest ?? false])]).toEqual([true, false, [['Manager', false]]]);

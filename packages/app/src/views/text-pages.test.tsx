@@ -1,6 +1,6 @@
 import { withDom } from '../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
-import { fireEvent } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { settle, wire, withWire } from '../testing/wire.ts';
@@ -10,10 +10,10 @@ withDom();
 withWire();
 
 describe("a space's front door", () => {
-  const v: ViewOf<'request'> = { kind: 'request', asks: { address: 'harbor/requests', name: 'Harbor requests' }, workspace: 'harbor', scope: 'Harbor, a team', types: [
+  const v: ViewOf<'request'> = { kind: 'request', form: { asks: { address: 'harbor/requests', name: 'Harbor requests' }, workspace: 'harbor', scope: 'Harbor, a team', types: [
     { name: 'question', title: 'Question', hint: 'You want an answer.', asks: [] },
     { name: 'berth', title: 'A berth', asks: [{ name: 'boats', title: 'Boats', type: 'number' }, { name: 'dock', title: 'Dock', type: 'choice', choices: [{ value: 'north' }, { value: 'south' }] }] },
-  ] };
+  ] } };
 
   test('files the type picked with the labels it asks and only those, then opens it', async () => {
     const sent = wire(() => ({ key: 'REQ-4' }));
@@ -32,5 +32,28 @@ describe("a space's front door", () => {
     expect(location.pathname).toBe('/w/harbor/work/REQ-4');
   });
 
+  test('opened with no space, it goes where the hub reads its words belong, until the asker picks another', async () => {
+    const form = (slug: string, name: string) => ({ asks: { address: `${slug}/requests`, name: `${name} requests` }, workspace: slug, scope: null, types: [{ name: 'question', title: 'Question', asks: [] }] });
+    let pick: object = { pick: { space: 'payments', name: 'Payments', kind: 'payments/requests', rule: 'topic', why: 'Payments looks after refunds.' } };
+    const sent = wire((url) => (url.endsWith('/requests/route') ? pick : url.endsWith('/answers') ? { pages: [], requests: [] } : url.endsWith('/requests/payments') ? form('payments', 'Payments') : url.endsWith('/requests/harbor') ? form('harbor', 'Harbor') : { key: 'HAR-1' }));
+    const c = drawIn(<RequestView view={{ kind: 'request', places: [{ slug: 'harbor', name: 'Harbor', href: '/request/harbor' }, { slug: 'payments', name: 'Payments', href: '/request/payments' }] }} />).container;
+    const until = async (so: () => boolean) => {
+      while (!so()) await act(() => Bun.sleep(20));
+    };
+    const to = () => c.querySelector<HTMLSelectElement>('#rq-where')!;
+    fireEvent.change(c.querySelector('#rq-title')!, { target: { value: 'A refund for a lamp' } });
+    await until(() => to().value === 'payments');
+    expect(c.querySelector('#rq-where-why')?.textContent).toBe('Payments looks after refunds.');
+    // New words move the pick; with no space that fits, it says whom to ask.
+    pick = { ask: { who: 'ada@example.com', why: 'Nothing you wrote names a team.' } };
+    fireEvent.change(c.querySelector('#rq-title')!, { target: { value: 'A berth' } });
+    await until(() => to().value === '');
+    expect([to().value, c.querySelector('#rq-where-why')?.textContent]).toEqual(['', expect.stringContaining('Nothing you wrote names a team. Ask ')]);
+    fireEvent.change(to(), { target: { value: 'harbor' } });
+    await settle();
+    fireEvent.submit(c.querySelector('form')!);
+    await settle();
+    expect(sent.at(-1)).toMatchObject({ url: '/api/v1/items', body: { kind: 'harbor/requests', title: 'A berth', labels: { type: 'question' } } });
+    expect(location.pathname).toBe('/w/harbor/work/HAR-1');
+  });
 });
-

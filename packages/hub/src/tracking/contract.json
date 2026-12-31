@@ -199,6 +199,7 @@
     "query": [],
     "body": [
       "kind",
+      "why",
       "item",
       "ref",
       "title",
@@ -871,6 +872,26 @@
     "body": [
       "person"
     ]
+  },
+  {
+    "method": "post",
+    "path": "/requests/route",
+    "params": [],
+    "query": [],
+    "body": [
+      "title",
+      "body",
+      "item"
+    ]
+  },
+  {
+    "method": "get",
+    "path": "/requests/:space",
+    "params": [
+      "space"
+    ],
+    "query": [],
+    "body": []
   },
   {
     "method": "post",

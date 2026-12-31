@@ -6,10 +6,13 @@
  * as a draft instead, which waits in Your requests and is private to its
  * writer (VAN-3155 point 14); a draft opened here is filed by its own send,
  * so the list says which request it became.
+ *
+ * Opened with no space, the words come first: the hub reads where they
+ * belong, and what that space asks follows (request-where.tsx).
  */
 import { PageHeader } from '../kit/marks.tsx';
 import { WriteError } from '../kit/controls.tsx';
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { AskedField, AskedType } from '../../../hub/src/web/request-model.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { deskHref } from '../../../hub/src/web/desk-model.ts';
@@ -20,6 +23,7 @@ import { everyone, nameOf } from '../lib/people.ts';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 import { Near, type Written } from './request-near.tsx';
+import { Belongs, useWhere, WhereTo } from './request-where.tsx';
 import { draftApi } from './your-requests.tsx';
 
 /** One label the type asks: the control its values take, what it is for, and what a draft already says. */
@@ -104,7 +108,7 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
   const w = useWrite();
   // One type is no choice; among more, the asker picks and nothing is picked for them.
   const was = m.draft;
-  const [picked, setPicked] = useState(m.types.length === 1 ? m.types[0]!.name : (m.types.find((t) => t.name === was?.labels['type'])?.name ?? ''));
+  const [picked, setPicked] = useState(String(was?.labels['type'] ?? ''));
   const [alone, setAlone] = useState(was?.private === true);
   const [forOther, setForOther] = useState(!!was?.for);
   const { say } = useActs();
@@ -114,69 +118,90 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
   const [draft] = useState(() => was?.id ?? crypto.randomUUID());
   // What they have written, which the matches beside the form follow; a draft starts with its own words.
   const [words, setWords] = useState<Written>({ title: was?.title ?? '', body: was?.body ?? '' });
-  const type = m.types.find((t) => t.name === picked);
+  const where = useWhere(m.form, words);
+  const to = where.form;
+  const types = to?.types ?? [];
+  const type = types.length === 1 ? types[0] : types.find((t) => t.name === picked);
+  const forSomeone = forOther && !!to?.team;
   /** The request as the form says it now. */
-  const written = (at: HTMLFormElement): Readonly<Record<string, unknown>> => {
+  const written = (at: HTMLFormElement, kind: string): Readonly<Record<string, unknown>> => {
     const f = new FormData(at);
     const text = (name: string): string => String(f.get(name) ?? '').trim();
     const asked = (type?.asks ?? []).flatMap((a): [string, string | number][] => {
       const v = text(`rq-${a.name}`);
       return v ? [[a.name, a.type === 'number' || a.type === 'money' ? Number(v) : v]] : [];
     });
-    return { kind: m.asks.address, title: text('title'), body: text('body'), ...(type ? { labels: { type: type.name, ...Object.fromEntries(asked) } } : {}), ...(type?.open && alone ? { private: true } : {}), ...(forOther && text('for') ? { for: text('for') } : {}) };
+    return { kind, title: text('title'), body: text('body'), ...(type ? { labels: { type: type.name, ...Object.fromEntries(asked) } } : {}), ...(type?.open && alone ? { private: true } : {}), ...(forSomeone && text('for') ? { for: text('for') } : {}) };
   };
   const filed = (a: { readonly key?: string }): void => {
-    if (a.key) navigate(`/w/${encodeURIComponent(m.workspace)}/work/${encodeURIComponent(a.key)}`);
+    if (a.key) navigate(`/w/${encodeURIComponent(to?.workspace ?? '')}/work/${encodeURIComponent(a.key)}`);
     else w.fail('Could not send. Try again.');
   };
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
-    const said = written(e.currentTarget);
+    if (!to) return w.fail('The hub is still reading what that space asks. Try again.');
+    const said = written(e.currentTarget, to.asks.address);
     if (!was) return void w.run<{ key?: string }>('PUT', '/api/v1/items', said, filed);
     void w.run('PUT', draftApi(was.id), said, () => undefined).then((kept) => (kept ? w.run<{ key?: string }>('POST', `${draftApi(was.id)}/send`, {}, filed) : undefined));
   };
   // A draft needs only its title; the rest may wait.
   const keep = (): void => {
     const at = form.current;
-    if (!at || !at.querySelector<HTMLInputElement>('#rq-title')?.reportValidity()) return;
-    void w.run('PUT', draftApi(draft), written(at), () => {
+    if (!at?.querySelector<HTMLInputElement>('#rq-title')?.reportValidity() || at.querySelector<HTMLSelectElement>('#rq-where')?.reportValidity() === false) return;
+    if (!to) return w.fail('The hub is still reading what that space asks. Try again.');
+    void w.run('PUT', draftApi(draft), written(at, to.asks.address), () => {
       say('Kept as a draft. Only you can read it.');
       navigate(list);
     });
   };
+  const catalog: ReactNode =
+    types.length > 1 ? (
+      <fieldset className="rq-types">
+        <legend>What are you asking for?</legend>
+        <div className="fl-picks">
+          {types.map((t) => (
+            <label key={t.name} className="fl-pick">
+              <input
+                type="radio"
+                className="radio"
+                name="type"
+                value={t.name}
+                required
+                checked={picked === t.name}
+                onChange={() => {
+                  setPicked(t.name);
+                  where.hold();
+                }}
+              />
+              <span>
+                <b>{t.title}</b>
+                {t.hint ? <span>{t.hint}</span> : null}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    ) : null;
+  const someone: ReactNode = to?.team ? <ForSomeone on={forOther} turn={() => setForOther(!forOther)} was={was?.for ?? ''} /> : null;
+  const elsewhere = m.form && where.route.pick && where.route.pick.space !== where.to ? where.route.pick : undefined;
   return (
     <>
-      <PageHeader
-        tile={{ form: 'icon', icon: 'send' }}
-        title={`Ask ${m.person ?? m.asks.name}`}
-        sub={m.scope ? [`It goes to ${m.scope}.`] : []}
-      />
+      <PageHeader tile={{ form: 'icon', icon: 'send' }} title={m.form && to ? `Ask ${to.person ?? to.asks.name}` : 'New request'} sub={m.form ? (to?.scope ? [`It goes to ${to.scope}.`] : []) : ['Say what you need. The hub finds the team it belongs to.']} />
       <form className="work-note" ref={form} onSubmit={submit}>
-        {m.types.length > 1 ? (
-          <fieldset className="rq-types">
-            <legend>What are you asking for?</legend>
-            <div className="fl-picks">
-              {m.types.map((t) => (
-                <label key={t.name} className="fl-pick">
-                  <input type="radio" className="radio" name="type" value={t.name} required checked={picked === t.name} onChange={() => setPicked(t.name)} />
-                  <span>
-                    <b>{t.title}</b>
-                    {t.hint ? <span>{t.hint}</span> : null}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ) : null}
-        {m.team ? <ForSomeone on={forOther} turn={() => setForOther(!forOther)} was={was?.for ?? ''} /> : null}
+        {m.form ? catalog : null}
+        {m.form ? someone : null}
         <div className="rq-words">
-          <label htmlFor="rq-title">{forOther ? 'What they need' : 'What you need'}</label>
+          <label htmlFor="rq-title">{forSomeone ? 'What they need' : 'What you need'}</label>
           <input className="field" id="rq-title" name="title" maxLength={200} required defaultValue={was?.title} placeholder="A short sentence" onChange={(e) => setWords({ ...words, title: e.target.value })} />
           <label htmlFor="rq-body">Why, and anything else they should know</label>
           <textarea className="field" id="rq-body" name="body" rows={6} maxLength={20000} defaultValue={was?.body} onChange={(e) => setWords({ ...words, body: e.target.value })} />
-          <Near space={m.workspace} written={words} />
+          {elsewhere ? <Belongs pick={elsewhere} at={where} /> : null}
+          {where.to ? <Near space={where.to} written={words} /> : null}
         </div>
-        {type?.asks.map((a) => <Asked key={a.name} field={a} was={String(was?.labels[a.name] ?? '')} />)}
+        {m.form ? null : <WhereTo at={where} places={m.places ?? []} />}
+        {m.form ? null : catalog}
+        {m.form ? null : someone}
+        {type?.asks.map((a) => <Asked key={`${where.to}-${a.name}`} field={a} was={String(was?.labels[a.name] ?? '')} />)}
         {type ? <Approvers type={type} /> : null}
         {type ? (
           type.open ? (

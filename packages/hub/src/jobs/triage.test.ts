@@ -153,6 +153,15 @@ describe('the triage agent', () => {
     expect((await jobPass(s.t.ctx, s.org)).checks).toBe(1);
     expect((await s.card('REQ-1')).state).toBe('triaging');
     expect(await s.waits()).not.toHaveProperty('REQ-1');
+    // One another space sends on is new here, so it goes to triage as if it were filed here.
+    const ada = s.as(s.ada.headers);
+    await ada('POST', '/workspaces', { name: 'Depot' });
+    await ada('POST', '/workspaces/depot/documents', { yaml: 'title: Depot requests\nkind: { prefix: DEP, name: Depot requests, base: request }\nviews: []\n' });
+    await s.bob('PUT', '/items', { kind: 'DEP', title: 'Show the price without tax' });
+    await jobPass(s.t.ctx, s.org);
+    expect((await ada('PUT', '/items', { item: 'DEP-1', kind: 'shop-floor' })).body['key']).toBe('REQ-2');
+    await jobPass(s.t.ctx, s.org);
+    expect((await s.card('REQ-2')).state).toBe('triaging');
     await switchInstall(s.t.ctx, s.ada.principal, triage.id, false);
     const back = await s.card('REQ-1');
     expect(back.state).toBe('new');

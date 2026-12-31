@@ -5110,6 +5110,26 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   not a lane's to say. A person's own space has one lane, their direct
   manager's, which is not weighed and which nobody sets (VAN-3155 point
   19).
+- **Where a request goes.** One read takes a request's words and answers
+  the space it belongs in, the lane its asker enters there, and why
+  (`tracking/request-route.ts`, VAN-3155 point 6). It holds the words
+  against the topics the scope tree hands out, then the scopes and spaces
+  they name and the space of the team that owns each, then a person named,
+  whose own space is picked only where the asker may file. The title is
+  read before the body. What the tree says of itself is kept ready and
+  read again when a scope or a space changes. When the right space takes
+  no request from the asker, or none fits, it names whom to ask and
+  nothing is filed; a restricted space is never named to someone outside
+  it. The page at `/request` asks it as a person types and lets them pick
+  another space (`POST /requests/route`, `GET /requests/<space>`), and
+  `/request/<space>` says so when the words belong elsewhere; an agent and
+  Sprout ask it with a find in `request`, and a write there is filed where
+  it answers. A team sends an open request on to the space it belongs in
+  by its kind (`tracking/request-send-on.ts`), when they or its asker may
+  file there, and into a person's own space only when their manager asked
+  it: a public line says where it went and why, its askers and its
+  history go with it, and it is new there, with that space's type, owner,
+  triage, and targets. No request is declined for being in the wrong place.
 - **Help pages, and what answers a request.** A space's owner or a
   Platform admin names one document of the space in `settings.help`
   (VAN-3155 point 6), kept by its id. Whoever may file in the space
@@ -6993,7 +7013,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   private, and the manager reads it in public and nothing else of the
   space but its goals (VAN-3108). The person accepts, declines, or
   resolves it. A request comes with its title, its body, its type, and the labels that type asks, from
-  `/request/<space>`, the verbs, or a module. The types are a list in
+  `/request`, `/request/<space>`, the verbs, or a module. The types are a list in
   the kind block (`types`: a name, a nature, the labels its form asks,
   an owner, and whether its requests are open); the shipped kind lists a
   question, a problem, and a change, a kind with its own list takes

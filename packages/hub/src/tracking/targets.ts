@@ -98,6 +98,13 @@ function courseOf(def: KindDef, askerId: string, events: readonly TargetEvent[])
   let answered: number | undefined;
   for (const e of events) {
     const d = e.data;
+    // Sent on to another space, it is a new request there: that team's time starts when it gets it.
+    if (d.type === 'rekinded' && d.workspaceId) {
+      ran.length = 0;
+      words.clear();
+      asking.clear();
+      answered = undefined;
+    }
     const teamsWord = e.actorKind === 'person' && e.team && e.actorId !== askerId;
     let answers = false;
     if (d.type === 'noted' || (d.type === 'moved' && d.note)) {

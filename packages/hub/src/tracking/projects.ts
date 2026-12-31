@@ -245,10 +245,10 @@ export async function ownDesk(db: Db, orgId: string, name: string): Promise<Kind
   return { id: '', org_id: orgId, workspace_id: ws.id, document_id: null, address: `${ws.slug}/${await freeSlug(db, ws.id, REQUEST_LIST)}`, name: REQUEST_LIST, definition: builtinDef('request', REQUEST_LIST), version_id: '', series_id: null, builtin: 'request' };
 }
 
-/** The request list of a person's own space, made now for whoever may file there. */
-async function madeDesk(ctx: AppContext, p: Principal, desk: KindRow): Promise<KindRow | undefined> {
+/** The request list of a person's own space, made now for whoever may file there, or for the asker of a request sent on to it. */
+export async function madeDesk(ctx: AppContext, p: Principal, desk: KindRow, o: { readonly asker?: string } = {}): Promise<KindRow | undefined> {
   if (desk.id) return desk;
-  await requireFiles(ctx.db, p, desk.workspace_id);
+  await requireFiles(ctx.db, p, desk.workspace_id, o);
   return ctx.db.transaction(async (tx) => {
     const ws = await maybe<{ id: string; org_id: string; slug: string }>(tx, 'select id, org_id, slug from workspaces where id = $1 and disabled_at is null for update', [desk.workspace_id]);
     if (!ws) return undefined;

@@ -37,6 +37,7 @@ import { recordText } from './record-text.ts';
 import { FIND_PAGE, blankUrl, indexedItemHays, itemHays, placeAddress } from './items.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { answersText } from '../tracking/request-answers.ts';
+import { routeText } from '../tracking/request-route.ts';
 import { documentLink, recordLink, titledLink } from './links.ts';
 import { findHead } from './read-lines.ts';
 import { dayText, journalDays, JOURNAL } from '../journal/store.ts';
@@ -398,11 +399,8 @@ export function find(ctx: AppContext, p: Principal, input: FindInput): Promise<s
 
 async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promise<string> {
   const a = parseAddress(input.in);
-  // A front door has no lines to look through: a draft is held against what already answers it (VAN-3155).
-  if (a.kind === 'request') {
-    if (!a.at) throw badRequest('a find at a front door names its space, in: request/<space>; vantage_read request lists the spaces that take a request from you (guide#help-pages)');
-    return answersText(ctx, p, a.at, input.query);
-  }
+  // A front door has no lines to look through: a draft is held against what already answers it, at the space it belongs in when none is named (VAN-3155).
+  if (a.kind === 'request') return a.at ? answersText(ctx, p, a.at, input.query) : routeText(ctx, p, input.query);
   const regex = input.regex ?? false;
   const { hays, picked, rest } = await haystack(ctx, p, a, input.query, regex);
   const tail = rest ? [rest] : [];

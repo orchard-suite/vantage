@@ -115,6 +115,12 @@ async function listsHere(ctx: AppContext, p: Principal, prefix: string): Promise
   return lists.length ? `a new item in ${slug} goes in one of its lists: ${lists.join(', ')}` : `${slug || prefix} holds no list of work; vantage_outline names the spaces and their lists`;
 }
 
+/** What a new request's text asks, for the read that says where it belongs. */
+export function draftIn(text: string): { readonly title: string; readonly body?: string } {
+  const { title, body } = parseItemText(text);
+  return { title: title ?? '', ...(body ? { body } : {}) };
+}
+
 /** Where a write lands: an item written at a list's own kind document (`<space>/<list>`), or at `<space>/work` in a space of one list, is a new item on that list, as `<space>/work/<list>` takes it; any other address stands. */
 export async function itemAtList(ctx: AppContext, p: Principal, a: Address, text: string): Promise<Address> {
   if (a.kind !== 'document' || !/^---\r?\n[\s\S]*?\r?\n---(\r?\n|$)/.test(text.trimStart())) return a;
@@ -444,7 +450,7 @@ export interface ItemChange {
  * read from elsewhere (a forecast, a span, proof) may move between the read
  * and the write without the caller touching it.
  */
-export async function commitItem(ctx: AppContext, p: Principal, target: { create: true; prefix: string } | { create: false; key: string }, text: string, base: string | undefined, read?: string): Promise<ItemChange> {
+export async function commitItem(ctx: AppContext, p: Principal, target: { create: true; prefix: string; /** Where the hub filed it, and why, when its writer named no space. */ went?: string } | { create: false; key: string }, text: string, base: string | undefined, read?: string): Promise<ItemChange> {
   const key = randomId();
   text = withFields(text, target.create ? undefined : (await itemThing(ctx, p, target.key)).text);
   let next = parseItemText(text);
@@ -457,7 +463,7 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
     const v = await itemThing(ctx, p, r.key);
     const title = next.title?.trim();
     const message = v.link && title ? r.line.replace(`${r.key}: ${title}`, titledLink(r.key, title, v.link)) : r.line;
-    return { address: r.key, status: 'created', version: v.version, message, ...(v.link ? { link: v.link } : {}) };
+    return { address: r.key, status: 'created', version: v.version, message: target.went ? `${message}\n${target.went}` : message, ...(v.link ? { link: v.link } : {}) };
   }
   const current = await itemThing(ctx, p, target.key);
   const f = await findReadable(ctx, p, current.address);

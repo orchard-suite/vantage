@@ -3,6 +3,7 @@
  * authors, with its Orders diagram, and bob@example.com as an author beside her.
  */
 import type { ListedTemplate } from '../shared-runtime.ts';
+import { replaceScopes } from '../../scopes/repo.ts';
 import { keptHelp } from '../../tracking/help-pages.ts';
 import type { CaseHub, Caller } from './case.ts';
 
@@ -51,7 +52,7 @@ const HELP_PAGES = {
   'rota': '# Swap a shift\n\nOpen the rota, press your shift, and press Offer. Whoever takes it is asked, and the rota changes by itself.\n',
 };
 
-/** The desk the stores ask: a space `store-help` of bob's that ada may ask and does not open, with two help pages and one open request of cy's. Every request there names its store. */
+/** The desk the stores ask: a space `store-help` of bob's that ada may ask and does not open, with two help pages and one open request of cy's. Every request there names its store, and the organization's tree says what the desk looks after. */
 export async function desk(hub: CaseHub, ada: Caller): Promise<Caller> {
   const bob = await shop(hub, ada);
   const cy = await hub.as('cy');
@@ -87,8 +88,10 @@ views:
     ],
     message: 'What the stores may ask, and the help they read first',
   });
-  const ws = (await hub.ctx.db.query<{ id: string; slug: string }>("select id, slug from workspaces where slug = 'store-help'"))[0]!;
+  const ws = (await hub.ctx.db.query<{ id: string; slug: string; org_id: string }>("select id, slug, org_id from workspaces where slug = 'store-help'"))[0]!;
   await hub.ctx.db.query("update workspaces set settings = settings || jsonb_build_object('help', $2::text) where id = $1", [ws.id, await keptHelp(hub.ctx.db, ws, 'help')]);
+  // What the desk looks after, in the words people ask in: the read that says where a request goes finds it by them.
+  await replaceScopes(hub.ctx.db, ws.org_id, 'hub', [{ id: 'acme', name: 'Acme', kind: 'organization', facets: [], profile: {}, topics: { 'store-upkeep': { workspace: 'store-help', applies: 'When something in a store breaks, such as a freezer, a till, or a card reader, or when a store counts its stock.' } } }]);
   await cy.call('vantage_write', { writes: [{ address: 'store-help/requests', text: '---\ntitle: Print the stock count sheet in Spanish\nlabels: { type: change, store: south }\n---\n\nHalf of the count team reads Spanish best, and they miss lines on the English sheet.\n' }] });
   return bob;
 }

@@ -88,7 +88,12 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
      hub refuses the move with no quoted line. The asker is told and
      may answer back; the answer goes to the person you act for and the
      owner, never to you.
-   - It is not the program's, but no written line says so: write the
+   - It belongs to another team: never decline it, and never suggest it
+     (guide#where-a-request-goes). `vantage_find` its words `in: request`,
+     say in a team note which space it belongs in and why, then move it to
+     `triaged` with nothing suggested. A person of the space sends it on in
+     one press, with its askers.
+   - It is no team's, but no written line says so: write the
      alignment `against` with no `line`, go on, and suggest `decline`
      in step 9. Its owner decides.
 7. Set its values with a `vantage_patch`, never a guess you cannot say
