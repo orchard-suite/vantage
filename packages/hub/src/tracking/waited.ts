@@ -15,7 +15,7 @@ import { kindById } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { NEXT_ROUND, NOTE_MAX, QUESTION_MAX, type EventData } from './state.ts';
 import type { HubChoice, HubQuestion } from './question-shape.ts';
-import { hubAsks } from './questions.ts';
+import { askedOf, hubAsksOf } from './questions.ts';
 import { clip } from './notices.ts';
 import { parseShipTarget } from './ship-target.ts';
 import { endedWords } from './waited-words.ts';
@@ -56,8 +56,8 @@ export function waitQuestion(ask: WaitAsk, head: string, reason: string | undefi
   return { text: `${head} ${reason ? `${ask.said}: ${words}` : words}${link}${follows}`, shape: { header, why, before, silent, choices } };
 }
 
-/** Tells one item that waited how its wait ended; one that did not end well goes to its agents first, else asks its owner what follows (VAN-3137, VAN-3162). `what` says in plain words what it waited for. */
-export async function tellWaiting(ctx: AppContext, orgId: string, itemId: string, data: Extract<EventData, { type: 'waited' }>, ask: WaitAsk, what?: string): Promise<void> {
+/** Tells one item that waited how its wait ended; one that did not end well goes to its agents first, else asks its owner what follows (VAN-3137, VAN-3162). `what` says in plain words what it waited for. `taker` is who took a request on, when the run was its work: its owner is asked, else they are, and never whoever asked for it. */
+export async function tellWaiting(ctx: AppContext, orgId: string, itemId: string, data: Extract<EventData, { type: 'waited' }>, ask: WaitAsk, what?: string, taker?: string): Promise<void> {
   const told: Appended[] = [];
   await itemTransaction(ctx.db, async (tx) => {
     told.length = 0;
@@ -88,7 +88,7 @@ export async function tellWaiting(ctx: AppContext, orgId: string, itemId: string
     }
     // A person reads what it waited for in plain words; the id is for the agents and the history.
     const plain = what ? `**${what} ${ran}.**` : head;
-    const asked = await hubAsks(tx, orgId, s, kind.definition, waitQuestion(ask, plain, data.reason, link), named);
+    const asked = await hubAsksOf(tx, orgId, s, taker ? [before.owner ?? { kind: 'user', id: taker }] : askedOf(kind.definition, s), waitQuestion(ask, plain, data.reason, link), named);
     if (asked === s) await append(tx, { orgId, itemId, before: s, data: { type: 'noted', text: `${head} ${said(data.reason ?? ask.noReason)}${link}` }, actor: HUB, key: undefined, answer: `${before.key}: noted`, named });
   });
   await tellReworked(ctx, told);

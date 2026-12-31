@@ -13,6 +13,8 @@ export interface Given {
   readonly on?: string | undefined;
   /** The item with the values sent with the move laid on it (move-fields.ts): what its needs are judged over, never who may make it. */
   readonly filled?: ItemState | undefined;
+  /** The hub starts the action that fulfils it with this very move (VAN-3163): only the move verb does. */
+  readonly starts?: true | undefined;
   /** What the item stands on (VAN-0007): its criteria, the unknowns it waits on, and whether it is stale. */
   readonly ground: Ground;
 }
@@ -35,6 +37,7 @@ export function needWords(n: string, ground: Ground): { readonly why: string; re
     criteria: { why: 'a Done when list first: the bullets under a "## Done when" heading in its body are its criteria', say: 'Say what done looks like first.' },
     aligned: { why: 'an alignment first (VAN-3148): its asker\'s lane in this space is weighed (guide#lanes), so it is weighed against what the program wrote down before this move; guide#alignment says how, and vantage_item {"actions":[{"item":"<key>","align":{"verdict":"fits","brief":"..."}}]} writes it', say: 'Align it first.' },
     work: { why: 'the work it became named first (VAN-3155): file work that links came-from it, or link what exists as its proof (an item, ticket:<connector>#<key>, a commit, or a release)', say: 'Name the work it becomes first.' },
+    action: { why: 'to be accepted by itself (VAN-3163): its type is fulfilled by an action, and only the move verb starts it: {"actions":[{"item":"<key>","move":"accepted"}]}', say: 'Accept it on its own page, so its action starts.' },
     cited: { why: 'an alignment against a quoted line first (VAN-3149): a decline an agent makes alone quotes the line and names its record, with align and line', say: 'Quote the line it goes against first.' },
     proof: { why: 'its proof linked first: a commit that names it, or a proof link to what shows it done (an item, ticket:<connector>#<key>, a check, or a release)', say: 'Link its proof first.' },
     ticked: { why: `every line of its Done when ticked with its evidence first (VAN-3135); not yet: ${unticked(ground).join('; ')}`, say: 'Tick every line with its evidence first.' },
@@ -64,6 +67,7 @@ export function met(n: string, was: ItemState, given: Given): boolean {
   if (n === 'approved') return given.ground.approval?.waits.length === 0;
   // The work a request became (VAN-3155): an item that came from it, or what it names as proof.
   if (n === 'work') return given.ground.became > 0 || item.links.some((l) => l.rel === 'proof');
+  if (n === 'action') return given.starts === true;
   if (n === 'cited') return given.ground.alignment?.verdict === 'against' && given.ground.alignment.cited;
   return true;
 }

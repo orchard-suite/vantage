@@ -21,7 +21,7 @@ import { isOwner } from './owner.ts';
 import { ACT_WORDS, DELEGATIONS, type PolicyAct, type Standing } from './standing.ts';
 import { levelsOf, openAtCheck, shapeMove, type ShapedMove, type SomeLevels } from './steps.ts';
 import { closeOnProof, isProofClose } from './proof-close.ts';
-import { typeNamed } from './request-types.ts';
+import { byAction, typeNamed } from './request-types.ts';
 import { isInbox, isTriageMove } from './triage-states.ts';
 export { namedBy } from './named.ts';
 import type { Members } from './role-members.ts';
@@ -235,9 +235,16 @@ function closesForHolder(def: KindDef, move: LifecycleMove, item: ItemState, cal
   return who.includes('holder') && !who.some((w) => w !== 'holder' && holds(w, item, caller, members));
 }
 
-/** What a move needs from this caller: its own needs, and a note when they close it for its holder. */
+/**
+ * A move's own needs on this item. Accepting a request whose type an action
+ * fulfils (VAN-3163 point 6) names no work: the hub starts the action, and
+ * its run is the work, so the need is `action`, which the hub alone meets.
+ */
+export const ownNeeds = (def: KindDef, move: Pick<LifecycleMove, 'needs'>, item: Pick<ItemState, 'labels'>): readonly string[] => (namesWork(move) && byAction(def, item.labels) ? (move.needs ?? []).map((n) => (n.split('|').includes('work') ? 'action' : n)) : (move.needs ?? []));
+
+/** What a move needs from this caller: its own needs, and a note when they close it for its holder. What the hub does itself is nothing they are asked for. */
 function needsOf(def: KindDef, move: LifecycleMove, item: ItemState, caller: Caller, members: Members): readonly string[] {
-  const needs = move.needs ?? [];
+  const needs = ownNeeds(def, move, item).filter((n) => n !== 'action');
   return closesForHolder(def, move, item, caller, members) && !asksNote(needs) ? [...needs, 'note'] : needs;
 }
 
@@ -356,7 +363,7 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${makers(move)}${caller.stakes ? `; ${stakeholderText(caller.stakes)}` : ''}`, move.who?.includes('lead') ? 'Only a lead of this space can make this move.' : "You can't make this move.");
   if (closesForHolder(def, move, item, caller, members) && !given.note?.trim()) return refuse(`nobody holds ${item.key}, so you ${move.label ?? 'close'} it for its holder as its owner, and that needs a note that says why it is done (VAN-3117)`, 'Say why it is done.');
   // Every need it lacks, named at once, so one answer says all that is missing.
-  const lacks = weighed(def, move, given.filled ?? item).filter((n) => !n.split('|').some((x) => met(x, item, given))).map((n) => {
+  const lacks = weighed(def, move, given.filled ?? item, ownNeeds(def, move, given.filled ?? item)).filter((n) => !n.split('|').some((x) => met(x, item, given))).map((n) => {
     const choices = n.split('|');
     if (choices.length === 1) return keyed(needWords(n, given.ground), item.key);
     // A choice of needs reads as one: a note or a decision link first.

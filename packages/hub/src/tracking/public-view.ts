@@ -28,6 +28,7 @@ import { cardOf as questionCard, type QuestionCard } from './questions.ts';
 import { waitsOnWork } from './request-work.ts';
 import { isOpen, typeNamed, typeTitle } from './request-types.ts';
 import { isRequest } from './risk.ts';
+import { runItems } from './run-work.ts';
 import type { ItemState, LabelValue } from './state.ts';
 import { isTicketTarget, parseTicket, ticketClass, ticketState } from './tickets.ts';
 import { leastOf, STAGE_WORDS, stageOf, type WorkStage } from './work-behind.ts';
@@ -131,8 +132,8 @@ async function pieces(ctx: AppContext, p: Principal, ids: readonly string[]): Pr
   });
 }
 
-/** The work a request became or joined: the items its proof names or that came from it, and the tickets its proof names. */
-async function becameOf(ctx: AppContext, p: Principal, item: ItemState): Promise<{ readonly stage: WorkStage; readonly work: BecameWork }[]> {
+/** The work a request became or joined: the items its proof names or that came from it, the tickets its proof names, and the run of the action that fulfils it. */
+async function becameOf(ctx: AppContext, p: Principal, item: ItemState): Promise<{ readonly stage?: WorkStage; readonly work: BecameWork }[]> {
   const named = item.links.filter((l) => l.rel === 'proof').map((l) => l.target);
   const from = await ctx.db.query<{ id: string }>("select item_id as id from item_links where rel = 'came-from' and target = $1", [item.id]);
   const items = await pieces(ctx, p, [...new Set([...named, ...from.map((r) => r.id)])]);
@@ -144,7 +145,9 @@ async function becameOf(ctx: AppContext, p: Principal, item: ItemState): Promise
       return { stage, work: { state: t.status ?? STAGE_WORDS[stage], class: cls, title: parseTicket(target)?.key ?? 'A ticket' } };
     }),
   );
-  return [...items, ...tickets];
+  // The run of the action that fulfils it (VAN-3163), by its title and where it stands: its page is the team's.
+  const runs = (await runItems(ctx.db, item)).map((r) => ({ work: { state: r.run.says, class: r.class, title: r.run.title } }));
+  return [...items, ...tickets, ...runs];
 }
 
 /** How many people asked for each roadmap item: the askers of the requests it came from, and of those that name it as their work, each person once. */
@@ -190,7 +193,8 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
     request ? approvalOf(ctx.db, def, item) : undefined,
   ]);
   const type = typeNamed(def, item.labels['type']);
-  const least = waitsOnWork(def, item.state) && became.length ? leastOf(became.map((b) => b.stage)) : undefined;
+  const stages = became.flatMap((b) => b.stage ?? []);
+  const least = waitsOnWork(def, item.state) && stages.length ? leastOf(stages) : undefined;
   const labels = shownLabels(def, item.labels);
   const again = first[0];
   const says = approvalSays(approval);

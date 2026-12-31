@@ -27,6 +27,8 @@ import { requirePerson } from './apps.ts';
 import { append, HUB } from './store.ts';
 import { commit, repeat, type Pending, type WriteAnswer } from './write.ts';
 import { askingSide } from './still-asked.ts';
+import { START_AGAIN } from '../catalog/runs.ts';
+import { startedByAnswer } from './fulfil.ts';
 import { TRY_AGAIN } from './hub-questions.ts';
 import { gateAnswered, mayTryAgain } from './start-asks.ts';
 import { approvalAnswered } from './approvals.ts';
@@ -444,11 +446,6 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   return isAgent(p) && a.status === 'done' ? { ...a, line: `${a.line}${await asksHard(ctx, p, [q, shape?.header, shape?.why, ...(shape?.choices ?? []).flatMap((c) => [c.label, c.line])])}` } : a;
 }
 
-/** The hub asks on an item in its own write, as no person (a catalog run that failed, VANR-380). It asks whoever a question on the item asks. Answers the state after, or the state before when it asks nobody. */
-export async function hubAsks(tx: Db, orgId: string, before: ItemState, def: KindDef, q: HubQuestion, named: (s: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
-  return hubAsksOf(tx, orgId, before, askedOf(def, before), q, named);
-}
-
 /** The hub asks the people named on the item, in its own write and its own shape (VAN-0014 point 4); the state before when it names nobody. */
 export async function hubAsksOf(tx: Db, orgId: string, before: ItemState, to: readonly Owner[], q: HubQuestion, named: (s: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
   return asksAs(tx, orgId, before, to, q.text, named, q.shape, null);
@@ -488,6 +485,8 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
   requireNotStake(f, f.item.questions.some((q) => asks(q, p)));
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
+  // The answer that starts a request's action again starts it first: one Orrery refuses leaves the question open.
+  if (picked.includes(START_AGAIN)) await startedByAnswer(ctx, p, f, members, input.question);
   const back: { chat?: AskingChat | undefined } = {};
   const done = await withPictures(ctx, p, f.item.id, input.pictures, (kept) => commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {
     const s = before!;

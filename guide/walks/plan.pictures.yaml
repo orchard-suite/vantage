@@ -93,4 +93,6 @@ pictures:
   - {name: space-stakeholder, at: /w/stores, size: {width: 1300, height: 1500}, of: css .stakepage, pad: 14, headers: {x-forwarded-user: bob, x-forwarded-email: bob@example.com, cookie: vt_pass=1}}
   - {name: request-approve, at: '/w/stores/work/STO-3', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 840}, headers: {x-forwarded-user: cy, x-forwarded-email: cy@example.com, cookie: vt_pass=1}}
   - {name: request-note, at: '/w/stores/work/STO-1#activity', size: {width: 1300, height: 2200}, of: 'css #activity', pad: 14, crop: {height: 900}}
+  - {name: request-action, at: '/w/it-desk/flow/it-desk-kind', size: {width: 1300, height: 2400}, of: 'css #fl-types', pad: 14}
+  - {name: request-run, at: '/w/it-desk/work/DESK-1', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 760}}
   - {name: request-set, at: /inbox, size: {width: 1300, height: 1200}, of: 'css #desk-stage', pad: 14, steps: [{press: 'css .dq-row:has-text("order is packed")'}]}

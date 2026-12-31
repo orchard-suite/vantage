@@ -87,7 +87,7 @@ function approvalOf(r: z.output<typeof RowSchema>): Approval {
 const isVantage = (key: string): boolean => key.startsWith(`${APPROVAL_KEY}/`);
 
 /** One call to the catalog's API with the hub's own token; a refusal keeps its status when it is the catalog's to say. */
-export async function catalogCall(ctx: AppContext, orgId: string, setting: CatalogAsk, method: 'GET' | 'POST', path: string, body?: unknown, waitMs: number = ASK_TIMEOUT_MS): Promise<unknown> {
+export async function catalogCall(ctx: AppContext, orgId: string, setting: CatalogAsk, method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, waitMs: number = ASK_TIMEOUT_MS): Promise<unknown> {
   const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, homeOf(orgId), ctx.log)(setting.token);
   const res = await ctx.fetch(`${setting.url}${path}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(waitMs), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const answer = await res.text();
@@ -127,8 +127,8 @@ export interface Acted {
 const RunSchema = z.object({ id: z.string(), state: z.string(), link: z.string().nullish(), summary: z.string().nullish(), log: z.array(z.object({ message: z.string() })).default([]) }).loose();
 
 /** Asks the catalog for one run of an action in the person's name, as if they asked there, and says what it did in words. */
-export async function askRun(ctx: AppContext, orgId: string, setting: CatalogAsk, action: { readonly id: string; readonly title: string }, ask: { readonly entity?: { readonly blueprint: string; readonly key: string }; readonly inputs: Record<string, unknown>; readonly for: string }, elsewhere?: string): Promise<Acted & { readonly run: string }> {
-  const run = RunSchema.parse(await catalogCall(ctx, orgId, setting, 'POST', `/v1/actions/${encodeURIComponent(action.id)}/run`, ask));
+export async function askRun(ctx: AppContext, orgId: string, setting: CatalogAsk, action: { readonly id: string; readonly title: string }, ask: { readonly entity?: { readonly blueprint: string; readonly key: string }; readonly inputs: Record<string, unknown>; readonly for: string; readonly work?: readonly string[]; readonly why?: string; /** An id of the hub's own the run is asked for: asked again with it, the catalog answers the run it started. */ readonly event?: string }, elsewhere?: string, waitMs?: number): Promise<Acted & { readonly run: string }> {
+  const run = RunSchema.parse(await catalogCall(ctx, orgId, setting, 'POST', `/v1/actions/${encodeURIComponent(action.id)}/run`, ask, waitMs));
   const last = run.log.at(-1)?.message;
   if (run.state === 'failed') return { run: run.id, state: run.state, message: last ?? `${action.title} did not go through`, ...(elsewhere ? { link: elsewhere } : {}) };
   return { run: run.id, state: run.state, message: run.summary ?? (run.state === 'succeeded' ? `${action.title}: done` : `${action.title}: sent, ${run.state}`), ...(run.link ? { link: run.link } : {}) };

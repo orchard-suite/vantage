@@ -6980,7 +6980,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `tracking/ended.ts` or, for another hub's item, by the connector from
   `GET /items/<item>/ended`; the open question is reworded as those
   change, and withdrawn once work is open again), and
-  a person may resolve it with a note. While it waits on its work it has
+  a person may resolve it with a note. A type that says
+  `fulfilled_by: action` names no work (VAN-3163, `tracking/fulfil.ts`):
+  its accept starts the one Orrery action bound to the type, as the
+  person who accepts and once for each accept, and the hub links the run
+  as the request's proof in the same act. The binding is an `on` entry of
+  the action, read and written on the kind's flow page
+  (`flow/type-actions.ts`) and never kept here; none or several refuses
+  the accept, saying where to set it. The request reads Under way until
+  the run ends: a good end resolves it with a public note of what was
+  done, and any other leaves it open and tells its agents or asks its
+  owner why. While it waits on its work it has
   no status of its own (VAN-3211, `tracking/request-status.ts`): its
   card, its row, and its stage line read the work's stage, the least far
   along of its pieces (Backlog, In a plan, Building, Shipped,
