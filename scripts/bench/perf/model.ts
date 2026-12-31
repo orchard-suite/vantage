@@ -25,8 +25,8 @@ interface Pace {
   readonly hours: number;
   readonly calls: number;
   readonly peak: number;
-  /** An hour 19 of 20 of theirs are no busier than, on a hub that reads it. */
-  readonly busy?: number;
+  /** An hour 19 of 20 of theirs are no busier than. */
+  readonly busy: number;
 }
 
 interface Ledger {
@@ -121,7 +121,7 @@ export function modelOf(l: Ledger, gateHost?: string): Model {
     made: new Date().toISOString().slice(0, 10),
     source: { hours: l.view.hours, personHours: l.view.hourly.filter((h) => h.people > SERVED_MS).length, agentHours: l.view.hourly.filter((h) => h.agents > SERVED_MS).length },
     person: paceOf(heaviest.person, personLoads, callsOf(['person'])),
-    agent: paceOf(heaviest.agents && { ...heaviest.agents, peak: heaviest.agents.busy ?? heaviest.agents.peak }, agentLoads, callsOf(['agent', 'agent-of'])),
+    agent: paceOf(heaviest.agents && { ...heaviest.agents, peak: heaviest.agents.busy }, agentLoads, callsOf(['agent', 'agent-of'])),
     mix: Object.fromEntries([...share(people, personLoads), ...share(agents, agentLoads)]),
     ...(areas ? { background: { jobsMsPerHour: Math.round((areas['jobs'] ?? 0) / l.view.hours), loopsMsPerHour: Math.round((areas['loops'] ?? 0) / l.view.hours) } } : {}),
     ...(gateHost ? { outside: outsideOf(l, gateHost) } : {}),
@@ -167,10 +167,7 @@ if (import.meta.main) {
   const before = existsSync(out) ? (JSON.parse(readFileSync(out, 'utf8')) as Model) : undefined;
   const made = modelOf(ledger, args.includes('--gate') ? args[args.indexOf('--gate') + 1] : undefined);
   // A ledger from before the hub read its trip time keeps the one the model holds; the wire is never in a ledger, so what wire.ts wrote stays.
-  // A hub from before it read a busy hour gives only the agents' most in one, which one script can set, so the pace the model holds stays.
-  const paced = before && ledger.view.heaviest?.agents && ledger.view.heaviest.agents.busy === undefined;
-  if (paced) console.log("The ledger reads no busy hour, so the agents' pace is the one the model held.");
-  const model: Model = { ...made, ...(paced ? { agent: before.agent } : {}), ...(!made.database && before?.database ? { database: before.database } : {}), ...(before?.wire ? { wire: before.wire } : {}) };
+  const model: Model = { ...made, ...(!made.database && before?.database ? { database: before.database } : {}), ...(before?.wire ? { wire: before.wire } : {}) };
   writeFileSync(out, `${JSON.stringify(model, null, 1)}\n`);
   for (const line of changes(before, model)) console.log(line);
 }

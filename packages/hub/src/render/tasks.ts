@@ -16,6 +16,7 @@ import { produce, type ProduceInput, type ProduceOutput } from './produce-task.t
 import { reviewDocument, type ReviewInput, type ReviewOutput } from './review-task.ts';
 import { checkPush, type PushInput, type PushOutput } from './push-task.ts';
 import { saveFacts, type SaveFacts } from './save-facts.ts';
+import { viewWords, type ViewWords, type ViewWordsInput } from './view-words.ts';
 import { stylePreview, type StylePreviewInput } from './style-preview-task.ts';
 import type { StylePreview } from '@vantage/render';
 import { copyPage, type PageCopyOutput, type PageCopyTask } from './page-copy-task.ts';
@@ -89,6 +90,8 @@ export interface Tasks {
   diff: [DiffInput, DiffOutput];
   preview: [PreviewInput, PreviewOutput];
   check: [CheckInput, CheckOutput];
+  /** The words of a version's views, to place a comment on a part of one. */
+  viewWords: [ViewWordsInput, ViewWords];
   /** The hub's local MCP tools, one task each. */
   localDrawView: [Parameters<LocalEngine['drawView']>[0], DrawOutcome];
   localDrawDocument: [Parameters<LocalEngine['drawDocument']>[0], DrawOutcome];
@@ -171,6 +174,8 @@ export interface CheckInput {
   readonly scores?: boolean | undefined;
   /** Also answer what a save takes from the model, from the same parse. */
   readonly save?: boolean | undefined;
+  /** The views whose words a save reads, for the comments on parts of them. */
+  readonly commented?: readonly string[] | undefined;
 }
 
 /** One problem a check found: its stable code, what is wrong, and where. */
@@ -229,7 +234,7 @@ function check(input: CheckInput): CheckOutput {
     for (const n of model.nodes.values()) for (const d of n.decisions ?? []) cited.add(d);
     for (const page of docPages(model, res.assets).values()) for (const d of page.decisions) cited.add(d);
   }
-  const save = input.save ? { save: saveFacts(input.yaml, input.imports ?? {}, input.resources?.files ?? {}) } : {};
+  const save = input.save ? { save: saveFacts(input.yaml, input.imports ?? {}, input.resources?.files ?? {}, input.commented) } : {};
   return { errors, warnings: all.filter((d) => d.severity === 'warning').map(say), notes: all.filter((d) => d.severity === 'info').map(say), views, decisions: [...cited], ...save };
 }
 
@@ -245,6 +250,7 @@ const RUNNERS: { [K in TaskKind]: (input: TaskInput<K>) => TaskOutput<K> | Promi
   diff,
   preview,
   check,
+  viewWords,
   localDrawView: (i) => inlineEngine.drawView(i),
   localDrawDocument: (i) => inlineEngine.drawDocument(i),
   savedDraw,

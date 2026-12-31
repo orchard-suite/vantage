@@ -2585,8 +2585,8 @@ export interface IndexTarget {
 
 ### Collaboration
 
-- Comments on a view or on any number of its boxes (nodes and groups), or
-  on a decision record (VAN-3022): author, text, resolved by whom and
+- Comments everyone reads, on a view, on any number of its boxes (nodes
+  and groups), or on a decision record (VAN-3022): author, text, resolved by whom and
   when. One comments table holds both; a comment is on a document or a
   record, never both. A reply names the comment it answers (`replyTo`); a
   reply to a reply joins the same thread, and sits where the thread does.
@@ -2603,6 +2603,34 @@ export interface IndexTarget {
   comment, with its words sent; Sprout answers with a reply under it, as
   that person, naming what it read with links. An agent's comment never
   calls Sprout.
+- A comment keeps its part (VAN-3048). It may sit on a passage of a page or
+  a record, on boxes or a line, or on a slide or a part of one: its
+  `anchor` is the same part a person's own comments sit on (VAN-5068),
+  with the words it was on and what stood around them. Every save looks
+  for each part again (`page-comments/places.ts`): a part found keeps its
+  comment, moved to where it stands now (`place: found`); one that is gone
+  is `changed`, and the comment shows what it was on; one put back is found
+  again. A passage is matched on its letters and digits, so the hub and the
+  browser find the same words; a short one needs the words around it. A
+  part the hub cannot read, such as one a page draws from elsewhere, has no
+  `place`, and the page itself says whether it holds the words. In the app
+  one card takes both kinds of comment, For Sprout or For everyone here,
+  and one not sent to Sprout yet can be posted for everyone instead. The
+  page lights each open thread's words and marks their end; a document
+  lists its threads in the Comments panel, a record at its foot.
+- A thread settles (VAN-3048): `POST .../comments/:comment/resolve` takes
+  `note`, a line on what came of it. The line stays in sight under Settled,
+  the talk folds behind it, and it can be opened again.
+- An edit proposed in a thread (VAN-3048): a comment may carry `edit`, the
+  exact words to change and what to say instead (`{ old, new, page }`),
+  refused when the old words do not stand there once. The one who answers for the
+  thing is told. A person who may write it accepts it in one act
+  (`POST .../comments/:comment/edit`, `{ accept }`): the change is saved as
+  theirs through the patch every door uses, and the thread settles. An
+  accept over words that moved on is refused, and the edit still waits. An
+  agent never accepts one. A record's edit goes by the record's own rules,
+  so from someone who may not change it alone it waits as a revision
+  (VAN-3087).
 - Mentions: typing `@` in the comment box offers the people who can read
   the document (the workspace's owner, its grants with teams expanded, the
   organization when it is granted, and org admins). A mention is stored in
@@ -5167,6 +5195,29 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the answer to an agent's filing names what is
   close to it; and the request's own page offers its team the help pages,
   each sent to the asker as a public note in one press.
+- **What people send back.** Where an admin named the client Dispatch
+  signs in with (`DISPATCH_CLIENT_ID`), each notice of a request carries
+  a reply token (VAN-3155 point 15) that names the request, its person,
+  and the notice (`notify/reply-token.ts`). The hub keeps its hash and
+  never the token. Dispatch hands an answer to the event door as
+  `dispatch.reply.received`, with the token and whether the service that
+  carried it vouched for its sender (`events/answers.ts`). It becomes the
+  sender's public note, or their answer in words when the notice asked a
+  question that is still open. It never moves a request: a yes to an
+  approval or a start is pressed, so words on one are a note. It is taken
+  from the person the notice told and from whoever may write on the
+  request themselves. The token ends when its person stops watching or
+  can no longer read the request, and Dispatch then tells the sender it
+  was not taken. A team space names an address in `settings.mail`, held
+  by one space alone, and the hub registers its whole set with Dispatch,
+  on each change and once a day. Mail to it (`dispatch.mail.received`) is
+  a request its sender files, by mail, with the subject as its title. One
+  who may not file there is mailed whom to ask. A sender nobody vouched
+  for, or one the hub has not met, gets no answer. Words are swept for
+  secrets first, and a file is read from Dispatch by the `file-sweep`
+  job, at most 10 MB. `vantage.answers` counts each by kind, outcome, and
+  reason. Dispatch reads the mailbox, drops what a machine sent, and
+  takes the quoted text off.
 - **A job that does what was asked** (VAN-3155 point 20). The jobs are a
   source of that same read (`jobs/answers.ts`): the installs in the spaces
   the asker opens, the ones that name them, and the templates that fit

@@ -16,7 +16,10 @@ import { attachTo, noteOn } from '../tracking/attach-write.ts';
 import type { MaskedEvent, WithheldEvent } from '../tracking/masked.ts';
 import { repeat } from '../tracking/write.ts';
 import type { JobLog, JobRow } from '../worker/jobs.ts';
-import { heldKey, heldPrefix, type HeldFile } from './sent-files.ts';
+import { heldKey, heldPrefix, SENT_FILE_MAX, type HeldFile } from './sent-files.ts';
+import { capped } from '../blob/blob.ts';
+import { sha256Bytes } from '../crypto.ts';
+import { personPrincipal } from '../models/desk.ts';
 import { moves } from './moving.ts';
 
 /** The largest text swept, a file's or what was read out of one: the sweep reads it whole. */
@@ -32,6 +35,15 @@ async function wordsIn(ctx: AppContext, renderer: string, bytes: Uint8Array, typ
   if (res.status === 422) return undefined;
   if (!res.ok) throw new Error(`the renderer answered ${res.status}`);
   return ((await res.json()) as { text: string }).text;
+}
+
+/** The bytes of a file that came with a person's answer, read from Dispatch; an error when they are not there, or are not what it named. */
+async function fromDispatch(ctx: AppContext, from: NonNullable<HeldFile['from']>): Promise<Uint8Array> {
+  const res = await ctx.fetch(`${ctx.config.DISPATCH_URL}${from.path}`, { headers: { authorization: `Bearer ${ctx.config.DISPATCH_TOKEN}` }, redirect: 'error', signal: AbortSignal.timeout(READ_MS) });
+  if (!res.ok || !res.body) throw new Error(`Dispatch answered ${res.status}`);
+  const bytes = new Uint8Array(await new Response(capped(res.body, SENT_FILE_MAX)).arrayBuffer());
+  if ((await sha256Bytes(bytes)) !== from.sha256) throw new Error('the bytes Dispatch sent are not the file it named');
+  return bytes;
 }
 
 async function judge(ctx: AppContext, bytes: Uint8Array): Promise<Verdict> {
@@ -70,15 +82,17 @@ export async function sweepFile(ctx: AppContext, job: Pick<JobRow, 'org_id' | 'p
     jlog.add('info', `file ${outcome}`, { file: held.file, kinds });
     ctx.log.info('events.file.swept', { itemId: held.item, file: held.file, outcome, kinds });
   };
-  const bytes = await ctx.blob.get(key);
+  // A file a person sent back is theirs on the item; what the sweep says of one it kept out is the app's word.
+  const owner = (held.user ? await personPrincipal(ctx.db, held.user) : undefined) ?? p;
+  const kept = await ctx.blob.get(key);
   // The item was deleted since, or an earlier run of this job finished with the file and only its record was lost.
-  if (!bytes || !(await maybe(ctx.db, 'select 1 from item_rows where id = $1', [held.item])) || (await repeat(ctx, p, sweptKey(held.file)))) {
+  if ((!kept && !held.from) || !(await maybe(ctx.db, 'select 1 from item_rows where id = $1', [held.item])) || (await repeat(ctx, p, sweptKey(held.file))) || (await repeat(ctx, owner, sweptKey(held.file)))) {
     await ctx.blob.delete(key);
     return say('gone');
   }
   let verdict: Verdict;
   try {
-    verdict = await judge(ctx, bytes);
+    verdict = await judge(ctx, kept ?? (await fromDispatch(ctx, held.from!)));
   } catch (err) {
     if (job.attempts < job.max_attempts) throw err;
     ctx.log.warn('events.file.unread', { itemId: held.item, file: held.file, error: err as Error });
@@ -89,7 +103,7 @@ export async function sweepFile(ctx: AppContext, job: Pick<JobRow, 'org_id' | 'p
     return say(verdict.why, verdict.kinds);
   }
   const { keep, type, masked } = verdict;
-  await attachTo(ctx, p, held.item, { name: held.name, contentType: type, body: keep, asked: true, ...(masked ? { masked } : {}) }, sweptKey(held.file));
+  await attachTo(ctx, owner, held.item, { name: held.name, contentType: type, body: keep, asked: true, ...(masked ? { masked } : {}) }, sweptKey(held.file));
   await ctx.blob.delete(key);
   say(masked ? 'masked' : 'kept', masked?.kinds);
 }

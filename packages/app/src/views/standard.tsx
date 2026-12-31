@@ -163,6 +163,7 @@ export function StandardView({ view: m }: { readonly view: Standard }) {
       <PageHeader
         tile={{ form: 'standard' }}
         title={m.title}
+        bar
         sub={sub}
         actions={
           compare || propose ? (

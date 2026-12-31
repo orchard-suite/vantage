@@ -6,7 +6,7 @@
  * reads who they are. A new kind of work starts from a template or on
  * another kind, on its own page; nothing copies one.
  */
-import { PageHeader } from '../kit/marks.tsx';
+import { PageHeader, QuietTitle } from '../kit/marks.tsx';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { WriteError } from '../kit/controls.tsx';
@@ -18,6 +18,7 @@ import { FlowVersions } from './flow-versions.tsx';
 import { ProofSettingSection } from './flow-proof.tsx';
 import { SproutSteps } from './flow-sprout.tsx';
 import { TypeActions } from './flow-types.tsx';
+import { useBarName, usePhone } from '../frame/page-bar.ts';
 import { WorkHeader } from './work-head.tsx';
 
 type Flow = ViewOf<'flow'>;
@@ -54,12 +55,14 @@ function Origin({ o }: { readonly o: Flow['origin'] }) {
 
 export function FlowView({ view: m }: { readonly view: Flow }) {
   const [picture, setPicture] = useState(m.picture);
+  const phone = usePhone();
+  useBarName(phone ? m.head.title : undefined);
   const redraw = useCallback((svg: string) => setPicture(svg), []);
   // A saved path reads the page again: its picture is the hub's new one.
   useEffect(() => setPicture(m.picture), [m.picture]);
   return (
     <div className="fl-page">
-      <WorkHeader h={m.head} />
+      {phone ? <QuietTitle title={m.head.title} /> : <WorkHeader h={m.head} />}
       <p className="fl-summary">
         {m.summary.text}
         {m.summary.nobody ? (
@@ -69,6 +72,9 @@ export function FlowView({ view: m }: { readonly view: Flow }) {
           </>
         ) : null}
       </p>
+      <section aria-label="The path">
+        <div className="fl-scroll" id="fl-picture" dangerouslySetInnerHTML={{ __html: picture }} />
+      </section>
       <div className="ws-meta">
         <Origin o={m.origin} />
         <span>{m.self}</span>
@@ -87,9 +93,6 @@ export function FlowView({ view: m }: { readonly view: Flow }) {
           )}
         </section>
       ) : null}
-      <section aria-label="The path">
-        <div className="fl-scroll" id="fl-picture" dangerouslySetInnerHTML={{ __html: picture }} />
-      </section>
       <section aria-labelledby="fl-rules">
         <h2 id="fl-rules">Stage by stage</h2>
         <ol className="fl-rules">

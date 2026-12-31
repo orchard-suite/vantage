@@ -33,7 +33,7 @@ import { cardsTold } from '../cards/told.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { STANDING_MAX, type Fact } from '../prefs/model.ts';
 import { domainWords, spaceDomains } from './domains.ts';
-import { liveLayer, workspaceLayer } from './layers.ts';
+import { liveLayers } from './layers.ts';
 import { estateFor, type Trial } from './watch/trials.ts';
 import { followedPersona } from './persona-follow.ts';
 
@@ -103,10 +103,16 @@ export function factsText(facts: readonly Fact[]): string {
   return facts.map((f) => `- ${f.label}: ${f.value}`).join('\n');
 }
 
-/** A space's live layer as a part, or nothing where it says nothing. */
-async function spacePart(ctx: AppContext, orgId: string, layer: 'program', ws: { readonly id: string; readonly slug: string }): Promise<StackPart[]> {
-  const live = await liveLayer(ctx.db, orgId, workspaceLayer(ws.id));
-  return live.text.trim() ? [{ layer, name: ws.slug, version: String(live.version), text: live.text.trim() }] : [];
+/** The live layer of each space named as a part, by slug, all in one read; a space that says nothing has none. */
+async function spaceParts(ctx: AppContext, orgId: string, spaces: readonly { readonly id: string; readonly slug: string }[]): Promise<StackPart[]> {
+  const live = new Map((await liveLayers(ctx.db, orgId, spaces.map((w) => w.id))).map((l) => [l.id, l]));
+  return [...spaces]
+    .sort((a, b) => a.slug.localeCompare(b.slug))
+    .flatMap((w) => {
+      const l = live.get(w.id);
+      const text = l?.text.trim();
+      return l && text ? [{ layer: 'program' as const, name: w.slug, version: String(l.version), text }] : [];
+    });
 }
 
 /**
@@ -122,11 +128,7 @@ export async function personStack(ctx: AppContext, p: Principal, o: { readonly s
   // A space the person may not read reads as none named: its words are its owners' to show.
   const space = named && named.kind !== 'personal' && (await workspaceRole(ctx.db, p, named.id)) ? named : undefined;
   for (const d of await domainWords(ctx, p, space ? spaceDomains(space.settings) : undefined)) parts.push({ layer: 'domain', name: d.name, version: String(d.version), text: d.text });
-  if (space) {
-    parts.push(...(await spacePart(ctx, p.orgId, 'program', space)));
-  } else {
-    for (const w of [...mine].sort((a, b) => a.slug.localeCompare(b.slug))) parts.push(...(await spacePart(ctx, p.orgId, 'program', w)));
-  }
+  parts.push(...(await spaceParts(ctx, p.orgId, space ? [space] : mine)));
   const { persona } = await followedPersona(ctx, p, new Set(mine.map((w) => w.id)), o.persona ?? null);
   if (persona?.text.trim()) parts.push({ layer: 'person', name: `persona ${persona.name}`, version: String(persona.version), text: persona.text.trim() });
   const prefs = await readPrefs(ctx.db, p.userId);

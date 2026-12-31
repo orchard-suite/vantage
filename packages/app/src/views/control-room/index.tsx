@@ -4,6 +4,7 @@
  * address narrows it to, so a link opens the same view for the next admin,
  * and narrowing asks the hub for nothing.
  */
+import { usePhone } from '../../frame/page-bar.ts';
 import { useMemo } from 'react';
 import { paneHref, scopeOf, type Scope } from '../../../../hub/src/web/admin-pane/paths.ts';
 import type { PaneModel } from '../../../../hub/src/web/admin-pane/shape.ts';
@@ -24,26 +25,28 @@ export function ControlRoomView({ view: m }: { readonly view: PaneModel }) {
   const here = useHere();
   const s = useMemo(() => scopeOf(new URLSearchParams(here.split('?')[1] ?? '')), [here]);
   const x = useMemo(() => shownOf(m, s), [m, s]);
+  const phone = usePhone();
   const [off, setOff] = usePref('control.columns');
   const hidden = useMemo(() => new Set(off), [off]);
   const go: Go = (to) => navigate(paneHref({ ...s, ...to }), { replace: Object.keys(to).every((k) => QUIET.has(k)) });
+  const month = (
+    <PopButton label={m.months.find((o) => o.key === m.month)?.label ?? m.monthName}>
+      {m.months.map((o) => (
+        <button key={o.key} type="button" aria-current={o.key === m.month || undefined} onClick={() => go({ month: o.key === m.months[0]!.key ? undefined : o.key })}>
+          {o.label}
+        </button>
+      ))}
+    </PopButton>
+  );
   return (
     <div className="op">
       <div className="hd">
         <div className="say">
           <PageTitle>{sentence(x)}</PageTitle>
         </div>
-        <div className="rt">
-          <PopButton label={m.months.find((o) => o.key === m.month)?.label ?? m.monthName}>
-            {m.months.map((o) => (
-              <button key={o.key} type="button" aria-current={o.key === m.month || undefined} onClick={() => go({ month: o.key === m.months[0]!.key ? undefined : o.key })}>
-                {o.label}
-              </button>
-            ))}
-          </PopButton>
-        </div>
+        {phone ? null : <div className="rt">{month}</div>}
       </div>
-      <Toolbar x={x} go={go} hidden={hidden} onHide={(ids) => void setOff([...ids])} />
+      <Toolbar {...(phone ? { month } : {})} x={x} go={go} hidden={hidden} onHide={(ids) => void setOff([...ids])} />
       {m.says.map((t) => (
         <p key={t} className="says">
           {t}

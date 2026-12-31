@@ -344,21 +344,18 @@ export function PrefsView({ view: m }: { readonly view: Prefs }) {
       ]}
     />
   ) : undefined;
+  const about = org ? (
+    <>
+      What everyone in the organization starts with. What you set here is the default for everyone who never chose their own, marked <span className="st-yours">set for everyone</span>. What you leave alone follows Vantage's built-in default.
+    </>
+  ) : (
+    <>
+      How Vantage looks and behaves for you, saved to your account on every device. What you leave alone follows the default, marked <span className="st-def">default</span>, or <span className="st-def">set for everyone</span> where an admin chose one. What you change is marked <span className="st-yours">yours</span>, with a way back.
+    </>
+  );
   return (
     <>
-      <PageHeader tile={{ form: 'icon', icon: 'sliders' }} title={org ? 'Default preferences' : 'General'} sub={[org ? 'What everyone in the organization starts with.' : 'How Vantage looks and behaves for you, saved to your account on every device.']} {...(tiers ? { actions: tiers } : {})} />
-      <p className="st-tier">
-        <Icon name="sliders" size={14} />
-        {org ? (
-          <span>
-            What you set here is the default for everyone who never chose their own, marked <span className="st-yours">set for everyone</span>. What you leave alone follows Vantage's built-in default.
-          </span>
-        ) : (
-          <span>
-            What you leave alone follows the default, marked <span className="st-def">default</span>, or <span className="st-def">set for everyone</span> where an admin chose one. What you change is marked <span className="st-yours">yours</span>, with a way back.
-          </span>
-        )}
-      </p>
+      <PageHeader tile={{ form: 'icon', icon: 'sliders' }} title={org ? 'Default preferences' : 'General'} bar about={about} {...(tiers ? { actions: tiers } : {})} />
       <WriteError text={w.error} />
       <Start m={m} s={s} />
       <Inbox m={m} s={s} />

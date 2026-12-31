@@ -75,7 +75,9 @@ export const HUB_CSS = `
 .op .say h1{font:inherit;letter-spacing:inherit;color:inherit}
 .op .hd .rt{display:flex;gap:8px;flex:none}
 .op .scope{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0;position:relative}
-.op .scope .fi{flex:0 1 290px;min-width:200px;height:32px;border:1px solid var(--line2);background:var(--panel)}
+.op .scope .find-ic{flex:0 1 290px;min-width:200px;display:flex;align-items:center}
+.op .scope .find-ic>svg{display:none}
+.op .scope .fi{flex:1;min-width:0;height:32px;border:1px solid var(--line2);background:var(--panel)}
 .op .scope .bt{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border:1px solid var(--line2);border-radius:var(--r-m);font-weight:510;color:var(--ink2);white-space:nowrap}
 .op .scope .bt:is(:hover,[aria-expanded=true]){background:var(--hover)}
 .op .scope .bt b{font-weight:590;color:var(--ink)}
@@ -181,12 +183,15 @@ export const HUB_CSS = `
 @media (max-width:640px){.op .say{font-size:25px}.op .runs{grid-template-columns:1fr}.op .chg{grid-template-columns:minmax(0,1fr) auto}.op .chg .mut{grid-column:1/-1}.op .scope .fi{flex:1 1 100%;height:42px}.op .hb{grid-template-columns:minmax(0,120px) minmax(30px,1fr) auto}}
 .op .lists{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
 .op .lists .chip b{font-weight:640;font-variant-numeric:tabular-nums}
-@media (max-width:640px){.op .scope :is(.chip,.bt){height:40px}.op .cuts button{min-width:24px}}
-.cg-filters{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px;margin:18px 0 26px}
-.cg-pick{display:grid;gap:4px;font-size:var(--fs-xs);color:var(--muted)}
-.cg-pick .field{min-width:170px}
+@media (max-width:640px){.op .scope{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.op .scope>*,.op .scope .cuts>*{flex:none}.op .lists{flex-wrap:nowrap;margin:0}.op .scope .find-ic{display:inline-flex;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--panel)}.op .scope .find-ic>svg{display:block}.op .scope .find-ic .fi{border:0;background:none}.op .scope .find-ic:focus-within{width:260px;padding-left:12px;border-color:var(--accent)}.op .scope .find-ic .fi:focus-within{outline:0;box-shadow:none}.op .scope :is(.chip,.bt){height:44px}.op .cuts button{min-width:24px}}
+.phead:has(>.pacts>.cg-day-pick)>.pacts{flex-wrap:nowrap;gap:6px}
+.phead:has(>.pacts>.cg-day-pick) .selbtn{padding-inline:9px}
+.cg-day-pick{position:relative}
+.cg-day-pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.cg-day-pick:focus-within{box-shadow:var(--halo)}
 .cg-cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:44px}
 .cg-cols h2{margin:0 0 4px;font:400 var(--fs-3xl)/1.1 var(--display);color:var(--ink)}
+.cg-cols h2 small{margin-left:10px;font:inherit;color:var(--muted)}
 .cg-day h3{margin:18px 0 2px;font:var(--w-medium) var(--fs-xs)/1.4 var(--font);letter-spacing:var(--caps-track);text-transform:uppercase;color:var(--muted)}
 .cg-list{list-style:none;margin:0;padding:0}
 .cg-list li{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line);font-size:var(--fs-m);overflow-wrap:anywhere}
@@ -194,7 +199,6 @@ export const HUB_CSS = `
 .cg-list small{font-size:var(--fs-s);color:var(--muted)}
 .cg-list li.bad small{color:var(--bad-ink)}
 .cg-none{margin:12px 0;font-size:var(--fs-m);color:var(--muted)}
-.cg-sub{margin:0 0 12px;font-size:var(--fs-s);color:var(--muted)}
 @media (max-width:900px){.cg-cols{grid-template-columns:1fr}}
 @media (max-width:720px){.cg-list li{grid-template-columns:56px minmax(0,1fr);gap:4px 10px}.cg-list li>.cg-undo{grid-column:2;justify-self:start}}
 `;

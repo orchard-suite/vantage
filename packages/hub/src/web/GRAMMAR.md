@@ -34,6 +34,24 @@ What a page passes beside its view (`PageModel`):
 | `query` | The page is the Search place; the palette opens with these words. |
 | `settings` | The Settings nav the page sits beside: every settings and admin page (`sendAdmin` in `settings-send.ts`). |
 
+### A page's top
+
+What a page is for starts in its top third (VAN-5067): at most a title, a
+line of facts, and a line of controls above it. `page-tops.json` in the app
+holds what each page shows above its data, and `page-tops.test.ts` opens
+every page on a computer and a phone and fails any line that is added. A
+new page gets an entry there. Put a thing where it belongs:
+
+| What | Where it goes |
+|---|---|
+| Words that explain the page | The guide; for one thing, `about` on `PageHeader`. |
+| A filter, a sort, a layout | The one line of controls (`.pline`): `FilterPop`, a `Picker`, or the Display button. |
+| Views, more than fit | `ViewTabs` with `most`, which folds the rest into More. |
+| A form that adds | A `PopButton`, or a page of its own. |
+| The main act | `actions`; on a phone, an icon in the top bar (`InBar`). |
+| Facts about something else, a history, a list beside the data | Beside or under the data, or one count that opens it. |
+| Something wrong | One line with `role="status"`: what happened and what to press. |
+
 ## The frame
 
 The app (`app/src/app.tsx`) keeps the frame mounted and swaps the page
@@ -133,7 +151,7 @@ piece live.
 |---|---|---|
 | Key chip | `KeyChip({ k, href?, card? })` (`marks.tsx`) | Every key a page draws, in rows and inside sentences: mono, muted, never wraps, always a link (a key with no page links to its search). With a `card` (`{ title, mark, line }`), hovering or focusing it opens its hover card. Never inside a button or another link. |
 | Mark tile | `MarkTile({ tile })` | The 28px tile at a page's head, by form: `work` board, `records` seal, `standard` bookmark, `exception` shield, `docs` book, a `space` its letter, an `item` its ring, a `record` its seal, a `person` or an `agent` its face. |
-| Page header | `PageHeader({ tile, title, large?, sub?, actions? })` | The head of every page: the tile, the title in the display face, one subtitle line (parts set apart by gaps, never dots), and the actions at the right. |
+| Page header | `PageHeader({ tile, title, sub?, about?, actions?, bar?, long? })` | The head of every page: the tile, the title, one line of facts, and the acts at the right. `about` holds what explains the thing, behind an i. On a phone the top bar says the name (`bar` when it is not the breadcrumb's last step), and the head keeps the facts and one row of controls. |
 | Ring, seal | `Ring({ cls, look? })`, `Seal({ status })` | A work item's state; a record's status, a diamond so a decision never reads as a work item. A row passes its `look` (`tracking/look.ts`), so the ring says what the class hides: blue and filled while someone builds it, faded and dashed when paused, green and filled when certified, amber and dashed on someone's word. |
 | Person | `PersonFace({ who, size })`, `PersonLine({ who })` | A round face on the person's family tint; the line adds their name as the reader set it. |
 | Agent | `AgentLine({ a, live, note?, short? })`, `AgentMark({ a, live, size })`, `AgentPlace({ a })` | Every agent at work, from the `AgentShown` the hub read for it (`auth/agents-shown.ts`), never from its sign-in name. The round face of the person it works for with its AI's logo on the bottom right corner, and a green dot at the top right while it works. Beside it "Claude, for you", and under that the computer it runs on. A plain face is a person who did it by hand. A background job is Graft's bee, whole, with the job's name. An agent whose AI nothing says wears a small robot. |

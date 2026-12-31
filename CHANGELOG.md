@@ -2,6 +2,42 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.149.0](https://github.com/orchard-suite/vantage/compare/v11.148.0...v11.149.0) (2026-12-31)
+
+### Features
+
+* **vantage:** take answers and requests by mail ([7402ba9](https://github.com/orchard-suite/vantage/commit/7402ba937ec08228e733355eed3582b225f5809e))
+
+### Bug Fixes
+
+* **vantage:** say the catalog holds no reply token ([5db0ea6](https://github.com/orchard-suite/vantage/commit/5db0ea607154a1fe192be99f0b53a9f7e3830c97))
+
+## [11.148.0](https://github.com/orchard-suite/vantage/compare/v11.147.3...v11.148.0) (2026-12-31)
+
+### Features
+
+* **vantage:** keep comments on their passage ([4f0be5f](https://github.com/orchard-suite/vantage/commit/4f0be5fd2fd24e768d67596b2f0093c646ac86b4))
+
+## [11.147.3](https://github.com/orchard-suite/vantage/compare/v11.147.2...v11.147.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** read a stack's space layers at once ([b2514f3](https://github.com/orchard-suite/vantage/commit/b2514f3d863ce6a7c137a7be61f4037557a5e593))
+
+## [11.147.2](https://github.com/orchard-suite/vantage/compare/v11.147.1...v11.147.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** open the phone's spaces sheet ([241d136](https://github.com/orchard-suite/vantage/commit/241d13671b1a240f6762bf67eac5a91e0f66a711))
+* **vantage:** take a jpeg an agent attaches ([76bd2ca](https://github.com/orchard-suite/vantage/commit/76bd2ca7ab0a0b031b5be5313f74164c694b5e34))
+
+## [11.147.1](https://github.com/orchard-suite/vantage/compare/v11.147.0...v11.147.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** count only a person's own agents ([b9680f3](https://github.com/orchard-suite/vantage/commit/b9680f324fd1a7f1da103ff87c5ba71da7bc2953))
+* **vantage:** take the agents' pace from ledger ([f7fde63](https://github.com/orchard-suite/vantage/commit/f7fde633557b60c69670f0c9f7822686ed6b82d1))
+
 ## [11.147.0](https://github.com/orchard-suite/vantage/compare/v11.146.0...v11.147.0) (2026-12-31)
 
 ### Features
