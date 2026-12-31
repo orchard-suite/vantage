@@ -970,6 +970,7 @@ features:
     - POST /api/v1/sprout/shared/:id/pictures
     - POST /api/v1/sprout/shared/:id/tools/:call/progress
     pages: [/sprout, /sprout/:id]
+    tools: [vantage_show_on_page]
 - id: sprout-office
   title: Sprout in Office
   domain: sprout
