@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.151.0](https://github.com/orchard-suite/vantage/compare/v11.150.1...v11.151.0) (2026-12-31)
+
+### Features
+
+* **vantage:** rename, link, and remove by one act ([f87a3df](https://github.com/orchard-suite/vantage/commit/f87a3dfe8e626ceee247f8d9d4a8c05b25e38d0e))
+* **vantage:** edit boxes and links on the picture ([7785acd](https://github.com/orchard-suite/vantage/commit/7785acd81d5cdb3537c2e562f084115ff7fc7175))
+
 ## [11.150.1](https://github.com/orchard-suite/vantage/compare/v11.150.0...v11.150.1) (2026-12-31)
 
 ### Bug Fixes
