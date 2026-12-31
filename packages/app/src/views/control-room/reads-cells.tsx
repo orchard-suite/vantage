@@ -9,8 +9,8 @@ import { YES, type Col } from './cells.tsx';
 import { Meter, n } from './meter.tsx';
 
 const LETTER = 6.4;
-/** The same, for a source's name in the head. */
-const HEAD = 6.2;
+/** The same, for a source's name in the head: a name of more than one word stays on its line. */
+const headed = (name: string): number => Math.round(name.length * (name.includes(' ') ? 7 : 6.2)) + 14;
 /** The room a name and a department take: enough for the longest one here, within these. */
 const NAME = [134, 214] as const;
 const DEPT = [98, 176] as const;
@@ -31,7 +31,7 @@ export function readsColumns({ m, people }: Shown, reads: PaneReads, o: { readon
     ...(m.departments.length && !o.grouped ? [col('dept', 'Department', wide(people.map((p) => nameOf(m, 'dept', p.depts[0]) ?? ''), DEPT, 34))] : []),
     col('wrong', 'What is wrong', Math.max(142, ...people.map((p) => wrongOf(m, p)).map(([first, ...more]) => (first ? Math.round(first.says.length * LETTER) + (more.length ? 78 : 16) : 0)))),
     col('total', 'Reads in all', 101, true),
-    ...columnSources(reads).map((s) => col('source', s.name, Math.max(s.silent ? QUIET : LEAST, Math.round(s.name.length * HEAD) + 14), true, s.id)),
+    ...columnSources(reads).map((s) => col('source', s.name, Math.max(s.silent ? QUIET : LEAST, headed(s.name)), true, s.id)),
     col('own', 'Own words', 58, true),
     col('persona', 'Persona', 86),
   ];

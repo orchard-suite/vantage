@@ -51,7 +51,8 @@ export function Grid({ x, go, hidden }: { readonly x: Shown; readonly go: Go; re
       return (
         <a className="hd-b" href={paneHref({ ...s, sheet: `source:${c.ref}` })} title={`Open ${c.name}`}>
           <span>
-            {c.name}
+            {/* On one line: its length stands under it. */}
+            {c.name.replaceAll(' ', '\u00a0')}
             <small>{sourceSize(m.reads!, c.ref)}</small>
           </span>
         </a>
