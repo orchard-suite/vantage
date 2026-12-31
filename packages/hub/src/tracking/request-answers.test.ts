@@ -204,7 +204,8 @@ describe('the jobs that already do what a request asks', () => {
     expect(await stand(bob, GOALS)).toEqual([['goals', 'yours']]);
     expect(await stand(ada, LABELS)).toEqual([['labels', 'yours']]);
     expect(await stand(bob, LABELS)).toEqual([['labels', 'others']]);
-    const told = JSON.stringify([await door(bob, GOALS), await door(bob, LABELS), await door(cy, GOALS), await door(cy, LABELS)]);
+    const told = JSON.stringify([await door(bob, GOALS), await door(bob, LABELS), await door(cy, GOALS), await door(cy, LABELS)]).replaceAll(goals, 'the install');
+    // An id is random, so it is out of the words before they are searched.
     for (const secret of ['zebra', '77', 'ada', 'bob@']) expect(told).not.toContain(secret);
     // Cy asks here and does not open the space, so its installs are not said to exist.
     expect(JSON.stringify([await door(cy, GOALS), await door(cy, LABELS)])).not.toMatch(/Shop floor|others|"install"/);
