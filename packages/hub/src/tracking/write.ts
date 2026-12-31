@@ -3,6 +3,8 @@
  * Each commits alone, in one transaction that locks only its items' rows (VAN-3120), appends one event, and answers one line.
  * A write sent twice with the same key answers the first line again and changes nothing.
  */
+import { askSites } from '../sites/linked.ts';
+import { sitesIn } from '../sites/named.ts';
 import { sharesEvent, type Shares } from './shares.ts';
 import { checkShares } from './team-shares.ts';
 import { cameNow } from './came-in.ts';
@@ -481,6 +483,7 @@ export async function saveBody(tx: Db, orgId: string, itemId: string, text: stri
   const id = randomId();
   await tx.query('insert into item_bodies (id, item_id, text) values ($1, $2, $3)', [id, itemId, text]);
   await indexItem(tx, orgId, itemId, id, text);
+  await askSites(tx, orgId, sitesIn(text));
   return id;
 }
 

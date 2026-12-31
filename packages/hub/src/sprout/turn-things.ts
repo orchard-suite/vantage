@@ -24,6 +24,8 @@ import type { EventBody, NewsLine, TurnLink } from './contract.ts';
 import { heldMarks, turnSources, type Call, type Source } from './sources.ts';
 import type { ToolSaid } from './source-apps.ts';
 import { append } from './store.ts';
+import { askSites } from '../sites/linked.ts';
+import { sitesIn } from '../sites/named.ts';
 import { noProving } from '../proving/org.ts';
 
 export interface EndedTurn {
@@ -147,6 +149,8 @@ export async function turnThings(ctx: AppContext, t: EndedTurn): Promise<Extract
   const replies = new Map<number, string>();
   for (const r of turn) if (r.body.kind === 'text') replies.set(r.body.block, (replies.get(r.body.block) ?? '') + r.body.delta);
   const words = [...replies.values()].join('\n');
+  // The marks its links and its sources wear, fetched now so no reader's browser asks a site.
+  await askSites(ctx.db, person.orgId, [...new Set([...sitesIn(words), ...sources.flatMap((s) => (s.how === 'read' && s.site ? [s.site] : []))])]);
   const keysIn = (text: string): string[] => splitKeys(text).flatMap((p) => ('key' in p ? [p.key] : []));
   // What may wait on the person: a thing the answer names, or one the turn opened.
   const named = new Set([...keysIn(words), ...sources.flatMap((s) => (s.how === 'read' && s.address ? keysIn(s.address) : []))]);

@@ -15,6 +15,8 @@ import { readAttachments, type Attachment } from '../documents/assets.ts';
 import { loadStored, type ImportMap } from '../documents/model.ts';
 import { placedById, refOf, type PlacedRow } from './repo.ts';
 import { resolveRecords } from '../identity/records.ts';
+import { askSites } from '../sites/linked.ts';
+import { sitesIn } from '../sites/named.ts';
 
 /** What the index needs from the hub: the database it writes and the blob store a page is read from. */
 export type IndexContext = Pick<AppContext, 'db' | 'log' | 'blob'>;
@@ -170,6 +172,7 @@ export async function indexRecord(db: Db, orgId: string, decisionId: string): Pr
   await db.query("delete from links where source_id = $1 and rel = 'cites'", [decisionId]);
   await insertRows(db, orgId, { decisionId }, rows);
   await db.query('update decisions set cites_indexed = true where id = $1', [decisionId]);
+  await askSites(db, orgId, sitesIn(JSON.stringify(row)));
 }
 
 /** The citation tokens in text that name a registry on the hub; ISO-9001 in a sentence is not one. */

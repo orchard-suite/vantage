@@ -4,6 +4,7 @@
  * asker in one press as a public note, and the rest behind a fold.
  */
 import type { HelpPage } from '../../../hub/src/tracking/help-pages.ts';
+import { WebLink } from '../kit/web-link.tsx';
 import type { RequestSide } from '../../../hub/src/web/public-item.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { useWrite, type Write } from '../lib/write.ts';
@@ -13,9 +14,9 @@ function Pages({ api, w, list }: { readonly api: string; readonly w: Write; read
     <ul>
       {list.map((p) => (
         <li key={p.href}>
-          <a href={p.href} target="_blank" rel="noopener" {...(p.line ? { title: p.line } : {})}>
+          <WebLink href={p.href} {...(p.line ? { title: p.line } : {})}>
             {p.title}
-          </a>
+          </WebLink>
           <button type="button" className="btn sm" disabled={w.busy} aria-label={`Send ${p.title} to the asker`} onClick={() => void w.run('POST', `${api}/notes`, { text: `This page may answer it: [${p.title.replace(/[[\]]/g, '')}](${p.href})`, audience: 'public' })}>
             Send to the asker
           </button>

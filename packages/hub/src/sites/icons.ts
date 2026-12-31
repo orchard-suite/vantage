@@ -1,13 +1,10 @@
 /**
- * The icon of a site a chat read a page of (VANW-7618). The hub fetches it
- * once and keeps it, so a reader's browser never tells the site it was
- * read. Only a site that a turn of the conversation read is ever asked,
- * over https, at a public address (`guard/outbound.ts`): every name and
- * every redirect is held to that before it is fetched.
+ * The icons of sites on the internet (VANW-7790). The hub fetches a site's
+ * once and keeps it, so a reader's browser never tells a site that anybody
+ * read a link to it. Every name and every redirect is held to a public
+ * https address before it is fetched (`guard/outbound.ts`).
  */
-import type { AppContext } from '../context.ts';
-import { maybe } from '../db/db.ts';
-import { HOST, mayFetch, resolved, type Resolve } from '../guard/outbound.ts';
+import { mayFetch, resolved, type Resolve } from '../guard/outbound.ts';
 
 export interface SiteIcon {
   readonly type: string;
@@ -18,8 +15,6 @@ const ICON_BYTES = 100_000;
 const PAGE_BYTES = 300_000;
 const TAKES_MS = 5_000;
 const REDIRECTS = 4;
-/** A site that had no icon is asked again after this long. */
-const AGAIN = "interval '7 days'";
 
 interface Got {
   readonly url: URL;
@@ -101,27 +96,4 @@ export async function fetchSiteIcon(fetcher: typeof fetch, host: string, resolve
     if (type) return { type, bytes: icon.bytes };
   }
   return undefined;
-}
-
-/** Whether a turn of a conversation read a page of a site. */
-const readBy = async (ctx: AppContext, conversationId: string, host: string): Promise<boolean> =>
-  (await maybe(ctx.db, `select 1 as read from sprout_events where conversation_id = $1 and body->>'kind' = 'turn.things' and body->'sources' @> $2::jsonb limit 1`, [conversationId, JSON.stringify([{ site: host }])])) !== undefined;
-
-const asked = new Map<string, Promise<SiteIcon | undefined>>();
-
-/** The icon of a site a conversation read, kept from the first time anybody's needed it; none for a site it did not read, or that has none. */
-export async function siteIcon(ctx: AppContext, conversationId: string, host: string): Promise<SiteIcon | undefined> {
-  if (!HOST.test(host) || !(await readBy(ctx, conversationId, host))) return undefined;
-  const kept = await maybe<{ type: string | null; bytes: Uint8Array | null }>(ctx.db, `select type, bytes from sprout_site_icons where host = $1 and (type is not null or fetched_at > now() - ${AGAIN})`, [host]);
-  if (kept) return kept.type && kept.bytes ? { type: kept.type, bytes: kept.bytes } : undefined;
-  const under = asked.get(host);
-  if (under) return under;
-  const now = fetchSiteIcon(ctx.fetch, host)
-    .then(async (icon) => {
-      await ctx.db.query('insert into sprout_site_icons (host, type, bytes) values ($1, $2, $3) on conflict (host) do update set type = excluded.type, bytes = excluded.bytes, fetched_at = now()', [host, icon?.type ?? null, icon?.bytes ?? null]);
-      return icon;
-    })
-    .finally(() => asked.delete(host));
-  asked.set(host, now);
-  return now;
 }
