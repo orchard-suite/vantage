@@ -28,11 +28,11 @@ Vantage looks for three things in your words, in this order:
 
 1. **A topic.** Your organization writes down which team looks after what. "A refund for a broken lamp" goes to the team that looks after refunds.
 2. **A team, or a thing a team owns.** If you name it, that team gets the request.
-3. **A person.** If you write their full name, and they take requests from you, it goes to them.
+3. **A person.** If you write the full name of someone who reports to you, it goes [to them](#ask-a-person).
 
 Name the thing you need, and the pick is better. It follows your words as you write, and stops when you choose for yourself.
 
-Is the pick wrong? Open **Send it to** and choose another team. The list has every team you can ask. If you opened a team's own form and your words are for someone else, a line says so. Press the button in it to send it there. What you wrote stays.
+Is the pick wrong? Open **Send it to** and choose another team. The list has every team you can ask, and the people who report to you. If you opened a team's own form and your words are for someone else, a line says so. Press the button in it to send it there. What you wrote stays.
 
 Sometimes no team fits, or the right team does not take requests from you. Then Vantage names a person to ask, and sends nothing.
 
@@ -79,6 +79,41 @@ From there it is like any request you send. You get an email at each step, and i
 They get an email that says so, and then one at each step. They can stop the emails at any time. On a private request, only the person who asked first can add people.
 
 People outside the team see how many asked. They do not see who.
+
+## Ask one of your people for something {#ask-a-person}
+
+Do people report to you? You can send one of them a request. It goes to their own space.
+
+1. Open your [Inbox](view:inbox), press **Your requests**, then **New request**.
+2. Say what you need, and why.
+3. Open **Send it to**. Pick the person, under the teams.
+4. Pick what you are asking for. Then press **File the request**.
+
+   ![The form a manager fills in to ask one person for something](pictures/request-person.webp)
+
+The person says yes and names the work, says no with a reason, or tells you it is done already. You get an email at each step, as with any [request](#follow-your-request).
+
+You see your request, what they write back to you, and how far the work is. You see nothing else they keep there, except their [goals](view:goals). Their tasks, notes, pages, and journal stay closed to you.
+
+![A request as the manager who sent it sees it](pictures/request-person-asked.webp)
+
+Only a person's direct manager and the admins can ask this way. The request is always private: nobody else can read it or join it.
+
+Is it work for the whole team? Then ask the team's space, not one person in it.
+
+### Answer a request from your manager {#from-your-manager}
+
+A request from your manager comes to your [Inbox](view:inbox). Open it, then choose one:
+
+| Your answer | How to give it |
+|---|---|
+| Yes | Press **Accept**. Make an item for the work, or name one you already have |
+| No | Press **Decline**, and say why |
+| It is done already | Press the three dots, then **Resolve**, and say what was done |
+
+![A request from a manager, as the person who answers it sees it](pictures/request-person-answer.webp)
+
+Your manager reads the reason you give. They do not see notes you keep for yourself.
 
 ## Follow your request
 
@@ -449,7 +484,9 @@ Every space starts with three groups:
 | Managers | The owner's manager, their manager, and so on up | You can say yes or no at once |
 | Outside | Everyone else, also people who can only read the space | It has to be checked against the program before you can say yes |
 
-The space's owner can change them. Open the space's **Settings**, then **Who asks**.
+Your own space has one group: your manager. You cannot change it. See [Ask one of your people for something](#ask-a-person).
+
+In any other space, the owner can change the groups. Open the space's **Settings**, then **Who asks**.
 
 ![The groups of people who ask a space for work](pictures/space-lanes.webp)
 

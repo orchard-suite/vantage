@@ -5368,6 +5368,9 @@ names them, else the last. A space that names none has three:
   answers `{person, lane, gate, targets}`, to a module's app for its own space
   and each space a type of its lives in, and to a person who reads the
   space. Without `person` it lists the lanes.
+- A person's own space has one lane, `Manager`, held by their direct
+  manager and not weighed, and no outside lane. Nobody sets it: a
+  setting of `lanes` there is refused (guide#a-request-to-a-person).
 
 #### Targets
 
@@ -9652,7 +9655,8 @@ kind: { name: Payments risks, base: risk }
   row and a board card say who it is from.
 - A request's card says how its asker stands, worked out when it is
   read: `asker stands: member`, `stakeholder`, `filer`, or `neither`
-  (their way in was taken away after they filed). That says who may file. What a request
+  (their way in was taken away after they filed); in a person's own
+  space `manager` or `admin` (guide#a-request-to-a-person). That says who may file. What a request
   waits for is its lane's word, `lane: Managers` (guide#lanes): one from
   a lane that is weighed is aligned first (VAN-3148, guide#alignment),
   so the hub refuses to accept it until an alignment that fits stands
@@ -9722,6 +9726,30 @@ kind: { name: Payments risks, base: risk }
   first, and its requests nobody triaged (new, with or without a question to the asker),
   oldest first. A module or the estate's broker files a request through
   the event door (guide#events-on-the-broker).
+
+### A request to a person
+
+A person's own space is a desk of one (VAN-3155 point 19): their manager
+asks them for something there, and they answer it.
+
+- **Who files.** The person's direct manager, by who reports to whom,
+  and a Platform admin. Anyone else is refused, the person too: what a
+  person plans for themselves goes in their Tasks or their Work. The
+  space takes no filer and no stakeholder. Work that belongs to a team
+  is asked of the team's space, never of one of its people.
+- **How.** At `/request/<space>`, from New request on Your requests,
+  whose list of where to send it ends with each person who reports to the
+  reader, or with a
+  `vantage_write` to `<space>/requests`. The request list is made with
+  the first request, so a space nobody asked has none.
+- **What the manager reads.** The request in its public view
+  (guide#who-reads-a-request), and nothing else of the space but the
+  goals in it (guide#goals). It shows on their Your requests. A request
+  there is always private, so nobody else reads or joins it. The
+  space names no help pages (guide#help-pages).
+- **What the person does.** It is on their Inbox. They accept it and
+  name its work, decline it with a reason, or resolve it as already done
+  with a note. The manager hears each step, and moves none of them.
 
 ### Who reads a request
 
@@ -9903,7 +9931,8 @@ that fits:
 2. **The space of the team that owns the thing named**: a scope or a space
    the words name, then what owns or serves it, up the tree.
 3. **A person's own space**, when the words name them by full name or
-   email and your person may file there.
+   email and your person may file there: they manage them
+   (guide#a-request-to-a-person).
 
 The title counts before the body. To file, write the request at the
 address `request`: it lands in the space the read picks, and the answer
@@ -9930,6 +9959,8 @@ sends it with the `kind` action and the slug of the space it belongs in:
 
 - The team writes the space it leaves, and either they or its asker may
   file in the space it goes to.
+- Into a person's own space goes only what that person's manager asked,
+  whoever sends it.
 - It is a new request there: new, with that space's own type and owner,
   its own triage, and the whole of its promised time. Work it already became keeps its state.
 - Its words, notes, askers, and watchers go with it, and the old key still
@@ -10014,7 +10045,8 @@ part in it:
   one role, so naming them anything else ends it.
 - The managers of the space's owner, however far up, are its
   stakeholders with nobody naming them, unless the space gives them more.
-  A restricted space and a person's own space take only whom they name.
+  A restricted space takes only whom it names. A person's own space
+  takes none (guide#a-request-to-a-person).
 - The space opens for them on its requests, their own first, then its
   roadmap. List what they may read with `vantage_find` or the outline of
   the space's request list or roadmap.

@@ -5107,7 +5107,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   keeps it on an item. Work that came from a request is in that
   request's lane, and the lane's levels are laid with the kind's and the
   space's, the strictest holding. Who may file and who may accept are
-  not a lane's to say.
+  not a lane's to say. A person's own space has one lane, their direct
+  manager's, which is not weighed and which nobody sets (VAN-3155 point
+  19).
 - **Where a request goes.** One read takes a request's words and answers
   the space it belongs in, the lane its asker enters there, and why
   (`tracking/request-route.ts`, VAN-3155 point 6). It holds the words
@@ -5124,7 +5126,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Sprout ask it with a find in `request`, and a write there is filed where
   it answers. A team sends an open request on to the space it belongs in
   by its kind (`tracking/request-send-on.ts`), when they or its asker may
-  file there: a public line says where it went and why, its askers and its
+  file there, and into a person's own space only when their manager asked
+  it: a public line says where it went and why, its askers and its
   history go with it, and it is new there, with that space's type, owner,
   triage, and targets. No request is declined for being in the wrong place.
 - **Help pages, and what answers a request.** A space's owner or a
@@ -6987,7 +6990,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   or other kind, and every write but filing and watching is refused by
   name. The managers of a team space's owner are its stakeholders unless
   the space gives them more or is restricted, and the space opens for one
-  on its queue, then its roadmap. A request comes with its title, its body, its type, and the labels that type asks, from
+  on its queue, then its roadmap. A person's own space is a desk of one
+  (VAN-3155 point 19): its members' roster takes no filer and no
+  stakeholder, and their direct manager and an org admin alone file
+  there. The request list is made with the first request, each request is
+  private, and the manager reads it in public and nothing else of the
+  space but its goals (VAN-3108). The person accepts, declines, or
+  resolves it. A request comes with its title, its body, its type, and the labels that type asks, from
   `/request`, `/request/<space>`, the verbs, or a module. The types are a list in
   the kind block (`types`: a name, a nature, the labels its form asks,
   an owner, and whether its requests are open); the shipped kind lists a

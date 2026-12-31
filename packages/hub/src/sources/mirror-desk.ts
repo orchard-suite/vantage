@@ -15,7 +15,7 @@ import { maybe } from '../db/db.ts';
 import { openDoor } from '../filers.ts';
 import { mappedPerson, personKey, type Mapping } from '../tracking/import-map.ts';
 import { kindById, rootOf, type KindDef } from '../tracking/kinds.ts';
-import { spaceLanes } from '../tracking/lanes.ts';
+import { spaceLanes, type LanedSpace } from '../tracking/lanes.ts';
 import { typeNamed } from '../tracking/request-types.ts';
 import { LIST_SEPARATOR, type LabelValue } from '../tracking/state.ts';
 import { queueTargets } from '../tracking/target-queue.ts';
@@ -208,8 +208,10 @@ export function deskTargets(targets: readonly SetupTarget[], dayHours: number): 
 /** Puts the desk's targets on each lane of the space, but over one its owner set; answers what the mirror wrote on each, for the next run. */
 export async function keepTargets(db: Db, workspaceId: string, promised: LaneTargets, before: MirrorDesk['targets']): Promise<NonNullable<MirrorDesk['targets']>> {
   return db.transaction(async (tx) => {
-    const settings = (await maybe<{ settings: Record<string, unknown> | null }>(tx, 'select settings from workspaces where id = $1 for update', [workspaceId]))?.settings ?? {};
-    const lanes = spaceLanes(settings);
+    const space = await maybe<LanedSpace>(tx, "select kind, coalesce(settings, '{}'::jsonb) as settings from workspaces where id = $1 for update", [workspaceId]);
+    // A person's own space promises nothing: its one lane is not kept in its settings.
+    if (space?.kind === 'personal') return {};
+    const lanes = spaceLanes(space);
     const wrote: Record<string, LaneTargets> = {};
     const next = lanes.map((l) => {
       const targets: { answer?: number; resolve?: number } = {};

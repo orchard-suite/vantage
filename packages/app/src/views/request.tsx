@@ -186,7 +186,7 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
   const elsewhere = m.form && where.route.pick && where.route.pick.space !== where.to ? where.route.pick : undefined;
   return (
     <>
-      <PageHeader tile={{ form: 'icon', icon: 'send' }} title={m.form && to ? `Ask ${to.asks.name}` : 'New request'} sub={m.form ? (to?.scope ? [`It goes to ${to.scope}.`] : []) : ['Say what you need. The hub finds the team it belongs to.']} />
+      <PageHeader tile={{ form: 'icon', icon: 'send' }} title={m.form && to ? `Ask ${to.person ?? to.asks.name}` : 'New request'} sub={m.form ? (to?.scope ? [`It goes to ${to.scope}.`] : []) : ['Say what you need. The hub finds the team it belongs to.']} />
       <form className="work-note" ref={form} onSubmit={submit}>
         {m.form ? catalog : null}
         {m.form ? someone : null}

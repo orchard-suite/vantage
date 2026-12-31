@@ -27,7 +27,8 @@ import { shared } from '../shared/held.ts';
 import type { WorkspaceRow } from '../authz.ts';
 import { closest, telling, type Asked, type Said } from './closest.ts';
 import { stemsOf } from './help-pages.ts';
-import { jobKindOf } from './kinds.ts';
+import { jobKindOf, type KindRow } from './kinds.ts';
+import { ownDesk } from './projects.ts';
 import { ownerKey, ownerLabels, stewardsOf } from './owner.ts';
 import { answersText, draftOf, type Draft } from './request-answers.ts';
 import { findItem } from './access.ts';
@@ -149,11 +150,19 @@ function steps(t: Thing, e: Estate, held: Spaces): WorkspaceRow[][] {
   return out;
 }
 
+/** A request its team sends on, and whoever asked, whose right to file stands beside the sender's; none for one an app or a token holds. */
+interface SentOn {
+  readonly asker: string | undefined;
+}
+
+/** The list a space takes requests in; a person's own is there before anybody asked them anything. */
+const listOf = async (ctx: AppContext, p: Principal, w: WorkspaceRow): Promise<KindRow | undefined> => (await jobKindOf(ctx.db, p.orgId, { id: w.id }, 'request')) ?? (w.kind === 'personal' ? await ownDesk(ctx.db, p.orgId, w.slug) : undefined);
+
 /** Whether this person, or the asker they send it on for, may file at a space's door: yes, no, or it has none. */
-async function door(ctx: AppContext, p: Principal, w: WorkspaceRow, asker?: string): Promise<'open' | 'shut' | 'none'> {
-  if (!(await jobKindOf(ctx.db, p.orgId, { id: w.id }, 'request'))) return 'none';
+async function door(ctx: AppContext, p: Principal, w: WorkspaceRow, on?: SentOn): Promise<'open' | 'shut' | 'none'> {
+  if (!(await listOf(ctx, p, w))) return 'none';
   try {
-    if (asker) await mayFile(ctx, p, w.id, asker);
+    if (on) await mayFile(ctx, p, w.id, on.asker);
     else await requestDoor(ctx, p, w.slug);
     return 'open';
   } catch (err: unknown) {
@@ -171,7 +180,7 @@ function whyOf(t: Thing, w: WorkspaceRow): string {
 }
 
 async function routed(ctx: AppContext, p: Principal, w: WorkspaceRow, rule: RouteRule, why: string, asker = p.userId): Promise<Routed> {
-  const [kind, lane] = await Promise.all([jobKindOf(ctx.db, p.orgId, { id: w.id }, 'request'), laneOf(ctx.db, w.id, asker)]);
+  const [kind, lane] = await Promise.all([listOf(ctx, p, w), laneOf(ctx.db, w.id, asker)]);
   return { space: w.slug, name: w.name, kind: kind!.address, ...(lane ? { lane: { name: lane.name, weigh: lane.gate.weigh } } : {}), rule, why };
 }
 
@@ -196,34 +205,34 @@ async function askInstead(ctx: AppContext, orgId: string, e: Estate, why: string
   return { ...(who ? { who } : {}), why };
 }
 
-/** The people whose whole name or address stands in the words, longest name first. */
-function peopleIn(text: string, everyone: readonly HeldPerson[], but: string): HeldPerson[] {
+/** The people whose whole name or address stands in the words, longest name first; never whoever asks. */
+function peopleIn(text: string, everyone: readonly HeldPerson[], but: string | undefined): HeldPerson[] {
   const said = ` ${text.toLowerCase().replace(/[^\p{L}\p{N}@.+_'-]+/gu, ' ').replace(/[.'-]+(?= |$)/g, '')} `;
   const has = (name: string | null): boolean => !!name && said.includes(` ${name.trim().toLowerCase()} `);
   return everyone.filter((x) => !x.disabled && x.id !== but && (has(x.email) || (!!x.displayName && /\S\s+\S/.test(x.displayName.trim()) && has(x.displayName)))).sort((a, b) => (b.displayName ?? '').length - (a.displayName ?? '').length);
 }
 
 /** Where a request with these words belongs, for the person who asks, or for one who sends it on for its asker. */
-export async function routeFor(ctx: AppContext, p: Principal, d: Draft, asker?: string): Promise<Route> {
+export async function routeFor(ctx: AppContext, p: Principal, d: Draft, on?: SentOn): Promise<Route> {
   const text = (d.body ?? '').slice(0, BODY_CHARS);
   const [[title, body], e, held] = await Promise.all([stemsOf(ctx.dbRead, [d.title, text]), estate(ctx.dbRead, p.orgId), spaces(ctx.dbRead, p.orgId)]);
   const asked: Asked = { title: title!, body: body! };
   let doorless: Thing | undefined;
   for (const t of telling([...asked.title, ...asked.body]).length ? about(asked, e.things) : []) {
     for (const step of steps(t, e, held)) {
-      const doors = await Promise.all(step.map(async (w) => ({ w, is: await door(ctx, p, w, asker) })));
+      const doors = await Promise.all(step.map(async (w) => ({ w, is: await door(ctx, p, w, on) })));
       const open = doors.find((x) => x.is === 'open');
-      if (open) return { pick: await routed(ctx, p, open.w, t.rule, whyOf(t, open.w), asker) };
+      if (open) return { pick: await routed(ctx, p, open.w, t.rule, whyOf(t, open.w), on?.asker) };
       const shut = doors.find((x) => x.is === 'shut')?.w;
       // The right team is found, and this person may not ask it: a team of another space would only have to send it back.
       if (shut) return { ask: levelOf(shut.level) === 'restricted' ? await askInstead(ctx, p.orgId, e, `${cap(t.name)} is looked after by a team that takes no requests from you.`, t.grant?.owner ?? t.scope) : await askInstead(ctx, p.orgId, e, `${whyOf(t, shut)} It takes no requests from you.`, t.scope, shut.owner_user_id) };
     }
     doorless ??= t;
   }
-  const folk = peopleIn(`${d.title} ${text}`, (await people(ctx.dbRead, p.orgId)).everyone, p.userId);
+  const folk = peopleIn(`${d.title} ${text}`, (await people(ctx.dbRead, p.orgId)).everyone, on ? on.asker : p.userId);
   for (const x of folk) {
     const own = held.rows.find((w) => w.kind === 'personal' && w.owner_user_id === x.id && !w.disabled_at);
-    if (own && (await door(ctx, p, own, asker)) === 'open') return { pick: await routed(ctx, p, own, 'person', `What you wrote names ${x.displayName ?? x.email}, and you may ask them directly.`, asker) };
+    if (own && (await door(ctx, p, own, on)) === 'open') return { pick: await routed(ctx, p, own, 'person', `What you wrote names ${x.displayName ?? x.email}, and you may ask them directly.`, on?.asker) };
   }
   if (doorless) return { ask: await askInstead(ctx, p.orgId, e, `What you wrote names ${doorless.name}, and no space takes requests for it.`, doorless.grant?.owner ?? doorless.scope) };
   return { ask: await askInstead(ctx, p.orgId, e, 'Nothing you wrote names a topic or a team this hub knows.') };
@@ -240,8 +249,10 @@ export async function routeItem(ctx: AppContext, p: Principal, key: string): Pro
   const f = await findItem(ctx, p, key);
   if (!isRequest(f.kind.definition)) throw badRequest(`${f.item.key} is no request; only a request is sent on`);
   const here = f.kind.address.slice(0, f.kind.address.indexOf('/'));
-  const [route, places] = await Promise.all([routeFor(ctx, p, { title: f.item.title, body: await bodyOf(ctx, f.item) }, askerBeside(p, f.item.askerId)), placesToAsk(ctx, p)]);
-  return { ...route, places: places.filter((x) => x.slug !== here) };
+  const asker = askerBeside(p, f.item.askerId);
+  const [route, places] = await Promise.all([routeFor(ctx, p, { title: f.item.title, body: await bodyOf(ctx, f.item) }, { asker }), placesToAsk(ctx, p)]);
+  // A person the sender manages takes only what the sender asked: into a person's own space goes what its asker may file there.
+  return { ...route, places: places.filter((x) => x.slug !== here && (!x.person || asker === p.userId)) };
 }
 
 /** The end of an answer that picks nothing: whom to ask, and how to pick a space by hand. */

@@ -16,6 +16,7 @@ import { audit } from '../audit.ts';
 import { randomId } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, badRequest, notFound } from '../http.ts';
+import { refuseOwnRoster } from '../filers.ts';
 import { grantUser, normalEmail, userByEmail, type InviteRow } from '../library/invites.ts';
 import { alone } from '../areas/area.ts';
 import { FOLDER_NAME_MAX, FolderModel, folderLabel } from '../documents/folder-moves.ts';
@@ -119,6 +120,7 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author', { over: 'membership' });
     alone(ws);
     const input = await body(c, z.object({ email: z.string().trim().email().max(254), role: MemberSchema.shape.role }));
+    refuseOwnRoster(ws, input.role);
     const email = normalEmail(input.email);
     const user = await userByEmail(ctx.db, p.orgId, email);
     if (user) {

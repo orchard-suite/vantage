@@ -5,7 +5,7 @@
  * choose a space or a type themselves. When nothing fits, it says whom to
  * ask.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AskPlace } from '../../../hub/src/tracking/request-door.ts';
 import type { AskInstead, Route, Routed } from '../../../hub/src/tracking/request-route.ts';
 import type { RequestForm } from '../../../hub/src/web/request-model.ts';
@@ -77,25 +77,30 @@ export const askWords = (a: AskInstead): string => `${a.why} Ask ${whom(a.who)} 
 /** What the asker meets there: the lane they enter. */
 const laneWords = (r: Routed): string => (r.lane?.weigh ? ' They weigh a request like yours before they say yes.' : '');
 
+const option = (x: AskPlace): ReactNode => (
+  <option key={x.slug} value={x.slug}>
+    {x.name}
+  </option>
+);
+
 /** The space it goes to, with the hub's reason, and a list to pick another from. */
 export function WhereTo({ at, places }: { readonly at: Where; readonly places: readonly AskPlace[] }) {
   const { route, to } = at;
   const { pick, ask } = route;
   const own = pick && pick.space === to;
+  const teams = places.filter((x) => !x.person);
+  const folk = places.filter((x) => x.person);
   return (
     <div className="rq-where">
       <label htmlFor="rq-where">Send it to</label>
       <select className="field" id="rq-where" required value={to} aria-describedby="rq-where-why" onChange={(e) => at.pick(e.target.value)}>
         <option value="">{to ? 'Let the hub pick' : 'The hub picks as you write'}</option>
         {pick && !places.some((x) => x.slug === pick.space) ? <option value={pick.space}>{pick.name}</option> : null}
-        {places.map((x) => (
-          <option key={x.slug} value={x.slug}>
-            {x.name}
-          </option>
-        ))}
+        {folk.length ? <optgroup label="Teams">{teams.map(option)}</optgroup> : teams.map(option)}
+        {folk.length ? <optgroup label="People">{folk.map(option)}</optgroup> : null}
       </select>
       <span className="f-hint" id="rq-where-why" role="status">
-        {own ? `${pick.why}${laneWords(pick)}` : to ? 'You picked this space.' : ask ? askWords(ask) : 'Say what you need, and the hub finds who looks after it.'}
+        {own ? `${pick.why}${laneWords(pick)}` : to ? `You picked ${at.form?.person ?? 'this space'}.` : ask ? askWords(ask) : 'Say what you need, and the hub finds who looks after it.'}
       </span>
       {pick && !own ? <Belongs pick={pick} at={at} /> : null}
       <WriteError text={at.error} />

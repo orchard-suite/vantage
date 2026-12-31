@@ -34,7 +34,8 @@ export async function factsOf(ctx: AppContext, p: Principal, year = new Date().g
              and (i.labels ->> 'year' = $4 or (i.labels ->> 'start' <= $6 and i.labels ->> 'end' >= $5)) and ${vis.sql}) as goals,
          not exists (select 1 from workspaces aw where aw.org_id = $1 and aw.kind <> 'personal' and ${liveWorkspace('aw')} and ${writerSql('aw.id', '$2::text')})
            and (exists (select 1 from items ai join item_kinds ak on ak.id = ai.kind_id where ai.org_id = $1 and ak.root = 'request' and (ai.asker_id = $2 or ai.askers ? $2))
-             or exists (select 1 from item_kinds dk join workspaces dw on dw.id = dk.workspace_id where dw.org_id = $1 and dk.root = 'request' and dw.kind <> 'personal' and ${liveWorkspace('dw')} and ${filesSql('dw.id', '$2::text')})) as asker`,
+             or exists (select 1 from item_kinds dk join workspaces dw on dw.id = dk.workspace_id where dw.org_id = $1 and dk.root = 'request' and dw.kind <> 'personal' and ${liveWorkspace('dw')} and ${filesSql('dw.id', '$2::text')})
+             or exists (select 1 from workspaces pw where pw.org_id = $1 and pw.kind = 'personal' and ${liveWorkspace('pw')} and ${filesSql('pw.id', '$2::text')})) as asker`,
       [p.orgId, p.userId, stewards, String(year), `${year}-01-01`, `${year}-12-31`, ...vis.params],
     );
     return { agents: row?.agents === true, work: row?.work === true, programs: row?.programs === true, goals: row?.goals === true, ...(row?.asker ? { asker: true as const } : {}) };

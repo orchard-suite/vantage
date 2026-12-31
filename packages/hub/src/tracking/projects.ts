@@ -15,10 +15,11 @@ import type { Surface } from '../audit.ts';
 import { accessibleWorkspaces, requireWorkspace } from '../authz.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { saveDocument } from '../documents/save.ts';
+import { requireFiles } from '../filers.ts';
 import { badRequest } from '../http.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { createTeamWorkspace } from '../workspace-create.ts';
-import { builtinDef, kindNamed, kindsIn, rootOf, standsOn, type KindRow } from './kinds.ts';
+import { builtinDef, jobKindOf, kindNamed, kindsIn, kindSlug, rootOf, standsOn, type KindRow } from './kinds.ts';
 import { registerBuiltin } from './register.ts';
 import { requireLead } from '../leads.ts';
 import { PROJECT_STARTERS, type ProjectStarter } from './project-starters.ts';
@@ -42,6 +43,8 @@ export const WORK_LIST = 'Work';
 export const PLAN_LIST = 'Plans';
 /** The list of proposals a space gets with the first one the hub files for it (VAN-3164): a move into now that waits for its owner's yes. */
 export const PROPOSAL_LIST = 'Proposals';
+/** The list of requests a person's own space gets with the first one filed there (VAN-3155 point 19): what their manager asks of them. */
+export const REQUEST_LIST = 'Requests';
 /** The list a space gets when it connects a repository (VAN-3135, VAN-3154): work an agent builds and proof ships. */
 export const AGENTIC_LIST = 'Agentic work';
 
@@ -226,9 +229,42 @@ function jobListNamed(name: string): { space: string; list: keyof typeof JOB_LIS
   return m ? { space: m[1]!, list: m[2] as keyof typeof JOB_LISTS } : null;
 }
 
+/** A space, or its request list by address, as `<space>`, `<space>/requests`, or `<space>/work/requests`; a list a space already had under that name moves this one to the next number. */
+const OWN_DESK = /^([a-z0-9][a-z0-9-]*)(\/(?:work\/)?requests(?:-\d+)?)?$/;
+
+/**
+ * The request list of the person's own space a name means (VAN-3155 point 19), by the space or by the list: the one it
+ * keeps, or before anyone filed there the one the hub will make, which has no id yet. Undefined for any other space.
+ */
+export async function ownDesk(db: Db, orgId: string, name: string): Promise<KindRow | undefined> {
+  const slug = OWN_DESK.exec(name.trim())?.[1];
+  const ws = slug ? await maybe<{ id: string; slug: string }>(db, "select id, slug from workspaces where org_id = $1 and slug = $2 and kind = 'personal' and owner_user_id is not null and disabled_at is null", [orgId, slug]) : undefined;
+  if (!ws) return undefined;
+  const kept = await jobKindOf(db, orgId, { id: ws.id }, 'request');
+  if (kept) return kept;
+  return { id: '', org_id: orgId, workspace_id: ws.id, document_id: null, address: `${ws.slug}/${await freeSlug(db, ws.id, REQUEST_LIST)}`, name: REQUEST_LIST, definition: builtinDef('request', REQUEST_LIST), version_id: '', series_id: null, builtin: 'request' };
+}
+
+/** The request list of a person's own space, made now for whoever may file there, or for the asker of a request sent on to it. */
+export async function madeDesk(ctx: AppContext, p: Principal, desk: KindRow, o: { readonly asker?: string } = {}): Promise<KindRow | undefined> {
+  if (desk.id) return desk;
+  await requireFiles(ctx.db, p, desk.workspace_id, o);
+  return ctx.db.transaction(async (tx) => {
+    const ws = await maybe<{ id: string; org_id: string; slug: string }>(tx, 'select id, org_id, slug from workspaces where id = $1 and disabled_at is null for update', [desk.workspace_id]);
+    if (!ws) return undefined;
+    const kept = (await kindsIn(tx, ws.org_id, [ws.id])).find((k) => rootOf(k.definition) === 'request');
+    if (kept) return kept;
+    const kind = await registerBuiltin(tx, ws, 'request', kindSlug(desk), REQUEST_LIST);
+    if (kind) ctx.log.info('project.space-list', { workspaceId: ws.id, base: 'request', address: kind.address });
+    return kind;
+  });
+}
+
 /** Why a read of such a list finds no kind before its first item: the hub makes it then, so the reader writes there. */
-export function unmadeList(name: string): string | undefined {
+export async function unmadeList(db: Db, orgId: string, name: string): Promise<string | undefined> {
   const job = jobListNamed(name);
+  const slug = job ? undefined : (await ownDesk(db, orgId, name))?.address.split('/')[0];
+  if (slug) return `${slug} keeps no ${REQUEST_LIST} list yet: in a person's own space the hub makes it with the first request their manager writes to ${slug}/work/requests (VAN-3155)`;
   return job ? `${job.space} keeps no ${JOB_LISTS[job.list][1]} list yet: the hub makes it with the first item written to ${job.space}/work/${job.list}, so write that item there (VAN-3201)` : undefined;
 }
 
@@ -239,11 +275,17 @@ export function unmadeList(name: string): string | undefined {
  * one it keeps under whatever name, or its Orders (VAN-5049), Proposals
  * (VAN-3164), or Plans (VAN-3211) list, made now. The hub files those itself, so a space keeps no empty list of
  * them, and an agent's proposal always has a list to go to (VAN-3201).
+ * A person's own space gets its request list the same way, for the person's
+ * manager, who opens nothing else there.
  */
 export async function kindToFile(ctx: AppContext, p: Principal, name: string): Promise<KindRow | undefined> {
   const named = await kindNamed(ctx.db, p.orgId, name);
-  const job = named || p.module ? null : jobListNamed(name);
-  if (!job) return named;
+  if (named || p.module) return named;
+  const job = jobListNamed(name);
+  if (!job) {
+    const desk = await ownDesk(ctx.db, p.orgId, name);
+    return desk && madeDesk(ctx, p, desk);
+  }
   const [base, title] = JOB_LISTS[job.list];
   const space = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === job.space && w.role === 'author');
   if (!space) return undefined;

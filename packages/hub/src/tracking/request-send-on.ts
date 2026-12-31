@@ -10,6 +10,7 @@
  * its askers go with it. The new team starts afresh: it is new there, its
  * type's owner or the space's takes it, and nobody of the old team holds it.
  */
+import { inOwnSpace } from '../workspace-by-id.ts';
 import { workspaceLock, type WorkspaceRow } from '../authz.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
@@ -18,9 +19,11 @@ import { requireFiles } from '../filers.ts';
 import { forbidden, HttpError } from '../http.ts';
 import { levelOf } from '../scopes/level.ts';
 import { spaces } from '../shared/facts.ts';
+import { requireAuthor, type Found } from './access.ts';
 import { namesWork } from './gate.ts';
-import { startState, type KindDef, type KindRow } from './kinds.ts';
+import { jobKindOf, startState, type KindDef, type KindRow } from './kinds.ts';
 import { defaultsFor } from './owner.ts';
+import { madeDesk, ownDesk } from './projects.ts';
 import { typeOwner } from './request-filing.ts';
 import { isOpen, natureOf } from './request-types.ts';
 import { isRequest } from './risk.ts';
@@ -34,8 +37,10 @@ export const sendsOn = (item: Pick<ItemState, 'class'>, from: KindRow, to: KindR
 /** Whose right to file stands beside the sender's: whoever asked. A token given to one space files nothing in another, whoever asked. */
 export const askerBeside = (p: Principal, askerId: string | null | undefined): string | undefined => (p.token?.kind === 'automation' || !askerId || askerId.startsWith('app:') ? undefined : askerId);
 
-/** Throws 403 unless this person, or the asker beside them, may file in a space. */
+/** Throws 403 unless this person, or the asker beside them, may file in a space a request is sent on to. */
 export async function mayFile(ctx: AppContext, p: Principal, spaceId: string, asker: string | undefined): Promise<void> {
+  // Into a person's own space only what their manager asked goes, whoever sends it (VAN-3155 point 19).
+  if (await inOwnSpace(ctx.db, spaceId)) return requireFiles(ctx.db, p, spaceId, { asker: asker ?? '' });
   await requireFiles(ctx.db, p, spaceId).catch(async (err: unknown) => {
     if (!asker || !(err instanceof HttpError) || err.status !== 403) throw err;
     await requireFiles(ctx.db, p, spaceId, { asker }).catch(() => {
@@ -50,6 +55,16 @@ export async function maySendTo(ctx: AppContext, p: Principal, to: WorkspaceRow,
   await mayFile(ctx, p, to.id, askerBeside(p, item.askerId));
 }
 
+/** The request kind of the space a request is sent on to, by the space's slug; a person's own list is made with the first request that reaches it. */
+export async function sentTo(ctx: AppContext, p: Principal, f: Found, slug: string): Promise<KindRow | undefined> {
+  const kept = await jobKindOf(ctx.db, p.orgId, { slug }, 'request');
+  if (kept) return kept;
+  const desk = await ownDesk(ctx.db, p.orgId, slug);
+  if (!desk) return undefined;
+  requireAuthor(f);
+  return madeDesk(ctx, p, desk, { asker: f.item.askerId ?? '' });
+}
+
 /** Work it became or joined stands behind it: it keeps its state, since its team took it on. */
 const takenOn = (def: KindDef, state: string): boolean => def.moves.some((m) => m.to === state && namesWork(m));
 
@@ -62,7 +77,7 @@ export function typeThere(from: KindDef, to: KindDef, type: LabelValue | undefin
   return (types.find((t) => t.name === type) ?? types.find((t) => t.nature === natureOf(from, type)))?.name;
 }
 
-/** Whether readers may be told a space's name: never a restricted one's, nor a person's own. */
+/** Whether readers may be told a space's name: never a restricted one's, nor an area's. */
 const said = (w: Pick<WorkspaceRow, 'name' | 'level' | 'kind'>): string | undefined => (levelOf(w.level) === 'restricted' || w.kind === 'area' ? undefined : w.name);
 
 /** The line everyone who follows it reads. */

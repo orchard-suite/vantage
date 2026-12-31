@@ -23,7 +23,7 @@ import { randomId } from '../crypto.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { accessibleWorkspaces, lockText, workspaceLock, type LockedWorkspace } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
-import { jobKindOf, kindNamed, rootOf, type KindRow } from './kinds.ts';
+import { kindNamed, rootOf, type KindRow } from './kinds.ts';
 import { askerWhoOwns, filedByTeam, startOf } from './took-on.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
@@ -45,11 +45,13 @@ import { interruptStopped } from '../sprout/start-ends.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
 import { isProposal, planOfProposal } from './proposal.ts';
 import { isRequest } from './risk.ts';
+import { sentTo } from './request-send-on.ts';
 import { closeTo } from './request-answers.ts';
 import { checkNamedApprovers, holdApp, holdFiler, typeOwner } from './request-filing.ts';
-import { changeOwn, openedEvent, opensNew, ownChange } from './asker-write.ts';
+import { changeOwn, openedEvent, opensNew, ownChange, refuseOpenAsk } from './asker-write.ts';
 import { audienceOf } from './audience-rule.ts';
 import { refuseStakeholder, requireFiles } from '../filers.ts';
+import { inOwnSpace } from '../workspace-by-id.ts';
 import { actOnInsights } from '../insights/insight.ts';
 import { settleProposals } from './proposal-settle.ts';
 import { personByAddress } from '../auth/people.ts';
@@ -296,8 +298,9 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   if (found) {
     if (input.for !== undefined) throw badRequest(`for names whom a new request is filed for; add a person to ${found.item.key} with join`);
     await judged(found.kind);
+    await refuseOpenAsk(ctx.db, found.item.workspaceId, input.private);
     // An item named with another kind becomes that kind, and moves when the kind is another space's (VAN-3144): its team's to do, whoever asked.
-    const next = input.item && input.kind ? ((await kindNamed(ctx.db, p.orgId, input.kind, found.kind.address.slice(0, found.kind.address.indexOf('/')))) ?? (isRequest(found.kind.definition) ? await jobKindOf(ctx.db, p.orgId, { slug: input.kind }, 'request') : undefined)) : undefined;
+    const next = input.item && input.kind ? ((await kindNamed(ctx.db, p.orgId, input.kind, found.kind.address.slice(0, found.kind.address.indexOf('/')))) ?? (isRequest(found.kind.definition) ? await sentTo(ctx, p, found, input.kind) : undefined)) : undefined;
     if (input.item && input.kind && !next) throw new HttpError(404, `no kind ${input.kind}; a kind is a document with a kind block (guide#kinds-and-items)`);
     if (next && next.id !== found.kind.id) {
       const more = (Object.keys(input) as (keyof PutInput)[]).filter((k) => k !== 'item' && k !== 'kind' && k !== 'why' && input[k] !== undefined);
@@ -323,16 +326,19 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   if (actor.kind === 'agent' && !input.copied) await refuseAgentFiling(ctx.db, kind.id, actor);
   await judged(kind);
   let writes = false;
+  // A person's own space takes requests from their manager alone (VAN-3155 point 19), whoever else it opens to.
+  const own = isRequest(kind.definition) && (await inOwnSpace(ctx.db, kind.workspace_id));
+  if (own) await refuseOpenAsk(ctx.db, kind.workspace_id, input.private);
   if (p.module) {
     const app = await requireApp(ctx, p);
     if (!(await appKindIds(ctx.db, app)).includes(kind.id)) throw forbidden(`app ${app.name} works ${app.kinds.join(', ') || 'no kinds'}, not ${kind.address}`);
-    if (input.asker && isRequest(kind.definition)) await requireFiles(ctx.db, p, kind.workspace_id, { asker: input.asker });
+    if ((input.asker || (own && !p.mirror)) && isRequest(kind.definition)) await requireFiles(ctx.db, p, kind.workspace_id, { asker: input.asker ?? '' });
     if (!p.mirror) holdApp(kind, input.labels);
   } else {
     const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id);
     if (!ws && !isRequest(kind.definition)) await refuseStakeholder(ctx.db, p, kind.workspace_id);
     if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.address} item needs the author role in the space that holds the kind`);
-    if (!ws) await requireFiles(ctx.db, p, kind.workspace_id);
+    if (!ws || (own && !input.copied)) await requireFiles(ctx.db, p, kind.workspace_id);
     writes = ws?.role === 'author';
     if (!writes) holdFiler(kind, input);
   }
@@ -349,7 +355,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   if (rootOf(def) === 'order' && !input.copied) throw badRequest(NO_NEW_ORDER);
   checkDates(def, labels);
   // What a copy brings in (an import, a mirror) stays with the team until its asker opens it.
-  const open = opensNew(def, labels, input.private) && !input.copied;
+  const open = opensNew(def, labels, input.private) && !input.copied && !own;
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
   const waits = await findItems(ctx, p, input.waits ?? []);
   const members = await membersOf(ctx.db, p.orgId, def);

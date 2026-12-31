@@ -1,6 +1,7 @@
 /** Where a request belongs, read from its own words (VAN-3155 point 6): filed there by every way in, filed nowhere when no space fits, and sent on whole by a team it does not belong to. */
 import { describe, expect, test } from 'bun:test';
 import { agent, person } from '../mcp/testing.ts';
+import { replaceManagers } from '../people/managers.ts';
 import { world } from '../testing.ts';
 import { PAGE_HEADER } from '../web/app-paths.ts';
 import { stateRead } from './state-read.ts';
@@ -68,6 +69,10 @@ describe('where a request belongs', () => {
     const t = await estate();
     const { bob } = t.made;
     expect((await route(t, bob, { title: 'Ask cy@example.com for a hand' })).pick).toBeUndefined();
+    // Once Bob manages Cy it goes to Cy, whom nobody has asked anything yet.
+    await replaceManagers(t.ctx.db, bob.principal.orgId, [{ person: ['cy@example.com'], manager: ['bob@example.com'] }]);
+    const direct = await route(t, bob, { title: 'Ask cy@example.com for a hand' });
+    expect([direct.pick?.rule, direct.pick?.lane?.name, direct.places.map((x) => x.slug)]).toEqual(['person', 'Manager', ['payments', 'shop', direct.pick!.space]]);
     await t.ctx.db.query("update workspaces set level = 'restricted', name = 'Pier nine' where slug = 'harbor'");
     const shut = await route(t, bob, { title: 'Berths for two boats' });
     expect(JSON.stringify(shut)).not.toContain('Pier nine');
@@ -124,5 +129,19 @@ describe('a request that is not its team\'s', () => {
     // Bob follows it by the key he knows, and reads where it went and why.
     const b = await agent(t, bob.headers);
     expect(await b.call('vantage_read', { address: 'ASK-1#notes' })).toContain('Shop sent this on to Payments, where it is PAY-1. They hold the ledger.');
+  });
+
+  test("goes on into a person's own space only when their manager asked it, whoever sends it", async () => {
+    const t = await estate();
+    const { ada, bob, cy } = t.made;
+    await replaceManagers(t.ctx.db, bob.principal.orgId, [{ person: ['cy@example.com'], manager: ['bob@example.com'] }]);
+    const own = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [cy.principal.userId]))[0]!.slug;
+    const title = 'A hand from cy@example.com with the till';
+    const [bobs, cys] = [(await put(t, bob, { kind: 'ASK', title })).body['key'] as string, (await put(t, cy, { kind: 'ASK', title: 'A new till for cy@example.com' })).body['key'] as string];
+    expect((await route(t, cy, { item: bobs })).pick?.space).toBe(own);
+    expect((await route(t, ada, { item: cys })).places.map((x) => x.slug)).not.toContain(own);
+    expect((await put(t, ada, { item: cys, kind: own })).status).toBe(403);
+    const on = await put(t, cy, { item: bobs, kind: own });
+    expect([on.status, on.body['line'] ?? JSON.stringify(on.body)]).toEqual([201, expect.stringContaining('was sent on to')]);
   });
 });
