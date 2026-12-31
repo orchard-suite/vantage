@@ -32,6 +32,7 @@ import type { StateClass } from '@vantage/model';
 import { accessView, documentShown } from '../access/narrowing.ts';
 import { guideHits } from '../guide/hits.ts';
 import { orgHits } from '../guide/org.ts';
+import { quotesSearch } from '../searches/rules.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 
 /** How many of each kind one answer holds; the full search page has the rest. */
@@ -60,6 +61,8 @@ export interface PaletteHit {
   readonly mark: PaletteMark;
   /** A person whose name starts with what was typed: they lead the answer. */
   readonly first?: true;
+  /** It quotes the words of searches that found nothing, so it is no answer to one (VAN-3127). */
+  readonly quotes?: true;
 }
 
 /** What a typed query names: how many items, the first few, or why the hub cannot read it. */
@@ -97,7 +100,7 @@ async function itemHits(ctx: AppContext, p: Principal, rows: readonly Row[], ids
     const def = defs.get(kind);
     return (def && stateOf(def, state)?.text) ?? state;
   };
-  return rows.map((r) => ({ key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), where: names.get(r.workspace) ?? r.workspace, state: words(r.kind, r.state), filter: `under: ${r.key}`, mark: { ring: r.class } }));
+  return rows.map((r) => ({ key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), where: names.get(r.workspace) ?? r.workspace, state: words(r.kind, r.state), filter: `under: ${r.key}`, mark: { ring: r.class }, ...(quotesSearch(r.labels) ? { quotes: true as const } : {}) }));
 }
 
 /** The items a typed query names, the first `each` of them, or the hub's words for why it cannot read it. */
