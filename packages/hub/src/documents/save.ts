@@ -50,6 +50,7 @@ import { recordAct } from '../desk/acts.ts';
 import { noteMade } from '../sprout/made.ts';
 import { documentLink } from '../text/links.ts';
 import { askSites } from '../sites/linked.ts';
+import { indexNames } from '../identity/index-names.ts';
 import { gatesAtProof } from '../tracking/gates.ts';
 import { leadNames, leads, leadsOf, NotALead } from '../leads.ts';
 import { proposeSetup } from '../tracking/setup-propose.ts';
@@ -278,8 +279,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     const name = input.name && input.documentId === undefined ? input.name : facts.title ?? doc.name;
     const binds = facts.binds;
     // Asked beside the update, so it is no trip of its own.
-    const [paged] = await Promise.all([
-      heldPage(tx, doc.id),
+    const [pages] = await Promise.all([
+      facts.page !== undefined || heldPage(tx, doc.id),
       tx.query("update documents set head_version_id = $2, name = $3, search = to_tsvector('english', $4), search_text = $4, bind_sources = $5, bind_detail = $8, form = $6, parts = $7, archived = $9, for_agents = $10, replaced_by_id = $11, updated_at = now() where id = $1", [doc.id, id, name, `${name}${facts.searchAfterName}`, JSON.stringify(binds), facts.form, facts.parts ?? null, JSON.stringify(facts.bindDetail), facts.aside.archived, facts.aside.agents, replacedBy]),
     ]);
     // Every view, box, page, and section keeps its id across saves (VAN-3045).
@@ -306,7 +307,6 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     // What its pages name elsewhere in the workspace, and the pages elsewhere that name what it took away (VAN-3040).
     await indexLinks(tx, input.orgId, input.workspaceId, doc.id, facts.away);
     // What its pages embed, name, and rest on, which says when they go out of date (VAN-3047).
-    const pages = paged || facts.page !== undefined;
     if (pages) await keepPage(ctx, tx, { orgId: input.orgId, id: doc.id, workspaceId: input.workspaceId, versionId: id, form: facts.form }, facts.page, input.writer, new Set(Object.keys(input.together ?? {})));
     // Which version last changed each page, and who made it (VAN-3046).
     if (pages) await keepUpdated(tx, doc.id, { id, yaml, attachments, at: made!.created_at, userId: creditOf(input, head) }, input.credit === 'carry' && head !== undefined);
@@ -314,9 +314,10 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     holdContracts(ctx, holders, held, await contractFailures(txCtx, holders));
     const terms = await indexGlossary(tx, input.orgId, doc.id, facts.glossaries);
     if (terms) log.info('save.glossary', { documentId: doc.id, terms });
-    const broken = await brokenLinks(tx, doc.id, facts.holds);
+    // Everything its pages name, its own new terms among them (VANW-267).
+    const names = indexNames(tx, input.orgId, { kind: 'document', id: doc.id, version: id }, facts.names);
+    const [broken, stranded] = await Promise.all([brokenLinks(tx, doc.id, facts.holds), strandedItems(tx, doc.id, facts.holds), names]);
     if (broken.length) log.info('save.links.broken', { documentId: doc.id, broken: broken.length });
-    const stranded = await strandedItems(tx, doc.id, facts.holds);
     if (stranded.length) log.info('save.links.stranded', { documentId: doc.id, stranded: stranded.length });
     phases.lap('links');
     const jobId = await enqueueDraw(tx, { orgId: input.orgId, kind: 'render', documentId: doc.id, payload: { versionId: id } });
@@ -324,10 +325,11 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     await queueStalePass(tx, input.orgId);
     // A step whose check reads this hub is looked at again (VAN-3188).
     await wantPass(tx, input.orgId, 'saved');
+    const [linking, linked] = await Promise.all([linkingDocuments(tx, doc.id), linkedDocuments(tx, doc.id)]);
     // A page elsewhere that reads this document draws again; a view whose digest stays the same is taken as it was.
-    await enqueueDraws(tx, { orgId: input.orgId, kind: 'overlay', documentIds: await linkingDocuments(tx, doc.id), payload: { reason: 'a document it names changed' } });
+    await enqueueDraws(tx, { orgId: input.orgId, kind: 'overlay', documentIds: linking, payload: { reason: 'a document it names changed' } });
     // A diagram this one's pages name reads them for its docs contract, so its notes are worked out again.
-    await enqueueDraws(tx, { orgId: input.orgId, kind: 'overlay', documentIds: await linkedDocuments(tx, doc.id), payload: { reason: 'a page that names it changed' } });
+    await enqueueDraws(tx, { orgId: input.orgId, kind: 'overlay', documentIds: linked, payload: { reason: 'a page that names it changed' } });
     // Open viewers hear of the save as it commits, and lay the new version out themselves while the hub draws it.
     await tx.notify(channelName(DOC_CHANNEL_PREFIX, doc.id), JSON.stringify({ versionId: id, saved: true }));
     await audit(tx, log, { orgId: input.orgId, who: input.who, what: 'document.save', surface: input.surface, target: `document:${doc.id}`, details: { versionId: id, merged, message: input.message ?? '', diagnostics: facts.diagnostics } });

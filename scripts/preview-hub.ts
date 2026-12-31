@@ -72,6 +72,7 @@ import { seedHolds } from './preview-seed-holds.ts';
 import { seedOrder } from './preview-seed-order.ts';
 import { seedReturns } from './preview-seed-returns.ts';
 import { seedMirror } from './preview-seed-mirror.ts';
+import { seedLinks } from './preview-seed-links.ts';
 import { MAIL_ENV, mailEndpoint } from './preview-seed-mail.ts';
 import { deskEndpoint, seedDesk } from './preview-seed-desk.ts';
 import { approvalsEndpoint } from './preview-seed-approvals.ts';
@@ -497,6 +498,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedRequestList((h, m, path, b) => call(t, h, m, path, b), sam, bob, eve);
   const [own] = await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [cy.id]);
   await seedOwnDesk((h, m, path, b) => call(t, h, m, path, b), own!.slug, cy, dee);
+  await seedLinks((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { item: 'BCN-10', record: 'BEA-3001', person: 'Sam Sample' });
   await seedPages(t, (m, path, b) => call(t, ada.headers, m, path, b), beacon.slug);
   await seedPageFacts((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { ada: ada.email, bob: bob.email, cy: cy.email });
   await seedMirror(t, (h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);

@@ -5,11 +5,12 @@
 
 ![A profile: who the person is, and the badges they show](pictures/badge-profile.webp)
 
-Everyone in your organization can open your profile. It has three parts.
+Everyone in your organization can open your profile. It has four parts.
 
 - **The cover** is at the top. It has your face, your job title, your team, your office, and the person you report to. If people report to you, they are there too. If not, you see who else reports to the same person. Press a face to open that profile.
 - **The showcase** is under it. It has up to six badges, large.
 - **Runs** and **Lately** come next: the spaces you run, with what each one works on now, and what you finished, decided, or wrote in the last 90 days.
+- **Named in** lists the pages, work items, and decisions that say your full name. Each reader sees only the ones they can open.
 
 The rest of your badges are below. The color of the cover comes from the badge that stands first.
 

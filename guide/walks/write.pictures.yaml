@@ -98,6 +98,20 @@ pictures:
     at: /guide/at/who-to-ask
     size: {width: 1100, height: 760}
     of: css main
+  - name: page-words
+    at: /w/beacon/how-a-store-opens
+    size: {width: 1100, height: 760}
+    of: css main
+  - name: page-linked-from
+    at: /w/beacon/how-a-store-opens
+    size: {width: 1100, height: 1400}
+    of: css .v-linked
+    pad: 24
+  - name: page-term-named
+    at: /w/beacon/beacon-words
+    size: {width: 1100, height: 760}
+    steps: [{press: 'css .v-named summary >> nth=0'}]
+    of: css main
   - name: page-live
     at: /w/beacon/prices-in-stores
     size: {width: 1100, height: 900}

@@ -3,6 +3,7 @@
  * (the event stream and presence are live-routes.ts), the embed route, guest link entry, the kit page, and
  * the font and brand files the pages load.
  */
+import { namedIn, namedList } from '../identity/linked.ts';
 import { hubRoutes } from './hub-routes.ts';
 import { describe } from '../identity/describe.ts';
 import { analyticsHref, analyticsModel, analyticsView } from './analytics-page.ts';
@@ -293,9 +294,11 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     };
     // J and K step through the records in the order the space's list draws them.
     const steps = recordSteps(await recordListOrder(ctx, p, workspace.slug, row.prefix), d!.ref);
-    const view = recordView(d!, workspace, links, await decisionCitations(ctx, p, refOf(row)), ruling, around, steps);
+    const [cited, naming] = await Promise.all([decisionCitations(ctx, p, refOf(row)), namedIn(ctx, p, p.orgId, row.id)]);
+    const named = await namedList(ctx, p, naming.sources, workspace.id);
+    const view = recordView(d!, workspace, links, cited, ruling, around, steps);
     const stepActs: PageAction[] = steps ? [...(steps.prev ? [{ label: 'Previous record (K)', icon: 'left' as const, href: steps.prev }] : []), ...(steps.next ? [{ label: 'Next record (J)', icon: 'right' as const, href: steps.next }] : [])] : [];
-    return sendPage(ctx, c, { title: `${d!.ref} ${d!.title}`, actions: stepActs, place: { kind: 'workspace', slug: workspace.slug }, recent: { kind: 'record', id: row.id, label: d!.ref, title: d!.title, href: recordUrl(workspace.slug, d!.ref), space: workspace.slug, at: new Date().toISOString() }, node: `records:${row.prefix}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }], view: { kind: 'record', ...view } });
+    return sendPage(ctx, c, { title: `${d!.ref} ${d!.title}`, actions: stepActs, place: { kind: 'workspace', slug: workspace.slug }, recent: { kind: 'record', id: row.id, label: d!.ref, title: d!.title, href: recordUrl(workspace.slug, d!.ref), space: workspace.slug, at: new Date().toISOString() }, node: `records:${row.prefix}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }], view: { kind: 'record', ...view, ...(named.in.length ? { named } : {}) } });
   });
 
   app.route('/', hubRoutes(ctx));
