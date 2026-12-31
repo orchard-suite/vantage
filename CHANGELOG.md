@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.176.0](https://github.com/orchard-suite/vantage/compare/v11.175.3...v11.176.0) (2026-12-31)
+
+### Features
+
+* **vantage:** mark models with the claude logo ([c0d602f](https://github.com/orchard-suite/vantage/commit/c0d602fed99ae01af7d9e6c5706c8ba61355ce52))
+* **vantage:** let admins turn thinking levels off ([001eb2d](https://github.com/orchard-suite/vantage/commit/001eb2db7f69b38e4c6e50c0723e9029e5082034))
+
 ## [11.175.3](https://github.com/orchard-suite/vantage/compare/v11.175.2...v11.175.3) (2026-12-31)
 
 ### Bug Fixes
