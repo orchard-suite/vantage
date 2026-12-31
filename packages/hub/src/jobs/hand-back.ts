@@ -8,6 +8,8 @@
  * the two limits, held by a wait, and asked about after two tries that
  * gain nothing. An item a go holds already (its own, or one above it) is
  * the hub's to carry, and one its owner holds back from agents stays theirs.
+ * An epic with a part still open is left alone: its start would start those
+ * parts, which nobody asked for, and its own lines wait on them.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -25,6 +27,7 @@ export async function handBack(ctx: AppContext, orgId: string, run: string): Pro
       where f.org_id = $1 and f.run = $2 and ${factWhere('released')} and i.open_lines > 0 and i.owner_kind = 'user' and jsonb_array_length(i.questions) = 0
         and not i.held_back and coalesce(k.root, '') <> all(array[${NOT_BUILDERS.map((r) => `'${r}'`).join(', ')}]::text[])
         and not exists ${goesHolding('i.id')}
+        and not (i.parent_id is null and exists (select 1 from items c where c.parent_id = i.id and c.class not in ('done', 'parked')))
       order by i.number`,
     [orgId, run],
   );
