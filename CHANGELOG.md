@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.171.0](https://github.com/orchard-suite/vantage/compare/v11.170.3...v11.171.0) (2026-12-31)
+
+### Features
+
+* **vantage:** show what a sprint changed ([0839eed](https://github.com/orchard-suite/vantage/commit/0839eed9a711ef13263274a4a564821103cd8d9e))
+
+### Bug Fixes
+
+* **vantage:** take the review's corners from tokens ([12af58d](https://github.com/orchard-suite/vantage/commit/12af58df1cab9ac461130dce4e3fcc6c42d5fd36))
+* **vantage:** keep the review's links off its buttons ([efa36fb](https://github.com/orchard-suite/vantage/commit/efa36fb023e6005f11ff264b2a73693f0baf12ed))
+* **vantage:** number the review's migration last ([afe537e](https://github.com/orchard-suite/vantage/commit/afe537ed1243cd0cf3fd2076d7d9d587c33c86f4))
+
 ## [11.170.3](https://github.com/orchard-suite/vantage/compare/v11.170.2...v11.170.3) (2026-12-31)
 
 ### Bug Fixes
