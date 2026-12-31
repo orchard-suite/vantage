@@ -43,6 +43,7 @@ import { WORKSPACE_ICONS, type IconFormat } from '@vantage/mcp';
 import { clockOf } from '../day.ts';
 import { publishedStyles, publishStyle, styleImpact } from '../documents/styles.ts';
 import { editionAddress, editionsOf, publishedAs, publishEdition } from '../documents/editions.ts';
+import { boardToDiagram, notesToItems } from '../documents/board-acts.ts';
 import { writeDeckFrom } from '../documents/deck-from.ts';
 import { documentLink } from '../text/links.ts';
 import { journalWorkspace, versionLine } from '../journal/text.ts';
@@ -373,6 +374,34 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
     guarded<{ from: string; to: string; view?: string | undefined }>('vantage_deck_from', async ({ from, to, view }) => {
       const r = await writeDeckFrom(ctx, p, from, to, view);
       return text(r.text, r.isError);
+    }),
+  );
+
+  server.registerTool(
+    'vantage_board',
+    {
+      description: 'Turn part of a whiteboard into work or into a diagram (guide#whiteboard). items: files the notes you name as items of a kind, each linked to its note, which shows its live state. diagram: makes a diagram of the marks you name and the arrows among them, in the same space, and puts it on the board. Write the board itself (notes, shapes, text, pictures, arrows) as you write any YAML.',
+      inputSchema: {
+        board: z.string().describe('The board, workspace/document'),
+        do: z.enum(['items', 'diagram']),
+        marks: z.array(z.string()).max(2000).optional().describe('Ids of the marks; for a diagram, every note and shape when absent'),
+        kind: z.string().optional().describe('items: the kind to file them as, workspace/name'),
+        title: z.string().optional().describe('diagram: its title'),
+        view: z.string().optional().describe('The board view, when the document holds more than one'),
+      },
+    },
+    guarded<{ board: string; do: 'items' | 'diagram'; marks?: string[] | undefined; kind?: string | undefined; title?: string | undefined; view?: string | undefined }>('vantage_board', async (args) => {
+      const [space, slug] = args.board.split('/');
+      if (!space || !slug) return text('board is workspace/document', true);
+      const { d } = await doc(space, slug, 'author');
+      const at = { document: d, space };
+      if (args.do === 'diagram') {
+        const r = await boardToDiagram(ctx, p, at, args);
+        return text(`${r.address} made: ${r.boxes} boxes, ${r.relations} relations; it is on the board now\n${r.url}`);
+      }
+      if (!args.marks?.length || !args.kind) return text('items needs marks, the ids of the notes, and kind, workspace/name', true);
+      const r = await notesToItems(ctx, p, at, { view: args.view, notes: args.marks, kind: args.kind });
+      return text([...r.items.map((i) => `${i.note} is [${i.key} (${i.title})](${i.url})`), ...(r.already.length ? [`already items: ${r.already.join(', ')}`] : [])].join('\n'));
     }),
   );
 

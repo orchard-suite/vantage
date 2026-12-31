@@ -14,7 +14,7 @@ function isPicture(kind: string): boolean {
 }
 
 /**
- * What a document holds: a picture makes it a diagram; else its decks, its
+ * What a document holds: a picture makes it a diagram, and a whiteboard alone a whiteboard (VAN-3056); else its decks, its
  * pages, its roadmap views, or its style. A kind's definition that draws no
  * view of its own is the kind's setup, not a roadmap (VAN-3068).
  */
@@ -22,7 +22,8 @@ export function documentForm(model: Model | undefined, document: Document | unde
   // A guide is a book of pages (guide.ts), whatever pictures and decks its pages show.
   if (document?.guide) return 'guide';
   const kinds = model?.views.map((v) => v.kind) ?? [];
-  if (kinds.some(isPicture)) return 'diagram';
+  const pictures = kinds.filter(isPicture);
+  if (pictures.length) return pictures.every((k) => k === 'board') ? 'board' : 'diagram';
   if (document?.kind && !document.views.length) return 'kind';
   if (document?.kind || kinds.some(isLiveView)) return 'roadmap';
   if (kinds.includes('deck') && !kinds.includes('doc')) return 'deck';

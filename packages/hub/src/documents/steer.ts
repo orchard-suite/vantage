@@ -71,11 +71,11 @@ function steerHint(yaml: string, action: HintAction): GraphEdit {
   const range = target.range;
   if (!range) throw badRequest('the target has no source range');
   const message = `steer: ${edit(doc, target, action)}`;
-  return { yaml: splice(yaml, range[0], range[1], target), message };
+  return { yaml: spliceMap(yaml, range[0], range[1], target), message };
 }
 
 /** The text with one map's block replaced by its re-stringified form, indented to the column where it started. */
-function splice(text: string, start: number, end: number, node: YAMLMap): string {
+export function spliceMap(text: string, start: number, end: number, node: YAMLMap): string {
   const column = start - text.lastIndexOf('\n', start - 1) - 1;
   const pad = ' '.repeat(column);
   const block = stringify(node, { lineWidth: 0 })
@@ -83,7 +83,7 @@ function splice(text: string, start: number, end: number, node: YAMLMap): string
     .map((line, i) => (i === 0 || line === '' ? line : pad + line))
     .join('\n');
   const tail = text.slice(end);
-  return text.slice(0, start) + (tail.startsWith('\n') || tail === '' ? block.replace(/\n$/, '') : block) + tail;
+  return text.slice(0, start) + (tail.startsWith('\n') || (tail === '' && !text.endsWith('\n')) ? block.replace(/\n$/, '') : block) + tail;
 }
 
 function edit(doc: Document, target: YAMLMap, action: HintAction): string {

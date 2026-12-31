@@ -3,9 +3,9 @@
  * updated; only a decision whose direction is abandoned outright, a 180,
  * gets a new record that supersedes the old one, which keeps its body under
  * the Superseded status (VAN-3087). Every write keeps a revision
- * and an audit entry. Numbers come from numbering.ts under a per-registry
- * lock.
+ * and an audit entry. Numbers come from numbering.ts under a per-registry lock.
  */
+import { boxNames } from '@vantage/model';
 import { keepTitles } from '../writing/title.ts';
 import { RECORD_TITLE_MAX } from './types.ts';
 import { overrides } from '../roles.ts';
@@ -134,7 +134,7 @@ export async function resolveGoverns(ctx: AppContext, p: Principal, registryWork
       if (!d) throw badRequest(`document ${key} not found`);
       const head = await headVersion(ctx.db, d);
       const model = head ? loadStored(head.yaml, head.imports).model : undefined;
-      m = { id: d.id, nodes: new Set(model?.nodes.keys() ?? []), views: new Set(model?.views.map((v) => v.id) ?? []) };
+      m = { id: d.id, nodes: new Set(model ? boxNames(model).keys() : []), views: new Set(model?.views.map((v) => v.id) ?? []) };
       models.set(key, m);
     }
     if (g.box !== undefined && !m.nodes.has(g.box)) throw badRequest(`${key} has no box ${g.box}; link a box by its id`);

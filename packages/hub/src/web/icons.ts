@@ -82,6 +82,7 @@ export const PATHS = {
   target: 'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM8 8h.01',
   grip: 'M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01',
   board: 'M2.5 3h3v10h-3ZM6.5 3h3v6.5h-3ZM10.5 3h3v8h-3Z',
+  sticky: 'M3 3h10v6.5L9.5 13H3ZM13 9.5H9.5V13',
   standard: 'M4 2.5h8v11l-4-2.5-4 2.5Z',
   shield: 'M8 2 13 4v4c0 3-2 5-5 6-3-1-5-3-5-6V4ZM6 8l1.5 1.5L10.5 6.5',
   /** A plain shield, for an app that guards and whose own logo may not be shown. */

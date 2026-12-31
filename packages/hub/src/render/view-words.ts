@@ -4,7 +4,7 @@
  * picture's boxes and lines. Read on a render thread, with the save's check
  * or by itself when a comment is written.
  */
-import type { Model, ResolvedDeckView, ResolvedView } from '@vantage/model';
+import { markName, type Model, type ResolvedDeckView, type ResolvedView } from '@vantage/model';
 import { docFileRef, docPage, docText, isHtmlSlide, MapAssetSource, parseDeck, plainText, type AssetSource } from '@vantage/render';
 import type { SlideContent } from '@vantage/layout';
 import { loadStored, type ImportMap } from '../documents/model.ts';
@@ -40,6 +40,10 @@ function wordsOfView(model: Model, v: ResolvedView, assets: AssetSource): PartWo
     if (text === undefined) return undefined;
     const deck = parseDeck(text, (id) => model.nodes.get(id)?.name);
     return { kind: 'slides', slides: deck.slides.map((s): SlideWords => ({ id: s.id, title: s.title, text: slideText(s, v, assets) })) };
+  }
+  if (v.kind === 'board') {
+    const names = new Map(v.marks.map((m) => [m.id, markName(m)]));
+    return { kind: 'boxes', boxes: [...names].map(([id, name]) => ({ id, name })), lines: v.arrows.flatMap((a) => (typeof a.from === 'string' && typeof a.to === 'string' ? [[names.get(a.from) ?? a.from, names.get(a.to) ?? a.to] as const] : [])) };
   }
   // A line drawn between two containers stands for the relations between what they hold.
   const names = (id: string): string[] => {

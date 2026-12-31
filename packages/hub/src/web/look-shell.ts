@@ -141,7 +141,7 @@ export const FRAME_CSS = `
 .kbtn kbd,.newbtn kbd{border-bottom-width:1px;padding:2px 5px}
 .tabbar{display:none}
 .pal,.create{padding:0;border:0;background:transparent;color:var(--ink);width:min(640px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 24vh);margin:12vh auto auto;overflow:visible}
-.create{width:min(720px,calc(100vw - 32px))}
+.create{width:min(800px,calc(100vw - 32px))}
 .pal::backdrop,.create::backdrop{background:var(--scrim)}
 .pal{display:none;flex-direction:column;background:var(--raise);border-radius:var(--r-xl);box-shadow:var(--shadow3);overflow:hidden}
 .pal[open]{display:flex}
