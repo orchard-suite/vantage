@@ -196,9 +196,29 @@ export const FRAME_CSS = `
 .crumb-ph a:hover{background:var(--hover);color:var(--ink)}
 .crumb-ph b{color:var(--ink);font-weight:var(--w-medium);flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbtn{min-width:0;width:30px;padding:0;justify-content:center}.kbtn .sp,.kbtn kbd{display:none}
+.tb-name{display:flex;min-width:0;align-items:center}
+.crumb-ph.whole b{white-space:normal;overflow-wrap:anywhere}
+.crumb-ph .ptile{width:22px;height:22px;margin:0 4px 0 0}
+.crumb-ph .ptile svg{width:13px;height:13px}
 }
+.tb-lead:empty,.tb-tail:empty.tb-tail,.tb-acts:empty,.ph-only{display:none}
 @media (max-width:640px){
 :root{--fs-xs:12px}
+/* A page's own part of the bar: its picker lies over its name, and its main act is an icon. */
+.crumb-ph{position:relative}
+.tb-tail{display:inline-flex;align-items:center}
+.tb-pick{display:inline-flex;align-items:center;gap:4px;margin-left:2px;color:var(--ink)}
+.tb-pick .tally{font-family:var(--mono);font-size:var(--fs-xs)}
+.tb-pick :is(select,button){position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0;font-size:16px}
+.crumb-ph>a{z-index:1}.crumb-ph>a~.tb-tail :is(select,button){left:44px;width:calc(100% - 44px)}
+.crumb-ph:has(.tb-pick) .tb-lead{display:none}
+.crumb-ph:has(.tb-pick :focus-visible){outline:2px solid var(--focus,var(--accent));outline-offset:-4px;border-radius:var(--r-m)}
+.ph-only{display:inline}
+.tb-acts{display:flex;flex:none}
+.tb-acts :is(.btn,.selbtn){width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border:0;background:none;box-shadow:none;color:var(--ink);font-size:0;gap:0;justify-content:center}
+.tb-acts .btn svg{width:18px;height:18px}
+.topbar:has(.tb-find) .kbtn{display:none}
+
 .shell,.shell.panel-open{grid-template-columns:minmax(0,1fr)}
 .rail{display:none}
 .main{padding-bottom:calc(72px + env(safe-area-inset-bottom));--dock-inset:0px}

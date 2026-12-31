@@ -6,6 +6,7 @@
  * and the connectors and publications that flow in and out. The hub's
  * models carry every number and word; these only draw them.
  */
+import { AboutPop } from './controls.tsx';
 import { personSheetHref } from '../../../hub/src/web/admin-pane/paths.ts';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { DiskBar as DiskBarModel, DiskKey as DiskKeyModel, DiskWhole as DiskWholeModel, MapTile, PersonRow, Pill as PillModel, WsRow } from '../../../hub/src/web/admin-view.ts';
@@ -70,11 +71,12 @@ export const ViewAs = ({ id, name }: { readonly id: string; readonly name: strin
 );
 
 /** A section of an admin page: its heading with a count, a note under it, and its body. */
-export function AdmSec({ id, title, count, note, extra, children }: { readonly id?: string; readonly title: string; readonly count?: number | string; readonly note?: ReactNode; readonly extra?: ReactNode; readonly children: ReactNode }) {
+export function AdmSec({ id, title, count, about, note, extra, children }: { readonly id?: string; readonly title: string; readonly count?: number | string; /** What explains the section, behind an i on its heading. */ readonly about?: ReactNode; readonly note?: ReactNode; readonly extra?: ReactNode; readonly children: ReactNode }) {
   return (
     <section className="adm-sec" {...(id ? { 'aria-labelledby': id } : {})}>
       <h2 className="sec" {...(id ? { id } : {})}>
         {title} {count !== undefined ? <span className="tally">{count}</span> : null}
+        {about ? <AboutPop>{about}</AboutPop> : null}
         {extra}
       </h2>
       {note ? <p className="sec-note">{note}</p> : null}

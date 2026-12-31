@@ -304,10 +304,10 @@ button.tr-tog:hover{background:var(--hover);color:var(--ink)}
 .pop .pnote{margin:0;padding:0 14px 8px;color:var(--muted);font-size:var(--fs-xs);line-height:1.45}
 @media (max-width:640px){
 .ls-row{padding:12px}
-.bd-tabs{display:flex;flex-wrap:wrap;gap:2px;margin-bottom:10px}
-.bd-tabs [role=tab]{flex:1 1 30%;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;padding:6px 10px;border:0;border-radius:var(--r-m);background:none;color:var(--muted);font:var(--w-medium) var(--fs-s) var(--font);cursor:pointer}
+.bd-tabs{display:flex;gap:2px;margin-bottom:10px;overflow-x:auto;scrollbar-width:none}
+.bd-tabs [role=tab]{flex:1 0 auto;min-width:72px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;padding:6px 10px;border:0;border-radius:var(--r-m);background:none;color:var(--muted);font:var(--w-medium) var(--fs-s) var(--font);cursor:pointer}
 .bd-tabs [role=tab] .n{font:600 var(--fs-l) var(--font);color:var(--ink2)}
-.bd-tabs .lb{text-align:center;overflow-wrap:anywhere;line-height:1.2}
+.bd-tabs .lb{text-align:center;white-space:nowrap;line-height:1.2}
 .bd-tabs [aria-selected=true]{background:var(--press);color:var(--ink)}
 .bd{display:block;overflow:visible;min-height:0}
 .bd-colh{display:none!important}

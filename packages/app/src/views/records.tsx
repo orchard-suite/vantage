@@ -6,11 +6,12 @@
  * filter that narrows as the reader types; Enter asks the hub, which reads
  * the whole record. J and K step through the rows.
  */
+import { usePhone } from '../frame/page-bar.ts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { RecordRow, RecordTag } from '../../../hub/src/web/records-page.ts';
 import { Icon } from '../kit/icon.tsx';
-import { KeyChip, PageHeader, Seal } from '../kit/marks.tsx';
+import { KeyChip, PageHeader, Seal, InBar } from '../kit/marks.tsx';
 import { MenuButton, Segmented } from '../kit/controls.tsx';
 import { Time } from '../kit/time.tsx';
 import { ApproverMark, Ruling } from '../kit/record.tsx';
@@ -74,6 +75,7 @@ function Row({ r, hidden }: { readonly r: RecordRow; readonly hidden: boolean })
 
 export function RecordsView({ view: m }: { readonly view: ViewOf<'records'> }) {
   const { act } = useActs();
+  const phone = usePhone();
   const l = m.list;
   const [q, setQ] = useState(l?.find.q ?? '');
   const list = useRef<HTMLDivElement>(null);
@@ -106,10 +108,12 @@ export function RecordsView({ view: m }: { readonly view: ViewOf<'records'> }) {
   const hides = (r: RecordRow): boolean => words.some((w) => !r.words.includes(w));
   const seen = [...l.waiting, ...l.groups.flatMap((g) => g.rows)].filter((r) => !hides(r)).length;
   const create = l.create ? (
-    <button type="button" className="btn primary sm" onClick={() => act(`create:record:${m.slug}`)}>
-      <Icon name="plus" size={14} />
-      New record
-    </button>
+    <InBar>
+      <button type="button" className="btn primary sm" aria-label="New record" onClick={() => act(`create:record:${m.slug}`)}>
+        <Icon name="plus" size={14} />
+        New record
+      </button>
+    </InBar>
   ) : null;
   const find = (e: FormEvent): void => {
     e.preventDefault();
@@ -117,28 +121,30 @@ export function RecordsView({ view: m }: { readonly view: ViewOf<'records'> }) {
     const s = p.toString();
     navigate(`${l.find.action}${s ? `?${s}` : ''}`);
   };
+  const facts = [
+    <KeyChip key="k" k={l.prefix} href={l.prefixHref} />,
+    l.ruledBy ? (
+      <span key="r" title={l.ruledBy.title}>
+        {l.ruledBy.text}
+      </span>
+    ) : null,
+    l.count,
+  ];
   return (
     <div className="records">
       <PageHeader
         tile={{ form: 'records' }}
         title={l.title}
-        sub={[
-          <KeyChip key="k" k={l.prefix} href={l.prefixHref} />,
-          l.ruledBy ? (
-            <span key="r" title={l.ruledBy.title}>
-              {l.ruledBy.text}
-            </span>
-          ) : null,
-          l.count,
-        ]}
+        bar="Decision records"
+        sub={phone ? [...facts].reverse() : facts}
         actions={create}
       />
-      <div className="rc-bar">
+      <div className="rc-bar pline">
         {l.registries.length ? <MenuButton label={l.registries.find((r) => r.on)?.label ?? 'Registry'} ariaLabel="Registry" align="left" items={l.registries.map((r) => ({ label: r.label, href: r.href, checked: r.on }))} /> : null}
         <Segmented label="Status" options={l.statuses.map((s) => ({ label: s.label, href: s.href, pressed: s.on }))} />
         <span className="sp" />
         {l.categories.length ? <MenuButton label="Category: All" ariaLabel="Category" items={l.categories.map((c) => ({ label: c.label, href: c.href, checked: c.on }))} /> : null}
-        <form className="rc-find" onSubmit={find}>
+        <form className="rc-find find-ic" onSubmit={find}>
           <label className="sr-only" htmlFor="rc-q">
             Filter records by text
           </label>

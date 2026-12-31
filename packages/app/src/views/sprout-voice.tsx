@@ -246,7 +246,7 @@ function VoicePage({ m }: { readonly m: VoiceAt<PersonVoice> }) {
   const first = v.groups.length <= 3;
   return (
     <div className="ys">
-      <PageHeader title="My writing voice" sub={['For mail and chat that go out as you.']} actions={<StudyButton m={m} label="Study my writing" w={w} />} />
+      <PageHeader title="My writing voice" about="For mail and chat that go out as you." actions={<StudyButton m={m} label="Study my writing" w={w} />} />
       <WriteError text={w.error} />
       <StudyLine study={m.study} />
       {asks ? (

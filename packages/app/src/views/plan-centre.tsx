@@ -127,6 +127,7 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
         {edit === 'name' ? <Rename m={m} run={run} close={() => setEdit(undefined)} /> : <h2>{m.title}</h2>}
         {m.review && !m.review.ended ? <span className="rq-tag">In review</span> : null}
         {m.review ? <span className="sp" /> : null}
+        <div className="pl-acts">
         <AskChief className="btn" ask={`About the plan ${mentionSource(m.key)}:`} says="Say what to change in this plan, and your chief of staff changes it." />
         {m.fills ? (
           <button type="button" className="btn" aria-expanded={adding && !m.locked} disabled={m.locked !== undefined} onClick={() => setAdding(!adding)}>
@@ -163,6 +164,7 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
           </button>
         ) : null}
         <More m={m} run={run} open={open} edit={setEdit} total={total} {...(m.review && !m.review.ended ? { review: <InReview m={m} run={run} back={may('back') ? back : undefined} /> } : {})} />
+        </div>
       </div>
       {edit === 'about' ? (
         <About m={m} run={run} close={() => setEdit(undefined)} />

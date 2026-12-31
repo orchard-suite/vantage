@@ -80,8 +80,6 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   links: part('document'),
   deck_rows: part('document'),
   document_editions: part('document'),
-  page_events: part('document'),
-  page_keep: part('document'),
   page_updates: part('document'),
   style_editions: part('document'),
   item_links: part('item'),
