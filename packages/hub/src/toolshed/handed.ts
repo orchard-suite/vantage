@@ -6,7 +6,9 @@
  * reads and what it holds never disagree. The layers' text is the hub's.
  *
  * The hub keeps the last answer for each: an hour Toolshed is away, or
- * cannot read who is in a group, never takes a layer from anyone.
+ * cannot read who is in a group, never takes a layer from anyone. A
+ * process of the hub with no Toolshed in its settings reads what the others
+ * kept, so one hub never has two answers to who a builder is.
  */
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
@@ -80,7 +82,8 @@ async function told(ctx: AppContext, path: string): Promise<Handed | undefined> 
 
 /** What the shed hands someone, as Toolshed says now, else as it last said; undefined for a builder it does not declare. */
 export async function handed(ctx: AppContext, orgId: string, to: HandedTo): Promise<Handed | undefined> {
-  if (!ctx.config.TOOLSHED_URL || !ctx.config.TOOLSHED_TOKEN) return 'builder' in to ? undefined : NOTHING;
+  const none = 'builder' in to ? undefined : NOTHING;
+  if (!ctx.config.TOOLSHED_URL || !ctx.config.TOOLSHED_TOKEN) return (await lastHanded(ctx, orgId, to)) ?? none;
   const who = keyOf(to);
   let path: string;
   if ('builder' in to) path = `builders/${encodeURIComponent(to.builder)}`;
@@ -92,15 +95,15 @@ export async function handed(ctx: AppContext, orgId: string, to: HandedTo): Prom
   try {
     const now = await told(ctx, path);
     if (now) await ctx.db.query('insert into handed_out (org_id, who, answer) values ($1, $2, $3) on conflict (org_id, who) do update set answer = excluded.answer, at = now()', [orgId, who, JSON.stringify(now)]);
-    return now ?? ('builder' in to ? undefined : NOTHING);
+    return now ?? none;
   } catch (err) {
     const last = await lastHanded(ctx, orgId, to);
     ctx.log.warn('toolshed.handed.unread', { who, error: err instanceof Error ? err.message : String(err), since: last?.since ?? null });
-    return last ?? ('builder' in to ? undefined : NOTHING);
+    return last ?? none;
   }
 }
 
-/** What the shed hands a person: nothing where the hub reads no Toolshed. */
+/** What the shed hands a person: nothing where the hub never read a Toolshed. */
 export const personHanded = async (ctx: AppContext, orgId: string, userId: string): Promise<Handed> => (await handed(ctx, orgId, { userId })) ?? NOTHING;
 
 const keyOf = (to: HandedTo): string => ('builder' in to ? `builder:${to.builder}` : `user:${to.userId}`);
@@ -141,10 +144,10 @@ export async function keptEntries(db: Db, orgId: string): Promise<readonly ShedE
   return (await maybe<{ answer: readonly ShedEntry[] }>(db, 'select answer from handed_out where org_id = $1 and who = $2', [orgId, OUTLINE]))?.answer ?? [];
 }
 
-/** Every entry of the shed; none where the hub reads no Toolshed, and the last ones read where it does not answer now. */
+/** Every entry of the shed: the last ones the hub read where it does not answer now, or this process reads none; none where the hub never read one. */
 export async function shedEntries(ctx: Pick<AppContext, 'config' | 'fetch' | 'log' | 'db'>, orgId: string, now = Date.now()): Promise<readonly ShedEntry[]> {
   const url = ctx.config.TOOLSHED_URL;
-  if (!url || !ctx.config.TOOLSHED_TOKEN) return [];
+  if (!url || !ctx.config.TOOLSHED_TOKEN) return keptEntries(ctx.db, orgId);
   const at = `${url} ${orgId}`;
   const has = held.get(at);
   if (has && now - has.at < OUTLINE_MS) return has.entries;

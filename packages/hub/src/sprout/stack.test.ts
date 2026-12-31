@@ -100,6 +100,27 @@ describe('the stack each agent reads', () => {
     expect(read(await builderStack(t.ctx, lee, undefined, { space: 'shop' }))).toEqual(['organization', 'space shop']);
   });
 
+  test("a builder in a person's own space reads what that person is handed, as a job there does, and none of their words", async () => {
+    const lee = who['lee']!;
+    const own = (await t.ctx.db.query<{ id: string }>("select id from workspaces where kind = 'personal' and owner_user_id = $1", [lee.userId]))[0]!.id;
+    const s = await builderStack(t.ctx, lee, undefined, { workspaceId: own });
+    expect(read(s)).toEqual(LEE);
+    expect(read(await jobStack(t.ctx, lee.orgId, own))).toEqual(LEE);
+    // Its tools are that person's, from the same entries.
+    expect(from(s)).toEqual(domains(s));
+    // One named for it still reads its own entry's.
+    expect(read(await builderStack(t.ctx, lee, 'finance-builder', { workspaceId: own }))).toEqual(['organization', 'persona business', 'domain finance']);
+  });
+
+  test('a process of the hub with no Toolshed in its settings reads the layers the others kept', async () => {
+    const lee = who['lee']!;
+    const bareWorker = { ...t.ctx, config: { ...t.ctx.config, TOOLSHED_URL: undefined, TOOLSHED_TOKEN: undefined } };
+    await builderStack(t.ctx, lee, 'platform-builder');
+    await personStack(t.ctx, lee);
+    expect(read(await builderStack(bareWorker, lee, 'platform-builder'))).toEqual(['organization', 'persona engineer', 'domain technology', 'domain platform']);
+    expect(read(await personStack(bareWorker, lee))).toEqual([...LEE, 'person standing']);
+  });
+
   test("a division the org chart puts under finance gets none of finance's text, and its four departments get the division's", async () => {
     for (const [name, own] of [['pat', 'platform'], ['sue', 'support'], ['sam', 'security'], ['del', 'delivery']] as const) expect(domains(await personStack(t.ctx, who[name]!))).toEqual(['domain technology', `domain ${own}`]);
     expect(domains(await personStack(t.ctx, who['finn']!))).toEqual(['domain finance']);

@@ -102,15 +102,20 @@ export async function buildersIn(db: Db, workspaceId: string, entries: readonly 
   return { ...(first ? { default: first.b, from: first.from } : {}), allowed: [...new Map(allowed.map((b) => [b.name, b])).values()] };
 }
 
+/** Who work in a person's own space reads as where no builder is named for it: the layers and the persona its person is handed, and none of their own words. Undefined for a team's space, whose owner's own layers are no part of its work. */
+export async function ownWho(ctx: AppContext, orgId: string, workspaceId: string): Promise<Who | undefined> {
+  const ws = await workspaceById(ctx.db, workspaceId);
+  return ws?.owner_user_id && ws.kind !== 'team' ? handedWho(ctx, orgId, await personHanded(ctx, orgId, ws.owner_user_id)) : undefined;
+}
+
 /**
  * Who a job reads as: nobody, so none of a person's own words. In a team's
  * space it reads what the space's default builder reads; in a person's
  * own, the layers its person is handed.
  */
 export async function jobWho(ctx: AppContext, orgId: string, workspaceId: string): Promise<Who> {
-  const ws = await workspaceById(ctx.db, workspaceId);
-  // A team's space has an owner too, whose own layers are no part of its work.
-  if (ws?.owner_user_id && ws.kind !== 'team') return handedWho(ctx, orgId, await personHanded(ctx, orgId, ws.owner_user_id));
+  const own = await ownWho(ctx, orgId, workspaceId);
+  if (own) return own;
   const at = (await buildersHere(ctx, orgId, workspaceId)).default;
   return handedWho(ctx, orgId, (at && (await handed(ctx, orgId, { builder: at.name }))) ?? { entries: [], layers: [] });
 }
