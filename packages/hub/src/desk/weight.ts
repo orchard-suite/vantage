@@ -66,8 +66,8 @@ interface Reached {
   readonly urgency: string | null;
 }
 
-/** The word that says how urgent an item is: its horizon, else its priority. The horizon is read by its rule, from the items alone, so the Inbox's version still says when it changed. */
-const URGENCY_SQL = `(select coalesce(nullif(u.h, 'later'), i.labels ->> 'priority', u.h) from (select ${horizonRule('i')} as h) u)`;
+/** The word that says how urgent an item is: its horizon, else its priority. The horizon is read by its rule, from the items alone, so the Inbox's version still says when it changed; `offset 0` has it worked out once for its two uses. */
+const URGENCY_SQL = `(select coalesce(nullif(u.h, 'later'), i.labels ->> 'priority', u.h) from (select ${horizonRule('i')} as h offset 0) u)`;
 
 /** The most urgent of two words; the first wins a tie. */
 const moreUrgent = (a: string | null, b: string | null): string | null => (b && (!a || urgencyOf(b) > urgencyOf(a)) ? b : a);
