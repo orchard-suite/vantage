@@ -19,6 +19,10 @@ export interface Candidate {
 /** The most people one question offers. */
 export const CANDIDATES_MAX = 8;
 
+/** What the hub asks a request's asker once it answered them itself: their yes makes that answer count (targets.ts). */
+export const SOLVED_HEAD = 'Did this solve it?';
+export const SOLVED = 'Yes, it did';
+
 /** The header the hub asks whether shipped work is done with, and its two answers. */
 export const ORPHAN_HEAD = 'Done, or what is left?';
 export const DONE = 'It is done';

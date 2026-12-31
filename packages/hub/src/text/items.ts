@@ -5,7 +5,9 @@
  * kind's prefix; patch and write change its title, labels, parent, plan, owner, scope, and body
  * through the same put every other door calls.
  */
+import { queueWords, targetsLine, targetsPart } from '../tracking/request-queue.ts';
 import { typeLine } from '../tracking/request-types.ts';
+import { isRequest } from '../tracking/risk.ts';
 import { hasHorizon, HORIZONS } from '../tracking/horizon.ts';
 import { pulseOf, pulseWords } from '../tracking/pulse.ts';
 import { codeRow } from '../tracking/codes.ts';
@@ -223,10 +225,11 @@ async function footingPart(ctx: AppContext, p: Principal, item: ItemState): Prom
   return [head, 'moved since:', ...m.moved.map((x) => `  ${x.name} ${x.change}${x.url ? ` ${x.url}` : ''}`), ...(m.hidden ? [`  ${m.hidden} more where you cannot open`] : []), ...diffs.map((d) => `\n${d}`)].join('\n');
 }
 
-export const rowLine = (ctx: Pick<AppContext, 'config'>, r: Row): string => `  ${titledLink(r.key, r.title, itemLink(ctx, r.workspace, r.key))}  ${r.state}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${r.attested ? `  ${attestedText(r.attested)}` : r.grade ? `  done, ${r.grade}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.tags.length ? `  tags ${r.tags.join(', ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}${r.exposure !== undefined ? `  exposure ${r.exposure}` : ''}`;
+export const rowLine = (ctx: Pick<AppContext, 'config'>, r: Row): string => `  ${titledLink(r.key, r.title, itemLink(ctx, r.workspace, r.key))}  ${r.state}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${r.attested ? `  ${attestedText(r.attested)}` : r.grade ? `  done, ${r.grade}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.tags.length ? `  tags ${r.tags.join(', ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}${r.exposure !== undefined ? `  exposure ${r.exposure}` : ''}${r.queue ? queueWords(r.queue) : ''}`;
 
 /** The order a kind's rows come in, in words, as `find` sorts one kind. */
 function orderWords(def: KindDef): string {
+  if (isRequest(def)) return 'the nearest target first, then in their place, then newest first';
   return horizonOf(def) ? 'by horizon, then in their place, then newest first' : 'in their place, then newest first';
 }
 
@@ -243,6 +246,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   // What an agent names the list by: `<space>/work/<kind>`.
   const at = listAddress(kind.address);
   if (part === 'sizes') return sizesText(at, def, await sizesOf(ctx, p, kind));
+  if (part === 'targets' && isRequest(def)) return targetsPart(ctx.dbRead, p.orgId, at, kind.id);
   if (part === 'declines') return declinesText(at, await declinesByLine(ctx.dbRead, [kind.workspace_id], kind.id));
   if (part === 'labels' && !def.states.some((s) => s.id === part)) return labelsPart(at, kind.address, def.labels, await spaceTags(ctx.db, kind.workspace_id));
   if (part === 'next-up') return [`${at}#next-up: each item free to start, by running epic, in the lineup (guide#the-one-order)`, ...nextLines(ctx, await programNext(ctx.dbRead, p.orgId, [kind.id]), '  nothing may start now')].join('\n');
@@ -295,6 +299,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
         ...(goal ? [`years: ${at}#${new Date().getUTCFullYear()} lists one year's goals (a year label, or a period that reaches into it); <key>#measure its measures, <key>#toward what works toward it, <key>#parts its children`] : []),
         `flow and forecast: ${at}#flow (cycle time and throughput, by owner and agent), ${at}#critical-path (to each milestone, with slack), <key>#forecast (one item)`,
         ...(def.labels.some((l) => l.name === 'size') ? [`sizes: ${at}#sizes (what each size took in runs, and open items past one run)`] : []),
+          ...(isRequest(def) ? [`targets: ${at}#targets (first answers and resolves met and missed, by lane and type)`] : []),
           ...(def.states.some((st) => st.class === 'parked') ? [`declines: ${at}#declines (its declined items by the line each quotes, most hit first)`] : []),
         ]
       : []),
@@ -330,6 +335,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
   return [
     `${c.key}: ${c.title}  version ${c.version}  ${c.kind} ${c.kindName}`,
     `${c.state} (${c.stateText}) since ${c.since}; asked by ${c.asker ?? 'nobody'}${c.lane ? ` (lane: ${c.lane})` : ''}; owner ${c.owner ?? 'none'}; held by ${c.holders.join(', ') || 'nobody'}`,
+    ...(c.targets ? [`targets: ${targetsLine(c.targets)} (guide#targets)`] : []),
     ...(c.delegated ? [`delegated ${c.delegated}`] : []),
     ...(c.claim ? [`working now: ${c.claim}`] : []),
     ...(c.talking ? [`in a conversation now: ${talkingText(c.talking, c.stateText)}`] : []),

@@ -45,8 +45,8 @@ export const SNOOZE_CHOICES: readonly SnoozeChoice[] = [
   { label: 'Next week', weekday: 1 },
 ];
 
-/** What wakes a snoozed item early: a question to the person, a task given to them or a move it waits on them for, a mention, a run that stopped, or the item going overdue. */
-export const WAKES: ReadonlySet<ItemNoticeKind> = new Set(['question', 'assigned', 'waiting', 'mention', 'lapsed', 'overdue']);
+/** What wakes a snoozed item early: a question to the person, a task given to them or a move it waits on them for, a mention, a run that stopped, the item going overdue, or its time to answer running out. */
+export const WAKES: ReadonlySet<ItemNoticeKind> = new Set(['question', 'assigned', 'waiting', 'mention', 'lapsed', 'overdue', 'target']);
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** A day and a minute; one that names no zone reads on the hub's clock. */

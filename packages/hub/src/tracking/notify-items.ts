@@ -26,6 +26,7 @@ import { clockOf, dayOf } from '../day.ts';
 import { itemLink, workspaceSlug } from '../text/links.ts';
 import { membersOf, selfApprovalOffIn } from './gate.ts';
 import { kindById, rootOf } from './kinds.ts';
+import { targetsWritten } from './target-notices.ts';
 import { isWorked, readProof } from './worked.ts';
 import { citedOn } from './align-read.ts';
 import { addDays, newlyDue } from './due.ts';
@@ -47,7 +48,7 @@ export interface Appended {
 }
 
 /** The people in each team, by team id. */
-async function teamPeople(db: Db, teamIds: readonly string[]): Promise<Map<string, string[]>> {
+export async function teamPeople(db: Db, teamIds: readonly string[]): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   if (!teamIds.length) return out;
   for (const r of await db.query<{ team_id: string; user_id: string }>('select team_id, user_id from team_members where team_id = any($1::text[])', [teamIds])) out.set(r.team_id, [...(out.get(r.team_id) ?? []), r.user_id]);
@@ -129,6 +130,11 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const quiet = asked.length > 0 && (await quietSpaces(ctx.db, [a.after.workspaceId])).size > 0;
       const notices = await readersNotices(ctx.db, { def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, mentioned, ...(scopeName ? { scopeName } : {}), ...(decider ? { decider } : {}), ...(asked.length ? { asked, ...(quiet ? { quiet: true as const } : {}) } : {}), ...(shipped.length ? { shipped } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
       deliveries.push(...(await sendNotices(ctx, a.after, notices)));
+    }
+    // The clock of a request turns on what just happened to it, so its next moment is set again (VAN-3155 point 16).
+    for (const id of new Set(appended.map((a) => a.after.id))) {
+      const mine = appended.filter((a) => a.after.id === id);
+      await targetsWritten(ctx, mine[0]!.before, mine.at(-1)!.after);
     }
   } catch (err) {
     ctx.log.error('item.notices.failed', { error: err as Error, events: appended.length });

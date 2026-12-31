@@ -1,5 +1,6 @@
 /** Hours from a time system (VAN-3097): whole periods replaced, people and programs matched when read, capacity from the calendar, utilization behind the analytics grant, and labor cost by program for the catalog. */
 import { describe, expect, test } from 'bun:test';
+import { HOUR_MS, workCalendar } from './working.ts';
 import { TimeSchema, type TimeInput } from '@vantage/connectors';
 import { bare } from '../testing.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
@@ -66,8 +67,12 @@ async function seeded() {
 
 describe('hours from a time system', () => {
   test('a month reads as hours over capacity by program, person, and week; capacity is the calendar less its days off, else the expected hours', async () => {
-    const { t, root, ada, push, read } = await seeded();
+    const { t, root, ada, org, push, read } = await seeded();
+    // The calendar's day off is out of a request's working time too: Friday 16:00 to Tuesday 10:00 is two hours, not ten.
+    const worked = async () => (await workCalendar(t.ctx.db, org)).between(Date.parse('2026-10-09T16:00Z'), Date.parse('2026-10-13T10:00Z')) / HOUR_MS;
+    expect(await worked()).toBe(10);
     await push(OCTOBER);
+    expect(await worked()).toBe(2);
     // Planned time is the plan the person's timesheet shows beside what they logged.
     expect((await sheetOf(t.ctx, ada.principal, ada.principal.userId, weekDays(weekOf('2026-10-02')))).plannedTotal).toBe(8);
     const a = await read(root, 'estate');

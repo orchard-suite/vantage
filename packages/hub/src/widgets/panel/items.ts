@@ -156,7 +156,7 @@ async function filterOf(ctx: AppContext, p: Principal, query: string): Promise<{
   const { parsed, find } = await compileQuery(ctx, p, reach, query);
   if (parsed.change.length) throw badRequest('a panel only reads: its query changes nothing, so it takes no | and what follows');
   const { where, params } = await itemWhere(ctx, p, find, reach);
-  const order = await orderOf(ctx, p, find, params);
+  const order = await orderOf(ctx, p, find, params, [...reach.roles.keys()]);
   return { from: `${find.discarded ? 'item_rows' : 'items'} i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id`, where: where.join(' and '), params, order, reach };
 }
 

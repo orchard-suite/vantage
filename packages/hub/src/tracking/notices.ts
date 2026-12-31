@@ -183,6 +183,24 @@ export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId
   return out;
 }
 
+type Move = Extract<EventData, { type: 'moved' }>;
+
+/** The kind's move an event made: of two between the same states, the hub's is the one proof makes. */
+const madeBy = (def: KindDef, d: Move, hub: boolean): KindDef['moves'][number] | undefined => {
+  const pair = def.moves.filter((m) => m.from === d.from && m.to === d.to);
+  return pair.find((m) => !!m.who?.includes('proof') === hub) ?? pair[0];
+};
+
+/** Whether a move is the asker's to make: a withdraw, or an answer back. */
+const askersOwn = (def: KindDef, d: Move, hub: boolean): boolean => !!madeBy(def, d, hub)?.who?.includes('asker');
+
+/** Whether a move on a request tells its asker what became of it: it closes it, or takes it on as named work. Its first is a first answer (targets.ts). */
+export function tellsAsker(def: KindDef, d: Move, from: ItemState['class'] | undefined, hub: boolean): boolean {
+  if (from === d.class || askersOwn(def, d, hub)) return false;
+  const move = madeBy(def, d, hub);
+  return d.class === 'done' || d.class === 'parked' || (!!move && namesWork(move));
+}
+
 /**
  * A request's asker hears what became of it (VAN-3149, VAN-3155): the move
  * that takes it on, naming its work, and the move that resolves or parks
@@ -193,14 +211,12 @@ export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId
  */
 function decided({ def, before, after, data, actor, line, teams, decider, shipped }: NoticeInput): Notice[] {
   if (data.type !== 'moved' || rootOf(def) !== 'request' || !after.askerId || before?.class === after.class) return [];
-  const pair = def.moves.filter((m) => m.from === data.from && m.to === data.to);
-  const move = pair.find((m) => !!m.who?.includes('proof') === !!actor.hub) ?? pair[0];
-  if (move?.who?.includes('asker')) {
+  if (askersOwn(def, data, !!actor.hub)) {
     if (before?.class !== 'parked' && before?.class !== 'done') return [];
     const to = [...new Set([...(decider ? [decider] : []), ...ownerPeople(after.owner, teams)])].filter((u) => u !== actor.userId);
     return to.length ? [{ kind: 'waiting', to, title: `${after.key} was answered back: ${clip(after.title, 120)}`, text: clip(`${actor.label} answered the ${stateOf(def, data.from)?.text.toLowerCase() ?? data.from} with what it missed.${data.note ? ` ${data.note}` : ''}`) }] : [];
   }
-  if (after.class !== 'done' && after.class !== 'parked' && !(move && namesWork(move))) return [];
+  if (!tellsAsker(def, data, before?.class, !!actor.hub)) return [];
   const into = stateOf(def, data.to)?.text ?? data.to;
   const back = def.moves.find((m) => m.from === data.to && m.who?.includes('asker'));
   const cited = after.class === 'parked' && line ? ` It goes against a line of ${line.ref}: "${line.quote}"${/[.!?]$/.test(line.quote) ? '' : '.'}` : '';
