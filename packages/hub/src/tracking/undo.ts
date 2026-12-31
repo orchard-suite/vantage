@@ -192,6 +192,8 @@ function reversal(d: EventData, before: ItemState, def: KindDef, now: ItemState,
     case 'ticked':
       return { type: 'unticked', text: d.text, note };
     case 'watched':
+      // An asker's own watch is part of the filing: dropping the request tells them so.
+      if (d.asked) return undefined;
       return { type: 'unwatched', userId: d.userId };
     case 'unwatched':
       return { type: 'watched', userId: d.userId };

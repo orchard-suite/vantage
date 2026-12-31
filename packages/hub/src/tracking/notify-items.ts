@@ -26,10 +26,13 @@ import { clockOf, dayOf } from '../day.ts';
 import { itemLink, workspaceSlug } from '../text/links.ts';
 import { membersOf, selfApprovalOffIn } from './gate.ts';
 import { kindById, rootOf } from './kinds.ts';
-import { isWorked, readProof } from './worked.ts';
+import { readProof } from './worked.ts';
 import { citedOn } from './align-read.ts';
 import { addDays, newlyDue } from './due.ts';
-import { clip, dueNotice, ownerPeople, teamsNamed, type AskedFrom, type Notice } from './notices.ts';
+import { clip, dueNotice, ownerPeople, teamsNamed, type Notice } from './notices.ts';
+import { shippedNotices, type FollowedRequest } from './request-steps.ts';
+import { waitsOnWork } from './request-work.ts';
+import { unfollowLink } from './unfollow.ts';
 import { quietSpaces, readersNotices, wholeAmong } from './public-notices.ts';
 import type { Actor } from './store.ts';
 import type { EventData, ItemState } from './state.ts';
@@ -66,13 +69,13 @@ async function mentionedIn(db: Db, orgId: string, workspaceId: string, text: str
   return [...new Set(tokens.map((t) => byAddress.get(normalAddress(t) ?? '') ?? t).filter((id) => readers.has(id)))];
 }
 
-/** "<agent> for <person>", or the person alone, as a notice names who acted. */
-async function actorLabel(db: Db, actor: Actor): Promise<string> {
-  if (actor.kind === 'system') return 'The hub';
-  if (actor.kind === 'app' || !actor.userId) return (actor.userId && (await ruleLabels(db, [actor.userId])).get(actor.userId)) || 'An app';
+/** How a notice names who acted: "<agent> for <person>", or the person alone, whom the public view names. */
+async function actorNamed(db: Db, actor: Actor): Promise<{ readonly label: string; readonly name?: string }> {
+  if (actor.kind === 'system') return { label: 'The hub' };
+  if (actor.kind === 'app' || !actor.userId) return { label: (actor.userId && (await ruleLabels(db, [actor.userId])).get(actor.userId)) || 'An app' };
   const person = (await maybe<{ label: string }>(db, 'select coalesce(email, display_name, subject) as label from users where id = $1', [actor.userId]))?.label ?? 'Someone';
   const agent = actor.agentId ? (await agentLabels(db, [actor.agentId])).get(actor.agentId) : undefined;
-  return agent ? `${agent} for ${person}` : person;
+  return agent ? { label: `${agent} for ${person}`, name: person } : { label: person };
 }
 
 /** Stores and sends each notice to each of its people, with the item's link, which opens a question at its card. One of a run skips whoever has the item in front of them. Answers the deliveries, which never reject. */
@@ -83,12 +86,14 @@ export async function sendNotices(ctx: AppContext, item: Pick<ItemState, 'orgId'
     const at = n.about ?? item;
     const link = itemLink(ctx, await workspaceSlug(ctx, at.workspaceId), at.key);
     const part = n.ask?.id ?? n.at;
-    const there = RUN_NOTICE_KINDS.includes(n.kind) ? await onPageNow(ctx.db, item.orgId, at.key, n.to) : new Set<string>();
+    // A question a request puts to whoever follows it comes as its step, and needs them all the same.
+    const needs = n.ask ? 'question' : n.kind;
+    const there = RUN_NOTICE_KINDS.includes(needs) ? await onPageNow(ctx.db, item.orgId, at.key, n.to) : new Set<string>();
     if (there.size) ctx.log.info('item.notices.seen', { item: at.key, kind: n.kind, people: there.size });
-    await wake(ctx.db, item.orgId, at.key, n.kind, n.to);
+    await wake(ctx.db, item.orgId, at.key, needs, n.to);
     for (const userId of n.to) {
       if (there.has(userId)) continue;
-      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: at.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link: part ? `${link}#${askAnchor(part)}` : link, item: at.key, ...(n.ask ? { ask: n.ask } : {}), ...(n.once ? { once: n.once } : {}) });
+      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: at.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link: part ? `${link}#${askAnchor(part)}` : link, item: at.key, ...(n.ask ? { ask: n.ask } : {}), ...(n.once ? { once: n.once } : {}), ...(n.follows ? { unfollow: await unfollowLink(ctx.config, n.follows, userId) } : {}) });
       deliveries.push(sent.delivery);
     }
   }
@@ -104,10 +109,10 @@ export async function sendNotices(ctx: AppContext, item: Pick<ItemState, 'orgId'
 export async function noticeWrite(ctx: AppContext, actor: Actor, appended: readonly Appended[]): Promise<Promise<void>[]> {
   const deliveries: Promise<void>[] = [];
   try {
-    const labels = new Map<Actor, string>();
+    const names = new Map<Actor, Awaited<ReturnType<typeof actorNamed>>>();
     for (const a of appended) {
       const by = a.actor ?? actor;
-      const label = labels.get(by) ?? labels.set(by, await actorLabel(ctx.db, by)).get(by)!;
+      const named = names.get(by) ?? names.set(by, await actorNamed(ctx.db, by)).get(by)!;
       const kind = await kindById(ctx.db, a.after.kindId);
       if (!kind) continue;
       const def = kind.definition;
@@ -124,11 +129,11 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const steps = await stepsOf(ctx.db, a.after);
       const line = a.data.type === 'moved' && a.after.class === 'parked' && a.after.askerId ? await citedOn(ctx.db, a.after.id) : undefined;
       const decider = a.data.type === 'moved' && (a.before?.class === 'parked' || a.before?.class === 'done') && a.after.askerId ? await deciderOf(ctx.db, a.after.id, a.data.from) : undefined;
-      const asked = a.data.type === 'moved' && a.after.class === 'done' && a.before?.class !== 'done' ? await askedFrom(ctx.db, a.after) : [];
       const shipped = a.data.type === 'moved' && by.kind === 'system' && a.after.class === 'done' && a.before?.class !== 'done' && rootOf(def) === 'request' ? await shippedFor(ctx.db, a.after) : [];
-      const quiet = asked.length > 0 && (await quietSpaces(ctx.db, [a.after.workspaceId])).size > 0;
-      const notices = await readersNotices(ctx.db, { def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, mentioned, ...(scopeName ? { scopeName } : {}), ...(decider ? { decider } : {}), ...(asked.length ? { asked, ...(quiet ? { quiet: true as const } : {}) } : {}), ...(shipped.length ? { shipped } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
+      const notices = await readersNotices(ctx.db, { def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', ...named }, mentioned, ...(scopeName ? { scopeName } : {}), ...(decider ? { decider } : {}), ...(shipped.length ? { shipped } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
       deliveries.push(...(await sendNotices(ctx, a.after, notices)));
+      const asked = a.data.type === 'moved' && a.after.class === 'done' && a.before?.class !== 'done' ? await askedFor(ctx.db, a.after) : [];
+      if (asked.length) deliveries.push(...(await sendNotices(ctx, a.after, shippedNotices(a.after, asked, (await quietSpaces(ctx.db, [a.after.workspaceId])).size > 0).map((n) => ({ ...n, to: n.to.filter((u) => u !== by.userId) })))));
     }
   } catch (err) {
     ctx.log.error('item.notices.failed', { error: err as Error, events: appended.length });
@@ -209,25 +214,30 @@ export async function noticeUnfinished(ctx: AppContext, s: Pick<ItemState, 'id' 
   }
 }
 
-/** The work a request became that is done, as `KEY title`: what its asker is told shipped (VAN-3155). */
+/** The work a request became that is done, by title, as its public view names it: what whoever follows it is told shipped (VAN-3155). */
 async function shippedFor(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promise<string[]> {
   const proof = await readProof(db, item, true);
-  const done = proof.items.filter((i) => i.class === 'done').map((i) => i.key);
-  const rows = new Map((await db.query<{ key: string; title: string; workspace_id: string }>('select key, title, workspace_id from items where key = any($1::text[])', [done])).map((r) => [r.key, r]));
+  const done = proof.items.filter((i) => i.class === 'done');
+  const rows = new Map((await db.query<{ key: string; title: string; workspace_id: string }>('select key, title, workspace_id from items where key = any($1::text[])', [done.filter((i) => !i.ticket).map((i) => i.key)])).map((r) => [r.key, r]));
   const quiet = await quietSpaces(db, [...rows.values()].map((r) => r.workspace_id));
-  const named = done.filter((k) => !quiet.has(rows.get(k)?.workspace_id ?? '')).map((k) => (rows.has(k) ? `${k} ${clip(rows.get(k)!.title, 80)}` : k));
+  const named = done.flatMap((i) => (i.ticket ? [i.key] : rows.has(i.key) && !quiet.has(rows.get(i.key)!.workspace_id) ? [clip(rows.get(i.key)!.title, 80)] : []));
   return named.length === done.length ? named : [...named, 'work in a space of its own'];
 }
 
-/** The requests an item came from, each with its asker: only a request that closed when it was accepted, since one that waits on its work hears from its own resolve (VAN-3155). */
-async function askedFrom(db: Db, item: Pick<ItemState, 'links'>): Promise<AskedFrom[]> {
-  const ids = item.links.filter((l) => l.rel === 'came-from').map((l) => l.target);
-  if (!ids.length) return [];
-  const rows = await db.query<{ key: string; title: string; asker_id: string; kind_id: string; workspace_id: string }>('select key, title, asker_id, kind_id, workspace_id from items where id = any($1::text[]) and asker_id is not null', [ids]);
-  const out: AskedFrom[] = [];
+/** The requests an item is the work of, that are told of it apart: not one set aside, and not one its proof resolved, whose resolve says what shipped (VAN-3155). */
+async function askedFor(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promise<FollowedRequest[]> {
+  const rows = await db.query<{ id: string; key: string; title: string; kind_id: string; workspace_id: string; watchers: string[]; state: string }>(
+    `select r.id, r.key, r.title, r.kind_id, r.workspace_id, r.watchers, r.state
+       from items r join item_kinds k on k.id = r.kind_id
+      where k.root = 'request' and r.class <> 'parked' and (r.id = any($2::text[]) or r.id in (select l.item_id from item_links l where l.rel = 'proof' and l.target = $1))
+        and not (r.class = 'done' and coalesce((select e.actor_kind from item_events e where e.item_id = r.id and e.type = 'moved' order by e.position desc limit 1), '') = 'system')
+      order by r.key`,
+    [item.id, item.links.filter((l) => l.rel === 'came-from').map((l) => l.target)],
+  );
+  const out: FollowedRequest[] = [];
   for (const r of rows) {
-    const kind = await kindById(db, r.kind_id);
-    if (kind && rootOf(kind.definition) === 'request' && !isWorked(kind.definition)) out.push({ key: r.key, workspaceId: r.workspace_id, title: r.title, askerId: r.asker_id });
+    const def = (await kindById(db, r.kind_id))?.definition;
+    if (def) out.push({ id: r.id, key: r.key, workspaceId: r.workspace_id, title: r.title, watchers: r.watchers, waits: waitsOnWork(def, r.state) });
   }
   return out;
 }
