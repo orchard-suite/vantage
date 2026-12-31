@@ -15,9 +15,9 @@ import { pageBytes } from '../decisions/citations.ts';
 import type { Attachment } from '../documents/assets.ts';
 import { loadStored, type ImportMap } from '../documents/model.ts';
 import { targetOf } from '../embeds/target.ts';
-import { pageFactsOf } from '../render/save-facts.ts';
+import { indexNames } from '../identity/index-names.ts';
+import { namesOf, pageFactsOf } from '../render/save-facts.ts';
 import { readHistory, type History } from '../sources/history.ts';
-import { namedThings } from './links.ts';
 import { DUE, WINDOW_DAYS, type KeepRow, type PageContext, type Reason } from './kept.ts';
 
 /** The most commits one reason names: the newest are what a reader checks first. */
@@ -135,15 +135,13 @@ async function firstReads(ctx: PageContext, orgId: string): Promise<number> {
   for (const d of docs) {
     try {
       const loaded = loadStored(d.yaml, d.imports);
-      const page = loaded.model && pageFactsOf(loaded.model, loaded.document, new MapAssetSource({ ...(await pageBytes(ctx, orgId, d.attachments)) }));
+      const assets = new MapAssetSource({ ...(await pageBytes(ctx, orgId, d.attachments)) });
+      const page = loaded.model && pageFactsOf(loaded.model, loaded.document, assets);
       await ctx.db.transaction(async (tx) => {
-        const keys = page ? await namedThings(tx, orgId, [...new Set(page.names.map((n) => n.key))]) : new Map<string, string>();
-        const rows = page?.names.flatMap((n) => (keys.has(n.key) ? [{ view: n.view, key: n.key, id: keys.get(n.key)! }] : [])) ?? [];
         const rests = d.form !== 'guide';
         // A save that came since has read it, and its rows stand.
         const [mine] = await tx.query('update page_keep set read_version_id = $2, repository = $3, ties = $4 where document_id = $1 and read_version_id is null returning 1', [d.id, d.version_id, (rests && page?.repository) || null, JSON.stringify((rests && page?.ties) || [])]);
-        if (mine && rows.length)
-          await tx.query("insert into links (org_id, source_kind, source_id, version_id, place_kind, place_id, rel, target_id, target_ref, written_as, since) select distinct $1, 'document', $2, $3, 'view', r.view, 'names', r.id, r.key, r.key, $5::timestamptz from jsonb_to_recordset($4::jsonb) as r(view text, key text, id text)", [orgId, d.id, d.version_id, JSON.stringify(rows), d.at]);
+        if (mine && loaded.model) await indexNames(tx, orgId, { kind: 'document', id: d.id, version: d.version_id, since: d.at }, namesOf(loaded.model, assets));
       });
       if (page?.repository && d.form !== 'guide') await refreshCode(ctx, orgId, page.repository, [d.id]);
     } catch (err) {

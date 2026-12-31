@@ -58,7 +58,7 @@ export const FINISHED_KEPT_HOURS = 24;
 /** A conversation at rest: no turn runs, nothing waits to be sent, nothing holds it, and its person did not keep it in view. */
 const AT_REST = `${NO_TURN} and c.job_run is null and c.pinned_at is null
   and (c.snoozed_until is null or c.snoozed_until <= now())
-  and not exists (select 1 from item_rows h where h.org_id = c.org_id and h.claim_run = '${CLAIMS}' || c.id and h.claim_until > now())`;
+  and not exists (select 1 from item_rows h where h.org_id = c.org_id and h.claim_run = '${CLAIMS}' || c.id and h.claim_until > now() and h.discarded is null)`;
 
 /** The plan it read was checked since its person last wrote or took it back. */
 const CHECKED = `(c.works = 'refresh' and exists (select 1 from item_events e where e.item_id = i.id and e.type = 'changed' and e.data -> 'labels' ? 'checked' and e.at > greatest(c.sent_at, c.created_at, c.brought_back_at)))`;

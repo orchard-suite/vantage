@@ -46,3 +46,19 @@ test('a live edit to the page being read keeps the reader where they scrolled, a
   }
 });
 
+
+test('a glossary word links once, by its exact letters, and never in a heading, code, or a link; what links here stands under the page', async () => {
+  const { Linked } = await import('./linked.ts');
+  const { r } = await reader();
+  r.show(page('runbook', '<h2>CP at night</h2><p>Set <code>CP</code> or <a href="#x">CP</a>, then cp. The CP rate and Cost Plus are one, and CP again.</p>'));
+  const area = document.body.lastElementChild!;
+  const at = { url: 'https://hub.example.com/w/shop/words#words/cost-plus', title: 'Cost Plus: cost and a markup.' };
+  const asked: string[] = [];
+  const linked = new Linked({ linked: async (view) => (asked.push(view), { from: { in: [{ kind: 'page', title: 'Guide', part: 'Handbook', space: 'Shop', url: 'https://hub.example.com/w/shop/guide#guide' }], more: 2 }, words: { CP: at, 'Cost Plus': at }, terms: {} }) }, () => true);
+  await linked.show(area);
+  await linked.show(area);
+  expect(asked).toEqual(['runbook']);
+  const marks = [...area.querySelectorAll<HTMLAnchorElement>('a.v-term')];
+  expect(marks.map((a) => [a.textContent, a.href, a.previousSibling?.textContent])).toEqual([['CP', at.url, ', then cp. The ']]);
+  expect(area.querySelector('.v-linked')!.textContent).toBe('Linked fromGuideHandbook, ShopAnd 2 more');
+});

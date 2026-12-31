@@ -288,7 +288,25 @@ On slides, in a file you save, and for a person you gave a [guest link](view:sha
 
 Write a key, such as `BCN-10`, anywhere in a page. It becomes a link when the page is saved. Point at it to see the title and how far the work is.
 
-A word from your organization's glossary can be a link too. Point at it to read what it means.
+A word from your organization's glossary becomes a link by itself, the first time a page uses it. You mark nothing. Point at it to read what it means, or press it to open its definition.
+
+![A page whose glossary words are links](pictures/page-words.webp)
+
+It links only when you write it the way the glossary does, capitals too. A word in a heading, in code, or in a link stays as you wrote it. To link a word written another way, write `[our price](term:cost-plus)`.
+
+## See what links to a page {#linked-from}
+
+Go to the end of any page. **Linked from** lists each page, work item, decision, and day of your journal that links to it. Press one to open it.
+
+![The list at the end of a page of what links to it](pictures/page-linked-from.webp)
+
+The list is always up to date. When someone links to your page, it is there the next time you open it. You see only what you can open.
+
+A glossary page does this for each of its words. Press **Named in** under a word to see every page and every day of your journal that uses it.
+
+![A glossary page with the places that name one word open](pictures/page-term-named.webp)
+
+Look here before you change or delete a page, so you know who counts on it.
 
 ## See where a link goes {#where-a-link-goes}
 

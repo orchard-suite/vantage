@@ -11,7 +11,8 @@ import { loadedBindDetail, loadedSources, loadStored, searchText, type BindDetai
 import { documentForm, documentParts, type DocumentForm } from '../documents/form.ts';
 import { wordsInViews, type ViewWords } from './view-words.ts';
 import { sitesIn } from '../sites/named.ts';
-import { boxHash, type Part } from '../identity/things.ts';
+import { boxHash, pageHash, type Part } from '../identity/things.ts';
+import { pageNames, type PlaceNames } from '../identity/names-in.ts';
 import type { PageFacts } from '../pages/kept.ts';
 import { asideOf, type AsideFacts } from '../pages/aside-model.ts';
 
@@ -43,9 +44,11 @@ export interface SaveFacts {
   readonly things: readonly Part[];
   /** Its glossary pages and their terms (VAN-3099). */
   readonly glossaries: readonly GlossaryFacts[];
+  /** What each of its pages names, for the link index (VANW-267). */
+  readonly names: readonly PlaceNames[];
   /** Whether it is archived, replaced, or for agents (VAN-3046). */
   readonly aside: AsideFacts;
-  /** What its pages embed, name, and rest on, which says when they go out of date (VAN-3047); absent when it holds no page. */
+  /** What its pages embed and rest on, which says when they go out of date (VAN-3047); absent when it holds no page. */
   readonly page?: PageFacts;
   /** The words of the views that hold comments on parts of them, so the comments follow the save (VAN-3048). */
   readonly words: ViewWords;
@@ -112,18 +115,19 @@ function holdings(model: Model, assets: AssetSource): string[] {
   return out;
 }
 
-/** What a document's pages embed, the items and records their words name, and the evidence they rest on; undefined when it holds no page. */
+/** What each page of a document names. */
+export const namesOf = (model: Model, assets: AssetSource): PlaceNames[] => [...docPages(model, assets)].map(([view, page]) => pageNames(view, page));
+
+/** What a document's pages embed, and the evidence they rest on; undefined when it holds no page. */
 export function pageFactsOf(model: Model, document: Document | undefined, assets: AssetSource): PageFacts | undefined {
   const embeds: { view: string; address: string }[] = [];
-  const names: { view: string; key: string }[] = [];
   const pages = docPages(model, assets);
   if (!pages.size) return undefined;
   for (const [view, page] of pages) {
     for (const address of page.embeds) embeds.push({ view, address });
-    for (const key of new Set([...page.items, ...page.keys])) names.push({ view, key });
   }
   const repository = document?.docs?.repository;
-  return { embeds, names, ...(repository !== undefined ? { repository } : {}), ties: document?.evidence ?? [] };
+  return { embeds, ...(repository !== undefined ? { repository } : {}), ties: document?.evidence ?? [] };
 }
 
 /** The parts a version holds: every view and box, each page file, each page's headings, and each deck's slides. */
@@ -136,7 +140,8 @@ export function partsOf(model: Model, assets: AssetSource): Part[] {
     if (deck !== undefined) for (const s of parseDeck(deck, () => undefined).slides) out.push({ kind: 'section', name: s.id, in: { view: v.id } });
     const file = v.kind === 'doc' && v.text === undefined ? v.file : undefined;
     if (file !== undefined) files.set(v.id, file);
-    out.push({ kind: 'view', name: v.id, path: file });
+    const text = v.kind === 'doc' ? docText(v, assets) : undefined;
+    out.push({ kind: 'view', name: v.id, path: file, title: v.title, hash: text === undefined ? undefined : pageHash(text) });
   }
   for (const file of new Set(files.values())) out.push({ kind: 'page', name: file });
   for (const [view, page] of docPages(model, assets)) {
@@ -171,6 +176,7 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
     things: model ? partsOf(model, assets) : [],
     aside: asideOf(loaded.document),
     glossaries: model ? glossariesOf(model, assets) : [],
+    names: model ? namesOf(model, assets) : [],
     ...(page ? { page } : {}),
     words: model && commented.length ? wordsInViews(model, assets, commented) : {},
   };

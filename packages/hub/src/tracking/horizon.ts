@@ -36,11 +36,13 @@ const DEPTH = 50;
  * The horizon of the item aliased `a`, worked out by the rule: the
  * nearest of its own plan's and every open item under it, else later;
  * null for an item of a kind with none. The one rule the kept fact is
- * worked out by, and what a read falls back on before it is kept.
+ * worked out by, and what a read falls back on before it is kept. Each
+ * plan is looked up by its id: a join could walk every item, once for each
+ * item asked about.
  */
 export const horizonRule = (a = 'i'): string =>
   `(case when coalesce((select hk.root from item_kinds hk where hk.id = ${a}.kind_id), '') = any(${NONE}) then null else (array['now', 'next', 'later'])[coalesce((
-    select min(${NEARNESS}) from item_rows pl where pl.id = ${a}.plan_id or pl.id in (${UNDER_PLANS(`${a}.id`)})), 3)] end)`;
+    select min((select ${NEARNESS} from item_rows pl where pl.id = held.id)) from (select ${a}.plan_id as id union (${UNDER_PLANS(`${a}.id`)})) held), 3)] end)`;
 /** The SQL list of the plans that hold the open work under the item whose id is `id`, at any depth. */
 export const UNDER_PLANS = (id: string): string => `with recursive down (id, depth) as (
       select c.id, 1 from item_rows c where c.parent_id = ${id} and c.discarded is null

@@ -4,6 +4,7 @@ import { world, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { inventoryOf } from '../catalog/inventory.ts';
 import { chainOf, termScope } from './reach.ts';
+import { sameTexts, undefinedWords } from '../insights/page-facts.ts';
 
 const TREE = `source: hub
 scopes:
@@ -130,6 +131,17 @@ describe('a glossary at a scope', () => {
     await bob.call('vantage_patch', { edits: [{ address: 'estimating/glossary/pages/words.md', old: 'It covers benefits.', new: 'It covers benefits and payroll tax.' }] });
     await admin.call('vantage_patch', { edits: [{ address: 'estimating/glossary/pages/words.md', old: 'a fixed markup', new: 'a set markup' }] });
     expect(await bob.call('vantage_read', { addresses: ['glossary/estimating#cost-plus'] })).toContain("The job's cost and a set markup.");
+  });
+
+  test('a space hears of the acronyms its pages use that no glossary reaching it defines, and of two pages that say the same thing', async () => {
+    const body = `## Bids\n\nEvery bid is CP, and the EAC goes with it. The XQZ desk reads each one before it leaves, and sends it back with a note when the price is wrong.\n`;
+    for (const [slug, title] of [['bids', 'Bids'], ['more-bids', 'More bids']] as const)
+      await bob.call('vantage_write', { writes: [{ address: `estimating/${slug}`, text: `title: ${title}\nviews:\n  - id: ${slug}\n    kind: doc\n    title: ${title}\n    file: pages/${slug}.md\n` }, { address: `estimating/${slug}/pages/${slug}.md`, text: body }] });
+    const org = (await t.ctx.db.query<{ id: string }>('select id from orgs limit 1'))[0]!.id;
+    const mine = (await undefinedWords(t.ctx.db, org)).find((s) => s.workspace === 'estimating')!;
+    expect(mine.words.map((w) => w.word)).toEqual(['EAC', 'XQZ']);
+    expect(mine.words[0]!.pages.map((x) => x.address)).toEqual(['estimating/bids/pages/bids.md', 'estimating/more-bids/pages/more-bids.md']);
+    expect((await sameTexts(t.ctx.db, org)).map((s) => s.groups.map((g) => g.map((x) => x.title)))).toEqual([[['Bids', 'More bids']]]);
   });
 
   test('each term is offered to the catalog with its definition and scope', async () => {

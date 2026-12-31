@@ -60,6 +60,10 @@ pictures:
     of: 'css [role=dialog]'
     box: ['button "Copy"']
     steps: [{press: 'link "new-store.md"'}, {see: 'button "Copy"', within: 20}]
+  - name: item-named-in
+    at: '/w/beacon/work/BCN-10#named'
+    of: 'css #named'
+    pad: 12
   # Proof
   - name: proof-list
     at: /w/payments/work/PAY-100

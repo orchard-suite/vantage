@@ -18,6 +18,7 @@ import { badgeHub } from '../badges/read.ts';
 import { OVERVIEW, OVERVIEW_NAME } from '../dashboards/model.ts';
 import { nearDay, dayOf, shortDay } from '../day.ts';
 import { unauthorized } from '../http.ts';
+import { namedIn, namedList, type NamedList } from '../identity/linked.ts';
 import { isMine, personNamed, profileHref, profileOf, type Lately, type Profile } from '../people/profile.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { can } from '../roles.ts';
@@ -38,6 +39,8 @@ export interface PersonPage {
   readonly back?: string;
   readonly profile: Omit<Profile, 'lately'> & { readonly lately: readonly (Lately & { readonly day: string })[] };
   readonly own?: OwnPart;
+  /** The pages, items, records, and journal passages that name them. */
+  readonly named: NamedList;
   /** What is new since they last looked. */
   readonly fresh?: { readonly since: string; readonly lines: readonly NewsLine[] };
   /** What they keep to themselves. */
@@ -82,7 +85,7 @@ async function sendPerson(ctx: AppContext, c: Context<HubEnv>, p: Principal, id:
     const name = x.displayName ?? 'You';
     return sendPage(ctx, c, { title: 'All badges', ...frame, crumbs: [{ label: 'People', href: PEOPLE_HREF }, { label: name, href }, { label: 'All badges' }], view: { kind: 'badges', tabs: await personTabs(ctx, p, ws, BADGES_TAB, opens), who: userWho(x.id, name), name, all, readAt } });
   }
-  const [profile, prefs, tabs] = await Promise.all([profileOf(ctx, p, x, asOthers), mine ? readPrefs(ctx.db, x.id) : undefined, ws && !asOthers ? personTabs(ctx, p, ws, 'profile', opens) : []]);
+  const [profile, named, prefs, tabs] = await Promise.all([profileOf(ctx, p, x, asOthers), namedIn(ctx, p, p.orgId, x.id).then((n) => namedList(ctx, p, n.sources)), mine ? readPrefs(ctx.db, x.id) : undefined, ws && !asOthers ? personTabs(ctx, p, ws, 'profile', opens) : []]);
   const [part, fresh] = mine && profile.badges ? await Promise.all([ownPart(ctx.db, p), newSince(ctx, p)]) : [];
   const view: PersonPage = {
     tabs,
@@ -90,6 +93,7 @@ async function sendPerson(ctx: AppContext, c: Context<HubEnv>, p: Principal, id:
     mine,
     ...(asOthers ? { back: href } : {}),
     profile: { ...profile, lately: profile.lately.map((l) => ({ ...l, day: shortDay(dayOf(l.at)) })) },
+    named,
     ...(part ? { own: part } : {}),
     ...(fresh ? { fresh: { since: nearDay(dayOf(fresh.since)), lines: fresh.lines } } : {}),
     ...(!asOthers && can(p, 'people', 'read') ? { manage: personSheetHref(x.id) } : {}),

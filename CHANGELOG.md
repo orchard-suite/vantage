@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.153.4](https://github.com/orchard-suite/vantage/compare/v11.153.3...v11.153.4) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** read the hub's gauges in one process ([e4e5887](https://github.com/orchard-suite/vantage/commit/e4e588703c5354d0990a64d15d7846a01df785da))
+* **vantage:** find repeated reads by index ([ecd4e5a](https://github.com/orchard-suite/vantage/commit/ecd4e5ae53de1c9fce1af5f7b01a4f70e85541e9))
+* **vantage:** let a slow viewer build pass its test ([7876be5](https://github.com/orchard-suite/vantage/commit/7876be5aef30f4185a4f44d0da391e8fbcac9e0f))
+
+## [11.153.3](https://github.com/orchard-suite/vantage/compare/v11.153.2...v11.153.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** tell of a move and a month once, right ([8d5e3ee](https://github.com/orchard-suite/vantage/commit/8d5e3eeeb40203696d883aa3c8a333706a5e6fd1))
+* **vantage:** keep a tool nobody holds in reach ([b8fcf1c](https://github.com/orchard-suite/vantage/commit/b8fcf1c9a4c17026a8748edae58353e1d77ae7cd))
+
+## [11.153.2](https://github.com/orchard-suite/vantage/compare/v11.153.1...v11.153.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** save and find pages in fewer trips ([4a17663](https://github.com/orchard-suite/vantage/commit/4a176635b10a02f42c11539244a8f22bb5b17cf6))
+
+## [11.153.1](https://github.com/orchard-suite/vantage/compare/v11.153.0...v11.153.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** search items by index, not by row ([dba4796](https://github.com/orchard-suite/vantage/commit/dba4796e893e5f0c3b62a53a58519bacc44f0fcb))
+
 ## [11.153.0](https://github.com/orchard-suite/vantage/compare/v11.152.0...v11.153.0) (2026-12-31)
 
 ### Features

@@ -227,6 +227,12 @@ Press **More details** under the facts to see the rest, such as who filed it and
 | Duplicates | Someone already asked for the same thing |
 | Relates to | It helps to know about, and nothing more |
 
+## See which pages name it {#named-in}
+
+Vantage finds the pages for you. When a page, a decision, or a day of your journal writes this item's key, it shows under **Named in** on the item. A goal has the same list.
+
+![The pages that name an item](pictures/item-named-in.webp)
+
 ## See the pictures on an item
 
 1. Under the item, find **Files**. Each picture and page shows small, with what it shows. The plan and the finished screen stand side by side.
