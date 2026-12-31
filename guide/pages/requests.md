@@ -4,18 +4,39 @@ Do it here first. Then do it in your own space.
 
 ![Ask a team for something](pictures/practices/file-a-request.json)
 
-1. Open the link the team sent you. If you are in the team's space, press **Work**. The link is under the list.
+1. Open your [Inbox](view:inbox), press **Your requests**, then **New request**. You do not need to know which team to ask.
+2. Say what you need in one short sentence.
+3. Say why. What goes wrong today, and for whom? This helps the team more than an idea for how to fix it.
+4. Look at **Send it to**. Vantage reads your words, finds the team, and says why. [Pick another](#which-team) if it is wrong.
 
-   ![The form for asking a team for something](pictures/request-form.webp)
+   ![The form, with the team that Vantage found and why](pictures/request-where.webp)
 
-2. Pick what you are asking for. Each team has its own list.
-3. Say what you need in one short sentence.
-4. Say why. What goes wrong today, and for whom? This helps the team more than an idea for how to fix it.
-5. Fill in what is left. The form asks only what your kind of request needs.
-6. Some kinds of request can be read by others who ask this team for things. If yours is one, you see **Keep it private**. Turn it on if you do not want that.
-7. Press **File the request**. Not ready? [Keep it as a draft](#drafts).
+5. Pick what you are asking for. Each team has its own list.
+6. Fill in what is left. The form asks only what your kind of request needs.
+7. Some kinds of request can be read by others who ask this team for things. If yours is one, you see **Keep it private**. Turn it on if you do not want that.
+8. Press **File the request**. Not ready? [Keep it as a draft](#drafts).
+
+Did the team send you a link? It opens their own form, with the team already set. In the team's space, the link is under the list in **Work**.
+
+![The form of one team](pictures/request-form.webp)
 
 You do not need to be a member of the space. By default, everyone in the organization can ask.
+
+### How Vantage finds the team {#which-team}
+
+Vantage looks for three things in your words, in this order:
+
+1. **A topic.** Your organization writes down which team looks after what. "A refund for a broken lamp" goes to the team that looks after refunds.
+2. **A team, or a thing a team owns.** If you name it, that team gets the request.
+3. **A person.** If you write their full name, and they take requests from you, it goes to them.
+
+Name the thing you need, and the pick is better. It follows your words as you write, and stops when you choose for yourself.
+
+Is the pick wrong? Open **Send it to** and choose another team. The list has every team you can ask. If you opened a team's own form and your words are for someone else, a line says so. Press the button in it to send it there. What you wrote stays.
+
+Sometimes no team fits, or the right team does not take requests from you. Then Vantage names a person to ask, and sends nothing.
+
+A request that lands with the wrong team is not lost. That team [sends it on](#send-it-on), and you still follow it.
 
 ### Someone asked for it already? Join them {#join}
 
@@ -42,10 +63,10 @@ Your agent can look too, before it sends a request for you. It gets the same hel
 
 You do not need the form, or the name of the team. Open [Sprout](view:sprout) and say what you need, in your own words: "The freezer in my store leaks. Can someone fix it?"
 
-1. Sprout looks at what the teams you can ask have already written.
+1. Sprout finds the team your words are for, and looks at what that team has already written. If no team fits, it tells you whom to ask.
 2. If a help page answers you, it gives you the page. If someone asked for the same thing, it shows you that request. Say "Add me to it" to join. Nothing new is sent.
 3. If nothing answers, Sprout sends the request for you, in your name. If the team's form needs something you did not say, such as which store, it asks you first.
-4. It gives you a link to the request.
+4. It says which team has it, and gives you a link to the request.
 
 From there it is like any request you send. You get an email at each step, and it is in **Your requests**.
 
@@ -163,6 +184,21 @@ The person who asked gets an email each time, and so does everyone who watches t
 
 When you mark a request as a duplicate, the people who asked for it move to the one that stays. A line there says so, and they hear each step from then on.
 
+### Send it on to the right team {#send-it-on}
+
+Is the request for another team? Do not decline it. Send it on.
+
+1. Open the request and go to **Activity**. Under the box for a note, press **Not yours to answer? Send it on**.
+2. Vantage reads the request and picks a team. Choose another if you know better.
+3. Say why, in a few words. Everyone who follows the request reads it.
+4. Press **Send it on**.
+
+![Sending a request on to another team](pictures/request-send-on.webp)
+
+The other team gets it as a new request, with all its words and notes. Their time to answer starts then. The person who asked still follows it, and so does everyone who joined. A line on the page tells them where it went. The old link still works.
+
+You do not have to be a member of the other team. If neither you nor the person who asked can ask that team for things, Vantage says so.
+
 ### File a request for someone else {#file-for-someone}
 
 Someone asks you in a call or a chat? Put it on the list for them.
@@ -255,7 +291,7 @@ People often ask for a fix, such as "add a button here". Find out what problem t
 Sorting requests like this is called **triage**. Ask yourself:
 
 1. What goes wrong today, and for whom?
-2. Is it our program's problem, or another team's?
+2. Is it our program's problem, or another team's? If it is theirs, [send it on](#send-it-on).
 3. Is there work planned that already fixes it?
 4. Does it go against something we decided?
 
@@ -505,6 +541,13 @@ The request's timeline says what was taken out: the kind of secret, never the se
     - 'Accept by hand'
   why: 'Name the first one. Now you can see how many people want it.'
   part: 'Answer a request'
+- ask: 'A request is for another team. What do you do?'
+  right: 'Send it on'
+  wrong:
+    - 'Decline'
+    - 'Ask the person to file it again'
+  why: 'The other team gets it with all its words, and the person who asked still follows it.'
+  part: 'Answer a request'
 - ask: 'Your request is done, but it is not what you meant. What do you do?'
   right: 'Say so on the request, and it opens again'
   wrong:
@@ -512,11 +555,4 @@ The request's timeline says what was taken out: the kind of secret, never the se
     - 'Nothing. A finished request is closed for good'
   why: 'The page shows your words beside what was made.'
   part: 'Follow your request'
-- ask: 'An agent reads a request first. What does it decide?'
-  right: 'Nothing. You still accept or decline'
-  wrong:
-    - 'If the answer is yes or no'
-    - 'Who builds it'
-  why: 'It checks what the person says and compares it with your decisions and plans.'
-  part: 'Let an agent read it first'
 ```

@@ -86,6 +86,8 @@ pictures:
   - {name: numbers-tables, at: '/w/beacon?tab=analytics', size: {width: 1300, height: 2300}, crop: {y: 800, height: 500}}
   # Requests
   - {name: request-form, at: /request/beacon, crop: {height: 760}, steps: [{press: 'css input[value="label"]'}, {type: I need two labels for a large parcel, into: 'css #rq-title'}, {type: 'A sofa goes out in two boxes. Today I copy the second label by hand.', into: 'css #rq-body'}]}
+  - {name: request-where, at: /request, size: {width: 1300, height: 1100}, crop: {height: 860}, steps: [{type: I need two labels for a large parcel, into: 'css #rq-title'}, {type: 'A sofa goes out in two boxes. Today I copy the second label by hand.', into: 'css #rq-body'}, {see: 'css .fl-pick', within: 20}]}
+  - {name: request-send-on, at: '/w/stores/work/STO-1#activity', size: {width: 1300, height: 2200}, of: 'css .rp-on', pad: 14, steps: [{press: 'css .rp-on summary'}, {see: 'css .rp-on form', within: 20}]}
   - {name: request-near, at: /request/stores, size: {width: 1300, height: 1200}, crop: {height: 760}, steps: [{press: 'css input[value="change"]'}, {type: Tell us when a delivery is late, into: 'css #rq-title'}, {see: 'css .rq-near a', within: 20}], headers: {x-forwarded-user: eve, x-forwarded-email: eve@example.com, cookie: vt_pass=1}}
   - {name: request-help, at: '/w/stores/work/STO-1#activity', size: {width: 1300, height: 2200}, of: 'css .rp-help', pad: 14}
   - {name: request-for, at: /request/beacon, crop: {height: 560}, steps: [{press: 'css .switch[aria-label="File it for someone else"]'}, {type: cy@example.com, into: 'css #rq-for'}]}

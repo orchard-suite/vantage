@@ -2531,7 +2531,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `SHOP`, `platform` | a registry, a space: they have an outline and no text |
 | `~` | the person's own space |
 | `scopes` | the organization's tree of owners, and each space's scope (guide#scopes-and-owners) |
-| `request` | every space that takes a request from your person, and the types each takes: where to look when they name no space (guide#help-pages) |
+| `request` | the door that names no space: with `vantage_find` in it, where a request belongs from its words, and a request written here is filed there (guide#where-a-request-goes). Read, it lists every space that takes a request from your person, and the types each takes |
 | `request/<space>` | a space's front door: the types of request it takes, its help pages, and with `vantage_find` in it, what already answers a request before you file it (guide#help-pages) |
 | `goals`, `goals/<cut>` | the Goals place: your goals, a scope's on your own chain, or every goal you may see, nested, for a year (`#2027`) (guide#goals) |
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
@@ -4818,7 +4818,8 @@ says it.
   space's scope serves the new space's; a scope set by hand stands. A
   label or tag the new space has no place for comes off, and the answer
   names each. Move an item this way when it sits with the wrong team;
-  never file it again and drop the old one.
+  never file it again and drop the old one. An open request goes on to a
+  space you need not write (guide#where-a-request-goes).
 
 ### Change a base's steps {#change-a-bases-steps}
 
@@ -9618,9 +9619,10 @@ kind: { name: Payments risks, base: risk }
   `incident:<id>` it turned into.
 - A request is a program's front door. The space's members, its
   stakeholders, and the filers it names file one, with a title, a body, and which type of
-  request it is: at `/request/<space>` on the hub (the
-  Work tab links it), with a `vantage_write` to the request list, or a module's
-  put. Someone who only files sets the `type` label and the labels that
+  request it is: at `/request` on the hub, which finds the space from the
+  words (guide#where-a-request-goes), at `/request/<space>` (the
+  Work tab links it), with a `vantage_write` to `request` or to the
+  request list, or a module's put. Someone who only files sets the `type` label and the labels that
   type asks (guide#types-of-request); only someone who writes the space
   sets its other labels, its owner, or its scope when filing.
 - A filer (VAN-2027) is a role a space gives like any member's, with
@@ -9879,6 +9881,61 @@ most people asked for first, and the column `asked` prints the count:
 ```text
 kind: SW state: open sort: asked columns: asked
 ```
+
+### Where a request goes
+
+A request belongs to one space, and its words say which (VAN-3155 point
+6). One read finds it, and the request page, the Inbox, Sprout, and you
+all file through it. When your person names no space, never guess one:
+
+```json
+{"query": "A refund for a broken lamp\n\nIt came in two pieces.", "in": "request"}
+```
+
+`vantage_find` with `in: request` answers the space, the lane your person
+enters there (guide#lanes), and why, then what answers it there already
+(guide#help-pages). It files nothing. It picks by three rules, the first
+that fits:
+
+1. **The space that holds the topic.** The scope tree hands a topic to an
+   owner or a space (`topics`, guide#topics). Its name and its `applies`
+   are what the words are held against.
+2. **The space of the team that owns the thing named**: a scope or a space
+   the words name, then what owns or serves it, up the tree.
+3. **A person's own space**, when the words name them by full name or
+   email and your person may file there.
+
+The title counts before the body. To file, write the request at the
+address `request`: it lands in the space the read picks, and the answer
+says which and why. The person may pick another space they may file in,
+and then you write it at that space (`request/<space>` names its list).
+When no space fits, or the right one takes no request from your person,
+the answer says whom to ask, and nothing is filed: tell your person. Never
+file it in a space only because that space is open to them. Over HTTP the
+read is `POST /api/v1/requests/route` with `{"title", "body"}`, which also
+lists the spaces they may pick, or with `{"item": "ASK-12"}` for an open
+request its team would send on; `GET /api/v1/requests/<space>` answers
+what one space asks.
+
+The read is only as good as the tree. A request that went to the wrong
+space often means a topic nobody named: add it to the scope that hands it
+out, with an `applies` in the words people ask in.
+
+**A request in the wrong place is sent on, never declined.** Its team
+sends it with the `kind` action and the slug of the space it belongs in:
+
+```json
+{"item": "ASK-12", "kind": "payments", "why": "They hold the ledger."}
+```
+
+- The team writes the space it leaves, and either they or its asker may
+  file in the space it goes to.
+- It is a new request there: new, with that space's own type and owner,
+  its own triage, and the whole of its promised time. Work it already became keeps its state.
+- Its words, notes, askers, and watchers go with it, and the old key still
+  finds it. A private request stays private.
+- Everyone who follows it reads one public line that says where it went,
+  with your `why`. A space they may not know of is not named.
 
 ### Help pages
 
