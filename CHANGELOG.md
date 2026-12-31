@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.149.0](https://github.com/orchard-suite/vantage/compare/v11.148.0...v11.149.0) (2026-12-31)
+
+### Features
+
+* **vantage:** take answers and requests by mail ([7402ba9](https://github.com/orchard-suite/vantage/commit/7402ba937ec08228e733355eed3582b225f5809e))
+
+### Bug Fixes
+
+* **vantage:** say the catalog holds no reply token ([5db0ea6](https://github.com/orchard-suite/vantage/commit/5db0ea607154a1fe192be99f0b53a9f7e3830c97))
+
+## [11.148.0](https://github.com/orchard-suite/vantage/compare/v11.147.3...v11.148.0) (2026-12-31)
+
+### Features
+
+* **vantage:** keep comments on their passage ([4f0be5f](https://github.com/orchard-suite/vantage/commit/4f0be5fd2fd24e768d67596b2f0093c646ac86b4))
+
 ## [11.147.3](https://github.com/orchard-suite/vantage/compare/v11.147.2...v11.147.3) (2026-12-31)
 
 ### Bug Fixes

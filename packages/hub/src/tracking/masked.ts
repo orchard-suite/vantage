@@ -17,7 +17,7 @@ export interface MaskedEvent {
 }
 
 /** Why a file an app sent was not kept: it held a secret, or nothing could read it to say it holds none. */
-export type Withheld = 'secret' | 'type' | 'moving' | 'unread' | 'no-reader';
+export type Withheld = 'secret' | 'type' | 'moving' | 'unread' | 'no-reader' | 'size';
 
 /** A file an app sent that was deleted before anyone could open it. */
 export interface WithheldEvent {
@@ -47,6 +47,8 @@ export function withheldWords(d: Pick<WithheldEvent, 'file' | 'why' | 'kinds'>):
       return `deleted ${d.file}: a moving picture cannot be read for secrets; ask for a still one`;
     case 'unread':
       return `deleted ${d.file}: it could not be read for secrets; ask for it again as a picture`;
+    case 'size':
+      return `left out ${d.file}: a file that comes with a request is at most 10 MB; ask for it another way`;
     case 'no-reader':
       return `deleted ${d.file}: this hub has no renderer to read a picture or a PDF for secrets; an admin turns the renderer on`;
   }

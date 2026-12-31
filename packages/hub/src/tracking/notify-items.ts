@@ -26,6 +26,8 @@ import { clockOf, dayOf } from '../day.ts';
 import { itemLink, workspaceSlug } from '../text/links.ts';
 import { membersOf, selfApprovalOffIn } from './gate.ts';
 import { kindById, rootOf } from './kinds.ts';
+import { isRequest } from './risk.ts';
+import { takesAnswers } from '../notify/reply-token.ts';
 import { targetsWritten } from './target-notices.ts';
 import { readProof } from './worked.ts';
 import { citedOn } from './align-read.ts';
@@ -91,14 +93,23 @@ export async function sendNotices(ctx: AppContext, item: Pick<ItemState, 'orgId'
     const there = RUN_NOTICE_KINDS.includes(needs) ? await onPageNow(ctx.db, item.orgId, at.key, n.to) : new Set<string>();
     if (there.size) ctx.log.info('item.notices.seen', { item: at.key, kind: n.kind, people: there.size });
     await wake(ctx.db, item.orgId, at.key, needs, n.to);
+    const request = await requestAt(ctx, item.orgId, at.key);
     for (const userId of n.to) {
       if (there.has(userId)) continue;
-      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: at.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link: part ? `${link}#${askAnchor(part)}` : link, item: at.key, ...(n.ask ? { ask: n.ask } : {}), ...(n.once ? { once: n.once } : {}), ...(n.follows ? { unfollow: await unfollowLink(ctx.config, n.follows, userId) } : {}) });
+      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: at.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link: part ? `${link}#${askAnchor(part)}` : link, item: at.key, ...(n.ask ? { ask: n.ask } : {}), ...(n.once ? { once: n.once } : {}), ...(n.follows ? { unfollow: await unfollowLink(ctx.config, n.follows, userId) } : {}), ...(request ? { replies: { item: request, ...(n.ask ? { question: n.ask.id } : {}), ...(n.follows ? { follows: true as const } : {}) } } : {}) });
       deliveries.push(sent.delivery);
     }
   }
   ctx.log.info('item.notices', { item: item.key, notices: notices.length, kinds: [...new Set(notices.map((n) => n.kind))] });
   return deliveries;
+}
+
+/** The request a notice is about, by id, where its people may answer it by replying (VAN-3155); undefined for any other item, and on a hub that takes no answers. */
+async function requestAt(ctx: AppContext, orgId: string, key: string): Promise<string | undefined> {
+  if (!takesAnswers(ctx.config)) return undefined;
+  const row = await maybe<{ id: string; kind_id: string }>(ctx.db, 'select id, kind_id from item_rows where org_id = $1 and key = $2', [orgId, key]);
+  const kind = row && (await kindById(ctx.db, row.kind_id));
+  return kind && isRequest(kind.definition) ? row.id : undefined;
 }
 
 /**

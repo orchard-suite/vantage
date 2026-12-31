@@ -166,7 +166,7 @@ export async function seedStakeholder(call: Call, sam: Person, bob: Person, othe
   await road('Every store prints its own price labels', 'No store waits for the weekly box.');
   for (const [ask, item] of [[asks[0]!, late], [asks[1]!, count]] as const) await call(sam.headers, 'POST', `/items/${ask}/links`, { rel: 'proof', target: item });
   const { document: help } = (await call(sam.headers, 'POST', '/workspaces/stores/documents', { name: 'Help for stores', yaml: STORE_HELP, pages: STORE_PAGES })) as { document: { slug: string } };
-  await call(sam.headers, 'PATCH', '/workspaces/stores', { settings: { help: help.slug } });
+  await call(sam.headers, 'PATCH', '/workspaces/stores', { settings: { help: help.slug, mail: 'desk+stores@example.com' } });
   const plans = [await file(sam, 'STP', 'This month'), await file(sam, 'STP', 'Next month')];
   await call(sam.headers, 'PUT', '/items', { item: late, plan: plans[0]! });
   await call(sam.headers, 'PUT', '/items', { item: count, plan: plans[1]! });
