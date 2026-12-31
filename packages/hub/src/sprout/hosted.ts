@@ -87,8 +87,8 @@ async function handedTo(o: Sending, at: Hosted, m: Handed): ReturnType<typeof ha
 
 /** What a conversation on its person's machine runs on, by the hub's own order (model-pick.ts), so work the hub sends there runs on the model the hub means and not on the machine's default, and the words it reads where they are not the machine's own (opening-stack.ts). The shared host reads its own back (shared-back.ts). */
 async function onMachine({ ctx, tx }: Sending, at: Hosted): Promise<{ readonly model?: string; readonly effort?: string; readonly stack?: string }> {
-  const [{ model }, stack] = [await pickModel({ db: tx }, { orgId: at.org_id, userId: at.user_id }, { pick: at.model }), (await canAt(tx, { orgId: at.org_id, userId: at.user_id }, at.host)).includes('stack') ? await machineStack(ctx, tx, at) : undefined];
-  return { ...(model ? { model } : {}), ...(at.effort ? { effort: at.effort } : {}), ...(stack ? { stack } : {}) };
+  const [{ model, effort }, stack] = [await pickModel({ db: tx }, { orgId: at.org_id, userId: at.user_id }, { pick: at.model, effort: at.effort }), (await canAt(tx, { orgId: at.org_id, userId: at.user_id }, at.host)).includes('stack') ? await machineStack(ctx, tx, at) : undefined];
+  return { ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(stack ? { stack } : {}) };
 }
 
 /** Opens the conversation on its host: in the session the host kept, or a new one (always, `anew`), and says it opens there until the host says it is open, not that its agent works. One its person has no place for waits, closed, until one of theirs goes quiet. */

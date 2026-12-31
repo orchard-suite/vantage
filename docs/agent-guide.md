@@ -8882,7 +8882,9 @@ The addresses:
   or a day for the people in none; with neither, everyone has it.
   `apps.<app>` holds an app back: `on`, `for` whom, and `may` (`read`,
   `change`, or `reach` other people); it gives nobody an app they do not
-  hold. `models_off` lists the models nobody may pick, `rollout` says how
+  hold. `models_off` lists the models nobody may pick, and `levels` says of each
+  thinking level (`low` to `max`) whether people may pick it: a chat on one
+  that is off runs at the nearest one below it. `rollout` says how
   new versions arrive, and `tell_admins` and `at_limit` hold the switches
   of Service and Limits. `people` sets a person's default model, or
   a team's or a wave's: `- person: <address, team:<slug>, or wave:<name>>`, `model: <id>`, and `lock: true` to

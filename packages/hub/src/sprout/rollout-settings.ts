@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import type { Db } from '../db/db.ts';
 import { badRequest } from '../http.ts';
+import { EFFORTS, type Effort } from './contract.ts';
 import { memberRefs, membersOf } from './members.ts';
 import type { Member, Rest, Wave } from './rollout.ts';
 
@@ -58,6 +59,10 @@ export const LimitWordsSchema = z
 export const TRY_DEFAULT: readonly string[] = ['What waits on me today?', 'Find a file I worked on last week', 'Draft a reply to my newest mail'];
 
 export type Rollout = z.output<typeof RolloutSchema>;
+const level = z.boolean().default(true);
+/** Which thinking levels people may pick; the model's own default is no level, and always stays. */
+export const LevelsSchema = z.object({ low: level, medium: level, high: level, xhigh: level, max: level } satisfies Record<Effort, typeof level>).strict();
+export type Levels = z.output<typeof LevelsSchema>;
 /** Who may use an app of people's own, and the most it may do there. A wave is named, since a wave has no id of its own. */
 export interface AppRule {
   readonly on: boolean;
@@ -74,6 +79,7 @@ export interface StoredRollout {
   readonly rollout?: Rollout;
   readonly apps?: Readonly<Record<string, AppRule>>;
   readonly models_off?: readonly string[];
+  readonly levels?: Levels;
   readonly tell_admins?: Told;
   readonly at_limit?: LimitWords;
 }
@@ -86,6 +92,8 @@ export interface RolloutConfig {
   readonly rollout: Rollout;
   readonly apps: Readonly<Record<string, AppRule>>;
   readonly modelsOff: ReadonlySet<string>;
+  /** The thinking levels a person may pick, weakest first. */
+  readonly levels: readonly Effort[];
   readonly tellAdmins: Told;
   readonly atLimit: LimitWords;
 }
@@ -96,6 +104,7 @@ export const rolloutConfig = (s: StoredRollout): RolloutConfig => ({
   rollout: { ...RolloutSchema.parse({}), ...s.rollout },
   apps: s.apps ?? {},
   modelsOff: new Set(s.models_off ?? []),
+  levels: EFFORTS.filter((e) => s.levels?.[e] ?? true),
   tellAdmins: { ...ToldSchema.parse({}), ...s.tell_admins },
   atLimit: { ...LimitWordsSchema.parse({}), ...s.at_limit },
 });
@@ -109,7 +118,7 @@ export async function rolloutText(db: Db, orgId: string, c: RolloutConfig): Prom
       return [app, { for: [...r.for.filter((m) => m.kind === 'wave').map((m) => `wave:${m.id}`), ...(await memberRefs(db, orgId, people))], may: r.may, on: r.on }];
     }),
   );
-  return { waves, everyone_else: c.rest, rollout: c.rollout, apps: Object.fromEntries(apps), models_off: [...c.modelsOff], tell_admins: c.tellAdmins, at_limit: c.atLimit };
+  return { waves, everyone_else: c.rest, rollout: c.rollout, apps: Object.fromEntries(apps), models_off: [...c.modelsOff], levels: Object.fromEntries(EFFORTS.map((e) => [e, c.levels.includes(e)])), tell_admins: c.tellAdmins, at_limit: c.atLimit };
 }
 
 interface RolloutInput {
@@ -118,6 +127,7 @@ interface RolloutInput {
   readonly rollout: Rollout;
   readonly apps: Readonly<Record<string, z.output<typeof AppRuleSchema>>>;
   readonly models_off: readonly string[];
+  readonly levels: Levels;
   readonly tell_admins: Told;
   readonly at_limit: LimitWords;
 }
@@ -142,6 +152,7 @@ export async function rolloutFromText(db: Db, orgId: string, t: RolloutInput): P
     ...(differs(t.rollout, RolloutSchema.parse({})) ? { rollout: t.rollout } : {}),
     ...(Object.keys(apps).length ? { apps } : {}),
     ...(t.models_off.length ? { models_off: [...new Set(t.models_off)] } : {}),
+    ...(EFFORTS.every((e) => t.levels[e]) ? {} : { levels: t.levels }),
     ...(differs(t.tell_admins, ToldSchema.parse({})) ? { tell_admins: t.tell_admins } : {}),
     ...(differs(t.at_limit, LimitWordsSchema.parse({})) ? { at_limit: t.at_limit } : {}),
   };

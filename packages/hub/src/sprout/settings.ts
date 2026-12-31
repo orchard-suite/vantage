@@ -29,7 +29,7 @@ import { webRoute } from './web.ts';
 import { OrgLimitsSchema, orgLimits, setOrgLimits, type OrgLimits } from '../revise/limits.ts';
 import { RETENTION_KEY, retentionDays } from './retention.ts';
 import { PRIVATE, RecordsSchema, recordsFromText, recordsText, type Records } from './records.ts';
-import { AppRuleSchema, DAY, LimitWordsSchema, rolloutConfig, rolloutFromText, RolloutSchema, rolloutText, ToldSchema, WaveSchema, type RolloutConfig, type StoredRollout } from './rollout-settings.ts';
+import { AppRuleSchema, DAY, LevelsSchema, LimitWordsSchema, rolloutConfig, rolloutFromText, RolloutSchema, rolloutText, ToldSchema, WaveSchema, type RolloutConfig, type StoredRollout } from './rollout-settings.ts';
 import { DEFAULT_PERSONA, PERSONA_NAME, persona as personaRow } from './personas.ts';
 import { can, overrides } from '../roles.ts';
 import { hubPolicy, saveTurnCaps, turnCapsOf, TurnCapsSchema } from '../hub-settings.ts';
@@ -129,6 +129,7 @@ export const SproutSettingsSchema = z
     rollout: RolloutSchema.default(RolloutSchema.parse({})).describe("A person's first day, and how what is new reaches everyone"),
     apps: z.record(z.string().min(1).max(100), AppRuleSchema).default({}).describe("Who may use each of people's own apps Sprout reaches, and the most it may do there, by its template"),
     models_off: z.array(z.string().trim().min(1).max(100)).max(50).default([]).describe('Models people may not pick'),
+    levels: LevelsSchema.default(LevelsSchema.parse({})).describe("The thinking levels people may pick, each true or false; a chat on one that is off runs at the nearest one below it"),
     tell_admins: ToldSchema.default(ToldSchema.parse({})).describe('What the hub tells the admins of, in the Admin lane of the Inbox'),
     at_limit: LimitWordsSchema.default(LimitWordsSchema.parse({})).describe('What happens when a person reaches a limit'),
     persona: z.string().regex(PERSONA_NAME, 'a persona by its name, such as default').default(DEFAULT_PERSONA).describe("The persona a conversation follows when its person picked none and keeps no default of their own (VAN-5046); each persona is at instructions/persona/<name>"),

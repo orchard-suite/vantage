@@ -113,6 +113,8 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
       'web.block': ['files.example.net', 'games.example'],
       keep_days: 90,
       models_off: ['haiku'],
+      'levels.xhigh': false,
+      'levels.max': false,
     },
   });
   await press('PUT', '/admin/sprout/models/for', { was: [], who: ['team:payments-team'], model: 'sonnet', lock: false });

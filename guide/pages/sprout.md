@@ -287,7 +287,7 @@ Type `/` in the box to see what you can do there.
 
 A model is the engine that answers. A stronger one is better at hard questions, and costs more. Start on a quick one, and move up when the talk turns serious.
 
-1. Press the name of the model under the box, or type `/model`.
+1. Press the name of the model beside the send button, or type `/model`.
 2. Pick another model. You can also pick how hard it thinks.
 
    ![The model picker, open in a conversation whose model changed](pictures/sprout-model.webp)

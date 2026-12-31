@@ -6,20 +6,7 @@
  */
 import type { Effort } from '../../../../hub/src/sprout/contract.ts';
 
-export const EFFORT_LABELS: Readonly<Record<Effort, string>> = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' };
-
-export const EFFORT_DESCRIPTIONS: Readonly<Record<Effort, string>> = {
-  low: 'Answers fast and thinks little.',
-  medium: 'Thinks some before it answers.',
-  high: 'Thinks hard before it answers.',
-  xhigh: 'Thinks harder, for work with many steps.',
-  max: 'Thinks as long as it needs. Slow, and costs the most.',
-};
-
-/** The level a conversation runs at on this model: one the model does not take falls back to its default. */
-export function effortOn(efforts: readonly Effort[], picked: Effort | undefined): Effort | undefined {
-  return picked !== undefined && efforts.includes(picked) ? picked : undefined;
-}
+export { EFFORT_DESCRIPTIONS, EFFORT_LABELS, effortOn } from '../../../../hub/src/sprout/levels.ts';
 
 /** The next level a key steps to, round the model's levels in order; none when the model has fewer than two. */
 export function stepEffort(efforts: readonly Effort[], current: Effort | undefined, direction: 1 | -1): Effort | undefined {
