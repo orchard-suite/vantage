@@ -6,6 +6,7 @@ import { RECORD } from '../decisions/test-kit.ts';
 import { runDetectors } from '../insights/run.ts';
 import { stalePage } from '../insights/detectors/stale-page.ts';
 import { darkSpot } from '../insights/detectors/dark-spot.ts';
+import { readFirst } from '../estate/keep.ts';
 import { createAgent } from '../auth/agents.ts';
 import { readEmbed } from '../embeds/read.ts';
 import { findItem } from '../tracking/access.ts';
@@ -197,6 +198,11 @@ describe('pages', () => {
       await createWorker(t.ctx).drain();
     };
     await push(code('github.com/acme/shop', 'ada@example.com', 25), code('github.com/acme/till', 'bob@example.com', 3));
+    // Documents from before the count are read to the last one, or a page not read yet would be called missing.
+    await t.ctx.db.query('delete from document_things');
+    expect(await read()).toContain('shop is not counted yet');
+    expect(await readFirst(t.ctx, ada.principal.orgId, 1)).toBeGreaterThan(1);
+    expect(await readFirst(t.ctx, ada.principal.orgId, 1)).toBe(0);
     await look();
     const text = await read();
     expect(text).toMatch(/shop: 2 of \d+ boxes and repositories have a page/);

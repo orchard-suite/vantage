@@ -9,6 +9,7 @@ import type { Principal } from '../auth/principal.ts';
 import { personLabels } from '../auth/people.ts';
 import type { Surface } from '../audit.ts';
 import { requireWorkspace } from '../authz.ts';
+import { maybe } from '../db/db.ts';
 import { dayOf } from '../day.ts';
 import { badRequest, HttpError } from '../http.ts';
 import type { ChangeResult } from '../text/change.ts';
@@ -26,6 +27,8 @@ const words = (x: Lacks): string => [...(x.page ? ['no page'] : []), ...(x.evide
 export async function coverageText(ctx: AppContext, p: Principal, slug: string): Promise<string> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer');
   const c = await coverageOf(ctx.dbRead, ws.id);
+  // A document no run has read yet can hold what the count would find.
+  if (!c && (await maybe(ctx.dbRead, 'select 1 from documents d where d.workspace_id = $1 and d.head_version_id is not null and not exists (select 1 from document_things t where t.document_id = d.id) limit 1', [ws.id]))) return `${ws.slug} is not counted yet: Vantage counts it in its next look for insights, after the next change to an item or tonight`;
   if (!c) return `${ws.slug} holds no system's diagram and no repository, so there is nothing to document`;
   const labels = await personLabels(ctx.dbRead, c.things.map((t) => (t.owner?.kind === 'user' ? t.owner.id : null)));
   const owner = (t: Thing): string => (!t.owner ? 'nobody owns it' : t.owner.kind === 'team' ? 'a team owns it' : `${labels.get(t.owner.id) ?? 'someone'} owns it`);

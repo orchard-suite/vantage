@@ -14,7 +14,7 @@ import type { PageContext } from '../pages/kept.ts';
 import { readHistory, type History } from '../sources/history.ts';
 import { estateFactsOf, type BoxFacts, type EstateFacts } from './facts.ts';
 
-/** How many documents one run reads for the first time; the rest wait for the next. */
+/** How many documents a first read holds in memory at once. */
 const FIRST_READS = 40;
 /** The most authors kept for one box: past one, how many more changes nothing. */
 const AUTHORS_KEPT = 5;
@@ -67,12 +67,19 @@ export async function refreshAuthors(ctx: PageContext, orgId: string, repository
   if (changed.length) await ctx.db.query('update document_things t set authors = x.authors from jsonb_to_recordset($1::jsonb) as x(id text, authors jsonb) where t.document_id = x.id', [JSON.stringify(changed)]);
 }
 
-/** Reads the documents no save has read since their boxes began to be kept, the newest first. */
-export async function readFirst(ctx: PageContext, orgId: string): Promise<number> {
+/** Reads every document no save has read since their boxes began to be kept, some at a time. It ends only once none is left: a count of a part of them would call a thing bare whose page it had not read. */
+export async function readFirst(ctx: PageContext, orgId: string, atOnce = FIRST_READS): Promise<number> {
+  let read = 0;
+  for (let n = atOnce; n === atOnce; read += n) n = await readSome(ctx, orgId, atOnce);
+  return read;
+}
+
+/** Reads the newest of the documents not read yet, and says how many. */
+async function readSome(ctx: PageContext, orgId: string, atOnce: number): Promise<number> {
   const docs = await ctx.db.query<{ id: string; yaml: string; imports: ImportMap; attachments: Attachment[] }>(
     `select d.id, v.yaml, v.imports, v.attachments from documents d join versions v on v.id = d.head_version_id
-      where d.org_id = $1 and not exists (select 1 from document_things t where t.document_id = d.id) order by d.updated_at desc limit ${FIRST_READS}`,
-    [orgId],
+      where d.org_id = $1 and not exists (select 1 from document_things t where t.document_id = d.id) order by d.updated_at desc limit $2`,
+    [orgId, atOnce],
   );
   for (const d of docs) {
     let facts: EstateFacts | undefined;
