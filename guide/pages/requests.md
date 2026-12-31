@@ -63,7 +63,7 @@ When your request is done, the page shows your words beside what was made. If it
 
 | Your answer | How to give it |
 |---|---|
-| Yes | Press the three dots, then **Accept by hand**. Make an item for the work, or name the item that already covers it |
+| Yes | Press the three dots, then **Accept by hand**. Make an item for the work, or name the item that already covers it. If [an action does the work](#by-action), it starts at once |
 | It is a duplicate | Press **It is a duplicate** and name the first one. Now you can see how many people want it |
 | No | Press the three dots, then **Decline**, and say why |
 
@@ -178,6 +178,8 @@ Sometimes the agent cannot sort a request. Then the request goes back to **Incom
 - When the work ships, every request on it is resolved, and everyone who asked is told.
 - If the work is dropped, you are asked what to do with the request.
 
+If [an action does the work](#by-action), the request says **Under way** until the action finishes.
+
 If a request needs no work, such as a question you answered, press **Resolve** and write the answer.
 
 ## Choose who can ask
@@ -203,6 +205,30 @@ Ask your agent to do it. Tell it these things about each type:
 | If it is open or private | Everyone who can ask here can read an open one. If you do not say, it is private. See [who can read a request](#who-reads) |
 
 Name every type you want. Your list takes the place of the first three.
+
+### Let an action do the work {#by-action}
+
+Some requests need the same steps each time, such as resetting a sign-in. If Orrery has an action that does those steps, saying yes can start it. Nobody has to do the work by hand.
+
+1. Ask your agent to say that the type is fulfilled by an action.
+2. Open the space's **Settings** and press **Kinds of work**. Press **Open the flow editor** beside the kind for requests, and scroll to **Requests an action fulfils**.
+
+   ![The types an action fulfils, each with its action](pictures/request-action.webp)
+
+3. Next to the type, pick its action.
+
+The owner of the type can pick the action, and so can the space's leads. Until one is picked, nobody can accept a request of that type.
+
+Now accept a request of that type. The action starts in your name, and the request says **Under way**. Press **Open it in Orrery** to see how far it is.
+
+![A request that an action works on](pictures/request-run.webp)
+
+| How the action ends | What happens to the request |
+|---|---|
+| It finishes | The request is resolved. The person who asked is told what was done |
+| It fails, or someone says no to it | The request stays open. Its owner is told why, and can press **Start it again** |
+
+If agents work on the request, the next one is told why instead, and looks into it.
 
 ## Sort the people who ask into groups {#who-asks}
 

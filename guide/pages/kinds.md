@@ -131,7 +131,7 @@ A [group of people who ask](view:requests#who-asks) can need more. The strictest
 
 ## List the types of request
 
-The kind for requests has one more thing: a list of what people can ask for. Each type has its own form and its own owner. [Choose what people can ask for](view:requests#types) says how to set it.
+The kind for requests has one more thing: a list of what people can ask for. Each type has its own form and its own owner. [Choose what people can ask for](view:requests#types) says how to set it. A type can also start an action when someone says yes to it. You [pick the action](view:requests#by-action) on the kind's page.
 
 ## Share a kind between teams
 

@@ -29,6 +29,7 @@ import { newKindYaml, withFlow, withLifecycle, withProofAct, withStepSprout } fr
 import { editProblems, lifecycleFrom, type LifecycleEdit } from '../flow/lifecycle-edit.ts';
 import { railSvg } from '../flow/svg.ts';
 import { attachMoveAction } from '../flow/move-actions.ts';
+import { bindType } from '../flow/type-actions.ts';
 
 const StageBody = z.object({
   id: z.string().regex(/^[a-z][a-z0-9-]*$/).max(60),
@@ -167,6 +168,16 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const input = await body(c, z.object({ from: z.string().min(1).max(60), to: z.string().min(1).max(60), action: z.string().min(1).max(200) }).strict());
     if (!kind.definition.moves.some((m) => m.from === input.from && m.to === input.to)) throw new HttpError(422, `${kind.name} draws no move from ${input.from} to ${input.to}`);
     return c.json({ line: await attachMoveAction(ctx, p, kind.address, input, input.action) });
+  });
+
+  reg.add({ method: 'put', path: '/kinds/:kind/types/:type/action', summary: "Bind the Orrery action that fulfils a type of request (VAN-3163): accepting one starts a run of it, as the person who accepts. The binding is an on entry written into the action in Orrery, for the event vantage.request.accept with the kind and the type, and the hub keeps no copy; null takes it away", tag: 'documents', params: ['kind', 'type'], body: { action: "the Orrery action's id, or null for none" }, auth: 'viewer', responses: { '200': 'bound, in a line', '403': "only the type's owner and the leads of the space, or Orrery does not let the caller run the action", '409': 'the hub reads no catalog, or Orrery keeps the action in a file', '422': 'the type is not fulfilled by an action, or the action needs something no request carries' } });
+  app.put('/kinds/:kind/types/:type/action', async (c) => {
+    const p = principal(c);
+    const kind = await kindNamed(ctx.db, p.orgId, c.req.param('kind').replace(':', '/'));
+    if (!kind) throw notFound('kind');
+    const ws = await requireWorkspaceById(ctx.db, p, kind.workspace_id, 'viewer');
+    const input = await body(c, z.object({ action: z.string().min(1).max(200).nullable() }).strict());
+    return c.json({ line: await bindType(ctx, p, ws, kind, c.req.param('type'), input.action) });
   });
 
   reg.add({ method: 'post', path: '/workspaces/:workspace/kinds', summary: 'A new kind of work, saved as a document of its own: from a template (expedited or gated), or built on another kind you can read, which it follows until its flow is changed. No call copies a kind (VAN-3179 point 3)', tag: 'documents', params: ['workspace'], body: { name: 'the kind as people say it', template: 'expedited or gated', approvers: 'for gated: who approves, by email or team:<slug>', base: 'in place of a template: the address of the kind it builds on (space/kind)' }, auth: 'author', responses: { '201': 'made', '400': 'refused, with the reason' } });

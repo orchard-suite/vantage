@@ -109,7 +109,15 @@ export interface Commit {
   /** It brings an item from elsewhere as it stands there (an import, a door): what it already says is not weighed again. */ readonly brought?: true;
   /** It copies a plan a person already made (Start one like this, VAN-0007): an agent's copy passes the filing door (VAN-3201). */ readonly copy?: true;
   /** Its writer reads the item's public view alone (VAN-3155), so the answer is the act's own line and names nothing else it moved. */ readonly plain?: true;
+  /** Tries the write whole, every check of it, and keeps none of it: what refuses it does so before anything outside the hub is asked for. */ readonly rehearse?: true;
   /** It takes changes back (an undo): a move it makes sets nothing of its own. */ readonly takesBack?: true;
+}
+
+/** A rehearsed write that would have gone through, thrown so its transaction keeps nothing. */
+class Rehearsed extends Error {
+  constructor(readonly answer: WriteAnswer) {
+    super('rehearsed');
+  }
 }
 
 /** One event a write makes: the item it lands on, and for an accepted proposal's change, the proposal it names and who that item names. */
@@ -127,6 +135,10 @@ export interface Pending {
 export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db, before: ItemState | undefined) => Promise<{ events: Pending[]; line: string; key: string; named: (s: ItemState) => ReturnType<typeof namedBy> }>): Promise<WriteAnswer> {
   const appended: Appended[] = [];
   const answer = await written(c, itemId, act, appended).catch(async (err: unknown) => {
+    if (err instanceof Rehearsed) {
+      appended.length = 0;
+      return err.answer;
+    }
     // A refusal under a standing delegation undoes the write, then tells the grantor (VAN-2010).
     if (err instanceof PolicyRefusal) await noticeRefusal(c.ctx, err);
     throw err;
@@ -193,6 +205,7 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     const moved = await rework(tx, c.p.orgId, [...touched, ...(await dependents(tx, [...touched]))], appended);
     // An insight that an item came from, or that links what it became, is acted on (VAN-3032).
     const acted = [...(await actOnInsights(tx, c.p.orgId, out.events)).map((a) => `${a} acted on`), ...(await settleProposals(tx, [...touched], appended))];
+    if (c.rehearse) throw new Rehearsed({ status: 'done', line: out.line, key: out.key });
     // A question the agent's own side asked, still open after it changed the item, is named with its withdraw (VAN-3137).
     const asked = before ? stillAsked(c.p, states.get(before.id), out.events) : '';
     if (c.plain) return { status: 'done' as const, line: out.line, key: out.key };

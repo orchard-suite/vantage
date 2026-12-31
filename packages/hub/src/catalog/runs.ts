@@ -57,6 +57,29 @@ export const RUN_ASK: WaitAsk = {
   agents: 'Find why in the system the run called (its logs, its correlation id), and fix what you can. Ask the owner only for a decision that is theirs, with your pick (VAN-3162).',
 };
 
+/** The header the hub asks what follows with, when the action that fulfils a request did not finish. */
+export const FULFIL_HEAD = 'Its action did not finish';
+/** The answer that starts that action once more. */
+export const START_AGAIN = 'Start it again';
+
+/** What the hub asks when the action that fulfils a request did not end well (VAN-3163 point 6): the request is open, and whoever asked still waits. */
+export const FULFIL_ASK: WaitAsk = {
+  header: FULFIL_HEAD,
+  why: 'Whoever asked still waits, and nothing is working on their request.',
+  before: 'You took this request on, and an action in Orrery started to do what it asks. The action ended without doing it.',
+  silent: 'With no answer, the request stays Under way and nothing works on it.',
+  choices: [
+    { label: START_AGAIN, line: 'Right when what stopped it is fixed now. Change the request first if what it asks for was wrong.', then: 'The hub starts the action again at once, in your name.' },
+    { label: 'Do it another way', line: 'Say how in the box below. The action is not started again.', then: 'Your agents read your answer the next time one starts, and do it your way. To end it yourself, resolve or decline the request.' },
+  ],
+  follows: 'What follows is yours to say: start it again, or do it another way.',
+  linkWord: 'See the run',
+  noReason: 'Orrery gave no reason.',
+  said: 'Orrery said',
+  whatWord: 'It asked for',
+  agents: 'Find why in the system the action called, and fix what you can. Then accept the request again, with the move that accepted it: that starts the action once more. Ask the owner only for a decision that is theirs, with your pick (VAN-3162).',
+};
+
 /** The kept form of a run a caller names; only an item's wait may name one, and only one the catalog shows its caller: the hub reads it as them, and never hears the end of one it cannot read. */
 export async function runTarget(ctx: AppContext, p: Principal, rel: LinkRel, target: string): Promise<string> {
   if (rel !== 'waits-on') throw badRequest(`a run in the catalog is only ever waited on; a ${rel} link names something else (guide#waiting-on-a-run)`);
@@ -114,13 +137,18 @@ export function queueRunRead(db: Db, orgId: string, runId: string, cause: RunCau
   return enqueue(db, { orgId, kind: 'catalog-run', payload: { run: runId, cause }, dedupeKey: `catalog-run:${orgId}:${runId}` });
 }
 
-/** The open items that wait on a run, with the person who linked each. */
-async function waiters(db: Db, orgId: string, runId: string): Promise<{ id: string; key: string; target: string; person: string | null }[]> {
+/** A link of an item the hub reads its run for: a run it waits on, or the run of the action that fulfils it, which only the hub names. */
+const NAMES_RUN = "l.rel in ('waits-on', 'proof') and l.target like 'run:%'";
+
+/** The open items that wait on a run, with the person who linked each, and whether the run is the work of the item: the action that fulfils a request. */
+async function waiters(db: Db, orgId: string, runId: string): Promise<{ id: string; key: string; target: string; person: string | null; actor: string | null; fulfils: boolean }[]> {
   return db.query(
     `select i.id, i.key, l.target,
-       (select u.email from item_events e join users u on u.id = e.actor_id where e.item_id = i.id and e.type = 'linked' and e.data ->> 'target' = l.target order by e.position desc limit 1) as person
+       (select u.email from item_events e join users u on u.id = e.actor_id where e.item_id = i.id and e.type = 'linked' and e.data ->> 'target' = l.target order by e.position desc limit 1) as person,
+       (select e.actor_id from item_events e where e.item_id = i.id and e.type = 'linked' and e.data ->> 'target' = l.target order by e.position desc limit 1) as actor,
+       bool_or(l.rel = 'proof') as fulfils
      from item_links l join items i on i.id = l.item_id
-     where i.org_id = $1 and l.rel = 'waits-on' and l.target like 'run:%' and split_part(l.target, '#', 2) = $2 and i.class not in ('done', 'parked') order by i.key`,
+     where i.org_id = $1 and ${NAMES_RUN} and split_part(l.target, '#', 2) = $2 and i.class not in ('done', 'parked') group by i.id, i.key, l.target order by i.key`,
     [orgId, runId],
   );
 }
@@ -141,6 +169,11 @@ export interface RunRead {
   readonly items: number;
 }
 
+const askOf = (w: { readonly fulfils: boolean }): WaitAsk => (w.fulfils ? FULFIL_ASK : RUN_ASK);
+
+/** Who took on the request a run fulfils: whoever accepted it, in whose name the run was linked. */
+const takerOf = (w: { readonly fulfils: boolean; readonly actor: string | null }): string | undefined => (w.fulfils ? (w.actor ?? undefined) : undefined);
+
 const NOTHING: RunRead = { ended: false, missed: false, items: 0 };
 
 /** Reads one run from the catalog as the person who linked it, keeps it, and when it ended now, tells each item that waits on it. */
@@ -151,7 +184,7 @@ export async function readRun(ctx: AppContext, orgId: string, runId: string, cau
   const items = await waiters(ctx.db, orgId, runId);
   const person = items.find((w) => w.person)?.person;
   if (!items.length || !person) return NOTHING;
-  const kept = await maybe<KeptRun & { heard_at: Date | null }>(ctx.db, 'select run_id, state, title, link, decider, reason, ended_at, error, heard_at from catalog_runs where org_id = $1 and run_id = $2', [orgId, runId]);
+  const kept = await maybe<KeptRun & { heard_at: Date | null; asked: string | null }>(ctx.db, 'select run_id, state, title, link, decider, reason, ended_at, error, heard_at, asked from catalog_runs where org_id = $1 and run_id = $2', [orgId, runId]);
   if (kept?.ended_at) return NOTHING;
   let run: z.output<typeof RunSchema>;
   try {
@@ -166,12 +199,14 @@ export async function readRun(ctx: AppContext, orgId: string, runId: string, cau
     // Not there on two reads: no event will ever end it, so the wait ends here, and what follows is work or a question like any end that went wrong.
     if (!(err instanceof HttpError && err.status === 404 && cause === 'net' && kept?.error)) return NOTHING;
     await ctx.db.query("update catalog_runs set state = 'unseen', reason = error, ended_at = now() where org_id = $1 and run_id = $2", [orgId, runId]);
-    for (const w of items) await tellWaiting(ctx, orgId, w.id, { type: 'waited', target: w.target, state: 'unseen', well: false, reason: error }, RUN_ASK);
+    for (const w of items) await tellWaiting(ctx, orgId, w.id, { type: 'waited', target: w.target, state: 'unseen', well: false, reason: error }, askOf(w), kept.asked ?? undefined, takerOf(w));
     await wakePass(ctx, orgId);
     return { ended: true, missed: false, items: items.length };
   }
   const ended = ENDED.has(run.state);
-  const title = run.entityTitle ? `${run.action} on ${run.entityTitle}` : run.action || null;
+  // A run names its action by id; the hub kept the title of one it started itself.
+  const action = kept?.asked ?? run.action;
+  const title = run.entityTitle ? `${action} on ${run.entityTitle}` : action || null;
   const reason = ended && !ENDED_WELL.has(run.state) ? (run.summary ?? run.log.at(-1)?.message ?? null) : null;
   const decider = run.state === 'awaiting' && run.canDecide ? person : null;
   await ctx.db.query(
@@ -184,8 +219,8 @@ export async function readRun(ctx: AppContext, orgId: string, runId: string, cau
   // An end the net found that no event named first.
   const missed = cause === 'net' && !kept?.heard_at;
   if (missed) log.warn('catalog.run.missed', { state: run.state });
-  const what = askedFor(run);
-  for (const w of items) await tellWaiting(ctx, orgId, w.id, { type: 'waited', target: w.target, state: run.state, well: ENDED_WELL.has(run.state), ...(reason ? { reason } : {}), ...(run.link ? { link: run.link } : {}) }, RUN_ASK, what);
+  const what = askedFor({ ...run, action });
+  for (const w of items) await tellWaiting(ctx, orgId, w.id, { type: 'waited', target: w.target, state: run.state, well: ENDED_WELL.has(run.state), ...(reason ? { reason } : {}), ...(run.link ? { link: run.link } : {}) }, askOf(w), what, takerOf(w));
   // The session that waited on it is woken now, not on the next pass (ORC-1021).
   await wakePass(ctx, orgId);
   return { ended: true, missed, items: items.length };
@@ -195,7 +230,7 @@ export async function readRun(ctx: AppContext, orgId: string, runId: string, cau
 export async function hearRuns(ctx: AppContext, orgId: string, ids: readonly string[]): Promise<number> {
   if (!catalogAsk(ctx.config) || !ids.length) return 0;
   const waited = await ctx.db.query<{ id: string }>(
-    `select distinct r.id from unnest($2::text[]) as r(id) where exists (select 1 from item_links l join items i on i.id = l.item_id where i.org_id = $1 and l.rel = 'waits-on' and l.target like 'run:%' and split_part(l.target, '#', 2) = r.id and i.class not in ('done', 'parked'))
+    `select distinct r.id from unnest($2::text[]) as r(id) where exists (select 1 from item_links l join items i on i.id = l.item_id where i.org_id = $1 and ${NAMES_RUN} and split_part(l.target, '#', 2) = r.id and i.class not in ('done', 'parked'))
        and not exists (select 1 from catalog_runs cr where cr.org_id = $1 and cr.run_id = r.id and cr.ended_at is not null)`,
     [orgId, [...new Set(ids)]],
   );
@@ -211,7 +246,7 @@ export async function runsNet(ctx: AppContext, orgId: string): Promise<{ readonl
   const due = await ctx.db.query<{ id: string }>(
     `select distinct split_part(l.target, '#', 2) as id from item_links l join items i on i.id = l.item_id
        left join catalog_runs r on r.org_id = i.org_id and r.run_id = split_part(l.target, '#', 2)
-     where i.org_id = $1 and l.rel = 'waits-on' and l.target like 'run:%' and i.class not in ('done', 'parked')
+     where i.org_id = $1 and ${NAMES_RUN} and i.class not in ('done', 'parked')
        and r.ended_at is null and (r.read_at is null or r.read_at < now() - make_interval(secs => $2))`,
     [orgId, FRESH_SECONDS],
   );
@@ -223,7 +258,7 @@ export async function runsNet(ctx: AppContext, orgId: string): Promise<{ readonl
 
 /** The organizations with an open item that waits on a run. */
 export async function waitingOrgs(db: Db): Promise<string[]> {
-  return (await db.query<{ org_id: string }>("select distinct i.org_id from item_links l join items i on i.id = l.item_id where l.rel = 'waits-on' and l.target like 'run:%' and i.class not in ('done', 'parked')")).map((r) => r.org_id);
+  return (await db.query<{ org_id: string }>(`select distinct i.org_id from item_links l join items i on i.id = l.item_id where ${NAMES_RUN} and i.class not in ('done', 'parked')`)).map((r) => r.org_id);
 }
 
 /** A run's id from its page in the catalog, as an approval names it. */
@@ -235,7 +270,7 @@ export async function itemsWaitingOn(db: Db, orgId: string, runIds: readonly str
   if (!runIds.length) return out;
   const rows = await db.query<{ run: string; key: string; title: string }>(
     `select split_part(l.target, '#', 2) as run, i.key, i.title from item_links l join items i on i.id = l.item_id
-     where i.org_id = $1 and l.rel = 'waits-on' and l.target like 'run:%' and split_part(l.target, '#', 2) = any($2::text[]) and i.class not in ('done', 'parked') order by i.key`,
+     where i.org_id = $1 and ${NAMES_RUN} and split_part(l.target, '#', 2) = any($2::text[]) and i.class not in ('done', 'parked') order by i.key`,
     [orgId, [...runIds]],
   );
   for (const r of rows) out.set(r.run, [...(out.get(r.run) ?? []), { key: r.key, title: r.title }]);

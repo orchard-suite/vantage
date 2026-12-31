@@ -16,6 +16,7 @@ import { refuseFenced } from './fence.ts';
 import { pinOf } from './footing-read.ts';
 import { withFreed } from './freed.ts';
 import { attests, checkMove, membersOf, namedBy, passes } from './gate.ts';
+import { nameRun, readStarted, startAction, startAgain, startsAction, startsAgain, type StartedRun } from './fulfil.ts';
 import { gradeOfMove } from './grade.ts';
 import { groundOf } from './ground.ts';
 import { classOf, rootOf } from './kinds.ts';
@@ -57,12 +58,18 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   const sends = await sending(ctx, p, f, input.to);
   const read = isProposal(def) ? await checkedEvent(ctx, p, blockIn((await bodyOf(ctx, f.item)) ?? ''), f.item.id) : [];
   if (input.audience && !input.note?.trim()) throw badRequest('audience says who the note on the move is for; send it with a note');
-  const moved = await commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {
+  // Accepting a request again whose action did not finish starts the action once more (VAN-3163).
+  if (!f.publicly && (await startsAgain(ctx.db, def, f.item, input.to))) {
+    if (fill || input.audience || input.pictures?.length) throw badRequest(`${f.item.key} is accepted already, so accepting it again only starts its action; change the request first, in a call of its own`);
+    return withFreed(ctx, p, f.item.id, await startAgain(ctx, p, f, members, { ground, note: input.note }, key));
+  }
+  const starts = startsAction(def, filled(f.item, fill), input.to);
+  const write = (run?: StartedRun): Promise<WriteAnswer> => commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}), ...(starts && !run ? { rehearse: true as const } : {}) }, f.item.id, async (tx, before) => {
     const s = before!;
     await refuseMovedOn(tx, p, actorOf(p), s, input.to);
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}${fill ? '; the values sent with the move were not saved, so put them on the item' : ''}`, key: s.key, named: (x) => namedBy(def, x, members) };
     await refuseFenced(tx, p, s);
-    const gate = checkMove(def, s, input.to, f.caller, members, { ...input, ground, filled: filled(s, fill) });
+    const gate = checkMove(def, s, input.to, f.caller, members, { ...input, ground, filled: filled(s, fill), ...(starts ? { starts: true as const } : {}) });
     if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
     if (fill) requireFill(f, s, gate.move, fill);
     if (rootOf(def) === 'plan' && classOf(def, input.to) === 'done') await refuseOpenClose(tx, s);
@@ -73,9 +80,17 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     const graded = data.type === 'moved' && data.grade ? `, done, ${data.grade}` : '';
     const takes = await takeOn(tx, p, def, s, input.to);
     const taken = takes.length ? `; ${takes[0]!.type === 'held' ? 'you hold it' : 'your run claims it'} while you work it` : '';
+    const runs = run ? await nameRun(tx, s, run) : [];
     const sent = await sentWith(tx, sends, s.id);
     const shown = await landPictures(tx, s.id, input.pictures ?? []);
-    return { events: [...given.events.map((x) => ({ id: s.id, data: x })), { id: s.id, data, move: gate.move }, ...shown.map((x) => ({ id: s.id, data: x })), ...takes.map((x) => ({ id: s.id, data: x })), ...sent.events, ...(gate.move.label === 'decline' ? read : [])], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${wrote}${taken}${sent.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    return { events: [...given.events.map((x) => ({ id: s.id, data: x })), { id: s.id, data, move: gate.move }, ...shown.map((x) => ({ id: s.id, data: x })), ...[...runs, ...takes].map((x) => ({ id: s.id, data: x })), ...sent.events, ...(gate.move.label === 'decline' ? read : [])], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${wrote}${run ? `; it started ${run.title} in Orrery, and that run is its work` : ''}${taken}${sent.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
+  // Whatever refuses an accept does so first, on a write that keeps nothing, so no action starts for one that would not go through.
+  let moved = await write();
+  if (starts && moved.status === 'done') {
+    const run = await startAction(ctx, p, f, filled(f.item, fill), input.to);
+    moved = await write(run);
+    await readStarted(ctx, p.orgId, run);
+  }
   return f.publicly ? moved : withFreed(ctx, p, f.item.id, moved);
 }

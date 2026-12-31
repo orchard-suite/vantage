@@ -9603,7 +9603,9 @@ kind: { name: Payments risks, base: risk }
   kept on another hub. On the card the accept offers File it as new work
   or Name work that exists. The hub resolves an accepted request by its
   proof, once all of that work is done; a ticket on another hub closes
-  only once the release running here carries it. While it waits on its
+  only once the release running here carries it. A type fulfilled by an
+  action names no work: the accept starts it
+  (guide#requests-an-action-fulfils). While it waits on its
   work, a request has no status of its own (VAN-3211): its card, its
   row, and its `#stage` read the work's stage, the least far along of
   its pieces: `Backlog`, `In a plan`, `Building`, or `Shipped`. Many
@@ -9756,6 +9758,17 @@ views: []
   requests' public view (guide#who-reads-a-request). A type that does not
   say is private. The shipped `change` is open; `question` and `problem`
   are private.
+- `fulfilled_by: action` says an action in Orrery does what the type
+  asks for (VAN-3163), such as a reset of someone's access. Accepting
+  such a request starts the action, and no work is named. The kind never
+  says which action: that binding lives in Orrery, as an `on` entry of
+  the action that names the event `vantage.request.accept` with
+  `where: {kind, type}`. The type's owner or a lead of the space picks it
+  on the kind's flow page, under Requests an action fulfils, or with
+  `PUT /api/v1/kinds/<space:kind>/types/<type>/action`
+  `{"action": "<id>"}`; `null` takes it away. An action that runs on one
+  thing in the catalog, or that requires an input no request of the kind
+  carries, is refused. See guide#requests-an-action-fulfils.
 - The list takes the place of the base's whole list, so name each type
   the space takes. Leave the `type` label out: its values are the types'
   names. A type taken away while requests hold it needs its requests
@@ -9766,6 +9779,36 @@ views: []
   `labels: { type: access, store: north }`. Sent by someone who only
   files, any other field is refused, and the refusal names what the type
   asks. A request with no type is filed, and weighed as a change is.
+
+### Requests an action fulfils {#requests-an-action-fulfils}
+
+A request whose type says `fulfilled_by: action` is worked by a run of
+the action bound to its type (VAN-3163):
+
+- Accept it as any request: `{"item": "DESK-4", "move": "accepted"}`,
+  with no `work`. The gate judges the accept first, so a refused accept
+  starts nothing. Then the hub asks Orrery for the run, as the person who
+  accepts, so the action's own approval and access hold. It sends the
+  request's key as `item`, the accept's id as `event`, the `kind`, and
+  each of the request's labels whose name is an input's (a dash and an
+  underscore are the same). A label the action requires and the request
+  lacks refuses the accept, naming the label: send it with the move, in
+  `labels`.
+- With no action bound to the type, or more than one, the accept is
+  refused, and the refusal names the page that sets it.
+- When Orrery does not answer, the request stays as it was. Accept it
+  again: the event is the same, so the action still runs once.
+- The hub links the run as the request's `proof`. The request reads
+  `Under way`, with a link to the run, until it ends. Nobody holds it,
+  and there is nothing to build.
+- Ended well, the request is resolved, with a public note that names what
+  was done, and its asker hears. Ended any other way (failed, declined,
+  cancelled, sent back), the request stays open. On one delegated to
+  agents, the next run gets a note with the reason; on any other, its
+  owner is asked, and Start it again starts a new run. An accept sent
+  again does the same.
+- The hub never calls the system the action changes, and holds none of
+  its credentials.
 
 ### Unknowns
 
@@ -11772,7 +11815,9 @@ decide the run once, where it is (ORC-1019).
 - Link it, then let go: `{"item": "SW-12", "link": {"rel": "waits-on",
   "target": "run:orrery#635b22f5194e"}}`, the id the run's page or
   `infra apply` names. A run is only ever waited on; any other link to
-  one is refused, and so is a question whose words link to one.
+  one is refused, and so is a question whose words link to one. The hub
+  alone links a run as proof, on a request its action fulfils
+  (guide#requests-an-action-fulfils).
 - The item is blocked, and out of the queue, until the run ends, and
   the hub never finishes it before then, whatever landed or was
   released. Once the run ended well, it is done when every line is met.

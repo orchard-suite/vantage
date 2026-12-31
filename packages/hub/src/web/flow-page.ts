@@ -19,6 +19,7 @@ import { chipsFor, gateText, railSvg } from '../flow/svg.ts';
 import { templateSpec, type FlowSpec, type Template } from '../flow/shape.ts';
 import { editOf, type LifecycleEdit } from '../flow/lifecycle-edit.ts';
 import type { MoveActions } from '../flow/move-actions-shape.ts';
+import type { RequestTypes } from '../flow/type-actions-shape.ts';
 import { who } from './people.ts';
 import { headKind, viewsOf, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
 import type { Prose } from './desk-stage-model.ts';
@@ -49,6 +50,8 @@ export interface FlowPageModel {
   readonly actions?: MoveActions | undefined;
   /** The kind document's saved versions, for an author to put one back. */
   readonly versions?: FlowVersions | undefined;
+  /** The types of request an action fulfils, each with the action bound to it (VAN-3163); undefined for a kind with none. */
+  readonly types?: RequestTypes | undefined;
   /** The rules the kind holds (VAN-3176), each with how it stands. */
   readonly kindRules?: FlowRules['list'] | undefined;
 }
@@ -164,6 +167,8 @@ export interface FlowView {
   readonly leads?: string;
   /** Sprout's work at each step a person does with it (VAN-5043 point 7). */
   readonly sprout?: SproutStepsModel;
+  /** The types of request an action fulfils (VAN-3163), for a kind that has any. */
+  readonly types?: RequestTypes;
   /** The rules the kind holds (VAN-3176), for a kind that has any. */
   readonly kindRules?: FlowRules;
   /** The saved versions an author may put back. */
@@ -254,6 +259,7 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
           },
         }
       : {}),
+    ...(m.types ? { types: m.types } : {}),
     ...(m.kindRules?.length ? { kindRules: { address: k.address, lead: m.lead, list: m.kindRules } } : {}),
     ...(m.author && m.versions && m.versions.list.length > 1 ? { versions: m.versions } : {}),
     ...(steps.length ? { sprout: { address: k.address, version: k.document_id ? (m.version ?? null) : null, author: m.lead, steps } } : {}),
@@ -302,6 +308,11 @@ export const FLOW_CSS = `
 .fl-kind-rules li p{margin:4px 0;overflow-wrap:anywhere}
 .fl-kind-rules .pill{margin-left:8px}
 .fl-kind-rules small{color:var(--muted);font-size:var(--fs-s);overflow-wrap:anywhere}
+.fl-types{margin-bottom:16px}
+.fl-type{grid-template-columns:minmax(160px,1fr) minmax(0,1fr);align-items:start}
+.fl-type .fl-field .field{width:100%}
+.fl-type-at{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0}
+.fl-type-at .fl-field{width:100%}
 .fl-proof{margin-bottom:16px}
 .fl-proof>:is(.fl-picks,.fl-rules){margin:4px 16px 16px}
 .fl-proof .fl-pick{align-items:flex-start}
@@ -316,5 +327,5 @@ export const FLOW_CSS = `
 .fl-sprout-step textarea.field{width:100%;min-height:120px;resize:vertical}
 .fl-sprout-save{display:flex;gap:10px;align-items:center;justify-content:flex-end}
 .fl-sprout-save small{color:var(--muted);font-size:var(--fs-s)}
-@media (max-width:760px){.fl-stage-row,.fl-state-row,.fl-move-row,.fl-sprout-step{grid-template-columns:1fr}.fl-sprout-step>*{grid-column:auto!important}.fl-ev{grid-template-columns:1fr 1fr}.fl-gate-opts{grid-template-columns:1fr}.fl-row-acts{justify-content:flex-start}}
+@media (max-width:760px){.fl-stage-row,.fl-state-row,.fl-move-row,.fl-type,.fl-sprout-step{grid-template-columns:1fr}.fl-sprout-step>*{grid-column:auto!important}.fl-ev{grid-template-columns:1fr 1fr}.fl-gate-opts{grid-template-columns:1fr}.fl-row-acts{justify-content:flex-start}}
 `;

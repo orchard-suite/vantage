@@ -10,6 +10,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
+import { runPage } from '../catalog/run-page.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import type { ItemState, LinkRel } from './state.ts';
 import { readProof } from './worked.ts';
@@ -34,8 +35,8 @@ export const leastOf = (stages: readonly WorkStage[]): WorkStage => stages.filte
 export interface WorkBehind {
   /** Where the work stands, as one class. */
   readonly cls: Cls;
-  /** Where it stands on its way to shipped: what a request that waits on it reads as its status. */
-  readonly stage: WorkStage;
+  /** Where it stands on its way to shipped: what a request that waits on it reads as its status. None for an action's run, which leaves the request's own word standing (VAN-3163). */
+  readonly stage?: WorkStage;
   /** The piece it names first: an item's key, or a ticket's. */
   readonly key?: string;
   /** That ticket's page in its tracker. */
@@ -83,6 +84,14 @@ export async function workBehind(ctx: AppContext, p: Principal, keys: readonly s
         text: `${word(first)}${pieces.length > 1 ? `, and ${pieces.length - 1} more` : ''}`,
         title: pieces.map((x) => `${x.key}: ${word(x)}`).join('\n'),
       });
+      continue;
+    }
+    // The run of the action that fulfils it (VAN-3163), in the run's own words.
+    const runs = pr.items.flatMap((x) => (x.run ? [{ ...x.run, class: x.class }] : []));
+    if (runs.length) {
+      const last = runs.at(-1)!;
+      const href = runPage(ctx, last);
+      out.set(key, { cls: last.class, key: last.title, ...(href ? { href } : {}), text: last.says, title: runs.map((r) => `${r.title}: ${r.says}`).join('\n') });
       continue;
     }
     if (!pr.commits.length) continue;

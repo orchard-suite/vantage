@@ -44,6 +44,8 @@ function factsOf(c: Card, evidence: readonly EvidenceRow[], parts: { readonly to
 
 export function heroOf(c: Card, evidence: readonly EvidenceRow[], parts: { readonly total: number; readonly done: number }, me?: string, own?: boolean): Hero | undefined {
   const look = lookOf({ class: c.class, grade: c.grade, live: !!c.working || c.holders.length > 0 });
+  // The work a request became carries it, so nobody on the request is no pause.
+  if (look === 'paused' && c.behind) return undefined;
   if (look === 'planned') return undefined;
   const day = dayText(c.since);
   const state = cap(c.stateText);
