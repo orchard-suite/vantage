@@ -150,6 +150,8 @@ export interface ItemPageModel {
   readonly weighs?: true | undefined;
   /** It stands in its work type's inbox and was asked by someone who does not write its space: its card asks whether to do it (VAN-3214). */
   readonly incoming?: true | undefined;
+  /** Whose yes a request still waits for, in whole sentences. */
+  readonly approval?: string | undefined;
   /** The person who moves it next, when that is not the reader, by name, and whether their move checks the work. */
   readonly mover?: { readonly name: string; readonly checks: boolean } | undefined;
   /** Its kind is a task: one act, started and done, with no decision whether to take it on. */

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import type { ActNeeds } from '../../../hub/src/desk/needs.ts';
 import type { Act, NeedValues } from '../../../hub/src/web/desk-stage-model.ts';
 import { get, send } from '../lib/api.ts';
+import { named } from '../lib/people.ts';
 import { useSeen } from '../lib/seen.ts';
 import { sendNeeds } from '../lib/needs-send.ts';
 import { WriteError } from '../kit/controls.tsx';
@@ -76,7 +77,7 @@ function MoveForm({ open }: { readonly open: Open }) {
             <textarea className="field" rows={2} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
         ) : null}
-        {n.elsewhere.length ? <p className="mv-what">{`It also needs ${n.elsewhere.map((e) => e.words).join(', and ')}, on its own page.`}</p> : null}
+        {n.elsewhere.length ? <p className="mv-what">{`It also needs ${n.elsewhere.map((e) => named(e.words)).join(', and ')}, on its own page.`}</p> : null}
         {n.sets ? <p className="mv-what">{`The move also ${n.sets}.`}</p> : null}
         <div className="sg-confirm">
           <button className="btn primary" disabled={busy || !can}>

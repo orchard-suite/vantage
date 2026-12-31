@@ -430,6 +430,11 @@ export function oneCard(m: ItemFacts): OneCard {
       const again = floor?.state === 'stopped' && floor.stop?.resumable && (!m.ahead?.ask || floor.person.id === m.reader) ? ({ kind: 'resume', run: floor.id, label: 'Start again', tone: 'primary' } as const) : start('Start again', 'primary');
       return { at: 'paused', pill: ['Paused', 'plain'], say: 'Started, then paused. Nobody is on it now.', say2: `${h.line}${m.resume ? ` ${m.resume} can pick it up again.` : ''}`, ...under, bar: [again, elsewhere, again ? undefined : mv(onMv, 'primary')], ends: byClass };
     }
+    // 16b. Its approvers have to say yes before the team may take it on (VAN-3155 point 8). The accept stays on the card, and its form says whose yes it lacks.
+    if (m.approval) {
+      const filed = m.asker ? ` Asked by ${you(m.asker)}, ${m.filed}.` : '';
+      return { at: 'approval', pill: ['Waiting', 'plain'], say: 'It waits for approval.', say2: `${named(m.approval)}${filed}`, bar: moves.filter((o) => !o.done || o.way !== 'on').map((o) => mv(o, 'plain')), ends: 'none' };
+    }
     // 17. A request the team did not file: the one place that asks whether to do it (VAN-3214).
     if (m.incoming) {
       const al = m.alignment?.stands ? m.alignment : undefined;

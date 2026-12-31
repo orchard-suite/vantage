@@ -13,6 +13,7 @@ import { inService } from '../in-service.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { findReadableById, notesAsAsker, reachOf, visibleWhere, type Found } from './access.ts';
 import { citedOn } from './align-read.ts';
+import { approvalOf, approvalSays } from './approval-read.ts';
 import { publicBody } from './audience.ts';
 import { membersOf, openMoves, type MoveOption } from './gate.ts';
 import { bodyOf, people } from './item-turn.ts';
@@ -72,6 +73,8 @@ export interface PublicView {
   readonly body: string;
   /** The line it was declined against, quoted from its record. */
   readonly line?: { readonly ref: string; readonly quote: string };
+  /** Whom it waits on for approval before the team may accept it (VAN-3155 point 8), and in words what that wait needs. */
+  readonly approval?: { readonly waits: readonly string[]; readonly approved: readonly string[]; readonly says: string };
   readonly became: readonly BecameWork[];
   /** The request it repeats, once it is marked a duplicate. */
   readonly repeats?: BecameWork;
@@ -83,7 +86,7 @@ export interface PublicView {
 }
 
 /** The fields of the public view a read may name, its body apart. */
-export const PUBLIC_FIELDS = ['public', 'key', 'kind', 'kindName', 'workspace', 'title', 'state', 'stateText', 'class', 'since', 'filed', 'yours', 'open', 'type', 'labels', 'owner', 'holders', 'watching', 'line', 'became', 'repeats', 'questions', 'moves', 'counts', 'version'] as const satisfies readonly (keyof PublicView)[];
+export const PUBLIC_FIELDS = ['public', 'key', 'kind', 'kindName', 'workspace', 'title', 'state', 'stateText', 'class', 'since', 'filed', 'yours', 'open', 'type', 'labels', 'owner', 'holders', 'watching', 'line', 'approval', 'became', 'repeats', 'questions', 'moves', 'counts', 'version'] as const satisfies readonly (keyof PublicView)[];
 
 export const readerOfPublic = (f: Found): PublicReader => ({ userId: f.caller.userId, teamIds: f.caller.teamIds });
 
@@ -141,7 +144,7 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
   const reader = readerOfPublic(f);
   const stream = log ?? (await logOf(ctx, f));
   const repeats = item.links.filter((l) => l.rel === 'duplicates').map((l) => l.target);
-  const [space, members, owners, holders, body, became, first, line] = await Promise.all([
+  const [space, members, owners, holders, body, became, first, line, approval] = await Promise.all([
     workspaceById(ctx.db, item.workspaceId),
     membersOf(ctx.db, item.orgId, def),
     ownerLabels(ctx.db, [item.owner]),
@@ -150,11 +153,13 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
     becameOf(ctx, p, item),
     pieces(ctx, p, repeats),
     item.enteredFrom && moveNamed(def, item.enteredFrom, item.state) === 'decline' ? citedOn(ctx.db, item.id) : undefined,
+    approvalOf(ctx.db, def, item),
   ]);
   const type = typeNamed(def, item.labels['type']);
   const least = waitsOnWork(def, item.state) && became.length ? leastOf(became.map((b) => b.stage)) : undefined;
   const labels = shownLabels(def, item.labels);
   const again = first[0];
+  const says = approvalSays(approval);
   return {
     public: true,
     key: item.key,
@@ -177,6 +182,7 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
     watching: item.watchers.includes(reader.userId),
     body: publicBody(body),
     ...(line ? { line: { ref: line.ref, quote: line.quote } } : {}),
+    ...(says ? { approval: { waits: approval!.waits.filter((w) => !w.blocked).map((w) => w.name), approved: approval!.approved, says } } : {}),
     became: became.map((b) => b.work),
     // A repeated request is one the reader opens, or one named by its state alone.
     ...(again ? { repeats: (await readsRequest(ctx, p, again.id)) ?? { state: again.work.state, class: again.work.class } } : {}),
