@@ -35,7 +35,7 @@ Press **Tiles** at the right of the search box. Each document shows its first pa
 A folder groups documents inside one space.
 
 1. Open the space's **Docs**.
-2. Press **New folder**, type a name, and press **Make it**.
+2. Press **Every folder**, then **New folder**. Type a name, and press **Make it**.
 3. Press **Tiles**. Point at a document and press the three dots.
 4. Under **Move to**, press the folder.
 
@@ -51,8 +51,9 @@ A document is in one folder or in none. A folder does not change who can open wh
 
 A folder can say what its pages look like. Give a folder of meeting notes the template **Meeting notes**, and each page in it can say its date, its attendees, and its series under the title.
 
-1. Open the space's **Docs**, and press the folder.
-2. Beside **Page template**, pick one. It is saved at once.
+1. Open the space's **Docs**, press **Every folder**, and press the folder.
+2. The button now has the folder's name. Press it.
+3. Beside **Page template**, pick one. It is saved at once.
 
    ![A folder, with the page template it gives its pages](pictures/library-template.webp)
 

@@ -53,9 +53,9 @@ pictures:
     crop: {height: 420}
   - name: library-template
     at: '/library?space=beacon'
-    steps: [{press: 'text "Meetings" in css main'}]
+    size: {width: 1300, height: 900}
+    steps: [{press: 'css button[aria-label="Folder: Every folder"]'}, {press: 'css .folder-chips a:has-text("Meetings")'}, {press: 'css button[aria-label="Folder: Meetings"]'}, {see: css .folder-manage}]
     of: css main
-    crop: {height: 460}
   - name: page-fields
     at: /w/beacon/price-labels-week-12
     size: {width: 1300, height: 560}
