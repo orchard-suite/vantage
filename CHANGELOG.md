@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.174.1](https://github.com/orchard-suite/vantage/compare/v11.174.0...v11.174.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** round a sprint's time one way ([129f2f2](https://github.com/orchard-suite/vantage/commit/129f2f2babeeb8c5c10931f201cc1b6efd32b5c1))
+* **vantage:** list a review's work as it began ([d821b74](https://github.com/orchard-suite/vantage/commit/d821b747b702965f734c0c505cebe906fee0b5e4))
+
 ## [11.174.0](https://github.com/orchard-suite/vantage/compare/v11.173.1...v11.174.0) (2026-12-31)
 
 ### Features
