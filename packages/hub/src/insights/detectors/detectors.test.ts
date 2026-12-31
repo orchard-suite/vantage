@@ -69,7 +69,7 @@ describe('detectors', () => {
     const found = ticketHold.detect(f);
     expect(found.length).toBe(1);
     expect(found[0]).toMatchObject({ subject: 'OPS-12', severity: 'medium', facts: { since: '2026-11-01', items: 'SW-1,SW-2' } });
-    expect(found[0]!.title).toBe('2 items have waited 30 days on OPS-12, still open');
+    expect(found[0]!.title).toBe('2 items have waited 30 days on the ticket OPS-12, still open');
   });
 
   test('ticket-hold: a ticket the connector cannot read is named as such, never as open', () => {
@@ -257,7 +257,7 @@ describe('detectors', () => {
     const repository = one({ kind: 'repository', key: 'github.com/acme/shop', name: 'acme/shop', owner: null, commits: 60 });
     expect(repository).toMatchObject({ title: 'Nobody owns acme/shop', lead: 'Name an owner, or say why it is fine.' });
     expect(repository.owner).toBeUndefined();
-    expect(one({ kind: 'area', key: 'payments', name: 'Payments', owner: null, page: true })).toMatchObject({ title: 'Payments has no page', evidence: [{ address: 'scopes/payments' }] });
+    expect(one({ kind: 'area', key: 'payments', name: 'Payments', owner: null, page: true })).toMatchObject({ title: 'No page explains Payments', evidence: [{ address: 'scopes/payments' }] });
     expect(darkSpot.detect(facts({ darkSpots: Array.from({ length: SPOTS_EACH + 3 }, (_, i) => spot({ ...map(1), key: `d${i}` } as Thing)) }))).toHaveLength(SPOTS_EACH);
   });
 });

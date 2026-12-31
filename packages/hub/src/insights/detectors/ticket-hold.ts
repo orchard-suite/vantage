@@ -25,7 +25,7 @@ export const ticketHold: Detector = {
       out.push({
         subject: ticket,
         scope: waits[0]!.scope,
-        title: `${items.length} item${items.length === 1 ? ' has' : 's have'} waited ${days} days on ${blind ? unreadableText(ticket) : `${ticket}, still open`}`,
+        title: `${items.length} item${items.length === 1 ? ' has' : 's have'} waited ${days} days on ${blind ? unreadableText(ticket) : `the ticket ${ticket}, still open`}`,
         lead: blind ? `Vantage cannot read ${ticket}, so it cannot tell when it closes. Check the ticket yourself, or fix the connection.` : `The work is stuck until ${ticket} closes. Chase the ticket, or find a way around it.`,
         severity: days > TICKET_DAYS * 3 ? 'high' : 'medium',
         evidence: [{ line: blind ? `Vantage cannot read ${ticket}` : `${ticket} is still open`, address: `${items[0]}#links` }, ...items.slice(0, 8).map((k) => ({ line: `${k} waits on it`, address: k }))],

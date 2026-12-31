@@ -32,7 +32,7 @@ function title(x: DarkSpot): string {
     if (n.evidence) return `${boxes(n.evidence)} in ${t.name} ${n.evidence === 1 ? 'names' : 'name'} no code`;
     if (n.one) return `Only one person has changed the code of ${boxes(n.one)} in ${t.name}`;
   } else {
-    if (t.page) return `${t.name} has no page`;
+    if (t.page) return `No page explains ${t.name}`;
     if (t.evidence) return `No page or diagram of ${t.name} names its code`;
     if (t.one) return `Only ${t.one} has changed ${t.name}`;
   }
