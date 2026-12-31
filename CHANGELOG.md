@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.171.1](https://github.com/orchard-suite/vantage/compare/v11.171.0...v11.171.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** read Start's builders in one trip ([8a4e526](https://github.com/orchard-suite/vantage/commit/8a4e5260be0a16210b0ee24cea5e357691bffdd3))
+
 ## [11.171.0](https://github.com/orchard-suite/vantage/compare/v11.170.3...v11.171.0) (2026-12-31)
 
 ### Features
