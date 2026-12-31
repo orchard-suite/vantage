@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.181.5](https://github.com/orchard-suite/vantage/compare/v11.181.4...v11.181.5) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** name the run an item is blocked by ([c434fde](https://github.com/orchard-suite/vantage/commit/c434fdec8d73a69fa0c04667f7e3925cc2ecc6de))
+
 ## [11.181.4](https://github.com/orchard-suite/vantage/compare/v11.181.3...v11.181.4) (2026-12-31)
 
 ### Bug Fixes
