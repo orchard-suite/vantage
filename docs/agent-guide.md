@@ -14351,13 +14351,39 @@ to that link.
   the whole roster. Members change on a locked space like any other.
 - **Sister.** A mirror sits under one native space, where the team
   works from now on: `"action": "sister"`. The Spaces panel lists it after its sister, and
-  the sister lists its mirrors.
+  the sister lists its mirrors. The sister is also where a Jira mirror goes
+  when it is cut over.
 - **Code.** The mirror writes `proof: shows` in the types it fills that
   name no `proof` (VAN-3170): a commit that names a ticket is linked and
   shown beside it, and moves nothing, while the tracker holds the tickets
   and after the cutover. From then a lead of the space may turn moving on.
-- **Cutover.** `"action": "cutover"` stops the connector. Every item
-  keeps its Jira key and link, and the space takes writes at once.
+- **Cutover into the sister.** `"action": "cutover"` on a Jira mirror with
+  a sister stops the connector and moves everything into the sister
+  (VAN-3209); then the empty mirror is archived. Read the plan first:
+  `{"action": "cutover", "slug": "shop-jira", "dryRun": true}` writes
+  nothing and says each item's new key, each type, dashboard, and document
+  that moves, what stays in the archive, who reads the mirror and cannot
+  open the sister, and what stands in the way. The same call without
+  `dryRun` starts the move, or refuses with the same list of what stands in
+  the way.
+  - Items take the sister's code. Each keeps its Jira key and link, its
+    notes, files, and history, and every old key still finds it.
+  - A type moves whole, with its stages, rules, and boards. One of a sort a
+    space keeps one of, such as its requests, joins the sister's: its stages
+    and fields are matched, fields the sister lacks are added, and the plan
+    names each match and each rule that ends.
+  - Nobody gains access by the move. Let the readers the plan names into
+    the sister first.
+  - Both spaces refuse writes to what is moving until it is done. A move
+    that stops goes on from where it was, and moves nothing twice. Ask again
+    with `cutover` to see how much is left, or why it stopped.
+  - Old addresses follow, in the browser, the API, and every tool: a key, a
+    document, a dashboard, and the mirror's own page.
+  - A mirror cut over before, still a space of its own, moves the same way:
+    give it a sister, then `cutover`. `sister` with no space calls off a
+    move that has not begun to write.
+- **Cutover with no sister.** `"action": "cutover"` stops the connector.
+  Every item keeps its Jira key and link, and the space takes writes at once.
   A cut-over space is armed again with the same `"action": "mirror"`
   only while nothing but its mirror's connector ever wrote an item there
   (VAN-3078): no item made, changed, noted, or given a file by anyone
@@ -14382,7 +14408,8 @@ to that link.
   up to 2 GB come across, Jira's own ceiling. A copy archived before its
   connector ever ran is restored by a Platform admin, armed again with
   `"once": "archive"`, its connector switched on, and run: it archives
-  itself again when done.
+  itself again when done. A Jira copy with a sister ends inside it: once it
+  is whole, it moves as a cutover does.
 
 ### Mirroring a Confluence space into a space
 
@@ -14393,7 +14420,9 @@ them from Vantage. It is a mirror like a Jira one: locked, written only by
 its `confluence-mirror` connector, cut over with `"action": "cutover"`,
 copied once with `"once": "archive"`, and set beside a native space with
 `sister`. What the Jira mirror section says of the lock, the connector
-behind it, members, a sister, cutover, and a copy holds here too.
+behind it, members, a sister, cutover, and a copy holds here too, but for
+one thing: cut over, a Confluence mirror stays a space of its own, beside
+its sister.
 
 - **Set one up.** Make the space, then a `confluence-mirror` connector
   there. Its settings are `url` (the site, `https://example.atlassian.net`),
