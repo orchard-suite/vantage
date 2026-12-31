@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.175.0](https://github.com/orchard-suite/vantage/compare/v11.174.4...v11.175.0) (2026-12-31)
+
+### Features
+
+* **vantage:** plan servers for more Sprout users ([077aec9](https://github.com/orchard-suite/vantage/commit/077aec9a9aa06da2f22b1537175c300c394eedd8))
+
+### Bug Fixes
+
+* **vantage:** check the server sizes form saves ([59824fe](https://github.com/orchard-suite/vantage/commit/59824fe4a4ca8b1a8b701ee8b218107513592924))
+* **vantage:** keep the chart tip's look in one place ([a198656](https://github.com/orchard-suite/vantage/commit/a1986566b6cd7ddf46d2e9f97f6ce5d8e0586778))
+
 ## [11.174.4](https://github.com/orchard-suite/vantage/compare/v11.174.3...v11.174.4) (2026-12-31)
 
 ### Bug Fixes
