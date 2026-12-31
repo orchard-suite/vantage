@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.156.1](https://github.com/orchard-suite/vantage/compare/v11.156.0...v11.156.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** name the list view the top check opens ([b80f79f](https://github.com/orchard-suite/vantage/commit/b80f79ff8f3a3df595b395800ba6107641ac9479))
+
 ## [11.156.0](https://github.com/orchard-suite/vantage/compare/v11.155.0...v11.156.0) (2026-12-31)
 
 ### Features
