@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { world, type TestApp } from '../testing.ts';
+import { enqueue } from '../worker/jobs.ts';
 import { createWorker } from '../worker/loop.ts';
 
 const shop = world(async (t) => {
@@ -27,10 +28,10 @@ test('a save asks for the icon of each site it links to, once, and a read asks f
   expect(await kept(t)).toEqual(['beans.invalid', 'oats.invalid']);
   const read = await icon(t, 'unheard.invalid', headers);
   expect([read.status, read.headers.get('content-type')]).toEqual([200, 'image/svg+xml']);
-  expect(await t.ctx.db.query("select 1 from jobs where kind = 'site-icons' and payload ? 'sites'")).toEqual([]);
-  // The links saved before the hub kept icons are read by the job its migration queued.
+  expect(await t.ctx.db.query("select 1 from jobs where kind = 'site-icons'")).toEqual([]);
+  // The links saved before the hub kept icons are read by the job its migration queues.
   await t.ctx.db.query('delete from sprout_site_icons');
-  await t.ctx.db.query("update jobs set run_at = now() where kind = 'site-icons'");
+  await enqueue(t.ctx.db, { orgId: 'default', kind: 'site-icons', payload: { saved: {} } });
   await createWorker(t.ctx).drain();
   expect(await kept(t)).toEqual(['beans.invalid', 'oats.invalid']);
 });
