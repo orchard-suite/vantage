@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.182.3](https://github.com/orchard-suite/vantage/compare/v11.182.2...v11.182.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** check landed work instead of asking ([0aa49ce](https://github.com/orchard-suite/vantage/commit/0aa49ce441d10a97135c2051a0f6cc39f822c2bc))
+
 ## [11.182.2](https://github.com/orchard-suite/vantage/compare/v11.182.1...v11.182.2) (2026-12-31)
 
 ### Bug Fixes
