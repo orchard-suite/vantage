@@ -1246,10 +1246,12 @@ features:
   status: released
   surfaces:
     api:
+    - GET /api/v1/documents/:id/linked
     - GET /api/v1/palette
     - GET /api/v1/search
     - GET /api/v1/things
     - GET /api/v1/x/:id
+    jobs: [link-names]
     pages: [/search, /x/:id]
 - id: favorites
   title: Favorites

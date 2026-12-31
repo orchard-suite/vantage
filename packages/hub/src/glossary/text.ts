@@ -9,6 +9,8 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { sha256 } from '../crypto.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
+import { namedLines, namedList } from '../identity/linked.ts';
+import { termsNamedIn } from './named.ts';
 import { termsNamed, visibleTerms, type Term } from './reach.ts';
 
 /** The address of the glossary, from a workspace or from nowhere. */
@@ -62,7 +64,8 @@ export async function glossaryWord(ctx: AppContext, p: Principal, workspace: str
   const address = glossaryAddress(workspace);
   if (!hits.length) return `No term you may see answers to "${word}"${workspace ? ` from ${workspace}` : ''}. vantage_outline ${address} lists the ${all.length} that do; a new term is a ## heading on a glossary page (guide#glossary).`;
   const [nearest, ...rest] = hits;
-  const out = [`${termText(nearest!, '#')}`];
+  const named = namedLines(await namedList(ctx, p, (await termsNamedIn(ctx, p, [nearest!]))[0]!));
+  const out = [`${termText(nearest!, '#')}`, '', `## Named in`, '', ...(named.length ? named.map((l) => `- ${l}`) : ['No page or journal passage you may open names it yet.'])];
   if (rest.length) out.push('', `## Also defined at ${rest.length} other scope${rest.length === 1 ? '' : 's'}`, '', ...rest.map((t) => `${termText(t, '###')}\n`));
   return out.join('\n');
 }

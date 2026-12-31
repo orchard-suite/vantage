@@ -15,6 +15,8 @@ import { readAttachments, type Attachment } from '../documents/assets.ts';
 import { loadStored, type ImportMap } from '../documents/model.ts';
 import { placedById, refOf, type PlacedRow } from './repo.ts';
 import { resolveRecords } from '../identity/records.ts';
+import { indexNames } from '../identity/index-names.ts';
+import { bodyNames } from '../identity/names-in.ts';
 import { askSites } from '../sites/linked.ts';
 import { sitesIn } from '../sites/named.ts';
 
@@ -175,6 +177,7 @@ export async function indexRecord(db: Db, orgId: string, decisionId: string): Pr
   const rows = (await resolveAll(db, orgId, [...body, ...related], row.prefix)).filter((r) => r.target?.id !== decisionId);
   await db.query("delete from links where source_id = $1 and rel = 'cites'", [decisionId]);
   await insertRows(db, orgId, { decisionId }, rows);
+  await indexNames(db, orgId, { kind: 'record', id: decisionId }, bodyNames([...recordFields(row), ['design', row.design]]));
   await db.query('update decisions set cites_indexed = true where id = $1', [decisionId]);
   await askSites(db, orgId, sitesIn(JSON.stringify(row)));
 }
@@ -200,11 +203,12 @@ export async function indexItem(db: Db, orgId: string, itemId: string, bodyId: s
   const rows = (await resolveAll(db, orgId, await proseCites(db, orgId, 'body', 'body', [['body', text]]))).filter((r) => r.target);
   await db.query("delete from links where source_id = $1 and source_kind = 'item' and rel = 'cites'", [itemId]);
   await insertRows(db, orgId, { itemId, bodyId }, rows);
+  await indexNames(db, orgId, { kind: 'item', id: itemId, version: bodyId }, bodyNames([['body', text]]));
 }
 
 /** Points the citations that waited for a record's number at the record, now that it holds it. */
 export async function resolvePending(db: Db, orgId: string, ref: string, decisionId: string): Promise<void> {
-  await db.query("update links set target_id = $3 where org_id = $1 and target_id is null and rel = 'cites' and target_ref = $2", [orgId, ref, decisionId]);
+  await db.query("update links set target_id = $3 where org_id = $1 and target_id is null and rel in ('cites', 'names') and target_ref = $2", [orgId, ref, decisionId]);
 }
 
 /** The citations a document's index names a moved record by, with what the record is cited as now. */
