@@ -754,11 +754,11 @@
       "at": ".ld-verdict",
       "wide": {
         "above": 2,
-        "starts": "of normal outside"
+        "starts": ""
       },
       "phone": {
         "above": 4,
-        "starts": "of normal outside"
+        "starts": ""
       },
       "owed": "ORCW-404"
     },
