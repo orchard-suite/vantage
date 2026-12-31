@@ -37,6 +37,7 @@ import { CALLS_ENV, callsEndpoint } from './preview-seed-calls.ts';
 import { seedJournal } from './preview-seed-journal.ts';
 import { seedShowcases } from './preview-seed-showcases.ts';
 import { SPROUT_ENV, startSprout } from './preview-seed-summary.ts';
+import { seedSpots } from './preview-seed-spots.ts';
 import { ASKS_RUN, seedAsks } from './preview-seed-asks.ts';
 import { seedStarted } from './preview-seed-started.ts';
 import { seedStops } from './preview-seed-stops.ts';
@@ -508,6 +509,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedPages(t, (m, path, b) => call(t, ada.headers, m, path, b), beacon.slug);
   await seedPageFacts((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { ada: ada.email, bob: bob.email, cy: cy.email });
   await seedMirror(t, (h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
+  await seedSpots(t, (m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { ada: ada.email, bob: bob.email });
   return stage;
 }
 
