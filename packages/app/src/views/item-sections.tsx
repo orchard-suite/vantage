@@ -210,7 +210,7 @@ export function StampForm({ k, s }: { readonly k: string; readonly s: Of<'stamp'
         <label className="sr-only" htmlFor="stamp-title">
           The new plan's title
         </label>
-        <input className="field" id="stamp-title" name="title" maxLength={80} placeholder="The new copy's title" autoFocus />
+        <input className="field" id="stamp-title" name="title" maxLength={200} placeholder="The new copy's title" autoFocus />
         <label className="sr-only" htmlFor="stamp-on">
           Which date you know
         </label>
@@ -255,7 +255,7 @@ export function Question({ k, q }: { readonly k: string; readonly q: Of<'questio
       <label className="sr-only" htmlFor="work-question">
         What the plan does not know yet
       </label>
-      <input className="field" id="work-question" name="title" maxLength={80} placeholder="What the design does not know yet" required autoFocus />
+      <input className="field" id="work-question" name="title" maxLength={200} placeholder="What the design does not know yet" required autoFocus />
       <button className="btn sm" disabled={file.busy || link.busy}>
         Add question
       </button>

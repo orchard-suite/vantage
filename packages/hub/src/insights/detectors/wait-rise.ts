@@ -4,7 +4,7 @@
  * weeks before, with at least WAIT_RISE_MIN waits this week. Its facts are
  * the week and the rise in steps.
  */
-import type { Detector } from '../detector.ts';
+import { scopeWords, type Detector } from '../detector.ts';
 import { tookText } from '../../tracking/runs-text.ts';
 
 /** How many waits the week under way needs before its median says anything. */
@@ -21,7 +21,7 @@ export const waitRise: Detector = {
       .map((w) => ({
         subject: `${w.scope ?? 'estate'}:waits`,
         scope: w.scope,
-        title: `Questions and approvals in ${w.scope ?? 'the whole organization'} wait twice as long now`,
+        title: `Questions and approvals in ${scopeWords(w.scope)} wait twice as long now`,
         lead: `This week a typical one waited ${tookText(w.now)}. Before, it was ${tookText(w.before)}. Someone may be overloaded or away.`,
         severity: w.now >= w.before * 4 ? ('high' as const) : ('medium' as const),
         evidence: [{ line: `${w.waits} this week, ${w.waitsBefore} in the four weeks before`, address: `analytics/${w.scope ?? 'estate'}#week:${w.week}` }],

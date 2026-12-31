@@ -32,7 +32,7 @@ import { linkTarget } from './links.ts';
 import { criteriaOf, criterionText, withCriterion, withoutCriterion } from './criteria.ts';
 import { EDITED, UNRETRACTED } from './note-sql.ts';
 import { stateById, type Named } from './store.ts';
-import { WRITTEN_TITLE_MAX, type EventData, type ItemLink, type ItemState, type LabelValue, type LinkRel, type Said } from './state.ts';
+import { TITLE_MAX, WRITTEN_TITLE_MAX, type EventData, type ItemLink, type ItemState, type LabelValue, type LinkRel, type Said } from './state.ts';
 import { commit, saveBody, type Pending, type WriteAnswer } from './write.ts';
 
 /** The most pieces one split makes. */
@@ -118,12 +118,12 @@ export async function planReshape(ctx: AppContext, p: Principal, f: Found, act: 
   closePath(def, s, act.do === 'merge');
   if (act.do === 'split') {
     if (act.into.length < 2 || act.into.length > SPLIT_MAX) throw badRequest(`a split makes 2 to ${SPLIT_MAX} items`);
-    const titled = await keepTitles(ctx, p, act.into.map((x) => x.title), shapeOfKind(f.kind.definition), await bodyText(ctx.db, s));
+    const titled = await keepTitles(ctx, p, act.into.map((x) => x.title), shapeOfKind(f.kind.definition), act.into.map((x) => x.body));
     const into = act.into.map((x, i) => ({ ...x, title: titled.titles[i] ?? x.title }));
     const links: ItemLink[][] = [];
     for (const piece of into) {
       if (!piece.title.trim()) throw badRequest(`each piece has a title; ${WRITTEN_TITLE_RULE}`);
-      if (piece.title.trim().length > WRITTEN_TITLE_MAX) throw badRequest(tooLong('title', piece.title.trim().length, `each piece has a title; ${WRITTEN_TITLE_RULE}`));
+      if (piece.title.trim().length > TITLE_MAX) throw badRequest(tooLong('title', piece.title.trim().length, `each piece has a title; ${WRITTEN_TITLE_RULE}`));
       checkLabels(def, piece.labels ?? {});
       const kept: ItemLink[] = s.links.filter((l) => l.rel === 'part-of');
       for (const l of piece.links ?? []) {

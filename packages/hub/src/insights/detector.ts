@@ -106,6 +106,12 @@ export interface RunTrouble {
   readonly failed: number;
 }
 
+/** What a scope is called in a title: "the shop program" for `program:shop`, and the whole organization for none. */
+export function scopeWords(scope: string | null): string {
+  const [kind, name] = (scope ?? '').split(/:(.*)/s);
+  return !scope ? 'the whole organization' : name ? `the ${name} ${kind}` : scope;
+}
+
 /** What runs cost in one scope, per week, oldest first; the last week is the one under way. */
 export interface ScopeSpend {
   readonly scope: string | null;

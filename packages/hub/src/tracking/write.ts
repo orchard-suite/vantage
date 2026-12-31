@@ -29,7 +29,7 @@ import { kindNamed, rootOf, type KindRow } from './kinds.ts';
 import { askerWhoOwns, filedByTeam, startOf } from './took-on.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
-import { CLAIM_MINUTES, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
+import { CLAIM_MINUTES, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_RULE, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, findItems, findReadable, requireAuthor, requireNotManaged, type Found } from './access.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
 import { aboutTarget } from './about.ts';
@@ -49,6 +49,7 @@ import { interruptStopped } from '../sprout/start-ends.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
 import { holdProposal } from '../graph/item-lines.ts';
 import { blockIn, isProposal, planOfProposal } from './proposal.ts';
+import { keepProposedTitles } from './proposal-titles.ts';
 import { isRequest } from './risk.ts';
 import { sentTo } from './request-send-on.ts';
 import { closeTo } from './request-answers.ts';
@@ -68,6 +69,7 @@ import { itemTransaction } from './feed.ts';
 import { editBody } from './body.ts';
 import { readsHard } from '../writing/on-write.ts';
 import { keepTitles } from '../writing/title.ts';
+import { keepDoorRead } from '../writing/title-reads.ts';
 import { provable } from '../writing/prove-judge.ts';
 import { filedForOther } from './asker-person.ts';
 import { refuseAgentFiling } from './filing.ts';
@@ -281,14 +283,15 @@ const onlyDelegates = (input: PutInput): boolean => input.delegate !== undefined
 /** Makes an item or changes the fields it names, and says what in its words reads hard for a person (VAN-3150). Fields it does not name stay as they are. */
 export async function put(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
   // What the hub said of the title it kept, when it reworded the agent's.
-  const heard = { said: '', made: false };
+  const heard: { said: string; made: boolean; read?: string | undefined } = { said: '', made: false };
   const a = await putItem(ctx, p, input, key, heard);
+  if (a.status === 'done' && heard.read) await keepDoorRead(ctx.db, p.orgId, a.key, heard.read);
   if (a.status !== 'done' || p.mirror || p.module || p.rule || input.copied) return a;
   const near = heard.made && isAgent(p) ? await closeTo(ctx, p, a.key, { title: input.title ?? '', body: input.body }) : '';
   return { ...a, line: `${a.line}${heard.said}${await readsHard(ctx, p, a.key, heard.said ? { ...input, title: undefined } : input)}${near}` };
 }
 
-async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined, heard: { said: string; made: boolean }): Promise<WriteAnswer> {
+async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined, heard: { said: string; made: boolean; read?: string | undefined }): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
   let found: Found | undefined;
@@ -298,11 +301,11 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const judged = async (k: KindRow): Promise<void> => {
     if (input.title?.trim() && !input.copied && !input.byHub && input.title !== found?.item.title && rootOf(k.definition) !== 'plan') {
       const kept = await keepTitles(ctx, p, [input.title], shapeOfKind(k.definition), input.body ?? (found ? ((await bodyOf(ctx, found.item)) ?? '') : ''));
-      heard.said = kept.said;
+      Object.assign(heard, { said: kept.said, read: kept.read ? kept.titles[0] : undefined });
       input = { ...input, title: kept.titles[0] };
     }
-    const titleMax = input.copied ? TITLE_MAX : WRITTEN_TITLE_MAX;
-    if (input.title !== undefined && (!input.title.trim() || input.title.length > titleMax)) {
+    // A long title is saved, and the answer says it runs long: only one past what is stored is refused (VAN-3150).
+    if (input.title !== undefined && (!input.title.trim() || input.title.length > TITLE_MAX)) {
       const rule = input.copied ? `a title is 1 to ${TITLE_MAX} characters` : WRITTEN_TITLE_RULE;
       throw badRequest(input.title.trim() ? tooLong('title', input.title.length, rule) : rule);
     }
@@ -379,6 +382,12 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, await askerWhoOwns(ctx.db, def, kind.workspace_id, askerId));
   const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (rootOf(def) === 'plan' && !p.module && !p.rule ? { kind: 'user' as const, id: p.userId } : ((p.mirror ? undefined : await typeOwner(ctx.db, p.orgId, def, labels)) ?? at.owner));
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, workspaceId: kind.workspace_id, owner }, input.delegate) : null;
+  // The titles an agent proposes are read as an item's are, since accepting one makes the item.
+  if (isProposal(def) && input.body !== undefined && isAgent(p)) {
+    const kept = await keepProposedTitles(ctx, p, input.body);
+    input = { ...input, body: kept.body };
+    heard.said += kept.said;
+  }
   // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.
   const plan = isProposal(def) ? await planOfProposal(ctx, p, input.body ?? '') : undefined;
   const tagged = input.tags ? tagEvent([], checkTags(await spaceTags(ctx.db, kind.workspace_id), input.tags, [])) : undefined;

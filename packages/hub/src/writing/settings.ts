@@ -93,7 +93,7 @@ export const DEFAULT_PLAIN: Readonly<Record<string, string>> = {
   horizon: 'when it is planned',
   'its kind': 'its type of work',
   'its owner': 'who answers for it',
-  // A newcomer meets these in titles (VAN-0023): each needs the glossary.
+  // A newcomer meets these in titles (VAN-3150): each needs the glossary.
   'the hub': 'Vantage',
   estate: "the company's systems",
   steward: 'who looks after it',
@@ -118,7 +118,7 @@ export const WritingSchema = z
     warn: z.boolean().default(true).describe('Whether a write past a limit comes back with what reads hard'),
     limits: z
       .object({
-        title: z.number().int().min(20).max(WRITTEN_TITLE_MAX).default(65).describe('Characters in a title before the hub warns'),
+        title: z.number().int().min(20).max(WRITTEN_TITLE_MAX).default(80).describe('Characters in a title before the hub warns'),
         opening: z.number().int().min(60).max(600).default(160).describe('Characters in the opening before the first section'),
         line: z.number().int().min(8).max(80).default(25).describe('Words in one line of Done when'),
       })

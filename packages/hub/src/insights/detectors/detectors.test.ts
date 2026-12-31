@@ -50,8 +50,8 @@ describe('detectors', () => {
   test('undefined-acronym and same-page: one finding a space, with where to read each, that ends by itself and comes back only once it has doubled', () => {
     const words = (n: number) => Array.from({ length: n }, (_, i) => ({ word: `CP${i}`, pages: [{ address: 'quay/guide/pages/guide.md', title: 'Guide' }] }));
     const found = (n: number) => undefinedAcronym.detect(facts({ undefinedWords: [{ workspace: 'quay', name: 'Quay', scope: 'payments', words: words(n) }] }))[0]!;
-    expect(found(1)).toMatchObject({ subject: 'quay#acronyms', scope: 'payments', title: 'Quay uses an acronym no glossary defines: CP0', evidence: [{ line: 'CP0 is used on Guide', address: 'quay/guide/pages/guide.md' }] });
-    expect(found(5).title).toBe('Quay uses 5 acronyms no glossary defines: CP0, CP1, CP2, and more');
+    expect(found(1)).toMatchObject({ subject: 'quay#acronyms', scope: 'payments', title: 'Quay uses a short form it never explains: CP0', evidence: [{ line: 'CP0 is used on Guide', address: 'quay/guide/pages/guide.md' }] });
+    expect(found(5).title).toBe('Quay uses 5 short forms it never explains: CP0, CP1, CP2, and more');
     expect(found(5).facts).toEqual(found(4).facts);
     expect(found(25).evidence.at(-1)!.line).toBe('5 more, used on fewer pages');
     const same = samePage.detect(facts({ sameTexts: [{ workspace: 'quay', name: 'Quay', scope: null, groups: [[{ address: 'quay/a/pages/a.md', title: 'Night' }, { address: 'quay/b/pages/b.md', title: 'Night shift' }]] }] }))[0]!;
@@ -163,7 +163,7 @@ describe('detectors', () => {
       }),
     );
     expect(found.map((x) => x.subject)).toEqual(['SHOP-3005 cites SHOP-3008', 'SHOP-2005 cites SHOP-2004', 'SHOP-2009 says people: true', 'SHOP-2011 says Desk']);
-    expect(found[0]!.title).toBe('SHOP-3005 still points to SHOP-3008, now replaced');
+    expect(found[0]!.title).toBe('SHOP-3005 still points to SHOP-3008, which was replaced');
     expect(found[0]!.lead).toBe('Point it to SHOP-3010, or keep it if the mention is history.');
     expect(found[1]!.title).toBe('SHOP-2005 still lists SHOP-2004 as related, though it no longer holds');
     expect(found[0]!.fix).toMatchObject({ address: 'SHOP-3005', old: 'SHOP-3008', new: 'SHOP-3010', all: true });

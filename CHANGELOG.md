@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.170.3](https://github.com/orchard-suite/vantage/compare/v11.170.2...v11.170.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** make a title say its first line ([1c20a10](https://github.com/orchard-suite/vantage/commit/1c20a10d40879475bad7f2df95143c3dd9faab40))
+
 ## [11.170.2](https://github.com/orchard-suite/vantage/compare/v11.170.1...v11.170.2) (2026-12-31)
 
 ### Bug Fixes

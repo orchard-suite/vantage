@@ -6216,48 +6216,52 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   opening, code in the opening, a long or coded Done when line, a bare
   key a person cannot read); the body is never refused, and the org may
   turn the warning off. Mirrored items and copies are not warned on.
-- **How a title is written** (VAN-0023). Every title of an item, a goal,
-  and a record is one plain sentence a person new to the program
-  understands at once: a change says what is true when it is done, a
-  fault what goes wrong and when, a record what was decided
+- **How a title is written** (VAN-3150). Every title of an item, a goal,
+  and a record is one plain sentence: the first line under it, said
+  short, that a person back from a month away understands in one read
   (`guide#writing-a-title`). An agent's new or changed title fails when
   it runs past its length, holds a key, code or a path, a tag, an opening
   that names the work, or an inside word (`writing/title.ts`). Then the
   title judge (`writing/title-judge.ts`), on when the organization turns
   it on (`PUT /admin/title-judge`), reads it as the cold reader
-  (`desk/cold-reader.md`), by the line for what it is: a change or a
-  fault, a finding, a risk, a question, a follow-up, or a record. It
-  knows the names of the organization's programs, and reads a key by the
-  title beside it. It says in one sentence what a newcomer takes the
-  title to mean and whether it passes. A title that fails is reworded at
-  the door by the hub's title writer (`writing/title-mend.ts`), the one
-  the backlog rewords with, from the lines under it, judged again, and
-  kept only when it passes: the write goes in with it, and the answer
-  says the title kept and why, so an agent never pays a turn to retitle.
-  A title the writer cannot mend, or one on a hub whose judge is off, is
-  refused with the fault, or the judge's sentence and the words that
-  stopped it. The judge runs on the
-  hub's writing model, the one that rewrites a title and writes Explain,
-  through the hub's model credential, the organization's model API or
-  else Claude Code on the hub's credential; a judge that does not answer in 20
-  seconds holds no write. A person's title is never judged, and words
-  copied from another system or built by the hub (`byHub`) are not
-  checked. A title the hub writes itself names each item or record by its
-  own title, never its key (`insights/named.ts`). The daily eval run
-  reads each title agents wrote that week as the cold reader
-  (`desk/cold-titles.ts`, `GET /titles/unread`, `POST /titles/read`): one
-  that fails is a `cold-title` miss against its writer, and its rewrite
-  takes its place, with a note that keeps the old title. With the
-  backlog on (`backlog: true`), a copy that runs Sprout rewords every work
-  item whose title an agent or the hub last set, open or closed, and every
-  record an agent last wrote that waits on a ruling, outside a mirror's
-  spaces (`desk/title-backlog.ts`): the judge reads each, the
-  hub's writing model rewrites one that fails, from its body and the
-  titles of what it names, the judge reads the
-  rewrite, and it is mended as the admin who turned the backlog on. A
-  person's own title is never touched. A title no rewrite got past the
-  judge waits for a person: the fact `is: unclear` lists it in the work
-  list. The backlog turns itself off when nothing is left but those;
+  (`desk/cold-reader.md`), by what it is, and puts it to three tests: a
+  newcomer can say back what it means, one read is enough, and it says
+  what the first line under it says. It knows the names of the
+  organization's programs, and reads a key by the title beside it. A
+  title that fails is written again at the door by the hub's title writer
+  (`writing/title-mend.ts`) from the lines under it, judged again, and
+  taken only when it passes and says nothing the old title and those
+  lines do not: the write goes in with it, and the answer says the title
+  kept and why, so an agent never pays a turn to retitle. A title with
+  a sure fault (a key, code, a tag, an inside word) that the writer cannot
+  mend, or one on a hub whose judge is off, is refused with the fault and
+  the writer's closest try; one that is only long, or only the judge
+  fails, is kept, and the answer says what to mend, since a limit that
+  refuses makes an agent squeeze the sense out of a sentence. The same door reads the titles an agent proposes in a
+  proposal, a Start card, a comment's offered work, a split, and a set of
+  requests. The judge runs on the hub's writing model and the writer on
+  the strongest one the hub's credential reaches, through the
+  organization's model API or else Claude Code; a judge that does not
+  answer in 20 seconds holds no write. A person's title is never judged,
+  and one past the limit is saved with a word that it runs long. A
+  finding's title names each item or record by its own title, cut at a
+  word where the names do not all fit (`insights/named.ts`). After the
+  door comes one reader, the title pass (`desk/title-pass.ts`), which a
+  copy that runs Sprout works while the judge is on. It reads each title
+  set these days that the door did not (one a proposal made, one the hub
+  cut short, one whose judge did not answer), and any whose first line
+  changed since it was read. One that fails is a `cold-title` miss against
+  the agent that wrote it, and the writer's title takes its place as the
+  hub's own act: the item's history shows both titles, nobody is told, and
+  it is no activity on the item. With the backlog on (`backlog: true`) it
+  reads every title the hub holds once by the present rule
+  (`TITLE_RULE`), open or closed, in the spaces the setting names or all
+  but a mirror's, an import's titles too, and the admin's own typed ones
+  when `mine` says so; another person's typed title and a plan's name are
+  never touched. What each title was read as, beside which first line and
+  by which rule, is one row of `title_reads`. A title no rewrite got past
+  the judge waits for a person: the fact `is: unclear` lists it in the
+  work list. The backlog turns itself off when nothing is left but those;
   `GET /admin/title-judge` says how many were reworded and how many are
   left.
 - **Reshaping.** Work changes shape in one act each, through the gate

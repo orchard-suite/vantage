@@ -14,7 +14,7 @@ import { membersOf, namedBy } from './gate.ts';
 import { ask, hubAsksOf } from './questions.ts';
 import { stateById } from './store.ts';
 import { put } from './write.ts';
-import { backlogCounts, backlogTurn } from '../desk/title-backlog.ts';
+import { backlogCounts, titleTurn } from '../desk/title-pass.ts';
 import { titleJudgeSetting, writeTitleJudge, type JsonAsk } from '../writing/title-judge.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
@@ -101,65 +101,53 @@ describe('misses on cards', () => {
     expect(await t.ctx.db.query('select miss, writer_kind, writer_name from card_misses')).toEqual([{ miss: 'cold-read', writer_kind: 'agent', writer_name: 'claude-code on laptop-1' }]);
     expect(await t.ctx.db.query('select pass from card_reads')).toEqual([{ pass: false }]);
   });
-  test("the daily reader reads each title an agent wrote once; one that fails counts against its writer and takes the reader's rewrite (VAN-0023)", async () => {
+  test("the title pass reads a new title from an agent or a proposal by itself, and again when its opening changes; the backlog reads the rest, never a mirror's or another person's (VAN-3150)", async () => {
     const { t, ada, agent } = await world();
     const lead = await t.bearer('lead', { admin: true });
-    const made = await put(t.ctx, agent, { kind: 'SW', title: 'Prices ride the cache path' }, 'a1');
-    const unread = async (all = false) => ((await t.json(`/api/v1/titles/unread${all ? '?all=true' : ''}`, { headers: lead.headers })).body['titles'] as { ref: string }[]).map((x) => x.ref);
-    // A person's own titles wait for the one run over the whole backlog.
-    expect(await unread()).toEqual([made.key]);
-    expect(await unread(true)).toEqual(['ADA-1', 'ADA-2', made.key]);
-    const bob = await t.bearer('bob', { admin: false });
-    expect((await t.json('/api/v1/titles/unread', { headers: bob.headers })).status).toBe(403);
-    const read = (title: string) => t.json('/api/v1/titles/read', { method: 'POST', headers: lead.headers, body: JSON.stringify({ what: 'item', ref: made.key, title, pass: false, why: '"cache path" names no result', rewrite: 'Shoppers see prices at once, read from the cache' }) });
-    const long = await t.json('/api/v1/titles/read', { method: 'POST', headers: lead.headers, body: JSON.stringify({ what: 'item', ref: made.key, title: 'Prices ride the cache path', pass: false, why: 'no result', rewrite: `${'Shoppers see prices at once '.repeat(4)}` }) });
-    expect(long.body).toMatchObject({ done: 'kept', refused: 'the rewrite is 111 characters; a title is at most 80' });
-    // A failed title waits for the backlog run until a rewrite lands, and counts as one miss.
-    expect(await unread(true)).toContain(made.key);
-    expect((await read('Prices ride the cache path')).body['done']).toBe('mended');
-    const f = await findItem(t.ctx, ada.principal, made.key);
-    expect(f.item.title).toBe('Shoppers see prices at once, read from the cache');
-    const [kept] = await t.ctx.db.query<{ data: { text: string } }>("select data from item_events where item_id = $1 and type = 'noted'", [f.item.id]);
-    expect(kept!.data.text).toContain('It was: "Prices ride the cache path"');
-    expect(await t.ctx.db.query('select miss, writer_kind, writer_name from card_misses')).toEqual([{ miss: 'cold-title', writer_kind: 'agent', writer_name: 'claude-code on laptop-1' }]);
-    // The rewrite is read, and a verdict on words the item no longer holds is refused.
-    expect(await unread()).toEqual([]);
-    expect((await read('Prices ride the cache path')).status).toBe(409);
-    // A title a later read passes leaves the backlog run, or it would be offered again forever.
-    const verdict = (pass: boolean) => t.json('/api/v1/titles/read', { method: 'POST', headers: lead.headers, body: JSON.stringify({ what: 'item', ref: 'ADA-1', title: 'Cache the prices', pass, why: 'x' }) });
-    await verdict(false);
-    expect((await verdict(true)).body['done']).toBe('kept');
-    expect(await unread(true)).not.toContain('ADA-1');
-  });
-  test("the backlog rewords every title an agent set outside a mirror's spaces, never a person's, as the admin who turned it on, and turns itself off when none is left (VAN-0023)", async () => {
-    const { t, ada, agent } = await world();
-    const lead = await t.bearer('lead', { admin: true });
+    const orgId = lead.principal.orgId;
     const made = await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Jira copy', slug: 'jira-copy' }) });
     const copy = (made.body['workspace'] as { id: string; slug: string }) ?? (made.body as { id: string; slug: string });
     expect((await t.json(`/api/v1/workspaces/${copy.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK.replace('SW', 'JC') }) })).status).toBe(201);
     const mirrored = await put(t.ctx, agent, { kind: 'JC', title: 'Cache warm path' }, 'm1');
-    const agents = await put(t.ctx, agent, { kind: 'SW', title: 'Prices ride the cache path' }, 'g1');
+    const agents = await put(t.ctx, agent, { kind: 'SW', title: 'Prices ride the cache path', body: 'Shoppers see prices at once.' }, 'g1');
+    const old = await put(t.ctx, agent, { kind: 'SW', title: 'Carts ride the cache path' }, 'g2');
+    const leads = await put(t.ctx, ada.principal, { kind: 'SW', title: 'Stock rides the cache path' }, 'g3');
+    // An old title waits for the backlog, whoever set it.
+    await t.ctx.db.query("update item_events set at = now() - interval '9 days' where item_id = (select id from items where key = $1)", [old.key]);
     const [kind] = await t.ctx.db.query<{ id: string }>('select k.id from item_kinds k join items i on i.kind_id = k.id where i.key = $1', [mirrored.key]);
     await t.ctx.db.query("insert into workspace_mirrors (workspace_id, org_id, tracker, site, project, kind_id, mapping, live) select id, org_id, 'jira', 'site', 'JC', $2, '', false from workspaces where slug = $1", [copy.slug, kind!.id]);
-    // The judge reads a title naming the cache as unclear; the writer's rewrite passes it.
+    // The judge fails a title that names the cache, and one whose opening names another thing; the writer's own pass.
+    const seen: string[] = [];
     const ask: JsonAsk = async (r) => {
-      const n = (r.prompt.match(/<title n=/g) ?? []).length;
-      const titles = [...r.prompt.matchAll(/<title n="(\d+)"[^>]*>\n?([^<\n]*)/g)].map((m) => m[2]!);
-      if ('verdicts' in (r.schema['properties'] as object)) return { verdicts: titles.map((x, i) => ({ n: i + 1, means: /cache/i.test(x) ? 'Something about a cache' : 'Shoppers see prices', pass: !/cache/i.test(x), unclear: /cache/i.test(x) ? ['cache'] : [] })) };
-      return { titles: Array.from({ length: n }, (_, i) => ({ n: i + 1, title: `Shoppers see prices at once on page ${i + 1}` })) };
+      const rows = [...r.prompt.matchAll(/<title n="(\d+)"[^>]*>\n?([^<\n]*)([\s\S]*?)<\/title>/g)].map((m) => ({ n: Number(m[1]), title: m[2]!, rest: m[3]! }));
+      if ('titles' in (r.schema['properties'] as object)) return { titles: rows.map((x) => ({ n: x.n, title: /<under>[^<]*receipt/.test(x.rest) ? 'Shoppers get a receipt' : `Shoppers see it at once, not ${x.title.split(' ')[0]}` })) };
+      seen.push(...rows.map((x) => x.title));
+      return { verdicts: rows.map((x) => ({ n: x.n, means: 'x', unclear: /cache/.test(x.title) ? ['cache path'] : [], once: true, same: !/receipt/.test(x.rest) || /receipt/.test(x.title), differs: 'the line is about a receipt' })) };
     };
     const ctx = { ...t.ctx, ai: undefined };
-    await writeTitleJudge(ctx, lead.principal, { on: true, backlog: true }, 'api');
-    const s = await titleJudgeSetting(ctx, lead.principal.orgId);
-    expect(s.by).toBe(lead.principal.userId);
-    expect(await backlogCounts(ctx, lead.principal.orgId)).toEqual({ reworded: 0, left: 1 });
-    expect(await backlogTurn(ctx, lead.principal, s, ask, new Map())).toEqual({ read: 1, mended: 1, done: false });
-    expect((await findItem(t.ctx, ada.principal, agents.key)).item.title).toBe('Shoppers see prices at once on page 1');
-    // A person's own title, and a mirror's, are never touched.
-    expect((await findItem(t.ctx, ada.principal, 'ADA-1')).item.title).toBe('Cache the prices');
-    expect((await findItem(t.ctx, ada.principal, mirrored.key)).item.title).toBe('Cache warm path');
-    expect(await backlogTurn(ctx, lead.principal, s, ask, new Map())).toEqual({ read: 0, mended: 0, done: true });
-    expect((await titleJudgeSetting(ctx, lead.principal.orgId)).backlog).toBe(false);
-    expect(await backlogCounts(ctx, lead.principal.orgId)).toEqual({ reworded: 1, left: 0 });
+    const titleOf = async (key: string): Promise<string> => (await findItem(t.ctx, ada.principal, key)).item.title;
+    const turn = async () => titleTurn(ctx, orgId, await titleJudgeSetting(ctx, orgId), ask, new Map());
+    await writeTitleJudge(ctx, lead.principal, { on: true }, 'api');
+    expect(await turn()).toEqual({ read: 1, mended: 1, done: false });
+    expect(await titleOf(agents.key)).toBe('Shoppers see it at once, not Prices');
+    // The change is the hub's, one event with no note, and a miss against the agent that wrote the old words.
+    const events = await t.ctx.db.query<{ type: string; by: string }>("select type, actor_kind as by from item_events where item_id = (select id from items where key = $1) order by position", [agents.key]);
+    expect(events.at(-1)).toEqual({ type: 'changed', by: 'system' });
+    expect(await t.ctx.db.query('select miss, writer_name from card_misses')).toEqual([{ miss: 'cold-title', writer_name: 'claude-code on laptop-1' }]);
+    // Read once: nothing is left until its opening says something else.
+    expect((await turn()).done).toBe(true);
+    await put(t.ctx, agent, { item: agents.key, body: 'Shoppers get a receipt by mail.' }, 'g4');
+    expect(await turn()).toEqual({ read: 1, mended: 1, done: false });
+    expect(await titleOf(agents.key)).toBe('Shoppers get a receipt');
+    // The backlog reads what is left in the spaces it names; the admin's own words only when they ask, and another person's never.
+    await writeTitleJudge(ctx, lead.principal, { on: true, backlog: true, mine: true, spaces: ['no-such-space'] }, 'api');
+    expect((await turn()).done).toBe(true);
+    expect((await titleJudgeSetting(ctx, orgId)).backlog).toBe(false);
+    await writeTitleJudge(ctx, lead.principal, { on: true, backlog: true, mine: true }, 'api');
+    expect((await backlogCounts(ctx, orgId, await titleJudgeSetting(ctx, orgId))).left).toBe(1);
+    expect(await turn()).toEqual({ read: 1, mended: 1, done: false });
+    expect(await titleOf(old.key)).toBe('Shoppers see it at once, not Carts');
+    expect([await titleOf(leads.key), await titleOf('ADA-1'), await titleOf(mirrored.key)]).toEqual(['Stock rides the cache path', 'Cache the prices', 'Cache warm path']);
+    expect(seen).not.toContain('Cache warm path');
   });
 });

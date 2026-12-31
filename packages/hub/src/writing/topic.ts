@@ -14,7 +14,7 @@ export function writingTopic(w: Writing): string {
   const s = w.sections;
   const shape = [
     '---',
-    "title: <what is true when it is done, in the reader's words>",
+    "title: <the first line below, said short>",
     '---',
     '<One or two sentences: what changes, and for whom.>',
     '',

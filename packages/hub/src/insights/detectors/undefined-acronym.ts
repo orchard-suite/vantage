@@ -18,7 +18,7 @@ export const undefinedAcronym: Detector = {
       return {
         subject: `${s.workspace}#acronyms`,
         scope: s.scope,
-        title: `${s.name} uses ${n === 1 ? 'an acronym' : `${n} acronyms`} no glossary defines: ${names.join(', ')}${n > names.length ? ', and more' : ''}`,
+        title: `${s.name} uses ${n === 1 ? 'a short form' : `${n} short forms`} it never explains: ${names.join(', ')}${n > names.length ? ', and more' : ''}`,
         lead: 'Define each on a glossary page. Every page that uses it then links to what it means.',
         severity: 'low' as const,
         evidence: [
