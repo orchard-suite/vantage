@@ -71,9 +71,11 @@ describe("a finished sprint's review", () => {
     expect((await w.page()).made?.map((r) => [r.words, r.work?.plan])).toEqual([['Make the price larger', 'Sprint 2'], ['Say when it was read', 'Sprint 2']]);
   });
 
-  test('only its owner ends it, a skip ends it in one press, and a plan that never ran or shipped nothing asks nobody', async () => {
+  test('only its owner ends it or looks at it again, a skip ends it in one press, and a plan that never ran or shipped nothing asks nobody', async () => {
     const w = await finished();
     expect((await w.end('finish', w.bob.headers)).status).toBeGreaterThanOrEqual(403);
+    // Looking at its pictures again calls a model, so it is its owner's to ask too.
+    expect((await w.t.json(`/api/v1/plans/${w.sprint}/review/check`, { method: 'POST', headers: w.bob.headers })).status).toBeGreaterThanOrEqual(403);
     expect(await w.asks(w.sprint)).toBe(true);
     expect((await w.end('skip')).status).toBe(200);
     expect(await w.asks(w.sprint)).toBe(false);
