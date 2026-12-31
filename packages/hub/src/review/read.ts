@@ -225,7 +225,9 @@ export async function reviewPageOf(ctx: AppContext, p: Principal, plan: ItemStat
   const byId = new Map(rows.map((r) => [r.id, r]));
   const work = facts.work.flatMap((w) => (byId.has(w.id) ? [{ ...w, item: byId.get(w.id)! }] : []));
   const outcome = new Map(work.map((w) => [w.id, w]));
-  const shipped = facts.never ? [] : rows.filter((r) => outcome.get(r.id)!.outcome === 'shipped');
+  // In the order they were begun, so the clock and the work under it read one way down.
+  const begun = (id: string): number => Math.min(...(outcome.get(id)?.lane?.built ?? []).map((s) => s.from));
+  const shipped = facts.never ? [] : rows.filter((r) => outcome.get(r.id)!.outcome === 'shipped').sort((a, b) => (begun(a.id) === begun(b.id) ? 0 : begun(a.id) - begun(b.id)));
   const { ended } = plan.review ?? {};
   const state = plan.review ? (ended ? 'over' : 'open') : 'past';
   const yours = isOwner(plan.owner, p) && !p.module && !p.viewAs;

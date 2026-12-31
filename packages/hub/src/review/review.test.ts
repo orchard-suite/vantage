@@ -6,6 +6,7 @@ import { world } from '../testing.ts';
 import { findItem } from '../tracking/access.ts';
 import { goPass } from '../tracking/go-check.ts';
 import { listsFor } from '../tracking/projects.ts';
+import { clockOf, covered, minutesOf, partsOf } from '../tracking/plan-clock.ts';
 import { link } from '../tracking/link-write.ts';
 import { move, put } from '../tracking/write.ts';
 import { askedGot } from './asked.ts';
@@ -149,4 +150,17 @@ test("a rule typed on the review is its owner's alone, and an undo leaves the st
   expect([kept.status, kept.body['line'], await w.lines()]).toEqual([201, 'A price shows its tax', [['A price shows its tax', 'accepted']]]);
   expect((await w.post(`/api/v1/decisions/${String(kept.body['ref'])}/discard`, {})).status).toBe(200);
   expect(await w.lines()).toEqual([]);
+});
+
+test('a sprint\'s minutes that miss its total, or read another way than the piece built in them', () => {
+  const lane = (built: number[], you: number[] = []) => ({ built: [{ from: built[0]! * 1000, to: built[1]! * 1000 }], you: you.length ? [{ from: you[0]! * 1000, to: you[1]! * 1000 }] : [], other: [] });
+  // 6 minutes and 23 seconds built, 26 seconds between steps.
+  const one = lane([19, 402]);
+  expect(partsOf(clockOf([one], { from: 0, to: 409_000 }))).toEqual({ built: minutesOf(covered(one.built)), you: 0, other: 0, idle: 1, total: 7 });
+  // Two pieces at once are one stretch of building, and an ask waits only where nobody builds.
+  expect(partsOf(clockOf([lane([0, 600]), lane([300, 900], [600, 1200])], { from: 0, to: 1_200_000 }))).toEqual({ built: 15, you: 5, other: 0, idle: 0, total: 20 });
+  for (let a = 10; a < 200; a += 17) for (let b = 10; b < 200; b += 13) {
+    const { total, ...parts } = partsOf(clockOf([lane([0, a], [a, a + b])], { from: 0, to: (a + b + (a % 3) * 9) * 1000 }));
+    expect(Object.values(parts).reduce((x, y) => x + y, 0)).toBe(total);
+  }
 });
