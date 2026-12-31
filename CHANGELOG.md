@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.136.0](https://github.com/orchard-suite/vantage/compare/v11.135.0...v11.136.0) (2026-12-31)
+
+### Features
+
+* **vantage:** let a space name its help pages ([406366d](https://github.com/orchard-suite/vantage/commit/406366d737eb6f8457a065823ee0af33a63e5541))
+* **vantage:** show what answers a request ([a4e5c6a](https://github.com/orchard-suite/vantage/commit/a4e5c6a0dc0cb42f6407971ca805d0d0a8e0faba))
+
 ## [11.135.0](https://github.com/orchard-suite/vantage/compare/v11.134.0...v11.135.0) (2026-12-31)
 
 ### Features
