@@ -10,6 +10,7 @@ import type { Detector } from './detector.ts';
 import { gatherFacts } from './facts.ts';
 import { raiseFindings } from './raise.ts';
 import { refreshPages } from '../pages/fresh.ts';
+import { refreshEstate } from '../estate/refresh.ts';
 import { refreshFacts } from '../analytics/count.ts';
 import { endGone, endRetired } from './insight.ts';
 import { judgeFinders, switchedOff } from './score.ts';
@@ -22,6 +23,8 @@ export async function runDetectors(ctx: AppContext, orgId: string, by: RunBy, de
   await refreshFacts(ctx.db, orgId, { net: by === 'net', now });
   // Whether each page is still right is brought up to now, so a stale one is found in this run (VAN-3047).
   await refreshPages(ctx, orgId, now);
+  // What each space's estate lacks is worked out from that, for its page and its dark spots (VAN-0004).
+  await refreshEstate(ctx, orgId, by === 'net');
   const facts = await gatherFacts(ctx.db, orgId, now);
   let findings = 0;
   const raised: string[] = [];

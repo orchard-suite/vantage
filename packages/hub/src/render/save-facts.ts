@@ -14,6 +14,7 @@ import { sitesIn } from '../sites/named.ts';
 import { boxHash, pageHash, type Part } from '../identity/things.ts';
 import { pageNames, type PlaceNames } from '../identity/names-in.ts';
 import type { PageFacts } from '../pages/kept.ts';
+import { estateFactsOf, type EstateFacts } from '../estate/facts.ts';
 import { asideOf, type AsideFacts } from '../pages/aside-model.ts';
 
 export interface SaveFacts {
@@ -50,6 +51,8 @@ export interface SaveFacts {
   readonly aside: AsideFacts;
   /** What its pages embed and rest on, which says when they go out of date (VAN-3047); absent when it holds no page. */
   readonly page?: PageFacts;
+  /** What it says of the estate: its repository and its boxes, for what they lack (VAN-0004). */
+  readonly estate?: EstateFacts;
   /** The words of the views that hold comments on parts of them, so the comments follow the save (VAN-3048). */
   readonly words: ViewWords;
 }
@@ -158,6 +161,7 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
   const assets = new MapAssetSource({ ...files });
   const form = documentForm(model, loaded.document);
   const page = model ? pageFactsOf(model, loaded.document, assets) : undefined;
+  const estate = model ? estateFactsOf(model, loaded.document, assets, form) : undefined;
   const pages = Object.fromEntries(Object.entries(files).filter(([path]) => /\.md$/i.test(path)));
   return {
     title: model?.title,
@@ -178,6 +182,7 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
     glossaries: model ? glossariesOf(model, assets) : [],
     names: model ? namesOf(model, assets) : [],
     ...(page ? { page } : {}),
+    ...(estate ? { estate } : {}),
     words: model && commented.length ? wordsInViews(model, assets, commented) : {},
   };
 }
