@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.165.2](https://github.com/orchard-suite/vantage/compare/v11.165.1...v11.165.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** tell a chat's space on a laptop ([4ec6e23](https://github.com/orchard-suite/vantage/commit/4ec6e23a1f08402c02f4ca102d8c51fba4c47640))
+
 ## [11.165.1](https://github.com/orchard-suite/vantage/compare/v11.165.0...v11.165.1) (2026-12-31)
 
 ### Bug Fixes
