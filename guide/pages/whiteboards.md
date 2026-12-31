@@ -4,6 +4,8 @@ A whiteboard is for the start of a thought. You put notes where you like and mov
 
 ![A whiteboard with notes, shapes, a picture, and two live things](pictures/board-read.webp)
 
+To start one of your own:
+
 1. Press **New**, then **Whiteboard**.
 2. Give it a title, and press **Create**.
 3. Double-click anywhere and type your first note. Press Esc when you are done.
@@ -91,3 +93,34 @@ On Windows, use Ctrl where this says Cmd.
 ## Ask Sprout to do it
 
 Sprout and other agents can read a board and write on it. Ask in plain words: "Put what we heard this week on the board, one note each" or "Make items of the green notes".
+
+```quiz
+- ask: 'You make three notes into items. What do the notes show after that?'
+  right: 'The item each one became, and how far it is'
+  wrong:
+    - 'Nothing. They leave the board'
+    - 'The date you made them'
+  why: 'When someone moves the item, the note changes too.'
+  part: 'Turn notes into work'
+- ask: 'Two people move two notes at the same time. What happens?'
+  right: 'Both moves stay'
+  wrong:
+    - 'Only the last one stays'
+    - 'The board locks for one of them'
+  why: 'Others see what you do as you do it.'
+  part: 'Work on it together'
+- ask: 'You make a diagram from your board. What happens to your notes?'
+  right: 'They stay where they are'
+  wrong:
+    - 'They are lined up in rows'
+    - 'They are taken off the board'
+  why: 'The new diagram shows on the board beside them.'
+  part: 'Turn the board into a diagram'
+- ask: 'How do you save a whiteboard?'
+  right: 'You do not. It is saved as you go'
+  wrong:
+    - 'Press Save at the top'
+    - 'Close the page'
+  why: 'There is no save button.'
+  part: 'Start a whiteboard'
+```
