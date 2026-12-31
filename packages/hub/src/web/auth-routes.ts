@@ -43,16 +43,16 @@ export function authRoutes(ctx: AppContext, oidc: OidcProvider | undefined): Hon
   const deviceLimiter = createRateLimiter(30, 60_000);
 
   // The sign-in page: one way in, the organization's identity provider, and where the reader was going.
+  // Without a provider of its own the hub has no page to show: a front door signed the reader in on the way here, so they go straight on.
   app.get('/signin', (c) => {
-    if (!oidc) return c.html(messageHtml('Sign in', `Sign-in runs in ${ctx.config.AUTH_MODE} mode; there is no login page.`, c.get('nonce')));
     const returnTo = safeReturn(c.req.query('return'));
-    if (c.get('principal')) return c.redirect(returnTo);
+    if (!oidc || c.get('principal')) return c.redirect(returnTo);
     return c.html(signInHtml(c.get('nonce'), returnTo));
   });
 
   app.get('/auth/login', async (c) => {
     refuseUnlessNavigation(c.req.header('sec-fetch-dest'));
-    if (!oidc) return c.html(messageHtml('Sign in', `Sign-in runs in ${ctx.config.AUTH_MODE} mode; there is no login page.`, c.get('nonce')));
+    if (!oidc) return c.redirect(safeReturn(c.req.query('return')));
     const { url, flowCookie } = await oidc.begin(c.req.query('return') ?? '/');
     return new Response(null, { status: 302, headers: { location: url, 'set-cookie': cookieHeader(FLOW_COOKIE, flowCookie, { maxAge: 600, secure }) } });
   });
