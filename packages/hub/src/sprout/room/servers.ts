@@ -5,6 +5,7 @@
  */
 import type { Room } from '@vantage/host/contract';
 import { z } from 'zod';
+import { typical } from './fit.ts';
 import type { BoxSize, PlanServer } from './plan.ts';
 
 const GB = 1024 ** 3;
@@ -28,7 +29,7 @@ const EVERY: BoxSize = { cpu: 0.8, memory: 2 };
 
 /** The sizes to plan with. The one that runs now has the room it was measured to have; another has what the same system would leave of it. */
 export function planServers(room: Room | undefined, lines: readonly string[]): PlanServer[] {
-  const node = room?.nodes.find((n) => n.ready && n.otherCpu !== undefined && n.otherMemory !== undefined) ?? room?.nodes.find((n) => n.ready);
+  const node = room && typical(room);
   const has = node && { cpu: node.cpu, memory: node.memory / GB };
   const every = node?.otherCpu !== undefined && node.otherMemory !== undefined ? { cpu: node.otherCpu, memory: node.otherMemory / GB } : EVERY;
   const listed = lines.flatMap((l) => {

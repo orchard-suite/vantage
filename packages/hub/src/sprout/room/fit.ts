@@ -27,6 +27,13 @@ export function freeOn(room: Room, n: RoomNode): Size | undefined {
   return { cpu: n.cpu - n.otherCpu - here.reduce((s, b) => s + b.keepCpu, 0), memory: n.memory - n.otherMemory - here.reduce((s, b) => s + takes(b), 0) };
 }
 
+/** The node that says what every node keeps for itself: the ready one with the least on it, since a job that runs once sits on one node and not the rest. */
+export function typical(room: Room): RoomNode | undefined {
+  const ready = room.nodes.filter((n) => n.ready);
+  const told = ready.filter((n) => n.otherCpu !== undefined && n.otherMemory !== undefined);
+  return told.sort((x, y) => x.otherCpu! - y.otherCpu! || x.otherMemory! - y.otherMemory!)[0] ?? ready[0];
+}
+
 /** The start that brings a new node, counted from now. */
 export interface Next {
   readonly nth: number;
