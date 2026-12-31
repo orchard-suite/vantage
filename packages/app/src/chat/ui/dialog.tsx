@@ -19,9 +19,9 @@ const BACKDROP = cn(LAYER.dialog, 'fixed inset-0 bg-scrim transition-opacity dur
 const VIEWPORT = cn(LAYER.dialog, 'fixed inset-0 grid grid-rows-[1fr_auto_1fr] justify-items-center p-4');
 const POPUP =
   'relative row-start-2 flex max-h-full min-h-0 w-full min-w-0 max-w-lg -translate-y-[calc(1.25rem*var(--nested-dialogs))] scale-[calc(1-0.1*var(--nested-dialogs))] flex-col rounded-xl border border-line bg-raise font-sans text-m text-ink opacity-[calc(1-0.1*var(--nested-dialogs))] shadow-3 outline-none transition-[scale,opacity,translate] duration-(--d-2) ease-out focus-visible:shadow-3! data-starting-style:scale-98 data-starting-style:opacity-0 data-ending-style:scale-98 data-ending-style:opacity-0 data-nested:data-starting-style:translate-y-8 data-nested:data-ending-style:translate-y-8 data-nested-dialog-open:origin-top';
-const SHEET = 'max-sm:max-w-none max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:data-starting-style:translate-y-4 max-sm:data-ending-style:translate-y-4';
-const SHEET_VIEWPORT = 'max-sm:grid-rows-[1fr_auto] max-sm:p-0 max-sm:pt-12';
-const FOOTER = 'flex flex-col-reverse gap-2 px-6 sm:flex-row sm:flex-wrap sm:justify-end sm:rounded-b-[inherit]';
+const SHEET = 'narrow:max-w-none narrow:rounded-none narrow:border-x-0 narrow:border-b-0 narrow:data-starting-style:translate-y-4 narrow:data-ending-style:translate-y-4';
+const SHEET_VIEWPORT = 'narrow:grid-rows-[1fr_auto] narrow:p-0 narrow:pt-12';
+const FOOTER = 'flex flex-col-reverse gap-2 px-6 roomy:flex-row roomy:flex-wrap roomy:justify-end roomy:rounded-b-[inherit]';
 
 const ControlledOpenContext = createContext<boolean | undefined>(undefined);
 
@@ -116,7 +116,7 @@ function DialogAction(props: DialogActionProps) {
 }
 
 function DialogHeader({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('flex flex-col gap-2 p-6 max-sm:pb-4', className)} data-slot="dialog-header" {...props} />;
+  return <div className={cn('flex flex-col gap-2 p-6 narrow:pb-4', className)} data-slot="dialog-header" {...props} />;
 }
 
 function DialogFooter({ className, variant = 'default', ...props }: ComponentProps<'div'> & { variant?: 'default' | 'bare' }) {
@@ -164,7 +164,7 @@ function AlertDialogPopup({ className, bottomStickOnMobile = true, portalContain
 }
 
 function AlertDialogHeader({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('flex min-h-0 flex-col gap-2 p-6 text-center max-sm:pb-4 sm:text-left', className)} data-slot="alert-dialog-header" {...props} />;
+  return <div className={cn('flex min-h-0 flex-col gap-2 p-6 text-center narrow:pb-4 roomy:text-left', className)} data-slot="alert-dialog-header" {...props} />;
 }
 
 function AlertDialogFooter({ className, variant = 'default', ...props }: ComponentProps<'div'> & { variant?: 'default' | 'bare' }) {

@@ -51,13 +51,14 @@ import { readModels, type ListModels } from './models.ts';
 import { markedSummaries, markedSummary } from './marks.ts';
 import { keptIn, moveTo } from './space.ts';
 import { aheadQueued, append, createConversation, deleteConversations, drawnPage, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, summaryOf, waitingAsk, type ConversationRow, type Owner } from './store.ts';
-import { injectHtmlPageBootstrap, PAGE_POLICY } from './page.ts';
+import { injectHtmlPageBootstrap, pagePolicy } from './page.ts';
 import { requireRoom } from '../roles.ts';
 import { calledIn, openPersonas } from './persona-follow.ts';
 import { endHosted } from './hosted.ts';
 import { canAt, hostsOf, MACHINE_MAX, personOf, SHARED_HOST, sharedCan, sharedHost } from './hosts.ts';
 import { fromAdmin, joinedConversation } from './join.ts';
 import type { Principal } from '../auth/principal.ts';
+import { memberOf } from './page-ref.ts';
 import { PERSONA_NAME } from './personas.ts';
 import { audit } from '../audit.ts';
 import { who } from '../api/common.ts';
@@ -85,7 +86,7 @@ const Words = clip(PAGE_LIMITS.words);
 const Page = z.object({
   href: z.string().min(1).transform((s) => s.slice(0, 2000)),
   title: clip(300),
-  things: most(z.object({ kind: clip(40), title: Words, address: Words.optional() }), PAGE_LIMITS.things).optional(),
+  things: most(z.object({ kind: clip(PAGE_LIMITS.kind), title: Words, address: Words.optional() }), PAGE_LIMITS.things).optional(),
   selected: clip(PAGE_LIMITS.selected).optional(),
   acts: most(z.object({ act: z.enum(PAGE_ACTS), says: Words, targets: most(Words, PAGE_LIMITS.targets).optional() }), PAGE_LIMITS.acts).optional(),
 }) satisfies z.ZodType<PageRef, unknown>;
@@ -208,6 +209,12 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     return c.json({ hosts: await hostsOf(ctx.db, o), ...(usable ? { shared: { can: await sharedCan(ctx.db, o.orgId) } } : {}), ...(place instanceof HttpError ? (place.status === 409 ? { off: place.message } : {}) : { default: { host: place.host, ...(place.template ? { template: place.template.name } : {}) } }), ...(usable ? { templates: usable.map((t) => ({ name: t.name, title: t.title, ...(t.name === sprout ? { sprout: true as const } : {}) })) } : {}) } satisfies SproutHosts);
   });
 
+  /** Counts a message written beside another app's page, by the app (VAN-5030); never what it says. */
+  const countBeside = (page: PageRef | undefined): void => {
+    const app = memberOf(page, ctx.config.MEMBER_ORIGINS);
+    if (app) ctx.metrics.sproutBeside.add(1, { app });
+  };
+
   app.get(SPROUT_PERSONAS_API, async (c) => {
     owner(c);
     const { names, follows, called } = await openPersonas(ctx, c.get('principal')!);
@@ -256,7 +263,10 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     const template = input.template !== undefined ? await heldTemplate(ctx, p, input.template) : undefined;
     const space = input.space !== undefined ? await keptIn(ctx, p, input.space) : undefined;
     const { row, again } = await startConversation(ctx, p, o, { model: input.model, ...(input.about ? { about: input.about } : {}), ...(input.host !== undefined ? { host: input.host } : {}), ...(template ? { template } : {}), ...(space ? { space } : {}), ...(input.zone && knownZone(input.zone) ? { zone: input.zone } : {}), effort: input.effort, persona: input.persona, say: input.say });
-    if (input.say) wake(row.id);
+    if (input.say) {
+      wake(row.id);
+      countBeside(input.say.page);
+    }
     return c.json(await markedSummary(ctx, p, row), again ? 200 : 201);
   });
 
@@ -389,7 +399,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     const html = await drawnPage(ctx.db, row.id, c.req.param('call'));
     if (html === undefined) throw new HttpError(404, 'no such page on this conversation');
     return new Response(injectHtmlPageBootstrap(html), {
-      headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': PAGE_POLICY, 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=31536000, immutable' },
+      headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': pagePolicy(ctx.config.MEMBER_ORIGINS), 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=31536000, immutable' },
     });
   });
 
@@ -420,6 +430,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
         if (s.attachments?.length && !(await holdsAttachments(ctx.blob, row.id, s.attachments))) throw new HttpError(409, 'a file this message names is not on the conversation; attach it again');
         // A zone the hub does not know is left out, never a reason to refuse the message.
         const id = await enqueue(ctx.db, row.id, admin ? fromAdmin(await personOf(ctx.db, p.userId), s.text) : s.text, { page: s.page, zone: s.zone && knownZone(s.zone) ? s.zone : undefined, ahead: s.now === true, fresh: s.fresh === true, attachments: s.attachments, points: s.points });
+        countBeside(s.page);
         // Sent now, it does not wait for the answer under way: that one stops, unless it is already this message's own.
         if (s.now) await chats.control(row.id, { kind: 'stop', unless: id });
         await onward(p, row);

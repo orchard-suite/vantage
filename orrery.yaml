@@ -978,6 +978,14 @@ features:
     api:
     - GET /api/office/reads
     pages: [/office/manifest.xml, /office/outlook.xml, /office/pane, /office/send, /office/commands, /office/signed-in]
+- id: sprout-beside
+  title: Sprout beside other apps
+  domain: sprout
+  status: released
+  surfaces:
+    api:
+    - GET /api/sprout/beside
+    pages: [/beside, /beside/signed-in]
 - id: your-sprout
   title: Your Sprout
   domain: sprout

@@ -3,15 +3,16 @@
  * from, the things on it now, the words they selected, and the acts Sprout
  * may take on it. Each page declares these in one place in the app; a
  * message carries them, and Sprout reads them in the line that opens the
- * message. An act moves only what the person sees, never data.
+ * message. An act moves only what the person sees, never data. A page of
+ * another app Sprout's panel stands beside (VAN-5030) says its whole address.
  */
 
-/** The acts a page may offer Sprout: go to a spot, mark a passage, open a panel, set a filter. */
-export const PAGE_ACTS = ['go', 'mark', 'panel', 'filter'] as const;
+/** The acts a page may offer Sprout: go to a spot, mark a passage, open a panel, set a filter, open another page of the same app. */
+export const PAGE_ACTS = ['go', 'mark', 'panel', 'filter', 'open'] as const;
 export type PageActKind = (typeof PAGE_ACTS)[number];
 
 /** The most a page may say, so one message never carries a page's whole body. */
-export const PAGE_LIMITS = { things: 12, acts: 4, targets: 24, selected: 1000, words: 200 } as const;
+export const PAGE_LIMITS = { things: 12, acts: 5, targets: 24, selected: 1000, words: 200, kind: 40 } as const;
 
 /** A thing on the page: what it is, its name, and its address when it has one (`SHOP-42`, `shop/payments`). */
 export interface PageThing {
@@ -42,7 +43,7 @@ const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== nul
 const text = (v: unknown, max: number): boolean => typeof v === 'string' && v.length <= max;
 const listOf = (v: unknown, max: number, each: (x: unknown) => boolean): boolean => v === undefined || (Array.isArray(v) && v.length <= max && v.every(each));
 
-const isThing = (v: unknown): boolean => isObject(v) && text(v['kind'], 40) && text(v['title'], PAGE_LIMITS.words) && (v['address'] === undefined || text(v['address'], PAGE_LIMITS.words));
+const isThing = (v: unknown): boolean => isObject(v) && text(v['kind'], PAGE_LIMITS.kind) && text(v['title'], PAGE_LIMITS.words) && (v['address'] === undefined || text(v['address'], PAGE_LIMITS.words));
 const isAct = (v: unknown): boolean =>
   isObject(v) && (PAGE_ACTS as readonly unknown[]).includes(v['act']) && text(v['says'], PAGE_LIMITS.words) && listOf(v['targets'], PAGE_LIMITS.targets, (t) => text(t, PAGE_LIMITS.words));
 
@@ -55,6 +56,13 @@ export function isPageRef(v: unknown): boolean {
 
 const thingWords = (t: PageThing): string => `${t.kind} "${t.title}"${t.address ? ` (${t.address})` : ''}`;
 const actWords = (a: PageAct): string => `${a.act}: ${a.says}${a.targets?.length ? ` [${a.targets.map((t) => JSON.stringify(t)).join(', ')}]` : ''}`;
+
+/** The app a page is of, by its host, when that is another app's and one the hub names; none for the hub's own pages. */
+export function memberOf(page: Pick<PageRef, 'href'> | undefined, members: readonly string[]): string | undefined {
+  if (!page || !URL.canParse(page.href)) return undefined;
+  const at = new URL(page.href);
+  return members.includes(at.origin) ? at.host : undefined;
+}
 
 /** The page as Sprout reads it, at the head of a message. */
 export function pageLine(page: PageRef, acts = true): string {

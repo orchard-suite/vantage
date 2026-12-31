@@ -1,7 +1,7 @@
 /**
  * The one conversation a person has on a thing (VAN-5021 point 7): Ask
  * Sprout on a work item, a record, a document, a file, a page of the guide,
- * or a job's run always opens the same one. The thing is known by a lasting
+ * a job's run, or a thing or a run of the catalog always opens the same one. The thing is known by a lasting
  * key, never its address, so a thing that moves or is renamed keeps its
  * conversation. While the person has a conversation on the step their item
  * stands in, that one is the item's. A run started on an item is never it:
@@ -11,6 +11,8 @@ import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { runAtPage } from '../catalog/run-asked.ts';
+import { thingName } from '../catalog/thing.ts';
 import { requireDecision } from '../decisions/read.ts';
 import { deskRun } from '../desk/acts.ts';
 import { fileHere } from '../files/home.ts';
@@ -23,6 +25,7 @@ import { placeAddress } from '../text/items.ts';
 import { documentLink, recordLink } from '../text/links.ts';
 import { documentAt } from '../text/things.ts';
 import { findReadable } from '../tracking/access.ts';
+import { thingPath } from '../tracking/thing-ref.ts';
 import { OPENED, openingOf, type Opening } from './about.ts';
 import type { AboutRef } from './contract.ts';
 import { stepChat } from './on-item.ts';
@@ -59,6 +62,8 @@ async function runAsked(ctx: AppContext, p: Principal, run: string): Promise<Ask
 export async function askedThing(ctx: AppContext, p: Principal, ref: AboutRef): Promise<AskedThing | undefined> {
   if ('item' in ref) return itemAsked(ctx, p, ref.item);
   if ('run' in ref) return runAsked(ctx, p, ref.run);
+  const run = await runAtPage(ctx, p, ref.thing);
+  if (run) return { key: `catalog-run:${run.id}`, title: run.title, href: run.href, address: run.href };
   const a = await placeAddress(ctx, p, parseAddress(ref.thing));
   if (a.kind === 'item') return itemAsked(ctx, p, a.key);
   if (a.kind === 'runs') return runAsked(ctx, p, a.id);
@@ -70,6 +75,10 @@ export async function askedThing(ctx: AppContext, p: Principal, ref: AboutRef): 
   if (a.kind === 'document' || a.kind === 'page') {
     const at = await documentAt(ctx, p, a, 'viewer');
     return at && { key: `doc:${at.doc.id}`, title: at.doc.name, href: inHub(documentLink(ctx, at.ws.slug, at.doc.slug)), address: `${at.ws.slug}/${at.doc.slug}` };
+  }
+  if (a.kind === 'catalog-thing') {
+    const t = await thingName(ctx, p, a.thing);
+    return { key: `thing:${t.kind}:${t.key}`, title: t.title, href: t.href, address: thingPath(t) };
   }
   if (a.kind === 'file') {
     const { id, file } = await fileHere(ctx, p, a.id);

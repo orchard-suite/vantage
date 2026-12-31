@@ -6,7 +6,7 @@
  * open. Focus that moves to a control of the box keeps it open too.
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { useMediaQuery } from '../lib/use-media-query.ts';
+import { usePhone } from '../../lib/window-width.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { isInsideRestingComposerControlScope } from './event-scope.ts';
 import { useComposerMultilinePrompt } from './use-multiline-prompt.ts';
@@ -20,7 +20,7 @@ export interface MobileCollapse {
 }
 
 export function useMobileComposerCollapse(input: { readonly surface: RefObject<HTMLElement | null>; readonly focusAtEnd: () => void; readonly prompt: string; readonly holdOpen: boolean }): MobileCollapse {
-  const isMobileViewport = useMediaQuery('max-sm');
+  const isMobileViewport = usePhone();
   const [focused, setFocused] = useState(false);
   const [hasWrappedPrompt, observeBody] = useComposerMultilinePrompt();
   const blurFrame = useRef<number | null>(null);

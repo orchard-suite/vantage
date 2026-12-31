@@ -28,3 +28,6 @@ export const BUNDLE_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img
  * of the reader's to the one place it may load from.
  */
 export const SLIDE_PAGE_POLICY = "default-src 'none'; style-src 'unsafe-inline' data:; img-src data:; font-src data: 'self'; sandbox";
+
+/** Who may draw a frame of the hub's: its own pages, and those of the members Sprout's panel stands beside (VAN-5030). A browser asks this of every page above the frame, so what the panel draws names them too. */
+export const framedBy = (members: readonly string[]): string => `frame-ancestors ${["'self'", ...members].join(' ')}`;

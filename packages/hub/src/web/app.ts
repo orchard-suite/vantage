@@ -20,6 +20,7 @@ import { browserTelemetryRoutes } from './browser-telemetry.ts';
 import { installRoutes } from './install.ts';
 import { releaseFileRoutes } from './release-files.ts';
 import { RELEASE_HEADER } from './app-paths.ts';
+import { besideRoutes } from './beside-routes.ts';
 import { officeRoutes } from './office-routes.ts';
 import { frameRoutes } from './frame-model.ts';
 import type { Live } from '../live.ts';
@@ -127,6 +128,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.use('*', visitPass(ctx));
   app.route('/', authRoutes(ctx, opts.oidc));
   app.route('/', officeRoutes(ctx));
+  app.route('/', besideRoutes(ctx));
   app.route('/', unfollowRoutes(ctx));
   app.route('/', viewAsRoutes(ctx));
   const api = apiRoutes(ctx);

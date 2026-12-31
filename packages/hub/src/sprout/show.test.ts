@@ -32,5 +32,8 @@ test('every conversation can show the person words, a page, and a spot on their 
   expect(big.isError).toBe(true);
   const marked = await person.callTool({ name: 'show_on_page', arguments: { act: 'mark', target: 'berth four' } });
   expect(marked.content).toEqual([{ type: 'text', text: 'Asked the page to mark "berth four". It does when the page offers it.' }]);
+  // A page of an app beside Sprout opens another of its pages, such as a form with its boxes filled.
+  const form = 'https://catalog.example.com/actions/clean?input.host=node-1';
+  expect((await person.callTool({ name: 'show_on_page', arguments: { act: 'open', target: form } })).isError).toBeFalsy();
   expect((await person.callTool({ name: 'show_on_page', arguments: { act: 'delete', target: 'HAR-12' } })).isError).toBe(true);
 });

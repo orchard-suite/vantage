@@ -74,6 +74,7 @@ malformed value stops the process with the variable named.
 | `CATALOG_PUSH` | Where the hub pushes its inventory and its approvals, as JSON (see The catalog's inventory). Unset, it pushes nothing |
 | `INDEX_TARGET`, `INDEX_TARGET_CONFIG` | The enterprise search index the hub keeps equal to what people may open (VAN-3084), by its index target's id, and its settings as JSON (see The search index). Every save queues a push to it. Unset, nothing is queued |
 | `INDEX_RECONCILE_CRON` | Five-field cron for the pass over the search index, on the wall clock in `TIME_ZONE`; default `30 2 * * *`, once a night. It runs in every minute the cron names, never two at once. Runs only while `INDEX_TARGET` is set (see The search index) |
+| `MEMBER_ORIGINS` | The estate's other apps that show Sprout's panel beside their own pages, as comma separated origins (`https://catalog.example.com`), each under the same domain as the hub. The app's own setting names this hub. Unset, no app can show it |
 | `CATALOG_ASK` | Where the hub reads the approvals that wait on a person in other systems, and decides them, as JSON (see Approvals from other systems). Unset, the Desk shows only the hub's own |
 | `DAY_CALLS` | The kinds the catalog keeps the calls to a queue under, as JSON (see Calls in a person's day); needs `CATALOG_ASK`. Unset, no day shows a call to a queue |
 | `AI_BASE_URL` | The model API the organization pays for, ending in its version (`https://gateway.example/v1`). Set, authors may revise a document from its open comments and draw a new diagram from a description on the New page; unset, both are off. Claude models are called on `/messages`, the rest on `/responses`, and `/models` lists the models offered |
@@ -1320,6 +1321,7 @@ is asked again after ten minutes.
 | `/unfollow/` and below | The stop link in a request's email, for people who may have no sign-in: the address is signed, ends one person's watch of one request, and shows nothing |
 | `/healthz`, `/readyz` | Health checks |
 | Any path, with `Authorization: Session` | Sprout's pane inside Word, Excel, PowerPoint, and Outlook, which carries the person's own hub session there; the hub opens it itself, and signs in no one when it does not open |
+| `/beside` | The page of Sprout's panel beside another app (`MEMBER_ORIGINS`), which holds no one's data and draws its own sign-in; `/beside/signed-in`, where that sign-in ends, stays behind the door |
 | `/office/pane`, `/office/send`, `/office/commands`, `/office/manifest.xml`, `/office/outlook.xml`, `/icon-192.png`, `/icon-512.png`, `/app/` and below, `/app.css`, `/telemetry.js`, `/api/telemetry` | The pane's pages, its Office and Outlook manifests, their icons, the app's built files, and the browser's telemetry, which hold no one's data; `/office/signed-in`, where the app's window signs the person in, stays behind the door |
 
 ## Telemetry
@@ -1361,7 +1363,9 @@ runtime for, by `outcome` (opened, failed), and `vantage.live.calls` each
 call Sprout made to a tool there, by `state` (succeeded, failed, waiting,
 ended, unreachable). The log keeps each as `live.opened`,
 `live.open.failed`, and `live.call` with the tool and how long it took,
-never a call's inputs or its answer. `vantage.sprout.acts` counts each
+never a call's inputs or its answer. `vantage.sprout.messages.beside` counts
+each message written in Sprout's panel beside another app, by `app` (its
+host). `vantage.sprout.acts` counts each
 act of Sprout's that waited for its person's Send, by `outcome` (held,
 sent, cancelled, failed) and `via` (hub, gate). The log keeps each as
 `sprout.act.held` and `sprout.act.settled` with the tool, never what the

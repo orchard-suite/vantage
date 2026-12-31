@@ -6,6 +6,7 @@
  * unless the server is named for its product (apps.ts). Pure.
  */
 import { appNamed, appOfPage, appOfServer, type SourceApp } from './apps.ts';
+import { SHOW_TOOLS } from './contract.ts';
 import type { Act } from './watch/act-name.ts';
 
 export type { SourceApp } from './apps.ts';
@@ -48,9 +49,12 @@ export function appOfLinks(links: readonly string[]): SourceApp | undefined {
   return undefined;
 }
 
+const SHOWS: ReadonlySet<string> = new Set(Object.values(SHOW_TOOLS).map((name) => name.slice(name.lastIndexOf('__') + 2)));
 /** What a call does with what it reaches: opens a thing, or looks for some. None: it changes something, or only helps the work along. */
 export function lookOf({ app, act }: Act): 'read' | 'search' | undefined {
   const said = act.toLowerCase();
+  // Sprout's own tools show the person something; an answer rests on none of them.
+  if (app === 'sprout' && SHOWS.has(said)) return undefined;
   if (app === 'orrery' && !/^(search_entities|get_|run_query|traverse|open_link|estate_summary|list_findings)/.test(said)) return undefined;
   if (app === 'orrery' && /^(get_model_definition|get_budgets)/.test(said)) return undefined;
   if (app === 'vantage') return /^(vantage_read|get \/text\/read|get \/items\/\{\})$/.test(said) ? 'read' : /^(vantage_find|get \/items|get \/search)$/.test(said) ? 'search' : undefined;

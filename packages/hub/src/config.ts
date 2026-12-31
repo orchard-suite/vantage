@@ -226,6 +226,10 @@ export const ConfigSchema = z
     FARO_API_KEY: z.string().min(1).optional(),
     /** The organization's allowed origins (comma separated): the sites that may frame an embed, and that published HTML copies may fetch the live bundle from with credentials; empty allows none but the hub. */
     EMBED_ORIGINS: list.transform((v) => v.map((o) => o.replace(/\/$/, ''))),
+    /** The estate's other apps that show Sprout's panel beside their own pages (comma separated origins, VAN-5030): only they may frame it, hear from it, and ask whether their reader has Sprout. Each sits under the hub's own domain, or the browser sends the panel no sign-in. Empty, there is no panel to frame. */
+    MEMBER_ORIGINS: list
+      .transform((v) => v.map((o) => o.replace(/\/$/, '')))
+      .refine((v) => v.every((o) => URL.canParse(o) && new URL(o).origin === o), 'lists origins, such as https://catalog.example.com'),
     /** The model API the organization pays for, ending in its version (https://gateway.example/v1). Set, authors may revise a document from its open comments. */
     AI_BASE_URL: z.url().transform((u) => u.replace(/\/$/, '')).optional(),
     /** The organization's key for AI_BASE_URL; one key for everyone, and the hub counts each person's use. */
