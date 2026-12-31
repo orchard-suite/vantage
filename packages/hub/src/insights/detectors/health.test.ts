@@ -33,7 +33,7 @@ describe('roadmap health', () => {
     });
     const found = waitOrder.detect(f);
     expect(found.map((x) => x.subject)).toEqual(['PLAN-7 holds work up', 'PLAN-4 holds work up']);
-    expect(found.map((x) => x.title)).toEqual(['PLAN-7 is planned after 2 items that wait on it', 'PLAN-4 is planned after an item that waits on it']);
+    expect(found.map((x) => x.title)).toEqual(['PLAN-7 is planned too late for the 2 items that wait on it', 'PLAN-4 is planned too late for the item that waits on it']);
     expect(found[0]!.lead).toBe('They cannot start before PLAN-7. Add PLAN-7 to the running plan they are in, or take them out of their plan.');
   });
 

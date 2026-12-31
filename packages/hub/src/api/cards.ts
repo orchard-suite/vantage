@@ -10,10 +10,9 @@ import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { dayCards, keepRead } from '../desk/cold-cards.ts';
 import { explain, explainedOn, leftForTalk } from '../desk/explain.ts';
-import { dayTitles, keepTitleRead } from '../desk/cold-titles.ts';
-import { backlogCounts } from '../desk/title-backlog.ts';
+import { backlogCounts } from '../desk/title-pass.ts';
 import { requirePlatform } from '../roles.ts';
-import { jsonAsk, titleJudgeSetting, writeTitleJudge, writingModel } from '../writing/title-judge.ts';
+import { jsonAsk, titleJudgeSetting, writeTitleJudge, writerModel, writingModel } from '../writing/title-judge.ts';
 import type { HubEnv } from '../web/env.ts';
 import { body, principal } from './common.ts';
 import type { OpenApiRegistry } from './openapi.ts';
@@ -56,19 +55,14 @@ export function cardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     await keepRead(ctx, principal(c), c.req.param('item'), await body(c, ReadBody));
     return c.body(null, 204);
   });
-  reg.add({ method: 'get', path: '/titles/unread', summary: "The titles agents wrote this week, for open items and records, that the cold reader has not read in their present words (VAN-0023), oldest first, each with where the reader meets it and the lines under it to rewrite from. all=true reads every open item a person or an agent titled and every record that waits on a ruling, to rewrite a hub's backlog. For the eval run; a platform admin's call", tag: 'cards', query: ['all'], auth: 'user', responses: { '200': 'titles: what, ref, title, where, opening' } });
-  app.get('/titles/unread', async (c) => c.json({ titles: await dayTitles(ctx, principal(c), c.req.query('all') === 'true') }));
-  const TitleBody = z.object({ what: z.enum(['item', 'record']), ref: z.string().min(1).max(80), title: z.string().min(1).max(400), pass: z.boolean(), why: z.string().max(4_000), rewrite: z.string().max(400).optional() }).strict();
-  reg.add({ method: 'post', path: '/titles/read', summary: "Keeps the cold reader's verdict on a title, once (VAN-0023). A title that fails is a miss against whoever wrote it, and its rewrite takes its place when it is one a newcomer reads, with a note on the item that keeps the old one. A platform admin's call", tag: 'cards', body: { what: 'item or record', ref: "the item's key or the record's citation", title: 'the title as it was read', pass: 'whether a newcomer could read it', why: "the judge's reason", rewrite: 'with a fail: the title that passes' }, auth: 'user', responses: { '200': 'done: kept, mended, or read before; refused: why a rewrite was not taken', '409': 'the title changed since it was read' } });
-  app.post('/titles/read', async (c) => c.json(await keepTitleRead(ctx, principal(c), await body(c, TitleBody))));
-  reg.add({ method: 'get', path: '/admin/title-judge', summary: "The title judge (VAN-0023): whether it reads every title an agent writes, the hub's writing model it reads with, whether the hub can reach a model, and how far the rewording of every title has gone. A platform admin's call", tag: 'admin', auth: 'admin', responses: { '200': 'setting, model, reachable, reworded, left' } });
+  reg.add({ method: 'get', path: '/admin/title-judge', summary: "The title judge (VAN-0023): whether it reads every title an agent writes, the model it reads with and the one that writes a title again, whether the hub can reach a model, and how far the rewording of every title has gone. A platform admin's call", tag: 'admin', auth: 'admin', responses: { '200': 'setting, model, writer, reachable, reworded, left' } });
   app.get('/admin/title-judge', async (c) => {
     const p = principal(c);
     requirePlatform(p);
     const setting = await titleJudgeSetting(ctx, p.orgId);
-    return c.json({ setting, model: writingModel(ctx), reachable: Boolean(jsonAsk(ctx)), ...(await backlogCounts(ctx, p.orgId, setting.reach === 'open')) });
+    return c.json({ setting, model: writingModel(ctx), reachable: Boolean(jsonAsk(ctx)), writer: writerModel(ctx), ...(await backlogCounts(ctx, p.orgId, setting)) });
   });
-  reg.add({ method: 'put', path: '/admin/title-judge', summary: "Set the title judge (VAN-0023): on: true reads every title an agent writes as the cold reader, by what it is, on the hub's writing model. backlog: true rewords every title the hub holds, outside a mirror's spaces, as the admin who turned it on, and turns itself off when nothing is left. Audited", tag: 'admin', auth: 'admin', body: { on: 'true to judge every title an agent writes', backlog: 'true to reword every title', reach: 'open: open items alone; all: closed ones too' } });
+  reg.add({ method: 'put', path: '/admin/title-judge', summary: "Set the title judge (VAN-3150): on: true reads every title an agent writes as the cold reader, by what it is and beside the first line under it, at the door and once more in the title pass. backlog: true rewords every title the hub holds, outside a mirror's spaces, as the hub's own act, and turns itself off when nothing is left. Audited", tag: 'admin', auth: 'admin', body: { on: 'true to judge every title an agent writes', backlog: 'true to reword every title', reach: 'open: open items alone; all: closed ones too', spaces: "the spaces the backlog reads, by address; left out, all but mirrors'", mine: "true to read the titles you typed too; nobody else's are ever read" } });
   app.put('/admin/title-judge', async (c) => {
     const p = principal(c);
     requirePlatform(p);

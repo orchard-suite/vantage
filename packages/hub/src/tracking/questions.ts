@@ -43,7 +43,7 @@ import { recordMiss, writerOf } from './card-misses.ts';
 import { keysIn } from '@vantage/model';
 import { asksHard } from '../writing/on-write.ts';
 import { linkKeys, linksFor, titleKeys } from '../text/links.ts';
-import { START_SHAPE, startShapeOf, type StartInput } from './start-ask.ts';
+import { keepStart, START_SHAPE, startShapeOf, type StartInput } from './start-ask.ts';
 
 /** The most answers a question offers, and the longest one. */
 export const OPTIONS_MAX = 8;
@@ -413,7 +413,7 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
     refuseRunQuestion(q);
     // A person asks what they like; an agent asks one of three things, and the shape it keeps says which. A Start card asks for a step only the person can do: start work.
     if (shape?.work && (shape.choices || shape.words || shape.multi || shape.header)) throw badRequest(`a Start card's header and choices are the hub's: send ask, why, and work. ${START_SHAPE}`);
-    const shaped = shape?.work ? startShapeOf(f.item.key, shape.why, shape.work) : shapeOf(q, shape);
+    const shaped = shape?.work ? startShapeOf(f.item.key, shape.why, await keepStart(ctx, p, f.item.key, shape.work)) : shapeOf(q, shape);
     const asks = shape?.work ? undefined : isAgent(p) ? onlyThree(q, shape) : undefined;
     if (asks === 'ruling') await requireWholeGround(ctx, p, [q, shape?.why ?? '', ...(shape?.choices ?? []).flatMap((c) => [c.label, c.line])]);
     checked = await titled(ctx, p, q, { ...shaped, ...(asks ? { asks } : {}) });

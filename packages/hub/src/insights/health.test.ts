@@ -71,11 +71,11 @@ describe('roadmap health facts', () => {
 
     const { raised } = await runDetectors(t.ctx, p.orgId, 'event');
     const titles = (await Promise.all(raised.map(async (key) => (await findItem(t.ctx, p, key)).item.title))).sort();
-    // The hub names each item by what it is and its title, never its key alone (VAN-0023).
+    // The hub names each item by what it is and its title, never its key alone (VAN-3150).
     // One card for the item that holds work up, however many wait on it.
-    expect(titles).toContain('Roadmap item "Cache the prices" is planned after an item that waits on it');
-    expect(titles.some((x) => /waits on roadmap item ".*", which is dropped$/.test(x))).toBe(true);
-    expect(titles.some((x) => /^Roadmap item ".*" is planned for now but has no size$/.test(x))).toBe(true);
+    expect(titles).toContain('"Cache the prices" is planned too late for the item that waits on it');
+    expect(titles.some((x) => /waits on ".*", which is dropped$/.test(x))).toBe(true);
+    expect(titles.some((x) => /^".*" is planned for now but has no size$/.test(x))).toBe(true);
 
     // A run that files two separate items is asked which comes first, at the second write and never the first (VAN-3218).
     const run: Principal = { ...p, surface: 'mcp', run: 'run-1' };

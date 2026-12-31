@@ -13,11 +13,11 @@ export function tooLongError(noun: string, rule: string): { error: (issue: { inp
   return { error: (issue) => (typeof issue.input === 'string' ? tooLong(noun, issue.input.length, rule) : rule) };
 }
 
-/** The longest title a person or an agent writes to an item: one short line a person reads at a glance (VAN-0010). */
-export const WRITTEN_TITLE_MAX = 80;
+/** The longest title an agent or the hub writes to an item: one plain sentence a person reads at a glance (VAN-0010), with room to say it in whole words. */
+export const WRITTEN_TITLE_MAX = 100;
 
 /** What a written title is, as a refusal says it. */
-export const WRITTEN_TITLE_RULE = `a title is 1 to ${WRITTEN_TITLE_MAX} characters: one short line in plain words; the detail goes in the body (guide#writing-for-a-person)`;
+export const WRITTEN_TITLE_RULE = `a title is 1 to ${WRITTEN_TITLE_MAX} characters: one plain sentence that says what the first line of the body says; the detail goes in the body (guide#writing-for-a-person)`;
 
 /** The longest caption a file on an item carries: a sentence or two under a small picture. */
 export const CAPTION_MAX = 240;

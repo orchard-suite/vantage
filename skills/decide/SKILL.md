@@ -186,8 +186,8 @@ a record each.
 - **Category**: the digit whose name fits the decision's domain.
 - **Dates**: the decision date, and Last updated as `updatedOn`, both as
   the local date (`YYYY-MM-DD`) in the estate's zone.
-- **Title**: what was decided, in one sentence a person brand new to the
-  program understands at once: real names, an example in place of an
+- **Title**: the decision's first line, said short, in one sentence a
+  person brand new to the program understands at once: real names, an example in place of an
   inside word, no key or code (`guide#writing-a-title`). The hub refuses
   a title with a key, code, or an inside word, and says the fix.
 - **Formal, not the chat.** A record is a formal document about the

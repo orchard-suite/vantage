@@ -26,6 +26,7 @@ import { kindsFor } from '../tracking/read.ts';
 import { startItem } from '../tracking/start.ts';
 import { startAskOf } from '../tracking/start-ask.ts';
 import { put } from '../tracking/write.ts';
+import { keepTitles } from '../writing/title.ts';
 import { anchorLabel, type CommentItem, type CommentShown, type CommentWork, type OfferedWork, type Result, type SentBatch, type SentComment } from './contract.ts';
 import { cameFrom, commentOf, offerWork, settleOffer, tieItem, tiedTo, type TiedRow } from './store.ts';
 
@@ -248,7 +249,8 @@ export async function doWork(ctx: AppContext, p: Principal, b: SentBatch, c: Sen
   if (!ordered) {
     const fresh = items.flatMap((w) => ('item' in w ? [] : [w]));
     if (fresh.length < items.length) throw badRequest(`comment ${c.n} offers work that is filed already: set its result to start to begin it, or name new work`);
-    await offerWork(ctx.db, p.userId, c.id, fresh);
+    const kept = await keepTitles(ctx, p, fresh.map((w) => w.title), 'change', fresh.map((w) => w.about));
+    await offerWork(ctx.db, p.userId, c.id, fresh.map((w, i) => ({ ...w, title: kept.titles[i] ?? w.title })));
     return 'offers its work, and waits for its person to press Start';
   }
   const { keys, not } = await fileAndStart(ctx, p, b, c, items);

@@ -93,9 +93,9 @@ it would reopen, each reopening a challenge on its record
   nothing should follow.
   Found something no detector did? File an insight with its evidence.
 - **Triage a new item** on the event that files it. First read its title
-  as a person brand new to the program would (`guide#writing-a-title`):
-  one that does not say what is true when it is done, what goes wrong,
-  or what was decided, in everyday words, you rewrite in place (`title:`
+  beside the first line of its body (`guide#writing-a-title`): one that
+  does not say what that line says, in everyday words and in one read,
+  you rewrite in place (`title:`
   on the item; the key and history stay). Place it under the
   parent it serves (`split`: a `part-of` link), link what it waits on
   and the record that decided it (`link`), set its place in its horizon

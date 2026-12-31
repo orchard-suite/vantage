@@ -209,7 +209,7 @@ epic it serves, and who owns it are your picks, shown in the table.
 Write only after the person says yes, and only what they agreed to. In a conversation your person opened, their word to build a feature is their word to file its item, and you file it (guide#what-work-needs-an-item); file, promote, or split any other work item only when they tell you to. When you work by yourself (a run that was handed its work, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201).
 
 - A new item: `vantage_write` to the type's list (`shop/work/plan`), with `title` (one
-  plain line, at most 80 characters, that a newcomer understands at once,
+  plain sentence, at most 100 characters: the first line of the body, said short,
   `guide#writing-a-title`),
   `labels`, `parent` (the item it is part of), and the epic as its
   body. Set every label the type declares and every tag its space keeps

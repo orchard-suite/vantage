@@ -28,8 +28,9 @@ export function lastActive(before: ItemState, e: ItemEvent): Pick<ItemState, 'tr
   const tracked = e.data.type === 'mirrored' ? e.data.tracked : undefined;
   if (tracked) return { trackedAt: tracked, activeAt: before.trackedAt === null || Date.parse(before.activeAt) < Date.parse(tracked) ? tracked : before.activeAt };
   if ((e.by === 'app' || e.by === 'import') && before.trackedAt !== null) return { trackedAt: before.trackedAt, activeAt: before.activeAt };
-  // The hub giving it a new key or a new home is no work on it (VAN-3209).
-  if (e.by === 'system' && MOVES.has(e.data.type)) return { trackedAt: before.trackedAt, activeAt: before.activeAt };
+  // The hub giving it a new key, a new home, or a plainer title is no work on it (VAN-3209).
+  const retitled = e.data.type === 'changed' && e.data.title !== undefined && Object.keys(e.data).length === 2;
+  if (e.by === 'system' && (retitled || MOVES.has(e.data.type))) return { trackedAt: before.trackedAt, activeAt: before.activeAt };
   // The watch an asker starts with is part of the filing (VAN-3155), whenever it is laid on.
   if (e.data.type === 'watched' && e.data.asked) return { trackedAt: before.trackedAt, activeAt: before.activeAt };
   return { trackedAt: before.trackedAt, activeAt: e.at };

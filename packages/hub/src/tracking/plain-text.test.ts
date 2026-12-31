@@ -32,15 +32,15 @@ async function seeded() {
 }
 
 describe('plain work text', () => {
-  test('a written title past 80 characters is refused with the topic that says how; a copied one keeps the stored limit', async () => {
+  test('a long title is saved with a word that it runs long, whoever writes it, and never refused; a copied one says nothing', async () => {
     const { t, me } = await seeded();
-    const long = 'A nightly pass keeps the index equal to Vantage, and lag and parity are watched always';
+    const long = 'A nightly pass keeps the index of every shop page equal to what the shop holds, and how far it lags is watched';
     expect(long.length).toBeGreaterThan(WRITTEN_TITLE_MAX);
-    const e = await refusal(put(t.ctx, me.principal, { kind: 'SW', title: long }, 'w1'));
-    expect(e.status).toBe(400);
-    expect(e.message).toContain('guide#writing-for-a-person');
-    expect((await put(t.ctx, me.principal, { kind: 'SW', title: long, copied: true }, 'w2')).line).toContain('AUTH-1');
-    expect((await put(t.ctx, me.principal, { kind: 'SW', title: 'Search finds what you may open' }, 'w3')).line).toContain('AUTH-2');
+    const agent = await put(t.ctx, { ...me.principal, surface: 'mcp' as const }, { kind: 'SW', title: long }, 'w1');
+    expect(agent.line).toContain(`it is ${long.length} characters`);
+    expect(agent.line).toContain('guide#writing-a-title');
+    expect((await put(t.ctx, me.principal, { kind: 'SW', title: long, copied: true }, 'w2')).line).not.toContain('the title is');
+    expect((await put(t.ctx, me.principal, { kind: 'SW', title: long }, 'w3')).line).toContain(`the title is ${long.length} characters`);
   });
 
   test('a run summary or handoff past 400 characters is refused', async () => {

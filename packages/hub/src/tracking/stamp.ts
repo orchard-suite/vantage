@@ -24,7 +24,7 @@ import { membersOf, namedBy, type Members } from './gate.ts';
 import { filedByTeam, startOf } from './took-on.ts';
 import { withRequired } from './labels.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
-import { WRITTEN_TITLE_MAX } from './state.ts';
+import { TITLE_MAX } from './state.ts';
 import { cameNow } from './came-in.ts';
 import { actorOf, commit, saveBody, type Pending, type WriteAnswer } from './write.ts';
 
@@ -119,7 +119,7 @@ export async function stamp(ctx: AppContext, p: Principal, ref: string, given: S
   const root = await findItem(ctx, p, ref);
   const kept = await keepTitles(ctx, p, [given.title], shapeOfKind(root.kind.definition), (await bodyText(ctx.db, root.item)) ?? '');
   const input = { ...given, title: kept.titles[0] };
-  if (input.title !== undefined && input.title.trim().length > WRITTEN_TITLE_MAX) throw badRequest(tooLong('title', input.title.trim().length, WRITTEN_TITLE_RULE));
+  if (input.title !== undefined && input.title.trim().length > TITLE_MAX) throw badRequest(tooLong('title', input.title.trim().length, WRITTEN_TITLE_RULE));
   const { nodes, hidden } = await planUnder(ctx, p, root);
   if (nodes.length < 2) throw badRequest(`${root.item.key} has no parts, so it is no plan to copy; Start one like this copies an item with parts`);
   await requireKinds(ctx, p, nodes);

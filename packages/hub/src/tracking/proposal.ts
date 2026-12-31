@@ -25,7 +25,7 @@ import { checkMove, membersOf, type GateAnswer, type Members } from './gate.ts';
 import { groundOf, type Ground } from './ground.ts';
 import type { Place } from './rank.ts';
 import { checkLabels, needsLabels } from './labels.ts';
-import { LINK_RELS, WRITTEN_TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
+import { LINK_RELS, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
 import { SupportSchema } from '@vantage/model';
 import { evidenceText } from '../graph/item-lines.ts';
 import { findWebQuotes } from '../graph/settle.ts';
@@ -52,10 +52,10 @@ const Id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'a change id is short: 
 const Why = z.string().trim().min(1).max(200, tooLongError('why', 'why is one line of at most 200 characters'));
 /** The most items one plan's order or refresh names. */
 const PLAN_MAX = 300;
-const PieceSchema = z.object({ title: z.string().min(1).max(WRITTEN_TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)), body: z.string().max(20_000).optional(), labels: z.record(z.string(), Label).optional(), links: z.array(z.object({ rel: z.string(), target: z.string() }).strict()).max(50).optional() }).strict();
+const PieceSchema = z.object({ title: z.string().min(1).max(TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)), body: z.string().max(20_000).optional(), labels: z.record(z.string(), Label).optional(), links: z.array(z.object({ rel: z.string(), target: z.string() }).strict()).max(50).optional() }).strict();
 const ChangeSchema = z.discriminatedUnion('do', [
   // `plan` puts the new item in an open plan, last, or where the proposal's `arrange` names it by the change's id.
-  z.object({ id: Id, do: z.literal('create'), kind: z.string(), title: z.string().min(1).max(WRITTEN_TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)), labels: z.record(z.string(), Label).optional(), parent: z.string().optional(), body: z.string().max(20_000).optional(), plan: z.string().min(1).optional() }).strict(),
+  z.object({ id: Id, do: z.literal('create'), kind: z.string(), title: z.string().min(1).max(TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)), labels: z.record(z.string(), Label).optional(), parent: z.string().optional(), body: z.string().max(20_000).optional(), plan: z.string().min(1).optional() }).strict(),
   z.object({ id: Id, do: z.literal('label'), item: z.string(), label: z.string(), to: Label.nullable() }).strict(),
   z.object({ id: Id, do: z.literal('order'), item: z.string(), place: PlaceSchema }).strict(),
   // A plan's work (VAN-3211): the plan by its key or name, or the id of the change in this proposal that makes it; null takes the item out.
@@ -113,6 +113,9 @@ export const madeName = (m: Maker): string => (m.piece === undefined ? m.change 
 
 /** A body's `proposal` block. */
 const BLOCK = /```proposal[^\n]*\n([\s\S]*?)\n```/;
+
+/** The body with its `proposal` block's text changed. */
+export const inBlock = (body: string, edit: (yaml: string) => string): string => body.replace(BLOCK, (whole, yaml: string) => whole.replace(yaml, () => edit(yaml)));
 
 /** The changes a proposal's body holds, in its `proposal` block. */
 export function parseProposal(body: string): Block {

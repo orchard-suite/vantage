@@ -6,13 +6,16 @@
  * that asked as its waiter (ORC-1021); it files nothing. The hub writes its
  * choices, so every Start card reads the same.
  */
-import { tooLong } from '@vantage/model/too-long';
+import { tooLong, WRITTEN_TITLE_MAX } from '@vantage/model/too-long';
+import type { Principal } from '../auth/principal.ts';
+import type { AppContext } from '../context.ts';
 import { badRequest } from '../http.ts';
+import { keepTitles } from '../writing/title.ts';
 import { NOT_NOW, START, type QuestionShape, type StartAsk } from './question-shape.ts';
 
 /** The most "done when" lines a Start card carries, and the longest title. */
 export const START_DONE_MAX = 12;
-export const START_TITLE_MAX = 200;
+export const START_TITLE_MAX = WRITTEN_TITLE_MAX;
 const LINE_MAX = 200;
 
 /** What a Start card asks with, as an asker sends it. */
@@ -60,3 +63,9 @@ export function startShapeOf(key: string, why: string | undefined, w: StartInput
 
 /** The body of the item a Start card files: its "done when" lines, where the hub reads them as its criteria. */
 export const startBody = (s: StartAsk, from: string): string => `Asked for on ${from}, which waits on it.\n\n## Done when\n\n${s.done.map((d) => `- ${d}`).join('\n')}\n`;
+
+/** A Start card's work with its title as the hub keeps an agent's: the press files the item under it (VAN-3150). */
+export async function keepStart(ctx: AppContext, p: Principal, from: string, w: StartInput): Promise<StartInput> {
+  const done = (w.done ?? []).map((d) => d.replace(/^\s*[-*]\s+/, ''));
+  return { ...w, title: (await keepTitles(ctx, p, [w.title], 'change', startBody({ title: w.title ?? '', done }, from))).titles[0] };
+}

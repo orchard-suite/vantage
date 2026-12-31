@@ -6765,10 +6765,10 @@ read (VAN-0010). Write every title, run summary, handoff, note, and
 question for them: what it is, whether it worked, and what they do next.
 Small words, short sentences, one fact per sentence.
 
-- **A title is one line, at most 80 characters, that a person new to the
-  program understands at once.** Say the result a person sees: "Search
-  finds what you may open". The detail goes in the body. How to write
-  one: `guide#writing-a-title`. An item's title and body follow its
+- **A title is the first line of the body, said short.** One plain
+  sentence, at most 100 characters, that a person new to the program
+  understands in one read: "Search finds what you may open". The detail
+  goes in the body. How to write one: `guide#writing-a-title`. An item's title and body follow its
   organization's own rules too, which may ask for less:
   `guide#writing-an-item`.
 - **A run summary is at most 400 characters.** What changed, whether it
@@ -6800,12 +6800,12 @@ Small words, short sentences, one fact per sentence.
   once, by the plugin's check at the end of a turn, for one line that
   says it so.
 
-The hub refuses a title, a run note, or a question past its limit, and
-names this topic. A bare address in a question is named for you, by the
+The hub refuses a run note or a question past its limit, and names this
+topic. A long title is saved, and the answer says it runs long. A bare address in a question is named for you, by the
 page it reaches and its site; name it yourself when a better name
 helps. A refusal for text
-that is too long says how long it was: "this title is 95 characters; a
-title is 1 to 80 characters". Cut it to fit, once.
+that is too long says how long it was: "this question is 640 characters;
+a question is at most 600 characters". Cut it to fit, once.
 
 ```text
 Bad:  v4.131.2: the graph-connector target's held check counts any answer for one item other than 200 or 404 as unknown with its reason, never thrown.
@@ -6854,26 +6854,30 @@ Good: Your move. Is the plan ready to build? Your note is kept. No agent will re
 
 ### Writing a title
 
-A title is read alone, in a list of hundreds, by someone who reads it
-once and decides from it (VAN-0023). Write every title of an item, a
-goal, and a record so a person brand new to the program knows exactly
-what it means, from the title alone.
+A title is read alone, in a list of hundreds, by someone back from a
+month away, once (VAN-3150). They must know what the work is without
+opening it.
 
-**One plain sentence, shaped by what the thing is.** No user-story
-template ("As a shopper, I want ..."): it is long, and it puts its form
-before its point.
+**The title is the first line of the body, said short.** Write that line
+first: what changes, and for whom. Then say it the way you would tell a
+coworker who asks "what is that one?". That sentence is the title. The
+two never tell different stories: when the line says what will be true,
+so does the title, for a fault as for a feature. "A coupon taken off at
+checkout leaves the right total."
 
-- **A change** (a feature, a task, a goal, a request): what is true when
-  it is done, and for whom. "Shoppers see their total at once at
-  checkout."
-- **A fault** (a bug, an incident): what goes wrong, where, and when.
-  Never the fix. "Checkout shows a total of $0 after a coupon is removed."
-- **A decision record**: what was decided, in one sentence. "A team's
-  automation rules from Jira move to Vantage and run as fixed steps, with
-  no AI."
+- **A question** says what we will know, **a follow-up** the act and on
+  what, **a finding** what was found, and **a decision record** what was
+  decided. "Orders wait two days when a store is closed."
+- No user-story template ("As a shopper, I want ..."): it puts its form
+  before its point.
 
 **For every title.**
 
+- Start with who or what it is about, then one verb, then what happens.
+- One read is enough. No chain of events, no "it" that could be two
+  things, no clever turn, no second fact that belongs to other work.
+- Keep the small words ("a", "the", "when"). A title is a sentence, not a
+  headline.
 - Name real things a newcomer knows: the product, the team, a tool by
   its name (Jira, Slack, a phone).
 - Give an example in place of an inside word: "rules like 'close the
@@ -6883,7 +6887,14 @@ before its point.
 - No word only the team uses, and no word that needs the glossary.
 - Say the result, never the work: not "Investigate", "Refactor", or
   "Clean up". For a question, say what we will know.
-- One thing, at most 80 characters. Split work that does two things.
+- Most take 6 to 12 words. When a clear one needs more, use more, up to
+  100 characters: never squeeze a sentence to fit.
+
+An agent's title is read as it is written, beside the first line under
+it. One that fails is written again from those lines, and the answer says
+which title was kept and why. The hub reads a title once more when its
+first line changes. A person's title is never judged, and a long one is
+saved with a word that it runs long.
 
 The standards behind it: the Federal Plain Language Guidelines for the
 words, Mozilla's bug-writing guidelines for a fault, and Linear's method
@@ -6891,7 +6902,10 @@ for a change.
 
 ```text
 Bad:  A tracker's rule becomes a rule on the work type that the hub runs with no model
-Good: A team's automation rules from Jira move to Vantage and run as fixed steps, with no AI
+Good: A team's automation rules from Jira run in Vantage
+
+Bad:  A change to a canceled order gets it canceled again before the store sees it
+Good: A canceled order that a shopper changes stays open until the store sees it
 
 Bad:  Slice 10: The zoom
 Good: Players can zoom out and see the whole board at once
@@ -6905,20 +6919,22 @@ it runs past its length, holds a key, code or a path, a tag such as
 `[infra]` or `feat:`, an opening that names the work ("Investigate",
 "Refactor"), or one of the organization's inside words
 (`guide#writing-an-item`). Then the organization's title judge reads it
-as a newcomer would, by the line for what it is: a change, a fault, a
+as a newcomer would, beside the first line under it, by what it is: a change, a fault, a
 finding, a risk, a question, a follow-up, or a record, which says what
 was decided and never what work is done. Where the judge is on, a title
 that fails is reworded by the hub from the lines under it and kept: the
 write goes in, and its answer says the title it kept and why
 (`Its title is "...": the hub reworded "..."`). Name the item by that
-title from then on. Only a title the hub cannot mend, or one on a hub
-with no judge, is refused, with what was wrong and the words that
-stopped a newcomer; write it again, once, past what the refusal says. A
-title a person types is never judged, and
-nothing in a space that mirrors another tracker is. Every day the cold
-reader reads each title agents wrote that week as a newcomer would. A
-title it cannot read is a miss against its writer, and the hub takes the
-reader's rewrite in its place, with a note that keeps the old title.
+title from then on. One that only runs long, or only reads hard, and
+that the hub cannot mend, is kept as you wrote it, and the answer says
+what to mend. One that holds a key, code, a tag, or an inside word, and
+that the hub cannot mend, is refused, with what was wrong and the hub's
+closest try; write it again, once. A title a person types is never
+judged, and nothing in a space that mirrors another tracker is. A title
+that reached the hub another way (a proposal, words cut short) or whose
+first line changed is read again within minutes. One a newcomer cannot
+read is a miss against its writer, and the hub's title takes its place;
+the item's history keeps both.
 
 **When you meet one that fails.** Sorting new work, shaping it, or
 reading a list, fix a title a newcomer could not read: change it in place
@@ -6940,7 +6956,7 @@ admin page Writing, and this topic shows what they keep.
 
 ````markdown
 ---
-title: <what is true when it is done, in the reader's words>
+title: <the first line below, said short>
 ---
 <One or two sentences: what changes, and for whom.>
 
@@ -7000,7 +7016,7 @@ title: <what is true when it is done, in the reader's words>
 
 **The limits.** A write past one comes back with what reads hard; the hub never refuses a body for this.
 
-- A title is at most 65 characters, written as `guide#writing-a-title` says.
+- A title is at most 80 characters, written as `guide#writing-a-title` says.
 - The opening, before the first section, is at most 160 characters.
 - A line of Done when is at most 25 words, with no code; its exact check is a bullet under it.
 - Above `## For the agent`, a record or an item is never named by its key alone: `SHOP-2001 (Prices come from one cache)`.

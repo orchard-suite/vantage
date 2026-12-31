@@ -4,8 +4,8 @@
  * (voice/study-run.ts), the explanations of cards no
  * agent is there to write and the summaries of items people opened
  * (explain-run.ts), a finished sprint's screens held
- * against what was approved (review/check.ts), the rewording of a hub's
- * titles while its admin has it on (desk/title-backlog.ts), the rewording
+ * against what was approved (review/check.ts), the reading of the titles a
+ * hub holds while its judge is on (desk/title-pass.ts), the rewording
  * of what records' people said (decisions/said-words.ts), the judge of
  * friction points counted by judgment (friction/point-reads.ts), each person's
  * conversation list kept to what they use (tidy.ts), the turns a person
@@ -18,7 +18,7 @@ import type { AppContext } from '../context.ts';
 import { deskReads } from './desk-read-run.ts';
 import { reviewChecks } from '../review/check.ts';
 import { explains } from './explain-run.ts';
-import { titleBacklog } from '../desk/title-backlog.ts';
+import { titlePass } from '../desk/title-pass.ts';
 import { saidWords } from '../decisions/said-words.ts';
 import { tellAway } from './hosted-away.ts';
 import { tidyConversations } from './tidy.ts';
@@ -61,7 +61,7 @@ export function sproutUpkeep(ctx: AppContext): SproutUpkeep {
     deskReads(ctx),
     explains(ctx),
     reviewChecks(ctx),
-    titleBacklog(ctx),
+    titlePass(ctx),
     saidWords(ctx),
     pointReads(ctx),
     correctionReads(ctx),

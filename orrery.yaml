@@ -662,8 +662,6 @@ features:
     - PUT /api/v1/admin/title-judge
     - GET /api/v1/admin/writing
     - PUT /api/v1/admin/writing
-    - POST /api/v1/titles/read
-    - GET /api/v1/titles/unread
     pages: [/admin/writing]
 - id: work-imports
   title: Roadmap and tracker imports

@@ -10,7 +10,7 @@ describe('what reads hard in an item (VAN-3150)', () => {
   });
 
   test('a long title, an opening that starts with a section, and a long opening each warn', () => {
-    expect(lintItem(DEFAULT_WRITING, { title: 'x'.repeat(70) })).toEqual(["the title is 70 characters; keep it to 65, in the reader's words"]);
+    expect(lintItem(DEFAULT_WRITING, { title: 'x'.repeat(85) })).toEqual(["the title is 85 characters; keep it to 80, in the reader's words"]);
     expect(lintItem(DEFAULT_WRITING, { body: '## Done when\n\n- It works.' })[0]).toContain('open with a line or two');
     expect(lintItem(DEFAULT_WRITING, { body: `${'word '.repeat(40)}\n\n## Done when\n- It works.` })[0]).toContain('the opening is 199 characters; keep it to 160');
   });

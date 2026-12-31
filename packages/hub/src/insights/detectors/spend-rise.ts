@@ -4,7 +4,7 @@
  * than any of them. Its facts are the week and the rise in steps, so a
  * dismissed finding comes back in another week or at a steeper rise.
  */
-import type { Detector, Finding } from '../detector.ts';
+import { scopeWords, type Detector, type Finding } from '../detector.ts';
 
 /** How far above the mean of the weeks before a week's spend must be. */
 export const SPEND_RISE = 1.5;
@@ -27,7 +27,7 @@ export const spendRise: Detector = {
       out.push({
         subject: `${s.scope ?? 'estate'}:${s.currency}`,
         scope: s.scope,
-        title: `Agents cost more than usual in ${s.scope ?? 'the whole organization'} this week`,
+        title: `Agents cost more than usual in ${scopeWords(s.scope)} this week`,
         lead: `Agent runs cost ${money(now)} this week. A normal week is about ${money(mean)}. The items below cost the most.`,
         severity: now >= mean * 3 ? 'high' : 'medium',
         evidence: [{ line: s.weeks.map((w, i) => `week of ${w}: ${money(s.amounts[i] ?? 0)}`).join('; '), address: s.scope ? `scopes/${s.scope}` : 'scopes' }, ...s.top.slice(0, 5).map((t) => ({ line: `${t.key}: ${money(t.amount)} this week`, address: `${t.key}#history` }))],
