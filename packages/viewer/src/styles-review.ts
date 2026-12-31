@@ -1,3 +1,5 @@
+import { COMPACT } from './compact.ts';
+
 /** Review in the hub viewer: the reaction bar in the Notes panel, and the count badges on the stage. */
 export const REVIEW_STYLES = `
 .v-react-bar{display:flex;gap:6px;flex-wrap:wrap}
@@ -37,7 +39,8 @@ svg g.v-box.v-ghost{opacity:.28}
 a.v-work-ref[data-item]{display:inline;text-decoration:none;color:var(--accent-ink)}
 a.v-work-ref .v-item-state{margin-left:6px;padding:1px 6px;border-radius:var(--r-pill);background:var(--sunken);font-size:var(--fs-xs);font-weight:590;color:var(--ink2)}
 a.v-work-ref[data-class=done] .v-item-state{background:var(--ok-bg);color:var(--ok-ink)}
-.v-present .v-plan-layer,.v-present .v-plan-switch{display:none}
+.v-present .v-plan-layer,.v-present .v-plan-switch,.v-overviewing .v-plan-switch{display:none}
+@media ${COMPACT}{.v-plan-switch{top:auto;bottom:calc(var(--lift,0px) + 12px);right:12px}}
 @media print{.v-plan-layer,.v-plan-switch{display:none}}
 .v-decs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .v-dec{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:baseline;padding:6px 8px;border-radius:var(--r-s);color:inherit;text-decoration:none}

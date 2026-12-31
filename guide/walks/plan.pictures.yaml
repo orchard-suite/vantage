@@ -28,7 +28,7 @@ pictures:
   - {name: work-whose, at: '/orchestrate?tab=work', crop: {x: 420, height: 240}, steps: [{press: 'css main button:has-text("Mine")'}]}
   - {name: work-filter, at: '/orchestrate?tab=work', crop: {x: 200, height: 640}, steps: [{press: 'css main button[data-filter]'}, {press: 'css .wl-pop button:has-text("Type") >> nth=0'}]}
   - {name: work-display, at: '/orchestrate?tab=work', crop: {x: 560, y: 150, height: 740}, box: ['css .wl-pop button:has-text("Lineup")'], steps: [{press: 'css .wl-bar button:has-text("Display")'}]}
-  - {name: work-pick, at: '/orchestrate?tab=work', crop: {x: 204, y: 300}, steps: [{press: "css .wl-r:has-text('BCN-109') .wl-box button"}, {press: "css .wl-r:has-text('BCN-108') .wl-box button"}]}
+  - {name: work-pick, at: '/orchestrate?tab=work', crop: {x: 204, y: 300}, steps: [{press: "css .wl-r:has-text('BCN-109') .wl-box button"}, {press: "css .wl-r:has-text('BCN-117') .wl-box button"}]}
   - {name: work-set, at: '/orchestrate?tab=work', crop: {x: 204, y: 300}, steps: [{press: "css .wl-r:has-text('BCN-109') .wl-box button"}, {press: 'css .wl-tray button:text-is("Set")'}, {press: 'css .wl-pop button:has-text("State")'}]}
   - {name: work-save, at: '/orchestrate?tab=work&query=type%3A%20bug%20state%3A%20open', steps: [{press: 'css main button:has-text("Save this view")'}]}
   # Start work

@@ -15,6 +15,8 @@ import { history, notes } from './read.ts';
 import { move, note, put } from './write.ts';
 import { editNote, retractNote } from './note-fix.ts';
 import { reopenNote, settleNote } from './note-thread.ts';
+import { threadsOf, type TalkEvent } from './note-threads.ts';
+import { NEXT_ROUND, type EventData } from './state.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -167,5 +169,15 @@ describe('edit and retract a note (VAN-3006)', () => {
     const said = (await rows()).flatMap((x) => x.said);
     expect([said.includes('The cache is live.'), said.includes('The cache waits for approval.')]).toEqual([true, false]);
     expect((await refusal(note(t.ctx, cy, 'ADA-1', 'x', 'r3', { replaces: wrong, replyTo: asked }))).status).toBe(400);
+  });
+
+  test('what one agent told another fills the notes a person reads, or is lost to the agent it was for', () => {
+    const e = (position: number, data: EventData, agentId: string | null = 'g'): TalkEvent => ({ position, at: new Date(Date.UTC(2026, 2, 2, 9, position)).toISOString(), actorId: 'u', agentId, hub: false, data });
+    const log = [e(1, { type: 'noted', text: 'Leave guests out.', to: 'run-a' }), e(2, { type: 'noted', text: 'Why?', to: 'run-a' }, null), e(3, { type: 'noted', text: 'Use the new day.', to: 'run-a' }), e(4, { type: 'noted', text: 'Which?', re: 3 }, null), e(5, { type: 'noted', text: 'Start with the mail.', to: NEXT_ROUND })];
+    const roots = (events: readonly TalkEvent[], whole = false) => threadsOf(events, { whole }).map((t) => t.root);
+    // A person's words to it, an answered one, and one no agent has read yet stay.
+    expect(roots(log)).toEqual([2, 3, 5]);
+    expect(roots([...log, e(6, { type: 'claimed', userId: 'u', until: '2026-03-02T10:00:00Z' })])).toEqual([2, 3]);
+    expect(roots(log, true)).toEqual([1, 2, 3, 5]);
   });
 });

@@ -34,7 +34,7 @@ practices:
     done: It is in a plan now, so the roadmap shows it under Next.
     yours: {label: Open your work list, href: '/orchestrate?tab=work'}
     steps:
-      - {press: "css .wl-r:has-text('BCN-108') .wl-box button", say: 'Press the box at the left of BCN-108.'}
+      - {press: "css .wl-r:has-text('BCN-131') .wl-box button", say: 'Press the box at the left of BCN-131.'}
       - {press: "css .wl-tray button:has-text('Add to a plan')", say: 'A bar opened at the foot. Press Add to a plan.'}
       - {press: "css .wl-pop button:has-text('Ready to start, ')", say: 'Press the plan that is ready to start.'}
   - name: put-an-epic-first

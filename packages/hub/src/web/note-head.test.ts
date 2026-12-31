@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { bodyHtml } from './decisions-page.ts';
-import { headline } from './note-head.ts';
+import { ANSWER_MAX, headline } from './note-head.ts';
 
 const board = (name: string) => (name === 'board.png' ? { href: '/f/1', show: 'image' as const } : name === 'plan.html' ? { href: '/f/2', show: 'page' as const } : undefined);
 const of = (md: string, asks = false) => headline(bodyHtml('t', md, new Map(), board), asks);
@@ -24,6 +24,8 @@ test('a headline says what a note is about, and the opened note loses none of it
   const long = of(`${'word '.repeat(60)}end`);
   expect(long.head.length).toBeLessThan(152);
   expect(long.rest).toContain('end');
+  // An answer is there to be read, so its row holds more of it.
+  expect(headline(`<p>${'word '.repeat(40)}end</p>`, false, ANSWER_MAX)).toEqual({ head: `${'word '.repeat(40)}end`, rest: '' });
   // A picture never stands in the row, and the opened note always draws it.
   const shown = of('Here is the board. ![The price board](board.png)');
   expect(shown.head).toBe('Here is the board.');
