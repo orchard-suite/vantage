@@ -14,9 +14,12 @@ describe('browser telemetry', () => {
   test('the relay hands a batch to the collector with the key, and drops it without one', async () => {
     const collector = fakeFetch([{ match: 'faro.test', status: 200, json: {} }]);
     const relayed = await bare({ env: { FARO_URL: 'http://faro.test/collect', FARO_API_KEY: 'k' }, fetch: collector.fetch });
-    const res = await relayed.app.request('/api/telemetry', { method: 'POST', body: JSON.stringify({ meta: {}, events: [] }) });
+    const res = await relayed.app.request('/api/telemetry', { method: 'POST', body: JSON.stringify({ meta: { page: { url: 'http://hub.example/search?q=pay%20rise&in=x' } }, events: [], traces: [{ url: 'http://hub.example/api/v1/palette?q=pay+rise' }] }) });
     expect(res.status).toBe(202);
     expect(collector.calls).toHaveLength(1);
+    // The words of a search leave the hub in no telemetry (VAN-3127).
+    expect(collector.calls[0]!.body).not.toContain('rise');
+    expect(JSON.parse(collector.calls[0]!.body!).meta.page.url).toBe('http://hub.example/search?q=redacted&in=x');
     expect(JSON.parse(collector.calls[0]!.body!).meta.app.name).toBe(WEB_APP_NAME);
 
     const dropped = await bare();

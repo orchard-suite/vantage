@@ -63,6 +63,8 @@ Open **More**, then **Settings**. Only the owner can change these.
 | Serves | The program it does work for, if that is a different one |
 | Level | How closed it is. See [Who can open a space](view:who-can-open). |
 | Versions kept | How many old copies of each document to keep |
+| Searches that find nothing | How many times the same words may find nothing before the person who looks after the area hears of it. 0 means never. |
+| Searches kept | How many days Vantage remembers [what was searched for here](view:analytics#searches) |
 
 A new key code renames every item at once. The old keys keep working, so no link breaks.
 
