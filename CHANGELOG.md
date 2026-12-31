@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.181.2](https://github.com/orchard-suite/vantage/compare/v11.181.1...v11.181.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** link tickets of two mirrored projects ([edbe82b](https://github.com/orchard-suite/vantage/commit/edbe82b9d09c8bc022f8e216f7c3475732e398d6))
+
 ## [11.181.1](https://github.com/orchard-suite/vantage/compare/v11.181.0...v11.181.1) (2026-12-31)
 
 ### Bug Fixes
