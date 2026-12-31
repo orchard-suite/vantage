@@ -11,6 +11,7 @@ import { parseHeader } from './header.ts';
 import { dayOf } from '../day.ts';
 import { badRequest } from '../http.ts';
 import { marksOf as touchesOf, type Marks } from '../tracking/footing.ts';
+import { SupportSchema, type SupportLine } from '@vantage/model';
 import { InheritSchema, PositionSchema, RetireSchema, type Retire, type Alternative, type Decision, type DecisionCreate, type DecisionPatch, type DecisionStatus, type GovernsInput, type InheritInput, type Position } from '../decisions/types.ts';
 import { AskError, askOf, type RecordAsk } from '../decisions/ask.ts';
 
@@ -46,6 +47,8 @@ export interface RecordFields {
   readonly amends: readonly string[];
   readonly inherits: readonly InheritInput[];
   readonly retires: readonly Retire[];
+  /** What it rests on: a line for each reason (VAN-3221). */
+  readonly restsOn: readonly SupportLine[];
   /** Write only: the writer changes none of the records on its seams it does not name (VAN-3072). */
   readonly changes: 'none' | undefined;
   /** Write only: the words of the old record's Decision a successor abandons, its 180 (VAN-3087). */
@@ -130,6 +133,8 @@ export function recordText(d: Decision, url?: string): string {
     ...(d.related.length ? { related: d.related.map((r) => r.ref) } : {}),
     ...(d.inherits.length ? { inherits: d.inherits.map((i) => ({ line: i.line.ref, stance: i.stance, edition: i.edition })) } : {}),
     ...(d.retires.length ? { retires: d.retires.map((r) => ({ name: r.name, use: r.use })) } : {}),
+    // What the decision rests on, a line for each reason (VAN-3221).
+    ...(d.restsOn.length ? { rests_on: d.restsOn.map(inOrder) } : {}),
     ...(d.governs.length ? { governs: d.governs.map(governsText) } : {}),
     ...(d.supersedes ? { supersedes: d.supersedes.ref } : {}),
     ...(d.supersededBy ? { superseded_by: d.supersededBy.ref } : {}),
@@ -238,6 +243,19 @@ function retiresOf(value: unknown): Retire[] {
   });
 }
 
+/** A line's fields in the order a reader wants them: what it is, where it is from, and what it says. */
+const inOrder = (l: SupportLine): SupportLine => ({ kind: l.kind, leaf: l.leaf, from: l.from, quote: l.quote, says: l.says, by: l.by, field: l.field, read: l.read });
+
+function restsOf(value: unknown): SupportLine[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw badRequest('rests_on is a list, one line for each reason: { kind: measurement, from: SHOP-2001#context, says: "..." } (guide#claims-and-what-they-rest-on)');
+  return value.map((v, i) => {
+    const r = SupportSchema.safeParse(v);
+    if (!r.success) throw badRequest(`rests_on.${i} does not read: ${r.error.issues.map((x) => `${x.path.length ? `${x.path.join('.')}: ` : ''}${x.message}`).join('; ')} (guide#claims-and-what-they-rest-on)`);
+    return r.data;
+  });
+}
+
 function buildsOf(value: unknown): Record<string, 'decision'> | undefined {
   if (value === undefined || value === null) return undefined;
   const entries = typeof value === 'object' && !Array.isArray(value) ? Object.entries(value as Record<string, unknown>) : undefined;
@@ -332,6 +350,7 @@ export function parseRecordText(text: string): RecordFields {
     amends: strings(header['amends'], 'amends'),
     inherits: inheritsOf(header['inherits']),
     retires: retiresOf(header['retires']),
+    restsOn: restsOf(header['rests_on']),
     changes: changesOf(header['changes']),
     reverses: typeof header['reverses'] === 'string' && header['reverses'].trim() ? header['reverses'].trim() : undefined,
     carries: strings(header['carries'], 'carries'),
@@ -370,6 +389,7 @@ export function changedFields(current: RecordFields, next: RecordFields): Decisi
   if (!same(next.amends, current.amends)) patch['amends'] = next.amends;
   if (!same(next.inherits, current.inherits)) patch['inherits'] = next.inherits;
   if (!same(next.retires, current.retires)) patch['retires'] = next.retires;
+  if (!same(next.restsOn.map(inOrder), current.restsOn.map(inOrder))) patch['restsOn'] = next.restsOn;
   for (const [k, key, kept] of BACK) if (!same(next[k], current[k])) throw badRequest(`${key} is kept by the records that name this one, in their ${kept}; change it there`);
   for (const k of ['context', 'decision', 'design', 'consequences'] as const) if (next[k] !== current[k]) patch[k] = next[k];
   if (!same(next.said, current.said)) patch['said'] = next.said;
@@ -417,6 +437,7 @@ export function createInput(f: RecordFields): DecisionCreate {
     ...(f.amends.length ? { amends: [...f.amends] } : {}),
     inherits: [...f.inherits],
     retires: [...f.retires],
+    restsOn: [...f.restsOn],
     ...(f.changes ? { changes: f.changes } : {}),
     ...(f.builds ? { builds: f.builds } : {}),
     ...(f.touches ? { touches: f.touches } : {}),

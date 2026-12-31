@@ -46,7 +46,8 @@ import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner
 import { noticeWrite, type Appended } from './notify-items.ts';
 import { interruptStopped } from '../sprout/start-ends.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
-import { isProposal, planOfProposal } from './proposal.ts';
+import { holdProposal } from '../graph/item-lines.ts';
+import { blockIn, isProposal, planOfProposal } from './proposal.ts';
 import { isRequest } from './risk.ts';
 import { sentTo } from './request-send-on.ts';
 import { closeTo } from './request-answers.ts';
@@ -383,6 +384,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const made = await commit({ ctx, p, key, ...(input.copied ? { brought: true as const } : {}) }, undefined, async (tx) => {
     const { series, number, key: itemKey } = await mint(tx, kind);
     const bodyId = input.body !== undefined ? await saveBody(tx, p.orgId, id, input.body) : null;
+    if (isProposal(def)) await holdProposal(ctx, tx, { id, orgId: p.orgId, workspaceId: kind.workspace_id }, blockIn(input.body ?? '')?.evidence ?? [], p);
     // Work its own team files is taken on by its filing (VAN-3214); what a tracker's mirror brings keeps the state its tracker gives it.
     const { state: start, tookOn } = startOf(def, !p.mirror && (!!p.rule || (await filedByTeam(tx, kind.workspace_id, askerId))));
     const placed = input.place && input.plan === undefined ? await placement(tx, kind, { id, key: itemKey }, input.place) : undefined;
@@ -437,6 +439,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
       const current = (s.bodyId ? (await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [s.bodyId]))?.text : undefined) ?? '';
       const next = input.edits ? editBody(s.key, current, input.edits) : input.body!;
       if (current !== next) set.bodyId = await saveBody(tx, p.orgId, s.id, next);
+      if (current !== next && isProposal(def)) await holdProposal(ctx, tx, s, blockIn(next)?.evidence ?? [], p);
     }
     const events: Pending[] = [];
     if (Object.keys(set).length) events.push({ id: s.id, data: { type: 'changed', ...set } });

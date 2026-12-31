@@ -26,6 +26,9 @@ import { groundOf, type Ground } from './ground.ts';
 import type { Place } from './rank.ts';
 import { checkLabels, needsLabels } from './labels.ts';
 import { LINK_RELS, WRITTEN_TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
+import { SupportSchema } from '@vantage/model';
+import { evidenceText } from '../graph/item-lines.ts';
+import { findWebQuotes } from '../graph/settle.ts';
 import { proposalLenses, type Lens } from './proposal-lens.ts';
 import { refuseNever } from './proposal-never.ts';
 import { planReshape, SPLIT_MAX, type Plan, type Reshape } from './reshape.ts';
@@ -82,7 +85,7 @@ export const HOLDS_MAX = 200;
 const CauseSchema = z.object({ cause: z.string().trim().min(1).max(120, tooLongError('cause', 'a cause is one line of at most 120 characters')), behind: z.array(z.string().min(1)).min(1).max(PLAN_MAX), fix: z.string().min(1), says: z.string().trim().min(1).max(200, tooLongError('says', 'says is one line of at most 200 characters')).optional() }).strict();
 const RefreshSchema = z.object({ plan: z.string().min(1), read: z.array(z.string().min(1)).min(1).max(PLAN_MAX), causes: z.array(CauseSchema).max(10).default([]) }).strict();
 
-const BlockSchema = z.object({ reason: z.string().min(1).max(4_000, tooLongError('reason', `a reason is at most 4000 characters`)), evidence: z.array(z.string().max(300)).max(20).default([]), holds: z.string().trim().min(1).max(HOLDS_MAX, tooLongError('holds', `holds is one line of at most ${HOLDS_MAX} characters`)).optional(), refresh: RefreshSchema.optional(), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
+const BlockSchema = z.object({ reason: z.string().min(1).max(4_000, tooLongError('reason', `a reason is at most 4000 characters`)), evidence: z.array(z.union([z.string().max(300), SupportSchema])).max(20).default([]), holds: z.string().trim().min(1).max(HOLDS_MAX, tooLongError('holds', `holds is one line of at most ${HOLDS_MAX} characters`)).optional(), refresh: RefreshSchema.optional(), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
 
 export type Change = z.infer<typeof ChangeSchema>;
 export type Block = z.infer<typeof BlockSchema>;
@@ -377,6 +380,7 @@ export async function planOfProposal(ctx: AppContext, p: Principal, body: string
   if (!ctx.loose) for (const r of resolved) if (r.change.do === 'create' && r.kind) needsLabels(r.kind.definition, r.change.labels ?? {}, `change ${r.change.id}: a new ${r.kind.address} item`);
   await checkRefresh(ctx, p, block, resolved);
   await refuseNever(ctx, p, resolved);
+  await findWebQuotes(ctx, p.orgId, undefined, block.evidence.filter((e) => typeof e !== 'string'));
   return changedIds(resolved);
 }
 
@@ -545,7 +549,7 @@ export async function proposalView(ctx: AppContext, p: Principal, item: ItemStat
     const lines = await l.read(ctx, resolved);
     if (lines.length) read.push({ name: l.name, lines });
   }
-  return { reason: block.reason, evidence: block.evidence, changes: [...resolved.map((r) => ({ id: r.change.id, line: changeLine(r) })), ...gone.map((g) => ({ id: g.id, line: goneLine(g) }))], cards: resolved.map(changeCard), gone: waits ? gone : [], stale, lenses: read };
+  return { reason: block.reason, evidence: block.evidence.map(evidenceText), changes: [...resolved.map((r) => ({ id: r.change.id, line: changeLine(r) })), ...gone.map((g) => ({ id: g.id, line: goneLine(g) }))], cards: resolved.map(changeCard), gone: waits ? gone : [], stale, lenses: read };
 }
 
 /** A proposal's diff as text, for an agent: its reason, each change, what the lenses read, and how to answer it. */

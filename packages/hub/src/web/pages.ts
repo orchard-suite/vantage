@@ -56,6 +56,8 @@ import { movedWork, opensOnBoard, spaceWorkView } from './space-work.ts';
 import { floorRoutes } from './floor-routes.ts';
 import { mapRoutes } from './map-page.ts';
 import { flowRoutes } from './flow-routes.ts';
+import { restsOf } from './rests.ts';
+import { whyRoutes } from './why-routes.ts';
 import { conflictRoutes } from './conflict-routes.ts';
 import { fileRoutes } from './files-routes.ts';
 import { governanceRoutes } from './governance-routes.ts';
@@ -296,11 +298,11 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     };
     // J and K step through the records in the order the space's list draws them.
     const steps = recordSteps(await recordListOrder(ctx, p, workspace.slug, row.prefix), d!.ref);
-    const [cited, naming] = await Promise.all([decisionCitations(ctx, p, refOf(row)), namedIn(ctx, p, p.orgId, row.id)]);
+    const [cited, naming, rests] = await Promise.all([decisionCitations(ctx, p, refOf(row)), namedIn(ctx, p, p.orgId, row.id), restsOf(ctx, p, refOf(row))]);
     const named = await namedList(ctx, p, naming.sources, workspace.id);
     const view = recordView(d!, workspace, links, cited, ruling, around, steps);
     const stepActs: PageAction[] = steps ? [...(steps.prev ? [{ label: 'Previous record (K)', icon: 'left' as const, href: steps.prev }] : []), ...(steps.next ? [{ label: 'Next record (J)', icon: 'right' as const, href: steps.next }] : [])] : [];
-    return sendPage(ctx, c, { title: `${d!.ref} ${d!.title}`, actions: stepActs, place: { kind: 'workspace', slug: workspace.slug }, recent: { kind: 'record', id: row.id, label: d!.ref, title: d!.title, href: recordUrl(workspace.slug, d!.ref), space: workspace.slug, at: new Date().toISOString() }, node: `records:${row.prefix}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }], view: { kind: 'record', ...view, ...(named.in.length ? { named } : {}) } });
+    return sendPage(ctx, c, { title: `${d!.ref} ${d!.title}`, actions: stepActs, place: { kind: 'workspace', slug: workspace.slug }, recent: { kind: 'record', id: row.id, label: d!.ref, title: d!.title, href: recordUrl(workspace.slug, d!.ref), space: workspace.slug, at: new Date().toISOString() }, node: `records:${row.prefix}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }], view: { kind: 'record', ...view, ...(named.in.length ? { named } : {}), ...(rests ? { rests } : {}) } });
   });
 
   app.route('/', hubRoutes(ctx));
@@ -313,6 +315,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', mapRoutes(ctx));
   app.route('/', flowRoutes(ctx));
   app.route('/', conflictRoutes(ctx));
+  app.route('/', whyRoutes(ctx));
   app.route('/', fileRoutes(ctx));
   app.route('/', governanceRoutes(ctx));
   app.route('/', homesRoutes(ctx));

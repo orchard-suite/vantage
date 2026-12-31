@@ -181,6 +181,9 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     case 'dashboard':
     case 'request':
     case 'reading':
+    case 'why':
+    case 'breaks':
+    case 'stale':
     case 'mine':
     case 'status':
     case 'program':

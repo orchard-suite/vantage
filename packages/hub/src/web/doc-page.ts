@@ -6,6 +6,7 @@
  * the viewer with its tools floating over it. A reader with no seat in the
  * hub (a guest link, an embed) keeps the viewer's own bare page (html.ts).
  */
+import { claimsOfDoc, type DocClaims } from './rests.ts';
 import { shownDocument } from '../access/narrowing.ts';
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
@@ -30,6 +31,8 @@ export interface DocView {
   readonly theme?: 'light' | 'dark';
   /** How it stands, when it is a page template (VAN-3046). */
   readonly template?: TemplateStanding;
+  /** How its claims stand, when it holds some or one of its reasons moved (VAN-3221). */
+  readonly claims?: DocClaims;
 }
 
 export function docRoutes(ctx: AppContext, viewing: (p: Principal, by: string) => Promise<Viewing>, guestLimiter: RateLimiter): Hono<HubEnv> {
@@ -63,6 +66,7 @@ export function docRoutes(ctx: AppContext, viewing: (p: Principal, by: string) =
     const guide = head && c.req.query('as') !== 'document' ? await guideFor(ctx, p, here.slug, document, head) : undefined;
     if (guide) return sendGuide(ctx, c, p, guide, view, { place: { kind: 'workspace', slug: here.slug }, node: 'docs', crumbs: [{ label: 'Docs', href: `/library?space=${encodeURIComponent(here.slug)}` }], actions: guideActs(ctx, guide, view, { on: starredHere, act: `star:${document.id}` }) });
     const template = head && /^template:/m.test(head.yaml) ? await templateStanding(ctx, p, await requireWorkspace(ctx.db, p, here.slug, 'viewer'), document) : undefined;
+    const claims = await claimsOfDoc(ctx, p.orgId, document.id, file);
     ctx.log.debug('doc.render', { userId: p.userId, document: document.id, framed: true });
     return sendPage(ctx, c, {
       title: document.name,
@@ -74,7 +78,7 @@ export function docRoutes(ctx: AppContext, viewing: (p: Principal, by: string) =
         { label: starredHere ? `Remove the star from ${document.name}` : `Star ${document.name}`, icon: 'star', pressed: starredHere, act: `star:${document.id}` },
         { label: 'Copy the link', icon: 'link', copy: link },
       ],
-      view: { kind: 'doc', file, ...(theme === 'light' || theme === 'dark' ? { theme } : {}), ...(template ? { template } : {}) },
+      view: { kind: 'doc', file, ...(theme === 'light' || theme === 'dark' ? { theme } : {}), ...(template ? { template } : {}), ...(claims ? { claims } : {}) },
     });
   });
   return app;
