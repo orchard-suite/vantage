@@ -73,6 +73,8 @@ export interface HandedIn {
   readonly job_run: string | null;
   /** How it works its item, when it does: from Start, `start`. */
   readonly works?: string | null;
+  /** Where its session on its host stands; `opening` for a message that goes right behind the open. */
+  readonly state?: string;
 }
 
 /** The time zone the person's day is told in. */
@@ -95,8 +97,8 @@ export async function wordsFor(ctx: AppContext, tx: Db, at: HandedIn, m: Handed,
   const old = at.job_run === null && at.works !== 'start' ? await oldItemsTold(ctx, tx, at, m.id, await zoneAt(ctx, tx, at, m)) : undefined;
   // Work its last session took with it is told first, once.
   const cut = m.text.startsWith(CUT_OPENING) ? undefined : await cutWords(tx, at.id);
-  // A space its person moved it into brings its instructions with the word of the move. A machine of theirs hears them as its work goes there, under its own session.
-  const layer = space?.space && shared ? await movedInto(ctx, tx, at, space.space.slug) : undefined;
+  // A space its person moved it into brings its instructions with the word of the move. A session that opens now is opened with them, once the host reads its stack back, after these words are written. A machine of theirs hears them as its work goes there, under its own session.
+  const layer = space?.space && shared && at.state !== 'opening' ? await movedInto(ctx, tx, at, space.space.slug) : undefined;
   const text = [past ?? '', cut ?? '', about ? aboutText(about) : '', space ? spaceText(space.space) : '', layer ?? '', told ?? '', offers ?? '', runs ?? '', old ?? '', said].filter((x) => x).join('\n\n');
   // A job's brief is its first words: no person looks at a page for it.
   if (at.job_run !== null) return text;
