@@ -6,6 +6,7 @@
  * the styles used only when one is asked for by name.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { WebLink } from '../kit/web-link.tsx';
 import type { PersonVoice, Style, TeamVoice, Voice } from '../../../hub/src/voice/model.ts';
 import type { VoiceVersion, VoiceVia } from '../../../hub/src/voice/store.ts';
 import type { Study } from '../../../hub/src/voice/study.ts';
@@ -90,9 +91,9 @@ function Seen({ e }: { readonly e: Evidence }) {
 export const SeenList = ({ e }: { readonly e: Evidence }) => (
   <span className="ys-seen">
     {e.seen.map((x) => (
-      <a key={x.url} href={x.url} target="_blank" rel="noreferrer">
+      <WebLink key={x.url} href={x.url}>
         {x.label}
-      </a>
+      </WebLink>
     ))}
   </span>
 );

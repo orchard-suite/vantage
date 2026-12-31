@@ -23,7 +23,8 @@ describe('an answer as formatted text', () => {
   test('never loads a picture from another site, written as HTML or as Markdown', () => {
     const { container } = render(<ChatMarkdown text={'<img src="https://example.com/x.png" onerror="alert(1)">\n\n![A chart](https://example.com/chart.png)'} />);
     const root = rootOf(container);
-    expect(root.querySelector('img')).toBeNull();
+    // The one picture a link brings is its site's icon, from the hub itself.
+    expect([...root.querySelectorAll('img')].every((img) => img.getAttribute('src') === '/api/sites/example.com/icon')).toBe(true);
     expect(root.querySelector('a[href="https://example.com/x.png"]')).toBeTruthy();
     expect(root.innerHTML).not.toContain('onerror');
     const picture = root.querySelector('a[href="https://example.com/chart.png"]')!;
@@ -72,6 +73,7 @@ describe('an answer as formatted text', () => {
     expect(data.get('text/plain')).toBe('Read **the** [guide](https://example.com/guide).\n\n- one\n- two');
     expect(data.get('text/html')).toContain('<a href="https://example.com/guide"');
     expect(data.get('text/html')).not.toContain('<svg');
+    expect(data.get('text/html')).not.toContain('<img');
   });
 
   test('a link an editor would open, and a scheme nobody knows, are only words', () => {

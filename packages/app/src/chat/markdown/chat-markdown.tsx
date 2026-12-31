@@ -28,15 +28,16 @@ import { CITE_LINK } from '../timeline/sources.ts';
 import { CommentCite } from '../../frame/comments/sent-message.tsx';
 import { MarkdownConversationLink } from './conversation-link.tsx';
 import { markdownLinkTarget } from './external-link.logic.ts';
-import { MarkdownExternalLinkContent } from './external-link.tsx';
+import { ownMark } from '../../kit/link-marks.ts';
+import { MarkedWords } from '../../kit/web-link.tsx';
 import { handleMarkdownFragmentClick } from './fragments.ts';
 import { maskMarkdownFrontmatter } from './frontmatter.ts';
-import { hastHasText, hastPlainTextDeep, plainHastText } from './hast.logic.ts';
+import { hastHasText, hastPlainTextDeep } from './hast.logic.ts';
 import { renderHastWithIslands, withProperties, type MarkdownIslandOptions } from './islands.ts';
 import type { MarkdownHastOptions } from './markdown-hast.ts';
 import { isInlineMediaAddress } from './media.logic.ts';
 import { MarkdownMath } from './math.tsx';
-import { MarkdownLinkContext, MarkdownMedia } from './media.tsx';
+import { ChatMarkdownStreamingContext, MarkdownLinkContext, MarkdownMedia } from './media.tsx';
 import { MarkdownMermaidCodeBlock } from './mermaid-code-block.tsx';
 import { ExpandedImageDialog } from '../media/expanded-image-dialog.tsx';
 import { ImageExpandContext, type ExpandedImagePreview } from '../media/expanded-image.ts';
@@ -65,7 +66,6 @@ type Props<Tag extends keyof JSX.IntrinsicElements> = ComponentProps<Tag> & { no
 /** The replies that have been shown streaming, by `streamingId`. */
 const shownStreamingIds = new Set<string>();
 
-const ChatMarkdownStreamingContext = createContext(false);
 const ChatMarkdownFencePreviewContext = createContext(false);
 
 const ALERT_PRESENTATIONS: Record<string, { label: string; Icon: typeof InfoIcon; borderClassName: string; titleClassName: string }> = {
@@ -114,6 +114,7 @@ function carryMention(event: DragEvent<HTMLAnchorElement>, href: string): void {
 }
 
 function MarkdownAnchor({ node, href, children, title: _title, ...props }: Props<'a'>) {
+  const isStreaming = use(ChatMarkdownStreamingContext);
   const cited = COMMENT_LINK.exec(href ?? '');
   if (cited) return <CommentCite batch={cited[1]!} n={Number(cited[2])} />;
   const rests = CITE_LINK.exec(href ?? '');
@@ -138,18 +139,26 @@ function MarkdownAnchor({ node, href, children, title: _title, ...props }: Props
     case 'page':
       // No target: the app moves to one of its own pages in place.
       return (
-        <a {...props} href={target.href} onDragStart={(event) => carryMention(event, target.href)}>
-          <MarkdownLinkContext value>{children}</MarkdownLinkContext>
+        <a {...props} href={target.href} className={cn('lm', props.className)} onDragStart={(event) => carryMention(event, target.href)}>
+          <MarkdownLinkContext value>{hastHasText(node) ? <MarkedWords place={{ kind: 'own', href: target.href, mark: ownMark(target.href) }}>{children}</MarkedWords> : children}</MarkdownLinkContext>
         </a>
       );
     case 'outside': {
       const hasText = hastHasText(node);
-      const link = (
-        <a {...props} href={target.href} target="_blank" rel="noopener noreferrer" data-markdown-image-link={!hasText || undefined}>
-          <MarkdownLinkContext value>{target.host !== null && hasText ? <MarkdownExternalLinkContent plainText={plainHastText(node)}>{children}</MarkdownExternalLinkContent> : children}</MarkdownLinkContext>
+      const place = target.host === null || !hasText ? null : ({ kind: 'away', href: target.href, host: target.host } as const);
+      return (
+        <a {...props} href={target.href} className={place ? cn('lm', props.className) : props.className} target="_blank" rel="noopener noreferrer" data-away={place?.host} data-markdown-image-link={!hasText || undefined}>
+          <MarkdownLinkContext value>
+            {place ? (
+              <MarkedWords place={place} pending={isStreaming}>
+                {children}
+              </MarkedWords>
+            ) : (
+              children
+            )}
+          </MarkdownLinkContext>
         </a>
       );
-      return target.host === null ? link : <SharedTooltipTrigger render={link} label={target.href} />;
     }
   }
 }

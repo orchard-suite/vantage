@@ -1,15 +1,23 @@
 /**
  * The hover card a key chip opens (VAN-5017): a key with a card title shows,
  * after a short rest or on focus, its mark, its title, and a line under it,
- * beside the chip. Mounted once in the frame; it reads the chip it is over.
+ * beside the chip. A link that leaves the hub (VANW-7790) shows its site and
+ * that it opens a new tab. Mounted once; it reads the link it is over.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { siteIconPath } from '../../../hub/src/sites/paths.ts';
+import { keepLinksMarked, siteName } from './link-marks.ts';
 
 /** How long the pointer rests on a chip before its card opens. */
 const REST_MS = 350;
 
-interface Shown {
+interface Away {
+  readonly at: DOMRect;
+  readonly host: string;
+}
+
+interface Chip {
   readonly at: DOMRect;
   readonly key: string;
   readonly title: string;
@@ -17,9 +25,13 @@ interface Shown {
   readonly line?: string;
 }
 
-const chipOf = (t: EventTarget | null): HTMLAnchorElement | null => ((t as Element | null)?.closest?.('a.key[data-card-title]') as HTMLAnchorElement | null) ?? null;
+type Shown = Away | Chip;
+
+const chipOf = (t: EventTarget | null): HTMLAnchorElement | null => ((t as Element | null)?.closest?.('a.key[data-card-title],a[data-away]') as HTMLAnchorElement | null) ?? null;
 
 export function HoverCards() {
+  // Mounted wherever the hub's words are read, so the links in them are marked from here.
+  useLayoutEffect(() => keepLinksMarked(document.body, location.origin), []);
   const [shown, setShown] = useState<Shown | null>(null);
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -31,6 +43,9 @@ export function HoverCards() {
     const show = (a: HTMLAnchorElement): void => {
       clearTimeout(timer);
       timer = window.setTimeout(() => {
+        const host = a.getAttribute('data-away');
+        // A link that wraps is read by the line it starts on.
+        if (host) return setShown({ at: a.getClientRects()[0] ?? a.getBoundingClientRect(), host });
         const mark = a.getAttribute('data-card-mark');
         const line = a.getAttribute('data-card-line');
         setShown({ at: a.getBoundingClientRect(), key: a.textContent ?? '', title: a.getAttribute('data-card-title') ?? '', ...(mark ? { mark } : {}), ...(line ? { line } : {}) });
@@ -72,6 +87,15 @@ export function HoverCards() {
     el.style.top = `${y}px`;
   }, [shown]);
   if (!shown) return null;
+  if ('host' in shown)
+    return createPortal(
+      <div className="hcard hc-away" role="tooltip" ref={card}>
+        <img className="lm-i" src={siteIconPath(shown.host)} alt="" />
+        <b>{siteName(shown.host)}</b>
+        <span>Opens in a new tab</span>
+      </div>,
+      document.body,
+    );
   return createPortal(
     <div className="hcard" role="tooltip" ref={card}>
       <div className="hc-h">

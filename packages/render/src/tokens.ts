@@ -216,6 +216,10 @@ export const BRAND = {
   blue: '#4a7ef0',
   /** Claude's own color, for its mark before a model's name. */
   claude: '#d97757',
+  /** A forge's mark beside a link to it, and the globe of a site with no icon: each one color, drawn to read on paper and on ink alike. */
+  github: '#818b98',
+  gitlab: '#fc6d26',
+  globe: '#85827a',
   /** The full color mark's gradients (the Sunrise palette): its two nodes, their links, the blue vantage point, the shine, and the drop under them. The sign-in art and the empty states draw the same three shapes. */
   mark: {
     coral: ['#ff8a7a', '#e0435a'],

@@ -73,6 +73,8 @@ import { pushCatalog } from '../catalog/push.ts';
 import { readCause, readWaits, waitsNet } from '../catalog/waits.ts';
 import { readRun, runCause, runsNet } from '../catalog/runs.ts';
 import { shipsNet } from '../tracking/ship-waits.ts';
+import { keepSites } from '../sites/linked.ts';
+import { readSaved } from '../sites/saved.ts';
 import { runIndex } from '../indexing/feed.ts';
 import { continueHeld, reconcileIndex } from '../indexing/reconcile.ts';
 import { backfillLists, listsFor } from '../tracking/projects.ts';
@@ -245,6 +247,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     if (job.kind === 'secret-sweep') return sweepDrops(ctx, job.org_id).then(() => undefined);
     // The steps that look at this hub, looked at again (VAN-3188): after a save, or as the clock's net.
     if (job.kind === 'step-look') return stepPass(ctx, job.org_id, job.payload['when'] === 'net' ? 'net' : 'saved');
+    // The icons of sites a save linked to, or one batch of the links saved before the hub kept them (VANW-7790).
+    if (job.kind === 'site-icons') return job.payload['saved'] ? readSaved(ctx, job.org_id, job.payload['saved']) : keepSites(ctx, job.payload['sites'] as string[]);
     if (job.kind === 'index') return runIndex(ctx, job.org_id);
     // The scheduled pass checks the day's round; one a person asked for checks everything. A job that carries where a pass's check stands goes on with it.
     if (job.kind === 'index-reconcile') return job.payload['held'] ? continueHeld(ctx, job.org_id, job.payload['held']) : reconcileIndex(ctx, job.org_id, typeof job.payload['who'] === 'string' ? 'whole' : 'round');

@@ -33,6 +33,7 @@ import { hostedChats, type SproutChats } from '../sprout/chats.ts';
 import { tenderRoutes } from '../tender/door.ts';
 import { sproutReadRoutes } from '../sprout/chat-reads.ts';
 import { sproutSayRoutes } from '../sprout/say-routes.ts';
+import { siteRoutes } from '../sites/routes.ts';
 import { sproutRoutes } from '../sprout/routes.ts';
 import { reviewRoutes } from '../review/routes.ts';
 import { unfollowRoutes } from './unfollow-routes.ts';
@@ -135,6 +136,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.route('/', browserTelemetryRoutes(ctx));
   app.route('/', liveRoutes(ctx, live, presence, kinds, people));
   const sprout = opts.sprout ?? sproutParts(ctx);
+  app.route('/', siteRoutes(ctx));
   app.route('/', recordRoutes(ctx));
   app.route('/', sproutSayRoutes(ctx));
   app.route('/', sproutReadRoutes(ctx));

@@ -66,6 +66,7 @@ describe('db', () => {
     expect(jobs).toEqual([
       { kind: 'drop-files', payload: { keys: ['h/r/main.variants.json.gz'] } },
       { kind: 'overlay', payload: { documentId: 'd1', reason: 'viewer lays out in the browser' } },
+      { kind: 'site-icons', payload: { saved: {} } },
     ]);
     await expect(db.query("insert into artifacts (id, org_id, version_hash, view_id, kind, blob_key, bytes, content_type) values ('a3', 'default', 'h', 'x', 'variants', 'k', 1, 'application/json')")).rejects.toThrow();
     await db.close();
