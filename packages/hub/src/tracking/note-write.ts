@@ -9,7 +9,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { dayNames } from '../journal/goal-notes.ts';
-import { findReadable, requireAuthorOrAsker, type Found } from './access.ts';
+import { findReadable, requireAuthorOrAsker, requireMayReply, type Found } from './access.ts';
 import type { Audience, NoteFile } from './audience.ts';
 import { audienceOf } from './audience-rule.ts';
 import { membersOf, namedBy } from './gate.ts';
@@ -33,6 +33,8 @@ export interface NoteInput {
   readonly replyTo?: number | undefined;
   /** The earlier note whose place it takes: that one leaves the notes, and the history keeps it. */
   readonly replaces?: number | undefined;
+  /** It answers a notice the hub sent its writer of a request, by a reply (VAN-3155): whoever reads the request may say it. */
+  readonly replied?: true | undefined;
   /** The journal wrote it from a day that names the item by key. */
   readonly dayOwn?: boolean | undefined;
 }
@@ -54,7 +56,8 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const f = await findReadable(ctx, p, ref);
-  requireAuthorOrAsker(f);
+  if (input.replied) requireMayReply(f);
+  else requireAuthorOrAsker(f);
   const { from, to } = input;
   const t = text.trim();
   if (!t) throw badRequest('a note has text');

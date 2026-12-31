@@ -8,6 +8,7 @@
  * person only when the agent asks them to act, by a move that waits on them
  * or a question (VAN-3137), or when the work they started ends.
  */
+import type { Audience } from './audience.ts';
 import { askersMoving, isAsker } from './asker-shape.ts';
 import { valuesLine } from '@vantage/mcp';
 import { BUILT_IN_ROLES, type JobAct } from '@vantage/model';
@@ -39,6 +40,8 @@ export interface Notice {
   readonly at?: string;
   /** The note it is about, by id: its link opens the item's page there. */
   readonly note?: number;
+  /** Who reads the note's words, where the event says; the thread's own reader otherwise. */
+  readonly audience?: Audience;
   /** The request, by id, each of its people follows: told to someone who never signed in too, with the way to stop (VAN-3155). */
   readonly follows?: string;
   /** The item it links to, when that is another than the event's: a request, for the work it became. */
@@ -218,8 +221,8 @@ function eventNotices(input: NoticeInput): Notice[] {
     const d = dueOf(after.labels, after.class, input.today, input.soonDays);
     if (d?.overdue || d?.soon) out.push(dueNotice(after, d.overdue ? 'overdue' : 'soon', d.date, teams));
   };
-  const mention = (note: string, at?: number): void => {
-    if (input.mentioned?.length) out.push({ kind: 'mention', to: input.mentioned, title: `${by} mentioned you on ${k}: ${title}`, text: clip(note), ...(at === undefined ? {} : { note: at }) });
+  const mention = (note: string, at?: number, audience?: Audience): void => {
+    if (input.mentioned?.length) out.push({ kind: 'mention', to: input.mentioned, title: `${by} mentioned you on ${k}: ${title}`, text: clip(note), ...(at === undefined ? {} : { note: at }), ...(audience ? { audience } : {}) });
   };
   const waiting = (verb: string, note: string | undefined): Notice[] => {
     const groups = new Map<string, string[]>();
@@ -257,10 +260,11 @@ function eventNotices(input: NoticeInput): Notice[] {
       break;
     case 'noted': {
       const at = data.re ?? after.position;
-      mention(data.text, at);
+      const audience = data.audience ?? 'team';
+      mention(data.text, at, audience);
       // An answer tells the others in its thread; whoever it names is told that instead.
       const others = (input.thread?.people ?? []).filter((u) => !input.mentioned?.includes(u));
-      if (others.length) out.push({ kind: 'note', to: others, title: `${by} answered a note on ${k}: ${title}`, text: clip(notePart(data)), note: at });
+      if (others.length) out.push({ kind: 'note', to: others, title: `${by} answered a note on ${k}: ${title}`, text: clip(notePart(data)), note: at, audience });
       break;
     }
     case 'note-edited':

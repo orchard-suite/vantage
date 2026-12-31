@@ -14,6 +14,7 @@ import { ruleLabels } from './rules.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import type { Audience } from './audience.ts';
 import { notifyPerson } from '../notify/notify.ts';
 import { askAnchor } from '../notify/ask.ts';
 import { onPageNow } from '../notify/on-page.ts';
@@ -24,6 +25,8 @@ import { clockOf, dayOf } from '../day.ts';
 import { itemLink, workspaceSlug } from '../text/links.ts';
 import { membersOf, selfApprovalOffIn } from './gate.ts';
 import { kindById, rootOf } from './kinds.ts';
+import { isRequest } from './risk.ts';
+import { takesAnswers } from '../notify/reply-token.ts';
 import { targetsWritten } from './target-notices.ts';
 import { readProof } from './worked.ts';
 import { citedOn } from './align-read.ts';
@@ -78,14 +81,27 @@ export async function sendNotices(ctx: AppContext, item: Pick<ItemState, 'orgId'
     const there = RUN_NOTICE_KINDS.includes(needs) ? await onPageNow(ctx.db, item.orgId, at.key, n.to) : new Set<string>();
     if (there.size) ctx.log.info('item.notices.seen', { item: at.key, kind: n.kind, people: there.size });
     await wake(ctx.db, item.orgId, at.key, needs, n.to);
+    const request = await requestAt(ctx, item.orgId, at.key);
+    const about = request && n.note !== undefined && !n.about ? { note: { id: n.note, team: (n.audience ?? (await audienceAt(ctx.db, request, n.note))) === 'team' } } : {};
     for (const userId of n.to) {
       if (there.has(userId)) continue;
-      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: at.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link: `${link}${anchor}`, item: at.key, ...(n.ask ? { ask: n.ask } : {}), ...(n.once ? { once: n.once } : {}), ...(n.follows ? { unfollow: await unfollowLink(ctx.config, n.follows, userId) } : {}) });
+      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: at.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link: `${link}${anchor}`, item: at.key, ...(n.ask ? { ask: n.ask } : {}), ...(n.once ? { once: n.once } : {}), ...(n.follows ? { unfollow: await unfollowLink(ctx.config, n.follows, userId) } : {}), ...(request ? { replies: { item: request, ...about, ...(n.ask ? { question: n.ask.id } : {}), ...(n.follows ? { follows: true as const } : {}) } } : {}) });
       deliveries.push(sent.delivery);
     }
   }
   ctx.log.info('item.notices', { item: item.key, notices: notices.length, kinds: [...new Set(notices.map((n) => n.kind))] });
   return deliveries;
+}
+
+/** Who reads a note, by the event that said it: the team, unless it says the public. */
+const audienceAt = async (db: Db, item: string, note: number): Promise<Audience> => ((await maybe<{ audience: Audience | null }>(db, "select data ->> 'audience' as audience from item_events where item_id = $1 and position = $2", [item, note]))?.audience ?? 'team');
+
+/** The request a notice is about, by id, where its people may answer it by replying (VAN-3155); undefined for any other item, and on a hub that takes no answers. */
+async function requestAt(ctx: AppContext, orgId: string, key: string): Promise<string | undefined> {
+  if (!takesAnswers(ctx.config)) return undefined;
+  const row = await maybe<{ id: string; kind_id: string }>(ctx.db, 'select id, kind_id from item_rows where org_id = $1 and key = $2', [orgId, key]);
+  const kind = row && (await kindById(ctx.db, row.kind_id));
+  return kind && isRequest(kind.definition) ? row.id : undefined;
 }
 
 /**
