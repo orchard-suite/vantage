@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.182.5](https://github.com/orchard-suite/vantage/compare/v11.182.4...v11.182.5) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** test the closed room with no lead ([c7486b2](https://github.com/orchard-suite/vantage/commit/c7486b28f48bf0bc00d4bec07788717e7c00ed1d))
+
 ## [11.182.4](https://github.com/orchard-suite/vantage/compare/v11.182.3...v11.182.4) (2026-12-31)
 
 ### Bug Fixes
