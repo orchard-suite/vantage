@@ -20,7 +20,7 @@ import { Embeds } from './embeds.ts';
 import { KeyLinker } from './keys.ts';
 import { go, parseRoute } from './router.ts';
 import { SteerPanel } from './steer.ts';
-import { CommentsPanel } from './comments.ts';
+import { CommentsPanel, type ThreadsHost } from './comments.ts';
 import { HistoryPanel } from './history.ts';
 import { Picker } from './pick.ts';
 import type { SteerAction } from './steer-actions.ts';
@@ -51,6 +51,8 @@ export class Collab {
     bundle: Bundle & { readonly hub: BundleHub },
     /** Fetches the bundle and applies it when it is newer; resolves to what the hub returned. */
     private readonly refresh: () => Promise<Bundle>,
+    /** The app's threads, for the Comments panel. */
+    private readonly threads?: ThreadsHost,
   ) {
     const hub = bundle.hub;
     const dock = app.dock!;
@@ -75,7 +77,8 @@ export class Collab {
     atEnd(() => linking.disconnect());
     this.comments = new CommentsPanel({
       add: (v, t, text) => this.addComment(v, t, text),
-      resolve: (id, r) => this.resolveComment(id, r),
+      threads: this.threads,
+      views: () => this.app.views.map((v) => v.id),
       picker: this.picker,
       people: () => (this.people ??= this.client.people().then((r) => r.people)),
       reactions: this.reactions,
@@ -135,13 +138,17 @@ export class Collab {
     }
   }
 
-  /** Takes a live message about reactions; answers false for one the bundle refresh handles. */
+  /** Takes a live message about comments or reactions; answers false for one the bundle refresh handles. */
   live(data: string): boolean {
-    let msg: { reactions?: unknown };
+    let msg: { reactions?: unknown; comments?: unknown };
     try {
-      msg = JSON.parse(data) as { reactions?: unknown };
+      msg = JSON.parse(data) as typeof msg;
     } catch {
       return false;
+    }
+    if (msg.comments === true) {
+      void this.refreshComments();
+      return true;
     }
     if (msg.reactions !== true) return false;
     void this.refreshReactions();
@@ -259,7 +266,7 @@ export class Collab {
     if (!v || v === this.client.version) return;
     this.client.version = v;
     if (this.own.has(v)) this.say('Saved and rendered.');
-    else this.say('Updated by someone else. The view refreshed; your selection is kept.', 'warn');
+    else this.say('There is a newer version. The view refreshed; your selection is kept.', 'warn');
     void this.refreshHistory();
     void this.refreshDecisions(bundle);
     void this.refreshPlan();
@@ -334,8 +341,8 @@ export class Collab {
 
   private async refreshComments(): Promise<void> {
     try {
-      const { comments, counts } = await this.client.comments();
-      this.comments.setComments(comments);
+      const { counts, ...all } = await this.client.comments();
+      this.threads?.changed(all);
       this.app.setBadges(counts.byView, counts.total);
     } catch (err) {
       this.say(`Comments could not be loaded: ${(err as Error).message}`, 'error');
@@ -366,12 +373,4 @@ export class Collab {
     }
   }
 
-  private async resolveComment(id: string, resolved: boolean): Promise<void> {
-    try {
-      await this.client.resolveComment(id, resolved);
-      await this.refreshComments();
-    } catch (err) {
-      this.say((err as Error).message, 'error');
-    }
-  }
 }

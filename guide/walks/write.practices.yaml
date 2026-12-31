@@ -62,7 +62,7 @@ practices:
     yours: {label: Find a document of yours, href: /library}
     steps:
       - {press: css .v-dock-btn, say: 'Press the first button at the top right.'}
-      - {type: 'Does this one still talk to the till?', into: css .v-dock textarea, say: 'Press the box. We type a question for you.'}
+      - {type: 'Does this one still talk to the till?', into: css .v-dock .v-text, say: 'Press the box. We type a question for you.'}
       - {press: 'button "Add this comment"', say: 'Press Comment.'}
   - name: see-the-history
     title: See who changed what

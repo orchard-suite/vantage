@@ -97,14 +97,14 @@ export async function livePersonas(db: Db, orgId: string): Promise<Map<string, {
   return new Map(rows.map((r) => [r.persona, { version: r.version, called: r.called }]));
 }
 
-/** The live text of each workspace named that has one. */
-export async function liveLayers(db: Db, orgId: string, workspaceIds: readonly string[]): Promise<{ id: string; slug: string; name: string; text: string }[]> {
-  const rows = await db.query<{ workspace_id: string; slug: string | null; name: string | null; text: string }>(
-    `select l.workspace_id, w.slug, w.name, l.text from sprout_layers l left join workspaces w on w.id = l.workspace_id
+/** The live text of each workspace named that has one, and its version, in one read however many are named. */
+export async function liveLayers(db: Db, orgId: string, workspaceIds: readonly string[]): Promise<{ id: string; slug: string; name: string; version: number; text: string }[]> {
+  const rows = await db.query<{ workspace_id: string; slug: string | null; name: string | null; version: number; text: string }>(
+    `select l.workspace_id, w.slug, w.name, l.version, l.text from sprout_layers l left join workspaces w on w.id = l.workspace_id
       where l.org_id = $1 and l.state = 'live' and l.text <> '' and l.workspace_id = any($2::text[]) order by w.slug`,
     [orgId, [...workspaceIds]],
   );
-  return rows.map((r) => ({ id: r.workspace_id, slug: r.slug ?? '', name: r.name ?? '', text: r.text }));
+  return rows.map((r) => ({ id: r.workspace_id, slug: r.slug ?? '', name: r.name ?? '', version: r.version, text: r.text }));
 }
 
 /** What saving a text did. */

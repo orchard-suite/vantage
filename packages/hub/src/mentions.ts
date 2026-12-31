@@ -52,7 +52,7 @@ export async function recordMentionScope(ctx: AppContext, p: Principal, ref: str
 }
 
 /** What the comment is on, in the words a notice uses. */
-const scopeName = (scope: MentionScope): string => ('record' in scope ? `${scope.record.ref} ${scope.record.title}` : scope.document.name);
+export const scopeName = (scope: MentionScope): string => ('record' in scope ? `${scope.record.ref} ${scope.record.title}` : scope.document.name);
 
 /** A text with each `<@id>` written as `@Name`, for mail and for agents. */
 export function renderMentions(text: string, labels: ReadonlyMap<string, string>): string {

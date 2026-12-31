@@ -329,14 +329,17 @@ features:
     - POST /api/v1/decisions/:ref/comments
     - DELETE /api/v1/decisions/:ref/comments/:comment
     - PATCH /api/v1/decisions/:ref/comments/:comment
+    - POST /api/v1/decisions/:ref/comments/:comment/edit
     - POST /api/v1/decisions/:ref/comments/:comment/resolve
     - GET /api/v1/documents/:id/comments
     - POST /api/v1/documents/:id/comments
+    - POST /api/v1/documents/:id/comments/:comment/edit
     - POST /api/v1/documents/:id/comments/:comment/resolve
     - GET /api/v1/workspaces/:workspace/documents/:doc/comments
     - POST /api/v1/workspaces/:workspace/documents/:doc/comments
     - DELETE /api/v1/workspaces/:workspace/documents/:doc/comments/:comment
     - PATCH /api/v1/workspaces/:workspace/documents/:doc/comments/:comment
+    - POST /api/v1/workspaces/:workspace/documents/:doc/comments/:comment/edit
     - POST /api/v1/workspaces/:workspace/documents/:doc/comments/:comment/resolve
     tools: [vantage_comments, vantage_comment, vantage_resolve_comment]
 - id: mentions

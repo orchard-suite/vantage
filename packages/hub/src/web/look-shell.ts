@@ -187,7 +187,7 @@ export const FRAME_CSS = `
 .create .sf kbd{margin-left:4px;background:transparent;color:inherit;border-color:var(--on-accent-line)}
 @media (max-width:1100px){
 .shell.panel-open{grid-template-columns:var(--rail) minmax(0,1fr)}
-.shell.panel-open .spaces{display:none}
+.shell.panel-open:not(.panel-over) .spaces{display:none}
 }
 @container main (max-width:900px){
 .topbar .crumb{display:none}
