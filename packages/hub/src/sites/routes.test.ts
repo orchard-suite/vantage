@@ -37,16 +37,23 @@ test('a save asks for the icon of each site it links to, once, and a read asks f
 });
 
 test('a site wears its app, then the icon kept for it, and none is told to a stranger', async () => {
-  const t = await shop();
+  const t = await shop({ env: { CATALOG_ASK: JSON.stringify({ url: 'https://api.shop.internal', token: 'catalog-ask', web: 'https://pages.shop.internal' }) } });
   const { headers } = t.made;
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
   await t.ctx.db.query("insert into sprout_site_icons (host, type, bytes) values ('beans.invalid', 'image/png', $1)", [png]);
   expect((await icon(t, 'beans.invalid')).status).toBe(401);
   const beans = await icon(t, 'beans.invalid', headers);
   expect([beans.headers.get('content-type'), new Uint8Array(await beans.arrayBuffer())]).toEqual(['image/png', png]);
+  // An icon long kept still shows while the hub asks its site again.
+  await t.ctx.db.query("update sprout_site_icons set fetched_at = '-infinity'");
+  expect((await icon(t, 'beans.invalid', headers)).headers.get('content-type')).toBe('image/png');
+  await enqueue(t.ctx.db, { orgId: 'default', kind: 'site-icons', payload: { sites: ['beans.invalid'] } });
+  await createWorker(t.ctx).drain();
+  expect((await icon(t, 'beans.invalid', headers)).headers.get('content-type')).toBe('image/svg+xml');
   // A site inside a network is known by the connector that reads it.
   expect(await (await icon(t, 'git.shop.internal', headers)).text()).toContain('#fc6d26');
-  expect((await icon(t, 'catalog.shop.internal', headers)).headers.get('location')).toBe('/assets/brand/orrery-mark.svg');
+  // The catalog's pages are often at another address than the one its connector reads.
+  for (const host of ['catalog.shop.internal', 'pages.shop.internal']) expect((await icon(t, host, headers)).headers.get('location')).toBe('/assets/brand/orrery-mark.svg');
   expect((await icon(t, 'shop-my.sharepoint.com', headers)).headers.get('location')).toContain('onedrive');
   expect((await icon(t, 'notsharepoint.com', headers)).headers.get('location')).toBeNull();
 });

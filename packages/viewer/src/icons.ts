@@ -20,6 +20,8 @@ const PATHS = {
   keyboard: '<rect x="1.75" y="4" width="12.5" height="8" rx="1.5"/><path d="M4.5 6.75h.01M7 6.75h.01M9.5 6.75h.01M12 6.75h.01M5 9.5h6"/>',
   actual: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M6 6.5 7 6v4M9 6.5 10 6v4"/>',
   chat: '<path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7.5L4.5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"/>',
+  pen: '<path d="M10.5 3 13 5.5 5.75 12.75 2.75 13.25 3.25 10.25ZM9 4.5 11.5 7"/>',
+  connect: '<rect x="1.75" y="5.5" width="4" height="5" rx="1"/><path d="M5.75 8h7.5M10.75 5.5 13.25 8l-2.5 2.5"/>',
   open: '<path d="M9.5 2.5h4v4M13.5 2.5 8 8M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/>',
   enter: '<path d="M2.5 8h8M7.5 4.5 11 8l-3.5 3.5M13.5 2.5v11"/>',
   notes: '<path d="M4 2.5h6l2.5 2.5v8.5H4Z"/><path d="M6.25 7.5h4M6.25 10h4"/>',

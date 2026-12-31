@@ -56,6 +56,24 @@ export interface HubDecision {
   readonly views: readonly string[];
 }
 
+/** A link as the document holds it, which a drawn arrow may stand for several of. */
+export interface LinkName {
+  readonly from: string;
+  readonly to: string;
+  readonly label?: string;
+  readonly via?: readonly string[];
+}
+
+/** What names a box or a link, and what goes with it, told before a person takes it out. */
+export interface Cited {
+  readonly name: string;
+  readonly version: string;
+  readonly links: readonly (LinkName & { readonly words: string })[];
+  readonly groups: readonly { readonly title: string; readonly rows: readonly { readonly text: string; readonly sub?: string; readonly href?: string }[] }[];
+  /** Sources in places the reader cannot open. */
+  readonly hidden: number;
+}
+
 export interface OpenCounts {
   readonly total: number;
   readonly byView: Readonly<Record<string, number>>;
@@ -207,6 +225,11 @@ export class HubClient {
 
   steer(action: SteerAction): Promise<SaveResponse> {
     return this.call<SaveResponse>('/steer', { action, expectedVersion: this.version });
+  }
+
+  cited(of: { readonly box: string } | { readonly view: string; readonly arrows: readonly string[]; readonly folded: readonly string[] }): Promise<Cited> {
+    const q = new URLSearchParams('box' in of ? { box: of.box } : [['view', of.view], ...of.arrows.map((a) => ['arrow', a]), ...of.folded.map((f) => ['folded', f])]);
+    return this.call<Cited>(`/cited?${q}`);
   }
 
   restore(version: string): Promise<SaveResponse> {

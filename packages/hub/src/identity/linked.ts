@@ -38,8 +38,14 @@ const HERE = (base: string): string => `(rel not in ('page', 'key', 'person') or
 const BY = 'order by source_kind, source_id, place_kind, place_id';
 const baseOf = (ctx: AppContext): string => `${ctx.config.PUBLIC_URL}/`;
 
+/** Parts of one document, by the names a link into it gives them. */
+export interface PartRefs {
+  readonly doc: string;
+  readonly refs: readonly string[];
+}
+
 /** The names a link into a document gives a part of it: a box or view by its id, a heading as view#heading. */
-async function partRefs(ctx: Pick<AppContext, 'db'>, t: Thing): Promise<{ doc: string; refs: string[] } | undefined> {
+async function partRefs(ctx: Pick<AppContext, 'db'>, t: Thing): Promise<PartRefs | undefined> {
   if (t.kind === 'box' || t.kind === 'view') return { doc: t.home_id, refs: [t.name] };
   if (t.kind === 'page') {
     const views = await ctx.db.query<{ name: string }>("select name from things where home_id = $1 and kind = 'view' and path = $2 and deleted_at is null", [t.home_id, t.name]);
@@ -57,12 +63,20 @@ async function partRefs(ctx: Pick<AppContext, 'db'>, t: Thing): Promise<{ doc: s
 /** Every link to a thing. A page's list holds the other pages of its own document; a whole document's holds other things alone. */
 async function rowsTo(ctx: AppContext, thing: Thing): Promise<LinkRow[]> {
   const part = await partRefs(ctx, thing);
-  if (!part) return ctx.db.query<LinkRow>(`select ${ROW} from link_index where target_id = $1 and source_id <> $1 and ${HERE('$2')} ${BY} limit ${ROWS_MAX}`, [thing.id, baseOf(ctx)]);
-  return ctx.db.query<LinkRow>(
+  if (part) return rowsToPart(ctx, part);
+  return ctx.db.query<LinkRow>(`select ${ROW} from link_index where target_id = $1 and source_id <> $1 and ${HERE('$2')} ${BY} limit ${ROWS_MAX}`, [thing.id, baseOf(ctx)]);
+}
+
+const rowsToPart = (ctx: AppContext, part: PartRefs): Promise<LinkRow[]> =>
+  ctx.db.query<LinkRow>(
     `select ${ROW} from link_index where target_id = $1 and (target_ref = any($2::text[]) or split_part(target_ref, '/', 1) = any($2::text[]) or split_part(target_ref, '/', 2) = any($2::text[]))
        and (source_id <> $1 or (rel = 'page' and place_id <> all($2::text[]))) and ${HERE('$3')} ${BY} limit ${ROWS_MAX}`,
     [part.doc, part.refs, baseOf(ctx)],
   );
+
+/** What links from elsewhere to parts of one document, by the names a link gives them. */
+export async function linkedToPart(ctx: AppContext, p: Principal, part: PartRefs): Promise<LinkedFrom> {
+  return byThing(await openSources(ctx, p, (await rowsToPart(ctx, part)).filter((r) => r.source_id !== part.doc)), ROWS_MAX);
 }
 
 /** How a link reads in a line an agent reads; every other rel is its own word. */
