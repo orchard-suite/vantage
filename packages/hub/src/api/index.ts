@@ -50,6 +50,7 @@ import { reviewRoutes } from './review.ts';
 import { decisionRoutes } from './decisions.ts';
 import { itemRoutes } from './items.ts';
 import { askerRoutes } from './askers.ts';
+import { requestAnswerRoutes } from './request-answers.ts';
 import { queryRoutes } from './queries.ts';
 import { goalRoutes } from './goals.ts';
 import { runRoutes } from './runs.ts';
@@ -164,6 +165,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', dayRoutes(ctx, reg));
   app.route('/', itemRoutes(ctx, reg));
   app.route('/', askerRoutes(ctx, reg));
+  app.route('/', requestAnswerRoutes(ctx, reg));
   app.route('/', delegationRoutes(ctx, reg));
   app.route('/', grantRoutes(ctx, reg));
   app.route('/', installRoutes(ctx, reg));

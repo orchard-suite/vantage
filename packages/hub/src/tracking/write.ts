@@ -45,6 +45,7 @@ import { interruptStopped } from '../sprout/start-ends.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
 import { isProposal, planOfProposal } from './proposal.ts';
 import { isRequest } from './risk.ts';
+import { closeTo } from './request-answers.ts';
 import { checkNamedApprovers, holdApp, holdFiler, typeOwner } from './request-filing.ts';
 import { changeOwn, openedEvent, opensNew, ownChange } from './asker-write.ts';
 import { audienceOf } from './audience-rule.ts';
@@ -266,12 +267,14 @@ const onlyDelegates = (input: PutInput): boolean => input.delegate !== undefined
 /** Makes an item or changes the fields it names, and says what in its words reads hard for a person (VAN-3150). Fields it does not name stay as they are. */
 export async function put(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
   // What the hub said of the title it kept, when it reworded the agent's.
-  const heard = { said: '' };
+  const heard = { said: '', made: false };
   const a = await putItem(ctx, p, input, key, heard);
-  return a.status === 'done' && !p.mirror && !p.module && !p.rule && !input.copied ? { ...a, line: `${a.line}${heard.said}${await readsHard(ctx, p, a.key, heard.said ? { ...input, title: undefined } : input)}` } : a;
+  if (a.status !== 'done' || p.mirror || p.module || p.rule || input.copied) return a;
+  const near = heard.made && isAgent(p) ? await closeTo(ctx, p, a.key, { title: input.title ?? '', body: input.body }) : '';
+  return { ...a, line: `${a.line}${heard.said}${await readsHard(ctx, p, a.key, heard.said ? { ...input, title: undefined } : input)}${near}` };
 }
 
-async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined, heard: { said: string }): Promise<WriteAnswer> {
+async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined, heard: { said: string; made: boolean }): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
   let found: Found | undefined;
@@ -362,6 +365,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const tagged = input.tags ? tagEvent([], checkTags(await spaceTags(ctx.db, kind.workspace_id), input.tags, [])) : undefined;
   const allocated = input.shares ? sharesEvent({}, await checkShares(ctx.db, p.orgId, def, kind.address, input.shares)) : undefined;
   const id = randomId();
+  heard.made = isRequest(def);
   const made = await commit({ ctx, p, key, ...(input.copied ? { brought: true as const } : {}) }, undefined, async (tx) => {
     const { series, number, key: itemKey } = await mint(tx, kind);
     const bodyId = input.body !== undefined ? await saveBody(tx, p.orgId, id, input.body) : null;

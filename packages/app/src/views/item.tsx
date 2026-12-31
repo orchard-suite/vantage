@@ -35,6 +35,7 @@ import { Alignment, Frontier, Insight, Standing, Steps } from './item-sections.t
 import { Files } from './item-files.tsx';
 import { OwnRequestActs } from './item-own.tsx';
 import { GoalSection } from './item-goal.tsx';
+import { SendHelp } from './item-help.tsx';
 import { Timeline } from './item-timeline.tsx';
 import { ParentLine } from './item-lead.tsx';
 import { NoBody } from './item-write-body.tsx';
@@ -209,7 +210,7 @@ export function ItemCase({ m, ask }: { readonly m: ItemModel; readonly ask?: Req
               {/* The agent's runs sit in the activity, newest heard first, never as a card of their own. */}
               <Fold id="activity" title="Activity" n={m.timeline.total} right={m.folds.activity} lead={<MyChats itemKey={m.key} />}>
                 {runs ? <Runs p={runs} /> : null}
-                <Timeline t={m.timeline} api={m.api} notes={!!m.notes || ask?.notes === 'own'} reach={m.noteReach} audience={ask?.notes} />
+                <Timeline t={m.timeline} api={m.api} notes={!!m.notes || ask?.notes === 'own'} reach={m.noteReach} audience={ask?.notes} under={ask?.help ? <SendHelp api={m.api} help={ask.help} /> : null} />
               </Fold>
             </div>
           </div>

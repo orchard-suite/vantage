@@ -36,6 +36,7 @@ import { workspaceAt } from './workspace-at.ts';
 import { recordText } from './record-text.ts';
 import { FIND_PAGE, blankUrl, indexedItemHays, itemHays, placeAddress } from './items.ts';
 import { kindsIn } from '../tracking/kinds.ts';
+import { answersText } from '../tracking/request-answers.ts';
 import { documentLink, recordLink, titledLink } from './links.ts';
 import { findHead } from './read-lines.ts';
 import { dayText, journalDays, JOURNAL } from '../journal/store.ts';
@@ -174,6 +175,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     case 'query':
     case 'dashboards':
     case 'dashboard':
+    case 'request':
     case 'mine':
     case 'status':
     case 'program':
@@ -396,6 +398,8 @@ export function find(ctx: AppContext, p: Principal, input: FindInput): Promise<s
 
 async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promise<string> {
   const a = parseAddress(input.in);
+  // A front door has no lines to look through: a draft is held against what already answers it (VAN-3155).
+  if (a.kind === 'request') return answersText(ctx, p, a.at, input.query);
   const regex = input.regex ?? false;
   const { hays, picked, rest } = await haystack(ctx, p, a, input.query, regex);
   const tail = rest ? [rest] : [];

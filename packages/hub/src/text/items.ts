@@ -6,7 +6,7 @@
  * through the same put every other door calls.
  */
 import { queueWords, targetsLine, targetsPart } from '../tracking/request-queue.ts';
-import { typeLine } from '../tracking/request-types.ts';
+import { beforeFiling, typeLine } from '../tracking/request-types.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { hasHorizon, HORIZONS } from '../tracking/horizon.ts';
 import { pulseOf, pulseWords } from '../tracking/pulse.ts';
@@ -285,6 +285,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
         ...(showsProof(def) ? ["proof: shows; a commit, a release, or a deployment is linked and shown beside its item and moves none of them, so whoever does the work moves it (VAN-3170)"] : []),
         ...(def.labels.length ? [`labels: ${def.labels.map((l) => `${l.name} (${l.type}${l.choices ? `: ${l.choices.join(', ')}` : ''}${l.required ? '; every new item needs it' : ''})`).join(', ')}${def.labels.some(guided) ? `; when each applies: ${at}#labels` : ''}`] : []),
         ...(def.types?.length ? ['types of request, by the type label (guide#types-of-request); someone who only files here sets the type and the labels it asks:', ...def.types.map(typeLine)] : []),
+        ...(isRequest(def) ? [beforeFiling(await workspaceSlug(ctx, kind.workspace_id))] : []),
         ...(Object.keys(def.roles).length ? [`roles: ${Object.entries(def.roles).map(([r, w]) => `${r} = ${w.join(', ')}`).join('; ')}`] : []),
         ...(def.parts.length ? [`parts may be: ${def.parts.join(', ')}`] : []),
         ...(within.length ? [`part of: ${within.join(', ')}`] : []),

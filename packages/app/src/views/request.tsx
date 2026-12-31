@@ -13,6 +13,7 @@ import { Icon } from '../kit/icon.tsx';
 import { everyone, nameOf } from '../lib/people.ts';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
+import { Near, type Written } from './request-near.tsx';
 
 /** One label the type asks: the control its values take, and what it is for. */
 function Asked({ field: f }: { readonly field: AskedField }) {
@@ -98,6 +99,7 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
   const [picked, setPicked] = useState(m.types.length === 1 ? m.types[0]!.name : '');
   const [alone, setAlone] = useState(false);
   const [forOther, setForOther] = useState(false);
+  const [written, setWritten] = useState<Written>({ title: '', body: '' });
   const type = m.types.find((t) => t.name === picked);
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
@@ -137,10 +139,13 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
           </fieldset>
         ) : null}
         {m.team ? <ForSomeone on={forOther} turn={() => setForOther(!forOther)} /> : null}
-        <label htmlFor="rq-title">{forOther ? 'What they need' : 'What you need'}</label>
-        <input className="field" id="rq-title" name="title" maxLength={200} required placeholder="A short sentence" />
-        <label htmlFor="rq-body">Why, and anything else they should know</label>
-        <textarea className="field" id="rq-body" name="body" rows={6} maxLength={20000} />
+        <div className="rq-words">
+          <label htmlFor="rq-title">{forOther ? 'What they need' : 'What you need'}</label>
+          <input className="field" id="rq-title" name="title" maxLength={200} required placeholder="A short sentence" onChange={(e) => setWritten({ ...written, title: e.target.value })} />
+          <label htmlFor="rq-body">Why, and anything else they should know</label>
+          <textarea className="field" id="rq-body" name="body" rows={6} maxLength={20000} onChange={(e) => setWritten({ ...written, body: e.target.value })} />
+          <Near space={m.workspace} written={written} />
+        </div>
         {type?.asks.map((a) => <Asked key={a.name} field={a} />)}
         {type ? <Approvers type={type} /> : null}
         {type ? (

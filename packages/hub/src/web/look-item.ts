@@ -104,6 +104,13 @@ form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 .rp-who{display:flex;align-items:flex-start;gap:10px}
 .rp-who>span{display:flex;flex-direction:column;color:var(--muted);font-size:var(--fs-s);line-height:1.45}
 .rp-who b{color:var(--ink);font-weight:var(--w-medium);font-size:var(--fs-m)}
+/* The help pages a team answers with, under the box it writes in. */
+.rp-help{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin:0 0 14px}
+.rp-help b{color:var(--ink2);font-size:var(--fs-s);font-weight:var(--w-medium)}
+.rp-help ul{gap:6px}
+.rp-help li{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rp-help li>a{min-width:0;overflow-wrap:anywhere}
+.rp-help li>.btn{flex:none}
 /* A proposal's changes on its move card, each drawn as the card it would be (VAN-5017). */
 .ip-ev{margin:0;color:var(--muted);font-size:var(--fs-s);line-height:1.6;text-wrap:pretty}
 .ip-ev>span{margin-left:4px}

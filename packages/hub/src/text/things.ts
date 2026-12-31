@@ -69,6 +69,7 @@ import { readRoutine, routinesOutline } from '../tracking/routine-text.ts';
 import { ROUTINES } from '../tracking/routine.ts';
 import { INSTALLS } from '../jobs/install.ts';
 import { jobMeasures, measuresText } from '../jobs/measures.ts';
+import { doorText } from '../tracking/request-answers.ts';
 import { shippedJob, shippedJobsOutline, shippedJobText } from '../jobs/shipped.ts';
 import { installsOutline, readInstall } from '../jobs/install-text.ts';
 import { BUDGETS, readBudgets } from '../tracking/budget-text.ts';
@@ -246,6 +247,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { address: thingAddress(a), version: String(Date.now()), text: await dashboardsText(ctx, p, a.workspace), kind: 'markdown' };
     case 'dashboard':
       return dashboardThing(ctx, p, a.workspace, a.slug);
+    case 'request':
+      return { address: thingAddress(a), version: String(Date.now()), text: await doorText(ctx, p, a.at), kind: 'markdown' };
     case 'mine':
       return { address: MINE, version: String(Date.now()), text: mineText(await openWork(ctx, p), ctx.config.PUBLIC_URL), kind: 'markdown' };
     case 'document': {

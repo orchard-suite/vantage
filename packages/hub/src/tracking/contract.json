@@ -872,6 +872,18 @@
     ]
   },
   {
+    "method": "post",
+    "path": "/requests/:space/answers",
+    "params": [
+      "space"
+    ],
+    "query": [],
+    "body": [
+      "title",
+      "body"
+    ]
+  },
+  {
     "method": "get",
     "path": "/items/:item/features",
     "params": [

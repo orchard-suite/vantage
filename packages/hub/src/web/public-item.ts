@@ -23,6 +23,8 @@ import type { AskCard } from '../tracking/questions.ts';
 import { isOpen, typeNamed } from '../tracking/request-types.ts';
 import type { Horizon } from '../tracking/horizon.ts';
 import { isRequest } from '../tracking/risk.ts';
+import { helpToSend } from '../tracking/request-answers.ts';
+import type { HelpPage } from '../tracking/help-pages.ts';
 import type { ItemState, LabelValue } from '../tracking/state.ts';
 import { publicCard } from '../desk/public-stage.ts';
 import { linksFor } from '../text/links.ts';
@@ -64,6 +66,8 @@ export interface RequestSide {
   readonly notes: 'asks' | 'own';
   readonly asking: Asking;
   readonly own?: OwnRequest;
+  /** The space's help pages, for its team to answer with: the ones that fit first, then the rest in their order. */
+  readonly help?: { readonly fits: readonly HelpPage[]; readonly rest: readonly HelpPage[] };
 }
 
 export interface PublicWork {
@@ -142,9 +146,9 @@ export async function requestSide(ctx: AppContext, p: Principal, f: Found, moves
   if (!isRequest(f.kind.definition)) return undefined;
   const mine = notesAsAsker(f);
   const askers = askersOf(f.item);
-  const [names, acts] = await Promise.all([people(ctx, askers), askerActs(ctx, p, f)]);
+  const [names, acts, help] = await Promise.all([people(ctx, askers), askerActs(ctx, p, f), mine ? undefined : helpToSend(ctx, p, f)]);
   const asking: Asking = { api: apiOf(f.item.key), count: askers.length, mine, who: askers.map((a) => names.get(a) ?? 'a person'), ...acts };
-  return { notes: mine ? 'own' : 'asks', asking, ...(ownsAsk(f) ? { own: ownOf(f, moves, await bodyOf(ctx, f.item)) } : {}) };
+  return { notes: mine ? 'own' : 'asks', asking, ...(help ? { help } : {}), ...(ownsAsk(f) ? { own: ownOf(f, moves, await bodyOf(ctx, f.item)) } : {}) };
 }
 
 /** The activity of a request as the public reads it, from its public stream. */

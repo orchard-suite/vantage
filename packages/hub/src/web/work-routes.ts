@@ -66,6 +66,7 @@ import { taskKindIn } from '../tracking/projects.ts';
 import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
+import { requestKindAt } from '../tracking/request-answers.ts';
 import { publicItem, requestSide } from './public-item.ts';
 import { itemUrl } from './work-page.ts';
 import { draftPlanOf, goLeadOf } from './item-go.ts';
@@ -183,9 +184,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/request/:at', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    const named = c.req.param('at');
-    const kind = (await kindNamed(ctx.db, p.orgId, named)) ?? (await jobKindOf(ctx.db, p.orgId, { slug: named }, 'request'));
-    if (!kind || !isRequest(kind.definition)) throw new HttpError(404, `no space or kind of request ${named}`);
+    const kind = await requestKindAt(ctx, p.orgId, c.req.param('at'));
     // Its members and the filers it names file here (VAN-2027); anyone else is told whom to ask.
     const mine = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id);
     if (!mine) await requireFiles(ctx.db, p, kind.workspace_id);

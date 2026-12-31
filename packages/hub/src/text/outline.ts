@@ -5,7 +5,9 @@
  */
 import { spaceTags, tagNames } from '../tracking/tags.ts';
 import { goalsPlaceLines } from './goals-place-text.ts';
+import { helpDocument } from '../tracking/help-pages.ts';
 import { lanesText, lanesView } from '../tracking/lanes.ts';
+import { doorText } from '../tracking/request-answers.ts';
 import { levelsOf, spaceSteps, stepsText } from '../tracking/steps.ts';
 import { gatesLine } from '../tracking/gates.ts';
 import { jobActsIn } from '../jobs/triage.ts';
@@ -170,8 +172,9 @@ async function workspace(ctx: AppContext, p: Principal, slug: string, from?: num
   const scope = await scopeLines(ctx, p.orgId, ws);
   // Who does each step of its work, one kind of setting (VAN-3134, VAN-3135).
   const steps = stepsText(levelsOf(undefined, spaceSteps(ws.settings)), (await jobActsIn(ctx.db, [ws.id])).get(ws.id) ?? []);
+  const help = await helpDocument(ctx.db, ws.id);
   const lanes = lanesText(await lanesView(ctx.db, ws.settings));
-  const lines = [`${ws.slug}: ${ws.name} (${ws.kind}, you are ${ws.role}), ${n(docs.length)} document${docs.length === 1 ? '' : 's'}`, ...(await profileLines(ctx.db, ws)), ...(scope.length ? scope : ['scope: none, so the whole estate (vantage_outline scopes)']), `who does each step: ${steps.join('; ')} (its owner sets plan and check in its settings; a kind may turn one up)`, `lanes, highest first: ${lanes} (its owner sets lanes in its settings; guide#lanes)`, tagNames(await spaceTags(ctx.db, ws.area_of ?? ws.id), ws.slug)];
+  const lines = [`${ws.slug}: ${ws.name} (${ws.kind}, you are ${ws.role}), ${n(docs.length)} document${docs.length === 1 ? '' : 's'}`, ...(await profileLines(ctx.db, ws)), ...(scope.length ? scope : ['scope: none, so the whole estate (vantage_outline scopes)']), `who does each step: ${steps.join('; ')} (its owner sets plan and check in its settings; a kind may turn one up)`, `lanes, highest first: ${lanes} (its owner sets lanes in its settings; guide#lanes)`, ...(help ? [`help pages: ${ws.slug}/${help.slug}  ${help.name} (everyone who may file here reads it; its owner sets help in its settings; guide#help-pages)`] : []), tagNames(await spaceTags(ctx.db, ws.area_of ?? ws.id), ws.slug)];
   const tail: string[] = [];
   if (keepsJournal(ws)) tail.push(`  ${ws.slug}/${JOURNAL}  the journal, ${plural(await countDays(ctx, ws.id), 'day')} written (outline it for its days)`);
   for (const r of registries) tail.push(`  registry ${r.prefix}  ${r.name}  ${n(await countDecisions(ctx.db, [r.id]))} records`);
@@ -451,6 +454,8 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit((await dashboardsText(ctx, p, a.workspace)).split('\n'), `vantage_outline ${a.workspace}/dashboards/<slug>`);
     case 'dashboard':
       return fit((await dashboardOutline(ctx, p, a.workspace, a.slug)).split('\n'), `vantage_read ${a.workspace}/dashboards/${a.slug}`);
+    case 'request':
+      return fit((await doorText(ctx, p, a.at)).split('\n'), `vantage_find in: request/${a.at}`);
     case 'mine':
       return fit(mineText(await openWork(ctx, p), ctx.config.PUBLIC_URL).split('\n'), 'GET /api/v1/items?list=mine');
     case 'workspace':
