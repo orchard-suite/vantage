@@ -498,6 +498,7 @@ In the Markdown:
 | `[[map>orders-api]]`, `[words](view:map>requests)`, `![caption](view:map>requests)` | name a box, link a view or heading, or embed a view of another document of the same space: its slug, then `>`, then what you would write in that document |
 | `::: restricted` on a line of its own, then the words, then `:::` on a line of its own | mark a restricted block: the page draws it as a marked block, and the open copy its person makes of a document in their restricted area leaves it out. A block nobody closes runs to the end of the page |
 | a fenced block whose language is `prompt`, with a name after it or none | a prompt a reader can run (below) |
+| `[the count](https://shop.sharepoint.com/:x:/s/Counters/EaBc)` | link a file in OneDrive or SharePoint by the link its app gives; where people have file tools, a rest on it shows the file's name, type, and preview, read as the person who looks |
 | `![What is open](embed:SW-12)` | embed a live thing of the hub by its address: an item, a record, a view, a slide, a section, a saved query, a line of a standard (see Embeds) |
 
 ### A prompt a reader can run
