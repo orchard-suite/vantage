@@ -66,7 +66,7 @@ describe('the Sprout room', () => {
     expect(await agents()).toContain('It follows the words that come with Vantage.');
 
     const found = new Set<string>();
-    for (const at of SPROUT_PAGES) changedBy(await page(at), found);
+    for (const at of [...SPROUT_PAGES, 'service/plan']) changedBy(await page(at), found);
     changedBy((await pageModel(t, '/hub', ada, 'hub')).view.seats, found);
     expect(pathsOf(SproutSettingsSchema).filter((x) => !found.has(x))).toEqual([]);
   });
