@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.155.0](https://github.com/orchard-suite/vantage/compare/v11.154.0...v11.155.0) (2026-12-31)
+
+### Features
+
+* **vantage:** work out every stack in one place ([2fb8fd4](https://github.com/orchard-suite/vantage/commit/2fb8fd43250c23108403ee7705eed0de14cffe35))
+* **vantage:** show the stack any agent reads ([dbb2348](https://github.com/orchard-suite/vantage/commit/dbb2348cb62bb479ffa0bd2c503f71a40e04bade))
+* **vantage:** start an item as its space's own builder ([33e5b56](https://github.com/orchard-suite/vantage/commit/33e5b562b92146416df58cacb2901f47f4e47603))
+* **vantage:** name a space's builders in its settings ([e95e855](https://github.com/orchard-suite/vantage/commit/e95e855530e3f1958133ed9240b3dafdb244b5ab))
+* **vantage:** a working copy brings its space's words ([36c4f43](https://github.com/orchard-suite/vantage/commit/36c4f4390c978e30af99484ebf5e16985916b28d))
+* **vantage:** a laptop holds who you are, hears where ([0a6fd5f](https://github.com/orchard-suite/vantage/commit/0a6fd5fe520e7133f13569889cfc6dd86b03cf45))
+* **vantage:** a builder on a laptop reads its own stack ([06d99b6](https://github.com/orchard-suite/vantage/commit/06d99b664848d0b41eb19b3e7c36f8f8a3cc736c))
+* **vantage:** the admin's list of layers names departments ([45b32e5](https://github.com/orchard-suite/vantage/commit/45b32e580632014a983ac5ac8e870bc7502adce5))
+
+### Bug Fixes
+
+* **vantage:** ship the subagent hook with the plugin ([3435bd3](https://github.com/orchard-suite/vantage/commit/3435bd37f324f42e9d75d6583dd22935feb4be64))
+* **vantage:** read a mapped repo's space with no pointer ([7d62e49](https://github.com/orchard-suite/vantage/commit/7d62e49e8ea239747290b21d7513e98fe44aa7ae))
+* **vantage:** keep the demo's started work in place ([79f71f4](https://github.com/orchard-suite/vantage/commit/79f71f4251f32b7e326e842af0e49f9fbfd76d4a))
+* **vantage:** evals open a chat as the runtime does ([01d3822](https://github.com/orchard-suite/vantage/commit/01d38227f93bc4e40d369000196ba9c3d4d3388e))
+
 ## [11.154.0](https://github.com/orchard-suite/vantage/compare/v11.153.4...v11.154.0) (2026-12-31)
 
 ### Features
