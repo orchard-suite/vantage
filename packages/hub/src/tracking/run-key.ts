@@ -22,6 +22,7 @@ import { maybe } from '../db/db.ts';
 import type { Db } from '../db/db.ts';
 import { backgroundOf, CONNECTION_RUN, type Principal } from '../auth/principal.ts';
 import { agentLabel } from '../auth/agents.ts';
+import type { Ai } from '../auth/agent-shown.ts';
 import { memberTeams } from '../auth/identity.ts';
 import { carriedNumbers, numbersColumn } from '../shared/held.ts';
 
@@ -51,20 +52,33 @@ const hashOf = (key: string): string => createHash('sha256').update(key).digest(
  * newest holds. A run another person holds is left as it is. The row it
  * makes does not beat: a session whose loop never starts keeps the timer.
  */
-export async function registerRunKey(ctx: AppContext, p: Principal, key: string): Promise<void> {
+export async function registerRunKey(ctx: AppContext, p: Principal, key: string, ai?: Ai): Promise<void> {
   // A key that is not kept leaves every report its session makes refused, so the reason is logged.
   if (!p.agent || !p.run) {
     ctx.log.info('run.key.dropped', { reason: p.agent ? 'no run' : 'the connection signed in as no agent', userId: p.userId, via: p.via, client: p.client ?? null });
     return;
   }
   const kept = await ctx.db.query<{ id: string }>(
-    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, key_hash, background) values ($1, $2, $3, $4, now(), now(), 0, $5, $6)
-       on conflict (org_id, id) do update set key_hash = excluded.key_hash, agent_id = coalesce(runs.agent_id, excluded.agent_id), background = coalesce(runs.background, excluded.background)
+    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, key_hash, background, ai) values ($1, $2, $3, $4, now(), now(), 0, $5, $6, $7)
+       on conflict (org_id, id) do update set key_hash = excluded.key_hash, agent_id = coalesce(runs.agent_id, excluded.agent_id), background = coalesce(runs.background, excluded.background), ai = coalesce(excluded.ai, runs.ai)
        where runs.user_id is not distinct from excluded.user_id and runs.key_hash is distinct from excluded.key_hash returning id`,
-    [p.orgId, p.run, p.userId, p.agent.id, hashOf(key), backgroundOf(p)],
+    [p.orgId, p.run, p.userId, p.agent.id, hashOf(key), backgroundOf(p), ai ?? null],
   );
   if (kept.length) ctx.log.info('run.key', { run: p.run, agentId: p.agent.id });
   else ctx.log.info('run.key.held', { run: p.run, agentId: p.agent.id, reason: 'the run holds this key already, or another person holds the run' });
+}
+
+/**
+ * Keeps which AI a connection's run is, for one that sent no key. A run
+ * already made takes it, and one with no act yet starts its row here.
+ */
+export async function sayRunAi(db: Db, p: Principal, ai: Ai): Promise<void> {
+  if (!p.agent || !p.run) return;
+  await db.query(
+    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, background, ai) values ($1, $2, $3, $4, now(), now(), 0, $5, $6)
+       on conflict (org_id, id) do update set ai = excluded.ai where runs.user_id is not distinct from excluded.user_id and runs.ai is distinct from excluded.ai`,
+    [p.orgId, p.run, p.userId, p.agent.id, backgroundOf(p), ai],
+  );
 }
 
 /**
@@ -90,17 +104,17 @@ export async function keyedRun(db: Db, req: Request, orgId: string, userId: stri
 async function adoptRunKey(db: Db, key: string, run: string, as?: { readonly orgId: string; readonly userId: string }): Promise<string | undefined> {
   const hash = hashOf(key);
   return db.transaction(async (tx) => {
-    const held = await maybe<{ org_id: string; id: string; user_id: string; agent_id: string; background: string | null; events: number }>(
+    const held = await maybe<{ org_id: string; id: string; user_id: string; agent_id: string; background: string | null; ai: string | null; events: number }>(
       tx,
-      `select org_id, id, user_id, agent_id, background, events from runs where key_hash = $1 and id like '${CONNECTION_RUN}%' and user_id is not null and agent_id is not null${as ? ' and org_id = $2 and user_id = $3' : ''} limit 1 for update`,
+      `select org_id, id, user_id, agent_id, background, ai, events from runs where key_hash = $1 and id like '${CONNECTION_RUN}%' and user_id is not null and agent_id is not null${as ? ' and org_id = $2 and user_id = $3' : ''} limit 1 for update`,
       as ? [hash, as.orgId, as.userId] : [hash],
     );
     if (!held) return undefined;
     const moved = await tx.query<{ id: string }>(
-      `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, key_hash, background) values ($1, $2, $3, $4, now(), now(), 0, $5, $6)
-         on conflict (org_id, id) do update set key_hash = excluded.key_hash, agent_id = coalesce(runs.agent_id, excluded.agent_id), background = coalesce(runs.background, excluded.background)
+      `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, key_hash, background, ai) values ($1, $2, $3, $4, now(), now(), 0, $5, $6, $7)
+         on conflict (org_id, id) do update set key_hash = excluded.key_hash, agent_id = coalesce(runs.agent_id, excluded.agent_id), background = coalesce(runs.background, excluded.background), ai = coalesce(runs.ai, excluded.ai)
          where runs.user_id is not distinct from excluded.user_id returning id`,
-      [held.org_id, run, held.user_id, held.agent_id, hash, held.background],
+      [held.org_id, run, held.user_id, held.agent_id, hash, held.background, held.ai],
     );
     if (!moved.length) return undefined;
     await tx.query('delete from runs where org_id = $1 and id = $2 and events = 0', [held.org_id, held.id]);

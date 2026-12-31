@@ -10,6 +10,7 @@ import type { KeyLinks } from '@vantage/model';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
 import { named } from './marks.ts';
 import { nameOf } from './people.ts';
+import type { AgentShown } from '../auth/agent-shown.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import type { Prose } from './desk-stage-model.ts';
 import type { TimelineBy, TimelineEntry } from './item-timeline.ts';
@@ -26,6 +27,8 @@ export type TlRow =
       readonly by: TimelineBy;
       /** The person's address, the agent's label, the tracker, or Proof: what its face draws. */
       readonly who: string;
+      /** For an agent's entry: how a page draws it. */
+      readonly shown?: AgentShown;
       /** The name it goes by on the row: You for the reader. */
       readonly name: string;
       /** For a tracker's entry: its mark's words. */
@@ -51,6 +54,7 @@ export type TlRow =
   | {
       readonly kind: 'fold';
       readonly who: string;
+      readonly shown?: AgentShown;
       readonly first: string;
       readonly last: string;
       /** How its run went, in a few words: how it ended when it stopped, how long it took, and its steps. */
@@ -116,6 +120,7 @@ export function timelineModel(entries: readonly TimelineEntry[], older: number, 
     kind: 'one',
     by: e.by,
     who: e.by === 'tracker' ? (e.tracker ?? e.who) : e.who,
+    ...(e.shown ? { shown: e.shown } : {}),
     name: e.by === 'person' ? (me && e.who === me ? 'You' : nameOf(e.who)) : e.who,
     ...(e.by === 'tracker' ? { tracker: `From ${trackerName(e.tracker ?? e.who)}` } : {}),
     ...(e.for && e.for !== me ? { forWhom: nameOf(e.for), forWho: e.for } : {}),
@@ -139,7 +144,7 @@ export function timelineModel(entries: readonly TimelineEntry[], older: number, 
     if (run.length < 2) rows.push(one(run[0]!.e, run[0]!.i));
     else {
       const oldest = [...run].reverse().map(({ e }) => e);
-      rows.push({ kind: 'fold', who: run[0]!.e.who, first: run[run.length - 1]!.e.at, last: run[0]!.e.at, says: foldSays(oldest), steps: oldest.map((e) => ({ what: { html: keyedHtml(e.what, keys, true) }, changes: e.changes.map((c) => changeOf(c, keys, me, states)) })) });
+      rows.push({ kind: 'fold', who: run[0]!.e.who, ...(run[0]!.e.shown ? { shown: run[0]!.e.shown } : {}), first: run[run.length - 1]!.e.at, last: run[0]!.e.at, says: foldSays(oldest), steps: oldest.map((e) => ({ what: { html: keyedHtml(e.what, keys, true) }, changes: e.changes.map((c) => changeOf(c, keys, me, states)) })) });
     }
   }
   const kinds = (['person', 'agent', 'proof', 'rule', 'tracker'] as const).filter((b) => entries.some((e) => e.by === b));

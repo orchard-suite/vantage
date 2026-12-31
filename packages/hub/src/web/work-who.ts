@@ -8,7 +8,8 @@
 import { kindIsNamed, kindNames } from '../tracking/kinds.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { agentLabel } from '../auth/agents.ts';
+import { agentLine, type AgentShown } from '../auth/agent-shown.ts';
+import { agentsShown } from '../auth/agents-shown.ts';
 import { nameOf } from './people.ts';
 import type { FilterMenu } from './work-bulk.ts';
 import type { Mark } from './list/model.ts';
@@ -18,7 +19,7 @@ const MOST = 30;
 
 export interface Who {
   readonly people: readonly { readonly email: string; readonly name: string }[];
-  readonly agents: readonly { readonly value: string; readonly label: string; readonly live: boolean }[];
+  readonly agents: readonly { readonly value: string; readonly label: string; readonly shown: AgentShown; readonly live: boolean }[];
 }
 
 /** The people who own or hold the items of these kinds, and their agents. */
@@ -38,12 +39,13 @@ export async function whoOf(ctx: AppContext, p: Principal, kinds: readonly strin
        from agents a where a.org_id = $1 and a.revoked_at is null and a.user_id = any($2::text[]) order by a.name, a.host limit ${MOST}`,
     [p.orgId, people.map((x) => x.id), kindNames(kinds)],
   );
+  const shown = await agentsShown(ctx.dbRead, p.orgId, agents.map((a) => ({ agent: a.id })));
   // The query names an agent by its name; two of one name are told apart by id.
   const named = new Map<string, number>();
   for (const a of agents) named.set(a.name.toLowerCase(), (named.get(a.name.toLowerCase()) ?? 0) + 1);
   return {
     people: people.map((x) => ({ email: x.email, name: x.name })),
-    agents: agents.map((a) => ({ value: named.get(a.name.toLowerCase()) === 1 && !/\s/.test(a.name) ? a.name : a.id, label: agentLabel(a), live: a.live })),
+    agents: agents.map((a) => ({ value: named.get(a.name.toLowerCase()) === 1 && !/\s/.test(a.name) ? a.name : a.id, label: agentLine(shown({ agent: a.id }), p.userId, (w) => nameOf(w.name)), shown: shown({ agent: a.id }), live: a.live })),
   };
 }
 
@@ -74,8 +76,8 @@ export function whoMenus(who: Who, query: string | undefined, href: (query: stri
   const agent = valueOf(query, 'agent');
   const ownerTo = (put?: string): string => href(withClause(query, ['owner', 'delegated'], put));
   const holderTo = (put?: string): string => href(withClause(query, ['holder', 'agent'], put));
-  const agentFaceOf = (a: Who['agents'][number]): Mark => ({ kind: 'agent', who: a.label, live: a.live });
-  const agents: Mark = { kind: 'agent', who: 'agents', live: false };
+  const agentFaceOf = (a: Who['agents'][number]): Mark => ({ kind: 'agent', shown: a.shown, live: a.live });
+  const agents: Mark = { kind: 'agent', shown: { label: 'agents' }, live: false };
   const person = (name: string): Mark => ({ kind: 'person', who: name });
   return {
     owner: [

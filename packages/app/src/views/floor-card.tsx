@@ -8,10 +8,11 @@
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { FloorRun } from '../../../hub/src/floor/read.ts';
-import { agentName, money, runHref, runStatus, shortWhen } from '../../../hub/src/floor/words.ts';
+import { agentWords } from '../lib/people.ts';
+import { money, runHref, runStatus, shortWhen } from '../../../hub/src/floor/words.ts';
 import { tookText } from '../../../hub/src/tracking/took.ts';
 import { whenText } from '../../../hub/src/day.ts';
-import { AgentFace, KeyChip } from '../kit/marks.tsx';
+import { AgentLine, KeyChip } from '../kit/marks.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
@@ -99,7 +100,7 @@ export function FloorCard({ r, reader, bare = false, own = false, steers = true 
   const st = runStatus(r, reader);
   const href = r.item ? itemHref(r.item.workspace, r.item.key) : undefined;
   const label = r.item?.key ?? r.name;
-  const name = agentName(r.agent);
+  const name = agentWords(r.agent.shown);
   const api = (act: string): string => `/api/v1/runs/${encodeURIComponent(r.id)}/${act}`;
   const ran = (r.state === 'working' ? Date.now() : Date.parse(r.heard)) - Date.parse(r.started);
   const tone = r.state === 'stopped' ? ' stopped' : st.tone === 'wait' ? ' asked' : r.state === 'finished' ? ' done' : '';
@@ -168,8 +169,7 @@ export function FloorCard({ r, reader, bare = false, own = false, steers = true 
       <div className="who">
         {bare ? null : (
           <>
-            <AgentFace label={name} live={r.live} />
-            <b>{name}</b>
+            <AgentLine a={r.agent.shown} live={r.live} />
           </>
         )}
         <span className={`st ${st.tone}`}>{st.text}</span>

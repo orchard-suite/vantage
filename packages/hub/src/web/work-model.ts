@@ -15,6 +15,7 @@
  * shows the timeline and the flow of waits beside the list and the board,
  * and each row names the work behind it (query-source.ts).
  */
+import { agentShort } from '../auth/agent-shown.ts';
 import { startersOf } from '../tracking/standing.ts';
 import { agentLabels } from '../auth/agents.ts';
 import type { AppContext } from '../context.ts';
@@ -287,7 +288,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const today = dayOf();
   // A filer's name, in a day's sentence or on a row, narrows the list to what they filed.
   const askerHref = (asker: string): string => at(withClause(filters.query, ['asker'], `asker: ${asker === me ? 'me' : asker}`));
-  const dayGroups = dayGrouping(items.map((r) => ({ created: r.created, asker: r.asker, kind: kindWords(r.kindName, jobOf(every.find((k) => k.address === r.kind)?.definition ?? {})), agent: r.agent })), today, me, askerHref, Boolean(valueOf(filters.query, 'asker')));
+  const dayGroups = dayGrouping(items.map((r) => ({ created: r.created, asker: r.asker, kind: kindWords(r.kindName, jobOf(every.find((k) => k.address === r.kind)?.definition ?? {})), agent: r.agentShown && agentShort(r.agentShown) })), today, me, askerHref, Boolean(valueOf(filters.query, 'asker')));
   // A day past DAY_ROWS folds to a link to the whole day, unless the query already asks for one day.
   const oneDay = /^(today|yesterday|\d{4}-\d{2}-\d{2})$/.test(valueOf(filters.query, 'created') ?? '');
   const days = sq ? withWorkSay(dayGroups, items) : dayGroups;

@@ -16,7 +16,8 @@ import { userWho, type Who } from '../auth/address.ts';
 import { instantOf, wallOf } from '../day.ts';
 import { endOf, type FloorRun } from '../floor/read.ts';
 import type { RunMark, RunSpan } from '../floor/spans.ts';
-import { agentName, repliesTo, runHref, runStatus, shortWhen } from '../floor/words.ts';
+import { agentShort, agentTitle, type AgentShown } from '../auth/agent-shown.ts';
+import { repliesTo, runHref, runStatus, shortWhen } from '../floor/words.ts';
 import { tookText } from '../tracking/took.ts';
 import type { NextRead } from '../floor/next.ts';
 import { dayNext, type DayNext } from './floor-next.ts';
@@ -58,7 +59,7 @@ export interface DayRow {
   readonly state: LaneState;
   /** The program its item is under, for grouping. */
   readonly program: string | null;
-  readonly agent: string;
+  readonly agent: AgentShown;
   /** The person it acts for, by name: the face on its line. */
   readonly person: Who;
   /** How it stands, in a few words: "waits on you since 1:12 PM". */
@@ -120,7 +121,7 @@ export function restartOf(r: FloorRun): Restart | null {
   if (r.stop?.handedBack) return null;
   if (r.stop?.resumable) return { method: 'POST', url: `/api/v1/runs/${encodeURIComponent(r.id)}/resume`, body: {}, title: 'It picks the item up again' };
   if (!r.item) return null;
-  return { method: 'PUT', url: '/api/v1/items', body: { item: r.item.key, delegate: r.agent.id }, title: `Hands ${r.item.key} back to ${agentName(r.agent)}; it starts on it again next time, where this one stopped` };
+  return { method: 'PUT', url: '/api/v1/items', body: { item: r.item.key, delegate: r.agent.id }, title: `Hands ${r.item.key} back to ${agentShort(r.agent.shown)}; it starts on it again next time, where this one stopped` };
 }
 
 /** How a lane stands. A session open that holds no item is idle: it is at work on nothing, so it never counts as working. */
@@ -202,7 +203,7 @@ export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], ma
         title,
         state,
         program: r.item ? programOf(r.item.workspace) : null,
-        agent: agentName(r.agent),
+        agent: r.agent.shown,
         person: userWho(r.person.id, r.person.name),
         status,
         tag: tagOf(r, state, reader),
@@ -216,7 +217,7 @@ export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], ma
         resume: !!r.stop?.resumable,
         restart: state === 'stopped' ? restartOf(r) : null,
         ...(act ? { act } : {}),
-        words: `${agentName(r.agent)} on ${r.item?.key ?? title}, ${shortWhen(r.started)} to ${live ? 'now' : shortWhen(endOf(r))}, ${status}`,
+        words: `${agentTitle(r.agent.shown, reader)} on ${r.item?.key ?? title}, ${shortWhen(r.started)} to ${live ? 'now' : shortWhen(endOf(r))}, ${status}`,
       };
     });
   const next = ahead && now >= t0 && now < t1 ? dayNext(ahead.next, { t1, share }, now, ahead.plan) : undefined;

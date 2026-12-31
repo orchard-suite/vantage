@@ -13,7 +13,7 @@ import { plainWords } from '../../../hub/src/web/delegation-words.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Segmented, WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
-import { AgentFace, PageHeader } from '../kit/marks.tsx';
+import { SignInFace, PageHeader } from '../kit/marks.tsx';
 import { send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { GuideMark } from '../frame/guide-dock.tsx';
@@ -99,7 +99,7 @@ export function DelegationView({ view: m }: { readonly view: Delegation }) {
 
   return (
     <div className="fl-page dg-page">
-      <PageHeader tile={{ form: 'agent', label: m.agent.name }} title={m.title} sub={[m.sub]} />
+      <PageHeader tile={{ form: 'sign-in', label: m.agent.name }} title={m.title} sub={[m.sub]} />
       <form className="dg-form" onSubmit={save}>
         <div className="dg-cols">
           <div className="dg-main">
@@ -108,7 +108,7 @@ export function DelegationView({ view: m }: { readonly view: Delegation }) {
                 Agent <span>Who may act</span>
               </h2>
               <div className="dg-agent">
-                <AgentFace label={m.agent.name} size="lg" />
+                <SignInFace label={m.agent.name} size="lg" />
                 <span>
                   <b>{m.agent.name}</b>
                   <small>{`for ${m.agent.person}${m.agent.host ? `, on ${m.agent.host}` : ''}`}</small>

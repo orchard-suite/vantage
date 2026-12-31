@@ -44,7 +44,7 @@ describe('an answer goes back to whoever asked', () => {
     // Before the answer, the card says where it goes: the session that asked.
     const said = await outcomeOf(w.t.ctx, await findItem(w.t.ctx, w.ada.principal, 'ADA-1'), { type: 'answered' }, 'answer');
     expect(said.reach).toBe('run');
-    expect(said.before).toBe("Your answer wakes the session of runner on box-1 that asked, and it goes on with ADA-1. If that session cannot resume, ADA-1 waits first in runner on box-1's queue.");
+    expect(said.before).toBe("Your answer wakes the session of your agent that asked, and it goes on with ADA-1. If that session cannot resume, ADA-1 waits first in your agent's queue.");
     await answerQuestion(w.t.ctx, w.ada.principal, 'ADA-1', { text: 'A week.' }, 'ans1');
     expect((await w.item()).answer).toMatchObject({ agentId: w.agentId, userId: w.ada.principal.userId });
     // The session that asked is woken first, and the item is held for it.

@@ -27,7 +27,7 @@ export function readerZoneOf(f: FrameModel): string {
 export function adopt(f: FrameModel): FrameModel {
   builtFor(f.version);
   setCsrf(f.csrf);
-  setPeople(f.people, f.shell.prefs['names.show'], f.faces, f.accounts);
+  setPeople(f.people, f.shell.prefs['names.show'], f.faces, f.accounts, f.user.id);
   setTimeZone(readerZoneOf(f));
   return f;
 }

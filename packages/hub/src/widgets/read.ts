@@ -22,6 +22,7 @@ import { deliveredBetween, deliveryMark } from '../desk/delivery.ts';
 import { floorRuns } from '../floor/read.ts';
 import { workedLanes } from '../floor/lane.ts';
 import { runStand, STAND_WORD, unrun } from '../jobs/run-state.ts';
+import { agentShort } from '../auth/agent-shown.ts';
 import { runHref } from '../floor/words.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
@@ -178,7 +179,7 @@ async function agentsOf(ctx: AppContext, p: Principal): Promise<TodayAgents> {
     return {
       id: r.id,
       kind: 'agent',
-      who: r.agent.name,
+      who: agentShort(r.agent.shown),
       state,
       at: r.state === 'working' ? (r.waits ?? r.heard) : (r.ended ?? r.heard),
       text: state === 'waiting' ? `waits for you on ${on}` : state === 'working' ? `working on ${on}${r.summary ? `. ${r.summary}` : ''}` : state === 'stopped' ? `stopped on ${on} before it finished` : (r.summary ?? `finished ${r.items === 1 ? '1 item' : `${r.items} items`}`),

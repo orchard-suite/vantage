@@ -11,11 +11,12 @@
  */
 import { itemHref } from './item-href.ts';
 import { NOW } from './orchestrate-page-model.ts';
+import type { AgentShown } from '../auth/agent-shown.ts';
 import type { AgentCard } from '../floor/agents.ts';
 import type { NextRead } from '../floor/next.ts';
 import type { FloorRun } from '../floor/read.ts';
 import type { RunMark, RunSpan } from '../floor/spans.ts';
-import { agentName, runHref, shortWhen } from '../floor/words.ts';
+import { runHref, shortWhen } from '../floor/words.ts';
 import type { TodayRun } from './today-model.ts';
 import { dayText } from '../day.ts';
 import { dayEnd, dayLine, laneState, ranOn, restartOf, type DayLine, type LaneState, type Restart } from './floor-day.ts';
@@ -99,7 +100,7 @@ export interface HeadPart {
 /** A run that stopped on an earlier day, as the side panel lists it. */
 export interface StoppedRow {
   readonly id: string;
-  readonly agent: string;
+  readonly agent: AgentShown;
   readonly key?: string;
   readonly itemHref?: string;
   readonly title: string;
@@ -198,7 +199,7 @@ export function floorHead(runs: readonly FloorRun[], day: Date, reader: string, 
 
 const stoppedRow = (r: FloorRun): StoppedRow => ({
   id: r.id,
-  agent: agentName(r.agent),
+  agent: r.agent.shown,
   ...(r.item ? { key: r.item.key, itemHref: itemHref(r.item.workspace, r.item.key) } : {}),
   title: r.item?.title ?? r.name,
   heard: shortWhen(r.heard),

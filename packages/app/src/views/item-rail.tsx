@@ -12,7 +12,8 @@ import type { LinkGroup } from '../../../hub/src/tracking/related.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
-import { AgentFace, Nobody, PersonFace, PersonLine, Ring } from '../kit/marks.tsx';
+import { SproutFace } from '../frame/sprout-face.tsx';
+import { AgentLine, Nobody, PersonFace, PersonLine, Ring } from '../kit/marks.tsx';
 import { HoldersFact, OwnerFact } from './item-assign.tsx';
 import { AskedBy } from './item-askers.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
@@ -142,7 +143,7 @@ export function PropValue({ p }: { readonly p: Prop }) {
       return (
         <>
           {v.who.map((w) => (
-            <PersonLine key={w} who={toWho(w)} />
+            <PersonLine key={w} who={toWho(w)} size="row" />
           ))}
           {v.also?.map((a) => (
             <span key={a} className="role">
@@ -154,9 +155,11 @@ export function PropValue({ p }: { readonly p: Prop }) {
     case 'nobody':
       return <Nobody />;
     case 'agent':
+      return <AgentLine a={v.shown} note={v.words} />;
+    case 'sprout':
       return (
         <span className="who-line">
-          <AgentFace label={v.who} size="sm" />
+          <SproutFace state="resting" size={20} />
           <span>{v.words}</span>
         </span>
       );

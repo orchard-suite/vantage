@@ -8,6 +8,7 @@
  * link opens the run beside the day, its log and what it changed, with
  * Stop while it holds an item, its item, and its full page.
  */
+import { agentWords } from '../lib/people.ts';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { useRef, useState } from 'react';
@@ -18,7 +19,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Segmented, useDismiss } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { Picker } from '../kit/picker.tsx';
-import { AgentFace, KeyChip, PersonLine, PageHeader } from '../kit/marks.tsx';
+import { KeyChip, PersonLine, PageHeader } from '../kit/marks.tsx';
 import { Day, RestartButton } from './floor-day.tsx';
 import { DeskPeek } from './desk-peek.tsx';
 import type { DayRow } from '../../../hub/src/web/floor-day.ts';
@@ -32,7 +33,7 @@ function Earlier({ r }: { readonly r: StoppedRow }) {
       <span className="fl-st-t">
         {r.key ? <KeyChip k={r.key} {...(r.itemHref ? { href: r.itemHref } : {})} /> : null} {r.title}
       </span>
-      <span className="fl-when">{`${r.agent}, heard ${r.heard}`}</span>
+      <span className="fl-when">{`${agentWords(r.agent)}, heard ${r.heard}`}</span>
       {r.last ? <span className="fl-st-l">Last: {r.last}</span> : null}
       <span className="fl-st-a">
         {r.restart ? <RestartButton r={r.restart} /> : null}

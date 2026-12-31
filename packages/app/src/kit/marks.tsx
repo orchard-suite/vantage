@@ -9,8 +9,9 @@ import { familyFor } from '../../../render/src/kit.ts';
 import type { Row } from '../../../hub/src/tracking/read.ts';
 import type { Look } from '../../../hub/src/tracking/look.ts';
 import { toWho, type Who } from '../../../hub/src/auth/address.ts';
+import { aiOf, type AgentShown, type Ai } from '../../../hub/src/auth/agent-shown.ts';
 import type { Waits } from '../../../hub/src/web/waits.ts';
-import { initials, nameShow, photoOf, whoName } from '../lib/people.ts';
+import { agentWords, initials, nameShow, photoOf, whoName } from '../lib/people.ts';
 import { Icon, type IconName } from './icon.tsx';
 import { AboutPop } from './controls.tsx';
 
@@ -41,7 +42,8 @@ export function KeyChip({ k, href, card }: { readonly k: string; readonly href?:
   );
 }
 
-export type FaceSize = 'sm' | 'md' | 'lg';
+/** 16, 20, 24, and 28 pixels: `row` is a face beside a name in a fact or a list. */
+export type FaceSize = 'sm' | 'md' | 'row' | 'lg';
 const sized = (size: FaceSize): string => (size === 'md' ? '' : ` ${size}`);
 
 /** What fills a person's face: the photo they keep, else their initials. */
@@ -86,30 +88,72 @@ export function Face({ who }: { readonly who: Who }) {
   );
 }
 
-/** The program word of an agent's name: "vantage on a laptop" is vantage. */
-const programWord = (label: string): string => label.trim().split(/[\s·@/:-]+/)[0] ?? '';
+/** What an agent's mark says on hover: its name, and where it runs. */
+const agentSaid = (a: AgentShown): string => `${agentWords(a)}${a.place ? `, on ${a.place.text}` : ''}`;
 
-/** An agent's two lowercase letters: the first two of its program word, "vantage on a laptop" is va, and "?" stays the mark of one with no name. */
-export function agentLetters(label: string): string {
-  const word = programWord(label);
-  return (word.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2) || (word ? '?' : 'ag')).toLowerCase();
+/** An AI's logo; a small robot for an agent whose AI nothing says. */
+const AiLogo = ({ ai }: { readonly ai: Ai | undefined }) => (ai ? <span className={`ai-logo ai-${ai}`} /> : <Icon name="bot" size={14} />);
+
+/**
+ * An agent's mark (VAN-5010): the face of the person it works for with its
+ * AI's logo on the corner. A background job, which no person started, is
+ * Graft's bee, whole; an agent with no person a reader may know is a robot.
+ * A dot while it works.
+ */
+export function AgentMark({ a, live = false, size = 'row' }: { readonly a: AgentShown; readonly live?: boolean; readonly size?: FaceSize }) {
+  const said = agentSaid(a);
+  const name = a.person ? whoName(a.person) : '';
+  return (
+    <span className={`ag-mark${sized(size)}${live ? ' live' : ''}`} title={said} role="img" aria-label={said}>
+      {a.job ? (
+        <img className="ag-bee" src="/assets/brand/graft-mark.svg" alt="" decoding="async" />
+      ) : a.person ? (
+        <>
+          <span className={`avatar face fam-${familyFor(name)}`}>
+            <FaceFill who={a.person} name={name} />
+          </span>
+          <span className="ag-badge" aria-hidden="true">
+            <AiLogo ai={a.ai} />
+          </span>
+        </>
+      ) : (
+        <span className="ag-alone" aria-hidden="true">
+          <AiLogo ai={a.ai} />
+        </span>
+      )}
+    </span>
+  );
 }
 
-/** The agents that have a logo, by program word. */
-const AGENT_MARKS: ReadonlyMap<string, string> = new Map([['graft', '/assets/brand/graft-mark.svg']]);
+/** Where an agent runs, after the mark of the kind of machine it is. */
+export const AgentPlace = ({ a }: { readonly a: AgentShown }) =>
+  a.place ? (
+    <span className="ag-place">
+      <Icon name={a.place.on === 'server' ? 'server' : 'monitor'} size={14} />
+      <span>{a.place.text}</span>
+    </span>
+  ) : null;
 
-/** An agent's face: its program's logo, whole and with nothing behind it, else a square with its two lowercase letters; a dot while it works. */
-export function AgentFace({ label, live = false, size = 'md' }: { readonly label: string; readonly live?: boolean; readonly size?: FaceSize }) {
-  const mark = AGENT_MARKS.get(programWord(label).toLowerCase());
-  if (mark)
-    return (
-      <span className={`ag-face mark${sized(size)}${live ? ' live' : ''}`} title={label} role="img" aria-label={label}>
-        <img src={mark} alt="" decoding="async" />
-      </span>
-    );
+/** An agent with its mark and name, and under the name where it runs and what `note` says of it; `short` leaves the second line out, for a row with one. */
+export function AgentLine({ a, live = false, note, short = false }: { readonly a: AgentShown; readonly live?: boolean; readonly note?: ReactNode; readonly short?: boolean }) {
   return (
-    <span className={`ag-face fam-${familyFor(agentLetters(label))}${sized(size)}${live ? ' live' : ''}`} title={label} role="img" aria-label={label}>
-      <span aria-hidden="true">{agentLetters(label)}</span>
+    <span className="ag-line">
+      <AgentMark a={a} live={live} />
+      <span className="ag-who">
+        <span>{agentWords(a)}</span>
+        {short ? null : <AgentPlace a={a} />}
+        {note ? <span className="ag-note">{note}</span> : null}
+      </span>
+    </span>
+  );
+}
+
+/** A sign-in of an agent, where its key is managed: the logo its name says, else a robot, on a tile; a dot while it works. */
+export function SignInFace({ label, live = false, size = 'md' }: { readonly label: string; readonly live?: boolean; readonly size?: FaceSize }) {
+  const graft = /^graft\b/i.test(label.trim());
+  return (
+    <span className={`ag-tile${graft ? ' bee' : ''}${sized(size)}${live ? ' live' : ''}`} title={label} role="img" aria-label={label}>
+      {graft ? <img className="ag-bee" src="/assets/brand/graft-mark.svg" alt="" decoding="async" /> : <AiLogo ai={aiOf(label)} />}
     </span>
   );
 }
@@ -177,7 +221,8 @@ export type Tile =
   | { readonly form: 'item'; readonly ring: RingClass }
   | { readonly form: 'record'; readonly seal: SealStatus }
   | { readonly form: 'person'; readonly who: Who }
-  | { readonly form: 'agent'; readonly label: string; readonly live?: boolean }
+  | { readonly form: 'agent'; readonly agent: AgentShown; readonly live?: boolean }
+  | { readonly form: 'sign-in'; readonly label: string; readonly live?: boolean }
   | { readonly form: 'icon'; readonly icon: IconName };
 
 const TILE_ICON: Record<string, IconName> = { work: 'board', records: 'record', standard: 'standard', exception: 'shield', docs: 'book', desk: 'desk', floor: 'floor', library: 'book', search: 'search', settings: 'sliders' };
@@ -212,7 +257,13 @@ export function MarkTile({ tile: t }: { readonly tile: Tile }) {
     case 'agent':
       return (
         <span className="ptile face" aria-hidden="true">
-          <AgentFace label={t.label} live={t.live ?? false} size="lg" />
+          <AgentMark a={t.agent} live={t.live ?? false} size="lg" />
+        </span>
+      );
+    case 'sign-in':
+      return (
+        <span className="ptile face" aria-hidden="true">
+          <SignInFace label={t.label} live={t.live ?? false} size="lg" />
         </span>
       );
     case 'icon':

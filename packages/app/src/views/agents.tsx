@@ -11,7 +11,7 @@ import type { AgentStatus } from '../../../hub/src/web/agents-page.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Segmented, WriteError } from '../kit/controls.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
-import { AgentFace, KeyChip, PageHeader, PersonName } from '../kit/marks.tsx';
+import { SignInFace, KeyChip, PageHeader, PersonName } from '../kit/marks.tsx';
 import { Picker } from '../kit/picker.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
@@ -71,7 +71,7 @@ function Computer({ r }: { readonly r: Model['computers'][number] }) {
   return (
     <li className="al-row al-computer">
       <a className="al-name" href={pageOf(r.id)}>
-        <AgentFace label={r.title} live={r.status === 'working'} size="lg" />
+        <SignInFace label={r.title} live={r.status === 'working'} size="lg" />
         <span>
           <b>{r.title}</b>
           <small>{r.line}</small>
@@ -108,7 +108,7 @@ function App({ r, sub = false }: { readonly r: AppRow; readonly sub?: boolean })
     <li className={`al-row${sub ? ' al-sub' : ''}`}>
       {name === null ? (
         <a className="al-name" href={pageOf(r.id)}>
-          {sub ? null : <AgentFace label={r.appId ? UNNAMED : r.title} live={r.status === 'working'} size="lg" />}
+          {sub ? null : <SignInFace label={r.appId ? UNNAMED : r.title} live={r.status === 'working'} size="lg" />}
           <span>
             {sub ? r.title : <b>{r.title}</b>}
             {r.appId ? <small className="mono">{r.appId}</small> : r.about ? <small>{r.about}</small> : null}
@@ -116,7 +116,7 @@ function App({ r, sub = false }: { readonly r: AppRow; readonly sub?: boolean })
         </a>
       ) : (
         <form className="al-name" id={form} onSubmit={save}>
-          <AgentFace label={name || UNNAMED} size="lg" />
+          <SignInFace label={name || UNNAMED} size="lg" />
           <input className="field" aria-label="Name" value={name} maxLength={120} autoFocus onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setName(null)} />
         </form>
       )}
@@ -157,7 +157,7 @@ const Apps = ({ g }: { readonly g: AppGroup }) =>
     <>
       <li className="al-row al-parent">
         <span className="al-name">
-          <AgentFace label={g.title} size="lg" />
+          <SignInFace label={g.title} size="lg" />
           <span>
             <b>{g.title}</b>
           </span>
@@ -246,7 +246,7 @@ const Helpers = ({ id, title, rows, children }: { readonly id: string; readonly 
         {rows.map((r) => (
           <li key={r.id}>
             <a className="al-helper" href={pageOf(r.id)}>
-              <AgentFace label={r.title} live={r.status === 'working'} size="lg" />
+              <SignInFace label={r.title} live={r.status === 'working'} size="lg" />
               <span>
                 <b>{r.title}</b>
                 <small>{r.does}</small>
@@ -331,7 +331,7 @@ export function AgentsView({ view: m }: { readonly view: ViewOf<'agents'> }) {
             {m.others.map((r) => (
               <li key={r.id} className="al-row">
                 <a className="al-name" href={pageOf(r.id)}>
-                  <AgentFace label={r.title} live={r.status === 'working'} size="lg" />
+                  <SignInFace label={r.title} live={r.status === 'working'} size="lg" />
                   <span>
                     <b>{r.title}</b>
                     <small>{r.line}</small>

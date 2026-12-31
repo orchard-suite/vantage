@@ -5,7 +5,7 @@
  * canvas. The switches, segments, chips, tabs, and steps work; nothing is
  * saved.
  */
-import { PageHeader } from '../kit/marks.tsx';
+import { AgentLine, PageHeader, PersonLine } from '../kit/marks.tsx';
 import { Alert } from '../kit/alert.tsx';
 import { useState, type ReactNode } from 'react';
 import { markSvg } from '../../../render/src/kit.ts';
@@ -24,6 +24,22 @@ function Panel({ id, title, hint, wide, children }: { readonly id: string; reado
       </div>
       {children}
     </section>
+  );
+}
+
+const ADA = { id: 'kit-ada', name: 'Ada Example' };
+const LAPTOP = { on: 'computer', text: 'laptop-1, in T3 Code' } as const;
+
+/** Who did it: a person by hand, their agent with its AI on the corner, one whose AI nothing says, and a background job. */
+function WhoDidIt() {
+  return (
+    <>
+      <PersonLine who={ADA} size="row" />
+      <AgentLine a={{ label: 'shop-tools', person: ADA, ai: 'claude', place: LAPTOP }} live />
+      <AgentLine a={{ label: 'shop-tools', person: ADA, ai: 'openai', place: LAPTOP }} />
+      <AgentLine a={{ label: 'shop-tools', person: ADA, place: LAPTOP }} />
+      <AgentLine a={{ label: 'close-shipped', job: 'Close shipped', place: { on: 'server', text: 'Graft sandbox' } }} />
+    </>
   );
 }
 
@@ -276,6 +292,7 @@ export function KitView() {
         <Panel id="in" title="Fields" hint="Sunken paused, raised on focus"><Fields /></Panel>
         <Panel id="ch" title="Choices" hint="These ones work"><Choices /></Panel>
         <Panel id="st" title="Status and identity" hint="Always a word with the color"><Status /></Panel>
+        <Panel id="who" title="People and agents" hint="A face alone did it by hand"><WhoDidIt /></Panel>
         <Panel id="nav" title="Navigation"><Nav /></Panel>
         <Panel id="menu" title="Menus and overlays"><Overlays /></Panel>
         <Panel id="pal" title="Command palette" hint="Ctrl K from anywhere: jump, act, or search inside every diagram" wide><Palette /></Panel>

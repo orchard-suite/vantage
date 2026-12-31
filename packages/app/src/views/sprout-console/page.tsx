@@ -6,7 +6,7 @@
 import { useId, useRef, useState, type PointerEvent } from 'react';
 import type { Block, Roster } from '../../../../hub/src/web/sprout-console/blocks.ts';
 import type { ViewOf } from '../../../../hub/src/web/views.ts';
-import { AgentFace, PageHeader } from '../../kit/marks.tsx';
+import { SignInFace, PageHeader } from '../../kit/marks.tsx';
 import { navigate } from '../../lib/router.ts';
 import { SproutTabs } from '../sprout-tabs.tsx';
 import { Leaf } from '../your-sprout.tsx';
@@ -115,7 +115,7 @@ function BlockView({ b, roster }: { readonly b: Block; readonly roster: Roster }
     case 'note':
       return b.by ? (
         <p className={`scn-note by ${b.tone ?? ''}`}>
-          <AgentFace label={b.by} />
+          <SignInFace label={b.by} />
           <span>{b.text}</span>
         </p>
       ) : (

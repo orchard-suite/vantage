@@ -1,4 +1,5 @@
 import { criteriaOf } from '../tracking/criteria.ts';
+import type { AgentShown } from '../auth/agent-shown.ts';
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 import type { ItemPageModel } from './item-page.ts';
 import { parentAsk } from './item-parent.ts';
@@ -79,15 +80,17 @@ const page = (c: Card, ws?: AccessibleWorkspace, timeline: readonly TimelineEntr
 /** One property's value, by its label, from any group of the side column. */
 const prop = (m: ItemModel, label: string): PropValue | undefined => [...m.side.who, ...m.side.plan, ...m.side.whence].find((p) => p.label === label)?.value;
 
+const AGENT: AgentShown = { label: 'shop on laptop-1', person: { id: 'u1', name: 'user' }, ai: 'claude', place: { on: 'computer', text: 'laptop-1, in T3 Code' } };
+
 describe('an item page in plain words', () => {
   test('its properties say where the item stands, since when, and who works it until when, on the estate clock, and Nobody where no one owns it', () => {
     setSystemTime(new Date('2026-11-30T02:00:00Z'));
     setTimeZone('America/Chicago');
-    const m = page(card({ working: { by: 'an agent for user@example.com', until: '2026-11-30T02:40:00Z' } }));
+    const m = page(card({ working: { by: 'shop on laptop-1 for user@example.com', agent: AGENT, until: '2026-11-30T02:40:00Z' } }));
     expect(prop(m, 'State')).toEqual({ kind: 'state', cls: 'in-progress', text: 'Building', since: 'today' });
     expect(prop(m, 'Owner')).toEqual({ kind: 'nobody' });
     expect(prop(m, 'Working on it')).toEqual({ kind: 'people', who: ['user@example.com'] });
-    expect(prop(m, 'Working')).toEqual({ kind: 'agent', who: 'an agent for user@example.com', words: 'an agent for user, until today, 8:40 PM CST' });
+    expect(prop(m, 'Working')).toEqual({ kind: 'agent', shown: AGENT, words: 'until today, 8:40 PM CST' });
   });
 
   test('it carries Start, beside what stops the item, so the page can offer both', () => {
@@ -102,10 +105,10 @@ describe('an item page in plain words', () => {
     setSystemTime(new Date('2026-12-01T18:00:00Z'));
     setTimeZone('America/Chicago');
     const says = (over: Partial<Card>, me?: string): string => standsOf(card(over), me);
-    expect(says({ working: { by: 'shop on laptop-1 for user@example.com', until: '2026-11-30T02:40:00Z', seen: '2026-11-30T01:59:00Z' } })).toBe('Building since Sun, Nov 29. shop on laptop-1 for user works on it now.');
+    expect(says({ working: { by: 'shop on laptop-1 for user@example.com', agent: AGENT, until: '2026-11-30T02:40:00Z', seen: '2026-11-30T01:59:00Z' } })).toBe('Building since Sun, Nov 29. Claude for user works on it now.');
     // Working for the reader, it says no "for": the page names the reader as you.
-    expect(says({ working: { by: 'shop on laptop-1 for user@example.com', until: '2026-11-30T02:40:00Z', seen: '2026-11-30T01:59:00Z' } }, 'user@example.com')).toBe('Building since Sun, Nov 29. shop on laptop-1 works on it now.');
-    expect(says({ resume: { agent: 'shop on laptop-1', until: '2026-12-01T21:00:00Z' } })).toBe('Building since Sun, Nov 29. Paused: shop on laptop-1 can pick it up again until today, 3:00 PM CST.');
+    expect(says({ working: { by: 'shop on laptop-1 for user@example.com', agent: AGENT, until: '2026-11-30T02:40:00Z', seen: '2026-11-30T01:59:00Z' } }, 'user@example.com')).toBe('Building since Sun, Nov 29. Claude works on it now.');
+    expect(says({ resume: { agent: 'shop on laptop-1', shown: AGENT, until: '2026-12-01T21:00:00Z' } })).toBe('Building since Sun, Nov 29. Paused: Claude can pick it up again until today, 3:00 PM CST.');
     expect(says({})).toBe('Building since Sun, Nov 29. User is on it.');
     expect(says({}, 'user@example.com')).toBe('Building since Sun, Nov 29. You are on it.');
     expect(says({ holders: [], state: 'resting', stateText: 'started, paused', since: '2026-11-29' })).toBe('Started, paused since Sun, Nov 29. Nobody works on it now.');

@@ -132,7 +132,7 @@ export function AgentView({ view: m }: { readonly view: ViewOf<'agent'> }) {
   );
   return (
     <div className="fl-page ag-page">
-      <PageHeader tile={{ form: 'agent', label: m.name, live: m.status === 'working' }} title={m.name} sub={m.sub} actions={actions} />
+      <PageHeader tile={{ form: 'sign-in', label: m.name, live: m.status === 'working' }} title={m.name} sub={m.sub} actions={actions} />
       <WriteError text={error} />
       <div className="ag-cols">
         <div className="ag-main">

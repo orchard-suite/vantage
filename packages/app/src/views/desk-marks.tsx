@@ -10,8 +10,8 @@ import { ageOf, daysTo, urgencyOf } from '../../../hub/src/desk/words.ts';
 import { whenText } from '../../../hub/src/day.ts';
 import type { Glyph, Tone } from '../../../hub/src/web/desk-model.ts';
 import type { Prose } from '../../../hub/src/web/desk-stage-model.ts';
-import { named } from '../lib/people.ts';
-import { AgentFace, PersonFace, SystemFace } from '../kit/marks.tsx';
+import { agentWords, named } from '../lib/people.ts';
+import { AgentMark, PersonFace, SystemFace } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
@@ -88,14 +88,14 @@ export function AskerLine({ a }: { readonly a: Asker }) {
     case 'agent':
       return (
         <>
-          <AgentFace label={a.name} live={a.live} size="sm" />
-          <b>{a.name}</b>
+          <AgentMark a={a.shown ?? { label: a.name }} live={a.live} />
+          <b>{a.shown ? agentWords(a.shown) : a.name}</b>
         </>
       );
     case 'person':
       return (
         <>
-          <PersonFace who={toWho(a.name)} size="sm" />
+          <PersonFace who={toWho(a.name)} size="row" />
           <b>{named(a.name)}</b>
         </>
       );

@@ -20,6 +20,7 @@
  * already answers (their own work, the mentions, the facts), so a row is always a
  * real thing and leaves the queue when the thing stops waiting.
  */
+import type { AgentShown } from '../auth/agent-shown.ts';
 import type { Mine, Unasked } from '../tracking/mine.ts';
 import type { Row } from '../tracking/read.ts';
 import type { MentionItem } from '../mentions.ts';
@@ -43,7 +44,7 @@ export { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 export type RowForm = 'record' | 'batch' | 'conflict' | 'proposal' | 'insight' | 'move' | 'task' | 'approval' | 'gate' | 'question' | 'mention' | 'orphan' | 'freed' | 'stopped' | 'due' | 'unasked' | 'review';
 
 /** Who wants the reader's act: a person, an agent, another system, or the hub itself. */
-export type Asker = { readonly kind: 'person'; readonly name: string } | { readonly kind: 'agent'; readonly name: string; readonly live: boolean } | { readonly kind: 'system'; readonly name: string } | { readonly kind: 'hub' };
+export type Asker = { readonly kind: 'person'; readonly name: string } | { readonly kind: 'agent'; readonly name: string; /** How a page draws it, where what asks says its run. */ readonly shown?: AgentShown; readonly live: boolean } | { readonly kind: 'system'; readonly name: string } | { readonly kind: 'hub' };
 
 export interface DeskRow {
   /** `<form group>:<ref>`, the row's address on the Desk: `/?open=<id>`. */
@@ -197,7 +198,7 @@ const itemHref = (r: Pick<Row, 'workspace' | 'key'>): string => `/w/${encodeURIC
 
 /** Who works or holds an item: its agent, else its first holder, else the hub; an item nobody is on is from who filed it (fromOf). */
 function itemAsker(r: Row): Asker {
-  if (r.agent) return { kind: 'agent', name: r.agent, live: !!r.beats };
+  if (r.agent) return { kind: 'agent', name: r.agent, ...(r.agentShown ? { shown: r.agentShown } : {}), live: !!r.beats };
   const h = r.holders[0];
   return h ? { kind: 'person', name: h } : { kind: 'hub' };
 }

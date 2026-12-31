@@ -18,7 +18,7 @@ import { reviewCards } from '../review/read.ts';
 import { headOf } from '../tracking/question-shape.ts';
 import { weighRows } from './weight.ts';
 import { snoozeMine, snoozeParts } from './snoozed-view.ts';
-import { agentLabels } from '../auth/agents.ts';
+import { agentsShown, type AgentRef } from '../auth/agents-shown.ts';
 import { waitingGates } from './gates.ts';
 import { questionFor } from '../tracking/questions.ts';
 import type { ItemState } from '../tracking/state.ts';
@@ -102,15 +102,16 @@ export async function questionsOf(ctx: AppContext, p: Pick<Principal, 'orgId' | 
     const q = questionFor(i, p);
     return q ? [{ key: i.key, q }] : [];
   });
-  const agents = await agentLabels(ctx.dbRead, asked.flatMap((a) => (a.q.agent ? [a.q.agent] : [])));
+  const refOf = (q: AgentRef): AgentRef => ({ agent: q.agent, run: q.run });
+  const agents = await agentsShown(ctx.dbRead, p.orgId, asked.flatMap((a) => (a.q.agent ? [refOf(a.q)] : [])));
   const persons = await people(ctx, asked.flatMap((a) => (!a.q.agent && a.q.by ? [a.q.by] : [])));
   const byKey = new Map(rows.map((r) => [r.key, r]));
   const out = new Map<string, Question>();
   for (const { key, q } of asked) {
     const working = !!byKey.get(key)?.run;
-    const agent = q.agent ? agents.get(q.agent) : undefined;
+    const agent = q.agent ? agents(refOf(q)) : undefined;
     const person = q.by ? persons.get(q.by) : undefined;
-    const by: Question['by'] = agent ? { kind: 'agent', name: agent, live: working } : person ? { kind: 'person', name: person } : { kind: 'hub' };
+    const by: Question['by'] = agent ? { kind: 'agent', name: agent.label, shown: agent, live: working } : person ? { kind: 'person', name: person } : { kind: 'hub' };
     const choices = q.choices?.length ?? q.options?.length ?? 0;
     const head = q.step ? firstWords(headOf(q.text), HEAD_MAX) : q.header;
     const labels = q.multi ? undefined : (q.choices?.map((c) => c.label) ?? q.options);

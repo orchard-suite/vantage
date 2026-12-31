@@ -12,7 +12,7 @@
  * on the item with that step's job and the move that ends it.
  */
 import type { LifecycleMove } from '@vantage/model';
-import { agentLabels } from '../auth/agents.ts';
+import { saysAgent } from '../auth/agents-shown.ts';
 import type { AppContext } from '../context.ts';
 import type { Ground } from './ground.ts';
 import { groundOf } from './ground.ts';
@@ -68,21 +68,22 @@ export function planReady(def: KindDef, item: ItemState, ground: Ground): PlanRe
 }
 
 /** Who wrote an item's body last, as its history names them. */
-async function writerOf(ctx: AppContext, itemId: string): Promise<{ readonly by: string; readonly writer: string } | undefined> {
-  const [row] = await ctx.dbRead.query<{ actor_id: string | null; agent_id: string | null }>(
-    `select actor_id, agent_id from item_events where item_id = $1 and (type = 'created' or (type = 'changed' and data ? 'bodyId')) and data ->> 'bodyId' is not null order by position desc limit 1`,
-    [itemId],
+async function writerOf(ctx: AppContext, item: Pick<ItemState, 'id' | 'orgId'>): Promise<{ readonly by: string; readonly writer: string } | undefined> {
+  const [row] = await ctx.dbRead.query<{ actor_id: string | null; agent_id: string | null; run: string | null }>(
+    `select actor_id, agent_id, run from item_events where item_id = $1 and (type = 'created' or (type = 'changed' and data ? 'bodyId')) and data ->> 'bodyId' is not null order by position desc limit 1`,
+    [item.id],
   );
   if (!row?.actor_id) return undefined;
   const person = (await people(ctx, [row.actor_id])).get(row.actor_id) ?? 'a person';
   if (!row.agent_id) return { by: person, writer: person };
-  return { by: `${(await agentLabels(ctx.dbRead, [row.agent_id])).get(row.agent_id) ?? 'an agent'} for ${person}`, writer: person };
+  // Its person is named either way: whose plan it is reads the same to every reader.
+  return { by: await saysAgent(ctx.dbRead, item.orgId, { agent: row.agent_id, run: row.run, user: row.actor_id }, undefined), writer: person };
 }
 
 /** The plan of an item where its plan is approved, read with who wrote it; undefined anywhere else. */
 export async function planOfItem(ctx: AppContext, def: KindDef, item: ItemState): Promise<PlanReady | undefined> {
   if (!planMove(def, item.state)) return undefined;
-  const [ground, by] = await Promise.all([groundOf(ctx, item), writerOf(ctx, item.id)]);
+  const [ground, by] = await Promise.all([groundOf(ctx, item), writerOf(ctx, item)]);
   const plan = planReady(def, item, ground)!;
   return by ? { ...plan, ...by } : plan;
 }

@@ -122,7 +122,7 @@ describe('what a person can do with an item', () => {
   });
 
   test('an agent that stopped to wait on a person is never said to be working, and the way to its conversation is on the card, beside an approval too (VAN-5085)', () => {
-    const run = { id: 'run-1', agent: { name: 'shop', host: 'laptop-1' }, person: { id: 'u1', name: 'Ada' }, state: 'working', claimed: true, asks: null, waits: '2026-12-15T20:32:00Z', started: '2026-12-15T18:00:00Z' } as unknown as NonNullable<NonNullable<ItemFacts['agents']>['floor']>;
+    const run = { id: 'run-1', agent: { name: 'shop', host: 'laptop-1', shown: { label: 'shop on laptop-1', ai: 'claude' } }, person: { id: 'u1', name: 'Ada' }, state: 'working', claimed: true, asks: null, waits: '2026-12-15T20:32:00Z', started: '2026-12-15T18:00:00Z' } as unknown as NonNullable<NonNullable<ItemFacts['agents']>['floor']>;
     const on = (floor: typeof run, o: Partial<NonNullable<ItemFacts['agents']>['runs']> = {}): Part => ({ agents: { runs: runs(o).agents!.runs, floor } });
     const talk = { kind: 'link', href: '/runs/run-1', label: 'Open the conversation' } as const;
     const mine = item(on(run)).card;
