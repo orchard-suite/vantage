@@ -110,6 +110,9 @@ describe('searches', () => {
     expect(await open()).toEqual([]);
     await search();
     expect(await open()).toEqual(['shop:searches']);
+    // The insight's own card holds the words, and is no answer to them.
+    expect(await search()).toContain('keeps finding nothing');
+    expect(await open()).toEqual(['shop:searches']);
     // The words found: the misses before no longer count.
     expect((await t.json('/api/v1/workspaces/shop/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: DOC.replaceAll('Refunds', 'Gift cards').replace('Refund desk', 'Gift card desk') }) })).status).toBe(201);
     await search();

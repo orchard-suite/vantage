@@ -60,6 +60,8 @@ interface Hay {
   /** The thing as a ready link, `[KEY (Title)](url)`, for an item or a record. */
   readonly name?: string | undefined;
   readonly tier: Tier;
+  /** It quotes the words of searches that found nothing (VAN-3127). */
+  readonly quotes?: true | undefined;
 }
 
 /** The most documents a workspace may hold and still be looked through line by line. */
@@ -69,14 +71,14 @@ const SHORTLIST = 12;
 /** The most journal days one find looks through. */
 const JOURNAL_SCAN = 400;
 
-const hay = (address: string, text: string, o: { first?: number; link?: string | undefined; name?: string | undefined; tier?: Tier } = {}): Hay => ({ address, text, first: o.first ?? 1, link: o.link, name: o.name, tier: o.tier ?? TIER.document });
+const hay = (address: string, text: string, o: { first?: number; link?: string | undefined; name?: string | undefined; tier?: Tier; quotes?: true | undefined } = {}): Hay => ({ address, text, first: o.first ?? 1, link: o.link, name: o.name, tier: o.tier ?? TIER.document, quotes: o.quotes });
 
 /** The items the search index finds every word in, across the hub or in the workspaces named, and how many more hold them. */
 async function itemsByIndex(ctx: AppContext, p: Principal, query: string, workspaces?: readonly string[]): Promise<{ hays: Hay[]; more?: string }> {
   const found = await indexedItemHays(ctx, p, query, SHORTLIST, workspaces);
   const left = found.total - found.hays.length;
   return {
-    hays: found.hays.map((h) => hay(h.address, h.text, { first: h.first, link: h.link, name: h.name, tier: TIER.item })),
+    hays: found.hays.map((h) => hay(h.address, h.text, { first: h.first, link: h.link, name: h.name, tier: TIER.item, quotes: h.quotes })),
     ...(left > 0 ? { more: `${left} more items hold those words and were not looked through. more: vantage_outline "?${query}" lists every one` } : {}),
   };
 }
@@ -88,7 +90,7 @@ async function spaceItems(ctx: AppContext, p: Principal, ws: { readonly id: stri
   const left = found.total - found.hays.length;
   const lists = left > 0 ? (await kindsIn(ctx.db, p.orgId, [ws.id])).map((k) => listAddress(k.address)) : [];
   return {
-    hays: found.hays.map((h) => hay(h.address, h.text, { first: h.first, link: h.link, name: h.name, tier: TIER.item })),
+    hays: found.hays.map((h) => hay(h.address, h.text, { first: h.first, link: h.link, name: h.name, tier: TIER.item, quotes: h.quotes })),
     ...(left > 0 ? { more: `${left} more items here were not looked through. more: vantage_find in: one of ${lists.slice(0, 6).join(', ')}` } : {}),
   };
 }
@@ -139,7 +141,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
   switch (a.kind) {
     case 'kind': {
       const r = await itemHays(ctx, p, a.prefix, query, a.part, regex);
-      return { hays: r.hays.map((h) => hay(h.address, h.text, { first: h.first, link: h.link, name: h.name })), ...(r.picked ? { picked: r.picked } : {}), ...(r.rest ? { rest: r.rest } : {}) };
+      return { hays: r.hays.map((h) => hay(h.address, h.text, { first: h.first, link: h.link, name: h.name, quotes: h.quotes })), ...(r.picked ? { picked: r.picked } : {}), ...(r.rest ? { rest: r.rest } : {}) };
     }
     case 'guide':
       return { hays: [hay('guide', guideWith(guideText(guideDoor(p)), await writingSetting(ctx.dbRead, p.orgId)))] };
@@ -438,7 +440,8 @@ async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promi
   const matches = scan(hays, m.all);
   // The words read again as a pattern are one search, counted by what the pattern found.
   const again = !matches.length && !regex && !!input.in && ALTERNATIVES.test(input.query.trim());
-  if (!again) await keepSearch(ctx, p, { door: findDoor(p), query: input.query, pattern: regex, found: matches.length > 0, at: a });
+  const quoting = new Set(hays.flatMap((h) => (h.quotes ? [h.address] : [])));
+  if (!again) await keepSearch(ctx, p, { door: findDoor(p), query: input.query, pattern: regex, found: matches.some((x) => !quoting.has(x.address)), at: a });
   if (!matches.length) {
     if (again) return `no line holds "${input.query.trim()}" as words; read as a pattern:\n${await findLines(ctx, p, { ...input, query: input.query.trim(), regex: true })}`;
     const held = some(hays, m.words, m.fold);
