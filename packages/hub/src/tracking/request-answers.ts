@@ -24,10 +24,10 @@ import { askersOf, isAsker, peopleWords } from './asker-shape.ts';
 import { PUBLIC_BODY } from './audience.ts';
 import { closest, telling, type Said } from './closest.ts';
 import { helpPages, stemsOf, type HelpPage, type SaidPage } from './help-pages.ts';
-import { kindById, stateOf, type KindRow } from './kinds.ts';
+import { jobKindOf, kindById, stateOf, type KindRow } from './kinds.ts';
 import { bodyOf } from './read.ts';
-import { requestDoor } from './request-door.ts';
-import { beforeFiling, isOpen, typeLine } from './request-types.ts';
+import { placesToAsk, requestDoor } from './request-door.ts';
+import { beforeFiling, formLines, isOpen, typeTitle } from './request-types.ts';
 import { isRequest } from './risk.ts';
 import type { ItemState } from './state.ts';
 
@@ -185,18 +185,28 @@ export async function answersText(ctx: AppContext, p: Principal, at: string, que
     ...(a.pages.length ? ['help pages:', ...a.pages.map(pageLine)] : ['help pages: none fits']),
     ...(a.requests.length ? ['asked before:', ...a.requests.map(requestLine)] : ['asked before: no request like it that you may read']),
     notes || 'its words read well: a filing would get no writing notes',
-    `to file it: vantage_write {"writes": [{"address": "${door.kind.address}", "text": "---\\ntitle: ...\\n---\\n\\n<body>"}]}`,
+    `to file it: vantage_write {"writes": [{"address": "${door.kind.address}", "text": "---\\ntitle: ...\\n${door.kind.definition.types?.length ? 'labels: { type: ... }\\n' : ''}---\\n\\n<body>"}]}`,
+    ...formLines(door.kind.definition),
   ].join('\n');
 }
 
+/** Every front door open to the reader, each with the types it takes: where an agent looks when its person names no space. */
+async function doorsText(ctx: AppContext, p: Principal): Promise<string> {
+  const places = await placesToAsk(ctx, p);
+  if (!places.length) return 'request: no space takes a request from you';
+  const doors = await Promise.all(places.map(async (x) => ({ ...x, types: (await jobKindOf(ctx.dbRead, p.orgId, { slug: x.slug }, 'request'))?.definition.types ?? [] })));
+  return ['request: the spaces that take a request from you, and what each takes', ...doors.map((d) => `  request/${d.slug}  ${d.name}${d.types.length ? `: ${d.types.map(typeTitle).join(', ')}` : ''}`), beforeFiling('<space>')].join('\n');
+}
+
 /** A front door in words: what the space takes, its help pages, and how to see what answers a draft before it is filed. */
-export async function doorText(ctx: AppContext, p: Principal, at: string): Promise<string> {
+export async function doorText(ctx: AppContext, p: Principal, at: string | undefined): Promise<string> {
+  if (at === undefined) return doorsText(ctx, p);
   const door = await doorAt(ctx, p, at);
   const def = door.kind.definition;
   const pages = await helpPages(ctx, p, door);
   return [
     `request/${door.slug}: where ${door.name} takes requests, as ${door.kind.address} (${door.kind.name})`,
-    ...(def.types?.length ? ['types of request, by the type label (guide#types-of-request):', ...def.types.map(typeLine)] : []),
+    ...formLines(def),
     ...(pages.length ? ['help pages:', ...pages.map(pageLine)] : ['help pages: none']),
     beforeFiling(door.slug),
   ].join('\n');

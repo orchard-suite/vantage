@@ -454,7 +454,7 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
     case 'dashboard':
       return fit((await dashboardOutline(ctx, p, a.workspace, a.slug)).split('\n'), `vantage_read ${a.workspace}/dashboards/${a.slug}`);
     case 'request':
-      return fit((await doorText(ctx, p, a.at)).split('\n'), `vantage_find in: request/${a.at}`);
+      return fit((await doorText(ctx, p, a.at)).split('\n'), a.at ? `vantage_find in: request/${a.at}` : 'vantage_read request/<space>');
     case 'mine':
       return fit((await mineAt(ctx, p, a.part)).split('\n'), a.part === undefined ? 'GET /api/v1/items?list=mine' : `vantage_read @me#${a.part}`);
     case 'workspace':

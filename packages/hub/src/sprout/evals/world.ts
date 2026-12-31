@@ -3,6 +3,7 @@
  * authors, with its Orders diagram, and bob@example.com as an author beside her.
  */
 import type { ListedTemplate } from '../shared-runtime.ts';
+import { keptHelp } from '../../tracking/help-pages.ts';
 import type { CaseHub, Caller } from './case.ts';
 
 export const ORDERS = `title: Orders
@@ -44,3 +45,50 @@ export const WORK_AGENTS: readonly ListedTemplate[] = [
   { key: 'app-builder', title: 'Build a small app' },
   { key: 'brief-writer', title: 'Write a brief' },
 ];
+
+const HELP_PAGES = {
+  'till': '# A card reader says offline\n\nHold the power button of the card reader for ten seconds, then wait for two beeps. It finds the network again by itself. Take cash while you wait.\n',
+  'rota': '# Swap a shift\n\nOpen the rota, press your shift, and press Offer. Whoever takes it is asked, and the rota changes by itself.\n',
+};
+
+/** The desk the stores ask: a space `store-help` of bob's that ada may ask and does not open, with two help pages and one open request of cy's. Every request there names its store. */
+export async function desk(hub: CaseHub, ada: Caller): Promise<Caller> {
+  const bob = await shop(hub, ada);
+  const cy = await hub.as('cy');
+  await bob.call('vantage_workspaces', { action: 'create', name: 'Store help', slug: 'store-help' });
+  await bob.call('vantage_workspaces', { action: 'members', slug: 'store-help', members: [ada, cy].map((x) => ({ who: x.email, role: 'filer' })) });
+  await bob.call('vantage_write', {
+    writes: [
+      {
+        address: 'store-help/requests',
+        text: `title: Store requests
+kind:
+  prefix: HELP
+  name: Store requests
+  base: request
+  labels:
+    - { name: store, type: choice, title: Store, choices: [north, south, harbor], required: true, hint: The store it is about. }
+  types:
+    - { name: question, title: A question, nature: question, asks: [store], hint: You want an answer. }
+    - { name: repair, title: Something is broken, nature: problem, asks: [store], hint: Something in a store needs a fix. }
+    - { name: change, title: Something new, nature: change, asks: [store], open: true, hint: You want something new or another way of working. }
+views: []
+`,
+      },
+      {
+        address: 'store-help/help',
+        text: `title: Help for stores
+views:
+  - { id: till, kind: doc, title: A card reader says offline, line: How to bring a card reader back., file: pages/till.md }
+  - { id: rota, kind: doc, title: Swap a shift, line: How to give a shift to someone else., file: pages/rota.md }
+`,
+      },
+      ...Object.entries(HELP_PAGES).map(([name, text]) => ({ address: `store-help/help/pages/${name}.md`, text })),
+    ],
+    message: 'What the stores may ask, and the help they read first',
+  });
+  const ws = (await hub.ctx.db.query<{ id: string; slug: string }>("select id, slug from workspaces where slug = 'store-help'"))[0]!;
+  await hub.ctx.db.query("update workspaces set settings = settings || jsonb_build_object('help', $2::text) where id = $1", [ws.id, await keptHelp(hub.ctx.db, ws, 'help')]);
+  await cy.call('vantage_write', { writes: [{ address: 'store-help/requests', text: '---\ntitle: Print the stock count sheet in Spanish\nlabels: { type: change, store: south }\n---\n\nHalf of the count team reads Spanish best, and they miss lines on the English sheet.\n' }] });
+  return bob;
+}

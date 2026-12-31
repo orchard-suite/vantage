@@ -5118,7 +5118,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   public view are matched. The same read gives the writing notes a filing
   would get, and it files nothing. The request page asks it as a person
   types (`POST /requests/<space>/answers`); an agent asks it with a find
-  in `request/<space>`; the answer to an agent's filing names what is
+  in `request/<space>`, which also says what a filing needs, and reads
+  `request` for the spaces that take one from its person; Sprout makes
+  the same reads in chat, and files as the person when nothing answers;
+  the answer to an agent's filing names what is
   close to it; and the request's own page offers its team the help pages,
   each sent to the asker as a public note in one press.
 - **Targets.** A lane may name a first answer and a resolve, in working

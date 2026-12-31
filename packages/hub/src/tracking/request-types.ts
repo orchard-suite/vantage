@@ -8,6 +8,7 @@
 import { APPROVER_LABEL, REQUEST_NATURES, type Document, type KindLabel, type RequestNature } from '@vantage/model';
 import { badRequest } from '../http.ts';
 import { typeSaid } from './kind-words.ts';
+import { labelLines } from './label-guide.ts';
 import type { KindDef } from './kinds.ts';
 
 export interface RequestType {
@@ -105,3 +106,20 @@ export const beforeFiling = (space: string): string => `before you file, see wha
 
 /** A type on one line of its kind's outline: what it is, what it asks, who owns it, who approves it, and whether it is open. */
 export const typeLine = (t: RequestType): string => `  ${t.name}${t.title ? ` "${t.title}"` : ''} (${t.nature}, ${t.open ? 'open' : 'private'}): asks ${t.asks.length ? t.asks.join(', ') : 'no labels'}${t.owner ? `; ${t.owner} owns a new one` : ''}${t.approvers ? `; waits for ${t.approvers.map((a) => (a.startsWith(APPROVER_LABEL) ? `the person named in ${a.slice(APPROVER_LABEL.length)}` : a)).join(', ')} to approve it` : ''}${t.fulfilledBy ? '; accepting one starts its action' : ''}${t.hint ? `. ${t.hint}` : ''}`;
+
+/** A kind's form in words, for an agent that files for its person: each type, then each label the types ask, with what it takes and whether a request can go without it. */
+export function formLines(def: Pick<KindDef, 'types' | 'labels'>): string[] {
+  const types = def.types ?? [];
+  if (!types.length) return [];
+  const asked = def.labels.filter((l) => l.name !== 'type' && types.some((t) => t.asks.includes(l.name)));
+  const field = (l: KindLabel): string[] => {
+    const approve = types.filter((t) => approverLabels(t).includes(l.name)).map((t) => t.name);
+    const [first, ...values] = labelLines(l);
+    return [`  ${first}${approve.length ? `; ${approve.join(', ')} needs it: the email of who approves, never your person` : ''}`, ...values.map((v) => `  ${v}`)];
+  };
+  return [
+    'types of request, by the type label (guide#types-of-request):',
+    ...types.map(typeLine),
+    ...(asked.length ? ['what the types ask, as labels; a value your person has not told you is theirs to say, so ask them for a needed one and leave out the rest:', ...asked.flatMap(field)] : []),
+  ];
+}
