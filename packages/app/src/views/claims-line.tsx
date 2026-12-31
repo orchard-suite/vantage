@@ -3,7 +3,7 @@ import type { DocClaims } from '../../../hub/src/web/rests.ts';
 
 export const ClaimsLine = ({ c }: { readonly c: DocClaims }) => (
   <p className="fc-line">
-    <span>{c.stale ? `${c.stale} ${c.stale === 1 ? 'part of this rests' : 'parts of this rest'} on something that changed since` : `${c.held} ${c.held === 1 ? 'claim, with what it rests' : 'claims, each with what it rests'} on`}</span>
-    <a href={c.href}>{c.stale ? 'See what changed' : 'See why'}</a>
+    <span>{c.stale ? `${c.stale} ${c.stale === 1 ? 'part of this rests' : 'parts of this rest'} on something that changed since` : c.held === 1 ? 'It says one thing is true, and why' : `It says ${c.held} things are true, and why`}</span>
+    <a href={c.href}>{c.stale ? 'See what changed' : 'See the reasons'}</a>
   </p>
 );

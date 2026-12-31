@@ -167,8 +167,19 @@ export const namedIn = (g: Graph, claims: Iterable<string>): Set<string> => new 
 export async function whyOf(ctx: AppContext, p: Principal, of: string, say: Say): Promise<WhyView> {
   const { id, named } = await subjectOf(ctx, p, of);
   const ids = await withParts(ctx, p.orgId, [id]);
-  const g = await graphUnder(ctx, p.orgId, ids);
-  const names = new Map([...(await namesOf(ctx, p, namedIn(g, ids))), [id, named] as const]);
+  return viewOf(ctx, p, { id, named }, ids, await graphUnder(ctx, p.orgId, ids), say);
+}
+
+/** What one thing its reader has open rests on, for its own page: one read when it says nothing, and undefined. */
+export async function whyOpen(ctx: AppContext, p: Principal, on: { readonly id: string; readonly named: Named }, say: Say): Promise<ClaimView | undefined> {
+  const g = await graphUnder(ctx, p.orgId, [on.id]);
+  return g.lines.has(on.id) ? (await viewOf(ctx, p, on, [on.id], g, say)).claims[0] : undefined;
+}
+
+async function viewOf(ctx: AppContext, p: Principal, { id, named }: { readonly id: string; readonly named: Named }, ids: readonly string[], g: Graph, say: Say): Promise<WhyView> {
+  const others = namedIn(g, ids);
+  others.delete(id);
+  const names = new Map([...(await namesOf(ctx, p, others)), [id, named] as const]);
   const stale = staleOf(g);
   let left = SHOWN_MAX;
   let cut = false;

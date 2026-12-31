@@ -289,7 +289,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       return { ...ws, role: 'viewer' as const, granted: 'viewer' as const, mirror_live: false };
     });
     // What needs only the record is asked side by side, in one trip.
-    const [[d], ruler, canEdit, comments, since, revisions, items, everyone, shaken] = await Promise.all([
+    const [[d], ruler, canEdit, comments, since, revisions, items, everyone, shaken, rests] = await Promise.all([
       present(ctx, p, [row]),
       mayRule(ctx.dbRead, p, row),
       // Whoever may write the record takes a change a note proposes to it.
@@ -300,6 +300,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       itemsOfRecord(ctx, p, row.id),
       people(ctx.dbRead, p.orgId),
       shakenByRuling(ctx, p, { id: row.id, ref: refOf(row), status: row.status }),
+      restsOf(ctx, p, { id: row.id, key: refOf(row), title: row.title }),
     ]);
     // A person it waits on rules; an admin who is not may rule for them, on the record (VAN-3073).
     const ruling = ruler || (overrides(p) && !isAgent(p) && waits(row) ? ('admin' as const) : false);
@@ -315,7 +316,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     };
     // J and K step through the records in the order the space's list draws them.
     const steps = recordSteps(await recordListOrder(ctx, p, workspace.slug, row.prefix), d!.ref);
-    const [cited, naming, rests] = await Promise.all([decisionCitations(ctx, p, refOf(row)), namedIn(ctx, p, p.orgId, row.id), restsOf(ctx, p, refOf(row))]);
+    const [cited, naming] = await Promise.all([decisionCitations(ctx, p, refOf(row)), namedIn(ctx, p, p.orgId, row.id)]);
     const named = await namedList(ctx, p, naming.sources, workspace.id);
     const view = recordView(d!, workspace, links, cited, ruling, around, steps);
     const stepActs: PageAction[] = steps ? [...(steps.prev ? [{ label: 'Previous record (K)', icon: 'left' as const, href: steps.prev }] : []), ...(steps.next ? [{ label: 'Next record (J)', icon: 'right' as const, href: steps.next }] : [])] : [];

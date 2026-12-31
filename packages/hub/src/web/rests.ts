@@ -10,7 +10,7 @@ import { graphUnder } from '../graph/load.ts';
 import type { Named } from '../graph/names.ts';
 import { breaksOf, FATES, type Broken } from '../graph/say.ts';
 import { outOfDate, staleOf } from '../graph/shape.ts';
-import { plain, whyOf, type ClaimView, type ShownLine, type WhyView } from '../graph/why.ts';
+import { plain, whyOf, whyOpen, type ClaimView, type ShownLine, type WhyView } from '../graph/why.ts';
 
 /** The page that shows why something is believed, and what breaks if it is false. */
 export const whyHref = (of: string): string => `/why?of=${encodeURIComponent(of)}`;
@@ -37,10 +37,10 @@ function here(ctx: AppContext): { readonly name: (n: Named) => Named; readonly c
   return { name, claim: (c) => ({ ...c, claim: name(c.claim), lines: c.lines.map(line) }) };
 }
 
-/** What one record or item rests on; undefined when it says nothing. */
-export async function restsOf(ctx: AppContext, p: Principal, of: string): Promise<Rests | undefined> {
-  const claim = (await whyOf(ctx, p, of, plain)).claims[0];
-  return claim?.lines.length ? { claim: here(ctx).claim(claim), href: whyHref(of) } : undefined;
+/** What the record or item its reader has open rests on; undefined when it says nothing. */
+export async function restsOf(ctx: AppContext, p: Principal, on: { readonly id: string; readonly key: string; readonly title: string }): Promise<Rests | undefined> {
+  const claim = await whyOpen(ctx, p, { id: on.id, named: { name: on.title, key: on.key, address: on.key } }, plain);
+  return claim && { claim: here(ctx).claim(claim), href: whyHref(on.key) };
 }
 
 /** The passages of an open conflict that their record no longer says, a sentence each. */

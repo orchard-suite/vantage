@@ -288,9 +288,12 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       tx.query("update documents set head_version_id = $2, name = $3, search = to_tsvector('english', $4), search_text = $4, bind_sources = $5, bind_detail = $8, form = $6, parts = $7, archived = $9, for_agents = $10, replaced_by_id = $11, updated_at = now() where id = $1", [doc.id, id, name, `${name}${facts.searchAfterName}`, JSON.stringify(binds), facts.form, facts.parts ?? null, JSON.stringify(facts.bindDetail), facts.aside.archived, facts.aside.agents, replacedBy]),
     ]);
     // Every view, box, page, and section keeps its id across saves (VAN-3045).
-    await syncParts(tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id }, id, facts.things);
+    const at = { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id };
+    const synced = syncParts(tx, at, id, facts.things);
     // What its parts rest on, once each has its id: a source that is not there, or that does not say a quote, refuses the save (VAN-3221).
-    const claimed = await holdDocument(ctx, tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id, slug: doc.slug }, facts.grounds, input.writer);
+    // A document that rests on nothing waits for no id, so letting go of old lines is no trip of its own.
+    if (facts.grounds.length) await synced;
+    const [claimed] = await Promise.all([holdDocument(ctx, tx, { ...at, slug: doc.slug }, facts.grounds, input.writer), synced]);
     // Each comment on a part of it finds its words again, or says they changed (VAN-3048).
     if (commented.length) await followDocument(tx, log, doc.id, facts.words);
     // A line that matches the workspace's patterns holds this version from bundle readers (VAN-2012).
