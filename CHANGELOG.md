@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.159.2](https://github.com/orchard-suite/vantage/compare/v11.159.1...v11.159.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** outline a space in its tree order ([b39c741](https://github.com/orchard-suite/vantage/commit/b39c74152f9851426e374363b073d397ce841d20))
+
 ## [11.159.1](https://github.com/orchard-suite/vantage/compare/v11.159.0...v11.159.1) (2026-12-31)
 
 ### Bug Fixes
