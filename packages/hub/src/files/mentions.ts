@@ -118,7 +118,7 @@ export async function readNamed(ctx: AppContext, orgId: string): Promise<boolean
 /** What a person's own work names: items they own or asked for, and the records and documents they wrote. */
 const MINE = `select m.written, m.source_kind, m.source_id, t.updated_at, t.key, t.title, t.workspace_id, t.prefix, t.number, t.slug from file_mentions m join lateral (
     select i.updated_at, i.key, i.title, i.workspace_id, null::text as prefix, null::int as number, null::text as slug from item_rows i
-      where m.source_kind = 'item' and i.id = m.source_id and i.discarded is null and ((i.owner_kind = 'user' and i.owner_id = $2) or i.asker_id = $2)
+      where m.source_kind = 'item' and i.id = m.source_id and i.discarded is null and ((i.owner_kind = 'user' and i.owner_id = $2) or i.asker_id = $2 or i.askers ? $2)
     union all
     select d.updated_at, null, d.title, r.workspace_id, r.prefix, d.number, null from decisions d join decision_registries r on r.id = d.registry_id where m.source_kind = 'record' and d.id = m.source_id and d.created_by = $2
     union all

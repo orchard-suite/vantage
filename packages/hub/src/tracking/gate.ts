@@ -4,6 +4,7 @@
  * with that same list, so a refusal and the way forward cannot disagree.
  * A lifecycle that does not draw a move makes it impossible.
  */
+import { askersMoving } from './asker-shape.ts';
 import { BUILT_IN_ROLES, type JobAct, type LifecycleMove } from '@vantage/model';
 import { workspaceById } from '../workspace-by-id.ts';
 import type { Db } from '../db/db.ts';
@@ -192,7 +193,7 @@ function holds(who: string, item: ItemState, caller: Caller, members: Members): 
     case 'holder':
       return item.holders.includes(caller.userId) || standsIn(item, caller);
     case 'asker':
-      return item.askerId === caller.userId;
+      return askersMoving(item).includes(caller.userId);
     case 'owner':
       return isOwner(item.owner, caller) || caller.forOwner === true;
     case 'job':
@@ -455,6 +456,7 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
     case 'note-edited':
     case 'note-retracted':
     case 'note-audience':
+    case 'joined':
     case 'measured':
     case 'attested':
     case 'confidence':

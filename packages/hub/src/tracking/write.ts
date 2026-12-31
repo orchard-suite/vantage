@@ -61,6 +61,7 @@ import { editBody } from './body.ts';
 import { readsHard } from '../writing/on-write.ts';
 import { keepTitles } from '../writing/title.ts';
 import { provable } from '../writing/prove-judge.ts';
+import { filedForOther } from './asker-person.ts';
 import { refuseAgentFiling } from './filing.ts';
 import { shapeOfKind } from '../writing/title-judge.ts';
 import type { LifecycleMove } from '@vantage/model';
@@ -233,6 +234,7 @@ export interface PutInput {
   readonly delegate?: boolean | string | undefined;
   /** For a new item a module files for a person, as the event door does: that person, by id. A person's own put asks for themselves. */
   readonly asker?: string | undefined;
+  /** For a new request (VAN-3155): the person it is filed for, by their address. A member of its space's team, and an app for whoever it signs in, file for someone else; the item keeps who filed it. */ readonly for?: string | undefined;
   /** With `asker`: they asked by mail, and the module filed it from there (VAN-5039). */ readonly mailed?: boolean | undefined;
   /** The title is another system's words (a roadmap import, an event), held to the stored limit, never the written one (VAN-0010). */ readonly copied?: boolean | undefined;
   /** The hub wrote the title for the caller, from its own words or a person's (an order, a proposal it files): never refused as an agent's (VAN-0023). */
@@ -276,6 +278,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     }
   };
   if (found) {
+    if (input.for !== undefined) throw badRequest(`for names whom a new request is filed for; add a person to ${found.item.key} with join`);
     await judged(found.kind);
     // An asker who does not write the space changes their request's own words, and nothing else of it (VAN-3155).
     if (ownChange(found, input)) return changeOwn(ctx, p, found, input, key);
@@ -303,6 +306,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const actor = actorOf(p);
   if (actor.kind === 'agent' && !input.copied) await refuseAgentFiling(ctx.db, kind.id, actor);
   await judged(kind);
+  let writes = false;
   if (p.module) {
     const app = await requireApp(ctx, p);
     if (!(await appKindIds(ctx.db, app)).includes(kind.id)) throw forbidden(`app ${app.name} works ${app.kinds.join(', ') || 'no kinds'}, not ${kind.address}`);
@@ -312,7 +316,8 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id);
     if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.address} item needs the author role in the space that holds the kind`);
     if (!ws) await requireFiles(ctx.db, p, kind.workspace_id);
-    if (ws?.role !== 'author') holdFiler(kind, input);
+    writes = ws?.role === 'author';
+    if (!writes) holdFiler(kind, input);
   }
   if (!input.title?.trim()) throw badRequest('a new item needs a title');
   const def = kind.definition;
@@ -332,7 +337,8 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const waits = await findItems(ctx, p, input.waits ?? []);
   const members = await membersOf(ctx.db, p.orgId, def);
   const brought = isRequest(def) && input.ref && !p.module ? await intakeAsker(ctx, p.orgId, kind.workspace_id, input.ref) : undefined;
-  const askerId = p.module || p.rule ? (input.asker ?? null) : (brought ?? p.userId);
+  const forOther = await filedForOther(ctx, p, kind, input, writes);
+  const askerId = forOther ? forOther.askerId : p.module || p.rule ? (input.asker ?? null) : (brought ?? p.userId);
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, await askerWhoOwns(ctx.db, def, kind.workspace_id, askerId));
   const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (rootOf(def) === 'plan' && !p.module && !p.rule ? { kind: 'user' as const, id: p.userId } : ((p.mirror ? undefined : await typeOwner(ctx.db, p.orgId, def, labels)) ?? at.owner));
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, workspaceId: kind.workspace_id, owner }, input.delegate) : null;
@@ -348,7 +354,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const { state: start, tookOn } = startOf(def, !p.mirror && (!!p.rule || (await filedByTeam(tx, kind.workspace_id, askerId))));
     const placed = input.place && input.plan === undefined ? await placement(tx, kind, { id, key: itemKey }, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
-      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), came: cameNow(actor, { mailed: input.mailed, brought: !!brought }), ...(open ? { open: true as const } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
+      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), ...(forOther ? { filedBy: forOther.filedBy } : {}), came: cameNow(actor, { mailed: input.mailed, brought: !!brought }), ...(open ? { open: true as const } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
       ...[tagged, allocated].flatMap((data) => (data ? [{ id, data }] : [])),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),

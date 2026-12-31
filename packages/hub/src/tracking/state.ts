@@ -28,7 +28,7 @@ import type { InPlan } from './in-plan.ts';
 import { reviewAfter, type Review, type ReviewEvent } from './review-shape.ts';
 import type { Imported, Said, TrackedChange } from './import-shape.ts';
 import type { Audience, AudienceEvent, NoteFile } from './audience.ts';
-import type { MaskedEvent, WithheldEvent } from './masked.ts'; export type { Choice, QuestionShape };
+import { askersAfter, type JoinedEvent } from './asker-shape.ts'; import type { MaskedEvent, WithheldEvent } from './masked.ts'; export type { Choice, QuestionShape };
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
 
 export type LabelValue = string | number;
@@ -48,6 +48,7 @@ export interface ItemState {
   readonly state: string;
   readonly class: StateClass;
   readonly askerId: string | null;
+  /** Everyone who asked for the same request after its first asker (VAN-3155), in the order they came. */ readonly askers: readonly string[];
   /** The agent that asked for it, when an agent did: where self approval is off, it never approves it (VAN-2031). */
   readonly askerAgent: string | null;
   /** Who submitted the work it waits on: the newest move that submitted it, by a person, their agent, or the hub from a closing commit (VAN-2031). */
@@ -170,7 +171,7 @@ export interface Submitted extends Submitter {
 
 /** What each kind of event sets. An event holds the values it set and never a body's text. */
 export type EventData =
-  | { readonly type: 'created'; readonly key: string; readonly number: number; /** The series it numbers in (VAN-3144); absent on an item made while each kind kept its own, whose series carries the kind's id. */ readonly series?: string; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported; readonly askerAgent?: string | null; /** How it came in (VAN-5039); absent on an item filed before the way was kept, whose event's actor says it. */ readonly came?: Came; /** The inbox its filing took it past: its own team filed it, so it never waited there (VAN-3214). */ readonly tookOn?: string; /** A request filed open, as its type is. */ readonly open?: true }
+  | { readonly type: 'created'; readonly key: string; readonly number: number; /** The series it numbers in (VAN-3144); absent on an item made while each kind kept its own, whose series carries the kind's id. */ readonly series?: string; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported; readonly askerAgent?: string | null; /** Who filed it, when they filed it for its asker (VAN-3155). */ readonly filedBy?: string; /** How it came in (VAN-5039); absent on an item filed before the way was kept, whose event's actor says it. */ readonly came?: Came; /** The inbox its filing took it past: its own team filed it, so it never waited there (VAN-3214). */ readonly tookOn?: string; /** A request filed open, as its type is. */ readonly open?: true }
   /** A tracker mirror read a change to the ticket (VAN-3076): what it now says, set whole, at the tracker's time of the change. Only the mirror's connector writes one. */
   | { readonly type: 'mirrored'; readonly at: string; /** When the tracker itself last changed the ticket, where the mirror read it; a fill, which reads only fields, names none. */ readonly tracked?: string; readonly title?: string; readonly state?: string; readonly class?: StateClass; readonly labels?: Readonly<Record<string, LabelValue>>; readonly owner?: Owner | null; readonly askerId?: string | null; readonly bodyId?: string }
   /** One entry of the tracker's own history (VAN-3090): who changed which fields there, and when. It reports; the item's state comes from `mirrored`. */
@@ -226,7 +227,7 @@ export type EventData =
   | { readonly type: 'note-edited'; readonly note: number; readonly text: string; readonly was: string }
   /** A note taken back by the same people: it leaves the notes and every count, and its events stay. */
   | { readonly type: 'note-retracted'; readonly note: number; readonly reason?: string }
-  | AudienceEvent
+  | AudienceEvent | JoinedEvent
   /** A runtime reports its run as it goes (VAN-3065), and a person retries, refines, or withdraws a run that ended asking for them. */
   | RunEvent
   /** A goal's value now (VAN-3085), with why, and where it was read when a connector's fact gave it. Only a measure sets `current`. */
@@ -341,7 +342,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       title: d.title,
       state: d.state,
       class: d.class,
-      askerId: d.askerId,
+      askerId: d.askerId, askers: [],
       askerAgent: d.askerAgent ?? null,
       submitted: null,
       enteredFrom: null,
@@ -417,7 +418,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
         ...(d.title !== undefined ? { title: d.title } : {}),
         ...(d.labels !== undefined ? { labels: d.labels } : {}),
         ...(d.owner !== undefined ? { owner: d.owner } : {}),
-        ...(d.askerId !== undefined ? { askerId: d.askerId } : {}),
+        ...(d.askerId !== undefined ? { askerId: d.askerId, askers: askersAfter({ askerId: d.askerId, askers: before.askers }) } : {}),
         ...(d.bodyId !== undefined ? { bodyId: d.bodyId } : {}),
         ...(moved ? { state: d.state!, class: d.class ?? before.class, stateSince: d.at, enteredFrom: before.state, began: before.began ?? (d.class === 'in-progress' ? d.at : null), grade: (d.class ?? before.class) === 'done' ? 'attested' : null } : {}),
         ...(moved && (d.class ?? before.class) === 'done' ? { questions: [] } : {}),
@@ -541,6 +542,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'tagged':
       return { ...s, tags: d.tags };
     case 'allocated': return { ...s, shares: d.shares };
+    case 'joined':
+      return { ...s, askers: askersAfter(before, d.userId) };
     case 'opened':
       return { ...s, open: d.open };
     case 'linked': {

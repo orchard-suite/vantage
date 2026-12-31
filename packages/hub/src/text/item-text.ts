@@ -6,6 +6,7 @@
  * the holders, the delegation, and the links are actions, so a write that changes them is refused with the
  * action that does.
  */
+import { askedLanes } from '../tracking/request-status.ts';
 import { sharesInOrder, type Shares } from '../tracking/shares.ts';
 import { spentLines } from '../tracking/team-shares.ts';
 import { stringify } from 'yaml';
@@ -62,6 +63,10 @@ const CAME_FROM = 'came from';
 const ASKER_STANDS = 'asker stands';
 const CAME_IN = 'came in';
 const LANE = 'lane';
+const ASKED_LANES = 'asked by group';
+const ALSO_ASKED = 'also asked';
+const FILED_BY = 'filed by';
+const UNMET = 'asker account';
 const ASKED_FOR = 'asked for by';
 
 /** The fields that are actions or the hub's own, and the call that changes each. */
@@ -75,6 +80,10 @@ const FIXED: Readonly<Record<string, string>> = {
   [ASKED_FOR]: 'read from the requests this work answers (VAN-3211): a request joins it when its accept names this item as its work',
   [ASKER_STANDS]: "how a request's asker stands in its space is read from its members and filers (VAN-2027); its owner changes them on the Members page",
   [CAME_IN]: 'how it was filed is kept on its filing event (VAN-5039), and nothing changes it',
+  [ASKED_LANES]: "how many asked, by group, is counted from the askers of the requests it came from each time it is read (VAN-3155)",
+  [ALSO_ASKED]: 'who else asked is added on the request: vantage_item {"actions":[{"item":"<key>","join":"<email>"}]}, or join: true for your person (VAN-3155)',
+  [FILED_BY]: 'who filed it for its asker is kept on its filing event (VAN-3155), and nothing changes it',
+  [UNMET]: 'an asker known by their address alone is known here once they sign in (VAN-3155)',
   [LANE]: "the group of askers a request is in, or its work took from it, is worked out from the space's lanes each time it is read (VAN-3155); its space's owner changes the lanes in its settings",
   holders: 'holders change by hold and release: vantage_item {"actions":[{"item":"<key>","hold":"me"}]}',
   delegated: 'the owner delegates it: vantage_item {"actions":[{"item":"<key>","delegate":true}]}',
@@ -131,10 +140,13 @@ export function itemText(c: Card, body: string, url?: string): string {
     state: `${c.state} (${c.stateText}, ${c.class.replace('-', ' ')}${c.grade ? `, ${c.grade}` : ''}${c.awaitsProof ? ', awaits proof' : ''}, since ${c.since})`,
     // On the base for people's work, a tracker's words (VAN-3154): its asker is its reporter, its owner its assignee.
     [c.trackerWords ? 'reporter' : 'asker']: c.asker ?? 'nobody',
+    ...(c.askers ? { [ALSO_ASKED]: [...c.askers] } : {}),
+    ...(c.filing?.filedBy ? { [FILED_BY]: c.filing.filedBy } : {}),
+    ...(c.filing?.unmet ? { [UNMET]: 'has never signed in to this hub; they hear by mail' } : {}),
     ...(c.filing?.stands ? { [ASKER_STANDS]: c.filing.stands } : {}),
     ...(c.filing?.how ? { [CAME_IN]: `${c.filing.how}, on ${c.filed}${c.filing.words === 'theirs' ? "; the body is the asker's own words" : ''}` } : {}),
     ...(c.lane ? { [LANE]: c.lane } : {}),
-    ...(c.askedBy ? { [ASKED_FOR]: [...c.askedBy] } : {}),
+    ...(c.askedBy ? { [ASKED_FOR]: [...c.askedBy.who], [ASKED_LANES]: askedLanes(c.askedBy) } : {}),
     [c.trackerWords ? 'assignee' : 'owner']: c.owner ?? 'none',
     ...(c.private !== undefined ? { private: c.private } : {}),
     ...(c.scope ? { scope: c.scope } : {}),

@@ -7,6 +7,7 @@
  * what the hub will do when the act lands, so a card never promises work
  * that will not happen.
  */
+import { askersMoving } from '../tracking/asker-shape.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -151,7 +152,7 @@ export async function outcomeOf(ctx: AppContext, f: Found, e: ActEffect, what: '
   // A move says what the item becomes, who works next, and whether it comes back to the reader (VANR-392).
   const s = f.item;
   const def = f.kind.definition;
-  const ahead = aheadOf({ ...def, moves: shapedMoves(def, f.caller) }, e.to, (role) => (role === 'owner' && isOwner(s.owner, f.caller)) || (role === 'asker' && s.askerId === f.caller.userId));
+  const ahead = aheadOf({ ...def, moves: shapedMoves(def, f.caller) }, e.to, (role) => (role === 'owner' && isOwner(s.owner, f.caller)) || (role === 'asker' && askersMoving(s).includes(f.caller.userId)));
   const who = ahead.kind === 'proof' && o.reach !== 'run' ? [] : [o.before];
   return { ...o, before: [becomes(def, s.key, e.to), ...who, aheadLine(def, s.key, ahead)].join(' ') };
 }

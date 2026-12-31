@@ -8,6 +8,7 @@
  * person only when the agent asks them to act, by a move that waits on them
  * or a question (VAN-3137), or when the work they started ends.
  */
+import { askersMoving, isAsker } from './asker-shape.ts';
 import { valuesLine } from '@vantage/mcp';
 import { BUILT_IN_ROLES, type JobAct } from '@vantage/model';
 import { rootOf, stateOf, takesBack, type KindDef } from './kinds.ts';
@@ -131,7 +132,7 @@ function waitingFor(input: NoticeInput): Map<string, string[]> {
     for (const role of m.who ?? []) {
       if (role === 'owner') ownerPeople(after.owner, teams).forEach((u) => who.add(u));
       else if (role === 'asker') {
-        if (after.askerId && waitsOnAsker(def, m)) who.add(after.askerId);
+        if (waitsOnAsker(def, m)) askersMoving(after).forEach((u) => who.add(u));
       } else if (!BUILT_IN_ROLES.includes(role)) {
         const r = members.get(role);
         r?.users.forEach((u) => who.add(u));
@@ -162,7 +163,7 @@ export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId
   for (const m of movesThatWait(def, item, jobs, steps)) {
     const named = (m.who ?? []).some((role) => {
       if (role === 'owner') return mineOwner;
-      if (role === 'asker') return item.askerId === caller.userId && waitsOnAsker(def, m);
+      if (role === 'asker') return askersMoving(item).includes(caller.userId) && waitsOnAsker(def, m);
       if (BUILT_IN_ROLES.includes(role)) return false;
       const r = members.get(role);
       return !!r && (r.users.has(caller.userId) || caller.teamIds.some((t) => r.teams.has(t)));
@@ -175,7 +176,7 @@ export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId
 
 /** A request its asker answered back waits on whoever closed it, and on its owner (VAN-3155). */
 function answeredBack({ def, before, after, data, actor, teams, decider }: NoticeInput): Notice[] {
-  if (data.type !== 'moved' || rootOf(def) !== 'request' || !after.askerId || actor.userId !== after.askerId) return [];
+  if (data.type !== 'moved' || rootOf(def) !== 'request' || !isAsker(after, actor.userId)) return [];
   if ((before?.class !== 'parked' && before?.class !== 'done') || after.class === 'parked' || after.class === 'done') return [];
   const to = [...new Set([...(decider ? [decider] : []), ...ownerPeople(after.owner, teams)])].filter((u) => u !== actor.userId);
   return to.length ? [{ kind: 'waiting', to, title: `${after.key} was answered back: ${clip(after.title, 120)}`, text: clip(`${actor.label} answered the ${stateOf(def, data.from)?.text.toLowerCase() ?? data.from} with what it missed.${data.note ? ` ${data.note}` : ''}`) }] : [];

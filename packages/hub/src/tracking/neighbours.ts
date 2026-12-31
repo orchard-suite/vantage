@@ -33,6 +33,8 @@ export interface Neighbour {
   readonly state_since: Date;
   readonly created_at: Date;
   readonly asker_id: string | null;
+  readonly askers: readonly string[];
+  readonly workspace_id: string;
   readonly discarded: boolean;
   /** The reader may see it. */
   readonly seen: boolean;
@@ -68,7 +70,7 @@ export function neighboursOf(ctx: AppContext, p: Principal, item: ItemState): Pr
          union all select l.item_id, 'part', null, 0 from item_links l where l.rel = 'part-of' and l.target = $2
          union all select l.item_id, 'in', l.rel, 0 from item_links l where l.target = $2 and l.rel <> 'part-of'
          union all select t, 'out', null, 0 from unnest($3::text[]) t)
-       select near.side, near.rel, i.id, i.key, i.title, i.state, i.class, w.slug as workspace, k.definition, k.root, i.owner_kind, i.owner_id, i.holders, i.grade, i.state_since, i.created_at, i.asker_id,
+       select near.side, near.rel, i.id, i.key, i.title, i.state, i.class, w.slug as workspace, k.definition, k.root, i.owner_kind, i.owner_id, i.holders, i.grade, i.state_since, i.created_at, i.asker_id, i.askers, i.workspace_id,
               i.discarded is not null as discarded, (w.area_of is not null and w.owner_user_id is null) as sealable, (${vis.sql}) as seen
          from near join item_rows i on i.id = near.id join workspaces w on w.id = i.workspace_id join item_kinds k on k.id = i.kind_id
         where i.org_id = $1

@@ -13,7 +13,7 @@ const SORTS = {
   ran: { where: "e.type = 'ran'", cols: "e.data->'run' as run" },
   run: { where: 'e.run is not null', cols: 'e.run' },
   // The one event that filed it, and whether anyone but its asker wrote its words since.
-  created: { where: "e.type = 'created'", first: true, cols: "e.data->'came' as came, e.actor_id, e.actor_kind, e.agent_id, e.data ? 'imported' as imported, exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'changed' and c.data ? 'bodyId' and c.actor_id is distinct from e.data->>'askerId') as changed" },
+  created: { where: "e.type = 'created'", first: true, cols: "e.data->'came' as came, e.data->>'filedBy' as filed_by, e.actor_id, e.actor_kind, e.agent_id, e.data ? 'imported' as imported, exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'changed' and c.data ? 'bodyId' and c.actor_id is distinct from e.data->>'askerId') as changed" },
   suggested: { where: "e.type = 'suggested'", cols: 'e.data, e.actor_id, e.agent_id, e.at' },
   // Whether a new title or body came after it, so it no longer stands.
   aligned: { where: "e.type = 'aligned'", cols: "e.data, e.actor_id, e.agent_id, e.at, not exists (select 1 from item_events c where c.item_id = e.item_id and c.position > e.position and c.type in ('changed', 'mirrored') and (c.data ? 'bodyId' or c.data ? 'title')) as current" },

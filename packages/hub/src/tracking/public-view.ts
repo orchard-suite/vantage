@@ -12,6 +12,8 @@ import { dayOf } from '../day.ts';
 import { inService } from '../in-service.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { findReadableById, notesAsAsker, reachOf, visibleWhere, type Found } from './access.ts';
+import { filedByName } from './asker-read.ts';
+import { askerCalled, askersOf, isAsker } from './asker-shape.ts';
 import { citedOn } from './align-read.ts';
 import { publicBody } from './audience.ts';
 import { membersOf, openMoves, type MoveOption } from './gate.ts';
@@ -60,8 +62,14 @@ export interface PublicView {
   readonly class: ItemState['class'];
   readonly since: string;
   readonly filed: string;
-  /** The reader asked for it. */
+  /** The reader asked for it first, so its words are theirs to change. */
   readonly yours: boolean;
+  /** How many people asked for it. */
+  readonly askers: number;
+  /** The reader is one of them. */
+  readonly asks: boolean;
+  /** Who filed it for its first asker, for that asker alone. */
+  readonly filedBy?: string;
   /** Everyone who may file in the space reads this view. */
   readonly open: boolean;
   readonly type?: { readonly name: string; readonly title: string };
@@ -83,17 +91,17 @@ export interface PublicView {
 }
 
 /** The fields of the public view a read may name, its body apart. */
-export const PUBLIC_FIELDS = ['public', 'key', 'kind', 'kindName', 'workspace', 'title', 'state', 'stateText', 'class', 'since', 'filed', 'yours', 'open', 'type', 'labels', 'owner', 'holders', 'watching', 'line', 'became', 'repeats', 'questions', 'moves', 'counts', 'version'] as const satisfies readonly (keyof PublicView)[];
+export const PUBLIC_FIELDS = ['public', 'key', 'kind', 'kindName', 'workspace', 'title', 'state', 'stateText', 'class', 'since', 'filed', 'yours', 'askers', 'asks', 'filedBy', 'open', 'type', 'labels', 'owner', 'holders', 'watching', 'line', 'became', 'repeats', 'questions', 'moves', 'counts', 'version'] as const satisfies readonly (keyof PublicView)[];
 
 export const readerOfPublic = (f: Found): PublicReader => ({ userId: f.caller.userId, teamIds: f.caller.teamIds });
 
 /** The public stream of the request a reader found. */
 export const logOf = (ctx: AppContext, f: Found): Promise<PublicLog> => publicLog(ctx.db, f.item, readerOfPublic(f));
 
-/** Who made each event, as a public reader reads it: the asker is named only to themselves. */
-export async function publicActors(ctx: AppContext, item: Pick<ItemState, 'askerId'>, events: readonly PublicEvent[], r: PublicReader): Promise<(e: PublicEvent) => string | null> {
+/** Who made each event, as a public reader reads it: an asker is named only to themselves. */
+export async function publicActors(ctx: AppContext, item: Pick<ItemState, 'askerId' | 'askers'>, events: readonly PublicEvent[], r: PublicReader): Promise<(e: PublicEvent) => string | null> {
   const names = await people(ctx, events.map((e) => e.actorId));
-  return (e) => (e.actorId === null ? (e.name ?? null) : e.actorId === item.askerId && e.actorId !== r.userId ? 'The asker' : (names.get(e.actorId) ?? e.name ?? 'a person'));
+  return (e) => (e.actorId === null ? (e.name ?? null) : (e.actorId !== r.userId && askerCalled(item, e.actorId)) || (names.get(e.actorId) ?? e.name ?? 'a person'));
 }
 
 /** The notes of a public stream: the events whose words are a note, and still stand. */
@@ -155,6 +163,7 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
   const least = waitsOnWork(def, item.state) && became.length ? leastOf(became.map((b) => b.stage)) : undefined;
   const labels = shownLabels(def, item.labels);
   const again = first[0];
+  const filedBy = item.askerId === reader.userId ? await filedByName(ctx, item.id) : undefined;
   return {
     public: true,
     key: item.key,
@@ -169,6 +178,9 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
     since: dayOf(item.stateSince),
     filed: dayOf(stream.events.find((e) => e.data.type === 'created')?.at ?? item.createdAt),
     yours: item.askerId === reader.userId,
+    askers: askersOf(item).length,
+    asks: isAsker(item, reader.userId),
+    ...(filedBy ? { filedBy } : {}),
     open: isOpen(def, item),
     ...(type ? { type: { name: type.name, title: typeTitle(type) } } : {}),
     labels: def.labels.flatMap((l) => (l.name !== 'type' && labels[l.name] !== undefined ? [{ name: l.name, title: l.title ?? l.name, value: labels[l.name]! }] : [])),
@@ -181,7 +193,7 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
     // A repeated request is one the reader opens, or one named by its state alone.
     ...(again ? { repeats: (await readsRequest(ctx, p, again.id)) ?? { state: again.work.state, class: again.work.class } } : {}),
     questions: item.questions.flatMap((q) => {
-      if (!askedOfPublic(q, item.askerId, reader)) return [];
+      if (!askedOfPublic(q, item, reader)) return [];
       const c = questionCard({ id: q.id, text: q.text, ...asWritten(q) });
       return [{ id: c.id, header: c.header, text: c.text, ...(c.why ? { why: c.why } : {}), choices: c.choices, multi: c.multi, ...(c.fields ? { fields: c.fields } : {}), yours: q.to.some((o) => (o.kind === 'user' ? o.id === reader.userId : reader.teamIds.includes(o.id))) }];
     }),

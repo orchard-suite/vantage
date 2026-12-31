@@ -1,9 +1,10 @@
 /**
  * What a person asked for beside what they got (VAN-3211): their request,
  * once the work it became shipped, with that work's own sentence and its
- * screens before and after. Read by the request's page for its asker alone;
+ * screens before and after. Read by the request's page for its askers alone;
  * anyone else reads the request as it stands.
  */
+import { isAsker } from '../tracking/asker-shape.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { calendarDay, dayOf } from '../day.ts';
@@ -25,7 +26,7 @@ interface GotRow extends ShippedItem {
 
 /** What the reader's own finished request got, or nothing: it is not theirs, it is open, or it was answered in words alone. */
 export async function askedGot(ctx: AppContext, p: Principal, f: Found, today: string = dayOf()): Promise<AskedGot | undefined> {
-  if (rootOf(f.kind.definition) !== 'request' || f.item.class !== 'done' || f.item.askerId !== p.userId || p.viewAs) return undefined;
+  if (rootOf(f.kind.definition) !== 'request' || f.item.class !== 'done' || !isAsker(f.item, p.userId) || p.viewAs) return undefined;
   const vis = visibleWhere(await reachOf(ctx, p), 3);
   // The work it became names it as where it came from, or is its proof (VAN-3155); an epic's screens are on its parts.
   const rows = await ctx.dbRead.query<GotRow>(

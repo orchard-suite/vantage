@@ -9,6 +9,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { findReadable, requireNotManaged } from './access.ts';
+import { askersFollow } from './asker-join.ts';
 import { landPictures } from './answer-pictures.ts';
 import { audienceOf } from './audience-rule.ts';
 import { sending, sentWith } from './checkpoint-sent.ts';
@@ -75,7 +76,8 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     const taken = takes.length ? `; ${takes[0]!.type === 'held' ? 'you hold it' : 'your run claims it'} while you work it` : '';
     const sent = await sentWith(tx, sends, s.id);
     const shown = await landPictures(tx, s.id, input.pictures ?? []);
-    return { events: [...given.events.map((x) => ({ id: s.id, data: x })), { id: s.id, data, move: gate.move }, ...shown.map((x) => ({ id: s.id, data: x })), ...takes.map((x) => ({ id: s.id, data: x })), ...sent.events, ...(gate.move.label === 'decline' ? read : [])], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${wrote}${taken}${sent.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    const joined = await askersFollow(tx, p.orgId, def, s, gate.move);
+    return { events: [...given.events.map((x) => ({ id: s.id, data: x })), { id: s.id, data, move: gate.move }, ...shown.map((x) => ({ id: s.id, data: x })), ...joined, ...takes.map((x) => ({ id: s.id, data: x })), ...sent.events, ...(gate.move.label === 'decline' ? read : [])], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${wrote}${taken}${sent.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
   return f.publicly ? moved : withFreed(ctx, p, f.item.id, moved);
 }

@@ -30,6 +30,7 @@ export interface ItemRow {
   readonly state: string;
   readonly class: ItemState['class'];
   readonly asker_id: string | null;
+  readonly askers: string[];
   readonly asker_agent: string | null;
   readonly submitted: Submitted | null;
   readonly entered_from: string | null;
@@ -146,6 +147,7 @@ function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
     state: row.state,
     class: row.class,
     askerId: row.asker_id,
+    askers: row.askers ?? [],
     askerAgent: row.asker_agent,
     submitted: row.submitted,
     enteredFrom: row.entered_from,

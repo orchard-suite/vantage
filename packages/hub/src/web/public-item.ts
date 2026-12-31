@@ -8,7 +8,7 @@
 import type { AppContext } from '../context.ts';
 import { nearDay } from '../day.ts';
 import type { Principal } from '../auth/principal.ts';
-import { notesAsAsker, type Found } from '../tracking/access.ts';
+import { notesAsAsker, ownsAsk, type Found } from '../tracking/access.ts';
 import { fileLink } from '../tracking/file-preview.ts';
 import { asksNote, type MoveOption } from '../tracking/gate.ts';
 import { filesOf } from '../tracking/item-pages.ts';
@@ -116,7 +116,7 @@ function ownOf(f: Found, moves: readonly MoveOption[], body: string): OwnRequest
 export async function requestSide(ctx: AppContext, p: Principal, f: Found, moves: readonly MoveOption[]): Promise<RequestSide | undefined> {
   if (!isRequest(f.kind.definition)) return undefined;
   const mine = notesAsAsker(f);
-  return { notes: mine ? 'own' : 'asks', ...(mine ? { own: ownOf(f, moves, await bodyOf(ctx, f.item)) } : {}) };
+  return { notes: mine ? 'own' : 'asks', ...(ownsAsk(f) ? { own: ownOf(f, moves, await bodyOf(ctx, f.item)) } : {}) };
 }
 
 /** The activity of a request as the public reads it, from its public stream. */
@@ -163,6 +163,6 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
     moves: v.moves.filter((m) => m.to !== duplicateOf(v.moves)).map((m) => ({ to: m.to, label: `${m.label.charAt(0).toUpperCase()}${m.label.slice(1)}`, note: asksNote(m.needs) })),
     files: files.map((x) => ({ name: x.name, ...fileLink(v.key, x), size: `${x.size.toLocaleString('en-US')} bytes` })),
     timeline: await activity(ctx, p, f, v, keys, stream),
-    ...(notesAsAsker(f) ? { own: ownOf(f, v.moves, publicBody(await bodyOf(ctx, f.item))) } : {}),
+    ...(ownsAsk(f) ? { own: ownOf(f, v.moves, publicBody(await bodyOf(ctx, f.item))) } : {}),
   };
 }

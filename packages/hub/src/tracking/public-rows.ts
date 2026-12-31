@@ -102,13 +102,13 @@ export async function publicRow(db: Db, r: Row, kindId: string, since: Date, lab
   };
 }
 
-interface FeedRow { readonly id: string; readonly kind_id: string; readonly asker_id: string | null; readonly labels: ItemState['labels']; readonly key: string; readonly address: string; readonly position: string; readonly actor_kind: string; readonly surface: string }
+interface FeedRow { readonly id: string; readonly kind_id: string; readonly asker_id: string | null; readonly askers: readonly string[]; readonly labels: ItemState['labels']; readonly key: string; readonly address: string; readonly position: string; readonly actor_kind: string; readonly surface: string }
 
 /** The feed's rows on requests the reader reads in public, by position: each as its public stream shows it, and none it does not show. */
 export async function publicChanges(ctx: AppContext, reach: Reach, rows: readonly FeedRow[]): Promise<Map<number, Change[]>> {
   if (!rows.length) return new Map();
   const reader = { userId: reach.userId, teamIds: reach.teamIds };
-  const items = new Map(rows.map((r) => [r.id, { id: r.id, kindId: r.kind_id, askerId: r.asker_id, labels: r.labels }]));
+  const items = new Map(rows.map((r) => [r.id, { id: r.id, kindId: r.kind_id, askerId: r.asker_id, askers: r.askers, labels: r.labels }]));
   const logs = await publicLogs(ctx.db, [...items.values()], reader);
   const out = new Map<number, Change[]>();
   for (const item of items.values()) {

@@ -1,5 +1,5 @@
 /**
- * What an asker changes on their own request without writing its space
+ * What the first asker changes on their own request without writing its space
  * (VAN-3155 point 12): its title, its words, and whether it is open. The
  * part of the body written for the agent is the team's, so it is kept as it
  * stands under whatever the asker writes above it, and is never shown to
@@ -9,7 +9,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest, forbidden } from '../http.ts';
-import { notesAsAsker, requireAuthor, type Found } from './access.ts';
+import { notesAsAsker, ownsAsk, requireAuthor, type Found } from './access.ts';
 import { publicBody, teamBody, type AudienceEvent } from './audience.ts';
 import { editBody } from './body.ts';
 import { membersOf, namedBy } from './gate.ts';
@@ -38,11 +38,11 @@ export function openedEvent(f: Found, s: ItemState, keep: boolean | undefined): 
   const def = f.kind.definition;
   if (rootOf(def) !== 'request') throw badRequest(`private belongs to a request; ${s.key} is a ${f.kind.name}, read by the people of its space`);
   if (keep) {
-    if (!notesAsAsker(f) && !isOwner(s.owner, f.caller)) requireAuthor(f);
+    if (!ownsAsk(f) && !isOwner(s.owner, f.caller)) requireAuthor(f);
     return s.open ? { type: 'opened', open: false } : undefined;
   }
   if (isOpen(def, s)) return undefined;
-  if (!notesAsAsker(f)) throw forbidden(`only the person who asked for ${s.key} opens it to everyone who may file here`);
+  if (!ownsAsk(f)) throw forbidden(`only the person who first asked for ${s.key} opens it to everyone who may file here`);
   const type = typeNamed(def, s.labels['type']);
   if (!type?.open) throw badRequest(`${s.key} stays private: ${type ? `its type, ${type.name}, is private` : 'it has no type yet'}`);
   return { type: 'opened', open: true };
@@ -55,11 +55,11 @@ const beyondWords = (f: Found, input: PutInput): string[] => [
 ];
 
 /** Whether a change is its asker's to their own request, rather than a writer's of the space; a public reader has no other way in. */
-export const ownChange = (f: Found, input: PutInput): boolean => f.publicly === true || (rootOf(f.kind.definition) === 'request' && notesAsAsker(f) && f.caller.role !== 'author' && !beyondWords(f, input).length);
+export const ownChange = (f: Found, input: PutInput): boolean => f.publicly === true || (rootOf(f.kind.definition) === 'request' && ownsAsk(f) && f.caller.role !== 'author' && !beyondWords(f, input).length);
 
 /** An asker's change to their own request: the fields they may set, in one event the history shows. */
 export async function changeOwn(ctx: AppContext, p: Principal, f: Found, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
-  if (!notesAsAsker(f)) throw forbidden(`you read ${f.item.key} and change nothing in it; its words are its asker's to change`);
+  if (!ownsAsk(f)) throw forbidden(notesAsAsker(f) ? `the words of ${f.item.key} are the first asker's to change; add yours in a note` : `you read ${f.item.key} and change nothing in it; its words are its asker's to change`);
   const def = f.kind.definition;
   const other = beyondWords(f, input);
   if (other.length) throw forbidden(`you change the title, the words, and whether ${f.item.key} is private; its ${other.join(', ')} ${other.length === 1 ? 'is' : 'are'} its team's to set`);
