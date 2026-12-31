@@ -4,6 +4,7 @@
  * kit the viewer lays out with when a reader opens, shuts, or zooms into a
  * group or changes the detail depth.
  */
+import { boardEntry } from './board.ts';
 import { layoutView, anchorsOf, depthStops, RULES, type Anchors, type Layout, type LayoutEdge } from '@vantage/layout';
 import type { Model, ResolvedDeckView, ResolvedView, ResolvedRelationView, ResolvedPath, Diagnostic } from '@vantage/model';
 import { drawDeck } from './deck/deck.ts';
@@ -87,6 +88,7 @@ export function viewBundle(model: Model, view: ResolvedView, layout: Layout, svg
     ...(relation && relation.annotations.length ? { annotations: relation.annotations } : {}),
     ...(view.kind === 'doc' ? docEntry(view, { ...opts, assets, theme: bundleTheme(model, opts) }) : {}),
     ...(view.kind === 'deck' ? deckEntry(model, view, opts) : {}),
+    ...(view.kind === 'board' ? boardEntry(view) : {}),
     ...(view.kind === 'roadmap' ? { roadmap: { of: view.of, look: view.look, ...(view.toward !== undefined ? { toward: view.toward } : {}), ...(view.query !== undefined ? { query: view.query } : {}), ...(view.lanes !== undefined ? { lanes: view.lanes } : {}) } } : {}),
     ...(view.kind === 'goals' ? { goals: { ...(view.cut !== undefined ? { cut: view.cut } : {}), ...(view.year !== undefined ? { year: view.year } : {}) } } : {}),
   };
@@ -128,7 +130,8 @@ export function layoutKit(model: Model, opts: BundleOptions = {}): LayoutKit {
     return n.image === undefined ? n : { ...n, image: assetHref(n.image, assets) ?? '' };
   });
   const views = model.views.filter((v): v is ResolvedRelationView => v.kind === 'relation');
-  return { theme: bundleTheme(model, opts), nodes, roots: model.roots, views, icons };
+  const boards = model.views.flatMap((v) => (v.kind === 'board' ? [{ id: v.id, marks: v.marks, arrows: v.arrows }] : []));
+  return { theme: bundleTheme(model, opts), nodes, roots: model.roots, views, icons, ...(boards.length ? { boards } : {}) };
 }
 
 /**
@@ -137,8 +140,10 @@ export function layoutKit(model: Model, opts: BundleOptions = {}): LayoutKit {
  * zoom it into.
  */
 export function kitForView(kit: LayoutKit, viewId: string): LayoutKit {
+  const { boards: all, ...rest } = kit;
+  const boards = all?.filter((b) => b.id === viewId) ?? [];
   const view = kit.views.find((v) => v.id === viewId);
-  if (!view) return { ...kit, nodes: [], roots: [], views: [], icons: {} };
+  if (!view) return { ...rest, nodes: [], roots: [], views: [], icons: {}, ...(boards.length ? { boards } : {}) };
   const byId = new Map(kit.nodes.map((n) => [n.id, n]));
   const rootOf = (id: string): string => {
     let n = byId.get(id);
@@ -160,7 +165,9 @@ export function kitForView(kit: LayoutKit, viewId: string): LayoutKit {
 }
 
 function kitOf(model: Model, opts: BundleOptions): Json {
-  return model.views.some((v) => v.kind === 'relation') ? { kit: layoutKit(model, opts) } : {};
+  if (!model.views.some((v) => v.kind === 'relation' || v.kind === 'board')) return {};
+  const { boards: _, ...kit } = layoutKit(model, opts);
+  return { kit };
 }
 
 /** The bundle around its views: everything but the views themselves. */

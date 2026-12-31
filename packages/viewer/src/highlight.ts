@@ -29,7 +29,7 @@ export class Highlighter {
   }
 
   hover(id: string | undefined, isEdge = false): void {
-    if (this.focused || this.pinned) return;
+    if (this.focused || this.pinned || this.view?.board) return;
     if (!id) return this.clear();
     this.quiet = isEdge ? new Set() : this.inside(id);
     this.light(this.neighbourhood(id, isEdge), false);
@@ -38,6 +38,11 @@ export class Highlighter {
   focus(id: string | undefined): void {
     this.focused = id;
     if (!id) return this.applyPinned();
+    // A board is a surface to read whole, not a system to trace: what is selected is marked, and nothing dims.
+    if (this.view?.board) {
+      this.clear();
+      return void this.svg?.querySelector(`.v-box[data-id="${CSS.escape(id)}"]`)?.classList.add('hi');
+    }
     this.quiet = this.inside(id);
     this.light(this.reachable(id), true);
   }

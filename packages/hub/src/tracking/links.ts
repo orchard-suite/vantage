@@ -5,6 +5,7 @@
  * waited on or became), so a rename or a move never breaks a link. A target is checked when the link is made, never when it
  * is taken away: a box deleted since still leaves a link its item can drop.
  */
+import { boxNames } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
@@ -109,7 +110,7 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
   if (!at?.head) throw badRequest(`no saved document ${m[1]}/${m[2]}`);
   const model = loadStored(at.head.yaml, at.head.imports).model;
   const id = m[3]!;
-  if (rel !== 'view' && !model?.nodes.has(id)) throw badRequest(`${m[1]}/${m[2]} has no box ${id}; vantage_outline ${m[1]}/${m[2]} lists its boxes`);
+  if (rel !== 'view' && !(model && boxNames(model).has(id))) throw badRequest(`${m[1]}/${m[2]} has no box ${id}; vantage_outline ${m[1]}/${m[2]} lists its boxes`);
   if (rel === 'view' && !model?.views.some((v) => v.id === id)) throw badRequest(`${m[1]}/${m[2]} has no view ${id}; vantage_outline ${m[1]}/${m[2]} lists its views`);
   return `${at.doc.id}#${id}`;
 }

@@ -1,5 +1,5 @@
 /**
- * What an embed's address names (VAN-3047), whoever asks: a view, a page,
+ * What an embed's address names (VAN-3047), whoever asks: a view, a box, a page,
  * one of its sections, a slide, an item, a record, a saved query, a set of
  * items, or a line of a standard. A page keeps the thing's own id beside
  * the address it wrote, so a rename or a move never breaks the embed: the
@@ -22,7 +22,7 @@ export type EmbedTarget =
 
 const QUERY = /^queries\/([a-z0-9][a-z0-9-]{0,63})$/;
 /** The things a page embeds; a set of items, a saved query, and a line of a standard have no thing of their own. */
-const EMBEDS: ReadonlySet<string> = new Set(['document', 'view', 'page', 'section', 'item', 'record']);
+const EMBEDS: ReadonlySet<string> = new Set(['document', 'view', 'box', 'page', 'section', 'item', 'record']);
 const LINE = /^standard\/([^#]+)#(.+)$/;
 
 /** The lines of a standard a part names: one record's by its citation, or an area's by its name. */

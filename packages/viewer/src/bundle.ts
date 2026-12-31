@@ -1,5 +1,6 @@
 /** What the viewer receives: one JSON object, embedded in the HTML or fetched from the server. */
 import type { LayoutKit } from '@vantage/render/engine';
+import type { BoardState } from '@vantage/model/resolved';
 import type { RoadmapLook } from '@vantage/model';
 
 export interface BundleFact {
@@ -104,12 +105,18 @@ export interface BundlePicture {
   readonly figureHeight?: number;
   readonly boxes: readonly BundleBox[];
   readonly edges: readonly BundleEdge[];
+  /** A whiteboard: what lies on it, and the point of the board at the picture's top left corner (VAN-3056). */
+  readonly board?: BundleBoard;
+}
+
+export interface BundleBoard extends BoardState {
+  readonly origin: { readonly x: number; readonly y: number };
 }
 
 export interface BundleView extends BundlePicture {
   readonly id: string;
   readonly title: string;
-  readonly kind: 'relation' | 'sequence' | 'flow' | 'walkthrough' | 'page' | 'timeline' | 'doc' | 'deck' | 'roadmap' | 'goals';
+  readonly kind: 'relation' | 'sequence' | 'flow' | 'walkthrough' | 'page' | 'timeline' | 'doc' | 'deck' | 'roadmap' | 'goals' | 'board';
   readonly group?: string;
   /** A part other views extend; out of the picker until the reader turns on Show parts. */
   readonly hidden?: boolean;
@@ -306,6 +313,11 @@ export function pickerOrder(views: readonly BundleView[], parts = false): Bundle
   return [...groups.values()].flat();
 }
 
+/** The view one place before or after another in the picker's order, or the one at the end. */
+export function besideView(views: readonly BundleView[], id: string | undefined, by: 1 | -1): BundleView | undefined {
+  return views[Math.max(0, Math.min(views.length - 1, views.findIndex((v) => v.id === id) + by))];
+}
+
 /** What the app bar says while the hub draws a newer version than the one on the stage. */
 export function drawingNote(bundle: Bundle): string | undefined {
   const lease = leaseNote(bundle.hub?.leases ?? []);
@@ -376,7 +388,7 @@ export function pickerTree(views: readonly BundleView[], parts = false): PickerG
 /** The base view with another picture of it swapped in. */
 export function withPicture(base: BundleView, pic: BundlePicture): BundleView {
   const { figureHeight: _old, ...rest } = base;
-  return { ...rest, svg: pic.svg, width: pic.width, height: pic.height, ...(pic.figureHeight !== undefined ? { figureHeight: pic.figureHeight } : {}), boxes: pic.boxes, edges: pic.edges };
+  return { ...rest, svg: pic.svg, width: pic.width, height: pic.height, ...(pic.figureHeight !== undefined ? { figureHeight: pic.figureHeight } : {}), boxes: pic.boxes, edges: pic.edges, ...(pic.board ? { board: pic.board } : {}) };
 }
 
 declare global {

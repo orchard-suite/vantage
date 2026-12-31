@@ -16,7 +16,7 @@
     "vantage_patch": "e24edf78f0c733b1",
     "vantage_read": "fe8e638b3be6cd7d",
     "vantage_render": "5023ce6c8552f922",
-    "vantage_tool": "816badba4581ef50",
+    "vantage_tool": "40edf319b3bb464e",
     "vantage_validate": "3cabee278e8bfd36",
     "vantage_write": "040e7ee68b6e8115"
   },
@@ -26,6 +26,7 @@
     "read_journal": "c64b5a1c4d1015ce",
     "read_page": "d8fe5dea9a30cfee",
     "vantage_access": "d67bfd56219b584c",
+    "vantage_board": "94ad2b585aae6857",
     "vantage_bundle": "89cb571cc9f061d5",
     "vantage_comment": "1d83f6cc247a5734",
     "vantage_comments": "f11430834bd69c3e",

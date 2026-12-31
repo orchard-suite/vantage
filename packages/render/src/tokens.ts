@@ -345,9 +345,10 @@ function declarations(s: Surfaces, paths: Record<string, string>, brand: 'light'
  * (`data-theme` light or dark).
  */
 export function tokenCss(dark: 'attribute' | 'system'): string {
-  const light = `:root{color-scheme:light;${STATIC};${declarations(LIGHT, PATH_COLORS.light, 'light')}}`;
+  const lightDecl = `color-scheme:light;${declarations(LIGHT, PATH_COLORS.light, 'light')}`;
   const darkDecl = `color-scheme:dark;${declarations(DARK, PATH_COLORS.dark, 'dark')}`;
-  return dark === 'attribute' ? `${light}[data-theme=dark]{${darkDecl}}` : `${light}${systemDark(darkDecl)}`;
+  // By the attribute, a part of the page may keep a look of its own: a live thing drawn in a picture wears the picture's.
+  return dark === 'attribute' ? `:root{${STATIC}}:root,[data-theme=light]{${lightDecl}}[data-theme=dark]{${darkDecl}}` : `:root{${STATIC};${lightDecl}}${systemDark(darkDecl)}`;
 }
 
 /** Dark declarations for a page that follows the system setting unless its root names the reader's pick. */

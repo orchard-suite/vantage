@@ -19,6 +19,7 @@ import { READ_STYLES } from './styles-read.ts';
 import { SLIDE_STYLES } from './styles-slides.ts';
 import { OVERVIEW_STYLES } from './styles-overview.ts';
 import { HANDS_STYLES } from './styles-hands.ts';
+import { BOARD_STYLES } from './styles-board.ts';
 import { FRAME_STYLES } from './styles-frame.ts';
 
 /** The page the viewer owns alone: the whole document is its. Inside the hub's frame the same rules hold only inside the viewer (FRAMED_STYLES). */
@@ -190,7 +191,7 @@ a.v-brand:hover{background:var(--hover)}
 .v-menu-info b{font:590 var(--fs-s) var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
 `;
 
-const PARTS = BASE + SIDEBAR + HEADER + STAGE_STYLES + OPEN_STYLES + DOCK_STYLES + DIALOG_STYLES + PRESENCE_STYLES + EDIT_STYLES + TALK_STYLES + REVIEW_STYLES + READ_STYLES + SLIDE_STYLES + OVERVIEW_STYLES + HANDS_STYLES;
+const PARTS = BASE + SIDEBAR + HEADER + STAGE_STYLES + OPEN_STYLES + DOCK_STYLES + DIALOG_STYLES + PRESENCE_STYLES + EDIT_STYLES + TALK_STYLES + REVIEW_STYLES + READ_STYLES + SLIDE_STYLES + OVERVIEW_STYLES + HANDS_STYLES + BOARD_STYLES;
 
 /** The kit comes before the viewer's own rules, so a v- class always wins where the two meet. */
 export const STYLES = tokenCss('attribute') + kitCss('attribute') + PAGE + PARTS;

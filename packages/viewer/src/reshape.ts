@@ -5,6 +5,7 @@
  * finds them as they were. Nothing here is saved; presence may carry the
  * changes to a reader who follows, and the document never changes.
  */
+import type { BoardState } from '@vantage/model/resolved';
 import type { PictureRequest } from '@vantage/render/engine';
 import type { Bundle, BundleBox, BundlePicture, BundleView } from './bundle.ts';
 import { LayoutEngine, type EngineSource } from './engine.ts';
@@ -100,8 +101,18 @@ export class Reshaper {
     return true;
   }
 
+  /** A whiteboard as a hand has it, shown in place of the hub's picture until the hub has drawn it too. */
+  readonly held = new Map<string, BundlePicture>();
+
+  /** Draws a whiteboard as a hand has it now. */
+  drawBoard(view: BundleView, board: BoardState): Promise<BundlePicture | undefined> {
+    const { marks, arrows } = board;
+    return this.engine(view)?.request({ view: view.id, open: [], shut: [], board: { title: view.title, marks, arrows } }, true) ?? Promise.resolve(undefined);
+  }
+
   /** The picture on hand for the view and zoom: the view itself when the reader changed nothing, else one laid out already. */
   ready(base: BundleView, zoom: string | undefined): BundlePicture | undefined {
+    if (this.held.has(base.id)) return this.held.get(base.id);
     if (this.authored(base, zoom)) return base;
     return this.engine(base)?.peek(this.request(base, this.scope(base), zoom));
   }

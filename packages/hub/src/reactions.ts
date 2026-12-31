@@ -6,6 +6,7 @@
  * redraw their badges. A box a later save drops keeps its reactions; the
  * list marks them orphaned.
  */
+import { boxNames } from '@vantage/model';
 import { z } from 'zod';
 import type { AppContext } from './context.ts';
 import { channelName } from './db/db.ts';
@@ -69,7 +70,7 @@ async function headBoxes(ctx: AppContext, document: DocumentRow, views: readonly
   const head = await headVersion(ctx.db, document);
   const model = head ? loadStored(head.yaml, head.imports).model : undefined;
   if (!head || !model) return undefined;
-  const nodes = [...model.nodes.keys()];
+  const nodes = [...boxNames(model).keys()];
   const boxes = new Map<string, Set<string>>();
   for (const view of new Set(views)) {
     const ids = new Set(nodes);

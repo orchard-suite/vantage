@@ -27,9 +27,9 @@ function catalog(state: { down?: boolean } = {}): { opts: TestOptions; asked: UR
       if (state.down) return Response.json({ error: 'starting' }, { status: 503 });
       const hidden = url.searchParams.get('for') !== 'ada@example.com' && url.searchParams.get('for') !== 'bob@example.com';
       if (hidden) return Response.json({ error: 'not found' }, { status: 404 });
-      if (url.pathname === '/v1/blueprints/shop_till') return Response.json({ id: 'shop_till', title: 'Till', fields: { serial: { type: 'string', title: 'Serial number' }, spec: { type: 'object', title: 'Spec' }, seen: { type: 'datetime', title: 'Last seen' } } });
+      if (url.pathname === '/v1/blueprints/shop_till') return Response.json({ id: 'shop_till', title: 'Till', fields: { serial: { type: 'string', title: 'Serial number' }, spec: { type: 'object', title: 'Spec' }, care_tier: { type: 'string' }, seen: { type: 'datetime', title: 'Last seen' } } });
       if (decodeURIComponent(url.pathname) === `/v1/entities/shop_till/${KEY}`)
-        return Response.json({ blueprint: 'shop_till', key: KEY, title: NAME, fields: { serial: FACT, spec: { a: 1 }, seen: '2026-12-01T15:00:00Z' }, status: { level: 'red', reasons: ['It is offline'] }, outgoing: [{ relation: 'store', title: 'Store', target: { blueprint: 'store', key: 's1' }, targetTitle: 'Main street' }], changes: ['03', '02', '01'].map((d) => ({ at: `2026-12-${d}T15:00:00Z`, kind: 'entity.updated', source: 'fleet', detail: { fields: ['serial'] } })) });
+        return Response.json({ blueprint: 'shop_till', key: KEY, title: NAME, fields: { serial: FACT, spec: { a: 1 }, care_tier: 'gold', seen: '2026-12-01T15:00:00Z' }, status: { level: 'red', reasons: ['It is offline'] }, outgoing: [{ relation: 'store', title: 'Store', target: { blueprint: 'store', key: 's1' }, targetTitle: 'Main street' }], changes: ['03', '02', '01'].map((d) => ({ at: `2026-12-${d}T15:00:00Z`, kind: 'entity.updated', source: 'fleet', detail: { fields: ['serial'] } })) });
       if (url.pathname === '/v1/find') return Response.json({ named: [{ entity: { blueprint: 'shop_till', key: KEY, title: NAME } }, { entity: { blueprint: 'vantage_item', key: 'x', title: 'The hub\'s own' } }] });
       return Response.json({ error: 'not found' }, { status: 404 });
     },
@@ -68,7 +68,7 @@ describe('one thing of the catalog', () => {
 
     const { view } = await pageModel(t, HREF, ada.headers, 'catalog-thing');
     expect(view.thing).toMatchObject({ title: NAME, kindTitle: 'Till', page: 'https://orrery.example.com/entities/shop_till/fleet%2Ftill%207', health: { level: 'red', reasons: ['It is offline'] }, drawnThere: 1, ties: [{ label: 'Store', things: [{ title: 'Main street', href: '/catalog/store/s1' }] }] });
-    expect(view.thing.facts.map((f) => [f.label, f.text])).toEqual([['Serial number', FACT], ['Last seen', '2026-12-01T15:00:00Z']]);
+    expect(view.thing.facts.map((f) => [f.label, f.text])).toEqual([['Serial number', FACT], ['Care tier', 'gold'], ['Last seen', '2026-12-01T15:00:00Z']]);
     // The same change made again and again is one entry.
     expect(view.thing.history).toEqual([{ at: '2026-12-03T15:00:00Z', what: 'Changed Serial number', by: 'fleet', since: '2026-12-01T15:00:00Z', times: 3 }]);
     expect([view.items.open, view.items.closed, view.items.rows.map((r) => r.key)]).toEqual([3, 1, ['ASK-3', 'VLT-1', 'ASK-1', 'ASK-2']]);

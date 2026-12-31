@@ -7,11 +7,13 @@
  * reader may not open says only that, what is gone says so, and what was
  * just saved says that it is being drawn.
  */
+import { boxNames } from '@vantage/model';
 import { renderDoc, renderLine } from '@vantage/render';
 import { PublicationSchema } from '@vantage/publish';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { workspaceForDocument } from '../bundles/door.ts';
+import { loadStored } from '../documents/model.ts';
 import { headVersion } from '../documents/repo.ts';
 import { documentFollowing } from '../identity/documents.ts';
 import { thingById, type Thing } from '../identity/things.ts';
@@ -43,7 +45,7 @@ export type EmbedAnswer = { readonly address: string } & (
   | { readonly status: 'closed' | 'gone' | 'drawing' }
   | {
       readonly status: 'ok';
-      readonly kind: 'view' | 'section' | 'slide' | 'item' | 'record' | 'query' | 'line';
+      readonly kind: 'view' | 'box' | 'section' | 'slide' | 'item' | 'record' | 'query' | 'line';
       /** What it is called: its key first, where it has one. */
       readonly key?: string;
       readonly title: string;
@@ -131,6 +133,21 @@ async function documentPart(ctx: AppContext, p: Principal, thing: Thing): Promis
   return svg === undefined ? undefined : { address: '', status: 'ok', kind: 'view', title: view.title ?? document.name, url, facts: [document.name], svg, theme: live ? 'light' : theme };
 }
 
+/** A box, or a mark on a whiteboard, as it reads now: its name, what it says of itself, and its facts. */
+async function boxShown(ctx: AppContext, p: Principal, thing: Thing): Promise<Shown | undefined> {
+  const doc = (await ctx.dbRead.query<{ slug: string; workspace_id: string }>('select slug, workspace_id from documents where id = $1 and org_id = $2', [thing.home_id, p.orgId]))[0];
+  const space = doc && (await workspaceById(ctx.db, doc.workspace_id));
+  if (!doc || !space) return undefined;
+  const { workspace, document } = await documentFollowing(ctx.db, p, await workspaceForDocument(ctx.db, p, space.slug, 'viewer'), doc.slug, 'viewer');
+  const head = await headVersion(ctx.dbRead, document);
+  const model = head && loadStored(head.yaml, head.imports).model;
+  const title = model && boxNames(model).get(thing.name);
+  if (title === undefined) return undefined;
+  const n = model!.nodes.get(thing.name);
+  const facts = n ? [...(n.subtitle ? [n.subtitle] : []), ...n.facts.map((f) => (f.label ? `${f.label}: ${f.value}` : f.value)), `in ${document.name}`] : [`on ${document.name}`];
+  return { address: '', status: 'ok', kind: 'box', title, url: `${documentLink(ctx, workspace.slug, document.slug)}#${encodeURIComponent(thing.name)}`, facts, ...(n?.description ? { html: renderDoc('', n.description).html } : {}) };
+}
+
 async function itemShown(ctx: AppContext, p: Principal, id: string): Promise<Shown | undefined> {
   const at = (await ctx.dbRead.query<{ key: string; slug: string }>('select i.key, w.slug from items i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.id = $2', [p.orgId, id]))[0];
   if (!at) return undefined;
@@ -188,7 +205,9 @@ export async function readEmbed(ctx: AppContext, p: Principal, address: string, 
               ? await itemShown(ctx, p, target.thing.id)
               : target.thing.kind === 'record'
                 ? await recordShown(ctx, p, `adr:${target.thing.id}`)
-                : await documentPart(ctx, p, target.thing);
+                : target.thing.kind === 'box'
+                  ? await boxShown(ctx, p, target.thing)
+                  : await documentPart(ctx, p, target.thing);
     if (shown === 'drawing') return { address, status: 'drawing' };
     return shown ? { ...shown, address } : { address, status: 'gone' };
   } catch (err) {

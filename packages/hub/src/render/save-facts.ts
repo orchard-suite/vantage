@@ -4,14 +4,14 @@
  * the save parses it once, and never on the event loop that answers
  * requests.
  */
-import { codeTies, evidenceLines, parseGlossary, type Document, type GlossaryScope, type GlossaryTerm, type Model, type SupportLine } from '@vantage/model';
+import { boardMarks, boxNames, codeTies, evidenceLines, parseGlossary, type Document, type GlossaryScope, type GlossaryTerm, type Model, type SupportLine } from '@vantage/model';
 import { docPages, docText, documentFiles, MapAssetSource, parseDeck, splitAway, type AssetSource } from '@vantage/render';
 import { documentCites, type Cite } from '../decisions/citations.ts';
 import { loadedBindDetail, loadedSources, loadStored, searchText, type BindDetail, type ImportMap } from '../documents/model.ts';
 import { documentForm, documentParts, type DocumentForm } from '../documents/form.ts';
 import { wordsInViews, type ViewWords } from './view-words.ts';
 import { sitesIn } from '../sites/named.ts';
-import { boxHash, claimHash, pageHash, type Part } from '../identity/things.ts';
+import { boxHash, claimHash, markHash, pageHash, type Part } from '../identity/things.ts';
 import { pageNames, type PlaceNames } from '../identity/names-in.ts';
 import type { PageFacts } from '../pages/kept.ts';
 import { estateFactsOf, type EstateFacts } from '../estate/facts.ts';
@@ -152,7 +152,7 @@ export function pageLinks(model: Model, assets: AssetSource): PageLink[] {
 
 /** What another document may name here: every box, every view, and each page's headings as `view#heading`. */
 function holdings(model: Model, assets: AssetSource): string[] {
-  const out = [...model.nodes.keys(), ...model.views.map((v) => v.id)];
+  const out = [...boxNames(model).keys(), ...model.views.map((v) => v.id)];
   for (const [view, page] of docPages(model, assets)) for (const h of page.headings) out.push(`${view}#${h.id}`);
   return out;
 }
@@ -160,11 +160,12 @@ function holdings(model: Model, assets: AssetSource): string[] {
 /** What each page of a document names. */
 export const namesOf = (model: Model, assets: AssetSource): PlaceNames[] => [...docPages(model, assets)].map(([view, page]) => pageNames(view, page));
 
-/** What a document's pages embed, and the evidence they rest on; undefined when it holds no page. */
+/** What a document's pages and whiteboards embed, and the evidence its pages rest on; undefined when it holds neither. */
 export function pageFactsOf(model: Model, document: Document | undefined, assets: AssetSource): PageFacts | undefined {
   const embeds: { view: string; address: string }[] = [];
   const pages = docPages(model, assets);
-  if (!pages.size) return undefined;
+  for (const v of model.views) if (v.kind === 'board') for (const m of v.marks) if (m.embed !== undefined) embeds.push({ view: v.id, address: m.embed });
+  if (!pages.size && !model.views.some((v) => v.kind === 'board')) return undefined;
   for (const [view, page] of pages) {
     for (const address of page.embeds) embeds.push({ view, address });
   }
@@ -174,7 +175,7 @@ export function pageFactsOf(model: Model, document: Document | undefined, assets
 
 /** The parts a version holds: every view, box, and claim, each page file, each page's headings, and each deck's slides. */
 export function partsOf(model: Model, assets: AssetSource): Part[] {
-  const out: Part[] = [...[...model.nodes.values()].map((n): Part => ({ kind: 'box', name: n.id, hash: boxHash(n) })), ...model.claims.map((c): Part => ({ kind: 'claim', name: `claims.${c.id}`, hash: claimHash(c.says) }))];
+  const out: Part[] = [...[...model.nodes.values()].map((n): Part => ({ kind: 'box', name: n.id, hash: boxHash(n) })), ...model.claims.map((c): Part => ({ kind: 'claim', name: `claims.${c.id}`, hash: claimHash(c.says) })), ...boardMarks(model).map((m): Part => ({ kind: 'box', name: m.id, hash: markHash(m) }))];
   const files = new Map<string, string>();
   for (const v of model.views) {
     // A slide sits in its deck's view as a heading sits in its page, so an embed of one finds it after a rename.
