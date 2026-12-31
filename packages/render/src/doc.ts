@@ -18,14 +18,17 @@
  * document (`![caption](assets/screen.png)`), drawn from what `files` answers
  * for its path; a path that leaves the document's folder draws nothing.
  *
- * Raw HTML in the Markdown is shown as text, never run. Runs in a browser too.
+ * Raw HTML in the Markdown is shown as text, never run. Runs in a browser
+ * too: it imports only what a browser can load.
  */
 import MarkdownIt from 'markdown-it';
 import cjkFriendly from 'markdown-it-cjk-friendly';
 import type Token from 'markdown-it/lib/token.mjs';
-import { asideOf, isDocumentPath, isPractice, KEYS_MAX, splitKeys, termKey, type KeyLinks } from '@vantage/model';
-import { awayHref, splitAway } from './away.ts';
-import { isFilm, stillOf } from './hrefs.ts';
+import { splitAway } from '@vantage/model/away';
+import { termKey } from '@vantage/model/glossary';
+import { asideOf, KEYS_MAX, splitKeys, type KeyLinks } from '@vantage/model/keys';
+import { isDocumentPath, isPractice } from '@vantage/model/resolved';
+import { awayHref, isFilm, stillOf } from './hrefs.ts';
 import { promptHtml, promptOf, type DocPrompt } from './doc-prompt.ts';
 import { restrictedBlocks } from './doc-restricted.ts';
 import { ansiHtml, hasAnsi, stripAnsi } from './ansi.ts';
@@ -420,6 +423,12 @@ export function renderDoc(viewId: string, markdown: string, files?: DocFiles, aw
   const tokens: Token[] = shared.parse(markdown, env);
   const html = shared.renderer.render(tokens, shared.options, env);
   return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, keys: env.keys, terms: env.terms, files: env.files, refused: env.refused, prompts: env.prompts, sections: sectionsOf(tokens), away: env.awayRefs };
+}
+
+/** A page's Markdown as the blocks and marks it is drawn from, for the page editor to read a page the way a reader's page does. */
+export function docTokens(markdown: string): Token[] {
+  shared ??= build();
+  return shared.parse(markdown, envOf('', undefined, undefined, undefined));
 }
 
 /** One line of Markdown as HTML with no block around it: its links, keys, bold, and code are drawn, and a mark that would open a block stays words. */

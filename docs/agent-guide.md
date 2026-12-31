@@ -711,7 +711,66 @@ page embeds is a file in the working copy, or goes in `assets` once: one
 already attached stays while a page still names it, and goes with the save
 that stops naming it. A page someone else changed since you read it is
 merged line by line; when both changed the same lines the conflict comes
-back and nothing is saved.
+back and nothing is saved. A person may edit the same page in the browser
+(VAN-3046): it writes this same Markdown, and leaves every block they did
+not touch as you wrote it, byte for byte.
+
+### Page templates
+
+A page template says what a page of its kind must hold: its sections and
+who reads it (VAN-3046). `vantage_outline page-templates` lists the ones
+you may use. Vantage ships `meeting-notes`, `how-to`, `runbook`,
+`postmortem`, `system-overview`, and `onboarding-guide`, and a space
+publishes its own.
+
+To write a page from one, read `page-templates/<name>` and what you were
+given (a box, an item, a page of notes, a repository's files) in one
+`vantage_read`. The answer holds the document to write, the page it starts
+as, and how the page names its evidence. Then write it, whole:
+
+```yaml
+title: Orders are late
+views:
+  - id: page
+    kind: doc
+    title: Orders are late
+    template: runbook          # stays on the page, so the check knows what it owes
+    file: pages/page.md
+    beside: map>requests       # the picture of the box it was filled from
+evidence:
+  - { to: page#fix-it, files: [ops/orders/], commit: 4f1c2ab }
+```
+
+- The page keeps its template. A section the template requires and the
+  page lacks is a warning that names the section
+  (`template-section-missing`), on every save. A section is found by its
+  anchor: reword a heading and keep the anchor, `## Put it right {#fix-it}`.
+- A section that still says only what the template said is a note
+  (`template-section-unwritten`).
+- A template that does not reach the page's space is a warning
+  (`template-unknown`).
+
+A template of a space's own is a document with a `template:` block and one
+page. Its `##` headings are the sections, and the words under each say what
+goes there:
+
+```yaml
+title: Release note
+template:
+  line: Tell people what changed in a release   # when to use it
+  audience: Everyone who uses the shop
+  optional: [known-faults]                       # every other ## section is required
+views:
+  - { id: page, kind: doc, title: Release note, file: pages/page.md }
+```
+
+An author of the space publishes it as a style is published, in editions:
+`vantage_styles` with its address and `publish: "<note>"`. It reaches the
+space itself and every space whose owner is this space's scope or sits
+under it. A page names it `template: shop/release-note` and is held to its
+newest edition, or `shop/release-note@2` for one that never changes. In the
+hub, people pick a template when they create a page, and publish one from
+its own page.
 
 ### Glossary
 
@@ -2903,7 +2962,7 @@ an outline ends with it and with what links to the thing.
 
 A plan also files documents into folders and moves folders, which
 changes no address and rewrites no link (VAN-3045). A folder is named by
-its names from the top, split by `/` (`NetSuite / Knowledge`); an empty
+its names from the top, split by `/` (`Orders / Knowledge`); an empty
 path is the top of the space. A folder's name holds no `/`.
 
 - File a document: its step names the document and `folder`, the folder
@@ -2918,6 +2977,11 @@ path is the top of the space. A folder's name holds no `/`.
 - Make an empty folder: the space as `thing` and its path as
   `folder`. Drop one: `from` and `drop: true`; it must hold nothing as
   the plan leaves it.
+- Order what sits side by side: `before` on any of these steps, or alone.
+  Documents and folders beside each other share one order, the one people
+  see (VAN-3046). `before` takes the slug of the document or the name of
+  the folder the thing goes just before; empty puts it last. A thing
+  nobody placed comes after the placed ones, by name.
 
 Folders are made and moved first, then documents are filed, then folders
 dropped, so a document names its folder as the plan leaves the folders,
@@ -2925,15 +2989,15 @@ and a folder the plan empties can drop in the same act:
 
 ```json
 {"plan": [
-  {"thing": "ops", "from": "netsuite-kb", "folder": "NetSuite / Knowledge"},
-  {"thing": "ops/netsuite-today", "folder": "NetSuite"},
+  {"thing": "ops", "from": "orders-kb", "folder": "Orders / Knowledge"},
+  {"thing": "ops/orders-today", "folder": "Orders", "before": "Knowledge"},
   {"thing": "ops", "from": "one-off", "drop": true}
 ], "dryRun": true}
 ```
 
 A plan of only these steps you apply yourself, after its dry run; one
 that also changes an address waits for a person. Undo puts every
-document and folder back, and drops the folders the plan made.
+document and folder back in its old place, and drops the folders the plan made.
 
 A split moves some of a document's views into another document: write
 each view there first, with the boxes, relations, and page it draws, then

@@ -10,6 +10,8 @@
  */
 import { WriteError } from '../kit/controls.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { StartFrom, useTemplates } from './create-template.tsx';
+import type { OfferedTemplate } from '../../../hub/src/documents/page-templates.ts';
 import { docYaml, type CreateSpace } from '../../../hub/src/web/create-model.ts';
 import { PROJECT_STARTERS, type ProjectStarter } from '../../../hub/src/tracking/project-starters.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -25,6 +27,8 @@ export type CreateAs = 'item' | 'record' | 'page' | 'diagram' | 'project';
 export interface CreateOpen {
   readonly space?: string;
   readonly form?: CreateAs;
+  /** The folder of that space a new page or diagram is filed in, by its id. */
+  readonly folder?: string;
   /** The work type of a new item, by its address. */
   readonly kind?: string;
   readonly title?: string;
@@ -79,7 +83,7 @@ function Pick({ label, list, cur, space, onPick }: { readonly label: string; rea
 }
 
 /** Where a project, an item, a record, or a document lands once made; null when whoever asked for it stays where they are. */
-async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; /** It is a request, which goes to its type's owner, never to whoever asks (VAN-3155). */ asks: boolean; reg: string; cat: string; as: string; who: 'self' | 'agent'; agent: string | undefined; starter: ProjectStarter; labels: Readonly<Record<string, string>>; made: CreateOpen['made']; key: string }): Promise<string | null> {
+async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; /** It is a request, which goes to its type's owner, never to whoever asks (VAN-3155). */ asks: boolean; reg: string; cat: string; as: string; who: 'self' | 'agent'; agent: string | undefined; starter: ProjectStarter; labels: Readonly<Record<string, string>>; made: CreateOpen['made']; folder: string | undefined; template: OfferedTemplate | undefined; key: string }): Promise<string | null> {
   const ws = encodeURIComponent(o.space);
   if (o.form === 'project') {
     const j = await send<{ space: string; kinds: { kind: string }[] }>('POST', '/api/v1/projects', { name: o.title, starter: o.starter, ...(o.space ? { space: o.space } : {}) });
@@ -98,7 +102,7 @@ async function make(o: { form: CreateAs; title: string; desc: string; space: str
     const j = await send<{ decision: { ref: string } }>('POST', `/api/v1/registries/${encodeURIComponent(o.reg)}/decisions${o.as ? `?as=${encodeURIComponent(o.as)}` : ''}`, { title: o.title, status: 'proposed', category: Number(o.cat), decidedOn: new Date().toLocaleDateString('en-CA'), context: '', decision: o.desc, consequences: '' });
     return `/w/${ws}/decisions/${encodeURIComponent(j.decision.ref)}`;
   }
-  const j = await send<{ document: { slug: string } }>('POST', `/api/v1/workspaces/${ws}/documents`, { name: o.title, yaml: docYaml(o.form, o.title, o.desc), message: 'Created in Vantage', ...(o.as ? { as: o.as } : {}) });
+  const j = await send<{ document: { slug: string } }>('POST', `/api/v1/workspaces/${ws}/documents`, { name: o.title, yaml: docYaml(o.form, o.title, o.desc, o.form === 'page' ? o.template : undefined), message: 'Created in Vantage', ...(o.folder ? { folder: o.folder } : {}), ...(o.as ? { as: o.as } : {}) });
   return `/w/${ws}/${encodeURIComponent(j.document.slug)}`;
 }
 
@@ -116,6 +120,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   const [type, setType] = useState('');
   const [must, setMust] = useState<Readonly<Record<string, string>>>({});
   const [who, setWho] = useState<'self' | 'agent'>('self');
+  const [from, setFrom] = useState('');
   const [starter, setStarter] = useState<ProjectStarter>(PROJECT_STARTERS[0].id);
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
@@ -162,6 +167,8 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   // A page, a diagram, or a record made in an area of a space says what it is, one of the kinds the area holds (VAN-2040).
   const holds = s.holds && (form === 'page' || form === 'diagram' || form === 'record') ? s.holds : undefined;
   const held = holds?.find((x) => x.kind === what) ?? holds?.[0];
+  const templates = useTemplates(form === 'page' ? space : '');
+  const startsFrom = templates.find((t) => t.ref === from);
   const blocked = (form === 'item' && !k) || (form === 'record' && !r) || (form !== 'project' && !space) || (holds !== undefined && !held);
   const pickForm = (f: CreateAs): void => {
     setForm(f);
@@ -189,10 +196,11 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
     setBusy(true);
     setSay(null);
     key.current ??= crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`;
-    make({ form, title: t, desc: desc.trim(), space, kind: k, asks, reg: r?.prefix ?? '', cat: c, as: held?.kind ?? '', who: handing ? 'agent' : 'self', agent: starts?.agent, starter, labels: { ...(open?.labels ?? {}), ...(typed ? { type: typed.name } : {}), ...Object.fromEntries(fields.map((f) => [f.name, must[f.name]!.trim()])) }, made: open?.made, key: key.current })
+    make({ form, title: t, desc: desc.trim(), space, kind: k, asks, reg: r?.prefix ?? '', cat: c, as: held?.kind ?? '', who: handing ? 'agent' : 'self', agent: starts?.agent, starter, labels: { ...(open?.labels ?? {}), ...(typed ? { type: typed.name } : {}), ...Object.fromEntries(fields.map((f) => [f.name, must[f.name]!.trim()])) }, made: open?.made, folder: open?.space === space ? open.folder : undefined, template: startsFrom, key: key.current })
       .then((href) => {
         setTitle('');
         setDesc('');
+        setFrom('');
         setBusy(false);
         setType('');
         setMust({});
@@ -252,7 +260,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
         <label className="sr-only" htmlFor="create-desc">
           Description
         </label>
-        <textarea className="desc" id="create-desc" name="desc" rows={2} maxLength={20000} placeholder={PLACEHOLDER[form]} value={desc} onChange={(e) => setDesc(e.target.value)} />
+        <textarea className="desc" id="create-desc" name="desc" rows={2} maxLength={20000} placeholder={form === 'page' && startsFrom ? 'What the page is about, in a sentence or two' : PLACEHOLDER[form]} value={desc} onChange={(e) => setDesc(e.target.value)} />
         <div className="chips">
           {form === 'item' ? <Pick label="kinds of work" list={s.kinds.map((x) => ({ value: x.address, name: x.name }))} cur={k} space={s.name} onPick={setKind} /> : null}
           {types ? (
@@ -286,6 +294,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
             ))}
           </div>
         ) : null}
+        {form === 'page' ? <StartFrom templates={templates} at={startsFrom} onPick={setFrom} /> : null}
         {held ? <p className="f-hint">{`It is ${held.means}. Keep it in the space unless it must be hidden.`}</p> : null}
         {form === 'item' && starts ? (
           <div className="who">

@@ -55,6 +55,22 @@ pictures:
     at: /w/beacon/beacon-handbook
     steps: [{key: c}, {press: 'text "Page" in css dialog[open]'}, {type: Opening a store, into: 'css dialog[open] textarea >> nth=0'}, {type: Who does what in the first week., into: 'css dialog[open] textarea >> nth=1'}]
     of: 'css dialog[open]'
+  - name: page-start-from
+    at: /w/beacon/beacon-handbook
+    size: {width: 1100, height: 760}
+    steps: [{key: c}, {press: 'text "Page" in css dialog[open]'}, {press: 'css dialog[open] [aria-label="Start from"]'}]
+    of: css body
+    crop: {x: 180, y: 90, width: 760, height: 500}
+  - name: page-edit
+    at: /w/beacon/beacon-handbook
+    size: {width: 1300, height: 760}
+    steps: [{press: css .v-page-edit-btn}, {see: css .ProseMirror}]
+    of: css main
+  - name: page-template
+    at: /w/platform/release-note
+    size: {width: 1300, height: 560}
+    of: css main
+    box: ['button "Publish it"']
   - name: page-read
     at: /w/beacon/beacon-handbook
     size: {width: 1300, height: 560}

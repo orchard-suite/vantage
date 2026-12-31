@@ -24,7 +24,7 @@ import { chatOfLink } from '../sprout/chat-links.ts';
 const SPROUT_ROOTS = ['sprout', 'instructions', 'skills', 'voice', 'comments', 'chats'] as const;
 
 /** Every first word of an address the hub claims for itself: no workspace takes one as its slug, or its address would mean the hub's thing. */
-export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'help', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'features', 'timesheet', 'admin', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals', 'people', 'request']);
+export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'help', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'features', 'timesheet', 'admin', ...SPROUT_ROOTS, 'glossary', 'page-templates', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals', 'people', 'request']);
 const isSproutAddress = (head: string): boolean => SPROUT_ROOTS.some((root) => head === root || head.startsWith(`${root}/`));
 
 /** The windows the load is read over, by the address's last step. */
@@ -122,6 +122,8 @@ export type Address =
   | { readonly kind: 'utilization'; readonly id: string; readonly part?: string }
   /** The glossary (VAN-3099): every term the reader sees at `glossary`, the terms that reach a workspace nearest first at `glossary/<workspace>`; `#<word>` reads one word. */
   | { readonly kind: 'glossary'; readonly workspace?: string; readonly part?: string }
+  /** The templates pages are made from (VAN-3046): the ones the reader may use at `page-templates`, and one with how to fill it at `page-templates/<name>`. */
+  | { readonly kind: 'page-templates'; readonly ref?: string; readonly part?: string }
   /** What shapes Sprout (VAN-5042): `sprout` its settings, `instructions[/<workspace>|/@me]` its instruction layers, `skills[/<space>/<name>]` the skills written here. `path` is the whole address. */
   | { readonly kind: 'sprout'; readonly path: string; readonly part?: string }
   /** The reader's own day (VAN-3157): `day` today, `day/<YYYY-MM-DD>` another; `#<HH:MM>` reads a chapter in full, `#transcript:<ref>` a meeting's transcript. */
@@ -244,6 +246,8 @@ export function parseAddress(text: string | undefined): Address {
   if (isSproutAddress(head)) return { kind: 'sprout', path: head.replace(/\/+$/, ''), ...withPart };
   if (head.startsWith('files/') && head.length > 'files/'.length) return { kind: 'file', id: head.slice('files/'.length), ...withPart };
   if (head === 'glossary') return { kind: 'glossary', ...withPart };
+  if (head === 'page-templates') return { kind: 'page-templates', ...withPart };
+  if (head.startsWith('page-templates/') && head.length > 'page-templates/'.length) return { kind: 'page-templates', ref: head.slice('page-templates/'.length), ...withPart };
   if (head.startsWith('glossary/') && head.length > 'glossary/'.length) return { kind: 'glossary', workspace: head.slice('glossary/'.length), ...withPart };
   if (head === 'goals') return { kind: 'goals', ...withPart };
   if (head.startsWith('goals/') && head.length > 'goals/'.length) return { kind: 'goals', cut: head.slice('goals/'.length), ...withPart };
@@ -407,6 +411,8 @@ export function thingAddress(a: Address): string {
       return HUB_SETTINGS;
     case 'timesheet':
       return ['timesheet', a.period, a.person].filter(Boolean).join('/');
+    case 'page-templates':
+      return a.ref ? `page-templates/${a.ref}` : 'page-templates';
     case 'glossary':
       return a.workspace ? `glossary/${a.workspace}` : 'glossary';
     case 'sprout':

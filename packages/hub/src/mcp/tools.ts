@@ -41,7 +41,8 @@ import { parseAddress } from '../text/address.ts';
 import { guardFor, text } from './run.ts';
 import { WORKSPACE_ICONS, type IconFormat } from '@vantage/mcp';
 import { clockOf } from '../day.ts';
-import { publishedStyles, publishStyle, styleAddress, styleEditions, styleImpact } from '../documents/styles.ts';
+import { publishedStyles, publishStyle, styleImpact } from '../documents/styles.ts';
+import { editionAddress, editionsOf, publishedAs, publishEdition } from '../documents/editions.ts';
 import { writeDeckFrom } from '../documents/deck-from.ts';
 import { documentLink } from '../text/links.ts';
 import { journalWorkspace, versionLine } from '../journal/text.ts';
@@ -118,6 +119,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
                 folder: z.string().optional().describe('A document: the folder it goes in, Plans / 2027, made when missing; empty for the top. A folder step: where the folder goes, its own name last'),
                 from: z.string().min(1).optional().describe('A folder step: the folder that moves or drops, by its path or x/<id>'),
                 drop: z.boolean().optional().describe('With from: remove the folder, empty as the plan leaves it'),
+                before: z.string().optional().describe('What it goes just before, of the documents (slug) and folders (name) beside it; empty for last'),
                 registry: z.string().min(1).optional().describe('A record: the registry it goes to'),
                 number: z.number().int().optional().describe('A record: its exact new number'),
                 category: z.number().int().optional().describe('A record: its new category'),
@@ -334,8 +336,8 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
   server.registerTool(
     'vantage_styles',
     {
-      description: 'The styles decks are drawn in (guide#styles): with no address, every published style you can name in a deck; with one, its editions, or publish its head as the next edition. Only its stewards, the authors of its space, publish; the answer lists the decks that follow it and the slides that no longer fit.',
-      inputSchema: { address: z.string().optional().describe('The style document, workspace/document; leave out to list the published styles'), publish: z.string().optional().describe('Publish the head as the next edition, with this note') },
+      description: 'The styles decks are drawn in (guide#styles): with no address, every published style you can name in a deck; with one, its editions, or publish its head as the next edition. A space\'s page template is published the same way (guide#page-templates). Only its stewards, the authors of its space, publish; a style\'s answer lists the decks that follow it and the slides that no longer fit.',
+      inputSchema: { address: z.string().optional().describe('The style or page template document, workspace/document; leave out to list the published styles'), publish: z.string().optional().describe('Publish the head as the next edition, with this note') },
     },
     guarded<{ address?: string | undefined; publish?: string | undefined }>('vantage_styles', async ({ address, publish }) => {
       if (address === undefined) {
@@ -344,11 +346,15 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
         return text(styles.length ? ['published styles; name one in a deck as style: <address>, or read its editions with address:', ...styles.map((s) => `  ${s.address}@${s.edition}  ${s.title}${s.note ? `  ${s.note}` : ''}`)].join('\n') : 'no style is published yet; a style is a document with a style: block, published with address and publish: "<note>" (guide#styles)');
       }
       if (publish === undefined) {
-        const at = styleAddress(address);
-        if (!at) return text('a style is named by its document, workspace/document', true);
+        const at = editionAddress(address);
+        if (!at) return text('a style or a page template is named by its document, workspace/document', true);
         const { d } = await doc(at.workspace, at.document, 'viewer');
-        const eds = await styleEditions(ctx.db, d.id);
+        const eds = await editionsOf(ctx.db, d.id);
         return text(eds.map((e) => `${address}@${e.edition}  ${e.publishedAt}  ${e.note || '(no note)'}`).join('\n') || `${address} has no edition yet; publish its head with publish: "<note>"`);
+      }
+      if ((await publishedAs(ctx, p, address)) === 'template') {
+        const e = await publishEdition(ctx, p, 'template', address, publish);
+        return text(`published ${address}@${e.edition}; a page names it as template: ${address}, and vantage_outline page-templates lists it for every space it reaches`);
       }
       const e = await publishStyle(ctx, p, address, publish);
       const impact = await styleImpact(ctx, p.orgId, address);

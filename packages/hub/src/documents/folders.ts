@@ -26,6 +26,11 @@ export interface FolderActor {
 /** Between the names of a folder's path, as a person reads it. */
 export const FOLDER_SEP = ' / ';
 
+/** Files a document in a folder, or at the top for null. In a new folder it has no place yet, so it sorts last (VAN-3046). */
+export async function fileDocument(tx: Db, documentId: string, folderId: string | null): Promise<void> {
+  await tx.query('update documents set place = null, folder_id = $2 where id = $1 and folder_id is distinct from $2', [documentId, folderId]);
+}
+
 /** Every folder of a workspace. */
 export async function foldersOf(db: Db, workspaceId: string): Promise<FolderRow[]> {
   return db.query<FolderRow>('select id, name, parent_id, slug, place from folders where workspace_id = $1 order by place nulls last, lower(name)', [workspaceId]);

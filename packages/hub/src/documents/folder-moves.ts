@@ -144,6 +144,11 @@ export class FolderModel {
     return at;
   }
 
+  /** The folders as the plan leaves them, for a caller that orders what sits beside each other. */
+  standing(): { readonly id: string; readonly name: string; readonly parent: string | null }[] {
+    return this.live().map((f) => ({ id: f.id, name: f.name, parent: f.parent }));
+  }
+
   private inside(id: string): Set<string> {
     const rows = this.live().map((f) => ({ id: f.id, name: f.name, parent_id: f.parent, slug: null, place: null }));
     return folderTree(rows, id);
@@ -220,7 +225,7 @@ export class FolderModel {
       for (const f of ready) ids.set(f.id, await folderIn(tx, log, actor, this.workspaceId, real(f.parent), f.name));
       left = left.filter((f) => !ready.includes(f));
     }
-    for (const f of moved) await tx.query('update folders set name = $3, parent_id = $4 where workspace_id = $1 and id = $2', [this.workspaceId, f.id, f.name, real(f.parent)]);
+    for (const f of moved) await tx.query('update folders set name = $3, parent_id = $4, place = case when $5 then place end where workspace_id = $1 and id = $2', [this.workspaceId, f.id, f.name, real(f.parent), rows.get(f.id)!.parent_id === f.parent]);
     return ids;
   }
 }

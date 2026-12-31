@@ -13,6 +13,7 @@ import { renderDoc, type DocAway, type DocPage } from './doc.ts';
 import { awayBox, awayHref, awayPicture, awayView, splitAway, type AwaySource } from './away.ts';
 import type { ThemeName } from './theme.ts';
 import { docCoverage } from './doc-coverage.ts';
+import { templateDiagnostics, type TemplateSource } from './doc-template.ts';
 import { readerPages } from './doc-readers.ts';
 import { deckFiles } from './deck/deck.ts';
 import type { Json } from './picture.ts';
@@ -159,7 +160,7 @@ function promptProblems(id: string, prompts: readonly DocPrompt[]): Diagnostic[]
 }
 
 /** Boxes, views, headings, and files the pages point at that do not exist, here or in another document of the workspace, picture paths that leave the document, and how well the pages cover the model. */
-export function docDiagnostics(model: Model, res: { readonly assets?: AssetSource | undefined; readonly away?: AwaySource | undefined }): Diagnostic[] {
+export function docDiagnostics(model: Model, res: { readonly assets?: AssetSource | undefined; readonly away?: AwaySource | undefined; readonly templates?: TemplateSource | undefined }): Diagnostic[] {
   const assets = res.assets;
   const pages = docPages(model, assets);
   const kinds = new Map(model.views.map((v) => [v.id, v.kind]));
@@ -207,7 +208,7 @@ export function docDiagnostics(model: Model, res: { readonly assets?: AssetSourc
     out.push({ severity: 'error', code: 'docs-page-missing', message: `the contract asks for page ${id}, and ${away.model(at.document) ? `document ${at.document} has no doc view ${at.ref}` : `no document of this space has the slug ${at.document}`}`, path: `docs.pages[${i}]`, hint: 'Write the page in that document as a kind: doc view, or take it out of docs.pages' });
   });
   const readers = readerPages(model, away, (theirs, document) => docPages(theirs, away?.resources(document).assets));
-  return [...out, ...glossaryDiagnostics(model, assets), ...guideWords(model, assets), ...quizFaults(model, assets), ...(model.guide ? [] : elsewhere(model)), ...docCoverage(model, pages, readers)];
+  return [...out, ...glossaryDiagnostics(model, assets), ...guideWords(model, assets), ...quizFaults(model, assets), ...(model.guide ? [] : elsewhere(model)), ...templateDiagnostics(model, pages, res.templates), ...docCoverage(model, pages, readers)];
 }
 
 /** A picture of the model: any view but a page, a deck, or a roadmap. */

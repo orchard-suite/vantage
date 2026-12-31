@@ -10,6 +10,8 @@ import { documentRoutes } from './documents.ts';
 import { collabRoutes } from './collab.ts';
 import { viewerRoutes } from './viewer.ts';
 import { styleRoutes } from './styles.ts';
+import { pageEditRoutes } from './page-edit.ts';
+import { pageTemplateRoutes } from './page-templates.ts';
 import { tokenRoutes } from './tokens.ts';
 import { adminPaneRoutes } from './admin-pane.ts';
 import { adminRoutes } from './admin.ts';
@@ -109,6 +111,8 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', collabRoutes(ctx, reg));
   app.route('/', viewerRoutes(ctx, reg));
   app.route('/', styleRoutes(ctx, reg));
+  app.route('/', pageTemplateRoutes(ctx, reg));
+  app.route('/', pageEditRoutes(ctx, reg));
   app.route('/', tokenRoutes(ctx, reg));
   app.route('/', prefRoutes(ctx, reg));
   app.route('/', standingRoutes(ctx, reg));

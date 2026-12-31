@@ -18,6 +18,8 @@ import { maybe } from '../db/db.ts';
 import { HttpError, badRequest, notFound } from '../http.ts';
 import { refuseOwnRoster } from '../filers.ts';
 import { grantUser, normalEmail, userByEmail, type InviteRow } from '../library/invites.ts';
+import { fileDocument } from '../documents/folders.ts';
+import { moveInTree, readTree, TreeMoveSchema } from '../documents/tree.ts';
 import { alone } from '../areas/area.ts';
 import { FOLDER_NAME_MAX, FolderModel, folderLabel } from '../documents/folder-moves.ts';
 
@@ -90,7 +92,11 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   app.delete(`${folders}/:folder`, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
-    const rows = await ctx.db.query('delete from folders where workspace_id = $1 and id = $2 returning id', [ws.id, c.req.param('folder')]);
+    // What it held stands at the top of the space, with no place there yet.
+    const rows = await ctx.db.transaction(async (tx) => {
+      await tx.query('with recursive tree as (select id from folders where workspace_id = $1 and id = $2 union select f.id from folders f join tree t on f.parent_id = t.id) update documents set place = null where folder_id in (select id from tree)', [ws.id, c.req.param('folder')]);
+      return tx.query('delete from folders where workspace_id = $1 and id = $2 returning id', [ws.id, c.req.param('folder')]);
+    });
     if (!rows.length) throw notFound('folder');
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'folder.delete', surface: p.surface, target: `workspace:${ws.id}`, details: { folderId: c.req.param('folder') } });
     return c.body(null, 204);
@@ -101,9 +107,23 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const { p, document } = await scopedDocumentById(ctx, c, 'author');
     const { folderId } = await body(c, z.object({ folderId: z.string().min(1).nullable() }));
     if (folderId && !(await maybe(ctx.db, 'select 1 as x from folders where id = $1 and workspace_id = $2', [folderId, document.workspace_id]))) throw badRequest('that folder is not in this document\'s space');
-    await ctx.db.query('update documents set folder_id = $2 where id = $1', [document.id, folderId]);
+    await fileDocument(ctx.db, document.id, folderId);
     ctx.log.info('document.folder', { documentId: document.id, folderId, by: p.userId });
     return c.json({ id: document.id, folderId });
+  });
+
+  const tree = '/workspaces/:workspace/tree';
+  reg.add({ method: 'get', path: tree, summary: "A space's tree (VAN-3046): its folders and documents nested to any depth, in their saved order, as the caller may see them. A page that walks a picture, a kind, and a style are left out", tag: 'library', params: ['workspace'], auth: 'viewer', responses: { '200': '{ nodes: [{ key, name, parent, place, slug?, form?, children? }] }' } });
+  app.get(tree, async (c) => {
+    const p = principal(c);
+    return c.json({ nodes: await readTree(ctx, p, await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer')) });
+  });
+
+  reg.add({ method: 'post', path: `${tree}/move`, summary: 'Move a folder or a document in the tree, to a place among what is there; no address changes. Into a document nests the thing under that page: a folder takes the page\'s name and holds it first', tag: 'library', params: ['workspace'], body: { thing: 'folder:<id> or document:<id>', into: 'folder:<id>, document:<id>, or null for the top', before: 'the key it goes just before; left out or null for last' }, auth: 'author', responses: { '200': '{ thing, into, path }', '400': 'into itself', '409': 'the name is taken there' } });
+  app.post(`${tree}/move`, async (c) => {
+    const p = principal(c);
+    const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
+    return c.json(await moveInTree(ctx, p, ws, await body(c, TreeMoveSchema)));
   });
 
   const invites = '/workspaces/:workspace/invites';
