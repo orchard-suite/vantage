@@ -9927,8 +9927,8 @@ a request a job answers is resolved with the job, never declined and
 never built again. A person who may turn the job on sees one button,
 **Turn it on for them**. It is `POST /api/v1/installs/<id>/switch`
 `{"on": true, "request": "REQ-12"}`, or for a job not installed
-`POST /api/v1/installs` `{"workspace", "template", "request": "REQ-12",
-"on": true}`. Either turns the job on for whoever asked, names them on a
+`POST /api/v1/installs`
+`{"workspace", "template", "request": "REQ-12", "on": true}`. Either turns the job on for whoever asked, names them on a
 personal job first, and resolves the request with a public note that says
 what is on and where to find it. A request that cannot be resolved leaves
 the job as it was. An agent sees no such act: it suggests `resolve`, and
