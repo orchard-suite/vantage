@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.183.1](https://github.com/orchard-suite/vantage/compare/v11.183.0...v11.183.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** open a list by the address agents read ([e60bb34](https://github.com/orchard-suite/vantage/commit/e60bb34884c799dda9950862e4c3781da245a6b8))
+
 ## [11.183.0](https://github.com/orchard-suite/vantage/compare/v11.182.5...v11.183.0) (2026-12-31)
 
 ### Features
