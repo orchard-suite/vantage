@@ -20,15 +20,17 @@ export const READ_STYLES = `
 .v-reading-beside .v-read-page{padding:26px 28px 60vh}
 .v-read-group{font:var(--caps);letter-spacing:var(--caps-track);color:var(--muted);margin:0 0 6px}
 .v-read-title{font-size:var(--fs-3xl);line-height:1.2;font-weight:650;letter-spacing:var(--tight);margin:0}
-.v-read-lede{color:var(--ink2);font-size:var(--fs-xl);line-height:1.55;margin:10px 0 0}
+.v-read-head>:not(.v-read-lede,.v-read-tocbtn){grid-column:1/-1}
+.v-read-lede{grid-column:1;color:var(--ink2);font-size:var(--fs-xl);line-height:1.55;margin:10px 0 0}
 .v-read-titles{position:relative;display:flex;align-items:baseline;gap:12px}.v-read-titles>.v-read-title{min-width:0;overflow-wrap:break-word}.v-read-stamp{flex:none}.v-present .v-read-stamp{display:none}
-.v-read-head{padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid var(--line)}
-.v-read-tocbtn{display:none;margin-top:14px}
+.v-read-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.v-read-tocbtn{display:none;justify-self:start;margin-top:14px}.v-read-lede+.v-read-tocbtn{grid-column:2;margin:10px 0 0 14px}
 .v-prose{font-size:var(--fs-l);line-height:1.68;color:var(--ink);overflow-wrap:anywhere}
 .v-prose>:first-child{margin-top:0}
 .v-prose h1,.v-prose h2,.v-prose h3,.v-prose h4,.v-prose h5,.v-prose h6{position:relative;letter-spacing:var(--tight);line-height:1.3;margin:1.9em 0 .55em;scroll-margin-top:20px}
 .v-prose h1{font-size:var(--fs-2xl);font-weight:650}
 .v-prose h2{font-size:var(--fs-2xl);font-weight:590;padding-top:.9em;border-top:1px solid var(--line)}
+.v-read-head+.v-prose>h2:first-child{padding-top:0;border-top:0}
 .v-prose h3{font-size:var(--fs-xl);font-weight:590}
 .v-prose h4,.v-prose h5,.v-prose h6{font-size:var(--fs-l);font-weight:590}
 .v-prose p,.v-prose ul,.v-prose ol,.v-prose pre,.v-prose blockquote,.v-prose .v-table,.v-prose .v-figure{margin:0 0 1em}
@@ -119,6 +121,6 @@ ${PROMPT_CSS}
   .v-read-tocbtn{display:inline-flex}
   .v-read.v-toc-open .v-read-toc{display:flex;position:absolute;inset:0 0 0 auto;z-index:2;box-shadow:var(--shadow3)}
 }
-@media ${COMPACT}{.v-read-page{padding:22px 18px 120px}.v-read-title{font-size:var(--fs-2xl)}}
+@media ${COMPACT}{.v-read-page{padding:22px 18px 120px}.v-read-head{padding-bottom:12px;margin-bottom:16px}.v-read-lede+.v-read-tocbtn span{display:none}.v-read-title{font-size:var(--fs-2xl)}}
 @media print{.v-read{position:static}.v-read-scroll{overflow:visible}.v-read-toc,.v-read-tocbtn{display:none!important}}
 `;

@@ -47,14 +47,14 @@ export function ControlRoomView({ view: m }: { readonly view: PaneModel }) {
         {phone ? null : <div className="rt">{month}</div>}
       </div>
       <Toolbar {...(phone ? { month } : {})} x={x} go={go} hidden={hidden} onHide={(ids) => void setOff([...ids])} />
-      {m.says.map((t) => (
-        <p key={t} className="says">
-          {t}
-        </p>
-      ))}
       <div className="pane">
         <section className="gridbox" aria-label="Who has what">
           <Grid x={x} go={go} hidden={hidden} />
+          {m.says.map((t) => (
+            <p key={t} className="says">
+              {t}
+            </p>
+          ))}
         </section>
         <div className="bside">
           <div className="bpans">

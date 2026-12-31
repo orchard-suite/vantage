@@ -214,7 +214,7 @@ export class Reader {
     else this.stamp?.remove();
     if (!this.own) return;
     if (!this.open) this.host.titles.append(this.own);
-    else this.page.querySelector('.v-read-tocbtn')?.before(this.own);
+    else this.page.querySelector('.v-read-head')?.append(this.own);
   }
 
   /** Scrolls to a heading by its anchor, else to the first mention of a box. */

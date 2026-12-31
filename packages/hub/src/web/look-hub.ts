@@ -172,7 +172,7 @@ export const HUB_CSS = `
 .op .runs b{font-weight:510}
 .op .hbtn{display:block;width:100%}
 .op .hbtn:hover .hb>span:first-child{color:var(--accent-ink);text-decoration:underline}
-.op .says{margin:-6px 0 14px;color:var(--muted)}
+.op .says{margin:10px 0 0;color:var(--muted)}
 .op .chg{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:14px;padding:9px 0;border-top:1px solid var(--line);align-items:baseline}
 .op .bnone{color:var(--muted);padding:10px 0}
 .op .whole{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:9px;font-size:13px}

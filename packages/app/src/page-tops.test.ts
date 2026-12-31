@@ -7,6 +7,7 @@
  */
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
+import type { Idle } from '../../hub/src/web/orchestrate-page-model.ts';
 
 const root = join(import.meta.dir, '../../..');
 const PAGETOPS = 'github.com/orchard-suite/platformkit/v3/cmd/pagetops@v3.19.6';
@@ -20,18 +21,27 @@ async function freePort(): Promise<number> {
   return port!;
 }
 
+/** Today when nobody builds, which the preview hub's own runs never let it say. */
+const IDLE = { free: 10, epic: { key: 'BCN-54', title: 'Show a run and its spend', href: '/w/beacon/work/BCN-54', place: 'Beacon and its stores', parts: 6, behind: 4 } } satisfies Idle;
+const idle = (page: string): string => page.replace('"view":{"kind":"today",', `$&"idle":${JSON.stringify(IDLE)},`);
+
 /** The preview hub as another of its people sees it, who has passed the runtime's own sign-in. */
-function as(who: string, hub: string) {
+function as(who: string, hub: string, change?: (page: string) => string) {
   return Bun.serve({
     port: 0,
     idleTimeout: 0,
-    fetch(req) {
+    async fetch(req) {
       const { pathname, search } = new URL(req.url);
       const headers = new Headers(req.headers);
       headers.set('x-forwarded-user', who);
       headers.set('x-forwarded-email', `${who}@example.com`);
       headers.set('cookie', ['vt_pass=1', headers.get('cookie')].filter(Boolean).join('; '));
-      return fetch(`${hub}${pathname}${search}`, { method: req.method, headers, body: req.body, redirect: 'manual', decompress: false });
+      if (change) headers.set('accept-encoding', 'identity');
+      const res = await fetch(`${hub}${pathname}${search}`, { method: req.method, headers, body: req.body, redirect: 'manual', decompress: false });
+      if (!change || !res.headers.get('content-type')?.startsWith('text/html')) return res;
+      const kept = new Headers(res.headers);
+      kept.delete('content-length');
+      return new Response(change(await res.text()), { status: res.status, headers: kept });
     },
   });
 }
@@ -48,6 +58,7 @@ test('nothing is added above what a page is for', async () => {
   const child = Bun.spawn(['bun', 'scripts/preview-hub.ts', new URL(hub).port], { cwd: root, stdout: 'ignore', stderr: 'pipe' });
   const eve = as('eve', hub);
   const bob = as('bob', hub);
+  const free = as('ada', hub, idle);
   try {
     while (!(await fetch(hub, { method: 'HEAD' }).then((r) => r.ok, () => false))) {
       if (child.exitCode !== null) throw new Error(`the preview hub stopped: ${await new Response(child.stderr).text()}`);
@@ -56,7 +67,7 @@ test('nothing is added above what a page is for', async () => {
     const agent = await idIn(`${hub}/w/beacon`, /"agent":"(agt_[^"]+)"/);
     const person = await idIn(`${hub}/admin/friction`, /people\/([^"\\]+)/);
     const shots = process.env['PAGE_TOPS_SHOTS'];
-    const args = ['-base', hub, '-on', `eve=${eve.url.origin}`, '-on', `bob=${bob.url.origin}`, '-file', join(root, 'packages/app/page-tops.json'), '-var', `agent=${agent}`, '-var', `person=${person}`, '-views', VIEWS];
+    const args = ['-base', hub, '-on', `eve=${eve.url.origin}`, '-on', `bob=${bob.url.origin}`, '-on', `free=${free.url.origin}`, '-file', join(root, 'packages/app/page-tops.json'), '-var', `agent=${agent}`, '-var', `person=${person}`, '-views', VIEWS];
     if (process.env['PAGE_TOPS'] === 'write') args.push('-write');
     if (shots) args.push('-shots', shots);
     const run = Bun.spawn(['go', 'run', PAGETOPS, ...args], { cwd: root, stdout: 'pipe', stderr: 'pipe' });
@@ -64,6 +75,6 @@ test('nothing is added above what a page is for', async () => {
     expect(await run.exited, said.join('\n')).toBe(0);
   } finally {
     child.kill();
-    await Promise.all([eve.stop(true), bob.stop(true)]);
+    await Promise.all([eve.stop(true), bob.stop(true), free.stop(true)]);
   }
 }, 300_000);
