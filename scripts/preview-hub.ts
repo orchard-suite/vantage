@@ -25,6 +25,7 @@ import { setTimeZone } from '../packages/hub/src/day.ts';
 import { fileStep } from '../packages/hub/src/tracking/step-ask.ts';
 import { seedDocuments } from './preview-seed-docs.ts';
 import { rendererEndpoint, seedComments } from './preview-seed-comments.ts';
+import { seedShared } from './preview-seed-shared.ts';
 import { seedConflicts } from './preview-seed-conflicts.ts';
 import { seedRevision } from './preview-seed-revision.ts';
 import { seedStandard } from './preview-seed-standard.ts';
@@ -69,6 +70,7 @@ import { seedHolds } from './preview-seed-holds.ts';
 import { seedOrder } from './preview-seed-order.ts';
 import { seedReturns } from './preview-seed-returns.ts';
 import { seedMirror } from './preview-seed-mirror.ts';
+import { MAIL_ENV, mailEndpoint } from './preview-seed-mail.ts';
 import { deskEndpoint, seedDesk } from './preview-seed-desk.ts';
 import { approvalsEndpoint } from './preview-seed-approvals.ts';
 import { holdStage, seedStage, type Stage } from './preview-agent.ts';
@@ -485,6 +487,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedBadges(t, DEFAULT_ORG, { ada: ada.id, sam: sam.id, bob: bob.id, cy: cy.id, dee: dee.id, eve: eve.id, fay: fay.id });
   await seedHolds(t, (h, m, path, b) => call(t, h, m, path, b), ada, { done: sam.email, open: bob.email, late: cy.email }, ember.slug);
   await seedTargets(t, (m, path, b) => call(t, ada.headers, m, path, b), ada.principal, beacon.slug);
+  await seedShared(t, (h, m, path, b) => call(t, h, m, path, b), { ada, sam, bob }, beacon);
   // A rule Ada pressed, so an item's activity shows what it did.
   await call(t, ada.headers, 'POST', `/items/${keys[17]!}/rule`, { rule: 'second-look' });
   await seedStakeholder((h, m, path, b) => call(t, h, m, path, b), sam, bob, [cy, dee]);
@@ -499,7 +502,7 @@ async function seed(t: TestApp): Promise<Stage> {
 const chrome = findChrome();
 const RENDERER = process.env['SLIDE_RENDERER_URL'] ?? (chrome ? `http://127.0.0.1:${serveRenderer({ port: 0, chrome, browsers: 2 }).port}` : undefined);
 const started = performance.now();
-const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...CALLS_ENV, ...MONEY_ENV, ...SHED_ENV, ...SPROUT_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, guideEndpoint(deskEndpoint(approvalsEndpoint(shedEndpoint(moneyEndpoint(panelsEndpoint(callsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(timeEndpoint))))))))))) });
+const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...CALLS_ENV, ...MONEY_ENV, ...SHED_ENV, ...SPROUT_ENV, ...MAIL_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, guideEndpoint(deskEndpoint(approvalsEndpoint(shedEndpoint(moneyEndpoint(panelsEndpoint(callsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(mailEndpoint(timeEndpoint)))))))))))) });
 // The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.
 setTimeZone(t.ctx.config.TIME_ZONE);
 const stage = await seed(t);

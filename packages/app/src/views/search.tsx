@@ -4,6 +4,7 @@
  * best matches first. Narrowing by kind or space is an address, so the back
  * button and a shared link keep it.
  */
+import { useBarAbout } from '../frame/page-bar.ts';
 import { useState } from 'react';
 import { dayOf, shortDay } from '../../../hub/src/day.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -111,7 +112,11 @@ function SearchBox({ m, count }: { readonly m: ViewOf<'search'>; readonly count:
   );
 }
 
+/** The order of the results, at the end of the filters; a phone says it in the guide beside the page. */
+const ORDER = 'Best matches first.';
+
 export function SearchView({ view: m }: { readonly view: ViewOf<'search'> }) {
+  useBarAbout(ORDER);
   const inSpace = m.space ? m.rows.filter((r) => r.space === m.space) : m.rows;
   const shown = m.only ? inSpace.filter((r) => r.kind === m.only) : inSpace;
   const count = (k: SearchKind): number => inSpace.filter((r) => r.kind === k).length;
@@ -132,12 +137,12 @@ export function SearchView({ view: m }: { readonly view: ViewOf<'search'> }) {
   return (
     <div className="searchpage">
       {box}
-      <div className="sfilters">
+      <div className="sfilters pline">
         <Segmented label="Kind" options={[{ label: `All ${inSpace.length}`, href: searchHref(m, { only: null }), pressed: !m.only }, ...SEARCH_KINDS.filter((k) => count(k) || m.only === k).map((k) => ({ label: `${KIND_WORD[k]} ${count(k)}`, icon: KIND_ICON[k], href: searchHref(m, { only: k }), pressed: m.only === k }))]} />
-        <span className="sp" />
         {m.spaces.length > 1 || m.space ? <MenuButton label="Space" ariaLabel="Space" align="right" items={[{ label: 'Every space', href: searchHref(m, { space: null }), checked: !m.space }, ...m.spaces.map((s) => ({ label: s.name, href: searchHref(m, { space: s.slug }), checked: m.space === s.slug }))]} /> : null}
+        <span className="sp" />
+        <span className="shint">{ORDER}</span>
       </div>
-      <p className="shint">Best matches first.</p>
       {files && shown.length ? <h2 className="lgrp-h sgrp">In Vantage</h2> : null}
       {shown.length ? (
         <ol className="srs">

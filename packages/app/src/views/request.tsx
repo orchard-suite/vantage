@@ -225,6 +225,11 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
             {was ? 'Save the draft' : 'Keep as a draft'}
           </button>
         </div>
+        {to?.mail ? (
+          <p className="f-hint">
+            Or send a mail to <a href={`mailto:${to.mail}`}>{to.mail}</a>, from the address you sign in with. The subject becomes the title.
+          </p>
+        ) : null}
         <WriteError text={w.error} />
       </form>
     </>

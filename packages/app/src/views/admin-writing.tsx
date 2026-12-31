@@ -30,6 +30,9 @@ interface Draft {
   readonly text: string;
 }
 
+/** What the rules are for, beside the page's title. */
+export const writingAbout = (custom: boolean): string => `How work items are written here. Agents read these rules before they write one. ${custom ? 'Changed from the defaults.' : 'The defaults.'}`;
+
 export function WritingForm({ writing, custom }: { readonly writing: Writing; readonly custom: boolean }) {
   const [w, setW] = useState<Writing>(writing);
   const [rules, setRules] = useState(writing.rules.join('\n'));
@@ -45,11 +48,12 @@ export function WritingForm({ writing, custom }: { readonly writing: Writing; re
   };
   return (
     <>
-      <div className="hs-state">
-        <p>How work items are written here. Agents read these rules before they write one. {custom ? 'Changed from the defaults.' : 'The defaults.'}</p>
-        {custom ? <CallButton label="Use the defaults" method="PUT" url="/api/v1/admin/writing" body={{ reset: true }} confirm="Go back to the default rules? Your changes here are lost." /> : null}
-      </div>
-      <Sec id="limits" title="Limits" lead="Past a limit, the writer is told what reads hard. Nothing is refused.">
+      {custom ? (
+        <div className="hs-state">
+          <CallButton label="Use the defaults" method="PUT" url="/api/v1/admin/writing" body={{ reset: true }} confirm="Go back to the default rules? Your changes here are lost." />
+        </div>
+      ) : null}
+      <Sec id="limits" title="Limits" about="Past a limit, the writer is told what reads hard. Nothing is refused.">
         <Row label="Tell writers what reads hard">
           <Switch on={w.warn} label="Tell writers what reads hard" onFlip={(on) => setW((x) => ({ ...x, warn: on }))} />
         </Row>

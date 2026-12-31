@@ -66,6 +66,7 @@ malformed value stops the process with the variable named.
 | `FARO_URL`, `FARO_API_KEY` | The Grafana Faro collector the hub pages' browser telemetry is relayed to, as `vantage-web`, through `POST /api/telemetry`; the browser never holds the key. Without both, batches are accepted and dropped, counted in `vantage.browser.batches` by outcome. Exported and embedded copies carry no telemetry |
 | `SLIDE_RENDERER_URL` | The slide renderer that draws a deck's HTML slides (see The slide renderer). Unset, an HTML slide shows as an empty frame, and a picture or a PDF an app sends with a request is deleted, since nothing can read it for secrets |
 | `DISPATCH_URL`, `DISPATCH_TOKEN` | Dispatch's API base and a token its desk issued; together they deliver notifications through Dispatch (see Notifications). Unset, notifications are stored only |
+| `DISPATCH_CLIENT_ID` | The client Dispatch signs its events in with. With it, people answer a request's notice by replying to it, and a space may take requests by mail (see Answers and mail). Unset, neither |
 | `TALLY_URL`, `TALLY_TOKEN` | Tally's API base and a token for its gateway reader; together the Money room reads what the AI gateway counted for each key and what each person's machines sent Tally, beside what agent runs reported, and shows the gaps. A run that finishes takes its agent time from Tally, counted from when its work on the item began, and its cost when it sent none (VAN-3124); Tally lets the token do that when its `RUN_TOKENS` holds the token's SHA-256. With no `TALLY_URL` it shows only what runs reported; with the URL and no token the hub starts, and the room says the gateway could not be read |
 | `BROKER`, `BROKER_CONFIG` | The estate's broker, `azure-service-bus` or `http`, and its settings as JSON; every item, delegation, and status edition event goes onto it (see Events on the broker). Unset, nothing is kept for one |
 | `JOB_RUNNER` | The agent runtime that runs installed jobs, as JSON (see Jobs an agent runtime runs). Unset, an install can be made and switched but nothing fires |
@@ -771,6 +772,32 @@ it. No setting on the hub or the workspace changes a person's channels.
 Dispatch's answer, or its refusal, is stored on the notification
 (`GET /api/v1/workspaces/<ws>/notifications`), so a refused event (a group
 Dispatch does not know) shows where it happened.
+
+### Answers and mail
+
+A person answers a notice of a request by replying to it, and a space
+takes requests at a mail address of its own. Dispatch reads the mailbox;
+the hub decides what an answer may do. To turn both on:
+
+1. Give Dispatch a mailbox to read (`MAIL_INBOX`, the mailbox of its
+   `MAIL_FROM`), one that takes plus addresses or aliases.
+2. Name the hub's door in Dispatch's `ANSWERS_TO`:
+   `<producer>=<PUBLIC_URL>/api/v1/events|<the hub's scope>`, where
+   `<producer>` is the name of this hub's token there.
+3. Let the client Dispatch signs in as hold the hub's module role, and
+   register it with `POST /api/v1/apps`; it needs no kinds.
+4. Set the hub's `DISPATCH_CLIENT_ID` to that client. No other app may
+   hand the hub an answer or a mail, since each speaks for a person.
+
+An owner then names the space's address in its settings, such as
+`desk+shop@example.com`. The hub registers its addresses with Dispatch
+(`PUT <DISPATCH_URL>/v1/addresses`) as one is saved, and again in the
+daily clean-up. Dispatch's reason shows when it refuses one.
+
+`vantage.answers` counts each reply and mail by `kind`, `outcome`
+(`taken`, `dropped`, `refused`), and `reason`: `unvouched`, `stranger`,
+`not-theirs`, `empty`, `may-not-file`, `ended`. What a machine sent never
+reaches the hub: Dispatch drops and counts it.
 
 ## Events on the broker
 

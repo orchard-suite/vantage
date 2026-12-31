@@ -107,6 +107,8 @@ export interface SpaceSettingsModel {
   readonly lanes?: LanesModel;
   /** The document everyone who may file here reads (VAN-3155), and the ones its owner may name. */
   readonly help?: HelpModel;
+  /** The address it takes requests by mail at (VAN-3155). */
+  readonly mail?: MailModel;
   readonly sprout?: SpaceSproutModel;
   /** What agents may spend building in it, for its owner and admins. */
   readonly builders?: BuilderLimitsModel;
@@ -124,6 +126,11 @@ export interface HelpModel {
   readonly now?: HelpDocument & { readonly href: string };
   /** The space's documents that hold pages, by name. */
   readonly from: readonly HelpDocument[];
+}
+
+export interface MailModel {
+  readonly owner: boolean;
+  readonly now?: string;
 }
 
 /** What the page draws from, as the route reads it. */
@@ -161,6 +168,8 @@ export interface SpaceSettingsData {
   /** The document it names as its help pages, and its own documents that hold pages. */
   readonly help?: HelpDocument;
   readonly paged: readonly HelpDocument[];
+  /** Whether the hub takes mail at all: an admin joined it to Dispatch's mailbox. */
+  readonly takesMail: boolean;
   /** Its builder limits, for a reader who may see them. */
   readonly builders?: BuilderLimitsModel;
   /** The live version of the space's layer of Sprout's instructions, when it has one. */
@@ -177,6 +186,7 @@ const SECTIONS: readonly SettingsSection[] = [
   { label: 'Who does each step', id: 'sp-steps' },
   { label: 'Who asks', id: 'sp-lanes' },
   { label: 'Help pages', id: 'sp-help' },
+  { label: 'Requests by mail', id: 'sp-mail' },
   { label: 'Builder limits', id: 'sp-builders' },
   { label: 'Sprout', id: 'sp-sprout' },
   { label: 'Publishing voice', id: 'sp-voice' },
@@ -199,6 +209,7 @@ export function spaceSections(m: SpaceSettingsModel): SettingsSection[] {
     'sp-steps': m.steps !== undefined,
     'sp-lanes': m.lanes !== undefined,
     'sp-help': m.help !== undefined,
+    'sp-mail': m.mail !== undefined,
     'sp-builders': m.builders !== undefined,
     'sp-sprout': m.sprout !== undefined,
     'sp-voice': m.voice !== undefined,
@@ -239,6 +250,7 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
           steps: { owner, triage: d.triage ? 'agent' : 'person', levels: d.levels },
           lanes: ws.kind === 'personal' ? { owner: false, own: false, list: d.lanes, person: true as const } : { owner, own: ws.settings['lanes'] !== undefined, list: d.lanes },
           ...(ws.kind !== 'personal' && d.setup.some((k) => k.door) ? { help: { owner, ...(d.help ? { now: { ...d.help, href: `/w/${encodeURIComponent(ws.slug)}/${encodeURIComponent(d.help.slug)}` } } : {}), from: d.paged } } : {}),
+          ...(d.takesMail && ws.kind === 'team' && d.setup.some((k) => k.door) ? { mail: { owner, ...(typeof ws.settings['mail'] === 'string' ? { now: ws.settings['mail'] } : {}) } } : {}),
           ...(d.builders ? { builders: d.builders } : {}),
           sprout,
           ...(ws.kind === 'team' ? { voice: teamVoiceHref(ws.slug) } : {}),

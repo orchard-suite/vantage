@@ -31,6 +31,7 @@ import { bodyOf } from './read.ts';
 import { placesToAsk, requestDoor } from './request-door.ts';
 import { beforeFiling, formLines, isOpen, typeTitle } from './request-types.ts';
 import { isRequest } from './risk.ts';
+import { spaceMail } from './space-mail.ts';
 import type { ItemState } from './state.ts';
 
 /** The most of each a reader is shown: a few to look at, never a list to search. */
@@ -216,10 +217,12 @@ export async function doorText(ctx: AppContext, p: Principal, at: string | undef
   const door = await doorAt(ctx, p, at);
   const def = door.kind.definition;
   const pages = await helpPages(ctx, p, door);
+  const mail = await spaceMail(ctx, door.id);
   return [
     `request/${door.slug}: where ${door.name} takes requests, as ${door.kind.address} (${door.kind.name})`,
     ...formLines(def),
     ...(pages.length ? ['help pages:', ...pages.map(pageLine)] : ['help pages: none']),
+    ...(mail ? [`by mail: ${mail}, sent from an address the hub knows its sender by`] : []),
     beforeFiling(door.slug),
   ].join('\n');
 }

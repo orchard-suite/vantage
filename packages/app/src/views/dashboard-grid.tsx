@@ -10,6 +10,7 @@
  * reader's, kept on this device. While the dashboard is customized, each
  * widget wears its controls, and its corner sizes it by dragging.
  */
+import { usePhone } from '../frame/page-bar.ts';
 import { Fragment, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from 'react';
 import type { WidgetSlot } from '../../../hub/src/web/today-model.ts';
 import { WIDGETS, spanOf, type WidgetSize } from '../../../hub/src/widgets/kinds.ts';
@@ -82,21 +83,38 @@ function useFolds(board: string): [ReadonlySet<string>, (title: string) => void]
   return [folded, fold];
 }
 
-/** A group's widgets: in two columns when one leads, else on the twelve. */
-function Cells({ cells, slots, cell }: { readonly cells: readonly number[]; readonly slots: readonly WidgetSlot[]; readonly cell: (i: number, sized?: boolean) => ReactNode }) {
+/** A group's widgets: in two columns when one leads, else on the twelve. `runs`, what runs now, heads the side; on a phone it follows the first widget. */
+function Cells({ cells, slots, cell, runs }: { readonly runs?: ReactNode; readonly cells: readonly number[]; readonly slots: readonly WidgetSlot[]; readonly cell: (i: number, sized?: boolean) => ReactNode }) {
+  const phone = usePhone();
   const main = (i: number): boolean => {
     const w = slots[i]!;
     return (w.kind !== 'panel' && WIDGETS[w.kind].lead === true) || slotSpan(w) === 12;
   };
-  if (!cells.some((i) => slots[i]!.kind !== 'panel' && WIDGETS[slots[i]!.kind].lead)) return <div className="db-grid">{cells.map((i) => cell(i))}</div>;
+  if (!cells.some((i) => slots[i]!.kind !== 'panel' && WIDGETS[slots[i]!.kind].lead)) 
+    return (
+      <>
+        {runs}
+        <div className="db-grid">{cells.map((i) => cell(i))}</div>
+      </>
+    );
   // A wide widget placed after every one of the column beside sits under both columns, so it comes after them on a phone too.
   const lastSide = cells.reduce((at, i, n) => (main(i) ? at : n), -1);
   const foot = lastSide < 0 ? [] : cells.slice(lastSide + 1);
   const cols = cells.slice(0, cells.length - foot.length);
   return (
     <div className="db-cols">
-      <div className="db-main">{cols.filter(main).map((i) => cell(i, false))}</div>
-      <div className="db-side">{cols.filter((i) => !main(i)).map((i) => cell(i, false))}</div>
+      <div className="db-main">
+        {cols.filter(main).map((i, n) => (
+          <Fragment key={i}>
+            {cell(i, false)}
+            {phone && !n ? runs : null}
+          </Fragment>
+        ))}
+      </div>
+      <div className="db-side">
+        {phone ? null : runs}
+        {cols.filter((i) => !main(i)).map((i) => cell(i, false))}
+      </div>
       {foot.length ? <div className="db-foot">{foot.map((i) => cell(i, false))}</div> : null}
     </div>
   );
@@ -109,7 +127,7 @@ export interface BoardActs {
   readonly size: (i: number) => (to: WidgetSize | Width) => void;
 }
 
-export function Board({ board, slots, editing, acts }: { readonly board: string; readonly slots: readonly WidgetSlot[]; readonly editing: boolean; readonly acts: BoardActs }) {
+export function Board({ board, slots, editing, acts, runs }: { /** What runs now, with the first group. */ readonly runs?: ReactNode; readonly board: string; readonly slots: readonly WidgetSlot[]; readonly editing: boolean; readonly acts: BoardActs }) {
   const [folded, fold] = useFolds(board);
   const cell = (i: number, sized = true) => {
     const w = slots[i]!;
@@ -130,7 +148,7 @@ export function Board({ board, slots, editing, acts }: { readonly board: string;
   };
   return (
     <>
-      {groupsOf(slots).map((g) => {
+      {groupsOf(slots).map((g, at) => {
         const head = g.head !== undefined ? slots[g.head]! : undefined;
         const title = head?.title ?? '';
         const closed = head !== undefined && !editing && folded.has(title);
@@ -158,7 +176,7 @@ export function Board({ board, slots, editing, acts }: { readonly board: string;
                 ) : null}
               </div>
             ) : null}
-            {g.cells.length && !closed ? <Cells cells={g.cells} slots={slots} cell={cell} /> : null}
+            {g.cells.length && !closed ? <Cells cells={g.cells} slots={slots} cell={cell} {...(at ? {} : { runs })} /> : null}
           </Fragment>
         );
       })}

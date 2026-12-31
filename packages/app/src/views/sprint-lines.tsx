@@ -18,7 +18,20 @@ function Mini({ counts }: { readonly counts: SprintLines['lines'][number]['count
   );
 }
 
-export function SprintLinesView({ s }: { readonly s: SprintLines }) {
+/** How many sprints run, those folded to Orchestrate too. */
+export const sprintsRun = (s: SprintLines): number => s.lines.length + s.more;
+
+/** The running sprints as a block of a page's side, under what the page is for. */
+export function RunningSprints({ s }: { readonly s: SprintLines }) {
+  return (
+    <section className="spl-box" id="sprints" aria-label={s.waiting ? 'Sprints to start' : 'Running sprints'}>
+      <h2 className="wg-name">{s.waiting ? 'Sprints to start' : 'Running sprints'}</h2>
+      <SprintLinesView s={s} />
+    </section>
+  );
+}
+
+function SprintLinesView({ s }: { readonly s: SprintLines }) {
   if (s.waiting) {
     const n = s.waiting.names.length;
     return (

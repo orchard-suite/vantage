@@ -3,7 +3,8 @@
  * with the browser's highlight API so the page's markup never changes, a
  * numbered badge at the end of each, and the count on the page's header
  * line. A comment not sent is lit warm; a sent one takes its result's
- * color once Sprout sets it. Nothing moves on its own.
+ * color once Sprout sets it. A thread everyone reads (VAN-3048) has a mark
+ * of its own shape, solid while an edit in it waits. Nothing moves on its own.
  */
 export const COMMENTS_CSS = `
 ::highlight(comment-mark){background:var(--warn-bg);color:var(--ink);text-decoration:underline 2px var(--warn-line);text-underline-offset:3px}
@@ -17,6 +18,9 @@ export const COMMENTS_CSS = `
 .cmark[data-result=answered]{background:var(--muted)}
 .cmark[data-result=needs-you]{background:var(--bad-ink)}
 ::highlight(comment-lit){background:var(--accent-soft);color:var(--ink);text-decoration:underline 2px var(--accent);text-underline-offset:3px}
+::highlight(comment-shared){background:var(--accent-soft);color:var(--ink)}
+.cmark[data-shared]{transform:translate(2px,-72%);display:inline-flex;align-items:center;gap:3px;height:20px;background:var(--panel);color:var(--accent-ink);box-shadow:0 0 0 1px var(--accent)}
+.cmark[data-waits]{background:var(--accent);color:var(--panel)}
 .cmark[data-lit=false],.v-cmark[data-lit=false]{opacity:.35}
 .cmark:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sdock-notsent{border-bottom:1px solid var(--line);padding:4px 8px}
@@ -39,12 +43,15 @@ export const COMMENTS_CSS = `
 .v-cmark[data-result=changed] circle{fill:var(--ok-ink)}
 .v-cmark[data-result=answered] circle{fill:var(--muted)}
 .v-cmark[data-result=needs-you] circle{fill:var(--bad-ink)}
+.v-cmark[data-shared] circle{fill:var(--panel);stroke:var(--accent)}
+.v-cmark[data-shared] text{fill:var(--accent-ink)}
 .v-cregion rect{fill:none;stroke:var(--warn-ink);stroke-width:1.5;vector-effect:non-scaling-stroke;pointer-events:none}
 .v-cregion rect.area{stroke-dasharray:6 4}
 .v-cregion[data-result=open] rect{stroke:var(--accent)}
 .v-cregion[data-result=changed] rect{stroke:var(--ok-ink)}
 .v-cregion[data-result=answered] rect{stroke:var(--muted)}
 .v-cregion[data-result=needs-you] rect{stroke:var(--bad-ink)}
+.v-cregion[data-shared] rect{stroke:var(--accent)}
 .v-cregion[data-lit=true] rect{stroke:var(--accent);stroke-width:2}
 .v-cregion[data-lit=false]{opacity:.35}
 .v-cregion[data-lit=false] rect{stroke-width:1}

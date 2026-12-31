@@ -279,6 +279,7 @@ export function KitView() {
           tile={{ form: 'icon', icon: 'grid' }}
           above={<span className="caps">Vantage interface kit</span>}
           title="The parts every screen is built from"
+          bar
         />
         <div className="k-chips" aria-hidden="true">
           <span className="k-mark" dangerouslySetInnerHTML={{ __html: MARK }} />

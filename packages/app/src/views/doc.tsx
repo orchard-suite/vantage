@@ -7,12 +7,15 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ViewerBundle } from '../../../viewer/src/main.ts';
 import { loadBundle } from '../lib/bundles.ts';
 import { useFrame } from '../lib/frame.ts';
 import { addLeaveGuard } from '../lib/router.ts';
 import type { ViewerMount } from '../../../viewer/src/main.ts';
+import { DocThreads } from '../frame/comments/doc-threads.tsx';
+import { documentOn, sharedKey, shown } from '../frame/comments/shared.ts';
 import { useDiagramCite } from '../frame/comments/diagram-cite.tsx';
 import { CopiesLine, useCopies } from './deck-copy.tsx';
 
@@ -24,6 +27,9 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
   // The reader's comments on boxes and slides (VAN-5068): the viewer offers what is selected, and draws the marks.
   const cite = useDiagramCite(m.file);
   const mounted = useRef<ViewerMount | undefined>(undefined);
+  // The threads everyone reads (VAN-3048) stand in the viewer's Comments panel; it says what is on show and when they moved.
+  const [talk] = useState(() => document.createElement('div'));
+  const client = useQueryClient();
   // The files the reader made from the document, said under its title; the viewer places the element, this page fills it.
   const [under] = useState(() => document.createElement('div'));
   const { copies, read } = useCopies(m.file);
@@ -43,7 +49,7 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
     loadBundle<ViewerBundle>('viewer', 'vantageViewer', version)
       .then((b) => {
         if (gone || !el) return;
-        const on = b.mount(el, { file: m.file, ...(m.theme ? { theme: m.theme } : {}), cite: cite.host, under: { el: under, moved: () => moved.current() } });
+        const on = b.mount(el, { file: m.file, ...(m.theme ? { theme: m.theme } : {}), cite: cite.host, under: { el: under, moved: () => moved.current() }, threads: { el: talk, shown: shown.set, changed: (all) => client.setQueryData(sharedKey(documentOn(m.file)), all) } });
         mounted.current = on;
         on.marks(marks.current);
         on.light(lit.current);
@@ -55,15 +61,17 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
       });
     return () => {
       gone = true;
+      shown.set(undefined);
       unguard?.();
       stop?.();
       mounted.current = undefined;
     };
-  }, [m.file, m.theme, version, cite.host, under]);
+  }, [m.file, m.theme, version, cite.host, under, talk, client]);
   return (
     <>
       <div id="vantage" className="vt-doc" data-frame="" data-app="" ref={at} />
       {cite.overlay}
+      {createPortal(<DocThreads file={m.file} />, talk)}
       {createPortal(<CopiesLine key={m.file} copies={copies} read={read} />, under)}
     </>
   );

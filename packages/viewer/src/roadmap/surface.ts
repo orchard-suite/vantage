@@ -346,7 +346,7 @@ export class RoadmapSurface {
     // An opened place keeps its way back to every place above its initiatives.
     const lane = this.opened !== undefined && timeline ? data.lanes.find((l) => l.id === this.opened) : undefined;
     // What is in flight comes first, in every look (VAN-3164).
-    this.body.replaceChildren(...(this.opened !== undefined && timeline ? [placeBar(lane?.text ?? this.opened, () => void this.openPlace(undefined))] : []), ...(data.inFlight ? [renderFlight(data.inFlight, data.next ?? [], item)] : []), ...(data.capacity ? [renderCapacity(data.capacity)] : []), ...(data.pulse ? [renderPulse(data.pulse)] : []), content);
+    this.body.replaceChildren(...(this.opened !== undefined && timeline ? [placeBar(lane?.text ?? this.opened, () => void this.openPlace(undefined))] : []), ...(data.inFlight ? [renderFlight(data.inFlight, data.next ?? [], item)] : []), ...(data.capacity ? [renderCapacity(data.capacity)] : []), content, ...(data.pulse ? [renderPulse(data.pulse)] : []));
     const now = this.placed as Placed | undefined;
     if (keep) Object.assign(this.body, { scrollLeft: first !== undefined && now ? Math.max(0, Math.round((first - now.start) * now.day)) : keep.left, scrollTop: keep.top });
     focus?.();
