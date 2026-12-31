@@ -8,6 +8,8 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, scopedDocument, who } from './common.ts';
 import { searchDocuments } from '../search.ts';
 import { keepSearch } from '../searches/keep.ts';
+import { asideAmong } from '../pages/aside.ts';
+import { staleAmong } from '../pages/read.ts';
 import { commentOn, deleteComment, listComments, onDocument, onRecord, publicComment, resolveComment } from '../comments.ts';
 import { DocumentComment, EDIT_BODY, postShared, RecordComment, Settle } from '../page-comments/post.ts';
 import { ruleEdit } from '../page-comments/edits.ts';
@@ -34,9 +36,16 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     const q = c.req.query('q') ?? '';
     const limit = Number(c.req.query('limit') ?? 20);
     const [hits, decisions] = await Promise.all([searchDocuments(ctx.dbRead, p, q, limit), searchDecisions(ctx, p, q, limit)]);
+    const found = hits.map((h) => `${h.workspaceSlug}/${h.documentSlug}`);
+    const [stale, aside] = await Promise.all([staleAmong(ctx, p, found), asideAmong(ctx, p, found)]);
     ctx.log.info('search', { userId: p.userId, hits: hits.length, decisions: decisions.length });
     await keepSearch(ctx, p, { door: 'api', query: q, found: hits.length + decisions.length > 0, at: { kind: 'root' } });
-    return c.json({ query: q, hits, decisions });
+    const marked = hits.map((h) => {
+      const at = `${h.workspaceSlug}/${h.documentSlug}`;
+      const why = stale.get(at);
+      return { ...h, ...(why ? { stale: why.map((r) => r.line) } : {}), ...(aside.has(at) ? { aside: aside.get(at) } : {}) };
+    });
+    return c.json({ query: q, hits: marked, decisions });
   });
 
   reg.add({ method: 'get', path: `${DOC}/comments`, summary: 'Comments on a document; ?view= and ?open=true filter. One on a part of it carries the part in anchor, and in place whether the last save still held it (found, changed, or null where the hub cannot read it)', tag: 'comments', params: ['workspace', 'doc'], query: ['view', 'open'], auth: 'viewer' });
