@@ -89,6 +89,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   item_keys: part('item'),
   item_snoozes: part('item'),
   item_viewers: none('machinery'),
+  item_mails: none('machinery'),
   item_contacts: none('hidden'),
   key_codes: part('kind'),
   key_series: part('kind'),

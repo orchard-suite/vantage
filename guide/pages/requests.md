@@ -478,6 +478,7 @@ From then on:
 
 - The request form shows the address.
 - An email to it lands in **Incoming**, from the person who sent it, with its files. The page says it came **by mail**.
+- When someone answers that same email, their words land on the request as a reply. It works for anyone they copied too. Only the new words go on it, not the email they quote.
 - Someone who may not ask your team gets an email that says whom to ask.
 - An email from someone Vantage does not know, or that may be a fake, gets no answer. So does one a machine sent, such as an out of office reply.
 

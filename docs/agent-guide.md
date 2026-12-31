@@ -10857,6 +10857,10 @@ request form, the space's outline, and `request/<space>` show it.
 - A mail there is filed for whoever sent it, with the subject as its title
   and its files, each read for secrets first. It says it came by mail. It
   names no type, so set the type in triage.
+- A mail that answers one the request was filed from, or a later one of
+  that thread, files nothing: its new words are its sender's public note
+  on the request, and the request's owner hears. So never file a second
+  request for it. A sender who could not read the request still cannot.
 - A sender the hub knows who may not file there is mailed whom to ask. One
   it does not know, or cannot be sure of, gets no answer.
 

@@ -2,13 +2,13 @@
 import { describe, expect, test } from 'bun:test';
 import { TEST_MODULE_ROLE, world } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
-import { findItem } from '../tracking/access.ts';
+import { findItem, findReadable } from '../tracking/access.ts';
 import { cardOf } from '../tracking/read.ts';
 import { createWorker } from '../worker/loop.ts';
 import { parseCloudEvent } from './envelope.ts';
 import { createHash } from 'node:crypto';
 import { ask as questionOn } from '../tracking/questions.ts';
-import { note, put, watch } from '../tracking/write.ts';
+import { link, move, note, put, watch } from '../tracking/write.ts';
 import { retractNote } from '../tracking/note-fix.ts';
 import { gitConnector, type Connector } from '@vantage/connectors';
 
@@ -376,6 +376,41 @@ describe('what a person sends back', () => {
 
     expect((await t.json(`/api/v1/workspaces/${slug}`, { method: 'PATCH', headers: admin.headers, body: JSON.stringify({ settings: { mail: null } }) })).body['settings']).not.toHaveProperty('mail');
     expect(sets.at(-1)).toEqual([]);
+  });
+
+  test('mail on the thread of a request files a second one, lets its sender read the request, or lands where its owner is not told', async () => {
+    const { t, admin, bob, setMail, send, last, said, file } = await answered();
+    const address = 'desk+shop@example.com';
+    await setMail(address);
+    const cy = await t.bearer('cy');
+    await t.ctx.db.query("delete from filers where subject_kind = 'org'");
+    await t.ctx.db.query("insert into filers (id, org_id, workspace_id, subject_kind, subject_id) select 'f-bob', org_id, id, 'user', $1 from workspaces where name = 'Shop'", [bob.principal.userId]);
+    const thread = (id: string, answers: string[], text?: string) => ({ address, subject: 'Re: The till is stuck', thread: { id, answers, ...(text ? { text } : {}) } });
+    expect((await send('mail', { ...thread('<1@x>', []), text: 'It shows a red light.' }, 'm1')).body).toEqual({ event: 'taken', key: 'SHOP-1' });
+
+    // The asker answers their own mail, sent twice, with a picture it quotes.
+    const old = { ...file, name: 'old.txt', quoted: true };
+    for (const _ of [1, 2]) expect((await send('mail', { ...thread('<2@x>', ['<9@x>', '<1@x>'], 'It is green now.'), text: 'It is green now. > It shows a red light.', files: [file, old] }, 'm2')).body).toEqual({ event: 'taken', key: 'SHOP-1' });
+    // Someone they copied, who may neither file here nor read it, answers that answer.
+    expect((await send('mail', { ...thread('<3@x>', ['<2@x>'], 'Mine is red.'), from: 'cy@example.com' }, 'm3')).body).toEqual({ event: 'taken', key: 'SHOP-1' });
+    await createWorker(t.ctx).drain();
+    expect((await said('SHOP-1')).filter((e) => e.type !== 'moved')).toEqual([
+      { type: 'noted', by: bob.principal.userId, text: 'It is green now.', audience: 'public' },
+      { type: 'noted', by: cy.principal.userId, text: 'Mine is red.', audience: 'public' },
+      { type: 'attached', by: bob.principal.userId, text: 'receipt.txt', audience: 'public' },
+    ]);
+    expect((await last('admin@example.com')).text).toContain('Mine is red.');
+    expect((await last('bob@example.com')).text).toContain('Mine is red.');
+    await expect(findReadable(t.ctx, cy.principal, 'SHOP-1')).rejects.toThrow();
+    expect((await t.ctx.db.query('select 1 from items')).length).toBe(1);
+
+    // Closed as a duplicate, its thread goes on where the work is.
+    await put(t.ctx, bob.principal, { kind: 'ASK', title: 'The till is stuck again' }, 'r2');
+    await link(t.ctx, admin.principal, 'SHOP-1', { rel: 'duplicates', target: 'SHOP-2' }, 'd1');
+    await move(t.ctx, admin.principal, 'SHOP-1', { to: 'duplicate' }, 'd2');
+    expect((await send('mail', { ...thread('<4@x>', ['<1@x>'], 'Any news?') }, 'm4')).body).toEqual({ event: 'taken', key: 'SHOP-2' });
+    // A mail that answers one the hub never held files, as any does.
+    expect((await send('mail', { ...thread('<5@x>', ['<8@x>']), text: 'New.' }, 'm5')).body).toEqual({ event: 'taken', key: 'SHOP-3' });
   });
 
   test('an address Dispatch does not take is kept in the settings', async () => {
