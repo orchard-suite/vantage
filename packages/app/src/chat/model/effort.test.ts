@@ -2,9 +2,12 @@
 import { describe, expect, test } from 'bun:test';
 import { effortOn, stepEffort } from './effort.ts';
 
-test('a level the new model does not take falls back to its default', () => {
+test('a level that is not offered runs at the nearest one below it, never at a stronger one while a weaker is on', () => {
   expect(effortOn(['low', 'high'], 'high')).toBe('high');
-  expect(effortOn(['low', 'high'], 'max')).toBeUndefined();
+  expect(effortOn(['low', 'medium', 'high'], 'max')).toBe('high');
+  expect(effortOn(['low', 'max'], 'high')).toBe('low');
+  expect(effortOn(['high'], 'low')).toBe('high');
+  expect(effortOn(['low'], undefined)).toBeUndefined();
   expect(effortOn([], 'low')).toBeUndefined();
 });
 

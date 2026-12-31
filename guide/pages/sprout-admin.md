@@ -315,6 +315,10 @@ Below it is each model with your own numbers: how fast it starts, what an answer
 
 ![The models people may pick, with your own numbers](pictures/sa-models.webp)
 
+Under **How hard it may think**, turn off a thinking level, such as **Max**, and nobody can pick it. A chat already on it goes on at the nearest level below that is still on. **Default** always stays: the model picks for itself how hard to think.
+
+![The levels people may pick, with the two strongest off](pictures/sa-levels.webp)
+
 Under **Set for some people**, press **Add** to give a team or a person another model to start on. You can also hold them to it.
 
 **Where a chat runs** says which agent every chat runs on. Press **Change** to pick another agent, or to turn chats off.

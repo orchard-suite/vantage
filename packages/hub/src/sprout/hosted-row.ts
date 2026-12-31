@@ -4,6 +4,7 @@
  * (`sprout_host_commands`), each a row until the host answers it.
  */
 import { fitTo } from '@vantage/host/contract';
+import type { Effort } from './contract.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { canAt } from './hosts.ts';
 import type { MarkState } from './fact-marks.ts';
@@ -21,7 +22,7 @@ export interface Hosted {
   readonly template: string | null;
   /** The model picked in it, empty for none, and how hard it thinks where its person picked. */
   readonly model: string;
-  readonly effort: string | null;
+  readonly effort: Effort | null;
   /** The fired job's run it is, whose turns its install's budget pays for (ORC-0077 point 1). */
   readonly job_run: string | null;
   /** How it works its item: `start` is an item's builder. */

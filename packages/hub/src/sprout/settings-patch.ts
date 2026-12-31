@@ -20,7 +20,7 @@ export async function changeSettings(ctx: AppContext, p: Principal, change: (s: 
 }
 
 /** The parts of the settings a page may set by their path; the rest have doors of their own. */
-const PARTS = new Set(['web', 'desk_read', 'hosts', 'limits', 'turns', 'seat', 'capacity', 'records', 'keep_days', 'persona', 'everyone_else', 'rollout', 'apps', 'models_off', 'tell_admins', 'at_limit', 'people', 'skills']);
+const PARTS = new Set(['web', 'desk_read', 'hosts', 'limits', 'turns', 'seat', 'capacity', 'records', 'keep_days', 'persona', 'everyone_else', 'rollout', 'apps', 'models_off', 'levels', 'tell_admins', 'at_limit', 'people', 'skills']);
 
 /** Sets values by their dotted paths; undefined takes one away. */
 export function setPaths(s: SproutSettings, set: Readonly<Record<string, unknown>>): void {
