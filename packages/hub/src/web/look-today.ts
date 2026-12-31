@@ -22,7 +22,6 @@ export const TODAY_CSS = `
 /* The headline in the top bar: one line beside the bar's own controls. */
 .tb-page{flex:1 1 auto;min-width:0}
 .td-page.barred{margin-top:-14px}
-.td-page.barred>.spl{margin-bottom:0}
 .tb-page+.sp{display:none}
 .tb-page h1{font-size:var(--fs-2xl)}
 .tb-page .td-facts{flex-wrap:nowrap;gap:4px 14px;font-size:var(--fs-s);white-space:nowrap}
@@ -30,12 +29,14 @@ export const TODAY_CSS = `
 .tb-page .pmain{flex-wrap:nowrap}
 .tb-page>.phead{min-height:0}
 .tb-page~.kbtn{min-width:200px}
-@container main (max-width:1389px){.tb-page .td-dl{display:none}.tb-page .td-ds{display:inline}.tb-page .td-cl{display:none}.tb-page~.kbtn{min-width:0}.tb-page~.kbtn :is(.sp,kbd){display:none}}
+@container main (max-width:1389px){.tb-page:has(.td-facts) .td-dl{display:none}.tb-page:has(.td-facts) .td-ds{display:inline}.tb-page .td-cl{display:none}.tb-page~.kbtn{min-width:0}.tb-page~.kbtn :is(.sp,kbd){display:none}}
 .td-ds{display:none}
 .td-facts{flex:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin:0;font-size:var(--fs-m);color:var(--muted)}
 .td-facts a,.td-facts span{display:inline-flex;align-items:baseline;gap:6px;min-height:24px;color:var(--muted);text-decoration:none}
 .td-facts a:hover{color:var(--ink)}
 .td-facts b{font:400 var(--fs-2xl)/1 var(--display);color:var(--ink);font-variant-numeric:lining-nums}
+.td-line{display:flex;align-items:center;gap:8px;min-height:40px}
+.td-line .td-facts b{font-size:var(--fs-xl)}
 .td-facts a.warn b{color:var(--accent-ink)}
 .td-eda{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
 .td-eda+.btn{margin-left:0}
@@ -278,7 +279,8 @@ export const TODAY_CSS = `
 .td-dl,.td-cl{display:none}
 .td-ds{display:inline}
 .td-line>.btn{margin-left:auto}
-.td-facts{order:2;flex-basis:100%}
+.td-facts{order:2;flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.td-facts>*{flex:none}
 .dw-wide{display:none}
 .dw-narrow{display:block}
 .dw-head{display:block}

@@ -16,9 +16,9 @@ import { ViewTabs } from '../kit/view-tabs.tsx';
 import { Row, Sec, useCall } from '../kit/settings.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
-import { WritingForm } from './admin-writing.tsx';
+import { WritingForm, writingAbout } from './admin-writing.tsx';
 import { OrgVoice } from './team-voice.tsx';
-import { EmptyForm } from './admin-empty.tsx';
+import { EmptyForm, emptyAbout } from './admin-empty.tsx';
 
 type Model = ViewOf<'admin-hub'>;
 
@@ -64,7 +64,7 @@ function PolicyForm({ m }: { readonly m: Model }) {
   };
   return (
     <>
-      <Sec id="approvals" title="Approvals" lead="While one is on, a new or changed connector or publication sends nothing until an admin approves it in Connectors and drift. One that carries a key, or that Vantage runs itself, always waits.">
+      <Sec id="approvals" title="Approvals" about="While one is on, a new or changed connector or publication sends nothing until an admin approves it in Connectors and drift. One that carries a key, or that Vantage runs itself, always waits.">
         <Row label="Connectors wait for an admin" small={<Was now={s.approvals.connectors} deployment={d.approvals.connectors} />}>
           <Switch on={s.approvals.connectors} label="Connectors wait for an admin" onFlip={(on) => edit((x) => ({ ...x, approvals: { ...x.approvals, connectors: on } }))} />
         </Row>
@@ -256,7 +256,7 @@ function DefaultsForm({ m }: { readonly m: Model }) {
 export function AdminHub({ view: m }: { readonly view: Model }) {
   return (
     <div className="adm hs">
-      <PageHeader tile={{ form: 'icon', icon: 'sliders' }} title="Hub settings" />
+      <PageHeader tile={{ form: 'icon', icon: 'sliders' }} title="Hub settings" about={m.tab === 'writing' ? writingAbout(m.custom) : m.tab === 'empty' ? emptyAbout(m.empty) : undefined} />
       <ViewTabs label="Hub settings" tabs={m.tabs} />
       {m.tab === 'policy' ? <PolicyForm m={m} /> : null}
       {m.tab === 'pins' ? <FavoritesForm m={m} /> : null}

@@ -15,7 +15,7 @@ import { toWho } from '../../../hub/src/auth/address.ts';
 import { dayOf, nearDay } from '../../../hub/src/day.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
-import { PageHeader, PersonFace, Ring } from '../kit/marks.tsx';
+import { PageHeader, PersonFace, Ring, InBar } from '../kit/marks.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { nameOf } from '../lib/people.ts';
 import { useWrite } from '../lib/write.ts';
@@ -32,10 +32,12 @@ const draftForm = (d: RequestDraft): string => `/request/${encodeURIComponent(d.
 export function AskFor({ places }: { readonly places: readonly AskPlace[] }) {
   if (!places.length) return null;
   return (
-    <a className="btn sm primary" href={places.length === 1 ? places[0]!.href : '/request'}>
-      <Icon name="plus" size={14} />
-      New request
-    </a>
+    <InBar>
+      <a className="btn sm primary" href={places.length === 1 ? places[0]!.href : '/request'}>
+        <Icon name="plus" size={14} />
+        New request
+      </a>
+    </InBar>
   );
 }
 

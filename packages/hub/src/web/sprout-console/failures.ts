@@ -64,7 +64,8 @@ export const failuresPage: Page = async (a) => {
   ];
   return {
     title: 'Failures',
-    says: failed ? `${count(failed)} of ${count(all)} tool calls failed this ${word}. That is ${share(failed, all)}.${jobs ? ` ${jobs === failed ? 'All' : count(jobs)} of them ${jobs === 1 ? 'was' : 'were'} in background jobs.` : ''}` : calls.n ? `None of ${count(calls.n)} tool calls failed this ${word}.` : `Sprout called no tool this ${word}.`,
+    says: '',
+    facts: failed ? `${count(failed)} of ${count(all)} tool calls failed this ${word}. That is ${share(failed, all)}.${jobs ? ` ${jobs === failed ? 'All' : count(jobs)} of them ${jobs === 1 ? 'was' : 'were'} in background jobs.` : ''}` : calls.n ? `None of ${count(calls.n)} tool calls failed this ${word}.` : `Sprout called no tool this ${word}.`,
     acts: [periods('failures', word, [['week', 'Week'], ['month', 'Month']])],
     blocks,
   };
@@ -177,7 +178,8 @@ export async function problemPage(a: At, id: string): Promise<ConsolePage> {
   ];
   return {
     title: open ? `${name} ${verb(it, 'fails', 'fail')} ${howOften(fails, calls)}` : `${name} ${verb(it, 'works', 'work')} again`,
-    says: open ? `${count(fails)} of ${count(calls)} calls this week${hit.jobs && !hit.people ? ', all in background jobs' : ''}. ${hit.people ? `${people(hit.people)} people${hit.teams > 1 && hit.people >= FEW ? ` in ${hit.teams} teams` : ''}${hit.jobs ? ', and background jobs' : ''}.` : ''}`.trim() : `It broke on ${dayWords(began)} and closed ${it.closedAt ? `on ${dayWords(dayOf(it.closedAt))}` : ''}.`,
+    says: '',
+    facts: open ? `${count(fails)} of ${count(calls)} calls this week${hit.jobs && !hit.people ? ', all in background jobs' : ''}. ${hit.people ? `${people(hit.people)} people${hit.teams > 1 && hit.people >= FEW ? ` in ${hit.teams} teams` : ''}${hit.jobs ? ', and background jobs' : ''}.` : ''}`.trim() : `It broke on ${dayWords(began)} and closed ${it.closedAt ? `on ${dayWords(dayOf(it.closedAt))}` : ''}.`,
     acts: [it.state === 'closed' ? pill('Fixed', 'ok') : it.state === 'fixing' ? pill('Being fixed', 'warn') : pill(Date.now() - it.beganAt.getTime() < 14 * 86_400_000 ? 'New' : 'Open', 'bad')],
     blocks,
   };

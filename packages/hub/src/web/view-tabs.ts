@@ -30,6 +30,8 @@ export const VIEW_TABS_CSS = `
 .vtab-t{max-width:26ch;overflow:hidden;text-overflow:ellipsis}
 .vtab small{font-weight:400;font-size:var(--fs-xs);color:var(--muted)}
 .vtab.sep::before{content:"";position:absolute;left:-6px;top:6px;bottom:6px;width:1px;background:var(--line2)}
+.vtabs>.select .selbtn{border:0;background:none;box-shadow:none;padding:0 8px;color:inherit}
+.vtabs>.select .selbtn>svg{display:none}
 .vtabs-ph{display:none}
 @container main (max-width:1000px){.vtab>svg{display:none}.vtab{padding:0 8px}}
 @media (max-width:640px){.vtabs{display:none}.vtabs-at:not(:has(.vtabs-ph)){display:none}.vtabs-ph{display:flex;flex:1 1 140px}.vtabs-ph .select,.vtabs-ph .selbtn{width:100%}.vtabs-ph .selbtn{justify-content:space-between}}

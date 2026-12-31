@@ -93,7 +93,7 @@ export async function changesModel(ctx: AppContext, orgId: string, reader: strin
         label: w.label,
       })),
     },
-    window: filter.day ? dayLabel(filter.day, today) : 'The last 7 days',
+    window: filter.day ? dayLabel(filter.day, today) : 'last 7 days',
     people: byDay(acts, today),
     machines: byDay(folds, today),
     more: people.more,

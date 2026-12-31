@@ -3,6 +3,8 @@
  * pills, values, chips, and the buttons that open something under the part
  * they sit in: a short form, or what is new beside what was there.
  */
+import { usePhone } from '../../frame/page-bar.ts';
+import { InBar } from '../../kit/marks.tsx';
 import { useState, type ReactNode } from 'react';
 import type { Act, Roster, Tone } from '../../../../hub/src/web/sprout-console/blocks.ts';
 import { dock, NEW_CHAT } from '../../frame/dock-store.ts';
@@ -100,6 +102,7 @@ function ChipsAct({ a, open, onOpen }: { readonly a: Extract<Act, { kind: 'chips
 
 function ActView({ a, big, open, onOpen }: { readonly a: Act; readonly big: boolean; readonly open: boolean; readonly onOpen: () => void }) {
   const reads = useReads();
+  const phone = usePhone();
   const cls = `btn${big ? '' : ' sm'}${'main' in a && a.main ? ' primary' : ''}${'quiet' in a && a.quiet ? ' ghost' : ''}`;
   switch (a.kind) {
     case 'pill': return <Pill text={a.text} tone={a.tone} />;
@@ -112,6 +115,15 @@ function ActView({ a, big, open, onOpen }: { readonly a: Act; readonly big: bool
     case 'ask': return <button type="button" className={cls} onClick={() => dock.handOver(a.prompt, NEW_CHAT)}>{a.label}</button>;
     case 'value': return a.form && !reads ? <button type="button" className="scn-value" aria-label={`${a.label}: ${a.text}. Change it`} aria-expanded={open} onClick={onOpen}>{a.text}</button> : <span className="scn-value">{a.text}</span>;
     case 'form':
-    case 'details': return <button type="button" className={cls} disabled={a.kind === 'form' && reads} aria-expanded={open} onClick={onOpen}>{a.label}</button>;
+    case 'details': {
+      const main = big && a.kind === 'form' && a.main === true;
+      const button = (
+        <button type="button" className={cls} disabled={a.kind === 'form' && reads} aria-expanded={open} onClick={onOpen}>
+          {main && phone ? <Icon name="plus" size={18} /> : null}
+          {a.label}
+        </button>
+      );
+      return main ? <InBar>{button}</InBar> : button;
+    }
   }
 }

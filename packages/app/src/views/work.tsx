@@ -1,21 +1,21 @@
 /**
  * A space's Work tab (VAN-5017, VAN-5044, VAN-5073), as work-page.ts lays
- * it out: the work head with its three looks; the views across the top;
- * the query bar; the facets with Group, Sort, and the row size beside
- * them; one sentence of what the list holds; then the rows in the look the
- * display names, beside the peek. Under all, the link to plan the work in Orchestrate (VAN-3180). A board
- * wears its shared views above it; picked rows raise the bar of acts on
- * many.
+ * it out: the work head with its three looks; one line of controls (the
+ * views, the filter with its facets behind a button, a board's shared
+ * views, and Display); one sentence of what a narrowed list holds; then the
+ * rows in the look the display names, beside the peek. Under all, the link
+ * to plan the work in Orchestrate (VAN-3180). Picked rows raise the bar of
+ * acts on many.
  */
 import { Alert } from '../kit/alert.tsx';
-import { ControlLine } from '../kit/marks.tsx';
+import { usePhone } from '../frame/page-bar.ts';
 import { useCallback, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { WorkView as WorkModel } from '../../../hub/src/web/work-page.ts';
 import { SpaceAbove } from './space-head.tsx';
-import { WorkHeader } from './work-head.tsx';
-import { BoardBarView, BulkBarView, Facets, FilterBarView, SaveView, ViewsStrip } from './work-bars.tsx';
-import { ListTools, useRememberBoard, useRememberView } from './list/display.tsx';
+import { WorkHeader, WorkLooks } from './work-head.tsx';
+import { BoardBarView, BulkBarView, Facets, FilterPop, SaveView, ViewsStrip } from './work-bars.tsx';
+import { DisplayPopover, useRememberBoard, useRememberView } from './list/display.tsx';
 import { ListEngine } from './list/engine.tsx';
 
 const CLS_HUE: Readonly<Record<string, string>> = { 'not-started': 'var(--muted)', 'in-progress': 'var(--path-blue)', done: 'var(--path-emerald)', parked: 'var(--faint)' };
@@ -50,10 +50,7 @@ function Body({ w, picked, pick, clear, say }: { readonly w: WorkModel; readonly
     );
   if (!w.list) return null;
   return (
-    <>
-      {w.board ? <BoardBarView b={w.board} say={say} /> : null}
-      <ListEngine src={w.list.source} d={w.list.display} picked={picked} pick={pick} clear={clear} say={say} />
-    </>
+    <ListEngine src={w.list.source} d={w.list.display} picked={picked} pick={pick} clear={clear} say={say} />
   );
 }
 
@@ -64,13 +61,13 @@ export function WorkView({ view: v }: { readonly view: ViewOf<'work'> }) {
 
 function WorkPage({ v }: { readonly v: ViewOf<'work'> }) {
   const w = v.work;
+  const phone = usePhone();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState<string | null>(null);
   const pick = useCallback((key: string, on: boolean) => setPicked((s) => (on ? new Set([...s, key]) : new Set([...s].filter((k) => k !== key)))), []);
   const clear = useCallback(() => setPicked(new Set()), []);
   useRememberView(w.pop, w.remember);
   useRememberBoard(w.pop?.place, w.board?.remember);
-  // The bar counts the list; the sentence in the views row says how it splits by state.
   const count = w.list ? `${w.list.source.total.toLocaleString('en-US')} ${w.list.source.total === 1 ? 'item' : 'items'}` : undefined;
   return (
     <>
@@ -81,15 +78,22 @@ function WorkPage({ v }: { readonly v: ViewOf<'work'> }) {
         </section>
       ) : (
         <WorkHeader h={w.head}>
-          <ControlLine>
-            <ViewsStrip v={w.views} {...(w.tally && !w.tally.line ? { after: <Tally t={w.tally} /> } : {})} />
-            <FilterBarView key={w.filter.query} f={w.filter} {...(count ? { count } : {})} {...(w.views.save ? { after: <SaveView key={w.views.save.query} s={w.views.save} fold /> } : {})} />
-            <div className="wk-tools">
+          <div className="pline wk-line">
+            <ViewsStrip v={w.views} />
+            <FilterPop f={w.filter} {...(count ? { count } : {})}>
               <Facets facets={w.facets} />
-              <span className="sp" />
-              {w.pop && w.list ? <ListTools o={w.list.source.options} pop={w.pop} /> : null}
-            </div>
-          </ControlLine>
+              {w.views.save ? <SaveView key={w.views.save.query} s={w.views.save} /> : null}
+            </FilterPop>
+            <span className="sp" />
+            {w.board ? <BoardBarView b={w.board} say={setSaid} /> : null}
+            {w.pop && w.list ? <DisplayPopover o={w.list.source.options} pop={w.pop} looks={false} /> : null}
+            {phone ? <WorkLooks label={w.head.label} tabs={w.head.tabs} /> : null}
+          </div>
+          {w.board?.note ? (
+            <Alert tone="warn" closable={false}>
+              {w.board.note}
+            </Alert>
+          ) : null}
           {w.tally?.line ? <p className="wk-say">{w.tally.text}</p> : null}
           {said ? <Alert live>{said}</Alert> : null}
           <Body w={w} picked={picked} pick={pick} clear={clear} say={setSaid} />
