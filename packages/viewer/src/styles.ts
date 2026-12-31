@@ -36,7 +36,7 @@ kbd{font:510 var(--fs-xs)/1 var(--mono);color:var(--muted);background:var(--sunk
 /** The same rules scoped to the viewer, for a document inside the hub's frame, whose page is the hub's. */
 const IN_FRAME = `
 .v-app{font:var(--fs-m)/1.45 var(--font);color:var(--ink)}
-.v-app button{font:inherit;color:inherit}
+.v-app button:not(:where([data-comment-talk] *)){font:inherit;color:inherit}
 .v-app,.v-app *{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 .v-app kbd{font:510 var(--fs-xs)/1 var(--mono);color:var(--muted);background:var(--sunken);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--r-xs);padding:3px 5px;min-width:20px;text-align:center;display:inline-block}
 `;

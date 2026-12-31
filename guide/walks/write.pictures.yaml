@@ -172,6 +172,12 @@ pictures:
     of: css .v-head .v-tools
     pad: 26
     marks: [{above: css .v-dock-btn}, {above: css .v-export-btn}, {above: css .v-edit-btn}, {above: css .v-present-btn}, {above: css .v-share-btn}, {above: 'css .v-more'}]
+  - name: comment-thread
+    at: /w/beacon/opening-a-store
+    size: {width: 1100, height: 700}
+    steps: [{press: 'css .cmark[data-waits]'}, {show: 'text "Proposed edit"'}]
+    of: css main
+    crop: {height: 560}
   - name: page-comment
     at: /w/beacon/beacon-handbook
     size: {width: 1100, height: 700}

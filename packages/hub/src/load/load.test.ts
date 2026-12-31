@@ -7,6 +7,8 @@ import { beforeAll, describe, expect, test } from 'bun:test';
 import { bare, world, type TestApp } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { createWorker } from '../worker/loop.ts';
+import { createAgent, listAgents } from '../auth/agents.ts';
+import { heaviestOf } from './heaviest.ts';
 import { loadView } from './view.ts';
 import { loadCopy, refreshLoadCopies } from './kept.ts';
 import { FAMILIES, KINDS, type Check } from './checks.ts';
@@ -76,6 +78,22 @@ describe('the load ledger', () => {
     await fresh.ctx.load.ledger.flush();
     const calls = async (hours: 24 | 168) => (await loadView(fresh.ctx, org, hours)).routes.find((r) => r.name === 'GET /api/v1/shelves')?.calls;
     expect([await calls(24), await calls(168)]).toEqual([1, 6]);
+  });
+
+  test("the heaviest person's agents are their own, never a service's agent whose key they made", async () => {
+    const fresh = await bare();
+    const root = await fresh.bearer('root', { admin: true });
+    const { orgId, userId } = root.principal;
+    const laptop = await createAgent(fresh.ctx.db, { orgId, userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
+    expect((await fresh.json('/api/v1/tokens', { method: 'POST', headers: root.headers, body: JSON.stringify({ name: 'poller', kind: 'automation', workspace: '*', role: 'viewer', agent: 'poller' }) })).status).toBe(201);
+    const poller = (await listAgents(fresh.ctx.db, userId)).find((a) => a.name === 'poller')!;
+    const called = async (name: string, calls: number) => fresh.ctx.db.query("insert into load_hours (hour, kind, name, calls) values (date_trunc('hour', now() - interval '3 hours'), 'caller', $1, $2)", [name, calls]);
+    await called(`person:${userId}`, 7);
+    await called(`agent-of:${userId}`, 2);
+    await called(`agent:${laptop.id}`, 3);
+    await called(`agent:${poller.id}`, 1000);
+    const at = (calls: number) => ({ hours: 1, calls, peak: calls, busy: calls });
+    expect(await heaviestOf(fresh.ctx.db, new Date(Date.now() - 86_400_000))).toEqual({ person: at(7), agents: at(5) });
   });
 
   test("statements sent side by side count each moment once, so the hub's own time does not vanish behind their sum", () => {

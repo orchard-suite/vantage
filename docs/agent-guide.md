@@ -3509,6 +3509,21 @@ ids in `targets`; a comment on a record takes no view. To answer a
 comment, give its id in `reply_to`: the reply joins that thread and sits
 where it does.
 
+A comment can sit on words. Give `quote`, the exact words as the page
+shows them, with the page's `view` (a record takes no view); they must
+stand there once. The comment follows its words through every save, and
+says so when they changed: `vantage_comments` then shows what it was on.
+
+Asked in a thread for a change, propose it: reply with `edit`,
+`{ old, new }`, where `old` is the text as `vantage_read` gives it and
+stands there once (`page` names the file when it is not the one the
+thread is on). Nothing changes until a person who may write the thing
+presses Accept; it is then saved as their change and the thread settles.
+An agent never accepts one. Patch the thing yourself only when your own
+person asked you to, outside the thread. `note` on
+`vantage_resolve_comment` says in a line what came of the thread, which
+stays in sight when it folds away.
+
 To mention a person, write `<@id>` in the text with an id from
 `vantage_people`, which lists who can read the document or the record. The hub tells
 each one, through Dispatch when the hub is connected to it. A mention of anyone who
