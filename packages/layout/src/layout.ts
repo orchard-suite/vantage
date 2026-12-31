@@ -5,6 +5,7 @@ import { layoutSequenceView } from './sequence.ts';
 import { layoutFlowView } from './flowchart.ts';
 import { layoutPageView } from './page.ts';
 import { layoutTimelineView } from './timeline.ts';
+import { layoutBoardView } from './board.ts';
 import { DEFAULT_STYLE, type LayoutStyle } from './style.ts';
 import type { Extra, Layout } from './types.ts';
 import { measureQuality } from './metrics.ts';
@@ -86,6 +87,8 @@ function layoutFresh(model: Model, view: ResolvedView, style: LayoutStyle, ancho
       return layoutPageView(model, view, (v) => layoutView(model, v, style), style);
     case 'timeline':
       return layoutTimelineView(model, view, style);
+    case 'board':
+      return layoutBoardView(view, style);
     case 'doc':
     case 'deck':
     // A roadmap's picture is drawn from live items by layoutRoadmap, and a goal tree's by layoutGoals, never from the document (VAN-3036, VAN-5054).

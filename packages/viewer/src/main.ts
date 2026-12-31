@@ -1,5 +1,6 @@
 /** Viewer entry: boots from the embedded bundle or from the server, which also streams reloads; hub bundles add the collaboration dock, the Export and Share dialogs, presence, and voice walkthroughs. */
 import { App } from './app.ts';
+import { LiveStream } from './stream.ts';
 import { LiveViewPane } from './live-view-pane.ts';
 import { movedHref, type Bundle, type BundleLent } from './bundle.ts';
 import { Collab } from './collab.ts';
@@ -112,7 +113,7 @@ function besideBundle(url: string, leaf: string): URL {
  * viewer reads that version's layout kit and lays the view on the stage
  * out itself, so the change shows at once; the hub's picture follows.
  */
-function drawAhead(app: App, bundleUrl: string, source: EngineSource | undefined): (bundle: Bundle) => void {
+function drawAhead(app: App, bundleUrl: string, source: EngineSource | undefined, boards: (version: string, kit: LayoutKit) => void): (bundle: Bundle) => void {
   let asked: string | undefined;
   return (bundle) => {
     const head = bundle.hub?.version;
@@ -124,6 +125,7 @@ function drawAhead(app: App, bundleUrl: string, source: EngineSource | undefined
       .then(async (r) => (r.ok ? (JSON.parse(withFiles(await r.text(), bundleUrl)) as LayoutKit) : undefined))
       .then(async (kit) => {
         if (!kit) return;
+        boards(head, kit);
         const engine = new LayoutEngine(kit, source);
         await app.drawAhead(engine).finally(() => engine.close());
       })
@@ -182,13 +184,14 @@ async function open(mount: HTMLElement, file: string | null, theme: string | nul
   const source = engineSource();
   const app = new App(bundle, mount, source);
   reportReady();
-  const ahead = drawAhead(app, bundleUrl, source);
+  const ahead = drawAhead(app, bundleUrl, source, (version, kit) => collab?.kitCame(version, kit));
   ahead(bundle);
   let shown: string | undefined = bundle.hub?.version;
   let shownRender = bundle.render;
   let collab: Collab | undefined;
   let editor: EditPanel | undefined;
   let talk: Talk | undefined;
+  let watch: (now: Bundle) => void = () => undefined;
   /** Fetches the bundle; a newer rendered head goes on the stage and to the dock. A pending answer is left alone. */
   const refresh = async (): Promise<Bundle> => {
     const next = await fetchBundle(bundleUrl);
@@ -200,6 +203,7 @@ async function open(mount: HTMLElement, file: string | null, theme: string | nul
       collab?.onBundle(next);
       editor?.onBundle(next);
       talk?.onBundle(next);
+      watch(next);
       moved();
     }
     ahead(next);
@@ -211,21 +215,26 @@ async function open(mount: HTMLElement, file: string | null, theme: string | nul
   if (bundle.recordings) talk = new Talk(app, bundle, (leaf) => besideBundle(bundleUrl, leaf));
   wired(app, bundle);
   if (bundle.live) {
-    // A roadmap on the page hears when the items of the kinds it draws move (VAN-3036).
-    const kinds = LiveViewPane.kinds(bundle.views, bundle.hub);
-    const query = new URLSearchParams({ ...(file ? { file } : {}), ...(kinds.length ? { kinds: kinds.join(',') } : {}) }).toString();
-    const es = new EventSource(`/api/events${query ? `?${query}` : ''}`);
-    atEnd(() => es.close());
-    es.addEventListener('items', () => app.live.refresh());
-    es.onmessage = (e: MessageEvent<string>) => {
-      if (!collab?.live(e.data)) void refresh();
+    // A roadmap or a whiteboard on the page hears when the items it draws move (VAN-3036).
+    const es = new LiveStream();
+    watch = (now) => {
+      const query = new URLSearchParams({ ...(file ? { file } : {}), ...LiveViewPane.watched(now.views, now.hub) }).toString();
+      es.watch(`/api/events${query ? `?${query}` : ''}`);
     };
+    watch(bundle);
+    es.addEventListener('items', () => {
+      app.live.refresh();
+      collab?.itemsMoved();
+    });
+    es.addEventListener('message', (e) => {
+      if (!collab?.live((e as MessageEvent<string>).data)) void refresh();
+    });
     // A stream that ends (the pod it was on is stopping) reconnects; anything rendered in between is fetched once.
     let opened = false;
-    es.onopen = () => {
+    es.addEventListener('open', () => {
       if (opened) void refresh();
       opened = true;
-    };
+    });
     if (bundle.presence) startPresence(app, file, es);
   }
 }

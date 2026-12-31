@@ -301,6 +301,16 @@ features:
     - GET /api/v1/help/mark
     pages: [/guide, /guide/:page, /guide/at, /guide/at/:page, /admin/organization/guide]
     commands: [vantage film]
+- id: whiteboards
+  title: Whiteboards
+  domain: diagrams
+  status: released
+  surfaces:
+    api:
+    - POST /api/v1/documents/:id/board
+    - POST /api/v1/documents/:id/board/items
+    - POST /api/v1/documents/:id/board/diagram
+    tools: [vantage_board]
 # Decks
 - id: decks
   title: Decks

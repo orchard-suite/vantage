@@ -8,7 +8,7 @@
  * rows of their own: each save names them, and syncParts keeps their ids.
  */
 import { createHash } from 'node:crypto';
-import { formatNumber, squash, type ModelNode } from '@vantage/model';
+import { formatNumber, markKind, markName, squash, type BoardMark, type ModelNode } from '@vantage/model';
 import { canonicalJson } from '../canonical.ts';
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
@@ -48,6 +48,11 @@ export type Part =
 export function boxHash(n: ModelNode): string {
   const said = { name: n.name, type: n.typeName, subtitle: n.subtitle, description: n.description, url: n.url, facts: n.facts, bullets: n.bullets, value: n.value, note: n.note, parent: n.parentId };
   return createHash('sha256').update(canonicalJson(said)).digest('hex').slice(0, 16);
+}
+
+/** What a mark on a whiteboard says, whatever its place and color: a mark that took another id is found by it. */
+export function markHash(m: BoardMark): string {
+  return createHash('sha256').update(canonicalJson({ kind: markKind(m), says: markName(m), picture: m.picture, embed: m.embed })).digest('hex').slice(0, 16);
 }
 
 /** What a claim says, as one hash, whatever its spacing. */

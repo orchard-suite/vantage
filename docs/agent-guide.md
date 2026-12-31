@@ -234,7 +234,8 @@ Relations come from evidence (code, config, logs), never from plausibility.
 ## Views
 
 Every view answers one question and answers it with arrows. A view with no
-relations is an inventory, not a story, and the linter says so.
+relations is an inventory, not a story, and the linter says so. Thinking
+that has no shape yet goes on a whiteboard (guide#whiteboard).
 
 ### Relation view
 
@@ -1905,6 +1906,71 @@ left end, so it never runs through a label. Inside a lane, rows follow start
 dates unless another order keeps arrows off bars and labels. The axis ticks
 every day for spans up to two weeks, every Monday up to four months, and
 every month beyond.
+
+### Whiteboard
+
+Notes, shapes, words, pictures, live things, and arrows, each where a
+person put it (VAN-3056). It is where thinking starts, before anyone knows
+the shape of the answer. The engine never moves a mark on a board, and a
+diagram never takes a place set by hand: want it laid out, and it is a
+diagram.
+
+A whiteboard is a document of its own, with one view of kind `board`:
+
+```yaml
+title: Why labels go wrong
+views:
+  - id: board
+    kind: board
+    title: Why do price labels go wrong?
+    marks:
+      - { id: seen, text: What we see, heading: true, at: [0, 0] }
+      - { id: old-price, note: "Labels still show last week's price", at: [0, 56] }
+      - { id: wrong-size, note: Two sizes of paper in one box, at: [200, 56], color: pink }
+      - { id: hub, shape: rounded, text: Store hub, at: [440, 56], size: [140, 88] }
+      - { id: shelf, picture: assets/shelf.png, title: The shelf on Monday, at: [0, 200], size: [180, 112] }
+      - { id: orders, embed: shop/map#requests, at: [640, 0], size: [440, 240] }
+    arrows:
+      - { from: old-price, to: hub, label: asks }
+      - { from: hub, to: [700, 300] }
+```
+
+- **A mark is one thing:** a `note`, a `shape` with `text` in it (`box`,
+  `rounded`, `ellipse`, `diamond`, `pill`, `cylinder`, `hexagon`, `cloud`,
+  `document`), `text` alone (`heading: true` draws it large), a `picture`
+  (a file beside the document, or a URL), or an `embed`.
+- **`at` is its top left corner** in pixels, right and down being more.
+  `size` is `[width, height]`; without it each kind has its own (a note is
+  180 by 112), and a note grows to hold its words. Later marks lie over
+  earlier ones.
+- **An `embed` is any thing by its address**, drawn live as each reader may
+  see it: a view or a box (`shop/map#requests`, `shop/map#orders-api`), an
+  item (`SHOP-12`), a record, or one section of a page (guide#embeds).
+- **An arrow runs from a mark or a point to another**, and follows its marks
+  when they move. `both: true` puts a head at each end.
+- **An id is permanent.** Comments, links, and items name a mark by it as
+  they name a box: `shop/why-labels#old-price`.
+
+**Put marks where they read well.** Nothing spaces them for you: leave 20
+pixels between notes, line up rows and columns, and give each group a
+`heading` over it. Add to a person's board beside what is there, and never
+move or reword their marks unless they ask.
+
+**Notes become work in one move.** `vantage_board` with `do: items`, the
+ids of the notes as `marks`, and a `kind` files each note as an item of that
+kind. Each item links to its note, and the note holds its key (`item:`) and
+shows its live state. A note that is an item already stays as it is. Filing
+work follows the same rule here as anywhere: do it when your person asks.
+
+**A settled board becomes a diagram.** `vantage_board` with `do: diagram`
+and the `marks` that matter (every note and shape when you name none) makes a
+diagram of them and the arrows between them, laid out by the engine, in the
+same space. The board then shows it, live. The board stays as it was, and
+the two part ways: change the diagram as a diagram.
+
+A person does all of this by hand on the board. People may work on it while
+you write: patch the marks you change, and never write the whole board over
+theirs.
 
 ### Roadmap view
 

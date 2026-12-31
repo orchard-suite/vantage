@@ -5,6 +5,7 @@
  * not open is counted, never named. Every entry carries the address of its
  * page, so a person and an agent follow the same links.
  */
+import { boxNames } from '@vantage/model';
 import { lookOf, type Look } from './look.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -142,7 +143,7 @@ async function targetsOf(ctx: AppContext, p: Principal, near: Neighbours, itemId
   const runs = new Map((await runItems(ctx.dbRead, { id: itemId, links })).map((x) => [x.run.target, x]));
   const holds = new Map(docs.map((d) => {
     const model = d.yaml === null ? undefined : loadStored(d.yaml, d.imports ?? {}).model;
-    return [d.id, { boxes: new Set(model?.nodes.keys()), views: new Set(model?.views.map((v) => v.id)) }];
+    return [d.id, { boxes: new Set(model ? boxNames(model).keys() : []), views: new Set(model?.views.map((v) => v.id)) }];
   }));
   let hidden = 0;
   const targets = await Promise.all(

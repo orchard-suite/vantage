@@ -32,7 +32,7 @@ export const STAGE_STYLES = `
 .v-stage svg .v-shape,.v-stage svg .v-edge-line{transition:stroke var(--d-1) var(--ease),stroke-width var(--d-1) var(--ease)}
 .v-stage svg .dim{opacity:.16}
 [data-theme=dark] .v-stage svg .dim{opacity:.22}
-.v-stage svg .hi .v-shape{stroke:var(--hi);stroke-width:2.2px}
+.v-area:not(:has(>.v-board-layer:not([hidden]))) .v-stage svg .hi .v-shape:not(.v-board-live *){stroke:var(--hi);stroke-width:2.2px}
 .v-stage svg .v-edge.hi .v-edge-line,.v-stage svg .v-edge.v-picked .v-edge-line{stroke:var(--hi);stroke-width:2.4px;marker-end:url(#arrow-hi)}
 .v-stage svg .v-badge-step.hi circle{stroke:var(--hi);stroke-width:2.5px}
 .v-stage svg .v-box{cursor:pointer}
@@ -105,7 +105,7 @@ export const STAGE_STYLES = `
 .v-diag ul li{font-family:var(--mono);font-size:var(--fs-xs)}
 .v-tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:var(--r-s);font-size:var(--fs-s);line-height:1.45;max-width:320px;display:none;z-index:7;white-space:pre-wrap;box-shadow:var(--shadow2)}
 .v-tip.show{display:block;animation:v-fade var(--d-1) var(--ease)}
-.v-minimap{position:absolute;right:16px;bottom:16px;width:180px;height:126px;background:var(--raise);border:none;border-radius:var(--r-m);display:none;cursor:crosshair;box-shadow:var(--shadow2);z-index:2}
+.v-minimap{position:absolute;right:16px;bottom:16px;width:180px;height:126px;background:var(--raise);border:none;border-radius:var(--r-m);display:none;cursor:crosshair;box-shadow:var(--shadow2);z-index:3}
 .v-minimap.show{display:block}
 .v-inspecting .v-minimap{display:none}
 .v-slide{position:absolute;right:20px;bottom:20px;font:510 var(--fs-s) var(--mono);color:var(--muted);display:none;font-variant-numeric:tabular-nums}

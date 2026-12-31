@@ -45,8 +45,8 @@ export function liveRoutes(ctx: AppContext, live: Live, presence: Live, kinds: L
     let unsubscribe: (() => Promise<void>) | undefined;
     let unpresence: (() => Promise<void>) | undefined;
     let unkinds: (() => Promise<void>)[] = [];
-    // A roadmap on the page names the kinds it draws; it hears when their items move, never what moved.
-    const watched = resolved.guest ? [] : await kindsToWatch(ctx, c, c.req.query('kinds'));
+    // A roadmap on the page names the kinds it draws, and a whiteboard the codes its items' keys start with; it hears when their items move, never what moved.
+    const watched = resolved.guest ? [] : await kindsToWatch(ctx, c, c.req.query('kinds'), c.req.query('codes'));
     let ping: ReturnType<typeof setInterval> | undefined;
     const stop = (): void => {
       clearInterval(ping);
@@ -185,16 +185,20 @@ async function speaker(ctx: AppContext, c: Context<HubEnv>, resolved: ResolvedDo
   return { userId: p.userId, name, named, guest: false };
 }
 
-/** Most kinds one page's roadmaps may watch. */
+/** Most kinds, and most codes, one page may name to watch. */
 const KINDS_WATCHED = 12;
 
-/** The kinds a page's roadmaps draw and their parts, as ids, kept to those the reader may open. */
-async function kindsToWatch(ctx: AppContext, c: Context<HubEnv>, list: string | undefined): Promise<string[]> {
+/**
+ * The kinds a page draws items of, as ids, kept to those the reader may
+ * open: each kind it names and its parts, and every kind of the space each
+ * code numbers, since the kinds of a space share its code.
+ */
+async function kindsToWatch(ctx: AppContext, c: Context<HubEnv>, list: string | undefined, codes: string | undefined): Promise<string[]> {
   const p = c.get('principal');
-  if (!p || !list) return [];
+  if (!p || (!list && !codes)) return [];
   const reach = await reachOf(ctx, p);
   const out = new Set<string>();
-  for (const prefix of list.split(',').slice(0, KINDS_WATCHED)) {
+  for (const prefix of (list ?? '').split(',').slice(0, KINDS_WATCHED)) {
     const kind = await kindNamed(ctx.dbRead, p.orgId, prefix.trim());
     if (!kind || !reach.roles.has(kind.workspace_id)) continue;
     out.add(kind.id);
@@ -202,6 +206,13 @@ async function kindsToWatch(ctx: AppContext, c: Context<HubEnv>, list: string | 
       const k = await kindNamed(ctx.dbRead, p.orgId, part);
       if (k && reach.roles.has(k.workspace_id)) out.add(k.id);
     }
+  }
+  if (codes) {
+    const numbered = await ctx.dbRead.query<{ id: string; workspace_id: string }>(
+      'select k.id, k.workspace_id from item_kinds k where k.workspace_id in (select s.workspace_id from key_codes c join key_series s on s.id = c.series_id where c.org_id = $1 and c.code = any($2::text[]))',
+      [p.orgId, codes.split(',').slice(0, KINDS_WATCHED)],
+    );
+    for (const k of numbered) if (reach.roles.has(k.workspace_id)) out.add(k.id);
   }
   return [...out];
 }

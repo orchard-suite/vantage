@@ -176,6 +176,16 @@ pictures:
     steps: [{press: 'text "Shop API"'}]
     of: css main
     box: ['css .v-hands-bar']
+  - name: board-read
+    at: /w/beacon/why-labels-go-wrong
+    size: {width: 1300, height: 760}
+    of: css main
+  - name: board-note
+    at: /w/beacon/why-labels-go-wrong
+    size: {width: 1300, height: 760}
+    steps: [{press: 'text "paper in one box"'}]
+    of: css main
+    box: ['css .v-board-bar']
   - name: diagram-steer
     at: /w/beacon/beacon-map
     size: {width: 1100, height: 640}

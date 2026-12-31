@@ -11,6 +11,7 @@ import type { BundleBox, BundleEdge, BundleView, ViewerContext } from './bundle.
 import { middleOf } from './cite.ts';
 import { DRAG_MIN } from './cite-pick.ts';
 import { h, iconButton } from './dom.ts';
+import { floatOn, floatOver, keepPresses, roomOf, stageForm } from './float.ts';
 import type { Cited } from './hub.ts';
 import { atEnd } from './life.ts';
 import { innermost, type StagePick } from './pick.ts';
@@ -24,9 +25,6 @@ export interface HandsHost {
   /** What else picks boxes on the stage, asked when no link is being drawn. */
   readonly picker: StagePick;
 }
-
-/** The space between a box and the controls over it, and the least room they keep to the stage's edge. */
-const GAP = 8;
 
 /** Whether one box holds the other, which the picture shows by drawing it inside. */
 function nested(boxes: readonly BundleBox[], a: string, b: string): boolean {
@@ -70,7 +68,7 @@ export class Hands implements StagePick {
     this.wire.append(this.wirePath);
     this.layer.append(this.wire, this.aim, this.knob, this.bar, this.say);
     this.area.append(this.layer);
-    for (const el of [this.bar, this.say]) for (const t of ['click', 'pointerdown', 'dblclick']) el.addEventListener(t, (e) => e.stopPropagation());
+    for (const el of [this.bar, this.say]) keepPresses(el);
 
     const main = app.main;
     main.addEventListener('pointerdown', this.pressed, true);
@@ -188,39 +186,13 @@ export class Hands implements StagePick {
     return id === undefined ? undefined : this.boxRect(id);
   }
 
-  /** The stage left to the controls: what the details beside the picture do not cover. */
-  private room(): { left: number; top: number; width: number; height: number } {
-    const area = this.area.getBoundingClientRect();
-    const panel = this.area.querySelector('.v-panel.show')?.getBoundingClientRect();
-    const beside = panel && panel.left - area.left > area.width / 3 ? panel.left - area.left : area.width;
-    return { left: area.left, top: area.top, width: beside, height: area.height };
-  }
-
   private place(): void {
-    const room = this.room();
+    const room = roomOf(this.area);
     const at = this.view ? this.anchor() : undefined;
-    const middle = (el: HTMLElement, r: DOMRect): number => Math.max(GAP, Math.min(r.left + r.width / 2 - room.left - el.offsetWidth / 2, room.width - el.offsetWidth - GAP));
-    const float = (el: HTMLElement): void => {
-      el.hidden = !at || !el.childElementCount;
-      if (!at || el.hidden) return;
-      let left = middle(el, at);
-      let top = at.top - room.top - el.offsetHeight - GAP;
-      // No room over it: beside it, or inside the top of a box too wide to sit beside.
-      if (top < GAP) {
-        const right = at.right - room.left + GAP;
-        top = Math.max(GAP, at.top - room.top + GAP);
-        if (right + el.offsetWidth + GAP <= room.width) left = right;
-      }
-      Object.assign(el.style, { left: `${left}px`, top: `${top}px` });
-    };
-    float(this.bar);
-    float(this.say);
+    floatOver(this.bar, at, room);
+    floatOver(this.say, at, room);
     const over = this.form?.over();
-    if (this.form && over) {
-      const el = this.form.el;
-      const top = Math.max(GAP, Math.min(over.top + over.height / 2 - room.top - el.offsetHeight / 2, room.height - el.offsetHeight - GAP));
-      Object.assign(el.style, { left: `${middle(el, over)}px`, top: `${top}px` });
-    }
+    if (this.form && over) floatOn(this.form.el, over, room);
     const held = this.hovered ?? this.app.context.node?.id;
     const box = this.view && !this.form && this.from === undefined && held !== undefined ? this.boxRect(held) : undefined;
     this.knob.hidden = !box;
@@ -393,14 +365,7 @@ export class Hands implements StagePick {
 
   private open(parts: readonly HTMLElement[], over: () => DOMRect | undefined, done: () => void): void {
     this.close();
-    const el = h('form', 'v-hands-form');
-    el.append(...parts);
-    el.addEventListener('submit', (e) => (e.preventDefault(), done()));
-    el.addEventListener('keydown', (e) => {
-      e.stopPropagation();
-      if (e.key === 'Escape') this.stop();
-    });
-    for (const t of ['click', 'pointerdown', 'dblclick']) el.addEventListener(t, (e) => e.stopPropagation());
+    const el = stageForm(parts, done, () => this.stop());
     this.form = { el, over };
     this.layer.append(el);
     this.fill();

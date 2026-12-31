@@ -11,6 +11,7 @@ import { collabRoutes } from './collab.ts';
 import { pageRoutes } from './pages.ts';
 import { viewerRoutes } from './viewer.ts';
 import { styleRoutes } from './styles.ts';
+import { boardRoutes } from './boards.ts';
 import { pageEditRoutes } from './page-edit.ts';
 import { pageTemplateRoutes } from './page-templates.ts';
 import { tokenRoutes } from './tokens.ts';
@@ -97,7 +98,7 @@ import { paletteRoutes } from './palette.ts';
 import { linkedRoutes } from './linked.ts';
 import { thingRoutes } from './things.ts';
 
-export const API_VERSION = '2.19.0';
+export const API_VERSION = '2.20.0';
 
 export interface Api {
   readonly app: Hono<HubEnv>;
@@ -118,6 +119,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', styleRoutes(ctx, reg));
   app.route('/', pageTemplateRoutes(ctx, reg));
   app.route('/', pageEditRoutes(ctx, reg));
+  app.route('/', boardRoutes(ctx, reg));
   app.route('/', tokenRoutes(ctx, reg));
   app.route('/', prefRoutes(ctx, reg));
   app.route('/', standingRoutes(ctx, reg));

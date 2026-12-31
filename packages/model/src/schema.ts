@@ -19,6 +19,7 @@ import { StepLevelsSchema, KindSproutSchema } from './schema-steps.ts';
 import { KindChangesSchema, LifecycleMoveSchema, LifecycleStateSchema } from './schema-lifecycle.ts';
 import { AnnotationSchema, FactSchema, FrameSchema, HighlightSchema, MatrixSchema, PanelSchema, PathSchema, PinsSchema, SizeSchema } from './schema-story.ts';
 import { ObserveSchema } from './schema-observe.ts';
+import { BOARD_MAX, BoardArrowSchema, BoardMarkSchema } from './schema-board.ts';
 import { NodeOpenItemSchema } from './schema-open.ts';
 import { KindChecksSchema } from './schema-evidence.ts';
 import { KindRulesSchema } from './schema-rules.ts';
@@ -392,6 +393,15 @@ export const GoalsViewSchema = viewBase
   })
   .strict();
 
+/** A whiteboard (VAN-3056): marks and arrows where people put them. The engine never lays one out. */
+export const BoardViewSchema = viewBase
+  .extend({
+    kind: z.literal('board'),
+    marks: z.array(BoardMarkSchema).max(BOARD_MAX).default([]).describe('Notes, shapes, text, pictures, and embeds; a later one is drawn over an earlier one'),
+    arrows: z.array(BoardArrowSchema).max(BOARD_MAX).default([]).describe('Arrows between marks or points'),
+  })
+  .strict();
+
 export const LifecycleViewSchema = viewBase
   .extend({
     kind: z.literal('lifecycle'),
@@ -415,6 +425,7 @@ export const ViewSchema = z.discriminatedUnion('kind', [
   LifecycleViewSchema,
   RoadmapViewSchema,
   GoalsViewSchema,
+  BoardViewSchema,
 ]);
 
 /** The kinds the hub ships, which a kind may build on. */
@@ -536,6 +547,7 @@ export type DocView = z.output<typeof DocViewSchema>;
 export type DeckView = z.output<typeof DeckViewSchema>;
 export type RoadmapView = z.output<typeof RoadmapViewSchema>;
 export type GoalsView = z.output<typeof GoalsViewSchema>;
+export type BoardView = z.output<typeof BoardViewSchema>;
 export type TimelineItem = z.output<typeof TimelineItemSchema>;
 export type SequenceStep = SequenceStepOutput;
 export type Arrangement = z.output<typeof ArrangementSchema>;
