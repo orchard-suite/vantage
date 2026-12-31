@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.175.3](https://github.com/orchard-suite/vantage/compare/v11.175.2...v11.175.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** keep chromium off the menu bar ([8f78fa2](https://github.com/orchard-suite/vantage/commit/8f78fa2c62bf7e943aeb79347b148b836bc4284b))
+
 ## [11.175.2](https://github.com/orchard-suite/vantage/compare/v11.175.1...v11.175.2) (2026-12-31)
 
 ### Bug Fixes
