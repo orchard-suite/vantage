@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.182.2](https://github.com/orchard-suite/vantage/compare/v11.182.1...v11.182.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** file a copied ticket the day it opened ([2b187fd](https://github.com/orchard-suite/vantage/commit/2b187fdd7e232541f2cd105c8ed60aa06d0181e2))
+* **vantage:** number a moved space in ticket order ([e795ad5](https://github.com/orchard-suite/vantage/commit/e795ad59d20e3e8883fc72e2675a6620de4fb6a3))
+
 ## [11.182.1](https://github.com/orchard-suite/vantage/compare/v11.182.0...v11.182.1) (2026-12-31)
 
 ### Bug Fixes
