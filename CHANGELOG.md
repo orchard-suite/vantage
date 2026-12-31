@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.131.0](https://github.com/orchard-suite/vantage/compare/v11.130.1...v11.131.0) (2026-12-31)
+
+### Features
+
+* **vantage:** let a lane promise two targets ([0aae31e](https://github.com/orchard-suite/vantage/commit/0aae31e6849d91de0e04f1e5b47ad451ce7a57bb))
+* **vantage:** work out, warn on, and count targets ([a3536f7](https://github.com/orchard-suite/vantage/commit/a3536f7d97e0423dcbc9c8a945285043f098d825))
+* **vantage:** show and set the targets of requests ([bd0df63](https://github.com/orchard-suite/vantage/commit/bd0df6382541f95dcc7534cf13869f4b57e7fa1b))
+
+### Bug Fixes
+
+* **vantage:** expect the asker's step notice ([75cf836](https://github.com/orchard-suite/vantage/commit/75cf8367fd7f275cbd50288382fee6f87bc68a67))
+
 ## [11.130.1](https://github.com/orchard-suite/vantage/compare/v11.130.0...v11.130.1) (2026-12-31)
 
 ### Bug Fixes
