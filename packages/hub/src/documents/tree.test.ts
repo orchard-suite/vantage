@@ -63,7 +63,7 @@ describe("a space's tree keeps the order people give it (VAN-3046)", () => {
     expect(await shows()).toBe('A B(B D C)');
   });
 
-  test('an agent orders things in a plan, and undo gives back every place', async () => {
+  test('an agent orders things in a plan and reads that order back, and undo gives back every place', async () => {
     const { a, home, shows, move } = await setup();
     await move('D', null, 'A');
     const done = await a.call('vantage_move', { plan: [{ thing: `${home}/a`, folder: 'Plans' }, { thing: `${home}/c`, folder: 'Plans', before: 'a' }] });
@@ -71,6 +71,8 @@ describe("a space's tree keeps the order people give it (VAN-3046)", () => {
     expect(await shows()).toBe('Plans(C A) D B');
     const last = await a.call('vantage_move', { plan: [{ thing: `${home}/b`, before: 'd' }, { thing: `${home}/d`, before: 'Plans' }] });
     expect(await shows()).toBe('D Plans(C A) B');
+    // An agent's outline lists them in the same order.
+    expect([...(await a.call('vantage_outline', { address: home })).matchAll(new RegExp(`^  ${home}/([abcd]) `, 'gm'))].map((m) => m[1]).join(' ')).toBe('d c a b');
     await a.call('vantage_move', { undo: /reorganization (\S+) moved/.exec(last)![1]! });
     expect(await shows()).toBe('Plans(C A) D B');
     await a.call('vantage_move', { undo: /reorganization (\S+) moved/.exec(done)![1]! });

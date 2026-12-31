@@ -19,6 +19,7 @@ import { hiddenFolders } from '../documents/folder-moves.ts';
 import { asideWords } from '../pages/aside.ts';
 import { pageFacts, pageFactLines } from '../pages/fields.ts';
 import { FOLDER_SEP, folderPaths, foldersOf } from '../documents/folders.ts';
+import { documentKey, folderKey, readDown, treeOf, type TreeRow } from '../documents/tree-model.ts';
 import { timeOutline, timeSetting } from '../time/settings.ts';
 import { sheetOutline, timesheetThing } from '../time/text.ts';
 import { personThing } from '../people/text.ts';
@@ -134,19 +135,21 @@ export interface DocLine {
   readonly for_agents: boolean;
 }
 
-/** A workspace's documents the caller may open, in the order its outline lists them: the top first, then each folder's together, and what is archived last. */
+/** A workspace's documents the caller may open, in the order people gave its tree (VAN-3046), with what is archived last. */
 export async function documentLines(ctx: AppContext, p: Principal, workspaceId: string): Promise<DocLine[]> {
-  const paths = folderPaths(await foldersOf(ctx.db, workspaceId));
-  const rows = await ctx.db.query<Omit<DocLine, 'folder'> & { folder_id: string | null }>(
-    `select d.slug, d.name, d.folder_id, length(v.yaml) as chars, d.updated_at, d.form, d.archived, d.for_agents,
+  const folders = await foldersOf(ctx.db, workspaceId);
+  const paths = folderPaths(folders);
+  const rows = await ctx.db.query<Omit<DocLine, 'folder'> & { id: string; folder_id: string | null; place: number | null }>(
+    `select d.id, d.slug, d.name, d.folder_id, d.place, length(v.yaml) as chars, d.updated_at, d.form, d.archived, d.for_agents,
             (select count(*)::int from jsonb_array_elements(coalesce(v.attachments, '[]'::jsonb)) a where a->>'path' ilike '%.md') as pages
        from documents d left join versions v on v.id = d.head_version_id ${accessView('array[$1]', '$2', '$3')}
       where d.workspace_id = $1 and ${documentShown('d')} order by d.name`,
     [workspaceId, p.userId, [...p.teamIds]],
   );
-  // The documents at the top first, then each folder's together.
   const lines = rows.map((r) => ({ ...r, folder: (r.folder_id !== null ? paths.get(r.folder_id) : undefined)?.join(FOLDER_SEP) ?? '' }));
-  return lines.sort((a, b) => Number(a.archived) - Number(b.archived) || a.folder.toLowerCase().localeCompare(b.folder.toLowerCase()));
+  const tree = treeOf([...folders.map((f): TreeRow => ({ key: folderKey(f.id), name: f.name, parent: f.parent_id, place: f.place })), ...rows.map((d): TreeRow => ({ key: documentKey(d.id), name: d.name, parent: d.folder_id, place: d.place }))]);
+  const at = new Map(readDown(tree).map((r, i) => [r.key, i]));
+  return lines.sort((a, b) => Number(a.archived) - Number(b.archived) || at.get(documentKey(a.id))! - at.get(documentKey(b.id))!);
 }
 
 async function root(ctx: AppContext, p: Principal): Promise<string> {
