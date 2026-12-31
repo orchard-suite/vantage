@@ -70,11 +70,18 @@ function ScopeSelect({ id, name, none, p, current }: { readonly id: string; read
 
 const LevelPill = ({ level }: { readonly level: string }) => <span className={`pill${level === 'restricted' ? ' warn' : ''}`}>{cap(level)}</span>;
 
+/** What an area is part of, and who reads it. */
+const PART_OF = {
+  person: 'Your own space. Only you and your own agents see what is here, and nothing in it leaves you.',
+  cleared: 'Its space. Only the people it clears see what is here, and nothing in it leaves the hub.',
+  everyone: 'Its space. The whole organization reads what is here, and the authors of the space write it.',
+} as const;
+
 function PlaceRows({ slug, p }: { readonly slug: string; readonly p: Place }) {
   const { call } = useCall();
   if (p.area)
     return (
-      <Row label="Part of" small="Your own space. Only you and your own agents see what is here, and nothing in it leaves you.">
+      <Row label="Part of" small={PART_OF[p.readers]}>
         <LevelPill level={p.level} />
       </Row>
     );
@@ -149,7 +156,7 @@ function KeepingRows({ slug, k }: { readonly slug: string; readonly k: Space['ge
         <input className="field" id="sp-fresh" name="fresh" type="number" min={1} max={365} step={1} defaultValue={k.fresh ?? ''} placeholder="Days" required />
       </FormRow>
       {k.area ? (
-        <Row label="Guest links" small="Never. Nothing in a restricted area leaves you." />
+        <Row label="Guest links" small={k.area === 'person' ? 'Never. Nothing in a restricted area leaves you.' : 'Never. Nothing in an area leaves the hub.'} />
       ) : k.hubGuest ? (
         <Row label="Guest links" small="Let authors share a diagram with someone who has no account.">
           <Segmented
