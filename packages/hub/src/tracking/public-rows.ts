@@ -3,7 +3,8 @@
  * spaces a person may file in, and the private ones that name them, each
  * as a row that says only what the public view says. A list asks for them
  * by `publicly`, so one that does not know how to show such a row never
- * holds one.
+ * holds one. A stakeholder of a space is shown its roadmap items the same
+ * way (point 13).
  *
  * A filter must tell nothing the row does not. A query takes public rows in
  * only when every clause of it asks about what the public view shows, and
@@ -63,13 +64,14 @@ const held = (q: FindQuery): FindQuery[] => [q, ...(q.not ?? []).flatMap((n) => 
 /**
  * The condition that adds public rows to a list of items (aliased `i`), its
  * parameters pushed onto `params`; undefined when the query takes none in.
- * An open request is listed where a person looks for it, by its space, its
- * kind, or its words, and never fills a list of their own work.
+ * An open request, and a roadmap item a stakeholder reads, is listed where
+ * a person looks for it, by its space, its kind, or its words, or once they
+ * watch it, and never fills a list of their own work.
  */
 export function publicArm(reach: Reach, q: FindQuery, params: unknown[]): string | undefined {
   if (!q.publicly || reach.appKinds || !shownOnly(q, true)) return undefined;
   const parts = held(q);
-  const looks = parts.some((x) => x.kinds?.length || x.workspaces?.length || x.keys?.length || x.ids?.length || x.q?.trim() || x.typed?.trim());
+  const looks = parts.some((x) => x.kinds?.length || x.workspaces?.length || x.keys?.length || x.ids?.length || x.q?.trim() || x.typed?.trim() || x.watcher === 'me');
   const pub = publicWhere(reach, params.length + 1, looks);
   params.push(...pub.params);
   const words = parts.flatMap((x) => (x.q?.trim() ? [x.q.trim()] : []));

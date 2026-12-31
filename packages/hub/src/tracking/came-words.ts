@@ -52,7 +52,7 @@ export function howText(c: Came, names: { readonly mine?: boolean; readonly agen
 
 /** How an asker stands in a space, with their group there when it has one, as the item's header says it. */
 export function standsText(stands: AskerStanding, lane?: string): string {
-  const said = { member: 'A member of this space', filer: 'Not a member of this space', neither: 'No longer able to file here' }[stands];
+  const said = { member: 'A member of this space', stakeholder: 'A stakeholder of this space', filer: 'Not a member of this space', neither: 'No longer able to file here' }[stands];
   return lane ? `${said}, in the ${lane} group` : said;
 }
 

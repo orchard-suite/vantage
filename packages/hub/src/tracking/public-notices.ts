@@ -3,18 +3,25 @@
  * Whoever reads the request whole is told what the rules in notices.ts say
  * of the event. Anyone else it names (its asker, a person it asks, a
  * watcher) is told what the same rules say of the event's public form, and
- * nothing at all of an event the public view does not show.
+ * nothing at all of an event the public view does not show. A stakeholder
+ * who watches a roadmap item is told of it the same way.
  */
 import { RESTRICTED } from '../authz.ts';
+import type { BaseKind } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { noticesOf, type Notice, type NoticeInput } from './notices.ts';
 import { rootOf, type KindDef } from './kinds.ts';
-import { publicLog, shownLabels, type PublicReader } from './public-log.ts';
+import { askerOf, publicLog, shownLabels, type PublicReader } from './public-log.ts';
+import { stakeholderSql } from './sql-rules.ts';
 import type { EventData, ItemState } from './state.ts';
 
-/** The people among `people` who read an item whole: its space's own, and those it names for more than its public view. Everyone, on an item that is no request. */
+/** The kinds whose readers may read a public view alone. */
+const PUBLIC: ReadonlySet<BaseKind | undefined> = new Set(['request', 'roadmap-item']);
+
+/** The people among `people` who read an item whole: its space's own, and those it names for more than its public view. On a roadmap item everyone but the space's stakeholders, who read it in public; on any other item, everyone. */
 export async function wholeAmong(db: Db, def: KindDef, item: Pick<ItemState, 'id' | 'workspaceId'>, people: readonly string[]): Promise<Set<string>> {
-  if (rootOf(def) !== 'request' || !people.length) return new Set(people);
+  const root = rootOf(def);
+  if (!PUBLIC.has(root) || !people.length) return new Set(people);
   const rows = await db.query<{ id: string }>(
     `select u.id from users u join workspaces w on w.id = $2
       where u.id = any($3::text[]) and (
@@ -26,7 +33,7 @@ export async function wholeAmong(db: Db, def: KindDef, item: Pick<ItemState, 'id
           or (g.subject_kind = 'team' and exists (select 1 from team_members m where m.team_id = g.subject_id and m.user_id = u.id))))
         or exists (select 1 from item_named n where n.item_id = $1 and n.reads = 'whole' and (
              (n.subject_kind = 'user' and n.subject_id = u.id)
-          or (n.subject_kind = 'team' and exists (select 1 from team_members m where m.team_id = n.subject_id and m.user_id = u.id)))))`,
+          or (n.subject_kind = 'team' and exists (select 1 from team_members m where m.team_id = n.subject_id and m.user_id = u.id))))${root === 'request' ? '' : ` or not ${stakeholderSql('$2', 'u.id')}`})`,
     [item.id, item.workspaceId, [...new Set(people)]],
   );
   return new Set(rows.map((r) => r.id));
@@ -48,7 +55,7 @@ async function shownTo(db: Db, item: ItemState, data: EventData, r: PublicReader
 export async function readersNotices(db: Db, input: NoticeInput): Promise<Notice[]> {
   const all = noticesOf(input);
   const { def, after, data, actor } = input;
-  if (rootOf(def) !== 'request') return all;
+  if (!PUBLIC.has(rootOf(def))) return all;
   const people = [...new Set(all.flatMap((n) => n.to))];
   const whole = await wholeAmong(db, def, after, people);
   const out = only(all, (u) => whole.has(u));
@@ -61,7 +68,8 @@ export async function readersNotices(db: Db, input: NoticeInput): Promise<Notice
     const shown = await shownTo(db, after, data, { userId: user, teamIds: teams.get(user) ?? [] });
     if (!shown) continue;
     const { mentioned: _mentioned, line, ...rest } = input;
-    const label = actor.userId !== null && actor.userId === after.askerId && user !== after.askerId ? 'The asker' : actor.label;
+    const asker = askerOf(def, after);
+    const label = actor.userId !== null && actor.userId === asker && user !== asker ? 'The asker' : actor.label;
     out.push(...only(noticesOf({ ...rest, data: shown, after: { ...after, labels: shownLabels(def, after.labels) }, actor: { ...actor, label }, ...(line && declined ? { line } : {}) }), (u) => u === user));
   }
   return out;

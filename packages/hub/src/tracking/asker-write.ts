@@ -8,8 +8,9 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
+import { stakeholderText } from '../filers.ts';
 import { badRequest, forbidden } from '../http.ts';
-import { notesAsAsker, requireAuthor, type Found } from './access.ts';
+import { notesAsAsker, requireAuthor, requireNotStake, type Found } from './access.ts';
 import { publicBody, teamBody, type AudienceEvent } from './audience.ts';
 import { editBody } from './body.ts';
 import { membersOf, namedBy } from './gate.ts';
@@ -42,6 +43,7 @@ export function openedEvent(f: Found, s: ItemState, keep: boolean | undefined): 
     return s.open ? { type: 'opened', open: false } : undefined;
   }
   if (isOpen(def, s)) return undefined;
+  requireNotStake(f);
   if (!notesAsAsker(f)) throw forbidden(`only the person who asked for ${s.key} opens it to everyone who may file here`);
   const type = typeNamed(def, s.labels['type']);
   if (!type?.open) throw badRequest(`${s.key} stays private: ${type ? `its type, ${type.name}, is private` : 'it has no type yet'}`);
@@ -59,10 +61,11 @@ export const ownChange = (f: Found, input: PutInput): boolean => f.publicly === 
 
 /** An asker's change to their own request: the fields they may set, in one event the history shows. */
 export async function changeOwn(ctx: AppContext, p: Principal, f: Found, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
+  requireNotStake(f);
   if (!notesAsAsker(f)) throw forbidden(`you read ${f.item.key} and change nothing in it; its words are its asker's to change`);
   const def = f.kind.definition;
   const other = beyondWords(f, input);
-  if (other.length) throw forbidden(`you change the title, the words, and whether ${f.item.key} is private; its ${other.join(', ')} ${other.length === 1 ? 'is' : 'are'} its team's to set`);
+  if (other.length) throw forbidden(`you change the title, the words, and whether ${f.item.key} is private; its ${other.join(', ')} ${other.length === 1 ? 'is' : 'are'} its team's to set${f.caller.stakes ? `; ${stakeholderText(f.caller.stakes)}` : ''}`);
   if (input.body !== undefined && input.edits) throw badRequest('send the body or edits to it, not both');
   if ((input.body !== undefined || input.edits) && def.owner) throw badRequest(`${f.item.key} is kept by ${def.owner}; the hub holds no body for it`);
   const members = await membersOf(ctx.db, p.orgId, def);

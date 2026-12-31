@@ -8,14 +8,14 @@ import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest } from '../http.ts';
-import { findReadable, requireNotManaged } from './access.ts';
+import { findReadable, requireNotManaged, requireNotStake } from './access.ts';
 import { landPictures } from './answer-pictures.ts';
 import { audienceOf } from './audience-rule.ts';
 import { sending, sentWith } from './checkpoint-sent.ts';
 import { refuseFenced } from './fence.ts';
 import { pinOf } from './footing-read.ts';
 import { withFreed } from './freed.ts';
-import { attests, checkMove, membersOf, namedBy, passes } from './gate.ts';
+import { attests, checkMove, membersOf, namedBy, openMoves, passes } from './gate.ts';
 import { gradeOfMove } from './grade.ts';
 import { groundOf } from './ground.ts';
 import { classOf, rootOf } from './kinds.ts';
@@ -29,6 +29,7 @@ import { acceptProposal } from './proposal-accept.ts';
 import { blockIn, isProposal } from './proposal.ts';
 import { isProofClose } from './proof-close.ts';
 import { bodyOf } from './read.ts';
+import { asks } from './questions.ts';
 import { NOTE_MAX, type EventData } from './state.ts';
 import { refuseMovedOn } from './seen.ts';
 import { takeOn } from './take-on.ts';
@@ -43,6 +44,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   if (input.note !== undefined && input.note.length > NOTE_MAX) throw badRequest(tooLong('note', input.note.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
+  requireNotStake(f, f.item.questions.some((q) => asks(q, p)) || openMoves(def, f.item, f.caller, members).length > 0);
   // A move named in the agent's own word (start, doing) is the one open move it fits.
   input = { ...input, to: meantState(def, f.item, f.caller, members, input.to) };
   // A proposal's move to a done state accepts it: its changes land with the move, in one act.

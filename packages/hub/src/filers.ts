@@ -7,6 +7,11 @@
  * space, so naming a filer takes away their grant, and granting a member
  * takes away their filer row. The organization's row is the open door,
  * which a space gets with its first request kind.
+ *
+ * A stakeholder (VAN-3155 point 13) is the roster's second standing: they
+ * file as a filer does, and also read the space's open requests and its
+ * roadmap in the public view. A team space's owner's managers are its
+ * stakeholders though nobody names them, unless it gives them more.
  */
 import type { Lane } from '@vantage/model';
 import type { Principal } from './auth/principal.ts';
@@ -16,12 +21,17 @@ import { randomId } from './crypto.ts';
 import { maybe, type Db } from './db/db.ts';
 import { forbidden } from './http.ts';
 import { once } from './load/loader.ts';
-import { LANE_READS, laneSql, writerSql } from './tracking/sql-rules.ts';
+import { LANE_READS, laneSql, managersHold, managerStakeSql, stakedSpacesSql, stakeholderSql, writerSql } from './tracking/sql-rules.ts';
 
 export type SubjectKind = 'user' | 'team' | 'org';
 
-/** How a person stands in a space: one of its members, one of its filers, or neither. */
-export type AskerStanding = 'member' | 'filer' | 'neither';
+/** What the roster makes of a subject it names. */
+export type FilerRole = 'filer' | 'stakeholder';
+
+export const isFilerRole = (role: string): role is FilerRole => role === 'filer' || role === 'stakeholder';
+
+/** How a person stands in a space: one of its members, one of its stakeholders, one of its filers, or none of these. */
+export type AskerStanding = 'member' | FilerRole | 'neither';
 
 /** A space as these checks read it. */
 export interface Space {
@@ -32,19 +42,25 @@ export interface Space {
 
 const SUBJECT = `((subject_kind = 'org' and subject_id = $2) or (subject_kind = 'user' and subject_id = $3) or (subject_kind = 'team' and subject_id = any($4::text[])))`;
 
-/** Adds a filer row, leaving any grant the subject holds as it is. */
-export async function addFiler(db: Db, orgId: string, workspaceId: string, kind: SubjectKind, subjectId: string): Promise<void> {
-  await db.query('insert into filers (id, org_id, workspace_id, subject_kind, subject_id) values ($1, $2, $3, $4, $5) on conflict (workspace_id, subject_kind, subject_id) do nothing', [randomId(), orgId, workspaceId, kind, subjectId]);
+/** Adds a row to the roster, leaving any grant the subject holds as it is. A row that is there is never lowered: a stakeholder named a filer again stays one. */
+export async function addFiler(db: Db, orgId: string, workspaceId: string, kind: SubjectKind, subjectId: string, role: FilerRole = 'filer'): Promise<void> {
+  await db.query(
+    "insert into filers (id, org_id, workspace_id, subject_kind, subject_id, role) values ($1, $2, $3, $4, $5, $6) on conflict (workspace_id, subject_kind, subject_id) do update set role = excluded.role where excluded.role = 'stakeholder' and filers.role <> 'stakeholder'",
+    [randomId(), orgId, workspaceId, kind, subjectId, role],
+  );
 }
 
-/** Names a filer, in place of any grant the subject holds there; the space's owner stays its owner. */
-export async function setFiler(db: Db, space: Space, kind: SubjectKind, subjectId: string): Promise<void> {
+/** Names a filer or a stakeholder, in place of any other role the subject holds there; the space's owner stays its owner. */
+export async function setFiler(db: Db, space: Space, kind: SubjectKind, subjectId: string, role: FilerRole): Promise<void> {
   if (kind === 'user' && subjectId === space.owner_user_id) return;
   await db.query('delete from grants where workspace_id = $1 and subject_kind = $2 and subject_id = $3', [space.id, kind, subjectId]);
-  await addFiler(db, space.org_id, space.id, kind, subjectId);
+  await db.query(
+    'insert into filers (id, org_id, workspace_id, subject_kind, subject_id, role) values ($1, $2, $3, $4, $5, $6) on conflict (workspace_id, subject_kind, subject_id) do update set role = excluded.role where filers.role <> excluded.role',
+    [randomId(), space.org_id, space.id, kind, subjectId, role],
+  );
 }
 
-/** Takes a subject's filer row away, as a grant to them is set: a member files already. */
+/** Takes a subject's row on the roster away, as a grant to them is set: a member files already. */
 export async function dropFiler(db: Db, workspaceId: string, kind: SubjectKind, subjectId: string): Promise<void> {
   await db.query('delete from filers where workspace_id = $1 and subject_kind = $2 and subject_id = $3', [workspaceId, kind, subjectId]);
 }
@@ -57,13 +73,28 @@ export async function standingIn(db: Db, space: Space, userId: string, teamIds?:
   if (space.owner_user_id === userId) return 'member';
   const params = [space.id, space.org_id, userId, [...(teamIds ?? (await memberTeams(db, userId, space.org_id)))]];
   if (await maybe(db, `select 1 as x from grants where workspace_id = $1 and ${SUBJECT} limit 1`, params)) return 'member';
-  return (await maybe(db, `select 1 as x from filers where workspace_id = $1 and ${SUBJECT} limit 1`, params)) ? 'filer' : 'neither';
+  const named = await maybe<{ files: boolean; stakes: boolean }>(
+    db,
+    `select exists (select 1 from filers where workspace_id = $1 and ${SUBJECT}) as files, exists (select 1 from filers where workspace_id = $1 and role = 'stakeholder' and ${SUBJECT}) or ${managerStakeSql('$1::text', '$3::text')} as stakes`,
+    params,
+  );
+  return named?.stakes ? 'stakeholder' : named?.files ? 'filer' : 'neither';
+}
+
+/** What a stakeholder may do, as every refusal to one says it. */
+export const stakeholderText = (space: string): string => `you are a stakeholder of ${space}: you file and watch, you read its open requests and its roadmap in the public view (guide#stakeholders), and you change nothing else there`;
+
+/** Throws 403 that names the standing when the caller is a stakeholder of the space: for a write there that no request makes. */
+export async function refuseStakeholder(db: Db, p: Pick<Principal, 'userId' | 'token' | 'module'>, workspaceId: string): Promise<void> {
+  if (p.module || p.token?.kind === 'automation') return;
+  const space = await maybe<{ name: string }>(db, `select w.name from workspaces w where w.id = $1 and w.disabled_at is null and ${stakeholderSql('$1', '$2')}`, [workspaceId, p.userId]);
+  if (space) throw forbidden(stakeholderText(space.name));
 }
 
 /** How a request's asker stands in the space that holds it, read now (VAN-2027). */
 export async function askerStanding(db: Db, workspaceId: string, userId: string): Promise<AskerStanding> {
   // Asked once a request for each space and asker, so a page of cards with the same asker reads it once.
-  return once(`asker-standing\n${workspaceId}\n${userId}`, ['workspaces', 'grants', 'filers', 'team_members'], async () => {
+  return once(`asker-standing\n${workspaceId}\n${userId}`, ['workspaces', 'grants', 'filers', 'team_members', 'person_managers'], async () => {
     const space = await maybe<Space>(db, 'select id, org_id, owner_user_id from workspaces where id = $1', [workspaceId]);
     return space ? standingIn(db, space, userId) : 'neither';
   });
@@ -80,6 +111,37 @@ export async function takesOn(db: Db, workspaceId: string, userId: string): Prom
   return (await maybe(db, `select 1 as x where ${writerSql('$1::text', '$2::text')}`, [workspaceId, userId])) !== undefined;
 }
 
+/** One stakeholder of a space: a person, a team, or the organization named one, or a person who manages its owner. */
+export interface Stakeholder {
+  readonly workspaceId: string;
+  readonly kind: SubjectKind;
+  readonly id: string;
+  /** Nobody named them: they manage the space's owner. */
+  readonly manages?: true;
+}
+
+/** Every stakeholder of the organization's spaces in service, or of one space: whom an access review lists. A manager the space names, or gives a role of their own, is not told twice. */
+export async function stakeholdersIn(db: Db, orgId: string, workspaceId?: string): Promise<Stakeholder[]> {
+  const rows = await db.query<{ workspace_id: string; kind: SubjectKind; id: string; manages: boolean }>(
+    `with recursive w as (select id, owner_user_id, ${managersHold('w')} as held from workspaces w where w.org_id = $1 and w.disabled_at is null and ($2::text is null or w.id = $2)),
+        up (ws, id) as (select w.id, pm.manager_id from w join person_managers pm on pm.org_id = $1 and pm.user_id = w.owner_user_id where w.held union select up.ws, pm.manager_id from up join person_managers pm on pm.org_id = $1 and pm.user_id = up.id)
+      select f.workspace_id, f.subject_kind as kind, f.subject_id as id, false as manages from filers f join w on w.id = f.workspace_id where f.role = 'stakeholder'
+      union all select up.ws, 'user', up.id, true from up join w on w.id = up.ws join users u on u.id = up.id and u.disabled_at is null
+        where up.id is distinct from w.owner_user_id
+          and not exists (select 1 from filers f where f.workspace_id = up.ws and f.role = 'stakeholder' and f.subject_kind = 'user' and f.subject_id = up.id)
+          and not exists (select 1 from grants g where g.workspace_id = up.ws and (g.subject_kind = 'org' or (g.subject_kind = 'user' and g.subject_id = up.id) or (g.subject_kind = 'team' and exists (select 1 from team_members m where m.team_id = g.subject_id and m.user_id = up.id))))
+      order by 1, 4, 2, 3`,
+    [orgId, workspaceId ?? null],
+  );
+  return rows.map((r) => ({ workspaceId: r.workspace_id, kind: r.kind, id: r.id, ...(r.manages ? { manages: true as const } : {}) }));
+}
+
+/** The spaces a person is a stakeholder of and nothing more, by name: where they may look, for a list of their places. */
+export async function stakeSpaces(db: Db, p: Pick<Principal, 'orgId' | 'userId' | 'teamIds' | 'token' | 'module'>, open: readonly string[]): Promise<{ readonly slug: string; readonly name: string }[]> {
+  if (p.module || p.token?.kind === 'automation') return [];
+  return db.query<{ slug: string; name: string }>(`select w.slug, w.name from workspaces w where w.org_id = $1 and w.disabled_at is null and w.id = any(${stakedSpacesSql('$2::text', '$3')}) and not (w.id = any($4::text[])) order by w.name, w.slug`, [p.orgId, p.userId, [...p.teamIds], [...open]]);
+}
+
 /** Where to ask for a way in: the space's owner, or its authors when it has none. */
 async function whomToAsk(db: Db, space: Space & { readonly name: string }): Promise<string> {
   const owner = space.owner_user_id ? await maybe<{ email: string | null }>(db, 'select email from users where id = $1', [space.owner_user_id]) : undefined;
@@ -89,7 +151,7 @@ async function whomToAsk(db: Db, space: Space & { readonly name: string }): Prom
 /**
  * A request is a space's front door (VAN-3029): throws 403 unless the
  * caller, or for an app the asker it names, may file into the space, as
- * one of its members or its filers. A caller the space opens to is let in
+ * one of its members, its stakeholders, or its filers. A caller the space opens to is let in
  * before this. An automation token files only where its scope reaches,
  * and a Platform admin files anywhere.
  */
@@ -102,5 +164,5 @@ export async function requireFiles(db: Db, p: Principal, workspaceId: string, o:
   if ((await standingIn(db, space, userId, teams)) !== 'neither') return;
   if (await maybe(db, "select 1 as x from users where id = $1 and system_role = 'platform'", [userId])) return;
   const who = o.asker ? 'the person this request is for' : 'you';
-  throw forbidden(`${who} may not file requests into ${space.name}: only its members and the filers it names do (VAN-2027); ask ${await whomToAsk(db, space)} to add ${o.asker ? 'them' : 'you'} as a filer, or a member to file it`);
+  throw forbidden(`${who} may not file requests into ${space.name}: only its members, its stakeholders, and the filers it names do (VAN-2027); ask ${await whomToAsk(db, space)} to add ${o.asker ? 'them' : 'you'} as a filer, or a member to file it`);
 }

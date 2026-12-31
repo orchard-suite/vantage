@@ -5,8 +5,9 @@
  * organization and a restricted one to its owner alone. The sync keeps
  * the grants the tree makes and never touches one a person set by hand.
  */
+import { stakeholdersIn, type FilerRole } from '../filers.ts';
 import type { AppContext } from '../context.ts';
-import type { Db } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import type { Role } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
 import { teamForGroup } from '../auth/identity.ts';
@@ -102,14 +103,16 @@ export interface AccessSync {
   readonly added: number;
   readonly changed: number;
   readonly removed: number;
-  /** Grants the tree wanted that a hand-set grant already covers. */
+  /** Grants the tree wanted that a role set by hand already covers. */
   readonly handSet: number;
 }
 
 /**
  * Brings every team workspace's tree grants in line with the tree, in one
  * transaction. With no access setting the tree wants nothing, so its old
- * grants are taken back and hand-set ones stay.
+ * grants are taken back and hand-set ones stay. A stakeholder is a role
+ * set by hand like any other (VAN-3155), so the tree gives them nothing
+ * beside it; a filer the tree makes a member is a filer no more.
  */
 export async function syncAccess(ctx: Pick<AppContext, 'db' | 'log'>, orgId: string): Promise<AccessSync> {
   const setting = await scopeSetting(ctx.db, orgId);
@@ -117,6 +120,7 @@ export async function syncAccess(ctx: Pick<AppContext, 'db' | 'log'>, orgId: str
   const result = await ctx.db.transaction(async (tx) => {
     const spaces = await tx.query<{ id: string; scope: string | null; program: string | null; level: string | null }>("select id, scope, program, level from workspaces where org_id = $1 and kind = 'team' and disabled_at is null", [orgId]);
     const grants = await tx.query<GrantRow>('select g.id, g.workspace_id, g.role, g.subject_kind, g.subject_id, g.origin, g.via from grants g join workspaces w on w.id = g.workspace_id where w.org_id = $1', [orgId]);
+    const staked = new Set((await tx.query<{ k: string }>("select f.workspace_id || ' ' || f.subject_kind || ' ' || f.subject_id as k from filers f where f.org_id = $1 and f.role = 'stakeholder'", [orgId])).map((r) => r.k));
     const counts = { workspaces: 0, added: 0, changed: 0, removed: 0, handSet: 0 };
     for (const ws of spaces) {
       const want = setting.access ? audienceOf(tree, { scope: ws.scope, program: ws.program, level: levelOf(ws.level) }, setting.access) : [];
@@ -126,7 +130,7 @@ export async function syncAccess(ctx: Pick<AppContext, 'db' | 'log'>, orgId: str
       for (const w of want) {
         const subjectId = w.subject.kind === 'org' ? orgId : await teamForGroup(tx, orgId, w.subject.group, ctx.log);
         const at = held.find((g) => g.subject_kind === w.subject.kind && g.subject_id === subjectId);
-        if (at?.origin === 'hand') {
+        if (at?.origin === 'hand' || staked.has(`${ws.id} ${w.subject.kind} ${subjectId}`)) {
           counts.handSet++;
           continue;
         }
@@ -149,24 +153,30 @@ export async function syncAccess(ctx: Pick<AppContext, 'db' | 'log'>, orgId: str
       }
       if (touched) counts.workspaces++;
     }
+    await tx.query("delete from filers f using grants g where f.org_id = $1 and f.role = 'filer' and f.subject_kind = 'team' and g.workspace_id = f.workspace_id and g.subject_kind = 'team' and g.subject_id = f.subject_id", [orgId]);
     return counts;
   });
   ctx.log.info('scopes.access.synced', { orgId, on: setting.access !== undefined, ...result });
   return result;
 }
 
-/** A workspace's grants as its profile names them, its filers last (VAN-2027): each role, who, and where it came from. */
+/** A workspace's grants as its profile names them, its stakeholders (VAN-3155) and its filers (VAN-2027) last: each role, who, and where it came from. */
 export async function audienceLines(db: Db, workspaceId: string): Promise<string[]> {
-  const rows = await db.query<{ role: Role | 'filer'; starts: boolean; kind: string; name: string | null; origin: 'hand' | 'tree'; via: string | null }>(
+  const rows = await db.query<{ role: Role | FilerRole; starts: boolean; kind: string; name: string | null; origin: 'hand' | 'tree'; via: string | null }>(
     `select g.role, g.starts, g.subject_kind as kind, coalesce(u.email, u.display_name, t.name, o.name) as name, g.origin, g.via
        from (select subject_kind, subject_id, role, starts, origin, via, workspace_id from grants
-             union all select subject_kind, subject_id, 'filer', false, 'hand', null, workspace_id from filers) g
+             union all select subject_kind, subject_id, role, false, 'hand', null, workspace_id from filers) g
        left join users u on g.subject_kind = 'user' and u.id = g.subject_id
        left join teams t on g.subject_kind = 'team' and t.id = g.subject_id
        left join orgs o on g.subject_kind = 'org' and o.id = g.subject_id
       where g.workspace_id = $1
-      order by (g.role = 'author') desc, (g.role = 'filer'), g.subject_kind, name`,
+      order by (g.role = 'author') desc, (g.role = 'filer'), (g.role = 'stakeholder'), g.subject_kind, name`,
     [workspaceId],
   );
-  return rows.map((r) => `${r.role} ${r.kind === 'org' ? 'the whole organization' : `${r.kind} ${r.name ?? '(unknown)'}`} (${r.origin === 'hand' ? 'set by hand' : `from the tree: ${r.via ?? 'tree'}`}${r.starts ? ', may start builders' : ''})`);
+  const at = await maybe<{ org_id: string }>(db, 'select org_id from workspaces where id = $1', [workspaceId]);
+  const managers = at ? (await stakeholdersIn(db, at.org_id, workspaceId)).filter((s) => s.manages).map((s) => s.id) : [];
+  const names = managers.length ? await db.query<{ name: string }>('select coalesce(email, display_name, subject) as name from users where id = any($1::text[]) order by 1', [managers]) : [];
+  const lines = rows.map((r) => `${r.role} ${r.kind === 'org' ? 'the whole organization' : `${r.kind} ${r.name ?? '(unknown)'}`} (${r.origin === 'hand' ? 'set by hand' : `from the tree: ${r.via ?? 'tree'}`}${r.starts ? ', may start builders' : ''})`);
+  // Nobody named these, and they read the space's queue and roadmap all the same, so they are listed with those it names.
+  return [...lines, ...names.map((n) => `stakeholder user ${n.name} (manages its owner)`)];
 }

@@ -89,6 +89,7 @@ const FIXED: Readonly<Record<string, string>> = {
   view: "which view of a request you read is the hub's (guide#who-reads-a-request)",
   became: 'the work a request became is linked by its team as they accept it',
   repeats: 'the request it repeats is a link: vantage_item {"actions":[{"item":"<key>","link":{"rel":"duplicates","target":"SW-12"}}]}',
+  asked: 'how many people asked for a roadmap item is counted from the requests it came from',
   'declined against': 'the line a decline quotes is given with the move that declines it',
   secrets: "the hub masks what a source brings in that is shaped like a secret (VANW-909); rotate the values in the system they came from",
   parents: "the parent chain follows parent; change this item's parent",
@@ -255,7 +256,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'spent', 'money', 'proof', 'code', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon']);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'spent', 'money', 'proof', 'code', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon', 'asked']);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {

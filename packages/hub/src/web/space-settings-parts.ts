@@ -5,6 +5,7 @@
  * workspace holds and which writes the reader may make; every write goes
  * through the same API routes and checks as any client.
  */
+import { isFilerRole } from '../filers.ts';
 import { deploymentsText } from './admin-work.ts';
 import { deleteRule, type AccessibleWorkspace, type DeleteRule } from '../authz.ts';
 import { spaceApi, type MemberRole } from './space-words.ts';
@@ -29,8 +30,8 @@ export interface KindSetup {
   readonly goal?: true;
 }
 
-/** The roles a member may hold: filer only where the space has a front door to file into (VAN-2027). */
-const rolesOf = (door: boolean): readonly MemberRole[] => (door ? ['filer', 'viewer', 'author'] : ['viewer', 'author']);
+/** The roles a member may hold: a filer and a stakeholder only where the space has a front door to file into (VAN-2027, VAN-3155). */
+const rolesOf = (door: boolean): readonly MemberRole[] => (door ? ['filer', 'stakeholder', 'viewer', 'author'] : ['viewer', 'author']);
 
 /** One member or waiting invite, and what the reader may change of it. */
 export interface MemberLine {
@@ -71,15 +72,15 @@ export interface MembersModel {
 
 export function membersModel(ws: AccessibleWorkspace, members: readonly Member[], invites: readonly PendingInvite[], owner: boolean, me: string, door = false): MembersModel {
   const author = ws.granted === 'author';
-  const picker = (role: MemberRole, target: { readonly who: string } | { readonly org: string } | undefined): Pick<MemberLine, 'pick'> => (target && author ? { pick: { ...target, roles: rolesOf(door || role === 'filer') } } : {});
+  const picker = (role: MemberRole, target: { readonly who: string } | { readonly org: string } | undefined): Pick<MemberLine, 'pick'> => (target && author ? { pick: { ...target, roles: rolesOf(door || isFilerRole(role)) } } : {});
   const rows: MemberLine[] = members.map((x) => {
     // A grant the tree keeps comes back on its next sync, so only a hand-set one is removed here; a role set here makes it hand-set, and the tree leaves it be.
     const tree = x.origin?.from === 'tree' ? x.origin.via : undefined;
-    const how: MemberLine['how'] = x.owner ? { owner: true } : tree !== undefined ? { tree } : { text: x.grant ? 'Named here' : 'Owns it' };
+    const how: MemberLine['how'] = x.owner ? { owner: true } : tree !== undefined ? { tree } : { text: x.manages ? "Manages the space's owner" : x.grant ? 'Named here' : 'Owns it' };
     const removable = !x.owner && x.grant && tree === undefined && !(x.kind === 'user' && x.subject === me);
     const target = x.who ? { who: x.who } : x.kind === 'org' && x.subject ? { org: x.subject } : undefined;
     return {
-      key: x.grant ?? `owner:${x.subject ?? x.name}`,
+      key: x.grant ?? `${x.manages ? 'manager' : 'owner'}:${x.subject ?? x.name}`,
       name: x.name,
       ...(x.kind === 'user' && x.who ? { who: x.who } : {}),
       face: x.kind,

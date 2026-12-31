@@ -4,6 +4,7 @@
  * who rules them now, who reads and authors it, and whether the person
  * looking may change its own layer. Read through the gate's own functions.
  */
+import { stakeholdersIn } from '../filers.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { authorityOf } from '../decisions/authority.ts';
@@ -27,8 +28,8 @@ export interface AuthorityView {
   readonly layerNames: Readonly<Record<string, string>>;
   readonly rulers: readonly string[];
   readonly lineRulers: readonly string[];
-  /** Who reads and authors it: its owner, then each grant. */
-  readonly audience: readonly { readonly who: string; readonly role: 'owner' | 'author' | 'viewer' }[];
+  /** Who reads and authors it: its owner, then each grant, then its stakeholders, who read its queue and its roadmap in public (VAN-3155). */
+  readonly audience: readonly { readonly who: string; readonly role: 'owner' | 'author' | 'viewer' | 'stakeholder' }[];
 }
 
 export async function workspaceAuthority(db: Db, p: Principal, ws: { readonly id: string; readonly slug: string; readonly owner_user_id: string | null }): Promise<AuthorityView> {
@@ -55,7 +56,7 @@ export async function workspaceAuthority(db: Db, p: Principal, ws: { readonly id
   const layerNames: Record<string, string> = {};
   for (const l of chain) layerNames[l] = l === 'estate' ? 'the estate' : l.startsWith('kind:') ? `every ${l.slice(5)}` : l.startsWith('scope:') ? `the scope ${scopes.get(l.slice(6)) ?? l.slice(6)}` : 'this space';
   // Each grant by who it names, viewers before authors, then by that name.
-  const whoOf = (g: HeldGrant): string => {
+  const whoOf = (g: Pick<HeldGrant, 'subject_kind' | 'subject_id'>): string => {
     if (g.subject_kind === 'org') return 'everyone in the organization';
     if (g.subject_kind === 'team') return crews.byId.has(g.subject_id) ? `team ${crews.byId.get(g.subject_id)!.name}` : g.subject_id;
     const u = folk.byId.get(g.subject_id);
@@ -63,6 +64,7 @@ export async function workspaceAuthority(db: Db, p: Principal, ws: { readonly id
   };
   const audienceOf = (granted.get(ws.id) ?? []).map((g) => ({ role: g.role, who: whoOf(g) }));
   audienceOf.sort((a, b) => (a.role === b.role ? (a.who < b.who ? -1 : a.who > b.who ? 1 : 0) : a.role < b.role ? 1 : -1));
+  const stakes = (await stakeholdersIn(db, p.orgId, ws.id)).map((s) => ({ role: 'stakeholder' as const, who: whoOf({ subject_kind: s.kind, subject_id: s.id }) }));
   return {
     slug: ws.slug,
     canEdit: !p.agent && (overrides(p) || ws.owner_user_id === p.userId) && (!lock || lock === `workspace:${ws.id}`),
@@ -74,6 +76,6 @@ export async function workspaceAuthority(db: Db, p: Principal, ws: { readonly id
     rulers: label(a.get('plain')?.rulers ?? []),
     lineRulers: label(a.get('line')?.rulers ?? []),
     // The owner once, as the owner, whatever grant also names them.
-    audience: [...(ws.owner_user_id ? [{ who: users.get(ws.owner_user_id) ?? ws.owner_user_id, role: 'owner' as const }] : []), ...audienceOf.filter((g) => !ws.owner_user_id || g.who !== users.get(ws.owner_user_id))],
+    audience: [...(ws.owner_user_id ? [{ who: users.get(ws.owner_user_id) ?? ws.owner_user_id, role: 'owner' as const }] : []), ...audienceOf.filter((g) => !ws.owner_user_id || g.who !== users.get(ws.owner_user_id)), ...stakes],
   };
 }
