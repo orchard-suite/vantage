@@ -31,6 +31,7 @@ export const GUIDE_PAGES: Names = {
   analytics: 'analytics',
   item: 'items',
   asked: 'requests',
+  stakeholder: 'requests',
   parts: 'items',
   work: 'lists',
   'space-work': 'lists',
