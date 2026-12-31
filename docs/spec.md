@@ -3387,6 +3387,14 @@ export interface IndexTarget {
     takes, and an office file is read by the parts that hold words.
   - A chat's turn handed to the journal job ends with the files it made or
     changed, as links, worked out as the turns are read.
+  - A link to a file in the store, in any words the hub shows, opens a card
+    when the pointer rests on it, the keyboard comes to it, or a finger
+    presses it: the file's name, type, place, and preview
+    (`GET /files/:id/glance`, by the link itself as the id). It is read as
+    the reader when the card opens. A file they cannot open is answered
+    `closed`, with no name, and a glance puts nothing on their lists. The
+    frame names the stores (`files`) while the file tools are on, so with
+    them off a link is a plain one.
   - An outside file shows Microsoft's own icon for its type, loaded from
     Microsoft's network, with a plain one when that does not come; the icon
     of its home stands beside the place's name.

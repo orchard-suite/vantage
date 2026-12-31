@@ -326,6 +326,18 @@ You do nothing to get the icons. Write a link the usual way, `[the words](https:
 
 It works the same on every page, work item, and decision, and in what Sprout writes.
 
+## Look at a file before you open it {#file-links}
+
+A page can link to a Word, Excel, or PowerPoint file in OneDrive or SharePoint. You can see the file without leaving the page. Your organization must have connected Microsoft 365.
+
+1. Rest the pointer on the link. On a phone, tap it.
+2. A card opens. It shows the file's name, its type, where it lives, and a preview.
+3. Press **Open in Word**, or the app the card names, to work in the file.
+
+To add such a link, copy it from the file's **Share** button in Microsoft 365 and paste it into your page.
+
+You see the file as yourself. If you cannot open it in Microsoft 365, the card says so and shows no preview. Ask whoever wrote the link to share the file with you.
+
 ## Share a page but keep parts of it private
 
 Your own space has a closed area for private things, such as notes on a contract. A page there can have blocks marked **Restricted**. To share the rest, find the page in the [Library](view:library) under **Tiles**, press its three dots, and press **Make an open copy**. The copy leaves those blocks out.

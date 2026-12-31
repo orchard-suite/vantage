@@ -20,11 +20,11 @@ import { OFFICE_TYPES, officeKind, type FileRow, type FileVersion, type OfficeKi
 import { fileFacts } from './files.ts';
 import { foldersNamed } from './listed.ts';
 import { servedBy } from './preview.ts';
-import { PAGE_LIMIT_MS, asked, refused, withStore, type Coming, type Store } from './session.ts';
+import { PAGE_LIMIT_MS, asked, refused, withStore, type Asking, type Coming, type Store } from './session.ts';
 
 /** Forgets a file the store says is not there for this person: a list never names what they may not open. */
 async function forgetGone(ctx: AppContext, p: Principal, id: string, err: unknown): Promise<never> {
-  if (!p.viewAs && err instanceof HttpError && err.status === 404) {
+  if (err instanceof HttpError && err.status === 404) {
     await ctx.db.query('delete from person_files where user_id = $1 and file_id = $2', [p.userId, id]);
     await tellFiles(ctx.db, p.userId);
   }
@@ -51,31 +51,49 @@ export interface FileView {
   readonly pdf: string;
 }
 
-/** What the browser shows of a file, its facts and its preview asked for side by side; opening it puts it on the person's lists. */
+/** A file's facts and its preview, asked for side by side. */
+async function seenAt(ctx: AppContext, p: Principal, store: Store, id: string): Promise<FileView> {
+  const previewOf = async (at: string): Promise<string | undefined> => {
+    const said = await store.call('preview', { method: 'POST', path: `${itemPath(at)}/preview`, body: {} });
+    return said.state === 'succeeded' ? (JSON.parse(answerOf(said.text).body || '{}') as { getUrl?: string }).getUrl : undefined;
+  };
+  const facts = fileFacts(ctx, p, store, id).catch((err: unknown) => forgetGone(ctx, p, id, err));
+  // A file named by its link is found first; any other is asked for both at once.
+  const [file, url] = await Promise.all([facts, isLinkId(id) ? facts.then((f) => previewOf(f.id)) : previewOf(id)]);
+  // A preview is shown only from the store itself, which is all the page's policy lets it frame.
+  const preview = url && servedBy(ctx.config.SPROUT_FILES_PREVIEWS, url) ? url : undefined;
+  if (url && !preview) ctx.log.warn('files.preview.elsewhere', { host: new URL(url).host });
+  return { file, ...(preview ? { preview } : {}), pdf: `/api/v1/files/${encodeURIComponent(file.id)}/pdf` };
+}
+
+const asking = (signal?: AbortSignal): Asking => ({ limitMs: PAGE_LIMIT_MS, ...(signal ? { signal } : {}) });
+
+/** What the browser shows of a file on its own page; opening it puts it on the person's lists. */
 export async function fileView(ctx: AppContext, p: Principal, id: string, signal?: AbortSignal): Promise<FileView> {
   requireFileId(id);
   return withStore(
     ctx,
     p,
     async (store) => {
-      const previewOf = async (at: string): Promise<string | undefined> => {
-        const said = await store.call('preview', { method: 'POST', path: `${itemPath(at)}/preview`, body: {} });
-        return said.state === 'succeeded' ? (JSON.parse(answerOf(said.text).body || '{}') as { getUrl?: string }).getUrl : undefined;
-      };
-      const facts = fileFacts(ctx, p, store, id).catch((err: unknown) => forgetGone(ctx, p, id, err));
-      // A file named by its link is found first; any other is asked for both at once.
-      const [file, url] = await Promise.all([facts, isLinkId(id) ? facts.then((f) => previewOf(f.id)) : previewOf(id)]);
-      // A preview is shown only from the store itself, which is all the page's policy lets it frame.
-      const preview = url && servedBy(ctx.config.SPROUT_FILES_PREVIEWS, url) ? url : undefined;
-      if (url && !preview) ctx.log.warn('files.preview.elsewhere', { host: new URL(url).host });
-      if (!p.viewAs) {
-        await keepFiles(ctx.db, p, [file], true);
-        await noteVisit(ctx, p.orgId, p.userId, 'file', file.id);
-      }
-      return { file, ...(preview ? { preview } : {}), pdf: `/api/v1/files/${encodeURIComponent(file.id)}/pdf` };
+      const shown = await seenAt(ctx, p, store, id);
+      await keepFiles(ctx.db, p, [shown.file], true);
+      await noteVisit(ctx, p.orgId, p.userId, 'file', shown.file.id);
+      return shown;
     },
-    { limitMs: PAGE_LIMIT_MS, ...(signal ? { signal } : {}) },
+    asking(signal),
   );
+}
+
+/** A file behind a link in a page's words, as its reader may see it: `closed` when their store shows them none, with no word of why or of its name. */
+export type FileGlance = FileView | { readonly closed: true };
+
+/** What a rest on a link shows of its file. A glance is no visit: it puts the file on no list. */
+export async function fileGlance(ctx: AppContext, p: Principal, id: string, signal?: AbortSignal): Promise<FileGlance> {
+  requireFileId(id);
+  return withStore(ctx, p, (store) => seenAt(ctx, p, store, id), asking(signal)).catch((err: unknown) => {
+    if (err instanceof HttpError && err.status === 404) return { closed: true as const };
+    throw err;
+  });
 }
 
 /** A PDF copy of a file, as its store converts it; a file that is a PDF, as it is. */

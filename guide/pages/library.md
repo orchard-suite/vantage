@@ -101,6 +101,8 @@ If your organization connected Microsoft 365, the Library has a tab called **You
 
 Vantage opens files as you. A file you cannot open in OneDrive does not open here.
 
+A link to one of these files works anywhere in Vantage. See [Look at a file before you open it](view:pages#file-links).
+
 ## Put documents together for one group of readers
 
 A bundle is a set of spaces, documents, or single pages, made for people who do not work in those spaces. An example is a handbook for all stores.
