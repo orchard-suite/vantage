@@ -2,7 +2,8 @@
  * How long each person's own words to their agents are (VAN-2038, VAN-3123):
  * lengths and counts, never a word of them, kept so the Control room shows
  * everybody's without working one out as it opens. A save queues a count of
- * that person (`own-words`), and a count of everyone runs each day.
+ * that person (`own-words`), a count of everyone runs each day, and one runs
+ * within minutes while somebody was never counted.
  */
 import type { AppContext } from '../context.ts';
 import { cardsOf, cardText } from '../cards/fields.ts';
@@ -10,6 +11,7 @@ import { sproutForm } from '../cards/form.ts';
 import type { Db } from '../db/db.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { readPrefs } from '../prefs/repo.ts';
+import { noProving } from '../proving/org.ts';
 import { ownParts } from './stack-who.ts';
 
 export interface OwnWords {
@@ -55,6 +57,10 @@ export async function countOwnWords(ctx: AppContext, orgId: string, payload: Rea
   for (const id of who) await countOwn(ctx, id);
   if (typeof one !== 'string') ctx.log.info('own_words.counted', { orgId, people: who.length });
 }
+
+/** The organizations where somebody's words were never counted, such as a person who just came. */
+export const uncountedOrgs = (db: Db): Promise<readonly string[]> =>
+  db.query<{ id: string }>(`select distinct u.org_id as id from users u where u.disabled_at is null and ${noProving('u.org_id')} and not exists (select 1 from own_words o where o.user_id = u.id)`).then((r) => r.map((o) => o.id));
 
 /** Everybody's lengths as last counted, by person; one nobody counted yet is not there. */
 export async function ownWords(db: Db, orgId: string): Promise<ReadonlyMap<string, OwnWords>> {

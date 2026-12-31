@@ -41,6 +41,7 @@ import { goOrgs } from '../tracking/go-check.ts';
 import { askWholePush } from '../catalog/push.ts';
 import { gatewayOrgs } from '../money/gateway-spend.ts';
 import { moveOrgs } from '../toolshed/moves.ts';
+import { uncountedOrgs } from '../sprout/own-words.ts';
 import { orgsToLook } from '../graph/again.ts';
 import { HOMES, noProving, provingHomes } from '../proving/org.ts';
 
@@ -125,6 +126,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (cronMatches(NET_CRON, at)) for (const orgId of await shipOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'ship-waits', payload: {}, dedupeKey: `ship-waits:${orgId}` });
   // What the AI gateway counted that no agent reported, kept beside what they did (VAN-3081).
   if (cronMatches(NET_CRON, at)) for (const orgId of await gatewayOrgs(ctx)) await enqueue(ctx.db, { orgId, kind: 'gateway-read', payload: {}, dedupeKey: `gateway-read:${orgId}` });
+  // How long a new person's own words are (VAN-2038), and everybody's on a hub that never counted them.
+  if (cronMatches(NET_CRON, at)) for (const orgId of await uncountedOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'own-words', payload: {}, dedupeKey: `own-words:org:${orgId}` });
   // Whose tools moved with a change of team in the directory (VAN-5048).
   if (cronMatches(NET_CRON, at)) for (const orgId of await moveOrgs(ctx)) await enqueue(ctx.db, { orgId, kind: 'tool-moves', payload: {}, dedupeKey: `tool-moves:${orgId}` });
   // An agent that signed in with no name takes its template's, once the runtime or the catalog says whose identity it is.
