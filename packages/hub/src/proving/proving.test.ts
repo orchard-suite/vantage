@@ -71,7 +71,15 @@ test('a check acts in a space of its own, and nothing of it is left or reaches r
   await expect(age(ctx, home, 1)).rejects.toThrow('no proving space');
 
   await expect(wipe(ctx, home)).rejects.toThrow('no proving space');
-  await wipe(ctx, id);
+  // Something is still writing a job for the space as it is closed: the wipe waits for it, and takes it too.
+  let gone: Promise<number> | undefined;
+  await ctx.db.transaction(async (tx) => {
+    await tx.query("insert into jobs (id, org_id, kind) values ('late', $1, 'late')", [id]);
+    gone = wipe(ctx, id);
+    gone.catch(() => undefined);
+    while (!(await ctx.db.query('select 1 from pg_locks l join pg_stat_activity a using (pid) where not l.granted and a.datname = current_database()')).length) await Bun.sleep(5);
+  });
+  await gone;
   for (const x of await orgTables(ctx.db)) expect({ table: x.name, left: (await ctx.db.query(`select 1 from "${x.name}" where ${x.mine}`, [id])).length }).toEqual({ table: x.name, left: 0 });
   expect(await ctx.db.query('select 1 from orgs where id = $1', [id])).toEqual([]);
   expect(await counts()).toEqual(before);

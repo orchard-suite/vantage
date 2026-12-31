@@ -33,6 +33,8 @@ export async function wipe(ctx: AppContext, orgId: string): Promise<number> {
     for (const r of await ctx.db.query<{ key: string }>(`select distinct blob_key as key from "${t.name}" where ${t.mine}`, [orgId])) keys.add(r.key);
   }
   const rows = await ctx.db.transaction(async (tx) => {
+    // Whoever is still writing a row of the space ends first, and nobody starts another: a row that lands behind the deletes would hold the organization.
+    await tx.query('select 1 from orgs where id = $1 for update', [orgId]);
     let n = 0;
     for (const t of tables) n += Number((await tx.query<{ n: string }>(`with gone as (delete from "${t.name}" where ${t.mine} returning 1) select count(*)::text as n from gone`, [orgId]))[0]!.n);
     // A delete tells the search feed and the catalog's marks what went, which writes rows of the space again.
