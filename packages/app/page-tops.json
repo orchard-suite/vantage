@@ -1524,17 +1524,16 @@
     {
       "path": "/w/cy",
       "view": "person",
-      "for": "what Cy does",
-      "at": ".pf-shelf",
+      "for": "who Cy is",
+      "at": ".pf-role",
       "wide": {
-        "above": 5,
-        "starts": "showcase in all"
+        "above": 1,
+        "starts": ""
       },
       "phone": {
-        "above": 8,
-        "starts": "showcase in all"
-      },
-      "owed": "ORCW-404"
+        "above": 2,
+        "starts": ""
+      }
     },
     {
       "path": "/settings/sprout/about",
