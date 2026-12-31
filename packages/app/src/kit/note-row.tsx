@@ -79,7 +79,7 @@ function By({ s, first }: { readonly s: NoteSaid; readonly first: boolean }) {
       {place ? <span>{place}</span> : null}
       {s.did ? <span>{s.did}</span> : null}
       {first ? null : <At at={s.at} />}
-      {s.audience && !first ? <span>{READS[s.audience]}</span> : null}
+      {s.audience && !first ? <span>{s.asker ? 'From the asker' : READS[s.audience]}</span> : null}
     </p>
   );
 }
@@ -117,7 +117,7 @@ function onSays(r: NoteRow, scene: NoteScene): string | undefined {
     const words = p.words.replace(/\s+/g, ' ').trim().replace(/\.$/, '');
     return `On \u201c${words.length > QUOTED ? `${words.slice(0, QUOTED).trimEnd()}\u2026` : words}\u201d`;
   }
-  return p && p.on.kind !== 'box' ? `About ${p.words}` : scene.about?.(r);
+  return p && p.on.kind !== 'box' ? `About ${p.words.replace(/^Slide /, 'slide ')}` : scene.about?.(r);
 }
 
 /** The words of the page a note is on: a press shows them there. Once they are gone, what they said. */

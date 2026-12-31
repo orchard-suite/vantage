@@ -71,6 +71,8 @@ export interface Word {
   /** Taking it back leaves nobody's answer hanging. */
   readonly drop?: boolean;
   readonly audience?: Audience;
+  /** Said by whoever asked for the request, in person: nobody is told that they read it. */
+  readonly asker?: true;
   readonly files?: readonly NoteFile[];
   readonly proposes?: NoteEdit;
 }
@@ -106,6 +108,8 @@ export interface NoteSaid {
   readonly edit?: { readonly text: string; readonly names?: readonly Named[] };
   readonly drop?: true;
   readonly audience?: Audience;
+  /** Said by whoever asked for the request, in person: nobody is told that they read it. */
+  readonly asker?: true;
   readonly files?: readonly NoteFile[];
   readonly proposes?: NoteEdit;
 }
@@ -181,7 +185,8 @@ const midName = (w: NoteWriter): string => shortName(w).replace(/^You$|^An (?=ag
 /** What a person typed as a secret never reaches a page; that they did, does. */
 const secret = (w: Word): string | undefined => (w.text.startsWith(SECRET_TYPED) ? `${w.writer.name} typed the secret. Only the agent can read it.` : undefined);
 
-const readBy = (a: Audience): string => (a === 'public' ? 'The asker reads this' : 'Only the team reads this');
+/** Who reads a note on a request, or that whoever asked for it wrote it. */
+const readBy = (w: Pick<Word, 'audience' | 'asker'>): string => (w.asker ? 'From the asker' : w.audience === 'public' ? 'The asker reads this' : w.audience ? 'Only the team reads this' : '');
 
 function subOf(t: Talked): string | undefined {
   if (t.waits) return t.waits.says;
@@ -189,7 +194,7 @@ function subOf(t: Talked): string | undefined {
   const [first, ...more] = t.said;
   const parts = [
     first!.writer.from ? `${first!.writer.name}, in ${first!.writer.from}` : '',
-    first!.audience ? readBy(first!.audience) : '',
+    readBy(first!),
     more.length === 1 ? `1 reply, from ${midName(more[0]!.writer)}` : more.length ? `${more.length} replies, the last from ${midName(more.at(-1)!.writer)}` : '',
     t.replaced ? `Takes the place of ${t.replaced} earlier note${plural(t.replaced)}` : '',
     first!.edited ? 'Edited' : '',
@@ -230,6 +235,7 @@ export function noteRow(t: Talked, keys: KeyLinks): NoteRow {
     ...(w.edit !== undefined ? { edit: { text: w.edit, ...(w.names?.length ? { names: w.names } : {}) } } : {}),
     ...(w.edit !== undefined && w.drop !== false ? { drop: true as const } : {}),
     ...(w.audience ? { audience: w.audience } : {}),
+    ...(w.asker ? { asker: true as const } : {}),
     ...(w.files?.length ? { files: w.files } : {}),
     ...(w.proposes ? { proposes: w.proposes } : {}),
   });

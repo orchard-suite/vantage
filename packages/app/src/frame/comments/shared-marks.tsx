@@ -72,7 +72,7 @@ function Mark({ p, at, page }: { readonly p: PlacedNote; readonly at: { readonly
         {n > 1 ? n : null}
       </PopoverTrigger>
       {open ? (
-        <PopoverPopup side="bottom" align="end" sideOffset={UNDER} width="lg" padding="compact" aria-label={said}>
+        <PopoverPopup side="bottom" align="start" sideOffset={UNDER} width="lg" padding="compact" aria-label={said}>
           <div className="max-h-[min(60vh,520px)] overflow-y-auto">
             <SharedNote r={p.r} />
           </div>

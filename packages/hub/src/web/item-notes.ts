@@ -5,6 +5,7 @@
  * folds reads its talk and its agents' turns on their own, so no note and
  * no question of a busy item is ever out of sight.
  */
+import { isAsker } from '../tracking/asker-shape.ts';
 import type { KeyLinks } from '@vantage/model';
 import { keysIn } from '@vantage/model';
 import type { AppContext } from '../context.ts';
@@ -54,6 +55,8 @@ interface Reading {
   readonly labels: ReadonlyMap<string, string>;
   /** A note says who reads it. */
   readonly request: boolean;
+  /** Said in person by one who asked for the request. */
+  readonly asker: (e: TalkEvent) => boolean;
 }
 
 /** The kinds of event whose words their writer may change. */
@@ -76,7 +79,7 @@ function wordOf(s: Saying, r: Reading): Word {
     ...(d.type === 'answered' ? { answer: chose ? { chose } : {} } : {}),
     ...(s.edited ? { edited: true } : {}),
     ...(CHANGES.has(d.type) && r.may(e) ? { edit: text } : {}),
-    ...(r.request && (d.type === 'noted' || d.type === 'moved') ? { audience: s.audience } : {}),
+    ...(r.request && (d.type === 'noted' || d.type === 'moved') ? { audience: s.audience, ...(s.audience === 'public' && r.asker(e) ? { asker: true as const } : {}) } : {}),
     ...(s.files.length ? { files: s.files } : {}),
   };
 }
@@ -170,6 +173,7 @@ export async function itemTalk(ctx: AppContext, p: Principal, f: Found, tl: Time
     },
     labels: names,
     request: isRequest(f.kind.definition),
+    asker: (e) => !e.agentId && isAsker(f.item, e.actorId),
   };
   const turns = turnsOf(held, !!f.item.claim, spent);
   return finish(threads, reading, { entries: tl.entries, older: tl.older, ...(turns ? { turns } : {}) });
@@ -198,6 +202,7 @@ export async function publicTalkOf(ctx: AppContext, p: Principal, f: Found, stre
     waits: (t) => (t.waits!.on === 'answer' ? { you: true, says: 'Waits on you, on the card above' } : t.waits!.on === 'people' ? { you: true, says: 'Waits on you' } : unanswered(t, reading)),
     labels,
     request: false,
+    asker: () => false,
   };
   return finish(threads, reading, { entries, older: 0 });
 }

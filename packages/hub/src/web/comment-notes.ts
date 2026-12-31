@@ -39,7 +39,7 @@ const SPROUT_MS = 10 * 60_000;
 const partOf = (c: CommentRow): NotePart | undefined => {
   const a = c.anchor;
   if (!a) return undefined;
-  return { on: a, words: c.place === 'changed' && a.kind === 'slide' && !a.whole && a.words ? a.words : anchorLabel(a), place: c.place };
+  return { on: a, words: c.place === 'changed' && a.kind === 'slide' && !a.whole && a.words ? a.words : a.kind === 'slide' && a.whole ? `Slide ${a.slide + 1}` : anchorLabel(a), place: c.place };
 };
 
 /** What a thread nobody settled waits for. */

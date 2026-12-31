@@ -44,7 +44,7 @@ export const NOTES_CSS = `
 .nt-r+.nt-r{border-top:1px solid var(--line)}
 .nt-pop{padding:0 10px}
 .nt.nt-pop>ul{list-style:none;margin:0;padding:0}
-.nt-pop .nt-in{padding:0 0 6px}
+.nt-pop .nt-in{padding-bottom:6px}
 .nt-names small{margin-left:8px;color:var(--muted);font-size:13px}
 .nt-b{display:grid;grid-template-columns:20px minmax(0,1fr) auto 10px;gap:0 12px;align-items:start;width:100%;padding:11px 0;border:0;background:none;font:inherit;line-height:22px;color:inherit;text-align:left;cursor:pointer}
 .nt-l{display:grid;place-items:center;height:22px}
