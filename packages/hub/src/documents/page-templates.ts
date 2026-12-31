@@ -92,7 +92,7 @@ async function reachOf(ctx: AppContext, orgId: string): Promise<(from: Published
   };
 }
 
-type Space = { readonly id: string; readonly scope: string | null };
+export type Space = { readonly id: string; readonly scope: string | null };
 
 /** The templates a page of these spaces may be made from: the shipped ones, then what spaces published to them, the nearest first. */
 async function offered(ctx: AppContext, orgId: string, to: readonly Space[]): Promise<OfferedTemplate[]> {
@@ -127,11 +127,20 @@ export async function templateNamed(ctx: AppContext, p: Principal, ref: string):
 export async function templatesFor(ctx: AppContext, scope: { readonly orgId: string; readonly workspaceId: string }, yaml: string): Promise<Record<string, TemplateText>> {
   if (!/template:/.test(yaml)) return {};
   const refs = [...new Set((loadStored(yaml).model?.views ?? []).flatMap((v) => (v.kind === 'doc' && v.template?.includes('/') ? [v.template] : [])))];
-  const rows = refs.length ? await published(ctx, scope.orgId, refs) : [];
+  return refs.length ? spaceTemplates(ctx, scope.orgId, await spaceOf(ctx, scope), refs) : {};
+}
+
+/** A workspace as a template reaches it. */
+export async function spaceOf(ctx: AppContext, scope: { readonly orgId: string; readonly workspaceId: string }): Promise<Space> {
+  return (await ctx.db.query<Space>('select id, scope from workspaces where org_id = $1 and id = $2', [scope.orgId, scope.workspaceId]))[0] ?? { id: scope.workspaceId, scope: null };
+}
+
+/** The spaces' templates of these names that reach one space, by name. */
+export async function spaceTemplates(ctx: AppContext, orgId: string, to: Space, refs: readonly string[]): Promise<Record<string, TemplateText>> {
+  const rows = await published(ctx, orgId, refs);
   if (!rows.length) return {};
-  const [to] = await ctx.db.query<Space>('select id, scope from workspaces where org_id = $1 and id = $2', [scope.orgId, scope.workspaceId]);
-  const reach = await reachOf(ctx, scope.orgId);
-  return Object.fromEntries(rows.flatMap(({ ref, row, text }) => (to && reach(row, to) !== undefined ? [[ref, text] as const] : [])));
+  const reach = await reachOf(ctx, orgId);
+  return Object.fromEntries(rows.flatMap(({ ref, row, text }) => (reach(row, to) !== undefined ? [[ref, text] as const] : [])));
 }
 
 /** How a template a space keeps stands, for the line under its title. */

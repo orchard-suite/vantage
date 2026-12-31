@@ -47,6 +47,27 @@ Old links keep working when you move something, because its address does not cha
 
 A document is in one folder or in none. A folder does not change who can open what is in it.
 
+### Give a folder a template {#folder-template}
+
+A folder can say what its pages look like. Give a folder of meeting notes the template **Meeting notes**, and each page in it can say its date, its attendees, and its series under the title.
+
+1. Open the space's **Docs**, and press the folder.
+2. Beside **Page template**, pick one. It is saved at once.
+
+   ![A folder, with the page template it gives its pages](pictures/library-template.webp)
+
+A new page you make in the folder starts from that template. The pages already there get the fields and keep their words. A folder inside it takes the same template, until you give it one of its own.
+
+[Fill in the fields](view:pages#page-fields) on each page.
+
+## Find what is not in the list {#not-listed}
+
+Pages that were [archived or replaced, and pages for agents](view:pages#archive-a-page), are not in the list. When a space has some, a line under the list says how many. Press it to see them.
+
+You can also type `is: archived` or `is: agents` in the box.
+
+To archive a page from here, press **Tiles**, press its three dots, and press **Archive**.
+
 ## Filter by more than a name
 
 The search box takes the same words as the big search. Put a colon after the first one.
@@ -57,6 +78,8 @@ The search box takes the same words as the big search. Put a colon after the fir
 | `space: beacon` | One space |
 | `owner: me` | What you made |
 | `is: starred` | What you starred |
+| `is: archived` | What was archived or replaced |
+| `is: agents` | What is for agents only |
 | `updated: -7d` | What changed in the last seven days |
 
 ## Move a document to another space

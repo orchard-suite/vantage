@@ -232,13 +232,39 @@ page nests under it: a folder takes the page's name and place and holds
 the page first.
 
 A page template says which sections a page of its kind holds (VAN-3046).
-Vantage ships six (meeting notes, a how-to, a runbook, a postmortem, a
-system overview, an onboarding guide), and a space publishes its own, in
+Vantage ships eight (meeting notes, a how-to, a runbook, a postmortem, a
+system overview, an onboarding guide, a dashboard, a person's page), and a
+space publishes its own, in
 editions, to its scope and everything under it. A page keeps the name of
 its template (`template: runbook`), and the check warns on a section the
 template requires and the page lacks. A new page starts from a template in
 the Create box, or an agent fills one from a box, a repository, an item,
 or notes.
+
+A template defines fields too (VAN-3046): what its pages say about
+themselves beside their words. A field is text, a day, a choice, people,
+links, or who keeps the page. A folder names a template: a new page made in
+it starts from that template, and every page in it, or in a folder inside
+that names none, carries the template's fields after its own template's.
+A page holds its values in its own text (`fields:`), every field may stay
+empty, and the check warns on a value that does not fit
+(`template-field-value`) and on one no template defines
+(`template-field-unknown`). A person is named by their email, and the page
+shows who that is in the directory: a link to them, their role, and their
+manager, read as they are now and never copied into the page. When a page
+was last updated, and by whom, is read from its versions: the last one that
+changed that page. Putting it in a folder, archiving it, or saving its
+document with that page unchanged does not count.
+`GET` and `PATCH /pages/fields` read and change what a page says about
+itself, and a person does it under the page's title.
+
+A document that is no longer in use is archived (`archived: true`), or
+names the one that took its place (`replaced_by: shop/prices`). One written
+for agents says so (`for: agents`). Each leaves its space's main list: the
+tree, the Library's list, and a folder's count. `GET .../tree` answers them
+apart, as `archived` and `agents`, and the Library lists each on ask. Each
+still opens by its address, and search and an outline mark it. An archived
+page is never out of date, files no item, and leaves every reading list.
 
 A person edits a page where they read it, as rich text (VAN-3046), and it
 writes the page's one text, the Markdown an agent patches. A block nobody

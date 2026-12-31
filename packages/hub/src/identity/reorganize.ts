@@ -48,6 +48,7 @@ import { JOURNAL } from '../journal/store.ts';
 import { addressHeld } from './things.ts';
 import { documentHidden } from '../access/narrowing.ts';
 import { FolderModel, folderLabel, folderNames } from '../documents/folder-moves.ts';
+import { folderTemplateNamed } from '../documents/folder-template.ts';
 import { FOLDER_SEP, fileDocument } from '../documents/folders.ts';
 import { documentKey, folderKey, idOf, isFolder, type TreeKey } from '../documents/tree-model.ts';
 import { placesBefore, planOrder, writeOrder, type Filed, type Ordering, type PlacedOrdering, type PutBack } from './reorganize-order.ts';
@@ -63,6 +64,7 @@ export const StepSchema = z
     category: z.number().int().min(0).max(9).optional().describe('For a record: its new category; it takes the next number there'),
     folder: z.string().trim().max(800).optional().describe('For a document: the folder it goes in, by its names from the top split by /, made when missing; empty for the top. For a folder step: where the folder goes, its own name last'),
     from: z.string().trim().min(1).max(800).optional().describe('A folder step: the folder that moves, by its path or x/<id>, in the space thing names'),
+    template: z.string().trim().max(200).optional().describe('A folder step: the page template its pages take their fields from and a new page starts from (meeting-notes, shop/release-note); empty for none of its own'),
     drop: z.boolean().optional().describe('With from: remove the folder, which must be empty as the plan leaves it'),
     before: z.string().trim().max(200).optional().describe('What it goes just before, among what sits beside it: the slug of a document, the name of a folder, or x/<id>; empty for last. Alone, it only sets the order'),
     as: z.string().trim().min(1).max(30).optional().describe("Into an area of a space: what the thing is, one of the kinds the area's definition holds (VAN-2040)"),
@@ -108,7 +110,7 @@ type RecordStep = { readonly kind: 'record'; readonly row: PlacedRow; readonly m
 type Filing = { readonly model: FolderModel; readonly at: string | null; readonly before: readonly string[]; readonly after: readonly string[] };
 type DocumentStep = { readonly kind: 'document'; readonly doc: DocumentRow; readonly from: AccessibleWorkspace; readonly to: AccessibleWorkspace; readonly slug: string; readonly filing: Filing | null; readonly as: string | undefined };
 /** A folder made, moved, or dropped: `before` and `after` its names, empty for none. */
-type FolderStep = { readonly kind: 'folder'; readonly act: 'make' | 'move' | 'drop'; readonly model: FolderModel; readonly ws: AccessibleWorkspace; readonly id: string; readonly before: readonly string[]; readonly after: readonly string[]; readonly back: readonly string[] };
+type FolderStep = { readonly kind: 'folder'; readonly act: 'make' | 'move' | 'drop'; readonly model: FolderModel; readonly ws: AccessibleWorkspace; readonly id: string; readonly before: readonly string[]; readonly after: readonly string[]; readonly back: readonly string[]; /** The page template the step gives it, and the one it had. */ readonly template?: { readonly to: string | null; readonly was: string | null } };
 type Planned = RecordStep | DocumentStep | FolderStep;
 /** A step whose thing is already where the plan puts it: nothing to do, and the rest of the plan goes on. */
 type Already = { readonly kind: 'already'; readonly name: string };
@@ -128,22 +130,25 @@ async function planFolder(ctx: AppContext, p: Principal, s: Step, models: Models
   if (s.workspace !== undefined || s.slug !== undefined || s.registry !== undefined || s.number !== undefined || s.category !== undefined) throw badRequest(`a folder step names its space (thing), the folder (from), and where it goes (folder) or drop`);
   const ws = await requireWorkspace(ctx.db, p, s.thing, 'author');
   const model = await modelOf(ctx, p, models, ws);
+  const ref = s.template === undefined ? undefined : await folderTemplateNamed(ctx, p.orgId, ws, s.template);
+  const given = (id: string): Pick<FolderStep, 'template'> => (ref === undefined ? {} : { template: { to: ref, was: model.setTemplate(id, ref) } });
   if (s.from === undefined) {
     const after = folderNames(s.folder ?? '');
     const id = model.make(after);
-    return { kind: 'folder', act: 'make', model, ws, id, before: [], after: model.namesOf(id), back: [] };
+    return { kind: 'folder', act: 'make', model, ws, id, before: [], after: model.namesOf(id), back: [], ...given(id) };
   }
   const id = model.locate(s.from);
   const before = model.namesOf(id);
   const back = model.namesBefore(id);
   if (s.drop) {
-    if (s.folder !== undefined) throw badRequest(`${s.from}: a folder is dropped or moved, not both`);
+    if (s.folder !== undefined || ref !== undefined) throw badRequest(`${s.from}: a folder is dropped or changed, not both`);
     model.drop(id);
-    return { kind: 'folder', act: 'drop', model, ws, id, before, after: [], back };
+    const was = model.templateOf(id);
+    return { kind: 'folder', act: 'drop', model, ws, id, before, after: [], back, ...(was ? { template: { to: null, was } } : {}) };
   }
-  if (s.folder === undefined) throw badRequest(`${s.from}: name where it goes (folder), or drop it (drop: true)`);
-  model.move(id, folderNames(s.folder));
-  return { kind: 'folder', act: 'move', model, ws, id, before, after: model.namesOf(id), back };
+  if (s.folder === undefined && ref === undefined) throw badRequest(`${s.from}: name where it goes (folder), its page template (template), or drop it (drop: true)`);
+  if (s.folder !== undefined) model.move(id, folderNames(s.folder));
+  return { kind: 'folder', act: 'move', model, ws, id, before, after: model.namesOf(id), back, ...given(id) };
 }
 
 /** A step whose thing is a workspace, not a record or a document, works on its folders. */
@@ -153,7 +158,7 @@ const folderStep = (s: Step): boolean => s.from !== undefined || (!s.thing.inclu
 const phaseOf = (s: Step): number => (!folderStep(s) ? 1 : s.drop ? 2 : 0);
 
 /** Whether a step only sets an order: it names no new place, only what its thing goes before. */
-const onlyOrders = (s: Step): boolean => s.before !== undefined && s.folder === undefined && s.workspace === undefined && s.slug === undefined && !s.drop;
+const onlyOrders = (s: Step): boolean => s.before !== undefined && s.folder === undefined && s.workspace === undefined && s.slug === undefined && s.template === undefined && !s.drop;
 
 /** The thing a step puts in order, and its space: the one its move planned, or for a step that only orders, the one it names. */
 async function orderingOf(ctx: AppContext, p: Principal, s: Step, step: Planned | undefined, models: Models): Promise<Ordering> {
@@ -189,7 +194,7 @@ interface Source {
 
 async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<string, Set<number>>, slugs: Set<string>, models: Models, why: string | undefined): Promise<Planned | Already> {
   if (phaseOf(s) !== 1) return planFolder(ctx, p, s, models);
-  if (s.from !== undefined || s.drop !== undefined) throw badRequest(`${s.thing}: from and drop name a folder step, whose thing is a space`);
+  if (s.from !== undefined || s.drop !== undefined || s.template !== undefined) throw badRequest(`${s.thing}: from, template, and drop name a folder step, whose thing is a space`);
   const found = await resolve(ctx.db, p.orgId, s.thing);
   if (!found || found.thing.deleted_at) throw notFound(s.thing);
   if (found.thing.kind === 'record') {
@@ -265,7 +270,7 @@ function fromOf(s: Planned): string {
 
 function toOf(s: Planned): string {
   if (s.kind === 'record') return toRef(s.m);
-  if (s.kind === 'folder') return s.act === 'drop' ? 'dropped' : `${s.ws.slug} folder ${folderLabel(s.after)}`;
+  if (s.kind === 'folder') return s.act === 'drop' ? 'dropped' : `${s.ws.slug} folder ${folderLabel(s.after)}${s.template ? (s.template.to ? `, its pages from ${s.template.to}` : ', with no page template of its own') : ''}`;
   return `${s.to.slug}/${s.slug}${s.filing ? inFolder(s.filing.after) : ''}`;
 }
 
@@ -274,8 +279,9 @@ function inverseOf(s: Planned, real: (id: string) => string, models: Models): St
   if (s.kind === 'record') return [{ thing: toRef(s.m), registry: s.m.fromPrefix, number: s.m.fromNumber }];
   if (s.kind === 'folder') {
     if (s.act === 'make') return [];
-    if (s.act === 'drop') return [{ thing: s.ws.slug, folder: pathOf(s.before) }];
-    return [{ thing: s.ws.slug, from: `x/${real(s.id)}`, folder: pathOf(s.before) }];
+    const template = s.template ? { template: s.template.was ?? '' } : {};
+    if (s.act === 'drop') return [{ thing: s.ws.slug, folder: pathOf(s.before), ...template }];
+    return [{ thing: s.ws.slug, from: `x/${real(s.id)}`, ...(pathOf(s.before) !== pathOf(s.after) || !s.template ? { folder: pathOf(s.before) } : {}), ...template }];
   }
   const moved = s.to.id !== s.from.id || s.slug !== s.doc.slug;
   const back = s.filing ? { folder: pathOf(models.get(s.from.id)!.namesBefore(s.doc.folder_id)) } : {};

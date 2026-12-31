@@ -31,6 +31,8 @@ export interface ResourceData {
   readonly readers?: readonly string[];
   /** The spaces' page templates its pages name, by the address each writes, where one reaches its workspace (VAN-3046); only a check reads them. */
   readonly templates?: Readonly<Record<string, TemplateText>>;
+  /** The page template of the folder the document sits in; only a check reads it. */
+  readonly folderTemplate?: TemplateText;
   /** Where each key the document's words name opens, for a copy that leaves the hub (VAN-0005); a render for readers in the hub has none, and the viewer links them for each reader. */
   readonly keys?: Readonly<Record<string, KeyLink>>;
 }
@@ -67,7 +69,7 @@ export function resourcesFrom(model: Model, data: ResourceData): Required<Resour
   const at = data.addresses;
   const pack = new LayeredIconSource([new MapIconSource({ ...data.icons }), defaultIcons()]);
   const own = modelResources(model, pack, new MapAssetSource({ ...data.files }, at?.files));
-  return { ...own, styles: styleSource(data), data: { get: (view, set) => rows[`${view}/${set}`] }, slides: { get: (path) => slides[path], href: (path) => at?.slides[path], page: (path) => at?.pages[path] }, away: awaySource(model, own, data, pack), templates: { get: (ref) => data.templates?.[ref] }, ...(data.keys ? { keys: keyLinks(data.keys) } : {}) };
+  return { ...own, styles: styleSource(data), data: { get: (view, set) => rows[`${view}/${set}`] }, slides: { get: (path) => slides[path], href: (path) => at?.slides[path], page: (path) => at?.pages[path] }, away: awaySource(model, own, data, pack), templates: { get: (ref) => data.templates?.[ref], folder: data.folderTemplate }, ...(data.keys ? { keys: keyLinks(data.keys) } : {}) };
 }
 
 const keyLinks = (keys: Readonly<Record<string, KeyLink>>): KeyLinks => ({ get: (key) => keys[key] });

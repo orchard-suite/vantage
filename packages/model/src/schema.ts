@@ -6,7 +6,7 @@
  * Everything an author can write is defined here, once, with zod. The JSON
  * Schema shipped to agents is generated from these definitions.
  */
-import { PageTemplateSchema, TEMPLATE_REF } from './schema-template.ts';
+import { DOCUMENT_REF, FIELD_ID, FieldValueSchema, PageTemplateSchema, TEMPLATE_REF } from './schema-template.ts';
 import { DeckStyleSchema } from './schema-style.ts';
 import { ArtifactSchema, DocsSchema, EvidenceSchema } from './schema-docs.ts';
 import { GuideSchema } from './schema-guide.ts';
@@ -326,6 +326,7 @@ export const DocViewSchema = viewBase
     was: z.array(z.string().min(1)).optional().describe('The ids this page of a guide had before, or of the pages folded into it: their old addresses open this one'),
     beside: z.string().optional().describe('A picture kept beside the prose while it is read, in this document or another of its workspace (map>requests); the boxes a passage names light up as it scrolls by'),
     template: z.string().regex(TEMPLATE_REF, 'a template is one Vantage ships (runbook), or a space\'s own by its address (shop/release-note, shop/release-note@2)').optional().describe('The page template this page was made from, by name (runbook) or by its document (shop/release-note), with @N to pin an edition: the check warns on a section it requires and the page lacks'),
+    fields: z.record(z.string().regex(FIELD_ID), FieldValueSchema).optional().describe("The page's own values for the fields its template defines, or the template of its folder: { date: 2026-03-04, attendees: [ada@example.com] }"),
     glossary: GlossaryScopeSchema.optional().describe("The page is a glossary: each ## heading one term (VAN-3099). true or owner puts its terms at the workspace's owner scope, program at the program it serves, workspace at the workspace alone"),
   })
   .strict();
@@ -496,6 +497,9 @@ export const DocumentSchema = z
     kind: KindSchema.optional().describe('This file defines a kind of tracked item: its labels, roles, and the lifecycle view it follows'),
     style: DeckStyleSchema.optional().describe('This file is a style decks are drawn in: colors, a font, a logo, and the frame every slide carries (VAN-3034)'),
     template: PageTemplateSchema.optional().describe('This file is a page template (VAN-3046): its one page is what a new page starts as, and its ## headings are the sections each page made from it must have'),
+    archived: z.boolean().optional().describe("The document is kept and no longer in use: it leaves its space's main list, and still opens by its address"),
+    replaced_by: z.string().regex(DOCUMENT_REF, 'a document is named space/document').optional().describe('The document that took this one\'s place, as space/document: this one is archived, and says where to go instead'),
+    for: z.enum(['agents']).optional().describe("agents: the document is written for agents. It leaves its space's main list, and an agent finds and reads it as any other"),
     types: z.record(z.string(), TypeDefSchema).optional(),
     nodes: z.array(NodeSchema).default([]),
     relations: z.array(RelationSchema).optional(),

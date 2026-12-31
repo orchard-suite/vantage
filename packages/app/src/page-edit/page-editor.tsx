@@ -40,7 +40,7 @@ function sameWords(was: Node, now: Node): boolean {
 }
 
 /** Reads the page, then opens the editor on it. */
-export default function PageEditor({ page, onDirty }: { readonly page: PageEditing; readonly onDirty: (dirty: boolean) => void }) {
+export default function PageEditor({ page, onDirty, onSaved }: { readonly page: PageEditing; readonly onDirty: (dirty: boolean) => void; /** Told of the version each save made. */ readonly onSaved: (version: string) => void }) {
   const [text, setText] = useState<PageText>();
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -56,10 +56,10 @@ export default function PageEditor({ page, onDirty }: { readonly page: PageEditi
         {error}
       </Alert>
     );
-  return text ? <Editing page={page} opened={text} onDirty={onDirty} /> : <p className="pe-wait">Opening the page</p>;
+  return text ? <Editing page={page} opened={text} onDirty={onDirty} onSaved={onSaved} /> : <p className="pe-wait">Opening the page</p>;
 }
 
-function Editing({ page, opened, onDirty }: { readonly page: PageEditing; readonly opened: PageText; readonly onDirty: (dirty: boolean) => void }) {
+function Editing({ page, opened, onDirty, onSaved }: { readonly page: PageEditing; readonly opened: PageText; readonly onDirty: (dirty: boolean) => void; readonly onSaved: (version: string) => void }) {
   const { say } = useActs();
   const read = useRef(openPage(opened.markdown, page.title));
   const base = useRef(opened);
@@ -118,6 +118,7 @@ function Editing({ page, opened, onDirty }: { readonly page: PageEditing; readon
           return setParts(r.parts);
         }
         setChanged(false);
+        onSaved(r.version);
         say(r.status === 'unchanged' ? 'Nothing changed, so nothing was saved.' : r.owed.length ? `Saved. Its template also asks for ${r.owed[0]!}${r.owed.length > 1 ? ` and ${r.owed.length - 1} more` : ''}.` : 'Saved.');
         page.done();
       }, (e: unknown) => setError(said(e)))

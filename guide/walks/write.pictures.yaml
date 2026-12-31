@@ -51,6 +51,25 @@ pictures:
     at: '/library?space=beacon'
     of: css main
     crop: {height: 420}
+  - name: library-template
+    at: '/library?space=beacon'
+    steps: [{press: 'text "Meetings" in css main'}]
+    of: css main
+    crop: {height: 460}
+  - name: page-fields
+    at: /w/beacon/price-labels-week-12
+    size: {width: 1300, height: 560}
+    of: css main
+  - name: page-details
+    at: /w/beacon/price-labels-week-12
+    size: {width: 1300, height: 760}
+    steps: [{press: 'button "Details"'}]
+    of: css main
+  - name: page-archived
+    at: /w/beacon/printing-paper-labels
+    size: {width: 1300, height: 480}
+    of: css main
+    crop: {height: 380}
   - name: page-new
     at: /w/beacon/beacon-handbook
     steps: [{key: c}, {press: 'text "Page" in css dialog[open]'}, {type: Opening a store, into: 'css dialog[open] textarea >> nth=0'}, {type: Who does what in the first week., into: 'css dialog[open] textarea >> nth=1'}]

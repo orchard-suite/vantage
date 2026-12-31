@@ -156,6 +156,8 @@ features:
     - PUT /api/v1/documents/:id/page/:view
     - POST /api/v1/documents/:id/embeds
     - POST /api/v1/pages/confirm
+    - GET /api/v1/pages/fields
+    - PATCH /api/v1/pages/fields
     - GET /api/v1/pages/keeping
     - PATCH /api/v1/pages/keeping
     - GET /api/v1/workspaces/:workspace/documents/:doc/pages

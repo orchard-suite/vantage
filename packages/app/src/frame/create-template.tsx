@@ -5,22 +5,30 @@ import { MenuButton } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { get } from '../lib/api.ts';
 
-/** The templates a page of a space may start from; none until the hub answers, or for no space. */
-export function useTemplates(space: string): readonly OfferedTemplate[] {
-  const [held, setHeld] = useState<{ readonly space: string; readonly list: readonly OfferedTemplate[] }>();
+/** What the hub offers: the templates, and the one the folder gives its pages. */
+export interface Offered {
+  readonly templates: readonly OfferedTemplate[];
+  readonly folder?: string;
+}
+const NONE: Offered = { templates: [] };
+
+/** The templates a page of a space may start from, and which one its folder names; none until the hub answers, or for no space. */
+export function useTemplates(space: string, folder = ''): Offered {
+  const [held, setHeld] = useState<{ readonly at: string; readonly offered: Offered }>();
+  const at = `${space}\n${folder}`;
   useEffect(() => {
     if (!space) return;
     let gone = false;
-    get<{ templates: OfferedTemplate[] }>(`/api/v1/workspaces/${encodeURIComponent(space)}/page-templates`).then(
-      (r) => gone || setHeld({ space, list: r.templates }),
+    get<Offered>(`/api/v1/workspaces/${encodeURIComponent(space)}/page-templates${folder ? `?folder=${encodeURIComponent(folder)}` : ''}`).then(
+      (offered) => gone || setHeld({ at, offered }),
       // A blank page can still be made.
       () => undefined,
     );
     return () => {
       gone = true;
     };
-  }, [space]);
-  return held?.space === space ? held.list : [];
+  }, [space, folder, at]);
+  return held?.at === at ? held.offered : NONE;
 }
 
 export function StartFrom({ templates, at, onPick }: { readonly templates: readonly OfferedTemplate[]; readonly at: OfferedTemplate | undefined; readonly onPick: (ref: string) => void }) {

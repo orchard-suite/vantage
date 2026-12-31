@@ -14,6 +14,9 @@ import { jobActsIn } from '../jobs/triage.ts';
 import { bundlesRead } from '../bundles/repo.ts';
 import { narrowPage, narrowYaml, shownPages } from '../access/narrow.ts';
 import { accessView, documentShown, readerNarrowing } from '../access/narrowing.ts';
+import { hiddenFolders } from '../documents/folder-moves.ts';
+import { asideWords } from '../pages/aside.ts';
+import { pageFacts, pageFactLines } from '../pages/fields.ts';
 import { FOLDER_SEP, folderPaths, foldersOf } from '../documents/folders.ts';
 import { timeOutline, timeSetting } from '../time/settings.ts';
 import { sheetOutline, timesheetThing } from '../time/text.ts';
@@ -124,13 +127,16 @@ export interface DocLine {
   readonly form: string | null;
   /** The folder it sits in, as its names from the top down; empty at the top of the workspace. */
   readonly folder: string;
+  /** Archived or replaced, or for agents only: still read by its address. */
+  readonly archived: boolean;
+  readonly for_agents: boolean;
 }
 
-/** A workspace's documents the caller may open, in the order its outline lists them: the top first, then each folder's together. */
+/** A workspace's documents the caller may open, in the order its outline lists them: the top first, then each folder's together, and what is archived last. */
 export async function documentLines(ctx: AppContext, p: Principal, workspaceId: string): Promise<DocLine[]> {
   const paths = folderPaths(await foldersOf(ctx.db, workspaceId));
   const rows = await ctx.db.query<Omit<DocLine, 'folder'> & { folder_id: string | null }>(
-    `select d.slug, d.name, d.folder_id, length(v.yaml) as chars, d.updated_at, d.form,
+    `select d.slug, d.name, d.folder_id, length(v.yaml) as chars, d.updated_at, d.form, d.archived, d.for_agents,
             (select count(*)::int from jsonb_array_elements(coalesce(v.attachments, '[]'::jsonb)) a where a->>'path' ilike '%.md') as pages
        from documents d left join versions v on v.id = d.head_version_id ${accessView('array[$1]', '$2', '$3')}
       where d.workspace_id = $1 and ${documentShown('d')} order by d.name`,
@@ -138,7 +144,7 @@ export async function documentLines(ctx: AppContext, p: Principal, workspaceId: 
   );
   // The documents at the top first, then each folder's together.
   const lines = rows.map((r) => ({ ...r, folder: (r.folder_id !== null ? paths.get(r.folder_id) : undefined)?.join(FOLDER_SEP) ?? '' }));
-  return lines.sort((a, b) => a.folder.toLowerCase().localeCompare(b.folder.toLowerCase()));
+  return lines.sort((a, b) => Number(a.archived) - Number(b.archived) || a.folder.toLowerCase().localeCompare(b.folder.toLowerCase()));
 }
 
 async function root(ctx: AppContext, p: Principal): Promise<string> {
@@ -167,7 +173,7 @@ async function workspace(ctx: AppContext, p: Principal, slug: string, from?: num
   const ws = await workspaceAt(ctx, p, slug, 'viewer');
   const docs = await documentLines(ctx, p, ws.id);
   const leased = await leasesAt(ctx.db, p.orgId, docs.map((d) => `${ws.slug}/${d.slug}`));
-  const docLine = (d: DocLine): string => `  ${ws.slug}/${d.slug}  ${d.name}${d.form ? `  (${d.form})` : ''}  ${d.chars === null ? 'no version yet' : `${n(d.chars)} chars`}${d.pages ? `, ${d.pages} page${d.pages === 1 ? '' : 's'}` : ''}  updated ${dayOf(d.updated_at)}${d.folder ? `  in ${d.folder}` : ''}${leasesText(leased, `${ws.slug}/${d.slug}`, p)}`;
+  const docLine = (d: DocLine): string => `  ${ws.slug}/${d.slug}  ${d.name}${d.form ? `  (${d.form})` : ''}${d.archived || d.for_agents ? `  ${asideWords({ archived: d.archived, agents: d.for_agents })}` : ''}  ${d.chars === null ? 'no version yet' : `${n(d.chars)} chars`}${d.pages ? `, ${d.pages} page${d.pages === 1 ? '' : 's'}` : ''}  updated ${dayOf(d.updated_at)}${d.folder ? `  in ${d.folder}` : ''}${leasesText(leased, `${ws.slug}/${d.slug}`, p)}`;
   // A later page of its documents: only those, from the one named (VANW-912).
   if (from !== undefined) return [`${ws.slug}: ${n(docs.length)} document${docs.length === 1 ? '' : 's'}, from number ${n(from)}`, ...pageOf(docs.map(docLine), from, BUDGET.outlineChars - 200, ws.slug)].join('\n');
   const registries = await listRegistries(ctx, p, ws.slug);
@@ -178,6 +184,7 @@ async function workspace(ctx: AppContext, p: Principal, slug: string, from?: num
   const lanes = lanesText(await lanesView(ctx.db, ws));
   const lines = [`${ws.slug}: ${ws.name} (${ws.kind}, you are ${ws.role}), ${n(docs.length)} document${docs.length === 1 ? '' : 's'}`, ...(await profileLines(ctx.db, ws)), ...(scope.length ? scope : ['scope: none, so the whole estate (vantage_outline scopes)']), `who does each step: ${steps.join('; ')} (its owner sets plan and check in its settings; a kind may turn one up)`, `lanes, highest first: ${lanes} (${ws.kind === 'personal' ? 'the one lane of a person\'s own space' : 'its owner sets lanes in its settings'}; guide#lanes)`, ...(help ? [`help pages: ${ws.slug}/${help.slug}  ${help.name} (everyone who may file here reads it; its owner sets help in its settings; guide#help-pages)`] : []), tagNames(await spaceTags(ctx.db, ws.area_of ?? ws.id), ws.slug)];
   const tail: string[] = [];
+  for (const f of await namedFolders(ctx, p, ws.id)) tail.push(f);
   if (keepsJournal(ws)) tail.push(`  ${ws.slug}/${JOURNAL}  the journal, ${plural(await countDays(ctx, ws.id), 'day')} written (outline it for its days)`);
   for (const r of registries) tail.push(`  registry ${r.prefix}  ${r.name}  ${n(await countDecisions(ctx.db, [r.id]))} records`);
   const kinds = (await kindsFor(ctx, p)).filter((x) => x.workspace_id === ws.id);
@@ -188,6 +195,14 @@ async function workspace(ctx: AppContext, p: Principal, slug: string, from?: num
   // Its documents fill the room the rest leaves, and a page that stops names the call for the next.
   const room = BUDGET.outlineChars - [...lines, ...tail].join('\n').length - 200;
   return fit([...lines, ...pageOf(docs.map(docLine), 1, Math.max(1000, room), ws.slug), ...tail], `vantage_find with in: ${ws.slug}`);
+}
+
+/** The folders that name a page template, each with it: their pages carry its fields (VAN-3046). */
+async function namedFolders(ctx: AppContext, p: Principal, workspaceId: string): Promise<string[]> {
+  const all = await foldersOf(ctx.db, workspaceId);
+  if (!all.some((f) => f.template)) return [];
+  const [hidden, paths] = [await hiddenFolders(ctx.db, p, workspaceId, all), folderPaths(all)];
+  return all.flatMap((f) => (f.template && !hidden.has(f.id) ? [`  folder ${paths.get(f.id)!.join(FOLDER_SEP)}  its pages carry the fields of ${f.template} (guide#page-fields)`] : []));
 }
 
 /** A page of a workspace's documents, from the nth, counted from 1 (VANW-912). */
@@ -230,6 +245,7 @@ async function document(ctx: AppContext, p: Principal, a: { workspace: string; d
   tail.push(...(await linkLines(ctx, doc.id)));
   const docs = await docsLine(ctx, doc.org_id, address, head.yaml);
   if (docs) lines.push(docs);
+  lines.push(...pageFactLines(address, await pageFacts(ctx, p, { workspace: ws, document: doc })));
   const why = (await staleAmong(ctx, p, [address])).get(address);
   if (why) lines.push(staleWords(why, address));
   const room = Math.max(1000, BUDGET.outlineChars - 1200 - tail.join('\n').length);

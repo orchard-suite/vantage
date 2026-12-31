@@ -19,8 +19,13 @@ export const SHIPPED_TEMPLATES: Readonly<Record<string, TemplateText>> = {
     line: 'Keep what a meeting decided and who does what next',
     audience: 'The people who were there, and anyone who has to act on it',
     optional: ['open-questions'],
+    fields: [
+      { id: 'date', name: 'Date', type: 'date' },
+      { id: 'attendees', name: 'Attendees', type: 'person' },
+      { id: 'series', name: 'Series', type: 'text' },
+    ],
     text: page([
-      ['When and who', 'when-and-who', 'The date, who was there, and who should read this.'],
+      ['When and who', 'when-and-who', 'Who called the meeting, and who should read this.'],
       ['What we came to settle', 'agenda', 'The questions the meeting was for, in a line each.'],
       ['What we decided', 'decisions', '- One decision to a line, with the reason. Name the record where there is one.'],
       ['Who does what next', 'next-steps', '- [ ] The act, who does it, and by when. Name the item where there is one.'],
@@ -67,6 +72,36 @@ export const SHIPPED_TEMPLATES: Readonly<Record<string, TemplateText>> = {
       ['How it was fixed', 'fix', 'What ended it, and how you know it ended.'],
       ['What went well', 'what-went-well', 'What kept it from being worse.'],
       ['What we change', 'actions', '- The change, the item that tracks it, and who owns it.'],
+    ]),
+  },
+  dashboard: {
+    title: 'Dashboard',
+    line: 'Show where a piece of work stands, on one page that people come back to',
+    audience: 'Everyone who follows the work, and has a minute',
+    optional: ['risks'],
+    fields: [
+      { id: 'status', name: 'Status', type: 'choice', choices: ['On track', 'At risk', 'Off track', 'Done'] },
+      { id: 'owner', name: 'Owner', type: 'owner' },
+      { id: 'goals', name: 'Goals', type: 'link' },
+    ],
+    text: page([
+      ['Where it stands', 'standing', 'The answer in two or three sentences: is it well, and what changed since the last look.'],
+      ['The numbers', 'numbers', 'The few numbers that show it, each with what it should be. Show a chart or a list of open work where there is one.'],
+      ['What is next', 'next', 'What ships next, and when.'],
+      ['What could go wrong', 'risks', 'Each risk in a line, with who watches it.'],
+    ]),
+  },
+  'person-page': {
+    title: 'Person page',
+    line: 'Tell people who someone is and what to ask them',
+    audience: 'Anyone about to work with this person',
+    optional: ['good-to-know'],
+    fields: [{ id: 'person', name: 'Person', type: 'person' }],
+    text: page([
+      ['What to ask them', 'ask', 'The questions this person is the one to answer.'],
+      ['What they work on', 'work', 'What they run, build, or look after now, each with its link.'],
+      ['How to reach them', 'reach', 'Where they answer first, and when they are at work.'],
+      ['Good to know', 'good-to-know', 'How they like to work, in their own words.'],
     ]),
   },
   'system-overview': {

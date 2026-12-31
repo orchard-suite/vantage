@@ -41,6 +41,7 @@ import { routeText } from '../tracking/request-route.ts';
 import { documentLink, recordLink, titledLink } from './links.ts';
 import { findHead } from './read-lines.ts';
 import { staleAmong, staleWords } from '../pages/read.ts';
+import { asideAmong } from '../pages/aside.ts';
 import { dayText, journalDays, JOURNAL } from '../journal/store.ts';
 import { dayNotes, notesText } from '../journal/notes.ts';
 import { dayLink, journalWorkspace, rangeOf } from '../journal/text.ts';
@@ -278,10 +279,15 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
 /** The document a hit sits in, as an address; undefined for a hit in anything else. */
 const documentOf = (h: Hay | undefined): string | undefined => (h && (h.tier === TIER.document || h.tier === TIER.mine) ? /^[^/#]+\/[^/#]+/.exec(h.address)?.[0] : undefined);
 
-/** What a find says of each document out of date among its hits (VAN-3047), by address: `out of date: ...`. */
+/** What a find says beside its hits, by address: a document out of date (VAN-3047), one archived or replaced, and one for agents. */
 async function staleHits(ctx: AppContext, p: Principal, hays: readonly (Hay | undefined)[]): Promise<Map<string, string>> {
-  const why = await staleAmong(ctx, p, hays.flatMap((h) => documentOf(h) ?? []));
-  return new Map([...why].map(([at, reasons]) => [at, staleWords(reasons, at)]));
+  const at = hays.flatMap((h) => documentOf(h) ?? []);
+  const why = await staleAmong(ctx, p, at);
+  const aside = await asideAmong(ctx, p, at);
+  return new Map([...new Set(at)].flatMap((a): [string, string][] => {
+    const words = [aside.get(a), why.has(a) ? staleWords(why.get(a)!, a) : undefined].filter((x) => x !== undefined);
+    return words.length ? [[a, words.join('; ')]] : [];
+  }));
 }
 
 interface Match {

@@ -13,6 +13,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { PALETTE_ICON, paletteSearch, type PaletteHit } from '../palette/search.ts';
 import { searchDocuments } from '../search.ts';
+import { asideAmong } from '../pages/aside.ts';
 import { staleAmong } from '../pages/read.ts';
 import { searchDecisions, recordUrl } from '../decisions/read.ts';
 import { memberWorkspaces } from '../authz.ts';
@@ -57,8 +58,9 @@ async function drawn(ctx: AppContext, p: Principal, rows: SearchRow[]): Promise<
   const at = (r: SearchRow): string => `${r.space}/${decodeURIComponent(r.href.split('/').at(-1)!)}`;
   const docs = rows.flatMap((r, i) => (r.kind === 'docs' ? [{ i, at: at(r) }] : []));
   const records = rows.flatMap((r, i) => (r.kind === 'records' ? [{ i, at: at(r) }] : []));
-  const [stale, d, x] = await Promise.all([
+  const [stale, aside, d, x] = await Promise.all([
     staleAmong(ctx, p, docs.map((r) => r.at)),
+    asideAmong(ctx, p, docs.map((r) => r.at)),
     docs.length
       ? ctx.dbRead.query<{ at: string; form: DocumentForm | null; parts: number | null; updated_at: Date; drawn: boolean }>(
           `select w.slug || '/' || d.slug as at, d.form, d.parts, d.updated_at,
@@ -84,7 +86,7 @@ async function drawn(ctx: AppContext, p: Principal, rows: SearchRow[]): Promise<
     const form = r.form ?? 'diagram';
     // What holds one page is a page; a form counted by nothing says its name alone.
     const line = form === 'pages' ? ((r.parts ?? 1) < 2 ? 'Page' : partsLabel(form, r.parts)) : form === 'deck' || form === 'diagram' ? [FORM_WORD[form], partsLabel(form, r.parts)].filter(Boolean).join(', ') : partsLabel(form, r.parts);
-    rows[i] = { ...rows[i]!, line, on: new Date(r.updated_at).toISOString(), ...(r.drawn && form !== 'roadmap' ? { picture: `${rows[i]!.href}/thumb.svg` } : {}), ...(stale.has(a) ? { stale: stale.get(a)![0]!.line } : {}) };
+    rows[i] = { ...rows[i]!, line, on: new Date(r.updated_at).toISOString(), ...(r.drawn && form !== 'roadmap' ? { picture: `${rows[i]!.href}/thumb.svg` } : {}), ...(stale.has(a) ? { stale: stale.get(a)![0]!.line } : {}), ...(aside.has(a) ? { aside: aside.get(a)! } : {}) };
   }
   for (const { i, at: a } of records) {
     const r = record.get(a);

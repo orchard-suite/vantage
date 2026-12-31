@@ -43,14 +43,13 @@ export class Collab {
   private readonly status: HTMLElement;
   private readonly bodies = new Map<string, HTMLElement>();
   private readonly tabs = new Map<string, HTMLButtonElement>();
-  /** Versions this browser saved; a refresh to one of them is ours, any other is someone else's. */
-  private readonly own = new Set<string>();
-
   constructor(
     private readonly app: App,
     bundle: Bundle & { readonly hub: BundleHub },
     /** Fetches the bundle and applies it when it is newer; resolves to what the hub returned. */
     private readonly refresh: () => Promise<Bundle>,
+    /** Versions this browser saved, here or in the app around it; a refresh to one of them is ours, any other is someone else's. */
+    private readonly own: Set<string>,
   ) {
     const hub = bundle.hub;
     const dock = app.dock!;

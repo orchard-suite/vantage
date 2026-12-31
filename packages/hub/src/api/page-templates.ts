@@ -10,17 +10,21 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, scopedDocumentById } from './common.ts';
 import { publishEdition } from '../documents/editions.ts';
+import { folderTemplates } from '../documents/folder-template.ts';
+import { foldersOf } from '../documents/folders.ts';
 import { templatesIn, templateStanding } from '../documents/page-templates.ts';
 
 export function pageTemplateRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
   const here = '/workspaces/:workspace/page-templates';
-  reg.add({ method: 'get', path: here, summary: 'The templates a new page of this space may start from: what spaces published to it, the nearest first, then the ones Vantage ships. Each with its sections and the Markdown a page starts as', tag: 'documents', params: ['workspace'], auth: 'viewer', responses: { '200': '{ templates: [{ ref, title, line, audience, sections, text, from? }] }' } });
+  reg.add({ method: 'get', path: here, summary: 'The templates a new page of this space may start from: what spaces published to it, the nearest first, then the ones Vantage ships. Each with its sections, its fields, and the Markdown a page starts as. With folder, also the template a page of that folder starts from', tag: 'documents', params: ['workspace'], query: ['folder'], auth: 'viewer', responses: { '200': '{ templates: [{ ref, title, line, audience, sections, fields?, text, from? }], folder? }' } });
   app.get(here, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
-    return c.json({ templates: await templatesIn(ctx, p.orgId, ws) });
+    const folder = c.req.query('folder');
+    const ref = folder ? folderTemplates(await foldersOf(ctx.dbRead, ws.id)).get(folder) : undefined;
+    return c.json({ templates: await templatesIn(ctx, p.orgId, ws), ...(ref ? { folder: ref } : {}) });
   });
 
   const publish = '/documents/:id/template';

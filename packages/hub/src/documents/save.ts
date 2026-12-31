@@ -43,6 +43,8 @@ import type { Finding } from '../render/tasks.ts';
 import { addressHeld, syncParts } from '../identity/things.ts';
 import { keepPage } from '../pages/links.ts';
 import { refreshAfterSave } from '../pages/refresh.ts';
+import { replacementId } from '../pages/aside.ts';
+import { keepUpdated } from '../pages/updated.ts';
 import { checkStewards, indexGlossary } from '../glossary/store.ts';
 import { recordAct } from '../desk/acts.ts';
 import { noteMade } from '../sprout/made.ts';
@@ -245,7 +247,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     const id = randomId();
     // A document a job's run makes or writes shows in its delivery on its person's Desk, once per run (VAN-5022, VAN-5040).
     if (input.writer) await recordAct(ctx, tx, input.writer, { kind: 'made', title: doc.name, thing: `document:${doc.id}`, workspaceId: doc.workspace_id });
-    await tx.query('insert into versions (id, org_id, document_id, hash, yaml, imports, pins, attachments, author_user_id, surface, message, parent_id, conversation_id, credit_user_id, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, greatest(least(coalesce($15::timestamptz, now()), now()), $16::timestamptz))', [
+    const [made] = await tx.query<{ created_at: Date }>('insert into versions (id, org_id, document_id, hash, yaml, imports, pins, attachments, author_user_id, surface, message, parent_id, conversation_id, credit_user_id, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, greatest(least(coalesce($15::timestamptz, now()), now()), $16::timestamptz)) returning created_at', [
       id,
       input.orgId,
       doc.id,
@@ -269,9 +271,11 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       await noteMade(tx, input.writer, { verb: 'saved', address: `${space}/${doc.slug}`, version: id, link: documentLink(ctx, space, doc.slug) });
     }
     phases.lap('version');
+    // The document that took its place is kept by its id (VAN-3046).
+    const replacedBy = await replacementId(ctx, tx, doc, facts.aside, facts.aside.replacedBy !== undefined && head ? loadStored(head.yaml, head.imports).document?.replaced_by : undefined, input.writer);
     const name = input.name && input.documentId === undefined ? input.name : facts.title ?? doc.name;
     const binds = facts.binds;
-    await tx.query("update documents set head_version_id = $2, name = $3, search = to_tsvector('english', $4), search_text = $4, bind_sources = $5, bind_detail = $8, form = $6, parts = $7, updated_at = now() where id = $1", [doc.id, id, name, `${name}${facts.searchAfterName}`, JSON.stringify(binds), facts.form, facts.parts ?? null, JSON.stringify(facts.bindDetail)]);
+    await tx.query("update documents set head_version_id = $2, name = $3, search = to_tsvector('english', $4), search_text = $4, bind_sources = $5, bind_detail = $8, form = $6, parts = $7, archived = $9, for_agents = $10, replaced_by_id = $11, updated_at = now() where id = $1", [doc.id, id, name, `${name}${facts.searchAfterName}`, JSON.stringify(binds), facts.form, facts.parts ?? null, JSON.stringify(facts.bindDetail), facts.aside.archived, facts.aside.agents, replacedBy]);
     // Every view, box, page, and section keeps its id across saves (VAN-3045).
     await syncParts(tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id }, id, facts.things);
     // A line that matches the workspace's patterns holds this version from bundle readers (VAN-2012).
@@ -295,6 +299,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     await indexLinks(tx, input.orgId, input.workspaceId, doc.id, facts.away);
     // What its pages embed, name, and rest on, which says when they go out of date (VAN-3047).
     await keepPage(ctx, tx, { orgId: input.orgId, id: doc.id, workspaceId: input.workspaceId, versionId: id, form: facts.form }, facts.page, input.writer, new Set(Object.keys(input.together ?? {})));
+    // Which version last changed each page, and who made it (VAN-3046).
+    await keepUpdated(tx, doc.id, { id, yaml, attachments, at: made!.created_at, userId: creditOf(input, head) }, input.credit === 'carry' && head !== undefined);
     await askSites(tx, input.orgId, facts.sites);
     holdContracts(ctx, holders, held, await contractFailures(txCtx, holders));
     const terms = await indexGlossary(tx, input.orgId, doc.id, facts.glossaries);

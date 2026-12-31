@@ -89,7 +89,7 @@ Some pages hold a part that is closed to you. You can read the rest and comment 
 
 ## Make a template for your team {#make-a-template}
 
-A template is a page with the sections every page of its kind should have. Vantage comes with six: meeting notes, a how-to, a runbook, a postmortem, a system overview, and an onboarding guide. Your team can add its own.
+A template is a page with the sections every page of its kind should have. Vantage comes with eight: meeting notes, a how-to, a runbook, a postmortem, a system overview, an onboarding guide, a dashboard, and a page about a person. Your team can add its own.
 
 1. Make a page with the headings you want. Under each one, write what belongs there.
 2. Tell [Sprout](view:sprout): "Make this page a template for release notes. Known faults may be left out."
@@ -165,6 +165,54 @@ You keep every page you made. When one goes out of date, you get one item in you
 Press the words beside the title, type the person's email address, and press **Hand over**. They keep it from then on. They must be able to change pages in that space.
 
 [Search](view:find-your-way) also marks a page that is out of date, and says why.
+
+## Show a date, a status, or people under the title {#page-fields}
+
+The line under a page's title says facts about the page. Every page says when it was last updated, and by whom. A page can say more, such as the date of a meeting and who was there.
+
+![A page of meeting notes, with its date, its attendees, and its series under the title](pictures/page-fields.webp)
+
+These facts are called fields. A page gets them from its template, or from the template of its folder. [Give a folder a template](view:library#folder-template) once, and every page in it has the same fields.
+
+To fill them in:
+
+1. Press **Details** under the title.
+2. Fill in what you know. You can leave any of them empty.
+
+   ![The fields of a page, open to be filled in](pictures/page-details.webp)
+
+3. Press **Save**.
+
+| Template | Its fields |
+|---|---|
+| Meeting notes | Date, attendees, series |
+| Dashboard | Status, owner, goals |
+| Person page | The person |
+
+- **People.** Type an email address. The page shows the person's name, their role, and their manager, and links to their page. When their role changes, the page shows the new one.
+- **Goals and other links.** Type a key such as `BCN-10`, or a page as its space and name, such as `beacon/prices-in-stores`. The page shows its title.
+- **Owner.** This is who keeps the page. [Change it](#keep-a-page) from the words beside the title.
+- **Updated.** You never type this. It comes from the page's [history](view:versions).
+
+For a template of your own, tell Sprout which fields you want: "Give our release note template a date and a state, Draft or Sent."
+
+## Take a page out of the list {#archive-a-page}
+
+An old page gets in the way. You do not have to delete it. Press **Details** under its title, then pick one:
+
+| You want | Do this |
+|---|---|
+| To put it away | Press **Archive** |
+| To send readers to a newer page | Type the newer page's space and name, or paste its link, and press **Replace** |
+| To keep it for agents | Turn on **For agents only** |
+
+The page leaves the list of its space. Its address still works, and so does every link to it. A line under the title says what happened to it.
+
+![A page that was replaced, with a link to the newer one](pictures/page-archived.webp)
+
+Press **Put it back** to have it in the list again. The [Library](view:library#not-listed) can show you what is out of the list.
+
+A page for agents is good for rules that only an agent follows. People do not see it as they browse. It is not a secret: anyone who can open the space can open the page.
 
 ## Put a prompt in a page {#put-a-prompt-in-a-page}
 

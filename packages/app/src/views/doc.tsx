@@ -17,6 +17,7 @@ import type { PageEditing } from '../../../viewer/src/page-edit.ts';
 import { useDiagramCite } from '../frame/comments/diagram-cite.tsx';
 import { CopiesLine, useCopies } from './deck-copy.tsx';
 import { KeepingMark, useKeeping } from './page-keeping.tsx';
+import { PageFields, useFacts } from './page-fields.tsx';
 import { TemplateLine } from './template-line.tsx';
 
 const UNSAVED = 'The YAML has changes that are not saved. Leave anyway?';
@@ -37,10 +38,16 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
   const { copies, read } = useCopies(m.file);
   const moved = useRef(read);
   const keeping = useKeeping(m.file);
+  // The page the reader is on, and what it says about itself.
+  const [page, setPage] = useState<string>();
+  const facts = useFacts(m.file);
   moved.current = () => {
     read();
     keeping.read();
+    facts.read();
   };
+  // A version this page saved itself is never someone else's.
+  const saved = useCallback((version: string) => mounted.current?.saved(version), []);
   // The page being edited (VAN-3046): the viewer gives its place, and the editor says whether it holds a change.
   const [editing, setEditing] = useState<PageEditing>();
   const dirty = useRef(false);
@@ -60,7 +67,7 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
     loadBundle<ViewerBundle>('viewer', 'vantageViewer', version)
       .then((b) => {
         if (gone || !el) return;
-        const on = b.mount(el, { file: m.file, ...(m.theme ? { theme: m.theme } : {}), cite: cite.host, edit, under: { el: under, moved: () => moved.current() }, stamp });
+        const on = b.mount(el, { file: m.file, ...(m.theme ? { theme: m.theme } : {}), cite: cite.host, edit, under: { el: under, moved: () => moved.current() }, stamp, page: setPage });
         mounted.current = on;
         on.marks(marks.current);
         on.light(lit.current);
@@ -82,17 +89,18 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
     <>
       <div id="vantage" className="vt-doc" data-frame="" data-app="" ref={at} />
       {cite.overlay}
-      {createPortal(<KeepingMark key={m.file} document={m.file} {...keeping} />, stamp)}
+      {createPortal(facts.facts?.archived ? null : <KeepingMark key={m.file} document={m.file} {...keeping} />, stamp)}
       {editing
         ? createPortal(
             <Suspense fallback={<p className="pe-wait">Opening the page</p>}>
-              <PageEditor page={editing} onDirty={onDirty} />
+              <PageEditor page={editing} onDirty={onDirty} onSaved={saved} />
             </Suspense>,
             editing.el,
           )
         : null}
       {createPortal(
         <>
+          <PageFields key={`facts ${m.file}`} document={m.file} view={page} {...facts} saved={(version) => (saved(version), keeping.read())} />
           {m.template ? <TemplateLine key={m.template.id} standing={m.template} /> : null}
           <CopiesLine key={m.file} copies={copies} read={read} />
         </>,

@@ -120,7 +120,8 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   const [type, setType] = useState('');
   const [must, setMust] = useState<Readonly<Record<string, string>>>({});
   const [who, setWho] = useState<'self' | 'agent'>('self');
-  const [from, setFrom] = useState('');
+  // What a page starts from: the folder's own template until the person picks.
+  const [from, setFrom] = useState<string>();
   const [starter, setStarter] = useState<ProjectStarter>(PROJECT_STARTERS[0].id);
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
@@ -133,6 +134,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
     if (open && !d.open) {
       setSay(null);
       key.current = null;
+      setFrom(undefined);
       const f = open.form ?? form;
       setForm(f);
       if (open.title !== undefined) setTitle(open.title);
@@ -167,8 +169,9 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   // A page, a diagram, or a record made in an area of a space says what it is, one of the kinds the area holds (VAN-2040).
   const holds = s.holds && (form === 'page' || form === 'diagram' || form === 'record') ? s.holds : undefined;
   const held = holds?.find((x) => x.kind === what) ?? holds?.[0];
-  const templates = useTemplates(form === 'page' ? space : '');
-  const startsFrom = templates.find((t) => t.ref === from);
+  const folder = open?.space === space ? open.folder : undefined;
+  const { templates, folder: folders } = useTemplates(form === 'page' ? space : '', folder);
+  const startsFrom = templates.find((t) => t.ref === (from ?? folders));
   const blocked = (form === 'item' && !k) || (form === 'record' && !r) || (form !== 'project' && !space) || (holds !== undefined && !held);
   const pickForm = (f: CreateAs): void => {
     setForm(f);
@@ -196,11 +199,11 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
     setBusy(true);
     setSay(null);
     key.current ??= crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`;
-    make({ form, title: t, desc: desc.trim(), space, kind: k, asks, reg: r?.prefix ?? '', cat: c, as: held?.kind ?? '', who: handing ? 'agent' : 'self', agent: starts?.agent, starter, labels: { ...(open?.labels ?? {}), ...(typed ? { type: typed.name } : {}), ...Object.fromEntries(fields.map((f) => [f.name, must[f.name]!.trim()])) }, made: open?.made, folder: open?.space === space ? open.folder : undefined, template: startsFrom, key: key.current })
+    make({ form, title: t, desc: desc.trim(), space, kind: k, asks, reg: r?.prefix ?? '', cat: c, as: held?.kind ?? '', who: handing ? 'agent' : 'self', agent: starts?.agent, starter, labels: { ...(open?.labels ?? {}), ...(typed ? { type: typed.name } : {}), ...Object.fromEntries(fields.map((f) => [f.name, must[f.name]!.trim()])) }, made: open?.made, folder, template: startsFrom, key: key.current })
       .then((href) => {
         setTitle('');
         setDesc('');
-        setFrom('');
+        setFrom(undefined);
         setBusy(false);
         setType('');
         setMust({});

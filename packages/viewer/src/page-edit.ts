@@ -59,10 +59,8 @@ export function wirePageEdit(app: App, hub: BundleHub, host: PageEditHost): void
     });
   }, 'v-btn v-page-edit-btn', 'Edit page');
   app.bar.addAction(btn, 'before-present');
-  app.reader.onPage = (view) => {
+  app.reader.onPage((view) => {
     page = view;
     show();
-  };
-  page = app.reader.reading;
-  show();
+  });
 }

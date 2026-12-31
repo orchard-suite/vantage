@@ -68,6 +68,7 @@ function doc(d: HomeDocument, w: AccessibleWorkspace, m: LibrarySource): Library
     drift: d.drift,
     sources: d.sources,
     mine: d.createdBy === m.userId,
+    ...(d.aside ? { aside: d.aside } : {}),
     deletable: mayDeleteDocument({ userId: m.userId, ...(m.admin ? { system: 'platform' as const } : {}) }, w, d.createdBy),
   };
 }
@@ -98,7 +99,7 @@ export function libraryModel(m: LibrarySource): LibraryModel {
     todayStart: m.todayStart.toISOString(),
     spaces: m.workspaces.map((w) => space(w, m)),
     starredSpaces: m.starredSpaces,
-    ...(m.folders ? { folders: m.folders.map((f) => ({ id: f.id, name: f.name, leaf: f.leaf, parent: f.parent, count: f.count, tree: f.tree })) } : {}),
+    ...(m.folders ? { folders: m.folders.map((f) => ({ id: f.id, name: f.name, leaf: f.leaf, parent: f.parent, count: f.count, tree: f.tree, template: f.template })) } : {}),
     bundles: m.bundles,
     bar: bar(m),
     views: views(m.query),

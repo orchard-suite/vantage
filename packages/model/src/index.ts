@@ -19,6 +19,7 @@ export * from './schema-open.ts';
 export * from './schema-docs.ts';
 export * from './schema-template.ts';
 export * from './page-templates.ts';
+export * from './page-fields.ts';
 export * from './schema-guide.ts';
 export * from './guide.ts';
 export * from './guide-quiz.ts';

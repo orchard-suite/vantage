@@ -3,13 +3,15 @@
  * the template requires is on the page, found by its anchor, and a section
  * that still says what the template said is not written yet.
  */
-import { SHIPPED_TEMPLATES, type Diagnostic, type Model, type TemplateText } from '@vantage/model';
+import { fieldProblem, fieldsOf, SHIPPED_TEMPLATES, type Diagnostic, type Model, type TemplateText } from '@vantage/model';
 import type { DocPage } from './doc.ts';
 import { renderDoc } from './doc.ts';
 
 /** Where a space's own templates come from, by the address a page names. */
 export interface TemplateSource {
   get(ref: string): TemplateText | undefined;
+  /** The template of the folder the document sits in, whose fields its pages carry too. */
+  readonly folder?: TemplateText | undefined;
 }
 
 /** One section a template gives a page. */
@@ -64,6 +66,10 @@ export function templateDiagnostics(model: Model, pages: ReadonlyMap<string, Doc
       for (const id of model.template.optional ?? []) if (!ids.has(id)) out.push({ severity: 'error', code: 'template-page', message: `the page template lets a page leave out #${id}, and it has no such section`, path: 'template.optional', hint: `Its sections: ${[...ids].map((x) => `#${x}`).join(', ') || 'none'}` });
     }
   }
+  const twice = model.template?.fields?.find((f, i, all) => all.findIndex((x) => x.id === f.id) < i);
+  if (twice) out.push({ severity: 'error', code: 'template-field', message: `the page template defines the field ${twice.id} twice`, path: 'template.fields' });
+  for (const f of model.template?.fields ?? []) if ((f.type === 'choice') !== (f.choices !== undefined)) out.push({ severity: 'error', code: 'template-field', message: f.choices ? `the field ${f.id} lists choices, and it is a ${f.type}` : `the field ${f.id} is a choice, and it lists none`, path: 'template.fields', hint: 'A field of type choice lists its choices, and no other type does' });
+  for (const v of model.views) if (v.kind === 'doc') out.push(...fieldDiagnostics(v, source));
   for (const v of model.views) {
     if (v.kind !== 'doc' || v.template === undefined) continue;
     const page = pages.get(v.id);
@@ -83,4 +89,19 @@ export function templateDiagnostics(model: Model, pages: ReadonlyMap<string, Doc
     if (unwritten.length) out.push({ severity: 'info', code: 'template-section-unwritten', message: `page ${v.id} still says only what its template said under ${names(unwritten)}`, path, targets: unwritten.map((s) => s.id), hint: 'Put the page\'s own words there, or take an optional section out' });
   }
   return out;
+}
+
+/** What is wrong with the values a page gives its fields. A value is never a reason to refuse a save: a template that changes would hold every page made from it. */
+function fieldDiagnostics(v: Extract<Model['views'][number], { kind: 'doc' }>, source: TemplateSource | undefined): Diagnostic[] {
+  const own = v.template === undefined ? undefined : (Object.hasOwn(SHIPPED_TEMPLATES, v.template) ? SHIPPED_TEMPLATES[v.template] : source?.get(v.template));
+  // A folder on a disk knows neither a space's templates nor the folder the page sits in; the hub checks those.
+  const known = source !== undefined;
+  const fields = fieldsOf(own?.fields, source?.folder?.fields);
+  return Object.entries(v.fields ?? {}).flatMap(([id, value]): Diagnostic[] => {
+    const field = fields.find((f) => f.id === id);
+    const path = `views.${v.id}.fields.${id}`;
+    if (!field) return known ? [{ severity: 'warning', code: 'template-field-unknown', message: `page ${v.id} gives a value for ${id}, and neither its template nor its folder's defines that field`, path, hint: fields.length ? `Its fields: ${fields.map((f) => f.id).join(', ')}` : 'Name a template with fields, or set one on its folder' }] : [];
+    const wrong = fieldProblem(field, value);
+    return wrong ? [{ severity: 'warning', code: 'template-field-value', message: `page ${v.id}: ${field.name} ${wrong}`, path, ...(field.type === 'owner' ? { hint: 'Set who keeps a page at its own address with /stale after it: { op: set, path: owner }' } : {}) }] : [];
+  });
 }

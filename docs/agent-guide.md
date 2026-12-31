@@ -747,8 +747,8 @@ not touch as you wrote it, byte for byte.
 A page template says what a page of its kind must hold: its sections and
 who reads it (VAN-3046). `vantage_outline page-templates` lists the ones
 you may use. Vantage ships `meeting-notes`, `how-to`, `runbook`,
-`postmortem`, `system-overview`, and `onboarding-guide`, and a space
-publishes its own.
+`postmortem`, `system-overview`, `onboarding-guide`, `dashboard`, and
+`person-page`, and a space publishes its own.
 
 To write a page from one, read `page-templates/<name>` and what you were
 given (a box, an item, a page of notes, a repository's files) in one
@@ -798,6 +798,79 @@ under it. A page names it `template: shop/release-note` and is held to its
 newest edition, or `shop/release-note@2` for one that never changes. In the
 hub, people pick a template when they create a page, and publish one from
 its own page.
+
+### Page fields {#page-fields}
+
+A template may define fields: what a page says about itself beside its
+words (VAN-3046). A page carries the fields of its own template, then those
+of its folder's.
+
+```yaml
+template:
+  line: Tell people what changed in a release
+  audience: Everyone who uses the shop
+  fields:
+    - { id: shipped, name: Shipped, type: date }
+    - { id: state, name: State, type: choice, choices: [Draft, Sent] }
+    - { id: writers, name: Writers, type: person }
+```
+
+| Type | What the page writes | What a reader sees |
+|---|---|---|
+| `text` | words | the words |
+| `date` | a day, `2026-03-18` | the day |
+| `choice` | one of `choices` | the choice |
+| `person` | an email, or a list of them | the person, linked to the directory, with their role and manager |
+| `link` | a key, `space/document`, or a web address, or a list | the title, as a link |
+| `owner` | nothing: it is who keeps the page (guide#keeping-a-page) | the keeper |
+
+The page holds its values on its view:
+
+```yaml
+views:
+  - id: page
+    kind: doc
+    title: Price labels, week 12
+    fields:
+      date: 2026-03-18
+      attendees: [ada@example.com, bob@example.com]
+      series: Price labels
+    file: pages/page.md
+```
+
+- **Give a folder its template** with a folder step of a `vantage_move`
+  plan: `{ thing: shop, from: Meetings, template: meeting-notes }`, and an
+  empty `template` for none. Folders inside that name none take it too. It
+  gives pages fields and a new page its start; it never makes a page owe
+  sections.
+- Every field may stay empty. A value that does not fit is a warning
+  (`template-field-value`), and so is one no template defines
+  (`template-field-unknown`). Neither stops a save.
+- `vantage_outline shop/price-labels-week-12` lists each page's fields,
+  who each person is, and when the page was last updated and by whom. That
+  is read from its versions: never write "last updated" in a page, and
+  never copy a person's role or manager into one.
+
+### Archived pages, and pages for agents {#archived-pages}
+
+Three lines at the top of a document take it out of its space's list. It
+keeps its address, its history, and every link to it.
+
+```yaml
+title: Printing paper labels
+replaced_by: shop/prices-in-stores   # archived, and says where to go instead
+```
+
+| Line | When |
+|---|---|
+| `archived: true` | nobody uses it now, and nothing took its place |
+| `replaced_by: space/document` | a newer document took its place |
+| `for: agents` | it is written for agents, and people browsing do not need it |
+
+Patch the line in: a page that was replaced is archived, never deleted.
+Search and an outline mark an archived document and name what replaced it:
+read that one instead. An archived page is never out of date. A document
+`for: agents` is read, searched, and kept as any other.
 
 ### Glossary
 

@@ -17,7 +17,7 @@ function stubViewer() {
     mount: (el, o) => {
       seen.mounted.push(o);
       seen.on.push(el);
-      return { stop: () => seen.stopped++, unsaved: () => seen.unsaved, marks: () => undefined, light: () => undefined, slideMode: () => false };
+      return { stop: () => seen.stopped++, unsaved: () => seen.unsaved, marks: () => undefined, light: () => undefined, slideMode: () => false, saved: () => undefined };
     },
   };
   window.vantageViewer = bundle;

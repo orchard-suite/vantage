@@ -71,8 +71,7 @@ export class Reader {
   private frame = 0;
   /** The page being edited, and the app's editor that stands where its prose was. */
   private edited: { readonly view: string; readonly el: HTMLElement } | undefined;
-  /** Hears each page a person can read, and none when it closes or the document's front card covers it. */
-  onPage: ((view: BundleView | undefined) => void) | undefined;
+  private readonly hearers: ((view: BundleView | undefined) => void)[] = [];
   private underCard = false;
   /** A line of the app's own, under the title the reader sees: the page's, or the title card's. */
   private own: HTMLElement | undefined;
@@ -118,10 +117,20 @@ export class Reader {
     return this.underCard ? undefined : this.view;
   }
 
+  /** Tells `hear` the page a person reads now, then each one after it, and none when it closes or the document's front card covers it. */
+  onPage(hear: (view: BundleView | undefined) => void): void {
+    this.hearers.push(hear);
+    hear(this.reading);
+  }
+
+  private turned(): void {
+    for (const hear of this.hearers) hear(this.reading);
+  }
+
   /** The document's front card came over the page, or left it. */
   covered(on: boolean): void {
     this.underCard = on;
-    this.onPage?.(this.reading);
+    this.turned();
   }
 
   /** Shows a doc view's page, or closes the reader. The same page shown again keeps its place. */
@@ -129,7 +138,7 @@ export class Reader {
     const was = this.inset;
     const doc = view?.kind === 'doc' ? view.doc : undefined;
     this.view = doc ? view : undefined;
-    this.onPage?.(this.reading);
+    this.turned();
     const base = this.host.picture(view?.beside);
     this.beside = Boolean(doc && base && !this.host.narrow());
     this.lender = this.beside ? (base?.away?.document ?? view?.asDocument) : undefined;

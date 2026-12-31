@@ -16,7 +16,7 @@ import { whoOf } from '../decisions/write.ts';
 import { badRequest, notFound } from '../http.ts';
 import { FOLDER_NAME_MAX, FolderModel, folderLabel, hiddenFolders } from './folder-moves.ts';
 import { folderIn, foldersOf } from './folders.ts';
-import { listDocuments } from './repo.ts';
+import { listDocuments, type DocumentRow } from './repo.ts';
 import type { DocumentForm } from './form-words.ts';
 import { documentKey, folderKey, idOf, isFolder, orderWith, siblings, treeOf, type TreeKey, type TreeNode, type TreeRow } from './tree-model.ts';
 
@@ -32,8 +32,17 @@ export async function treeRows(db: Db, workspaceId: string): Promise<TreeRow[]> 
   return [...folders.map((f) => ({ key: folderKey(f.id), name: f.name, parent: f.parent_id, place: f.place })), ...docs.map((d) => ({ key: documentKey(d.id), name: d.name, parent: d.folder_id, place: d.place }))];
 }
 
+/** A space's tree, and what stands beside it (VAN-3046): the documents nobody looks for there, each still open by its address. */
+export interface SpaceTree {
+  readonly nodes: readonly TreeNode<SpaceRow>[];
+  /** Kept and no longer in use, by name. */
+  readonly archived: readonly SpaceRow[];
+  /** Written for agents, by name. */
+  readonly agents: readonly SpaceRow[];
+}
+
 /** The space's tree as this reader sees it. A page that walks a picture is that picture's Story, and a kind or a style is setup: none is a line of the tree. */
-export async function readTree(ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<TreeNode<SpaceRow>[]> {
+export async function readTree(ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<SpaceTree> {
   const folders = await foldersOf(ctx.db, ws.id);
   const [hidden, docs, stories] = await Promise.all([
     hiddenFolders(ctx.db, p, ws.id, folders),
@@ -41,11 +50,14 @@ export async function readTree(ctx: AppContext, p: Principal, ws: AccessibleWork
     ctx.db.query<{ id: string }>("select distinct l.source_id as id from links l join documents d on d.id = l.source_id where d.workspace_id = $1 and l.rel = 'beside'", [ws.id]),
   ]);
   const story = new Set(stories.map((s) => s.id));
-  const rows: SpaceRow[] = [
-    ...folders.filter((f) => !hidden.has(f.id)).map((f) => ({ key: folderKey(f.id), name: f.name, parent: f.parent_id, place: f.place })),
-    ...docs.filter((d) => d.form !== 'kind' && d.form !== 'style' && !story.has(d.id)).map((d) => ({ key: documentKey(d.id), name: d.name, parent: d.folder_id, place: d.place, slug: d.slug, ...(d.form ? { form: d.form } : {}) })),
-  ];
-  return treeOf(rows);
+  const line = (d: DocumentRow): SpaceRow => ({ key: documentKey(d.id), name: d.name, parent: d.folder_id, place: d.place, slug: d.slug, ...(d.form ? { form: d.form } : {}) });
+  const shown = docs.filter((d) => d.form !== 'kind' && d.form !== 'style' && !story.has(d.id));
+  const byName = (rows: readonly DocumentRow[]): SpaceRow[] => rows.map(line).sort((a, b) => a.name.localeCompare(b.name));
+  return {
+    nodes: treeOf([...folders.filter((f) => !hidden.has(f.id)).map((f): SpaceRow => ({ key: folderKey(f.id), name: f.name, parent: f.parent_id, place: f.place })), ...shown.filter((d) => !d.archived && !d.for_agents).map(line)]),
+    archived: byName(shown.filter((d) => d.archived)),
+    agents: byName(shown.filter((d) => d.for_agents && !d.archived)),
+  };
 }
 
 const Key = z.custom<TreeKey>((v) => typeof v === 'string' && /^(folder|document):[^:]+$/.test(v), 'folder:<id> or document:<id>');

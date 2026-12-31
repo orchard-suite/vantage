@@ -7,6 +7,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, scopedDocument, who } from './common.ts';
 import { searchDocuments } from '../search.ts';
+import { asideAmong } from '../pages/aside.ts';
 import { staleAmong } from '../pages/read.ts';
 import { COMMENT_TARGETS, commentOn, deleteComment, listComments, onDocument, onRecord, publicComment, resolveComment } from '../comments.ts';
 import { documentReaders, editComment, postComment, recordMentionScope } from '../mentions.ts';
@@ -31,11 +32,13 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     const q = c.req.query('q') ?? '';
     const limit = Number(c.req.query('limit') ?? 20);
     const [hits, decisions] = await Promise.all([searchDocuments(ctx.dbRead, p, q, limit), searchDecisions(ctx, p, q, limit)]);
-    const stale = await staleAmong(ctx, p, hits.map((h) => `${h.workspaceSlug}/${h.documentSlug}`));
+    const found = hits.map((h) => `${h.workspaceSlug}/${h.documentSlug}`);
+    const [stale, aside] = await Promise.all([staleAmong(ctx, p, found), asideAmong(ctx, p, found)]);
     ctx.log.info('search', { userId: p.userId, query: q, hits: hits.length, decisions: decisions.length });
     const marked = hits.map((h) => {
-      const why = stale.get(`${h.workspaceSlug}/${h.documentSlug}`);
-      return why ? { ...h, stale: why.map((r) => r.line) } : h;
+      const at = `${h.workspaceSlug}/${h.documentSlug}`;
+      const why = stale.get(at);
+      return { ...h, ...(why ? { stale: why.map((r) => r.line) } : {}), ...(aside.has(at) ? { aside: aside.get(at) } : {}) };
     });
     return c.json({ query: q, hits: marked, decisions });
   });

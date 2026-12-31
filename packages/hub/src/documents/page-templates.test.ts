@@ -77,4 +77,58 @@ describe('page templates', () => {
     expect(await write('checkout', 'pinned', 'store/release-note@1')).not.toContain('Warning');
     expect(await write('depot', 'beside', 'store/release-note')).toContain('no template of that name reaches this space');
   });
+
+  test("a folder's template gives its pages their fields, and a person's field names their role and manager", async () => {
+    const t = await estate();
+    const { ada } = t.made;
+    const a = await agent(t, ada);
+    const [bea, cy] = [await t.bearer('bea'), await t.bearer('cy')];
+    const me = async (headers: Record<string, string>): Promise<string> => String((await t.json('/api/v1/me', { headers })).body['userId'] ?? (await t.json('/api/v1/me', { headers })).body['id']);
+    const [beaId, cyId] = [await me(bea.headers), await me(cy.headers)];
+    await t.ctx.db.query('insert into person_roles (org_id, user_id, role) select org_id, id, $2 from users where id = $1', [beaId, 'Shop engineer']);
+    await t.ctx.db.query('insert into person_managers (org_id, user_id, manager_id) select org_id, id, $2 from users where id = $1', [beaId, cyId]);
+    const email = (await t.ctx.db.query<{ email: string }>('select email from users where id = $1', [beaId]))[0]!.email;
+    const api = async (method: string, path: string, body?: unknown): Promise<{ status: number; body: Record<string, any> }> => t.json(`/api/v1${path}`, { method, headers: ada, ...(body ? { body: JSON.stringify(body) } : {}) }) as never;
+    const top = (await api('POST', '/workspaces/store/folders', { name: 'Meetings' })).body['id'] as string;
+    const inner = (await api('POST', '/workspaces/store/folders', { name: 'Weekly', parent: top })).body['id'] as string;
+    expect((await api('PATCH', `/workspaces/store/folders/${top}`, { template: 'store/nothing' })).status).toBe(400);
+    expect((await api('PATCH', `/workspaces/store/folders/${top}`, { template: 'meeting-notes' })).status).toBe(200);
+    await a.call('vantage_write', { writes: [{ address: 'store/standup', text: docYaml('page', 'Standup', '## Said\n\nPrices went up.') }] });
+    const id = (await t.ctx.db.query<{ id: string }>("select id from documents where slug = 'standup'"))[0]!.id;
+    await t.ctx.db.query('update documents set folder_id = $2 where id = $1', [id, inner]);
+    const facts = async () => (await api('GET', '/pages/fields?document=store/standup')).body;
+    expect((await facts())['pages'][0].fields.map((f: { id: string }) => f.id)).toEqual(['date', 'attendees', 'series']);
+    expect((await api('PATCH', '/pages/fields', { document: 'store/standup', fields: { date: 'Tuesday' } })).status).toBe(400);
+    const set = await api('PATCH', '/pages/fields', { document: 'store/standup', fields: { date: '2026-03-04', attendees: [email, 'guest@example.com'] } });
+    expect(set.body['pages'][0].fields[0].values).toEqual([{ text: '2026-03-04' }]);
+    expect(set.body['pages'][0].fields[1].values).toEqual([expect.objectContaining({ person: true, role: 'Shop engineer', manager: expect.objectContaining({ url: expect.any(String) }) }), { text: 'guest@example.com' }]);
+    // A wrong value in the text saves and says so.
+    expect(await a.call('vantage_patch', { edits: [{ address: 'store/standup', op: 'set', path: `views.${set.body['pages'][0].view}.fields.date`, value: 'soon' }] })).toContain('YYYY-MM-DD');
+    expect(await a.call('vantage_read', { addresses: ['store/standup'] })).toContain('attendees');
+  });
+
+  test('an archived page and one for agents leave the tree and still read, a ring of replacements is refused, and housekeeping never moves when a page was updated', async () => {
+    const t = await estate();
+    const { ada } = t.made;
+    const a = await agent(t, ada);
+    const api = async (method: string, path: string, body?: unknown): Promise<{ status: number; body: Record<string, any> }> => t.json(`/api/v1${path}`, { method, headers: ada, ...(body ? { body: JSON.stringify(body) } : {}) }) as never;
+    for (const slug of ['old', 'new', 'rules']) await a.call('vantage_write', { writes: [{ address: `store/${slug}`, text: docYaml('page', slug, '## Said\n\nTurbines.') }] });
+    const first = (await api('GET', '/pages/fields?document=store/old')).body['pages'][0].updated.at;
+    await t.ctx.db.query("update page_updates set at = at - interval '3 days'");
+    const replaced = await api('PATCH', '/pages/fields', { document: 'store/old', replacedBy: 'store/new' });
+    expect(replaced.body).toMatchObject({ archived: true, replacedBy: { address: 'store/new', title: 'new' } });
+    // Archiving says nothing new on the page itself, so its day stays.
+    expect(new Date(replaced.body['pages'][0].updated.at).getTime()).toBeLessThan(new Date(first).getTime());
+    expect((await api('PATCH', '/pages/fields', { document: 'store/new', replacedBy: 'store/old' })).status).toBe(400);
+    await api('PATCH', '/pages/fields', { document: 'store/rules', agents: true });
+    const tree = (await api('GET', '/workspaces/store/tree')).body;
+    const slugs = (rows: { slug?: string }[]): string[] => rows.flatMap((r) => r.slug ?? []);
+    expect([slugs(tree['nodes']), slugs(tree['archived']), slugs(tree['agents'])]).toEqual([['new'], ['old'], ['rules']]);
+    expect(await a.call('vantage_read', { addresses: ['store/rules'] })).toContain('Turbines.');
+    const found = await a.call('vantage_find', { query: 'turbines', in: 'store' });
+    expect(found).toContain('archived, replaced by store/new');
+    expect(found).toContain('for agents only');
+    const back = await api('PATCH', '/pages/fields', { document: 'store/old', archived: false });
+    expect(back.body).toMatchObject({ archived: false, replacedBy: null });
+  });
 });
