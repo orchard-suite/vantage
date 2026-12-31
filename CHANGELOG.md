@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.153.1](https://github.com/orchard-suite/vantage/compare/v11.153.0...v11.153.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** search items by index, not by row ([dba4796](https://github.com/orchard-suite/vantage/commit/dba4796e893e5f0c3b62a53a58519bacc44f0fcb))
+
 ## [11.153.0](https://github.com/orchard-suite/vantage/compare/v11.152.0...v11.153.0) (2026-12-31)
 
 ### Features
