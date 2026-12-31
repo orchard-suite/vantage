@@ -144,12 +144,12 @@ export function recordHtml(inner: string): string {
   return `<details class="ap-record"><summary>${ico('right', 14)}<b>The record</b><span>Whole plan, statement, inputs, digests</span></summary><div class="ap-record-b">${inner}</div></details>`;
 }
 
-/** The plan whole: the sentence, the bar, a group a kind of change, riskiest first, and its record folded under them. */
-export function plannedHtml(p: Planned, record = ''): string {
+/** The plan whole: the sentence, the bar, a group a kind of change, riskiest first, and its record folded under them. Why it was asked is left out where the page says it. */
+export function plannedHtml(p: Planned, record = '', saysWhy = true): string {
   const plain = plainWords(p);
   const who = plain ? plannedWho(p) : undefined;
   const under = who && underTitle(who);
-  const head = `<div><p class="ap-say-all">${escapeHtml(plannedText(p))}</p>${under ? `<p class="ap-under">${escapeHtml(under)}</p>` : ''}${p.why ? `<p class="ap-whyfor">Why: ${escapeHtml(p.why)}</p>` : ''}</div>`;
+  const head = `<div><p class="ap-say-all">${escapeHtml(plannedText(p))}</p>${under ? `<p class="ap-under">${escapeHtml(under)}</p>` : ''}${p.why && saysWhy ? `<p class="ap-whyfor">Why: ${escapeHtml(p.why)}</p>` : ''}</div>`;
   const counts = plannedCounts(p);
   const groups = plain ? plannedGroups(p).map(([g, items]) => group(GROUP[g], items, true)) : counts.map(([act]) => group(ACT_GROUP[act], p.items.filter((i) => i.act === act), false));
   return `<section class="ap-planned" aria-label="What it plans to change">${head}${p.items.length > 1 ? bar(counts) : ''}${groups.join('')}${p.edits?.length ? behind(p.edits) : ''}${record}</section>`;

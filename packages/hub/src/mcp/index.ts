@@ -39,6 +39,7 @@ import { registerTextTools } from './text-tools.ts';
 import { registerItemTools } from './item-tools.ts';
 import { JOURNAL_TOOLS, registerJournalTools } from './journal-tools.ts';
 import { savedDocuments } from './saved.ts';
+import { whereTouched } from './where.ts';
 import { holding } from '../live/hub-tools.ts';
 import { hubCard, type Hold } from '../live/held.ts';
 import { MCP_SCOPE } from '../web/oauth-routes.ts';
@@ -115,7 +116,7 @@ function frontOptions(ctx: AppContext, p: Principal, opts: { readonly all?: bool
     if (m.binaryOut) ctx.metrics.agentChars.add(m.binaryOut, { tool: m.tool, direction: 'binary_out' });
     ctx.load.tool(currentWork(), { tool: m.tool, ms: m.ms, error: m.isError, chars: m.charsOut + m.binaryOut, ...(m.refusal !== undefined ? { refusal: m.refusal } : {}) });
   };
-  return { name: 'vantage-hub', version: MCP_SERVER_VERSION, instructions: agentInstructions(), core: opts.journal ? [...CORE, ...JOURNAL_TOOLS] : CORE, all: opts.all, onCall };
+  return { name: 'vantage-hub', version: MCP_SERVER_VERSION, instructions: agentInstructions(), core: opts.journal ? [...CORE, ...JOURNAL_TOOLS] : CORE, all: opts.all, onCall, beside: whereTouched(ctx, p) };
 }
 
 export function mcpRoutes(ctx: AppContext): Hono<HubEnv> {

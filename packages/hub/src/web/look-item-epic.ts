@@ -7,12 +7,11 @@ export const ITEM_EPIC_CSS = `
 .ep-tag{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:var(--r-s);background:color-mix(in srgb,var(--path-violet) 16%,transparent);color:var(--path-violet);font:600 13px/1.4 var(--font)}
 .ep-n{color:var(--muted);font-size:13px}
 /* An epic's card is a stack: two more edges show under it. */
-.ep-stack{position:relative;isolation:isolate;margin-top:20px;padding-bottom:13px}
-.oi-main>.ep-stack{margin-top:20px}
+.ep-stack{position:relative;isolation:isolate;padding-bottom:13px}
 .ep-stack::before,.ep-stack::after{content:"";position:absolute;height:22px;border:1px solid var(--line2);border-top:0;border-radius:0 0 var(--r-xl) var(--r-xl);background:var(--panel)}
 .ep-stack::before{left:10px;right:10px;bottom:7px;z-index:1}
 .ep-stack::after{left:21px;right:21px;bottom:1px;opacity:.75}
-.ep-stack>.nw{z-index:2;margin-top:0}
+.ep-stack>.nw{z-index:2}
 .nw.epic .nw-pill:is(.plain,.work){background:none;border-color:var(--line2);color:var(--ink)}
 .nw.epic .nw-pill.plain>i{background:var(--muted)}
 .nw.epic .nw-pill.work>i{background:var(--accent)}

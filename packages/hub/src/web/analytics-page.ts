@@ -18,7 +18,8 @@ import { TABLES } from '../analytics/tables.ts';
 import { readsEstate } from '../authz.ts';
 import { analyticsOf, lensOf, lensPart, zoomOf, type AnalyticsAnswer, type Lens, type Part, type Row } from '../analytics/read.ts';
 import { weeksText } from '../people/load.ts';
-import { reachNote } from '../analytics/text.ts';
+import { NO_ASKER, reachNote } from '../analytics/text.ts';
+import type { Counted } from '../searches/read.ts';
 import { utilizationOf, windowOf, type TimeAnswer } from '../time/utilization.ts';
 import { useText } from '../time/utilization-text.ts';
 import { costModel, type CostModel } from './analytics-cost.ts';
@@ -94,6 +95,24 @@ export interface HoursRow {
   readonly used: string;
 }
 
+/** One set of words searched for, its numbers and its last day in words. */
+export interface SearchedRow {
+  readonly words: string;
+  readonly pattern: boolean;
+  readonly times: number;
+  readonly days: number;
+  readonly last: string;
+}
+
+/** What was searched for, or only what found nothing (VAN-3127). */
+export interface SearchedTable {
+  readonly rows: readonly SearchedRow[];
+  readonly all: number;
+  readonly more?: string;
+  /** Why it is empty, when the lens can hold none. */
+  readonly note?: string;
+}
+
 /** The whole tab, laid out: every number in its words, every link made. */
 export interface AnalyticsModel {
   /** Whose week it counts, over what: "Beacon, everyone, 1 workspace you may open". */
@@ -113,6 +132,8 @@ export interface AnalyticsModel {
   readonly sizes: readonly { readonly kind: string; readonly sizes: readonly { readonly size: string; readonly pct: number; readonly took: string; readonly title: string }[] }[];
   readonly tables: readonly AnTable[];
   readonly load: { readonly rows: readonly { readonly name: string; readonly open: number; readonly mirrored: number; readonly perWeek: number; readonly weeks: string; readonly over: boolean }[]; readonly all: number; readonly more?: string; readonly note?: string };
+  readonly searches: SearchedTable;
+  readonly misses: SearchedTable;
   readonly time?: { readonly use: string; readonly shipped: number; readonly programs: readonly HoursRow[]; readonly people: readonly HoursRow[]; readonly note?: string };
   /** The tables Orrery holds these numbers in. */
   readonly orrery: readonly string[];
@@ -181,6 +202,10 @@ export function analyticsModel(v: AnalyticsView, href: AnalyticsHref): Analytics
     const m = more(part);
     return { title, machine, ...(withNote && note ? { note } : {}), rows: rows.map(anRow), all: a.sizes[part], ...(m ? { more: m } : {}) };
   };
+  const searched = (c: Counted): SearchedTable => {
+    const m = more(c);
+    return { rows: a[c].map((r) => ({ words: r.words, pattern: r.pattern, times: r[c], days: r.days, last: dayText(r.last) })), all: a.sizes[c], ...(m ? { more: m } : {}), ...(l.mine ? { note: NO_ASKER } : {}) };
+  };
   const loadMore = more('load');
   const timeNote = v.time ? reachNote(v.time) : undefined;
   return {
@@ -200,6 +225,8 @@ export function analyticsModel(v: AnalyticsView, href: AnalyticsHref): Analytics
     sizes: sizes(a),
     tables: [table('Agent', a.agents, 'agents', true), table('Person', a.people, 'people', false, true), table('Area', a.scopes, 'scopes', false), table('Workspace', a.workspaces, 'workspaces', false)],
     load: { rows: a.load.map((x) => ({ name: x.name, open: x.open, mirrored: x.mirrored, perWeek: Math.round(x.perWeek * 10) / 10, weeks: weeksText(x), over: x.over })), all: a.sizes.load, ...(loadMore ? { more: loadMore } : {}), ...(note ? { note } : {}) },
+    searches: searched('searches'),
+    misses: searched('misses'),
     ...(v.time ? { time: { use: useText(v.time.totals), shipped: v.time.shipped, programs: v.time.programs.map(hoursRow), people: v.time.people.map(hoursRow), ...(timeNote ? { note: timeNote } : {}) } } : {}),
     orrery: TABLES.map((x) => x.id),
   };

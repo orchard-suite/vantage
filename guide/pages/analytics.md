@@ -80,6 +80,22 @@ Use the buttons at the top.
 
 A person with more than eight open items and more than eight weeks of work is marked as over. Do not give them more. Ask them what can move.
 
+## See what people looked for {#searches}
+
+![What was searched for, and what found nothing](pictures/numbers-searches.webp)
+
+At the bottom are two short tables. **Searches** shows the words people and agents looked for here this week. **Misses** shows only the ones that found nothing.
+
+1. Read **Misses** first. Each line is something missing here, or something you have under another name.
+2. If you do not have it, write it.
+3. If you do have it, put their words on the page.
+
+Upper and lower case count as the same words, and so does another word order.
+
+Vantage never keeps who searched. That is why **Mine** shows no searches. What you look for in your own space is shown to you alone, and what was looked for in the whole of Vantage shows only under **Estate**.
+
+When the same words keep finding nothing, the person who looks after the area gets a [suggestion](view:insights). It goes away by itself once the words find something. A space chooses [how many times is too many](view:spaces).
+
 ## Who sees numbers about a person
 
 The box **What AI cost** opens for admins, for anyone who may read the whole organization, and for anyone the space's owner gave access to the numbers. Everybody can see their own cost with **Mine**.

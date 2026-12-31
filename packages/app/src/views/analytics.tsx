@@ -9,7 +9,7 @@ import { usePhone } from '../frame/page-bar.ts';
 import { PageHeader } from '../kit/marks.tsx';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Fragment, useState, type ReactNode } from 'react';
-import type { AnalyticsModel, AnTable, AnTile, HoursRow, SegLink } from '../../../hub/src/web/analytics-page.ts';
+import type { AnalyticsModel, AnTable, AnTile, HoursRow, SearchedTable, SegLink } from '../../../hub/src/web/analytics-page.ts';
 import { tileRef } from '../../../hub/src/widgets/tiles.ts';
 import { Icon } from '../kit/icon.tsx';
 import { PinDialog } from '../widgets/pin.tsx';
@@ -193,6 +193,41 @@ function Load({ l }: { readonly l: AnalyticsModel['load'] }) {
   );
 }
 
+/** What was searched for, or what found nothing (VAN-3127): the words, how many times, on how many days, and the last. */
+function Searched({ title, about, none, t }: { readonly title: string; readonly about: string; readonly none: string; readonly t: SearchedTable }) {
+  return (
+    <section className="runs-box">
+      <h2>{title}</h2>
+      <p className="runs-note">{about}</p>
+      {t.rows.length ? (
+        <table className="run-items an-table an-words">
+          <thead>
+            <tr>
+              <th>Words</th>
+              <th className="n">Times</th>
+              <th className="n">Days</th>
+              <th className="n">Last</th>
+            </tr>
+          </thead>
+          <tbody>
+            {t.rows.map((r) => (
+              <tr key={`${r.pattern ? 'p' : 'w'}:${r.words}`}>
+                <td>{r.pattern ? <code>{r.words}</code> : r.words}</td>
+                <td className="n">{r.times}</td>
+                <td className="n">{r.days}</td>
+                <td className="n">{r.last}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <None>{t.note ?? none}</None>
+      )}
+      <More all={t.all} {...(t.all > t.rows.length && t.more ? { href: t.more } : {})} />
+    </section>
+  );
+}
+
 function Hours({ title, rows, note }: { readonly title: string; readonly rows: readonly HoursRow[]; readonly note?: string }) {
   return (
     <section className="runs-box">
@@ -282,6 +317,10 @@ export function AnalyticsBody({ a, looks }: { readonly a: AnalyticsModel; readon
         {spaces ? <Breakdown t={spaces} /> : null}
       </div>
       <Load l={a.load} />
+      <div className="an-grid an-searches">
+        <Searched title="Searches" about="What people and agents searched for here. Who asked is never kept." none="Nothing was searched for this week." t={a.searches} />
+        <Searched title="Misses" about="Searches that found nothing: what is missing here, or goes by another name." none="Every search found something this week." t={a.misses} />
+      </div>
       {a.time ? <Time t={a.time} /> : null}
       <section className="runs-box">
         <h2>More reports</h2>

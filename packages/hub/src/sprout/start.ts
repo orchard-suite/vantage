@@ -46,6 +46,8 @@ export interface Opening {
   readonly host?: string;
   /** The agent template it runs on, on the shared host: one its person holds, as the hub said to the caller. */
   readonly template?: Usable;
+  /** The builder it is, which the caller held to one the item's space takes. */
+  readonly builder?: string | undefined;
   readonly zone?: string;
   /** How hard its model thinks and the persona it follows, picked before its first message; none takes the model's own and the person's default. */
   readonly effort?: Effort | undefined;
@@ -218,7 +220,7 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   if (open.say) await mayRun(ctx, o, host);
   const { model: pick, events: picked } = await keptPicks(ctx, p, o, host, open);
   const { model } = await pickModel(ctx, p, { pick, template: template?.name });
-  const make = (db: Db) => createConversation(db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(works ? { works } : {}) } : undefined, asked?.key, open.space?.id);
+  const make = (db: Db) => createConversation(db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(works ? { works } : {}) } : undefined, asked?.key, open.space?.id, open.builder);
   // Two starts of one item at once (a press beside the check, or two checks) open one run: under the item's lock, the second finds the first's.
   const opened = run && itemId ? await ctx.db.transaction(async (tx) => {
     await tx.query('select 1 from item_rows where id = $1 for update', [itemId]);

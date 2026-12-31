@@ -14,6 +14,7 @@ import type { ShownBadge } from '../badges/shown.ts';
 import { clockIn, dayOf } from '../day.ts';
 import type { TextThing } from '../text/things.ts';
 import { ownWorkspaces } from '../authz.ts';
+import { namedIn, namedLines, namedList } from '../identity/linked.ts';
 import { keepsPeople, orgSpaceFor, peopleList, type PersonRow } from './list.ts';
 import { isMine, personNamed, profileHref, profileOf, type Colleague, type WorkSpace } from './profile.ts';
 
@@ -48,7 +49,8 @@ export async function personThing(ctx: AppContext, p: Principal, who?: string): 
   if (space) return peopleThing(ctx, p, space);
   const x = await personNamed(ctx, p, who === ME ? p.userId : who);
   const mine = isMine(p, x.id);
-  const [f, link, all, own] = await Promise.all([profileOf(ctx, p, x), profileHref(ctx, p.orgId, x.id), mine ? allBadges(ctx.dbRead, p) : undefined, mine ? ownPart(ctx.dbRead, p) : undefined]);
+  const [f, naming, link, all, own] = await Promise.all([profileOf(ctx, p, x), namedIn(ctx, p, p.orgId, x.id), profileHref(ctx, p.orgId, x.id), mine ? allBadges(ctx.dbRead, p) : undefined, mine ? ownPart(ctx.dbRead, p) : undefined]);
+  const mentions = await namedList(ctx, p, naming.sources);
   const url = (href: string): string => `${ctx.config.PUBLIC_URL}${href}`;
   const place = [f.role, f.team, f.office].filter(Boolean).join(', ');
   const named = (title: string, href: string | undefined): string => (href ? `[${title}](${url(href)})` : title);
@@ -69,6 +71,7 @@ export async function personThing(ctx: AppContext, p: Principal, who?: string): 
     ...list('Builds in', f.builds.map(work)),
     ...list('Looks after', f.after),
     ...list('Lately', f.lately.map((l) => `${named(l.title, l.href)}: ${l.line}, ${dayOf(l.at)}`)),
+    ...list('Named in', namedLines(mentions)),
     ...list('Badges', f.badges?.badges.map(badgeLine) ?? []),
     ...(f.badges?.firsts.length ? ['', '## Firsts', '', f.badges.firsts.map((b) => b.name).join(', ')] : []),
     ...(all && own

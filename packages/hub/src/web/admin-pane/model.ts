@@ -28,7 +28,7 @@ import { setupNeed } from '../sprout-console/setup.ts';
 import { appTitles, countsIn, lastDays, quietOnes } from '../sprout-console/facts.ts';
 import { timeOf } from '../sprout-console/trouble.ts';
 import { USE_DAYS } from '../../money/uses.ts';
-import { givable, nameOf } from '../../toolshed/holdings.ts';
+import { givable, nameOf, type ShedTool } from '../../toolshed/holdings.ts';
 import { departmentsOf } from './departments.ts';
 import { gapsOf, heldBy, type Held } from './held.ts';
 import { needsOf } from './needs.ts';
@@ -214,7 +214,9 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
   const n = new Map<string, number>();
   for (const r of rows) for (const id of Object.keys(r.hold)) n.set(id, (n.get(id) ?? 0) + 1);
   const gives = overrides(p) && held.shed.state === 'read' && held.shed.holds.changes;
-  const tools: PaneTool[] = [...n].map(([id]) => ({ id, name: title(id), on: runs(held.on.get(id)), ...(gives && canGive(held, id) ? { gives: true as const } : {}) })).sort((a, b) => n.get(b.id)! - n.get(a.id)! || a.name.localeCompare(b.name));
+  const none = gives && held.shed.state === 'read' ? [...held.shed.holds.tools.values()].filter((t) => !n.has(t.id) && givable(t)).map((t): PaneTool => ({ id: t.id, name: title(t.id), on: wouldRun(t), gives: true, nobody: true })).sort((a, b) => a.name.localeCompare(b.name)) : [];
+  const worn: PaneTool[] = [...n].map(([id]) => ({ id, name: title(id), on: runs(held.on.get(id)), ...(gives && canGive(held, id) ? { gives: true as const } : {}) })).sort((a, b) => n.get(b.id)! - n.get(a.id)! || a.name.localeCompare(b.name));
+  const tools = [...worn, ...none];
   const present = rows.filter((r) => !r.away);
   const used = new Set(present.flatMap((r) => (r.teams.length ? r.teams : [NO_TEAM])));
   const listed = [...groups.byId.values()].filter((t) => used.has(t.id)).map((t) => ({ id: t.id, name: t.name })).sort((a, b) => a.name.localeCompare(b.name));
@@ -267,6 +269,8 @@ function canGive(held: Held, id: string): boolean {
   return !!t && givable(t);
 }
 
+/** Where a tool nobody holds runs once somebody is given it. */
+const wouldRun = (t: ShedTool): PaneTool['on'] => (!t.parts.length ? 'sprout' : !t.shelf && t.parts.every((x) => x.startsWith('cli/')) ? 'computer' : 'both');
 const lastDay = (spend: readonly number[]): number => spend.reduce((last, v, i) => (v > 0 ? i : last), -1);
 const runs = (on: { readonly sprout: boolean; readonly computer: boolean } | undefined): PaneTool['on'] => (on?.sprout && on.computer ? 'both' : on?.computer ? 'computer' : 'sprout');
 

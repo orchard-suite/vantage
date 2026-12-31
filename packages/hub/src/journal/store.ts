@@ -11,6 +11,9 @@
  * writers racing on one day can never both win.
  */
 import { askSites } from '../sites/linked.ts';
+import { indexNames } from '../identity/index-names.ts';
+import { passageNames } from '../identity/names-in.ts';
+import { hiddenFrom } from '../identity/reach.ts';
 import { sitesIn } from '../sites/named.ts';
 import { createHash } from 'node:crypto';
 import type { AppContext } from '../context.ts';
@@ -220,6 +223,8 @@ export async function writeDay(ctx: AppContext, p: Principal, ws: JournalHome, d
       : await tx.query('insert into journal_days (workspace_id, day, org_id, head_version_id, revision, size) values ($1, $2, $3, $4, $5, $6) on conflict (workspace_id, day) do nothing returning day', [ws.id, day, ws.org_id, id, revision, data.byteLength]);
     if (landed.length) {
       await askSites(tx, ws.org_id, sitesIn(text));
+      // A restricted area's days are named nowhere (VAN-2015).
+      if (!hiddenFrom(ws)) await indexNames(tx, ws.org_id, { kind: 'day', id: `${ws.id}/${day}`, version: id }, passageNames(text));
       return false;
     }
     await tx.query('delete from journal_versions where id = $1', [id]);

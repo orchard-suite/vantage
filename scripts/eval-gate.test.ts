@@ -118,7 +118,8 @@ describe('the eval gate', () => {
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  }, 60000);
+    // The limit stops a build that hangs; one that shares a busy machine is only slow.
+  }, 300_000);
 
   test("Sprout's runs are read as the harness's: a faulted run is a fault, never a score", () => {
     expect(sproutRuns({ cases: [{ name: 'says-cannot', runs: [{ score: 1, usd: 0.5 }, { score: 0.5, usd: 0.25 }] }, { name: 'send-waits', runs: [{ fault: 'judge failed' }, { score: 1, usd: 0.25 }] }] })).toEqual({

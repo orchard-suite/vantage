@@ -16,7 +16,7 @@ import { forbidden } from '../http.ts';
 import { ownSpace } from '../areas/area.ts';
 
 /** The workspace facts the check reads. */
-export type JournalHome = Pick<AccessibleWorkspace, 'id' | 'org_id' | 'slug' | 'kind' | 'owner_user_id' | 'settings' | 'area_of' | 'role'>;
+export type JournalHome = Pick<AccessibleWorkspace, 'id' | 'org_id' | 'slug' | 'kind' | 'owner_user_id' | 'settings' | 'area_of' | 'role' | 'level'>;
 
 /** The personal workspace setting that lets background runs write its journal: off unless its owner turns it on. */
 export const BACKGROUND_WRITERS = 'journalBackgroundWriters';

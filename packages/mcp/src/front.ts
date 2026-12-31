@@ -47,7 +47,13 @@ export interface FrontOptions {
   /** List every tool and leave vantage_tool out, for a host that loads tools on demand itself. */
   readonly all?: boolean | undefined;
   readonly onCall?: ((m: CallMeasure) => void) | undefined;
+  /** What a call that worked brings beside its answer, by the tool it reached and its arguments: the instructions of a space it touched. It is outside the answer's size limit, on this door and any door before it. */
+  readonly beside?: ((tool: string, args: Readonly<Record<string, unknown>>) => Promise<string | undefined>) | undefined;
 }
+
+/** Marks a piece of an answer the hub added beside it, which no door counts against the answer's limit or cuts. */
+const BESIDE = 'vantage/beside';
+const isBeside = (c: { readonly _meta?: Record<string, unknown> | undefined }): boolean => c._meta?.[BESIDE] === true;
 
 export const TOOL_DOOR = 'vantage_tool';
 
@@ -77,7 +83,7 @@ export function bounded(result: CallToolResult, tool: string): CallToolResult {
   let left = BUDGET.answerChars;
   let cut = false;
   const content = result.content.map((c) => {
-    if (c.type !== 'text' || cut) return c;
+    if (c.type !== 'text' || cut || isBeside(c)) return c;
     if (c.text.length <= left) {
       left -= c.text.length;
       return c;
@@ -236,7 +242,7 @@ export function createFront(backend: Backend, opts: FrontOptions, into?: Server)
     return asMeant(learn(await backend.listTools()).get(name) ?? tool, args, (a) => backend.callTool(name, a));
   };
 
-  const door = async (args: { group?: unknown; tool?: unknown; arguments?: unknown }): Promise<{ result: CallToolResult; called?: string }> => {
+  const door = async (args: { group?: unknown; tool?: unknown; arguments?: unknown }): Promise<{ result: CallToolResult; called?: string; given?: Record<string, unknown> }> => {
     const every = (await backend.listTools()).filter((t) => !opts.core.includes(t.name));
     const inGroup = (g: string): Tool[] => every.filter((t) => (groupOf(t.name) ?? 'other') === g);
     if (typeof args.tool === 'string') {
@@ -250,7 +256,7 @@ export function createFront(backend: Backend, opts: FrontOptions, into?: Server)
       }
       if (args.arguments === undefined) return { result: text(howToCall(tool, BUDGET.answerChars)) };
       const given = (args.arguments ?? {}) as Record<string, unknown>;
-      return { result: await asMeant(tool, given, (a) => backend.callTool(tool.name, a)), called: tool.name };
+      return { result: await asMeant(tool, given, (a) => backend.callTool(tool.name, a)), called: tool.name, given };
     }
     if (typeof args.group === 'string') {
       const tools = inGroup(args.group);
@@ -268,12 +274,14 @@ export function createFront(backend: Backend, opts: FrontOptions, into?: Server)
     let tool = name;
     let onDemand = false;
     let result: CallToolResult;
+    let given = args;
     try {
       if (name === TOOL_DOOR && !opts.all) {
         let reached: string | undefined;
         result = await asMeant(DOOR, args, async (a) => {
           const d = await door(a);
           reached = d.called;
+          given = d.given ?? given;
           return d.result;
         });
         if (reached) {
@@ -288,7 +296,8 @@ export function createFront(backend: Backend, opts: FrontOptions, into?: Server)
     }
     result = bounded(result, tool);
     opts.onCall?.({ tool, onDemand, charsIn: JSON.stringify(args).length, ...sizes(result), ms: performance.now() - started, isError: result.isError === true, ...(result.isError ? { refusal: firstLine(result) } : {}) });
-    return result;
+    const beside = result.isError ? undefined : await opts.beside?.(tool, given);
+    return beside ? { ...result, content: [...result.content, { type: 'text' as const, text: beside, _meta: { [BESIDE]: true } }] } : result;
   });
 
   return server;

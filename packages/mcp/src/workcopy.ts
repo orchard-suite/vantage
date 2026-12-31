@@ -187,6 +187,11 @@ interface Batch {
   readonly from: Map<string, string>;
 }
 
+/** The addresses a folder is a working copy of; none for any other folder. */
+export function rootsOf(dir: string, hub: string): readonly string[] {
+  return load(resolve(dir), hub).roots;
+}
+
 export async function sync(api: TextApi, hub: string, dir: string, message: string | undefined): Promise<{ text: string; isError: boolean }> {
   const root = resolve(dir);
   if (!existsSync(join(root, MANIFEST))) return { text: `${root} is not a working copy; vantage_checkout something into it first`, isError: true };

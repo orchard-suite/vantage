@@ -13,6 +13,7 @@ import { termMatches } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces } from '../authz.ts';
+import type { Db } from '../db/db.ts';
 import type { TermRow } from './store.ts';
 
 /** The scope of a workspace with none: the whole estate. */
@@ -70,6 +71,9 @@ export function chainOf(ws: Pick<TermWorkspace, 'slug' | 'scope' | 'program'>, t
   return [`workspace:${ws.slug}`, ...up.slice(0, 1), ...program, ...up.slice(1), ESTATE];
 }
 
+/** The organization's scopes, by id. */
+export const scopeTree = async (db: Db, orgId: string): Promise<Map<string, ScopeNode>> => new Map((await db.query<ScopeNode>('select id, name, kind, parent from scopes where org_id = $1', [orgId])).map((s) => [s.id, s]));
+
 /** How deep a scope sits: the estate 0, the tree's root 1, a workspace's own deepest of all. */
 function depthOf(scope: string, tree: ReadonlyMap<string, ScopeNode>): number {
   if (scope === ESTATE) return 0;
@@ -90,44 +94,54 @@ function scopeWords(scope: string, tree: ReadonlyMap<string, ScopeNode>): string
   return s ? `${s.name} (${s.kind})` : scope;
 }
 
+/** Every term the reader sees, as read from a workspace: only the terms whose scope reaches it, nearest first; from nowhere, every term, widest scope first. */
+export type TermsFrom = (at?: TermWorkspace) => Term[];
+
+/** Reads the terms a reader sees once, to be read from any number of workspaces. */
+export async function termsFrom(ctx: AppContext, reader: TermReader): Promise<TermsFrom> {
+  const orgId = reader.orgId;
+  const spaces: TermWorkspace[] = isCopy(reader)
+    ? await ctx.dbRead.query<TermWorkspace>("select id, slug, scope, program from workspaces where org_id = $1 and kind = 'team' and disabled_at is null", [orgId])
+    : (await accessibleWorkspaces(ctx.db, reader)).filter((w) => w.disabled_at === null);
+  if (!spaces.length) return () => [];
+  const byId = new Map(spaces.map((w) => [w.id, w]));
+  const rows = await ctx.dbRead.query<TermRow & { workspace_id: string; doc_slug: string }>(
+    'select t.*, d.workspace_id, d.slug as doc_slug from glossary_terms t join documents d on d.id = t.document_id where t.org_id = $1 and d.workspace_id = any($2::text[])',
+    [orgId, [...byId.keys()]],
+  );
+  if (!rows.length) return () => [];
+  const tree = await scopeTree(ctx.dbRead, orgId);
+  return (at) => {
+    const chain = at ? chainOf(at, tree) : undefined;
+    const out: Term[] = [];
+    for (const r of rows) {
+      const ws = byId.get(r.workspace_id)!;
+      const scope = termScope(r.scope_mode, ws);
+      const distance = chain ? chain.indexOf(scope) : depthOf(scope, tree);
+      if (distance < 0) continue;
+      const { workspace_id: _w, doc_slug, ...row } = r;
+      out.push({
+        ...row,
+        workspace: ws.slug,
+        document: doc_slug,
+        scope,
+        scopeText: scopeWords(scope, tree),
+        distance,
+        url: `${ctx.config.PUBLIC_URL}/w/${encodeURIComponent(ws.slug)}/${encodeURIComponent(doc_slug)}#${encodeURIComponent(r.view_id)}/${encodeURIComponent(r.term_id)}`,
+        address: r.file ? `${ws.slug}/${doc_slug}/${r.file}#${r.term_id}` : `${ws.slug}/${doc_slug}#views.${r.view_id}`,
+      });
+    }
+    return out.sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name) || a.workspace.localeCompare(b.workspace) || a.position - b.position);
+  };
+}
+
 /**
  * Every term the reader sees, nearest first. With `at`, only the terms
  * whose scope reaches that workspace; without, every term, widest scope
  * first.
  */
 export async function visibleTerms(ctx: AppContext, reader: TermReader, at?: TermWorkspace): Promise<Term[]> {
-  const orgId = reader.orgId;
-  const spaces: TermWorkspace[] = isCopy(reader)
-    ? await ctx.dbRead.query<TermWorkspace>("select id, slug, scope, program from workspaces where org_id = $1 and kind = 'team' and disabled_at is null", [orgId])
-    : (await accessibleWorkspaces(ctx.db, reader)).filter((w) => w.disabled_at === null);
-  if (!spaces.length) return [];
-  const byId = new Map(spaces.map((w) => [w.id, w]));
-  const rows = await ctx.dbRead.query<TermRow & { workspace_id: string; doc_slug: string }>(
-    'select t.*, d.workspace_id, d.slug as doc_slug from glossary_terms t join documents d on d.id = t.document_id where t.org_id = $1 and d.workspace_id = any($2::text[])',
-    [orgId, [...byId.keys()]],
-  );
-  if (!rows.length) return [];
-  const tree = new Map((await ctx.dbRead.query<ScopeNode>('select id, name, kind, parent from scopes where org_id = $1', [orgId])).map((s) => [s.id, s]));
-  const chain = at ? chainOf(at, tree) : undefined;
-  const out: Term[] = [];
-  for (const r of rows) {
-    const ws = byId.get(r.workspace_id)!;
-    const scope = termScope(r.scope_mode, ws);
-    const distance = chain ? chain.indexOf(scope) : depthOf(scope, tree);
-    if (distance < 0) continue;
-    const { workspace_id: _w, doc_slug, ...row } = r;
-    out.push({
-      ...row,
-      workspace: ws.slug,
-      document: doc_slug,
-      scope,
-      scopeText: scopeWords(scope, tree),
-      distance,
-      url: `${ctx.config.PUBLIC_URL}/w/${encodeURIComponent(ws.slug)}/${encodeURIComponent(doc_slug)}#${encodeURIComponent(r.view_id)}/${encodeURIComponent(r.term_id)}`,
-      address: r.file ? `${ws.slug}/${doc_slug}/${r.file}#${r.term_id}` : `${ws.slug}/${doc_slug}#views.${r.view_id}`,
-    });
-  }
-  return out.sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name) || a.workspace.localeCompare(b.workspace) || a.position - b.position);
+  return (await termsFrom(ctx, reader))(at);
 }
 
 /** The terms a word names, nearest first. */

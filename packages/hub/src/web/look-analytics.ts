@@ -56,6 +56,7 @@ td .fr-latest{margin:0}
 .run-items th,.run-items td{padding:6px 6px 6px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .run-items th{color:var(--muted);font-size:var(--fs-xs);font-weight:510}
 .run-items td:first-child{white-space:nowrap}
+.run-items.an-words td:first-child{white-space:normal;overflow-wrap:anywhere}
 .run-sec{margin:14px 0 6px;font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .an-cost h2{margin-bottom:4px;font-size:var(--fs-m);letter-spacing:normal;text-transform:none;color:var(--ink)}
 .an-cost h3{margin:0 0 6px;font-size:var(--fs-m);font-weight:590}

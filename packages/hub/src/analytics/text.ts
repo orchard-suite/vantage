@@ -16,6 +16,7 @@ import { TABLES } from './tables.ts';
 import { analyticsOf, lensOf, lensPart, zoomOf, BREAKDOWN_ROWS, PART_ROWS, type AnalyticsAnswer, type Breakdown, type Counts, type Row } from './read.ts';
 import { NOTHING, totalOf, type Cost, type Split } from './spend.ts';
 import { loadText } from '../people/load.ts';
+import type { Counted, SearchLine } from '../searches/read.ts';
 
 const DAY_MS = 86_400_000;
 const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
@@ -66,6 +67,19 @@ function loadSection(a: AnalyticsAnswer, address: string): string[] {
   return out;
 }
 
+/** What a list of searches says on the reader's own lens. */
+export const NO_ASKER = 'A search is counted with no name on it, so your own cannot be told apart.';
+
+/** The words searched for this week, or only those that found nothing (VAN-3127). */
+function searchSection(a: AnalyticsAnswer, c: Counted, address: string): string[] {
+  const all = a.sizes[c];
+  const rows = a[c];
+  const line = (r: SearchLine): string => `- ${r.pattern ? 'pattern ' : ''}${JSON.stringify(r.words)}: ${plural(c === 'misses' ? r.misses : r.searches, 'time')} on ${plural(r.days, 'day')}, last ${dayText(r.last)}${c === 'searches' && r.misses ? `; ${r.misses} found nothing` : ''}`;
+  const out = [`## ${c === 'misses' ? 'Misses, searches that found nothing' : 'Searches'} (${all})`, '', ...(rows.length ? rows.map(line) : [a.lens.mine ? NO_ASKER : 'None.'])];
+  if (all > rows.length) out.push(a.lens.part === c ? `${all - rows.length} more past the first ${PART_ROWS}; read a narrower zoom` : `${all - rows.length} more. more: vantage_read ${address}#${lensPart(a.lens, { part: c })}`);
+  return out;
+}
+
 const usd = (n: number): string => `$${n.toFixed(2)}`;
 const splitText = (s: Split): string => `${usd(s.building)} building, ${usd(s.talking)} talking${s.unreported > 0 ? `, ${usd(s.unreported)} not reported by an agent` : ''}`;
 
@@ -101,6 +115,7 @@ export function analyticsText(a: AnalyticsAnswer): string {
     `earlier: vantage_read ${address}#${lensPart(a.lens, { week: addDays(a.lens.week, -7), part: null })}; later: vantage_read ${address}#${lensPart(a.lens, { week: addDays(a.lens.week, 7), part: null })}; ${a.lens.mine ? 'everyone' : 'yours'}: vantage_read ${address}#${lensPart(a.lens, { mine: !a.lens.mine, part: null })}`,
   ];
   if (a.lens.part === 'load') return [...head, '', ...loadSection(a, address)].join('\n');
+  if (a.lens.part === 'searches' || a.lens.part === 'misses') return [...head, '', ...searchSection(a, a.lens.part, address)].join('\n');
   if (a.lens.part) return [...head, '', ...breakdownText(a, a.lens.part, address)].join('\n');
   return [
     ...head,
@@ -120,6 +135,10 @@ export function analyticsText(a: AnalyticsAnswer): string {
     '',
     ...(['agents', 'people', 'scopes', 'workspaces'] as const).flatMap((b) => [...breakdownText(a, b, address), '']),
     ...loadSection(a, address),
+    '',
+    ...searchSection(a, 'searches', address),
+    '',
+    ...searchSection(a, 'misses', address),
     '',
     `The same facts as tables for Orrery datasets: ${TABLES.map((t) => t.id).join(', ')}; GET /api/v1/analytics/tables (guide#analytics).`,
   ].join('\n');

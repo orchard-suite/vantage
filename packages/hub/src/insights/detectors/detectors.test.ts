@@ -19,15 +19,17 @@ import { cardMisses } from './card-misses.ts';
 import { gradeLow } from './grade-low.ts';
 import { sproutCorrections } from './sprout-corrections.ts';
 import { agingWork } from './aging-work.ts';
+import { undefinedAcronym } from './undefined-acronym.ts';
+import { samePage } from './same-page.ts';
 
-const NONE: Facts = { today: '2026-12-01', stalePages: [], ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] }, grades: [], frictionWorse: [], corrections: [], codeGaps: [], aging: [] };
+const NONE: Facts = { today: '2026-12-01', stalePages: [], undefinedWords: [], sameTexts: [], ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] }, grades: [], frictionWorse: [], corrections: [], codeGaps: [], aging: [], searchMisses: [] };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
     expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(DETECTORS.length);
-    expect(DETECTORS.length).toBe(24);
+    expect(DETECTORS.length).toBe(27);
     // A person's load is a fact shown to them, never an insight (VAN-3088).
     expect(DETECTORS.map((d) => d.id)).not.toContain('owner-load');
   });
@@ -41,6 +43,17 @@ describe('detectors', () => {
     expect(found(3).facts).toEqual(found(2).facts);
     expect(found(4).facts).not.toEqual(found(2).facts);
     expect(found(31).evidence.at(-1)!.line).toBe('1 more, newer than these');
+  });
+
+  test('undefined-acronym and same-page: one finding a space, with where to read each, that ends by itself and comes back only once it has doubled', () => {
+    const words = (n: number) => Array.from({ length: n }, (_, i) => ({ word: `CP${i}`, pages: [{ address: 'quay/guide/pages/guide.md', title: 'Guide' }] }));
+    const found = (n: number) => undefinedAcronym.detect(facts({ undefinedWords: [{ workspace: 'quay', name: 'Quay', scope: 'payments', words: words(n) }] }))[0]!;
+    expect(found(1)).toMatchObject({ subject: 'quay#acronyms', scope: 'payments', title: 'Quay uses an acronym no glossary defines: CP0', evidence: [{ line: 'CP0 is used on Guide', address: 'quay/guide/pages/guide.md' }] });
+    expect(found(5).title).toBe('Quay uses 5 acronyms no glossary defines: CP0, CP1, CP2, and more');
+    expect(found(5).facts).toEqual(found(4).facts);
+    expect(found(25).evidence.at(-1)!.line).toBe('5 more, used on fewer pages');
+    const same = samePage.detect(facts({ sameTexts: [{ workspace: 'quay', name: 'Quay', scope: null, groups: [[{ address: 'quay/a/pages/a.md', title: 'Night' }, { address: 'quay/b/pages/b.md', title: 'Night shift' }]] }] }))[0]!;
+    expect(same).toMatchObject({ title: 'Quay has 2 pages that say the same thing: Night', evidence: [{ line: 'Night and Night shift' }] });
   });
 
   test('ticket-hold: one finding per open ticket that held its chain past two weeks', () => {

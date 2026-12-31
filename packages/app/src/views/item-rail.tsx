@@ -13,7 +13,7 @@ import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { SproutFace } from '../frame/sprout-face.tsx';
-import { AgentLine, Nobody, PersonFace, PersonLine, Ring } from '../kit/marks.tsx';
+import { AgentLine, Nobody, PersonFace, PersonLine, PersonName, Ring } from '../kit/marks.tsx';
 import { HoldersFact, OwnerFact } from './item-assign.tsx';
 import { AskedBy } from './item-askers.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
@@ -22,6 +22,7 @@ import { Fact, GoFact } from './item-lead.tsx';
 import { Fold } from './item-fold.tsx';
 import { Question } from './item-sections.tsx';
 import { FeatureFact } from './item-feature.tsx';
+import { standsText } from '../../../hub/src/tracking/came-words.ts';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
 /** How many targets of one relation the rail lists before it offers the rest. */
@@ -29,6 +30,26 @@ const SHOWN = 5;
 
 /** The side rows the rail's own facts already say. */
 const SAID = new Set(['Owner', 'Assignee', 'Working on it', 'Asked by', 'Also asked', 'Filed by', 'Reporter', 'State', 'Size', 'Horizon', 'When']);
+
+/** Who filed it, when, and how, and how they stand in the space (VAN-5039). */
+function Filed({ m }: { readonly m: ItemModel }) {
+  const f = m.filing;
+  const name = (who: string): string | undefined => (m.me && toWho(who) === m.me ? 'You' : undefined);
+  if (!m.asker) return <>{m.filed}</>;
+  return (
+    <span>
+        {f?.filedBy ? (
+          <>
+            <PersonName who={f.filedBy}>{name(f.filedBy)}</PersonName> for{' '}
+          </>
+        ) : null}
+        <PersonName who={m.asker}>{name(m.asker)}</PersonName>, {m.filed}
+        {f?.how ? `, ${f.how}` : ''}
+        {f?.stands && !f.mine && !m.source ? `. ${standsText(f.stands, m.lane)}` : ''}
+        {f?.unmet ? '. They never signed in, so they hear by mail' : ''}
+    </span>
+  );
+}
 
 /** The day it starts and the day it is due (VAN-3140): one fact, and for a reader who may set them, one form that sends both. */
 function Days({ m }: { readonly m: ItemModel }) {
@@ -349,7 +370,9 @@ export function Rail({ m, asking }: { readonly m: ItemModel; readonly asking?: A
   // An open epic keeps its first facts few: its tags are one of the rest.
   const epic = !!m.epic && !!m.split;
   const tags = epic && (m.tags.held.length > 0 || (m.tags.edit && m.tags.options.length > 0));
-  const count = (tags ? 1 : 0) + (m.place ? 1 : 0) + others.length + (dated ? 1 : 0) + (snoozed ? 1 : 0) + rest.length + (f ? 1 : 0) + late + (m.side.delegation ? 1 : 0);
+  // What its owner has to do with an item someone else asked for: it was sent to them to decide (VAN-5039).
+  const routed = m.filing?.routed === 'to-decide' && !m.filing.mine;
+  const count = (tags ? 1 : 0) + (m.place ? 1 : 0) + others.length + (dated ? 1 : 0) + (snoozed ? 1 : 0) + rest.length + (f ? 1 : 0) + late + (m.side.delegation ? 1 : 0) + 1 + (routed ? 1 : 0) + (m.source ? 1 : 0) + (m.plan ? 1 : 0);
   // Worked out from its plan (VAN-3211, One when): a fact to read, never a choice to press.
   const planned = m.horizon ? <Fact label="Planned for">{HORIZON_TEXT[m.horizon] ?? m.horizon}</Fact> : null;
   // The parent leads the page; a link to it here would say it again.
@@ -372,39 +395,56 @@ export function Rail({ m, asking }: { readonly m: ItemModel; readonly asking?: A
           </Fact>
         ) : null}
       </dl>
-      {count ? (
-        <Fold id="more" title="More details" n={count}>
-          <dl className="ic-facts">
-            <FeatureFact m={m} />
-            {tags ? <TagsFact m={m} /> : null}
-            {ended ? planned : null}
-            {others.map((c) => (
-              <ChoiceFact key={c.name} item={m.key} c={c} />
-            ))}
-            <Days m={m} />
-            {snoozed && m.snooze ? (
-              <Fact label="Snoozed">
-                {m.snooze.follows ? `Until ${m.snooze.follows} moves to now` : m.snooze.auto ? `Until ${m.snooze.until}, the day its first part starts` : `Until ${m.snooze.until}`} <UnsnoozeButton item={m.key} />
-              </Fact>
-            ) : null}
-            {f ? (
-              <Fact label="Forecast">
-                <span id="forecast" data-review={f.review || undefined}>
-                  {f.head}
-                  {f.sub ? `${f.review ? '; ' : ', '}${f.sub}` : ''}
+      <Fold id="more" title="More details" n={count}>
+        <dl className="ic-facts">
+          <Fact label="Filed by">
+            <Filed m={m} />
+          </Fact>
+          {routed ? <Fact label="To decide">{m.owner ? <PersonName who={m.owner}>{m.me && toWho(m.owner) === m.me ? 'You' : undefined}</PersonName> : 'Nobody yet'}</Fact> : null}
+          {m.source ? (
+            <Fact label="Came from">
+              <span className="oi-src">
+                <span className="src-mark" title={m.source.said} role="img" aria-label={m.source.said}>
+                  <Icon name="jira" size={14} />
                 </span>
-                <span className="oi-basis" dangerouslySetInnerHTML={{ __html: f.basis.html }} />
-              </Fact>
-            ) : null}
-            {rest.map((r, i) => (
-              <Fact key={`${r.label}-${i}`} label={r.label}>
-                <PropValue p={r} />
-              </Fact>
-            ))}
-          </dl>
-          {m.side.delegation ? <Delegation d={m.side.delegation} me={m.me} /> : null}
-        </Fold>
-      ) : null}
+                <a href={m.source.url}>{m.source.ticket}</a>
+              </span>
+            </Fact>
+          ) : null}
+          {m.plan ? (
+            <Fact label="In the plan">
+              <a href={m.plan}>Open in plan</a>
+            </Fact>
+          ) : null}
+          <FeatureFact m={m} />
+          {tags ? <TagsFact m={m} /> : null}
+          {ended ? planned : null}
+          {others.map((c) => (
+            <ChoiceFact key={c.name} item={m.key} c={c} />
+          ))}
+          <Days m={m} />
+          {snoozed && m.snooze ? (
+            <Fact label="Snoozed">
+              {m.snooze.follows ? `Until ${m.snooze.follows} moves to now` : m.snooze.auto ? `Until ${m.snooze.until}, the day its first part starts` : `Until ${m.snooze.until}`} <UnsnoozeButton item={m.key} />
+            </Fact>
+          ) : null}
+          {f ? (
+            <Fact label="Forecast">
+              <span id="forecast" data-review={f.review || undefined}>
+                {f.head}
+                {f.sub ? `${f.review ? '; ' : ', '}${f.sub}` : ''}
+              </span>
+              <span className="oi-basis" dangerouslySetInnerHTML={{ __html: f.basis.html }} />
+            </Fact>
+          ) : null}
+          {rest.map((r, i) => (
+            <Fact key={`${r.label}-${i}`} label={r.label}>
+              <PropValue p={r} />
+            </Fact>
+          ))}
+        </dl>
+        {m.side.delegation ? <Delegation d={m.side.delegation} me={m.me} /> : null}
+      </Fold>
       {groups.flatMap((g) => {
         if (!epic) return [<LinkList key={g.label} g={g} />];
         // What it still waits on is on its card, where the card says it; what finished is behind it.
