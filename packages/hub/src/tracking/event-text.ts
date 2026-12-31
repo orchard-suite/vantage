@@ -118,7 +118,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'released':
       return d.how ? `${RELEASED[d.how]}${d.note ? `: ${d.note}` : ''}` : 'stopped working on it';
     case 'watched':
-      return 'started watching it';
+      return d.asked ? 'set its asker to hear each step' : 'started watching it';
     case 'unwatched':
       return 'stopped watching it';
     case 'noted':

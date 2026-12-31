@@ -275,7 +275,8 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push(d.how ? RELEASED[d.how] : 'stopped working on it', held(holders.filter((h) => h !== d.userId)));
         break;
       case 'watched':
-        push('started watching it');
+        // The watch an asker starts with is part of the filing, and no news of its own.
+        if (!d.asked) push('started watching it');
         break;
       case 'unwatched':
         push('stopped watching it');

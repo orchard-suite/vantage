@@ -216,7 +216,8 @@ export type EventData =
   | { readonly type: 'held'; readonly userId: string }
   /** `how` says how the claim it ends ended (VAN-3080); absent on a release from before it was kept, or one that ends a hold alone. */
   | { readonly type: 'released'; readonly userId: string; readonly how?: ReleaseHow; readonly until?: string; /** For a stop: the run it stops, and why (VAN-3064). */ readonly run?: string; readonly note?: string }
-  | { readonly type: 'watched'; readonly userId: string }
+  /** `asked` is the watch a request's asker starts with (VAN-3155): the hub's own, by its filing. */
+  | { readonly type: 'watched'; readonly userId: string; readonly asked?: true }
   | { readonly type: 'unwatched'; readonly userId: string }
   /** `from` is where the note came from, a link: a journal day, a page, another tool (VAN-3085). `to` addresses it to a run: the one working, or `next` for the next round (VAN-3065). */
   | { readonly type: 'noted'; readonly text: string; readonly said?: Said; readonly from?: string; readonly to?: string; /** Who it is for; the team when absent, as on every note from before VAN-3155. */ readonly audience?: Audience; readonly files?: readonly NoteFile[] }

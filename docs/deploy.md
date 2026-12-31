@@ -713,11 +713,15 @@ Each notification is one event, `POST <DISPATCH_URL>/v1/events`:
 | `vantage.item.question` | An item, or the run of one, asks a person something | info | That person's email alone |
 | `vantage.item.waiting` | An item waits on a person's move | info | That person's email alone |
 | `vantage.item.ended` | Work a person started is done or parked | info | That person's email alone |
+| `vantage.item.request` | A request a person follows took a public step, or its asker wrote on one they own or hold | info | That person's email alone |
 
 Every other kind of item notice is a `vantage.item.<kind>` event of the
 same shape. A question's event also holds a `brief`, the question and its
 choices in full, and, where one press can answer it, `actions`: a button
-for each choice.
+for each choice. A step of a request carries a second link, which stops
+that request's notices with no sign-in, so the front door must let
+`/unfollow/` past (below). A person who never signed in is mailed of a
+request they asked for, and of nothing else.
 
 To let a person answer in Teams, Dispatch's bot must call this hub as
 them. Register the client the bot's OAuth connection signs in with as a
@@ -739,7 +743,7 @@ all; `to` addresses them directly. A workspace sets it under
 | Setting | What it holds |
 |---|---|
 | `to` | Up to 20 of `{"person": "<email>"}`, `{"group": "<slug>"}`, `{"chain": "<slug>"}`; groups and chains are Dispatch's |
-| `kinds` | The kinds the workspace sends, such as `review`, `publication-failed`, `status`; default only the kinds that ask someone to act, so `publication-failed` |
+| `kinds` | The kinds the workspace sends, such as `review`, `publication-failed`, `status`; default only the kinds that ask someone to act, so `publication-failed`. `request` is not its to turn off: each person does that alone |
 
 A workspace stores every notification either way; `kinds` only decides
 what it sends to Dispatch.
@@ -753,7 +757,8 @@ again; nothing held back is sent later. `GET /api/v1/admin/notices` reads it.
 
 Each person picks a channel per kind under "What you hear" on the
 Notifications settings (`PUT /me/notifications`): email, the inbox alone, or off
-(VAN-6003). Email starts only for what an admin must handle (VAN-6007):
+(VAN-6003). Email starts only for a step of a request they follow
+(VAN-3155) and for what an admin must handle (VAN-6007):
 a failed publication and a request to read a bundle they steward. The
 rest starts in the inbox, the moves and questions that wait on them and
 the end of work they started among it, since the Desk shows those; a refused act is news too: the agent
@@ -1226,6 +1231,7 @@ is asked again after ten minutes.
 | `/api/v1/uploads/` and below | An agent's shell sends one file to the upload address a refusal of a path gave it (`curl -T`), with no bearer: the address is signed, takes one file, and lasts an hour |
 | `/api/v1/connector/` and below | Connector runners; only connectors' app tokens from the issuer |
 | `/api/v1/connector-pool/` and below | The shared pool; only the pool app's token from the issuer |
+| `/unfollow/` and below | The stop link in a request's email, for people who may have no sign-in: the address is signed, ends one person's watch of one request, and shows nothing |
 | `/healthz`, `/readyz` | Health checks |
 | Any path, with `Authorization: Session` | Sprout's pane inside Word, Excel, PowerPoint, and Outlook, which carries the person's own hub session there; the hub opens it itself, and signs in no one when it does not open |
 | `/office/pane`, `/office/send`, `/office/commands`, `/office/manifest.xml`, `/office/outlook.xml`, `/icon-192.png`, `/icon-512.png`, `/app/` and below, `/app.css`, `/telemetry.js`, `/api/telemetry` | The pane's pages, its Office and Outlook manifests, their icons, the app's built files, and the browser's telemetry, which hold no one's data; `/office/signed-in`, where the app's window signs the person in, stays behind the door |
@@ -1277,8 +1283,12 @@ Three counters say who tries to get in, and who should not have:
 | Metric | By |
 | --- | --- |
 | `vantage.auth` | `outcome` (ok, refused, expired, revoked), `surface` (api, mcp, browser): one for each caller that showed a key or a session |
-| `vantage.refusals` | `reason` (unsigned, forbidden, limited, cross_site, passcode, guest_link, device_code, sign_in_code, refresh_reused): one for each request the hub turned away |
+| `vantage.refusals` | `reason` (unsigned, forbidden, limited, cross_site, passcode, guest_link, device_code, sign_in_code, refresh_reused, stop_link): one for each request the hub turned away |
 | `vantage.abuse.suspected` | `kind` (keys, passcode, probing): one each time the hub believes someone is guessing |
+
+`vantage.request.notices` counts the emails that told someone a step of a
+request, by `outcome` (sent, failed). The log keeps each as
+`notify.person.end`, and `item.unfollow` each press of a stop link.
 
 The log keeps each refused key as `auth.refused`, with the address, the
 surface, why, and whose key it was when it was a real one that had ended,

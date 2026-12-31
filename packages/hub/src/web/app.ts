@@ -35,6 +35,7 @@ import { sproutReadRoutes } from '../sprout/chat-reads.ts';
 import { sproutSayRoutes } from '../sprout/say-routes.ts';
 import { sproutRoutes } from '../sprout/routes.ts';
 import { reviewRoutes } from '../review/routes.ts';
+import { unfollowRoutes } from './unfollow-routes.ts';
 import { planRefreshRoutes } from './plan-refresh-routes.ts';
 import { goRoutes } from '../go/routes.ts';
 import { recordRoutes } from '../sprout/record-routes.ts';
@@ -125,6 +126,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.use('*', visitPass(ctx));
   app.route('/', authRoutes(ctx, opts.oidc));
   app.route('/', officeRoutes(ctx));
+  app.route('/', unfollowRoutes(ctx));
   app.route('/', viewAsRoutes(ctx));
   const api = apiRoutes(ctx);
   app.route('/api/v1', api.app);

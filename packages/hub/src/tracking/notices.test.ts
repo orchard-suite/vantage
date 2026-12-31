@@ -192,11 +192,11 @@ views:
     expect(await kinds(bob)).toEqual([]);
   });
 
-  test('email starts only for what an admin must handle; the rest starts in the inbox, drift starts off, and a change to the default is all that is stored', async () => {
+  test('email starts only for a request someone follows and what an admin must handle; the rest starts in the inbox, drift starts off, and a change to the default is all that is stored', async () => {
     const { t, bob } = await seeded();
     const read = async (): Promise<Record<string, string>> => (await t.json('/api/v1/me/notifications', { headers: bob.headers })).body['channels'] as Record<string, string>;
     expect(await read()).toEqual(DEFAULT_CHANNEL);
-    expect(Object.entries(DEFAULT_CHANNEL).filter(([, c]) => c === 'email').map(([k]) => k).sort()).toEqual(['bundle-ask', 'publication-failed', 'security', 'tools']);
+    expect(Object.entries(DEFAULT_CHANNEL).filter(([, c]) => c === 'email').map(([k]) => k).sort()).toEqual(['bundle-ask', 'publication-failed', 'request', 'security', 'tools']);
     expect((await t.json('/api/v1/me/notifications', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ channels: { assigned: 'email', insight: 'off' } }) })).body['channels']).toMatchObject({ assigned: 'email', insight: 'off', question: 'inbox' });
     expect((await t.ctx.db.query<{ notify: unknown }>('select notify from users where id = $1', [bob.principal.userId]))[0]!.notify).toEqual({ assigned: 'email', insight: 'off' });
     // Moving every kind back to its default is no pick at all, so a default changed later reaches them.

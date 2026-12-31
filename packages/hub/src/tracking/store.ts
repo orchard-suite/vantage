@@ -176,7 +176,7 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
     await writeNamed(tx, after.id, named);
   }
   // The estate's broker hears of it once this transaction commits (VAN-6002).
-  const kind = await maybe<{ address: string }>(tx, 'select address from item_kinds where id = $1', [after.kindId]);
+  const kind = await maybe<{ address: string; root: string }>(tx, 'select address, root from item_kinds where id = $1', [after.kindId]);
   await toOutbox(tx, input.orgId, itemOutboxEvent(input, event, after, named, kind?.address ?? ''));
   // A routine that starts on item events reads it once this transaction commits (VAN-3054).
   await queueRoutines(tx, input.orgId);
@@ -195,7 +195,21 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   // An install on finished work reads it once this transaction commits (VAN-3143).
   await queueShowcasePass(tx, input.orgId);
   // Its kind's roadmaps and the people it concerns hear of it from the feed's teller (VAN-3120), never from inside this write.
+  if (kind?.root === 'request' && (await becameAsked(tx, input.before, data))) return askerWatches(tx, input, after, pending);
   return data.type === 'moved' && !input.takesBack && input.actor.kind !== 'import' ? setByMove(tx, input, data, after, pending) : after;
+}
+
+/** Whether an event made its item a request: one filed, or an item of another type turned into one. */
+async function becameAsked(tx: Db, before: ItemState | undefined, data: EventData): Promise<boolean> {
+  if (data.type === 'created') return true;
+  if (data.type !== 'rekinded' || !before) return false;
+  return (await maybe<{ root: string }>(tx, 'select root from item_kinds where id = $1', [before.kindId]))?.root !== 'request';
+}
+
+/** A request's asker watches it from the start, and may stop (VAN-3155 point 9): an event of its own in the same transaction, since every way a request is made passes `append`. An app that asked is no person to tell. */
+async function askerWatches(tx: Db, input: AppendInput, s: ItemState, pending?: PendingStates): Promise<ItemState> {
+  if (!s.askerId || s.askerId.startsWith('app:') || s.watchers.includes(s.askerId)) return s;
+  return append(tx, { ...input, before: s, data: { type: 'watched', userId: s.askerId, asked: true }, key: undefined, move: undefined, heard: undefined }, pending);
 }
 
 /** Lays on an item what the move it just made sets (VAN-3175 point 5): events of their own, by whoever moved it, in the same transaction. */
