@@ -17,7 +17,7 @@ pictures:
     at: /
     of: ['css header.topbar .phead', css .td-facts]
     pad: 10
-    crop: {width: 780}
+    crop: {width: 876}
   - name: start-inbox-first
     at: /inbox
     of: css main

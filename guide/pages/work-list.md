@@ -13,7 +13,7 @@ A space's **Work** page is this same list, for that space alone.
 
 ## Start the next epic {#start-here}
 
-Press **Start here**, above the list. It names the epics to do next: they are first in your lineup, and none of them waits on other work.
+Press **Start here**, above the list. It names the epics to do next: the first ones in your order that wait on no other work.
 
 ![Start here, open: two epics that can run side by side](pictures/work-start.webp)
 

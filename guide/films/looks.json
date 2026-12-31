@@ -1,7 +1,7 @@
 {
   "films/comment-on-a-slide.mp4": {
-    "look": "c2602921334b1503",
-    "seconds": 25.6
+    "look": "ca602921334b1503",
+    "seconds": 27.4
   },
   "films/explain-as-a-deck.mp4": {
     "look": "9802641420000809",
@@ -71,7 +71,7 @@
     "height": 480
   },
   "pictures/api-page.webp": {
-    "look": "8054003c283c0828",
+    "look": "0454003c283c0828",
     "width": 1100,
     "height": 800
   },
@@ -1135,7 +1135,7 @@
     "height": 560
   },
   "pictures/lists-board.webp": {
-    "look": "082c252c2d8c2469",
+    "look": "082c252c2dac2469",
     "width": 976,
     "height": 700
   },
@@ -1295,7 +1295,7 @@
     "height": 900
   },
   "pictures/one-grouped.webp": {
-    "look": "6268185018100850",
+    "look": "6268184818100850",
     "width": 1130,
     "height": 874
   },
@@ -1310,7 +1310,7 @@
     "height": 674
   },
   "pictures/one-page.webp": {
-    "look": "a350504c6c4c4870",
+    "look": "a350504c6c4c4874",
     "width": 1138,
     "height": 1150
   },
@@ -1445,7 +1445,7 @@
     "height": 712
   },
   "pictures/people-as.webp": {
-    "look": "6101450466260e06",
+    "look": "4306450466260e06",
     "width": 1300,
     "height": 420
   },
@@ -1565,37 +1565,37 @@
     ]
   },
   "pictures/practices/add-a-part.json": {
-    "look": "0302800602040000"
+    "look": "0f02800602040000"
   },
   "pictures/practices/add-to-a-plan.json": {
     "look": "0d61213127b60000"
   },
   "pictures/practices/answer-a-question.json": {
-    "look": "0382828282020604"
+    "look": "0f82828282020604"
   },
   "pictures/practices/answer-what-waits.json": {
-    "look": "070a098898989898"
+    "look": "0f0a098898989898"
   },
   "pictures/practices/approve-a-change.json": {
-    "look": "0709189898889818"
+    "look": "0f09189898889818"
   },
   "pictures/practices/ask-sprout.json": {
-    "look": "44d280c0808000c0"
+    "look": "5ed280c0808000c0"
   },
   "pictures/practices/comment-on-a-diagram.json": {
-    "look": "4a00001292000040"
+    "look": "5a00001292000040"
   },
   "pictures/practices/comment-on-a-page.json": {
-    "look": "44d2a080208000c0"
+    "look": "5cd2a080208000c0"
   },
   "pictures/practices/file-a-request.json": {
-    "look": "80002c8000808000"
+    "look": "0c002c8000808000"
   },
   "pictures/practices/fill-in-a-day.json": {
-    "look": "0603080809080909"
+    "look": "0e03080809090909"
   },
   "pictures/practices/find-a-record.json": {
-    "look": "8288828042824242"
+    "look": "8e88828042824242"
   },
   "pictures/practices/find-by-name.json": {
     "look": "0e22266676666500"
@@ -1604,31 +1604,31 @@
     "look": "1404111313121212"
   },
   "pictures/practices/find-who-changed-it.json": {
-    "look": "0404242426202020"
+    "look": "0c04242426202020"
   },
   "pictures/practices/give-a-tool.json": {
-    "look": "1162080a0b4b0a0a"
+    "look": "15620c0a0b4b0a0a"
   },
   "pictures/practices/hide-a-panel.json": {
-    "look": "115a5373490b4a19"
+    "look": "035a5373410b480b"
   },
   "pictures/practices/let-someone-in.json": {
     "look": "0626060320220415"
   },
   "pictures/practices/look-at-one-department.json": {
-    "look": "00180828084a0a0a"
+    "look": "2c180828084a0a0a"
   },
   "pictures/practices/make-a-dashboard.json": {
-    "look": "0c040e8c1d9c1c04"
+    "look": "030c0eac1c9c9c0c"
   },
   "pictures/practices/make-a-space.json": {
     "look": "0c04260e26202425"
   },
   "pictures/practices/make-a-team.json": {
-    "look": "0704192a2a2a2aaa"
+    "look": "0c04192a2a2a2aaa"
   },
   "pictures/practices/make-a-token.json": {
-    "look": "2022280920200000"
+    "look": "0b22280920200000"
   },
   "pictures/practices/make-an-item.json": {
     "look": "180c860e0e880895"
@@ -1637,85 +1637,85 @@
     "look": "1400121213313352"
   },
   "pictures/practices/open-a-box.json": {
-    "look": "4a00001292000040"
+    "look": "5a00001292000040"
   },
   "pictures/practices/open-a-space.json": {
     "look": "0e22266676666500"
   },
   "pictures/practices/pick-when-a-job-runs.json": {
-    "look": "000021ac2c202023"
+    "look": "0c0021ac2c202023"
   },
   "pictures/practices/present-a-deck.json": {
-    "look": "d2203947070c0404"
+    "look": "ca203147070c0404"
   },
   "pictures/practices/propose-a-rule.json": {
-    "look": "8200888244060400"
+    "look": "8e00888244060400"
   },
   "pictures/practices/put-a-badge-first.json": {
-    "look": "00b2f2a090d9c819"
+    "look": "0cb2f2a090d9c819"
   },
   "pictures/practices/put-a-question-off.json": {
-    "look": "0100988883948080"
+    "look": "0800988883948080"
   },
   "pictures/practices/put-an-epic-first.json": {
     "look": "8c978f8f909392c2"
   },
   "pictures/practices/save-as-a-file.json": {
-    "look": "4a00001292000040"
+    "look": "5a00001292000040"
   },
   "pictures/practices/say-a-page-is-right.json": {
-    "look": "0345287a22232121"
+    "look": "0f45287a22232121"
   },
   "pictures/practices/say-it-in-your-words.json": {
-    "look": "000020a020202600"
+    "look": "0c0020a020202600"
   },
   "pictures/practices/say-yes-to-a-record.json": {
-    "look": "81078280c2828082"
+    "look": "8d078280c2828082"
   },
   "pictures/practices/see-an-earlier-copy.json": {
     "look": "8c00202420606070"
   },
   "pictures/practices/see-as-someone.json": {
-    "look": "00180828084a0a0a"
+    "look": "2c180828084a0a0a"
   },
   "pictures/practices/see-goals-as-a-table.json": {
-    "look": "0644306000000000"
+    "look": "0e40306000000000"
   },
   "pictures/practices/see-one-persons-work.json": {
-    "look": "0302111211311212"
+    "look": "0f0a111211311212"
   },
   "pictures/practices/see-the-history.json": {
-    "look": "60d280c0a08000c0"
+    "look": "54d280c0a08000c0"
   },
   "pictures/practices/settle-an-insight.json": {
-    "look": "070a393888981819"
+    "look": "0f0a393888981819"
   },
   "pictures/practices/share-by-a-link.json": {
-    "look": "4a00001292000040"
+    "look": "5a00001292000040"
   },
   "pictures/practices/snooze-a-card.json": {
-    "look": "070a089899989899"
+    "look": "0f0a089899989899"
   },
   "pictures/practices/star-a-document.json": {
-    "look": "0101010181010181"
+    "look": "0d81010181010181"
   },
   "pictures/practices/start-an-item.json": {
-    "look": "2302060606060200"
+    "look": "0f02060606060200"
   },
   "pictures/practices/steer-an-agent.json": {
-    "look": "0382878206860a00"
+    "look": "0f82878206860a00"
   },
   "pictures/practices/tick-a-line.json": {
-    "look": "0382930606860804"
+    "look": "0f82920606860804"
   },
   "pictures/practices/turn-off-an-email.json": {
-    "look": "0000222222022222"
+    "look": "0400222222022222"
   },
   "pictures/practices/turn-the-lights-down.json": {
-    "look": "0642306000000000"
+    "look": "0e44306000000000"
   },
   "pictures/prefs-away.webp": {
-    "look": "008181a6ce860100",
+    "look": "00818186ce860100",
     "width": 732,
     "height": 157
   },
@@ -1725,9 +1725,9 @@
     "height": 760
   },
   "pictures/prefs-look.webp": {
-    "look": "00c602c206870683",
+    "look": "00c602e606868783",
     "width": 732,
-    "height": 883
+    "height": 951
   },
   "pictures/prefs-start.webp": {
     "look": "00a101888a5a2a80",
@@ -1735,7 +1735,7 @@
     "height": 302
   },
   "pictures/prefs-time.webp": {
-    "look": "00020ac002240306",
+    "look": "00420ac002240306",
     "width": 732,
     "height": 541
   },
@@ -2106,7 +2106,7 @@
     ]
   },
   "pictures/road-past.webp": {
-    "look": "2c6c6c64667672f0",
+    "look": "2c6c6c64667676f0",
     "width": 976,
     "height": 280
   },
@@ -2386,7 +2386,7 @@
     "height": 321
   },
   "pictures/space-everyone.webp": {
-    "look": "020a018180000000",
+    "look": "060a018180000000",
     "width": 1300,
     "height": 900
   },
@@ -2421,7 +2421,7 @@
     "height": 163
   },
   "pictures/space-overview.webp": {
-    "look": "380c8e9c0484928a",
+    "look": "380c8e9c048c928a",
     "width": 1032,
     "height": 560
   },
@@ -2436,7 +2436,7 @@
     "height": 240
   },
   "pictures/sprout-agents.webp": {
-    "look": "00a101d2e321d2e0",
+    "look": "00a10192a3a1d2c0",
     "width": 302,
     "height": 174
   },
@@ -2524,7 +2524,7 @@
     "height": 654
   },
   "pictures/sprout-open.webp": {
-    "look": "0e044344444464e5",
+    "look": "1e044344444464e5",
     "width": 1300,
     "height": 760
   },
@@ -2703,8 +2703,8 @@
     "height": 600
   },
   "pictures/start-help.webp": {
-    "look": "606868c0c8606860",
-    "width": 476,
+    "look": "08ccadf2e2cdcc88",
+    "width": 472,
     "height": 48
   },
   "pictures/start-inbox-first.webp": {
@@ -2749,7 +2749,7 @@
     "height": 544
   },
   "pictures/start-pieces.webp": {
-    "look": "c060020080200c84",
+    "look": "cc4c020080200c84",
     "width": 1032,
     "height": 255,
     "marks": [
@@ -2795,6 +2795,16 @@
     "look": "0000010101010000",
     "width": 638,
     "height": 77
+  },
+  "pictures/start-pulse-card.webp": {
+    "look": "0525e015894460c2",
+    "width": 424,
+    "height": 586
+  },
+  "pictures/start-pulse.webp": {
+    "look": "008040eaee948000",
+    "width": 388,
+    "height": 45
   },
   "pictures/start-rail.webp": {
     "look": "c3e966e8c8ccc8d9",
@@ -2920,8 +2930,8 @@
     "height": 322
   },
   "pictures/start-today-line.webp": {
-    "look": "00e040080004d800",
-    "width": 780,
+    "look": "06c7c6160084d000",
+    "width": 876,
     "height": 106
   },
   "pictures/style-colors.webp": {
@@ -3056,8 +3066,8 @@
     "height": 327
   },
   "pictures/today-line.webp": {
-    "look": "00e0c00800049800",
-    "width": 780,
+    "look": "06c7c61600049000",
+    "width": 876,
     "height": 106
   },
   "pictures/today-menu.webp": {
@@ -3071,9 +3081,9 @@
     "height": 83
   },
   "pictures/today-panels.webp": {
-    "look": "25a8a5f4202028c4",
+    "look": "2497840744356108",
     "width": 1000,
-    "height": 736
+    "height": 778
   },
   "pictures/today-slim.webp": {
     "look": "6064cbb493c90ab3",
@@ -3126,7 +3136,7 @@
     "height": 760
   },
   "pictures/tune-open.webp": {
-    "look": "0000000002028302",
+    "look": "2234342402028302",
     "width": 656,
     "height": 90
   },
