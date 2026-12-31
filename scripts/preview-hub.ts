@@ -71,6 +71,7 @@ import { seedHolds } from './preview-seed-holds.ts';
 import { seedOrder } from './preview-seed-order.ts';
 import { seedReturns } from './preview-seed-returns.ts';
 import { seedMirror } from './preview-seed-mirror.ts';
+import { MAIL_ENV, mailEndpoint } from './preview-seed-mail.ts';
 import { deskEndpoint, seedDesk } from './preview-seed-desk.ts';
 import { approvalsEndpoint } from './preview-seed-approvals.ts';
 import { holdStage, seedStage, type Stage } from './preview-agent.ts';
@@ -503,7 +504,7 @@ async function seed(t: TestApp): Promise<Stage> {
 const chrome = findChrome();
 const RENDERER = process.env['SLIDE_RENDERER_URL'] ?? (chrome ? `http://127.0.0.1:${serveRenderer({ port: 0, chrome, browsers: 2 }).port}` : undefined);
 const started = performance.now();
-const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...CALLS_ENV, ...MONEY_ENV, ...SHED_ENV, ...SPROUT_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, guideEndpoint(deskEndpoint(approvalsEndpoint(shedEndpoint(moneyEndpoint(panelsEndpoint(callsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(timeEndpoint))))))))))) });
+const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...CALLS_ENV, ...MONEY_ENV, ...SHED_ENV, ...SPROUT_ENV, ...MAIL_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, guideEndpoint(deskEndpoint(approvalsEndpoint(shedEndpoint(moneyEndpoint(panelsEndpoint(callsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(mailEndpoint(timeEndpoint)))))))))))) });
 // The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.
 setTimeZone(t.ctx.config.TIME_ZONE);
 const stage = await seed(t);

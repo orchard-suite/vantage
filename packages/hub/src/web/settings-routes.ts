@@ -38,6 +38,7 @@ import { jobsPage } from './jobs.ts';
 import { ownedTeamSpaces, sendSettings } from './settings-send.ts';
 import { jobsData } from './jobs-data.ts';
 import { jobActsIn } from '../jobs/triage.ts';
+import { takesAnswers } from '../notify/reply-token.ts';
 import { helpDocument, pagedDocuments } from '../tracking/help-pages.ts';
 import { lanesView } from '../tracking/lanes.ts';
 import { levelsOf, spaceSteps } from '../tracking/steps.ts';
@@ -158,6 +159,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       lanes,
       ...(help ? { help } : {}),
       paged,
+      takesMail: takesAnswers(ctx.config),
       levels: levelsOf(undefined, spaceSteps(workspace.settings)),
       ...(layer ? { sprout: { text: layer.text, version: layer.version, at: layer.created_at, by: layer.author } } : {}),
       ...(builders ? { builders } : {}),
