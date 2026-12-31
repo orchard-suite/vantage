@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.4](https://github.com/orchard-suite/vantage/compare/v11.184.3...v11.184.4) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** keep a source's name on one line ([a0da1fb](https://github.com/orchard-suite/vantage/commit/a0da1fb931e135890bc53a82b4ddd627e5258885))
+
 ## [11.184.3](https://github.com/orchard-suite/vantage/compare/v11.184.2...v11.184.3) (2026-12-31)
 
 ### Bug Fixes
