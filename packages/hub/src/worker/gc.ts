@@ -178,7 +178,8 @@ export async function releaseFiles(ctx: AppContext, orgId: string, assets: Reado
 export async function runPurge(ctx: AppContext, orgId: string, jlog: JobLog): Promise<{ purged: number }> {
   const log = ctx.log.child({ task: 'purge', orgId });
   log.info('purge.start', {});
-  const due = await ctx.db.query<{ id: string; slug: string }>('select id, slug from workspaces where org_id = $1 and disabled_at is not null and purge_after is not null and purge_after <= now()', [orgId]);
+  // Its areas before a space: each names the space it is part of.
+  const due = await ctx.db.query<{ id: string; slug: string }>('select id, slug from workspaces where org_id = $1 and disabled_at is not null and purge_after is not null and purge_after <= now() order by area_of is null', [orgId]);
   const assets = new Set<string>();
   const icons = new Set<string>();
   for (const w of due) {

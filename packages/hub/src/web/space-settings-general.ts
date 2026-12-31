@@ -7,6 +7,7 @@
  * and Platform admins hand the space over and say where it sits. Everyone else
  * reads the same rows as text.
  */
+import { areaReaders, type AreaReaders } from '../areas/area.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { levelOf, levelsFor, whoSees, type Level } from '../scopes/level.ts';
 import type { WorkspaceScope } from '../scopes/outline.ts';
@@ -23,7 +24,7 @@ export interface ScopeChoice {
 /** Where the space sits, as the reader may change it. */
 export type PlaceModel =
   /** The restricted area sits inside its person's space, restricted, under no scope (VAN-2025). */
-  | { readonly area: true; readonly level: Level }
+  | { readonly area: true; readonly level: Level; readonly readers: AreaReaders }
   | {
       readonly area: false;
       /** The owner or a Platform admin: every part is a picker. */
@@ -51,7 +52,7 @@ export interface KeepingModel {
   /** The space allows guest links; the hub allows them at all; a restricted area never does. */
   readonly guest: boolean;
   readonly hubGuest: boolean;
-  readonly area: boolean;
+  readonly area?: AreaReaders;
 }
 
 export interface GeneralModel {
@@ -86,6 +87,7 @@ export function generalModel(m: {
   const ws = m.workspace;
   const s = ws.settings;
   const level = levelOf(ws.level);
+  const readers = areaReaders(ws);
   const p = m.ownerPerson;
   const keep = typeof s['retentionVersions'] === 'number' ? s['retentionVersions'] : undefined;
   const fresh = typeof s['freshnessDays'] === 'number' ? s['freshnessDays'] : undefined;
@@ -95,8 +97,8 @@ export function generalModel(m: {
     ...(m.code ? { code: { code: m.code.code, edit: m.owner && !m.code.fixed, ...(m.code.fixed ? { fixed: m.code.fixed } : {}) } } : {}),
     owner: { who: p ? `${p.name}${p.email && p.email !== p.name ? ` (${p.email})` : ''}` : 'Nobody', team: ws.kind === 'team', handOver: ws.kind === 'team' && m.owner },
     place:
-      ws.kind === 'area'
-        ? { area: true, level }
+      readers
+        ? { area: true, level, readers }
         : {
             area: false,
             edit: m.owner,
@@ -111,7 +113,7 @@ export function generalModel(m: {
             scopes: m.owner ? m.scopes : [],
             kinds: m.owner ? m.setup.map((k) => ({ address: k.address, name: k.name })) : [],
           },
-    keeping: { edit: ws.role === 'author', ...(keep !== undefined ? { keep } : {}), ...(fresh !== undefined ? { fresh } : {}), guest: s['guestLinks'] !== false, hubGuest: m.guestLinks, area: ws.kind === 'area' },
+    keeping: { edit: ws.role === 'author', ...(keep !== undefined ? { keep } : {}), ...(fresh !== undefined ? { fresh } : {}), guest: s['guestLinks'] !== false, hubGuest: m.guestLinks, ...(readers ? { area: readers } : {}) },
   };
 }
 

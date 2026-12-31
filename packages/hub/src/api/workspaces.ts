@@ -157,6 +157,8 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     if (snooze === null) delete settings['snooze'];
     else if (snooze !== undefined) settings['snooze'] = snooze;
     await ctx.db.query('update workspaces set name = $2, settings = $3 where id = $1', [ws.id, input.name ?? ws.name, JSON.stringify(settings)]);
+    // Its areas carry its name, which a person who sees only the area knows it by.
+    if (input.name && input.name !== ws.name) await ctx.db.query("update workspaces set name = $2 || ' (' || area_name || ')' where area_of = $1 and owner_user_id is null", [ws.id, input.name]);
     // A promise that moved moves when each open request runs out of time.
     if (lanes !== undefined) await queueTargets(ctx.db, p.orgId, ws.id);
     // Let write, the journal job takes up the turns that waited while its writes would have been refused.

@@ -55,7 +55,7 @@ export async function splitViews(
   if (!ids.length) throw badRequest('name the views that move (views)');
   if (from.id === to.id) throw badRequest('a split moves views into another document; into names this one');
   const across = source.workspace.id !== into.workspace.id;
-  const exit = across ? await mayGo(ctx.db, actor.orgId, actor, from.slug, source.workspace, into.workspace) : undefined;
+  const exit = across ? await mayGo(ctx.db, actor.orgId, actor, { label: from.slug, document: from.id }, source.workspace, into.workspace) : undefined;
   const theirs = await headVersion(ctx.db, to);
   const held = theirs ? viewIdsOf(theirs) : new Set<string>();
   const missing = ids.filter((v) => !held.has(v));
