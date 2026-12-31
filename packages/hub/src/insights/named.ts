@@ -5,13 +5,14 @@
  * cannot find stays as it is.
  */
 import type { Db } from '../db/db.ts';
+import { resolveRecords } from '../identity/records.ts';
 import { keysIn } from '../writing/title.ts';
 
 export interface Named {
   readonly title: string;
 }
 
-/** The title of each item and record named by these keys that the hub holds. */
+/** The title of each item and record named by these keys that the hub holds. A key one held before it moved or was folded names it still. */
 export async function titlesOf(db: Db, orgId: string, keys: readonly string[]): Promise<Map<string, Named>> {
   if (!keys.length) return new Map();
   const rows = await db.query<{ key: string; title: string }>(
@@ -21,7 +22,16 @@ export async function titlesOf(db: Db, orgId: string, keys: readonly string[]): 
       where d.org_id = $1 and g.prefix || '-' || lpad(d.number::text, 4, '0') = any($2::text[])`,
     [orgId, keys],
   );
-  return new Map(rows.map((r) => [r.key, { title: r.title }]));
+  const names = new Map(rows.map((r) => [r.key, { title: r.title }]));
+  const old = keys.filter((k) => !names.has(k));
+  if (!old.length) return names;
+  const [items, records] = await Promise.all([
+    db.query<{ key: string; title: string }>('select k.key, i.title from item_keys k join items i on i.id = k.item_id where k.org_id = $1 and k.key = any($2::text[])', [orgId, old]),
+    resolveRecords(db, orgId, old),
+  ]);
+  for (const r of items) names.set(r.key, { title: r.title });
+  for (const [k, r] of records) names.set(k, { title: r.row.title });
+  return names;
 }
 
 const KEY = /\b[A-Z][A-Z0-9]{1,9}-\d+\b/g;
