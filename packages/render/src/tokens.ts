@@ -44,6 +44,8 @@ export interface Surfaces {
   readonly bar: string;
   /** The outline of a mark in the bad tone that must stand apart from an empty one on the panel. */
   readonly badMark: string;
+  /** The badge on the logo of a step that failed. */
+  readonly badBadge: string;
   readonly onAccent: string;
   /** The highlight stroke in the picture: hovered or pinned boxes and edges. */
   readonly hi: string;
@@ -115,6 +117,7 @@ export const LIGHT: Surfaces = {
   accentSoft: '#e4ebfa',
   bar: '#cfc8b9',
   badMark: '#d27a6a',
+  badBadge: '#b3352b',
   onAccent: '#ffffff',
   hi: '#b0356a',
   mark: '#b0356a',
@@ -160,6 +163,7 @@ export const DARK: Surfaces = {
   accentSoft: '#172036',
   bar: '#5b5850',
   badMark: '#7a3a33',
+  badBadge: '#f07067',
   onAccent: '#0a1326',
   hi: '#f08cb6',
   mark: '#f08cb6',
@@ -321,7 +325,7 @@ function declarations(s: Surfaces, paths: Record<string, string>, brand: 'light'
     `--bg:${s.bg}`, `--panel:${s.panel}`, `--raise:${s.raise}`, `--sunken:${s.sunken}`, `--well:${s.well}`, `--message:${s.message}`, `--hover:${s.hover}`, `--press:${s.press}`,
     `--ink:${s.ink}`, `--ink2:${s.ink2}`, `--muted:${s.muted}`, `--faint:${s.faint}`,
     `--line:${s.line}`, `--line2:${s.line2}`, `--grid:${s.grid}`,
-    `--accent:${s.accent}`, `--mark:${s.mark}`, `--leaf:${s.leaf}`, `--accent-hover:${s.accentHover}`, `--accent-ink:${s.accentInk}`, `--accent-soft:${s.accentSoft}`, `--bar:${s.bar}`, `--bad-mark:${s.badMark}`, `--on-accent:${s.onAccent}`, `--hi:${s.hi}`,
+    `--accent:${s.accent}`, `--mark:${s.mark}`, `--leaf:${s.leaf}`, `--accent-hover:${s.accentHover}`, `--accent-ink:${s.accentInk}`, `--accent-soft:${s.accentSoft}`, `--bar:${s.bar}`, `--bad-mark:${s.badMark}`, `--bad-badge:${s.badBadge}`, `--on-accent:${s.onAccent}`, `--hi:${s.hi}`,
     `--warn-bg:${s.warn.bg}`, `--warn-ink:${s.warn.ink}`, `--warn-line:${s.warn.line}`, `--warn-fill:${s.warn.fill}`,
     `--bad-bg:${s.bad.bg}`, `--bad-ink:${s.bad.ink}`, `--bad-line:${s.bad.line}`, `--bad-fill:${s.bad.fill}`,
     `--ok-bg:${s.ok.bg}`, `--ok-ink:${s.ok.ink}`, `--ok-line:${s.ok.line}`, `--ok-fill:${s.ok.fill}`,

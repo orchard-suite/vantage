@@ -86,10 +86,10 @@ describe('the steps at the end of a turn at work', () => {
 describe('a settled run of steps', () => {
   const turn = [...sent('m1', 'Draw the shop'), text('t1', 0, 'Looking around first.'), thought('t1', 1, 'Three parts.'), ...tool('t1', 'c1'), started('t1', 'c2', 'shop/counter'), finished('c2', true), text('t1', 2, 'Done.'), ...ended('t1')];
 
-  test('is one line that sums it up, marks a newest step that failed, and opens to every step', () => {
+  test('is one line that names its apps, tells no failure inside it, and opens to every step', () => {
     const rows = rowsOf(turn, { turns: ['t1'] });
     expect(ids(rows)).toEqual(['m1', 'turn-fold:t1', 't1:0', 'work-toggle:t1:1', 't1:2']);
-    expect(rows[3]).toMatchObject({ kind: 'work-toggle', groupId: workGroupId('t1:1'), hiddenCount: 3, expanded: false, summary: 'Read 2 things', summaryKind: 'read', hasFailure: true });
+    expect(rows[3]).toMatchObject({ kind: 'work-toggle', groupId: workGroupId('t1:1'), hiddenCount: 3, expanded: false, apps: [{ name: 'Vantage' }], summary: '2 steps', failed: false });
 
     const open = rowsOf(turn, { turns: ['t1'], groups: [workGroupId('t1:1')] });
     expect(ids(open)).toEqual(['m1', 'turn-fold:t1', 't1:0', 'work-toggle:t1:1', `${workGroupId('t1:1')}:details`, 't1:2']);

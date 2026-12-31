@@ -10,6 +10,7 @@
 import { lastFailure, openTurn, type Conversation, type Entry, type EntryOf } from '../state/conversation.ts';
 import type { Answer, Ask, Rating, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import { deriveActiveWork, isWorkSource, LIVE_ACTIVITY_ROW_ID, workGroupRows, type WorkSource, type WorkTimelineRow } from './work-rows.ts';
+import { serverApps } from '../work-log/entry.ts';
 import type { PendingSend } from '../thread/chat-view.logic.ts';
 import type { ShownFile } from '../composer/attachment-strip.tsx';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
@@ -216,7 +217,8 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
     const activeAnchorId = active ? groups.find((group) => group.turn === active.id)?.entries[0]?.id : undefined;
     const workingRow: TimelineRow = { kind: 'working', id: WORKING_ROW_ID, since: active?.startedAt ?? null };
 
-    const activeWork = deriveActiveWork(shownEntries, active?.id, expandedWorkGroups);
+    const apps = serverApps(entries);
+    const activeWork = deriveActiveWork(shownEntries, active?.id, expandedWorkGroups, apps);
     // With answers only, a reply shows once its turn has ended, and only the replies the turn keeps in view.
     const answers = answersOnly ? new Set(groups.flatMap((group) => (turns.get(group.turn)?.ended ? [...keptReplyIds(group, view.fold)] : []))) : undefined;
     let showsActivity = activeWork.showsActivity;
@@ -340,7 +342,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
         }
         const steps = group.filter((step) => !quiet(step));
         if (steps.length > 0) {
-          const work = workGroupRows(steps, active?.id, last, expandedWorkGroups);
+          const work = workGroupRows(steps, active?.id, last, expandedWorkGroups, apps);
           rows.push(...work.rows);
           showsActivity ||= work.showsActivity;
         }

@@ -2,17 +2,17 @@
 /**
  * One step of the work log as a row: a thought, or a tool call. A press
  * opens it: a thought shows all it said, as formatted text, and a tool
- * call shows what it was given and what it answered. A call that failed
- * carries a mark.
+ * call shows what it was given and what it answered. A call names the app
+ * it worked in beside that app's logo.
  */
 import { memo, useState, type KeyboardEvent } from 'react';
 import { ChatMarkdown } from '../markdown/chat-markdown.tsx';
 import { cn } from '../ui/cn.ts';
-import { ChevronRightIcon, CloseIcon } from '../ui/icons.tsx';
+import { ChevronRightIcon } from '../ui/icons.tsx';
 import type { WorkLogEntry, WorkLogEntryOf } from '../work-log/entry.ts';
-import { buildToolCallExpandedBody, workEntryDisplayLabel, workEntryIndicatesToolFailure } from '../work-log/presentation.ts';
+import { buildToolCallExpandedBody, workEntryDisplayLabel, workEntryIndicatesToolFailure, workEntryWords } from '../work-log/presentation.ts';
 import { TimelineRowTimestamp } from './row-parts.tsx';
-import { failedToolIconClassName, ToolActivityIconView, workEntryIconName } from './tool-activity-icon.tsx';
+import { StepIcon } from './tool-activity-icon.tsx';
 import { useWorkLog } from './work-log-context.ts';
 import { WorkLogDetails, WorkLogRow } from './work-log.tsx';
 
@@ -36,6 +36,9 @@ function canExpand(entry: WorkLogEntry): boolean {
   return entry.input !== undefined || Boolean(entry.output?.trim());
 }
 
+/** The app a step worked in, before what it did. */
+export const StepApp = ({ name }: { readonly name: string }) => <span className="me-1 font-[510] text-ink">{name} </span>;
+
 export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow({ workEntry }: { readonly workEntry: WorkLogEntry }) {
   const { expandedEntries } = useWorkLog().state;
   const [expanded, setExpanded] = useState(() => expandedEntries.has(workEntry.id));
@@ -47,6 +50,9 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow({ workEntry }
   };
   const isReasoning = workEntry.itemType === 'reasoning';
   const previewText = isReasoning && expanded ? (isStreaming(workEntry) ? 'Thinking' : 'Thought') : workEntryDisplayLabel(workEntry);
+  const app = isReasoning ? undefined : workEntry.app;
+  const words = isReasoning ? previewText : workEntryWords(workEntry, false);
+  const said = app ? `${app.name}: ${words}` : previewText;
   const failed = workEntryIndicatesToolFailure(workEntry);
   const expandable = canExpand(workEntry);
   const expandedBody = expanded && !isReasoning ? buildToolCallExpandedBody(workEntry, previewText) : null;
@@ -54,7 +60,7 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow({ workEntry }
     ? {
         role: 'button' as const,
         tabIndex: 0 as const,
-        'aria-label': failed ? `${previewText}, tool call failed` : previewText,
+        'aria-label': failed ? `${said}, tool call failed` : said,
         'aria-expanded': expanded,
         onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
           if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
@@ -71,22 +77,20 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow({ workEntry }
       data-work-entry-expanded={expanded}
       onClick={expandable ? toggleExpanded : undefined}
       toggle={rowToggleProps}
-      icon={
-        <span className={cn('flex size-4 items-center justify-center', failed ? failedToolIconClassName : 'text-muted')} role={failed ? 'img' : undefined} aria-label={failed ? 'Tool call failed' : undefined}>
-          <ToolActivityIconView name={workEntryIconName(workEntry)} className="block size-4 shrink-0" muted />
-        </span>
-      }
+      icon={<StepIcon entry={workEntry} />}
       label={
         <div className="min-w-0 flex-1 overflow-hidden">
           <p className="m-0 flex w-full min-w-0 items-baseline gap-1.5 text-m leading-relaxed">
-            <span className="min-w-0 flex-1 truncate text-muted">{previewText}</span>
+            <span className="min-w-0 flex-1 truncate text-muted">
+              {app ? <StepApp name={app.name} /> : null}
+              {words}
+            </span>
           </p>
         </div>
       }
       trailing={
         <>
           <TimelineRowTimestamp at={workEntry.createdAt} />
-          {failed ? <CloseIcon className={cn('size-3 shrink-0', failedToolIconClassName)} /> : null}
           {expandable ? (
             <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden>
               <ChevronRightIcon className={cn('size-3 shrink-0 text-muted opacity-70 transition-transform duration-(--d-2)', expanded && 'rotate-90')} />

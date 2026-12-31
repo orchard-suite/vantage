@@ -43,6 +43,12 @@ describe('the icon of a site', () => {
     expect(await fetchSiteIcon(fetch, 'beans.dev', resolve)).toBeUndefined();
   });
 
+  test("is an app's own logo from where its maker keeps it, when its site shows a stranger none", async () => {
+    const { fetch, asked } = net({ 'https://cdn.vsassets.io/content/icons/favicon.ico': () => new Response(PNG) });
+    expect(await fetchSiteIcon(fetch, 'dev.azure.com', async () => ['93.184.216.34'])).toEqual({ type: 'image/png', bytes: PNG });
+    expect(asked).toHaveLength(1);
+  });
+
   test('is a picture by its bytes, whatever the site calls it', async () => {
     const page = (icon: () => Response) => net({ 'https://beans.dev/': () => new Response("<link rel='shortcut icon' href='https://cdn.beans.dev/i'>"), 'https://cdn.beans.dev/i': icon });
     expect(await fetchSiteIcon(page(() => new Response(PNG, { headers: { 'content-type': 'text/html' } })).fetch, 'beans.dev', resolve)).toEqual({ type: 'image/png', bytes: PNG });
