@@ -2,6 +2,10 @@
 export const HUB = '/hub';
 const PEOPLE = `${HUB}/people/`;
 
+/** The sheet of the names an issue tracker's import left, and where they are read and joined. */
+export const NAMES = 'names';
+export const NAMES_URL = '/api/v1/admin/pane/names';
+
 /** The team, and the department, of someone in none, so the page narrows to them too. */
 export const NO_TEAM = 'none';
 export const NO_DEPARTMENT = 'none';
@@ -45,7 +49,7 @@ export interface Scope {
   readonly by?: GroupBy;
   /** The column the rows stand by, `-` before it for the most first; the most spent where none is said. */
   readonly sort?: string;
-  /** `person:<id>` for a team's reader, `tool:<id>`, `source:<id>`, or `part:<id>`. */
+  /** `person:<id>` for a team's reader, `tool:<id>`, `source:<id>`, `part:<id>`, `names`, or `names:<id>` for one of them. */
   readonly sheet?: string;
   readonly month?: string;
 }

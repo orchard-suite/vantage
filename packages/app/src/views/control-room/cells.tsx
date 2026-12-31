@@ -51,7 +51,7 @@ export function columnsOf(x: Shown, o: { readonly across: Across; readonly by: G
   const use = showsUse(m);
   const across =
     o.across === 'tools'
-      ? m.tools.filter((t) => !t.nobody).map((t): Col => ({ id: `${TOOL}${t.id}`, of: 'tool', name: t.name.replaceAll('-', ' '), end: true, ref: t.id, day: -1, width: toolWidth(t.name.replaceAll('-', ' '), people, t.id, o.sort === `${TOOL}${t.id}`) }))
+      ? m.tools.filter((t) => !t.nobody).map((t): Col => ({ id: `${TOOL}${t.id}`, of: 'tool', name: t.name, end: true, ref: t.id, day: -1, width: toolWidth(t.name, people, t.id, o.sort === `${TOOL}${t.id}`) }))
       : o.across === 'spaces'
         ? m.spaces.map((w): Col => ({ id: `${SPACE}${w.id}`, of: 'space', name: w.name, end: true, ref: w.id, day: -1, width: Math.round(Math.max(LEAST, twoLines(w.name) * LETTER + HEAD_PAD + (o.sort === `${SPACE}${w.id}` ? 12 : 0))) }))
         : m.days.map((name, day): Col => ({ id: `${DAY}${day}`, of: 'day', name, end: true, ref: '', day, width: 27 }));

@@ -15,7 +15,8 @@ import { notFound } from '../../http.ts';
 import { requireRoom } from '../../roles.ts';
 import { nameOf, pl, type Shown } from './facts.ts';
 import { openPane } from './open.ts';
-import { BUILDER, CHIEF } from './paths.ts';
+import { importedList, WHY } from './names.ts';
+import { BUILDER, CHIEF, NAMES_URL } from './paths.ts';
 import { openWords, personReads } from './person-reads.ts';
 import { factsLine, flagsOf, sourceRows, toolName, toolRows, type Pill } from './person-facts.ts';
 import type { PersonLine, StackPiece } from './person-shape.ts';
@@ -28,6 +29,7 @@ import { sourcePage } from './source.ts';
 
 export const PEOPLE_AT = 'hub/people/';
 export const SOURCES_AT = 'hub/sources/';
+export const NAMES_AT = 'hub/names';
 const WORDS = 'words';
 
 const n = (v: number): string => v.toLocaleString('en-US');
@@ -75,6 +77,7 @@ function personOf(m: PaneModel, who: string): PanePerson {
   if (byId) return byId;
   const named = m.people.filter((p) => p.name.toLowerCase() === said || p.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-') === said);
   if (named.length === 1) return named[0]!;
+  if (!named.length && m.names?.some((x) => x.id.toLowerCase() === said || x.name.toLowerCase() === said)) throw notFound(`an agent under that name: an issue tracker mentioned it, and it is not counted; ${NAMES_AT} lists each with how to join it to its person`);
   throw notFound(named.length ? `one person by that name; ${named.map((p) => `${PEOPLE_AT}${p.id}`).join(' or ')}` : 'that person; hub#instructions lists each with their id');
 }
 
@@ -136,10 +139,25 @@ async function sourceThing(ctx: AppContext, p: Principal, id: string): Promise<{
   return thing(`${SOURCES_AT}${id}`, [`# ${s.name}`, '', sourceLine(m, s).slice(2), ...page.texts.flatMap((t) => ['', `## ${t.name}`, '', ...(t.sub ? [t.sub, ''] : []), t.text ?? ''])]);
 }
 
-/** What an address under `hub/` reads: a person, their own words, or a source. */
+/** The names a tracker's import left, each with whom it looks like. */
+async function namesThing(ctx: AppContext, reader: Principal): Promise<{ address: string; version: string; text: string }> {
+  const p = requireRoom(reader, 'people', 'read');
+  const { list } = await importedList(ctx, p.orgId);
+  return thing(NAMES_AT, [
+    '# Names from issue trackers',
+    '',
+    list.length ? `${pl(list.length, 'name')} an issue tracker mentioned. ${WHY}` : 'No name here came only from an issue tracker.',
+    '',
+    ...list.map((x) => `- ${x.name} (${x.id}): ${x.from}.${x.like ? ` Looks like ${x.like.displayName ?? x.like.email} (${x.like.id}).` : ''}`),
+    ...(list.length ? ['', `Join one to its person: POST ${NAMES_URL}/<id>/join with {"person": "<address or id>"}, for a System or Platform admin.`] : []),
+  ]);
+}
+
+/** What an address under `hub/` reads: a person, their own words, a source, or the names an import left. */
 export function hubUnder(ctx: AppContext, p: Principal, address: string): Promise<{ address: string; version: string; text: string }> {
   if (address.startsWith(PEOPLE_AT) && address.length > PEOPLE_AT.length) return personThing(ctx, p, address.slice(PEOPLE_AT.length));
   if (address.startsWith(SOURCES_AT) && address.length > SOURCES_AT.length) return sourceThing(ctx, p, address.slice(SOURCES_AT.length));
+  if (address === NAMES_AT) return namesThing(ctx, p);
   requireRoom(p, 'people', 'read');
-  throw notFound(`${address}; under hub are ${PEOPLE_AT}<id> and ${SOURCES_AT}<id>`);
+  throw notFound(`${address}; under hub are ${PEOPLE_AT}<id>, ${SOURCES_AT}<id>, and ${NAMES_AT}`);
 }

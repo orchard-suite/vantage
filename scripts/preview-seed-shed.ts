@@ -8,6 +8,7 @@
  * Toolshed out.
  */
 import type { AppContext } from '../packages/hub/src/context.ts';
+import { pendingTrackerPerson } from '../packages/hub/src/auth/people.ts';
 import { dayOf } from '../packages/hub/src/day.ts';
 import type { Db } from '../packages/hub/src/db/db.ts';
 import { replacePlaces } from '../packages/hub/src/people/managers.ts';
@@ -49,6 +50,7 @@ const PACKS: readonly Pack[] = [
   { name: 'platform', tools: ['tickets', 'catalog', 'browser'], to: PLATFORM, laptop: true },
   { name: 'payments', tools: ['orders', 'reports'], to: PAYMENTS, laptop: false },
   { name: 'leaders', tools: [], to: ['ada@'], laptop: false },
+  { name: 'eve@example.com', tools: ['reports'], to: ['eve@'], laptop: false },
 ];
 
 /** What each entry hands out beside its tools: its layer, and its builders. */
@@ -58,6 +60,8 @@ const ENTRIES: readonly FakeEntry[] = [
   { name: 'leaders', under: 'technology', layer: 'leaders' },
   { name: 'platform', under: 'technology', unit: 'Platform', layer: 'platform', builders: [{ name: 'platform-builder', template: 'code-builder' }] },
   { name: 'payments', under: 'technology', unit: 'Payments', layer: 'payments', builders: [{ name: 'payments-builder', template: 'code-builder' }] },
+  // One person's own: the page calls it by her name.
+  { name: 'eve@example.com' },
 ];
 const holds = (p: Pack, person: string): boolean => !p.to || p.to.some((x) => person.startsWith(x));
 /** The shed's own answers: a person's entries are the packs they hold, so their layers and their tools always agree. */
@@ -224,6 +228,14 @@ export async function seedPlaces(db: Db, orgId: string): Promise<void> {
   const works: readonly (readonly [string, string])[] = [['ada@', 'platform'], ['bob@', 'platform'], ['cy@', 'platform'], ['web-team-', 'platform'], ['sam@', 'payments'], ['dee@', 'payments'], ['payments-team-', 'payments'], ['eve@', 'technology'], ['finance-team-', 'acme']];
   const known = await db.query<{ address: string }>('select lower(email) as address from users where org_id = $1 and email is not null', [orgId]);
   await replacePlaces(db, orgId, known.flatMap(({ address }) => works.flatMap(([starts, scope]) => (address.startsWith(starts) ? [{ person: [address], scope }] : []))));
+}
+
+/** The names an issue tracker's import left: two that are somebody here, and the ones that are nobody's. */
+export async function seedTrackerNames(db: Db, orgId: string): Promise<void> {
+  const names: readonly (readonly [string, string?, string?])[] = [['sam.sample', 'Sam Sample'], ['bob', 'Bob B.'], ['7031', 'Ticket robot'], ['7044', 'Old store desk', 'store-desk@example.com'], ['7052', 'Ivy Example', 'ivy@example.com'], ['7060']];
+  await db.transaction(async (tx) => {
+    for (const [account, name, email] of names) await pendingTrackerPerson(tx, orgId, { address: `tracker:tracker.example.com/${account}`, name, email });
+  });
 }
 
 /** What each person's Sprout used, from the answers and the failures the preview already counts, as the hourly fold would add them. */

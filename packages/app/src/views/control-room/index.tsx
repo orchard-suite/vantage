@@ -7,7 +7,7 @@
  */
 import { usePhone } from '../../frame/page-bar.ts';
 import { useMemo } from 'react';
-import { adminPersonHref, paneHref, personAtPath, scopeOf, type Scope } from '../../../../hub/src/web/admin-pane/paths.ts';
+import { adminPersonHref, NAMES, paneHref, personAtPath, scopeOf, type Scope } from '../../../../hub/src/web/admin-pane/paths.ts';
 import type { PaneModel } from '../../../../hub/src/web/admin-pane/shape.ts';
 import { PageTitle } from '../../kit/marks.tsx';
 import { usePref } from '../../lib/pref.ts';
@@ -62,6 +62,14 @@ function Everyone({ m, query }: { readonly m: PaneModel; readonly query: string 
       <div className={reads ? undefined : 'pane'}>
         <section className="gridbox" aria-label={reads ? 'Who reads what' : 'Who has what'}>
           {reads && phone ? <ReadList x={x} reads={reads} /> : <Grid x={x} go={go} hidden={hidden} />}
+          {m.names?.length ? (
+            <p className="says">
+              {m.names.length === 1 ? 'One more name' : `${m.names.length.toLocaleString('en-US')} more names`} came from an issue tracker and {m.names.length === 1 ? 'is' : 'are'} not counted.{' '}
+              <button type="button" className="lnk" onClick={() => go({ sheet: NAMES })}>
+                See {m.names.length === 1 ? 'it' : 'them'}
+              </button>
+            </p>
+          ) : null}
           {m.says.map((t) => (
             <p key={t} className="says">
               {t}

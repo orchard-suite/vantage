@@ -55,6 +55,10 @@ const ShedSchema = z.object({
     .array(
       z.object({
         name: z.string(),
+        /** What people read for the pack's name. A Toolshed that does not say names none. */
+        title: z.string().nullish(),
+        /** Whose own tools these are, by address. */
+        person: z.string().nullish(),
         /** What was given by hand, not by a reviewed pack. */
         given: z.boolean().default(false),
         tools: z.array(z.string()).nullish(),
@@ -113,6 +117,10 @@ export interface Press {
 /** What one pack of the shed carries: its tools, whom each ring of it is for, and whether it was given by hand. */
 export interface ShedPack {
   readonly name: string;
+  /** What people read for its name, where the shed says one. */
+  readonly title?: string;
+  /** The one person whose own tools these are, by address. */
+  readonly person?: string;
   readonly given: boolean;
   /** Each tool it brings, by id. */
   readonly tools: readonly string[];
@@ -132,6 +140,8 @@ export interface PersonHolds {
   readonly tools: ReadonlyMap<string, HeldAt>;
   /** Each tool a pack for named people or groups gives them, by id: what stays theirs when they leave. */
   readonly named: ReadonlySet<string>;
+  /** Some pack names this address itself, and not a group or a whole domain it is in. */
+  readonly listed?: true;
   /** Why their groups could not be read, so what they hold may be more. */
   readonly error?: string;
 }
@@ -197,6 +207,7 @@ export function opened(held: HeldRead, shed: ShedRead): Holdings {
   const packs = new Map((shed.packs ?? []).map((p) => [p.name, p]));
   for (const p of packs.values()) for (const s of p.shelf ?? []) tool(s.tool.toLowerCase()).shelf = true;
   const people = new Map<string, PersonHolds>();
+  const listed = new Set([...packs.values()].flatMap((p) => (p.rings ?? []).flatMap((r) => (r.people ?? []).map((a) => a.toLowerCase()))));
   for (const h of held.people) {
     const has = new Map<string, { sprout: boolean; computer: boolean }>();
     const named = new Set<string>();
@@ -223,12 +234,14 @@ export function opened(held: HeldRead, shed: ShedRead): Holdings {
       const what = x.tool ? nameOf(x.tool) : x.shelf?.toLowerCase();
       return what ? [{ tool: what, give: x.give, ...(x.by ? { by: x.by } : {}), ...(x.at ? { at: x.at } : {}) }] : [];
     });
-    people.set(h.person.toLowerCase(), { from: h.session.map(fromOf), laptop: h.laptop.filter((x) => !here.has(x.pack)).map(fromOf), presses, tools: has, named, ...(h.error ? { error: h.error } : {}) });
+    people.set(h.person.toLowerCase(), { from: h.session.map(fromOf), laptop: h.laptop.filter((x) => !here.has(x.pack)).map(fromOf), presses, tools: has, named, ...(listed.has(h.person.toLowerCase()) ? { listed: true as const } : {}), ...(h.error ? { error: h.error } : {}) });
   }
   const shown = [...packs.values()].map((p): ShedPack => {
     const parts = p.tools ?? [];
     return {
       name: p.name,
+      ...(p.title ? { title: p.title } : {}),
+      ...(p.person ? { person: p.person } : {}),
       given: p.given,
       tools: [...new Set([...parts.filter((t) => !isSkill(t)).map(nameOf), ...(p.shelf ?? []).map((s) => s.tool.toLowerCase())])],
       skills: [...new Set(parts.filter(isSkill).map(nameOf))],

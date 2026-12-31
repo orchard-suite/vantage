@@ -6,10 +6,11 @@ import { checksOf, ranWhen, type Check } from '../../sprout/watch/checks.ts';
 import { thumbsIn, turnedBackIn } from '../../sprout/corrections-read.ts';
 import { dayWords } from '../../sprout/rollout.ts';
 import { sproutConfigured } from '../../sprout/credential.ts';
+import { usersOf } from '../admin-pane/counted.ts';
 import { bar, link, row, section, when, type Act, type Block, type Field, type Part, type Stat } from './blocks.ts';
 import { draftsIn, settled } from './drafts.ts';
 import { chiefBeside, costBlock, didBlock, keptLine } from './doing.ts';
-import { count, countsIn, FEW, lastDays, peopleUse, share, usedIn, versus } from './facts.ts';
+import { count, countsIn, FEW, lastDays, share, usedIn, versus } from './facts.ts';
 import { API, periods, type Page } from './page-kit.ts';
 import { timeOf } from './trouble.ts';
 
@@ -43,7 +44,7 @@ export const answersPage: Page = async (a) => {
   const n = month ? 30 : 7;
   const span = lastDays(n);
   const [now, was, drafts, checks, thumbs, back, missing] = await Promise.all([countsIn(db, p.orgId, span), countsIn(db, p.orgId, lastDays(n, 1)), draftsIn(db, p.orgId, span), checksOf(db, p.orgId), thumbsIn(db, p.orgId, timeOf(span)), turnedBackIn(db, p.orgId, timeOf(span), FEW), gapsIn(db, p.orgId, span, timeZone())]);
-  const [folk, used, chief] = await Promise.all([peopleUse(db, p.orgId, a.s), usedIn(db, p.orgId, [span]), remindedIn(db, p.orgId, monthKey(new Date()), timeZone()).then((old) => chiefBeside(a, old))]);
+  const [folk, used, chief] = await Promise.all([usersOf(ctx, p.orgId, a.s), usedIn(db, p.orgId, [span]), remindedIn(db, p.orgId, monthKey(new Date()), timeZone()).then((old) => chiefBeside(a, old))]);
   const kept = keptLine(folk, dayOf());
   const up = thumbs.reduce((t, x) => t + (x.rating === 'up' ? x.n : 0), 0);
   const rated = thumbs.reduce((t, x) => t + x.n, 0);

@@ -2,7 +2,7 @@
 import { Icon } from '../../kit/icon.tsx';
 import { useRef, useState, type ReactNode } from 'react';
 import { MenuItem, MenuSection, Popover } from '@orchard-suite/ui';
-import { ACROSS, GROUPS, LISTS, NARROWS, type Across, type GroupBy } from '../../../../hub/src/web/admin-pane/paths.ts';
+import { ACROSS, GROUPS, LISTS, NAMES, NARROWS, type Across, type GroupBy } from '../../../../hub/src/web/admin-pane/paths.ts';
 import type { PaneModel } from '../../../../hub/src/web/admin-pane/shape.ts';
 import { findIn, inList, listsOf, nameOf, scoped, type Shown } from '../../../../hub/src/web/admin-pane/facts.ts';
 import { SPACE, TOOL } from '../../../../hub/src/web/admin-pane/rows.ts';
@@ -32,7 +32,7 @@ function Finder({ m, go }: { readonly m: PaneModel; readonly go: Go }) {
   };
   const pick = (h: (typeof hits)[number]): void => {
     show('');
-    go({ [h.key]: h.id });
+    go(h.key === 'name' ? { sheet: `${NAMES}:${h.id}` } : { [h.key]: h.id });
   };
   return (
     <>

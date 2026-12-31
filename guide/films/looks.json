@@ -511,7 +511,7 @@
     "height": 560
   },
   "pictures/every-stack.webp": {
-    "look": "c061435353530230",
+    "look": "c06143535353a232",
     "width": 938,
     "height": 1000
   },
@@ -1300,7 +1300,7 @@
     "height": 620
   },
   "pictures/one-department.webp": {
-    "look": "86d254444e4a4a44",
+    "look": "86d254444a4a4a4c",
     "width": 1138,
     "height": 900
   },
@@ -1320,7 +1320,7 @@
     "height": 674
   },
   "pictures/one-page.webp": {
-    "look": "b15450446c4c4c74",
+    "look": "b150534e484a4a50",
     "width": 1138,
     "height": 1150
   },
@@ -1355,9 +1355,9 @@
     "height": 292
   },
   "pictures/one-who.webp": {
-    "look": "5050604444484674",
+    "look": "525172424a4a4a60",
     "width": 1130,
-    "height": 874
+    "height": 903
   },
   "pictures/org-guide-admin.webp": {
     "look": "88b4a0a2b4aaaaa2",
@@ -3129,6 +3129,11 @@
     "look": "00828e2aa8b51100",
     "width": 732,
     "height": 312
+  },
+  "pictures/tracker-names.webp": {
+    "look": "c082819181819100",
+    "width": 520,
+    "height": 560
   },
   "pictures/tune-about.webp": {
     "look": "8080808080808080",

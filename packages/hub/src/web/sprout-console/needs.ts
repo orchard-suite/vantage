@@ -17,7 +17,8 @@ import { openIncidents, type Incident } from '../../sprout/watch/incidents.ts';
 import { grouped } from '../../sprout/watch/problems.ts';
 import { trialsOn, type Trial } from '../../sprout/watch/trials.ts';
 import { sproutHref } from '../sprout-paths.ts';
-import { appTitles, count, countsIn, dayFrom, lastDays, peopleUse } from './facts.ts';
+import { usersOf } from '../admin-pane/counted.ts';
+import { appTitles, count, countsIn, dayFrom, lastDays } from './facts.ts';
 import { readiness, wantSignIn } from './ready.ts';
 import { grave, kindWords, problemTitle, since, troubleIn, whoHit, withVersion, type Trouble } from './trouble.ts';
 
@@ -103,7 +104,7 @@ async function sproutNeeds(ctx: AppContext, orgId: string, s: SproutConfig): Pro
   if (failed.length) out.push({ id: 'sprout:checks', tone: 'warn', title: failed.length === 1 ? 'One of your own checks failed' : `${failed.length} of your own checks failed`, says: failed[0]!.ask, label: 'See why', href: sproutHref('answers'), result: 'Each check shows what the answer missed' });
   const next = s.waves.filter((w) => w.starts && w.starts > today && w.starts <= dayFrom(today, SOON_DAYS)).sort((a, b) => (a.starts! < b.starts! ? -1 : 1))[0];
   if (next) {
-    const who = (await peopleUse(db, orgId, s)).filter((u) => u.wave === next.name);
+    const who = (await usersOf(ctx, orgId, s)).filter((u) => u.wave === next.name);
     const r = readiness(who, await wantSignIn(db, orgId));
     if (r.lacking.length) out.push({ id: `sprout:wave:${next.name}`, tone: 'warn', title: `${next.name} ${/ and |s$/.test(next.name) ? 'start' : 'starts'} ${dayWords(next.starts!)}`, says: `${count(r.ready)} of their ${count(r.people)} people are ready. ${count(r.lacking.length)} ${r.lacking.length === 1 ? 'has' : 'have'} something missing.`, label: 'Get them ready', href: sproutHref('people'), result: 'The page says what each group lacks, and sends it to them' });
   }

@@ -10,6 +10,8 @@ import type { About, Apart, CutId, PaneModel, PaneNeed, PanePerson } from './sha
 
 export const sum = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0);
 export const pl = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+/** An id in words: weekly-status is Weekly status. */
+export const titled = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1).replace(/[-_]+/g, ' ');
 /** Dollars at a glance: whole ones, and <$1 for what is under one. */
 export const money = (v: number): string => (v < 0.005 ? '$0' : v < 1 ? '<$1' : `$${Math.round(v).toLocaleString('en-US')}`);
 export const pct = (v: number): string => `${(v * 100).toFixed(1)}%`;
@@ -178,7 +180,7 @@ export const usedLately = (p: PanePerson): boolean => !p.left && p.last !== null
 export const lastWords = (p: PanePerson): string => (p.last === null ? 'never' : p.last === 0 ? 'today' : p.last === 1 ? 'yesterday' : `${p.last} days ago`);
 
 /** What a search finds, the ones that start with the words first. */
-export function findIn(m: PaneModel, words: string): readonly { readonly key: Named; readonly id: string; readonly name: string; readonly what: string }[] {
+export function findIn(m: PaneModel, words: string): readonly { readonly key: Named | 'name'; readonly id: string; readonly name: string; readonly what: string }[] {
   const q = words.trim().toLowerCase();
   if (!q) return [];
   const all = [
@@ -187,6 +189,7 @@ export function findIn(m: PaneModel, words: string): readonly { readonly key: Na
     ...m.people.map((x) => ({ key: 'person' as const, id: x.id, name: x.name, what: x.away ? 'Left' : (nameOf(m, 'dept', x.depts[0]) ?? '') })),
     ...m.tools.map((x) => ({ key: 'tool' as const, id: x.id, name: x.name, what: 'Tool' })),
     ...m.spaces.map((x) => ({ key: 'space' as const, id: x.id, name: x.name, what: 'Space' })),
+    ...(m.names ?? []).map((x) => ({ key: 'name' as const, id: x.id, name: x.name, what: 'From a tracker' })),
   ];
   const at = (name: string): number => name.toLowerCase().indexOf(q);
   return all.filter((x) => at(x.name) >= 0).sort((a, b) => Number(at(a.name) > 0) - Number(at(b.name) > 0)).slice(0, 8);

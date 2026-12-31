@@ -125,6 +125,8 @@ export interface ShedBuilder {
 /** One entry of the shed in outline: where it sits, and what it hands out beside its tools, whoever holds it. */
 export interface ShedEntry {
   readonly name: string;
+  /** What people read for its name, where the shed says one. */
+  readonly title?: string;
   /** The unit of the org chart it stands for. */
   readonly unit: string;
   /** Every entry it sits under, broadest first. */

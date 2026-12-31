@@ -142,9 +142,13 @@ export async function usedIn(db: Db, orgId: string, spans: readonly Span[]): Pro
 
 /** The app of each template, by the name people know it. */
 export async function appTitles(db: Db, orgId: string): Promise<(app: string) => string> {
-  const by = new Map((await agentTemplates(db, orgId)).map((t) => [t.name, capital(t.title.replace(/ tools$/i, ''))]));
+  const by = new Map((await agentTemplates(db, orgId)).map((t) => [t.name, titleOf(t)]));
   return (app) => (app === HUB_APP ? 'Vantage' : app === WEB_APP ? 'The web' : (by.get(app) ?? sentence(app)));
 }
+
+/** A template with no title of its own is called by its id, and an id is read as words. */
+const titleOf = (t: { readonly name: string; readonly title: string }): string => (t.title.toLowerCase() === t.name.toLowerCase() || ID.test(t.title) ? sentence(t.title) : capital(t.title.replace(/ tools$/i, '')));
+const ID = /^[a-z0-9]+([-_][a-z0-9]+)+$/;
 
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const sentence = (s: string): string => capital(s.replace(/[_-]+/g, ' ').trim());

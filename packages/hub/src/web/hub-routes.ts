@@ -36,7 +36,8 @@ export function hubRoutes(ctx: AppContext): Hono<HubEnv> {
       return c.redirect(paneHref({ sheet: `person:${id}` }), 302);
     }
     const model = await openPane(ctx, p, c.req.query('month'));
-    const person = model.people.find((x) => x.id === id);
+    // A name only an issue tracker mentioned opens too: its page says so, and leads to where it is joined.
+    const person = model.people.find((x) => x.id === id) ?? model.names?.find((x) => x.id === id);
     if (!person) throw notFound('that person');
     return sendSettings(ctx, c, p, { title: person.name, on: { admin: 'control' }, crumbs: [{ label: person.name }], wide: true, view: { kind: 'hub', ...model } });
   });

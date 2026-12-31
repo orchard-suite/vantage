@@ -173,6 +173,8 @@ export interface PaneModel {
   readonly people: readonly PanePerson[];
   /** Which instructions everybody's agents start with, for a system role alone. */
   readonly reads?: PaneReads;
+  /** Names an issue tracker's import left here, which count as nobody: each opens beside the others, to join it to its person. */
+  readonly names?: readonly { readonly id: string; readonly name: string }[];
   readonly apart: readonly Apart[];
   /** Set where the hub reads what computers sent Tally, with the day they sent the most past the gateway's own count. */
   readonly computers?: { readonly over?: string };

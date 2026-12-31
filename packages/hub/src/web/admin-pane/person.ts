@@ -43,7 +43,8 @@ import { pl } from './facts.ts';
 import { paneHref } from './paths.ts';
 import type { PersonFixes, PersonLine, PersonPage } from './person-shape.ts';
 import { wheresFor } from './person-reads.ts';
-import { calledBy, titled } from './reads.ts';
+import { titled } from './facts.ts';
+import { calledBy } from './reads.ts';
 import type { SheetAct } from './shape.ts';
 import { personSheet } from './sheets.ts';
 

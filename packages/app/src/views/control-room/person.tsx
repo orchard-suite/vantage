@@ -8,7 +8,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { calls, fails, money, pl, showsOwn, told, untold, used } from '../../../../hub/src/web/admin-pane/facts.ts';
-import { adminPersonHref, oneOf, paneHref, type One } from '../../../../hub/src/web/admin-pane/paths.ts';
+import { adminPersonHref, oneOf, NAMES, paneHref, type One } from '../../../../hub/src/web/admin-pane/paths.ts';
 import { factsLine, firstOf, flagsOf, type Flag } from '../../../../hub/src/web/admin-pane/person-facts.ts';
 import type { PersonFixes, PersonLine, PersonPage, PersonWords } from '../../../../hub/src/web/admin-pane/person-shape.ts';
 import { wrongOf } from '../../../../hub/src/web/admin-pane/reads-facts.ts';
@@ -268,6 +268,7 @@ export function PersonView({ m, id, query }: { readonly m: PaneModel; readonly i
   const outer = useActs();
   const acts = useMemo(() => ({ ...outer, refresh: async () => void (await Promise.all([outer.refresh(), client.invalidateQueries({ queryKey: [ONE] })])) }), [outer, client]);
   const p = m.people.find((x) => x.id === id);
+  const name = m.names?.find((x) => x.id === id);
   const at = all.findIndex((x) => x.id === id);
   // A sheet opened from here stays over this page; anything else it asks for is the Control room's.
   const go: Go = (to) => navigate(to.sheet && !to.sheet.startsWith('person:') ? adminPersonHref(id, { ...one, sheet: to.sheet }) : to.sheet ? adminPersonHref(to.sheet.slice('person:'.length)) : paneHref({ month: one.month, ...to }));
@@ -281,7 +282,20 @@ export function PersonView({ m, id, query }: { readonly m: PaneModel; readonly i
           </ActsContext.Provider>
         ) : (
           <div className="det">
-            <PageTitle>Nobody here goes by that address</PageTitle>
+            <a className="back" href={paneHref({ across: m.reads ? 'reads' : undefined, month: one.month })}>
+              <Icon name="left" size={14} />
+              Everyone
+            </a>
+            <div className="hd">
+              <div className="say">
+                <PageTitle>{name ? name.name : 'Nobody here goes by that address'}</PageTitle>
+              </div>
+            </div>
+            {name ? (
+              <p className="fct">
+                It is only a name an issue tracker mentioned, so it has no agent and is not counted. <a href={paneHref({ month: one.month, sheet: `${NAMES}:${name.id}` })}>Join it to its person</a>
+              </p>
+            ) : null}
           </div>
         )}
       </div>

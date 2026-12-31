@@ -12,7 +12,7 @@ import { clockText, type PersonAct } from '../changes-data.ts';
 import { saidOf } from '../change-words.ts';
 import { can, overrides, ROLE_WORDS, type SystemRole } from '../../roles.ts';
 import { orgLimits, personLimits } from '../../revise/limits.ts';
-import { grants, mailOf, people, spaces, teams, type HeldPerson } from '../../shared/facts.ts';
+import { grants, mailOf, spaces, teams, type HeldPerson } from '../../shared/facts.ts';
 import { lastUsedSql } from '../../auth/agents.ts';
 import { sproutSettings } from '../../sprout/settings.ts';
 import { thumbsIn } from '../../sprout/corrections-read.ts';
@@ -29,8 +29,10 @@ import { appTitles, countsIn, lastDays, quietOnes } from '../sprout-console/fact
 import { timeOf } from '../sprout-console/trouble.ts';
 import { USE_DAYS } from '../../money/uses.ts';
 import { givable, nameOf, type ShedTool } from '../../toolshed/holdings.ts';
+import { whoCounts } from './counted.ts';
 import { departmentsOf } from './departments.ts';
 import { gapsOf, heldBy, type Held } from './held.ts';
+import { calledName } from './names.ts';
 import { needsOf } from './needs.ts';
 import { NO_TEAM } from './paths.ts';
 import { paneReads } from './reads.ts';
@@ -145,7 +147,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
   // A team's page is made from every count, and team.ts takes out what its reader may not see.
   const seesUse = !!team || readsPeople(p);
   const s = await sproutSettings(db, orgId);
-  const folk = await people(db, orgId);
+  const { folk, names } = await whoCounts(ctx, orgId, now);
   const everyone = folk.everyone;
   const [spent, held, access, groups, depts, titles, seen, limits, own, facts, title, problems, asks, room, computers, answers, roles, setup] = await Promise.all([
     spentIn(ctx, orgId, month, now),
@@ -229,7 +231,9 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
   const reads = team ? undefined : await paneReads(ctx, orgId, { folk, held, depts, spaces: access.of, teamSpaces: access.spaces.length, persona: s.persona });
   const bySlug = new Map(access.spaces.map((w) => [w.slug, w.id]));
   const byName = new Map(rows.flatMap((r) => [[r.name.toLowerCase(), r] as const, ...(mail.get(r.id) ?? []).map((a) => [a, r] as const)]));
-  const named = (x: string | undefined): string => (x ? (byName.get(x.toLowerCase())?.name ?? x) : '');
+  // A change may be about a name that counts as nobody: it is still called by it.
+  const others = new Map(names.flatMap((u) => [u.email, u.subject].flatMap((a) => (a ? [[a.toLowerCase(), calledName(u)] as const] : []))));
+  const named = (x: string | undefined): string => (x ? (byName.get(x.toLowerCase())?.name ?? others.get(x.toLowerCase()) ?? x) : '');
   const changes = facts.changes.map((a): PaneChange => {
     const u = a.undo && can(p, 'changes', 'act') && (!a.undo.platform || gives) ? a.undo : undefined;
     return { id: a.id, when: whenSaid(a.at, today), who: named(a.who), what: `${saidOf(a, named(a.whom))}${a.target ? ` ${named(a.target)}` : ''}`, ...aboutOf(a, base, byName), ...(u ? { undo: u } : {}) };
@@ -246,6 +250,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     ...base,
     people: cost.rows,
     ...(reads ? { reads } : {}),
+    ...(!team && names.length ? { names: names.map((u) => ({ id: u.id, name: calledName(u) })) } : {}),
     apart: cost.apart,
     ...(spent.computers.state === 'read' && spent.gateway.state === 'read' ? { computers: overSaid(spent.computers.over) } : {}),
     ...(today.startsWith(key) ? { runs: monthDays(key, today).all.length } : {}),
