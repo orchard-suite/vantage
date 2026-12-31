@@ -17,7 +17,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, scopedDocumentById } from './common.ts';
 import { badRequest, BUNDLE_POLICY, HttpError } from '../http.ts';
-import { findItem, findReadable } from '../tracking/access.ts';
+import { findItem, findReadable, requireNotStake } from '../tracking/access.ts';
 import { fileHref, previewOf, previewType } from '../tracking/file-preview.ts';
 import { storedFile } from '../tracking/item-pages.ts';
 import { PUBLIC_FIELDS, publicView } from '../tracking/public-view.ts';
@@ -29,7 +29,7 @@ import { attach, hold, link, move, note, put, release, watch, type WriteAnswer }
 import { abort } from '../tracking/abort.ts';
 import { putOrStart } from '../tracking/start.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
-import { ask, ASK_SHAPE, withdrawQuestion } from '../tracking/questions.ts';
+import { ask, ASK_SHAPE, asks, withdrawQuestion } from '../tracking/questions.ts';
 import { Picture } from '../page-comments/picture.ts';
 import { PICTURES_PER_ANSWER } from '../tracking/answer-pictures.ts';
 import { answerCard } from '../sprout/start-card.ts';
@@ -310,7 +310,9 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   app.post('/items/:item/steps/look', async (c) => {
     const p = principal(c);
     const sent = await body(c, z.object({ now: z.boolean().optional() }));
-    return c.json(await lookAtSteps(ctx, await findReadable(ctx, p, item(c)), { when: sent.now === true ? 'asked' : 'opened', who: p.userId, now: sent.now === true }));
+    const f = await findReadable(ctx, p, item(c));
+    requireNotStake(f, f.item.questions.some((q) => asks(q, p)));
+    return c.json(await lookAtSteps(ctx, f, { when: sent.now === true ? 'asked' : 'opened', who: p.userId, now: sent.now === true }));
   });
   reg.add({ method: 'post', path: '/items/:item/withdraw', summary: "withdraw: the side that asked takes back an open question it no longer needs (VAN-3137), with a note that says why: the fact that settled it, or that it was asked in error. It answers nothing; it clears the question and tells the people it asked and the item's holder. The one who asked, an agent acting for the same person, or for a question the hub asked, the item's owner and their agents", tag: 'items', params: ['item'], body: { note: 'why it is withdrawn', question: 'optional: which open question, by id; else the newest your side asked' }, auth: 'viewer' });
   app.post('/items/:item/withdraw', async (c) => answer(c, await withdrawQuestion(ctx, principal(c), item(c), await body(c, WithdrawBody), idempotencyKey(c))));

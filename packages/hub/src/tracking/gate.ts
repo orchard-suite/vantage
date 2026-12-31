@@ -10,6 +10,7 @@ import { workspaceById } from '../workspace-by-id.ts';
 import type { Db } from '../db/db.ts';
 import type { Role } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
+import { stakeholderText } from '../filers.ts';
 import { classOf, rootOf, stateOf, type KindDef } from './kinds.ts';
 import type { Ground } from './ground.ts';
 import { asksNote, keyed, met, needWords, type Given } from './gate-needs.ts';
@@ -36,6 +37,8 @@ export interface Caller {
   readonly teamIds: readonly string[];
   /** Their role in the item's workspace; undefined when they see it only because it names them. */
   readonly role: Role | undefined;
+  /** The item's space, by name, when they are its stakeholder and nothing more there (VAN-3155 point 13): what a refusal names. */
+  readonly stakes?: string;
   /** An agent acting for the person (VAN-2009): it holds the person's roles, and never makes a move for people only. */
   readonly agent: boolean;
   /** For an agent: the standing delegation in force that gives it the item (VAN-2010), when one does. */
@@ -358,7 +361,7 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (peopleOnly(move, item.labels) && caller.rule) return refuse(`${move.label ?? 'this move'} is for people only; a rule never makes it (VAN-3176)`, 'Only a person can do this.');
   if (peopleOnly(move, item.labels) && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it. Stage it for your person to confirm in one press: {"item": "${item.key}", "suggest": {"move": "${to}", "values": {"note": "<what you would say>"}, "why": {"note": "<why>"}}} (guide#the-triage-job)`, 'Only a person can do this.');
   if (move.agents && !caller.agent) return refuse(`${move.label ?? 'this move'} is for agents only; a person never makes it. An agent acting for someone who may make it does (VAN-3063)`, 'Only an agent can do this.');
-  if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${makers(move)}`, move.who?.includes('lead') ? 'Only a lead of this space can make this move.' : "You can't make this move.");
+  if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${makers(move)}${caller.stakes ? `; ${stakeholderText(caller.stakes)}` : ''}`, move.who?.includes('lead') ? 'Only a lead of this space can make this move.' : "You can't make this move.");
   if (closesForHolder(def, move, item, caller, members) && !given.note?.trim()) return refuse(`nobody holds ${item.key}, so you ${move.label ?? 'close'} it for its holder as its owner, and that needs a note that says why it is done (VAN-3117)`, 'Say why it is done.');
   // Every need it lacks, named at once, so one answer says all that is missing.
   const lacks = weighed(def, move, given.filled ?? item, ownNeeds(def, move, given.filled ?? item)).filter((n) => !n.split('|').some((x) => met(x, item, given))).map((n) => {

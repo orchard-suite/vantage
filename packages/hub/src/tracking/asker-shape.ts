@@ -45,7 +45,7 @@ export const ALSO_ASKED = 'Another asker';
 export const askerCalled = (s: Asked, userId: string | null | undefined): typeof ASKER | typeof ALSO_ASKED | undefined => (!userId ? undefined : s.askerId === userId ? ASKER : s.askers.includes(userId) ? ALSO_ASKED : undefined);
 
 /** How many asked, in words. */
-export const askedText = (n: number): string => `${peopleWords(n)} asked`;
+export const askedText = (n: number): string => `${n ? peopleWords(n) : 'nobody'} asked for it`;
 
 /** A number of people, in words. */
 export const peopleWords = (n: number): string => (n === 1 ? '1 person' : `${n} people`);

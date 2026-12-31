@@ -291,7 +291,7 @@ export async function requireWorkspace(db: Db, p: Principal | undefined, slug: s
   const row = await workspaceBySlug(db, p.orgId, slug);
   if (!row) throw notFound('workspace');
   const ws = (await accessibleWorkspaces(db, p)).find((w) => w.id === row.id);
-  if (!ws) throw await closedAnswer(db, row.id, `space ${row.slug}`);
+  if (!ws) throw await closedAnswer(db, row.id, `space ${row.slug}`, p, { space: true });
   return fenced(db, p, await checked(db, ws, role, o), role, o);
 }
 
@@ -299,7 +299,7 @@ export async function requireWorkspace(db: Db, p: Principal | undefined, slug: s
 export async function requireWorkspaceById(db: Db, p: Principal, workspaceId: string, role: Role, o: RoleCheck = {}): Promise<AccessibleWorkspace> {
   const all = await accessibleWorkspaces(db, p);
   const ws = all.find((w) => w.id === workspaceId);
-  if (!ws) throw await closedAnswer(db, workspaceId, 'the space');
+  if (!ws) throw await closedAnswer(db, workspaceId, 'the space', p);
   return fenced(db, p, await checked(db, ws, role, o), role, o);
 }
 

@@ -18,7 +18,8 @@ If they have used Vantage before, they can open the space now. If not, they can 
 |---|---|
 | Can view | Read everything and comment |
 | Can edit | Also write pages, decisions, and work |
-| Can file requests | Only send the team a [request](view:requests), and follow their own |
+| Stakeholder | Send the team a [request](view:requests), and read what others asked for and what the team plans. Nothing else |
+| Can file requests | Only send the team a [request](view:requests), and follow their own and the open ones |
 
 Give the smallest one that lets the person do their work. You can change it later from the same row.
 
@@ -34,6 +35,24 @@ Type the team's name in place of an email address, and pick it from the list. Wh
 
 The row **Everyone in the organization** does the same for all people. In most spaces it is set to **Can file requests**, so anyone can ask the team for something.
 
+## Let someone follow the work, and change nothing {#stakeholders}
+
+Some people care how the work goes, but do not do it. A store lead waits for a new page. A director wants to know what is next. Make them a **Stakeholder**.
+
+When they open the space, they see one page:
+
+![A space as a stakeholder sees it: their requests, the other open requests, and the roadmap](pictures/space-stakeholder.webp)
+
+- **Your requests** is what they asked for, and where each one stands.
+- **Other open requests** is what other people asked for. A request someone kept private is not there.
+- **Roadmap** is what the team plans: now, next, and later. Each line says how many people asked for it.
+
+They can press **New request**, and they can watch anything on the page. They cannot read the team's notes, its pages, or its other work, and they cannot change anything.
+
+The managers of the space's owner are stakeholders by themselves. You do not add them. This is not so in a Restricted space, or in a person's own space.
+
+They find these spaces under **You are a stakeholder**, at the end of the list of spaces.
+
 ## Why someone is in the list who was not invited
 
 People can see a space because of where it sits in the organization. A department's people can see the spaces under it. The column **How they are in** says which it is:
@@ -43,6 +62,7 @@ People can see a space because of where it sits in the organization. A departmen
 | Owner | They own the space |
 | Named here | Someone invited them |
 | A team or a department | They are in that group |
+| Manages the space's owner | They are the owner's manager, or a manager above. They are a stakeholder until you pick something else for them |
 
 To check one person, press **Share** on any document, then **People**, then **See who has access**.
 

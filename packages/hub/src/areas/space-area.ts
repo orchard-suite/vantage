@@ -11,6 +11,7 @@
  * only the steward moves a thing out (`mayGo` in `area.ts`). An area is
  * removed once it is empty.
  */
+import { isFilerRole } from '../filers.ts';
 import { slug as slugOf } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -129,7 +130,7 @@ export async function areaAct(ctx: AppContext, p: Principal, spaceSlug: string, 
     return removeArea(ctx, p, space, area);
   }
   if (!area && !name) throw badRequest(`an area is named for what it protects, from this estate's list: ${allowed.join(', ')}. A subject or a team is a space of its own, never an area`);
-  if (input.members?.some((m) => m.role === 'filer')) throw badRequest('an area clears people as viewer or author; a filer files requests into a space and reads nothing in it');
+  if (input.members?.some((m) => isFilerRole(m.role))) throw badRequest('an area clears people as viewer or author; a filer or a stakeholder files requests into a space and reads nothing in an area of it');
   const steward = input.steward ? await userByEmail(ctx.db, p.orgId, input.steward.trim().toLowerCase()) : undefined;
   if (input.steward && !steward) throw badRequest(`${input.steward} has not signed in here; a steward is a person the area clears`);
   const lines: string[] = [];

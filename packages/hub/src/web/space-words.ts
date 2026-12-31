@@ -10,7 +10,7 @@ export const spaceApi = (slug: string): string => `/api/v1/workspaces/${encodeUR
 
 export const DELETE_RULE_TEXT: Readonly<Record<DeleteRule, string>> = { makers: 'The person who made it', authors: 'Anyone who can edit', owner: 'Only the owner' };
 
-export const ROLE_TEXT = { filer: 'Can file requests', viewer: 'Can view', author: 'Can edit' } as const;
+export const ROLE_TEXT = { filer: 'Can file requests', stakeholder: 'Stakeholder', viewer: 'Can view', author: 'Can edit' } as const;
 export type MemberRole = keyof typeof ROLE_TEXT;
 
 /** The share of what a team uses in its tracker that comes across, as a whole percent, never rounded up: 100% means all of it. */

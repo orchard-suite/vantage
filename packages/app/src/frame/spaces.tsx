@@ -329,6 +329,33 @@ function NewWorkspace() {
   );
 }
 
+/** A list this short opens by itself; a manager of many owners has a longer one, folded. */
+const STAKES_OPEN = 5;
+
+function StakeSpace({ w, here }: { readonly w: { readonly slug: string; readonly name: string }; readonly here: boolean }) {
+  return <Line lead={<Icon name="layers" size={14} />} label={w.name} href={`/w/${encodeURIComponent(w.slug)}`} on={here} />;
+}
+
+/** The spaces the reader is a stakeholder of (VAN-3155): each opens on its queue and its roadmap, and has nothing under it. */
+function StakeSpaces({ frame, open }: { readonly frame: FrameModel; readonly open: string | undefined }) {
+  const all = frame.shell.stakes;
+  if (!all?.length) return null;
+  return (
+    <details className="tn spx-beyond" open={all.length <= STAKES_OPEN || all.some((w) => w.slug === open)}>
+      <summary className="spx-sec rule">
+        <Icon name="right" size={12} className="tw" />
+        <span className="t">You are a stakeholder</span>
+        <span className="ct">{all.length}</span>
+      </summary>
+      <nav className="spx-list" aria-label="Spaces you are a stakeholder of">
+        {all.map((w) => (
+          <StakeSpace key={w.slug} w={w} here={w.slug === open} />
+        ))}
+      </nav>
+    </details>
+  );
+}
+
 /** The panel; `open` is the space the page is in. */
 export function SpacesPanel({ frame, open, node, onClose, onCreate }: { readonly frame: FrameModel; readonly open: string | undefined; readonly node: FrameNode | undefined; readonly onClose: () => void; readonly onCreate: (o: { readonly space?: string }) => void }) {
   const client = useQueryClient();
@@ -416,6 +443,7 @@ export function SpacesPanel({ frame, open, node, onClose, onCreate }: { readonly
             </nav>
           </details>
         ) : null}
+        <StakeSpaces frame={frame} open={open} />
       </Filtered>
       <div className="spx-foot">
         {frame.user.makesWorkspaces ? <NewWorkspace /> : null}

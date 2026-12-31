@@ -1,6 +1,7 @@
 /**
  * The page of a request for someone who reads its public view alone
- * (VAN-3155 points 11 and 12), and what a request's page adds for whoever
+ * (VAN-3155 points 11 and 12), and of a roadmap item for a stakeholder of
+ * its space (point 13), and what a request's page adds for whoever
  * reads it whole: who a note is for, and what its asker may change. The
  * public page is drawn from public-view.ts and the request's public
  * stream, so it holds no word its team kept to itself.
@@ -20,6 +21,7 @@ import { bodyOf } from '../tracking/read.ts';
 import { logOf, publicActors, publicView, readerOfPublic, type BecameWork, type PublicView } from '../tracking/public-view.ts';
 import type { AskCard } from '../tracking/questions.ts';
 import { isOpen, typeNamed } from '../tracking/request-types.ts';
+import type { Horizon } from '../tracking/horizon.ts';
 import { isRequest } from '../tracking/risk.ts';
 import type { ItemState, LabelValue } from '../tracking/state.ts';
 import { publicCard } from '../desk/public-stage.ts';
@@ -88,7 +90,8 @@ export interface PublicItemModel {
   readonly cls: ItemState['class'];
   readonly since: string;
   readonly filed: string;
-  readonly asking: Asking;
+  /** On a request: who asked, and what the reader may do about it. */
+  readonly asking?: Asking;
   /** Who filed it for its first asker, said to that asker alone. */
   readonly filedBy?: string;
   readonly open: boolean;
@@ -103,6 +106,8 @@ export interface PublicItemModel {
   readonly approval?: { readonly says: string; readonly waits: readonly string[]; readonly approved: readonly string[] };
   readonly became: readonly PublicWork[];
   readonly repeats?: PublicWork;
+  /** On a roadmap item: how many people asked for it, and when its team means to do it. */
+  readonly plan?: { readonly asked: number; readonly horizon?: Horizon };
   readonly card?: AskCard;
   readonly moves: readonly PublicMove[];
   readonly files: ItemModel['files'];
@@ -156,7 +161,7 @@ async function activity(ctx: AppContext, p: Principal, f: Found, v: PublicView, 
   return timelineModel(foldTimeline(events, new Map(), new Map(), (n) => mine.has(n)), 0, keys, me, (id) => (id === v.state ? v.stateText : states.get(id)));
 }
 
-/** The page of a request for a reader of its public view. */
+/** The page of an item for a reader of its public view. */
 export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promise<PublicItemModel> {
   const stream = await logOf(ctx, f);
   const [v, files, acts] = await Promise.all([publicView(ctx, p, f, stream), filesOf(ctx, f), askerActs(ctx, p, f)]);
@@ -171,7 +176,7 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
     cls: v.class,
     since: nearDay(v.since),
     filed: nearDay(v.filed),
-    asking: { api: apiOf(v.key), count: v.askers, mine: v.asks, ...acts },
+    ...(v.asks === undefined ? {} : { asking: { api: apiOf(v.key), count: v.asked, mine: v.asks, ...acts } }),
     ...(v.filedBy ? { filedBy: v.filedBy } : {}),
     open: v.open,
     ...(v.type ? { type: v.type.title } : {}),
@@ -179,11 +184,12 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
     owner: v.owner,
     holders: v.holders,
     watching: v.watching,
-    body: v.body ? { html: bodyHtml('request', v.body, keys) } : null,
+    body: v.body ? { html: bodyHtml(v.asks !== undefined ? 'request' : 'item', v.body, keys) } : null,
     ...(v.line ? { line: v.line } : {}),
     ...(v.approval ? { approval: v.approval } : {}),
     became: v.became.map(workOf),
     ...(v.repeats ? { repeats: workOf(v.repeats) } : {}),
+    ...(v.asks === undefined ? { plan: { asked: v.asked, ...(v.horizon ? { horizon: v.horizon } : {}) } } : {}),
     ...(card ? { card } : {}),
     moves: v.moves.filter((m) => m.to !== duplicateOf(v.moves)).map((m) => ({ to: m.to, label: `${m.label.charAt(0).toUpperCase()}${m.label.slice(1)}`, note: asksNote(m.needs) })),
     files: files.map((x) => ({ name: x.name, ...fileLink(v.key, x), size: `${x.size.toLocaleString('en-US')} bytes` })),

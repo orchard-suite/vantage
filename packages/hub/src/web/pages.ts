@@ -47,6 +47,7 @@ import { libraryRoutes } from './library-routes.ts';
 import { docRoutes } from './doc-page.ts';
 import { guideRoutes } from './guide-routes.ts';
 import { profileRoutes } from './profile-page.ts';
+import { stakeholderRoutes } from './stakeholder-page.ts';
 import { kindAmong, kindNamed, kindsIn } from '../tracking/kinds.ts';
 import { workRoutes } from './work-routes.ts';
 import { workTabModel } from './work-model.ts';
@@ -195,6 +196,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
 
   // A person's own space opens on their page (VAN-5102); its Overview is a tab there.
   app.route('/', profileRoutes(ctx));
+  // A space opens for its stakeholder on its queue and its roadmap (VAN-3155).
+  app.route('/', stakeholderRoutes(ctx));
 
   app.get('/w/:workspace', async (c) => {
     const p = c.get('principal');

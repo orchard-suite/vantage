@@ -12,7 +12,7 @@ import type { Db } from '../db/db.ts';
 import { personByAddress } from '../auth/people.ts';
 import { requireFiles } from '../filers.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
-import { findReadable, notesAsAsker, ownsAsk, requireNotManaged, type Found } from './access.ts';
+import { findReadable, notesAsAsker, ownsAsk, requireNotManaged, requireNotStake, type Found } from './access.ts';
 import { personWhoMayAsk } from './asker-person.ts';
 import { askedText, askersOf, isAsker } from './asker-shape.ts';
 import { membersOf, namedBy } from './gate.ts';
@@ -56,10 +56,11 @@ export async function join(ctx: AppContext, p: Principal, ref: string, who: true
   const f = await findReadable(ctx, p, ref);
   requireNotManaged(f);
   if (f.locked) throw forbidden(f.locked);
+  const self = who === true || who === 'me' || (await personByAddress(ctx.db, p.orgId, who)) === p.userId;
+  if (!self) requireNotStake(f);
   const def = f.kind.definition;
   if (rootOf(def) !== 'request') throw badRequest(`people join a request, and ${f.item.key} is a ${f.kind.name}; work says who asked for it through the requests it came from`);
   if (p.module || p.rule || f.caller.job || f.caller.automation) throw forbidden('a person joins a request, themselves or through their agent; an app, a job, and an automation token ask for nothing');
-  const self = who === true || who === 'me' || (await personByAddress(ctx.db, p.orgId, who)) === p.userId;
   refuse(f, f.item, self);
   if (self) await requireFiles(ctx.db, p, f.item.workspaceId);
   const person = self ? p.userId : await personWhoMayAsk(ctx, p, f.item.workspaceId, who, f.caller.role === 'author');
@@ -71,7 +72,7 @@ export async function join(ctx: AppContext, p: Principal, ref: string, who: true
     refuse(f, s, self);
     return {
       events: [{ id: s.id, data: { type: 'joined', userId: person, ...(self ? {} : { how: 'added' as const }) } }],
-      line: `${self ? `you joined ${s.key} and follow it` : `added ${who} to ${s.key}; they follow it and hear each step`}; ${askedText(askersOf(s).length + 1)} for it`,
+      line: `${self ? `you joined ${s.key} and follow it` : `added ${who} to ${s.key}; they follow it and hear each step`}; ${askedText(askersOf(s).length + 1)}`,
       key: s.key,
       named,
     };
@@ -88,7 +89,7 @@ export function askersMoved(def: KindDef, goes: ItemState, stays: ItemState): Ev
   const asked = askersOf(stays).length + come.length;
   return [
     ...come.map((userId): EventData => ({ type: 'joined', userId, how: 'merged', from: goes.id, ...(goes.watchers.includes(userId) ? {} : { quiet: true as const }) })),
-    { type: 'noted', text: `${named} asked for the same thing and was joined to this one. ${askedText(asked)} for it now, and each hears what happens here.`, audience: 'public' },
+    { type: 'noted', text: `${named} asked for the same thing and was joined to this one. ${askedText(asked)} now, and each hears what happens here.`, audience: 'public' },
   ];
 }
 

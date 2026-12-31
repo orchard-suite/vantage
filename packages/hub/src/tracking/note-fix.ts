@@ -17,7 +17,7 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
-import { findReadable, requireNotManaged, type Found } from './access.ts';
+import { findReadable, requireNotManaged, requireNotStake, type Found } from './access.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { answersAsker } from './audience-rule.ts';
 import type { Audience, AudienceEvent } from './audience.ts';
@@ -73,6 +73,7 @@ async function requireChange(ctx: AppContext, tx: Db, p: Principal, f: Found, t:
 async function found(ctx: AppContext, p: Principal, ref: string): Promise<{ f: Found; named: (s: ItemState) => ReturnType<typeof namedBy> }> {
   const f = await findReadable(ctx, p, ref);
   requireNotManaged(f);
+  requireNotStake(f);
   if (f.locked) throw forbidden(f.locked);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   return { f, named: (x) => namedBy(f.kind.definition, x, members) };

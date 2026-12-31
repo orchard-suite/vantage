@@ -5,7 +5,8 @@
  * three asks from outside that wait in the space's request queue, the
  * first of them weighed, a style, and a story to talk over. A finished item
  * carries a note and a script, to open and copy. A request Bob sent to a
- * space he does not open shows what its asker reads.
+ * space he does not open shows what its asker reads; as a stakeholder of
+ * it, he opens it on its queue and its roadmap.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
@@ -131,5 +132,28 @@ async function seedAsked(call: Call, bob: Person, sam: Person): Promise<void> {
   await call(sam.headers, 'POST', `/items/${key}/links`, { rel: 'proof', target: work.key });
   await call(sam.headers, 'POST', `/items/${key}/align`, { verdict: 'fits', brief: 'Clerks in two other stores say the same.' });
   await call(sam.headers, 'POST', `/items/${key}/move`, { to: 'accepted' });
+  await call(sam.headers, 'POST', `/items/${key}/askers`, { person: 'dee@example.com' });
   await call(bob.headers, 'PUT', '/items', { kind: 'STO', title: 'A second card reader for the till', labels: { type: 'buy', manager: 'dee@example.com', cost: 240 }, body: 'On Saturdays the line at the till reaches the door. One reader is not enough.' });
+}
+
+/** What the stores team is asked for and what it plans, as Bob opens it: a stakeholder reads both and changes neither (VAN-3155). */
+export async function seedStakeholder(call: Call, sam: Person, bob: Person, others: readonly Person[]): Promise<void> {
+  const file = async (who: Person, kind: string, title: string, more: Record<string, unknown> = {}): Promise<string> => ((await call(who.headers, 'PUT', '/items', { kind, title, ...more })) as { key: string }).key;
+  for (const [name, base, prefix] of [['Stores roadmap', 'roadmap-item', 'STR'], ['Stores plans', 'plan', 'STP']] as const) await call(sam.headers, 'POST', '/workspaces/stores/documents', { name, yaml: `title: ${name}\nkind: { prefix: ${prefix}, name: ${name}, base: ${base} }\nviews: []\n` });
+  await call(sam.headers, 'PUT', '/workspaces/stores/members', { members: [{ who: bob.email, role: 'stakeholder' }] });
+  const [cy, dee] = [others[0]!, others[1]!];
+  const asks = [
+    await file(cy, 'STO', 'Tell the store when a delivery is late', { labels: { type: 'change' }, body: 'We learn of it when the truck does not come.' }),
+    await file(dee, 'STO', 'Count the stock without closing the store', { labels: { type: 'change' }, body: 'We close for a morning each month to count.' }),
+    await file(cy, 'STO', 'Let two clerks share one till', { labels: { type: 'change' }, body: 'At noon one of them waits.' }),
+  ];
+  const road = async (title: string, body: string): Promise<string> => file(sam, 'STR', title, { body, owner: sam.email });
+  const late = await road('A store knows of a late delivery an hour before', 'The truck reports where it is, and the store gets a message.');
+  const count = await road('Stock is counted while the store is open', 'Clerks scan one shelf at a time.');
+  await road('Every store prints its own price labels', 'No store waits for the weekly box.');
+  for (const [ask, item] of [[asks[0]!, late], [asks[1]!, count]] as const) await call(sam.headers, 'POST', `/items/${ask}/links`, { rel: 'proof', target: item });
+  const plans = [await file(sam, 'STP', 'This month'), await file(sam, 'STP', 'Next month')];
+  await call(sam.headers, 'PUT', '/items', { item: late, plan: plans[0]! });
+  await call(sam.headers, 'PUT', '/items', { item: count, plan: plans[1]! });
+  await call(sam.headers, 'POST', `/items/${plans[0]!}/move`, { to: 'running' });
 }

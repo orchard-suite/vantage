@@ -113,11 +113,44 @@ export const writerSql = (ws: string, user: string): string => `exists (select 1
 const subjectSql = (a: string, user: string): string =>
   `((${a}.subject_kind = 'org' and ${a}.subject_id = lw.org_id) or (${a}.subject_kind = 'user' and ${a}.subject_id = ${user}) or (${a}.subject_kind = 'team' and ${a}.subject_id in (select tm.team_id from team_members tm where tm.user_id = ${user})))`;
 
-/** SQL for whether one holder of a lane (`h.who`) of the space aliased `lw` is the person `user`. The walk up the managers keeps each once, so a loop in the org tree ends it. */
+/** SQL for whether a person (`user`) manages the owner of the space aliased `lw`, however far above. The walk up keeps each once, so a loop in the org tree ends it. */
+const managesSql = (user: string): string =>
+  `${user} in (with recursive up (id) as (select pm.manager_id from person_managers pm where pm.org_id = lw.org_id and pm.user_id = lw.owner_user_id union select pm.manager_id from up join person_managers pm on pm.org_id = lw.org_id and pm.user_id = up.id) select up.id from up)`;
+
+/** SQL for a space (by its alias) whose owner's managers are its stakeholders though nobody named them: a team's. A person's own space is a desk of one, an area opens to whom it clears, and a restricted space to whom it names (VAN-3155 points 13 and 19). */
+export const managersHold = (a: string): string => `(${a}.kind = 'team' and ${a}.level is distinct from 'restricted')`;
+
+/** SQL for whether a person (`user`) is a stakeholder of the space aliased `lw` by managing its owner (VAN-3155 point 13). */
+const impliedSql = (user: string): string => `(${managersHold('lw')} and ${managesSql(user)})`;
+
+/** SQL for whether a person (`user`) is a stakeholder of a space (`ws`) by managing its owner, whatever more the space gives them. */
+export const managerStakeSql = (ws: string, user: string): string => `exists (select 1 from workspaces lw where lw.id = ${ws} and ${impliedSql(user)})`;
+
+/** SQL for whether a person (`user`) is a stakeholder of the space aliased `lw`: named one or managing its owner, and given nothing more there. */
+const stakesSql = (user: string): string =>
+  `((exists (select 1 from filers sf where sf.workspace_id = lw.id and sf.role = 'stakeholder' and ${subjectSql('sf', user)}) or ${impliedSql(user)})
+    and lw.owner_user_id is distinct from ${user} and not exists (select 1 from grants sg where sg.workspace_id = lw.id and ${subjectSql('sg', user)}))`;
+
+/** SQL for whether a person (`user`) is a stakeholder of a space (`ws`), and nothing more there. */
+export const stakeholderSql = (ws: string, user: string): string => `exists (select 1 from workspaces lw where lw.id = ${ws} and ${stakesSql(user)})`;
+
+/**
+ * SQL for the ids of every space a person is a stakeholder of, as an array, whatever more a space gives them. It
+ * names no row of the query around it, so a list works it out once. `user` and `teams` name the parameters that hold them.
+ */
+export const stakedSpacesSql = (user: string, teams: string): string => {
+  const org = `(select su.org_id from users su where su.id = ${user})`;
+  return `array(select sf.workspace_id from filers sf where sf.role = 'stakeholder' and ((sf.subject_kind = 'org' and sf.subject_id = ${org}) or (sf.subject_kind = 'user' and sf.subject_id = ${user}) or (sf.subject_kind = 'team' and sf.subject_id = any(${teams}::text[])))
+    union select sw.id from workspaces sw where sw.org_id = ${org} and ${managersHold('sw')} and sw.owner_user_id in (
+      with recursive below (id) as (select pm.user_id from person_managers pm where pm.org_id = ${org} and pm.manager_id = ${user} union select pm.user_id from below join person_managers pm on pm.org_id = ${org} and pm.manager_id = below.id) select below.id from below))`;
+};
+
+/** SQL for whether one holder of a lane (`h.who`) of the space aliased `lw` is the person `user`. */
 const holdsSql = (user: string): string =>
   `case h.who when 'org' then true when 'writers' then ${writesSql(user)}
     when 'filers' then exists (select 1 from filers mf where mf.workspace_id = lw.id and ${subjectSql('mf', user)})
-    when 'managers' then ${user} in (with recursive up (id) as (select pm.manager_id from person_managers pm where pm.org_id = lw.org_id and pm.user_id = lw.owner_user_id union select pm.manager_id from up join person_managers pm on pm.org_id = lw.org_id and pm.user_id = up.id) select up.id from up)
+    when 'stakeholders' then ${stakesSql(user)}
+    when 'managers' then ${managesSql(user)}
     else h.who = 'user:' || ${user} or (h.who like 'team:%' and exists (select 1 from team_members tm where tm.team_id = substr(h.who, 6) and tm.user_id = ${user})) end`;
 
 /**
