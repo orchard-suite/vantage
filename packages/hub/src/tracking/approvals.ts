@@ -19,7 +19,8 @@ import { approveQuestion } from './hub-questions.ts';
 import { classOf, rootOf, type KindDef } from './kinds.ts';
 import { ownerKey } from './owner.ts';
 import { APPROVE, DECLINE } from './question-shape.ts';
-import { asks, hubAsksOf } from './questions.ts';
+import type { Appended } from './notify-items.ts';
+import { askedEvent, asks } from './questions.ts';
 import { typeNamed, typeTitle } from './request-types.ts';
 import type { EventData, ItemState, Owner, Question } from './state.ts';
 import { append, HUB } from './store.ts';
@@ -29,8 +30,8 @@ type Namer = () => Promise<(x: ItemState) => ReturnType<typeof namedBy>>;
 
 const samePeople = (a: readonly Owner[], b: readonly Owner[]): boolean => a.length === b.length && a.every((x) => b.some((y) => ownerKey(x) === ownerKey(y)));
 
-/** Asks each approver a request still waits on, and takes back each question it no longer needs. Answers the state after. */
-export async function syncApprovals(tx: Db, orgId: string, def: KindDef, s: ItemState, namer: Namer): Promise<ItemState> {
+/** Asks each approver a request still waits on, and takes back each question it no longer needs. `told` takes each question, so whoever it asks hears of it once the write is in. Answers the state after. */
+export async function syncApprovals(tx: Db, orgId: string, def: KindDef, s: ItemState, namer: Namer, told: Appended[]): Promise<ItemState> {
   const open = s.questions.filter((q) => q.approval);
   if (rootOf(def) !== 'request' || s.discarded || (!open.length && !def.types?.some((t) => t.approvers))) return s;
   const now = await approvalOf(tx, def, s);
@@ -48,7 +49,10 @@ export async function syncApprovals(tx: Db, orgId: string, def: KindDef, s: Item
   const type = typeNamed(def, s.labels['type']);
   for (const w of waits.filter((x) => !asked.has(x.who))) {
     const q = approveQuestion(s.key, s.title, type ? typeTitle(type) : 'Request', type?.asks.flatMap((n) => (s.labels[n] === undefined ? [] : [{ title: def.labels.find((l) => l.name === n)?.title ?? n, value: s.labels[n]! }])) ?? [], now!.words);
-    s = await hubAsksOf(tx, orgId, s, w.to, { text: q.text, shape: { ...q.shape, approval: { who: w.who, of: now!.of } } }, await namer());
+    const before = s;
+    const data = askedEvent(null, q.text, w.to, { ...q.shape, approval: { who: w.who, of: now!.of } });
+    s = await append(tx, { orgId, itemId: s.id, before, data, actor: HUB, key: undefined, answer: `${s.key}: asked an approver`, named: await namer() });
+    told.push({ before, after: s, data, actor: HUB });
   }
   return s;
 }

@@ -72,6 +72,8 @@ describe("a request's approvers", () => {
     await works('ASK-1');
     // bob asked, so the legal team is asked through its other member, and never bob.
     expect(await asked('ASK-1')).toEqual(['cy', 'dan', 'eve']);
+    // Each is told, since nothing else would bring them to a space they do not open.
+    expect((await ctx.db.query<{ email: string }>("select u.email from notifications n join users u on u.id = n.user_id where n.title like '%asks you on ASK-1%' order by 1")).map((r) => r.email)).toEqual(['cy@example.com', 'dan@example.com', 'eve@example.com']);
     const none = await accept('ASK-1');
     for (const x of ['cy@example.com', 'team:legal', 'dan@example.com']) expect(none).toContain(x);
     expect((await refusal(says(bob, 'ASK-1', 'Approve'))).status).toBe(409);

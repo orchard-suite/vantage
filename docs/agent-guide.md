@@ -9821,9 +9821,10 @@ types:
   names on the form. That label is one the type asks, of type `text`. The
   form then asks for a person, and takes the email of one who is here.
 - When a request of the type arrives, the hub asks each approver one
-  question, Approve or Decline. One person who is two of the approvers
+  question, Approve or Decline, and tells them. One person who is two of the approvers
   answers once. They read the request's public view and nothing else in
-  the space (guide#who-reads-a-request).
+  the space (guide#who-reads-a-request). Once they answer they follow the
+  request, so they hear what became of it, and may stop.
 - The accept needs every yes. Until then it is refused, and the refusal
   names who is still to answer. The asker's page and the text say the
   same: `It waits for cy@example.com and team:legal to approve it.`
