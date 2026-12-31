@@ -16,8 +16,7 @@ function hub(version: string, ended?: Ended) {
     if ((init?.headers as Record<string, string>)['authorization'] !== 'Bearer hub-token') return Response.json({ error: 'sign in' }, { status: 401 });
     // A hub older than this read answers it as no such item.
     if (u.pathname.endsWith('/ended')) return ended ? Response.json({ ended }) : Response.json({ error: 'not found' }, { status: 404 });
-    const hit = recorded[decodeURIComponent(u.pathname.split('/').pop()!)];
-    return hit ? Response.json(hit) : Response.json({ error: 'no such item' }, { status: 404 });
+    return Response.json({ items: u.searchParams.get('keys')!.split(',').map((key) => recorded[key] ?? { key, error: `no item ${key} that you may see` }) });
   };
   return { fetch, calls };
 }
@@ -29,7 +28,7 @@ test('work done on another hub closes a ticket only once the release running her
   const h = hub('7.36.2');
   const ctx = fixtureContext(config('https://work.example.com/healthz'), h.fetch, { HUB_TOKEN: 'hub-token' });
   const { batch } = await runConnector(vantageHubConnector, ctx, 'vantage-hub');
-  expect(h.calls).toEqual(['/healthz', ...KEYS.flatMap((k) => [`/api/v1/items/${k}`, ...(k === 'HOME-5' ? ['/api/v1/items/HOME-5/ended'] : [])])]);
+  expect(h.calls).toEqual(['/healthz', '/api/v1/items', '/api/v1/items/HOME-5/ended']);
   expect(batch.items).toEqual([
     { id: 'HOME-1', kind: 'issue', title: 'HOME-1 Cache the price list', url: 'https://home.example.com/w/home/work/HOME-1', status: 'Building', target: { fact: 'ticket', value: 'HOME-1' } },
     { id: 'HOME-2', kind: 'issue', title: 'HOME-2 Show the sale price', url: 'https://home.example.com/w/home/work/HOME-2', status: 'Done, proven, 2 of 2 lines met', target: { fact: 'ticket-closed', value: 'HOME-2' } },
@@ -61,4 +60,14 @@ test("a hub whose organization shares no scores brings no job in and fails nothi
   expect(none.entities).toEqual([]);
   const { batch } = await runConnector(vantageHubConnector, fixtureContext(cfg, at(true), { HUB_TOKEN: 'hub-token' }), 'vantage-hub');
   expect(batch.entities.map((e) => [e.id, e.facts?.grade, e.facts?.undone])).toEqual([['job:triage', 0.75, 0.1]]);
+});
+
+test('many tickets take few requests, so a firewall in front of the other hub never bans this one as a crawler, and each card stays with its ticket', async () => {
+  const h = hub('7.37.1');
+  const many = [...Array.from({ length: 24 }, (_, i) => `GONE-${i}`), 'HOME-2'];
+  const cfg = vantageHubConnector.readTickets!(VantageHubConfigSchema.parse({ url: 'https://home.example.com', token: 'HUB_TOKEN' }), many);
+  const { batch } = await runConnector(vantageHubConnector, fixtureContext(cfg, h.fetch, { HUB_TOKEN: 'hub-token' }), 'vantage-hub');
+  expect(h.calls).toHaveLength(3);
+  expect(batch.items!.map((i) => i.id)).toEqual(many);
+  expect(batch.items!.at(-1)!.title).toBe('HOME-2 Show the sale price');
 });
