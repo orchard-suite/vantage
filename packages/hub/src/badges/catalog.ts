@@ -184,6 +184,8 @@ export const BADGES: readonly Badge[] = [
 export const NO_BADGE: Readonly<Record<string, string>> = {
   icons: 'Part of drawing. Mapmaker covers it.',
   'page-templates': 'Part of writing. First Draft covers it.',
+  whiteboards: 'A count would pay for clutter. A note made work counts for Groundbreaker.',
+  claims: 'Part of writing and deciding. First Draft and On the Record cover them.',
   viewer: 'Reading is not an act to reward.',
   bundles: 'A plain tool.',
   exceptions: 'A badge must never pay for a way around a rule.',
