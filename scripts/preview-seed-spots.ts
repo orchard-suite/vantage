@@ -2,8 +2,8 @@
  * The preview hub's dark spots (VAN-0004): the diagram of the till's code,
  * with a page about half of it and the commits behind it, and the hub's own
  * look at what is missing, so Beacon's Library shows its three shares and
- * Upkeep holds a card to answer. Runs last: the cards it files take
- * numbers, and the guide's pictures name items by theirs.
+ * Upkeep holds a card to answer. The cards it files take numbers, and
+ * the guide's pictures name items by theirs.
  */
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import { darkSpot } from '../packages/hub/src/insights/detectors/dark-spot.ts';

@@ -80,7 +80,7 @@ pictures:
   - {name: goal-pack, at: '/w/ada/goals/pack/year-end?round=2026', size: {width: 1300, height: 1100}}
   # Insights
   - {name: insight-page, at: /w/beacon/work/BCN-124, of: css .oi-main, pad: 14}
-  - {name: dark-spot, at: /w/beacon/work/BCN-144, of: css .oi-main, pad: 14}
+  - {name: dark-spot, at: /w/beacon/work/BCN-143, of: css .oi-main, pad: 14}
   - {name: insight-inbox, at: '/inbox?tab=upkeep', size: {width: 1440, height: 900}, crop: {x: 470, height: 720}}
   # Analytics
   - {name: numbers-top, at: '/w/beacon?tab=analytics', size: {width: 1300, height: 2300}, crop: {height: 460}}
