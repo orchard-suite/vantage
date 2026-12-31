@@ -25,7 +25,7 @@ pictures:
   - {name: plan-burndown, at: '/orchestrate?tab=plans', of: css .sc, pad: 14, steps: [{press: 'css aside.side a:has-text("Sprint 2")'}, {see: css .aar .sc, within: 20}]}
   # The work list
   - {name: work-page, at: '/orchestrate?tab=work', crop: {height: 640}}
-  - {name: work-start, at: '/orchestrate?tab=work', of: css section.strip, pad: 6}
+  - {name: work-start, at: '/orchestrate?tab=work', of: ['css .st-here > *', css section.strip], pad: 14, steps: [{press: 'css .st-here button'}]}
   - {name: work-whose, at: '/orchestrate?tab=work', crop: {x: 420, height: 240}, steps: [{press: 'css main button:has-text("Mine")'}]}
   - {name: work-filter, at: '/orchestrate?tab=work', crop: {x: 200, height: 640}, steps: [{press: 'css main button[data-filter]'}, {press: 'css .wl-pop button:has-text("Type") >> nth=0'}]}
   - {name: work-display, at: '/orchestrate?tab=work', crop: {x: 560, y: 150, height: 740}, box: ['css .wl-pop button:has-text("Lineup")'], steps: [{press: 'css .wl-bar button:has-text("Display")'}]}
@@ -33,7 +33,7 @@ pictures:
   - {name: work-set, at: '/orchestrate?tab=work', crop: {x: 204, y: 300}, steps: [{press: "css .wl-r:has-text('BCN-109') .wl-box button"}, {press: 'css .wl-tray button:text-is("Set")'}, {press: 'css .wl-pop button:has-text("State")'}]}
   - {name: work-save, at: '/orchestrate?tab=work&query=type%3A%20bug%20state%3A%20open', steps: [{press: 'css main button:has-text("Save this view")'}]}
   # Start work
-  - {name: start-press, at: /w/beacon/work/BCN-52, of: css .nw, pad: 12, box: ['css .nw-acts button:has-text("Start") >> nth=0']}
+  - {name: start-press, at: /w/beacon/work/BCN-144, of: css .nw, pad: 12, box: ['css .nw-acts button:has-text("Start") >> nth=0']}
   - {name: start-on, at: /w/beacon/work/BCN-9, crop: {x: 12, y: 60, width: 650, height: 560}, steps: [{press: css .nw-menu summary}]}
   - {name: now-page, at: '/orchestrate?tab=plans&at=now', crop: {x: 220, height: 560}}
   - {name: start-epic, at: /w/ember/work/EMB-4, crop: {height: 600}, box: ['css main button:has-text("Start all")'], steps: [{press: 'css main button:has-text("Start") >> nth=0'}]}

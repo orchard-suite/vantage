@@ -13,11 +13,11 @@ A space's **Work** page is this same list, for that space alone.
 
 ## Start the next epic {#start-here}
 
-**Start here** names the epic to do next, and says why.
+Press **Start here**, above the list. It names the epics to do next: the first ones in your order that wait on no other work.
 
-![Start here, above the list, with the button that starts the whole epic](pictures/work-start.webp)
+![Start here, open: two epics that can run side by side](pictures/work-start.webp)
 
-Press **Start epic** to give out all of its parts. A part that has to wait starts by itself later. The arrow folds this box to one line.
+Press the blue button to give out all of their parts. A part that has to wait starts by itself later. To start only some of them, press **Pick**. When only one epic can start, the box says why it is first, and the button says **Start epic**.
 
 ## Choose a view {#views}
 

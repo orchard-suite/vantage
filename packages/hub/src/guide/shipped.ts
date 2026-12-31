@@ -2,8 +2,8 @@
  * Vantage's own guide, which ships in each release beside the code it
  * describes: the hub reads the guide of the version it runs, so an answer
  * from it is true of the hub that gives it. Its films and
- * pictures are made beside the release and may be missing; a page then
- * stands without them. The
+ * pictures ship with it, taken by the change that shows them; a page being
+ * written stands without the ones not taken yet. The
  * release's own feature list ships with it, and says each feature's doors.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';

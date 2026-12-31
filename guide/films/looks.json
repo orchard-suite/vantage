@@ -1,0 +1,3228 @@
+{
+  "films/comment-on-a-slide.mp4": {
+    "look": "ca602921334b1503",
+    "seconds": 27.4
+  },
+  "films/explain-as-a-deck.mp4": {
+    "look": "9802641420000809",
+    "seconds": 25.3
+  },
+  "films/make-sprout-yours.mp4": {
+    "look": "0220200303012320",
+    "seconds": 22.4
+  },
+  "films/plan-a-batch.mp4": {
+    "look": "0800115050211161",
+    "seconds": 32.1
+  },
+  "pictures/access-close.webp": {
+    "look": "008103229203a100",
+    "width": 736,
+    "height": 188
+  },
+  "pictures/admin-menu.webp": {
+    "look": "c0c3c0c2c1c0c0c1",
+    "width": 218,
+    "height": 912
+  },
+  "pictures/agent-alone.webp": {
+    "look": "4aa08889d080b8a0",
+    "width": 376,
+    "height": 780
+  },
+  "pictures/agent-holds.webp": {
+    "look": "0c4ba3e4244cb424",
+    "width": 1032,
+    "height": 420
+  },
+  "pictures/agents-connect.webp": {
+    "look": "008184c090808000",
+    "width": 740,
+    "height": 198
+  },
+  "pictures/agents-list.webp": {
+    "look": "869e828280838280",
+    "width": 802,
+    "height": 640
+  },
+  "pictures/alone-end.webp": {
+    "look": "0060608002020200",
+    "width": 660,
+    "height": 190
+  },
+  "pictures/alone-until.webp": {
+    "look": "8000608080808000",
+    "width": 660,
+    "height": 200
+  },
+  "pictures/alone-what.webp": {
+    "look": "80860606868684c0",
+    "width": 660,
+    "height": 800
+  },
+  "pictures/alone-where.webp": {
+    "look": "80800c061c949090",
+    "width": 1032,
+    "height": 480
+  },
+  "pictures/alone-words.webp": {
+    "look": "80d0c4d0d2808000",
+    "width": 382,
+    "height": 480
+  },
+  "pictures/api-page.webp": {
+    "look": "0454003c283c0828",
+    "width": 1100,
+    "height": 800
+  },
+  "pictures/approve-card.webp": {
+    "look": "647160a0e1e0c1b4",
+    "width": 676,
+    "height": 660
+  },
+  "pictures/approve-outside.webp": {
+    "look": "42e16020e0a4e0e2",
+    "width": 676,
+    "height": 740
+  },
+  "pictures/badge-about.webp": {
+    "look": "8000010080800100",
+    "width": 1016,
+    "height": 284
+  },
+  "pictures/badge-admin.webp": {
+    "look": "000040404000404c",
+    "width": 1032,
+    "height": 640
+  },
+  "pictures/badge-all.webp": {
+    "look": "82002c2404060606",
+    "width": 1032,
+    "height": 760
+  },
+  "pictures/badge-card.webp": {
+    "look": "80c2c8cba9c5c3c0",
+    "width": 420,
+    "height": 423
+  },
+  "pictures/badge-face.webp": {
+    "look": "54f021c2c2e3c8e0",
+    "width": 368,
+    "height": 419
+  },
+  "pictures/badge-firsts.webp": {
+    "look": "0124242434242400",
+    "width": 976,
+    "height": 538
+  },
+  "pictures/badge-new.webp": {
+    "look": "4040400000404040",
+    "width": 1016,
+    "height": 918
+  },
+  "pictures/badge-news.webp": {
+    "look": "808385818581010c",
+    "width": 480,
+    "height": 480
+  },
+  "pictures/badge-own.webp": {
+    "look": "0124244a4a242424",
+    "width": 1000,
+    "height": 529
+  },
+  "pictures/badge-part.webp": {
+    "look": "8683020202838382",
+    "width": 976,
+    "height": 842
+  },
+  "pictures/badge-people.webp": {
+    "look": "06232f28280b6b03",
+    "width": 1032,
+    "height": 640
+  },
+  "pictures/badge-prestige.webp": {
+    "look": "00c000100000c000",
+    "width": 954,
+    "height": 204
+  },
+  "pictures/badge-profile.webp": {
+    "look": "0000844000b2f2a2",
+    "width": 976,
+    "height": 860
+  },
+  "pictures/badge-search.webp": {
+    "look": "014106c641c1e1a1",
+    "width": 640,
+    "height": 474
+  },
+  "pictures/badge-setting.webp": {
+    "look": "000124a8181e1e00",
+    "width": 732,
+    "height": 136
+  },
+  "pictures/badge-space.webp": {
+    "look": "0604003383006808",
+    "width": 1016,
+    "height": 298
+  },
+  "pictures/board-note.webp": {
+    "look": "908000a1a1b100c0",
+    "width": 976,
+    "height": 712
+  },
+  "pictures/board-read.webp": {
+    "look": "908000a1e1b100c0",
+    "width": 976,
+    "height": 712
+  },
+  "pictures/cast-item.webp": {
+    "look": "b0b0b038b03a3430",
+    "width": 298,
+    "height": 480
+  },
+  "pictures/cast-path.webp": {
+    "look": "808000808088a284",
+    "width": 800,
+    "height": 300
+  },
+  "pictures/changes-list.webp": {
+    "look": "92a8ccccccccc4c0",
+    "width": 758,
+    "height": 620
+  },
+  "pictures/chat-message.webp": {
+    "look": "866480c8807ca2c0",
+    "width": 656,
+    "height": 620
+  },
+  "pictures/chief-chat.webp": {
+    "look": "8684a2cac281c886",
+    "width": 656,
+    "height": 818
+  },
+  "pictures/chief-dock.webp": {
+    "look": "8c0288a6d2f2ca81",
+    "width": 390,
+    "height": 560
+  },
+  "pictures/chief-old.webp": {
+    "look": "b00c0cc08c88e8c0",
+    "width": 656,
+    "height": 330
+  },
+  "pictures/chief-open.webp": {
+    "look": "2706048ef2d0c2f2",
+    "width": 324,
+    "height": 260
+  },
+  "pictures/chief-snooze.webp": {
+    "look": "8285a2dac2c1c886",
+    "width": 656,
+    "height": 818
+  },
+  "pictures/claims-breaks.webp": {
+    "look": "0080008080808080",
+    "width": 788,
+    "height": 197
+  },
+  "pictures/claims-record.webp": {
+    "look": "00aa880080808000",
+    "width": 576,
+    "height": 266
+  },
+  "pictures/claims-stale.webp": {
+    "look": "8080801282408000",
+    "width": 950,
+    "height": 300,
+    "marks": [
+      {
+        "dot": [
+          0.0147,
+          0.424
+        ],
+        "of": {
+          "x": 0.0126,
+          "y": 0.424,
+          "w": 0.9769000000000001,
+          "h": 0.10659999999999997
+        }
+      },
+      {
+        "dot": [
+          0.8629,
+          0.4773
+        ],
+        "of": {
+          "x": 0.8829,
+          "y": 0.4473,
+          "w": 0.09499999999999997,
+          "h": 0.06
+        }
+      }
+    ]
+  },
+  "pictures/comment-thread.webp": {
+    "look": "18c38bc9c9c8ccd0",
+    "width": 1032,
+    "height": 560
+  },
+  "pictures/comments-dock.webp": {
+    "look": "549480040426d600",
+    "width": 1032,
+    "height": 420
+  },
+  "pictures/conn-all.webp": {
+    "look": "e0c1c00891c08686",
+    "width": 758,
+    "height": 780
+  },
+  "pictures/conn-catalog.webp": {
+    "look": "c0b0909000000000",
+    "width": 758,
+    "height": 260
+  },
+  "pictures/conn-drift.webp": {
+    "look": "c080981898188080",
+    "width": 758,
+    "height": 245
+  },
+  "pictures/conn-secrets.webp": {
+    "look": "8080801080819081",
+    "width": 758,
+    "height": 380
+  },
+  "pictures/conn-space.webp": {
+    "look": "0088989898888180",
+    "width": 676,
+    "height": 640
+  },
+  "pictures/dark-spot.webp": {
+    "look": "000080a880800000",
+    "width": 642,
+    "height": 343
+  },
+  "pictures/dash-board.webp": {
+    "look": "593b2c381d18020c",
+    "width": 1032,
+    "height": 952
+  },
+  "pictures/dash-customize.webp": {
+    "look": "c398511910813565",
+    "width": 1032,
+    "height": 520
+  },
+  "pictures/dash-gallery.webp": {
+    "look": "830141a0aaea8aaa",
+    "width": 1032,
+    "height": 560
+  },
+  "pictures/dash-new.webp": {
+    "look": "1a1a1b9a979fa3a0",
+    "width": 560,
+    "height": 490
+  },
+  "pictures/dash-share.webp": {
+    "look": "18590f0c0c19391c",
+    "width": 1032,
+    "height": 250
+  },
+  "pictures/dash-source.webp": {
+    "look": "83c3414141414140",
+    "width": 1032,
+    "height": 560
+  },
+  "pictures/dash-spend.webp": {
+    "look": "5d2310033131229b",
+    "width": 1032,
+    "height": 952
+  },
+  "pictures/data-back.webp": {
+    "look": "0080c092a252ba10",
+    "width": 758,
+    "height": 230
+  },
+  "pictures/data-keep.webp": {
+    "look": "80b282a2b2b2b2a2",
+    "width": 758,
+    "height": 420
+  },
+  "pictures/deck-comment-whole.webp": {
+    "look": "c060290353721434",
+    "width": 1032,
+    "height": 652
+  },
+  "pictures/deck-comment.webp": {
+    "look": "8070212333580a01",
+    "width": 1032,
+    "height": 652
+  },
+  "pictures/deck-present.webp": {
+    "look": "000000a080000000",
+    "width": 1100,
+    "height": 760
+  },
+  "pictures/deck-read.webp": {
+    "look": "80300743120e080c",
+    "width": 1032,
+    "height": 652
+  },
+  "pictures/diagram-box.webp": {
+    "look": "428505b1b11101c1",
+    "width": 1032,
+    "height": 592
+  },
+  "pictures/diagram-edit.webp": {
+    "look": "2a80808084800028",
+    "width": 1032,
+    "height": 592
+  },
+  "pictures/diagram-hands.webp": {
+    "look": "428505b1b11101c1",
+    "width": 1032,
+    "height": 592
+  },
+  "pictures/diagram-new.webp": {
+    "look": "8051188888888888",
+    "width": 1032,
+    "height": 712
+  },
+  "pictures/diagram-read.webp": {
+    "look": "4280009ab60000c0",
+    "width": 1032,
+    "height": 592
+  },
+  "pictures/diagram-steer.webp": {
+    "look": "50840424c40002c0",
+    "width": 1032,
+    "height": 592
+  },
+  "pictures/diagram-story.webp": {
+    "look": "c000004c008007c2",
+    "width": 1032,
+    "height": 652
+  },
+  "pictures/doc-tools.webp": {
+    "look": "888e88b0d50d8000",
+    "width": 280,
+    "height": 90,
+    "marks": [
+      {
+        "dot": [
+          0.1607,
+          0.1778
+        ],
+        "of": {
+          "x": 0.1071,
+          "y": 0.3333,
+          "w": 0.10719999999999999,
+          "h": 0.3334
+        }
+      },
+      {
+        "dot": [
+          0.2821,
+          0.1778
+        ],
+        "of": {
+          "x": 0.2286,
+          "y": 0.3333,
+          "w": 0.1071,
+          "h": 0.3334
+        }
+      },
+      {
+        "dot": [
+          0.4036,
+          0.1778
+        ],
+        "of": {
+          "x": 0.35,
+          "y": 0.3333,
+          "w": 0.10710000000000003,
+          "h": 0.3334
+        }
+      },
+      {
+        "dot": [
+          0.6464,
+          0.1778
+        ],
+        "of": {
+          "x": 0.5929,
+          "y": 0.3333,
+          "w": 0.10709999999999997,
+          "h": 0.3334
+        }
+      },
+      {
+        "dot": [
+          0.7679,
+          0.1778
+        ],
+        "of": {
+          "x": 0.7143,
+          "y": 0.3333,
+          "w": 0.10709999999999997,
+          "h": 0.3334
+        }
+      },
+      {
+        "dot": [
+          0.8893,
+          0.1778
+        ],
+        "of": {
+          "x": 0.8357,
+          "y": 0.3333,
+          "w": 0.10719999999999996,
+          "h": 0.3334
+        }
+      }
+    ]
+  },
+  "pictures/epic-add.webp": {
+    "look": "0080008282c08000",
+    "width": 646,
+    "height": 260
+  },
+  "pictures/epic-feature.webp": {
+    "look": "80b830b034343434",
+    "width": 298,
+    "height": 420
+  },
+  "pictures/epic-page.webp": {
+    "look": "80848180008286a0",
+    "width": 642,
+    "height": 700
+  },
+  "pictures/epic-teams.webp": {
+    "look": "0003e6c054c4c2c0",
+    "width": 642,
+    "height": 267
+  },
+  "pictures/every-limit.webp": {
+    "look": "8386848696868000",
+    "width": 758,
+    "height": 560
+  },
+  "pictures/exception-page.webp": {
+    "look": "88a4050604040400",
+    "width": 1032,
+    "height": 520
+  },
+  "pictures/export-choices.webp": {
+    "look": "01203021a0000007",
+    "width": 880,
+    "height": 596
+  },
+  "pictures/forecast-holds.webp": {
+    "look": "a0b03038aa303030",
+    "width": 298,
+    "height": 500
+  },
+  "pictures/friction-corrections.webp": {
+    "look": "80280c8421908480",
+    "width": 702,
+    "height": 355
+  },
+  "pictures/friction-kinds.webp": {
+    "look": "584e4e4e4e4e4e4e",
+    "width": 590,
+    "height": 1182
+  },
+  "pictures/friction-points.webp": {
+    "look": "0a8c8e8a1e8e8e86",
+    "width": 1032,
+    "height": 560
+  },
+  "pictures/friction-top.webp": {
+    "look": "00c4129c1010908c",
+    "width": 1032,
+    "height": 560
+  },
+  "pictures/give-ended.webp": {
+    "look": "8044440e04048c08",
+    "width": 1032,
+    "height": 620
+  },
+  "pictures/give-now.webp": {
+    "look": "808181c181818180",
+    "width": 638,
+    "height": 143
+  },
+  "pictures/give-on.webp": {
+    "look": "9080a1a991313139",
+    "width": 650,
+    "height": 544
+  },
+  "pictures/give-run.webp": {
+    "look": "a0158c9415040404",
+    "width": 1032,
+    "height": 620
+  },
+  "pictures/give-start.webp": {
+    "look": "0000010101010000",
+    "width": 638,
+    "height": 77
+  },
+  "pictures/give-steer.webp": {
+    "look": "008180c080818180",
+    "width": 638,
+    "height": 249
+  },
+  "pictures/goal-children.webp": {
+    "look": "4606464500009010",
+    "width": 642,
+    "height": 262
+  },
+  "pictures/goal-line.webp": {
+    "look": "00808ce280838380",
+    "width": 638,
+    "height": 303
+  },
+  "pictures/goal-measure.webp": {
+    "look": "3ef082a0b0a28086",
+    "width": 642,
+    "height": 330
+  },
+  "pictures/goal-new.webp": {
+    "look": "69610101090f0747",
+    "width": 828,
+    "height": 330
+  },
+  "pictures/goal-pack.webp": {
+    "look": "8480028214028602",
+    "width": 976,
+    "height": 1052
+  },
+  "pictures/goal-top.webp": {
+    "look": "1804c00080008c02",
+    "width": 642,
+    "height": 200
+  },
+  "pictures/goals-heat.webp": {
+    "look": "0c8ac07236766000",
+    "width": 976,
+    "height": 365
+  },
+  "pictures/goals-picture.webp": {
+    "look": "1c3010181c181818",
+    "width": 976,
+    "height": 852
+  },
+  "pictures/goals-table.webp": {
+    "look": "1aa0327373737373",
+    "width": 976,
+    "height": 640
+  },
+  "pictures/goals-tree.webp": {
+    "look": "0a60026172797978",
+    "width": 976,
+    "height": 700
+  },
+  "pictures/guide-menu.webp": {
+    "look": "20432302a3a21423",
+    "width": 384,
+    "height": 462
+  },
+  "pictures/guide-tab.webp": {
+    "look": "0744107272722363",
+    "width": 1032,
+    "height": 700
+  },
+  "pictures/health-top.webp": {
+    "look": "8680a00101610181",
+    "width": 758,
+    "height": 560
+  },
+  "pictures/hub-defaults.webp": {
+    "look": "98908c8c8c8c8c8c",
+    "width": 758,
+    "height": 480
+  },
+  "pictures/hub-empty.webp": {
+    "look": "868024e470a280a4",
+    "width": 758,
+    "height": 440
+  },
+  "pictures/hub-limits.webp": {
+    "look": "80808181888c808b",
+    "width": 758,
+    "height": 700
+  },
+  "pictures/hub-notices.webp": {
+    "look": "a4a08080c1c30300",
+    "width": 758,
+    "height": 260
+  },
+  "pictures/hub-pins.webp": {
+    "look": "c4c880808081d090",
+    "width": 758,
+    "height": 270
+  },
+  "pictures/import-drop.webp": {
+    "look": "818190b0a491a680",
+    "width": 1032,
+    "height": 632
+  },
+  "pictures/inbox-answer.webp": {
+    "look": "86c088c1c0aa80a0",
+    "width": 369,
+    "height": 944
+  },
+  "pictures/inbox-approve.webp": {
+    "look": "8495c8c080808290",
+    "width": 403,
+    "height": 690
+  },
+  "pictures/inbox-delivered.webp": {
+    "look": "aaa2818384808380",
+    "width": 496,
+    "height": 480
+  },
+  "pictures/inbox-do.webp": {
+    "look": "88888084e2c2a290",
+    "width": 369,
+    "height": 931
+  },
+  "pictures/inbox-frees.webp": {
+    "look": "c888a481f0c8e1e2",
+    "width": 361,
+    "height": 479
+  },
+  "pictures/inbox-list.webp": {
+    "look": "95c2c08280808080",
+    "width": 460,
+    "height": 500,
+    "marks": [
+      {
+        "dot": [
+          0.2163,
+          0.045
+        ],
+        "of": {
+          "x": 0.2576,
+          "y": 0.028,
+          "w": 0.14100000000000001,
+          "h": 0.064
+        }
+      },
+      {
+        "dot": [
+          0.2716,
+          0.233
+        ],
+        "of": {
+          "x": 0.2016,
+          "y": 0.223,
+          "w": 0.028700000000000003,
+          "h": 0.021999999999999992
+        }
+      },
+      {
+        "dot": [
+          0.8519,
+          0.3978
+        ],
+        "of": {
+          "x": 0.0957,
+          "y": 0.3718,
+          "w": 0.7301,
+          "h": 0.05199999999999999
+        }
+      }
+    ]
+  },
+  "pictures/inbox-snooze.webp": {
+    "look": "8cc022b2b8c270b2",
+    "width": 404,
+    "height": 329
+  },
+  "pictures/inbox-updates.webp": {
+    "look": "8a090808899c8889",
+    "width": 1032,
+    "height": 560
+  },
+  "pictures/inbox-upkeep.webp": {
+    "look": "038606860283c089",
+    "width": 537,
+    "height": 330
+  },
+  "pictures/insight-inbox.webp": {
+    "look": "3a4441406060e0e0",
+    "width": 646,
+    "height": 720
+  },
+  "pictures/insight-page.webp": {
+    "look": "8081a000a0800000",
+    "width": 642,
+    "height": 338
+  },
+  "pictures/item-act.webp": {
+    "look": "808181c181818180",
+    "width": 638,
+    "height": 143
+  },
+  "pictures/item-aside.webp": {
+    "look": "0081c4ac8c81a100",
+    "width": 638,
+    "height": 185
+  },
+  "pictures/item-changed.webp": {
+    "look": "a0e1c4d4e9c18081",
+    "width": 638,
+    "height": 504,
+    "marks": [
+      {
+        "dot": [
+          0.5921,
+          0.2101
+        ],
+        "of": {
+          "x": 0.1614,
+          "y": 0.1893,
+          "w": 0.40090000000000003,
+          "h": 0.041700000000000015
+        }
+      },
+      {
+        "dot": [
+          0.4117,
+          0.5904
+        ],
+        "of": {
+          "x": 0.1614,
+          "y": 0.5696,
+          "w": 0.22050000000000003,
+          "h": 0.04169999999999996
+        }
+      },
+      {
+        "dot": [
+          0.7265,
+          0.4981
+        ],
+        "of": {
+          "x": 0.4414,
+          "y": 0.4813,
+          "w": 0.25539999999999996,
+          "h": 0.03370000000000001
+        }
+      },
+      {
+        "dot": [
+          0.0423,
+          0.8782
+        ],
+        "of": {
+          "x": 0.0423,
+          "y": 0.8782,
+          "w": 0.1546,
+          "h": 0.07140000000000002
+        }
+      },
+      {
+        "dot": [
+          0.2094,
+          0.8782
+        ],
+        "of": {
+          "x": 0.2094,
+          "y": 0.8782,
+          "w": 0.277,
+          "h": 0.07140000000000002
+        }
+      }
+    ]
+  },
+  "pictures/item-details.webp": {
+    "look": "a030b2b0bab8b830",
+    "width": 298,
+    "height": 806
+  },
+  "pictures/item-facts.webp": {
+    "look": "20b8aab020b080d0",
+    "width": 298,
+    "height": 468
+  },
+  "pictures/item-file.webp": {
+    "look": "42c0a00100000030",
+    "width": 1268,
+    "height": 868
+  },
+  "pictures/item-link.webp": {
+    "look": "808080c1c180e000",
+    "width": 290,
+    "height": 125
+  },
+  "pictures/item-more.webp": {
+    "look": "c080213131313131",
+    "width": 650,
+    "height": 620
+  },
+  "pictures/item-named-in.webp": {
+    "look": "8000008080809000",
+    "width": 638,
+    "height": 191
+  },
+  "pictures/item-new.webp": {
+    "look": "60c08000080e8307",
+    "width": 800,
+    "height": 302
+  },
+  "pictures/item-notes.webp": {
+    "look": "0260c0c040c2e202",
+    "width": 642,
+    "height": 980,
+    "marks": [
+      {
+        "dot": [
+          0.1032,
+          0.1456
+        ],
+        "of": {
+          "x": 0.0218,
+          "y": 0.1226,
+          "w": 0.14329999999999998,
+          "h": 0.18270000000000003
+        }
+      },
+      {
+        "dot": [
+          0.1223,
+          0.3292
+        ],
+        "of": {
+          "x": 0.0218,
+          "y": 0.3063,
+          "w": 0.14329999999999998,
+          "h": 0.20509999999999995
+        }
+      },
+      {
+        "dot": [
+          0.1093,
+          0.5354
+        ],
+        "of": {
+          "x": 0.0218,
+          "y": 0.5124,
+          "w": 0.14329999999999998,
+          "h": 0.3194
+        }
+      },
+      {
+        "dot": [
+          0.1632,
+          0.8986
+        ],
+        "of": {
+          "x": 0.0218,
+          "y": 0.8757,
+          "w": 0.14329999999999998,
+          "h": 0.04489999999999994
+        }
+      }
+    ]
+  },
+  "pictures/item-page.webp": {
+    "look": "038482060a843000",
+    "width": 964,
+    "height": 725,
+    "marks": [
+      {
+        "dot": [
+          0.9855,
+          0.0341
+        ],
+        "of": {
+          "x": 0.0124,
+          "y": 0.0166,
+          "w": 0.9627,
+          "h": 0.0358
+        }
+      },
+      {
+        "dot": [
+          0.2885,
+          0.1598
+        ],
+        "of": {
+          "x": 0.028,
+          "y": 0.1453,
+          "w": 0.6058,
+          "h": 0.03
+        }
+      },
+      {
+        "dot": [
+          0.6177,
+          0.3344
+        ],
+        "of": {
+          "x": 0.0124,
+          "y": 0.3178,
+          "w": 0.637,
+          "h": 0.07029999999999997
+        }
+      },
+      {
+        "dot": [
+          0.3545,
+          0.515
+        ],
+        "of": {
+          "x": 0.2713,
+          "y": 0.5019,
+          "w": 0.0635,
+          "h": 0.026900000000000035
+        }
+      },
+      {
+        "dot": [
+          0.098,
+          0.8786
+        ],
+        "of": {
+          "x": 0.0384,
+          "y": 0.8682,
+          "w": 0.0399,
+          "h": 0.023299999999999987
+        }
+      },
+      {
+        "dot": [
+          0.757,
+          0.1564
+        ],
+        "of": {
+          "x": 0.695,
+          "y": 0.1426,
+          "w": 0.1079,
+          "h": 0.027599999999999986
+        }
+      }
+    ]
+  },
+  "pictures/item-pictures.webp": {
+    "look": "0000b0484800a000",
+    "width": 638,
+    "height": 240
+  },
+  "pictures/item-summary.webp": {
+    "look": "80a8c0a8e0608680",
+    "width": 638,
+    "height": 264
+  },
+  "pictures/item-wrong.webp": {
+    "look": "008198a080b20101",
+    "width": 638,
+    "height": 515
+  },
+  "pictures/jobs-add.webp": {
+    "look": "8c80ac84a19c8082",
+    "width": 820,
+    "height": 560
+  },
+  "pictures/jobs-space.webp": {
+    "look": "00808081a2818192",
+    "width": 1032,
+    "height": 700
+  },
+  "pictures/jobs-yours.webp": {
+    "look": "0010929800921a80",
+    "width": 762,
+    "height": 470
+  },
+  "pictures/journal-day.webp": {
+    "look": "8a40606062604010",
+    "width": 1000,
+    "height": 1236
+  },
+  "pictures/journal-history.webp": {
+    "look": "cc80c0c0c686c480",
+    "width": 240,
+    "height": 378
+  },
+  "pictures/journal-month.webp": {
+    "look": "008c4040404052f0",
+    "width": 677,
+    "height": 150
+  },
+  "pictures/journal-notes.webp": {
+    "look": "8a80426060606070",
+    "width": 1032,
+    "height": 700
+  },
+  "pictures/journal-pages.webp": {
+    "look": "0d84383002008200",
+    "width": 1032,
+    "height": 397
+  },
+  "pictures/journal-restricted.webp": {
+    "look": "808080809490e080",
+    "width": 615,
+    "height": 205
+  },
+  "pictures/kept-list.webp": {
+    "look": "8080a00000000000",
+    "width": 976,
+    "height": 330
+  },
+  "pictures/keys-tokens.webp": {
+    "look": "80d0106c6cacacac",
+    "width": 958,
+    "height": 520
+  },
+  "pictures/kinds-code.webp": {
+    "look": "8001a12098cc0000",
+    "width": 952,
+    "height": 188
+  },
+  "pictures/kinds-edit.webp": {
+    "look": "80a01090d8809090",
+    "width": 928,
+    "height": 620
+  },
+  "pictures/kinds-flow.webp": {
+    "look": "c889c5a188088080",
+    "width": 976,
+    "height": 510
+  },
+  "pictures/kinds-form.webp": {
+    "look": "02382c0c2c0c0c0c",
+    "width": 976,
+    "height": 637
+  },
+  "pictures/kinds-list.webp": {
+    "look": "0aaaaaaaaaa8a6a0",
+    "width": 732,
+    "height": 836
+  },
+  "pictures/kinds-rules.webp": {
+    "look": "0088100008002800",
+    "width": 952,
+    "height": 409
+  },
+  "pictures/kinds-steps.webp": {
+    "look": "8081038682808600",
+    "width": 732,
+    "height": 322
+  },
+  "pictures/library-folder.webp": {
+    "look": "0d80380082020282",
+    "width": 1032,
+    "height": 420
+  },
+  "pictures/library-list.webp": {
+    "look": "19202a2a00820201",
+    "width": 1032,
+    "height": 560
+  },
+  "pictures/library-more.webp": {
+    "look": "1221212131313110",
+    "width": 592,
+    "height": 300
+  },
+  "pictures/library-template.webp": {
+    "look": "0c0c306824a4a86c",
+    "width": 976,
+    "height": 338
+  },
+  "pictures/library-tiles.webp": {
+    "look": "0c983094d1a424b4",
+    "width": 1032,
+    "height": 560
+  },
+  "pictures/lists-board.webp": {
+    "look": "082c252c2dac2469",
+    "width": 976,
+    "height": 700
+  },
+  "pictures/lists-display.webp": {
+    "look": "7a8181878bcc8881",
+    "width": 416,
+    "height": 780
+  },
+  "pictures/lists-filter.webp": {
+    "look": "46026b2b2b232338",
+    "width": 976,
+    "height": 640
+  },
+  "pictures/lists-lineup.webp": {
+    "look": "4600191911181919",
+    "width": 976,
+    "height": 700
+  },
+  "pictures/lists-list.webp": {
+    "look": "4600291818193139",
+    "width": 976,
+    "height": 700
+  },
+  "pictures/lists-save.webp": {
+    "look": "6640391819615951",
+    "width": 976,
+    "height": 852
+  },
+  "pictures/lists-tick.webp": {
+    "look": "1818192939381960",
+    "width": 976,
+    "height": 572
+  },
+  "pictures/map-color.webp": {
+    "look": "c4148c969a9090c2",
+    "width": 976,
+    "height": 900
+  },
+  "pictures/map-first.webp": {
+    "look": "c9c1c14101414131",
+    "width": 650,
+    "height": 494
+  },
+  "pictures/map-order.webp": {
+    "look": "4dc38a8a8a828686",
+    "width": 976,
+    "height": 460
+  },
+  "pictures/map-page.webp": {
+    "look": "04848c929286aec6",
+    "width": 976,
+    "height": 900
+  },
+  "pictures/map-point.webp": {
+    "look": "06848cd2d2c6ace6",
+    "width": 976,
+    "height": 850
+  },
+  "pictures/map-tile.webp": {
+    "look": "1236363619191911",
+    "width": 706,
+    "height": 560
+  },
+  "pictures/members-list.webp": {
+    "look": "8488e4a0a1a1a1a9",
+    "width": 732,
+    "height": 620
+  },
+  "pictures/milestone-page.webp": {
+    "look": "0206060604060604",
+    "width": 964,
+    "height": 560
+  },
+  "pictures/money-spaces.webp": {
+    "look": "222e2e0e0e0e0e03",
+    "width": 694,
+    "height": 992
+  },
+  "pictures/move-plan.webp": {
+    "look": "80808680830e0a01",
+    "width": 732,
+    "height": 671
+  },
+  "pictures/notify-choices.webp": {
+    "look": "80008c868ec68e00",
+    "width": 770,
+    "height": 560
+  },
+  "pictures/notify-mention.webp": {
+    "look": "01018001010181c0",
+    "width": 360,
+    "height": 400
+  },
+  "pictures/now-ask.webp": {
+    "look": "12c000a090909000",
+    "width": 560,
+    "height": 560
+  },
+  "pictures/now-limit.webp": {
+    "look": "198e8d898cc8d1c9",
+    "width": 756,
+    "height": 460
+  },
+  "pictures/now-needs.webp": {
+    "look": "c4c4c4c4c4c4c4c4",
+    "width": 756,
+    "height": 700
+  },
+  "pictures/now-page.webp": {
+    "look": "19878383c1c1c1c4",
+    "width": 756,
+    "height": 560
+  },
+  "pictures/now-reply.webp": {
+    "look": "92e0808082800202",
+    "width": 560,
+    "height": 460
+  },
+  "pictures/now-steer.webp": {
+    "look": "008180c080a18180",
+    "width": 638,
+    "height": 249
+  },
+  "pictures/numbers-charts.webp": {
+    "look": "8c888e8e8c0c0c00",
+    "width": 956,
+    "height": 333
+  },
+  "pictures/numbers-cost.webp": {
+    "look": "000910939e8cc080",
+    "width": 956,
+    "height": 476
+  },
+  "pictures/numbers-searches.webp": {
+    "look": "088c323939303100",
+    "width": 956,
+    "height": 344
+  },
+  "pictures/numbers-tables.webp": {
+    "look": "c0808ccece080c08",
+    "width": 976,
+    "height": 500
+  },
+  "pictures/numbers-top.webp": {
+    "look": "03a08086e6840000",
+    "width": 976,
+    "height": 460
+  },
+  "pictures/one-agents.webp": {
+    "look": "a982918383838383",
+    "width": 520,
+    "height": 620
+  },
+  "pictures/one-department.webp": {
+    "look": "84c654484e4c4444",
+    "width": 1138,
+    "height": 900
+  },
+  "pictures/one-grouped.webp": {
+    "look": "6268184818100850",
+    "width": 1130,
+    "height": 874
+  },
+  "pictures/one-money.webp": {
+    "look": "0c48abbbb3110230",
+    "width": 730,
+    "height": 375
+  },
+  "pictures/one-needs.webp": {
+    "look": "4181898381818181",
+    "width": 730,
+    "height": 674
+  },
+  "pictures/one-page.webp": {
+    "look": "a350504c6c4c4874",
+    "width": 1138,
+    "height": 1150
+  },
+  "pictures/one-person.webp": {
+    "look": "44a0b62a02068687",
+    "width": 520,
+    "height": 820
+  },
+  "pictures/one-runs.webp": {
+    "look": "0619111919311990",
+    "width": 730,
+    "height": 353
+  },
+  "pictures/one-tool.webp": {
+    "look": "8180838383838282",
+    "width": 520,
+    "height": 760
+  },
+  "pictures/one-use.webp": {
+    "look": "040403d3b3921100",
+    "width": 730,
+    "height": 292
+  },
+  "pictures/one-who.webp": {
+    "look": "5050604c44484e70",
+    "width": 1130,
+    "height": 874
+  },
+  "pictures/org-guide-admin.webp": {
+    "look": "88b4a0a2b4aaaaa2",
+    "width": 758,
+    "height": 560
+  },
+  "pictures/org-guide.webp": {
+    "look": "00000c44880c8c8c",
+    "width": 1184,
+    "height": 400
+  },
+  "pictures/org-move.webp": {
+    "look": "808080b494808080",
+    "width": 758,
+    "height": 500
+  },
+  "pictures/org-open.webp": {
+    "look": "0880b21e4e4e1818",
+    "width": 631,
+    "height": 490
+  },
+  "pictures/org-rules.webp": {
+    "look": "9888808080a480c0",
+    "width": 758,
+    "height": 640
+  },
+  "pictures/org-tree.webp": {
+    "look": "8487c7c5c75151c5",
+    "width": 404,
+    "height": 420
+  },
+  "pictures/page-archived.webp": {
+    "look": "8080808000808000",
+    "width": 976,
+    "height": 380
+  },
+  "pictures/page-comment.webp": {
+    "look": "01c8e06890b0c0c0",
+    "width": 1032,
+    "height": 480
+  },
+  "pictures/page-details.webp": {
+    "look": "008040c848080880",
+    "width": 976,
+    "height": 712
+  },
+  "pictures/page-edit.webp": {
+    "look": "008880988080c0c0",
+    "width": 976,
+    "height": 712
+  },
+  "pictures/page-fields.webp": {
+    "look": "00801000a0808080",
+    "width": 976,
+    "height": 512
+  },
+  "pictures/page-keeping.webp": {
+    "look": "01d08c8cccc3c0c4",
+    "width": 1032,
+    "height": 592
+  },
+  "pictures/page-linked-from.webp": {
+    "look": "0000000080808000",
+    "width": 788,
+    "height": 156
+  },
+  "pictures/page-links.webp": {
+    "look": "4000202020020000",
+    "width": 1032,
+    "height": 712
+  },
+  "pictures/page-live.webp": {
+    "look": "c0d0c887c0c74383",
+    "width": 1032,
+    "height": 852
+  },
+  "pictures/page-new.webp": {
+    "look": "5850008003830307",
+    "width": 800,
+    "height": 260
+  },
+  "pictures/page-read.webp": {
+    "look": "0094808080000080",
+    "width": 976,
+    "height": 512
+  },
+  "pictures/page-start-from.webp": {
+    "look": "5000030784808080",
+    "width": 760,
+    "height": 500
+  },
+  "pictures/page-template.webp": {
+    "look": "00a4a08080208080",
+    "width": 976,
+    "height": 512
+  },
+  "pictures/page-term-named.webp": {
+    "look": "01d0808080808080",
+    "width": 1032,
+    "height": 712
+  },
+  "pictures/page-words.webp": {
+    "look": "01c0d0c4f0c480c0",
+    "width": 1032,
+    "height": 712
+  },
+  "pictures/people-as.webp": {
+    "look": "4306450466260e06",
+    "width": 1300,
+    "height": 420
+  },
+  "pictures/people-teams.webp": {
+    "look": "9a00b89b99989898",
+    "width": 758,
+    "height": 480
+  },
+  "pictures/plan-add.webp": {
+    "look": "191c2884888043c6",
+    "width": 756,
+    "height": 460
+  },
+  "pictures/plan-along.webp": {
+    "look": "1919148888c3c446",
+    "width": 756,
+    "height": 520
+  },
+  "pictures/plan-burndown.webp": {
+    "look": "98088a8a0a620a00",
+    "width": 736,
+    "height": 261
+  },
+  "pictures/plan-draft.webp": {
+    "look": "191b148888c2c546",
+    "width": 756,
+    "height": 520
+  },
+  "pictures/plan-epic.webp": {
+    "look": "40838180c181c982",
+    "width": 430,
+    "height": 770
+  },
+  "pictures/plan-more.webp": {
+    "look": "1919303410933214",
+    "width": 756,
+    "height": 470
+  },
+  "pictures/plan-new.webp": {
+    "look": "d601c1814e0121c8",
+    "width": 506,
+    "height": 420
+  },
+  "pictures/plan-review-item.webp": {
+    "look": "080844c4118080a0",
+    "width": 892,
+    "height": 883
+  },
+  "pictures/plan-review.webp": {
+    "look": "1e92a4319989039a",
+    "width": 756,
+    "height": 780
+  },
+  "pictures/plan-running.webp": {
+    "look": "190890444444c4e4",
+    "width": 756,
+    "height": 700
+  },
+  "pictures/plan-stop.webp": {
+    "look": "1901192490303000",
+    "width": 756,
+    "height": 320
+  },
+  "pictures/plans-page.webp": {
+    "look": "2322282828280080",
+    "width": 700,
+    "height": 1180,
+    "marks": [
+      {
+        "dot": [
+          0.1192,
+          0.1205
+        ],
+        "of": {
+          "x": 0.0257,
+          "y": 0.1155,
+          "w": 0.2614,
+          "h": 0.010099999999999984
+        }
+      },
+      {
+        "dot": [
+          0.1672,
+          0.5158
+        ],
+        "of": {
+          "x": 0.0257,
+          "y": 0.5107,
+          "w": 0.2614,
+          "h": 0.010199999999999987
+        }
+      },
+      {
+        "dot": [
+          0.1207,
+          0.7273
+        ],
+        "of": {
+          "x": 0.0257,
+          "y": 0.7223,
+          "w": 0.2614,
+          "h": 0.010099999999999998
+        }
+      },
+      {
+        "dot": [
+          0.1263,
+          0.8826
+        ],
+        "of": {
+          "x": 0.0257,
+          "y": 0.8776,
+          "w": 0.2614,
+          "h": 0.010099999999999998
+        }
+      }
+    ]
+  },
+  "pictures/practices/add-a-part.json": {
+    "look": "0f02800602040000"
+  },
+  "pictures/practices/add-to-a-plan.json": {
+    "look": "0d61213127b60000"
+  },
+  "pictures/practices/answer-a-question.json": {
+    "look": "0f82828282020604"
+  },
+  "pictures/practices/answer-what-waits.json": {
+    "look": "0f0a098898989898"
+  },
+  "pictures/practices/approve-a-change.json": {
+    "look": "0f09189898889818"
+  },
+  "pictures/practices/ask-sprout.json": {
+    "look": "5ed280c0808000c0"
+  },
+  "pictures/practices/comment-on-a-diagram.json": {
+    "look": "5a00001292000040"
+  },
+  "pictures/practices/comment-on-a-page.json": {
+    "look": "5cd2a080208000c0"
+  },
+  "pictures/practices/file-a-request.json": {
+    "look": "0c002c8000808000"
+  },
+  "pictures/practices/fill-in-a-day.json": {
+    "look": "0e03080809090909"
+  },
+  "pictures/practices/find-a-record.json": {
+    "look": "8e88828042824242"
+  },
+  "pictures/practices/find-by-name.json": {
+    "look": "0e22266676666500"
+  },
+  "pictures/practices/find-one-size.json": {
+    "look": "1404111313121212"
+  },
+  "pictures/practices/find-who-changed-it.json": {
+    "look": "0c04242426202020"
+  },
+  "pictures/practices/give-a-tool.json": {
+    "look": "15620c0a0b4b0a0a"
+  },
+  "pictures/practices/hide-a-panel.json": {
+    "look": "035a5373410b480b"
+  },
+  "pictures/practices/let-someone-in.json": {
+    "look": "0626060320220415"
+  },
+  "pictures/practices/look-at-one-department.json": {
+    "look": "2c180828084a0a0a"
+  },
+  "pictures/practices/make-a-dashboard.json": {
+    "look": "030c0eac1c9c9c0c"
+  },
+  "pictures/practices/make-a-space.json": {
+    "look": "0c04260e26202425"
+  },
+  "pictures/practices/make-a-team.json": {
+    "look": "0c04192a2a2a2aaa"
+  },
+  "pictures/practices/make-a-token.json": {
+    "look": "0b22280920200000"
+  },
+  "pictures/practices/make-an-item.json": {
+    "look": "180c860e0e880895"
+  },
+  "pictures/practices/move-later-to-next.json": {
+    "look": "1400121213313352"
+  },
+  "pictures/practices/open-a-box.json": {
+    "look": "5a00001292000040"
+  },
+  "pictures/practices/open-a-space.json": {
+    "look": "0e22266676666500"
+  },
+  "pictures/practices/pick-when-a-job-runs.json": {
+    "look": "0c0021ac2c202023"
+  },
+  "pictures/practices/present-a-deck.json": {
+    "look": "ca203147070c0404"
+  },
+  "pictures/practices/propose-a-rule.json": {
+    "look": "8e00888244060400"
+  },
+  "pictures/practices/put-a-badge-first.json": {
+    "look": "0cb2f2a090d9c819"
+  },
+  "pictures/practices/put-a-question-off.json": {
+    "look": "0800988883948080"
+  },
+  "pictures/practices/put-an-epic-first.json": {
+    "look": "8c978f8f909392c2"
+  },
+  "pictures/practices/save-as-a-file.json": {
+    "look": "5a00001292000040"
+  },
+  "pictures/practices/say-a-page-is-right.json": {
+    "look": "0f45287a22232121"
+  },
+  "pictures/practices/say-it-in-your-words.json": {
+    "look": "0c0020a020202600"
+  },
+  "pictures/practices/say-yes-to-a-record.json": {
+    "look": "8d078280c2828082"
+  },
+  "pictures/practices/see-an-earlier-copy.json": {
+    "look": "8c00202420606070"
+  },
+  "pictures/practices/see-as-someone.json": {
+    "look": "2c180828084a0a0a"
+  },
+  "pictures/practices/see-goals-as-a-table.json": {
+    "look": "0e40306000000000"
+  },
+  "pictures/practices/see-one-persons-work.json": {
+    "look": "0f0a111211311212"
+  },
+  "pictures/practices/see-the-history.json": {
+    "look": "54d280c0a08000c0"
+  },
+  "pictures/practices/settle-an-insight.json": {
+    "look": "0f0a393888981819"
+  },
+  "pictures/practices/share-by-a-link.json": {
+    "look": "5a00001292000040"
+  },
+  "pictures/practices/snooze-a-card.json": {
+    "look": "0f0a089899989899"
+  },
+  "pictures/practices/star-a-document.json": {
+    "look": "0d81010181010181"
+  },
+  "pictures/practices/start-an-item.json": {
+    "look": "0f02060606060200"
+  },
+  "pictures/practices/steer-an-agent.json": {
+    "look": "0f82878206860a00"
+  },
+  "pictures/practices/tick-a-line.json": {
+    "look": "0f82920606860804"
+  },
+  "pictures/practices/turn-off-an-email.json": {
+    "look": "0400222222022222"
+  },
+  "pictures/practices/turn-the-lights-down.json": {
+    "look": "0e44306000000000"
+  },
+  "pictures/prefs-away.webp": {
+    "look": "00818186ce860100",
+    "width": 732,
+    "height": 157
+  },
+  "pictures/prefs-home.webp": {
+    "look": "0620642c0027240c",
+    "width": 1032,
+    "height": 760
+  },
+  "pictures/prefs-look.webp": {
+    "look": "00c602e606868783",
+    "width": 732,
+    "height": 951
+  },
+  "pictures/prefs-start.webp": {
+    "look": "00a101888a5a2a80",
+    "width": 732,
+    "height": 302
+  },
+  "pictures/prefs-time.webp": {
+    "look": "00420ac002240306",
+    "width": 732,
+    "height": 541
+  },
+  "pictures/prefs-today.webp": {
+    "look": "5102860606060606",
+    "width": 732,
+    "height": 668
+  },
+  "pictures/program-facts.webp": {
+    "look": "005600d008808080",
+    "width": 900,
+    "height": 620
+  },
+  "pictures/program-first.webp": {
+    "look": "00c181a143428101",
+    "width": 576,
+    "height": 215
+  },
+  "pictures/program-left.webp": {
+    "look": "1082a68084848188",
+    "width": 576,
+    "height": 440
+  },
+  "pictures/program-side.webp": {
+    "look": "c08c92928ca2a898",
+    "width": 368,
+    "height": 228
+  },
+  "pictures/program-status.webp": {
+    "look": "0054562898b4a890",
+    "width": 900,
+    "height": 560
+  },
+  "pictures/program-top.webp": {
+    "look": "3a510c8e8e9c0c8e",
+    "width": 964,
+    "height": 330
+  },
+  "pictures/prompt-block.webp": {
+    "look": "0286878381818101",
+    "width": 764,
+    "height": 155
+  },
+  "pictures/prompt-copy.webp": {
+    "look": "028600626e460602",
+    "width": 656,
+    "height": 190
+  },
+  "pictures/prompt-fill.webp": {
+    "look": "80c0880000030103",
+    "width": 640,
+    "height": 684
+  },
+  "pictures/prompt-pick.webp": {
+    "look": "8080000001010101",
+    "width": 640,
+    "height": 684
+  },
+  "pictures/prompt-thing.webp": {
+    "look": "80a0181010810103",
+    "width": 640,
+    "height": 684
+  },
+  "pictures/proof-list.webp": {
+    "look": "0043209000d0e000",
+    "width": 646,
+    "height": 232
+  },
+  "pictures/proof-mark.webp": {
+    "look": "2243c0b1a000c0c0",
+    "width": 646,
+    "height": 308
+  },
+  "pictures/question-block.webp": {
+    "look": "80c0808080c49000",
+    "width": 298,
+    "height": 160
+  },
+  "pictures/question-card.webp": {
+    "look": "808080d480888080",
+    "width": 638,
+    "height": 430
+  },
+  "pictures/question-more.webp": {
+    "look": "8080a09080808080",
+    "width": 638,
+    "height": 737
+  },
+  "pictures/question-step.webp": {
+    "look": "808181c02b80c381",
+    "width": 638,
+    "height": 413
+  },
+  "pictures/record-body.webp": {
+    "look": "008820c000408200",
+    "width": 572,
+    "height": 440
+  },
+  "pictures/record-challenges.webp": {
+    "look": "00a080c080008890",
+    "width": 576,
+    "height": 553
+  },
+  "pictures/record-costs.webp": {
+    "look": "8020209000a08080",
+    "width": 572,
+    "height": 480
+  },
+  "pictures/record-new.webp": {
+    "look": "4171010101010743",
+    "width": 828,
+    "height": 249
+  },
+  "pictures/record-owes.webp": {
+    "look": "000020c000c0c000",
+    "width": 640,
+    "height": 126
+  },
+  "pictures/record-side.webp": {
+    "look": "8000a0404060a060",
+    "width": 368,
+    "height": 433
+  },
+  "pictures/record-top.webp": {
+    "look": "c0908080c040c000",
+    "width": 760,
+    "height": 330,
+    "marks": [
+      {
+        "dot": [
+          0.4796,
+          0.1782
+        ],
+        "of": {
+          "x": 0.0684,
+          "y": 0.1418,
+          "w": 0.9316,
+          "h": 0.07269999999999999
+        }
+      },
+      {
+        "dot": [
+          0.1476,
+          0.4703
+        ],
+        "of": {
+          "x": 0.0158,
+          "y": 0.4521,
+          "w": 0.9842,
+          "h": 0.03989999999999999
+        }
+      },
+      {
+        "dot": [
+          0.2617,
+          0.7472
+        ],
+        "of": {
+          "x": 0.0395,
+          "y": 0.7126,
+          "w": 0.9605,
+          "h": 0.07279999999999998
+        }
+      }
+    ]
+  },
+  "pictures/records-filter.webp": {
+    "look": "83848c82ca0c8400",
+    "width": 964,
+    "height": 460
+  },
+  "pictures/records-list.webp": {
+    "look": "8384c60484808086",
+    "width": 964,
+    "height": 700
+  },
+  "pictures/records-open.webp": {
+    "look": "c1c1e0c1e3c1c1c3",
+    "width": 256,
+    "height": 260
+  },
+  "pictures/request-action.webp": {
+    "look": "80b1048404040606",
+    "width": 956,
+    "height": 292
+  },
+  "pictures/request-approve.webp": {
+    "look": "800e8696808080c0",
+    "width": 956,
+    "height": 840
+  },
+  "pictures/request-asked.webp": {
+    "look": "80068ea040009898",
+    "width": 956,
+    "height": 739
+  },
+  "pictures/request-for.webp": {
+    "look": "8000b60080080080",
+    "width": 976,
+    "height": 560
+  },
+  "pictures/request-form.webp": {
+    "look": "8034048080448008",
+    "width": 976,
+    "height": 760
+  },
+  "pictures/request-help.webp": {
+    "look": "0080028282000000",
+    "width": 642,
+    "height": 119
+  },
+  "pictures/request-job-answer.webp": {
+    "look": "8a80c8c008805020",
+    "width": 435,
+    "height": 690
+  },
+  "pictures/request-job.webp": {
+    "look": "8024248680800000",
+    "width": 976,
+    "height": 657
+  },
+  "pictures/request-join.webp": {
+    "look": "80c00e8e02840098",
+    "width": 956,
+    "height": 398
+  },
+  "pictures/request-list.webp": {
+    "look": "0262601919393818",
+    "width": 976,
+    "height": 560
+  },
+  "pictures/request-near.webp": {
+    "look": "8024248682820000",
+    "width": 976,
+    "height": 657
+  },
+  "pictures/request-note.webp": {
+    "look": "0380828042c2e242",
+    "width": 642,
+    "height": 547
+  },
+  "pictures/request-page.webp": {
+    "look": "888290989c4050a0",
+    "width": 435,
+    "height": 640
+  },
+  "pictures/request-person-answer.webp": {
+    "look": "03840c4c22060406",
+    "width": 956,
+    "height": 449
+  },
+  "pictures/request-person-asked.webp": {
+    "look": "800c060680c00098",
+    "width": 956,
+    "height": 576
+  },
+  "pictures/request-person.webp": {
+    "look": "8004860400241400",
+    "width": 976,
+    "height": 678
+  },
+  "pictures/request-queue.webp": {
+    "look": "424c222232224320",
+    "width": 1176,
+    "height": 700
+  },
+  "pictures/request-run.webp": {
+    "look": "02840e0626040406",
+    "width": 956,
+    "height": 524
+  },
+  "pictures/request-send-on.webp": {
+    "look": "0080800080802000",
+    "width": 642,
+    "height": 165
+  },
+  "pictures/request-set.webp": {
+    "look": "8684c2e0cce0c086",
+    "width": 419,
+    "height": 1077
+  },
+  "pictures/request-where.webp": {
+    "look": "8000040020368000",
+    "width": 976,
+    "height": 796
+  },
+  "pictures/request-yours.webp": {
+    "look": "2286828282c68284",
+    "width": 976,
+    "height": 1000
+  },
+  "pictures/road-add.webp": {
+    "look": "d0a0c8496163cbc1",
+    "width": 772,
+    "height": 460
+  },
+  "pictures/road-drag.webp": {
+    "look": "0642001919113118",
+    "width": 976,
+    "height": 460
+  },
+  "pictures/road-hours.webp": {
+    "look": "60e9d0c5e1cc4481",
+    "width": 368,
+    "height": 207
+  },
+  "pictures/road-levels.webp": {
+    "look": "20a290306c6c6476",
+    "width": 976,
+    "height": 460
+  },
+  "pictures/road-lineup.webp": {
+    "look": "4602191911181819",
+    "width": 976,
+    "height": 640
+  },
+  "pictures/road-next.webp": {
+    "look": "4202717171793119",
+    "width": 976,
+    "height": 640
+  },
+  "pictures/road-open.webp": {
+    "look": "c1d1c1c1c1c3e3c1",
+    "width": 256,
+    "height": 340
+  },
+  "pictures/road-panel.webp": {
+    "look": "36d5c490c1d9d1c8",
+    "width": 368,
+    "height": 575,
+    "marks": [
+      {
+        "dot": [
+          0.5273,
+          0.1137
+        ],
+        "of": {
+          "x": 0.038,
+          "y": 0.0998,
+          "w": 0.9239999999999999,
+          "h": 0.3096
+        }
+      },
+      {
+        "dot": [
+          0.5188,
+          0.4372
+        ],
+        "of": {
+          "x": 0.038,
+          "y": 0.4233,
+          "w": 0.9239999999999999,
+          "h": 0.27390000000000003
+        }
+      },
+      {
+        "dot": [
+          0.6224,
+          0.725
+        ],
+        "of": {
+          "x": 0.038,
+          "y": 0.7111,
+          "w": 0.9239999999999999,
+          "h": 0.24
+        }
+      }
+    ]
+  },
+  "pictures/road-past.webp": {
+    "look": "2c6c6c64667676f0",
+    "width": 976,
+    "height": 280
+  },
+  "pictures/road-pick.webp": {
+    "look": "50b080a1313333c1",
+    "width": 772,
+    "height": 500
+  },
+  "pictures/road-planned.webp": {
+    "look": "30bc983c3820b280",
+    "width": 298,
+    "height": 260
+  },
+  "pictures/road-risk.webp": {
+    "look": "428180029290a6a0",
+    "width": 600,
+    "height": 300
+  },
+  "pictures/road-sheet.webp": {
+    "look": "703030b932383388",
+    "width": 772,
+    "height": 452
+  },
+  "pictures/road-teams.webp": {
+    "look": "68787828768080c0",
+    "width": 976,
+    "height": 620
+  },
+  "pictures/rule-better-acts.webp": {
+    "look": "8089898989060180",
+    "width": 784,
+    "height": 111
+  },
+  "pictures/rule-better.webp": {
+    "look": "80a0008201848180",
+    "width": 784,
+    "height": 440
+  },
+  "pictures/rule-effect.webp": {
+    "look": "0080c0c080c08000",
+    "width": 700,
+    "height": 193
+  },
+  "pictures/rule-list.webp": {
+    "look": "81a0a081818181a1",
+    "width": 508,
+    "height": 560
+  },
+  "pictures/rule-policy.webp": {
+    "look": "2c40303030302022",
+    "width": 1032,
+    "height": 640
+  },
+  "pictures/rule-record.webp": {
+    "look": "c0ccaa11a1a00081",
+    "width": 950,
+    "height": 390,
+    "marks": [
+      {
+        "dot": [
+          0.6863,
+          0.1508
+        ],
+        "of": {
+          "x": 0.0547,
+          "y": 0.12,
+          "w": 0.9221,
+          "h": 0.0615
+        }
+      },
+      {
+        "dot": [
+          0.0147,
+          0.4578
+        ],
+        "of": {
+          "x": 0.0305,
+          "y": 0.3956,
+          "w": 0.9411,
+          "h": 0.12440000000000001
+        }
+      },
+      {
+        "dot": [
+          0.4187,
+          0.7097
+        ],
+        "of": {
+          "x": 0.0126,
+          "y": 0.6649,
+          "w": 0.9769000000000001,
+          "h": 0.09099999999999997
+        }
+      },
+      {
+        "dot": [
+          0.0263,
+          0.779
+        ],
+        "of": {
+          "x": 0.0263,
+          "y": 0.779,
+          "w": 0.9495,
+          "h": 0.09999999999999998
+        }
+      }
+    ]
+  },
+  "pictures/rule-revision.webp": {
+    "look": "0082c0c0c0000100",
+    "width": 956,
+    "height": 242
+  },
+  "pictures/rule-row.webp": {
+    "look": "80c180c18081c080",
+    "width": 760,
+    "height": 493
+  },
+  "pictures/rule-work.webp": {
+    "look": "00a4b48180a0a180",
+    "width": 732,
+    "height": 436
+  },
+  "pictures/sa-agents.webp": {
+    "look": "86868680a8a8a080",
+    "width": 758,
+    "height": 880
+  },
+  "pictures/sa-answers.webp": {
+    "look": "02628cc1cc868682",
+    "width": 758,
+    "height": 760
+  },
+  "pictures/sa-apps.webp": {
+    "look": "80c5c585858e8080",
+    "width": 758,
+    "height": 700
+  },
+  "pictures/sa-failures.webp": {
+    "look": "0204809290949492",
+    "width": 758,
+    "height": 700
+  },
+  "pictures/sa-form.webp": {
+    "look": "c082838383838380",
+    "width": 758,
+    "height": 760
+  },
+  "pictures/sa-help.webp": {
+    "look": "8086810303818382",
+    "width": 758,
+    "height": 800
+  },
+  "pictures/sa-levels.webp": {
+    "look": "8098010101014181",
+    "width": 702,
+    "height": 392
+  },
+  "pictures/sa-models.webp": {
+    "look": "8082828a8a2a9003",
+    "width": 758,
+    "height": 640
+  },
+  "pictures/sa-own-limit.webp": {
+    "look": "8303010000020203",
+    "width": 694,
+    "height": 363
+  },
+  "pictures/sa-people.webp": {
+    "look": "8284848298da80e1",
+    "width": 758,
+    "height": 760
+  },
+  "pictures/sa-persona.webp": {
+    "look": "20e484828084e8ea",
+    "width": 758,
+    "height": 460
+  },
+  "pictures/sa-plan.webp": {
+    "look": "92d090808eb09235",
+    "width": 758,
+    "height": 1000
+  },
+  "pictures/sa-problem.webp": {
+    "look": "81e8709838188282",
+    "width": 758,
+    "height": 800
+  },
+  "pictures/sa-rules.webp": {
+    "look": "809c838383818088",
+    "width": 758,
+    "height": 720
+  },
+  "pictures/sa-running.webp": {
+    "look": "6a90d1d9caa1a480",
+    "width": 758,
+    "height": 760
+  },
+  "pictures/sa-safety.webp": {
+    "look": "0052828283949486",
+    "width": 758,
+    "height": 700
+  },
+  "pictures/sa-service.webp": {
+    "look": "0198c1ed6dc992c9",
+    "width": 758,
+    "height": 700
+  },
+  "pictures/sa-shelf.webp": {
+    "look": "0028981828283828",
+    "width": 694,
+    "height": 785
+  },
+  "pictures/sa-spend.webp": {
+    "look": "8086809082828282",
+    "width": 758,
+    "height": 760
+  },
+  "pictures/sa-tools.webp": {
+    "look": "029088a8058484a5",
+    "width": 694,
+    "height": 440
+  },
+  "pictures/sa-versions.webp": {
+    "look": "008c8b8b82828181",
+    "width": 758,
+    "height": 760
+  },
+  "pictures/sa-voice.webp": {
+    "look": "b198989898992186",
+    "width": 758,
+    "height": 760
+  },
+  "pictures/share-embed.webp": {
+    "look": "81c4c0a880802083",
+    "width": 520,
+    "height": 428
+  },
+  "pictures/share-link.webp": {
+    "look": "8000808180408083",
+    "width": 520,
+    "height": 532
+  },
+  "pictures/share-people.webp": {
+    "look": "8180606094800283",
+    "width": 520,
+    "height": 274
+  },
+  "pictures/share-publish.webp": {
+    "look": "8001c1a880b58880",
+    "width": 736,
+    "height": 192
+  },
+  "pictures/showcase-asked.webp": {
+    "look": "88a890a087919201",
+    "width": 638,
+    "height": 320
+  },
+  "pictures/showcase-list.webp": {
+    "look": "8080828084848282",
+    "width": 976,
+    "height": 520
+  },
+  "pictures/showcase-page.webp": {
+    "look": "828600d1c1c10101",
+    "width": 976,
+    "height": 480
+  },
+  "pictures/space-activity.webp": {
+    "look": "00c1c1c1c1c1c1a1",
+    "width": 1032,
+    "height": 480
+  },
+  "pictures/space-builders.webp": {
+    "look": "00c001a803832880",
+    "width": 676,
+    "height": 321
+  },
+  "pictures/space-everyone.webp": {
+    "look": "060a018180000000",
+    "width": 1300,
+    "height": 900
+  },
+  "pictures/space-general.webp": {
+    "look": "808218881808488c",
+    "width": 782,
+    "height": 700
+  },
+  "pictures/space-help.webp": {
+    "look": "0001d0510cf40c00",
+    "width": 732,
+    "height": 159
+  },
+  "pictures/space-lanes.webp": {
+    "look": "0d880581088122c2",
+    "width": 732,
+    "height": 332
+  },
+  "pictures/space-mail.webp": {
+    "look": "01a008181c400141",
+    "width": 732,
+    "height": 224
+  },
+  "pictures/space-menu.webp": {
+    "look": "c1c1e1c1c0c1c1c1",
+    "width": 256,
+    "height": 510
+  },
+  "pictures/space-new.webp": {
+    "look": "00c000c1b080c080",
+    "width": 267,
+    "height": 163
+  },
+  "pictures/space-overview.webp": {
+    "look": "380c8e9c048c928a",
+    "width": 1032,
+    "height": 560
+  },
+  "pictures/space-stakeholder.webp": {
+    "look": "0381810181018080",
+    "width": 956,
+    "height": 1001
+  },
+  "pictures/sprout-about.webp": {
+    "look": "20c0c088c1c18181",
+    "width": 620,
+    "height": 240
+  },
+  "pictures/sprout-agents.webp": {
+    "look": "00a10192a3a1d2c0",
+    "width": 302,
+    "height": 174
+  },
+  "pictures/sprout-answer.webp": {
+    "look": "86c2d2a08098a106",
+    "width": 656,
+    "height": 420,
+    "marks": [
+      {
+        "dot": [
+          0.2473,
+          0.2028
+        ],
+        "of": {
+          "x": 0.0793,
+          "y": 0.1778,
+          "w": 0.139,
+          "h": 0.050299999999999984
+        }
+      },
+      {
+        "dot": [
+          0.4896,
+          0.3137
+        ],
+        "of": {
+          "x": 0.1326,
+          "y": 0.2887,
+          "w": 0.6424000000000001,
+          "h": 0.05030000000000001
+        }
+      },
+      {
+        "dot": [
+          0.6484,
+          0.6617
+        ],
+        "of": {
+          "x": 0.0793,
+          "y": 0.6367,
+          "w": 0.8413999999999999,
+          "h": 0.05030000000000001
+        }
+      }
+    ]
+  },
+  "pictures/sprout-asks.webp": {
+    "look": "0085d3d3c280268e",
+    "width": 656,
+    "height": 300
+  },
+  "pictures/sprout-builder.webp": {
+    "look": "8080828011c18880",
+    "width": 584,
+    "height": 532
+  },
+  "pictures/sprout-hands.webp": {
+    "look": "c28080809882c000",
+    "width": 656,
+    "height": 1000
+  },
+  "pictures/sprout-link.webp": {
+    "look": "000000c0910306c2",
+    "width": 656,
+    "height": 200
+  },
+  "pictures/sprout-list.webp": {
+    "look": "2786d2d2ca82ce8a",
+    "width": 324,
+    "height": 560
+  },
+  "pictures/sprout-menu.webp": {
+    "look": "0286726020a06090",
+    "width": 656,
+    "height": 190
+  },
+  "pictures/sprout-model.webp": {
+    "look": "9e80f0c0c8c8088c",
+    "width": 656,
+    "height": 818
+  },
+  "pictures/sprout-new.webp": {
+    "look": "8101010101008001",
+    "width": 640,
+    "height": 654
+  },
+  "pictures/sprout-open.webp": {
+    "look": "1e044344444464e5",
+    "width": 1300,
+    "height": 760
+  },
+  "pictures/sprout-passage.webp": {
+    "look": "c088008000c08080",
+    "width": 800,
+    "height": 420
+  },
+  "pictures/sprout-plus.webp": {
+    "look": "82a2dad0c2f2daca",
+    "width": 324,
+    "height": 210
+  },
+  "pictures/sprout-row.webp": {
+    "look": "008ea2f2ccd0c2da",
+    "width": 324,
+    "height": 130,
+    "marks": [
+      {
+        "dot": [
+          0.8457,
+          0.2077
+        ],
+        "of": {
+          "x": 0.8086,
+          "y": 0.3154,
+          "w": 0.07410000000000005,
+          "h": 0.1846
+        }
+      },
+      {
+        "dot": [
+          0.9228,
+          0.2077
+        ],
+        "of": {
+          "x": 0.8858,
+          "y": 0.3154,
+          "w": 0.07409999999999994,
+          "h": 0.1846
+        }
+      }
+    ]
+  },
+  "pictures/sprout-run.webp": {
+    "look": "8080908091888080",
+    "width": 584,
+    "height": 653
+  },
+  "pictures/sprout-send.webp": {
+    "look": "0081818190818180",
+    "width": 656,
+    "height": 300
+  },
+  "pictures/sprout-slash.webp": {
+    "look": "80a0a18001010684",
+    "width": 656,
+    "height": 290
+  },
+  "pictures/sprout-source.webp": {
+    "look": "29d8989898c88818",
+    "width": 724,
+    "height": 480
+  },
+  "pictures/sprout-sources.webp": {
+    "look": "a0c2c2c2c282c2c2",
+    "width": 656,
+    "height": 760
+  },
+  "pictures/sprout-space.webp": {
+    "look": "84c4308001078680",
+    "width": 656,
+    "height": 300
+  },
+  "pictures/sprout-starters.webp": {
+    "look": "8e0c7c9086c80000",
+    "width": 656,
+    "height": 818
+  },
+  "pictures/sprout-steps.webp": {
+    "look": "8660426080828181",
+    "width": 656,
+    "height": 330
+  },
+  "pictures/sprout-thumbs.webp": {
+    "look": "c090808080a12006",
+    "width": 656,
+    "height": 150
+  },
+  "pictures/sprout-where.webp": {
+    "look": "6090a0a1919680c0",
+    "width": 656,
+    "height": 260
+  },
+  "pictures/standard-line.webp": {
+    "look": "0080b47373614120",
+    "width": 602,
+    "height": 124,
+    "marks": [
+      {
+        "dot": [
+          0.0963,
+          0.1919
+        ],
+        "of": {
+          "x": 0.0963,
+          "y": 0.1919,
+          "w": 0.1064,
+          "h": 0.17740000000000003
+        }
+      },
+      {
+        "dot": [
+          0.448,
+          0.4984
+        ],
+        "of": {
+          "x": 0.3382,
+          "y": 0.4258,
+          "w": 0.07819999999999999,
+          "h": 0.14509999999999995
+        }
+      },
+      {
+        "dot": [
+          0.9555,
+          0.4984
+        ],
+        "of": {
+          "x": 0.7517,
+          "y": 0.4258,
+          "w": 0.1723,
+          "h": 0.14509999999999995
+        }
+      }
+    ]
+  },
+  "pictures/standard-open.webp": {
+    "look": "c1c0c0c1c1c1c3c1",
+    "width": 256,
+    "height": 260
+  },
+  "pictures/standard-page.webp": {
+    "look": "c0d580a4428090f0",
+    "width": 620,
+    "height": 380
+  },
+  "pictures/standard-propose.webp": {
+    "look": "4171010101010743",
+    "width": 828,
+    "height": 249
+  },
+  "pictures/standard-versions.webp": {
+    "look": "859080910004c084",
+    "width": 964,
+    "height": 420
+  },
+  "pictures/standards-all.webp": {
+    "look": "0004a6020684c000",
+    "width": 964,
+    "height": 860
+  },
+  "pictures/start-at-work.webp": {
+    "look": "1463212121702531",
+    "width": 1032,
+    "height": 420
+  },
+  "pictures/start-board.webp": {
+    "look": "2829286828882068",
+    "width": 1032,
+    "height": 520
+  },
+  "pictures/start-epic.webp": {
+    "look": "020686868e8c8008",
+    "width": 976,
+    "height": 600
+  },
+  "pictures/start-help.webp": {
+    "look": "08ccadf2e2cdcc88",
+    "width": 472,
+    "height": 48
+  },
+  "pictures/start-inbox-first.webp": {
+    "look": "8034a11dc0c18283",
+    "width": 640,
+    "height": 420
+  },
+  "pictures/start-links.webp": {
+    "look": "209830b280c0e0c0",
+    "width": 298,
+    "height": 464,
+    "marks": [
+      {
+        "dot": [
+          0.3221,
+          0.6683
+        ],
+        "of": {
+          "x": 0.047,
+          "y": 0.6543,
+          "w": 0.9059999999999999,
+          "h": 0.028000000000000025
+        }
+      },
+      {
+        "dot": [
+          0.354,
+          0.8507
+        ],
+        "of": {
+          "x": 0.047,
+          "y": 0.8117,
+          "w": 0.24330000000000002,
+          "h": 0.07810000000000006
+        }
+      }
+    ]
+  },
+  "pictures/start-on.webp": {
+    "look": "9080a1a991313139",
+    "width": 650,
+    "height": 544
+  },
+  "pictures/start-pieces.webp": {
+    "look": "cc4c020080200c84",
+    "width": 1032,
+    "height": 255,
+    "marks": [
+      {
+        "dot": [
+          0.3307,
+          0.0931
+        ],
+        "of": {
+          "x": 0.2704,
+          "y": 0.0618,
+          "w": 0.04190000000000005,
+          "h": 0.0627
+        }
+      },
+      {
+        "dot": [
+          0.4443,
+          0.5975
+        ],
+        "of": {
+          "x": 0.3649,
+          "y": 0.5622,
+          "w": 0.061,
+          "h": 0.0706
+        }
+      },
+      {
+        "dot": [
+          0.773,
+          0.7779
+        ],
+        "of": {
+          "x": 0.7151,
+          "y": 0.7387,
+          "w": 0.1008,
+          "h": 0.07840000000000003
+        }
+      }
+    ]
+  },
+  "pictures/start-press.webp": {
+    "look": "0000010101010000",
+    "width": 638,
+    "height": 77
+  },
+  "pictures/start-pulse-card.webp": {
+    "look": "0525e015894460c2",
+    "width": 424,
+    "height": 586
+  },
+  "pictures/start-pulse.webp": {
+    "look": "008040eaee948000",
+    "width": 388,
+    "height": 45
+  },
+  "pictures/start-rail.webp": {
+    "look": "c3e966e8c8ccc8d9",
+    "width": 102,
+    "height": 640,
+    "marks": [
+      {
+        "dot": [
+          0.6593,
+          0.1516
+        ],
+        "of": {
+          "x": 0.1838,
+          "y": 0.1422,
+          "w": 0.2892,
+          "h": 0.020600000000000007
+        }
+      },
+      {
+        "dot": [
+          0.6518,
+          0.2425
+        ],
+        "of": {
+          "x": 0.1912,
+          "y": 0.2331,
+          "w": 0.2743,
+          "h": 0.02059999999999998
+        }
+      },
+      {
+        "dot": [
+          0.8074,
+          0.3521
+        ],
+        "of": {
+          "x": 0.0355,
+          "y": 0.3428,
+          "w": 0.5857,
+          "h": 0.020600000000000007
+        }
+      },
+      {
+        "dot": [
+          0.6555,
+          0.4431
+        ],
+        "of": {
+          "x": 0.1875,
+          "y": 0.4337,
+          "w": 0.2817,
+          "h": 0.020600000000000007
+        }
+      },
+      {
+        "dot": [
+          0.6831,
+          0.534
+        ],
+        "of": {
+          "x": 0.1601,
+          "y": 0.5246,
+          "w": 0.3367,
+          "h": 0.020600000000000063
+        }
+      },
+      {
+        "dot": [
+          0.7027,
+          0.678
+        ],
+        "of": {
+          "x": 0.1405,
+          "y": 0.6687,
+          "w": 0.37589999999999996,
+          "h": 0.020600000000000063
+        }
+      },
+      {
+        "dot": [
+          0.6852,
+          0.7877
+        ],
+        "of": {
+          "x": 0.1578,
+          "y": 0.7783,
+          "w": 0.3411,
+          "h": 0.020600000000000063
+        }
+      },
+      {
+        "dot": [
+          0.5815,
+          0.8864
+        ],
+        "of": {
+          "x": 0.1324,
+          "y": 0.8552,
+          "w": 0.3921,
+          "h": 0.0625
+        }
+      }
+    ]
+  },
+  "pictures/start-search-page.webp": {
+    "look": "0080c10080c08080",
+    "width": 700,
+    "height": 400
+  },
+  "pictures/start-search.webp": {
+    "look": "01c6e6c223c16101",
+    "width": 640,
+    "height": 684
+  },
+  "pictures/start-spaces.webp": {
+    "look": "c380d0c0c0c2e2c2",
+    "width": 267,
+    "height": 720
+  },
+  "pictures/start-star.webp": {
+    "look": "80c0d0c0c0c0c2c2",
+    "width": 271,
+    "height": 322
+  },
+  "pictures/start-today-line.webp": {
+    "look": "06c7c6160084d000",
+    "width": 876,
+    "height": 106
+  },
+  "pictures/style-colors.webp": {
+    "look": "01123202821a12b0",
+    "width": 1032,
+    "height": 852
+  },
+  "pictures/thing-page.webp": {
+    "look": "860c8a8c14121000",
+    "width": 976,
+    "height": 604
+  },
+  "pictures/time-add.webp": {
+    "look": "8001016d7575ed00",
+    "width": 1004,
+    "height": 111
+  },
+  "pictures/time-suggested.webp": {
+    "look": "0383c30347824780",
+    "width": 1004,
+    "height": 210
+  },
+  "pictures/time-week.webp": {
+    "look": "0b1319985918191b",
+    "width": 1004,
+    "height": 711,
+    "marks": [
+      {
+        "dot": [
+          0.1626,
+          0.3903
+        ],
+        "of": {
+          "x": 0.0329,
+          "y": 0.379,
+          "w": 0.1108,
+          "h": 0.02250000000000002
+        }
+      },
+      {
+        "dot": [
+          0.0804,
+          0.9033
+        ],
+        "of": {
+          "x": 0.011,
+          "y": 0.8685,
+          "w": 0.3883,
+          "h": 0.0696
+        }
+      },
+      {
+        "dot": [
+          0.8469,
+          0.1336
+        ],
+        "of": {
+          "x": 0.8658,
+          "y": 0.1111,
+          "w": 0.10729999999999995,
+          "h": 0.044999999999999984
+        }
+      }
+    ]
+  },
+  "pictures/today-asks.webp": {
+    "look": "8206d5818a928692",
+    "width": 592,
+    "height": 400,
+    "marks": [
+      {
+        "dot": [
+          0.1917,
+          0.4628
+        ],
+        "of": {
+          "x": 0.0473,
+          "y": 0.4278,
+          "w": 0.11229999999999998,
+          "h": 0.07
+        }
+      },
+      {
+        "dot": [
+          0.7711,
+          0.1973
+        ],
+        "of": {
+          "x": 0.8032,
+          "y": 0.1623,
+          "w": 0.14949999999999997,
+          "h": 0.07
+        }
+      },
+      {
+        "dot": [
+          0.8611,
+          0.6353
+        ],
+        "of": {
+          "x": 0.723,
+          "y": 0.6028,
+          "w": 0.10599999999999998,
+          "h": 0.06499999999999995
+        }
+      }
+    ]
+  },
+  "pictures/today-calls.webp": {
+    "look": "db2dcb5b5b234b0b",
+    "width": 995,
+    "height": 223
+  },
+  "pictures/today-customize.webp": {
+    "look": "0c8c0682c5c18180",
+    "width": 600,
+    "height": 260
+  },
+  "pictures/today-day.webp": {
+    "look": "d245631153117371",
+    "width": 790,
+    "height": 869
+  },
+  "pictures/today-full-day.webp": {
+    "look": "012828c892902028",
+    "width": 1068,
+    "height": 560
+  },
+  "pictures/today-lane.webp": {
+    "look": "0bcab191a19102c2",
+    "width": 388,
+    "height": 327
+  },
+  "pictures/today-line.webp": {
+    "look": "06c7c61600049000",
+    "width": 876,
+    "height": 106
+  },
+  "pictures/today-menu.webp": {
+    "look": "8a1a181b3a979799",
+    "width": 560,
+    "height": 390
+  },
+  "pictures/today-now.webp": {
+    "look": "0061820a4a922193",
+    "width": 716,
+    "height": 83
+  },
+  "pictures/today-panels.webp": {
+    "look": "2497840744356108",
+    "width": 1000,
+    "height": 778
+  },
+  "pictures/today-slim.webp": {
+    "look": "6064cbb493c90ab3",
+    "width": 996,
+    "height": 277
+  },
+  "pictures/today-sprint.webp": {
+    "look": "8993c88290c08ac0",
+    "width": 400,
+    "height": 286
+  },
+  "pictures/token-acts.webp": {
+    "look": "8083838383838388",
+    "width": 732,
+    "height": 551
+  },
+  "pictures/token-make.webp": {
+    "look": "00828e2aa8b51100",
+    "width": 732,
+    "height": 312
+  },
+  "pictures/tune-about.webp": {
+    "look": "8080808080808080",
+    "width": 802,
+    "height": 660
+  },
+  "pictures/tune-engine.webp": {
+    "look": "808c848818981988",
+    "width": 802,
+    "height": 900
+  },
+  "pictures/tune-fine.webp": {
+    "look": "06068683838280c8",
+    "width": 802,
+    "height": 430
+  },
+  "pictures/tune-groups.webp": {
+    "look": "84b6b42480848083",
+    "width": 802,
+    "height": 640
+  },
+  "pictures/tune-home.webp": {
+    "look": "2104240c2c062000",
+    "width": 1032,
+    "height": 852
+  },
+  "pictures/tune-mail.webp": {
+    "look": "8080838183808600",
+    "width": 802,
+    "height": 760
+  },
+  "pictures/tune-open.webp": {
+    "look": "2234342402028302",
+    "width": 656,
+    "height": 90
+  },
+  "pictures/tune-reads.webp": {
+    "look": "80801a8082828282",
+    "width": 802,
+    "height": 520
+  },
+  "pictures/tune-talk.webp": {
+    "look": "8480989818860206",
+    "width": 802,
+    "height": 420
+  },
+  "pictures/tune-voice.webp": {
+    "look": "82a0808080808080",
+    "width": 802,
+    "height": 660
+  },
+  "pictures/tune-week.webp": {
+    "look": "0086068606060606",
+    "width": 802,
+    "height": 500
+  },
+  "pictures/versions-list.webp": {
+    "look": "61a25cc0c340c300",
+    "width": 360,
+    "height": 330
+  },
+  "pictures/words-space.webp": {
+    "look": "a001808080038484",
+    "width": 740,
+    "height": 529
+  },
+  "pictures/words-yours.webp": {
+    "look": "8080818080808080",
+    "width": 802,
+    "height": 420
+  },
+  "pictures/work-display.webp": {
+    "look": "8181878ad08885c2",
+    "width": 416,
+    "height": 740
+  },
+  "pictures/work-filter.webp": {
+    "look": "1d0093931383d0f0",
+    "width": 776,
+    "height": 640
+  },
+  "pictures/work-page.webp": {
+    "look": "4d00491919191918",
+    "width": 976,
+    "height": 640
+  },
+  "pictures/work-pick.webp": {
+    "look": "51d0b0802131b3d5",
+    "width": 772,
+    "height": 600
+  },
+  "pictures/work-save.webp": {
+    "look": "452149010040c000",
+    "width": 976,
+    "height": 900
+  },
+  "pictures/work-set.webp": {
+    "look": "5151b0823333b39c",
+    "width": 772,
+    "height": 600
+  },
+  "pictures/work-start.webp": {
+    "look": "8607c14141418181",
+    "width": 468,
+    "height": 292
+  },
+  "pictures/work-whose.webp": {
+    "look": "52c40930208081c7",
+    "width": 556,
+    "height": 240
+  },
+  "pictures/writing-limits.webp": {
+    "look": "80040e8c088c8c0c",
+    "width": 736,
+    "height": 770
+  },
+  "pictures/your-menu.webp": {
+    "look": "2043230223a31423",
+    "width": 384,
+    "height": 462
+  }
+}

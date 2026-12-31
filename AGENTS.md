@@ -64,11 +64,17 @@ same pass.
   feature in `orrery.yaml`, and a new feature gets a page, or its part
   of the page it belongs to:
   `scripts/doors.test.ts` and `scripts/guide.test.ts` name what is
-  missing. A task a film shows is a walk in `guide/walks/`; `make films`
-  does every walk and names the step that stopped. GitHub makes the films
-  and pictures readers see in a run beside the release. A release waits for
-  that run only when a page shows one never made
-  (`scripts/await-pictures.sh`).
+  missing. A task a film shows is a walk in `guide/walks/`. The films and
+  pictures are kept in the repository: take the ones your change adds or
+  changes with `make films ONLY="<name> ..."`, look at them, and commit
+  them with the page. `scripts/guide.test.ts` refuses a landing whose page
+  shows one that was never taken, and nothing waits for one after that. It
+  stands at one moment on any machine and any day (`MOMENT` in
+  `scripts/make-films.ts`), and one whose screen did not change keeps its
+  file. Once a day the runner's machine takes them all again
+  (`make picture-schedule`, `scripts/picture-run.ts`), lands the ones
+  whose screen changed, and proposes one work item for what it could not
+  take. A builder never starts that run and never waits for it.
 - Every size lives in `packages/layout/src/style.ts`. Every color, radius,
   shadow, and motion value lives in `packages/render/src/tokens.ts` (the
   chrome and the hub pages) and `packages/render/src/theme.ts` (the

@@ -36,6 +36,7 @@ const WHOLE = /^(bun\.lock|package\.json|bunfig\.toml|tsconfig\.json|packages\/[
 const READ_BY: readonly (readonly [RegExp, readonly string[], 'code'?])[] = [
   [/^packages\/hub\/migrations\//, ['packages/hub/src/db/', 'packages/hub/src/catalog/coverage.test.ts']],
   [/^examples\//, ['packages/layout/', 'packages/cli/', 'scripts/']],
+  [/^guide\//, ['scripts/guide.test.ts']],
   [/^(docs|skills|evals|hooks)\/|^[^/]+\.md$/, ['scripts/']],
   [
     /^packages\/[^/]+\/src\//,

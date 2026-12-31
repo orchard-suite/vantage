@@ -4,10 +4,10 @@ hide: ['.rail-recent', '.jr-notes']
 pictures:
   - name: today-line
     at: /
-    of: css main header.phead
-    pad: 12
-    box: ['css header.phead .psub > span']
-    crop: {width: 720}
+    of: ['css header.topbar .phead', css .td-facts]
+    pad: 10
+    crop: {width: 876}
+    box: ['css .td-facts a >> nth=0']
   - name: today-day
     at: /
     size: {width: 1100, height: 1400}
@@ -191,6 +191,7 @@ pictures:
     at: '/w/ada?tab=journal'
     size: {width: 1100, height: 1300}
     of: css .jr-month
+    steps: [{press: 'css .jr-pick button'}]
     pad: 12
   - name: journal-restricted
     at: '/w/ada?tab=journal'

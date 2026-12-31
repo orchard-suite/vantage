@@ -1,0 +1,1 @@
+{"title":"See every goal in one table","done":"Each goal has a line, with its number and how sure its owner is.","yours":{"label":"Open your goals","href":"/goals"},"width":1280,"height":760,"steps":[{"img":"see-goals-as-a-table-1.webp","say":"Press Table.","box":{"x":0.1847,"y":0.2063,"w":0.0533,"h":0.0368}}],"end":"see-goals-as-a-table-2.webp"}

@@ -11,7 +11,7 @@ export const FILM_HELP = `  film <guide>    Make a guide's films and pictures: d
                   --state <file> a Playwright sign-in state, for an app its reader signs in to. Needs Chrome, ffmpeg, and node.`;
 
 export function filmed(made: readonly Filmed[]): string {
-  return made.map((f) => (f.broke ? `${f.name}  ${f.broke}` : `${f.name}  ${f.seconds ? `${f.seconds} s` : `${f.width} x ${f.height}`}, ${Math.round((f.bytes ?? 0) / 1000)} KB`)).join('\n');
+  return made.map((f) => (f.broke ? `${f.name}  ${f.broke}` : `${f.name}  ${f.seconds ? `${f.seconds} s` : `${f.width} x ${f.height}`}, ${Math.round((f.bytes ?? 0) / 1000)} KB${f.same ? ', as before' : ''}`)).join('\n');
 }
 
 export async function filmCommand(guide: string | undefined, flag: (name: string) => string | undefined): Promise<number> {

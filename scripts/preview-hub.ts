@@ -10,8 +10,15 @@
  * Then open http://localhost:4400. GRAMMAR.md (packages/hub/src/web) says
  * how to point Playwright at it and how a part adds the seed its pages need.
  * Everything is seeded through the hub's own API, so every write lands in
- * the event log as a person's or an agent's would.
+ * the event log as a person's or an agent's would. With
+ * VANTAGE_CLOCK set, the whole preview stands on that clock and not the
+ * machine's, and with PREVIEW_STANDS (JSON: `at`, and how many times `slow`er) it stands
+ * nearly still there once it is seeded (preview-clock.ts).
  */
+// First: what the other files read of the time as they load is read on the moved clock.
+import { standAt } from './preview-clock.ts';
+import { settle } from './preview-settle.ts';
+import type { Clock } from '../packages/film/src/clock.ts';
 import { asChanges } from '../packages/hub/src/tracking/kind-whole.ts';
 import { shippedDef } from '../packages/hub/src/tracking/kinds.ts';
 import { testApp, SAMPLE_YAML, type TestApp } from '../packages/hub/src/testing.ts';
@@ -534,6 +541,13 @@ const app = createHubApp(t.ctx, { sprout: { ...sproutParts(t.ctx), models: async
 // The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.
 setTimeZone(t.ctx.config.TIME_ZONE);
 const stage = await seed(t);
+const stands = process.env['PREVIEW_STANDS'];
+if (stands) {
+  // What the worker makes of the seed is made before anyone looks, so the first picture and the last show the same hub.
+  await t.ctx.db.query('analyze');
+  await settle(t.ctx, createWorker(t.ctx));
+  await standAt(t.ctx.db, JSON.parse(stands) as Omit<Clock, 'from'>);
+}
 Bun.serve({
   port,
   idleTimeout: 0,

@@ -1,6 +1,6 @@
 ## Read the line by the date
 
-The line beside the date counts what matters right now. On a wide window, the date is at the very top of the page.
+The line by the date counts what matters right now. On a wide window it stands beside the date, at the very top of the page. On a narrower one it is right under it.
 
 ![The date on Today, with its counts marked](pictures/today-line.webp)
 

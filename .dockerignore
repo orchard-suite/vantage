@@ -9,8 +9,7 @@ examples
 !examples/shop/shop.vantage.yaml
 !examples/harbor/harbor.vantage.yaml
 skills
-guide/films
-guide/pictures
+guide/**/*.stopped.png
 *.md
 !docs/agent-guide.md
 # The hub reads the cold reader's instructions for Explain.

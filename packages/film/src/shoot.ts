@@ -9,7 +9,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from 'playwright-core';
-import { atClock, doStep, find, Hand, SEE_MS, settled, whyOf } from './do.ts';
+import { atClock, doStep, find, Hand, Quiet, SEE_MS, whyOf } from './do.ts';
+import type { Clock } from './clock.ts';
 import type { Place, PracticeCopy } from '@vantage/render';
 import { said, stepWords, type Picture, type Practice, type Target } from './walk.ts';
 
@@ -24,7 +25,7 @@ export interface ShootAsk {
   readonly pen: { readonly box: string; readonly mark: string; readonly room: number; readonly dot: number };
   readonly headers?: Readonly<Record<string, string>>;
   readonly state?: string;
-  readonly clock?: number;
+  readonly clock?: Clock;
 }
 /** What a number of a picture counts, in shares of the picture: where its dot is, and the thing itself. */
 export interface MarkPlace {
@@ -45,7 +46,7 @@ const QUALITY = 84;
 const STAGE = { width: 1280, height: 760 } as const;
 const STAGE_SCALE = 1.5;
 const STAGE_QUALITY = 78;
-const AT_ONCE = 4;
+const AT_ONCE = 8;
 /** What a step is given to draw, when nobody watches it. */
 const DRAWN_MS = 250;
 /** A picture holds still: nothing blinks, and nothing is half way. */
@@ -155,6 +156,7 @@ async function practice(browser: Browser, ask: ShootAsk, p: Practice): Promise<P
   const context = await opened(browser, ask, STAGE, STAGE_SCALE);
   try {
     const page = await context.newPage();
+    const quiet = new Quiet(page);
     const stopped = async (why: string): Promise<Practiced> => {
       await page.screenshot({ path: join(ask.out, `${p.name}.stopped.png`), scale: 'css' }).catch(() => undefined);
       return { name: p.name, why };
@@ -162,8 +164,7 @@ async function practice(browser: Browser, ask: ShootAsk, p: Practice): Promise<P
     const answer = await page.goto(new URL(p.at, ask.base).toString(), { waitUntil: 'load' });
     if ((answer?.status() ?? 0) >= 400) return await stopped(`${p.at} answered ${answer!.status()}`);
     await page.addStyleTag({ content: stillCss(p.hide) });
-    await settled(page);
-    await page.waitForTimeout(700);
+    await quiet.wait();
     const cdp = await context.newCDPSession(page);
     let n = 0;
     const keep = async (): Promise<string> => {
@@ -181,7 +182,7 @@ async function practice(browser: Browser, ask: ShootAsk, p: Practice): Promise<P
           const on = find(page, thing);
           await on.waitFor({ state: 'visible', timeout: SEE_MS });
           await on.scrollIntoViewIfNeeded({ timeout: SEE_MS });
-          await page.waitForTimeout(DRAWN_MS);
+          await quiet.wait();
           const b = (await on.boundingBox())!;
           const share = (v: number, of: number): number => Math.round((v / of) * 10_000) / 10_000;
           steps.push({ img: await keep(), say, box: { x: share(b.x, STAGE.width), y: share(b.y, STAGE.height), w: share(b.width, STAGE.width), h: share(b.height, STAGE.height) } });
@@ -194,7 +195,7 @@ async function practice(browser: Browser, ask: ShootAsk, p: Practice): Promise<P
     }
     await page.mouse.move(0, 0);
     // A practice that ends by naming what it waits for has its last screen: one that waited longer could show what came after.
-    if (!('see' in p.steps.at(-1)!.step)) await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
+    if (!('see' in p.steps.at(-1)!.step)) await quiet.wait();
     await page.waitForTimeout(DRAWN_MS);
     const end = await keep();
     for (const step of p.after) {
@@ -214,6 +215,7 @@ async function shoot(browser: Browser, ask: ShootAsk, p: Picture): Promise<Shot>
   const context = await opened(browser, p.headers ? { ...ask, headers: { ...ask.headers, ...p.headers } } : ask, p.size, SCALE);
   try {
     const page = await context.newPage();
+    const quiet = new Quiet(page);
     const stopped = async (why: string): Promise<Shot> => {
       await page.screenshot({ path: join(ask.out, `${p.name}.stopped.png`), scale: 'css' }).catch(() => undefined);
       return { name: p.name, why };
@@ -222,8 +224,7 @@ async function shoot(browser: Browser, ask: ShootAsk, p: Picture): Promise<Shot>
     if ((answer?.status() ?? 0) >= 400) return await stopped(`${p.at} answered ${answer!.status()}`);
     const still = stillCss(p.hide);
     await page.addStyleTag({ content: still });
-    await settled(page);
-    await page.waitForTimeout(700);
+    await quiet.wait();
     const mouse = new Hand(page, p.size, false);
     for (const [i, s] of p.steps.entries()) {
       try {
@@ -235,7 +236,7 @@ async function shoot(browser: Browser, ask: ShootAsk, p: Picture): Promise<Shot>
     }
     try {
       // What is drawn as it comes near, such as a slide, is given the time to come.
-      await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
+      await quiet.wait();
       await page.waitForTimeout(DRAWN_MS);
       const part = await kept(page, p);
       const marks = p.box.length || p.marks.length ? await drawn(page, p, ask.pen, part) : [];
@@ -244,7 +245,7 @@ async function shoot(browser: Browser, ask: ShootAsk, p: Picture): Promise<Shot>
       const { data } = await cdp.send('Page.captureScreenshot', { format: 'webp', quality: QUALITY, clip: { ...part, x: part.x + at.x, y: part.y + at.y, scale: 1 } });
       writeFileSync(join(ask.out, `${p.name}.webp`), Buffer.from(data, 'base64'));
       for (const s of p.after) await doStep(page, mouse, ask.base, s, DRAWN_MS);
-      if (p.after.length) await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
+      if (p.after.length) await quiet.wait();
       return { name: p.name, width: part.width, height: part.height, ...(marks.length ? { marks } : {}) };
     } catch (e) {
       return await stopped(`it could not be taken: ${whyOf(e)}`);
@@ -257,18 +258,23 @@ async function shoot(browser: Browser, ask: ShootAsk, p: Picture): Promise<Shot>
 const ask = JSON.parse(readFileSync(process.argv[2]!, 'utf8')) as ShootAsk;
 mkdirSync(ask.out, { recursive: true });
 const browser = await chromium.launch({ executablePath: ask.chrome, args: ['--no-sandbox', '--hide-scrollbars'] });
-/** Does each of these, a few at a time. */
-async function each<T extends { readonly name: string }, R>(all: readonly T[], one: (x: T) => Promise<R>): Promise<(R | { readonly name: string; readonly why: string })[]> {
+/** Does each of these, `atOnce` at a time. */
+async function each<T extends { readonly name: string }, R>(all: readonly T[], one: (x: T) => Promise<R>, atOnce = AT_ONCE): Promise<(R | { readonly name: string; readonly why: string })[]> {
   const out: (R | { readonly name: string; readonly why: string })[] = [];
   const queue = [...all];
-  await Promise.all(Array.from({ length: Math.min(AT_ONCE, queue.length) }, async () => {
+  await Promise.all(Array.from({ length: Math.min(atOnce, queue.length) }, async () => {
     for (let x = queue.shift(); x; x = queue.shift()) out.push(await one(x).catch((e: unknown) => ({ name: x!.name, why: whyOf(e) })));
   }));
   return out;
 }
-// The practices come last: they change the app the pictures are taken of.
+// The practices come last: they change the app the pictures are taken of. They change it for each other too, down to its colors, so each has it to itself.
 const shots = await each(ask.pictures.filter((p) => !p.after.length), (p) => shoot(browser, ask, p));
 for (const p of ask.pictures.filter((x) => x.after.length)) shots.push(...(await each([p], (x) => shoot(browser, ask, x))));
-const practices = await each(ask.practices, (p) => practice(browser, ask, p));
+// One that stopped is tried once more by itself: on a busy machine a page can come too late.
+for (const [i, s] of shots.entries()) {
+  const p = 'why' in s && ask.pictures.find((x) => x.name === s.name && !x.after.length);
+  if (p) shots[i] = (await each([p], (x) => shoot(browser, ask, x)))[0]!;
+}
+const practices = await each(ask.practices, (p) => practice(browser, ask, p), 1);
 await browser.close();
 process.stdout.write(`${JSON.stringify({ shots, practices } satisfies ShootAnswer)}\n`);
