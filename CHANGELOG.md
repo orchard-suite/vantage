@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.181.3](https://github.com/orchard-suite/vantage/compare/v11.181.2...v11.181.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** read another hub's tickets in groups ([097cb52](https://github.com/orchard-suite/vantage/commit/097cb52cfb3e9d07f3fa3ba84b8bd7dc0874b577))
+* **vantage:** fail a many-item read on a hub fault ([faac587](https://github.com/orchard-suite/vantage/commit/faac587e7f075800b044abaa9da04e2698ee2bd8))
+
 ## [11.181.2](https://github.com/orchard-suite/vantage/compare/v11.181.1...v11.181.2) (2026-12-31)
 
 ### Bug Fixes
