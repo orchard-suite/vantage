@@ -30,7 +30,8 @@ import { WEB_APP } from '../sprout/watch/act-name.ts';
 import { giveModel, tryModel } from '../sprout/watch/trials-act.ts';
 import { trialsOn } from '../sprout/watch/trials.ts';
 import { agentTemplates, bySwitch } from '../templates/store.ts';
-import { count, people, peopleUse } from '../web/sprout-console/facts.ts';
+import { usersOf } from '../web/admin-pane/counted.ts';
+import { count, people } from '../web/sprout-console/facts.ts';
 import { readiness, wantSignIn } from '../web/sprout-console/ready.ts';
 import { body, principal } from './common.ts';
 
@@ -132,7 +133,7 @@ export function sproutAdminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     const p = acts(c);
     const { wave } = await body(c, z.object({ wave: z.string().max(80).optional() }).strict());
     const [s, want] = await Promise.all([sproutSettings(ctx.db, p.orgId), wantSignIn(ctx.db, p.orgId)]);
-    const folk = await peopleUse(ctx.db, p.orgId, s);
+    const folk = await usersOf(ctx, p.orgId, s);
     const { lacking } = readiness(wave ? folk.filter((u) => u.wave === wave) : folk.filter((u) => u.has), want);
     const sent = await sendReady(ctx, p.orgId, lacking);
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.ready.send', surface: p.surface, target: 'sprout/rollout', details: { ...(wave ? { wave } : {}), lacking: lacking.length, sent } });

@@ -11,6 +11,7 @@ import { notFound } from '../http.ts';
 import { requireRoom } from '../roles.ts';
 import { giveTools, undoTools } from '../toolshed/give.ts';
 import { openPerson, openTool } from '../web/admin-pane/open.ts';
+import { joinName, namesSheet } from '../web/admin-pane/names.ts';
 import { partSheet } from '../web/admin-pane/part-sheets.ts';
 import { PARTS } from '../web/admin-pane/shape.ts';
 import { body, principal } from './common.ts';
@@ -37,6 +38,16 @@ export function adminPaneRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     const id = PARTS.find((x) => x === c.req.param('part'));
     if (!id) throw notFound('that part');
     return c.json(await partSheet(ctx, p, id));
+  });
+
+  reg.add({ method: 'get', path: '/admin/pane/names', summary: "The names an issue tracker's import left, which the admin area counts as nobody, each with whom it looks like", tag: 'admin', auth: 'admin' });
+  app.get('/admin/pane/names', async (c) => c.json(await namesSheet(ctx, principal(c))));
+  reg.add({ method: 'get', path: '/admin/pane/names/:user', summary: 'The same names, with one of them first', tag: 'admin', params: ['user'], auth: 'admin' });
+  app.get('/admin/pane/names/:user', async (c) => c.json(await namesSheet(ctx, principal(c), c.req.param('user'))));
+  reg.add({ method: 'post', path: '/admin/pane/names/:user/join', summary: 'Join an imported name to the person it is: what is filed under it becomes their work. A System admin or a Platform admin', tag: 'admin', params: ['user'], body: { person: "the person's address or id" }, auth: 'admin' });
+  app.post('/admin/pane/names/:user/join', async (c) => {
+    const { person } = await body(c, z.object({ person: Ref }).strict());
+    return c.json(await joinName(ctx, principal(c), c.req.param('user'), person));
   });
 
   reg.add({ method: 'post', path: '/admin/tools', summary: "Give tools to people and teams, or take them back, through the estate's Toolshed; a Platform admin only. A team the estate's directory keeps is given it as that group", tag: 'admin', body: { who: 'user:<id>, team:<slug>, or a sign-in address, as a list', give: 'tool ids', take: 'tool ids, or "all"' }, auth: 'admin' });

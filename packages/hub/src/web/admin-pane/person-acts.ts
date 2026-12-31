@@ -22,7 +22,7 @@ import { askReread, computerReads } from '../../sprout/computer-reads.ts';
 import { countOwn, ownTotal } from '../../sprout/own-words.ts';
 import { openPersonas } from '../../sprout/persona-follow.ts';
 import { personReads } from './person-reads.ts';
-import { titled } from './reads.ts';
+import { titled } from './facts.ts';
 
 const mine = '/settings/sprout';
 

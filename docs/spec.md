@@ -2085,6 +2085,17 @@ export interface IndexTarget {
   stand Needs you, Money (by day, person, space, model, job, and seats),
   Use, What fails, What runs (each part of the hub with one number and a
   tone), and Changed by people with an undo where one stands.
+  - It covers who has an agent or could have one, and nobody else
+    (`people/counted.ts`, `web/admin-pane/counted.ts`): a name the hub
+    knows from an issue tracker's import alone is in no list, total, or
+    warning of the page, the API, the text, or the Sprout section. One
+    sheet holds those names (`?sheet=names`, `names.ts`) with who each
+    looks like, and joins one to its person (`person.join`). Work filed
+    under a name stays there until it is joined.
+  - A source is called one thing everywhere (`source-names.ts`): the title
+    the Toolshed gives its entry, else the person whose own entry it is,
+    else the unit it alone stands for, else its id in words. The entry that
+    stands for the organization is the organization's own row.
   - The hub answers one model (`model.ts`) and the page narrows it by
     itself (`facts.ts`, which both read): a department, a team, a person, a
     tool, a space, or a ready list (`paths.ts`, `LISTS`) narrows every

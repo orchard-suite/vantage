@@ -3037,6 +3037,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `hub` | the Control room for every system role (guide#system-roles), as sections: `hub#who-has-what` (each tool, how many hold it, use it, and miss it), `hub#people` (each person once, under their department: their teams, what they hold, open, and cost), `hub#instructions` (how long everybody's instructions are, who misses a source of them, and who is near the limit), `hub#money`, `hub#use`, `hub#what-fails`, `hub#what-runs`, `hub#needs-an-admin` (worst first), and `hub#changed-by-people` with the call that undoes one. For a reader who may not see numbers about a person, the counts are the hub's together. A scope's steward with no system role reads it as their team alone, with no `hub#what-runs` and no `hub#changed-by-people` (guide#who-has-what) |
 | `hub/people/<id>`, `hub/people/<id>/chief`, `hub/people/<id>/builder:<name>`, each also with `/<space>` | one person's agent, for every system role: what is wrong, what it starts with source by source, where each tool comes from and who took it away, and how it is set up. `<id>` is their id or their name. `hub/people/<id>/words` is their own instructions, for a System or Platform admin alone, and each read of it is a line of Changes (guide#what-an-agent-starts-with) |
 | `hub/sources/<id>` | one source of instructions: its words, what comes with it, who has it, and who should and does not |
+| `hub/names` | the names that are here only because an issue tracker's import mentioned them, each with who it looks like: nobody `hub` counts (guide#who-has-what) |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
 | `hub/settings` | the hub's own settings, which every system role reads and a System admin changes: whether connectors and publications wait for an admin, how many versions each document keeps, and how long a deleted space waits for its purge (guide#hub-settings) |
 | `analytics-grants` | who reads numbers about people in each space and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
@@ -15609,6 +15610,21 @@ person under their department, with their teams, the tools they hold, the spaces
 they last used AI. Read a section, never the whole: `hub#who-has-what` for
 the tools, `hub#people` for one name.
 
+- Who counts: everyone who has an agent, or could have one. That is who
+  signed in, and who has not yet and is still known from more than an issue
+  tracker: a grant, a team, or a tool names them, the directory places them,
+  they lead or answer to somebody, or the hub knows an address of theirs
+  from elsewhere. A name that only a tracker's import mentioned (a former
+  colleague, a shared mailbox, the tracker's own robot) counts nowhere:
+  not in a list, a total, or a warning, here, in the API, or in the Sprout
+  section of Admin.
+- Those names are at `hub/names`, on the page at `/hub?sheet=names`, and as
+  `imported` in `GET /api/v1/admin/users`. Each says who here it looks like
+  by name. The hub joins one by itself only where the tracker gives an
+  address it knows. A System or Platform admin joins any other:
+  `POST /api/v1/admin/pane/names/<id>/join` with `{"person": "<address or
+  id>"}`. The work filed under the name is that person's from then on, and
+  the next import knows them. There is no undo.
 - One thing whole: `GET /api/v1/admin/pane/person/<id>`,
   `/api/v1/admin/pane/tool/<id>`, or `/api/v1/admin/pane/part/<part>`.
 - What someone holds comes from the estate's Toolshed; the hub keeps no list
@@ -15649,6 +15665,10 @@ why does a tool miss? `hub#instructions` answers it for everyone, and
   organization, the persona, each entry of the Toolshed that person is in,
   the space, and their own words. It says how many characters it is, of how
   many an agent may start with, and the tools and skills that come with it.
+- A source goes by one name everywhere: the `title` the estate's Toolshed
+  gives the entry, else the person's name where the entry is one person's
+  own, else its unit's name in the organization's tree, else its id in
+  words. An estate that reads an id there writes a `title` on the entry.
 - A tool that is taken away says who took it and when, and one given by
   hand says who gave it. One the rest of the department has says so.
 - **A length is for every system role, and the words are not.** A System

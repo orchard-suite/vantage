@@ -72,7 +72,7 @@ import { seedPageFacts, seedPages } from './preview-seed-pages.ts';
 import { dashboardsEndpoint, seedDashboards } from './preview-seed-dashboards.ts';
 import { panelsEndpoint, seedPanels } from './preview-seed-panels.ts';
 import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
-import { declareBuilders, SHED_ENV, seedLayers, seedPlaces, seedReads, seedToolUses, shedEndpoint } from './preview-seed-shed.ts';
+import { declareBuilders, SHED_ENV, seedLayers, seedPlaces, seedReads, seedToolUses, seedTrackerNames, shedEndpoint } from './preview-seed-shed.ts';
 import { seedSpend } from './preview-seed-spend.ts';
 import { seedSearches } from './preview-seed-searches.ts';
 import { EPIC_RUNS, seedEpics } from './preview-seed-epic.ts';
@@ -507,6 +507,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedToolUses(t.ctx.db, DEFAULT_ORG);
   await seedPlaces(t.ctx.db, DEFAULT_ORG);
   await seedReads(t.ctx, DEFAULT_ORG);
+  await seedTrackerNames(t.ctx.db, DEFAULT_ORG);
   await seedRoom(t, { ada: ada.id, sam: sam.id, cy: cy.id, dee: dee.id });
   await seedBadges(t, DEFAULT_ORG, { ada: ada.id, sam: sam.id, bob: bob.id, cy: cy.id, dee: dee.id, eve: eve.id, fay: fay.id });
   await seedHolds(t, (h, m, path, b) => call(t, h, m, path, b), ada, { done: sam.email, open: bob.email, late: cy.email }, ember.slug);

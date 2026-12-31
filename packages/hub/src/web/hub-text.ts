@@ -12,7 +12,7 @@ import type { AppContext } from '../context.ts';
 import { sha256 } from '../crypto.ts';
 import { asks, cutOf, deptPath, failing, kin, lastWords, lately, leftOut, markOf, money, nameOf, pct, pl, sentence, showsOwn, shownOf, told, untold, used, type Mark, type Shown } from './admin-pane/facts.ts';
 import { openPane } from './admin-pane/open.ts';
-import { PEOPLE_AT, readsLines, readsSays } from './admin-pane/reads-text.ts';
+import { NAMES_AT, PEOPLE_AT, readsLines, readsSays } from './admin-pane/reads-text.ts';
 import { headings, ordered } from './admin-pane/rows.ts';
 import type { CutId, PaneModel, PanePerson, PaneTool } from './admin-pane/shape.ts';
 import { adminMenu, pagesOf } from './settings-model.ts';
@@ -72,6 +72,7 @@ const sections: readonly (readonly [string, (x: Shown) => readonly string[], (x:
       ...(x.m.departments.length ? headings(x, 'department').flatMap(({ name, own }) => (own.length ? ['', `### ${deptPath(x.m, own[0]!) || name}`, '', ...ordered(x.m, own).map((p) => personLine(x.m, p))] : [])) : ordered(x.m, x.people).map((p) => personLine(x.m, p))),
       '',
       `${x.m.team === undefined ? `One person whole, with what their agent starts with, their agents, computers, and keys: ${PEOPLE_AT}<id>.` : `How one person comes into each space: GET ${API}/pane/person/<id>.`}`,
+      ...(x.m.names?.length ? ['', `${pl(x.m.names.length, 'more name')} came from an issue tracker and ${x.m.names.length === 1 ? 'is' : 'are'} not counted: ${NAMES_AT}.`] : []),
     ],
     (x) => `${pl(x.people.length, 'person', 'people')}${x.m.departments.length ? ` in ${pl(headings(x, 'department').filter((h) => h.own.length && h.own[0]!.depts.length).length, 'department')}` : ''}: what each holds, opens, and costs`,
   ],

@@ -3,8 +3,9 @@ import { calendarDay, dayOf } from '../../day.ts';
 import { memberNames } from '../../sprout/members.ts';
 import { TRY_DEFAULT } from '../../sprout/rollout-settings.ts';
 import { begun, dayWords, type Wave } from '../../sprout/rollout.ts';
+import { usersOf } from '../admin-pane/counted.ts';
 import { bar, pill, row, section, when, type Act, type Block, type Call, type Field, type Form, type Part, type Who } from './blocks.ts';
-import { appTitles, count, lastDays, people, peopleUse, usedIn, type PersonUse, type Span } from './facts.ts';
+import { appTitles, count, lastDays, people, usedIn, type PersonUse, type Span } from './facts.ts';
 import { API, roster, SETTINGS, toggle, type Page } from './page-kit.ts';
 import { OWN_TOOLS, readiness, wantSignIn } from './ready.ts';
 
@@ -52,7 +53,7 @@ export const peoplePage: Page = async (a) => {
   const today = dayOf();
   const spans = Array.from({ length: WEEKS }, (_, i) => lastDays(7, WEEKS - 1 - i, today));
   const [folk, weeks, want, title, members] = await Promise.all([
-    peopleUse(db, p.orgId, s, today),
+    usersOf(ctx, p.orgId, s, today),
     usedIn(db, p.orgId, spans),
     wantSignIn(db, p.orgId, today),
     appTitles(db, p.orgId),

@@ -5,7 +5,7 @@
  * come with it, and each tool with where it comes from. Plain functions,
  * so the page and its text say the same.
  */
-import { deptPath, kin, lastWords, markOf, nameOf, pl, showsOwn } from './facts.ts';
+import { deptPath, kin, lastWords, markOf, nameOf, pl, showsOwn, titled } from './facts.ts';
 import { BUILDER } from './paths.ts';
 import type { PersonFixes, PersonPage, PersonStack } from './person-shape.ts';
 import { hueOf, isFull, missedBy, readsOf, type Hue } from './reads-facts.ts';
@@ -18,7 +18,7 @@ const OWN = 'own';
 const n = (v: number): string => v.toLocaleString('en-US');
 export const firstOf = (p: Pick<PanePerson, 'name'>): string => p.name.split(' ')[0] ?? p.name;
 export const both = (list: readonly string[]): string => (list.length < 2 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
-export const toolName = (m: PaneModel, id: string): string => m.tools.find((t) => t.id === id)?.name ?? id;
+export const toolName = (m: PaneModel, id: string): string => m.tools.find((t) => t.id === id)?.name ?? titled(id);
 
 /** The line under a person's name: Engineer. Technology › Platform. Member. Used AI today. */
 export function factsLine(m: PaneModel, p: PanePerson): string {

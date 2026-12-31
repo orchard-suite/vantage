@@ -16,6 +16,7 @@ const VERBS: Readonly<Record<string, string>> = {
   'words.read_as': 'read the instructions of',
   'sprout.person.persona': 'set the persona of',
   'person.department': 'picked the department of',
+  'person.join': 'joined a name from an issue tracker to',
   'person.trim': 'asked for shorter instructions from',
   'person.reread': 'asked the computers to read again for',
   'policy.change': 'changed the ruling policy of',

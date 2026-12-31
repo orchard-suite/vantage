@@ -28,7 +28,8 @@ import { clockText } from '../changes-data.ts';
 import { spaceName } from '../library.ts';
 import { BUILDER, CHIEF } from './paths.ts';
 import type { PersonPick, PersonStack, PersonWords, StackPiece } from './person-shape.ts';
-import { ORG, OWN, PERSONAS, sourceOf, SPACES, treeOf, unitsOf } from './reads.ts';
+import { ORG, OWN, PERSONAS, sourceOf, SPACES, treeOf } from './reads.ts';
+import { rootOf, unitsOf } from './source-names.ts';
 
 interface Where extends PersonPick {
   /** The reader may open it, so its words may show. */
@@ -64,11 +65,10 @@ export async function personReads(ctx: AppContext, reader: Principal, id: string
   const where = o.at ? (await wheresFor(ctx, reader, id)).find((w) => w.value === o.at) : undefined;
   if (o.at && !where) throw notFound('that space, or one of theirs');
   const [stack, entries, scopes] = await Promise.all([stackOf(ctx, reader.orgId, as, o.agent ?? '', o.at ?? ''), shedEntries(ctx, reader.orgId), treeOf(ctx.dbRead, reader.orgId)]);
-  const unit = unitsOf(scopes);
   const layered = entries.some((e) => e.layer);
   const held = stack.handed.entries.map((e) => entries.find((x) => x.name === e.pack) ?? { name: e.pack, unit: e.pack, above: [], layer: undefined });
   /** The organization's own entry stands with the organization's words. */
-  const isRoot = (e: (typeof held)[number]): boolean => !e.above.length && !e.layer && (unit(e.unit)?.top ?? false);
+  const root = rootOf([...entries, ...held], unitsOf(scopes))?.name;
   const entryOf = (layer: string): string | undefined => (layered ? held.find((e) => e.layer === layer)?.name : held.find((e) => e.name === layer)?.name);
   const pieceOf = (x: StackPart): StackPiece => {
     const said = { layer: x.layer, chars: x.text.length };
@@ -90,7 +90,7 @@ export async function personReads(ctx: AppContext, reader: Principal, id: string
     budget,
     total: stack.parts.reduce((n, x) => n + x.text.length, 0),
     parts: stack.parts.map(pieceOf),
-    from: [...new Set(held.map((e) => (isRoot(e) ? ORG : sourceOf(e.name))))],
+    from: [...new Set(held.map((e) => (e.name === root ? ORG : sourceOf(e.name))))],
   };
 }
 

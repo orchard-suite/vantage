@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { NO_TEAM } from '../../../../hub/src/web/admin-pane/paths.ts';
+import { NAMES, NO_TEAM } from '../../../../hub/src/web/admin-pane/paths.ts';
 import type { PaneModel, PanePerson, PaneTeam, PaneTool, Sheet, SheetGroup } from '../../../../hub/src/web/admin-pane/shape.ts';
 import { ActsContext, Toast, useActs, useToast } from '../../lib/acts.tsx';
 import { get } from '../../lib/api.ts';
@@ -27,13 +27,13 @@ const READS = 'pane-sheet';
 /** What the hub adds to a sheet: the acts and rows of a person, a tool, or a part, or what a source of instructions says. */
 const useSheet = (at: string): { readonly sheet?: Sheet; readonly source?: SourcePage; readonly refused?: string } => {
   const [kind, id] = split(at);
-  const url = `/api/v1/admin/pane/${kind}/${encodeURIComponent(id)}`;
+  const url = `/api/v1/admin/pane/${kind}${id ? `/${encodeURIComponent(id)}` : ''}`;
   const q = useQuery({ queryKey: [READS, at], queryFn: async ({ signal }): Promise<{ readonly sheet: Sheet } | { readonly source: SourcePage }> => (kind === 'source' ? { source: await get<SourcePage>(url, signal) } : { sheet: await get<Sheet>(url, signal) }), retry: false });
   return { ...q.data, ...(q.error ? { refused: q.error.message } : {}) };
 };
 const split = (at: string): readonly [string, string] => {
   const i = at.indexOf(':');
-  return [at.slice(0, i), at.slice(i + 1)];
+  return i < 0 ? [at, ''] : [at.slice(0, i), at.slice(i + 1)];
 };
 
 const H3 = ({ children, note }: { readonly children: ReactNode; readonly note?: ReactNode }) => (
@@ -215,7 +215,8 @@ export function SideSheet({ m, at, go, close }: { readonly m: PaneModel; readonl
   const tool = kind === 'tool' ? m.tools.find((t) => t.id === id) : undefined;
   const part = kind === 'part' ? m.parts.find((q) => q.id === id) : undefined;
   const source = kind === 'source' ? m.reads?.sources.find((x) => x.id === id) : undefined;
-  const name = (person ?? tool ?? part ?? source)?.name;
+  const names = kind === NAMES && m.team === undefined;
+  const name = names ? 'Names from issue trackers' : (person ?? tool ?? part ?? source)?.name;
   // A change here says so over the sheet, and is read again with the page.
   const acts = useMemo(() => ({ ...page, say: toast.say, refresh: async () => void (await Promise.all([page.refresh(), client.invalidateQueries({ queryKey: [READS] })])) }), [page, toast.say, client]);
   useEffect(() => {
@@ -235,7 +236,7 @@ export function SideSheet({ m, at, go, close }: { readonly m: PaneModel; readonl
         </button>
         <h2>{name ?? 'Not found'}</h2>
         <ActsContext.Provider value={acts}>
-          {person ? <Person m={m} p={person} sheet={sheet} /> : tool ? <Tool m={m} t={tool} sheet={sheet} go={go} /> : part ? <Part sheet={sheet} /> : source && m.reads ? <SourceSheet m={m} reads={m.reads} s={source} page={said} go={go} /> : <p className="mut">Nothing here goes by that name now.</p>}
+          {person ? <Person m={m} p={person} sheet={sheet} /> : tool ? <Tool m={m} t={tool} sheet={sheet} go={go} /> : part || names ? <Part sheet={sheet} /> : source && m.reads ? <SourceSheet m={m} reads={m.reads} s={source} page={said} go={go} /> : <p className="mut">Nothing here goes by that name now.</p>}
         </ActsContext.Provider>
         {refused && name ? <p className="mut">{refused}</p> : null}
         {reads && name ? <p className="mut">You can read this, not change it.</p> : null}

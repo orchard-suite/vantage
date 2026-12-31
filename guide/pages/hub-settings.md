@@ -88,7 +88,7 @@ Press **Instructions**, above the list.
 - **Reads in all** says how long their instructions are. The bar is full at the most an agent may start with.
 - Each column after it is one place that instructions come from. A yellow plus means that they should have it, and do not. **v1** in yellow means that their computer still has an old version.
 
-**Where it comes from**, under the list, has each place once, with the tools that come with it.
+**Where it comes from**, under the list, has each place once, with the tools that come with it. A place that is there for one person has that person's name.
 
 ### One person {#one-person}
 

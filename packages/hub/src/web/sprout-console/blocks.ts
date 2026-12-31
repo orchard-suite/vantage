@@ -21,7 +21,7 @@ export type Field =
   /** Lines of text, one to a line, kept as a list. */
   | { readonly kind: 'lines'; readonly id: string; readonly label: string; readonly value: readonly string[]; readonly rows?: number; readonly hint?: string }
   /** One person, found by name in the page's own list. */
-  | { readonly kind: 'person'; readonly id: string; readonly label: string; readonly hint: string }
+  | { readonly kind: 'person'; readonly id: string; readonly label: string; readonly hint: string; /** Whom it starts on. */ readonly value?: Who }
   /** Teams, people, waves, and spaces, picked from the page's own list of them. */
   | { readonly kind: 'who'; readonly id: string; readonly label: string; readonly value: readonly Who[]; readonly from: readonly WhoKind[]; /** What it says while nobody is picked. */ readonly none: string };
 

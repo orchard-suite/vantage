@@ -17,11 +17,12 @@ import { ownTotal, ownWords } from '../../sprout/own-words.ts';
 import { openTo, personas } from '../../sprout/personas.ts';
 import { shedEntries, type Handed, type ShedEntry } from '../../toolshed/handed.ts';
 import type { Holdings, PersonHolds, Press, ShedPack } from '../../toolshed/holdings.ts';
-import { unitNames } from '../../toolshed/words.ts';
 import { dayName } from '../money-days.ts';
 import type { Departments } from './departments.ts';
 import { gapsOf, type Held } from './held.ts';
+import { titled } from './facts.ts';
 import type { PaneReads, PaneSource, PersonReads, Pressed } from './reads-shape.ts';
+import { namesOf, personOfEntry, rootOf, unitsOf } from './source-names.ts';
 
 export const ORG = 'org';
 export const PERSONAS = 'personas';
@@ -34,6 +35,10 @@ export const sourceOf = (entry: string): string => `${FROM}${entry}`;
 /** An entry of the shed as a source: where it sits, the layer it names, and the pack that brings its tools. */
 export interface Entry {
   readonly name: string;
+  /** What people read for its name, where the shed says one. */
+  readonly title?: string;
+  /** Whose own tools these are, by address. */
+  readonly person?: string;
   readonly unit: string;
   readonly above: readonly string[];
   readonly layer?: string;
@@ -57,27 +62,19 @@ export function entriesOf(outline: readonly ShedEntry[], holds: Holdings | undef
       const e = known.get(name);
       const layer = named ? e?.layer : live.has(name) ? name : undefined;
       const pack = holds?.packs.get(name);
-      return { name, unit: e?.unit ?? name, above: e?.above ?? [], ...(layer ? { layer } : {}), ...(e?.persona ? { persona: e.persona } : {}), builders: (e?.builders ?? []).map((b) => b.name), ...(pack && !pack.given ? { pack } : {}) };
+      const title = e?.title ?? pack?.title;
+      return { name, ...(title ? { title } : {}), ...(pack?.person ? { person: pack.person } : {}), unit: e?.unit ?? name, above: e?.above ?? [], ...(layer ? { layer } : {}), ...(e?.persona ? { persona: e.persona } : {}), builders: (e?.builders ?? []).map((b) => b.name), ...(pack && !pack.given ? { pack } : {}) };
     })
     .sort((a, b) => a.above.length - b.above.length);
 }
 
-/** What a unit of the shed is called, and its scope where the organization's tree has it. */
-export function unitsOf(scopes: readonly Scope[]): (unit: string) => { readonly id: string; readonly name: string; readonly top: boolean } | undefined {
-  const by = new Map([...unitNames(scopes)].map(([id, name]) => [name, id]));
-  const tree = new Map(scopes.map((s) => [s.id, s]));
-  return (unit) => {
-    const s = tree.get(by.get(unit) ?? unit);
-    return s ? { id: s.id, name: s.name, top: s.kind === 'organization' } : undefined;
-  };
-}
-
 /** Whom an entry is for, from the rings that hand it out. */
 function whomOf(e: Entry, unit: string | undefined, has: number, here: number): string {
+  if (personOfEntry(e)) return 'What is theirs alone';
   const rings = e.pack?.rings ?? [];
   const list = rings.some((r) => r.people) && !rings.some((r) => r.groups);
   if (list) return unit && unit !== e.name ? `A list of people in ${unit}` : `A list of ${has.toLocaleString('en-US')} ${has === 1 ? 'person' : 'people'}`;
-  return has >= here || !(rings.some((r) => r.groups) || e.above.length) ? 'Everyone' : `Everyone in ${unit ?? titled(e.name)}`;
+  return has >= here || !(rings.some((r) => r.groups) || e.above.length) ? 'Everyone' : `Everyone in ${unit ?? e.title ?? titled(e.name)}`;
 }
 
 export interface ReadsIn {
@@ -131,7 +128,10 @@ export async function paneReads(ctx: AppContext, orgId: string, x: ReadsIn): Pro
   const unit = unitsOf(scopes);
   const estate = said.get('estate:estate');
   /** The root entry is the organization itself: its tools stand with the organization's own words. */
-  const root = entries.find((e) => !e.above.length && !e.layer && (unit(e.unit)?.top ?? false));
+  const root = rootOf(entries, unit);
+  const top = scopes.find((s) => s.kind === 'organization');
+  const organization = top?.name ?? 'The organization';
+  const called = namesOf(entries, unit, x.folk, organization);
   const order = new Map(entries.map((e, i) => [e.name, i]));
 
   const everyone = x.folk.everyone;
@@ -205,7 +205,7 @@ export async function paneReads(ctx: AppContext, orgId: string, x: ReadsIn): Pro
     const team = place && !place.top ? here.filter((u) => x.depts.of.get(u.id)?.includes(place.id)) : [];
     // Tools alone are no instructions to miss: a tool that is missing says so itself.
     const gaps = e.layer ? gapsOf(team.map((u) => ({ id: u.id, tools: new Set(has.has(u.id) ? [e.name] : []) }))) : new Map<string, readonly string[]>();
-    const name = place && entries.filter((o) => o.unit === e.unit).length === 1 ? place.name : titled(e.name);
+    const name = called.get(e.name)!;
     return [{ id: sourceOf(e.name), kind: 'domain', name, whom: whomOf(e, place?.name, has.size, here.length), ...(place && !place.top ? { dept: place.id } : {}), depth: Math.max(1, e.above.length), chars: f?.chars ?? 0, ...(e.layer ? (f?.chars ? {} : { silent: true as const }) : { bare: true as const }), ...wrote(f), tools: e.pack?.tools ?? [], skills: e.pack?.skills ?? [], has: has.size, miss: [...gaps].flatMap(([id, g]) => (g.length ? [id] : [])), builders: e.builders }];
   });
   const spaces = facts.filter((f) => f.kind === 'space' && f.chars);
@@ -214,11 +214,11 @@ export async function paneReads(ctx: AppContext, orgId: string, x: ReadsIn): Pro
   const hands = all.filter((r) => r.given.length).length;
   const rest = { depth: 0, tools: [], skills: [], miss: [], builders: [] } as const;
   const ours = x.held.own.filter((t) => !root?.pack?.tools.includes(t) && !sources.some((s) => s.tools.includes(t)));
-  const top = scopes.find((s) => s.kind === 'organization');
+  const rooted = root ? (holders.get(root.name)?.size ?? 0) : here.length;
   return {
     budget: BUDGET.standing.stack,
     sources: [
-      { ...rest, id: ORG, kind: 'org', name: top?.name ?? 'The organization', whom: 'Everyone', chars: estate?.chars ?? 0, ...(estate?.chars ? {} : { silent: true as const }), ...wrote(estate), tools: [...(root?.pack?.tools ?? []), ...ours], ...(ours.length ? { live: ours } : {}), skills: root?.pack?.skills ?? [], has: here.length, builders: root?.builders ?? [] },
+      { ...rest, id: ORG, kind: 'org', name: organization, whom: rooted < here.length && root!.pack?.tools.length ? `Everyone. ${rooted.toLocaleString('en-US')} of ${here.length.toLocaleString('en-US')} people hold its tools` : 'Everyone', chars: estate?.chars ?? 0, ...(estate?.chars ? {} : { silent: true as const }), ...wrote(estate), tools: [...(root?.pack?.tools ?? []), ...ours], ...(ours.length ? { live: ours } : {}), skills: root?.pack?.skills ?? [], has: here.length, builders: root?.builders ?? [] },
       { ...rest, id: PERSONAS, kind: 'personas', name: 'Personas', whom: `${styles.filter((s) => s.active).sort((a, b) => Number(a.name === 'default') - Number(b.name === 'default')).map((s) => titled(s.name)).join(', ')}. Each person picks one`, chars: Math.max(0, ...facts.filter((f) => f.kind === 'persona').map((f) => f.chars)), has: all.filter((r) => r.persona).length },
       ...sources,
       { ...rest, id: SPACES, kind: 'spaces', name: 'Spaces', whom: spaces.length ? `${spaces.length} of ${x.teamSpaces} ${x.teamSpaces === 1 ? 'space' : 'spaces'} ${spaces.length === 1 ? 'adds' : 'add'} words, only while an agent works there` : 'No space adds words of its own', chars: Math.max(0, ...spaces.map((f) => f.chars)), has: here.length },
@@ -228,5 +228,3 @@ export async function paneReads(ctx: AppContext, orgId: string, x: ReadsIn): Pro
     people,
   };
 }
-
-export const titled = (name: string): string => name.charAt(0).toUpperCase() + name.slice(1).replace(/-/g, ' ');

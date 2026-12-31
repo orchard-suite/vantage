@@ -12,11 +12,15 @@ import type { Scope } from './admin-pane/paths.ts';
 import { linesOf, sortOf } from './admin-pane/rows.ts';
 import { ADMIN_MENU, CONTROL_ROOM } from './settings-model.ts';
 import { SPROUT_TABS, sproutHref } from './sprout-paths.ts';
-import type { PaneModel, PaneNeed, PanePerson } from './admin-pane/shape.ts';
+import type { PaneModel, PaneNeed, PanePerson, Sheet } from './admin-pane/shape.ts';
+import { namesOf, rootOf, unitsOf } from './admin-pane/source-names.ts';
+import { pendingTrackerPerson } from '../auth/people.ts';
 import { keepCards } from '../friction/cards.ts';
 import type { DeskRow } from '../desk/queue.ts';
 import { readMoves } from '../toolshed/moves.ts';
 import { NO_WEIGHT } from '../desk/weight.ts';
+
+type Scopes = Parameters<typeof unitsOf>[0];
 
 /** An admin, a System reader, an org reader, a person with no role, and the Harbor space the admin archived. */
 const control = world(async (t) => {
@@ -188,6 +192,69 @@ describe('the Control room (VAN-5048)', () => {
     const granted = await page();
     expect([granted.everybody, granted.people.map((x) => used(x)).sort((a, b) => a - b), JSON.stringify(granted).includes('zed')]).toEqual([undefined, [1, 2, 10, 20], false]);
     expect((await pageModel(t, '/hub', admin, 'hub')).view.people.some((x) => x.name === 'zed')).toBe(true);
+  });
+
+  test('a name only a tracker mentioned is counted, flagged, or shown by its id on a page, the API, or the text; a person who could have an agent is not; and a name cannot be found and joined to its person', async () => {
+    const rings = [{ name: 'some', people: ['kit@example.com'] }];
+    const shed = async (url: string, init?: RequestInit): Promise<Response> => {
+      const at = new URL(url).pathname;
+      if (at === '/v1/shed') return Response.json({ tools: [{ kind: 'plugin', name: 'mail' }], packs: [{ name: 'post', tools: ['plugin/mail'], rings }] });
+      if (at === '/v1/entries') return Response.json({ entries: [] });
+      return Response.json({ people: (JSON.parse(String(init?.body)) as { people: string[] }).people.map((person) => ({ person, laptop: [], session: person === 'kit@example.com' ? [{ pack: 'post', ring: 'some' }] : [] })) });
+    };
+    const t = await team({ fetch: shed as typeof fetch, env: { TOOLSHED_URL: 'https://shed.example.com', TOOLSHED_TOKEN: 'shed-token' } });
+    const { admin, steward, orgId, ids } = t.made;
+    const reader = (await t.bearer('reader', { system: 'reader' })).headers;
+    const add = (account: string, name?: string, email?: string) => t.ctx.db.transaction((tx) => pendingTrackerPerson(tx, orgId, { address: `tracker:jira.example.com/${account}`, name, email }));
+    // The directory places one, and the shed names the other: neither signed in yet.
+    const [placed, listed] = [await add('acc-1', 'Fay', 'fay@example.com'), await add('acc-2', 'Kit', 'kit@example.com')];
+    await t.ctx.db.query("insert into person_places (org_id, address, scope) values ($1, 'fay@example.com', 'ledger')", [orgId]);
+    const [zed, bare, gone] = [await add('acc-3', 'Z.E.D'), await add('acc-4'), await add('acc-5', 'Old Hand', 'old@example.com')];
+    const names = [zed, bare, gone].sort();
+
+    const m = (await pageModel(t, '/hub', admin, 'hub')).view;
+    const users = (await t.json('/api/v1/admin/users', { headers: admin })).body as { users: { id: string }[]; imported: { id: string }[] };
+    expect([m.names?.map((x) => x.id).sort(), users.imported.map((x) => x.id).sort()]).toEqual([names, names]);
+    expect(m.people.map((x) => x.id).sort()).toEqual(users.users.map((x) => x.id).sort());
+    expect([placed, listed, ids.zed].every((id) => m.people.some((x) => x.id === id)) && !m.people.some((x) => names.includes(x.id))).toBe(true);
+    expect([Object.keys(m.reads!.people).length, m.reads!.sources[0]!.has]).toEqual([m.people.length, m.people.length]);
+    expect((await t.app.request(`/hub/people/${zed}`, { headers: admin })).status).toBe(200);
+    const bot = await agent(t, admin);
+    const text = await bot.call('vantage_read', { addresses: ['hub'] });
+    expect([text.includes(`${m.people.length} people`), text.includes('3 more names came from an issue tracker')]).toEqual([true, true]);
+
+    const sheet = async (headers: Record<string, string>, at = '') => t.json(`/api/v1/admin/pane/names${at}`, { headers });
+    const seen = (await sheet(admin)).body as unknown as Sheet;
+    expect(seen.groups.map((g) => [g.title, g.rows.map((r) => [r.name, r.line])])).toEqual([
+      ['Looks like somebody here', [['Z.E.D', 'Looks like zed. jira.example.com']]],
+      ['The rest', [['An account with no name', 'jira.example.com, account acc-4'], ['Old Hand', 'jira.example.com, old@example.com']]],
+    ]);
+    expect(await bot.call('vantage_read', { addresses: ['hub/names'] })).toContain(`Looks like zed (${ids.zed})`);
+    expect([((await sheet(reader)).body as unknown as Sheet).groups[0]!.rows[0]!.act, (await sheet(steward)).status]).toEqual([undefined, 403]);
+
+    const join = async (headers: Record<string, string>, id: string, person: string) => (await t.json(`/api/v1/admin/pane/names/${id}/join`, { method: 'POST', headers, body: JSON.stringify({ person }) })).status;
+    // Never by who only reads, never a person who counts, and never onto another such name.
+    expect([await join(reader, zed, ids.zed), await join(steward, zed, ids.zed), await join(admin, placed, ids.zed), await join(admin, zed, gone)]).toEqual([403, 403, 404, 404]);
+    expect([await join(admin, zed, 'zed@example.com'), await join(admin, zed, ids.zed)]).toEqual([200, 404]);
+    // The sheet opened at that name shows the list without it.
+    expect(((await sheet(admin, `/${zed}`)).body as unknown as Sheet).groups.map((g) => g.title)).toEqual(['Names']);
+    expect((await t.ctx.db.query<{ user_id: string }>("select user_id from person_addresses where address = 'tracker:jira.example.com/acc-3'"))[0]?.user_id).toBe(ids.zed);
+    const after = (await pageModel(t, '/hub', admin, 'hub')).view;
+    expect([after.names?.length, after.people.length, after.changes.some((c) => c.what === 'joined a name from an issue tracker to zed')]).toEqual([2, m.people.length, true]);
+  });
+
+  test('a source reads as an id, as the organization’s own row does, or as somebody’s address', () => {
+    const scope = (id: string, name: string, kind: string) => ({ id, name, kind, facets: [], profile: {} }) as unknown as Scopes[number];
+    const unit = unitsOf([scope('org-1', 'Harbor Goods', 'organization'), scope('dep-1', 'Order Desk', 'department')]);
+    const ann = { id: 'ann', email: 'ann@example.com', displayName: 'Ann Example', subject: 'ann', disabled: false, pending: false, photo: null, makesSpaces: false };
+    const folk = { everyone: [ann], byId: new Map([['ann', ann]]), addresses: [], byAddress: new Map([['ann@example.com', 'ann']]) };
+    const entry = (name: string, o: object = {}) => ({ name, unit: name, above: [], ...o });
+    const entries = [entry('harbor-goods'), entry('harbor-goods-words', { unit: 'Harbor Goods', layer: 'all' }), entry('Harbor Goods', { layer: 'more' }), entry('order-desk'), entry('night-shift'), entry('desk-leads', { title: 'Desk leaders' }), entry('ann@example.com'), entry('new-at-example', { person: 'new@example.com' })];
+    // The entry that stands for the organization is its own row, and is not named again.
+    expect([rootOf(entries, unit)?.name, Object.fromEntries(namesOf(entries, unit, folk, 'Harbor Goods'))]).toEqual([
+      'harbor-goods',
+      { 'harbor-goods-words': 'Harbor goods words', 'Harbor Goods': 'More from Harbor Goods', 'order-desk': 'Order Desk', 'night-shift': 'Night shift', 'desk-leads': 'Desk leaders', 'ann@example.com': 'Ann Example', 'new-at-example': 'new@example.com' },
+    ]);
   });
 
   test('only a Platform admin gives a tool: a team as its group, a person by themself, held at once, and undone; one that needs a second yes waits and is not said to be held; a take that a viewer’s token may not make changes nothing', async () => {

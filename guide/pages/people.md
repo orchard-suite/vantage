@@ -12,7 +12,22 @@ You need to be an admin for this page. Press your face at the bottom left, then 
 
 You can also press a name in the list. The arrows at the top go to the next person.
 
-**Never signed in** means that somebody gave this person access, but they have not come yet. You do not have to make accounts. A person gets one when they sign in for the first time.
+**Never signed in** means that this person works here or was given access, but they have not come yet. You do not have to make accounts. A person gets one when they sign in for the first time.
+
+## Names from an issue tracker {#tracker-names}
+
+When work comes in from an issue tracker, names come with it: people who left, a shared mailbox, the tracker's own robot. They have no agent, so this page does not count them or warn about them. A line under the list says how many there are.
+
+Sometimes such a name is somebody who already is here. Then join the two, so their old work is theirs.
+
+1. Press **See them** under the list.
+2. Look at **Looks like somebody here**. Vantage found a person with the same name.
+3. Press **Join** beside the name. Check the person, or pick another one.
+4. Press **Join** again.
+
+![Names from an issue tracker, with who each looks like](pictures/tracker-names.webp)
+
+Check it first: there is no **Undo** for a join. The next import knows the person by itself.
 
 ## See what they hold and what they can open
 

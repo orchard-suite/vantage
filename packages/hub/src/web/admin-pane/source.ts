@@ -23,7 +23,8 @@ import { link, type Act } from '../sprout-console/blocks.ts';
 import { sproutHref } from '../sprout-paths.ts';
 import { rereadAct } from './person.ts';
 import type { SourcePage } from './person-shape.ts';
-import { calledBy, FROM, HAND, ORG, OWN, PERSONAS, SPACES, titled } from './reads.ts';
+import { calledBy, FROM, HAND, ORG, OWN, PERSONAS, SPACES } from './reads.ts';
+import { titled } from './facts.ts';
 
 export const sourceUrl = (id: string): string => `/api/v1/admin/pane/source/${encodeURIComponent(id)}`;
 

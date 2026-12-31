@@ -13,7 +13,7 @@ function start(f: Field): Value {
     case 'lines': return f.value.join('\n');
     case 'text':
     case 'date': return f.value ?? '';
-    case 'person': return '';
+    case 'person': return f.value?.ref ?? '';
     default: return f.value;
   }
 }
@@ -74,8 +74,8 @@ const named = (all: readonly Who[], w: Who): string => (all.some((x) => x.ref !=
 /** One person, typed or picked by name; the box says so while the name is nobody's. */
 function PersonField({ f, roster, onChange }: { readonly f: Extract<Field, { kind: 'person' }>; readonly roster: Roster; readonly onChange: (v: string) => void }) {
   const id = useId();
-  const [typed, setTyped] = useState('');
   const all = roster.person ?? [];
+  const [typed, setTyped] = useState(f.value ? named(all, f.value) : '');
   const pick = (box: HTMLInputElement): void => {
     const t = box.value.trim().toLowerCase();
     const hit = all.find((w) => named(all, w).toLowerCase() === t || w.ref === t);
