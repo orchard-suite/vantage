@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.159.3](https://github.com/orchard-suite/vantage/compare/v11.159.2...v11.159.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** sign and settle sprout's replies ([3573e89](https://github.com/orchard-suite/vantage/commit/3573e89a516c5cf6a8d5b31b3789f84de4663552))
+
 ## [11.159.2](https://github.com/orchard-suite/vantage/compare/v11.159.1...v11.159.2) (2026-12-31)
 
 ### Bug Fixes
