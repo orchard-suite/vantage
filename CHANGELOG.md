@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.181.0](https://github.com/orchard-suite/vantage/compare/v11.180.4...v11.181.0) (2026-12-31)
+
+### Features
+
+* **vantage:** keep a picture that did not change ([9798938](https://github.com/orchard-suite/vantage/commit/9798938968240370b1dd7c80afc285d18db8aa50))
+* **vantage:** stand the preview hub at one moment ([aa70adb](https://github.com/orchard-suite/vantage/commit/aa70adbae2df8f1605135aa577d113940d69813e))
+* **vantage:** take the guide pictures as you build ([e99758e](https://github.com/orchard-suite/vantage/commit/e99758e69f62d4215300b59b63caa2b499d9dc9f))
+
 ## [11.180.4](https://github.com/orchard-suite/vantage/compare/v11.180.3...v11.180.4) (2026-12-31)
 
 ### Bug Fixes
