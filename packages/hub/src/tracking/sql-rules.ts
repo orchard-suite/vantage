@@ -6,7 +6,7 @@
  * where nothing of the hub's is imported: composing them never meets an
  * import loop half loaded.
  */
-import { DEFAULT_LANES } from '@vantage/model';
+import { DEFAULT_LANES, OWN_LANES } from '@vantage/model';
 import { CLOSED_TICKET_FACT, DROPPED_TICKET_FACT, UNREADABLE_TICKET_FACT } from '@vantage/connectors';
 
 /**
@@ -117,6 +117,12 @@ const subjectSql = (a: string, user: string): string =>
 const managesSql = (user: string): string =>
   `${user} in (with recursive up (id) as (select pm.manager_id from person_managers pm where pm.org_id = lw.org_id and pm.user_id = lw.owner_user_id union select pm.manager_id from up join person_managers pm on pm.org_id = lw.org_id and pm.user_id = up.id) select up.id from up)`;
 
+/** SQL for whether a person (`user`) is the manager the organization's tree names for the owner of the space aliased `lw`: the next one up, and nobody above them. */
+const directSql = (user: string): string => `exists (select 1 from person_managers dm where dm.org_id = lw.org_id and dm.user_id = lw.owner_user_id and dm.manager_id = ${user})`;
+
+/** SQL for whether a space (`ws`) is a person's own and `user` is that person's manager, its one asker (VAN-3155 point 19). */
+export const ownManagerSql = (ws: string, user: string): string => `exists (select 1 from workspaces lw where lw.id = ${ws} and lw.kind = 'personal' and ${directSql(user)})`;
+
 /** SQL for a space (by its alias) whose owner's managers are its stakeholders though nobody named them: a team's. A person's own space is a desk of one, an area opens to whom it clears, and a restricted space to whom it names (VAN-3155 points 13 and 19). */
 export const managersHold = (a: string): string => `(${a}.kind = 'team' and ${a}.level is distinct from 'restricted')`;
 
@@ -145,9 +151,9 @@ export const stakedSpacesSql = (user: string, teams: string): string => {
       with recursive below (id) as (select pm.user_id from person_managers pm where pm.org_id = ${org} and pm.manager_id = ${user} union select pm.user_id from below join person_managers pm on pm.org_id = ${org} and pm.manager_id = below.id) select below.id from below))`;
 };
 
-/** SQL for whether a person (`user`) may file a request into a space (`ws`): a member of it, one of its filers, or a stakeholder of it, named or by managing its owner. */
+/** SQL for whether a person (`user`) may file a request into a space (`ws`): a member of it, one of its filers, or a stakeholder of it, named or by managing its owner. Into a person's own space only their manager does. */
 export const filesSql = (ws: string, user: string): string =>
-  `exists (select 1 from workspaces lw where lw.id = ${ws} and (lw.owner_user_id = ${user} or exists (select 1 from grants fg where fg.workspace_id = lw.id and ${subjectSql('fg', user)}) or exists (select 1 from filers ff where ff.workspace_id = lw.id and ${subjectSql('ff', user)}) or ${impliedSql(user)}))`;
+  `exists (select 1 from workspaces lw where lw.id = ${ws} and case when lw.kind = 'personal' then ${directSql(user)} else (lw.owner_user_id = ${user} or exists (select 1 from grants fg where fg.workspace_id = lw.id and ${subjectSql('fg', user)}) or exists (select 1 from filers ff where ff.workspace_id = lw.id and ${subjectSql('ff', user)}) or ${impliedSql(user)}) end)`;
 
 /** SQL for whether one holder of a lane (`h.who`) of the space aliased `lw` is the person `user`. */
 const holdsSql = (user: string): string =>
@@ -160,10 +166,11 @@ const holdsSql = (user: string): string =>
 /**
  * SQL for the lane a person (`user`) enters in a space (`ws`), as its JSON (VAN-3155 points 1 and 2): the first of
  * the space's lanes that holds them, else its last. The one rule for a lane: a card, the gate, a list, and the answer
- * a product gets all read it, now, and nothing keeps it.
+ * a product gets all read it, now, and nothing keeps it. A person's own space has the one lane its manager holds, and
+ * puts nobody else in one.
  */
 export const laneSql = (ws: string, user: string): string =>
-  `(select coalesce((select l.lane from jsonb_array_elements(ls.lanes) with ordinality l(lane, n) where exists (select 1 from jsonb_array_elements_text(l.lane -> 'holders') h(who) where ${holdsSql(user)}) order by l.n limit 1), ls.lanes -> -1)
+  `(select case when lw.kind = 'personal' then case when ${directSql(user)} then '${JSON.stringify(OWN_LANES[0])}'::jsonb end else coalesce((select l.lane from jsonb_array_elements(ls.lanes) with ordinality l(lane, n) where exists (select 1 from jsonb_array_elements_text(l.lane -> 'holders') h(who) where ${holdsSql(user)}) order by l.n limit 1), ls.lanes -> -1) end
     from workspaces lw cross join lateral (select coalesce(lw.settings -> 'lanes', '${JSON.stringify(DEFAULT_LANES)}'::jsonb) as lanes) ls where lw.id = ${ws})`;
 
 /** The tables a lane is read from, so a request that writes one reads the lane again. */

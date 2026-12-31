@@ -10,7 +10,7 @@ import { maybe } from '../db/db.ts';
 import { timeZone } from '../day.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { logoFor } from '../documents/styles.ts';
-import { standingIn } from '../filers.ts';
+import { filesInto } from '../filers.ts';
 import { guideHref, ORG_HREF, pageNamed, type GuideBook, type GuidePage } from '../guide/book.ts';
 import { healthOf, pageOf, type PageHealth } from '../guide/coverage.ts';
 import { orgGuide, pageAbout, type OrgGuide } from '../guide/org.ts';
@@ -105,7 +105,7 @@ export async function signOf(ctx: AppContext, orgId: string, slug: string | unde
 async function askHref(ctx: AppContext, p: Principal, space: OrgGuide['space']): Promise<string | undefined> {
   if (!(await jobKindOf(ctx.dbRead, p.orgId, { slug: space.slug }, 'request'))) return undefined;
   const row = await workspaceById(ctx.dbRead, space.id);
-  return row && (await standingIn(ctx.dbRead, row, p.userId, p.teamIds)) !== 'neither' ? `/request/${encodeURIComponent(space.slug)}` : undefined;
+  return row && (await filesInto(ctx.dbRead, row, p.userId, p.teamIds)) ? `/request/${encodeURIComponent(space.slug)}` : undefined;
 }
 
 const yoursOf = (book: GuideBook, page: string): string | undefined => {

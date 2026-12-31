@@ -8,7 +8,7 @@ import { agent } from '../mcp/testing.ts';
 import { pageModel } from '../testing.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { kindNamed } from '../tracking/kinds.ts';
-import { spaceLanes } from '../tracking/lanes.ts';
+import { spaceLanes, type LanedSpace } from '../tracking/lanes.ts';
 import { requestTargets } from '../tracking/targets.ts';
 import { f, seeded, ticket } from './mirror-kit.ts';
 import { namesContact } from './mirror-contacts.ts';
@@ -122,7 +122,7 @@ describe('a Jira service desk mirrors into a request kind (VAN-3155 point 18)', 
   test('the times it promises are each lane\'s targets in working hours, an owner\'s own stands, and they time a request by the tracker\'s clock', async () => {
     const m = await desk();
     await m.push([request('SHOP-1')]);
-    const lanes = async () => spaceLanes((await m.db.query<{ settings: unknown }>('select settings from workspaces where id = $1', [m.workspaceId]))[0]!.settings);
+    const lanes = async () => spaceLanes((await m.db.query<LanedSpace>('select kind, settings from workspaces where id = $1', [m.workspaceId]))[0]);
     const r = await m.apply();
     // Three days round the clock are three working days of eight hours.
     expect((await lanes()).map((l) => [l.name, l.targets])).toEqual([['Team', { answer: 4, resolve: 24 }], ['Managers', { answer: 4, resolve: 24 }], ['Outside', { answer: 4, resolve: 24 }]]);

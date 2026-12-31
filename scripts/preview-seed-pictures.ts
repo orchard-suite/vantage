@@ -173,6 +173,18 @@ export async function seedStakeholder(call: Call, sam: Person, bob: Person, othe
   await call(sam.headers, 'POST', `/items/${plans[0]!}/move`, { to: 'running' });
 }
 
+/** What Dee, who leads Cy, asks of Cy in Cy's own space: one Cy has not answered, one under way, and one Cy declined (VAN-3155 point 19). */
+export async function seedOwnDesk(call: Call, slug: string, cy: Person, dee: Person): Promise<void> {
+  const ask = async (title: string, body: string): Promise<string> => ((await call(dee.headers, 'PUT', '/items', { kind: `${slug}/requests`, title, body, labels: { type: 'change' } })) as { key: string }).key;
+  const taken = await ask('Show the new clerks how the stock room works', 'Two clerks start on Monday, and you know the room best.');
+  const work = (await call(cy.headers, 'PUT', '/items', { kind: `${slug}/work`, title: 'Walk the new clerks through the stock room' })) as { key: string };
+  await call(cy.headers, 'POST', `/items/${work.key}/links`, { rel: 'came-from', target: taken });
+  await call(cy.headers, 'POST', `/items/${taken}/move`, { to: 'accepted' });
+  const no = await ask('Run the Sunday stock count', 'The count is short of one person.');
+  await call(cy.headers, 'POST', `/items/${no}/move`, { to: 'declined', note: 'I am away that Sunday. I can do the week after.' });
+  await ask('Draw the shelf plan for the spring sale', 'The sale opens in three weeks. I need the plan before we order the signs.');
+}
+
 /** What Bob asked, for his one list of it: a draft he has not sent, one he sent and the request it became, one that is closed, and one he joined (VAN-3155 point 14). Eve writes in no space, so the list is her home. */
 export async function seedRequestList(call: Call, sam: Person, bob: Person, eve: Person): Promise<void> {
   const draft = (who: Person, id: string, title: string, body: string): Promise<unknown> => call(who.headers, 'PUT', `/me/request-drafts/${id}`, { kind: 'STO', title, body, labels: { type: 'change' } });

@@ -27,7 +27,7 @@ import { maybe, type Db } from './db/db.ts';
 import { normalEmail, userByEmail } from './library/invites.ts';
 import { alone } from './areas/area.ts';
 import { teamForGroup } from './auth/identity.ts';
-import { dropFiler, isFilerRole, setFiler, type Space, type SubjectKind } from './filers.ts';
+import { dropFiler, isFilerRole, refuseOwnRoster, setFiler, type Space, type SubjectKind } from './filers.ts';
 import { overrides } from './roles.ts';
 
 export const MemberSchema = z
@@ -82,6 +82,7 @@ export async function setMembers(ctx: AppContext, p: Principal, slug: string, me
 
 /** Sets a workspace's roster, already authorized; `keep` is the one person `replace` never takes off (its owner, or an area's steward). */
 export async function setRoster(ctx: AppContext, p: Principal, ws: Space & { readonly id: string }, members: readonly Member[], replace: boolean, keep: string | null): Promise<MembersAnswer> {
+  for (const m of members) refuseOwnRoster(ws, m.role);
   let granted = 0;
   let invited = 0;
   let removed = 0;

@@ -49,7 +49,9 @@ When they open the space, they see one page:
 
 They can press **New request**, and they can watch anything on the page. They cannot read the team's notes, its pages, or its other work, and they cannot change anything.
 
-The managers of the space's owner are stakeholders by themselves. You do not add them. This is not so in a Restricted space, or in a person's own space.
+The managers of the space's owner are stakeholders by themselves. You do not add them. This is not so in a Restricted space.
+
+A person's own space takes no stakeholders. Only the person's manager can ask for something there, and they read what they asked for and the person's goals. See [Ask one of your people for something](view:requests#ask-a-person).
 
 They find these spaces under **You are a stakeholder**, at the end of the list of spaces.
 

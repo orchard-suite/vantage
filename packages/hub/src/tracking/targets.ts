@@ -188,7 +188,7 @@ interface Asked {
 export async function promising(db: Db, workspaceIds: readonly string[]): Promise<Set<string>> {
   const ids = [...new Set(workspaceIds)];
   const rows = await Promise.all(ids.map((id) => workspaceById(db, id)));
-  return new Set(ids.filter((_, i) => spaceLanes(rows[i]?.settings).some((l) => l.targets?.answer !== undefined || l.targets?.resolve !== undefined)));
+  return new Set(ids.filter((_, i) => spaceLanes(rows[i]).some((l) => l.targets?.answer !== undefined || l.targets?.resolve !== undefined)));
 }
 
 /** The targets of these items by id, all in one read: only a request with an asker whose lane promises something has any. */

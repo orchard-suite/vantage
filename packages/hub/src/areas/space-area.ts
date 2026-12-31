@@ -163,7 +163,7 @@ export async function makeArea(ctx: AppContext, p: Pick<Principal, 'orgId' | 'us
       "insert into workspaces (id, org_id, kind, name, slug, owner_user_id, level, area_of, area_name, steward_user_id) values ($1, $2, 'area', $3, $4, null, $5, $6, $7, $8)",
       [id, p.orgId, `${space.name} (${name})`, slug, RESTRICTED, space.id, name, stewardId],
     );
-    await setRole(tx, { id, org_id: p.orgId, owner_user_id: null }, 'user', stewardId, 'author');
+    await setRole(tx, { id, org_id: p.orgId, kind: 'area', owner_user_id: null }, 'user', stewardId, 'author');
     await audit(tx, ctx.log, { orgId: p.orgId, who: p.userId, what: 'area.add', surface: p.surface, target: `workspace:${id}`, details: { space: space.id, name, slug, steward: stewardId } });
   });
   ctx.log.info('area.added', { workspaceId: id, space: space.id, name });

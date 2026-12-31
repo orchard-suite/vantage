@@ -52,7 +52,7 @@ function stands(m: PublicItemModel): string {
 }
 
 function Work({ w }: { readonly w: PublicWork }) {
-  const name = w.title ?? 'Work in a restricted space';
+  const name = w.title ?? 'Work in a space you cannot open';
   return (
     <li>
       <Ring cls={w.cls} />

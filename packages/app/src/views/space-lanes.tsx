@@ -41,12 +41,12 @@ function promised(t: Lane['targets']): string[] {
 }
 
 /** One group as its row says it: who is in it, what its requests need, then what it is promised. */
-function said(l: Lane, last: boolean): string {
+function said(l: Lane, person = false): string {
   // A person or a team is said by name; the hub's own words read on in one sentence.
-  const names = [...l.holders.map((h) => wordOf(h.ref) ?? h.name), ...(last ? ['Everyone else'] : [])];
+  const names = [...l.holders.map((h) => (person ? undefined : wordOf(h.ref)) ?? h.name), ...(l.rest ? ['Everyone else'] : [])];
   const who = names.map((n, i) => (i && !l.holders.some((h) => h.name === n) ? low(n) : n)).join(', ');
   return [
-    `${who || 'Nobody now'}.`,
+    `${who ? who.charAt(0).toUpperCase() + who.slice(1) : 'Nobody now'}.`,
     l.gate.weigh ? 'Each request is checked against the program before anyone accepts it.' : 'A request goes straight to a yes or a no.',
     ...(l.gate.plan ? [`Design approved by ${low(PLAN[l.gate.plan])}.`] : []),
     ...(l.gate.check ? [`Built work checked by ${low(CHECK[l.gate.check])}.`] : []),
@@ -163,7 +163,7 @@ export function LanesSec({ slug, l: m }: { readonly slug: string; readonly l: La
     open === i ? (
       <Edit key={x.name} lane={x} first={i === 0 || !x.holders.length} last={i === list.length - 1} only={list.length === 1} busy={busy} close={close} save={(n) => put(list.map((y, k) => (k === i ? n : y)))} up={() => put(swap(i))} remove={() => put(list.filter((_, k) => k !== i))} />
     ) : (
-      <Row key={x.name} label={x.name} small={said(x, i === list.length - 1)}>
+      <Row key={x.name} label={x.name} small={m.person ? `${said(x, true)} They read where their own request is, and nothing else here.` : said(x)}>
         {x.gate.weigh ? <span className="pill">Checked first</span> : null}
         {m.owner ? (
           <button className="btn sm" type="button" aria-label={`Edit ${x.name}`} onClick={() => setOpen(i)}>
@@ -182,11 +182,11 @@ export function LanesSec({ slug, l: m }: { readonly slug: string; readonly l: La
     </>
   ) : undefined;
   return (
-    <Sec id="sp-lanes" title="Who asks" lead="Each person who sends a request here is in one group: the first one that names them, or else the last." {...(add ? { act: add } : {})}>
+    <Sec id="sp-lanes" title="Who asks" lead={m.person ? 'This space belongs to one person, so one group asks: their manager. A Platform admin may ask too, and nobody else.' : 'Each person who sends a request here is in one group: the first one that names them, or else the last.'} {...(add ? { act: add } : {})}>
       {list.slice(0, -1).map(row)}
       {open === 'new' ? <Edit lane={EMPTY} first last={false} only busy={busy} close={close} save={(n) => put([...list.slice(0, -1), n, ...list.slice(-1)])} /> : null}
       {list.slice(-1).map((x) => row(x, list.length - 1))}
-      {m.owner ? null : <Note>Only the owner and Platform admins change this.</Note>}
+      {m.owner || m.person ? null : <Note>Only the owner and Platform admins change this.</Note>}
     </Sec>
   );
 }

@@ -115,7 +115,9 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     if (input.settings?.journal !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins turn its journal on or off');
     if (input.settings?.steps !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins set who does each step of its work');
     if (input.settings?.lanes !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins set its lanes');
+    if (input.settings?.lanes !== undefined && ws.kind === 'personal') throw badRequest("a person's own space has one lane, held by the person's manager, and its settings do not change it (VAN-3155)");
     if (input.settings?.help !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins name its help pages');
+    if (input.settings?.help && ws.kind === 'personal') throw badRequest("a person's own space names no help pages: the person's manager reads what they asked there, and nothing else of it (VAN-3155)");
     if (input.settings?.snooze !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins set its snooze choices');
     if (input.settings?.status !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins say how it is going');
     if (input.settings?.journal !== undefined && ws.kind !== 'team') throw badRequest('a personal space and its restricted area always keep their journal');

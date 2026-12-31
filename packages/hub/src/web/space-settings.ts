@@ -48,6 +48,8 @@ export interface LanesModel {
   readonly owner: boolean;
   readonly own: boolean;
   readonly list: readonly LaneView[];
+  /** The space is a person's own, so its one group is their manager's and nobody changes it. */
+  readonly person?: true;
 }
 
 /** The space's own layer of Sprout's instructions (VAN-5042): its live text, its version, and who saved it. Owners change it; members read it. */
@@ -210,14 +212,14 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
     sub: area ? (ws.owner_user_id ? 'Only you and your own agents see this area. A Platform admin turns it on and off.' : 'An area of its space. Its space’s owner clears people for it and names its steward.') : owner ? 'Members, work, connectors, publishing, and who approves its decisions.' : 'How this space is set. Its owner and authors change it.',
     ...(lock ? { lock } : {}),
     general: generalModel({ workspace: ws, name, owner, scopes: d.scopes, setup: d.setup, guestLinks: d.guestLinks, ...(d.code ? { code: d.code } : {}), ...(d.ownerPerson ? { ownerPerson: d.ownerPerson } : {}), ...(d.scope ? { scope: d.scope } : {}), ...(d.program ? { program: d.program } : {}) }),
-    ...(!area && d.members ? { members: membersModel(ws, d.members, d.invites ?? [], owner, d.user.id, d.setup.some((k) => k.door)) } : {}),
+    ...(!area && d.members ? { members: membersModel(ws, d.members, d.invites ?? [], owner, d.user.id, ws.kind !== 'personal' && d.setup.some((k) => k.door)) } : {}),
     ...(area
       ? {}
       : {
           kinds: { add: ws.role === 'author', list: d.setup },
           steps: { owner, triage: d.triage ? 'agent' : 'person', levels: d.levels },
-          lanes: { owner, own: ws.settings['lanes'] !== undefined, list: d.lanes },
-          ...(d.setup.some((k) => k.door) ? { help: { owner, ...(d.help ? { now: { ...d.help, href: `/w/${encodeURIComponent(ws.slug)}/${encodeURIComponent(d.help.slug)}` } } : {}), from: d.paged } } : {}),
+          lanes: ws.kind === 'personal' ? { owner: false, own: false, list: d.lanes, person: true as const } : { owner, own: ws.settings['lanes'] !== undefined, list: d.lanes },
+          ...(ws.kind !== 'personal' && d.setup.some((k) => k.door) ? { help: { owner, ...(d.help ? { now: { ...d.help, href: `/w/${encodeURIComponent(ws.slug)}/${encodeURIComponent(d.help.slug)}` } } : {}), from: d.paged } } : {}),
           ...(d.builders ? { builders: d.builders } : {}),
           sprout: { address: instructionsAddress(ws.slug), owner, text: d.sprout?.text ?? '', version: d.sprout?.version ?? 0, ...(d.sprout ? { at: d.sprout.at.toISOString(), when: when(d.sprout.at, now), ...(d.sprout.by ? { by: d.sprout.by } : {}) } : {}) },
           ...(ws.kind === 'team' ? { voice: teamVoiceHref(ws.slug) } : {}),

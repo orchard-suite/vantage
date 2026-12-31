@@ -11,6 +11,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { forbidden, HttpError } from '../http.ts';
+import { kindToFile } from './projects.ts';
 import { requestDoor } from './request-door.ts';
 import type { LabelValue } from './state.ts';
 import { put } from './write.ts';
@@ -117,7 +118,10 @@ export async function draftFor(ctx: AppContext, p: Principal, id: string): Promi
 /** Keeps a draft as the person wrote it, new or changed. It is for a space they may file into now. */
 export async function keepDraft(ctx: AppContext, p: Principal, id: string, d: DraftBody): Promise<RequestDraft> {
   requirePerson(p);
-  const { kind } = await requestDoor(ctx, p, d.kind);
+  const door = await requestDoor(ctx, p, d.kind);
+  // A draft is kept against the list it files to, so a person's own space gets its list now.
+  const kind = door.kind.id ? door.kind : await kindToFile(ctx, p, door.kind.address);
+  if (!kind) throw gone();
   await ctx.db.transaction(async (tx) => {
     // One person's saves take turns, so two at once never pass the most they may keep.
     await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`request-drafts:${p.userId}`]);

@@ -123,7 +123,7 @@ export async function clearFor(ctx: Pick<AppContext, 'log'>, tx: Db, area: Works
       continue;
     }
     const id = c.kind === 'group' ? await teamForGroup(tx, area.org_id, c.id, ctx.log) : c.id;
-    await setRole(tx, { id: area.id, org_id: area.org_id, owner_user_id: null }, c.kind === 'user' ? 'user' : 'team', id, c.role);
+    await setRole(tx, { id: area.id, org_id: area.org_id, kind: 'area', owner_user_id: null }, c.kind === 'user' ? 'user' : 'team', id, c.role);
     (c.kind === 'user' ? users : teams).push(id);
   }
   if (!o.only) return;

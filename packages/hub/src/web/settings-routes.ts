@@ -138,7 +138,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     ctx.log.debug('settings.space', { userId: p.userId, workspace: workspace.slug, owner });
     const code = await spaceCode(ctx.dbRead, workspace.id);
     const fixed = code ? await codeFixed(ctx.dbRead, workspace) : undefined;
-    const [lanes, help, paged] = await Promise.all([lanesView(ctx.dbRead, workspace.settings), helpDocument(ctx.dbRead, workspace.id), owner ? pagedDocuments(ctx.dbRead, workspace.id) : Promise.resolve([])]);
+    const [lanes, help, paged] = await Promise.all([lanesView(ctx.dbRead, workspace), helpDocument(ctx.dbRead, workspace.id), owner ? pagedDocuments(ctx.dbRead, workspace.id) : Promise.resolve([])]);
     const view = spaceSettingsModel({
       workspace,
       ...(code ? { code: { code, ...(fixed ? { fixed } : {}) } } : {}),
