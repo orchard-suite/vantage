@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.174.0](https://github.com/orchard-suite/vantage/compare/v11.173.1...v11.174.0) (2026-12-31)
+
+### Features
+
+* **vantage:** pick a prompt's blank from Orrery ([e842908](https://github.com/orchard-suite/vantage/commit/e842908d5c18b55deb2d6dd56fa474793029bb35))
+
 ## [11.173.1](https://github.com/orchard-suite/vantage/compare/v11.173.0...v11.173.1) (2026-12-31)
 
 ### Bug Fixes
