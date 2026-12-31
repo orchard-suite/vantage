@@ -18,7 +18,8 @@ import { Icon } from '../kit/icon.tsx';
 import { KeyChip, PageHeader, PersonLine, PersonName, Ring, Seal } from '../kit/marks.tsx';
 import { CopyButton } from '../kit/controls.tsx';
 import { Time } from '../kit/time.tsx';
-import { Comments, Diff, Ruling } from '../kit/record.tsx';
+import { Diff, Ruling } from '../kit/record.tsx';
+import { RecordThreads } from '../frame/comments/record-threads.tsx';
 import { navigate } from '../lib/router.ts';
 import { typing } from '../lib/keys.ts';
 import { ProseBlock } from './desk-marks.tsx';
@@ -281,7 +282,7 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
         <Decide m={m} />
         <Says m={m} />
         <div className="rc-body">
-          <article className="dec-body rec-body rc-text">
+          <article className="dec-body rec-body rc-text" data-comment-body="">
             <section id="rc-context">
               <h2>Context</h2>
               <ProseBlock p={m.context} className="cs-prose" />
@@ -380,7 +381,7 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
               )}
             </section>
             <section className="rec-around">
-              <Comments m={m.comments} />
+              <RecordThreads refOf={m.ref} />
             </section>
           </article>
           <aside className="rc-side" aria-label="How it connects">

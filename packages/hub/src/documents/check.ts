@@ -43,6 +43,8 @@ export interface CheckText {
   readonly scores?: boolean | undefined;
   /** Also answer what a save takes from the model. */
   readonly save?: boolean | undefined;
+  /** The views whose words the save reads, for the comments on parts of them. */
+  readonly commented?: readonly string[] | undefined;
 }
 
 /** Marks the end of a named phase, for a caller that times its own. */
@@ -52,7 +54,7 @@ export async function checkDocument(ctx: AppContext, scope: CheckScope, text: Ch
   // A check reads no slide picture: a deck of large pictures would fill the process for nothing.
   const resources = await resourceInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, attachments: scope.attachments ?? [], yaml: text.yaml, self: scope.self, together: scope.together, slides: 'none', ...(text.files ? { files: text.files } : {}) });
   lap('check.resources');
-  const out = await ctx.render.run('check', { yaml: text.yaml, imports: text.imports, resources, scores: text.scores, save: text.save });
+  const out = await ctx.render.run('check', { yaml: text.yaml, imports: text.imports, resources, scores: text.scores, save: text.save, commented: text.commented });
   lap('check.document');
   // Every citation in one lookup: a record cited by its old number passes with a warning, one that is nowhere fails.
   const found = await resolveRecords(ctx.db, scope.orgId, out.decisions);
