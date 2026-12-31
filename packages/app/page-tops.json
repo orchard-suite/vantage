@@ -1236,11 +1236,11 @@
       "for": "what it reads",
       "at": ".ys-reads",
       "wide": {
-        "above": 2,
+        "above": 3,
         "starts": "in all of"
       },
       "phone": {
-        "above": 2,
+        "above": 3,
         "starts": "in all of"
       }
     },
