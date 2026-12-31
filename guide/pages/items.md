@@ -199,7 +199,12 @@ Sometimes an agent builds a thing before anyone approves its design. The box the
 
 While an agent still works on it, the box shows no **Approve**. It says you can approve the design when the agent stops, and **Approve** comes back by itself then. To approve it sooner, press **Stop the agent** first.
 
-Approve it if it is. The box does not push **Start** after that, because a second agent would build the same thing again. Check the lines under **Done when** instead. Press **Start** only if there is more to build.
+Approve it if it is. The box then offers two buttons:
+
+- **Check it for me** sends an agent to test each line under **Done when**. It ticks each line that is true and shows its proof. It builds only what is missing. When every line is met, the item closes by itself.
+- **Build more** does the same, and tells the agent there is more to build. Write what is missing under **Done when** first, so the agent knows what it is.
+
+You do not have to test the lines yourself. In a space that runs the **close-shipped** job, this check starts by itself when the work is released.
 
 ## The sizes {#sizes}
 

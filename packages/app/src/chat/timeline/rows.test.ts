@@ -37,13 +37,13 @@ describe('the rows of a conversation', () => {
     expect(rows[3]).toMatchObject({ role: 'assistant', text: 'Here is the ', streaming: true, showMeta: false });
   });
 
-  test("a settled turn folds its steps but keeps the card for what they made", () => {
+  test("a settled turn folds its steps but keeps what they made under its answer", () => {
     const save: EventBody[] = [
       { kind: 'tool.started', turn: 't1', call: 'c1', name: 'mcp__vantage__vantage_write', input: {} },
       { kind: 'tool.ended', call: 'c1', output: 'saved harbor/berth-lights version v2. https://hub.example.com/w/harbor/berth-lights', error: false },
     ];
     const rows = rowsOf([...sent('m1', 'Make the deck'), ...save, text('t1', 1, 'Made it.'), ...ended('t1', 9_000)]);
-    expect(ids(rows)).toEqual(['m1', 'turn-fold:t1', 'made:c1:harbor/berth-lights', 't1:1']);
+    expect(ids(rows)).toEqual(['m1', 'turn-fold:t1', 't1:1', 'made-things:t1']);
   });
 
   test('folds settled-turn commentary and work behind a Worked-for row', () => {
@@ -207,17 +207,20 @@ describe('the rows of a conversation', () => {
     expect(rowsOf([...sent('m1', 'Draw'), ...ended('t1', 300, 'failed', 'No.'), ...sent('m2', 'Again')]).some((row) => row.kind === 'failure')).toBe(false);
   });
 
-  test('a compaction joins the turn it happened in, and the latest one stays in view when the turn folds', () => {
-    const rows = rowsOf([
+  test('a compaction joins the turn it happened in: one the hub made is said on the line of the fold and shows when it opens, and one the person asked for stays in view', () => {
+    const by = (trigger: 'auto' | 'manual'): EventBody[] => [
       ...sent('m1', 'Carry on'),
       { kind: 'compacted', trigger: 'auto', before: 182_400, after: 24_000 },
       ...tool('t1', 'c1'),
-      { kind: 'compacted', trigger: 'auto', before: 150_000 },
+      { kind: 'compacted', trigger, before: 150_000 },
       text('t1', 0, 'Done.'),
       ...ended('t1', 61_000),
-    ]);
-    expect(rows.map((row) => row.kind)).toEqual(['message', 'turn-fold', 'context-compaction', 'message']);
-    expect(rows[2]).toMatchObject({ label: 'Context compacted', tokens: null });
+    ];
+    const rows = rowsOf(by('auto'));
+    expect(rows.map((row) => row.kind)).toEqual(['message', 'turn-fold', 'message']);
+    expect(rows[1]).toMatchObject({ label: 'Worked for 1m 1s · context compacted' });
+    expect(rowsOf(by('auto'), new Set(['t1'])).filter((row) => row.kind === 'context-compaction').length).toBe(2);
+    expect(rowsOf(by('manual')).map((row) => row.kind)).toEqual(['message', 'turn-fold', 'context-compaction', 'message']);
     const open = rowsOf([{ kind: 'compacted', trigger: 'manual', before: 182_400, after: 24_000 }]);
     expect(open).toMatchObject([{ kind: 'context-compaction', label: 'You compacted the context 182.4K → 24K tokens', tokens: { before: '182.4K', after: '24K' } }]);
   });
@@ -390,13 +393,13 @@ describe('the steps and folds the reader chose', () => {
     expect(rows[2]).toMatchObject({ kind: 'thinking', label: 'Looking at the till.' });
   });
 
-  test("what a step made keeps its card whichever steps show", () => {
+  test("what a step made stays under the answer whichever steps show", () => {
     const save: EventBody[] = [
       { kind: 'tool.started', turn: 't1', call: 'c1', name: 'mcp__vantage__vantage_write', input: {} },
       { kind: 'tool.ended', call: 'c1', output: 'saved harbor/berth-lights version v2. https://hub.example.com/w/harbor/berth-lights', error: false },
     ];
     const bodies = [...sent('m1', 'Make the deck'), ...save, text('t1', 1, 'Made it.'), ...ended('t1', 9_000)];
-    for (const tools of ['hideSuccessful', 'hideAll', 'zen'] as const) expect(ids(rowsIn(bodies, tools))).toEqual(['m1', 'made:c1:harbor/berth-lights', 't1:1']);
+    for (const tools of ['hideSuccessful', 'hideAll', 'zen'] as const) expect(ids(rowsIn(bodies, tools))).toEqual(['m1', 't1:1', 'made-things:t1']);
   });
 
   test('folding steps alone keeps every reply in view, and folding nothing leaves the turn whole', () => {

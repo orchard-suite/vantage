@@ -5,6 +5,7 @@ import type { ChatFold, ChatTools } from '../../../../hub/src/sprout/chat-view.t
 import { conversationOf } from '../testing/stream.ts';
 import { deriveTimelineMinimapItems } from './minimap.logic.ts';
 import { standingOf } from './news-rows.ts';
+import { newsOf } from './update-fold.ts';
 import { deriveTimelineRows, type TimelineRow } from './rows.ts';
 
 const end = (turn: string, ms = 3_400): EventBody[] => [
@@ -101,6 +102,21 @@ describe('what the hub woke the conversation with', () => {
   test('a question told of twice is drawn once, where it was first asked', () => {
     const twice = [...talk(1), ...wake(2, [ASKS]), ...wake(3, [ASKS, SHIPPED])];
     expect(lines(rowsOf(twice, { questions: [{ ...open, places: ['m2', 'm3'] }] }))).toEqual(['Asks you Pick the units', 'Shipped Show the prices']);
+  });
+
+  test('updates between two messages share one line that counts them and opens to each, and one that still waits on the person is never folded in', () => {
+    const STOPPED: NewsLine = { what: 'stopped', key: 'BCN-4', title: 'Print the labels' };
+    const bodies = [...talk(1), ...wake(2, [ASKS]), ...wake(3, [SHIPPED]), ...wake(4, [], 'Nothing to add.'), ...wake(5, [STOPPED]), ...talk(6), ...wake(7, [SHIPPED])];
+    const fold = (rows: readonly TimelineRow[]) => rows.flatMap((r) => (r.kind === 'updates' ? [r.counts.map((c) => `${c.n} ${c.what}`).join(', ')] : []));
+    const waits = rowsOf(bodies, { questions: [open] });
+    expect([fold(waits), lines(waits)]).toEqual([['1 stopped, 1 shipped, 1 checked'], ['Asked you Pick the units', 'Shipped Show the prices']]);
+    const settled = rowsOf(bodies, { questions: [answered] });
+    expect([fold(settled), lines(settled)]).toEqual([['1 stopped, 1 shipped, 1 answered, 1 checked'], ['Shipped Show the prices']]);
+    const line = settled.find((r) => r.kind === 'updates');
+    // What one of its lines opens is under that line once both are open.
+    const all = rowsOf(bodies, { questions: [answered], opened: [line?.kind === 'updates' ? line.opens : '', 'update:t3'] });
+    expect([lines(all).length, all.filter((r) => r.under && r.kind === 'message').length]).toEqual([5, 1]);
+    expect([newsOf(settled, 'm5')?.row, newsOf(settled, 'm5')?.update.title, newsOf(settled, 'm4')]).toEqual([line?.id, 'Print the labels', undefined]);
   });
 });
 

@@ -222,7 +222,7 @@ export async function doorText(ctx: AppContext, p: Principal, at: string | undef
     `request/${door.slug}: where ${door.name} takes requests, as ${door.kind.address} (${door.kind.name})`,
     ...formLines(def),
     ...(pages.length ? ['help pages:', ...pages.map(pageLine)] : ['help pages: none']),
-    ...(mail ? [`by mail: ${mail}, sent from an address the hub knows its sender by`] : []),
+    ...(mail ? [`by mail: ${mail}, sent from an address the hub, or its catalog, knows the sender by`] : []),
     beforeFiling(door.slug),
   ].join('\n');
 }

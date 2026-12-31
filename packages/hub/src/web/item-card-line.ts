@@ -28,15 +28,18 @@ export interface CardLine {
 const link = (href: string | undefined, text: string): string => (href ? `<a href="${escapeHtml(href)}">${escapeHtml(text)}</a>` : escapeHtml(text));
 const others = (n: number): string => `${n} ${n === 1 ? 'other' : 'others'}`;
 
-/** What stands beside a start, as lines: another part a builder is on, a plan that holds more than fits, or work that landed. What it waits on is the card's own line. */
+/** What stands beside a start, as lines: another part a builder is on, or a plan that holds more than fits. What it waits on is the card's own line. */
 export const knowLines = (a: StartAhead | undefined): string[] =>
   (a?.warnings ?? []).flatMap((w) => (w.id === 'waits' ? [] : [`${w.id === 'parent' ? 'A builder is on ' : ''}${link(w.about.href, w.about.title ?? w.about.key)}. ${escapeHtml((w.says ?? '').replace(/^A builder is on it now\.\s*/, ''))}`.trim()]));
 
-/** Work that can start now. */
-export function readyLine(a: StartAhead | undefined, says: string, behind: readonly string[]): CardLine {
-  const landed = a?.warnings.some((w) => w.id === 'landed');
-  const html = landed ? 'Its work has landed already. Is there more to build?' : a?.ask ? `Ready to start, with a yes from ${escapeHtml(a.ask.who)}` : 'Ready to start';
-  return { dot: 'ready', html, under: [...(landed ? [] : [a?.queue?.why ?? '', says, ...behind].filter(Boolean).map(escapeHtml)), ...knowLines(a)] };
+/** What the card says of work that landed though nobody started it. */
+export const LANDED = 'Its work has landed. An agent can check if it is done.';
+
+/** Work that can start now. `lines` counts its Done when, for work that landed already. */
+export function readyLine(a: StartAhead | undefined, says: string, behind: readonly string[], lines?: { readonly met: number; readonly of: number }): CardLine {
+  const proven = lines?.of ? ` ${lines.met} of ${lines.of} ${lines.of === 1 ? 'line is' : 'lines are'} proven.` : '';
+  const html = a?.landed ? LANDED : a?.ask ? `Ready to start, with a yes from ${escapeHtml(a.ask.who)}` : 'Ready to start';
+  return { dot: 'ready', html, under: [...[a?.landed ? `${a.landed}.${proven}` : '', a?.queue?.why ?? '', ...(a?.landed ? [] : [says, ...behind])].filter(Boolean).map(escapeHtml), ...knowLines(a)] };
 }
 
 /** Work that something is in the way of: the root by name, then how many more. */

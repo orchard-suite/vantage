@@ -64,7 +64,7 @@ export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemMo
   const extra = (b: CardBtn): ReactNode => {
     switch (b.kind) {
       case 'start':
-        return item(b.label, b.own ? starts.again : b.now ? starts.now : starts.press);
+        return item(b.label, b.own ? starts.again : b.now ? starts.now : b.more ? starts.more : starts.press);
       case 'chain':
         return item(b.label, () => starts.chain(b.goals), `Starts ${b.goals.join(', then ')}`);
       case 'later':

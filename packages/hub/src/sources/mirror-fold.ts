@@ -151,7 +151,7 @@ async function rekeyed(f: Fold): Promise<number> {
   for (;;) {
     const n = await f.ctx.db.transaction(async (tx) => {
       const series = await spaceSeries(tx, f.to.id);
-      const ids = (await tx.query<{ id: string }>('select id from item_rows where workspace_id = $1 and series_id is distinct from $2 order by created_at, id limit $3', [f.from.id, series, BATCH])).map((r) => r.id);
+      const ids = (await tx.query<{ id: string }>('select id from item_rows where workspace_id = $1 and series_id is distinct from $2 order by created_at, number, id limit $3', [f.from.id, series, BATCH])).map((r) => r.id);
       if (!ids.length) return 0;
       const done = await intoSeries(tx, f.m.org_id, ids, series);
       // An item that served what the mirror served serves what the team's space does; one set by hand stands.
@@ -207,7 +207,7 @@ async function rekinded(f: Fold, from: KindRow, into: KindRow, x?: Merge): Promi
   let moved = 0;
   for (;;) {
     const n = await f.ctx.db.transaction(async (tx) => {
-      const ids = (await tx.query<{ id: string }>('select id from item_rows where kind_id = $1 order by created_at, id limit $2', [from.id, BATCH])).map((r) => r.id);
+      const ids = (await tx.query<{ id: string }>('select id from item_rows where kind_id = $1 order by created_at, number, id limit $2', [from.id, BATCH])).map((r) => r.id);
       if (!ids.length) return 0;
       await lockItems(tx, ids);
       const members = await membersOf(tx, f.m.org_id, into.definition);

@@ -66,7 +66,7 @@ On the **Home** tab, find **Vantage** and press **Sprout**. The panel knows whic
 - In Excel, it can read and change cells. Your formulas are worked out again when the file opens.
 - In PowerPoint, it can read each slide and change it.
 
-If you do not like a change, press **Undo** on the card that shows it. This works until somebody else has changed the file.
+If you do not like a change, press the **Undo** arrow on the small chip under the answer. The chip says **Changed** and names the file. This works until somebody else has changed the file.
 
 It cannot do everything in these apps. You still add a new table, sheet, or picture yourself.
 
@@ -111,7 +111,7 @@ For example, `/go/ask?say=What waits for me today?` opens a new conversation wit
   why: 'If one is missing, an admin can turn it on for everyone at once.'
   part: 'See what Sprout can do for you'
 - ask: 'Sprout changed a cell in your Excel file, and you do not like it. What do you press?'
-  right: 'Undo, on the card that shows the change'
+  right: 'The Undo arrow, on the chip that names the file'
   wrong:
     - 'Delete, on the file'
     - 'Send'

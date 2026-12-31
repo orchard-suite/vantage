@@ -2,6 +2,9 @@
 import { describe, expect, test } from 'bun:test';
 import { TEST_MODULE_ROLE, world } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
+import { CatalogSettingSchema, setScopeSetting } from '../scopes/setting.ts';
+import { ingestBatch } from '../sources/ingest.ts';
+import { connectorIn } from '../sources/repo.ts';
 import { findItem, findReadable } from '../tracking/access.ts';
 import { cardOf } from '../tracking/read.ts';
 import { createWorker } from '../worker/loop.ts';
@@ -365,6 +368,21 @@ describe('what a person sends back', () => {
     expect(await t.ctx.db.query('select name from item_files')).toEqual([{ name: 'receipt.txt' }]);
     expect((await send('mail', { address, from: 'stranger@example.org' })).body).toEqual({ event: 'dropped', reason: 'stranger' });
 
+    // Someone who never opened the hub files as themselves once the catalog lists them, by whichever address they write from; one who left it, or shares an address, does not.
+    expect((await t.json(`/api/v1/workspaces/${slug}/connectors`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ name: 'Catalog', slug: 'catalog', connector: 'push', clientId: 'client-catalog' }) })).status).toBe(201);
+    const { id: ws } = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [slug]))[0]!;
+    const person = (id: string, name: string, email: string, emails: string[] = []) => ({ id, type: 'person', name, facts: { email, emails } });
+    const listed = async (at: string, entities: ReturnType<typeof person>[]) => ingestBatch(t.ctx, { source: (await connectorIn(t.ctx.db, ws, 'catalog'))!, batch: { source: 'catalog', observed: at, entities, relations: [] }, trigger: 'push', startedAt: new Date(), jobId: null, who: 'test' });
+    await setScopeSetting(t.ctx.db, admin.principal.orgId, { source: 'catalog', catalog: CatalogSettingSchema.parse({ connector: `${slug}/catalog`, people: { kind: 'person' } }), profile: [] });
+    const gone = person('p-eli', 'Eli Park', 'eli@example.com');
+    await listed('2026-12-01T10:00:00Z', [gone]);
+    await listed('2026-12-01T11:00:00Z', [person('p-dee', 'Dee Lane', 'dee@example.com', ['d.lane@example.com']), person('p-till', 'Till one', 'till1@example.com', ['till@example.com']), person('p-till2', 'Till two', 'till2@example.com', ['till@example.com'])]);
+    for (const from of ['eli@example.com', 'till@example.com']) expect((await send('mail', { address, from })).body).toEqual({ event: 'dropped', reason: 'stranger' });
+    for (const [n, from] of ['D.Lane@example.com', 'dee@example.com'].entries()) expect((await send('mail', { address, from, subject: 'My badge' })).body).toEqual({ event: 'taken', key: `SHOP-${n + 2}` });
+    const dee = await t.ctx.db.query<{ id: string; name: string }>("select id, display_name as name from users where email in ('dee@example.com', 'd.lane@example.com')");
+    expect(dee.map((x) => x.name)).toEqual(['Dee Lane']);
+    for (const key of ['SHOP-2', 'SHOP-3']) expect((await findItem(t.ctx, admin.principal, key)).item.askerId).toBe(dee[0]!.id);
+
     // With the door closed to the organization, Bob is told whom to ask, by mail whatever he picked, once for one mail.
     await t.ctx.db.query("delete from filers where subject_kind = 'org'");
     await t.ctx.db.query(`update users set notify = '{"request": "off"}' where email = 'bob@example.com'`);
@@ -372,7 +390,7 @@ describe('what a person sends back', () => {
     for (const _ of [1, 2]) expect((await send('mail', { address, subject: 'Another' }, 'm2')).body).toEqual({ event: 'dropped', reason: 'may-not-file' });
     expect((await last('bob@example.com')).text).toContain('Ask its owner, admin, to add you');
     expect(notices.length).toBe(count + 1);
-    expect((await t.ctx.db.query("select 1 from items where key like 'SHOP-%'")).length).toBe(1);
+    expect((await t.ctx.db.query("select 1 from items where key like 'SHOP-%'")).length).toBe(3);
 
     expect((await t.json(`/api/v1/workspaces/${slug}`, { method: 'PATCH', headers: admin.headers, body: JSON.stringify({ settings: { mail: null } }) })).body['settings']).not.toHaveProperty('mail');
     expect(sets.at(-1)).toEqual([]);

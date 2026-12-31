@@ -132,6 +132,12 @@ describe('work comes in from another tracker once, item by item', () => {
     expect(created.imported).toEqual({ ticket: 'BCN-2', url: 'https://tracker.example.com/issue/BCN-2', opened: '2026-01-01T00:00:00.000Z', closed: '2026-02-01T00:00:00.000Z' });
     // 3038: the item keeps the tracker's dates: done when the ticket closed, begun when it opened; one not started has begun never.
     expect([card.stateSince, card.began, card.attested]).toEqual(['2026-02-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', null]);
+    // Filed the day it opened there, never the day it was copied, and the rows from before that rule are mended to it.
+    const filed = async (): Promise<string> => new Date((await s.t.ctx.db.query<{ created_at: Date }>('select created_at from item_rows where id = $1', [card.id]))[0]!.created_at).toISOString();
+    expect(await filed()).toBe('2026-01-01T00:00:00.000Z');
+    await s.t.ctx.db.query('update item_rows set created_at = now()');
+    await s.t.ctx.db.exec(await Bun.file(new URL('../../migrations/0417_opened_day.sql', import.meta.url)).text());
+    expect(await filed()).toBe('2026-01-01T00:00:00.000Z');
     const epic = (await findItem(s.t.ctx, s.p, 'ADA-1')).item;
     expect([epic.state, epic.stateSince, epic.began]).toEqual(['planned', '2026-01-01T00:00:00.000Z', null]);
     const { folded, stored } = await rebuild(s.t.ctx.db, card.id);

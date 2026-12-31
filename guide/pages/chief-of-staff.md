@@ -76,6 +76,20 @@ Nobody else's chats can read yours or write to them.
 - **It does not answer for you.** A question that was asked to you stays yours.
 - **It does not approve anything.** It can show you what to look at first.
 
+## See what happened while you were away
+
+When work ships, stops, or gets an answer, your chief of staff keeps it out of your way. All the news between two of your messages sits on one line, such as **1 shipped, 2 answered**.
+
+![News of your work on one line in the conversation](pictures/chief-updates.webp)
+
+- **Press the line** to see each update. Press it again to close it.
+- **Press an update** to read what your chief of staff wrote about it.
+- Work that stopped is counted first, in red.
+
+When something new happens, the line names it for a few seconds. If you are reading higher up, a small pill names it at the bottom. Press the pill to go there.
+
+A question that waits on you never hides in that line. It stays in plain sight until you answer it or put it off.
+
 ## Put a question off
 
 Do it here first. Then do it for real.

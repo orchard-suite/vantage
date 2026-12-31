@@ -32,7 +32,7 @@ import { changedSays } from './item-changes.ts';
 import { escapeHtml } from './html.ts';
 import type { ItemModel, MoveModel } from './item-model.ts';
 import type { StepDot } from './item-start.ts';
-import { blockedBtns, inLineLine, knowLines, readyLine, startingLine, waitsLine, type CardLine } from './item-card-line.ts';
+import { blockedBtns, inLineLine, knowLines, LANDED, readyLine, startingLine, waitsLine, type CardLine } from './item-card-line.ts';
 import { waitOnIt } from './go-words.ts'; import { backCard, wakingCard } from './item-back.ts';
 import { num, nth, plural, WORDS } from './item-card-words.ts';
 import { goesOn, splitSays, type SplitLast } from './item-epic.ts';
@@ -64,7 +64,7 @@ export interface CardRow {
 export type CardBtn =
   | { readonly kind: 'move'; readonly to: string; readonly label: string; readonly tone: Tone }
   /** Start: a builder takes it, or it runs on the reader's own place. `waits` says something is in its way or beside it, and the card names it. */
-  | { readonly kind: 'start'; readonly label: string; readonly tone: Tone; readonly waits: boolean; /** The press wakes the reader's own run of it, which rests, and asks nothing first. */ readonly own?: true; /** It is in line, and the press goes past all it waits on. */ readonly now?: true; /** The second choice beside the plan: words alone, with no icon. */ readonly bare?: boolean }
+  | { readonly kind: 'start'; readonly label: string; readonly tone: Tone; readonly waits: boolean; /** The press wakes the reader's own run of it, which rests, and asks nothing first. */ readonly own?: true; /** It is in line, and the press goes past all it waits on. */ readonly now?: true; /** Its work landed, and the reader says it lacks something: the builder hears that too. */ readonly more?: true; /** The second choice beside the plan: words alone, with no icon. */ readonly bare?: boolean }
   /** Start everything in its way that nobody started, in order, and it last. */
   | { readonly kind: 'chain'; readonly goals: readonly string[]; readonly label: string; readonly tone: Tone }
   /** Start it so it goes on by itself once what it waits on is done. */
@@ -215,7 +215,7 @@ const knowRows = (a: StartAhead | undefined): CardRow[] =>
   (a?.warnings ?? []).flatMap((w) => (w.id === 'waits' ? [] : [{ id: `k:${w.about.key}`, dot: w.id === 'parent' ? ('work' as const) : ('wait' as const), key: w.about.key, html: link(w.about.href, w.about.title ?? w.about.key), ...(w.says ? { says: w.says } : {}) }]));
 
 /** A Start's words: the hub's own when a limit or work under way holds it, and "anyway" only for a start that goes past a wait. */
-const startLabel = (label: string, a: StartAhead): string => (a.ask || label === 'Start' || (label === WORDS.anyway && !a.warnings.some((w) => w.id === 'waits')) ? a.go.label : label);
+const startLabel = (label: string, a: StartAhead): string => (a.ask || label === 'Start' || (label === WORDS.check && a.go.label !== 'Start') || (label === WORDS.anyway && !a.warnings.some((w) => w.id === 'waits')) ? a.go.label : label);
 
 /** Its own start stands: nobody paused it, nothing bars it, and no yes holds it. */
 const standing = (m: ItemFacts): boolean => !!m.go && !m.go.above && !m.go.paused && !m.go.stuck && !m.go.asks;
@@ -527,10 +527,10 @@ export function oneCard(m: ItemFacts): OneCard {
     // 21. Nothing is in its way.
     if (inLine(m) && m.cls === 'not-started') return { at: 'in-line', pill: ['In line', 'work'], line: lineOf(m), say: 'It is in line. It starts by itself when its turn comes.', bar: [], more: [sprout('ghost')], ends: byClass };
     if (offers && m.cls === 'not-started' && !m.task) {
-      // Its work is in already, so a start is there and never pushed.
-      const landed = m.ahead?.warnings.some((w) => w.id === 'landed');
+      // Its work is in already, so a start checks it first (tracking/landed.ts).
+      const landed = !!m.ahead?.landed;
       const carries = m.run ? (m.run.whole ? `Start gives one builder its ${plural(m.run.next.length + m.run.more, 'open part')}.${m.run.free ? ` ${m.run.free} can start now.` : ''}` : (m.run.why ?? '')) : '';
-      return { at: 'ready', pill: ['Ready', 'ready'], line: readyLine(m.ahead, carries, behind), say: landed ? 'Its work has landed already. Is there more to build?' : 'Ready to start.', ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', landed ? 'plain' : 'primary'), elsewhere], more: [sprout('ghost')], ends: byClass };
+      return { at: 'ready', pill: ['Ready', 'ready'], line: readyLine(m.ahead, carries, behind, m.criteria && { met: m.criteria.rows.filter((x) => x.met).length, of: m.criteria.rows.length }), say: landed ? LANDED : 'Ready to start.', ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start(landed ? WORDS.check : 'Start', 'primary'), landed && press && !m.ahead?.ask ? { kind: 'start', label: WORDS.more, tone: 'ghost', waits: false, more: true, bare: true } : undefined, elsewhere], more: [sprout('ghost')], ends: byClass };
     }
     // 22. Someone else moves it next.
     if (m.mover && !m.state.yours) return { at: 'waiting', pill: ['Waiting', 'plain'], say: `${m.mover.name} ${m.mover.checks ? 'checks' : 'moves'} it next.`, say2: 'It is not your move. You will hear when it moves.', bar: [{ kind: 'watch' }, ...moves.filter((o) => o.way === 'on' && !o.done && !o.byHand).map((o) => mv(o, 'plain'))], ends: 'none' };
@@ -544,7 +544,7 @@ export function oneCard(m: ItemFacts): OneCard {
   // What a start should know stands on the card before the press (VAN-5084): the rows say it, and each way to start it is a button of its own.
   const starts = draft.bar.some((b) => !!b && b.kind === 'start' && !b.own && !b.now);
   const ahead = starts ? m.ahead : undefined;
-  const bar = draft.bar.filter((b): b is CardBtn => !!b).flatMap((b): CardBtn[] => (ahead && b.kind === 'start' && !b.own && !b.now ? [{ ...b, label: startLabel(b.label, ahead), waits: b.waits || ahead.warnings.length > 0 }, ...(ahead.after ? [{ kind: 'after' as const, label: ahead.after.label }] : [])] : [b]));
+  const bar = draft.bar.filter((b): b is CardBtn => !!b).flatMap((b): CardBtn[] => (ahead && b.kind === 'start' && !b.own && !b.now && !b.more ? [{ ...b, label: startLabel(b.label, ahead), waits: b.waits || ahead.warnings.length > 0 }, ...(ahead.after ? [{ kind: 'after' as const, label: ahead.after.label }] : [])] : [b]));
   // A slim card's line says what stands beside a start, so its rows are only what the line counts.
   const rows = [...(draft.rows ?? []), ...(draft.line ? [] : knowRows(ahead).filter((r) => !draft.rows?.some((x) => x.key === r.key)))];
   const primary = bar.findIndex((b) => 'tone' in b && b.tone === 'primary');

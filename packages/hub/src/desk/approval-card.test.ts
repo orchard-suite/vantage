@@ -12,6 +12,7 @@ import { claim } from '../tracking/work.ts';
 import { move, put, release } from '../tracking/write.ts';
 import { itemAgents } from '../web/item-runs-data.ts';
 import { approvalCards } from './approval-card.ts';
+import { openingOf } from '../sprout/about.ts';
 
 const opened: TestApp[] = [];
 afterEach(async () => {
@@ -73,7 +74,7 @@ describe('an approval card', () => {
     expect((await decide({ question: 'move:shaping', option: 'Approve' }, 'd2')).status).toBe(409);
   });
 
-  test('work that landed before its design was approved is said on the approval and before a start, so a yes puts no second builder on it', async () => {
+  test('work that landed before its design was approved is said on the approval, and a start after the yes checks it first, so nobody builds it again', async () => {
     const { t, p, cards, decide } = await world();
     await put(t.ctx, p, { item: 'ADA-1', labels: { size: 'small' }, body: SHAPED }, 'b1');
     const { id } = (await findItem(t.ctx, p, 'ADA-1')).item;
@@ -83,13 +84,17 @@ describe('an approval card', () => {
     expect(card!.text).toStartWith('**Is the design for ADA-1 right, now that it is built?**');
     expect(card!.choices[0]!.because).toBe('2 commits for it have landed, and 1 is released, before anyone approved its design.');
     expect((await decide({ question: card!.id!, option: 'Approve' }, 'd1')).status).toBe(200);
-    // Approved, a plain start is refused until its person says to start it anyway.
-    const ahead = async () => (await startAnswer(t.ctx, p, await findItem(t.ctx, p, 'ADA-1'))).warnings.map((w) => [w.id, w.about.key]);
-    expect(await ahead()).toEqual([['landed', 'shop v1.2.0']]);
+    // Approved, a plain start is never refused, and its builder hears what landed before anything else to do.
+    const ahead = async () => {
+      const a = await startAnswer(t.ctx, p, await findItem(t.ctx, p, 'ADA-1'));
+      return [a.warnings.length, a.landed];
+    };
+    expect(await ahead()).toEqual([0, '2 commits for it have landed, and 1 is released']);
+    expect((await openingOf(t.ctx, p, { item: 'ADA-1', start: true })).about.text).toContain('## What has landed already\n2 commits for it have landed, and 1 is released. Before you build anything, check each open line');
     // Once its work began, what landed is that work, and a start again asks nothing.
     await move(t.ctx, p, 'ADA-1', { to: 'building' }, 'm1');
     await move(t.ctx, p, 'ADA-1', { to: 'shaping', note: 'The queue drops orders.' }, 'm2');
-    expect(await ahead()).toEqual([]);
+    expect(await ahead()).toEqual([0, undefined]);
     expect((await cards())[0]!.text).toStartWith('**Is the design for ADA-1 good enough to build?**');
   });
 

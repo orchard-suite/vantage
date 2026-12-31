@@ -22,7 +22,8 @@ import { liveAnswerPreview, stepHidden } from './tool-visibility.ts';
 import { DEFAULT_CHAT_VIEW, type ChatView } from '../../../../hub/src/sprout/chat-view.ts';
 import { isSubagentCall, isSubagentStep, subagentOf, type Subagent } from './subagents.ts';
 import { isShowCall, shownRowOf, type ShownRow } from './shown.ts';
-import { madeRowsOf, readRowOf, type AsksRow, type MadeRow, type ReadRow } from './made.ts';
+import { madeRowsOf, madeThingsOf, readRowOf, type AsksRow, type MadeRow, type MadeThingsRow, type ReadRow } from './made.ts';
+import { foldUpdates, type UpdatesRow } from './update-fold.ts';
 import { turnCites, withNumbers, type TurnCites } from './sources.ts';
 import { newsRows, standingOf, type Asked, type MarkedRow, type NewsRow, type Standing } from './news-rows.ts';
 import { linkEveryKey } from '../../../../hub/src/text/key-links.ts';
@@ -80,14 +81,17 @@ type RowBody =
   | { readonly kind: 'assistant-meta'; readonly id: string; readonly at: string; readonly text: string; readonly stopped: boolean; readonly fork?: string; readonly answers?: string; readonly rating?: Rating }
   | WorkTimelineRow
   | ShownRow
-  /** A thing Sprout made or changed, as a card under the steps that made it. */
+  /** A thing Sprout made or changed, by the steps that made it while the turn works, and with the rest of them under the answer once it ends. */
   | MadeRow
+  | MadeThingsRow
   /** What a turn rests on, in one line under its answer. */
   | ReadRow
   /** The cards of the questions that wait on the person. */
   | AsksRow
   /** What the hub woke the conversation with, one line each, and what a line opens. */
   | NewsRow
+  /** The updates between two messages, on one line. */
+  | UpdatesRow
   /** Questions Sprout asked, or a secret it waits on. */
   | { readonly kind: 'ask'; readonly id: string; readonly entry: EntryOf<'ask'> & { readonly body: Exclude<Ask, { kind: 'plan' }> } }
   /** A plan Sprout proposed: its card, and what the person made of it. */
@@ -373,10 +377,11 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
   const standing = conversation && standingOf(conversation, asked, chief, pending.length > 0);
   const under = thingsUnderAnswers(metaAfterTrailingWork(rows), conversation, standing);
   const laid = standing ? newsRows(under, { standing, opened: expandedTurns, finding }) : under.filter((row) => row.kind !== 'hub-mark');
-  return laid.map((row, index) => {
+  const talk = foldUpdates(laid, (fold) => finding === true || (expandedTurns?.has(fold) ?? false));
+  return talk.map((row, index) => {
     if (!isOwnUserMessage(row)) return row;
-    const groupedWithNext = isOwnUserMessage(laid[index + 1]);
-    const groupedWithPrevious = isOwnUserMessage(laid[index - 1]);
+    const groupedWithNext = isOwnUserMessage(talk[index + 1]);
+    const groupedWithPrevious = isOwnUserMessage(talk[index - 1]);
     return groupedWithNext || groupedWithPrevious ? { ...row, groupedWithNext, groupedWithPrevious } : row;
   });
 }
@@ -435,19 +440,31 @@ function metaAfterTrailingWork(rows: readonly MarkedRow[]): MarkedRow[] {
 const endsTurn = (row: MarkedRow): boolean => row.kind === 'message' ? row.role === 'user' : row.kind === 'hub-mark' || row.kind === 'turn-fold' || row.kind === 'working' || row.kind === 'thinking' || row.kind === 'failure' || (row.kind === 'event' && row.event.type !== 'subagent');
 
 /**
- * What each ended turn rests on, and the questions it put before the
- * person, under the turn's last reply and whatever followed it in the
+ * What each ended turn made, what it rests on, and the questions it put
+ * before the person, under the turn's last reply and whatever followed it in the
  * turn, so they read as the answer's own (VANW-151).
  */
 function thingsUnderAnswers(rows: readonly MarkedRow[], conversation: Conversation | undefined, standing: Standing | undefined): MarkedRow[] {
-  const things = new Map<string, readonly TimelineRow[]>();
-  for (const turn of conversation?.turns ?? []) if (turn.ended && turn.things) things.set(turn.id, [...readRowOf(turn.id, turn.ended.at, turn.things), ...(standing?.under(turn.id) ?? [])]);
-  if (!things.size) return [...rows];
   const replyTurn = new Map<string, string>();
   for (const e of conversation?.entries ?? []) if (e.kind === 'text') replyTurn.set(e.id, e.turn);
+  // A turn with no answer keeps what it made where it was made.
+  const answered = new Set(rows.flatMap((r) => (r.kind === 'message' && r.role === 'assistant' && r.showMeta ? [replyTurn.get(r.id)] : r.kind === 'assistant-meta' ? [replyTurn.get(r.id.slice('assistant-meta:'.length))] : [])));
+  const gathers = (row: MarkedRow): row is MadeRow => row.kind === 'made' && row.thing.says === undefined && answered.has(row.turn);
+  const made = new Map<string, MadeRow[]>();
+  for (const row of rows) if (gathers(row)) made.set(row.turn, [...(made.get(row.turn) ?? []), row]);
+  const things = new Map<string, readonly TimelineRow[]>();
+  for (const turn of conversation?.turns ?? []) {
+    if (!turn.ended) continue;
+    const chips = madeThingsOf(turn.id, made.get(turn.id) ?? []);
+    const after = turn.things ? [...readRowOf(turn.id, turn.ended.at, turn.things), ...(standing?.under(turn.id) ?? [])] : [];
+    // Chips with nothing under them close the answer, so what comes next stands clear of them.
+    things.set(turn.id, [...chips.map((row) => (after.length ? row : { ...row, last: true as const })), ...after]);
+  }
+  if (!things.size) return [...rows];
   const out: MarkedRow[] = [];
   let owed: readonly TimelineRow[] = [];
   for (const row of rows) {
+    if (gathers(row)) continue;
     if (owed.length && endsTurn(row)) {
       out.push(...owed);
       owed = [];
@@ -480,7 +497,10 @@ function sameFields(a: object, b: object, same: (x: unknown, y: unknown) => bool
   return mine.length === theirs.size && mine.every(([key, value]) => theirs.has(key) && same(value, theirs.get(key)));
 }
 
-const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((item, index) => Object.is(item, b[index]));
+/** An item of a list, and a small record in it, field by field. */
+const sameEntry = (x: unknown, y: unknown): boolean => Object.is(x, y) || (isRecord(x) && isRecord(y) && sameFields(x, y, (p, q) => Object.is(p, q) || (isRecord(p) && isRecord(q) && sameFields(p, q, Object.is))));
+
+const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((item, index) => sameEntry(item, b[index]));
 
 const sameItem = (x: unknown, y: unknown): boolean => Object.is(x, y) || (Array.isArray(x) && Array.isArray(y) && sameList(x, y));
 

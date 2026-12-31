@@ -81,7 +81,7 @@ describe('the released trigger', () => {
     expect((await s.fires()).at(-1)!.cause.released.items).toEqual([{ key: 'PLAN-2', release: `${REPO}@v1.1.0`, orphan: true }]);
   });
 
-  test('once its run ends, a line it left open goes to a builder with a go of its own; an item held back from agents, one a go carries, one its owner set aside, and one it finished start nothing', async () => {
+  test('once its run ends, a line it left open goes to a builder with a go of its own; an item held back from agents, one a go carries, one its owner set aside, one it finished, and an epic with parts nobody started start nothing', async () => {
     const s = await world();
     const owner = 'me';
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer from a cache', owner, body: TWO }, 'r1');
@@ -89,7 +89,9 @@ describe('the released trigger', () => {
     await put(s.t.ctx, s.p, { item: 'PLAN-2', delegate: false }, 'r2-held');
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices round to cents', owner, body: '## Done when\n\n- Prices round.\n' }, 'r3');
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices show their tax', owner, body: TWO }, 'r4');
-    await s.ship('a', ['PLAN-1', 'PLAN-2', 'PLAN-3', 'PLAN-4'], 'v1.0.0');
+    await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Every price is right', owner, body: TWO }, 'r5');
+    await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices follow the season', owner, parent: 'PLAN-5', body: TWO }, 'r6');
+    await s.ship('a', ['PLAN-1', 'PLAN-2', 'PLAN-3', 'PLAN-4', 'PLAN-5'], 'v1.0.0');
     await releasedPass(s.t.ctx, s.p.orgId);
     await move(s.t.ctx, s.p, 'PLAN-4', { to: 'aside', note: 'Not now.' }, 'm4');
     const run = (await s.fires())[0]!.run;
@@ -97,12 +99,24 @@ describe('the released trigger', () => {
     await tick(s.t.ctx, job, 'PLAN-1', { criterion: 1, commit: sha('a') }, 't1');
     await tick(s.t.ctx, job, 'PLAN-3', { criterion: 1, commit: sha('a') }, 't2');
     expect(await handBack(s.t.ctx, s.p.orgId, run)).toEqual(['PLAN-1']);
+    expect((await findItem(s.t.ctx, s.p, 'PLAN-6')).item.go).toBeNull();
     // Its go carries it now, so the same run's end starts it no second time.
     expect(await handBack(s.t.ctx, s.p.orgId, run)).toEqual([]);
     // A new release of work set aside fires nothing: it is its owner's to bring back.
     await s.ship('b', ['PLAN-4'], 'v1.1.0', '2026-11-04T09:00:00Z');
     await releasedPass(s.t.ctx, s.p.orgId);
     expect((await s.fires()).length).toBe(1);
+  });
+
+  test('shipped work of a type that never read as started goes to a builder too, and is not refused because it landed', async () => {
+    const s = await world();
+    const yaml = 'title: Shop work\nkind: { prefix: WRK, name: Shop work, base: work-item }\nviews: []\n';
+    expect((await s.t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+    const { key } = await put(s.t.ctx, s.p, { kind: 'WRK', title: 'Prices answer from a cache', owner: 'me', body: TWO }, 'w1');
+    await s.ship('a', [key!], 'v1.0.0');
+    expect((await findItem(s.t.ctx, s.p, key!)).item.class).toBe('not-started');
+    await releasedPass(s.t.ctx, s.p.orgId);
+    expect(await handBack(s.t.ctx, s.p.orgId, (await s.fires())[0]!.run)).toEqual([key!]);
   });
 
   test('an install that is off fires nothing, and only a space job takes the trigger', async () => {

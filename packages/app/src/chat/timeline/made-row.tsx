@@ -1,12 +1,13 @@
 /**
- * The card for a thing Sprout made (VAN-5042 point 11): its title and its
- * link, never its text. Open shows the thing beside the chat, drawn by the
- * hub's own page for it, with the conversation still beside it. A document
+ * The chip for a thing Sprout made (VAN-5042 point 11): whether it is new or
+ * changed, its title, and its link, never its text. A press shows the thing
+ * beside the chat, drawn by the hub's own page for it, with the conversation
+ * still beside it. The rest it says is in its hint. A document
  * Sprout changed takes Undo: its version before the change comes back as a
  * new version, and only while nobody changed it since; a file in the
  * person's own store takes the Undo its page and the files tab show
  * (VAN-5028 point 11), and one saved before the hub kept its changes takes
- * it from the versions its store keeps. A document is dragged by its card to a space or a
+ * it from the versions its store keeps. A document is dragged by its chip to a space or a
  * folder to keep it there, and a file into the chat's box as a mention.
  * The chat's own card: T3 Code has no thing for it to open.
  */
@@ -20,12 +21,13 @@ import { carryThing, documentAt, fileAt } from '../../lib/thing-drag.ts';
 import { COMPOSER_MENTION_DRAG_TYPE } from '../composer/mention-drag.ts';
 import { mentionSource } from '../composer/menu-items.ts';
 import { Button } from '../ui/button.tsx';
-import { DiagramIcon, FileIcon, OpenIcon, RecordIcon, UndoIcon } from '../ui/icons.tsx';
+import { cn } from '../ui/cn.ts';
+import { DiagramIcon, FileIcon, RecordIcon, UndoIcon } from '../ui/icons.tsx';
 import type { TimelineRowOf } from './rows.ts';
 import { ToldRow } from './update-rows.tsx';
 import { useAgentName } from '../state/agent-name.ts';
 
-/** How a card opens its thing: the page moves to it and the chat stays beside it. The full-screen chat moves into the dock first. */
+/** How a chip opens its thing: the page moves to it and the chat stays beside it. The full-screen chat moves into the dock first. */
 export const OpenThingCtx = createContext<(href: string) => void>((href) => navigate(href));
 
 /** What Undo reads of a thing: its name, the version it holds, the version before it, and how that one comes back. */
@@ -64,12 +66,37 @@ async function undoable(address: string): Promise<Undoable | null> {
 
 type Undo = { readonly state: 'ready'; readonly to: string } | { readonly state: 'moved' | 'busy' | 'undone' } | { readonly state: 'refused'; readonly why: string };
 
-/** What a step made, as its card; a message sent to another chat, as its line. */
+/** What a step made, as its chip; a message sent to another chat, as its line. */
 export function MadeRow({ row }: { readonly row: TimelineRowOf<'made'> }) {
-  return row.thing.says === undefined ? <MadeCard row={row} /> : <ToldRow at={row.at} chat={row.thing.address.replace(/^chats\//, '')} title={row.thing.title ?? 'Another chat'} says={row.thing.says} href={row.href} />;
+  return row.thing.says === undefined ? <MadeChips things={[row]} /> : <ToldRow at={row.at} chat={row.thing.address.replace(/^chats\//, '')} title={row.thing.title ?? 'Another chat'} says={row.thing.says} href={row.href} />;
 }
 
-function MadeCard({ row }: { readonly row: TimelineRowOf<'made'> }) {
+/** So many chips show before the rest are asked for. */
+const CHIPS_SHOWN = 2;
+
+/** The things a turn made, side by side; in a chat as narrow as a phone, one under another. */
+export function MadeChips({ things }: { readonly things: readonly TimelineRowOf<'made'>[] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? things : things.slice(0, CHIPS_SHOWN);
+  const more = things.length - shown.length;
+  return (
+    <div className="@container px-1">
+      {/* Two share the line: a short title shows whole, and a long one takes what is left. */}
+      <div className={cn('flex flex-wrap gap-2', !all && shown.length > 1 && '@min-[441px]:grid @min-[441px]:grid-cols-[fit-content(46%)_minmax(0,max-content)_auto] @min-[441px]:justify-start')}>
+        {shown.map((row) => (
+          <MadeChip key={row.thing.address} row={row} />
+        ))}
+        {more ? (
+          <Button size="sm" variant="ghost" className="shrink-0" onClick={() => setAll(true)} aria-label={`Show ${more} more that ${more === 1 ? 'was' : 'were'} made or changed`}>
+            +{more}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function MadeChip({ row }: { readonly row: TimelineRowOf<'made'> }) {
   const agent = useAgentName();
   const open = use(OpenThingCtx);
   const { thing } = row;
@@ -113,11 +140,17 @@ function MadeCard({ row }: { readonly row: TimelineRowOf<'made'> }) {
     );
   };
 
+  const done = undo?.state === 'undone' || noted.change?.undo?.state === 'done';
+  const refused = undo?.state === 'refused' ? `Not undone: ${undo.why}` : noted.change?.undo?.state === 'refused' ? stood : undefined;
+  const word = done ? 'Undone' : refused ? 'Not undone' : changed ? 'Changed' : 'New';
+  const about = [title, `${agent} ${changed ? 'changed' : 'made'} ${thing.address}`, refused ?? stood ?? (done ? 'Undone: its version before is back' : undo?.state === 'moved' ? 'Changed again since' : '')].filter(Boolean).map((line) => line.replace(/\.$/, '')).join('. ');
+
   return (
     <section
-      className="flex items-center gap-2.5 rounded-m border border-line bg-raise px-3 py-2"
+      className="flex h-8 min-w-0 max-w-full items-stretch rounded-m border border-line bg-raise hover:border-line2 pointer-coarse:h-11 @max-[440px]:basis-full"
       data-row="made"
       aria-label={`${changed ? 'Changed' : 'Made'}: ${title}`}
+      title={about}
       draggable={at !== null || file !== null}
       onDragStart={(e) => {
         if (at) carryThing(e.dataTransfer, { address: thing.address, title }, row.href);
@@ -128,37 +161,30 @@ function MadeCard({ row }: { readonly row: TimelineRowOf<'made'> }) {
         }
       }}
     >
-      <span className="text-muted" aria-hidden="true">
-        {at ? <DiagramIcon /> : file ? card?.file ? <FileMark name={card.file.name} size={24} /> : <FileIcon /> : <RecordIcon />}
-      </span>
-      <div className="min-w-0 flex-1">
-        <a
-          href={row.href}
-          className="block truncate font-medium text-ink text-m hover:underline"
-          onClick={(e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-            e.preventDefault();
-            open(row.href);
-          }}
-        >
-          {title}
-        </a>
-        <p className="m-0 truncate text-muted text-xs">
-          {agent} {changed ? 'changed' : 'made'} <span className="font-mono">{thing.address}</span>
-          {stood ? `. ${stood.replace(/\.$/, '')}` : undo?.state === 'undone' ? '. Undone: its version before is back.' : undo?.state === 'moved' ? '. Changed again since.' : ''}
-          {undo?.state === 'refused' ? `. ${undo.why}` : ''}
-        </p>
-      </div>
+      <a
+        href={row.href}
+        draggable={false}
+        aria-label={`Open ${title} beside the chat`}
+        className="flex min-w-0 flex-1 items-center gap-1.75 rounded-m px-2.5 text-ink! text-s no-underline! hover:bg-hover"
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+          e.preventDefault();
+          open(row.href);
+        }}
+      >
+        <span className="flex shrink-0 text-muted [&_svg]:size-3.5" aria-hidden="true">
+          {at ? <DiagramIcon /> : file ? card?.file ? <FileMark name={card.file.name} size={16} /> : <FileIcon /> : <RecordIcon />}
+        </span>
+        <span className={cn('shrink-0', refused ? 'text-bad-ink' : 'text-muted')} role={done || refused ? 'status' : undefined}>
+          {word}
+        </span>
+        <span className="truncate font-medium">{title}</span>
+      </a>
       {ready ? (
-        <Button size="sm" variant="ghost" disabled={undo?.state === 'busy'} onClick={noted.change ? noted.undo : undoIt} aria-label={`Undo ${agent}'s change to ${title}`}>
+        <button type="button" disabled={undo?.state === 'busy'} onClick={noted.change ? noted.undo : undoIt} title="Undo this change" aria-label={`Undo ${agent}'s change to ${title}`} className="grid w-8 shrink-0 cursor-pointer place-items-center rounded-e-m border-0 border-line border-s bg-transparent p-0 text-muted hover:bg-hover hover:text-ink disabled:cursor-default disabled:opacity-50 pointer-coarse:w-11 [&_svg]:size-3.5">
           <UndoIcon />
-          Undo
-        </Button>
+        </button>
       ) : null}
-      <Button size="sm" variant="outline" onClick={() => open(row.href)} aria-label={`Open ${title} beside the chat`}>
-        <OpenIcon />
-        Open
-      </Button>
     </section>
   );
 }

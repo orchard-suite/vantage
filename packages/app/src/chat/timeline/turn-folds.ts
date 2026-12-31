@@ -115,8 +115,8 @@ export function deriveTurnFolds(conversation: Pick<Conversation, 'turns'>, group
 
     const terminalIndex = terminalReplyIndex(group);
     const lastKept = terminalIndex >= 0 ? terminalIndex : group.entries.length;
-    // Folded dividers lose their place in the turn, so only the latest stays visible.
-    const visibleCompactionId = group.entries.findLast((entry) => entry.kind === 'compacted')?.id;
+    // One the hub made joins the fold's own line. Folded dividers lose their place in the turn, so of those the person asked for only the latest stays visible.
+    const visibleCompactionId = group.entries.findLast((entry) => entry.kind === 'compacted' && entry.trigger === 'manual' && !entry.quiet)?.id;
     const retained = selectRetainedTurnFoldAssistantIds(group.entries.flatMap(replyEntry), fold);
     const hiddenEntryIds = new Set<string>();
     let hidesWork = false;
@@ -142,7 +142,7 @@ export function deriveTurnFolds(conversation: Pick<Conversation, 'turns'>, group
       anchorEntryId: anchor.id,
       at: turn.startedAt,
       hiddenEntryIds,
-      label: ended.outcome === 'stopped' ? `You stopped after ${duration}` : `Worked for ${duration}`,
+      label: `${ended.outcome === 'stopped' ? `You stopped after ${duration}` : `Worked for ${duration}`}${group.entries.some((entry) => entry.kind === 'compacted' && hiddenEntryIds.has(entry.id)) ? ' · context compacted' : ''}`,
     });
   }
   return folds;

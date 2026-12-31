@@ -100,6 +100,10 @@ describe('what a person can do with an item', () => {
     expect(beside.menuPlaces).toBe(true);
     const full = item({ ...ready, ahead: { warnings: [], queue: { limit: 'builders', why: 'All 10 builders are busy. It goes first in line.' }, go: { label: 'Start when a builder is free' } } }).card;
     expect([full.line?.html, full.line?.under, full.bar.map((b) => ('label' in b ? b.label : b.kind))]).toEqual(['Ready to start', ['All 10 builders are busy. It goes first in line.'], ['Start when a builder is free']]);
+    // Its work landed though nobody started it: the main press checks it, and building more is the other choice.
+    const landed = item({ ...ready, ahead: { warnings: [], landed: '2 commits are released', go: { label: 'Start' } } }).card;
+    expect([landed.line?.html, landed.line?.under[0]?.startsWith('2 commits are released.')]).toEqual(['Its work has landed. An agent can check if it is done.', true]);
+    expect(landed.bar).toEqual([{ kind: 'start', label: 'Check it for me', tone: 'primary', waits: false }, { kind: 'start', label: 'Build more', tone: 'ghost', waits: false, more: true, bare: true }]);
     // Started already, and held only by a builder's work or a limit: it says so, and offers no second start.
     const go = { by: 'you', at: '2026-12-28T12:23:00Z', says: 'It runs on your machine.' };
     const line = item({ ...ready, go, ahead: { warnings: [], queue: { limit: 'builders', why: 'All 10 builders are busy. It goes first in line.' }, go: { label: 'Start when a builder is free' } } }).card;

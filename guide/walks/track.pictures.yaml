@@ -29,7 +29,7 @@ pictures:
     pad: 12
     marks: [{after: 'css .nw-ch-t >> nth=0'}, {after: 'css .nw-ch-t >> nth=1'}, {after: 'css .nw-ch-m a >> nth=0'}, {corner: 'css .nw-acts .btn >> nth=0'}, {corner: 'css .nw-acts .btn >> nth=1'}]
   - name: item-more
-    at: /w/payments/work/PAY-62
+    at: /w/payments/work/PAY-12
     crop: {x: 12, y: 60, width: 650, height: 620}
     steps: [{press: css .nw-menu summary}]
   - name: item-facts
@@ -47,7 +47,7 @@ pictures:
     of: 'css #more'
     pad: 14
   - name: item-aside
-    at: /w/payments/work/PAY-62
+    at: /w/payments/work/PAY-12
     of: css .nw
     pad: 12
     steps: [{press: css .nw-menu summary}, {press: 'css .nw-menu .menu button:has-text("Set aside")'}]

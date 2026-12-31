@@ -10257,7 +10257,9 @@ never fires a run (ORC-4007):
   when it becomes an orphan; the run's own ticks never fire it. Work its
   owner set aside is never released: nothing hands it out until they
   bring it back. Its trigger names `items` (each `key`, `release`, and `orphan`) and `read`
-  (guide#the-close-shipped-job).
+  (guide#the-close-shipped-job). When its run ends, each item it left with
+  an open line gets a builder, started for its owner; an epic with an
+  open part gets none.
 - `{"on": "intake"}`, for a space job: each request filed on another
   hub for the space that no item here answers yet, as its `vantage-hub`
   connectors' `intake` reads them (VAN-3213), 30 seconds after the read
@@ -10867,8 +10869,12 @@ request form, the space's outline, and `request/<space>` show it.
   that thread, files nothing: its new words are its sender's public note
   on the request, and the request's owner hears. So never file a second
   request for it. A sender who could not read the request still cannot.
+- A sender who never signed in is let in when the organization's catalog
+  lists their address (the `people` of `scopes#catalog`), and files as
+  themselves.
 - A sender the hub knows who may not file there is mailed whom to ask. One
-  it does not know, or cannot be sure of, gets no answer.
+  neither it nor the catalog knows, or it cannot be sure of, gets no
+  answer.
 
 ### Stakeholders
 
@@ -11351,7 +11357,10 @@ is the backlog.
   `warnings` (it waits on work outside the plan, another builder is on
   the same parent, or the plan no longer fits), each with what it is
   `about` and its `fixes` as calls or pages; the ways to start it, `go`
-  now and `after` once the builders beside it finish; and `limits`, the
+  now and `after` once the builders beside it finish; `landed`, when its
+  commits landed though nobody started it: no warning, since its builder
+  is told to check each open line against what landed first, to tick what
+  is true, and to build only what is missing; and `limits`, the
   two hard limits: builders at once, and spend. An item's page says all
   of it on its card before the press, and a row under it after one. A start with warnings answers 409 with the answer in
   `details.start`; the person's `"start": "anyway"` starts it past them,
@@ -14784,6 +14793,8 @@ schedule is only a bridge while a team waits to move.
   `dates` names, and the item keeps them too: its card's `since` is the
   day the ticket closed, or the day it opened when it is still open, and
   an item that came in under way or done began when the ticket opened.
+  `created` is the day the ticket opened too, so `created: -30d` finds
+  what people asked in the last 30 days, never what was copied then.
   Its history of events starts when the hub made it.
 - Links come in once every item is there. A subtask becomes a part of its
   epic's item, so an epic's roadmap item moves by its parts. Depends on
@@ -14978,7 +14989,9 @@ to that link.
   mirrored. An item whose parent is mirrored later joins it on a later
   run, and items mirrored before the hub kept parents gain them on the
   next runs, with no full read. A ticket's other links (waits on,
-  relates, duplicates) cross projects the same way. So `under: SHOP-1` finds the whole
+  relates, duplicates) cross projects the same way. Once the other
+  project's work has moved in, its links stay when the tracker stops
+  naming them, as it does for a project it archives. So `under: SHOP-1` finds the whole
   tree, a board's cards name the type and the parent, and
   `SHOP-1/parts` draws the tree as a roadmap.
 - **Secrets never come across.** Every text a connector brings in (a

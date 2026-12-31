@@ -88,6 +88,10 @@ describe('a Jira project mirrors into a space of its own (VAN-3076)', () => {
     expect([await linksOf('BCN-3'), await linksOf('SHOP-4')]).toEqual([['relates SHOP-4', 'waits-on SHOP-5'], []]);
     await mirrorTickets(s.t.ctx, bcn, [ticket('BCN-3', { links: [pair] })]);
     expect(await linksOf('BCN-3')).toEqual(['relates SHOP-4']);
+    // Once the other project's work is the hub's own, a tracker that no longer names it takes nothing away.
+    await s.t.ctx.db.query("update workspace_mirrors set live = false where project = 'SHOP'");
+    await mirrorTickets(s.t.ctx, bcn, [ticket('BCN-3'), under('BCN-1')]);
+    expect([await linksOf('BCN-3'), await parentOf('BCN-1')]).toEqual([['relates SHOP-4'], 'SHOP-2']);
   });
 
   test('a live mirror refuses every edit, even from its owner and the item\'s owner, and reads as before', async () => {
