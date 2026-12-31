@@ -14,11 +14,21 @@ import { SendHelp } from './item-help.tsx';
 import { Runs } from './item-runs.tsx';
 import { SendOn } from './item-send-on.tsx';
 
+type Ran = NonNullable<NonNullable<ItemModel['agents']>['runs']>;
+
+/** The agents' work in a line: its tries, or, where a run worked it with no claim, the run at work now, else the last to stop. */
+export function workLine(p: Pick<Ran, 'rounds' | 'total' | 'lane'>): { readonly head: string; readonly at: string } {
+  if (p.rounds[0] || !p.lane) return { head: `${p.total} ${p.total === 1 ? 'try' : 'tries'}`, at: p.rounds[0]?.at ?? '' };
+  const working = p.lane.runs.find((r) => r.state === 'working');
+  const last = working ?? [...p.lane.runs].sort((a, b) => b.end.localeCompare(a.end))[0];
+  return last ? { head: `${working ? 'At work now:' : 'Last worked by'} ${last.title}`, at: working ? last.start : last.end } : { head: '', at: '' };
+}
+
 export function ItemNotes({ m, ask }: { readonly m: ItemModel; readonly ask?: RequestSide | undefined }) {
   const n = m.notes;
   const since = useSince(m.key, n.since);
   const p = m.agents?.runs;
-  const ran = p && (p.rounds.length || p.lane) ? p : undefined;
+  const ran = p && (p.rounds.length || p.lane?.runs.length) ? p : undefined;
   return (
     <Fold id="activity" anchor="notes" title="Notes" n={n.rows.length} right={n.says} stays holds={['activity', 'runs', 'history', ...n.rows.map((r) => r.anchor)]} lead={<MyChats itemKey={m.key} />}>
       <Notes
@@ -30,7 +40,7 @@ export function ItemNotes({ m, ask }: { readonly m: ItemModel; readonly ask?: Re
             {ask?.sendOn ? <SendOn item={m.key} /> : null}
           </>
         }
-        work={ran ? { head: `${ran.total} ${ran.total === 1 ? 'try' : 'tries'}`, at: ran.rounds[0]?.at ?? ran.lane!.from, body: <Runs p={ran} /> } : undefined}
+        work={ran ? { ...workLine(ran), body: <Runs p={ran} /> } : undefined}
       />
     </Fold>
   );
