@@ -20,6 +20,7 @@ import { loadDump, recordRestore, type Loaded } from './restore/restore.ts';
 import { FILE_MAX } from './tracking/write.ts';
 import { refreshBindSources } from './documents/save.ts';
 import { relayKinds } from './tracking/register.ts';
+import { claimKinds } from './tracking/kind-layer.ts';
 import { rebandSizes } from './tracking/relabel.ts';
 import { backfillGrades } from './tracking/store.ts';
 import { backfillLines } from './tracking/open-lines.ts';
@@ -177,7 +178,10 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
  */
 function migrateHub(ctx: AppContext, config: Config, log: Logger): Promise<{ applied: string[] }> {
   return ctx.load.loop('migrate', async () => {
+    // Taken before the wait for the migrations, so releases that waited together still count in the order they began.
+    const started = new Date();
     const out = await migrate(ctx.db, log);
+    await claimKinds(ctx.db, started);
     const active = await backfillActivity(ctx.db, log);
     const refreshed = await refreshBindSources(ctx.db, log);
     const cited = await backfillCitations(ctx);
