@@ -99,6 +99,21 @@ describe('a rule runs its acts through the gate, as the rule', () => {
     expect(await told()).toEqual([{ title: 'Large job is large' }]);
   });
 
+  test('a rule for the team runs on the note of a person who works there, never on the one who asked', async () => {
+    const { t, p, ws, file, item, pass } = await seeded(`
+    - { id: take, name: The first to answer takes it, when: { on: noted, by: team }, if: 'owner: none', do: [{ owner: actor }] }
+    - { id: more, name: The asker wrote again, when: { on: noted, by: asker }, do: [{ set: { size: S } }] }`);
+    const bob = await t.bearer('bob', { admin: false });
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/grants`, { method: 'POST', headers: t.made.ada.headers, body: JSON.stringify({ role: 'author', subjectKind: 'user', subjectId: bob.principal.userId }) })).status).toBeLessThan(300);
+    const key = await file('The till is stuck', { owner: null });
+    await note(t.ctx, p, key, 'It beeps too.', 'n1');
+    await pass();
+    expect(await item(key)).toMatchObject({ owner_id: null, labels: { size: 'S' } });
+    await note(t.ctx, bob.principal, key, 'Turn it off and on.', 'n2');
+    await pass();
+    expect((await item(key)).owner_id).toBe(bob.principal.userId);
+  });
+
   test('a time runs a rule on the items its find names, and its minute runs once', async () => {
     const { t, p, k, file, item, byRules } = await seeded();
     const bare = await file('Nobody sized this');

@@ -16,12 +16,14 @@ import { cronMatches } from '../worker/cron.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import { findItem, reachOf, requireAuthor } from './access.ts';
+import { isAsker } from './asker-shape.ts';
 import { feedBound } from './feed.ts';
 import type { KindRow } from './kinds.ts';
 import { find } from './read.ts';
 import { compileQuery } from './query-compile.ts';
 import { RULE_SURFACE, ruleActor, rulesKey } from './rules.ts';
 import { runRule, tally, type RuleRan } from './rule-run.ts';
+import { writerSql } from './sql-rules.ts';
 import type { EventData } from './state.ts';
 
 /** How many item events one pass reads. */
@@ -60,6 +62,8 @@ interface EventRow {
   readonly actor_id: string | null;
   readonly actor_kind: string;
   readonly surface: string | null;
+  readonly asker_id: string | null;
+  readonly askers: readonly string[];
   readonly data: EventData;
 }
 
@@ -86,6 +90,16 @@ export function starts(rule: KindRule, d: EventData, classOf: (state: string) =>
   return fields.length > 0 && (!w.fields || w.fields.some((f) => fields.includes(f)));
 }
 
+/** Whether who set an event off is who its rule asks for. */
+async function byWhom(db: Db, rule: KindRule, e: EventRow, space: string): Promise<boolean> {
+  const want = 'by' in rule.when ? rule.when.by : undefined;
+  if (!want) return true;
+  // A person's own hand, or their own key. An agent that writes first takes nothing for its person.
+  if (e.actor_kind !== 'person' && e.actor_kind !== 'token') return false;
+  const asked = isAsker({ askerId: e.asker_id, askers: e.askers }, e.actor_id);
+  return want === 'asker' ? asked : !asked && !!(await maybe(db, `select 1 as x where ${writerSql('$1::text', '$2::text')}`, [space, e.actor_id]));
+}
+
 /** One pass over the item events since the bookmark. The first starts where the oldest rule was made: a rule runs on what happens after it, never on history. */
 export async function rulePass(ctx: AppContext, orgId: string): Promise<{ read: number; ran: number }> {
   const rules = await live(ctx.db, orgId, 'event');
@@ -101,7 +115,7 @@ export async function rulePass(ctx: AppContext, orgId: string): Promise<{ read: 
   const byKind = new Map<string, Live[]>();
   for (const r of rules) byKind.set(r.kind.id, [...(byKind.get(r.kind.id) ?? []), r]);
   const events = await ctx.db.query<EventRow>(
-    `select e.position, e.id, e.at, e.item_id, i.key, i.kind_id, e.actor_id, e.actor_kind, e.surface, e.data
+    `select e.position, e.id, e.at, e.item_id, i.key, i.kind_id, e.actor_id, e.actor_kind, e.surface, i.asker_id, i.askers, e.data
        from item_events e join items i on i.id = e.item_id
       where e.org_id = $1 and e.position > $2 and e.position <= $3 and i.kind_id = any($4::text[]) order by e.position limit ${RULE_BATCH}`,
     [orgId, mark.position, bound, [...byKind.keys()]],
@@ -118,6 +132,7 @@ export async function rulePass(ctx: AppContext, orgId: string): Promise<{ read: 
       const deep = e.surface?.startsWith(RULE_SURFACE) ? (depths.get(e.surface.slice(RULE_SURFACE.length)) ?? 1) + 1 : 1;
       if (deep > 1 && r.rule.alone) continue;
       if (!starts(r.rule, e.data, (s) => r.kind.definition.states.find((x) => x.id === s)?.class)) continue;
+      if (!(await byWhom(ctx.db, r.rule, e, r.space.id))) continue;
       const write = `${r.kind.id}/${r.rule.id}/${e.item_id}/${new Date(e.at).toISOString()}/${e.actor_id}`;
       if (once.has(write)) continue;
       once.add(write);

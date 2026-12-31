@@ -84,9 +84,9 @@ function moved(x: StepInput, d: Move): Step | undefined {
   return { title: `${after.key} is ${into.toLowerCase()}: ${title}`, text: clip(`${who} moved ${it} to ${into}.${done}${cited}${note}${more}`) };
 }
 
-/** What someone who asked for the request adds to it goes to its owner, whoever holds it, and whoever asked what they answer. */
+/** What someone who asked for the request, or who is on its mail thread, adds to it goes to its owner, whoever holds it, and whoever asked what they answer. */
 export function askersWords({ def, before, after, data, actor, teams }: NoticeInput): Notice[] {
-  const called = askerCalled(after, actor.userId);
+  const called = askerCalled(after, actor.userId) ?? (data.type === 'noted' && data.mailed ? (actor.name ?? actor.label) : undefined);
   if (!called) return [];
   const title = clip(after.title, 120);
   const to = [...ownerPeople(after.owner, teams), ...after.holders, ...(after.claim ? [after.claim.userId] : [])];

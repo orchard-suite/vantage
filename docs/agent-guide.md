@@ -5200,7 +5200,9 @@ kind:
 
 - **What starts it (`when`).** One of: an item event (`on: created`,
   `moved` with `from` and `to`, `changed` with `fields`, `noted`, or
-  `linked` with `rel`); a time (`at`, five cron fields in the estate's
+  `linked` with `rel`; a move or a note may say who did it, `by: team` for
+  a person of its space who did not ask for it, `by: asker` for one who
+  did); a time (`at`, five cron fields in the estate's
   time zone, with `find`, the query that names its items, at most 50 a
   run); or a person's press (`press`, the words on the button, which
   shows in the item's menu).
@@ -10857,6 +10859,10 @@ request form, the space's outline, and `request/<space>` show it.
 - A mail there is filed for whoever sent it, with the subject as its title
   and its files, each read for secrets first. It says it came by mail. It
   names no type, so set the type in triage.
+- A mail that answers one the request was filed from, or a later one of
+  that thread, files nothing: its new words are its sender's public note
+  on the request, and the request's owner hears. So never file a second
+  request for it. A sender who could not read the request still cannot.
 - A sender the hub knows who may not file there is mailed whom to ask. One
   it does not know, or cannot be sure of, gets no answer.
 

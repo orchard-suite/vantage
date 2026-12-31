@@ -5502,7 +5502,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   was not taken. A team space names an address in `settings.mail`, held
   by one space alone, and the hub registers its whole set with Dispatch,
   on each change and once a day. Mail to it (`dispatch.mail.received`) is
-  a request its sender files, by mail, with the subject as its title. One
+  a request its sender files, by mail, with the subject as its title. The
+  hub keeps the hash of each such mail's Message-ID beside the request
+  (`tracking/mail-thread.ts`). A mail that answers one of them, by what
+  Dispatch reads in its headers, is its sender's public note on that
+  request, or on the one it is a duplicate of, with the new words and
+  files alone. A Message-ID is no secret, so the match lets a sender read
+  nothing, and someone who may not read the request is told nothing of it. One
   who may not file there is mailed whom to ask. A sender nobody vouched
   for, or one the hub has not met, gets no answer. Words are swept for
   secrets first, and a file is read from Dispatch by the `file-sweep`
