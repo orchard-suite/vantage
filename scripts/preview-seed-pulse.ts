@@ -38,7 +38,8 @@ export async function seedPulse(t: TestApp, orgId: string, by: string): Promise<
       [orgId, PEOPLE],
     );
   // The floor keeps working while the preview runs, so the bar moves as a busy hub's does.
+  // One that stands still keeps the bars it has: how far they grew would say how long ago it started.
   const works = (): Promise<void> => keepPulse(t.ctx.db, { orgId, userId: by }, { run: 'run-floor' }, new Map([[minuteOf(Date.now()), 12]]));
   await here();
-  setInterval(() => void Promise.all([here(), works()]).catch(() => undefined), RENEW_MS).unref?.();
+  setInterval(() => void Promise.all([here(), ...(process.env['PREVIEW_STANDS'] ? [] : [works()])]).catch(() => undefined), RENEW_MS).unref?.();
 }

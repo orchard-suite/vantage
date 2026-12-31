@@ -19,4 +19,4 @@ practices:
     steps:
       - {press: 'button "Search, filter, or ask"', say: 'Press the search box at the top.'}
       - {type: 'price', into: 'css dialog input', say: 'You remember one word of it. Press the box and we type it.'}
-      - {press: 'css dialog [role=option]:has-text("PAY-6")', say: 'There it is. Press the line about price tags.'}
+      - {press: 'css dialog [role=option]:has-text("BCN-118") >> nth=0', say: 'There it is. Press the line about a price by weight.'}
