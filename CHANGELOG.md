@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.0](https://github.com/orchard-suite/vantage/compare/v11.183.2...v11.184.0) (2026-12-31)
+
+### Features
+
+* **vantage:** one admin area for each person's agent ([82e6a55](https://github.com/orchard-suite/vantage/commit/82e6a5573fe39d31addb4ad0b15b6fc6df3757d1))
+
+### Bug Fixes
+
+* **vantage:** finish the admin area's edges ([6240814](https://github.com/orchard-suite/vantage/commit/6240814de5f8b89871e459aca5da11034fc0d15b))
+* **vantage:** keep a random id out of a leak check ([4ddbbad](https://github.com/orchard-suite/vantage/commit/4ddbbadbbb86de8f56c5bdb83c07e2cb455b6ac9))
+* **vantage:** compare who opened words, not order ([8788770](https://github.com/orchard-suite/vantage/commit/8788770fc21eb79cfac8f918b80e7406fdb611a3))
+
 ## [11.183.2](https://github.com/orchard-suite/vantage/compare/v11.183.1...v11.183.2) (2026-12-31)
 
 ### Bug Fixes
