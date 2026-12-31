@@ -3,9 +3,10 @@
  * from documents already drawn and already narrowed for the public. The
  * site has a home that lists its workspaces, a home for each workspace
  * with its documents in their folders, a page for each document that the
- * read-only viewer shows, one search index the browser searches, a
- * sitemap, and a not-found page. The viewer and the layout engine sit
- * under a path named by their own hash, so a host keeps them forever;
+ * read-only viewer shows, the same page as text at its address with `.md`,
+ * an index of those texts for agents (`llms.txt`), one search index the
+ * browser searches, a sitemap, and a not-found page. The viewer and the
+ * layout engine sit under a path named by their own hash, so a host keeps them forever;
  * every other file revalidates.
  *
  * A document's page is `<workspace>/<document>.html`, served without its
@@ -14,6 +15,7 @@
  */
 import { createHash } from 'node:crypto';
 import { FAVICON, VIEWPORT, plainText, SITE_TEXT_LIMIT, tokenCss, type SiteEntry, type SiteIndex } from '@vantage/render';
+import { documentText, indexLines, siteIndexText, textAddress, type TextDocument } from './agent-text.ts';
 import { telemetryScript, type SiteTelemetry } from './telemetry.ts';
 
 export interface SiteWorkspace {
@@ -23,15 +25,6 @@ export interface SiteWorkspace {
   readonly path?: string | undefined;
 }
 
-/** What the site needs of a view to list it and find it. */
-interface SiteView {
-  readonly id: string;
-  readonly title: string;
-  readonly hidden?: boolean;
-  readonly doc?: { readonly html: string };
-  readonly boxes?: readonly { readonly name: string }[];
-}
-
 export interface SiteDocument {
   readonly workspace: string;
   readonly slug: string;
@@ -39,8 +32,12 @@ export interface SiteDocument {
   readonly description?: string | undefined;
   /** The folders it sits in, by name from the top; none at the top of its workspace. */
   readonly folder: readonly string[];
-  /** What the viewer shows: the bundle the hub draws, narrowed for the public. */
-  readonly bundle: Readonly<Record<string, unknown>> & { readonly views: readonly SiteView[] };
+  /**
+   * What the viewer shows: the bundle the hub draws, narrowed for the
+   * public. Its `words` are what its pictures and decks say, for the text
+   * alone; one drawn before sites carried text has none, and ships no text.
+   */
+  readonly bundle: Readonly<Record<string, unknown>> & TextDocument['bundle'];
 }
 
 export interface SiteInput {
@@ -64,6 +61,11 @@ export interface SiteFile {
 }
 
 const HTML = 'text/html; charset=utf-8';
+const MARKDOWN = 'text/markdown; charset=utf-8';
+/** The index of the site's texts, at its root. */
+const AGENT_INDEX = 'llms.txt';
+/** Stands for the site's own top while a link is worked out. */
+const ROOT = 'https://site.invalid/';
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
 /** Names the site's own files take at the top; no document on the front page may take one. */
@@ -115,6 +117,10 @@ export function buildSite(input: SiteInput): SiteFile[] {
   }
   const spaceOf = (slug: string): SiteWorkspace => spaces.find((w) => w.slug === slug)!;
 
+  // What an address on the site opens: a document with a text, or a home.
+  const texts = new Map(docs.filter((d) => d.bundle.words).map((d) => [`/${urlOf(spaceOf(d.workspace))}${enc_(d.slug)}`, d]));
+  const homes = new Set(['/', ...spaces.map((w) => `/${urlOf(w)}`)]);
+
   const list = (from: string, ws: readonly SiteWorkspace[]): string =>
     `<ul class="s-list">${ws
       .map((w) => {
@@ -146,10 +152,25 @@ export function buildSite(input: SiteInput): SiteFile[] {
       if (doc === undefined) return `${up}${urlOf(t)}` || './';
       return docs.some((d) => d.workspace === ws && d.slug === doc) ? `${up}${urlOf(t)}${enc_(doc)}` : undefined;
     };
+    const here = new URL(urlOf(w), ROOT);
+    /** From a text of this workspace: the text of what an address on its page opens, or nothing where the site has none. */
+    const toText = (d: SiteDocument) => (href: string): string | undefined => {
+      if (href.startsWith('#')) return textAddress('', d, href) || undefined;
+      if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return href;
+      const at = new URL(href, here);
+      if (at.origin !== here.origin) return href;
+      if (homes.has(at.pathname)) return `${up}${AGENT_INDEX}`;
+      const theirs = texts.get(at.pathname);
+      const near = at.pathname.startsWith(here.pathname) ? at.pathname.slice(here.pathname.length) : `${up}${at.pathname.slice(1)}`;
+      return theirs && textAddress(`${near}.md`, theirs, at.hash);
+    };
     for (const d of mine) {
-      const bundle = { ...(siteLinks(d.bundle, to) as SiteDocument['bundle']), site: { name: input.name, home: up || './', search: `${up}${site.search}`, workspace: { name: w === front ? input.name : w.name, url: './' } } };
+      const { words, ...drawn } = siteLinks(d.bundle, to) as SiteDocument['bundle'];
+      const text = words ? `<link rel="alternate" type="text/markdown" href="${attr(enc_(d.slug))}.md">` : '';
+      if (words) add(`${dirOf(w)}${d.slug}.md`, MARKDOWN, documentText({ title: d.title, description: d.description, bundle: { ...drawn, words } }, toText(d), (html) => siteLinks(html, to) as string));
+      const bundle = { ...drawn, site: { name: input.name, home: up || './', search: `${up}${site.search}`, workspace: { name: w === front ? input.name : w.name, url: './' } } };
       const json = JSON.stringify(bundle).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
-      add(`${dirOf(w)}${d.slug}.html`, HTML, `<!doctype html><html lang="en"><head><meta charset="utf-8">${VIEWPORT}<title>${esc(d.title)} · ${esc(input.name)}</title>${d.description ? `<meta name="description" content="${attr(d.description)}">` : ''}${FAVICON}${telemetry}</head><body><div id="vantage"></div><script>window.__VANTAGE__=${json};</script><script src="${up}${assets}/site.js"></script></body></html>`);
+      add(`${dirOf(w)}${d.slug}.html`, HTML, `<!doctype html><html lang="en"><head><meta charset="utf-8">${VIEWPORT}<title>${esc(d.title)} · ${esc(input.name)}</title>${d.description ? `<meta name="description" content="${attr(d.description)}">` : ''}${text}${FAVICON}${telemetry}</head><body><div id="vantage"></div><script>window.__VANTAGE__=${json};</script><script src="${up}${assets}/site.js"></script></body></html>`);
     }
   }
 
@@ -157,6 +178,10 @@ export function buildSite(input: SiteInput): SiteFile[] {
   add(site.search, 'application/json', JSON.stringify(index));
 
   const base = input.url.replace(/\/+$/, '');
+  if (texts.size) {
+    const groups = spaces.map((w) => ({ name: w.name, lines: docs.filter((d) => d.workspace === w.slug && d.bundle.words).sort(byPlace).flatMap((d) => indexLines(d, `${base}/${urlOf(w)}${enc_(d.slug)}.md`)) }));
+    add(AGENT_INDEX, 'text/plain; charset=utf-8', siteIndexText(input, groups.filter((g) => g.lines.length)));
+  }
   const urls = ['', ...others.map(urlOf), ...docs.map((d) => `${urlOf(spaceOf(d.workspace))}${enc_(d.slug)}`)];
   add('sitemap.xml', 'application/xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(`${base}/${u}`)}</loc></url>`).join('\n')}\n</urlset>\n`);
   add('robots.txt', 'text/plain; charset=utf-8', `User-agent: *\nAllow: /\nSitemap: ${base}/sitemap.xml\n`);
@@ -164,6 +189,9 @@ export function buildSite(input: SiteInput): SiteFile[] {
   add('_headers', 'text/plain; charset=utf-8', SITE_HEADERS);
   return files;
 }
+
+/** The order a home lists documents in: by folder, then by name. */
+const byPlace = (a: SiteDocument, b: SiteDocument): number => a.folder.join('/').localeCompare(b.folder.join('/')) || a.title.localeCompare(b.title);
 
 /** One entry for each view a reader picks, with the words it holds. */
 function entriesOf(d: SiteDocument, w: SiteWorkspace, at: string, frontName: string | undefined): SiteEntry[] {

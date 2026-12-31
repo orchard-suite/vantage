@@ -39,4 +39,5 @@ export { drawGoals, goalsPicture, type GoalsPicture } from './goals.ts';
 export { awayBox, awayHref, awayPicture, awayView, splitAway, type AwayRef, type AwaySource } from './away.ts';
 export { pageCard } from './page-card.ts';
 export { pageCopy, printPage, type PageCopyInput } from './page-copy.ts';
+export { siteWords, type SiteWords, type ViewWords } from './site-words.ts';
 export { matchSite, plainText, SITE_TEXT_LIMIT, type SiteEntry, type SiteIndex } from './site-index.ts';
