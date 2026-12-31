@@ -41,7 +41,8 @@ import { parseAddress } from '../text/address.ts';
 import { guardFor, text } from './run.ts';
 import { WORKSPACE_ICONS, type IconFormat } from '@vantage/mcp';
 import { clockOf } from '../day.ts';
-import { publishedStyles, publishStyle, styleAddress, styleEditions, styleImpact } from '../documents/styles.ts';
+import { publishedStyles, publishStyle, styleImpact } from '../documents/styles.ts';
+import { editionAddress, editionsOf, publishedAs, publishEdition } from '../documents/editions.ts';
 import { writeDeckFrom } from '../documents/deck-from.ts';
 import { documentLink } from '../text/links.ts';
 import { journalWorkspace, versionLine } from '../journal/text.ts';
@@ -63,7 +64,7 @@ type MoveArgs = {
   views?: string[] | undefined;
   into?: string | undefined;
   passage?: string | undefined;
-  plan?: { thing: string; to?: string | undefined; slug?: string | undefined; registry?: string | undefined; number?: number | undefined; category?: number | undefined; folder?: string | undefined; from?: string | undefined; drop?: boolean | undefined; as?: string | undefined }[] | undefined;
+  plan?: { thing: string; to?: string | undefined; slug?: string | undefined; registry?: string | undefined; number?: number | undefined; category?: number | undefined; folder?: string | undefined; from?: string | undefined; drop?: boolean | undefined; template?: string | undefined; as?: string | undefined }[] | undefined;
   undo?: string | undefined;
   dryRun?: boolean | undefined;
   message?: string | undefined;
@@ -100,7 +101,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
     'vantage_move',
     {
       description:
-        "Move a document to another space, give it a new slug, or both; split some of its views into another document; or move a whole decision registry to another space. A program keeps its diagrams, decisions, roadmap, and work in a space of its own; this is how they get there. A document keeps its id, versions, comments, guest links, and every link to its boxes; when it defines a kind of item, the kind and its items go with it; its old address stays an alias that sends people and tools to the new one. A new slug follows the rule a new document's does, and is refused when the space already has a document there. A split (views and into) is how views leave a document: write each view into the other document first, with what it draws, then split; the views are taken out of this one in one version, and an old link that names one by ?view= opens the other document. A split already done by hand is recorded the same way. A registry keeps its prefix, so every citation still resolves. The caller must be able to delete the document where it is (the space's delete rule) and author where it goes. With passage, a passage of a journal day moves into the same day of the space to names. A reorganization (plan, in place of address) moves many records and documents in one act: each step names a thing by any address it had and where it goes (a record: registry, number, category; a document: to, slug, folder); every link the hub knows is rewritten once per source, old addresses stay aliases, and the answer names the act's id. A plan also files documents into folders and makes, moves, renames, and drops folders: a document's folder is its path from the top split by / (Plans / 2027), made when missing, empty for the top; a folder step names the space as thing, the folder as from (its path, or x/<id>), and its new path as folder, or drop: true for an empty one; thing and folder alone make one. Folders move first, then documents, then drops. Draft it with dryRun: true. A plan that changes an address waits for a person to apply it; one that only files documents and moves folders changes no address, and you apply it. Undo with the act's id applies its inverse.",
+        "Move a document to another space, give it a new slug, or both; split some of its views into another document; or move a whole decision registry to another space. A program keeps its diagrams, decisions, roadmap, and work in a space of its own; this is how they get there. A document keeps its id, versions, comments, guest links, and every link to its boxes; when it defines a kind of item, the kind and its items go with it; its old address stays an alias that sends people and tools to the new one. A new slug follows the rule a new document's does, and is refused when the space already has a document there. A split (views and into) is how views leave a document: write each view into the other document first, with what it draws, then split; the views are taken out of this one in one version, and an old link that names one by ?view= opens the other document. A split already done by hand is recorded the same way. A registry keeps its prefix, so every citation still resolves. The caller must be able to delete the document where it is (the space's delete rule) and author where it goes. With passage, a passage of a journal day moves into the same day of the space to names. A reorganization (plan, in place of address) moves many records and documents in one act: each step names a thing by any address it had and where it goes (a record: registry, number, category; a document: to, slug, folder); every link the hub knows is rewritten once per source, old addresses stay aliases, and the answer names the act's id. A plan also files documents into folders and makes, moves, renames, and drops folders: a document's folder is its path from the top split by / (Plans / 2027), made when missing, empty for the top; a folder step names the space as thing, the folder as from (its path, or x/<id>), and its new path as folder, its page template as template (guide#page-fields), or drop: true for an empty one; thing and folder alone make one. Folders move first, then documents, then drops. Draft it with dryRun: true. A plan that changes an address waits for a person to apply it; one that only files documents and moves folders changes no address, and you apply it. Undo with the act's id applies its inverse.",
       inputSchema: {
         address: z.string().min(1).optional().describe('workspace/document, or a registry prefix (KD); absent with plan or undo'),
         to: z.string().min(1).optional().describe('Slug of the space it goes to; default the one it is in. Required for a registry'),
@@ -117,7 +118,9 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
                 slug: z.string().min(1).optional().describe('A document: the slug it takes'),
                 folder: z.string().optional().describe('A document: the folder it goes in, Plans / 2027, made when missing; empty for the top. A folder step: where the folder goes, its own name last'),
                 from: z.string().min(1).optional().describe('A folder step: the folder that moves or drops, by its path or x/<id>'),
+                template: z.string().optional().describe('A folder step: the page template that gives its pages their fields and a new page its start (meeting-notes, shop/release-note); empty for none'),
                 drop: z.boolean().optional().describe('With from: remove the folder, empty as the plan leaves it'),
+                before: z.string().optional().describe('What it goes just before, of the documents (slug) and folders (name) beside it; empty for last'),
                 registry: z.string().min(1).optional().describe('A record: the registry it goes to'),
                 number: z.number().int().optional().describe('A record: its exact new number'),
                 category: z.number().int().optional().describe('A record: its new category'),
@@ -334,8 +337,8 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
   server.registerTool(
     'vantage_styles',
     {
-      description: 'The styles decks are drawn in (guide#styles): with no address, every published style you can name in a deck; with one, its editions, or publish its head as the next edition. Only its stewards, the authors of its space, publish; the answer lists the decks that follow it and the slides that no longer fit.',
-      inputSchema: { address: z.string().optional().describe('The style document, workspace/document; leave out to list the published styles'), publish: z.string().optional().describe('Publish the head as the next edition, with this note') },
+      description: 'The styles decks are drawn in (guide#styles): with no address, every published style you can name in a deck; with one, its editions, or publish its head as the next edition. A space\'s page template is published the same way (guide#page-templates). Only its stewards, the authors of its space, publish; a style\'s answer lists the decks that follow it and the slides that no longer fit.',
+      inputSchema: { address: z.string().optional().describe('The style or page template document, workspace/document; leave out to list the published styles'), publish: z.string().optional().describe('Publish the head as the next edition, with this note') },
     },
     guarded<{ address?: string | undefined; publish?: string | undefined }>('vantage_styles', async ({ address, publish }) => {
       if (address === undefined) {
@@ -344,11 +347,15 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
         return text(styles.length ? ['published styles; name one in a deck as style: <address>, or read its editions with address:', ...styles.map((s) => `  ${s.address}@${s.edition}  ${s.title}${s.note ? `  ${s.note}` : ''}`)].join('\n') : 'no style is published yet; a style is a document with a style: block, published with address and publish: "<note>" (guide#styles)');
       }
       if (publish === undefined) {
-        const at = styleAddress(address);
-        if (!at) return text('a style is named by its document, workspace/document', true);
+        const at = editionAddress(address);
+        if (!at) return text('a style or a page template is named by its document, workspace/document', true);
         const { d } = await doc(at.workspace, at.document, 'viewer');
-        const eds = await styleEditions(ctx.db, d.id);
+        const eds = await editionsOf(ctx.db, d.id);
         return text(eds.map((e) => `${address}@${e.edition}  ${e.publishedAt}  ${e.note || '(no note)'}`).join('\n') || `${address} has no edition yet; publish its head with publish: "<note>"`);
+      }
+      if ((await publishedAs(ctx, p, address)) === 'template') {
+        const e = await publishEdition(ctx, p, 'template', address, publish);
+        return text(`published ${address}@${e.edition}; a page names it as template: ${address}, and vantage_outline page-templates lists it for every space it reaches`);
       }
       const e = await publishStyle(ctx, p, address, publish);
       const impact = await styleImpact(ctx, p.orgId, address);

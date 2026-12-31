@@ -92,7 +92,7 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
     }
     // A rename in place keeps its folder; a document that leaves its workspace leaves its folder too.
     const rows = await tx.query<DocumentRow>(
-      'update documents set workspace_id = $2, slug = $3, folder_id = case when workspace_id = $2 then folder_id else null end where id = $1 returning *',
+      'update documents set workspace_id = $2, slug = $3, folder_id = case when workspace_id = $2 then folder_id end, place = case when workspace_id = $2 then place end where id = $1 returning *',
       [document.id, to.id, slug],
     );
     await tx.query('update publications set workspace_id = $2 where document_id = $1', [document.id, to.id]);

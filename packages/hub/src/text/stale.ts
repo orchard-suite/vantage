@@ -26,7 +26,7 @@ function docsOf(yaml: string): { docs?: DocsContract | undefined; evidence: read
 
 export async function staleOf(ctx: AppContext, orgId: string, address: string, yaml: string): Promise<StaleAnswer> {
   const { docs, evidence } = docsOf(yaml);
-  if (!evidence.length) return { text: `${address} records no evidence, so nothing can go stale. Tie each box and page section to the files it came from: evidence (guide#docs-that-stay-true).` };
+  if (!evidence.length) return { text: `${address} records no evidence, so a change to the code it is about is not seen. Tie each box and page section to the files it came from: evidence (guide#docs-that-stay-true).` };
   if (!docs?.repository) return { text: `${address} has ${evidence.length} evidence ties and no docs.repository to read them against. Name it: docs: { repository: host/owner/name }.` };
   const history = await readHistory(ctx, orgId, docs.repository);
   if (!history) return { text: `The hub has no history for ${docs.repository}. A git connector that reads it keeps one (vantage_tool lists vantage_connector_save; guide#docs-that-stay-true).` };

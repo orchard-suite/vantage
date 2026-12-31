@@ -13,7 +13,7 @@ practices:
       - {type: 'The queue shows every order', into: 'css dialog[open] textarea >> nth=0', say: 'Press the title. We type one for you.'}
       - {type: 'Clerks miss orders that wait on a second page.', into: 'css dialog[open] textarea >> nth=1', say: 'Now say why. Press the line under it.'}
       - {press: 'button "Create..." in css dialog[open]', say: 'Press Create.'}
-      - {see: css .nw-road, within: 20}
+      - {see: css .it-mark, within: 20}
   - name: tick-a-line
     title: Tick a line of Done when
     at: /w/payments/work/PAY-100#done-when

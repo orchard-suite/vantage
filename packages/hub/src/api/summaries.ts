@@ -1,4 +1,4 @@
-/** Summarize with Sprout, on an item's page: a person asks, and the page reads how it stands (desk/summary.ts). */
+/** Summarize, on an item's page: a person asks, and the page reads how it stands (desk/summary.ts). */
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import { askSummary, summaryOn } from '../desk/summary.ts';

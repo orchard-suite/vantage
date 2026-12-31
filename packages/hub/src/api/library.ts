@@ -18,6 +18,9 @@ import { maybe } from '../db/db.ts';
 import { HttpError, badRequest, notFound } from '../http.ts';
 import { refuseOwnRoster } from '../filers.ts';
 import { grantUser, normalEmail, userByEmail, type InviteRow } from '../library/invites.ts';
+import { fileDocument } from '../documents/folders.ts';
+import { folderTemplateNamed } from '../documents/folder-template.ts';
+import { moveInTree, readTree, TreeMoveSchema } from '../documents/tree.ts';
 import { alone } from '../areas/area.ts';
 import { FOLDER_NAME_MAX, FolderModel, folderLabel } from '../documents/folder-moves.ts';
 
@@ -28,6 +31,7 @@ interface FolderRow {
   readonly id: string;
   readonly name: string;
   readonly parent_id: string | null;
+  readonly template: string | null;
   readonly created_at: Date;
 }
 
@@ -49,11 +53,11 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   });
 
   const folders = '/workspaces/:workspace/folders';
-  reg.add({ method: 'get', path: folders, summary: 'Folders in a space, each with the folder it sits in and how many documents it holds itself', tag: 'library', params: ['workspace'], auth: 'viewer' });
+  reg.add({ method: 'get', path: folders, summary: 'Folders in a space, each with the folder it sits in, how many documents it holds itself, and its page template', tag: 'library', params: ['workspace'], auth: 'viewer' });
   app.get(folders, async (c) => {
     const ws = await requireWorkspace(ctx.db, principal(c), c.req.param('workspace'), 'viewer');
-    const rows = await ctx.db.query<FolderRow & { n: string }>('select f.id, f.name, f.parent_id, f.created_at, count(d.id)::text as n from folders f left join documents d on d.folder_id = f.id where f.workspace_id = $1 group by f.id order by lower(f.name)', [ws.id]);
-    return c.json({ folders: rows.map((r) => ({ id: r.id, name: r.name, parent: r.parent_id, documents: Number(r.n), createdAt: r.created_at })) });
+    const rows = await ctx.db.query<FolderRow & { n: string }>('select f.id, f.name, f.parent_id, f.template, f.created_at, count(d.id)::text as n from folders f left join documents d on d.folder_id = f.id where f.workspace_id = $1 group by f.id order by lower(f.name)', [ws.id]);
+    return c.json({ folders: rows.map((r) => ({ id: r.id, name: r.name, parent: r.parent_id, documents: Number(r.n), template: r.template, createdAt: r.created_at })) });
   });
 
   reg.add({ method: 'post', path: folders, summary: 'Make a folder', tag: 'library', params: ['workspace'], body: { name: 'up to 80 characters, unique among the folders beside it', parent: 'the folder it sits in, by id; leave out for the top' }, auth: 'author', responses: { '201': 'created', '409': 'the name is taken' } });
@@ -70,19 +74,22 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ id, name, parent: inside, documents: 0 }, 201);
   });
 
-  reg.add({ method: 'patch', path: `${folders}/:folder`, summary: 'Rename a folder, move it into another (parent, by id; null for the top), or both; what it holds goes with it', tag: 'library', params: ['workspace', 'folder'], body: { name: 'the new name', parent: 'the folder it goes in, by id; null for the top' }, auth: 'author', responses: { '400': 'into itself', '409': 'the name is taken there' } });
+  reg.add({ method: 'patch', path: `${folders}/:folder`, summary: 'Rename a folder, move it into another (parent, by id; null for the top), or set the page template its pages take their fields from and new pages start from (VAN-3046); what it holds goes with it', tag: 'library', params: ['workspace', 'folder'], body: { name: 'the new name', parent: 'the folder it goes in, by id; null for the top', template: 'a page template by name (runbook, shop/release-note), or null to take the one of the folder it sits in' }, auth: 'author', responses: { '400': 'into itself, or no template of that name reaches the space', '409': 'the name is taken there' } });
   app.patch(`${folders}/:folder`, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
-    const input = await body(c, z.object({ name: FolderName.optional(), parent: z.string().min(1).nullable().optional() }).refine((x) => x.name !== undefined || x.parent !== undefined, 'name a new name, a parent, or both'));
+    const input = await body(c, z.object({ name: FolderName.optional(), parent: z.string().min(1).nullable().optional(), template: z.string().min(1).max(200).nullable().optional() }).refine((x) => x.name !== undefined || x.parent !== undefined || x.template !== undefined, 'name a new name, a parent, or a template'));
     const model = await FolderModel.load(ctx.db, p, ws);
     const id = model.locate(`x/${c.req.param('folder')}`);
     const now = model.namesOf(id);
     const parent = input.parent === undefined ? now.slice(0, -1) : input.parent === null ? [] : model.namesOf(model.locate(`x/${input.parent}`));
     const name = input.name ?? now[now.length - 1]!;
-    model.move(id, [...parent, name]);
-    await ctx.db.transaction((tx) => model.write(tx, { orgId: p.orgId, who: who(p), surface: p.surface }, ctx.log));
-    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'folder.update', surface: p.surface, target: `workspace:${ws.id}`, details: { folderId: id, name, path: folderLabel(model.namesOf(id)) } });
+    const actor = { orgId: p.orgId, who: who(p), surface: p.surface };
+    const moves = input.name !== undefined || input.parent !== undefined;
+    if (moves) model.move(id, [...parent, name]);
+    if (input.template !== undefined) model.setTemplate(id, await folderTemplateNamed(ctx, p.orgId, ws, input.template ?? ''));
+    await ctx.db.transaction((tx) => model.write(tx, actor, ctx.log));
+    if (moves) await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'folder.update', surface: p.surface, target: `workspace:${ws.id}`, details: { folderId: id, name, path: folderLabel(model.namesOf(id)) } });
     return c.json({ id, name, path: folderLabel(model.namesOf(id)) });
   });
 
@@ -90,7 +97,11 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   app.delete(`${folders}/:folder`, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
-    const rows = await ctx.db.query('delete from folders where workspace_id = $1 and id = $2 returning id', [ws.id, c.req.param('folder')]);
+    // What it held stands at the top of the space, with no place there yet.
+    const rows = await ctx.db.transaction(async (tx) => {
+      await tx.query('with recursive tree as (select id from folders where workspace_id = $1 and id = $2 union select f.id from folders f join tree t on f.parent_id = t.id) update documents set place = null where folder_id in (select id from tree)', [ws.id, c.req.param('folder')]);
+      return tx.query('delete from folders where workspace_id = $1 and id = $2 returning id', [ws.id, c.req.param('folder')]);
+    });
     if (!rows.length) throw notFound('folder');
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'folder.delete', surface: p.surface, target: `workspace:${ws.id}`, details: { folderId: c.req.param('folder') } });
     return c.body(null, 204);
@@ -101,9 +112,23 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const { p, document } = await scopedDocumentById(ctx, c, 'author');
     const { folderId } = await body(c, z.object({ folderId: z.string().min(1).nullable() }));
     if (folderId && !(await maybe(ctx.db, 'select 1 as x from folders where id = $1 and workspace_id = $2', [folderId, document.workspace_id]))) throw badRequest('that folder is not in this document\'s space');
-    await ctx.db.query('update documents set folder_id = $2 where id = $1', [document.id, folderId]);
+    await fileDocument(ctx.db, document.id, folderId);
     ctx.log.info('document.folder', { documentId: document.id, folderId, by: p.userId });
     return c.json({ id: document.id, folderId });
+  });
+
+  const tree = '/workspaces/:workspace/tree';
+  reg.add({ method: 'get', path: tree, summary: "A space's tree (VAN-3046): its folders and documents nested to any depth, in their saved order, as the caller may see them. A page that walks a picture, a kind, and a style are left out; what is archived and what is for agents come beside the nodes, by name", tag: 'library', params: ['workspace'], auth: 'viewer', responses: { '200': '{ nodes: [{ key, name, parent, place, slug?, form?, children? }], archived: [...], agents: [...] }' } });
+  app.get(tree, async (c) => {
+    const p = principal(c);
+    return c.json(await readTree(ctx, p, await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer')));
+  });
+
+  reg.add({ method: 'post', path: `${tree}/move`, summary: 'Move a folder or a document in the tree, to a place among what is there; no address changes. Into a document nests the thing under that page: a folder takes the page\'s name and holds it first', tag: 'library', params: ['workspace'], body: { thing: 'folder:<id> or document:<id>', into: 'folder:<id>, document:<id>, or null for the top', before: 'the key it goes just before; left out or null for last' }, auth: 'author', responses: { '200': '{ thing, into, path }', '400': 'into itself', '409': 'the name is taken there' } });
+  app.post(`${tree}/move`, async (c) => {
+    const p = principal(c);
+    const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
+    return c.json(await moveInTree(ctx, p, ws, await body(c, TreeMoveSchema)));
   });
 
   const invites = '/workspaces/:workspace/invites';

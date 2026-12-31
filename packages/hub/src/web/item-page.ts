@@ -159,6 +159,8 @@ export interface ItemPageModel {
   readonly mover?: { readonly name: string; readonly checks: boolean } | undefined;
   /** Its kind is a task: one act, started and done, with no decision whether to take it on. */
   readonly task?: true | undefined;
+  /** The shipped kind its kind is built on. */
+  readonly root?: string | undefined;
   /** For a started item whose move is its person's: each item it waits on that the reader moves next (go-stands.ts). */
   /** The reader's own comment it was filed for (VAN-5068). */
   readonly from?: CommentShown | undefined;
