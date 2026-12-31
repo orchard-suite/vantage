@@ -136,6 +136,19 @@ async function seedAsked(call: Call, bob: Person, sam: Person): Promise<void> {
   await call(bob.headers, 'PUT', '/items', { kind: 'STO', title: 'A second card reader for the till', labels: { type: 'buy', manager: 'dee@example.com', cost: 240 }, body: 'On Saturdays the line at the till reaches the door. One reader is not enough.' });
 }
 
+/** What the stores team answers so often that it wrote it down. */
+const STORE_HELP = `title: Help for stores
+views:
+  - {id: late, title: When a delivery is late, kind: doc, file: pages/late.md, line: 'Who to call, and what to tell your shoppers.'}
+  - {id: labels, title: Print shelf labels, kind: doc, file: pages/labels.md, line: 'Pick the size, and print a shelf at a time.'}
+  - {id: count, title: Count your stock, kind: doc, file: pages/count.md, line: 'What to close, and for how long.'}
+`;
+const STORE_PAGES = {
+  'pages/late.md': '# When a delivery is late\n\nCall the depot after thirty minutes. Its number is on the wall by the back door.\n\n## Tell your shoppers\n\nPut the sign out, and say when the truck should come.\n',
+  'pages/labels.md': '# Print shelf labels\n\nOpen the price list, pick a shelf, and press **Print**.\n\n## A larger print\n\nNew printers have a large size. Old ones do not.\n',
+  'pages/count.md': '# Count your stock\n\nClose one shelf at a time. Start with the back room.\n',
+};
+
 /** What the stores team is asked for and what it plans, as Bob opens it: a stakeholder reads both and changes neither (VAN-3155). */
 export async function seedStakeholder(call: Call, sam: Person, bob: Person, others: readonly Person[]): Promise<void> {
   const file = async (who: Person, kind: string, title: string, more: Record<string, unknown> = {}): Promise<string> => ((await call(who.headers, 'PUT', '/items', { kind, title, ...more })) as { key: string }).key;
@@ -152,6 +165,8 @@ export async function seedStakeholder(call: Call, sam: Person, bob: Person, othe
   const count = await road('Stock is counted while the store is open', 'Clerks scan one shelf at a time.');
   await road('Every store prints its own price labels', 'No store waits for the weekly box.');
   for (const [ask, item] of [[asks[0]!, late], [asks[1]!, count]] as const) await call(sam.headers, 'POST', `/items/${ask}/links`, { rel: 'proof', target: item });
+  const { document: help } = (await call(sam.headers, 'POST', '/workspaces/stores/documents', { name: 'Help for stores', yaml: STORE_HELP, pages: STORE_PAGES })) as { document: { slug: string } };
+  await call(sam.headers, 'PATCH', '/workspaces/stores', { settings: { help: help.slug } });
   const plans = [await file(sam, 'STP', 'This month'), await file(sam, 'STP', 'Next month')];
   await call(sam.headers, 'PUT', '/items', { item: late, plan: plans[0]! });
   await call(sam.headers, 'PUT', '/items', { item: count, plan: plans[1]! });

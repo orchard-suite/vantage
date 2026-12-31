@@ -19,13 +19,24 @@ You do not need to be a member of the space. By default, everyone in the organiz
 
 ### Someone asked for it already? Join them {#join}
 
-Look at the team's requests before you send one. If one says what you need, open it and press **I need this too**.
+As you write, the form looks for what is already there. It shows up to three help pages and three requests that fit.
+
+![The form, with a help page and a request that fit what was typed](pictures/request-near.webp)
+
+- **This may answer it** lists help pages. Press one to read it in a new tab. If it answers you, close the form. Nothing was sent.
+- **Asked before** lists requests, each with where it stands. A closed one is there too, so you can read what was decided.
+
+If a request says what you need, press **I need this too**. You can press it in the form, or on the page of the request.
 
 ![A request that someone else sent, with the button to ask for it too](pictures/request-join.webp)
 
 Now it is your request as well. You get an email at each step, and you can write to the team on the page. The team sees that one more person needs it, which helps more than a second request.
 
-You cannot join a private request, or one that is closed.
+You cannot join a private request, or one that is closed. You also never see someone else's private request in the form.
+
+The form finds nothing? Finish it, and press **File the request**.
+
+Your agent can look too, before it sends a request for you. It gets the same help pages and requests, and hears if its words are hard to read. Nothing is sent until it files.
 
 ### Add a person who needs it too {#add-a-person}
 
@@ -175,6 +186,12 @@ Open **Activity** on the request and write your note. Then pick who it is for.
 - **Note for the team** is read only by your team.
 - **Reply to the asker** is read by the person who asked, and by everyone else who can read the request. The person who asked gets it by email, so write it as you would write to them.
 
+**Does a help page answer it?** The pages that fit are under the box. Press **Send to the asker** beside one. The person who asked gets a reply with a link to it. The other pages are under **Other help pages**.
+
+![A help page under the box, with the button that sends it](pictures/request-help.webp)
+
+You see this when your space has [help pages](#help-pages).
+
 A file you add is read by the same people as its note. Each note says **Team** or **Public**. If you picked the wrong one, open **Edit or retract** under the note and change it. The page keeps a line that says you did. A note that was public for a while may have been read.
 
 ---
@@ -284,9 +301,28 @@ If a request needs no work, such as a question you answered, press **Resolve** a
 2. The whole organization is on the list as **Can file requests**. Remove that line to close the form to everyone but members.
 3. To let in only some people, add them and give them that role.
 
-A person with that role can send requests, and read their own and the open ones. They cannot open anything else in the space.
+A person with that role can send requests, and read their own and the open ones. They can also read the space's [help pages](#help-pages). They cannot open anything else in the space.
 
 To let someone also read all the open requests in one list, and the team's roadmap, make them a [stakeholder](view:who-can-open#stakeholders).
+
+## Answer people before they ask {#help-pages}
+
+Do people ask you the same things again and again? Write the answers down once, in one document of your space, with a page for each. Then name it as your help pages:
+
+1. Open the space's **Settings**, then **Help pages**.
+2. Pick the document.
+
+![The help pages of a space, in its settings](pictures/space-help.webp)
+
+From then on:
+
+- Everyone who can ask your team can read that document. They can open nothing else in the space because of it.
+- The form shows the pages that fit while a person types.
+- Your team can send a page as a reply, with one press.
+
+The space's owner and Platform admins can change it. Pick **None** to stop. The document stays where it is, and people outside the space can no longer open it.
+
+Give each page a title in the words people use when they ask, such as "When a delivery is late". The form looks at the title first, then at the headings, then at the rest.
 
 ## Choose what people can ask for {#types}
 

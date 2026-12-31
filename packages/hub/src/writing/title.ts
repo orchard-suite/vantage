@@ -53,6 +53,12 @@ export function titleRefusal(faults: readonly string[]): string | undefined {
   return faults.length ? `this title would stop a person new to the program: ${faults.map((f, i) => `${i + 1}) ${f}`).join('; ')}. Then ${TITLE_WAY} (VAN-0023)` : undefined;
 }
 
+/** What an agent's title would hear at the door for the faults a plain check is sure of, before anything is filed; nothing for a person's title, or for one with none. The title judge is not asked. */
+export async function titleStops(ctx: AppContext, p: Principal, title: string, max = WRITTEN_TITLE_MAX): Promise<string> {
+  if (!isAgent(p) || p.mirror || p.module) return '';
+  return titleRefusal([...(title.length > max ? [`it is ${title.length} characters; a title is at most ${max}`] : []), ...titleFaults(await writingSetting(ctx.db, p.orgId), title)]) ?? '';
+}
+
 /** Titles as the door keeps them, and the line the answer adds for each one the hub reworded. */
 export interface KeptTitles {
   readonly titles: (string | undefined)[];

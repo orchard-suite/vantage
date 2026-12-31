@@ -2531,6 +2531,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `SHOP`, `platform` | a registry, a space: they have an outline and no text |
 | `~` | the person's own space |
 | `scopes` | the organization's tree of owners, and each space's scope (guide#scopes-and-owners) |
+| `request/<space>` | a space's front door: the types of request it takes, its help pages, and with `vantage_find` in it, what already answers a request before you file it (guide#help-pages) |
 | `goals`, `goals/<cut>` | the Goals place: your goals, a scope's on your own chain, or every goal you may see, nested, for a year (`#2027`) (guide#goals) |
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the spaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` spaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
@@ -9829,8 +9830,8 @@ sent lately with the request each became. `@me` shows its first 8.
 One request may have many askers (VAN-3155 point 3): the first, whose
 words it holds, and each person who joined it or was added. All of them
 watch it, read its public view, write public notes on it, and hear each
-step. Before you file a request for your person, search the space's open
-ones; when one asks for the same thing, join it.
+step. Before you file a request for your person, ask what already answers
+it (guide#help-pages); when an open one asks for the same thing, join it.
 
 ```json
 {"item": "REQ-4", "join": true}
@@ -9871,6 +9872,50 @@ most people asked for first, and the column `asked` prints the count:
 ```text
 kind: SW state: open sort: asked columns: asked
 ```
+
+### Help pages
+
+One read says what answers a request before you file it, and files
+nothing (VAN-3155). Make it before every request you file for a person.
+The first line is the title you would give it, and the rest is its body:
+
+```json
+{"query": "Export the refund list\n\nFinance reads it each month.", "in": "request/shop"}
+```
+
+`vantage_find` with `in: request/<space>` answers up to three of each:
+
+- **The space's help pages that fit**, each with its link and the address
+  you read it at. When one answers your person, give them its link and
+  file nothing.
+- **Requests like it**, each with its state and how many asked. Join an
+  open one in place of filing (guide#who-asks-for-a-request). A closed one
+  says what was decided: read it before you ask again. Someone else's
+  private request is never here; your person's own is.
+- **The writing notes a filing would get**, word for word. Fix your words,
+  then file once.
+
+`vantage_read request/<space>` lists its types, its help pages, and the
+kind to file as. Over HTTP the read is
+`POST /api/v1/requests/<space>/answers` with `{"title", "body"}`. When you
+file a request close to one that is there, the answer to the write names
+it and its state: if it is the same, close yours as its duplicate or
+withdraw it.
+
+**A space names its help pages** in its settings: one document of its
+own that has pages. Its owner or a Platform admin sets it, on the space's
+settings page or with
+`PATCH /api/v1/workspaces/<space>` `{"settings": {"help": "<document>"}}`;
+`null` takes it away.
+
+- Everyone who may file in the space reads that document, and nothing
+  else there because of it. A page only the team may read does not belong
+  in it.
+- Title each page with the words people ask in. A title counts most, then
+  the headings and the page's `line`, then the text.
+- The team sends a page to an asker from the request's page in one press,
+  as a public note with its link. You do it with a note whose `audience`
+  is `public`.
 
 ### Stakeholders
 

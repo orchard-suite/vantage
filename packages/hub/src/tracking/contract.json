@@ -873,6 +873,18 @@
     ]
   },
   {
+    "method": "post",
+    "path": "/requests/:space/answers",
+    "params": [
+      "space"
+    ],
+    "query": [],
+    "body": [
+      "title",
+      "body"
+    ]
+  },
+  {
     "method": "put",
     "path": "/me/request-drafts/:id",
     "params": [

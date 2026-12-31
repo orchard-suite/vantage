@@ -19,6 +19,7 @@ import { useFrame } from '../lib/frame.ts';
 import { everyone, nameOf } from '../lib/people.ts';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
+import { Near, type Written } from './request-near.tsx';
 import { draftApi } from './your-requests.tsx';
 
 /** One label the type asks: the control its values take, what it is for, and what a draft already says. */
@@ -111,6 +112,8 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
   const form = useRef<HTMLFormElement>(null);
   // The draft this form keeps: the one it opened, or a new one, the same however often it is pressed.
   const [draft] = useState(() => was?.id ?? crypto.randomUUID());
+  // What they have written, which the matches beside the form follow; a draft starts with its own words.
+  const [words, setWords] = useState<Written>({ title: was?.title ?? '', body: was?.body ?? '' });
   const type = m.types.find((t) => t.name === picked);
   /** The request as the form says it now. */
   const written = (at: HTMLFormElement): Readonly<Record<string, unknown>> => {
@@ -166,10 +169,13 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
           </fieldset>
         ) : null}
         {m.team ? <ForSomeone on={forOther} turn={() => setForOther(!forOther)} was={was?.for ?? ''} /> : null}
-        <label htmlFor="rq-title">{forOther ? 'What they need' : 'What you need'}</label>
-        <input className="field" id="rq-title" name="title" maxLength={200} required defaultValue={was?.title} placeholder="A short sentence" />
-        <label htmlFor="rq-body">Why, and anything else they should know</label>
-        <textarea className="field" id="rq-body" name="body" rows={6} maxLength={20000} defaultValue={was?.body} />
+        <div className="rq-words">
+          <label htmlFor="rq-title">{forOther ? 'What they need' : 'What you need'}</label>
+          <input className="field" id="rq-title" name="title" maxLength={200} required defaultValue={was?.title} placeholder="A short sentence" onChange={(e) => setWords({ ...words, title: e.target.value })} />
+          <label htmlFor="rq-body">Why, and anything else they should know</label>
+          <textarea className="field" id="rq-body" name="body" rows={6} maxLength={20000} defaultValue={was?.body} onChange={(e) => setWords({ ...words, body: e.target.value })} />
+          <Near space={m.workspace} written={words} />
+        </div>
         {type?.asks.map((a) => <Asked key={a.name} field={a} was={String(was?.labels[a.name] ?? '')} />)}
         {type ? <Approvers type={type} /> : null}
         {type ? (

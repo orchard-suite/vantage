@@ -14,7 +14,7 @@ import { moveText } from '../tracking/gate.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { find as findItems } from '../tracking/read.ts';
 import { publicView, type BecameWork, type PublicQuestion, type PublicView } from '../tracking/public-view.ts';
-import { typeLine } from '../tracking/request-types.ts';
+import { beforeFiling, typeLine } from '../tracking/request-types.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { listAddress } from './address.ts';
 import { itemLink, titledLink } from './links.ts';
@@ -105,6 +105,7 @@ export async function filersOutline(ctx: AppContext, p: Principal, kind: KindRow
     `${at}: ${kind.name}  ${total} item${total === 1 ? '' : 's'} you may read; you do not open its space, so ${isRequest(def) ? 'a request reads as its public view (guide#who-reads-a-request)' : 'each reads as its public view (guide#stakeholders)'}`,
     `states: ${def.states.map((s) => `${s.id} (${s.class}) ${counts[s.id] ?? 0}`).join(', ')}`,
     ...(def.types?.length ? ['types of request, by the type label (guide#types-of-request):', ...def.types.map(typeLine)] : []),
+    ...(isRequest(def) ? [beforeFiling(kind.address.slice(0, kind.address.indexOf('/')))] : []),
     '',
     `items${state ? ` in ${state.id}` : ''} (${page.total}):`,
     ...page.rows.map((r) => `  ${titledLink(r.key, r.title, itemLink(ctx, r.workspace, r.key))}  ${r.state}`),

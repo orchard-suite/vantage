@@ -6,7 +6,7 @@
  * row. A segmented filter shows one kind of writer at a time, and a note
  * the reader may change opens to edit or retract it.
  */
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import type { TimelineModel, TlChange, TlRow } from '../../../hub/src/web/item-timeline-model.ts';
 import type { Audience } from '../../../hub/src/tracking/audience.ts';
 import type { TimelineBy } from '../../../hub/src/web/item-timeline.ts';
@@ -227,7 +227,7 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
 }
 
 /** An item's activity, under the fold that names it. */
-export function Timeline({ t, api, notes, reach, audience }: { readonly t: TimelineModel; readonly api: string; readonly notes: boolean; readonly reach?: string | undefined; /** On a request: whether its box asks who a note is for, or writes as its asker. */ readonly audience?: 'asks' | 'own' | undefined }) {
+export function Timeline({ t, api, notes, reach, audience, under }: { readonly t: TimelineModel; readonly api: string; readonly notes: boolean; readonly reach?: string | undefined; /** On a request: whether its box asks who a note is for, or writes as its asker. */ readonly audience?: 'asks' | 'own' | undefined; /** Under the box, what else its team may answer with. */ readonly under?: ReactNode }) {
   const [show, setShow] = useState<'all' | TimelineBy>('all');
   return (
     <section className="tl" aria-label="Activity">
@@ -237,6 +237,7 @@ export function Timeline({ t, api, notes, reach, audience }: { readonly t: Timel
         </div>
       ) : null}
       {notes && audience ? <ReplyForm api={api} notes={audience} reach={reach} /> : notes ? <NoteForm api={api} reach={reach} /> : null}
+      {notes ? under : null}
       <ol className="tl-list">
         {t.rows
           .filter((r) => show === 'all' || (r.kind === 'fold' ? 'agent' : r.by) === show)

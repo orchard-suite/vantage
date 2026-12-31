@@ -100,5 +100,8 @@ export function natureOf(def: Pick<KindDef, 'types'> | undefined, type: unknown)
   return (def && typeNamed(def, type)?.nature) ?? (def?.types ? undefined : REQUEST_NATURES.find((n) => n === type)) ?? 'change';
 }
 
+/** What a list of requests tells an agent to do before it files one there. */
+export const beforeFiling = (space: string): string => `before you file, see what already answers it, and what a filing would hear of its words; nothing is filed: vantage_find {"query": "<title>\\n\\n<body>", "in": "request/${space}"} (guide#help-pages)`;
+
 /** A type on one line of its kind's outline: what it is, what it asks, who owns it, who approves it, and whether it is open. */
 export const typeLine = (t: RequestType): string => `  ${t.name}${t.title ? ` "${t.title}"` : ''} (${t.nature}, ${t.open ? 'open' : 'private'}): asks ${t.asks.length ? t.asks.join(', ') : 'no labels'}${t.owner ? `; ${t.owner} owns a new one` : ''}${t.approvers ? `; waits for ${t.approvers.map((a) => (a.startsWith(APPROVER_LABEL) ? `the person named in ${a.slice(APPROVER_LABEL.length)}` : a)).join(', ')} to approve it` : ''}${t.fulfilledBy ? '; accepting one starts its action' : ''}${t.hint ? `. ${t.hint}` : ''}`;

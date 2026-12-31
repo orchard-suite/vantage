@@ -38,6 +38,7 @@ import { jobsPage } from './jobs.ts';
 import { ownedTeamSpaces, sendSettings } from './settings-send.ts';
 import { jobsData } from './jobs-data.ts';
 import { jobActsIn } from '../jobs/triage.ts';
+import { helpDocument, pagedDocuments } from '../tracking/help-pages.ts';
 import { lanesView } from '../tracking/lanes.ts';
 import { levelsOf, spaceSteps } from '../tracking/steps.ts';
 import { builderLimits } from './builder-limits.ts';
@@ -137,7 +138,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     ctx.log.debug('settings.space', { userId: p.userId, workspace: workspace.slug, owner });
     const code = await spaceCode(ctx.dbRead, workspace.id);
     const fixed = code ? await codeFixed(ctx.dbRead, workspace) : undefined;
-    const lanes = await lanesView(ctx.dbRead, workspace.settings);
+    const [lanes, help, paged] = await Promise.all([lanesView(ctx.dbRead, workspace.settings), helpDocument(ctx.dbRead, workspace.id), owner ? pagedDocuments(ctx.dbRead, workspace.id) : Promise.resolve([])]);
     const view = spaceSettingsModel({
       workspace,
       ...(code ? { code: { code, ...(fixed ? { fixed } : {}) } } : {}),
@@ -155,6 +156,8 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       guestLinks: ctx.config.GUEST_LINKS,
       triage: (jobs.get(workspace.id) ?? []).includes('triage'),
       lanes,
+      ...(help ? { help } : {}),
+      paged,
       levels: levelsOf(undefined, spaceSteps(workspace.settings)),
       ...(layer ? { sprout: { text: layer.text, version: layer.version, at: layer.created_at, by: layer.author } } : {}),
       ...(builders ? { builders } : {}),

@@ -13,11 +13,11 @@ import { PersonLine } from '../kit/marks.tsx';
 import { PersonField } from './item-assign.tsx';
 import { Fact } from './item-lead.tsx';
 
-export function JoinButton({ a, quiet }: { readonly a: Asking; /** Among facts, where nothing leads. */ readonly quiet?: boolean }) {
+export function JoinButton({ a, quiet, then }: { readonly a: Pick<Asking, 'api'>; /** Among facts, where nothing leads. */ readonly quiet?: boolean; /** Where the reader goes once they joined, from a page that leads with another act; without it the page is read again. */ readonly then?: () => void }) {
   const w = useWrite();
   return (
     <>
-      <button type="button" className={quiet ? 'it-fact-btn none' : 'btn sm primary'} disabled={w.busy} title="You follow it, and hear each step" onClick={() => void w.run('POST', `${a.api}/askers`, {})}>
+      <button type="button" className={quiet ? 'it-fact-btn none' : then ? 'btn sm' : 'btn sm primary'} disabled={w.busy} title="You follow it, and hear each step" onClick={() => void w.run('POST', `${a.api}/askers`, {}, then)}>
         I need this too
       </button>
       <WriteError text={w.error} />
