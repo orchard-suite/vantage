@@ -90,7 +90,7 @@ export const GUIDE_CSS = `
 .g-words code{font-family:var(--mono);font-size:.9em;background:var(--sunken);border-radius:var(--r-xs);padding:1px 5px}
 .g-words pre{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--sunken);overflow-x:auto;font-size:13px;line-height:1.5}
 .g-words pre code{padding:0;background:none;font-size:inherit}
-.g-words img:not(.g-pic>img){display:block;max-width:100%;border:1px solid var(--line2);border-radius:var(--r-l);margin:6px 0 16px}
+.g-words img:not(.g-pic>img,.lm-i){display:block;max-width:100%;border:1px solid var(--line2);border-radius:var(--r-l);margin:6px 0 16px}
 .g-words .v-table{overflow-x:auto}
 .g-words table{width:100%;border-collapse:collapse;font-size:14.5px;margin:6px 0 14px}
 .g-words th{text-align:left;font-weight:var(--w-medium);color:var(--muted);font-size:13px;padding:6px 16px 6px 0;border-bottom:1px solid var(--line)}

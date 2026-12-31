@@ -355,6 +355,8 @@ function build(): MarkdownIt {
       note(env.links, l, (a) => a.view === l.view && a.target === l.target);
       return `<a class="v-go" data-view="${esc(l.view)}"${l.target ? ` data-target="${esc(l.target)}"` : ''} href="${esc(routeOf(l))}">`;
     }
+    // A page in the hub draws where it goes beside it (VANW-7790); a copy that leaves the hub shows it plain.
+    t.attrJoin('class', 'v-link');
     t.attrSet('target', '_blank');
     t.attrSet('rel', 'noopener noreferrer');
     return linkOpen(tokens, i, o, env, self);

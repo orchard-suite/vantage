@@ -48,7 +48,7 @@ function Acts({ a, open, gone, quiet, answer }: { readonly a: TodayAsk; readonly
   const press = (act: Act): void => {
     setBusy(true);
     gone.hide(r.id);
-    send<{ readonly state?: string; readonly message?: string }>('POST', act.api, actBody(act, '', [], 0))
+    send<{ readonly state?: string; readonly message?: string }>(act.method, act.api, actBody(act, '', [], 0))
       .then((j) => {
         if (j?.state === 'failed') throw new Error(j.message || 'It did not go through.');
         say(`${r.key}: ${act.outcome ? act.outcome.after : `${act.label}, done.`}`);
