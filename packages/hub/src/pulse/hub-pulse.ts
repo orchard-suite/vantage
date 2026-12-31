@@ -7,6 +7,7 @@
  * it to every process, which hands it to its streams. Nothing is counted
  * while nobody looks.
  */
+import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -14,7 +15,15 @@ import { channelName, maybe } from '../db/db.ts';
 import { createLive, type Live } from '../live.ts';
 import { minuteOf } from '../day/pulse-model.ts';
 import { buildersAtWork } from '../tracking/fuse.ts';
-import { BARS, BAR_MINUTES, FEW_PEOPLE, HubPulseSchema, type HubPulseNow } from './model.ts';
+import { BARS, BAR_MINUTES, FEW_PEOPLE, type HubPulseNow } from './model.ts';
+
+/** What one process hands the others, read back whole or not at all. */
+const HubPulseSchema: z.ZodType<HubPulseNow> = z.object({
+  bars: z.array(z.number().int().nonnegative()).length(BARS),
+  builders: z.number().int().nonnegative(),
+  chats: z.number().int().nonnegative(),
+  people: z.number().int().optional(),
+});
 
 export type HubPulseCtx = Pick<AppContext, 'db' | 'log' | 'load'>;
 
