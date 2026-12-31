@@ -22,6 +22,7 @@ import { builtinDef, classOf, isShipped, jobOf, kindNamed, kindOf, partsOf, root
 import { proofChanged, showsProof, sinceMoving } from './proof-shows.ts';
 import { canonical, unknownLeftOut } from './kind-changes.ts';
 import { wholeRefusal } from './kind-whole.ts';
+import { laysKinds } from './kind-layer.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
 import { checkTiers } from './tiers.ts';
 import { legacyCode } from './codes.ts';
@@ -279,6 +280,7 @@ async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'id' | 'defin
  * kind reaches the kinds built on it. The worker runs it as it starts.
  * Each kind goes in a transaction of its own, so one that the change would
  * break keeps its definition, and its problem is logged, never the rest.
+ * It stops once another release lays the kinds.
  * Answers how many kinds changed.
  */
 export async function relayShipped(db: Db, log: Logger): Promise<number> {
@@ -290,12 +292,17 @@ export async function relayShipped(db: Db, log: Logger): Promise<number> {
       const problems: string[] = [];
       try {
         const did = await db.transaction(async (tx) => {
+          if (!(await laysKinds(tx))) return undefined;
           const d = await maybe<KindRow & { yaml: string; version_id: string }>(tx, 'select k.*, v.yaml, v.id as version_id from item_kinds k join documents d on d.id = k.document_id join versions v on v.id = d.head_version_id where k.id = $1', [id]);
           if (!d) return false;
           const moved = await relayOne(tx, d.org_id, shipped, d, problems, HUB, d.version_id, 0);
           if (problems.length) throw new Error(problems.join('; '));
           return moved;
         });
+        if (did === undefined) {
+          log.info('kinds.shipped-relay.yielded', { changed });
+          return changed;
+        }
         if (did) changed++;
       } catch (err) {
         log.warn('kinds.shipped-relay.failed', { kindId: id, base, error: err as Error });
@@ -423,7 +430,8 @@ async function reworkLater(tx: Db, orgId: string, kindId: string): Promise<void>
  * Lays every kind built on a base over that base again, after the
  * migrations, so a label or a state a shipped base gains reaches the kinds
  * already registered on it, and down every chain built on them. A kind
- * whose file no longer reads as a kind is left as it was and logged.
+ * whose file no longer reads as a kind is left as it was and logged. It
+ * stops once another release lays the kinds.
  */
 export async function relayKinds(db: Db, log: Logger): Promise<number> {
   type Row = { id: string; org_id: string; address: string; name: string; builtin: BaseKindName | null; definition: KindDef; yaml: string | null; version_id: string };
@@ -471,24 +479,32 @@ export async function relayKinds(db: Db, log: Logger): Promise<number> {
   for (const r of rows) {
     try {
       const def = r.definition.base ? sinceMoving(r.definition, lay(r)) : r.definition;
-      if (canonical(def) !== canonical(r.definition)) {
-        await db.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [r.id, JSON.stringify(def)]);
-        if (proofChanged(r.definition, def)) await reworkLater(db, r.org_id, r.id);
-        changed++;
-        log.info('kinds.relaid', { kind: r.address, base: def.base });
-      }
       // A state a base no longer draws moves its items by the base's restate map (VAN-3137); a state it puts in another class takes its items with it.
       const restate = chainRestates(def, (name) => {
         const up = named.get(`${r.org_id}/${name}`);
         return up ? lay(up) : undefined;
       });
+      const relaid = canonical(def) !== canonical(r.definition);
       const n = await db.transaction(async (tx) => {
+        if (!(await laysKinds(tx))) return undefined;
+        if (relaid) {
+          await tx.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [r.id, JSON.stringify(def)]);
+          if (proofChanged(r.definition, def)) await reworkLater(tx, r.org_id, r.id);
+        }
         // Requests accepted while accepting closed them are settled once, as the class change takes them out of done (VAN-3155).
         const accepted = await closedByAccept(tx, r.id, def);
         const moved = await restateItems(tx, r.org_id, r, def, restate, HUB, r.version_id);
         await settleAccepted(tx, r.org_id, def, accepted, log);
         return moved;
       });
+      if (n === undefined) {
+        log.info('kinds.relay.yielded', { changed, restated });
+        return changed;
+      }
+      if (relaid) {
+        changed++;
+        log.info('kinds.relaid', { kind: r.address, base: def.base });
+      }
       if (n) log.info('kinds.reclassed', { kind: r.address, items: n });
       restated += n;
     } catch (err) {
