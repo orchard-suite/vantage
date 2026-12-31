@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.144.2](https://github.com/orchard-suite/vantage/compare/v11.144.1...v11.144.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** send a today press by its own method ([ba0a5f6](https://github.com/orchard-suite/vantage/commit/ba0a5f6d2642bb18186ead8e360d621a57e5ac65))
+
 ## [11.144.1](https://github.com/orchard-suite/vantage/compare/v11.144.0...v11.144.1) (2026-12-31)
 
 ### Bug Fixes
