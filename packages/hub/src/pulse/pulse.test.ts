@@ -51,7 +51,10 @@ test('a few people are never counted out loud, one person counts once, and a loo
     while (said.length === heard) await Bun.sleep(5);
     return said.at(-1)!;
   };
-  for (let n = 1; n < FEW_PEOPLE; n++) await join(as(n));
+  // The first page's own count is told on its own time: heard here, it is never taken for a later one.
+  await join(as(1));
+  while (!said.length) await Bun.sleep(5);
+  for (let n = 2; n < FEW_PEOPLE; n++) await join(as(n));
   await join(as(1));
   await join(as(90, { viewAs: { by: 'usr_1' } }));
   await join(as(91, { token: { id: 'tok_1', kind: 'personal', scope: {} } }));
