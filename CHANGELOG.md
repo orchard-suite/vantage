@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.165.3](https://github.com/orchard-suite/vantage/compare/v11.165.2...v11.165.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** keep an ask sent before the first beat ([62a1314](https://github.com/orchard-suite/vantage/commit/62a1314d219a7261c9084596ddf39b06856e4d66))
+
 ## [11.165.2](https://github.com/orchard-suite/vantage/compare/v11.165.1...v11.165.2) (2026-12-31)
 
 ### Bug Fixes
