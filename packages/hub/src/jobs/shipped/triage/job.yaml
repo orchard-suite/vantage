@@ -1,6 +1,7 @@
 name: triage
-version: 2
+version: 3
 does: Sorts new requests
+asks: "Triage incoming requests automatically; find duplicate requests and suggest an answer"
 runs: workspace
 trigger: { on: triage, itself: true }
 budget: { run: 1, window: 40, per: 7d }

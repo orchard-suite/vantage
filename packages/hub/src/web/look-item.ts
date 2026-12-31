@@ -113,6 +113,16 @@ form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 .rp-help li{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .rp-help li>a{min-width:0;overflow-wrap:anywhere}
 .rp-help li>.btn{flex:none}
+/* The jobs that do what a request asks, under its card, for its team. */
+.item-case .rj{margin-top:14px}
+.rj{padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--panel)}
+.rj h2{margin:0 0 10px;font:var(--w-strong) var(--fs-s) var(--font);color:var(--ink2)}
+.rj li{display:flex;align-items:flex-start;gap:10px}
+.rj li>svg{flex:none;margin-top:2px;color:var(--muted)}
+.rj li>div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.rj li b,.rj li a{font-weight:var(--w-medium);overflow-wrap:anywhere}
+.rj li span{color:var(--muted);font-size:var(--fs-s);line-height:1.45}
+.rj li .btn{margin-top:6px}
 /* A proposal's changes on its move card, each drawn as the card it would be (VAN-5017). */
 .ip-ev{margin:0;color:var(--muted);font-size:var(--fs-s);line-height:1.6;text-wrap:pretty}
 .ip-ev>span{margin-left:4px}

@@ -24,6 +24,7 @@ import type { AskCard } from '../tracking/questions.ts';
 import { isOpen, typeNamed } from '../tracking/request-types.ts';
 import type { Horizon } from '../tracking/horizon.ts';
 import { isRequest } from '../tracking/risk.ts';
+import type { JobForAsker } from '../jobs/answers.ts';
 import { helpToSend } from '../tracking/request-answers.ts';
 import type { HelpPage } from '../tracking/help-pages.ts';
 import type { ItemState, LabelValue } from '../tracking/state.ts';
@@ -71,6 +72,8 @@ export interface RequestSide {
   readonly help?: { readonly fits: readonly HelpPage[]; readonly rest: readonly HelpPage[] };
   /** Its team may send it on to the space it belongs in, while it is open (VAN-3155 point 6). */
   readonly sendOn?: true;
+  /** The jobs that do what it asks, as they stand for its asker, for its team. */
+  readonly jobs?: readonly JobForAsker[];
 }
 
 export interface PublicWork {
@@ -145,14 +148,14 @@ async function ownOf(ctx: AppContext, f: Found, moves: readonly MoveOption[], bo
 }
 
 /** What a request's page adds for a reader of the whole of it; none on any other kind. */
-export async function requestSide(ctx: AppContext, p: Principal, f: Found, moves: readonly MoveOption[]): Promise<RequestSide | undefined> {
+export async function requestSide(ctx: AppContext, p: Principal, f: Found, moves: readonly MoveOption[], jobs: readonly JobForAsker[]): Promise<RequestSide | undefined> {
   if (!isRequest(f.kind.definition)) return undefined;
   const mine = notesAsAsker(f);
   const askers = askersOf(f.item);
   const [names, acts, help] = await Promise.all([people(ctx, askers), askerActs(ctx, p, f), mine ? undefined : helpToSend(ctx, p, f)]);
   const asking: Asking = { api: apiOf(f.item.key), count: askers.length, mine, who: askers.map((a) => names.get(a) ?? 'a person'), ...acts };
   const sendOn = f.caller.role === 'author' && !f.locked && !f.managed && !f.bundled && f.item.class !== 'done' && f.item.class !== 'parked';
-  return { notes: mine ? 'own' : 'asks', asking, ...(sendOn ? { sendOn: true as const } : {}), ...(help ? { help } : {}), ...(ownsAsk(f) ? { own: await ownOf(ctx, f, moves, await bodyOf(ctx, f.item)) } : {}) };
+  return { notes: mine ? 'own' : 'asks', asking, ...(sendOn ? { sendOn: true as const } : {}), ...(help ? { help } : {}), ...(jobs.length ? { jobs } : {}), ...(ownsAsk(f) ? { own: await ownOf(ctx, f, moves, await bodyOf(ctx, f.item)) } : {}) };
 }
 
 /** The activity of a request as the public reads it, from its public stream. */

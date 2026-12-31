@@ -46,6 +46,12 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
    type), open ones first. A key's code names no place to look
    (guide#keys-a-spaces-code). A true repeat links `duplicates` and
    moves to `duplicate`, with a note that says why.
+   Then read the request's `jobs that do it` line, before you weigh any
+   decline: the jobs that already do what it asks, and where each stands
+   for its asker (guide#help-pages). The line matches words, so judge
+   whether one truly does it. One that does answers the request: never
+   decline it in step 6, and never make work of it. No line means no job
+   here does it.
 5. When its words do not say what it asks for, ask the asker
    (`{"item": "REQ-12", "asks": "yours", "header": "<the ask in a few words>",
    "ask": "...", "why": "<what the answer unblocks>", "words": true}`) and
@@ -115,7 +121,12 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
    the one new item they would become. Each request's note starts with
    the need, in the same words, and names the others by key ("Shares one
    need with REQ-9 and REQ-14: ..."), then says what is its own.
-9. Then the decision. With `acts: suggest`, suggest it for the person:
+9. Then the decision. For a request a job answers, whatever `acts` says,
+   suggest `resolve`, with a note that names the job, what it does, and
+   where it stands for the asker. Where it is not on for them, say in the
+   `why` that **Turn it on for them** on the request's card turns it on
+   and resolves the request in one press. You never turn it on yourself.
+   For every other request with `acts: suggest`, suggest it for the person:
    `vantage_item {"actions":[{"item":"REQ-12","suggest":{"move":"accept","values":{"note":"<the analysis and your pick>"},"why":{"note":"<one line>"}}}]}`,
    or `"move": "decline"` the same way. The request's card on its
    owner's Inbox shows your pick with the note filled in, and one press

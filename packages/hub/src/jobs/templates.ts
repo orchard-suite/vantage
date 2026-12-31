@@ -13,11 +13,14 @@ import { agentTemplates, bySwitch, type AgentTemplate } from '../templates/store
 import { MODES, type Mode } from './install.ts';
 import { fitsOf, optionsOf, type Fit, type Option } from './fit.ts';
 import { OWN, type Fence } from './fence.ts';
+import { shippedJob } from './shipped.ts';
 
 /** One template that runs as a job. */
 export interface JobTemplate {
   readonly name: string;
   readonly title: string;
+  /** What it does, in a few plain words, as its runtime says it, or as Vantage does for a job it ships; null for one that says nothing. */
+  readonly does: string | null;
   readonly mode: Mode;
   readonly version: number;
   readonly owner: string | null;
@@ -52,7 +55,7 @@ function jobOf(t: AgentTemplate): JobTemplate | undefined {
   const covers = mode === 'live' ? (COVERS.find((c) => c === f.covers.toLowerCase()) ?? null) : null;
   // A live template that does not say whose tools it names is one the runtime would not load.
   if (mode === 'live' && !covers) return undefined;
-  return { name: t.name, title: t.title, mode, version: copy.version, owner: f.owner || null, model: f.model || null, tested: f.tested || null, fits: fitsOf(f.fits || null), options: optionsOf(f.settings || null), each: f.work.toLowerCase() === 'each', fence: f.fence.toLowerCase() === OWN ? OWN : null, covers, hosted: f.hosted, after: f.after || null };
+  return { name: t.name, title: t.title, does: f.does || shippedJob(t.name)?.does || null, mode, version: copy.version, owner: f.owner || null, model: f.model || null, tested: f.tested || null, fits: fitsOf(f.fits || null), options: optionsOf(f.settings || null), each: f.work.toLowerCase() === 'each', fence: f.fence.toLowerCase() === OWN ? OWN : null, covers, hosted: f.hosted, after: f.after || null };
 }
 
 /** Every template that runs as a job. */

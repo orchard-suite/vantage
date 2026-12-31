@@ -40,10 +40,11 @@ A request that lands with the wrong team is not lost. That team [sends it on](#s
 
 ### Someone asked for it already? Join them {#join}
 
-As you write, the form looks for what is already there. It shows up to three help pages and three requests that fit.
+As you write, the form looks for what is already there. It shows up to three jobs, three help pages, and three requests that fit.
 
 ![The form, with a help page and a request that fit what was typed](pictures/request-near.webp)
 
+- **A job here does this** means an agent can already do it for you. See [turn on the job](#job-does-it).
 - **This may answer it** lists help pages. Press one to read it in a new tab. If it answers you, close the form. Nothing was sent.
 - **Asked before** lists requests, each with where it stands. A closed one is there too, so you can read what was decided.
 
@@ -57,7 +58,26 @@ You cannot join a private request, or one that is closed. You also never see som
 
 The form finds nothing? Finish it, and press **File the request**.
 
-Your agent can look too, before it sends a request for you. It gets the same help pages and requests, and hears if its words are hard to read. Nothing is sent until it files.
+Your agent can look too, before it sends a request for you. It gets the same jobs, help pages, and requests, and hears if its words are hard to read. Nothing is sent until it files.
+
+### A job already does it? Turn it on {#job-does-it}
+
+A [job](view:agents-alone) is work an agent does by itself, such as a summary of your day. If one does what you ask, the form shows it at the top.
+
+![The form, with a job that does what was typed, and its switch](pictures/request-job.webp)
+
+Each job says what it does, and where it stands for you:
+
+| It says | What to do |
+|---|---|
+| **On for you now**, or on in your space | Press its name to see it. You have it already |
+| It is off, and **yours to turn on** | Press **Turn it on**. You are done, and no request is sent |
+| It is off, and an owner or an admin turns it on | File your request. The team sees the job on it, and can turn it on for you |
+| It is **not installed** | File your request. The team sees that a job could do it, and an admin can add it |
+
+You see only the jobs of spaces you can open, and jobs that could work for you. You never see how someone else set a job up, what it costs, or what it did for them.
+
+The form knows a job by the words that say what it does. If a job has no such words, the form never finds it.
 
 ### Ask in a conversation instead {#ask-in-chat}
 
@@ -234,6 +254,20 @@ The other team gets it as a new request, with all its words and notes. Their tim
 
 You do not have to be a member of the other team. If neither you nor the person who asked can ask that team for things, Vantage says so.
 
+### Answer with a job that does it {#answer-with-a-job}
+
+Sometimes a job can already do what the person asks. Then the request shows it, under **A job already does this**. It says where the job stands for the person who asked. Your Inbox shows it on the card too.
+
+![A request with a job that does it, and the button that turns the job on](pictures/request-job-answer.webp)
+
+Press **Turn it on for them**. That one press does three things:
+
+- It turns the job on for the person who asked. If the job is not in the space yet, it adds it first.
+- It resolves the request.
+- It writes them a note that says what is on now, and where to find it.
+
+You see the button only if you may turn that job on. For a job of a space, that is the space's owner or an admin. For a person's own job, it is an admin. If you see no button, the line says who to ask.
+
 ### File a request for someone else {#file-for-someone}
 
 Someone asks you in a call or a chat? Put it on the list for them.
@@ -354,6 +388,8 @@ The card says the problem once. It names one piece of work that would fix it. Un
 4. Press the button at the bottom. It sends every answer you left ticked.
 
 Each person gets their own answer, on their own request. The requests are never joined into one. If one answer cannot be sent, it stays on the card and says why. The others still go.
+
+The agent also looks for a job that already does what was asked. If there is one, it does not suggest a no. It suggests that you turn the job on.
 
 Sometimes many people ask for something your team can already do in another way. Then the agent adds one note to the space's insights. It says which help page to write.
 

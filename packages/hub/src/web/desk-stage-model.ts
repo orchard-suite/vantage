@@ -8,6 +8,7 @@
  * escaped by the hub. Pure, so the page in the browser reads it.
  */
 import type { AskedFor } from '../tracking/came-words.ts';
+import type { JobForAsker } from '../jobs/answers.ts';
 import type { Act, ChangeCard, Ends } from '../desk/stage.ts';
 import type { AskCard } from '../tracking/questions.ts';
 import type { FixAlso, FixCard, FixPart } from './conflict-fix.ts';
@@ -58,6 +59,8 @@ export interface ItemView {
   readonly history: HistoryView | null;
   /** Who asked for it, when the reader did not file it (VAN-5039). */
   readonly asked?: AskedFor;
+  /** On an open request: the jobs that already do what it asks, as each stands for its asker (VAN-3155). */
+  readonly jobs?: readonly JobForAsker[];
 }
 
 /** A record's whole case on its card (VANW-1179): its sections as prose, what it rests on, and the notes left on it. */

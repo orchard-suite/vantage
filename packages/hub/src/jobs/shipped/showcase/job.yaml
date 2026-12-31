@@ -1,6 +1,7 @@
 name: showcase
 version: 1
 does: Writes a page that shows off finished work
+asks: "Make a showcase, a demo, or a presentation page of what we shipped"
 runs: workspace
 trigger: { on: showcase }
 budget: { run: 2, window: 40, per: 7d }

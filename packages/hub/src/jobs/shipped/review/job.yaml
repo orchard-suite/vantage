@@ -1,6 +1,7 @@
 name: review
 version: 1
 does: Grades how well the other helpers did
+asks: "Score and check the quality of what agents and jobs did"
 runs: workspace
 judge: true
 trigger: { on: review }

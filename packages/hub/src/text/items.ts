@@ -46,6 +46,7 @@ import { listAddress, RECORD, WORK, type Address } from './address.ts';
 import { PERSONAL, personalWorkspace } from './workspace-at.ts';
 import { permanentAddress } from '../identity/permanent.ts';
 import { COMPUTED, WRITING_TOPIC, itemTemplate, itemText, parseItemText, refuseFixed, withFields } from './item-text.ts';
+import { matchLine } from '../jobs/answers.ts';
 import type { TextThing } from './things.ts';
 import { boardLink, itemLink, titledLink, workspaceSlug } from './links.ts';
 import { pathPart } from '../tracking/path.ts';
@@ -348,6 +349,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
     ...(c.talking ? [`in a conversation now: ${talkingText(c.talking, c.stateText)}`] : []),
     ...(c.turn ? [`next turn: ${c.turn}`] : []),
     ...(c.suggested ? [`suggested: ${c.suggested}`] : []),
+    ...(c.jobs ? [`jobs that do it: ${c.jobs.map((j) => matchLine(j)).join('; ')}`] : []),
     ...(c.aligned ? [`alignment: ${c.aligned}`] : []),
     `moves open to you: ${c.moves.join('; ') || 'none'}`,
     ...(c.span ? [`span: ${spanText(c.span)}`] : []),

@@ -1,6 +1,7 @@
 name: close-shipped
 version: 1
 does: Closes finished work nobody closed
+asks: "Close or finish items by themselves once their work shipped or was released"
 runs: workspace
 trigger: { on: released }
 budget: { run: 2, window: 20, per: 7d }

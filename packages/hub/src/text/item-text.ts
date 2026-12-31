@@ -6,6 +6,7 @@
  * the holders, the delegation, and the links are actions, so a write that changes them is refused with the
  * action that does.
  */
+import { matchLine } from '../jobs/answers.ts';
 import { askedLanes } from '../tracking/request-status.ts';
 import { sharesInOrder, type Shares } from '../tracking/shares.ts';
 import { spentLines } from '../tracking/team-shares.ts';
@@ -70,6 +71,7 @@ const ASKED_LANES = 'asked by group';
 const ALSO_ASKED = 'also asked';
 const FILED_BY = 'filed by';
 const UNMET = 'asker account';
+const JOBS = 'jobs that do it';
 const TARGETS = 'targets';
 const ASKED_FOR = 'asked for by';
 
@@ -126,6 +128,7 @@ const FIXED: Readonly<Record<string, string>> = {
   stale: "stale is the hub's: what the item was approved against moved since (VAN-3111). vantage_read <key>#footing lists it; its owner says it still holds, or moves it back to be shaped",
   money: "an epic's money is the hub's: its budget is a line of budgets (- epic <key>: 40000 USD), and its spend is read from logged hours at the time settings' rate and from its runs' costs",
   suggested: 'a suggestion is proposed with vantage_item {"actions":[{"item":"<key>","suggest":{"move":"triage","values":{"label:size":"small"},"why":{"label:size":"..."}}}]}; it changes nothing, and the move takes its values',
+  [JOBS]: 'the jobs that already do what a request asks, as each stands for its asker, are the hub\'s reading of its words (VAN-3155); a person turns one on from the request, or on the Jobs page',
   alignment: 'an alignment is written with vantage_item {"actions":[{"item":"<key>","align":{"verdict":"fits","brief":"..."}}]} (guide#alignment); it changes nothing, and stands until the title or body changes',
   asks: 'an open question is answered by its person on the item; your side takes one back with vantage_item {"actions":[{"item":"<key>","withdraw":{"note":"why"}}]}, or rewords it with ask and reword',
   'next turn': "the next turn is the hub's, worked out from who holds it, the approval or question it waits on, its waits, its open lines, and whether it is delegated (VAN-3129); claim it, link a wait, delegate it, or change its Done when to move it",
@@ -167,6 +170,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.asks ? { asks: [...c.asks] } : {}),
     ...(c.mover ? { mover: c.mover } : {}),
     ...(c.suggested ? { suggested: c.suggested } : {}),
+    ...(c.jobs ? { [JOBS]: c.jobs.map((j) => matchLine(j)) } : {}),
     ...(c.aligned ? { alignment: c.aligned } : {}),
     ...(c.inPlan?.horizon ? { horizon: `${c.inPlan.horizon}, ${HORIZON_WHY[c.inPlan.horizon]}` } : {}),
     ...(Object.keys(c.labels).length ? { labels: { ...c.labels } } : {}),
@@ -278,7 +282,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'spent', 'money', 'proof', 'code', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon', 'asked', TARGETS]);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'spent', 'money', 'proof', 'code', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon', 'asked', TARGETS, JOBS]);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {

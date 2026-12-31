@@ -475,6 +475,8 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedStepChats(t, (m, path, b) => call(t, ada.headers, m, path, b), { orgId: DEFAULT_ORG, userId: ada.id }, beacon.slug);
   await seedSproutAdmin(t, (h, m, path, b) => call(t, h, m, path, b), press, ada, dee);
   await seedSet((h, m, path, b) => call(t, h, m, path, b), triage('run-set'), { bob: bob.headers, cy: cy.headers, dee: dee.headers }, { requests: `${beacon.slug}/beacon-requests`, work: `${beacon.slug}/beacon-builds-kind` }, ada.email);
+  // A job Dee has and never turned on does what she asks for (VAN-3155 point 20).
+  await call(t, dee.headers, 'PUT', '/items', { kind: `${beacon.slug}/beacon-requests`, title: 'Send me a summary of my day', labels: { type: 'question' }, body: 'I open three pages every morning to see what I have to do.' });
   await seedToolUses(t.ctx.db, DEFAULT_ORG);
   await seedPlaces(t.ctx.db, DEFAULT_ORG);
   await seedRoom(t, { ada: ada.id, sam: sam.id, cy: cy.id, dee: dee.id });
