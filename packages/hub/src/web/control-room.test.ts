@@ -139,6 +139,8 @@ describe('the Control room (VAN-5048)', () => {
     for (const headers of [reader, plain]) expect((await act(headers, one)).status).toBe(403);
     for (const sheet of [`person/${who.userId}`, 'tool/mail', 'part/keys']) expect([sheet, (await t.app.request(`/api/v1/admin/pane/${sheet}`, { headers: plain })).status, (await t.app.request(`/api/v1/admin/pane/${sheet}`, { headers: reader })).status]).toEqual([sheet, 403, 200]);
     expect([sent.length, await holds()]).toEqual([0, false]);
+    // A tool nobody holds can still be given; one that comes with a whole pack cannot.
+    expect([(await page()).tools.filter((x) => x.nobody).map((x) => [x.id, x.on]), (await pageModel(t, '/hub', reader, 'hub')).view.tools.some((x) => x.nobody)]).toEqual([[['press', 'computer']], false]);
     const said = (await act(admin, one)).body as { message: string };
     expect([sent.at(-1)?.by, sent.at(-1)?.changes, await holds()]).toEqual(['admin@example.com', [{ person: 'plain@example.com', name: 'plain@example.com', tool: 'plugin/mail', give: true }] as never, true]);
     // Their computer does not follow yet, so the page never says the tool is there.
