@@ -6,6 +6,7 @@
  */
 import type { ReactNode } from 'react';
 import { type AlongRow, type PlanAlong } from '../../../hub/src/web/plan-along.ts';
+import { Alert } from '../kit/alert.tsx';
 import { count } from './orchestrate-model.ts';
 
 /** The most items a line names before it counts the rest. */
@@ -43,11 +44,9 @@ function leaves(rows: readonly AlongRow[]): string {
 export function AlongNote({ along, come, left, leave }: { readonly along: PlanAlong; readonly come: readonly AlongRow[]; readonly left: ReadonlySet<string>; readonly leave: (keys: readonly string[], out: boolean) => void }) {
   const out = along.rows.filter((r) => left.has(r.key));
   const say = (id: string, words: ReactNode, act?: ReactNode): ReactNode => (
-    <div className="along" key={id} role="note">
-      <i className="dot" aria-hidden="true" />
-      <p>{words}</p>
-      {act}
-    </div>
+    <Alert key={id} tone="warn" closable={false} className="along" act={act}>
+      {words}
+    </Alert>
   );
   return (
     <>

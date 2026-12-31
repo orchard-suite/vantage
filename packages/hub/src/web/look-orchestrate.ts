@@ -84,9 +84,11 @@ export const ORCHESTRATE_CSS = `
 .oz :is(.oz-about,.oz-add,.oz-ask) :is(input,select),.oz-find{height:32px;width:100%;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--sunken);color:var(--ink);padding:0 10px;font:inherit}
 .oz-add{display:flex;gap:8px;padding:0 var(--gap) 14px}
 .oz .oz-add input{flex:1;min-width:0}
-.oz .along{display:flex;align-items:center;gap:12px;margin:0 var(--gap) 14px;padding:8px 10px 8px 12px;border-radius:var(--r-ml);background:var(--warn-bg)}
-.oz .along .dot{background:var(--group-ready)}
-.oz .along p{flex:1 1 0;min-width:0;margin:0;overflow-wrap:anywhere}
+.oz .alert.along{margin:0 var(--gap) 14px;border-color:transparent;border-radius:var(--r-ml);color:var(--ink);font-size:inherit;line-height:inherit}
+.oz .along .alert-line{gap:12px;padding:8px 10px 8px 12px}
+.oz .along .alert-line>svg{display:none}
+.oz .along .alert-line::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--group-ready)}
+.oz .along .alert-t{white-space:normal;overflow-wrap:anywhere}
 .oz .along b{font-weight:var(--w-strong)}
 .oz .note{margin:0 var(--gap) 14px;border:1px solid ${EDGE};background:var(--accent-soft);border-radius:var(--r-ml)}
 .oz .note .h{display:flex;align-items:center;gap:10px;padding:10px 14px;flex-wrap:wrap}

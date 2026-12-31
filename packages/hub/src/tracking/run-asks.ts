@@ -13,6 +13,7 @@ import { z } from 'zod';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
+import { once } from '../load/loader.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
 import { LOST_SECONDS, WAKE_HOLD_MINUTES } from './wake-shape.ts';
 import type { ListenerWake } from './wake.ts';
@@ -119,12 +120,12 @@ export async function standingAsks(db: Db, orgId: string, runs: readonly string[
 
 /** A person's own asks that stand on an item, oldest first, with the computer each waits on. */
 export async function asksOf(db: Db, orgId: string, userId: string): Promise<(RunAskRow & { readonly key: string; readonly app: string | null; readonly machine: string | null })[]> {
-  return db.query(
+  return once(`asks-of\n${orgId}\n${userId}`, ['run_asks', 'runs', 'listeners', 'item_rows'], () => db.query(
     `select a.run, a.call, a.kind, a.body, a.link, a.item_id, a.asked_at, a.answer, a.answered_at, a.picked_at, a.missed, i.key, r.seat ->> 'app' as app, r.seat ->> 'machine' as machine
        from run_asks a join runs r on r.org_id = a.org_id and r.id = a.run join items i on i.id = a.item_id
       where a.org_id = $1 and a.user_id = $2 and ${askStands('a')} order by a.asked_at, a.call`,
     [orgId, userId],
-  );
+  ));
 }
 
 /** The id a listener reports an answer by. */
