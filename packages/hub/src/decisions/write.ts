@@ -12,8 +12,7 @@ import { overrides } from '../roles.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
-import type { Db } from '../db/db.ts';
-import { maybe } from '../db/db.ts';
+import { type Db, maybe } from '../db/db.ts';
 import { noteMade } from '../sprout/made.ts';
 import { recordLink } from '../text/links.ts';
 import { listScopes } from '../scopes/repo.ts';
@@ -37,7 +36,7 @@ import { buildsOn, checkCopied, checkDesignReason, checkLine, checkSaid, ownWord
 import { carriedBy } from './carries.ts';
 import { ulid } from './ulid.ts';
 import { recordPeople, scopeOwner, workspaceScope, writerName } from './owner.ts';
-import { indexRecord, resolvePending } from './citations.ts';
+import { indexRecord, recordFields, resolvePending } from './citations.ts';
 import { rebuildFor, rebuildNow } from '../standards/publish.ts';
 import { standardSetting } from '../standards/setting.ts';
 import { checkStanding, inheritInputs, resolveInherits, bindingOf } from '../standards/inherit.ts';
@@ -56,10 +55,10 @@ import { wakeSteps } from '../tracking/step-wake.ts';
 import { queueLift } from '../steering/lift-queue.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
 import { closeReplaced } from '../conflicts/replaced.ts';
-import { recordFields } from './citations.ts';
 import { codeTaken } from '../tracking/codes.ts';
 import { conversationOfRun, tellProposer } from '../sprout/answer-back.ts';
 import { recordRuled } from '../tracking/record-waits.ts';
+import { followRecord } from '../page-comments/places.ts';
 import { wakePass } from '../tracking/wake.ts';
 import {
   DecisionCreateSchema,
@@ -163,6 +162,7 @@ export async function remember(ctx: AppContext, tx: Db, p: Principal, rowId: str
   const row = (await placedById(tx, p.orgId, rowId))!;
   await resolvePending(tx, p.orgId, refOf(row), rowId);
   const snapshot = (await present({ ...ctx, db: tx }, p, [row], undefined, true))[0]!;
+  await followRecord(tx, ctx.log, rowId);
   const conversation = p.conversation ?? (p.agent && p.run ? (await conversationOfRun(tx, p.orgId, p.run))?.id : undefined);
   await addRevision(tx, { orgId: p.orgId, decisionId: rowId, snapshot, message, authorUserId: p.userId, surface: p.surface, agent: p.agent?.label ?? null, conversation });
   await noteMade(tx, p, { verb: what === 'decision.create' ? 'created' : 'saved', address: snapshot.ref, title: snapshot.title, link: recordLink(ctx, snapshot.workspace, snapshot.ref) });

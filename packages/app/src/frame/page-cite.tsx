@@ -26,6 +26,8 @@ import { ChatIcon } from '../chat/ui/icons.tsx';
 import { LAYER, SURFACE } from '../chat/ui/layers.ts';
 import { dock, type DockStore } from './dock-store.ts';
 import { CommentCard } from './comments/comment-card.tsx';
+import type { Everyone } from './comments/comment-card.tsx';
+import { SHARED_BODY, shown, type SharedOn } from './comments/shared.ts';
 import { newCommentId, useComments } from './comments/model.ts';
 import { Icon } from '../kit/icon.tsx';
 import type { PageAt } from './dock.tsx';
@@ -50,9 +52,11 @@ interface Held {
   readonly selection: DOMRect;
   readonly bounds: DOMRect;
   readonly anchorLeft: number;
+  /** The words as everyone's comments keep them, by the page's body alone; none outside it. */
+  readonly shared?: Pick<Everyone, 'part'> | undefined;
 }
 
-export function PageCite({ page, from = dock }: { readonly page: PageAt | undefined; readonly from?: DockStore }) {
+export function PageCite({ page, on, from = dock }: { readonly page: PageAt | undefined; /** The document or record whose readers may comment for each other here. */ readonly on?: SharedOn | undefined; readonly from?: DockStore }) {
   const [held, setHeld] = useState<Held | null>(null);
   const [noting, setNoting] = useState<'ask' | 'comment' | false>(false);
   const comments = useComments();
@@ -67,6 +71,8 @@ export function PageCite({ page, from = dock }: { readonly page: PageAt | undefi
   }, [noting]);
   const at = useRef(page);
   at.current = page;
+  const shares = useRef(on);
+  shares.current = on;
 
   useLayoutEffect(() => {
     const el = bar.current;
@@ -95,11 +101,14 @@ export function PageCite({ page, from = dock }: { readonly page: PageAt | undefi
       const captured = p && !own ? captureQuoteSelection(main, window.getSelection(), CITE_SOURCE) : null;
       if (!p || !captured) return clear();
       const address = addressOf(captured.source, p);
+      const words = shares.current && captureQuoteSelection(main, window.getSelection(), SHARED_BODY)?.selector;
+      const view = shares.current?.kind === 'document' ? shown.get().view : undefined;
       setHeld({
         quote: { version: 1, page: bare(p.href), title: p.title, ...(address ? { address } : {}), ...captured.selector },
         selection: captured.range.getBoundingClientRect(),
         bounds: main.getBoundingClientRect(),
         anchorLeft: captured.range.getBoundingClientRect().left,
+        ...(words ? { shared: { part: { ...(view ? { view } : {}), anchor: { kind: 'passage', text: words.text, start: words.start, end: words.end, prefix: words.prefix, suffix: words.suffix } } } } : {}),
       });
     };
     const actions = observeSelectionActions({ element: main, getActionElement: () => bar.current, restoreAfterScroll: true, immediateMultiClick: true, onSelection: update, onDismiss: clear });
@@ -165,7 +174,7 @@ export function PageCite({ page, from = dock }: { readonly page: PageAt | undefi
           <QuoteCommentEditor quote={held.quote} inputRef={note} onSubmit={add} onCancel={done} />
         </div>
       ) : noting === 'comment' ? (
-        <CommentCard quote={q.text} onSave={(w) => keep(w.body, w.pictures)} onCancel={done} />
+        <CommentCard quote={q.text} everyone={on && held.shared ? { on, ...held.shared, posted: done } : undefined} onSave={(w) => keep(w.body, w.pictures)} onCancel={done} />
       ) : (
         <>
           <Button type="button" size="sm" variant="ghost" disabled={tooLong} aria-label={tooLong ? 'Selection is too long to ask about' : 'Ask Sprout about the selection'} onClick={() => setNoting('ask')}>

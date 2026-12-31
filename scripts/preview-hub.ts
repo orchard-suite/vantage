@@ -25,6 +25,7 @@ import { setTimeZone } from '../packages/hub/src/day.ts';
 import { fileStep } from '../packages/hub/src/tracking/step-ask.ts';
 import { seedDocuments } from './preview-seed-docs.ts';
 import { rendererEndpoint, seedComments } from './preview-seed-comments.ts';
+import { seedShared } from './preview-seed-shared.ts';
 import { seedConflicts } from './preview-seed-conflicts.ts';
 import { seedRevision } from './preview-seed-revision.ts';
 import { seedStandard } from './preview-seed-standard.ts';
@@ -484,6 +485,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedBadges(t, DEFAULT_ORG, { ada: ada.id, sam: sam.id, bob: bob.id, cy: cy.id, dee: dee.id, eve: eve.id, fay: fay.id });
   await seedHolds(t, (h, m, path, b) => call(t, h, m, path, b), ada, { done: sam.email, open: bob.email, late: cy.email }, ember.slug);
   await seedTargets(t, (m, path, b) => call(t, ada.headers, m, path, b), ada.principal, beacon.slug);
+  await seedShared(t, (h, m, path, b) => call(t, h, m, path, b), { ada, sam, bob }, beacon);
   // A rule Ada pressed, so an item's activity shows what it did.
   await call(t, ada.headers, 'POST', `/items/${keys[17]!}/rule`, { rule: 'second-look' });
   await seedStakeholder((h, m, path, b) => call(t, h, m, path, b), sam, bob, [cy, dee]);

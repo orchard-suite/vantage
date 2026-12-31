@@ -9,6 +9,7 @@ import { docPages, docText, documentFiles, MapAssetSource, parseDeck, splitAway,
 import { documentCites, type Cite } from '../decisions/citations.ts';
 import { loadedBindDetail, loadedSources, loadStored, searchText, type BindDetail, type ImportMap } from '../documents/model.ts';
 import { documentForm, documentParts, type DocumentForm } from '../documents/form.ts';
+import { wordsInViews, type ViewWords } from './view-words.ts';
 import { sitesIn } from '../sites/named.ts';
 import { boxHash, type Part } from '../identity/things.ts';
 
@@ -40,6 +41,8 @@ export interface SaveFacts {
   readonly things: readonly Part[];
   /** Its glossary pages and their terms (VAN-3099). */
   readonly glossaries: readonly GlossaryFacts[];
+  /** The words of the views that hold comments on parts of them, so the comments follow the save (VAN-3048). */
+  readonly words: ViewWords;
 }
 
 /** One glossary page of a document: its doc view, its file, where its terms belong, and the terms. */
@@ -120,7 +123,8 @@ export function partsOf(model: Model, assets: AssetSource): Part[] {
   return out;
 }
 
-export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Record<string, Uint8Array>>): SaveFacts {
+/** `commented` names the views whose words the save's comments are looked for in. */
+export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Record<string, Uint8Array>>, commented: readonly string[] = []): SaveFacts {
   const loaded = loadStored(yaml, imports);
   const model = loaded.model;
   const assets = new MapAssetSource({ ...files });
@@ -142,5 +146,6 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
     parts: documentParts(model, form, assets),
     things: model ? partsOf(model, assets) : [],
     glossaries: model ? glossariesOf(model, assets) : [],
+    words: model && commented.length ? wordsInViews(model, assets, commented) : {},
   };
 }
