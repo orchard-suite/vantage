@@ -196,6 +196,9 @@ export const PATH_COLORS = {
 /** The order a chart takes the families in, one a series (VAN-5072): far apart in hue first, so two series side by side never look alike. */
 export const CHART_SERIES = ['blue', 'emerald', 'amber', 'violet', 'teal', 'pink', 'slate', 'red'] as const satisfies readonly (keyof (typeof PATH_COLORS)['dark'])[];
 
+/** Whose words fill a person's instructions: the organization's, their persona's, a broad layer, a narrower one, a space's, and their own. Each reads on paper and on ink alike. */
+export const WORDS_FROM = { org: '#5b6b86', sty: '#8d6bb8', dom: '#a9a59a', dom2: '#7d786b', spc: '#4f7fd8', you: '#3f9463' } as const;
+
 /** Syntax colors for the YAML editor: keys, strings, numbers, true and false and null, comments, anchors, and punctuation. */
 export const CODE_COLORS = {
   light: { key: '#223f7d', string: '#1b5e3f', number: '#8a4b0f', atom: '#7a2f8f', comment: '#6b6963', meta: '#9a3412', punct: '#5c5b54' },
@@ -330,6 +333,7 @@ function declarations(s: Surfaces, paths: Record<string, string>, brand: 'light'
     `--bad-bg:${s.bad.bg}`, `--bad-ink:${s.bad.ink}`, `--bad-line:${s.bad.line}`, `--bad-fill:${s.bad.fill}`,
     `--ok-bg:${s.ok.bg}`, `--ok-ink:${s.ok.ink}`, `--ok-line:${s.ok.line}`, `--ok-fill:${s.ok.fill}`,
     `--lift:${s.lift}`, `--shadow:${s.shadow1}`, `--shadow2:${s.shadow2}`, `--shadow3:${s.shadow3}`, `--scrim:${s.scrim}`,
+    ...Object.entries(WORDS_FROM).map(([k, v]) => `--from-${k}:${v}`),
     ...Object.entries(s.severity).map(([k, v]) => `--sev-${k}:${v}`),
     ...Object.entries(s.lane).map(([k, v]) => `--lane-${k}:${v}`),
     ...Object.entries(s.group).map(([k, v]) => `--group-${k}:${v}`),

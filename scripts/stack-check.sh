@@ -59,6 +59,8 @@ tmp="$(mktemp -d 2>/dev/null || mktemp -d -t vantage)" || exit 0
 trap 'rm -rf "$tmp"' EXIT
 into="$(vantage_into)"
 q="into=$(vantage_uri "$into")&hub=$(vantage_uri "$h_url")"
+machine="$(vantage_machine)"
+[ -z "$machine" ] || q="$q&machine=$(vantage_uri "$machine")"
 [ -z "$source" ] || q="$q&source=$source"
 [ -z "$space" ] || q="$q&space=$(vantage_uri "$space")"
 [ -z "$thread" ] || q="$q&thread=$(vantage_uri "$thread")"

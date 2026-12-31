@@ -1,6 +1,6 @@
 /**
- * Everything about one person, one tool, or one part of the hub, over the
- * page. What the page holds already draws at once; its acts, and the rows
+ * Everything about one tool, one source of instructions, one part of the
+ * hub, or, on a team's own page, one person, over the page. What the page holds already draws at once; its acts, and the rows
  * the hub reads only for a sheet, come a moment after.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -12,8 +12,10 @@ import { get } from '../../lib/api.ts';
 import { useReads } from '../sprout-console/do.ts';
 import { CallText, giving, HeadActs, SheetLine } from './acts.tsx';
 import { Days, Mk } from './bits.tsx';
+import type { SourcePage } from '../../../../hub/src/web/admin-pane/person-shape.ts';
 import { calls, deptPath, fails, inTeam, kin, lastWords, markOf, money, nameOf, pl, showsOwn, sum, told, untold, used } from '../../../../hub/src/web/admin-pane/facts.ts';
 import type { Go } from './grid.tsx';
+import { SourceSheet } from './source-sheet.tsx';
 
 const ROLE = { owner: 'Owns', edit: 'Can edit', read: 'Can read' } as const;
 const RUNS = { both: 'in Sprout and on their own computer', sprout: 'in Sprout', computer: 'on their own computer' } as const;
@@ -22,10 +24,12 @@ const FAILING = 8;
 const ROWS = 12;
 const READS = 'pane-sheet';
 
-const useSheet = (at: string): { readonly sheet?: Sheet; readonly refused?: string } => {
+/** What the hub adds to a sheet: the acts and rows of a person, a tool, or a part, or what a source of instructions says. */
+const useSheet = (at: string): { readonly sheet?: Sheet; readonly source?: SourcePage; readonly refused?: string } => {
   const [kind, id] = split(at);
-  const q = useQuery({ queryKey: [READS, at], queryFn: ({ signal }) => get<Sheet>(`/api/v1/admin/pane/${kind}/${encodeURIComponent(id)}`, signal), retry: false });
-  return { ...(q.data ? { sheet: q.data } : {}), ...(q.error ? { refused: q.error.message } : {}) };
+  const url = `/api/v1/admin/pane/${kind}/${encodeURIComponent(id)}`;
+  const q = useQuery({ queryKey: [READS, at], queryFn: async ({ signal }): Promise<{ readonly sheet: Sheet } | { readonly source: SourcePage }> => (kind === 'source' ? { source: await get<SourcePage>(url, signal) } : { sheet: await get<Sheet>(url, signal) }), retry: false });
+  return { ...q.data, ...(q.error ? { refused: q.error.message } : {}) };
 };
 const split = (at: string): readonly [string, string] => {
   const i = at.indexOf(':');
@@ -205,12 +209,13 @@ export function SideSheet({ m, at, go, close }: { readonly m: PaneModel; readonl
   const page = useActs();
   const toast = useToast();
   const reads = useReads();
-  const { sheet, refused } = useSheet(at);
+  const { sheet, source: said, refused } = useSheet(at);
   const [kind, id] = split(at);
   const person = kind === 'person' ? m.people.find((p) => p.id === id) : undefined;
   const tool = kind === 'tool' ? m.tools.find((t) => t.id === id) : undefined;
   const part = kind === 'part' ? m.parts.find((q) => q.id === id) : undefined;
-  const name = (person ?? tool ?? part)?.name;
+  const source = kind === 'source' ? m.reads?.sources.find((x) => x.id === id) : undefined;
+  const name = (person ?? tool ?? part ?? source)?.name;
   // A change here says so over the sheet, and is read again with the page.
   const acts = useMemo(() => ({ ...page, say: toast.say, refresh: async () => void (await Promise.all([page.refresh(), client.invalidateQueries({ queryKey: [READS] })])) }), [page, toast.say, client]);
   useEffect(() => {
@@ -230,7 +235,7 @@ export function SideSheet({ m, at, go, close }: { readonly m: PaneModel; readonl
         </button>
         <h2>{name ?? 'Not found'}</h2>
         <ActsContext.Provider value={acts}>
-          {person ? <Person m={m} p={person} sheet={sheet} /> : tool ? <Tool m={m} t={tool} sheet={sheet} go={go} /> : part ? <Part sheet={sheet} /> : <p className="mut">Nothing here goes by that name now.</p>}
+          {person ? <Person m={m} p={person} sheet={sheet} /> : tool ? <Tool m={m} t={tool} sheet={sheet} go={go} /> : part ? <Part sheet={sheet} /> : source && m.reads ? <SourceSheet m={m} reads={m.reads} s={source} page={said} go={go} /> : <p className="mut">Nothing here goes by that name now.</p>}
         </ActsContext.Provider>
         {refused && name ? <p className="mut">{refused}</p> : null}
         {reads && name ? <p className="mut">You can read this, not change it.</p> : null}

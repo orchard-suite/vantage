@@ -7,12 +7,13 @@ import type { PaneModel } from '../../../../hub/src/web/admin-pane/shape.ts';
 import { findIn, inList, listsOf, nameOf, scoped, type Shown } from '../../../../hub/src/web/admin-pane/facts.ts';
 import { SPACE, TOOL } from '../../../../hub/src/web/admin-pane/rows.ts';
 import { YES } from './cells.tsx';
+import { readsChoices } from './reads-cells.tsx';
 import type { Go } from './grid.tsx';
 import { under } from './pop.tsx';
 
 const NOTHING: Readonly<Record<(typeof NARROWS)[number], undefined>> = { list: undefined, dept: undefined, team: undefined, person: undefined, tool: undefined, space: undefined };
 const CHIP = { dept: 'Department', team: 'Team', person: 'Person', tool: 'Holds', space: 'Can open' } as const;
-const SAYS: Readonly<Record<Across, string>> = { tools: 'Tools', spaces: 'Spaces', days: 'Money by day' };
+const SAYS: Readonly<Record<Across, string>> = { tools: 'Tools', reads: 'Instructions', spaces: 'Spaces', days: 'Money by day' };
 
 /** Finds a person, a department, a team, a tool, or a space by name, and narrows the page to it. */
 function Finder({ m, go }: { readonly m: PaneModel; readonly go: Go }) {
@@ -121,7 +122,7 @@ export function Toolbar({ month, x, go, hidden, onHide }: { /** The month's menu
   const { m, s } = x;
   const tool = nameOf(m, 'tool', s.tool);
   const across = s.across ?? 'tools';
-  const all = across === 'tools' ? m.tools.filter((t) => !t.nobody).map((t) => ({ id: `${TOOL}${t.id}`, name: t.name })) : across === 'spaces' ? m.spaces.map((w) => ({ id: `${SPACE}${w.id}`, name: w.name })) : [];
+  const all = across === 'tools' ? m.tools.filter((t) => !t.nobody).map((t) => ({ id: `${TOOL}${t.id}`, name: t.name })) : across === 'spaces' ? m.spaces.map((w) => ({ id: `${SPACE}${w.id}`, name: w.name })) : across === 'reads' && m.reads ? readsChoices(m.reads) : [];
   return (
     <div className="scope pline">
       {month}
@@ -130,7 +131,7 @@ export function Toolbar({ month, x, go, hidden, onHide }: { /** The month's menu
         <Finder m={m} go={go} />
       </span>
       <div className="seg" role="group" aria-label="What the columns are">
-        {ACROSS.map((k) => (
+        {ACROSS.filter((k) => k !== 'reads' || m.reads).map((k) => (
           <button key={k} type="button" aria-pressed={across === k} onClick={() => go({ across: k })}>
             {SAYS[k]}
           </button>
@@ -161,8 +162,8 @@ export function Toolbar({ month, x, go, hidden, onHide }: { /** The month's menu
         </button>
       ) : null}
       <div className="lists">
-        {(s.list ? [] : listsOf(m)).map((l) => {
-          const n = x.people.filter((p) => inList(p, l)).length;
+        {(s.list ? [] : listsOf(m, across)).map((l) => {
+          const n = x.people.filter((p) => inList(m, p, l)).length;
           return n ? (
             <button key={l} type="button" className="chip" onClick={() => go({ list: l })}>
               {LISTS[l]} <b>{n}</b>

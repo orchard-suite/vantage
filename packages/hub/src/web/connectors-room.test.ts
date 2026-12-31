@@ -1,8 +1,8 @@
-/** The Connectors and drift room: Stop on a connector, by an admin alone. */
+/** The Connectors room: Stop on a connector, by an admin alone. */
 import { describe, expect, test } from 'bun:test';
 import { bare, pageModel } from '../testing.ts';
 
-describe('the Connectors and drift room', () => {
+describe('the Connectors room', () => {
   test('Stop takes Read now and Stop away, and only an admin opens the room', async () => {
     const t = await bare();
     const ada = (await t.bearer('ada', { admin: true })).headers;

@@ -12,7 +12,7 @@ export function under(at: Element, list: HTMLElement): void {
 }
 
 /** A button and the list it opens. A press in the list closes it. */
-export function PopButton({ label, className = 'btn sm', children }: { readonly label: string; readonly className?: string; readonly children: ReactNode }) {
+export function PopButton({ label, says, className = 'btn sm', children }: { readonly label: ReactNode; /** What the list is, where the button's own words are no plain name. */ readonly says?: string; readonly className?: string; readonly children: ReactNode }) {
   const id = useId();
   const at = useRef<HTMLButtonElement>(null);
   const place = (e: ToggleEvent<HTMLDivElement>): void => {
@@ -23,7 +23,7 @@ export function PopButton({ label, className = 'btn sm', children }: { readonly 
       <button ref={at} type="button" className={className} popoverTarget={id}>
         {label}
       </button>
-      <div id={id} popover="auto" className="op-pop" role="group" aria-label={label} onBeforeToggle={place} onToggle={place} onClick={(e) => (e.target as Element).closest('button,a') && e.currentTarget.hidePopover()}>
+      <div id={id} popover="auto" className="op-pop" role="group" aria-label={says ?? (typeof label === 'string' ? label : undefined)} onBeforeToggle={place} onToggle={place} onClick={(e) => (e.target as Element).closest('button,a') && e.currentTarget.hidePopover()}>
         {children}
       </div>
     </>

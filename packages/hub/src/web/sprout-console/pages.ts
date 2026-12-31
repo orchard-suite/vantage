@@ -6,7 +6,6 @@ import { answersPage } from './answers.ts';
 import { appsPage } from './apps.ts';
 import type { ConsolePage } from './blocks.ts';
 import { failuresPage, problemPage } from './failures.ts';
-import { helpPage, personHelp } from './help.ts';
 import { limitsPage } from './limits.ts';
 import { modelsPage } from './models.ts';
 import type { At, Page } from './page-kit.ts';
@@ -30,18 +29,15 @@ const PAGE: Readonly<Record<SproutPage, Page>> = {
   limits: limitsPage,
   safety: safetyPage,
   versions: versionsPage,
-  help: helpPage,
 };
 
 export interface FoundPage {
   readonly page: ConsolePage;
   /** The page it is, or is under. */
   readonly on: SproutPage;
-  /** What the way back calls it, where its title is its page's own. */
-  readonly crumb?: string;
 }
 
-/** The page at a path under the section: 'answers', 'failures/<id>', 'service/running', 'service/plan', 'voice/card/<id>', 'help/<id>'. */
+/** The page at a path under the section: 'answers', 'failures/<id>', 'service/running', 'service/plan', 'voice/card/<id>'. */
 export async function consolePage(a: At, path: string): Promise<FoundPage> {
   const [first = '', ...rest] = path.split('/');
   const on = SPROUT_PAGES.find((x) => x === first);
@@ -51,7 +47,6 @@ export async function consolePage(a: At, path: string): Promise<FoundPage> {
   if (on === 'failures' && rest.length === 1) return { page: await problemPage(a, id), on };
   if (on === 'service' && rest.length === 1 && id === 'running') return { page: await runningPage(a), on };
   if (on === 'service' && rest.length === 1 && id === 'plan') return { page: await planPage(a), on };
-  if (on === 'help' && rest.length === 1) return { ...(await personHelp(a, id)), on };
   if (on === 'voice' && rest.length === 2 && rest[0] === 'card') return { page: await orgCardPage(a, id), on };
   throw notFound('that page of Sprout');
 }

@@ -103,6 +103,8 @@ export type Address =
   | { readonly kind: 'load-budgets'; readonly part?: string }
   /** The Control room (VAN-5048): who has what, what it costs, what fails, and what needs an admin; every system role, and whoever looks after a team as that team. */
   | { readonly kind: 'hub'; readonly part?: string }
+  /** Under it, for a system role: `hub/people/<id>` one person and what each agent of theirs starts with, `hub/people/<id>/words` their own words, `hub/sources/<id>` one source of instructions. */
+  | { readonly kind: 'hub-under'; readonly address: string; readonly part?: string }
   /** The Sprout section of Admin (VAN-5021): `admin/sprout`, and `admin/sprout/<page>` for each page under it; every system role reads it. */
   | { readonly kind: 'sprout-console'; readonly address: string; readonly part?: string }
   | { readonly kind: 'wakes'; readonly part?: string }
@@ -242,6 +244,7 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'load') return { kind: 'load', ...withPart };
   if (head === HUB_SETTINGS) return { kind: 'hub-settings', ...withPart };
   if (head === 'hub') return { kind: 'hub', ...withPart };
+  if (head.startsWith('hub/people/') || head.startsWith('hub/sources/')) return { kind: 'hub-under', address: head, ...withPart };
   if (head === 'admin/sprout' || head.startsWith('admin/sprout/')) return { kind: 'sprout-console', address: head, ...withPart };
   if (head === 'wakes') return { kind: 'wakes', ...withPart };
   if (head === 'friction') return { kind: 'friction', ...withPart };
@@ -421,6 +424,7 @@ export function thingAddress(a: Address): string {
       return LOAD_BUDGETS;
     case 'hub':
       return 'hub';
+    case 'hub-under':
     case 'sprout-console':
       return a.address;
     case 'wakes':

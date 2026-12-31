@@ -84,12 +84,13 @@ const BEAT_EVERY_MS = 15_000;
 export type Bridge = Server & { readonly endRun: () => Promise<void> };
 
 /** What a beat said came back or was taken while the run was gone, for the session to hear on its next answer. */
-export function beatNews(a: { back?: readonly string[]; taken?: readonly { item: string; by: string }[]; heard?: readonly { item: string; by: string; text: string }[]; done?: readonly { item: string; step: string; by: string; text: string | null }[]; stopped?: readonly { item: string; by: string }[]; resumed?: { by: string; items: readonly string[] } }): string | undefined {
+export function beatNews(a: { back?: readonly string[]; taken?: readonly { item: string; by: string }[]; heard?: readonly { item: string; by: string; text: string }[]; done?: readonly { item: string; step: string; by: string; text: string | null }[]; stopped?: readonly { item: string; by: string }[]; resumed?: { by: string; items: readonly string[] }; reread?: { by: string } }): string | undefined {
   const lines = [
     ...(a.back?.length ? [`This session went quiet and the hub ended its claims; they are yours again: ${a.back.join(', ')}.`] : []),
     ...(a.taken ?? []).map((t) => `This session went quiet, and ${t.by} took ${t.item} meanwhile: stop working on it, and tell your person.`),
     ...(a.stopped ?? []).map((t) => `${t.by} stopped this run on ${t.item}: stop working on it now, leave a note of where you stopped, and tell your person.`),
     ...(a.resumed ? [`${a.resumed.by} resumed this run${a.resumed.items.length ? `: claim ${a.resumed.items.join(', ')} again and go on where you stopped` : ''}.`] : []),
+    ...(a.reread ? [`The instructions you began with changed since, and ${a.reread.by} asks you to read them again now: vantage_read instructions/@me. Work to what it says from here on.`] : []),
     ...(a.heard ?? []).map((h) => `${h.by} steers you on ${h.item}: ${h.text}`),
     ...(a.done ?? []).map((d) => `${d.by} marked ${d.step} done, the step ${d.item} waited on${d.text ? `: ${d.text}` : ''}. Go on with ${d.item}.`),
   ];

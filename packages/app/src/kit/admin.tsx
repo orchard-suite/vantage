@@ -7,7 +7,7 @@
  * models carry every number and word; these only draw them.
  */
 import { AboutPop } from './controls.tsx';
-import { personSheetHref } from '../../../hub/src/web/admin-pane/paths.ts';
+import { adminPersonHref } from '../../../hub/src/web/admin-pane/paths.ts';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { DiskBar as DiskBarModel, DiskKey as DiskKeyModel, DiskWhole as DiskWholeModel, MapTile, PersonRow, Pill as PillModel, WsRow } from '../../../hub/src/web/admin-view.ts';
 import type { AdminCall, FlowLine, FlowsModel } from '../../../hub/src/web/admin-flows.ts';
@@ -281,7 +281,7 @@ export function PeopleList({ rows }: { readonly rows: readonly PersonRow[] }) {
       <ul className="a-rows">
         {rows.map((p) => (
           <li key={p.id}>
-            <a className="a-row p-cols" href={personSheetHref(p.id)}>
+            <a className="a-row p-cols" href={adminPersonHref(p.id)}>
               <span className="l-name l-person">
                 <PersonFace who={p.who} />
                 <span>

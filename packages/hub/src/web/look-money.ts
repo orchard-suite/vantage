@@ -64,9 +64,6 @@ export const MONEY_CSS = `
 .mn-spaces .usd[aria-invalid]{border-color:var(--bad-line)}
 .mn-acts{display:flex;gap:8px;flex-wrap:wrap}
 .mn-acts .sp{flex:1}
-.mn-tabs{display:flex;gap:2px;background:var(--raise);border:1px solid var(--line);border-radius:var(--r-m);padding:2px}
-.mn-tabs a{padding:3px 12px;border-radius:var(--r-s);color:var(--muted);font-size:var(--fs-m);text-decoration:none}
-.mn-tabs a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:var(--shadow)}
 .mj-s0{fill:var(--path-blue);background:var(--path-blue)}
 .mj-s1{fill:var(--path-emerald);background:var(--path-emerald)}
 .mj-s2{fill:var(--path-amber);background:var(--path-amber)}

@@ -4,6 +4,7 @@
  * department, a tool, or a person without asking the hub again. Types alone.
  */
 import type { Act, Roster } from '../sprout-console/blocks.ts';
+import type { PaneReads } from './reads-shape.ts';
 
 /** Where a tool runs for its people. */
 export type RunsIn = 'both' | 'sprout' | 'computer';
@@ -170,6 +171,8 @@ export interface PaneModel {
   readonly tools: readonly PaneTool[];
   readonly spaces: readonly PaneSpace[];
   readonly people: readonly PanePerson[];
+  /** Which instructions everybody's agents start with, for a system role alone. */
+  readonly reads?: PaneReads;
   readonly apart: readonly Apart[];
   /** Set where the hub reads what computers sent Tally, with the day they sent the most past the gateway's own count. */
   readonly computers?: { readonly over?: string };

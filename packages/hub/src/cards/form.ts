@@ -12,6 +12,7 @@ import { audit } from '../audit.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { orgSetting, setOrgSetting } from '../org-settings.ts';
 import { can } from '../roles.ts';
+import { enqueue } from '../worker/jobs.ts';
 import { CARDS, FORM_START, TALK_IDS, type Form } from './fields.ts';
 
 const KEY = 'sprout-form';
@@ -53,6 +54,7 @@ export async function writeSproutForm(ctx: AppContext, p: Principal, input: unkn
   if (new Set(ids).size !== ids.length) throw badRequest('each question has a name of its own');
   const before = await sproutForm(ctx.db, p.orgId);
   await setOrgSetting(ctx.db, p.orgId, KEY, r.data);
+  await enqueue(ctx.db, { orgId: p.orgId, kind: 'own-words', payload: {}, dedupeKey: `own-words:org:${p.orgId}` });
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.form.set', surface: p.surface, target: KEY, details: { before, after: r.data } });
   return r.data;
 }

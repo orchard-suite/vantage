@@ -20,7 +20,7 @@ function callOf(a: Act): Doing | undefined {
 }
 const labelOf = (a: Act): string => (a.kind === 'switch' ? `Turn ${a.label} ${a.on ? 'off' : 'on'}` : 'label' in a ? a.label : '');
 
-export function CallText({ call, label, className }: { readonly call: Doing; readonly label: string; readonly className?: string }) {
+export function CallText({ call, label, className }: { readonly call: Doing; readonly label: string; readonly className?: string | undefined }) {
   const { busy, run } = useDo();
   const reads = useReads();
   return (
@@ -30,62 +30,91 @@ export function CallText({ call, label, className }: { readonly call: Doing; rea
   );
 }
 
-function Once({ a, className }: { readonly a: Act; readonly className?: string }) {
+function Once({ a, className, onForm }: { readonly a: Act; readonly className?: string | undefined; /** Opens the act's form, where it needs one. */ readonly onForm?: (a: Act) => void }) {
   const call = callOf(a);
+  const reads = useReads();
   if (a.kind === 'link')
     return (
       <a className={className} href={a.href}>
         {a.label}
       </a>
     );
+  if (a.kind === 'form' && onForm)
+    return (
+      <button type="button" className={className} disabled={reads} onClick={() => onForm(a)}>
+        {a.label}
+      </button>
+    );
   return call ? <CallText call={call} label={labelOf(a)} {...(className ? { className } : {})} /> : null;
 }
 
-/** Every act of a sheet's head, and what the open one shows under them. */
-export function HeadActs({ acts, roster }: { readonly acts: readonly SheetAct[]; readonly roster: Roster }) {
-  const [at, setAt] = useState<number | null>(null);
+/** One act as a button or a few quiet words, whatever kind it is; `open` is the one whose form shows beside it. */
+function ActButton({ a, className, open, onOpen }: { readonly a: SheetAct; readonly className: string; readonly open: Act | undefined; readonly onOpen: (a: Act | undefined) => void }) {
   const reads = useReads();
-  const open = at === null ? undefined : acts[at];
-  const button = (a: SheetAct, i: number): ReactNode => {
-    const cls = `btn sm${'main' in a && a.main ? ' primary' : ''}`;
-    if (a.kind === 'menu')
-      return (
-        <PopButton key={i} label={a.label}>
-          {a.items.map((x, k) => (
-            <Once key={k} a={x} />
-          ))}
-        </PopButton>
-      );
-    if (a.kind === 'as')
-      return (
-        <form key={i} method="post" action={VIEW_AS_PATH} data-full>
-          <input type="hidden" name="person" value={a.person} />
-          <button className={cls}>{a.label}</button>
-        </form>
-      );
-    if (a.kind === 'form' || a.kind === 'details')
-      return (
-        <button key={i} type="button" className={cls} disabled={a.kind === 'form' && reads} aria-expanded={at === i} onClick={() => setAt(at === i ? null : i)}>
-          {a.label}
-        </button>
-      );
-    return <Once key={i} a={a} className={cls} />;
-  };
+  if (a.kind === 'menu')
+    return (
+      <PopButton label={a.label} className={className}>
+        {a.items.map((x, k) => (
+          <Once key={k} a={x} onForm={onOpen} />
+        ))}
+      </PopButton>
+    );
+  if (a.kind === 'as')
+    return (
+      <form method="post" action={VIEW_AS_PATH} data-full>
+        <input type="hidden" name="person" value={a.person} />
+        <button className={className}>{a.label}</button>
+      </form>
+    );
+  if (a.kind === 'form' || a.kind === 'details')
+    return (
+      <button type="button" className={className} disabled={a.kind === 'form' && reads} aria-expanded={open === a} onClick={() => onOpen(open === a ? undefined : a)}>
+        {a.label}
+      </button>
+    );
+  return <Once a={a} className={className} />;
+}
+
+/** What the open act shows under the acts. */
+function Opened({ a, roster, onClose }: { readonly a: Act | undefined; readonly roster: Roster; readonly onClose: () => void }) {
+  if (a?.kind === 'form') return <ConsoleForm key={a.label} form={a.form} roster={roster} onClose={onClose} />;
+  return a?.kind === 'details' ? (
+    <div className="under">
+      {a.rows.map((r) => (
+        <div key={r.label} className="r">
+          <i />
+          <span className="nm">{r.label}</span>
+          <span className="mut">{r.now}</span>
+        </div>
+      ))}
+    </div>
+  ) : null;
+}
+
+/** Every act of a head, and what the open one shows under them. */
+export function HeadActs({ acts, roster, className = 'acts' }: { readonly acts: readonly SheetAct[]; readonly roster: Roster; readonly className?: string }) {
+  const [open, setOpen] = useState<Act>();
   return (
     <>
-      {acts.length ? <div className="acts">{acts.map(button)}</div> : null}
-      {open?.kind === 'form' ? <ConsoleForm key={at} form={open.form} roster={roster} onClose={() => setAt(null)} /> : null}
-      {open?.kind === 'details' ? (
-        <div className="under">
-          {open.rows.map((r) => (
-            <div key={r.label} className="r">
-              <i />
-              <span className="nm">{r.label}</span>
-              <span className="mut">{r.now}</span>
-            </div>
+      {acts.length ? (
+        <div className={className}>
+          {acts.map((a, i) => (
+            <ActButton key={i} a={a} className={`btn sm${'main' in a && a.main ? ' primary' : ''}`} open={open} onOpen={setOpen} />
           ))}
         </div>
       ) : null}
+      <Opened a={open} roster={roster} onClose={() => setOpen(undefined)} />
+    </>
+  );
+}
+
+/** Something said, and the one act that goes with it in a few words at its end; a form opens under it. */
+export function WithAct({ className, act, roster, children }: { readonly className: string; readonly act?: SheetAct | undefined; readonly roster: Roster; readonly children: (act: ReactNode) => ReactNode }) {
+  const [open, setOpen] = useState<Act>();
+  return (
+    <>
+      <div className={className}>{children(act ? <ActButton a={act} className="lnk" open={open} onOpen={setOpen} /> : null)}</div>
+      <Opened a={open} roster={roster} onClose={() => setOpen(undefined)} />
     </>
   );
 }

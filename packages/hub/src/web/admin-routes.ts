@@ -4,7 +4,7 @@
  * in as the roles table says (roles.ts, VAN-2034): Workspaces (or a search)
  * and one workspace, Organization, Records and standards, what jobs cost
  * and every limit, Jobs, Sprout's (sprout-console/routes.ts), Health,
- * Connectors and drift, Changes, and Hub settings. Each answers its model
+ * Connectors, Changes, and Hub settings. Each answers its model
  * for the app to draw. An address the Control room took in leads there.
  */
 import { orgName } from '../scopes/org-name.ts';
@@ -19,7 +19,7 @@ import { openArea, openedCookie, opensAreas } from '../areas/open.ts';
 import { forbidden, notFound, unauthorized } from '../http.ts';
 import { adminFootprint, adminWorkspaceDetail, findDiagrams, type Footprint } from './admin-data.ts';
 import { adminWorkspacesModel } from './admin.ts';
-import { adminHubModel, HUB_SETTINGS_TABS, hubSettingsHref } from './hub-settings-room.ts';
+import { adminHubModel, HUB_SETTINGS_TABS, hubSettingsHref, hubSettingsTabs } from './hub-settings-room.ts';
 import { noticesSetting } from '../notify/reach.ts';
 import { readOrgPrefs } from '../prefs/repo.ts';
 import { defaultPrefs } from '../prefs/model.ts';
@@ -31,13 +31,13 @@ import { keysModel } from './keys-room.ts';
 import { lifecycleFacts } from './lifecycle-data.ts';
 import { lifecycleModel } from './lifecycle-room.ts';
 import { KEYS_TABS } from './keys-paths.ts';
-import { HUB, paneHref, personSheetHref, type ListId } from './admin-pane/paths.ts';
+import { HUB, paneHref, adminPersonHref, type ListId } from './admin-pane/paths.ts';
 import { moneyFacts } from './money-data.ts';
 import { limitsOf, moneyCsv, moneyHead } from './money.ts';
 import { MONEY_JOBS, MONEY_LIMITS } from './money-paths.ts';
 import { moneyJobsCsv, moneyJobsFacts, moneyJobsModel } from './money-jobs.ts';
 import { jobPageModel } from './money-job.ts';
-import { adminJobsPage, jobsHref, JOBS_TABS } from './jobs.ts';
+import { adminJobsPage, jobsHref, jobsTabs, JOBS_TABS } from './jobs.ts';
 import { sendAdmin } from './settings-send.ts';
 import { adminLoadModel, pickBar, timeBars } from './admin-load.ts';
 import { healthModel } from './health.ts';
@@ -80,7 +80,7 @@ import { scoreOf } from '../friction/read.ts';
 import { findersOf } from '../friction/finders.ts';
 
 /** Who may open which space, or everything about one person. */
-const accessHref = (person: string | undefined): string => (person ? personSheetHref(person) : paneHref({ across: 'spaces' }));
+const accessHref = (person: string | undefined): string => (person ? adminPersonHref(person) : paneHref({ across: 'spaces' }));
 
 export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -128,7 +128,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   // Badges (VAN-5102): whether they are on, how many people hold each, and the founding badge.
   app.get('/badges', async (c) => {
     const p = reads(c, 'people');
-    return sendAdmin(ctx, c, p, 'people', 'Badges', { kind: 'admin-badges', ...(await adminBadgesModel(ctx, p)) });
+    return sendAdmin(ctx, c, p, 'people', 'Badges', { kind: 'admin-badges', tabs: hubSettingsTabs('badges'), ...(await adminBadgesModel(ctx, p)) }, [{ label: 'Badges' }]);
   });
   // Keys and secrets (VAN-5048 point 4): every credential the hub holds or gave out, and when each ends.
   app.get('/keys', async (c) => {
@@ -141,7 +141,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = reads(c, 'data');
     return sendAdmin(ctx, c, p, 'data', 'Data lifecycle', { kind: 'admin-data', ...lifecycleModel(await lifecycleFacts(ctx, p.orgId)) });
   });
-  // Connectors and drift (VAN-5048 point 4): every connector as a square, the one that fails longest open; drift and the catalog; publications. The old address opens it.
+  // Connectors (VAN-5048 point 4): every connector as a square, the one that fails longest open; drift and the catalog; publications. The old address opens it.
   app.get('/connectors', async (c) => {
     const p = reads(c, 'connectors');
     const tab = CONNECTORS_TABS.find((t) => t === c.req.query('tab')) ?? 'connectors';
@@ -151,7 +151,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const opened = tab === 'connectors' ? openedConnector(e.connectors, since, open) : undefined;
     const [runs, drift] = await Promise.all([opened ? openRuns(ctx.dbRead, opened.row.id) : Promise.resolve(undefined), tab === 'drift' ? driftFacts(ctx.dbRead, p.orgId, ctx.config) : Promise.resolve(undefined)]);
     const model = connectorsModel({ tab, open, since, connectors: e.connectors, publications: e.publications, policy: await hubPolicy(ctx, p.orgId), ...(runs ? { reads: runs } : {}), ...(drift ? { drift } : {}) });
-    return sendAdmin(ctx, c, p, 'connectors', 'Connectors and drift', { kind: 'admin-connectors', ...model });
+    return sendAdmin(ctx, c, p, 'connectors', 'Connectors', { kind: 'admin-connectors', ...model });
   });
   app.get('/flows', (c) => {
     reads(c, 'connectors');
@@ -187,12 +187,12 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = reads(c, 'money');
     if (c.req.query('tab') !== 'jobs') return c.redirect(paneHref({ month: c.req.query('month') }), 301);
     const f = await moneyJobsFacts(ctx, p, moneyMonth(c));
-    return sendAdmin(ctx, c, p, 'money', 'What jobs cost', { kind: 'admin-money-jobs', money: moneyHead(f.month, f.now, `/admin/money/jobs.csv?month=${f.month}`), jobs: moneyJobsModel(f) });
+    return sendAdmin(ctx, c, p, 'money', 'What jobs cost', { kind: 'admin-money-jobs', tabs: jobsTabs('cost'), money: moneyHead(f.month, f.now, `/admin/money/jobs.csv?month=${f.month}`), jobs: moneyJobsModel(f) }, [{ label: 'What jobs cost' }]);
   });
 
   app.get('/money/limits', async (c) => {
     const p = reads(c, 'money');
-    return sendAdmin(ctx, c, p, 'money', 'Limits', { kind: 'admin-money-limits', limits: limitsOf(await moneyFacts(ctx, p, monthStart())) });
+    return sendAdmin(ctx, c, p, 'money', 'Every limit', { kind: 'admin-money-limits', limits: limitsOf(await moneyFacts(ctx, p, monthStart())) }, [{ label: 'Every limit' }]);
   });
 
   app.get('/money/jobs.csv', async (c) => {
@@ -205,7 +205,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = reads(c, 'money');
     const f = await moneyJobsFacts(ctx, p, moneyMonth(c));
     const job = await jobPageModel(ctx, p, f, c.req.param('job'));
-    return sendAdmin(ctx, c, p, 'money', job.name, { kind: 'admin-money-job', job }, [{ label: job.name }]);
+    return sendAdmin(ctx, c, p, 'money', job.name, { kind: 'admin-money-job', job }, [{ label: 'What jobs cost', href: MONEY_JOBS }, { label: job.name }]);
   });
 
   app.get('/money.csv', async (c) => {
@@ -238,7 +238,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   // The hub's friction score, or one team's (VAN-3196): what the hub and its agents cost people in attention.
   app.get('/friction', async (c) => {
     const p = reads(c, 'friction');
-    return sendAdmin(ctx, c, p, 'friction', 'Friction', { kind: 'admin-friction', ...(await frictionRoomOf(ctx, p, { team: c.req.query('team'), days: c.req.query('days') })) });
+    return sendAdmin(ctx, c, p, 'friction', 'Friction', { kind: 'admin-friction', ...(await frictionRoomOf(ctx, p, { team: c.req.query('team'), days: c.req.query('days') })) }, [{ label: 'Friction' }]);
   });
 
   // One person's score as they see it, for a reader who may see numbers about a person (VAN-3094).
@@ -249,7 +249,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!who) throw notFound('nobody here has that id');
     const s = await scoreOf(ctx.dbRead, p.orgId, who.id);
     const friction = frictionModel(s, await findersOf(ctx, p), await pagePoints(ctx, p.orgId, s.days, false));
-    return sendAdmin(ctx, c, p, 'friction', who.name, { kind: 'admin-friction-person', name: who.name, friction }, [{ label: who.name }]);
+    return sendAdmin(ctx, c, p, 'friction', who.name, { kind: 'admin-friction-person', name: who.name, friction }, [{ label: 'Friction', href: '/admin/friction' }, { label: who.name }]);
   });
 
   // The Jobs room (VAN-5048 point 4). The old install link (?workspace= with no tab) opens the tab that installs.
@@ -343,7 +343,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   const SHOWN: Readonly<Record<string, ListId>> = { pending: 'new', disabled: 'left' };
   moved('/people-and-agents', 'people', (q) => (q('tab') === 'agents' ? paneHref({ sheet: 'part:agents' }) : q('tab') === 'teams' ? orgHref({ tab: 'teams' }) : paneHref({ list: SHOWN[q('show') ?? ''] })));
   moved('/people', 'people', () => HUB);
-  moved('/people/:user', 'people', (_, c) => personSheetHref(c.req.param('user')!));
+  moved('/people/:user', 'people', (_, c) => adminPersonHref(c.req.param('user')!));
   moved('/access', 'organization', (q) => accessHref(q('person')));
   moved('/governance', 'records', () => RECORDS_ROOM);
   moved('/spend', 'money', (q) => paneHref({ month: q('month') }));

@@ -133,8 +133,6 @@ export type Block =
   | { readonly kind: 'stats'; readonly stats: readonly Stat[] }
   | { readonly kind: 'pair'; readonly parts: readonly [Section, Section] }
   | { readonly kind: 'cards'; readonly cards: readonly Card[] }
-  | { readonly kind: 'person'; readonly name: string; readonly says: string; readonly pill?: { readonly text: string; readonly tone: Tone } }
-  | { readonly kind: 'find'; readonly label: string; readonly value: string; readonly from: readonly Who[]; /** Where a person's page is, before their id. */ readonly href: string }
   | { readonly kind: 'orgcard'; readonly card: OrgCard; readonly answers: Answers; readonly version: number; /** There is a pilot to try it on first. */ readonly pilot: boolean; readonly url: string; readonly back: string }
   /** The way back to the page this one came from, at its foot. */
   | { readonly kind: 'back'; readonly label: string; readonly href: string }

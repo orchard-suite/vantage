@@ -23,7 +23,7 @@ import { isMine, personNamed, profileHref, profileOf, type Lately, type Profile 
 import { readPrefs } from '../prefs/repo.ts';
 import { can } from '../roles.ts';
 import { sendPage } from './app-page.ts';
-import { personSheetHref } from './admin-pane/paths.ts';
+import { adminPersonHref } from './admin-pane/paths.ts';
 import { PEOPLE_HREF, personHref, sendEveryone } from './people-page.ts';
 import type { ViewTab } from './view-tabs.ts';
 
@@ -74,7 +74,7 @@ async function sendPerson(ctx: AppContext, c: Context<HubEnv>, p: Principal, id:
   const readAt = new Date().toISOString();
   const x = await personNamed(ctx, p, id);
   const own = isMine(p, x.id);
-  const href = ws ? `/w/${encodeURIComponent(ws.slug)}` : personHref(x.id);
+  const href = ws ? `/w/${encodeURIComponent(ws.slug)}` : adminPersonHref(x.id);
   const asOthers = own && c.req.query('as') === 'others';
   const mine = own && !asOthers;
   const opens = !!ws && (await memberWorkspaces(ctx.db, p)).some((w) => w.id === ws.id);
@@ -96,7 +96,7 @@ async function sendPerson(ctx: AppContext, c: Context<HubEnv>, p: Principal, id:
     named,
     ...(part ? { own: part } : {}),
     ...(fresh ? { fresh: { since: nearDay(dayOf(fresh.since)), lines: fresh.lines } } : {}),
-    ...(!asOthers && can(p, 'people', 'read') ? { manage: personSheetHref(x.id) } : {}),
+    ...(!asOthers && can(p, 'people', 'read') ? { manage: adminPersonHref(x.id) } : {}),
     ...(prefs ? { hide: prefs['badges.hide'] } : {}),
     readAt,
   };

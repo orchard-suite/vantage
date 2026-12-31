@@ -104,7 +104,7 @@ export const voicePage: Page = async ({ ctx, p, s, acts }) => {
     ),
     section('versions', 'Versions', story, { acts: [link('All versions', sproutHref('voice/words'))] }),
   ];
-  return { title: 'Voice and rules', says: 'What Sprout knows about your organization, and how it acts here.', acts: s.hostTemplate || s.ownMachines ? [{ kind: 'ask', label: 'Try it', prompt: 'Tell me who we are, how you talk here, and which house rules you follow.' }] : [], blocks };
+  return { title: 'Instructions', says: 'What Sprout knows about your organization, and how it acts here.', acts: s.hostTemplate || s.ownMachines ? [{ kind: 'ask', label: 'Try it', prompt: 'Tell me who we are, how you talk here, and which house rules you follow.' }] : [], blocks };
 };
 
 /** One card of the organization's, with its answers. */

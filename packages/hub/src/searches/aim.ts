@@ -127,6 +127,7 @@ export async function aimOf(ctx: AppContext, p: Principal, given: Address): Prom
     case 'load':
     case 'load-budgets':
     case 'hub':
+    case 'hub-under':
     case 'hub-settings':
     case 'sprout-console':
     case 'friction-points':

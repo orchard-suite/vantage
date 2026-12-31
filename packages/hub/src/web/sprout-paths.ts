@@ -9,7 +9,7 @@ export const SPROUT_NAV = [
     ['service', 'Service', 'Whether it is up, fast, and has room'],
   ]],
   ['Set up', [
-    ['voice', 'Voice and rules', 'What it knows about your organization, and how it acts'],
+    ['voice', 'Instructions', 'What it knows about your organization, and how it acts'],
     ['models', 'Models and computers', 'What does the thinking, and where it runs'],
     ['agents', 'Agents and skills', 'Helpers with their own job, and know-how'],
     ['people', 'Rollout waves', 'Who may use Sprout, and who gets it next'],
@@ -18,8 +18,7 @@ export const SPROUT_NAV = [
     ['versions', 'Versions', 'What is running, and who gets the new one first'],
   ]],
   ['One at a time', [
-    ['apps', 'Apps and tools', 'What it can reach, and for whom'],
-    ['help', 'Help a person', 'Someone says Sprout is broken'],
+    ['apps', 'Tools', 'What it can reach, and for whom'],
   ]],
 ] as const;
 
@@ -41,10 +40,10 @@ export type SproutUnder = keyof typeof SPROUT_UNDER;
 
 /** The tabs over a page that has parts changed whole on pages of their own: the page itself, then each part. */
 export const SPROUT_TABS = {
-  voice: [['voice', 'Voice and rules'], ['voice/personas', 'Personas'], ['voice/form', 'The form'], ['voice/reads', 'What Sprout reads'], ['voice/words', 'Own words']],
+  voice: [['voice', 'Instructions'], ['voice/personas', 'Personas'], ['voice/form', 'The form'], ['voice/reads', 'What Sprout reads'], ['voice/words', 'Own words']],
   models: [['models', 'Models and computers'], ['models/text', 'Settings as text']],
   agents: [['agents', 'Agents and skills'], ['agents/all', 'Who may use each'], ['agents/skills', 'Where skills come from']],
-  apps: [['apps', 'Apps and tools'], ['apps/all', 'Every tool']],
+  apps: [['apps', 'Tools'], ['apps/all', 'Every tool']],
 } as const satisfies Partial<Record<SproutPage, readonly (readonly [SproutPage | SproutUnder, string])[]>>;
 export type SproutTabbed = keyof typeof SPROUT_TABS;
 export const isTabbed = (path: string): path is SproutTabbed => Object.hasOwn(SPROUT_TABS, path);
@@ -53,7 +52,7 @@ export const isTabbed = (path: string): path is SproutTabbed => Object.hasOwn(SP
 export const ROOM_LIVE = '/service/running/live';
 
 /** A page of the section, or one under it. */
-export const sproutHref = (page: SproutPage | SproutUnder | 'service/running' | 'service/plan' | `failures/${string}` | `voice/card/${string}` | `help/${string}`, q: Readonly<Record<string, string | undefined>> = {}): string => {
+export const sproutHref = (page: SproutPage | SproutUnder | 'service/running' | 'service/plan' | `failures/${string}` | `voice/card/${string}`, q: Readonly<Record<string, string | undefined>> = {}): string => {
   const query = Object.entries(q).flatMap(([k, v]) => (v ? [`${k}=${encodeURIComponent(v)}`] : [])).join('&');
   return `${SPROUT_ROOM}/${page}${query ? `?${query}` : ''}`;
 };

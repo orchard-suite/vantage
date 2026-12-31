@@ -201,7 +201,7 @@ export function AdminMoneyJobs({ view: v }: { readonly view: ViewOf<'admin-money
   const j = v.jobs;
   return (
     <div className="adm mn">
-      <JobsHeader m={v.money} />
+      <JobsHeader m={v.money} tabs={v.tabs} />
       {j.notice ? <Bad n={j.notice} /> : null}
       <section className="mn-hero">
         <p className="mn-big">{j.hero.big}</p>

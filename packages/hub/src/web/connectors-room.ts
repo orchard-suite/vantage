@@ -1,5 +1,5 @@
 /**
- * The Connectors and drift room (VAN-5048 point 4), as a model the app
+ * The Connectors room (VAN-5048 point 4), as a model the app
  * draws: every connector as one square, colored by its last read and
  * grouped by kind; the one it opens, with its recent reads, how long it
  * has failed and what that stopped, and Read now and Stop beside it; the

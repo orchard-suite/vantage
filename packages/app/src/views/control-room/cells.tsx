@@ -7,11 +7,11 @@ import type { Across, GroupBy } from '../../../../hub/src/web/admin-pane/paths.t
 import { DAY, SPACE, TOOL, type Fixed } from '../../../../hub/src/web/admin-pane/rows.ts';
 import { markSays } from './bits.tsx';
 
-/** A column: one of the grid's own, or a tool, a space, or a day of the month by its id. */
+/** A column: one of the grid's own, or a tool, a space, a day of the month, or a source of instructions by its id. */
 export interface Col extends GridColumn {
   readonly name: string;
-  readonly of: Fixed | 'tool' | 'space' | 'day';
-  /** The tool's or the space's own id. */
+  readonly of: Fixed | 'tool' | 'space' | 'day' | 'source';
+  /** The tool's, the space's, or the source's own id. */
   readonly ref: string;
   /** Which day of the month, from 0. */
   readonly day: number;
@@ -72,7 +72,7 @@ const icon = (d: string): ReactNode => (
   </svg>
 );
 export const YES = icon('M2.2 6.5l2.6 2.6 5-5.8');
-const NO = icon('M2.5 2.5l7 7M9.5 2.5l-7 7');
+export const NO = icon('M2.5 2.5l7 7M9.5 2.5l-7 7');
 
 /** What a person holds of a tool: a check and how many times, a cross where it fails for them, a plus where they miss it. */
 function Hold({ is, h = [null, 0] }: { readonly is: Mark; readonly h?: readonly [number | null, number] }) {

@@ -56,6 +56,25 @@ async function limitForm(ctx: AppContext, p: Principal, id: string): Promise<Act
   };
 }
 
+/** Fills what a person left blank on their About me card, with none of what is there shown. */
+const aboutForm = (first: string, url: string): Act => ({
+  kind: 'form',
+  label: `Set up Your Sprout for ${first}`,
+  form: {
+    says: `It fills only what ${first} left blank, and you are not shown what is there. ${first} sees what you set, and can change it back.`,
+    method: 'PUT',
+    url: `${url}/setup`,
+    fields: [
+      { kind: 'text', id: 'role', label: 'What they do', rows: 2, max: 4000, hint: 'Like: Leads the Platform team, and runs the store systems.' },
+      { kind: 'text', id: 'team', label: 'Who they work with most', rows: 2, max: 4000 },
+      { kind: 'text', id: 'strong', label: 'What they know well', rows: 2, max: 4000 },
+      { kind: 'text', id: 'new', label: 'What is new to them', rows: 2, max: 4000 },
+    ],
+    save: 'Set it up',
+    done: `Set. ${first} has a note that says so.`,
+  },
+});
+
 export async function personSheet(ctx: AppContext, p: Principal, id: string): Promise<Sheet> {
   const db = ctx.dbRead;
   const [footprint, facts] = await Promise.all([adminFootprint(db, p.orgId), peopleFacts(db, p.orgId)]);
@@ -90,13 +109,13 @@ export async function personSheet(ctx: AppContext, p: Principal, id: string): Pr
     acts: [
       ...(ask ? askActs(ask.id, m.name, { raise: 'Raise their limit', no: 'Say no for now' }) : when<SheetAct>(sprout, await limitForm(ctx, p, id))),
       ...menu('Change role', m.calls.map(call)),
-      ...when<SheetAct>(m.viewAs && overrides(p) && !p.viewAs, { kind: 'as', label: 'See Vantage as them', person: id }),
+      ...when<SheetAct>(m.viewAs && overrides(p) && !p.viewAs, { kind: 'as', label: `See Vantage as ${first}`, person: id }),
       ...(sprout
         ? menu('Send help', [
             { kind: 'call', label: 'Send them the sign-in', method: 'POST', url: `${url}/signin`, done: `Sent to ${first}.` },
             { kind: 'call', label: 'Start their Sprout fresh', method: 'POST', url: `${url}/fresh`, confirm: `End what ${first}'s Sprout is doing now? Every chat stays, and the next message starts clean.`, done: 'Done. The next message starts clean.' },
             link('How their agents report what they cost', CONNECT),
-            link('See what works for them', `${sproutHref('help')}/${encodeURIComponent(id)}`),
+            aboutForm(first, url),
           ])
         : []),
     ],

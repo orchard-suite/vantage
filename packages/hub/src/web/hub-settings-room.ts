@@ -152,10 +152,13 @@ export interface HubSettingsFacts {
   readonly voice?: TeamVoiceModel;
 }
 
+/** The room's tabs, and beside them the badges, a page of its own (VAN-5048). */
+export const hubSettingsTabs = (on: HubSettingsTab | 'badges'): readonly ViewTab[] => [...HUB_SETTINGS_TABS.map((id) => ({ label: TAB_WORDS[id], href: hubSettingsHref(id), current: id === on })), { label: 'Badges', href: '/admin/badges', current: on === 'badges' }];
+
 export function adminHubModel(f: HubSettingsFacts, now = Date.now()): AdminHubModel {
   return {
     tab: f.tab,
-    tabs: HUB_SETTINGS_TABS.map((id) => ({ label: TAB_WORDS[id], href: hubSettingsHref(id), current: id === f.tab })),
+    tabs: hubSettingsTabs(f.tab),
     policy: { settings: settingsOf(f.policy), deployment: settingsOf(f.config), follows: f.follows, url: '/api/v1/admin/hub-settings' },
     favorites: f.favorites,
     targets: f.footprint.workspaces

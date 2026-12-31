@@ -3,11 +3,10 @@
  * the blocks the hub built it from (web/sprout-console/blocks.ts). Every
  * page is this one drawing, so a new page is a new model and nothing here.
  */
-import { useId, useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type PointerEvent } from 'react';
 import type { Block, Roster } from '../../../../hub/src/web/sprout-console/blocks.ts';
 import type { ViewOf } from '../../../../hub/src/web/views.ts';
 import { SignInFace, PageHeader } from '../../kit/marks.tsx';
-import { navigate } from '../../lib/router.ts';
 import { SproutHead, tabHrefs } from '../sprout-tabs.tsx';
 import { Leaf } from '../your-sprout.tsx';
 import { Pill, useOpening } from './acts.tsx';
@@ -15,45 +14,6 @@ import { OrgCardView } from './org-card.tsx';
 import { SectionView } from './parts.tsx';
 import { HotBoxes } from './room.tsx';
 import { useAgain } from './again.ts';
-
-/** Finds a person by name and opens their page. */
-function Find({ b }: { readonly b: Extract<Block, { kind: 'find' }> }) {
-  const id = useId();
-  const [typed, setTyped] = useState(b.value);
-  const go = (text: string): void => {
-    const t = text.trim().toLowerCase();
-    const hits = b.from.filter((w) => w.name.toLowerCase() === t);
-    if (hits.length === 1 && hits[0]!.name !== b.value) navigate(`${b.href}${encodeURIComponent(hits[0]!.ref)}`);
-  };
-  return (
-    <form
-      className="scn-find"
-      role="search"
-      onSubmit={(e) => {
-        e.preventDefault();
-        go(typed);
-      }}
-    >
-      <input
-        className="field"
-        list={id}
-        aria-label={b.label}
-        placeholder={b.label}
-        autoComplete="off"
-        value={typed}
-        onChange={(e) => {
-          setTyped(e.target.value);
-          go(e.target.value);
-        }}
-      />
-      <datalist id={id}>
-        {b.from.map((w) => (
-          <option key={w.ref} value={w.name} />
-        ))}
-      </datalist>
-    </form>
-  );
-}
 
 function BlockView({ b, roster }: { readonly b: Block; readonly roster: Roster }) {
   switch (b.kind) {
@@ -92,17 +52,6 @@ function BlockView({ b, roster }: { readonly b: Block; readonly roster: Roster }
           ))}
         </div>
       );
-    case 'person':
-      return (
-        <div className="ys-card">
-          <b>
-            {b.name}
-            {b.pill ? <Pill {...b.pill} /> : null}
-          </b>
-          <p>{b.says}</p>
-        </div>
-      );
-    case 'find': return <Find key={b.value} b={b} />;
     case 'orgcard': return <OrgCardView key={b.version} b={b} />;
     case 'back':
       return (
