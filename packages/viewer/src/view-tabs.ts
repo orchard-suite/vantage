@@ -20,6 +20,7 @@ export function tabsShown<V extends { readonly id: string }>(order: readonly V[]
 
 export class ViewTabs {
   readonly el: HTMLElement;
+  private order: readonly BundleView[] = [];
 
   constructor(
     private readonly onPick: (view: BundleView) => void,
@@ -31,7 +32,13 @@ export class ViewTabs {
   }
 
   render(views: readonly BundleView[], currentId: string | undefined, parts: boolean): void {
-    const order = pickerOrder(views, parts);
+    this.order = pickerOrder(views, parts);
+    this.mark(currentId);
+  }
+
+  /** Marks the view the reader is on, which always has a tab; none while the overview shows. */
+  mark(currentId: string | undefined): void {
+    const { order } = this;
     const shown = tabsShown(order, currentId);
     const tabs = shown.map((v) => {
       const b = h('button', 'v-tab', v.title);
