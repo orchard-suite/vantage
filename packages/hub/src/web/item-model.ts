@@ -5,6 +5,7 @@
  * column. Words a helper the browser cannot run would say come laid out here; keys in prose come as links
  * the hub rendered.
  */
+import type { Starting } from '@vantage/layout';
 import { stateWords } from '../tracking/event-text.ts';
 import type { StartOffer } from '../sprout/item-start.ts';
 import type { ConversationState } from '../sprout/contract.ts';
@@ -261,6 +262,8 @@ export interface ItemModel {
   readonly split?: Split;
   /** The go that holds it, its own or one on an item above it, which the page leads with (VAN-3211). */
   readonly go?: GoLead;
+  /** Where its own start stands before a builder has it: opening, waiting for its machine, or failed, with why. */
+  readonly starting?: Starting;
   /** The plan it is in that nobody has run. */
   readonly draftPlan?: GoLead['plan'];
   readonly heldUp?: HeldUp;
@@ -549,6 +552,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(r.partsTotal && !r.chain.length && !c.goal ? { epic: true as const } : {}),
     ...(m.run ? { run: m.run } : {}), ...(split ? { split } : {}),
     ...(m.go ? { go: m.go.move === 'run' && haltsOf(m) ? { ...m.go, says: `Its agent ${haltsOf(m)}.` } : m.go } : {}),
+    ...(m.starting ? { starting: m.starting } : {}),
     ...(m.draftPlan ? { draftPlan: m.draftPlan } : {}), ...(m.heldUp ? { heldUp: m.heldUp } : {}),
     ...(m.steps?.copies
       ? { steps: { copies: m.steps.copies, rows: m.steps.rows.map((s) => ({ key: s.key, href: home(s.key), title: s.title, words: s.cycle ? `${s.runs} run${s.runs === 1 ? '' : 's'}, half within ${days(s.cycle.p50)}, most within ${days(s.cycle.p85)}` : 'no finished run yet' })), hidden: m.steps.hidden } }

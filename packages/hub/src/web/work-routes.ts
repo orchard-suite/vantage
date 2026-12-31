@@ -14,6 +14,7 @@ import { itemHref } from './item-href.ts';
 import { startOffer } from '../sprout/item-start.ts';
 import { runsWait } from '../sprout/run-waits.ts';
 import { buildsFor, startAhead, startsWork } from '../tracking/start.ts';
+import { startingOf } from '../tracking/starting.ts';
 import { stepJob } from '../tracking/plan-ready.ts';
 import { alignmentOn } from '../tracking/align.ts';
 import { isWorked } from '../tracking/worked.ts';
@@ -386,6 +387,8 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       steps: card.related.partsTotal && !card.goal ? await stepsOf(ctx, p, f) : undefined,
       ...(plan ? { plan, run: await shownSheet(ctx.dbRead, p.orgId, runSheet(plan.schedule, f.item.key, card.holders[0])) } : {}),
       go: f.item.class === 'done' || f.item.class === 'parked' ? undefined : await goLeadOf(ctx, p, f),
+      // Read where writes land: the page reads this right after its own start. An item with no go of its own costs no read.
+      starting: f.item.go && !f.item.holders.length ? (await startingOf(ctx, ctx.db, p.orgId, [f.item.id])).get(f.item.id)?.starting : undefined,
       draftPlan: f.item.class === 'not-started' ? await draftPlanOf(ctx, p, f) : undefined,
       heldUp,
       questionKind: f.caller.role === 'author' ? questionOffer(taskKindIn(await kindsIn(ctx.db, p.orgId, [f.item.workspaceId]))) : undefined,

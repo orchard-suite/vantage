@@ -6,6 +6,7 @@
  * they press stands under it in a line each. A start on blocked work brings
  * in everything in its way, in order, so the buttons here say how many.
  */
+import { startingWords, type Starting } from '@vantage/layout';
 import type { StartAhead } from '../tracking/start.ts';
 import { escapeHtml } from './html.ts';
 import type { CardBtn, PillLook, Tone } from './item-acts.ts';
@@ -60,6 +61,13 @@ export function inLineLine(steps: readonly StartStep[], a: StartAhead | undefine
   if (turn || !steps.length) return { ...line, html: `Starts by itself when ${!turn && limit ? (limit === 'spend' ? 'spend allows' : 'a builder is free') : 'its turn comes'}` };
   if (steps.length === 1) return { ...line, html: `Starts by itself when ${steps[0]!.html} is done` };
   return { ...line, html: 'Starts by itself when ', count: others(steps.length), end: ' are done' };
+}
+
+/** A start its reader's press set going, before a builder has it: on its way, waiting for its machine, or failed, with why. None where another card says it: a start in line behind a limit, or one that waits for a yes. */
+export function startingLine(s: Starting): CardLine | undefined {
+  if (s.step === 'opening') return { dot: 'work', html: s.again ? 'Restarting' : 'Starting', under: [...(s.again ? [escapeHtml(`${s.again.replace(/[.\s]+$/, '')}.`)] : []), 'A builder is on its way. You can move on.'] };
+  if (s.step === 'asleep' || s.step === 'failed') return { dot: s.step === 'failed' ? 'stop' : 'work', html: escapeHtml(startingWords(s)), under: [] };
+  return undefined;
 }
 
 /** What a start on blocked work reads of its page. */
