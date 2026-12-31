@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.160.1](https://github.com/orchard-suite/vantage/compare/v11.160.0...v11.160.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** hold space layers and read finds in one trip ([0ee3dbf](https://github.com/orchard-suite/vantage/commit/0ee3dbfef4d149495a7b0c53a8f114fe474be6be))
+* **vantage:** count a search in one trip ([02cdbcf](https://github.com/orchard-suite/vantage/commit/02cdbcf77dc0047a44bac4dca0bb6c2712497462))
+
 ## [11.160.0](https://github.com/orchard-suite/vantage/compare/v11.159.3...v11.160.0) (2026-12-31)
 
 ### Features
