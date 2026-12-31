@@ -6889,7 +6889,9 @@ checkout leaves the right total."
 - One read is enough. No chain of events, no "it" that could be two
   things, no clever turn, no second fact that belongs to other work.
 - Keep the small words ("a", "the", "when"). A title is a sentence, not a
-  headline.
+  headline, and never only a label: "A weekly report lists every order
+  that shipped late", never "Late order report". No tag, number, or code
+  stands in front of it.
 - Name real things a newcomer knows: the product, the team, a tool by
   its name (Jira, Slack, a phone).
 - Give an example in place of an inside word: "rules like 'close the
