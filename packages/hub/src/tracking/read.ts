@@ -40,7 +40,7 @@ import { dueOf, type Due } from './due.ts';
 import { DELEGATIONS } from './standing.ts';
 import { isProposal, proposalView, type ProposalView } from './proposal.ts';
 import { exposureOf, exposureText, isRequest, isRisk } from './risk.ts';
-import { askedFor, requestWork } from './request-status.ts';
+import { askedFor, requestWork, type AskedWork } from './request-status.ts';
 import { isOpen } from './request-types.ts';
 import { sitedOf, type Sited } from '../catalog/features.ts';
 import { isWork } from './proof-close.ts';
@@ -93,7 +93,8 @@ export interface Card {
   /** For a request whose lane promises something: each target, and how it stands now (VAN-3155 point 16). */
   readonly targets?: readonly TargetLine[];
   /** On a piece of work: everyone who asked for it, through each request it is the work of (VAN-3211). */
-  readonly askedBy?: readonly string[];
+  readonly askedBy?: AskedWork;
+  /** For a request: who else asked for it, after its first asker (VAN-3155). */ readonly askers?: readonly string[];
   /** Where it sits in the product: the features and the domain its labels name, by name where the catalog answers (VAN-3211). */
   readonly sited?: Sited;
   /** Who answers for it: a person's email, or team:<slug> (VAN-3024). */
@@ -225,7 +226,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const parentId = item.links.find((l) => l.rel === 'part-of')?.target;
   // Every read the card makes is asked at once, so the loader sends what it can together (VAN-3123 point 6).
   const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, behind, askedBy, sited, filing, lane, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, money, owed] = await Promise.all([
-    people(ctx, item.watchers),
+    people(ctx, [...item.watchers, ...item.askers]),
     membersOf(ctx.db, item.orgId, def),
     daysUnder(ctx.db, item.id),
     delegationText(ctx.db, item),
@@ -239,7 +240,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     planPlace(ctx, p, item),
     item.class === 'done' || item.showcase ? showcaseLine(ctx.db, ctx.config.PUBLIC_URL, item) : undefined,
     requestWork(ctx, p, def, item),
-    isWork(def) ? askedFor(ctx, p, item) : [],
+    isWork(def) ? askedFor(ctx, p, item) : undefined,
     sitedOf(ctx, p, item.labels),
     filingOf(ctx, f),
     isRequest(def) || item.links.some((l) => l.rel === 'came-from') ? laneName(ctx.db, item.id) : undefined,
@@ -272,11 +273,12 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     stateText: behind?.stage ? STAGE_WORDS[behind.stage] : (stateOf(def, item.state)?.text ?? item.state),
     class: item.class,
     ...(behind ? { behind } : {}),
-    ...(askedBy.length ? { askedBy } : {}),
+    ...(askedBy ? { askedBy } : {}),
     ...(sited ? { sited } : {}),
     since: dayOf(item.stateSince),
     filed: dayOf(item.createdAt),
     asker,
+    ...(item.askers.length ? { askers: item.askers.map((a) => who.get(a) ?? 'a person') } : {}),
     ...(onPeopleWork(def) ? { trackerWords: true as const } : {}),
     ...(filing ? { filing } : {}),
     ...(lane ? { lane } : {}),
@@ -497,8 +499,8 @@ export async function changes(ctx: AppContext, p: Principal, opts: { after?: num
   params.push(await feedBound(ctx.db));
   const upTo = `e.position <= $${params.length}`;
   // The feed reads the primary: a reader that saw a position must never miss an event a replica has not caught up to.
-  const rows = await ctx.db.query<{ whole: boolean; id: string; kind_id: string; asker_id: string | null; labels: ItemState['labels']; position: string; key: string; address: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; proposal: string | null; actor_kind: string; token_id: string | null; surface: string; data: EventData }>(
-    `select ${vis.sql} as whole, i.id, i.kind_id, i.asker_id, i.labels, e.position, i.key, k.address, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.actor_kind, e.token_id, e.surface, e.data from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where e.org_id = $1 and e.position > $2 and ${upTo}${kinds} and ${seen} and (${vis.sql} or ${pub.sql}) order by e.position limit ${limit}`,
+  const rows = await ctx.db.query<{ whole: boolean; id: string; kind_id: string; asker_id: string | null; askers: string[]; labels: ItemState['labels']; position: string; key: string; address: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; proposal: string | null; actor_kind: string; token_id: string | null; surface: string; data: EventData }>(
+    `select ${vis.sql} as whole, i.id, i.kind_id, i.asker_id, i.askers, i.labels, e.position, i.key, k.address, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.actor_kind, e.token_id, e.surface, e.data from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where e.org_id = $1 and e.position > $2 and ${upTo}${kinds} and ${seen} and (${vis.sql} or ${pub.sql}) order by e.position limit ${limit}`,
     params,
   );
   const who = await people(ctx, rows.map((x) => x.actor_id));

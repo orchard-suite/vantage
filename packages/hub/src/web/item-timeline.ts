@@ -17,7 +17,7 @@ import type { Found } from '../tracking/access.ts';
 import { mayChangeNote, type NoteChanger } from '../tracking/note-fix.ts';
 import { STEP_FOUND } from '../tracking/question-shape.ts';
 import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner, type Said } from '../tracking/state.ts';
-import { DONE, RELEASED, stateWords, RUN_ACTED, RUN_ENDED, openedText, taggedText } from '../tracking/event-text.ts';
+import { DONE, RELEASED, stateWords, RUN_ACTED, RUN_ENDED, joinedText, openedText, taggedText } from '../tracking/event-text.ts';
 import { maskedWords, withheldWords } from '../tracking/masked.ts';
 import { people } from '../tracking/read.ts';
 import { agentLabels } from '../auth/agents.ts';
@@ -294,6 +294,9 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
       case 'opened':
         push(openedText(d.open));
         break;
+      case 'joined':
+        push(joinedText(d, names.get(d.userId)));
+        break;
       case 'note-retracted':
         push('retracted a note', [], d.reason ? { text: d.reason } : {});
         break;
@@ -400,6 +403,7 @@ function peopleIn(d: EventData): (string | null)[] {
     case 'held':
     case 'released':
     case 'watched':
+    case 'joined':
       return [d.userId];
     case 'created':
     case 'mirrored':

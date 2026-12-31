@@ -3,6 +3,7 @@
  * run's events, the Desk, and the Floor: one wording wherever an event is
  * told. The item's timeline shares the words here.
  */
+import type { JoinedEvent } from './asker-shape.ts';
 import { sharesText } from './shares.ts';
 import type { EventData, LinkRel, ReleaseHow, RunAct, RunOutcome } from './state.ts';
 import { NEXT_ROUND } from './state.ts';
@@ -56,6 +57,9 @@ export const RUN_ACTED: Readonly<Record<RunAct, string>> = { retry: 'retried', r
 
 /** What opening a request, or making it private again, says it did (VAN-3155). */
 export const openedText = (open: boolean): string => (open ? 'opened it to everyone who may file here' : 'made it private');
+
+/** What it says when one more person asks for a request (VAN-3155), named where the reader may know them. */
+export const joinedText = (d: Pick<JoinedEvent, 'how'>, who = 'a person'): string => (!d.how ? 'joined it: they ask for it too' : d.how === 'added' ? `added ${who} as someone who asks for it` : `brought in ${who}, who asked for it on a request joined to this one`);
 
 /** How each end of an agent's try reads. */
 export const RUN_ENDED: Readonly<Record<RunOutcome, string>> = { done: 'done', failed: 'failed', waiting: 'waiting for a person', aborted: 'stopped', budget: 'out of budget' };
@@ -130,6 +134,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return d.audience === 'public' ? `made note ${d.note} public` : `kept note ${d.note} for the team`;
     case 'opened':
       return openedText(d.open);
+    case 'joined':
+      return joinedText(d);
     case 'suggested':
       return `suggested for the move to ${stateWords(d.to)}: ${line(suggestionText(d))}`;
     case 'aligned':

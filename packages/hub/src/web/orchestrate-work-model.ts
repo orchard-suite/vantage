@@ -65,6 +65,8 @@ export interface WorkRow {
   /** Its id in the tracker it came from, and the name of who asked for it. */
   readonly ref?: string;
   readonly asker?: string;
+  /** How many people asked for it: a request's own askers, or for work those of the requests it came from (VAN-3155 point 17). */
+  readonly asked?: number;
   /** The day it was filed. */
   readonly created?: string;
   /** What someone asked for, not work: the builds that answer it, by key. */

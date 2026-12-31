@@ -132,6 +132,7 @@ async function seedAsked(call: Call, bob: Person, sam: Person): Promise<void> {
   await call(sam.headers, 'POST', `/items/${key}/links`, { rel: 'proof', target: work.key });
   await call(sam.headers, 'POST', `/items/${key}/align`, { verdict: 'fits', brief: 'Clerks in two other stores say the same.' });
   await call(sam.headers, 'POST', `/items/${key}/move`, { to: 'accepted' });
+  await call(sam.headers, 'POST', `/items/${key}/askers`, { person: 'dee@example.com' });
   await call(bob.headers, 'PUT', '/items', { kind: 'STO', title: 'A second card reader for the till', labels: { type: 'buy', manager: 'dee@example.com', cost: 240 }, body: 'On Saturdays the line at the till reaches the door. One reader is not enough.' });
 }
 

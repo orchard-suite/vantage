@@ -10,6 +10,7 @@
  */
 import type { BaseKind } from '@vantage/model';
 import type { Db } from '../db/db.ts';
+import { isAsker } from './asker-shape.ts';
 import { PUBLIC_BODY, type Audience, type NoteFile } from './audience.ts';
 import { kindById, rootOf, type KindDef } from './kinds.ts';
 import { noteText } from './note-sql.ts';
@@ -17,13 +18,13 @@ import { typeNamed } from './request-types.ts';
 import type { EventData, EventType, ItemState, LabelValue, Owner, Question } from './state.ts';
 
 /** The only event types a public reader ever sees. */
-export const PUBLIC_EVENTS = ['created', 'changed', 'moved', 'noted', 'note-edited', 'note-retracted', 'note-audience', 'attached', 'detached', 'asked', 'reworded', 'answered', 'withdrawn', 'opened'] as const satisfies readonly EventType[];
+export const PUBLIC_EVENTS = ['created', 'changed', 'moved', 'noted', 'note-edited', 'note-retracted', 'note-audience', 'attached', 'detached', 'asked', 'reworded', 'answered', 'withdrawn', 'opened', 'joined'] as const satisfies readonly EventType[];
 
 /** The kinds with a public view: a request, and a roadmap item. */
 const PUBLIC_ROOTS: ReadonlySet<BaseKind | undefined> = new Set(['request', 'roadmap-item']);
 
 /** Who asked, as the public view knows an asker: a request's. Any other item was filed by its team. */
-export const askerOf = (def: Pick<KindDef, 'base' | 'root'>, item: Pick<ItemState, 'askerId'>): string | null => (rootOf(def) === 'request' ? item.askerId : null);
+export const askingOf = (def: Pick<KindDef, 'base' | 'root'>, item: Pick<ItemState, 'askerId' | 'askers'>): Pick<ItemState, 'askerId' | 'askers'> => (rootOf(def) === 'request' ? item : { askerId: null, askers: [] });
 
 /** Who reads the stream: a question asked of them is theirs to see. */
 export interface PublicReader {
@@ -61,8 +62,8 @@ export function shownLabels(def: Pick<KindDef, 'types'>, labels: Readonly<Record
   return Object.fromEntries(Object.entries(labels).flatMap(([k, v]) => (names.has(k) && v !== null ? [[k, v] as const] : [])));
 }
 
-/** Whether a question is one the public view shows: it is put to the reader, or by someone to the request's asker. One the hub asks is read by whom it asks alone. */
-export const askedOfPublic = (q: { readonly to: readonly Owner[]; readonly by: string | null }, askerId: string | null, r: PublicReader): boolean => q.to.some((o) => (o.kind === 'user' ? o.id === r.userId || (o.id === askerId && q.by !== null) : r.teamIds.includes(o.id)));
+/** Whether a question is one the public view shows: it is put to the reader, or by someone to one of the request's askers. One the hub asks is read by whom it asks alone. */
+export const askedOfPublic = (q: { readonly to: readonly Owner[]; readonly by: string | null }, s: Pick<ItemState, 'askerId' | 'askers'>, r: PublicReader): boolean => q.to.some((o) => (o.kind === 'user' ? o.id === r.userId || (isAsker(s, o.id) && q.by !== null) : r.teamIds.includes(o.id)));
 
 /** What the whole log says of each note, file, and question now: an old event is shown by what holds today. */
 interface Now {
@@ -71,7 +72,7 @@ interface Now {
   readonly questions: ReadonlySet<string>;
 }
 
-function nowOf(rows: readonly Logged[], askerId: string | null, r: PublicReader): Now {
+function nowOf(rows: readonly Logged[], s: Pick<ItemState, 'askerId' | 'askers'>, r: PublicReader): Now {
   const notes = new Map<number, { audience: Audience; text: string; edited: boolean; retracted: boolean; files: readonly NoteFile[] }>();
   const files = new Set<string>();
   const questions = new Set<string>();
@@ -82,7 +83,7 @@ function nowOf(rows: readonly Logged[], askerId: string | null, r: PublicReader)
     if (note && d.type === 'note-edited') Object.assign(note, { text: d.text, edited: true });
     if (note && d.type === 'note-retracted') note.retracted = true;
     if (note && d.type === 'note-audience') note.audience = d.audience;
-    if (d.type === 'asked' && askedOfPublic(d, askerId, r)) questions.add(d.id);
+    if (d.type === 'asked' && askedOfPublic(d, s, r)) questions.add(d.id);
     if (d.type === 'attached' && d.audience === 'public') files.add(d.fileId);
     if (d.type === 'answered' && questions.has(d.asked)) for (const f of d.files ?? []) files.add(f.id);
   }
@@ -102,7 +103,7 @@ export const asWritten = (q: Pick<Question, 'header' | 'why' | 'options' | 'choi
 });
 
 /** One event as the public reads it, or none. */
-function shown(x: Logged, now: Now, def: KindDef, type: LabelValue | undefined, bodyMoved: boolean): EventData | undefined {
+function shown(x: Logged, now: Now, def: KindDef, type: LabelValue | undefined, bodyMoved: boolean, r: PublicReader): EventData | undefined {
   const d = x.data;
   const own = now.notes.get(Number(x.position));
   const open = own?.audience === 'public' && !own.retracted;
@@ -144,6 +145,9 @@ function shown(x: Logged, now: Now, def: KindDef, type: LabelValue | undefined, 
       return now.questions.has(d.asked) ? { type: 'withdrawn', asked: d.asked, note: d.note } : undefined;
     case 'opened':
       return { type: 'opened', open: d.open };
+    // Who else asked is their own and the team's to know: the public reads that one more person did.
+    case 'joined':
+      return { type: 'joined', userId: d.userId === r.userId ? d.userId : '', ...(d.how ? { how: d.how } : {}) };
     default:
       return undefined;
   }
@@ -162,7 +166,7 @@ export interface PublicLog {
   readonly files: ReadonlySet<string>;
 }
 
-type Logs = Pick<ItemState, 'id' | 'kindId' | 'askerId' | 'labels'>;
+type Logs = Pick<ItemState, 'id' | 'kindId' | 'askerId' | 'askers' | 'labels'>;
 
 /** Each item's public stream, oldest first, read together. An item of a kind with no public view has none. */
 export async function publicLogs(db: Db, items: readonly Logs[], r: PublicReader): Promise<Map<string, PublicLog>> {
@@ -180,12 +184,12 @@ export async function publicLogs(db: Db, items: readonly Logs[], r: PublicReader
     const def = (await kindById(db, i.kindId))?.definition;
     if (!def || !PUBLIC_ROOTS.has(rootOf(def))) continue;
     const mine = by.get(i.id) ?? [];
-    const now = nowOf(mine, askerOf(def, i), r);
+    const now = nowOf(mine, askingOf(def, i), r);
     let words: string | null = null;
     const events = mine.flatMap((x): PublicEvent[] => {
       const moved = x.words !== null && x.words !== words;
       if (x.words !== null) words = x.words;
-      const data = shown(x, now, def, i.labels['type'], moved);
+      const data = shown(x, now, def, i.labels['type'], moved, r);
       const position = Number(x.position);
       return data ? [{ position, at: new Date(x.at).toISOString(), actorId: x.actor_id, agent: x.agent_id !== null, ...broughtBy(x.data), data, ...(now.notes.get(position)?.edited ? { edited: true as const } : {}) }] : [];
     });

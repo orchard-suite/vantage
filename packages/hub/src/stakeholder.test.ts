@@ -55,6 +55,7 @@ const shop = world(async (t) => {
 /** A body each write takes, by its route, so a refusal is of the caller and never of the shape. A new write names its own here. */
 const WRITES: Readonly<Record<string, unknown>> = {
   'POST /items/:item/move': { to: 'done' },
+  'POST /items/:item/askers': { person: 'cy@example.com' },
   'POST /items/:item/hold': { person: 'me' },
   'POST /items/:item/release': {},
   'POST /items/:item/abort': { note: 'Stop.' },

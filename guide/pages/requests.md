@@ -17,6 +17,26 @@ Do it here first. Then do it in your own space.
 
 You do not need to be a member of the space. By default, everyone in the organization can ask.
 
+### Someone asked for it already? Join them {#join}
+
+Look at the team's requests before you send one. If one says what you need, open it and press **I need this too**.
+
+![A request that someone else sent, with the button to ask for it too](pictures/request-join.webp)
+
+Now it is your request as well. You get an email at each step, and you can write to the team on the page. The team sees that one more person needs it, which helps more than a second request.
+
+You cannot join a private request, or one that is closed.
+
+### Add a person who needs it too {#add-a-person}
+
+1. Open a request you asked for.
+2. Beside **Asked by**, press **Add a person**.
+3. Type their name or email, and press **Add them**.
+
+They get an email that says so, and then one at each step. They can stop the emails at any time. On a private request, only the person who asked first can add people.
+
+People outside the team see how many asked. They do not see who.
+
 ## Follow your request
 
 You get an email at each step, from the moment you send the request. You do not have to open Vantage to know what happened. You can also open the request to see where it stands.
@@ -52,6 +72,9 @@ You can do more on the page of your own request:
 | Fix the title or your words | **Change your words** |
 | Say it is the same as a request that is already there | **Same as another request**, then give its key |
 | Hide it from others, or show it again | **Keep it private** |
+| Add someone who needs it too | **Add a person**, beside **Asked by** |
+
+Did you join a request someone else sent? Then you can write to the team, add people, and stop the emails. The words stay with the person who asked first, and only they can take it back.
 
 The person who owns the request, and whoever works on it, are told when you write. The page keeps what you changed and when.
 
@@ -76,7 +99,7 @@ When your request is done, the page shows your words beside what was made. If it
 
    ![One request, with the choices for answering it](pictures/request-page.webp)
 
-3. Read the lines under the title. They say who asked, when, and how it came in. They also say if that person is a member of the space.
+3. Read the lines under the title. They say who asked, when, and how it came in. They also say if that person is a member of the space. Under **Asked by** you see everyone who asked.
 4. Read what they need. It is under **In the words of**, with their name, so you know who "I" is.
 5. Choose one of three answers.
 
@@ -89,6 +112,22 @@ When your request is done, the page shows your words beside what was made. If it
 The page says **Routed to** you **to decide**, because the request came to you for an answer. In your [Inbox](view:inbox) and on the board, each request also says who it is from.
 
 The person who asked gets an email each time, and so does everyone who watches the request. Clear the list every few days. No answer is the worst answer.
+
+When you mark a request as a duplicate, the people who asked for it move to the one that stays. A line there says so, and they hear each step from then on.
+
+### File a request for someone else {#file-for-someone}
+
+Someone asks you in a call or a chat? Put it on the list for them.
+
+1. Open the form, and turn on **File it for someone else**.
+2. Type their email.
+3. Fill in the rest, and press **File the request**.
+
+![The form with the switch on, to file a request for someone else](pictures/request-for.webp)
+
+It is their request, not yours. They get an email that says you filed it, and one at each step. The page says both names. If they never signed in to Vantage, the page tells you, and they hear by email.
+
+Only the team can do this.
 
 ### Answer the most urgent one first {#queue}
 
@@ -204,7 +243,8 @@ Sometimes the agent cannot sort a request. Then the request goes back to **Incom
 ## What happens after you accept
 
 - The request takes its state from the work. While the work is being built, the request says **Building**.
-- Many requests can point at one item. The item shows everyone who asked.
+- Many requests can point at one item. The item shows everyone who asked, and how many are in each [group](#who-asks).
+- To see what the most people want, open **Work**, turn on the column **Asked by**, and sort by **Most asked for**.
 - When the work ships, every request on it is resolved, and everyone who asked is told.
 - If the work is dropped, you are asked what to do with the request.
 

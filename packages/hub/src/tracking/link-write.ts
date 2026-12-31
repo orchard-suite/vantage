@@ -9,7 +9,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { LINK_RELS, type EventData, type ItemState, type LinkRel } from './state.ts';
-import { findReadable, notesAsAsker, requireAuthor } from './access.ts';
+import { findReadable, ownsAsk, requireAuthor } from './access.ts';
 import { heldLink, linkTarget, refuseContributor, repeatedBy } from './links.ts';
 import { askCommitCheck, namedCommit } from './commit-check.ts';
 import { membersOf, namedBy } from './gate.ts';
@@ -41,7 +41,7 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
   if (again) return again;
   const f = await findReadable(ctx, p, ref);
   // An asker who does not write the space says their own open request repeats another, and links nothing else (VAN-3155).
-  const repeats = input.rel === 'duplicates' && isRequest(f.kind.definition) && notesAsAsker(f) && f.caller.role !== 'author';
+  const repeats = input.rel === 'duplicates' && isRequest(f.kind.definition) && ownsAsk(f) && f.caller.role !== 'author';
   if (!repeats) requireAuthor(f);
   if (repeats && f.item.class !== 'not-started' && f.item.class !== 'in-progress') throw badRequest(`${f.item.key} is closed; only an open request is marked a duplicate`);
   if (!(LINK_RELS as readonly string[]).includes(input.rel)) throw badRequest(`a link is one of ${LINK_RELS.join(', ')}`);

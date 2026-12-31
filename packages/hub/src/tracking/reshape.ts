@@ -19,7 +19,8 @@ import { randomId } from '../crypto.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
-import { classOf, kindNamed, stateOf, type KindDef, type KindRow } from './kinds.ts';
+import { askersMoved } from './asker-join.ts';
+import { classOf, kindNamed, rootOf, stateOf, type KindDef, type KindRow } from './kinds.ts';
 import { filedByTeam, startOf } from './took-on.ts';
 import { checkMove, membersOf, namedBy, openMoves, type Members } from './gate.ts';
 import { checkLabels, withRequired } from './labels.ts';
@@ -274,7 +275,7 @@ export async function reshapeEvents(tx: Db, p: Principal, plan: Plan, s: ItemSta
       const carried = s.links.filter((l) => l.rel !== 'part-of' || !k.links.some((x) => x.rel === 'part-of')).filter((l) => !(l.rel === 'came-from' && l.target === k.id) && !k.links.some((x) => x.rel === l.rel && x.target === l.target));
       const notes = await notesToCarry(tx, s.id);
       const dup: ItemLink = { rel: 'duplicates', target: k.id };
-      const out: Pending[] = [on(s.id, { type: 'linked', ...dup }), ...park(words(`merged into ${k.key}`), [dup]), on(k.id, { type: 'merged', from: s.id, key: s.key, links: carried, notes: notes.length }), ...notes.map((n) => on(k.id, { type: 'noted', text: n.text, said: n.said }))];
+      const out: Pending[] = [on(s.id, { type: 'linked', ...dup }), ...park(words(`merged into ${k.key}`), [dup]), on(k.id, { type: 'merged', from: s.id, key: s.key, links: carried, notes: notes.length }), ...notes.map((n) => on(k.id, { type: 'noted', text: n.text, said: n.said })), ...(rootOf(def) === 'request' ? askersMoved(def, s, k).map((data) => on(k.id, data)) : [])];
       let again = '';
       if (approvedNow(def, k) || approvedNow(def, s)) {
         const back = openMoves(def, k, { ...f.caller, fenced: undefined }, members).find((o) => shapingStates(def).has(o.to))?.to;

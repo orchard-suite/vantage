@@ -186,7 +186,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   const person = async (who: string): Promise<string> => (who === 'me' ? p.userId : (await personByAddress(ctx.db, p.orgId, who)) ?? '-');
   if (q.holder === 'none') where.push("i.holders = '[]'::jsonb");
   else if (q.holder) add((n) => `i.holders ? $${n}`, await person(q.holder));
-  if (q.asker) add((n) => `i.asker_id = $${n}`, await person(q.asker));
+  if (q.asker) add((n) => `(i.asker_id = $${n} or i.askers ? $${n})`, await person(q.asker));
   if (q.ref) {
     const prefix = q.ref.endsWith('*');
     add((n) => (prefix ? `starts_with(i.ref, $${n})` : `i.ref = $${n}`), prefix ? q.ref.slice(0, -1) : q.ref);

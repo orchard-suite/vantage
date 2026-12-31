@@ -63,11 +63,41 @@ function Approvers({ type }: { readonly type: AskedType }) {
   return <span className="f-hint">{`Before the team can take it on, ${list} ${named.length === 1 ? 'has' : 'each have'} to approve it. The hub asks for you.`}</span>;
 }
 
+/** A member of the team files for the person who asked them: that person is its asker, and the request says who filed it. */
+function ForSomeone({ on, turn }: { readonly on: boolean; readonly turn: () => void }) {
+  return (
+    <>
+      <div className="rp-who">
+        <button type="button" className="switch" role="switch" aria-checked={on} aria-label="File it for someone else" onClick={turn} />
+        <span>
+          <b>File it for someone else</b>
+          <span>{on ? 'They are who asked, and they hear each step. The request says you filed it.' : 'For a person who asked you in a call, a mail, or a chat.'}</span>
+        </span>
+      </div>
+      {on ? (
+        <>
+          <label htmlFor="rq-for">Who asked</label>
+          <input className="field" id="rq-for" name="for" type="email" list="rq-for-people" required maxLength={254} placeholder="Their email" autoComplete="off" aria-describedby="rq-for-hint" />
+          <datalist id="rq-for-people">
+            {everyone().map((p) => (
+              <option key={p.address} value={p.address} label={p.name} />
+            ))}
+          </datalist>
+          <span className="f-hint" id="rq-for-hint">
+            Someone who never signed in is told by mail.
+          </span>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
   const w = useWrite();
   // One type is no choice; among more, the asker picks and nothing is picked for them.
   const [picked, setPicked] = useState(m.types.length === 1 ? m.types[0]!.name : '');
   const [alone, setAlone] = useState(false);
+  const [forOther, setForOther] = useState(false);
   const type = m.types.find((t) => t.name === picked);
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
@@ -77,7 +107,7 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
       const v = text(`rq-${a.name}`);
       return v ? [[a.name, a.type === 'number' || a.type === 'money' ? Number(v) : v]] : [];
     });
-    void w.run<{ key?: string }>('PUT', '/api/v1/items', { kind: m.asks.address, title: text('title'), body: text('body'), ...(type ? { labels: { type: type.name, ...Object.fromEntries(asked) } } : {}), ...(type?.open && alone ? { private: true } : {}) }, (a) => {
+    void w.run<{ key?: string }>('PUT', '/api/v1/items', { kind: m.asks.address, title: text('title'), body: text('body'), ...(type ? { labels: { type: type.name, ...Object.fromEntries(asked) } } : {}), ...(type?.open && alone ? { private: true } : {}), ...(forOther ? { for: text('for') } : {}) }, (a) => {
       if (a.key) navigate(`/w/${encodeURIComponent(m.workspace)}/work/${encodeURIComponent(a.key)}`);
       else w.fail('Could not send. Try again.');
     });
@@ -106,7 +136,8 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
             </div>
           </fieldset>
         ) : null}
-        <label htmlFor="rq-title">What you need</label>
+        {m.team ? <ForSomeone on={forOther} turn={() => setForOther(!forOther)} /> : null}
+        <label htmlFor="rq-title">{forOther ? 'What they need' : 'What you need'}</label>
         <input className="field" id="rq-title" name="title" maxLength={200} required placeholder="A short sentence" />
         <label htmlFor="rq-body">Why, and anything else they should know</label>
         <textarea className="field" id="rq-body" name="body" rows={6} maxLength={20000} />

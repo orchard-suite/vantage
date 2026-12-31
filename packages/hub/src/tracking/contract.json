@@ -212,6 +212,7 @@
       "parent",
       "place",
       "plan",
+      "for",
       "owner",
       "scope",
       "delegate",
@@ -858,6 +859,17 @@
       "kinds"
     ],
     "body": []
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/askers",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "person"
+    ]
   },
   {
     "method": "get",

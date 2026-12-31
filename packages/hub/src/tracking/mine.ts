@@ -6,6 +6,7 @@
  * Each list reads through find, so it holds only items the person may see,
  * and answers its total beside a page of rows.
  */
+import { isAsker } from './asker-shape.ts';
 import { jobActsIn } from '../jobs/triage.ts';
 import { stepsFor } from './lanes.ts';
 import type { Elsewhere } from '../catalog/ask.ts';
@@ -154,14 +155,14 @@ export interface WaitingOnMe {
 export const asksOf = (w: Pick<WaitingOnMe, 'keys' | 'start'>): string[] => w.keys.filter((k) => !w.start.includes(k));
 
 export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promise<WaitingOnMe> {
-  // Candidates are the open items that name the person or a team of theirs as owner, asker, a role, or whom a question asks; the fold then says who moves each.
+  // Candidates are the open items that name the person or a team of theirs as owner, an asker, a role, or whom a question asks; the fold then says who moves each.
   // Insight cards scan apart, so a detector's first run never pushes the other waits out of the scan.
   // Only what the reader may open waits on them: an ask in a deleted space would be counted and never shown.
   const vis = visibleWhere(await reachOf(ctx, p), 5);
   const scan = (insight: boolean, n: number): Promise<{ id: string }[]> =>
     ctx.dbRead.query<{ id: string }>(
       `select i.id from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class <> 'done' and (coalesce(k.root, '') = 'insight') = $4 and coalesce(k.root, '') <> 'follow-up' and (
-          (i.owner_kind = 'user' and i.owner_id = $2) or (i.owner_kind = 'team' and i.owner_id = any($3::text[])) or i.asker_id = $2
+          (i.owner_kind = 'user' and i.owner_id = $2) or (i.owner_kind = 'team' and i.owner_id = any($3::text[])) or i.asker_id = $2 or i.askers ? $2
           or exists (select 1 from item_named n where n.item_id = i.id and (n.why like 'role:%' or n.why = 'asked') and ((n.subject_kind = 'user' and n.subject_id = $2) or (n.subject_kind = 'team' and n.subject_id = any($3::text[])))))
           and ${vis.sql}
         order by i.updated_at desc limit ${n}`,
@@ -220,7 +221,7 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
       if (theirs) {
         asks.push(item.key);
         why[item.key] = moves;
-      } else if (item.askerId === p.userId && item.owner) {
+      } else if (isAsker(item, p.userId) && item.owner) {
         // Whoever answers for it holds it, in the state the public view shows; who works it for them is the team's.
         const mover = item.owner.kind === 'team' ? { kind: 'queue' as const, who: `team:${item.owner.id}`, since: item.stateSince } : { kind: 'person' as const, who: item.owner.id, since: item.stateSince };
         held.push({ key: item.key, mover, line: stateOf(def, item.state)?.text ?? item.state, since: item.stateSince });
@@ -248,7 +249,7 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
       (labels[0] === START_IT && !own.length ? start : asks).push(item.key);
       why[item.key] = labels;
       if (approves && own.length) approvals.push(item.key);
-    } else if (mover.kind !== 'nobody' && ((item.owner?.kind === 'user' && item.owner.id === p.userId) || item.askerId === p.userId)) {
+    } else if (mover.kind !== 'nobody' && ((item.owner?.kind === 'user' && item.owner.id === p.userId) || isAsker(item, p.userId))) {
       held.push({ key: item.key, mover, line: turn.text, agent: parts.claim.claim?.split(' for ')[0], since: mover.since });
     }
   }

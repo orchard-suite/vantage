@@ -11,6 +11,7 @@ import { forecastOf } from '../forecast/plan.ts';
 import { holdOf, holdShort } from '../forecast/holds.ts';
 import { reachOf, visibleWhere, type Reach } from './access.ts';
 import { find, FIND_LIMIT, proofLine, type Row } from './read.ts';
+import { ASKED_COUNT } from './asker-read.ts';
 import { linkText } from './links.ts';
 import { compileQuery } from './query-compile.ts';
 import { queryText, type Column, type ParsedQuery } from './query.ts';
@@ -46,10 +47,10 @@ const TICKET = /^ticket:([^:]+):(.+)$/;
 async function columnsOf(ctx: AppContext, p: Principal, reach: Reach, keys: readonly string[], columns: readonly Column[]): Promise<Map<string, Record<string, string>>> {
   const out = new Map<string, Record<string, string>>(keys.map((k) => [k, {}]));
   if (!keys.length || !columns.length) return out;
-  const items = await ctx.dbRead.query<{ id: string; key: string; links: { rel: string; target: string }[]; parent: string | null; top: string | null; plan: string | null; scope: string | null; asker: string | null; ref: string | null; created_at: Date; state_since: Date; parts_done: number; parts: number }>(
+  const items = await ctx.dbRead.query<{ id: string; key: string; links: { rel: string; target: string }[]; parent: string | null; top: string | null; plan: string | null; scope: string | null; asker: string | null; ref: string | null; asked: number | null; created_at: Date; state_since: Date; parts_done: number; parts: number }>(
     `select i.id, i.key, coalesce((select jsonb_agg(jsonb_build_object('rel', l.rel, 'target', l.target)) from item_links l where l.item_id = i.id), '[]'::jsonb) as links,
             i.parent_id as parent, i.plan_id as plan, ${columns.includes('epic') ? TOP_OF : 'null::text'} as top, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope,
-            (select coalesce(u.email, u.display_name) from users u where u.id = i.asker_id) as asker, i.ref, i.created_at, i.state_since,
+            (select coalesce(u.email, u.display_name) from users u where u.id = i.asker_id) as asker, i.ref, ${columns.includes('asked') ? ASKED_COUNT : 'null::int'} as asked, i.created_at, i.state_since,
             (select count(*)::int from items c where c.parent_id = i.id and c.class = 'done') as parts_done, (select count(*)::int from items c where c.parent_id = i.id) as parts
        from items i where i.org_id = $1 and i.key = any($2::text[])`,
     [p.orgId, [...keys]],
@@ -78,6 +79,7 @@ async function columnsOf(ctx: AppContext, p: Principal, reach: Reach, keys: read
       else if (col === 'proof') c[col] = await proofLine(ctx.dbRead, { id: i.id, links: i.links.map((l) => ({ rel: l.rel as LinkRel, target: l.target })) });
       else if (col === 'scope') c[col] = i.scope ?? 'none';
       else if (col === 'asker') c[col] = i.asker ?? 'nobody';
+      else if (col === 'asked') c[col] = i.asked ? String(i.asked) : 'none';
       else if (col === 'ref') c[col] = i.ref ?? 'none';
       else if (col === 'created') c[col] = dayOf(i.created_at);
       else if (col === 'moved') c[col] = dayOf(i.state_since);

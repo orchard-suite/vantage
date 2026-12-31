@@ -15,6 +15,7 @@ import type { Principal } from '../auth/principal.ts';
 import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS, type DeskRow } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
+import { askedCounts } from '../tracking/asker-read.ts';
 import { builderTakes } from '../tracking/go.ts';
 import { kindsIn, rootOf, type KindRow } from '../tracking/kinds.ts';
 import { openCounts, openFirst, openRows, wordsOf, type Roots, type OutlineRow, type RowWords } from '../tracking/open-rows.ts';
@@ -183,7 +184,7 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
   const spaces = spacesIn(places);
   const roots = ask.roots ?? 'work';
   // Everything that can be asked before the rows are known goes with them, in one trip.
-  const [first, { desk, mine }, { kinds, minutes }, held, snags, startedBy, startingBy, machines, press, begun] = await Promise.all([
+  const [first, { desk, mine }, { kinds, minutes }, held, snags, startedBy, startingBy, machines, press, begun, wanted] = await Promise.all([
     ask.first ? openFirst(ctx, p, spaces, REST_FROM, roots) : openRows(ctx, p, spaces, roots).then((whole) => ({ rows: whole, whole })),
     deskOf(ctx, p, (s) => s),
     kindsIn(ctx.dbRead, p.orgId, spaces).then(async (all) => ({ kinds: all, minutes: await minutesOf(ctx, p, all) })),
@@ -194,6 +195,7 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
     machinesIn(ctx, p, spaces),
     pressIn(ctx, p, spaces),
     going(ctx.dbRead, p.orgId),
+    askedCounts(ctx.dbRead, p.orgId, spaces),
   ]);
   const items: readonly OutlineRow[] = first.rows;
   const asks = desk.rows.filter((r) => isAsk(r.lane));
@@ -238,6 +240,7 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
       ...(i.type ? { type: i.type } : {}),
       ...(i.ref ? { ref: i.ref } : {}),
       ...(person(i.asker) ? { asker: person(i.asker)!.name } : {}),
+      ...(wanted.has(i.id) ? { asked: wanted.get(i.id)! } : {}),
       ...(i.holds ? { holds: true as const } : {}),
       ...(freed.has(i.key) && !starting ? { freed: true as const } : {}),
       ...(i.frees ? { frees: i.frees } : {}),

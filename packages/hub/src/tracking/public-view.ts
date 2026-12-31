@@ -14,6 +14,8 @@ import { dayOf } from '../day.ts';
 import { inService } from '../in-service.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { findReadableById, notesAsAsker, publicWhere, reachOf, visibleWhere, type Found } from './access.ts';
+import { ASKED_COUNT, filedByName } from './asker-read.ts';
+import { askerCalled, isAsker } from './asker-shape.ts';
 import { citedOn } from './align-read.ts';
 import { approvalOf, approvalSays } from './approval-read.ts';
 import { publicBody } from './audience.ts';
@@ -22,7 +24,7 @@ import { horizonSql } from './item-facts.ts';
 import { membersOf, openMoves, type MoveOption } from './gate.ts';
 import { bodyOf, people } from './item-turn.ts';
 import { kindById, stateOf, type KindDef } from './kinds.ts';
-import { askerOf, publicLog, shownLabels, askedOfPublic, asWritten, type PublicEvent, type PublicLog, type PublicReader } from './public-log.ts';
+import { askingOf, publicLog, shownLabels, askedOfPublic, asWritten, type PublicEvent, type PublicLog, type PublicReader } from './public-log.ts';
 import { ownerKey, ownerLabels } from './owner.ts';
 import { cardOf as questionCard, type QuestionCard } from './questions.ts';
 import { waitsOnWork } from './request-work.ts';
@@ -67,8 +69,14 @@ export interface PublicView {
   readonly class: ItemState['class'];
   readonly since: string;
   readonly filed: string;
-  /** The reader asked for it. */
+  /** The reader asked for it first, so its words are theirs to change. */
   readonly yours: boolean;
+  /** How many people asked for it: a request's own askers, or on a roadmap item those of the requests it came from. Whose they are is not told. */
+  readonly asked: number;
+  /** On a request: the reader is one of them. */
+  readonly asks?: boolean;
+  /** Who filed it for its first asker, for that asker alone. */
+  readonly filedBy?: string;
   /** Everyone who may file in the space reads this view. */
   readonly open: boolean;
   readonly type?: { readonly name: string; readonly title: string };
@@ -86,8 +94,6 @@ export interface PublicView {
   readonly repeats?: BecameWork;
   /** On a roadmap item: when its team means to do it, where it is placed. */
   readonly horizon?: Horizon;
-  /** On a roadmap item: how many people asked for it, by the requests it came from. Whose they are is not told. */
-  readonly asked?: number;
   readonly questions: readonly PublicQuestion[];
   readonly moves: readonly MoveOption[];
   readonly counts: { readonly notes: number; readonly files: number; readonly events: number };
@@ -96,18 +102,18 @@ export interface PublicView {
 }
 
 /** The fields of the public view a read may name, its body apart. */
-export const PUBLIC_FIELDS = ['public', 'key', 'kind', 'kindName', 'workspace', 'title', 'state', 'stateText', 'class', 'since', 'filed', 'yours', 'open', 'type', 'labels', 'owner', 'holders', 'watching', 'line', 'approval', 'became', 'repeats', 'horizon', 'asked', 'questions', 'moves', 'counts', 'version'] as const satisfies readonly (keyof PublicView)[];
+export const PUBLIC_FIELDS = ['public', 'key', 'kind', 'kindName', 'workspace', 'title', 'state', 'stateText', 'class', 'since', 'filed', 'yours', 'asked', 'asks', 'filedBy', 'open', 'type', 'labels', 'owner', 'holders', 'watching', 'line', 'approval', 'became', 'repeats', 'horizon', 'questions', 'moves', 'counts', 'version'] as const satisfies readonly (keyof PublicView)[];
 
 export const readerOfPublic = (f: Found): PublicReader => ({ userId: f.caller.userId, teamIds: f.caller.teamIds });
 
 /** The public stream of the item a reader found. */
 export const logOf = (ctx: AppContext, f: Found): Promise<PublicLog> => publicLog(ctx.db, f.item, readerOfPublic(f));
 
-/** Who made each event, as a public reader reads it: the asker is named only to themselves. */
-export async function publicActors(ctx: AppContext, item: Pick<ItemState, 'askerId' | 'kindId'>, events: readonly PublicEvent[], r: PublicReader): Promise<(e: PublicEvent) => string | null> {
+/** Who made each event, as a public reader reads it: an asker is named only to themselves. */
+export async function publicActors(ctx: AppContext, item: Pick<ItemState, 'askerId' | 'askers' | 'kindId'>, events: readonly PublicEvent[], r: PublicReader): Promise<(e: PublicEvent) => string | null> {
   const [names, kind] = await Promise.all([people(ctx, events.map((e) => e.actorId)), kindById(ctx.db, item.kindId)]);
-  const asker = kind ? askerOf(kind.definition, item) : item.askerId;
-  return (e) => (e.actorId === null ? (e.name ?? null) : e.actorId === asker && e.actorId !== r.userId ? 'The asker' : (names.get(e.actorId) ?? e.name ?? 'a person'));
+  const asking = kind ? askingOf(kind.definition, item) : item;
+  return (e) => (e.actorId === null ? (e.name ?? null) : (e.actorId !== r.userId && askerCalled(asking, e.actorId)) || (names.get(e.actorId) ?? e.name ?? 'a person'));
 }
 
 /** The notes of a public stream: the events whose words are a note, and still stand. */
@@ -150,17 +156,11 @@ async function becameOf(ctx: AppContext, p: Principal, item: ItemState): Promise
   return [...items, ...tickets, ...runs];
 }
 
-/** How many people asked for each roadmap item: the askers of the requests it came from, and of those that name it as their work, each person once. */
+/** How many people asked for each item, each person once; an item nobody asked for is left out. */
 export async function askersFor(db: Db, ids: readonly string[]): Promise<Map<string, number>> {
   if (!ids.length) return new Map();
-  const rows = await db.query<{ id: string; n: string }>(
-    `select x.id, count(distinct r.asker_id) as n from (
-        select l.item_id as id, l.target as request from item_links l where l.rel = 'came-from' and l.item_id = any($1::text[])
-        union select l.target, l.item_id from item_links l where l.rel = 'proof' and l.target = any($1::text[])) x
-      join items r on r.id = x.request join item_kinds k on k.id = r.kind_id and k.root = 'request' where r.asker_id is not null group by x.id`,
-    [[...ids]],
-  );
-  return new Map(rows.map((r) => [r.id, Number(r.n)]));
+  const rows = await db.query<{ id: string; n: number }>(`select i.id, ${ASKED_COUNT} as n from items i where i.id = any($1::text[])`, [[...ids]]);
+  return new Map(rows.flatMap((r) => (r.n ? [[r.id, r.n] as const] : [])));
 }
 
 /** When a roadmap item is meant to be done, by where it is placed. */
@@ -177,7 +177,7 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
   const stream = log ?? (await logOf(ctx, f));
   // What an asker is told of (the work it became, a repeat, whose it is) is a request's; a roadmap item says when, and how many asked.
   const request = isRequest(def);
-  const asker = askerOf(def, item);
+  const asking = askingOf(def, item);
   const repeats = request ? item.links.filter((l) => l.rel === 'duplicates').map((l) => l.target) : [];
   const [space, members, owners, holders, body, became, first, line, horizon, asked, approval] = await Promise.all([
     workspaceById(ctx.db, item.workspaceId),
@@ -189,7 +189,7 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
     pieces(ctx, p, repeats),
     item.enteredFrom && moveNamed(def, item.enteredFrom, item.state) === 'decline' ? citedOn(ctx.db, item.id) : undefined,
     request ? undefined : placedIn(ctx.db, item.id),
-    request ? undefined : askersFor(ctx.db, [item.id]).then((n) => n.get(item.id) ?? 0),
+    askersFor(ctx.db, [item.id]),
     request ? approvalOf(ctx.db, def, item) : undefined,
   ]);
   const type = typeNamed(def, item.labels['type']);
@@ -197,6 +197,7 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
   const least = waitsOnWork(def, item.state) && stages.length ? leastOf(stages) : undefined;
   const labels = shownLabels(def, item.labels);
   const again = first[0];
+  const filedBy = asking.askerId === reader.userId ? await filedByName(ctx, item.id) : undefined;
   const says = approvalSays(approval);
   return {
     public: true,
@@ -211,7 +212,10 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
     class: item.class,
     since: dayOf(item.stateSince),
     filed: dayOf(stream.events.find((e) => e.data.type === 'created')?.at ?? item.createdAt),
-    yours: asker !== null && asker === reader.userId,
+    yours: asking.askerId === reader.userId,
+    asked: asked.get(item.id) ?? 0,
+    ...(request ? { asks: isAsker(asking, reader.userId) } : {}),
+    ...(filedBy ? { filedBy } : {}),
     open: isOpen(def, item),
     ...(type ? { type: { name: type.name, title: typeTitle(type) } } : {}),
     labels: def.labels.flatMap((l) => (l.name !== 'type' && labels[l.name] !== undefined ? [{ name: l.name, title: l.title ?? l.name, value: labels[l.name]! }] : [])),
@@ -225,9 +229,8 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
     // A repeated request is one the reader opens, or one named by its state alone.
     ...(again ? { repeats: (await readsRequest(ctx, p, again.id)) ?? { state: again.work.state, class: again.work.class } } : {}),
     ...(horizon ? { horizon } : {}),
-    ...(asked !== undefined ? { asked } : {}),
     questions: item.questions.flatMap((q) => {
-      if (!askedOfPublic(q, asker, reader)) return [];
+      if (!askedOfPublic(q, asking, reader)) return [];
       const c = questionCard({ id: q.id, text: q.text, ...asWritten(q) });
       return [{ id: c.id, header: c.header, text: c.text, ...(c.why ? { why: c.why } : {}), choices: c.choices, multi: c.multi, ...(c.fields ? { fields: c.fields } : {}), yours: q.to.some((o) => (o.kind === 'user' ? o.id === reader.userId : reader.teamIds.includes(o.id))) }];
     }),

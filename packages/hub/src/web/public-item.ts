@@ -9,7 +9,9 @@
 import type { AppContext } from '../context.ts';
 import { nearDay } from '../day.ts';
 import type { Principal } from '../auth/principal.ts';
-import { notesAsAsker, type Found } from '../tracking/access.ts';
+import { askerActs } from '../tracking/asker-join.ts';
+import { askersOf } from '../tracking/asker-shape.ts';
+import { notesAsAsker, ownsAsk, type Found } from '../tracking/access.ts';
 import { fileLink } from '../tracking/file-preview.ts';
 import { asksNote, type MoveOption } from '../tracking/gate.ts';
 import { filesOf } from '../tracking/item-pages.ts';
@@ -43,10 +45,24 @@ export interface OwnRequest {
   readonly duplicate?: string;
 }
 
+/** Who asked for a request, and what its reader may do about it (VAN-3155 point 3). */
+export interface Asking {
+  readonly api: string;
+  readonly count: number;
+  /** The reader is one of them. */
+  readonly mine: boolean;
+  /** Their names, the first one first, for a reader of the whole request; the public view gives the count alone. */
+  readonly who?: readonly string[];
+  /** The reader may ask for it too, and may add a person who does. */
+  readonly join: boolean;
+  readonly add: boolean;
+}
+
 /** What the page of a request says of its notes and offers its asker, beside the item it draws whole. */
 export interface RequestSide {
   /** A note says who it is for: the reader's own words are public, or the page asks. */
   readonly notes: 'asks' | 'own';
+  readonly asking: Asking;
   readonly own?: OwnRequest;
 }
 
@@ -74,7 +90,10 @@ export interface PublicItemModel {
   readonly cls: ItemState['class'];
   readonly since: string;
   readonly filed: string;
-  readonly yours: boolean;
+  /** On a request: who asked, and what the reader may do about it. */
+  readonly asking?: Asking;
+  /** Who filed it for its first asker, said to that asker alone. */
+  readonly filedBy?: string;
   readonly open: boolean;
   readonly type?: string;
   readonly labels: readonly { readonly title: string; readonly value: string }[];
@@ -122,7 +141,10 @@ function ownOf(f: Found, moves: readonly MoveOption[], body: string): OwnRequest
 export async function requestSide(ctx: AppContext, p: Principal, f: Found, moves: readonly MoveOption[]): Promise<RequestSide | undefined> {
   if (!isRequest(f.kind.definition)) return undefined;
   const mine = notesAsAsker(f);
-  return { notes: mine ? 'own' : 'asks', ...(mine ? { own: ownOf(f, moves, await bodyOf(ctx, f.item)) } : {}) };
+  const askers = askersOf(f.item);
+  const [names, acts] = await Promise.all([people(ctx, askers), askerActs(ctx, p, f)]);
+  const asking: Asking = { api: apiOf(f.item.key), count: askers.length, mine, who: askers.map((a) => names.get(a) ?? 'a person'), ...acts };
+  return { notes: mine ? 'own' : 'asks', asking, ...(ownsAsk(f) ? { own: ownOf(f, moves, await bodyOf(ctx, f.item)) } : {}) };
 }
 
 /** The activity of a request as the public reads it, from its public stream. */
@@ -142,7 +164,7 @@ async function activity(ctx: AppContext, p: Principal, f: Found, v: PublicView, 
 /** The page of an item for a reader of its public view. */
 export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promise<PublicItemModel> {
   const stream = await logOf(ctx, f);
-  const [v, files] = await Promise.all([publicView(ctx, p, f, stream), filesOf(ctx, f)]);
+  const [v, files, acts] = await Promise.all([publicView(ctx, p, f, stream), filesOf(ctx, f), askerActs(ctx, p, f)]);
   const notes = stream.events.flatMap((e) => ('text' in e.data && e.data.text ? [e.data.text] : 'note' in e.data && typeof e.data.note === 'string' ? [e.data.note] : []));
   const keys = await linksFor(ctx, p, keysOf(v.body, ...notes));
   const card = publicCard(p, f, v.key);
@@ -154,23 +176,24 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
     cls: v.class,
     since: nearDay(v.since),
     filed: nearDay(v.filed),
-    yours: v.yours,
+    ...(v.asks === undefined ? {} : { asking: { api: apiOf(v.key), count: v.asked, mine: v.asks, ...acts } }),
+    ...(v.filedBy ? { filedBy: v.filedBy } : {}),
     open: v.open,
     ...(v.type ? { type: v.type.title } : {}),
     labels: v.labels.map((l) => ({ title: l.title, value: words(l.value) })),
     owner: v.owner,
     holders: v.holders,
     watching: v.watching,
-    body: v.body ? { html: bodyHtml(v.asked === undefined ? 'request' : 'item', v.body, keys) } : null,
+    body: v.body ? { html: bodyHtml(v.asks !== undefined ? 'request' : 'item', v.body, keys) } : null,
     ...(v.line ? { line: v.line } : {}),
     ...(v.approval ? { approval: v.approval } : {}),
     became: v.became.map(workOf),
     ...(v.repeats ? { repeats: workOf(v.repeats) } : {}),
-    ...(v.asked !== undefined ? { plan: { asked: v.asked, ...(v.horizon ? { horizon: v.horizon } : {}) } } : {}),
+    ...(v.asks === undefined ? { plan: { asked: v.asked, ...(v.horizon ? { horizon: v.horizon } : {}) } } : {}),
     ...(card ? { card } : {}),
     moves: v.moves.filter((m) => m.to !== duplicateOf(v.moves)).map((m) => ({ to: m.to, label: `${m.label.charAt(0).toUpperCase()}${m.label.slice(1)}`, note: asksNote(m.needs) })),
     files: files.map((x) => ({ name: x.name, ...fileLink(v.key, x), size: `${x.size.toLocaleString('en-US')} bytes` })),
     timeline: await activity(ctx, p, f, v, keys, stream),
-    ...(notesAsAsker(f) ? { own: ownOf(f, v.moves, publicBody(await bodyOf(ctx, f.item))) } : {}),
+    ...(ownsAsk(f) ? { own: ownOf(f, v.moves, publicBody(await bodyOf(ctx, f.item))) } : {}),
   };
 }

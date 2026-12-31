@@ -62,8 +62,10 @@ function sub(m: ItemModel) {
         <>
           {m.filing && !m.filing.mine ? <PersonFace who={toWho(m.asker)} size="sm" /> : null}
           <span>
-            Filed by <PersonName who={m.asker}>{m.me && toWho(m.asker) === m.me ? 'you' : undefined}</PersonName>, {m.filed}
+            Filed by {m.filing?.filedBy ? <><PersonName who={m.filing.filedBy}>{m.me && toWho(m.filing.filedBy) === m.me ? 'you' : undefined}</PersonName> for </> : null}
+            <PersonName who={m.asker}>{m.me && toWho(m.asker) === m.me ? 'you' : undefined}</PersonName>, {m.filed}
             {m.filing?.how ? `, ${m.filing.how}` : ''}
+            {m.filing?.unmet ? '. They never signed in, so they hear by mail' : ''}
           </span>
         </>
       ) : (
@@ -211,7 +213,7 @@ export function ItemCase({ m, ask }: { readonly m: ItemModel; readonly ask?: Req
               </Fold>
             </div>
           </div>
-          <Rail m={m} />
+          <Rail m={m} asking={ask?.asking} />
         </div>
       </div>
       {viewer}
