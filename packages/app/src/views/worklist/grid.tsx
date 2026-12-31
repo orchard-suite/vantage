@@ -23,7 +23,7 @@ import { useWorkList } from './kit.tsx';
 
 /** How wide each fact is, in a list short of room and in one with plenty; the title takes the rest. */
 type Room = readonly [least: number, most: number];
-const WIDTH: Readonly<Partial<Record<Column, Room>>> = { state: [96, 112], program: [72, 112], plan: [72, 150], epic: [80, 170], priority: [72, 76], size: [72, 88], asker: [72, 120], created: [60, 68], updated: [60, 72] };
+const WIDTH: Readonly<Partial<Record<Column, Room>>> = { state: [96, 112], program: [72, 112], plan: [72, 150], epic: [80, 170], priority: [72, 76], size: [72, 88], asker: [72, 120], asked: [72, 80], created: [60, 68], updated: [60, 72] };
 const FACT: Room = [72, 104];
 
 const PILL: Readonly<Partial<Record<Stand, string>>> = { you: 'moving', ready: 'ready', blocked: 'blocked', moving: 'moving', incoming: 'moving' };

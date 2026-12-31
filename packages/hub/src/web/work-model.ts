@@ -67,7 +67,7 @@ const PER_STATE: Partial<Record<ViewId, number>> = { board: 25, list: 20 };
 const LEGACY: Readonly<Record<string, ViewId>> = { list: 'list', roadmap: 'board', lanes: 'board', board: 'board', timeline: 'timeline', path: 'timeline', schedule: 'schedule', builders: 'schedule', initiatives: 'initiatives', ranked: 'list' };
 
 /** The item query's order for each ordering the Display popover offers. */
-const sortOf = (order: string): { by: Sort; desc: boolean } | undefined => (['rank', 'updated', 'created', 'age', 'key', 'forecast'].includes(order) ? { by: order as Sort, desc: false } : undefined);
+const sortOf = (order: string): { by: Sort; desc: boolean } | undefined => (['rank', 'updated', 'created', 'age', 'key', 'forecast', 'asked'].includes(order) ? { by: order as Sort, desc: false } : undefined);
 
 /** How deep a walk up the scope tree goes before it stops. */
 const SCOPE_DEPTH = 64;
@@ -252,7 +252,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     }
   }
   const keys = rows.map((r) => r.key);
-  const [cols, forecasts, work, stands, rowFlags] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'epic', 'plan', 'parts', 'waits-on', 'moved']), forecastsFor(ctx, p, keys), behind ? workBehind(ctx, p, keys) : new Map(), display.group === 'start' || display.props.includes('next') ? startRows(ctx, p, keys) : new Map<string, StartRow>(), rowFacts(ctx, p, keys)]);
+  const [cols, forecasts, work, stands, rowFlags] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'epic', 'plan', 'parts', 'waits-on', 'moved', ...(display.props.includes('asked') ? (['asked'] as const) : [])]), forecastsFor(ctx, p, keys), behind ? workBehind(ctx, p, keys) : new Map(), display.group === 'start' || display.props.includes('next') ? startRows(ctx, p, keys) : new Map<string, StartRow>(), rowFacts(ctx, p, keys)]);
   // The runs at work on these items, read as the Floor reads them, for each row's step and spend.
   const working = new Map<string, NonNullable<ItemRow['working']>>();
   if (rows.some((r) => r.run)) {

@@ -47,6 +47,8 @@ export interface ItemFields {
   readonly scope: string | undefined;
   /** For a request (VAN-3155): kept to its asker and the team, or open to everyone who may file in its space. */
   readonly private?: boolean;
+  /** Write only, on a new request: the email of the person it is filed for. */
+  readonly for?: string;
   readonly body: string;
   /** Write only: the writer's mark on each approved item a new body would make stale (VAN-3111). */
   readonly touches?: Marks | undefined;
@@ -237,15 +239,16 @@ export function parseItemText(text: string): ItemFields {
   }
   if (typeof head !== 'object' || Array.isArray(head)) throw badRequest("the item's fields are a YAML map");
   // The live run and the conversations on it show while they work it, and a write never sets them, so a copy read then still writes.
-  const known = new Set(['title', 'labels', 'tags', 'shares', 'parent', 'plan', 'owner', 'assignee', 'scope', 'private', 'claim', 'conversation', 'touches', ...Object.keys(FIXED)]);
+  const known = new Set(['title', 'labels', 'tags', 'shares', 'parent', 'plan', 'owner', 'assignee', 'scope', 'private', 'for', 'claim', 'conversation', 'touches', ...Object.keys(FIXED)]);
   const stray = Object.keys(head).filter((k) => !known.has(k));
-  if (stray.length) throw badRequest(`an item has no field ${stray.join(', ')}; its fields: title, labels, tags, shares, parent, plan, owner (assignee), scope, and private on a request`);
+  if (stray.length) throw badRequest(`an item has no field ${stray.join(', ')}; its fields: title, labels, tags, shares, parent, plan, owner (assignee), scope, and on a request private, and for as it is filed`);
   if (head['owner'] !== undefined && head['assignee'] !== undefined) throw badRequest('an item names its owner once: owner, or assignee on the base for people\'s work');
   const owner = head['owner'] ?? head['assignee'];
   const labels = head['labels'] ?? {};
   if (typeof labels !== 'object' || Array.isArray(labels) || labels === null) throw badRequest('labels is a map of name to value');
   for (const [k, v] of Object.entries(labels)) if (typeof v !== 'string' && typeof v !== 'number') throw badRequest(`label ${k} is a flat value; a nested value or a list is never a label${Array.isArray(v) ? `. Plain words the item carries are its tags: tags: [${v.join(', ')}] (${TAGS_TOPIC})` : ''}`);
   if (head['private'] !== undefined && typeof head['private'] !== 'boolean') throw badRequest('private is true or false: whether a request is kept to its asker and the team');
+  if (head['for'] !== undefined && typeof head['for'] !== 'string') throw badRequest('for is the email of the person a new request is filed for');
   const tags = head['tags'] ?? [];
   if (!(Array.isArray(tags) ? tags : [tags]).every((t) => typeof t === 'string')) throw badRequest(`tags is a list of words: tags: [performance, security] (${TAGS_TOPIC})`);
   const fixed = Object.fromEntries(Object.entries(head).filter(([k]) => k in FIXED));
@@ -259,6 +262,7 @@ export function parseItemText(text: string): ItemFields {
     owner: typeof owner === 'string' ? owner : undefined,
     scope: typeof head['scope'] === 'string' ? head['scope'] : undefined,
     ...(typeof head['private'] === 'boolean' ? { private: head['private'] } : {}),
+    ...(typeof head['for'] === 'string' ? { for: head['for'] } : {}),
     body: m[2]!.replace(/^\n/, '').replace(/\n$/, ''),
     ...(head['touches'] !== undefined ? { touches: marksOf(head['touches']) } : {}),
     fixed,

@@ -9,6 +9,7 @@ import { badRequest } from '../http.ts';
 import { forecastOf } from '../forecast/plan.ts';
 import { lineupPlaces, lineupSql } from '../steering/load.ts';
 import { lineupOf } from '../steering/rules.ts';
+import { ASKED_COUNT } from './asker-read.ts';
 import { kindNamed } from './kinds.ts';
 import { horizonOf, orderSql } from './rank.ts';
 import type { FindQuery } from './where.ts';
@@ -35,6 +36,8 @@ export async function orderOf(ctx: AppContext, p: Principal, q: FindQuery, param
       return `${turn('i.state_since', 'asc')}, i.key`;
     case 'key':
       return `${turn("split_part(i.key, '-', 1)", 'asc')}, ${turn('i.number', 'asc')}`;
+    case 'asked':
+      return `${turn(ASKED_COUNT, 'desc')}, i.key`;
     case 'forecast': {
       const fc = await forecastOf(ctx.db, p.orgId);
       params.push(Object.entries(fc.items).sort((a, b) => a[1].p85.localeCompare(b[1].p85) || a[1].p50.localeCompare(b[1].p50)).map(([id]) => id));
