@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.174.4](https://github.com/orchard-suite/vantage/compare/v11.174.3...v11.174.4) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** refuse a title that is only a label ([57d9cc9](https://github.com/orchard-suite/vantage/commit/57d9cc9e220728110e339fd64af184ac13f54812))
+
 ## [11.174.3](https://github.com/orchard-suite/vantage/compare/v11.174.2...v11.174.3) (2026-12-31)
 
 ### Bug Fixes
