@@ -8703,9 +8703,17 @@ builders: [docs-builder]
 ---
 ```
 
+However a start comes (the item's page, the item tool, a plan, or the hub
+starting stopped work again), it is the same builder.
+
+An item in a person's own space seldom has a builder by name. Its builder
+reads the layers and the persona that person is handed, and holds that
+person's tools. In a team's space with no builder by name, it reads the
+organization's layer and the space's.
+
 A job reads what its space's default builder reads. One installed in a
-person's own space reads the layers that person is handed. Neither reads
-the person's own words.
+person's own space reads the layers that person is handed. None of these
+reads the person's own words.
 
 #### See the stack {#see-the-stack}
 

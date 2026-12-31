@@ -151,8 +151,11 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
   }
   const offer = await picksFor(ctx, p, f);
   const asked = pick.host !== undefined || pick.template !== undefined || pick.builder !== undefined;
-  // The builder a go was given for may have left its space since: the check's start goes on where it was to run.
-  const at = asked ? (placeNamed(offer, pick) ?? (pick.checked && pick.builder ? placeNamed(offer, { ...pick, builder: undefined }) : undefined)) : (now && placeNamed(offer, { host: now.host ?? undefined, template: templateOf(now), builder: now.builder ?? undefined })) ?? offer.default;
+  // The builder a go was given for may have left its space since: the check's start goes on where it was to run, and says so.
+  const place = asked ? placeNamed(offer, pick) : undefined;
+  const left = asked && !place && pick.checked && pick.builder ? pick.builder : undefined;
+  if (left) ctx.log.warn('sprout.item.builder.left', { item: f.item.key, builder: left, takes: offer.builders.map((b) => b.name) });
+  const at = asked ? (left ? placeNamed(offer, { ...pick, builder: undefined }) : place) : (now && placeNamed(offer, { host: now.host ?? undefined, template: templateOf(now), builder: now.builder ?? undefined })) ?? offer.default;
   if (!at) {
     const open = offer.picks.map(pickName).join(', ');
     throw badRequest(asked ? `${pick.builder ?? pick.template ?? pick.host} is not a place ${f.item.key} may run for you; ${open ? `it may run on ${open}` : offer.says ?? 'it may run nowhere'}` : (offer.says ?? `${f.item.key} may run nowhere for you`));

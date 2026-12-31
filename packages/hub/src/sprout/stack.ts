@@ -22,7 +22,7 @@ import { maybe } from '../db/db.ts';
 import { BUDGET } from '@vantage/mcp';
 import { STANDING_MAX } from '../prefs/model.ts';
 import { entryHanded, personHanded, type Handed } from '../toolshed/handed.ts';
-import { jobWho } from './named-builders.ts';
+import { jobWho, ownWho } from './named-builders.ts';
 import type { PersonaFell } from './contract.ts';
 import { liveLayers } from './layers.ts';
 import { isWhere, stackText, whereText, type StackPart } from './stack-text.ts';
@@ -87,9 +87,12 @@ export interface WorkAt {
   readonly workspaceId?: string | undefined;
 }
 
+const placeOf = async (ctx: AppContext, p: Principal, { space, workspaceId }: WorkAt): Promise<string | undefined> =>
+  workspaceId ?? (space ? (await maybe<{ id: string }>(ctx.db, 'select id from workspaces where org_id = $1 and slug = $2 and disabled_at is null', [p.orgId, space]))?.id : undefined);
+
 /** The layers of where the work is; none for nowhere, or a place the reader may not open. */
-async function whereAt(ctx: AppContext, p: Principal, { space, workspaceId }: WorkAt): Promise<WherePart[]> {
-  const id = workspaceId ?? (space ? (await maybe<{ id: string }>(ctx.db, 'select id from workspaces where org_id = $1 and slug = $2 and disabled_at is null', [p.orgId, space]))?.id : undefined);
+async function whereAt(ctx: AppContext, p: Principal, at: WorkAt): Promise<WherePart[]> {
+  const id = await placeOf(ctx, p, at);
   return id ? whereParts(ctx, p.orgId, id, p) : [];
 }
 
@@ -108,10 +111,12 @@ export async function personStack(ctx: AppContext, p: Principal, o: PersonAsk = 
   return compose(who, where, o.chief ? await hashed('role', CHIEF, o.chief) : []);
 }
 
-/** What a builder reads as it works for p: its own entry's layers, and where its work is. None of p's own words. One the shed does not declare, or no name at all, reads the organization's layers and where it works. */
+/** What a builder reads as it works for p: its own entry's layers, and where its work is. None of p's own words. One the shed does not declare, or no name at all, reads in a person's own space the layers that person is handed, which its tools come from too, and anywhere else the organization's layer and where it works. */
 export async function builderStack(ctx: AppContext, p: Principal, builder: string | undefined, at: WorkAt = {}): Promise<Stack> {
-  const [who, where] = await Promise.all([builder ? builderWho(ctx, p.orgId, builder) : undefined, whereAt(ctx, p, at)]);
-  return compose(who ?? (await handedWho(ctx, p.orgId, { entries: [], layers: [] })), where, []);
+  const workspaceId = await placeOf(ctx, p, at);
+  const [named, where] = await Promise.all([builder ? builderWho(ctx, p.orgId, builder) : undefined, whereAt(ctx, p, { workspaceId })]);
+  const who = named ?? (workspaceId ? await ownWho(ctx, p.orgId, workspaceId) : undefined) ?? (await handedWho(ctx, p.orgId, { entries: [], layers: [] }));
+  return compose(who, where, []);
 }
 
 /** What a job reads: nobody's own words, and the layer of the space or area it is installed in. A run it makes for one person is in no space, and reads the layers that person is handed. */

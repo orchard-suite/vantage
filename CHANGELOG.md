@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.170.2](https://github.com/orchard-suite/vantage/compare/v11.170.1...v11.170.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** say a chat's space layer once ([1719191](https://github.com/orchard-suite/vantage/commit/17191911b8b43f5ece036b0b0f988054a55875df))
+
+## [11.170.1](https://github.com/orchard-suite/vantage/compare/v11.170.0...v11.170.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** open the same builder on every start ([134d700](https://github.com/orchard-suite/vantage/commit/134d700551edd37d328bb22ceb932ef86ff4bc0a))
+
+## [11.170.0](https://github.com/orchard-suite/vantage/compare/v11.169.4...v11.170.0) (2026-12-31)
+
+### Features
+
+* **vantage:** let a send name what it runs on ([87c252e](https://github.com/orchard-suite/vantage/commit/87c252e87ccc6a39543960616e3b690a4914e243))
+* **vantage:** change a chat model partway through ([2014dde](https://github.com/orchard-suite/vantage/commit/2014dde2ebb184bda031151980771cb930f55721))
+* **vantage:** ask for the runner that moves models ([0dd4bce](https://github.com/orchard-suite/vantage/commit/0dd4bce13ba5c2d93f3045833237596d0f0fe72c))
+
 ## [11.169.4](https://github.com/orchard-suite/vantage/compare/v11.169.3...v11.169.4) (2026-12-31)
 
 ### Bug Fixes

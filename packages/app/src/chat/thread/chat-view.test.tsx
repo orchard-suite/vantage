@@ -1,13 +1,14 @@
 import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
-import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
+import type { Ability } from '@vantage/host/contract';
 import type { SproutAttachment, SproutHosts, SproutModels } from '../../../../hub/src/sprout/contract.ts';
 import { page, settle, nextFrame } from '../testing/page.ts';
 import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
 import { agentName } from '../state/agent-name.ts';
 import { events } from '../testing/stream.ts';
 import { isMac } from '../composer/dispatch.ts';
-import { mount, summary } from './chat-view.testing.tsx';
+import { mount, summary, type Hub } from './chat-view.testing.tsx';
 
 withDom();
 
@@ -341,29 +342,41 @@ describe('the chat page', () => {
     expect(files.files('c1').map((file) => file.file.name)).toEqual(['notes.md']);
   });
 
-  test("a new chat's picks go with its start in one step, and stay locked once its first message went", async () => {
+  test("a new chat's picks go with its start in one step; its persona stays from then on, and its model only where the place cannot change one", async () => {
     const models: SproutModels = { models: [{ value: 'harbor-large', name: 'Harbor Large', description: '', efforts: ['low', 'high'] }, { value: 'quay-fast', name: 'Quay Fast', description: '', efforts: ['low', 'high'] }], default: 'harbor-large', reach: { state: 'ready', checkedAt: '2026-01-05T09:00:00.000Z' } };
-    const { h } = mount({ models, personas: { personas: ['shopkeeper', 'clerk'], follows: 'shopkeeper' }, hosts: { hosts: [], default: { host: 'sandbox' }, shared: { can: ['model', 'effort', 'persona'] } } });
-    await settle();
-    fireEvent.click(page().getByRole('button', { name: 'Model: Harbor Large' }));
-    await settle();
-    fireEvent.click(page().getByRole('option', { name: 'Quay Fast' }));
-    await settle();
-    fireEvent.click(page().getByRole('radio', { name: 'High' }));
-    await settle();
-    fireEvent.click(page().getByRole('button', { name: 'Persona: shopkeeper' }));
-    await settle();
-    fireEvent.click(page().getByRole('menuitemradio', { name: 'clerk' }));
-    await settle();
-    expect(h.calls).toEqual([]);
-    await type('Count the stock');
-    fireEvent.click(page().getByRole('button', { name: 'Submit message' }));
-    await settle();
-    // One start carries every pick: none is sent alone, and none can change after it.
-    expect(h.calls).toEqual(['start quay-fast high as clerk', 'send c1 Count the stock']);
+    const begin = async (can: readonly Ability[]): Promise<Hub> => {
+      const { h } = mount({ models, personas: { personas: ['shopkeeper', 'clerk'], follows: 'shopkeeper' }, hosts: { hosts: [], default: { host: 'sandbox' }, shared: { can } } });
+      await settle();
+      fireEvent.click(page().getByRole('button', { name: 'Model: Harbor Large' }));
+      await settle();
+      fireEvent.click(page().getByRole('option', { name: 'Quay Fast' }));
+      await settle();
+      fireEvent.click(page().getByRole('radio', { name: 'High' }));
+      await settle();
+      fireEvent.click(page().getByRole('button', { name: 'Persona: shopkeeper' }));
+      await settle();
+      fireEvent.click(page().getByRole('menuitemradio', { name: 'clerk' }));
+      await settle();
+      expect(h.calls).toEqual([]);
+      await type('Count the stock');
+      fireEvent.click(page().getByRole('button', { name: 'Submit message' }));
+      await settle();
+      // One start carries every pick: none is sent alone.
+      expect(h.calls).toEqual(['start quay-fast high as clerk', 'send c1 Count the stock']);
+      return h;
+    };
+    await begin(['model', 'effort', 'persona']);
     expect(page().getByRole('note', { name: 'Model: Quay Fast, High thinking, set when the chat began' })).toBeTruthy();
     expect(page().getByRole('note', { name: 'Persona: clerk, set when the chat began' })).toBeTruthy();
     expect(page().queryByRole('button', { name: /^(Model|Persona):/ })).toBeNull();
+    cleanup();
+    const h = await begin(['model', 'effort', 'switch', 'persona']);
+    expect(page().getByRole('note', { name: 'Persona: clerk, set when the chat began' })).toBeTruthy();
+    fireEvent.click(page().getByRole('button', { name: /^Model: Quay Fast/ }));
+    await settle();
+    fireEvent.click(page().getByRole('option', { name: 'Harbor Large' }));
+    await settle();
+    expect(h.calls.slice(2)).toEqual(['model c1']);
   });
 
   test('a new chat shows the picks its place named', async () => {

@@ -26,6 +26,7 @@ pictures:
   - {name: sprout-menu, at: /sprout, crop: {x: 644, y: 42, height: 190}, steps: [{press: 'text "Slides for the store managers"'}, {press: 'css button[aria-label^="Conversation actions"]'}]}
   - {name: sprout-link, at: /sprout, crop: {x: 644, y: 660, height: 200}, steps: [{type: 'The winter price list', into: 'css input[placeholder="Search conversations"]'}, {press: 'text "The winter price list"'}, {type: 'Use the plan from @label', into: 'css [contenteditable=true]'}, {press: 'css [role=option]:has-text("A plan for the label bugs")'}]}
   - {name: sprout-slash, at: /sprout, crop: {x: 644, y: 270, height: 290}, steps: [{press: 'css [contenteditable=true]'}, {key: /}]}
+  - {name: sprout-model, at: /sprout, crop: {x: 644, y: 42, height: 818}, steps: [{type: 'Hours for the winter', into: 'css input[placeholder="Search conversations"]'}, {press: 'text "Hours for the winter sale"'}, {press: 'css button[aria-label^="Model:"]'}]}
   - {name: sprout-where, at: /sprout, crop: {x: 644, y: 320, height: 260}, steps: [{press: 'css button[data-chat-runs-on]'}]}
   - {name: sprout-passage, at: /w/beacon/beacon-handbook, size: {width: 1100, height: 700}, of: css main, crop: {x: 110, y: 60, width: 800, height: 420}, steps: [{select: 'text "The Platform team owns Beacon..."'}]}
   - {name: prompt-block, at: /w/comet/comet-runbook, size: {width: 1100, height: 700}, of: 'css .v-prompt', pad: 12, box: ['css .v-prompt-go']}

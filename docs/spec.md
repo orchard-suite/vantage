@@ -3262,9 +3262,15 @@ export interface IndexTarget {
   for the hub's credential (`/api/sprout/models`, kept an hour), and the
   persona, each with the person's default picked. The first message
   starts the conversation with every pick in one call (`POST
-  /api/sprout` takes `model`, `effort`, and `persona`), and from then the
-  conversation keeps them: the box shows each one, locked, and says it
-  was set when the chat began, and a later pick is refused (409). A place
+  /api/sprout` takes `model`, `effort`, and `persona`). The persona stays
+  from then on: the box shows it, locked, and says it was set when the
+  chat began. The model and its level can still change on a place whose
+  host named `switch`: each send carries what its turn runs on (`runs`),
+  so a pick holds from the next message, in the same session, and a rule
+  in the timeline over that message says what changed ("Sonnet 5.6 →
+  Opus 5.6"), read from the model each turn said it ran on. On a place
+  that named no `switch` they stay as the persona does. A pick the
+  conversation cannot take is refused (409). A place
   takes only the picks it named in its host's hello (`sprout/abilities.ts`,
   `docs/host-contract.md`): the hub takes all three, the shared host those
   Graft names, and a person's own machine the model and the level its
@@ -3714,7 +3720,8 @@ export interface IndexTarget {
   /v1/people/<person>/packs`, `GET /v1/builders/<name>/packs`, `GET
   /v1/entries`), so the two can never disagree. The hub keeps the last
   answer (`handed_out`), so a Toolshed that is down changes nobody's
-  stack. A shed that names no layer yet answers none, and each pack's own
+  stack, and a process whose settings name no Toolshed answers as the
+  others do. A shed that names no layer yet answers none, and each pack's own
   name is read as its layer.
 - Where the work is, as it moves (`mcp/where.ts`, `run_layers`). The
   layers of a space load as a conversation opens there, else beside the
@@ -3722,12 +3729,16 @@ export interface IndexTarget {
   enters a repository the estate maps to it (`POST /api/v1/session/where`).
   Each is said once in a conversation and again after a compaction, which
   the start hook reports as its `source`. What a session was opened with
-  stays through one. A subagent's context is its own.
+  stays through one. A message sent right behind a session's open never
+  carries its space's layer: the stack read back as it opens holds it. A subagent's context is its own.
 - Builders by name (`named-builders.ts`, `start-places.ts`). The shed
   declares each in an entry, with the agent template it runs on; its
   stack and its tools follow from that entry. A start takes the builder a
   person named, else the nearest default: the area's, the space's, the
-  department's, then the organization's.
+  department's, then the organization's. A press, the item tool, a plan,
+  and a restart all resolve it the same way. With none named in a
+  person's own space, it reads the layers that person is handed
+  (`ownWho`), as a job there does, and holds their tools.
 - The stack where a person works. `GET /api/v1/me/stack
   [?space=][&who=]` answers it to the person alone, and a builder's or an
   entry's to an admin; a space they may not read
