@@ -40,11 +40,11 @@ import { dueOf, type Due } from './due.ts';
 import { DELEGATIONS } from './standing.ts';
 import { isProposal, proposalView, type ProposalView } from './proposal.ts';
 import { exposureOf, exposureText, isRequest, isRisk } from './risk.ts';
-import { askedFor, requestStage, type AskedWork } from './request-status.ts';
+import { askedFor, requestWork, type AskedWork } from './request-status.ts';
 import { isOpen } from './request-types.ts';
 import { sitedOf, type Sited } from '../catalog/features.ts';
 import { isWork } from './proof-close.ts';
-import { STAGE_WORDS } from './work-behind.ts';
+import { STAGE_WORDS, type WorkBehind } from './work-behind.ts';
 import { filingOf } from './came-in.ts'; import type { Filing } from './came-words.ts';
 import { cardForecast, type Outlook } from '../forecast/read.ts';
 import { moneyOf, type MoneyView } from '../money/outcome.ts';
@@ -79,6 +79,7 @@ export interface Card {
   readonly title: string;
   readonly state: string; readonly stateText: string;
   readonly class: ItemState['class'];
+  /** The work a request waits on (VAN-3211): while it lives, that work carries the request, and nobody holds it. */ readonly behind?: WorkBehind;
   readonly since: string;
   /** The day it was filed. */
   readonly filed: string;
@@ -224,7 +225,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const def = kind.definition;
   const parentId = item.links.find((l) => l.rel === 'part-of')?.target;
   // Every read the card makes is asked at once, so the loader sends what it can together (VAN-3123 point 6).
-  const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, stage, askedBy, sited, filing, lane, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, money, owed] = await Promise.all([
+  const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, behind, askedBy, sited, filing, lane, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, money, owed] = await Promise.all([
     people(ctx, [...item.watchers, ...item.askers]),
     membersOf(ctx.db, item.orgId, def),
     daysUnder(ctx.db, item.id),
@@ -238,7 +239,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     planOfItem(ctx, def, item),
     planPlace(ctx, p, item),
     item.class === 'done' || item.showcase ? showcaseLine(ctx.db, ctx.config.PUBLIC_URL, item) : undefined,
-    requestStage(ctx, p, def, item),
+    requestWork(ctx, p, def, item),
     isWork(def) ? askedFor(ctx, p, item) : undefined,
     sitedOf(ctx, p, item.labels),
     filingOf(ctx, f),
@@ -269,8 +270,9 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     title: item.title,
     state: item.state,
     // A request that waits on its work reads that work's stage (VAN-3211).
-    stateText: stage ? STAGE_WORDS[stage] : (stateOf(def, item.state)?.text ?? item.state),
+    stateText: behind?.stage ? STAGE_WORDS[behind.stage] : (stateOf(def, item.state)?.text ?? item.state),
     class: item.class,
+    ...(behind ? { behind } : {}),
     ...(askedBy ? { askedBy } : {}),
     ...(sited ? { sited } : {}),
     since: dayOf(item.stateSince),

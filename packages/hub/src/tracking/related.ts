@@ -18,6 +18,8 @@ import { forecastOf } from '../forecast/plan.ts';
 import { documentLink, itemLink, recordLink } from '../text/links.ts';
 import { commitText, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCommitTarget } from './commit-target.ts';
 import { linkText } from './links.ts';
+import { runPage } from '../catalog/run-page.ts';
+import { runItems } from './run-work.ts';
 import { isTicketTarget, ticketShown } from './tickets.ts';
 import { loadStored, type ImportMap } from '../documents/model.ts';
 import type { ItemState, LinkRel } from './state.ts';
@@ -135,6 +137,7 @@ async function targetsOf(ctx: AppContext, p: Principal, near: Neighbours, itemId
   const docs = docIds.length ? await ctx.dbRead.query<{ id: string; slug: string; workspace_id: string; yaml: string | null; imports: ImportMap | null }>('select d.id, d.slug, d.workspace_id, v.yaml, v.imports from documents d left join versions v on v.id = d.head_version_id where d.id = any($1::text[])', [docIds]) : [];
   const docById = new Map(docs.map((d) => [d.id, d]));
   // What each linked document holds now: a box or view deleted since the link was made is marked gone, never dropped.
+  const runs = new Map((await runItems(ctx.dbRead, { id: itemId, links })).map((x) => [x.run.target, x]));
   const holds = new Map(docs.map((d) => {
     const model = d.yaml === null ? undefined : loadStored(d.yaml, d.imports ?? {}).model;
     return [d.id, { boxes: new Set(model?.nodes.keys()), views: new Set(model?.views.map((v) => v.id)) }];
@@ -170,6 +173,12 @@ async function targetsOf(ctx: AppContext, p: Principal, near: Neighbours, itemId
       if (!t.includes(':') && !t.includes('#')) return void hidden++;
       // A ticket: named in the hub's words, with its title, its page there, and where it stands, as its connector last read it.
       if (isTicketTarget(t)) return { text: await linkText(ctx, l.rel, t), ...(await ticketShown(ctx.dbRead, itemId, l.rel, t)) };
+      // The run of the action that fulfils it: by the action's title, with its page and where it stands.
+      const ran = l.rel === 'proof' ? runs.get(t) : undefined;
+      if (ran) {
+        const url = runPage(ctx, ran.run);
+        return { text: 'Orrery run', ...(url ? { url } : {}), title: ran.run.title, state: { text: ran.run.says, cls: ran.class } };
+      }
       // An incident: named in the hub's words, with no page of its own here.
       return { text: await linkText(ctx, l.rel, t) };
     }),

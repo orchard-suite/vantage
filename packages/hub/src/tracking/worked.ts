@@ -58,6 +58,7 @@ import { parseTicket, ticketClass, ticketState } from './tickets.ts';
 import { isMessageTarget, messageItems } from './messages.ts';
 import { stepPartSql, YES_OPEN } from './sql-rules.ts';
 import { NEWEST_RELEASE } from './showcase-rules.ts';
+import { ranNote, runItems, type RunWork } from './run-work.ts';
 import { askDropped, backFromProof, mayAskToDrop, nothingLeft } from './request-work.ts';
 
 /** Whether the hub moves items of this kind on from their proof; a `work stops` move back to the start alone is no proof of work (VAN-3136). */
@@ -94,7 +95,7 @@ export function waitsOnPerson(def: KindDef, state: string): boolean {
 
 export interface Proof {
   /** Parts and items named as proof, with their state's class, since when, and for one that is done how sure it is (VAN-3079); a closed ticket is attested, and a ticket keeps its tracker's status and link while it is read. */
-  readonly items: readonly { readonly key: string; readonly class: ItemState['class']; readonly since: string; readonly grade?: Grade | null; readonly ticket?: { readonly status?: string; readonly url?: string } }[];
+  readonly items: readonly { readonly key: string; readonly class: ItemState['class']; readonly since: string; readonly grade?: Grade | null; readonly ticket?: { readonly status?: string; readonly url?: string }; readonly run?: RunWork }[];
   /** Boxes named as proof: seen when a connector read their real thing, unread when nothing binds them to one. */
   readonly boxes: readonly { readonly target: string; readonly seen: boolean | 'unread'; readonly at: string | null }[];
   /** Commits that name the item in a Work trailer, oldest first. */
@@ -130,16 +131,16 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>, r
     `select i.key, i.class, i.state_since, i.grade from items i where i.id in (select c.id from items c where c.parent_id = $1 and not ${stepPartSql('$1')} union select unnest($2::text[]) union select item_id from item_links where rel = 'toward' and target = $1 union select item_id from item_links where $3::boolean and rel = 'came-from' and target = $1) order by i.key`,
     [item.id, itemIds, request],
   );
-  const items: { key: string; class: ItemState['class']; since: string; grade?: Grade | null; ticket?: { status?: string; url?: string } }[] = rows.map((r) => ({ key: r.key, class: r.class, since: iso(r.state_since), grade: r.grade }));
+  const items: { key: string; class: ItemState['class']; since: string; grade?: Grade | null; ticket?: { status?: string; url?: string }; run?: RunWork }[] = rows.map((r) => ({ key: r.key, class: r.class, since: iso(r.state_since), grade: r.grade }));
   // A ticket a connector reads (VAN-3027): under way while it is open or unreadable, dropped when the tracker dropped it, not started before its first read, done once a read since the link no longer reports it.
   for (const l of named.filter((x) => x.target.startsWith('ticket:'))) {
     const t = await ticketState(db, item.id, 'proof', l.target);
     // A closed ticket takes the grade its tracker proved it with, where it says one (VAN-3206).
     items.push({ key: parseTicket(l.target)?.key ?? l.target, class: ticketClass(t.state), since: t.at, grade: t.state === 'closed' ? (t.proof?.grade ?? 'attested') : null, ticket: { ...(t.status ? { status: t.status } : {}), ...(t.url ? { url: t.url } : {}) } });
   }
-  items.push(...(await messageItems(db, item)));
+  items.push(...(await messageItems(db, item)), ...(await runItems(db, item)));
   const boxes: { target: string; seen: boolean | 'unread'; at: string | null }[] = [];
-  for (const l of named.filter((x) => x.target.includes('#'))) {
+  for (const l of named.filter((x) => x.target.includes('#') && !x.target.startsWith('run:'))) {
     const [docId, node] = l.target.split('#') as [string, string];
     const head = await maybe<{ yaml: string; imports: ImportMap }>(db, 'select v.yaml, v.imports from documents d join versions v on v.id = d.head_version_id where d.id = $1', [docId]);
     const bound = head ? loadStored(head.yaml, head.imports).model?.nodes.get(node)?.bind : undefined;
@@ -366,8 +367,9 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
       const summary = proofSummary(proof);
       for (const { to, at: when, approvedBy, skipped } of steps) {
         const was = s;
+        const ran = rootOf(def) === 'request' && classOf(def, to) === 'done' ? ranNote(proof.items) : undefined;
         const why = `${approvedBy?.length ? `approved in the pipeline by ${approvedBy.join(', ')}; ` : ''}${skipped?.length ? `live in production before anyone made ${skipped.join(', ')}; ` : ''}`;
-        const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `${why}worked out from its proof (${summary})`, ...(when ? { proven: when } : {}), ...(classOf(def, to) === 'done' ? { grade: proofGrade(proof) } : {}) } as const;
+        const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, ...(ran ? { note: ran, audience: 'public' as const } : { note: `${why}worked out from its proof (${summary})` }), ...(when ? { proven: when } : {}), ...(classOf(def, to) === 'done' ? { grade: proofGrade(proof) } : {}) } as const;
         s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to} by its proof`, named: await namer(), heard: (x) => told.push({ ...x, actor: HUB }) });
         told.push({ before: was, after: s, data, actor: HUB });
       }

@@ -22,6 +22,8 @@ export interface RequestType {
   readonly approvers?: readonly string[];
   /** Its requests are open; private when absent. */
   readonly open?: true;
+  /** Accepting one starts an action in the catalog that does the work (VAN-3163 point 6). Which action is the catalog's to say. */
+  readonly fulfilledBy?: 'action';
 }
 
 type Block = NonNullable<Document['kind']>;
@@ -32,7 +34,7 @@ export function layTypes(k: Block, root: string | undefined, base: readonly Requ
   if (k.types) {
     if (root !== 'request') throw badRequest(`kind ${k.name} lists types, which only a kind built on request takes (guide#types-of-request)`);
     if (own) throw badRequest(`kind ${k.name} lists its types and a label named type; leave the label out, its values are the types' names`);
-    return k.types.map((t) => ({ name: t.name, ...(t.title ? { title: t.title } : {}), ...(t.hint ? { hint: t.hint } : {}), nature: t.nature, asks: t.asks ?? [], ...(t.owner ? { owner: t.owner } : {}), ...(t.approvers ? { approvers: t.approvers } : {}), ...(t.open ? { open: true as const } : {}) }));
+    return k.types.map((t) => ({ name: t.name, ...(t.title ? { title: t.title } : {}), ...(t.hint ? { hint: t.hint } : {}), nature: t.nature, asks: t.asks ?? [], ...(t.owner ? { owner: t.owner } : {}), ...(t.approvers ? { approvers: t.approvers } : {}), ...(t.open ? { open: true as const } : {}), ...(t.fulfilled_by ? { fulfilledBy: t.fulfilled_by } : {}) }));
   }
   if (!own || !base) return base;
   // A type label written before types were a list: a value its base knows is that type, and any other is weighed, as a change is.
@@ -81,6 +83,9 @@ export function checkTypes(def: KindDef): void {
 /** The type a request is, by its `type` label; undefined while it has none. */
 export const typeNamed = (def: Pick<KindDef, 'types'>, name: unknown): RequestType | undefined => def.types?.find((t) => t.name === name);
 
+/** Whether accepting a request with these labels starts an action in the catalog, by its type. */
+export const byAction = (def: Pick<KindDef, 'types'>, labels: Readonly<Record<string, unknown>>): boolean => typeNamed(def, labels['type'])?.fulfilledBy === 'action';
+
 /** Whether a request is open to everyone who may file in its space: it was filed or made open, and its type is open now. One whose type is not named is private. */
 export const isOpen = (def: Pick<KindDef, 'types'>, item: { readonly open: boolean; readonly labels: Readonly<Record<string, unknown>> }): boolean => item.open && typeNamed(def, item.labels['type'])?.open === true;
 
@@ -97,4 +102,4 @@ export function natureOf(def: Pick<KindDef, 'types'> | undefined, type: unknown)
 }
 
 /** A type on one line of its kind's outline: what it is, what it asks, who owns it, who approves it, and whether it is open. */
-export const typeLine = (t: RequestType): string => `  ${t.name}${t.title ? ` "${t.title}"` : ''} (${t.nature}, ${t.open ? 'open' : 'private'}): asks ${t.asks.length ? t.asks.join(', ') : 'no labels'}${t.owner ? `; ${t.owner} owns a new one` : ''}${t.approvers ? `; waits for ${t.approvers.map((a) => (a.startsWith(APPROVER_LABEL) ? `the person named in ${a.slice(APPROVER_LABEL.length)}` : a)).join(', ')} to approve it` : ''}${t.hint ? `. ${t.hint}` : ''}`;
+export const typeLine = (t: RequestType): string => `  ${t.name}${t.title ? ` "${t.title}"` : ''} (${t.nature}, ${t.open ? 'open' : 'private'}): asks ${t.asks.length ? t.asks.join(', ') : 'no labels'}${t.owner ? `; ${t.owner} owns a new one` : ''}${t.approvers ? `; waits for ${t.approvers.map((a) => (a.startsWith(APPROVER_LABEL) ? `the person named in ${a.slice(APPROVER_LABEL.length)}` : a)).join(', ')} to approve it` : ''}${t.fulfilledBy ? '; accepting one starts its action' : ''}${t.hint ? `. ${t.hint}` : ''}`;

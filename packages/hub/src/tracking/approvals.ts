@@ -70,6 +70,6 @@ export function approvalAnswered(def: KindDef, s: ItemState, q: Question, p: Pri
   if (picked === APPROVE) return { marks: { approved: q.approval! }, events: watch, line: 'your approval is on it' };
   if (!words) throw badRequest(`a decline says why, and whoever asked for ${s.key} reads it: send the reason with it`);
   const move = def.moves.find((m) => m.from === s.state && m.label === 'decline');
-  if (!move) throw new HttpError(409, `${s.key} is ${s.state}, which nobody can decline any more`);
+  if (!move) throw new HttpError(409, `${s.key} is ${s.state}, which nobody can decline any more`, { say: 'The team took it on already, so it cannot be declined. Nothing starts again without your approval.' });
   return { marks: {}, events: [{ id: s.id, data: { type: 'moved', from: s.state, to: move.to, class: classOf(def, move.to)!, note: words, audience: 'public' }, move }, ...watch], line: 'it is declined, and whoever asked for it reads your reason' };
 }

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.132.0](https://github.com/orchard-suite/vantage/compare/v11.131.0...v11.132.0) (2026-12-31)
+
+### Features
+
+* **vantage:** fulfil a request type by an action ([270b40d](https://github.com/orchard-suite/vantage/commit/270b40d29d81eee84cc7acbcfbfb21ccf5a2110b))
+
 ## [11.131.0](https://github.com/orchard-suite/vantage/compare/v11.130.1...v11.131.0) (2026-12-31)
 
 ### Features

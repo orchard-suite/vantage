@@ -24,8 +24,8 @@ import { proofGrade, readProof, waitsOnProof, type Proof } from './worked.ts';
 /** Whether an item stands where a request waits on its work: a state its kind's accept moves into. */
 export const waitsOnWork = (def: KindDef, state: string): boolean => rootOf(def) === 'request' && def.moves.some((m) => m.to === state && namesWork(m));
 
-/** Whether the work a request named, or the parts of an item, were all dropped: there were some, every piece is parked, and nothing else proves it. */
-export const allDropped = (p: Pick<Proof, 'items' | 'commits' | 'boxes' | 'verified'>): boolean => p.items.length > 0 && p.items.every((i) => i.class === 'parked') && !p.commits.length && !p.boxes.length && !p.verified.length;
+/** Whether the work a request named, or the parts of an item, were all dropped: there were some, every piece is parked, and nothing else proves it. An action that did not finish is no dropped work: its own question asks what follows. */
+export const allDropped = (p: Pick<Proof, 'items' | 'commits' | 'boxes' | 'verified'>): boolean => p.items.length > 0 && p.items.every((i) => i.class === 'parked' && !i.run) && !p.commits.length && !p.boxes.length && !p.verified.length;
 
 /** Whether the hub may ask an item's owner to drop it with its parts: open built work nobody set aside. */
 const asksToDrop = (def: KindDef, s: Pick<ItemState, 'class' | 'state'>): boolean => isWork(def) && (s.class === 'not-started' || s.class === 'in-progress') && !stateOf(def, s.state)?.aside;

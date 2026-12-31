@@ -2,8 +2,8 @@
  * The types of request a kind built on `request` takes (VAN-3155): a list
  * in the kind block, never a kind for each. A type says what sort of ask it
  * is, which of the kind's labels its form asks, who owns a new one, who
- * approves one before the team may accept it, and whether its requests are
- * open.
+ * approves one before the team may accept it, whether its requests are
+ * open, and whether an action in the catalog fulfils them (VAN-3163).
  */
 import { z } from 'zod';
 import { CHOICE_HINT_MAX } from './schema-labels.ts';
@@ -32,6 +32,7 @@ const RequestTypeSchema = z
       .optional()
       .describe('Who approves each request of the type before it may be accepted: people by email, teams as team:<slug>, and label:<name> for the person the asker names in that text label, one the type asks. Each is asked once, approve or decline, and a decline declines the request. The person who asked never approves their own'),
     open: z.boolean().optional().describe('Whether its requests are open for others to see. They are private when it does not say'),
+    fulfilled_by: z.enum(['action']).optional().describe('What fulfils its requests: action when accepting one starts an action in the catalog. Which action is chosen on the type\'s page and kept in the catalog, never here. Without it, a person names the work a request becomes'),
   })
   .strict();
 

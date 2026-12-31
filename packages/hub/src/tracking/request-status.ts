@@ -14,13 +14,13 @@ import type { KindDef } from './kinds.ts';
 import { waitsOnWork } from './request-work.ts';
 import { isRequest } from './risk.ts';
 import type { ItemState } from './state.ts';
-import { workBehind, type WorkStage } from './work-behind.ts';
+import { workBehind, type WorkBehind } from './work-behind.ts';
 
-/** A request's stage while it waits on its work; none for any other item, or for a request whose work was all dropped. */
-export async function requestStage(ctx: AppContext, p: Principal, def: KindDef, item: Pick<ItemState, 'key' | 'state'>): Promise<Exclude<WorkStage, 'dropped'> | undefined> {
+/** The work a request waits on, its stage and its first piece; none for any other item, or for a request whose work was all dropped. */
+export async function requestWork(ctx: AppContext, p: Principal, def: KindDef, item: Pick<ItemState, 'key' | 'state'>): Promise<WorkBehind | undefined> {
   if (!isRequest(def) || !waitsOnWork(def, item.state)) return undefined;
-  const stage = (await workBehind(ctx, p, [item.key])).get(item.key)?.stage;
-  return stage && stage !== 'dropped' ? stage : undefined;
+  const work = (await workBehind(ctx, p, [item.key])).get(item.key);
+  return work && work.cls !== 'parked' ? work : undefined;
 }
 
 /** Who asked for a piece of work, as one reader reads it. */

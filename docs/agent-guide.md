@@ -6118,12 +6118,13 @@ the default for one type, which for a request type is the nearest target first; 
 types; `plan`, the order a person gave the work of a plan and the
 default when the query names one; `created`; `age`, longest in its
 state first; `key`; `forecast`, soonest first; `target`, requests by the
-nearest target of their lane (guide#targets); `lineup`, the order of the lineup of the scope `scope:`
+nearest target of their lane (guide#targets); `asked`, what the most
+people asked for first (guide#who-asks-for-a-request); `lineup`, the order of the lineup of the scope `scope:`
 names, each lined-up item before its parts and the rest after, newest
 first (guide#steering-a-department); `-` before one turns it round),
 `columns:` (any of
 `parent`, `epic`, `plan`, `parts`, `waits-on`, `toward`, `decision`, `relates`, `duplicates`,
-`came-from` (an item's key, or a ticket as `connector#KEY`), `proof`, `owner`, `scope`, `asker`, `ref`, `created`, `moved`, `forecast`),
+`came-from` (an item's key, or a ticket as `connector#KEY`), `proof`, `owner`, `scope`, `asker`, `asked`, `ref`, `created`, `moved`, `forecast`),
 `limit:` (at
 most 100, 40 by default), and `page:`.
 
@@ -9653,7 +9654,9 @@ kind: { name: Payments risks, base: risk }
   kept on another hub. On the card the accept offers File it as new work
   or Name work that exists. The hub resolves an accepted request by its
   proof, once all of that work is done; a ticket on another hub closes
-  only once the release running here carries it. While it waits on its
+  only once the release running here carries it. A type fulfilled by an
+  action names no work: the accept starts it
+  (guide#requests-an-action-fulfils). While it waits on its
   work, a request has no status of its own (VAN-3211): its card, its
   row, and its `#stage` read the work's stage, the least far along of
   its pieces: `Backlog`, `In a plan`, `Building`, or `Shipped`. Many
@@ -9713,14 +9716,14 @@ search, in a notice, and through Sprout.
 
 - **Whole:** the people who open its space, its owner, and its holders.
   Each note is marked `public` or `team`.
-- **In public:** its asker, a person a question on it was put to, an
+- **In public:** everyone who asked for it, a person a question on it was put to, an
   approver (guide#approvers-of-a-request), a watcher, and, while the request is open, everyone who may file in its
   space.
 - **Not at all:** everyone else. No list or search holds it, and its key
   answers as one that does not exist.
 
 The public view is its title, its body, the plain state, the type and
-the labels that type asks, its owner, who works it, the public notes and
+the labels that type asks, how many people asked for it, its owner, who works it, the public notes and
 their files, what was asked of its asker, who must still approve it,
 the line it was declined against, and the work it became. Work in a restricted space, or in a
 person's own, shows its state alone. Its text says `view: public`, and
@@ -9753,7 +9756,8 @@ note, or with a move that carries one:
 #### What an asker hears
 
 A request's asker watches it from the moment it is filed, whoever or
-whatever filed it for them. They, and everyone else who watches it, are
+whatever filed it for them, and each person who asks for it later from
+the moment they join (guide#who-asks-for-a-request). They, and everyone else who watches it, are
 told each public step, on its own: it was taken on, a public reply, a
 question and its answer, resolved, declined, a duplicate, withdrawn, open
 again, and each piece of the work it became that is done. A move of
@@ -9778,14 +9782,64 @@ triage says nothing. So:
 **Open or private.** The type says which (`open: true`,
 guide#types-of-request). The asker of a type that is open files with
 `"private": true`, or sends it later; only they send `"private": false`
-again, never the team.
+again, never the team, and never a person who joined later.
 
 **What an asker does on their own request**, though they write nothing
 else in its space: add a note with files (its owner and holders are
 told), change its title and words (the history keeps both; the part for
 the agent stays as it was), make it private or open, withdraw it, answer
 back, and close it as a repeat of another request they can read: link
-`duplicates` to it, then move to `duplicate`.
+`duplicates` to it, then move to `duplicate`. A person who joined later
+adds notes with files and may stop watching; the rest stays the first
+asker's.
+
+### Who asks for a request
+
+One request may have many askers (VAN-3155 point 3): the first, whose
+words it holds, and each person who joined it or was added. All of them
+watch it, read its public view, write public notes on it, and hear each
+step. Before you file a request for your person, search the space's open
+ones; when one asks for the same thing, join it.
+
+```json
+{"item": "REQ-4", "join": true}
+{"item": "REQ-4", "join": "bob@example.com"}
+```
+
+- `join: true` makes the caller an asker. They must be able to read the
+  request, it must be open (guide#types-of-request) and not closed, and
+  they must be someone who may file in its space.
+- `join: "<email>"` adds another person who may file there. Any asker
+  may, and so may anyone who writes the space. On a private request only
+  its first asker does. An asker names a person the hub knows; the team
+  may also name an address it has not met, where the whole organization
+  may file.
+- Joining twice changes nothing. Over HTTP it is
+  `POST /api/v1/items/REQ-4/askers`, with `{"person": "<email>"}` to add
+  someone; an empty body joins the caller.
+- **File one for someone else** with `for: <email>` in a new request's
+  header, on `PUT /api/v1/items`, or with the switch on the form. Only
+  someone who writes the space may. That person is the asker: it is in
+  their lane, it is theirs to withdraw, and they are told it was filed
+  for them. It says who filed it.
+- A first asker who never signed in is said to the team, in the text and
+  on the page: they hear of the request by mail alone.
+- Merging one request into another, or closing one as a duplicate, moves
+  its askers to the one that stays. A public line there says so and how
+  many ask for it now, so everyone who follows it is told.
+- The request stays in its first asker's lane, whoever joins.
+- Other readers are told how many asked, never who. The team reads each
+  name.
+
+**Work says who asked for it.** The card of an item that came from
+requests has `askedBy`: each person once, however many of its requests
+they asked for, and how many are in each lane. It is worked out from its
+`came-from` links each time it is read. `sort: asked` puts the work the
+most people asked for first, and the column `asked` prints the count:
+
+```text
+kind: SW state: open sort: asked columns: asked
+```
 
 ### Types of request
 
@@ -9833,6 +9887,17 @@ views: []
   requests' public view (guide#who-reads-a-request). A type that does not
   say is private. The shipped `change` is open; `question` and `problem`
   are private.
+- `fulfilled_by: action` says an action in Orrery does what the type
+  asks for (VAN-3163), such as a reset of someone's access. Accepting
+  such a request starts the action, and no work is named. The kind never
+  says which action: that binding lives in Orrery, as an `on` entry of
+  the action that names the event `vantage.request.accept` with
+  `where: {kind, type}`. The type's owner or a lead of the space picks it
+  on the kind's flow page, under Requests an action fulfils, or with
+  `PUT /api/v1/kinds/<space:kind>/types/<type>/action`
+  `{"action": "<id>"}`; `null` takes it away. An action that runs on one
+  thing in the catalog, or that requires an input no request of the kind
+  carries, is refused. See guide#requests-an-action-fulfils.
 - The list takes the place of the base's whole list, so name each type
   the space takes. Leave the `type` label out: its values are the types'
   names. A type taken away while requests hold it needs its requests
@@ -9843,6 +9908,39 @@ views: []
   `labels: { type: access, store: north }`. Sent by someone who only
   files, any other field is refused, and the refusal names what the type
   asks. A request with no type is filed, and weighed as a change is.
+
+### Requests an action fulfils {#requests-an-action-fulfils}
+
+A request whose type says `fulfilled_by: action` is worked by a run of
+the action bound to its type (VAN-3163):
+
+- Accept it as any request: `{"item": "DESK-4", "move": "accepted"}`,
+  with no `work`. The gate judges the accept first, so a refused accept
+  starts nothing. Then the hub asks Orrery for the run, as the person who
+  accepts, so the action's own approval and access hold. It sends the
+  request's key as `item`, the accept's id as `event`, the `kind`, and
+  each of the request's labels whose name is an input's (a dash and an
+  underscore are the same). A label the action requires and the request
+  lacks refuses the accept, naming the label: send it with the move, in
+  `labels`.
+- With no action bound to the type, or more than one, the accept is
+  refused, and the refusal names the page that sets it.
+- When Orrery does not answer, the request stays as it was. Accept it
+  again: the event is the same, so the action still runs once.
+- The hub links the run as the request's `proof`. The request reads
+  `Under way`, with a link to the run, until it ends. Nobody holds it,
+  and there is nothing to build.
+- Ended well, the request is resolved, with a public note that names what
+  was done, and its asker hears. Ended any other way (failed, declined,
+  cancelled, sent back), the request stays open. On one delegated to
+  agents, the next run gets a note with the reason; on any other, its
+  owner is asked, and Start it again starts a new run. An accept sent
+  again does the same.
+- A type with approvers (guide#approvers-of-a-request) starts its action
+  only once each has said yes. Starting it again needs their yes to the
+  request as it reads then, so one whose words changed asks them again.
+- The hub never calls the system the action changes, and holds none of
+  its credentials.
 
 ### Approvers of a request
 
@@ -11894,7 +11992,9 @@ decide the run once, where it is (ORC-1019).
 - Link it, then let go: `{"item": "SW-12", "link": {"rel": "waits-on",
   "target": "run:orrery#635b22f5194e"}}`, the id the run's page or
   `infra apply` names. A run is only ever waited on; any other link to
-  one is refused, and so is a question whose words link to one.
+  one is refused, and so is a question whose words link to one. The hub
+  alone links a run as proof, on a request its action fulfils
+  (guide#requests-an-action-fulfils).
 - The item is blocked, and out of the queue, until the run ends, and
   the hub never finishes it before then, whatever landed or was
   released. Once the run ended well, it is done when every line is met.

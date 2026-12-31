@@ -14,6 +14,7 @@ import type { AppContext } from '../context.ts';
 import type { SourceRow } from '../sources/repo.ts';
 import { classOf, kindById, rootOf } from './kinds.ts';
 import { membersOf, namedBy, namesWork, unmetNeeds, type Caller } from './gate.ts';
+import { byAction } from './request-types.ts';
 import { groundOf } from './ground.ts';
 import { append, HUB, stateById } from './store.ts';
 import { keptTicket } from './tickets.ts';
@@ -61,6 +62,11 @@ export async function applyAnswers(ctx: AppContext, source: Pick<SourceRow, 'id'
         }
         const move = def.moves.find((m) => m.from === s!.state && namesWork(m));
         if (!move) return;
+        // Its type is fulfilled by an action, which only an accept in a person's name starts (VAN-3163).
+        if (byAction(def, s.labels)) {
+          out.waiting.push(`${key} (its action)`);
+          return;
+        }
         const lacks = unmetNeeds(def, move, s, HUB_CALLER, members, ground);
         if (lacks.length) {
           out.waiting.push(`${key} (${lacks.join(', ')})`);

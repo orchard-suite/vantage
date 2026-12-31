@@ -6946,8 +6946,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   whole, in public, or not at all (VAN-3155 points 10 to 12), which one
   function answers (`findReadable` in `tracking/access.ts`; `findItem`
   answers the whole alone and refuses a public reader). The space's
-  people, its owner, and its holders read it whole. Its asker, a person
-  it asks, its approvers, a watcher, and while it is open everyone who may file there
+  people, its owner, and its holders read it whole. Everyone who asked for
+  it, a person it asks, its approvers, a watcher, and while it is open everyone who may file there
   read its public view: `tracking/public-view.ts` and
   `tracking/public-log.ts` build it from a list of what is shown, and
   every way out (the page, the API, the text, the change feed, a list, a
@@ -6962,7 +6962,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `note-audience` event. A file follows its note. The asker may add a
   note with files, change their title and words, and mark it a duplicate
   of one they can read. An asker from outside the space is never its
-  owner by default, since an owner reads it whole. A request stays
+  owner by default, since an owner reads it whole. A request has one first
+  asker and any number after (VAN-3155 point 3), each a `joined` event that
+  `tracking/asker-join.ts` writes: a person who may file there joins an
+  open one, an asker or the team adds one, a merge or a duplicate moves
+  them to the request that stays, and someone who writes the space files
+  one for another person, which keeps who filed it. Its lane, its words,
+  its privacy, and its withdraw stay the first asker's. Work counts the
+  people who asked for the requests it came from, each once, by lane,
+  worked out from its links (`tracking/asker-read.ts`), and a list sorts
+  by that count. A request stays
   open until its asker has what they asked for (VAN-3155): accepting
   needs its work (the `work` need: an item that came from it, or a
   `proof` link to work that exists, an item or another hub's item read
@@ -6972,7 +6981,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `tracking/ended.ts` or, for another hub's item, by the connector from
   `GET /items/<item>/ended`; the open question is reworded as those
   change, and withdrawn once work is open again), and
-  a person may resolve it with a note. While it waits on its work it has
+  a person may resolve it with a note. A type that says
+  `fulfilled_by: action` names no work (VAN-3163, `tracking/fulfil.ts`):
+  its accept starts the one Orrery action bound to the type, as the
+  person who accepts and once for each accept, and the hub links the run
+  as the request's proof in the same act. The binding is an `on` entry of
+  the action, read and written on the kind's flow page
+  (`flow/type-actions.ts`) and never kept here; none or several refuses
+  the accept, saying where to set it. The request reads Under way until
+  the run ends: a good end resolves it with a public note of what was
+  done, and any other leaves it open and tells its agents or asks its
+  owner why. While it waits on its work it has
   no status of its own (VAN-3211, `tracking/request-status.ts`): its
   card, its row, and its stage line read the work's stage, the least far
   along of its pieces (Backlog, In a plan, Building, Shipped,
@@ -7027,7 +7046,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   asker is told what became of their request, with the line, and may
   answer back, which returns it to new and tells whoever declined it
   (or the person their agent acts for) and its owner, not the agent.
-  The asker watches their request from its filing (`tracking/store.ts`),
+  Each asker watches the request from its filing or their joining (`tracking/store.ts`),
   and may stop. Its watchers are told each public step
   (`tracking/request-steps.ts`): taken on, a reply, a question and its
   answer, resolved, declined, a duplicate, withdrawn, open again, and each

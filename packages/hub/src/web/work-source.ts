@@ -205,7 +205,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   // Across kinds, each row reads its state in its own kind's words.
   const own = k ?? kinds.find((x) => x.address === r.kind)?.definition;
   // A request that waits on its work reads that work's stage (VAN-3211).
-  const stateText = r.work && own && waitsOnWork(own, r.state) && r.work.stage !== 'dropped' ? STAGE_WORDS[r.work.stage] : (own?.states.find((s) => s.id === r.state)?.text ?? r.state);
+  const stateText = r.work?.stage && own && waitsOnWork(own, r.state) && r.work.stage !== 'dropped' ? STAGE_WORDS[r.work.stage] : (own?.states.find((s) => s.id === r.state)?.text ?? r.state);
   const cols = r.columns ?? {};
   const parent = parentOf(r);
   const waits = cols['waits-on'] && cols['waits-on'] !== 'none' ? cols['waits-on'].split(', ') : [];
@@ -264,7 +264,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     title: r.title,
     href,
     cls: r.class,
-    look: lookOf({ class: r.class, grade: r.grade, live: !!r.run || r.holders.length > 0 }),
+    look: lookOf({ class: r.class, grade: r.grade, live: !!r.run || r.holders.length > 0 || (r.work?.cls === 'in-progress' && !!own && waitsOnWork(own, r.state)) }),
     line: stateText,
     ...(sub ? { sub } : {}),
     cells,

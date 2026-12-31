@@ -17,6 +17,7 @@ import { FlowRules } from './flow-rules.tsx';
 import { FlowVersions } from './flow-versions.tsx';
 import { ProofSettingSection } from './flow-proof.tsx';
 import { SproutSteps } from './flow-sprout.tsx';
+import { TypeActions } from './flow-types.tsx';
 import { WorkHeader } from './work-head.tsx';
 
 type Flow = ViewOf<'flow'>;
@@ -98,6 +99,7 @@ export function FlowView({ view: m }: { readonly view: Flow }) {
         </ol>
         <p className="none">Items move only along these arrows.{m.proof.act === 'moves' ? ' Some move on their own when work ships.' : ' People make every move.'}</p>
       </section>
+      {m.types ? <TypeActions m={m.types} /> : null}
       <ProofSettingSection key={m.proof.act} m={m.proof} />
       {m.kindRules ? <FlowRules m={m.kindRules} /> : null}
       {m.sprout ? <SproutSteps m={m.sprout} /> : null}

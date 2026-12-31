@@ -108,7 +108,7 @@ describe("a space's lanes", () => {
     const alone = await s.file('bob', 'Tidy the till', 'SW');
     const asked = await runQuery(s.ctx, s.made.ada.principal, 'kind: SW sort: asked columns: asked');
     expect(asked.rows.map((r) => [r.key, r.columns?.['asked']])).toEqual([[big, '3'], [small, '1'], [alone, 'none']]);
-    expect((await runQuery(s.ctx, s.made.ada.principal, 'kind: SW sort: -asked')).rows.map((r) => r.key))).toEqual([alone, small, big]);
+    expect((await runQuery(s.ctx, s.made.ada.principal, 'kind: SW sort: -asked')).rows.map((r) => r.key)).toEqual([alone, small, big]);
     const counts = await askedCounts(s.ctx.db, s.made.org, [s.made.wsId]);
     expect((await findItem(s.ctx, s.made.ada.principal, big)).item.id).toSatisfy((id) => counts.get(id) === 3);
   });
