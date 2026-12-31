@@ -25,6 +25,7 @@ import { activityLines, connectorCards, journalModel, membersModel, publicationL
 import { generalModel, spaceNotifyModel, type GeneralModel, type ScopeChoice, type SpaceNotifyModel } from './space-settings-general.ts';
 import type { BuilderLimitsModel } from './builder-limits.ts';
 import type { StepLevels } from '@vantage/model';
+import type { HelpDocument } from '../tracking/help-pages.ts';
 import type { LaneView } from '../tracking/lanes.ts';
 import { instructionsAddress } from '../sprout/layers-text.ts';
 import { when } from './library.ts';
@@ -88,6 +89,8 @@ export interface SpaceSettingsModel {
   readonly journal?: JournalModel;
   readonly steps?: StepsModel;
   readonly lanes?: LanesModel;
+  /** The document everyone who may file here reads (VAN-3155), and the ones its owner may name. */
+  readonly help?: HelpModel;
   readonly sprout?: SpaceSproutModel;
   /** What agents may spend building in it, for its owner and admins. */
   readonly builders?: BuilderLimitsModel;
@@ -98,6 +101,13 @@ export interface SpaceSettingsModel {
   /** What its team uses in the tracker it copies, and what Vantage does in each thing's place. */
   readonly move?: MoveModel;
   readonly activity: readonly ActivityLine[];
+}
+
+export interface HelpModel {
+  readonly owner: boolean;
+  readonly now?: HelpDocument & { readonly href: string };
+  /** The space's documents that hold pages, by name. */
+  readonly from: readonly HelpDocument[];
 }
 
 /** What the page draws from, as the route reads it. */
@@ -132,6 +142,9 @@ export interface SpaceSettingsData {
   readonly levels: StepLevels;
   /** Its lanes, each holder by name (VAN-3155). */
   readonly lanes: readonly LaneView[];
+  /** The document it names as its help pages, and its own documents that hold pages. */
+  readonly help?: HelpDocument;
+  readonly paged: readonly HelpDocument[];
   /** Its builder limits, for a reader who may see them. */
   readonly builders?: BuilderLimitsModel;
   /** The live version of the space's layer of Sprout's instructions, when it has one. */
@@ -144,6 +157,7 @@ const SECTIONS: readonly SettingsSection[] = [
   { label: 'Kinds of work', id: 'sp-kinds' },
   { label: 'Who does each step', id: 'sp-steps' },
   { label: 'Who asks', id: 'sp-lanes' },
+  { label: 'Help pages', id: 'sp-help' },
   { label: 'Builder limits', id: 'sp-builders' },
   { label: 'Sprout', id: 'sp-sprout' },
   { label: 'Publishing voice', id: 'sp-voice' },
@@ -165,6 +179,7 @@ export function spaceSections(m: SpaceSettingsModel): SettingsSection[] {
     'sp-kinds': m.kinds !== undefined,
     'sp-steps': m.steps !== undefined,
     'sp-lanes': m.lanes !== undefined,
+    'sp-help': m.help !== undefined,
     'sp-builders': m.builders !== undefined,
     'sp-sprout': m.sprout !== undefined,
     'sp-voice': m.voice !== undefined,
@@ -202,6 +217,7 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
           kinds: { add: ws.role === 'author', list: d.setup },
           steps: { owner, triage: d.triage ? 'agent' : 'person', levels: d.levels },
           lanes: { owner, own: ws.settings['lanes'] !== undefined, list: d.lanes },
+          ...(d.setup.some((k) => k.door) ? { help: { owner, ...(d.help ? { now: { ...d.help, href: `/w/${encodeURIComponent(ws.slug)}/${encodeURIComponent(d.help.slug)}` } } : {}), from: d.paged } } : {}),
           ...(d.builders ? { builders: d.builders } : {}),
           sprout: { address: instructionsAddress(ws.slug), owner, text: d.sprout?.text ?? '', version: d.sprout?.version ?? 0, ...(d.sprout ? { at: d.sprout.at.toISOString(), when: when(d.sprout.at, now), ...(d.sprout.by ? { by: d.sprout.by } : {}) } : {}) },
           ...(ws.kind === 'team' ? { voice: teamVoiceHref(ws.slug) } : {}),
