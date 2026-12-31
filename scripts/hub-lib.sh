@@ -144,3 +144,47 @@ vantage_age() {
   else v_n=$((v_min / 1440)); v_u=day; fi
   if [ "$v_n" = 1 ]; then printf '1 %s ago' "$v_u"; else printf '%s %ss ago' "$v_n" "$v_u"; fi
 }
+
+# Where a repository's work belongs ($1 is its root), as its pointer says:
+# at_hub and at_space where the estate maps it, else at_registry, the
+# registry its vantage.yaml names, whose space the hub answers (as in a
+# sandbox, which no map reaches). All three are empty for any other folder.
+# at_say answers any other key the pointer holds.
+vantage_place() {
+  at_hub=""
+  at_space=""
+  at_registry=""
+  v_at="$(sh "$here/pointer.sh" "$1")"
+  at_say() { printf '%s\n' "$v_at" | sed -n "s/^$1: //p" | head -1; }
+  [ "$(at_say pointer)" = "present" ] || return 0
+  at_hub="$(at_say hub)"
+  at_space="$(at_say workspace)"
+  if [ -n "$at_hub" ] && [ -n "$at_space" ]; then return 0; fi
+  [ -n "$at_hub" ] || [ -n "$at_space" ] || at_registry="$(at_say decisions)"
+  at_hub=""
+  at_space=""
+}
+
+# This machine's copy of the instructions of a space ($1; none for the ones read in no space).
+vantage_copy() {
+  v_safe() { printf '%s' "$1" | sed 's/[^a-zA-Z0-9._-]/_/g'; }
+  printf '%s/vantage/stack/%s/%s.md' "${XDG_CACHE_HOME:-$HOME/.cache}" "$(v_safe "$(vantage_host "$h_url")")" "$(if [ -n "$1" ]; then v_safe "$1"; else printf _; fi)"
+}
+
+# What a context is handed of a file of instructions ($1): whole when it
+# fits a hook's words, else where to read it. Claude Code cuts one hook's
+# words at 10,000 characters, and no setting raises it.
+vantage_handed() {
+  [ -s "$1" ] || return 0
+  v_long="$(wc -c < "$1" | tr -d ' ')"
+  if [ "$v_long" -le 9001 ]; then
+    printf '%s\n\n' "$(cat "$1")"
+  else
+    printf "The instructions of where you work are %s characters, more than a hook may hand over. Read %s now, whole, before your next step: they come after the organization's and the ones handed out with your tools, and before the person's.\n\n" "$((v_long - 1))" "$1"
+  fi
+}
+
+# The user memory file the runtime loads in every folder, and the file the plugin writes the person's stack into.
+vantage_memory() { printf '%s/CLAUDE.md' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; }
+vantage_path() { case "$1" in '~') printf '%s' "$HOME" ;; '~/'*) printf '%s/%s' "$HOME" "${1#\~/}" ;; *) printf '%s' "$1" ;; esac; }
+vantage_into() { vantage_path "${VANTAGE_STACK_INTO:-$(vantage_memory)}"; }

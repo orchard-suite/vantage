@@ -115,6 +115,7 @@ const standIn = Bun.serve({
     const what = ['space', 'registry', 'workspace'].filter((k) => url.searchParams.get(k)).map((k) => `--${k} ${url.searchParams.get(k)}`).join(' ');
     asked.push(`${url.pathname} ${what}`);
     if (url.pathname === '/api/v1/session/stack') return new Response(writeFrames([{ name: 'shared', text: '' }, { name: 'session', text: '' }, { name: 'line', text: `stack ${what}`.trim() }, { name: 'brought', text: 'none' }, { name: 'space', text: url.searchParams.get('space') ?? '' }]));
+    if (url.pathname === '/api/v1/session/where') return new Response(writeFrames([{ name: 'where', text: `where ${what}` }]));
     if (url.pathname === '/api/v1/session/standard') return new Response(writeFrames([{ name: 'folder', text: 'here' }, { name: 'line', text: `standard ${what}` }]));
     return new Response('', { status: 404 });
   },
@@ -164,7 +165,9 @@ describe('standard hook', () => {
 
 describe('stack hook', () => {
   test('reads the stack in any folder, and for the mapped space inside a mapped repository', async () => {
-    const run = async (dir: string): Promise<string> => (await shell('stack-check.sh', env(signedIn({ CLAUDE_PROJECT_DIR: dir, PATH: '/usr/bin:/bin', VANTAGE_STACK_INTO: join(scratch, 'memory.md') })))).trim();
+    const run = async (dir: string): Promise<string> => (await shell('stack-check.sh', env(signedIn({ CLAUDE_PROJECT_DIR: dir, PATH: '/usr/bin:/bin', CLAUDE_CONFIG_DIR: join(scratch, 'claude') })))).trim();
+    mkdirSync(join(scratch, 'claude'), { recursive: true });
+    writeFileSync(join(scratch, 'claude', 'CLAUDE.md'), `<!-- Written whole by the Vantage plugin from ${STAND_IN} at each session start. Change your instructions on your Vantage settings page: an edit here is replaced. -->\n`);
     expect(await run(scratch)).toBe('stack');
     expect(await run(repo('git@github.com:acme/app.git'))).toBe('stack');
     expect(await run(repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n'))).toBe('stack --space tools');
@@ -184,7 +187,7 @@ describe('repository entry hook', () => {
     const said = JSON.parse(await enter({ tool_name: 'Edit', tool_input: { file_path: join(other, 'AGENTS.md') }, cwd: own })) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } };
     expect(said.hookSpecificOutput.hookEventName).toBe('PostToolUse');
     expect(said.hookSpecificOutput.additionalContext).toMatch(/^You are now working in \S+repo-\d+, in the space special\./);
-    expect(said.hookSpecificOutput.additionalContext).toContain('stack --space special');
+    expect(said.hookSpecificOutput.additionalContext).toContain('where --space special');
     expect(said.hookSpecificOutput.additionalContext).toContain('standard --workspace special');
     // Once a session: the next call there, by a shell in its folder, says nothing.
     expect(await enter({ tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: other })).toBe('');
@@ -192,7 +195,7 @@ describe('repository entry hook', () => {
     const unmapped = repo('git@github.com:acme/app.git', 'decisions: APP\n');
     const placed = (JSON.parse(await enter({ tool_name: 'Read', tool_input: { file_path: join(unmapped, 'vantage.yaml') }, cwd: own })) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput.additionalContext;
     expect(placed).toContain('in the space that holds the decision registry APP.');
-    expect(placed).toContain('stack --registry APP');
+    expect(placed).toContain('where --registry APP');
     expect(placed).toContain('standard --registry APP');
   });
 });

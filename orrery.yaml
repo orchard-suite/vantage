@@ -749,6 +749,7 @@ features:
     - POST /api/v1/session/stack
     - POST /api/v1/session/stop
     - POST /api/v1/session/turn
+    - POST /api/v1/session/where
     pages: [/runs/:id, "/w/:workspace?tab=runs"]
 - id: routines
   title: Routines
@@ -1417,6 +1418,7 @@ features:
     - GET /api/v1/me/standing
     - POST /api/v1/me/standing/import
     - POST /api/v1/me/standing/suggest
+    - GET /api/v1/stack/words
 - id: jobs
   title: Jobs
   domain: agents

@@ -7,7 +7,7 @@
  * repository (VAN-5007).
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bare, type TestApp } from '../packages/hub/src/testing.ts';
@@ -111,7 +111,7 @@ async function session(more: Record<string, string> = {}, opts: { readonly conne
   const run = `session-${n}`;
   const env = { PATH: PLAIN, HOME: home, XDG_STATE_HOME: join(home, 'state'), XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'), CLAUDE_PID: String(claude.pid), CLAUDE_PROJECT_DIR: home, ...more };
   const sh = async (script: string, input?: string, extra: Record<string, string> = {}): Promise<string> => {
-    const p = Bun.spawn(['sh', join(SCRIPTS, script)], { env: { ...env, ...extra }, stdin: input === undefined ? 'ignore' : new TextEncoder().encode(input), stdout: 'pipe', stderr: 'ignore' });
+    const p = Bun.spawn(['sh', join(SCRIPTS, script.split(' ')[0]!), ...script.split(' ').slice(1)], { env: { ...env, ...extra }, stdin: input === undefined ? 'ignore' : new TextEncoder().encode(input), stdout: 'pipe', stderr: 'ignore' });
     const out = await new Response(p.stdout).text();
     await p.exited;
     return out;
@@ -123,10 +123,15 @@ async function session(more: Record<string, string> = {}, opts: { readonly conne
     expect(signed.status).toBe(200);
   };
   if (opts.connect !== false) await connect();
-  const start = (script: string, extra: Record<string, string> = {}) => sh(script, JSON.stringify({ session_id: run, hook_event_name: 'SessionStart' }), extra);
+  const start = (script: string, extra: Record<string, string> = {}, source = 'startup') => sh(script, JSON.stringify({ session_id: run, hook_event_name: 'SessionStart', source }), extra);
+  /** What a hook adds to the context as an event of the session's reaches it. */
+  const adds = async (script: string, event: object, extra: Record<string, string> = {}): Promise<string> => {
+    const out = await sh(script, JSON.stringify({ session_id: run, ...event }), extra);
+    return out ? (JSON.parse(out) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput.additionalContext : '';
+  };
   // What the session's own hooks send as they report: its run key and its run.
   const beat = () => t.app.request('/api/v1/session/beat', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer vrk_${headers['x-vantage-run-key']}`, 'x-vantage-run': run }, body: '{}' });
-  return { home, run, start, connect, beat, memory: join(home, '.claude', 'CLAUDE.md') };
+  return { home, run, start, adds, connect, beat, memory: join(home, '.claude', 'CLAUDE.md') };
 }
 
 describe('the stack, with nothing installed', () => {
@@ -136,7 +141,7 @@ describe('the stack, with nothing installed', () => {
     writeFileSync(s.memory, '# My rules\n\nAnswer in French.\n\n<!-- vantage stack from https://old.example.com: written by the Vantage plugin at each session start; edit it in the hub -->\nOld copy.\n<!-- end of the vantage stack from https://old.example.com -->\n');
     const said = await s.start('stack-check.sh');
     expect(said).toContain(`Your instructions from ${HUB} for work in no space: version `);
-    expect(said).toContain(`the estate's and yours are in ${s.memory}`);
+    expect(said).toContain(`they are in ${s.memory}.`);
     const standing = (await t.json('/api/v1/me/standing', { headers: me.headers })).body as { text: string };
     expect(standing.text).toBe('# My rules\n\nAnswer in French.');
     const file = readFileSync(s.memory, 'utf8');
@@ -179,11 +184,134 @@ describe('the stack, with nothing installed', () => {
     up = false;
     try {
       const said = await s.start('stack-check.sh');
-      expect(said).toMatch(new RegExp(`^Your instructions from ${HUB} could not be read \\(HTTP 503\\); this session's own are the copy at \\S+/cache/vantage/stack/localhost_${hub.port}/_\\.md, from just now\\.\\n$`));
+      expect(said).toMatch(new RegExp(`^Your instructions from ${HUB} could not be read \\(HTTP 503\\): they are this machine's copy, from just now, in ${s.memory}\\.\\n$`));
     } finally {
       up = true;
     }
   });
+});
+
+describe('where the work is', () => {
+  const SHOP = 'Call orders tickets.';
+  const estate = join(scratch, 'where.yaml');
+  const spaces = { VANTAGE_REPOS_CONFIG: estate };
+  /** A clone of one of the estate's repositories. */
+  const clone = (home: string, name: string, files: Record<string, string> = {}): string => {
+    const dir = join(home, name);
+    mkdirSync(dir);
+    Bun.spawnSync(['git', 'init', '-q', dir]);
+    Bun.spawnSync(['git', '-C', dir, 'remote', 'add', 'origin', `git@github.com:acme/${name}.git`]);
+    for (const [path, text] of Object.entries({ 'vantage.yaml': `document: ${name}\n`, ...files })) writeFileSync(join(dir, path), text);
+    return dir;
+  };
+  const read = (path: string, more: object = {}) => ({ ...more, hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: { file_path: path }, tool_response: { file: { content: 'cd /elsewhere' } } });
+  beforeAll(async () => {
+    writeFileSync(estate, `- match: github.com/acme/orders\n  hub: ${HUB}\n  workspace: shop\n- match: github.com/acme/ledger\n  hub: ${HUB}\n  workspace: billing\n`);
+    for (const slug of ['shop', 'billing']) await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: slug, slug } });
+    // As long as a layer may be: more than one hook may hand over.
+    await admin.call('vantage_write', { writes: [{ address: 'instructions/shop', text: SHOP }, { address: 'instructions/billing', text: `Round to cents.\n\n${'Keep each entry as it was posted.\n'.repeat(400)}` }] });
+  });
+
+  test('is said as a session opens there, held through a resume, and said again after a compaction', async () => {
+    const s = await session(spaces);
+    const at = { CLAUDE_PROJECT_DIR: clone(s.home, 'orders') };
+    const opened = await s.start('stack-check.sh', at);
+    expect(opened.split(SHOP)).toHaveLength(2);
+    expect(opened).toContain(`for work in shop: version `);
+    // Only where it works: who the person is, the memory file holds.
+    expect(opened).not.toContain('<person-instructions');
+    expect(readFileSync(s.memory, 'utf8')).not.toContain(SHOP);
+    expect(await s.start('stack-check.sh', at, 'resume')).not.toContain(SHOP);
+    expect(await s.start('stack-check.sh', at, 'compact')).toContain(SHOP);
+  }, 20_000);
+
+  test('arrives once as the work enters a repository of another space, and again after a compaction', async () => {
+    const s = await session(spaces);
+    const orders = clone(s.home, 'orders', { 'AGENTS.md': '' });
+    expect(await s.start('stack-check.sh')).not.toContain(SHOP);
+    const first = await s.adds('repo-enter.sh', read(join(orders, 'AGENTS.md')));
+    expect(first).toContain('in the space shop.');
+    expect(first.split(SHOP)).toHaveLength(2);
+    expect(await s.adds('repo-enter.sh', read(join(orders, 'vantage.yaml')))).toBe('');
+    await s.start('stack-check.sh', {}, 'compact');
+    // The next touch may be a shell command that moves there.
+    const again = await s.adds('repo-enter.sh', { hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: `cd ${orders} && git status` }, cwd: s.home });
+    expect(again.split(SHOP)).toHaveLength(2);
+    expect(await s.adds('repo-enter.sh', read(join(orders, 'AGENTS.md')))).toBe('');
+  }, 20_000);
+
+  test('longer than one hook may say, it is a file the session is told to read whole', async () => {
+    const s = await session(spaces);
+    await s.start('stack-check.sh');
+    const said = await s.adds('repo-enter.sh', read(join(clone(s.home, 'ledger'), 'vantage.yaml')));
+    expect(said.length).toBeLessThan(10_000);
+    const file = said.match(/Read (\S+) now, whole/)![1]!;
+    expect(readFileSync(file, 'utf8')).toContain('Round to cents.');
+    expect(readFileSync(file, 'utf8').length).toBeGreaterThan(13_000);
+  }, 20_000);
+
+  test('a hub that does not answer leaves the copy an earlier session made, with its age', async () => {
+    const s = await session(spaces);
+    const orders = clone(s.home, 'orders');
+    await s.start('stack-check.sh', { CLAUDE_PROJECT_DIR: orders });
+    up = false;
+    try {
+      const said = await s.adds('repo-enter.sh', read(join(orders, 'vantage.yaml')));
+      expect(said).toContain(SHOP);
+      expect(said).toContain("Those are this machine's copy, from just now");
+    } finally {
+      up = true;
+    }
+  }, 20_000);
+
+  test('a subagent is handed it as it starts, hears another space for itself, and its session hears that one after it', async () => {
+    const s = await session(spaces);
+    const [orders, ledger] = [clone(s.home, 'orders'), clone(s.home, 'ledger')];
+    const at = { CLAUDE_PROJECT_DIR: orders };
+    await s.start('stack-check.sh', at);
+    const general = await s.adds('subagent.sh start', { hook_event_name: 'SubagentStart', agent_id: 'a1', agent_type: 'general-purpose' }, at);
+    expect(general).toContain(SHOP);
+    expect(general).not.toContain(s.memory);
+    // Explore and Plan load no user file, so they are told where it is.
+    const explore = await s.adds('subagent.sh start', { hook_event_name: 'SubagentStart', agent_id: 'a2', agent_type: 'Explore' }, at);
+    expect(explore).toContain(SHOP);
+    expect(explore).toContain(`are in ${s.memory}`);
+    const its = { agent_id: 'a1', agent_type: 'general-purpose' };
+    expect(await s.adds('repo-enter.sh', read(join(ledger, 'vantage.yaml'), its), at)).toContain('in the space billing.');
+    expect(await s.adds('repo-enter.sh', read(join(ledger, 'vantage.yaml'), its), at)).toBe('');
+    expect(await s.adds('subagent.sh stop', { hook_event_name: 'SubagentStop', ...its }, at)).toBe('');
+    expect(await s.adds('repo-enter.sh', read(join(ledger, 'vantage.yaml')), at)).toContain('in the space billing.');
+  }, 20_000);
+
+  test('a session handed its whole stack as it opened hears and writes nothing, and a compaction still clears what it heard since', async () => {
+    const s = await session(spaces);
+    const at = { CLAUDE_PROJECT_DIR: clone(s.home, 'orders'), VANTAGE_STACK_HANDED: HUB };
+    expect(await s.start('stack-check.sh', at)).toBe('');
+    expect(existsSync(s.memory)).toBe(false);
+    const ledger = clone(s.home, 'ledger');
+    expect(await s.adds('repo-enter.sh', read(join(ledger, 'vantage.yaml')), at)).toContain('in the space billing.');
+    expect(await s.start('stack-check.sh', at, 'compact')).toBe('');
+    expect(await s.adds('repo-enter.sh', read(join(ledger, 'vantage.yaml')), at)).toContain('in the space billing.');
+  }, 20_000);
+});
+
+describe('the file the runtime loads in every folder', () => {
+  const into = (home: string) => join(home, 'toolkit', 'AGENTS.md');
+  const at = (home: string) => ({ VANTAGE_STACK_INTO: into(home), VANTAGE_MACHINE_FACTS: join(home, 'machine.md') });
+
+  test('is warned about when it is missing or another file, and not when it is a link to what the plugin writes', async () => {
+    const s = await session();
+    writeFileSync(join(s.home, 'machine.md'), '- This machine is laptop-1.\n');
+    expect(await s.start('stack-check.sh', at(s.home))).toContain(`${s.memory}, the one file Claude Code loads in every folder and hands to subagents, is not there.`);
+    mkdirSync(join(s.home, '.claude'), { recursive: true });
+    writeFileSync(s.memory, '# Other rules\n');
+    const other = await s.start('stack-check.sh', at(s.home));
+    expect(other).toContain('is another file.');
+    expect(other).toContain(`ln -sf ${into(s.home)} ${s.memory}`);
+    rmSync(s.memory);
+    symlinkSync(into(s.home), s.memory);
+    expect(await s.start('stack-check.sh', at(s.home))).not.toContain('Warning');
+  }, 20_000);
 });
 
 describe('a session its instructions never reached', () => {

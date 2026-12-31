@@ -44,8 +44,8 @@ export interface StackPartLine {
 const partsLine = (parts: readonly StackPartLine[]): string => parts.map((p) => `${p.layer}${p.name === p.layer ? '' : ` ${p.name}`} ${p.version}`).join(', ');
 
 /** The line a session starts with: the stack's version and parts, and where the shared part is. */
-export function stackLine(hub: string, a: { readonly version: string; readonly parts: readonly StackPartLine[]; readonly space?: string | undefined; readonly into?: string | undefined; /** Whether the words after this line hold the space's own. */ readonly here?: boolean }): string {
+export function stackLine(hub: string, a: { readonly version: string; readonly parts: readonly StackPartLine[]; readonly space?: string | undefined; readonly into?: string | undefined; /** Whether the words before this line hold the space's own. */ readonly here?: boolean }): string {
   const what = a.parts.length ? `version ${a.version} (${partsLine(a.parts)})` : 'no layers yet';
-  const where = a.into ? `; they are in ${a.into}${a.here ? ', and those of where you work are below' : ''}` : '';
+  const where = a.into ? `; they are in ${a.into}${a.here ? ', and those of where you work are above' : ''}` : '';
   return `Your instructions from ${hub} ${a.space ? `for work in ${a.space}` : 'for work in no space'}: ${what}${where}.`;
 }
