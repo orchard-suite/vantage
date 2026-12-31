@@ -368,20 +368,7 @@ facts() {
 # Where the session sits (ORC-1021): its machine, its app, its own id, a desktop app's thread, and its folder.
 seat() {
   s_machine="$(vantage_machine)"
-  s_thread="${T3CODE_THREAD_ID:-}"
-  # A session an agent started from its own shell inherits the outer session's thread; it is not its own.
-  if [ -n "$s_thread" ]; then
-    s_pid="$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')"
-    s_i=0
-    while [ "$s_i" -lt 32 ] && [ "${s_pid:-0}" -gt 1 ]; do
-      # shellcheck disable=SC2046
-      set -- $(ps -o ppid=,comm= -p "$s_pid" 2>/dev/null)
-      [ $# -ge 2 ] || break
-      [ "${2##*/}" = claude ] && { s_thread=""; break; }
-      s_pid=$1
-      s_i=$((s_i + 1))
-    done
-  fi
+  s_thread="$(vantage_thread "$pid")"
   s_out="{\"machine\":\"$(vantage_json "$s_machine")\",\"app\":\"$([ -n "$s_thread" ] && printf t3 || printf claude)\",\"session\":\"$(vantage_json "$(cat "$dir/run")")\""
   [ -n "$s_thread" ] && s_out="$s_out,\"thread\":\"$(vantage_json "$s_thread")\""
   printf '%s,"dir":"%s"}' "$s_out" "$(vantage_json "$(cat "$dir/dir" 2>/dev/null)")" > "$dir/seat"

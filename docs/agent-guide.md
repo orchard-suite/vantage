@@ -8478,8 +8478,10 @@ marker lines until that tool hands the machine's facts over, and
 neither says so as it starts.
 
 A hook says only where the session works: the space its estate maps the
-repository to, and nothing in no space. So two sessions in two spaces
-never read each other's. Claude Code cuts one hook's words at 10,000
+repository to, and nothing in no space. A chat opened in a space on the
+hub, which the person's own machine runs, is told that space as it
+starts, whatever folder it is in. So two sessions in two spaces never
+read each other's. Claude Code cuts one hook's words at 10,000
 characters, so a longer layer is a file the session is told to read
 whole, kept at `~/.cache/vantage/stack/<hub>/<space>.md`. Then one line:
 the version, or how old the copy is when the hub does not answer. When it
