@@ -6,6 +6,7 @@
  * feature and domain labels with the one item write.
  */
 import { useEffect, useState } from 'react';
+import { WebLink } from '../kit/web-link.tsx';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import { get } from '../lib/api.ts';
 import { useWrite } from '../lib/write.ts';
@@ -29,9 +30,9 @@ interface Offer {
 
 const Named = ({ text, href }: { readonly text: string; readonly href?: string | undefined }) =>
   href ? (
-    <a href={href} target="_blank" rel="noreferrer">
+    <WebLink href={href}>
       {text}
-    </a>
+    </WebLink>
   ) : (
     <span>{text}</span>
   );

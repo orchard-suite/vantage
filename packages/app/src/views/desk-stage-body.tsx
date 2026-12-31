@@ -6,6 +6,7 @@
  * what proves it.
  */
 import { Alert } from '../kit/alert.tsx';
+import { WebLink } from '../kit/web-link.tsx';
 import { LeftOut } from './item-proposal.tsx';
 import { Fragment, type ReactNode } from 'react';
 import type { ChangeCard, ItemView, StageView } from '../../../hub/src/web/desk-stage-model.ts';
@@ -29,9 +30,9 @@ import { BatchTable } from './desk-batch.tsx';
 const isUrl = (l: string): boolean => /^https?:\/\//.test(l);
 const Out = ({ l }: { readonly l: string }) =>
   isUrl(l) ? (
-    <a className="link" href={l} target="_blank" rel="noopener">
+    <WebLink href={l}>
       {l}
-    </a>
+    </WebLink>
   ) : (
     <span>{l}</span>
   );
@@ -361,9 +362,9 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
             <Meta>
               <span>
                 To do more,{' '}
-                <a className="link" href={s.elsewhere.url} target="_blank" rel="noopener">
+                <WebLink href={s.elsewhere.url}>
                   open it in {s.elsewhere.source}
-                </a>
+                </WebLink>
                 .
               </span>
             </Meta>

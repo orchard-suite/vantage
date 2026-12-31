@@ -154,8 +154,10 @@ describe('the Control room (VAN-5048)', () => {
 
     const asked = (await act(admin, { ...one, give: ['vault', 'mail'] })).body as { message: string };
     expect(asked.message).toContain('Vault for plain waits for a second yes. vault is meant for other people.');
-    const need = (await page()).needs.find((n) => n.id === 'tools:ask1');
+    const waits = await page();
+    const need = waits.needs.find((n) => n.id === 'tools:ask1');
     expect([await holds('vault'), await holds(), need?.person, need?.act?.href]).toEqual([false, true, who.userId, 'https://runs.example.com/1']);
+    expect(waits.people.find((x) => x.id === who.userId)?.waits).toEqual({ vault: 'https://runs.example.com/1' });
     refuse = true;
     expect([(await act(admin, { who: one.who, take: ['mail'] })).status, await holds()]).toEqual([409, true]);
     expect((await acts()).sort()).toEqual(['tool.ask', 'tool.give', 'tool.give', 'tool.give', 'tool.take']);

@@ -5,6 +5,7 @@
  */
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { Icon } from '../../kit/icon.tsx';
+import { WebLink } from '../../kit/web-link.tsx';
 import { cn } from '../ui/cn.ts';
 
 export function PointTiles({ points, className }: { readonly points: GoPoints; readonly className?: string | undefined }) {
@@ -21,10 +22,9 @@ export function PointTiles({ points, className }: { readonly points: GoPoints; r
       ) : null}
       {points.url ? (
         <li className="flex min-w-0 items-center gap-2 rounded-l border border-line2 bg-raise px-2.5 py-2 text-s">
-          <Icon name="link" size={14} className="shrink-0 text-muted" />
-          <a href={points.url} target="_blank" rel="noreferrer" className="min-w-0 truncate text-ink hover:underline">
+          <WebLink href={points.url} className="min-w-0 truncate">
             {points.url}
-          </a>
+          </WebLink>
         </li>
       ) : null}
       {points.item ? (

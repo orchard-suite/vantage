@@ -5,6 +5,7 @@
  * whether it changed since, with the way to the thing itself.
  */
 import { useQuery } from '@tanstack/react-query';
+import { WebLink } from '../../kit/web-link.tsx';
 import { useEffect, useMemo, useRef } from 'react';
 import { seenOf, spotOf, type SeenThing, type Spot } from '../../../../hub/src/sprout/seen.ts';
 import { send } from '../../lib/api.ts';
@@ -104,9 +105,9 @@ function Foot({ source }: { readonly source: ShownSource }) {
         Read at {at}.{changed === undefined ? '' : changed ? ' Changed since.' : ' Not changed since.'}
       </span>
       {source.link ? (
-        <a href={source.link} target="_blank" rel="noopener noreferrer" className="text-accent-ink! no-underline! hover:underline!">
+        <WebLink href={source.link}>
           Open {source.site ? 'the page' : `in ${source.name}`}
-        </a>
+        </WebLink>
       ) : null}
       {source.address ? <CopyId id={source.address} className="ms-auto" /> : null}
     </div>

@@ -13,7 +13,7 @@ import { OpenIcon, PauseIcon, PlayIcon, RefreshIcon, WarningIcon } from '../ui/i
 import { MiddleTruncate } from '../ui/middle-truncate.tsx';
 import { Spinner } from '../ui/spinner.tsx';
 import { ImageExpandContext, markdownImageGallery, markdownImageItems } from '../media/expanded-image.ts';
-import { MarkdownExternalLinkContent } from './external-link.tsx';
+import { WebLink } from '../../kit/web-link.tsx';
 import { audioTime, classifyMarkdownMediaSource, markdownImageCopy, mediaFileName, mediaKindFromPath, prepareVideoFirstFrame, type MarkdownMediaKind } from './media.logic.ts';
 
 const MEDIA_MAX_WIDTH = 'max-w-[min(100%,30rem)]';
@@ -23,6 +23,8 @@ const UNAVAILABLE: Record<MarkdownMediaKind, string> = { image: 'Image unavailab
 
 /** True inside a link, where a picture cannot be a link of its own. */
 export const MarkdownLinkContext = createContext(false);
+/** Whether the answer is still being written. */
+export const ChatMarkdownStreamingContext = createContext(false);
 
 /** Whether an element has come near the part of the page shown, so a file loads only once it may be seen. */
 function useNearView<Target extends Element>(): { readonly target: React.RefObject<Target | null>; readonly near: boolean } {
@@ -270,6 +272,7 @@ export function MarkdownMedia({
   readonly origin: string;
 }) {
   const insideLink = use(MarkdownLinkContext);
+  const isStreaming = use(ChatMarkdownStreamingContext);
   const copyMarkdown = markdownImageCopy(alt, src, title);
   const source = classifyMarkdownMediaSource(src, origin);
   const kind = mediaKindFromPath(src) ?? 'image';
@@ -279,9 +282,9 @@ export function MarkdownMedia({
     // Inside a link the words are that link's; a link cannot hold another.
     if (insideLink) return <span data-markdown-copy={copyMarkdown}>{label}</span>;
     return (
-      <a href={source.href} target="_blank" rel="noopener noreferrer" data-markdown-copy={copyMarkdown}>
-        <MarkdownExternalLinkContent plainText={label}>{label}</MarkdownExternalLinkContent>
-      </a>
+      <WebLink href={source.href} pending={isStreaming} data-markdown-copy={copyMarkdown}>
+        {label}
+      </WebLink>
     );
   }
   if (source.kind === 'blocked') return <MediaUnavailable kind={kind} alt={alt} copyMarkdown={copyMarkdown} />;

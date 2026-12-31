@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { isPublic } from '../guard/outbound.ts';
-import { fetchSiteIcon } from './site-icons.ts';
+import { fetchSiteIcon } from './icons.ts';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0]);
 
@@ -16,7 +16,7 @@ function net(pages: Record<string, () => Response>): { fetch: typeof fetch; aske
 const names: Record<string, string[]> = { 'beans.dev': ['93.184.216.34'], 'cdn.beans.dev': ['93.184.216.35'], 'inside.beans.dev': ['10.0.0.8'], 'both.beans.dev': ['93.184.216.34', '169.254.169.254'] };
 const resolve = async (host: string): Promise<string[]> => names[host] ?? [];
 
-describe('the icon of a site a chat read', () => {
+describe('the icon of a site', () => {
   test('is asked of public addresses alone', () => {
     for (const a of ['10.1.2.3', '127.0.0.1', '169.254.169.254', '172.20.0.1', '192.168.1.1', '100.64.0.1', '0.0.0.0', '224.0.0.1', '168.63.129.16', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '64:ff9b::a00:1', '2002:a00:1::', 'nonsense']) expect({ a, open: isPublic(a) }).toEqual({ a, open: false });
     for (const a of ['93.184.216.34', '2606:4700::1111']) expect({ a, open: isPublic(a) }).toEqual({ a, open: true });
