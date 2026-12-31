@@ -6,6 +6,7 @@
  * the state, its links, and who it names, with the event's copy for the estate's
  * broker. Nothing else writes these tables.
  */
+import { holdItem } from '../graph/item-lines.ts';
 import { wrote, wroteAt } from '../load/work.ts';
 import { queueRoutines } from './routine.ts';
 import { queueRules } from './rules.ts';
@@ -125,16 +126,16 @@ export const PERSON_CHANNEL_PREFIX = 'vantage_person';
  * comments and files) writes them once, not once per event.
  */
 export class PendingStates {
-  private readonly items = new Map<string, { state: ItemState; read: number | undefined; named: readonly Named[] }>();
-  /** Keeps an item's newest state over the version this transaction first read of it. */
-  keep(state: ItemState, read: number | undefined, named: readonly Named[]): void {
+  private readonly items = new Map<string, { state: ItemState; before: ItemState | undefined; named: readonly Named[] }>();
+  /** Keeps an item's newest state over the one this transaction first read of it. */
+  keep(state: ItemState, before: ItemState | undefined, named: readonly Named[]): void {
     const first = this.items.get(state.id);
-    this.items.set(state.id, { state, read: first ? first.read : read, named });
+    this.items.set(state.id, { state, before: first ? first.before : before, named });
   }
   /** Writes each item's last state; call before anything reads the rows back. */
   async flush(tx: Db): Promise<void> {
-    for (const { state, read, named } of this.items.values()) {
-      await writeState(tx, state, read);
+    for (const { state, before, named } of this.items.values()) {
+      await writeState(tx, state, before);
       await writeNamed(tx, state.id, named);
     }
     this.items.clear();
@@ -173,9 +174,9 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   const event: ItemEvent = { position: Number(row.position), id, itemId: input.itemId, at: iso(row.at), data, by: input.actor.kind };
   const after = fold(input.before, event, input.orgId);
   const named = input.named(after);
-  if (pending) pending.keep(after, input.before?.events, named);
+  if (pending) pending.keep(after, input.before, named);
   else {
-    await writeState(tx, after, input.before?.events);
+    await writeState(tx, after, input.before);
     await writeNamed(tx, after.id, named);
   }
   // The estate's broker hears of it once this transaction commits (VAN-6002).
@@ -334,26 +335,27 @@ export function rowOf(s: ItemState, open: OpenLines): unknown[] {
 }
 
 /**
- * Writes an item's row: a new one when `read` is undefined, otherwise over
+ * Writes an item's row: a new one when `before` is undefined, otherwise over
  * the version (its count of events) the write read. A beat moves a live
  * claim's end without an event (VAN-3121), so the same claim keeps the
  * later of its two ends.
  */
-async function writeState(tx: Db, s: ItemState, read: number | undefined): Promise<void> {
+async function writeState(tx: Db, s: ItemState, before: ItemState | undefined): Promise<void> {
   const open = await openLines(tx, s);
   const values = rowOf(s, open);
   const search = searchSql('$8', '$6', '$13::jsonb', '$15');
-  if (read === undefined) {
+  if (before === undefined) {
     await tx.query(`insert into item_rows (${ITEM_COLUMNS.join(', ')}, search) values (${ITEM_COLUMNS.map((_, i) => `$${i + 1}`).join(', ')}, ${search})`, values);
   } else {
     const written = await tx.query(
       `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = case when claim_user is not distinct from $24 and coalesce(claim_run, 'user:' || claim_user) is not distinct from $29 then greatest(claim_until, $25::timestamptz) else $25 end, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, footing = $50, ticks = $51, open_lines = $52, open_work = $53, held_back = $54, questions = $55, waiter = $56, resume_woke = $57, showcase = $58, series_id = $59, answer = $60, failed = $61, tracked_at = $62, active_at = $63, plan_id = $64, plan_rank = $65, tags = $66, go = $67, review = $68, reached = $69, open = $70, shares = $71, askers = $72, search = ${search} where id = $1 and org_id = $2 and events = $73 returning id`,
-      [...values, read],
+      [...values, before.events],
     );
     if (!written.length) throw new VersionConflict(s.id);
   }
   await tx.query('delete from item_links where item_id = $1', [s.id]);
   for (const l of s.links) await tx.query('insert into item_links (item_id, rel, target, share) values ($1, $2, $3, $4)', [s.id, l.rel, l.target, l.share ?? null]);
+  await holdItem(tx, s, before);
 }
 
 /** Replaces who an item names; written with each event, and again when its kind's roster resolves differently. */

@@ -57,6 +57,7 @@ import type { AwayData } from '../documents/away.ts';
 import { changeLine } from './change-lines.ts';
 import { standingTogether } from './together.ts';
 import { refuseGovernanceWrite, refusePatch } from './refuse-patch.ts';
+import { nearClaims } from '../graph/twins.ts';
 import { markedText, proposalHolds } from '../tracking/held.ts';
 
 export interface ChangeResult {
@@ -134,8 +135,9 @@ async function commitDocument(ctx: AppContext, p: Principal, w: DocumentWork, as
   const moved = (r.moved.length ? ` These records moved; cite them as they are now: ${r.moved.map((m) => `${m.cited} is ${m.ref}`).join(', ')}.` : '') + (r.broken.length ? ` Warning: pages in other documents now name what this save took away; fix them: ${r.broken.slice(0, 12).map(describeBroken).join('; ')}${r.broken.length > 12 ? `; and ${r.broken.length - 12} more` : ''}.` : '') + (r.status === 'saved' && r.unmended?.length ? ` Warning: links broken before this save are still broken: ${r.unmended.slice(0, 12).map((f) => f.message).join('; ')}.` : '') + (r.status === 'saved' && r.owed?.length ? ` Warning: ${r.owed.map((f) => `${f.message}${f.hint ? `. ${f.hint}` : ''}`).join('; ')}.` : '') + (r.status === 'saved' && r.gates?.length ? ` Warning: this space checks by proof, and this kind draws its own gate that only a person passes, so its items wait there for them: ${r.gates.join('; ')}. Keep it on purpose, or draw it as the check (step: check) so the space's setting decides (guide#who-does-each-step).` : '') + (r.stranded.length ? ` Warning: items still link to boxes or views this save took away; relink or unlink them with vantage_item: ${r.stranded.slice(0, 12).map(describeStranded).join('; ')}${r.stranded.length > 12 ? `; and ${r.stranded.length - 12} more` : ''}.` : '');
   const lost = r.status === 'saved' ? (r.missing ?? []) : [];
   const nowhere = [...new Set(lost.map((m) => m.file))].map((file) => ` Warning: ${describeMissing(file || address, lost.filter((m) => m.file === file).map((m) => m.path))}.`).join('');
+  const near = r.status === 'saved' && r.claimed?.length ? (await nearClaims(ctx, p, r.claimed)).map((n) => `\n"${n.near}" says nearly what ${n.address} says: "${n.says}". If they are one claim, rest on that one and take yours out.`).join('') : '';
   if (r.status === 'unchanged') return { address, status: 'unchanged', version: r.version.id, link: documentLink(ctx, ws.slug, r.document.slug), message: `unchanged: ${address} is still version ${r.version.id}.${moved}` };
-  return { address, status: at ? 'saved' : 'created', version: r.version.id, link: documentLink(ctx, ws.slug, r.document.slug), message: `saved ${address} version ${r.version.id}${r.merged ? ' (merged with a change made since you read it)' : ''}.${moved}${nowhere}` };
+  return { address, status: at ? 'saved' : 'created', version: r.version.id, link: documentLink(ctx, ws.slug, r.document.slug), message: `saved ${address} version ${r.version.id}${r.merged ? ' (merged with a change made since you read it)' : ''}.${moved}${nowhere}${near}` };
 }
 
 

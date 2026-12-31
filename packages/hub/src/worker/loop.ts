@@ -12,6 +12,7 @@
  * end every few seconds (VAN-3080). The passes that follow the hub's
  * changes run beside it (follow.ts).
  */
+import { lookAgain as lookAgainAtReasons } from '../graph/again.ts';
 import { endPlans } from '../tracking/plan-run.ts';
 import { returnShelved, SHELF_MS } from '../tracking/shelf.ts';
 import { sweepDrops } from '../tracking/step-secret.ts';
@@ -255,6 +256,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     if (job.kind === 'page-links') return runPageLinks(ctx, job.org_id, job.payload);
     // The saved text, read again for a glossary's new terms and a new person's name (VANW-267).
     if (job.kind === 'link-names') return namesPass(ctx, job.org_id, job.payload);
+    // What lines rest on outside the hub, and what they named before the hub had it (VAN-3221).
+    if (job.kind === 'reasons-again') return lookAgainAtReasons(ctx, job.org_id);
     if (job.kind === 'index') return runIndex(ctx, job.org_id);
     // The scheduled pass checks the day's round; one a person asked for checks everything. A job that carries where a pass's check stands goes on with it.
     if (job.kind === 'index-reconcile') return job.payload['held'] ? continueHeld(ctx, job.org_id, job.payload['held']) : reconcileIndex(ctx, job.org_id, typeof job.payload['who'] === 'string' ? 'whole' : 'round');

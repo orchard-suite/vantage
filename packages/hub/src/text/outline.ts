@@ -488,6 +488,10 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit((await doorText(ctx, p, a.at)).split('\n'), a.at ? `vantage_find in: request/${a.at}` : 'vantage_read request/<space>');
     case 'reading':
       return fit((await readingThing(ctx, p, a.of)).text.trimEnd().split('\n'), `vantage_read reading/${a.of}`);
+    case 'why':
+    case 'breaks':
+    case 'stale':
+      return fit((await readThing(ctx, p, a)).text.trimEnd().split('\n'), `vantage_read ${thingAddress(a)}`);
     case 'mine':
       return fit((await mineAt(ctx, p, a.part)).split('\n'), a.part === undefined ? 'GET /api/v1/items?list=mine' : `vantage_read @me#${a.part}`);
     case 'workspace':

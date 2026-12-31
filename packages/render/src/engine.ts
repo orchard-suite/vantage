@@ -39,7 +39,7 @@ export class Engine {
   private readonly icons: IconSource;
 
   constructor(private readonly kit: LayoutKit) {
-    this.model = { title: '', theme: kit.theme, nodes: new Map(kit.nodes.map((n) => [n.id, n])), roots: kit.roots, relations: [], views: kit.views, icons: new Map(), artifacts: [], evidence: [], diagnostics: [] };
+    this.model = { title: '', theme: kit.theme, nodes: new Map(kit.nodes.map((n) => [n.id, n])), roots: kit.roots, relations: [], views: kit.views, icons: new Map(), artifacts: [], evidence: [], supports: [], claims: [], diagnostics: [] };
     this.icons = {
       get: (id) => kit.icons[id],
       has: (id) => id in kit.icons,

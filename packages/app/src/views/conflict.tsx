@@ -10,6 +10,7 @@ import { useState, type FormEvent } from 'react';
 import type { ConflictDock } from '../../../hub/src/web/conflict-page.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { SURE_STEPS, SURE_WORDS } from '../../../hub/src/conflicts/sure.ts';
+import { Alert } from '../kit/alert.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { PersonLine, PageHeader } from '../kit/marks.tsx';
@@ -151,6 +152,7 @@ export function ConflictView({ view: m }: { readonly view: Conflict }) {
           ) : null,
         ]}
       />
+      {m.moved ? <Alert tone="warn" closable={false}>{`A passage it quotes has changed: ${m.moved.join('; ')}.`}</Alert> : null}
       {m.outcome ? <Outcome o={m.outcome} /> : null}
       <section className="cf-sec">
         <h2>{m.fixTitle}</h2>

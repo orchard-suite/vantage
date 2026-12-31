@@ -24,6 +24,10 @@ pictures:
   - {name: rule-better-acts, at: /conflicts/6, size: {width: 1100, height: 1300}, of: css .cf-dock, pad: 12}
   - {name: rule-policy, at: /admin/governance, size: {width: 1100, height: 1200}, crop: {height: 640}}
   - {name: rule-work, at: /admin/governance, size: {width: 1100, height: 1400}, of: 'css .gov-tree li:first-child form.pol-form', pad: 14, steps: [{press: 'css .gov-tree li:first-child summary'}], box: ['css .gov-tree li:first-child label:has(select[name=work])']}
+  # Claims
+  - {name: claims-record, at: /w/canteen/decisions/CAN-0002, size: {width: 1300, height: 2200}, of: css section#rc-rests, pad: 14}
+  - {name: claims-stale, at: /w/canteen/decisions/CAN-0001, size: {width: 1300, height: 2200}, crop: {x: 12, y: 54, width: 950, height: 300}, marks: [{corner: 'css .alert.warn'}, {before: 'css .alert-act a'}]}
+  - {name: claims-breaks, at: '/why?of=canteen/salt-in-the-canteen', size: {width: 1300, height: 1800}, of: css section#breaks, pad: 14}
   # Standards
   - {name: standard-open, at: /w/platform, of: css .spaces, crop: {y: 620, height: 260}, box: ["css nav a:has-text('Standard')"]}
   - {name: standard-page, at: /w/platform/standard, crop: {x: 12, y: 12, width: 620, height: 380}}

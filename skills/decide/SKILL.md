@@ -232,6 +232,12 @@ a record each.
   one in the same registry. A record whose text says `unproven:` has a
   Design nobody has run. Build on its Decision alone; a record that needs
   its Design stays `proposed` until work proves it.
+- **What it rests on**: `rests_on:` in the header, one line for each
+  reason the decision is right (`guide#claims-and-what-they-rest-on`): a
+  quote or a measurement with its source, or an assumption by name. You
+  write these; never ask your person for them. Name the part you rest on
+  (`SHOP-2001#decision`), so the hub can say when a reason moved. Read
+  `breaks/SHOP-2001` before you change or retire a record.
 - **Governs**: the boxes and views it decides about, one line each:
   `workspace/document box node-id`. Find ids in the document's outline.
   Every record that governs a system links to its boxes.

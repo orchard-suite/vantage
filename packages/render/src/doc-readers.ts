@@ -54,7 +54,7 @@ export function readerPages(model: Model, away: AwaySource | undefined, pagesOf:
       const sections = page.sections.map((s) => ({ ...s, nodes: here(s.nodes, self), views: s.views.map((r) => shown(r, self, document)) }));
       const nodes = page.away.flatMap((m) => (m.document === self && m.kind === 'box' ? [m.id] : []));
       if (!walks && !asked.has(id) && !nodes.length) continue;
-      const tied = new Set(theirs.evidence.map((e) => e.to).filter((to) => to === v.id || to.startsWith(`${v.id}#`)));
+      const tied = new Set([...theirs.evidence, ...theirs.supports].map((e) => e.to).filter((to) => to === v.id || to.startsWith(`${v.id}#`)));
       out.set(id, { page: { ...page, nodes, sections }, held: walks || asked.has(id), tied });
     }
   }

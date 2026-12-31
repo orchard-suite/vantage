@@ -60,6 +60,8 @@ import { movedWork, opensOnBoard, spaceWorkView } from './space-work.ts';
 import { floorRoutes } from './floor-routes.ts';
 import { mapRoutes } from './map-page.ts';
 import { flowRoutes } from './flow-routes.ts';
+import { restsOf } from './rests.ts';
+import { whyRoutes } from './why-routes.ts';
 import { conflictRoutes } from './conflict-routes.ts';
 import { fileRoutes } from './files-routes.ts';
 import { governanceRoutes } from './governance-routes.ts';
@@ -289,7 +291,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       return { ...ws, role: 'viewer' as const, granted: 'viewer' as const, mirror_live: false };
     });
     // What needs only the record is asked side by side, in one trip.
-    const [[d], ruler, canEdit, comments, since, revisions, items, everyone, shaken] = await Promise.all([
+    const [[d], ruler, canEdit, comments, since, revisions, items, everyone, shaken, rests] = await Promise.all([
       present(ctx, p, [row]),
       mayRule(ctx.dbRead, p, row),
       // Whoever may write the record takes a change a note proposes to it.
@@ -300,6 +302,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       itemsOfRecord(ctx, p, row.id),
       people(ctx.dbRead, p.orgId),
       shakenByRuling(ctx, p, { id: row.id, ref: refOf(row), status: row.status }),
+      restsOf(ctx, p, { id: row.id, key: refOf(row), title: row.title }),
     ]);
     // A person it waits on rules; an admin who is not may rule for them, on the record (VAN-3073).
     const ruling = ruler || (overrides(p) && !isAgent(p) && waits(row) ? ('admin' as const) : false);
@@ -319,7 +322,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const named = await namedList(ctx, p, naming.sources, workspace.id);
     const view = recordView(d!, workspace, links, cited, ruling, around, steps);
     const stepActs: PageAction[] = steps ? [...(steps.prev ? [{ label: 'Previous record (K)', icon: 'left' as const, href: steps.prev }] : []), ...(steps.next ? [{ label: 'Next record (J)', icon: 'right' as const, href: steps.next }] : [])] : [];
-    return sendPage(ctx, c, { title: `${d!.ref} ${d!.title}`, actions: stepActs, place: { kind: 'workspace', slug: workspace.slug }, recent: { kind: 'record', id: row.id, label: d!.ref, title: d!.title, href: recordUrl(workspace.slug, d!.ref), space: workspace.slug, at: new Date().toISOString() }, node: `records:${row.prefix}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }], view: { kind: 'record', ...view, ...(named.in.length ? { named } : {}) } });
+    return sendPage(ctx, c, { title: `${d!.ref} ${d!.title}`, actions: stepActs, place: { kind: 'workspace', slug: workspace.slug }, recent: { kind: 'record', id: row.id, label: d!.ref, title: d!.title, href: recordUrl(workspace.slug, d!.ref), space: workspace.slug, at: new Date().toISOString() }, node: `records:${row.prefix}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }], view: { kind: 'record', ...view, ...(named.in.length ? { named } : {}), ...(rests ? { rests } : {}) } });
   });
 
   app.route('/', hubRoutes(ctx));
@@ -332,6 +335,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', mapRoutes(ctx));
   app.route('/', flowRoutes(ctx));
   app.route('/', conflictRoutes(ctx));
+  app.route('/', whyRoutes(ctx));
   app.route('/', fileRoutes(ctx));
   app.route('/', governanceRoutes(ctx));
   app.route('/', homesRoutes(ctx));

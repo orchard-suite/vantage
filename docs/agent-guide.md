@@ -2362,6 +2362,11 @@ in the diagram, a section's in the document that holds its page. A
 diagram whose contract asks for `evidence` reads both. A folder ends in `/`; `*` is one path
 segment and `**` any depth.
 
+An entry can name a reason in place of files: `{ to: orders-api, kind:
+quote, from: SHOP-2001#decision, quote: "one API writes every order" }`.
+Its fields, and what marks it out of date, are in
+guide#claims-and-what-they-rest-on.
+
 A `git` connector reads a repository's history from GitHub (github.com
 or an Enterprise server), from GitLab (gitlab.com or a self-hosted
 server, API v4), or from Azure DevOps (Services or a server):
@@ -2524,6 +2529,116 @@ with `docs.kind` set and no repository. It keeps a page named
 why, and when to undo it, citing a decision record where one exists. A
 conversation changes such a document only when it decides something, and
 then changes the smallest part that is now wrong, and adds the entry.
+
+## Claims and what they rest on
+
+Vantage holds why a thing is believed, not only what is said (VAN-3221).
+A claim is anything that is true or false: a decision, a box, a section
+of a page, a line of a standard, an item, or a sentence of its own about
+any subject. What it rests on is a list of **lines**, one for each
+reason. All the lines of the hub are one graph, so a change to a source
+reaches every claim that stands on it, however far up.
+
+You write the reasons. People decide. Never ask a person how sure they
+are: the hub works out how a claim stands from its lines, and says why.
+
+### A line
+
+```yaml
+- { kind: quote, from: SHOP-2001#decision, quote: "one API writes every order" }
+- { kind: measurement, from: shop/checkout#speed, says: "A card check takes 1800 ms at noon.", by: Payments team, read: 2026-03-02 }
+- { kind: inference, from: "#claims.trial", says: "What holds for adults holds for the staff." }
+- { leaf: assumption, says: "Staff do not add the salt back." }
+```
+
+| Field | What it says |
+|---|---|
+| `kind` | what the reason is, strongest first: `proof`, `measurement`, `observation`, `test`, `quote`, `inference` |
+| `leaf` | in place of `kind`, where the chain ends on purpose: `axiom`, `observation` (anyone could see it again), `assumption` |
+| `from` | the source: an address in the hub, with the part it rests on (`SHOP-2001#decision`, `shop/map#orders-api`, `shop/salt#claims.trial`; `#claims.trial` in the same document), an `https` page, or a watched entity as `source:id` |
+| `quote` | the source's exact words, 8 characters or more |
+| `says` | the reason in your own words |
+| `by` | who found it: an author, a team, a lab |
+| `field` | the field it is from, such as nutrition or statistics |
+| `read` | the day you read the source |
+
+- **A quote is checked.** The save looks for the words in the source, a
+  web page too, and refuses the write when they are not there. No model
+  reads it. Quote what the source says, or give the reason in `says` with
+  another kind.
+- **Name the part you rest on**, never the whole thing. A line on
+  `SHOP-2001#decision` moves only when the Decision does.
+- **Link a paper, never copy it.** Name its page and quote the one
+  sentence you need.
+- **Say what you only assume.** An assumption with its name is worth more
+  than a source that does not say it.
+- **`by` and `field` are how independence is seen.** Lines that share an
+  author or a source count as one reason. Two that share neither are the
+  strongest support there is, most of all from two fields.
+
+### Where lines go
+
+| What rests | Where its lines go |
+|---|---|
+| a sentence about any subject | `claims:` in a document, each with an `id`, `says`, and `rests_on` |
+| a box, a view, a page, a section | an entry of its document's `evidence:`, with `to` and a line's fields |
+| a decision | `rests_on:` in the record's header |
+| a line of a standard | the record that sets it, and `inherits:` for the line it stands on |
+| a proposal | its block's `evidence:`: an address as before, or a line |
+| an item | what the hub holds already: what it was approved on, and each Done when line's evidence |
+
+A claim with no line is refused. A document may hold claims and nothing
+else, in a space about anything, health as well as code: it reads as a
+page, a heading for each claim.
+
+```yaml
+title: Salt in the canteen
+claims:
+  - id: trial
+    says: Less salt lowers blood pressure in adults.
+    rests_on:
+      - { kind: quote, from: canteen/salt-notes#main, quote: "blood pressure fell by five points", by: Harbor Clinic, field: medicine }
+      - { kind: measurement, says: "The city clinic saw the same fall in its own patients.", by: City Clinic, field: public health }
+views: []
+```
+
+Look for a claim before you add one (`vantage_find`). When a save's answer
+names a claim that says nearly what yours does, rest on that one and take
+yours out.
+
+### Reading the graph
+
+| Address | What it answers |
+|---|---|
+| `why/<address>` | what a thing rests on, down to where its chains end, which reason moved, and what holds it up now |
+| `breaks/<address>` | what falls if it is false, what is weaker and still held up, and which approvals to look at again |
+| `stale`, `stale/<space>` | every claim whose reason moved, those with a moved reason of their own first |
+
+`<address>` is a record, an item, a document, or a part of one:
+`why/SHOP-2001`, `breaks/shop/salt#claims.trial`. Read `breaks/` before
+you change or retire what others may rest on. You are told only of what
+you may open.
+
+### When a source moves
+
+A line keeps the version of its source it was judged on. It is **out of
+date** when the part it names says something else, its quoted words are
+gone, its record is superseded, or its source is deleted, and when a
+reason further down moved. Only the claims above the line that moved are
+marked. Nobody types this in, and a line that is out of date holds
+nothing up until it is judged again. A decision with one says so on its
+page.
+
+Work one: read the source as it is now.
+
+- The reason still holds: patch the line's `quote`, and its `read` to
+  today. That judges it again.
+- It does not: take the line out, or put the better reason in its place.
+- The claim no longer stands: change the claim, or tell the person whose
+  decision rests on it. Never change a decision to fit.
+
+The hub reads each quoted web page again once a day, and looks again for
+a source that was not there when its line was written.
 
 ## Vantage's words {#vantages-words}
 
@@ -2808,6 +2923,8 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `goals`, `goals/<cut>` | the Goals place: your goals, a scope's on your own chain, or every goal you may see, nested, for a year (`#2027`) (guide#goals) |
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the spaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` spaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
+| `why/<address>`, `breaks/<address>` | what a thing rests on, with each reason that moved, and what falls if it is false (guide#claims-and-what-they-rest-on) |
+| `stale`, `stale/<space>` | every claim whose reason moved since it was judged |
 | `reading/<address>` | what to read before work on a box, a repository, or an item, bounded and in order (guide#a-reading-list) |
 | `day`, `day/<YYYY-MM-DD>` | the person's day so far, told in chapters: mail in and sent, meetings and calls with their transcripts, and items closed, with their Teams chats beside them, from the hub's copy of what their own tools read (VAN-3192). `day#<HH:MM>` reads one chapter or folded run in full; `day#transcript:<ref>` reads a meeting's transcript (guide#your-day) |
 | `people`, `people/<space>` | everyone here by team, or who runs a space and who works in it: each person's role, the spaces they run and build in, what to ask them, and their first badges. Read it to learn who to ask (help: badges) |
@@ -3926,6 +4043,16 @@ The record's outline also says who accepted it, the items that link it
 how many comments are open on it. Its page shows the same: who accepted
 it in its header, then its roadmap items, its history, and its comments
 with their replies.
+
+`rests_on:` in the header says why the decision is right, one line for
+each reason, and the hub marks the record when one goes out of date
+(guide#claims-and-what-they-rest-on):
+
+```yaml
+rests_on:
+  - { kind: measurement, from: shop/checkout#speed, says: "A card check takes 1800 ms at noon." }
+  - { leaf: assumption, says: "Card checks stay slow." }
+```
 
 Relations have types. `related:` is a list of citations;
 `inherits:` says how the record stands against the lines that reach its
@@ -9316,7 +9443,9 @@ gets its Proposals list with the first one written there (VAN-3201),
 so an outline that finds no list is no reason to look elsewhere.
 
 - Its body holds the changes in a `proposal` block, with a reason and
-  the addresses of the evidence. When work stays stuck until it is
+  the evidence: an address, or a line that quotes it (`{ kind: quote,
+  from: SHOP-2001#decision, quote: "..." }`,
+  guide#claims-and-what-they-rest-on). When work stays stuck until it is
   accepted, `holds` says what, in one line of at most 200 characters
   (`every agent stays on an older plugin until this is fixed`): the
   Inbox shows that line on the row and puts it first in its lane.

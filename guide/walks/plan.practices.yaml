@@ -27,7 +27,7 @@ practices:
     yours: {label: Find one to start, href: '/orchestrate?tab=work'}
     steps:
       - {press: 'css .nw-acts button:has-text("Start") >> nth=0', say: 'It is ready. Press Start.'}
-      - {see: 'text "A builder is on it. You can move on."', within: 20}
+      - {see: 'css .nw:has-text("A builder is on it. You can move on.")', within: 20}
   - name: move-later-to-next
     title: Move work from Later to Next
     at: /orchestrate?tab=work

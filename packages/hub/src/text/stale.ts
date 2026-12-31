@@ -4,7 +4,7 @@
  * its repository. Worked out on every read, so a save that moves a tie to
  * the head clears it at once, and nothing is stored that could drift.
  */
-import { parseDocumentText, staleMarkdown, staleTies, type DocsContract, type EvidenceTie } from '@vantage/model';
+import { codeTies, parseDocumentText, staleMarkdown, staleTies, type DocsContract, type EvidenceTie } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import { readHistory } from '../sources/history.ts';
 
@@ -21,7 +21,7 @@ export interface StaleAnswer {
 
 function docsOf(yaml: string): { docs?: DocsContract | undefined; evidence: readonly EvidenceTie[] } {
   const d = parseDocumentText(yaml).document;
-  return { docs: d?.docs, evidence: d?.evidence ?? [] };
+  return { docs: d?.docs, evidence: codeTies(d?.evidence) };
 }
 
 export async function staleOf(ctx: AppContext, orgId: string, address: string, yaml: string): Promise<StaleAnswer> {

@@ -12,9 +12,8 @@ import { qualifiedRef } from '@vantage/model';
 import { audit } from '../audit.ts';
 import { indexRecord } from './citations.ts';
 import { present, type Reach } from './read.ts';
-import { addRevision, placedById, placedByRef, reindex, updateDecisionRow, type DecisionFields, type RegistryRow } from './repo.ts';
+import { fieldsOf, addRevision, placedById, placedByRef, reindex, updateDecisionRow, type DecisionFields, type RegistryRow } from './repo.ts';
 import { followRecord } from '../page-comments/places.ts';
-import { fieldsOf } from './write.ts';
 
 /** The fix as the stale finding states it: what the record says, and what it says instead; no replacement drops a related record. */
 export interface Rewording {

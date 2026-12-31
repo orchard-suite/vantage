@@ -55,7 +55,7 @@ export async function confirmPage(ctx: AppContext, p: Principal, at: PageAt, o: 
   // Its evidence moves to the code as it stands: a person just said the page is right about it.
   const history = k.repository && k.moved.length ? await readHistory(ctx, p.orgId, k.repository) : undefined;
   if (history) {
-    const edits = staleTies(k.ties, history.commits).map((s) => ({ address, op: 'set' as const, path: `evidence.${k.ties.indexOf(s.tie)}.commit`, value: history.head.slice(0, 12) }));
+    const edits = staleTies(k.ties, history.commits).map((s) => ({ address, op: 'set' as const, path: `evidence.${s.tie.at ?? k.ties.indexOf(s.tie)}.commit`, value: history.head.slice(0, 12) }));
     const [r] = edits.length ? await patch(ctx, p, edits, { surface: o.surface, message: 'Confirmed: the page is right about the code as it stands' }) : [];
     if (r && r.status !== 'saved' && r.status !== 'unchanged') throw conflict(r.message);
   }

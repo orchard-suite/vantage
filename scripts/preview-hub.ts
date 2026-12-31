@@ -74,6 +74,7 @@ import { seedOrder } from './preview-seed-order.ts';
 import { seedReturns } from './preview-seed-returns.ts';
 import { seedNotes } from './preview-seed-notes.ts';
 import { seedMirror } from './preview-seed-mirror.ts';
+import { seedClaims } from './preview-seed-claims.ts';
 import { seedLinks } from './preview-seed-links.ts';
 import { MAIL_ENV, mailEndpoint } from './preview-seed-mail.ts';
 import { deskEndpoint, seedDesk } from './preview-seed-desk.ts';
@@ -508,6 +509,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedLinks((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { item: 'BCN-10', record: 'BEA-3001', person: 'Sam Sample' });
   await seedPages(t, (m, path, b) => call(t, ada.headers, m, path, b), beacon.slug);
   await seedPageFacts((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { ada: ada.email, bob: bob.email, cy: cy.email });
+  await seedClaims((m, path, b) => call(t, ada.headers, m, path, b), ada.email);
   await seedMirror(t, (h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
   await seedNotes(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob, sam }, vantage, beacon.slug);
   return stage;

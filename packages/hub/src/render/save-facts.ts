@@ -4,14 +4,14 @@
  * the save parses it once, and never on the event loop that answers
  * requests.
  */
-import { parseGlossary, type Document, type GlossaryScope, type GlossaryTerm, type Model } from '@vantage/model';
+import { codeTies, evidenceLines, parseGlossary, type Document, type GlossaryScope, type GlossaryTerm, type Model, type SupportLine } from '@vantage/model';
 import { docPages, docText, documentFiles, MapAssetSource, parseDeck, splitAway, type AssetSource } from '@vantage/render';
 import { documentCites, type Cite } from '../decisions/citations.ts';
 import { loadedBindDetail, loadedSources, loadStored, searchText, type BindDetail, type ImportMap } from '../documents/model.ts';
 import { documentForm, documentParts, type DocumentForm } from '../documents/form.ts';
 import { wordsInViews, type ViewWords } from './view-words.ts';
 import { sitesIn } from '../sites/named.ts';
-import { boxHash, pageHash, type Part } from '../identity/things.ts';
+import { boxHash, claimHash, pageHash, type Part } from '../identity/things.ts';
 import { pageNames, type PlaceNames } from '../identity/names-in.ts';
 import type { PageFacts } from '../pages/kept.ts';
 import { asideOf, type AsideFacts } from '../pages/aside-model.ts';
@@ -42,7 +42,9 @@ export interface SaveFacts {
   readonly form: DocumentForm;
   /** How much: picture views, pages, or slides. */
   readonly parts: number | undefined;
-  /** Its views, boxes, pages, and the pages' sections, each a thing with an id of its own (VAN-3045). */
+  /** What its boxes, sections, and claims rest on, for the index of every line (VAN-3221). */
+  readonly grounds: readonly DocumentGround[];
+  /** Its views, boxes, claims, pages, and the pages' sections, each a thing with an id of its own (VAN-3045). */
   readonly things: readonly Part[];
   /** Its glossary pages and their terms (VAN-3099). */
   readonly glossaries: readonly GlossaryFacts[];
@@ -54,6 +56,27 @@ export interface SaveFacts {
   readonly page?: PageFacts;
   /** The words of the views that hold comments on parts of them, so the comments follow the save (VAN-3048). */
   readonly words: ViewWords;
+}
+
+/** What one part of a document rests on: a support line, or code at a commit. */
+export interface DocumentGround {
+  /** The box, the view, or `view#heading`; `claims.<id>` for a claim. */
+  readonly place: string;
+  /** What the part is called, or what the claim says. */
+  readonly about: string;
+  readonly line: SupportLine | { readonly repository: string | null; readonly files: readonly string[]; readonly commit: string };
+}
+
+/** Every line a document holds, in the order it is written. */
+export function groundsOf(model: Model, document: Document | undefined): DocumentGround[] {
+  const views = new Map(model.views.map((v) => [v.id, v.title]));
+  const named = (to: string): string => model.nodes.get(to)?.name ?? views.get(to) ?? views.get(to.split('#')[0]!) ?? to;
+  const repository = document?.docs?.repository ?? null;
+  return [
+    ...codeTies(document?.evidence).map((t) => ({ place: t.to, about: named(t.to), line: { repository, files: t.files, commit: t.commit } })),
+    ...evidenceLines(document?.evidence).map((e) => ({ place: e.to, about: named(e.to), line: e.line })),
+    ...model.claims.flatMap((c) => c.rests_on.map((line) => ({ place: `claims.${c.id}`, about: c.says, line }))),
+  ];
 }
 
 /** One glossary page of a document: its doc view, its file, where its terms belong, and the terms. */
@@ -143,12 +166,12 @@ export function pageFactsOf(model: Model, document: Document | undefined, assets
     for (const address of page.embeds) embeds.push({ view, address });
   }
   const repository = document?.docs?.repository;
-  return { embeds, ...(repository !== undefined ? { repository } : {}), ties: document?.evidence ?? [] };
+  return { embeds, ...(repository !== undefined ? { repository } : {}), ties: codeTies(document?.evidence) };
 }
 
-/** The parts a version holds: every view and box, each page file, each page's headings, and each deck's slides. */
+/** The parts a version holds: every view, box, and claim, each page file, each page's headings, and each deck's slides. */
 export function partsOf(model: Model, assets: AssetSource): Part[] {
-  const out: Part[] = [...[...model.nodes.values()].map((n): Part => ({ kind: 'box', name: n.id, hash: boxHash(n) }))];
+  const out: Part[] = [...[...model.nodes.values()].map((n): Part => ({ kind: 'box', name: n.id, hash: boxHash(n) })), ...model.claims.map((c): Part => ({ kind: 'claim', name: `claims.${c.id}`, hash: claimHash(c.says) }))];
   const files = new Map<string, string>();
   for (const v of model.views) {
     // A slide sits in its deck's view as a heading sits in its page, so an embed of one finds it after a rename.
@@ -190,6 +213,7 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
     holds: model ? holdings(model, assets) : [],
     form,
     parts: documentParts(model, form, assets),
+    grounds: model ? groundsOf(model, loaded.document) : [],
     things: model ? partsOf(model, assets) : [],
     aside: asideOf(loaded.document),
     glossaries: model ? glossariesOf(model, assets) : [],
