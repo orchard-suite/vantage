@@ -3,10 +3,10 @@ import { roadmapOf } from '../tracking/roadmap-view.ts';
 import { describe, expect, test } from 'bun:test';
 import { itemPage, world } from '../testing.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
-import { dayOf, dayText } from '../day.ts';
+import { dayOf, dayText, nearDay } from '../day.ts';
 import { addDays } from '../tracking/due.ts';
 import { findItem } from '../tracking/access.ts';
-import { get } from '../tracking/read.ts';
+import { find, get } from '../tracking/read.ts';
 import { hold, link, move, put } from '../tracking/write.ts';
 import { commitItem, itemPart, itemThing } from '../text/items.ts';
 import { finish } from '../tracking/work.ts';
@@ -99,6 +99,13 @@ describe('forecasts in the hub', () => {
     const roadmap = await roadmapOf(t.ctx, a, 'PLAN');
     expect(roadmap.items.find((i) => i.key === 'ADA-9')?.forecast).toEqual({ p50: addDays(today, 8), p85: addDays(today, 8) });
     expect(roadmap.milestone).toMatchObject({ key: 'ADA-7', atRisk: true, path: ['ADA-8', 'ADA-9'] });
+    // A change someone asked for reads the forecast of the work it became, in place of a resolve target (VAN-3155 point 16).
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Asks\nkind: { prefix: ASK, name: Asks, base: request }\nviews: []\n' }) })).status).toBe(201);
+    const { key: asked } = await put(t.ctx, a, { kind: 'ASK', title: 'Pay in one press', labels: { type: 'change' } }, 'r1');
+    await link(t.ctx, a, 'ADA-9', { rel: 'came-from', target: asked! }, 'r2');
+    const [change] = await get(t.ctx, a, [asked!]);
+    expect(change && 'card' in change && change.card.forecast).toBe(`the work it became is likely done ${nearDay(addDays(today, 8))}, and by ${nearDay(addDays(today, 8))} at the latest`);
+    expect((await find(t.ctx, a, { kinds: ['ASK'] })).rows[0]!.queue).toMatchObject({ turn: 'team', likely: addDays(today, 8) });
     // A later date puts it back on track, and nothing wrote the items' own dates.
     await put(t.ctx, a, { item: 'ADA-7', labels: { date: addDays(today, 40) } }, 'm2');
     // A milestone's own date counts at once, before the job keeps the next forecast.

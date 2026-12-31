@@ -43,14 +43,28 @@ export const LaneGateSchema = z
   })
   .strict();
 
-/** One group of askers a space's owner names (VAN-3155 point 1): who is in it, and its gate. */
+/** The longest target a lane sets, in working hours: a working year. */
+export const TARGET_HOURS_MAX = 2000;
+const TargetHours = z.number().positive().max(TARGET_HOURS_MAX);
+
+/** How fast a space promises a lane its answer and its fix (VAN-3155 point 16), in hours of the organization's working time. */
+export const LaneTargetsSchema = z
+  .object({
+    answer: TargetHours.optional().describe('Working hours until the first answer from the team, at most: 4'),
+    resolve: TargetHours.optional().describe('Working hours until a question or a problem is resolved, at most: 24. A change has none: it shows the forecast of its work'),
+  })
+  .strict();
+
+/** One group of askers a space's owner names (VAN-3155 point 1): who is in it, its gate, and its targets. */
 export const LaneSchema = z
   .object({
     name: z.string().trim().min(1).max(40).describe('What the space calls this group of askers: Managers'),
     holders: z.array(z.string().trim().min(1).max(254)).max(HOLDERS_MAX).describe('Who is in it: an email, team:<slug>, writers, managers, stakeholders, filers, or org. The last lane takes everyone the others leave, so it may name nobody'),
     gate: LaneGateSchema,
+    targets: LaneTargetsSchema.optional().describe('How fast a request from this lane is answered and resolved, in working hours; none promises nothing'),
   })
   .strict();
+export type LaneTargets = z.infer<typeof LaneTargetsSchema>;
 export type LaneGate = z.infer<typeof LaneGateSchema>;
 export type Lane = z.infer<typeof LaneSchema>;
 

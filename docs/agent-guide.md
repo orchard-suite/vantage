@@ -5344,6 +5344,7 @@ names them, else the last. A space that names none has three:
 
   `"lanes": null` goes back to the three above. The space's outline
   prints its lanes in one line.
+- `targets` is what the lane promises its askers (guide#targets).
 - The lane is worked out each time it is read, and never kept on an
   item: a person who joins the team is in the team's lane at once, for
   what they asked before too. A request's card says it, `lane: Managers`.
@@ -5355,9 +5356,50 @@ names them, else the last. A space that names none has three:
   already done, like any other.
 - A product that files for people asks the hub which lane a person
   would enter: `GET /api/v1/workspaces/<slug>/lanes?person=<email>`
-  answers `{person, lane, gate}`, to a module's app for its own space
+  answers `{person, lane, gate, targets}`, to a module's app for its own space
   and each space a type of its lives in, and to a person who reads the
   space. Without `person` it lists the lanes.
+
+#### Targets
+
+A lane may promise its askers how fast the team answers and resolves
+(VAN-3155 point 16). Each promise is in working hours, and a lane sets
+either, both, or neither:
+
+```json
+{"name": "Managers", "holders": ["managers"], "gate": {"weigh": false}, "targets": {"answer": 4, "resolve": 16}}
+```
+
+- **Working hours.** The organization's settings at `time` say when a
+  working day runs (`workday: { from: 09:00, to: 17:00 }` unless set)
+  and which weekdays expect hours. A day off comes from the calendar of
+  the time system, where one is connected. Nights, weekends, and days
+  off count for nothing.
+- **First answer** (`answer`). It is met by the first public word from a
+  person on the team, or by the first move the asker is told of. An
+  agent's note never meets it. An answer the hub wrote meets it only
+  when the asker says it solved it.
+- **Resolve** (`resolve`). It holds for a question and a problem, and is
+  met when the request is closed. A change has none: its card says when
+  the work it became is likely done.
+- **The clock stops** while a question waits on the asker, and while the
+  request is closed. It goes on from there when they answer, or when it
+  opens again.
+- **The team is told** when a quarter of the time is left, and when it
+  has passed: whoever holds the request, else its owner, else the
+  space's owner. The asker is never told, and never sees a target.
+- **The queue.** One request type lists the nearest target first to a
+  person who works in its space, and what waits on its asker after that.
+  Each row ends with its lane and its time left:
+  `lane Managers  first answer 3h 20m left`. `sort: target` asks for
+  that order in any query. A card says it on its `targets:` line.
+- `REQ#targets` counts the targets met, missed, and still open, by lane
+  and type, for requests filed in the last 90 days. A request counts in
+  the lane its asker is in now.
+
+A target is worked out each time it is read, from the lane as it stands,
+and never kept: change a promise, and every open request follows it. To
+page someone when a target is missed is not a lane's to do.
 
 #### Pictures as proof
 
@@ -6073,10 +6115,11 @@ them makes alternatives, and parentheses group them:
 | `workspace`, `space` | the spaces that keep the items, by slug; `~` is your own space. A name no space has is refused, never answered as no items |
 
 The answer is shaped by four more: `sort:` (`rank`, the type's order and
-the default for one type; `updated`, newest first and the default across
+the default for one type, which for a request type is the nearest target first; `updated`, newest first and the default across
 types; `plan`, the order a person gave the work of a plan and the
 default when the query names one; `created`; `age`, longest in its
-state first; `key`; `forecast`, soonest first; `lineup`, the order of the lineup of the scope `scope:`
+state first; `key`; `forecast`, soonest first; `target`, requests by the
+nearest target of their lane (guide#targets); `lineup`, the order of the lineup of the scope `scope:`
 names, each lined-up item before its parts and the rest after, newest
 first (guide#steering-a-department); `-` before one turns it round),
 `columns:` (any of
@@ -8253,7 +8296,9 @@ person, an item, and a day is the one that counts, and 0 takes it back.
 It joins the daily counts on the day it names. An agent may read and fill
 its person's week; no agent's own work is ever logged as time.
 
-- `vantage_read time` is the organization's settings, as YAML: the hours
+- `vantage_read time` is the organization's settings, as YAML: when a
+  working day runs, by the hub's clock (`workday`, 09:00 to 17:00 unless
+  set; a lane's targets count these hours, guide#targets), the hours
   each weekday expects (`expected`, 8 Monday to Friday unless set), the
   categories time off an item logs to (meetings, leave, administration,
   each with an optional charge line of its own), and `charge-lines`, each
@@ -11246,7 +11291,8 @@ request to `new`. Whoever declined it hears the answer, with the
 asker's words: the person, or the person their agent acts for, and the
 request's owner when it has one. The agent is not sent it again. `REQ#declines` counts a type's declined items by the line each
 quotes, the most hit first. A line that is hit often may be a line to
-change.
+change. `REQ#targets` counts the first answers and resolves met and missed
+(guide#targets).
 
 Where a space has no triage agent, a person weighs an outside request:
 with their own agent, or with Align it with Sprout on the request's
@@ -12342,6 +12388,8 @@ with its count, and a box at the top of the same menu finds words or
 takes an item query (guide#queries); a query is what a view stores, so an
 agent's `query=` link opens the same rows with the same filters. Group
 gathers the rows, by what can start, epic, plan, day filed, and more.
+Requests opens in two groups, what waits on the team and what waits on
+the asker, with the nearest target first (guide#targets).
 Display holds the order, the row size, and the columns, and Vantage keeps
 each choice for the view it was made in. The lineup is one of the orders,
 where a row is dragged to its place. A row opens its item beside the

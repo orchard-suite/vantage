@@ -1,6 +1,6 @@
 /**
  * The organization's time settings (VAN-3095), text at the address `time`:
- * the hours a workday expects, the categories time off an item logs to,
+ * when a working day runs and the hours it expects, the categories time off an item logs to,
  * and the charge lines each program names for each period, as the
  * organization's time system names them, and where a week is submitted
  * (VAN-3096), and the rate an hour that prices logged time against an
@@ -21,6 +21,7 @@ import { listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { orgSetting, setOrgSetting } from '../org-settings.ts';
 import { can } from '../roles.ts';
+import { queueTargets } from '../tracking/target-queue.ts';
 
 /** The address of the settings. */
 export const TIME = 'time';
@@ -73,8 +74,21 @@ const RateSchema = z
   .object({ hour: z.number().positive().max(100_000), currency: z.string().regex(/^[A-Z]{3}$/, 'a currency is its three-letter code, such as USD') })
   .strict();
 
+/** When a working day runs when the organization names no hours. */
+export const DEFAULT_WORKDAY = { from: '09:00', to: '17:00' } as const;
+
+/** When a working day runs, by the hub's clock (VAN-3155 point 16): every day that expects hours runs from the one to the other. */
+const WorkdaySchema = z
+  .object({
+    from: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time is HH:MM, such as 09:00'),
+    to: z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/, 'a time is HH:MM, such as 17:00'),
+  })
+  .strict()
+  .refine((d) => d.from < d.to, 'a working day ends after it starts');
+
 export const TimeSettingSchema = z
   .object({
+    workday: WorkdaySchema.default({ ...DEFAULT_WORKDAY }).describe("When a working day runs, in the hub's time zone; a lane's targets count these hours, on each day that expects any and is no day off"),
     expected: z.object(Object.fromEntries(WEEKDAYS.map((d) => [d, HOURS.optional()])) as Record<Weekday, z.ZodOptional<typeof HOURS>>).strict().default({}).describe('Hours a workday expects; a day left out takes the default'),
     categories: z.array(CategorySchema).default([]),
     'charge-lines': z.record(z.string().min(1), z.array(LineSchema)).default({}).describe('Scope id to the charge lines it names, each for its period'),
@@ -110,7 +124,7 @@ export const lineOn = (l: ChargeLine, day: string): boolean => (!l.from || l.fro
 /** The text form: every expected hour spelled out, so a reader sees the defaults it runs on. */
 export function timeText(s: TimeSetting): string {
   const expected = Object.fromEntries(WEEKDAYS.map((d) => [d, s.expected[d] ?? DEFAULT_EXPECTED[d]]));
-  return stringify({ expected, categories: s.categories, 'charge-lines': s['charge-lines'], submit: s.submit, ...(s.rate ? { rate: s.rate } : {}) }, { lineWidth: 0 });
+  return stringify({ workday: s.workday, expected, categories: s.categories, 'charge-lines': s['charge-lines'], submit: s.submit, ...(s.rate ? { rate: s.rate } : {}) }, { lineWidth: 0 });
 }
 
 export async function timeThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
@@ -121,7 +135,8 @@ export async function timeThing(ctx: AppContext, p: Principal): Promise<{ addres
 export function timeOutline(s: TimeSetting): string[] {
   const lines = Object.entries(s['charge-lines']);
   return [
-    `${TIME}  the organization's time settings: expected hours, categories, charge lines, and the rate an hour (guide#time-and-timesheets)`,
+    `${TIME}  the organization's time settings: the working day, expected hours, categories, charge lines, and the rate an hour (guide#time-and-timesheets)`,
+    `workday  ${s.workday.from} to ${s.workday.to}`,
     `expected  ${WEEKDAYS.map((d) => `${d} ${s.expected[d] ?? DEFAULT_EXPECTED[d]}`).join(', ')}`,
     `categories  ${s.categories.length ? s.categories.map((c) => c.id).join(', ') : 'none'}`,
     `charge-lines  ${lines.length ? lines.map(([scope, ls]) => `${scope} (${ls.length})`).join(', ') : 'none yet'}`,
@@ -169,7 +184,7 @@ export async function writeTime(ctx: AppContext, p: Principal, text: string, sur
   const version = (await sha256(timeText(next))).slice(0, 16);
   if (timeText(next) === timeText(before)) return { status: 'unchanged', version, message: `unchanged: ${TIME}` };
   if (!can(p, 'organization', 'act')) {
-    if (!same(next.expected, before.expected) || !same(next.categories, before.categories) || !same(next.submit, before.submit) || !same(next.rate, before.rate)) throw forbidden('only whoever acts in the Organization room changes the expected hours, the categories, submission, and the rate; a steward changes their own scope\'s charge lines');
+    if (!same(next.workday, before.workday) || !same(next.expected, before.expected) || !same(next.categories, before.categories) || !same(next.submit, before.submit) || !same(next.rate, before.rate)) throw forbidden('only whoever acts in the Organization room changes the working day, the expected hours, the categories, submission, and the rate; a steward changes their own scope\'s charge lines');
     const changed = [...new Set([...Object.keys(next['charge-lines']), ...Object.keys(before['charge-lines'])])].filter((k) => !same(next['charge-lines'][k], before['charge-lines'][k]));
     const scopes = new Map((await listScopes(ctx.db, p.orgId, (await scopeSetting(ctx.db, p.orgId)).source)).map((s) => [s.id, s]));
     for (const id of changed) {
@@ -182,5 +197,7 @@ export async function writeTime(ctx: AppContext, p: Principal, text: string, sur
   }
   await setOrgSetting(ctx.db, p.orgId, KEY, next);
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'time.settings', surface, target: TIME });
+  // Hours that moved move when a request's targets run out.
+  if (!same(next.workday, before.workday) || !same(next.expected, before.expected)) await queueTargets(ctx.db, p.orgId);
   return { status: 'saved', version, message: `saved ${TIME}` };
 }

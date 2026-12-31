@@ -22,6 +22,16 @@ export type Lens = (typeof LENSES)[number];
 export type WorkState = OpenGroup | 'aside';
 
 /** The state column an aside item is in reads as set aside, whatever its class. */
+export interface TimeLeft {
+  /** What a row says: 3h 20m left, or the day a change is likely done. */
+  readonly says: string;
+  /** What it is for, as words before a time. */
+  readonly what: string;
+  /** The moment it runs out, or ran out, in milliseconds; none while its clock stands still. */
+  readonly due?: number;
+  readonly late?: true;
+}
+
 export interface WorkRow {
   readonly key: string;
   readonly title: string;
@@ -60,6 +70,10 @@ export interface WorkRow {
   /** What someone asked for, not work: the builds that answer it, by key. */
   readonly request?: true;
   readonly built?: readonly string[];
+  /** For a request: the asker group it is in, whose move it is, and its nearest target. */
+  readonly askers?: string;
+  readonly turn?: 'team' | 'asker';
+  readonly left?: TimeLeft;
   /** No builder takes its kind, so it has no Start: a request is answered, and a person does their own task. */
   readonly byHand?: true;
   /** An epic itself, which the query found: it is never in a plan, its work is. */

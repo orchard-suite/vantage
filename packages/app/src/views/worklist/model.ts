@@ -9,7 +9,7 @@ import type { ParsedQuery } from '../../../../hub/src/tracking/query.ts';
 import { APART, chipsIn, OPEN, orderIn, readQuery, viewNamed, VIEWS, withAdded, type Chip, type ShippedView } from '../../../../hub/src/web/orchestrate-filter.ts';
 import type { OrchestratePage } from '../../../../hub/src/web/orchestrate-page-model.ts';
 import type { WorkRow } from '../../../../hub/src/web/orchestrate-work-model.ts';
-import { groupedBy, headOf, NONE_WORD, shapeOf, sorted, STAND_WORD, tallyOf, viewCounts, type GroupBy, type Head, type Knows, type Shape, type Stand, type Tally } from '../../../../hub/src/web/worklist-model.ts';
+import { groupedBy, headOf, NONE_WORD, TURN_WORD, shapeOf, sorted, STAND_WORD, tallyOf, viewCounts, type GroupBy, type Head, type Knows, type Shape, type Stand, type Tally } from '../../../../hub/src/web/worklist-model.ts';
 import { cap, dayText, lineOf, plansOf, queryOf, sizeWord, type InView, type Names } from '../orchestrate-model.ts';
 
 /** A reader's own choices of how views are drawn, by the view's id. */
@@ -108,6 +108,8 @@ export function groupName(p: OrchestratePage, n: Names, by: GroupBy, id: string,
   switch (by) {
     case 'start':
       return STAND_WORD[id as Stand];
+    case 'turn':
+      return TURN_WORD[id as keyof typeof TURN_WORD];
     case 'epic':
       return n.epic.get(id) ?? id;
     case 'plan':

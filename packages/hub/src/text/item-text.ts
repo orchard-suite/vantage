@@ -20,6 +20,7 @@ import { templateComments, templateTags } from '../tracking/label-guide.ts';
 import type { SpaceTag } from '../tracking/tags.ts';
 import { spanText } from '../tracking/dates.ts';
 import { dueText } from '../tracking/due.ts';
+import { targetsLine } from '../tracking/request-queue.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { goalText } from '../tracking/goal.ts';
 import { proposalSummary } from '../tracking/proposal.ts';
@@ -62,6 +63,7 @@ const CAME_FROM = 'came from';
 const ASKER_STANDS = 'asker stands';
 const CAME_IN = 'came in';
 const LANE = 'lane';
+const TARGETS = 'targets';
 const ASKED_FOR = 'asked for by';
 
 /** The fields that are actions or the hub's own, and the call that changes each. */
@@ -76,6 +78,7 @@ const FIXED: Readonly<Record<string, string>> = {
   [ASKER_STANDS]: "how a request's asker stands in its space is read from its members and filers (VAN-2027); its owner changes them on the Members page",
   [CAME_IN]: 'how it was filed is kept on its filing event (VAN-5039), and nothing changes it',
   [LANE]: "the group of askers a request is in, or its work took from it, is worked out from the space's lanes each time it is read (VAN-3155); its space's owner changes the lanes in its settings",
+  [TARGETS]: "targets are the hub's, worked out from the request's lane and its history each time it is read (VAN-3155); an answer the asker reads or a move they are told of meets one",
   holders: 'holders change by hold and release: vantage_item {"actions":[{"item":"<key>","hold":"me"}]}',
   delegated: 'the owner delegates it: vantage_item {"actions":[{"item":"<key>","delegate":true}]}',
   watchers: 'a person watches for themselves: vantage_item {"actions":[{"item":"<key>","watch":true}]}',
@@ -135,6 +138,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.filing?.stands ? { [ASKER_STANDS]: c.filing.stands } : {}),
     ...(c.filing?.how ? { [CAME_IN]: `${c.filing.how}, on ${c.filed}${c.filing.words === 'theirs' ? "; the body is the asker's own words" : ''}` } : {}),
     ...(c.lane ? { [LANE]: c.lane } : {}),
+    ...(c.targets ? { [TARGETS]: targetsLine(c.targets) } : {}),
     ...(c.askedBy ? { [ASKED_FOR]: [...c.askedBy] } : {}),
     [c.trackerWords ? 'assignee' : 'owner']: c.owner ?? 'none',
     ...(c.private !== undefined ? { private: c.private } : {}),
@@ -256,7 +260,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'spent', 'money', 'proof', 'code', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon', 'asked']);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'spent', 'money', 'proof', 'code', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon', 'asked', TARGETS]);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {

@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.130.1](https://github.com/orchard-suite/vantage/compare/v11.130.0...v11.130.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** end work when it first became done ([de03261](https://github.com/orchard-suite/vantage/commit/de032611be39b39a730b2c60d1875e16016ceb6b))
+
+## [11.130.0](https://github.com/orchard-suite/vantage/compare/v11.129.2...v11.130.0) (2026-12-31)
+
+### Features
+
+* **vantage:** ask a request's approvers first ([823e488](https://github.com/orchard-suite/vantage/commit/823e4886617e965475968e75e1f4f7d79a317f06))
+
+### Bug Fixes
+
+* **vantage:** tell an approver they are asked ([4c0a433](https://github.com/orchard-suite/vantage/commit/4c0a433ea6e80c3b8b7b914ee61af96ef346251a))
+
 ## [11.129.2](https://github.com/orchard-suite/vantage/compare/v11.129.1...v11.129.2) (2026-12-31)
 
 ### Bug Fixes
