@@ -65,6 +65,7 @@ import { CHART_NOTE, partsModel } from './item-tree.ts';
 import { planPageOf } from './plan-page.ts';
 import { isPlan } from '../tracking/plans.ts';
 import { classOf, kindNamed, kindSlug, kindsIn, rootOf, type KindRow, linesUp } from '../tracking/kinds.ts';
+import { KEY_SHAPE } from '../tracking/keys.ts';
 import { taskKindIn } from '../tracking/projects.ts';
 import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
@@ -272,6 +273,8 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/w/:workspace/work/:key', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
+    // A list's address, as an agent reads it, opens the list.
+    if (!KEY_SHAPE.test(c.req.param('key')) && (await kindNamed(ctx.db, p.orgId, c.req.param('key'), c.req.param('workspace')))) return c.redirect(`/w/${encodeURIComponent(c.req.param('workspace'))}?tab=work&kind=${encodeURIComponent(c.req.param('key'))}`);
     const f = await findReadable(ctx, p, c.req.param('key'));
     const ws = await workspaceById(ctx.db, f.item.workspaceId);
     // An item is read from the workspace that holds its kind, under the key it has now; an old or hand-made link is sent there (VAN-3144).
