@@ -2437,7 +2437,8 @@ then each thing with what it lacks.
 
 - **No page**: no page names the box as `[[box]]`; no page is about the
   repository.
-- **No evidence**: nothing ties the box to files (guide#evidence-and-what-may-be-stale).
+- **No evidence**: nothing ties the box to files, and no line says what it
+  rests on (guide#evidence-and-what-may-be-stale).
 - **No owner**: nobody was named, its page has no keeper, and its area
   has no steward.
 - **One person**: one person made every commit Vantage has seen on it, five

@@ -6,7 +6,7 @@
  * grouping, and a box that only holds others are none of them things the
  * estate must explain. Read on a render thread, in the pass a save makes.
  */
-import type { Document, Model, ModelNode } from '@vantage/model';
+import { codeTies, evidenceLines, type Document, type Model, type ModelNode } from '@vantage/model';
 import { docPages, type AssetSource } from '@vantage/render';
 import type { DocumentForm } from '../documents/form.ts';
 
@@ -15,7 +15,7 @@ export interface BoxFacts {
   readonly name: string;
   /** A page of its own document names it. */
   readonly paged: boolean;
-  /** It stands for a thing a connector reads. */
+  /** It stands for a thing a connector reads, or a line says what it rests on. */
   readonly bound: boolean;
   /** The files its evidence names, its own or the nearest box around it. */
   readonly files: readonly string[];
@@ -36,7 +36,8 @@ export function estateFactsOf(model: Model, document: Document | undefined, asse
   if (model.template) return undefined;
   const pages = [...docPages(model, assets).values()];
   const repository = document?.docs?.repository;
-  const evidence = document?.evidence ?? [];
+  const evidence = codeTies(document?.evidence);
+  const rests = new Set(evidenceLines(document?.evidence).map((e) => e.to));
   const kind = document?.docs?.kind;
   // A drawing of an idea or a standard owes no code its evidence; one that names nothing real is an idea too.
   const system = form === 'diagram' && (kind === 'system' || (kind === undefined && (repository !== undefined || evidence.length > 0 || [...model.nodes.values()].some((n) => n.bind !== undefined))));
@@ -49,6 +50,6 @@ export function estateFactsOf(model: Model, document: Document | undefined, asse
     }
     return [];
   };
-  const boxes = [...model.nodes.values()].filter(ours).map((n): BoxFacts => ({ id: n.id, name: n.name, paged: named.has(n.id), bound: n.bind !== undefined, files: files(n) }));
+  const boxes = [...model.nodes.values()].filter(ours).map((n): BoxFacts => ({ id: n.id, name: n.name, paged: named.has(n.id), bound: n.bind !== undefined || rests.has(n.id), files: files(n) }));
   return { ...(repository !== undefined ? { repository } : {}), paged: pages.length > 0, boxes };
 }
