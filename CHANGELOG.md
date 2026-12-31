@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.151.0](https://github.com/orchard-suite/vantage/compare/v11.150.1...v11.151.0) (2026-12-31)
+
+### Features
+
+* **vantage:** rename, link, and remove by one act ([f87a3df](https://github.com/orchard-suite/vantage/commit/f87a3dfe8e626ceee247f8d9d4a8c05b25e38d0e))
+* **vantage:** edit boxes and links on the picture ([7785acd](https://github.com/orchard-suite/vantage/commit/7785acd81d5cdb3537c2e562f084115ff7fc7175))
+
+## [11.150.1](https://github.com/orchard-suite/vantage/compare/v11.150.0...v11.150.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** know orrery by its web address ([f0fabc7](https://github.com/orchard-suite/vantage/commit/f0fabc777aeb6de856276c225bf8c0c9707aa2a4))
+* **vantage:** keep no sign-in page's icon ([eed1d6d](https://github.com/orchard-suite/vantage/commit/eed1d6d08944a608fe7c1835f9b8a72b48a2575e))
+
+## [11.150.0](https://github.com/orchard-suite/vantage/compare/v11.149.0...v11.150.0) (2026-12-31)
+
+### Features
+
+* **vantage:** show each page's data at its top ([4833bc5](https://github.com/orchard-suite/vantage/commit/4833bc5df529a0e270296e829fd6cac47cd0c34b))
+
 ## [11.149.0](https://github.com/orchard-suite/vantage/compare/v11.148.0...v11.149.0) (2026-12-31)
 
 ### Features
