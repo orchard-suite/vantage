@@ -11,6 +11,7 @@ import { refOf } from '../decisions/repo.ts';
 import { isChallenge } from '../conflicts/challenge.ts';
 import { conflictPage } from './conflict-page.ts';
 import { conflictView } from './conflict-view.ts';
+import { movedPassages } from './rests.ts';
 import { sendPage } from './app-page.ts';
 
 export function conflictRoutes(ctx: AppContext): Hono<HubEnv> {
@@ -22,7 +23,8 @@ export function conflictRoutes(ctx: AppContext): Hono<HubEnv> {
     const n = Number(c.req.param('n'));
     if (!Number.isInteger(n) || n <= 0) throw notFound('conflict');
     const view = await conflictView(ctx, p, n);
-    return sendPage(ctx, c, { title: `${isChallenge(view.c) ? 'Challenge' : 'Conflict'} ${n}: ${view.records.map((r) => refOf(r.row)).join(' and ')}`, place: { kind: 'home' }, crumbs: [{ label: `${isChallenge(view.c) ? 'Challenge' : 'Conflict'} ${n}` }], view: { kind: 'conflict', ...conflictPage(view) } });
+    const moved = view.c.state === 'open' ? await movedPassages(ctx, p, n) : [];
+    return sendPage(ctx, c, { title: `${isChallenge(view.c) ? 'Challenge' : 'Conflict'} ${n}: ${view.records.map((r) => refOf(r.row)).join(' and ')}`, place: { kind: 'home' }, crumbs: [{ label: `${isChallenge(view.c) ? 'Challenge' : 'Conflict'} ${n}` }], view: { kind: 'conflict', ...conflictPage(view), ...(moved.length ? { moved } : {}) } });
   });
 
   return app;

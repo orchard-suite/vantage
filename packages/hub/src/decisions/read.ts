@@ -120,7 +120,7 @@ export async function veiled<D extends Voiced>(db: Db, p: Principal, ds: readonl
 }
 
 /** Every list and part of its text a record holds. A snapshot from before one existed holds none of it. */
-const PARTS = { context: '', decision: '', design: '', consequences: '', aliases: [], deciders: [], authors: [], said: [], words: [], challenges: [], alternatives: [], related: [], inherits: [], retires: [], refinedBy: [], departedBy: [], governs: [] } satisfies Partial<Decision>;
+const PARTS = { context: '', decision: '', design: '', consequences: '', aliases: [], deciders: [], authors: [], said: [], words: [], challenges: [], alternatives: [], related: [], inherits: [], retires: [], restsOn: [], refinedBy: [], departedBy: [], governs: [] } satisfies Partial<Decision>;
 
 /** A record as a revision kept it. A snapshot holds only the fields its release knew, so a list or a part a later release added reads as empty. */
 export function keptRecord(snapshot: Record<string, unknown>): Decision {
@@ -230,6 +230,7 @@ async function presentWhole(ctx: AppContext, p: Principal, rows: readonly Placed
         return line ? [{ line, stance: i.stance, edition: `${scopeName(i.scope)}@${i.version}` }] : [];
       }),
       retires: row.retires ?? [],
+      restsOn: row.rests_on ?? [],
       refinedBy: stubs(pointing.filter((o) => o.inherits.some((i) => i.line === row.id && i.stance === 'refines')).map((o) => o.id)),
       departedBy: stubs(pointing.filter((o) => o.inherits.some((i) => i.line === row.id && i.stance === 'departs')).map((o) => o.id)),
       governs,

@@ -8130,6 +8130,35 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and keeps each view's old place as its alias, so the source's page with `?view=` of
   one redirects to the document that holds it.
 
+### Claims and what they rest on (VAN-3221)
+
+- **One index.** `supports` holds one row for each reason of anything the
+  hub holds as true: a document's `claims:` and `evidence:`, a record's
+  `rests_on:`, `inherits:`, and `said:`, an item's pins and ticks, a
+  proposal's evidence, and a conflict's passages. The holder's text stays
+  the source; its rows are written again in the transaction that writes
+  it. `packages/hub/src/graph/`.
+- **A line** has a kind (proof, measurement, observation, test, quote,
+  inference) or is a leaf (axiom, observation, assumption), and may name a
+  source, a quote, words, an author, a field, and the day it was read. A
+  source is a thing of the hub and its part, a web page, a watched entity,
+  or code at a commit.
+- **Checked by code.** A write with a writer is refused when a source is
+  not there or not theirs to open, or its words are not in the text it
+  names. A web page is read before the transaction and only its marks are
+  kept (`web_sources`), never its text.
+- **Staleness is read, never stored.** A line keeps the version of the
+  part it was judged on. It is out of date when that part, or anything
+  under it, moved. The `reasons-again` job reads quoted web pages again
+  daily, and finds a source that was not there when its line was written.
+- **Trust is worked out.** The roads of a claim are its lines that hold,
+  joined where they share a source or an author. The answer is a sentence
+  with the reasons, never a number.
+- **Doors.** `why/<address>`, `breaks/<address>`, and `stale[/<space>]`
+  as text; `/why?of=<address>` as a page; the reasons on the record, item,
+  document, and conflict pages. A reader is told nothing of a source they
+  may not open.
+
 ### Guides (VAN-5098)
 
 - **One format.** A guide is a document whose `guide:` block puts its

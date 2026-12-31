@@ -15,6 +15,7 @@ import type { AppContext } from '../context.ts';
 import { type Db, maybe } from '../db/db.ts';
 import { noteMade } from '../sprout/made.ts';
 import { recordLink } from '../text/links.ts';
+import { checkRests, holdRecord } from '../graph/record-lines.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { grantsOf, topicHomes, type Holder } from '../scopes/topics.ts';
@@ -29,7 +30,7 @@ import { randomId } from '../crypto.ts';
 import { documentBySlug, headVersion } from '../documents/repo.ts';
 import { loadStored } from '../documents/model.ts';
 import { categoryName, categoryOf, nextNumber, schemeText } from './numbering.ts';
-import { addRevision, stampAcceptance, insertDecision, linksOf, insertRegistry, lockRegistry, patchRegistry, placedById, placedByRef, refOf, registryByPrefix, reindex, setLinks, setPromotion, setRevision, takenNumbers, updateDecisionRow, type DecisionFields, type LinkRow, type NewDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
+import { addRevision, fieldsOf, stampAcceptance, insertDecision, linksOf, insertRegistry, lockRegistry, patchRegistry, placedById, placedByRef, refOf, registryByPrefix, reindex, setLinks, setPromotion, setRevision, takenNumbers, updateDecisionRow, type DecisionFields, type LinkRow, type NewDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
 import { present, readsSaid, recordUrl, requireDecision, requireRegistry, toRegistry } from './read.ts';
 import { wordsFor } from './said-words.ts';
 import { buildsOn, checkCopied, checkDesignReason, checkLine, checkSaid, ownWords, unbackedSaid, shownOf } from './parts.ts';
@@ -158,6 +159,7 @@ async function relatedIds(db: Db, orgId: string, home: RegistryRow, refs: readon
 export async function remember(ctx: AppContext, tx: Db, p: Principal, rowId: string, message: string, what: string, details: Record<string, unknown> = {}): Promise<void> {
   await reindex(tx, rowId);
   await indexRecord(tx, p.orgId, rowId);
+  await holdRecord(ctx, tx, p, rowId);
   await stampAcceptance(tx, rowId, { userId: p.userId, via: p.agent?.label ?? null });
   const row = (await placedById(tx, p.orgId, rowId))!;
   await resolvePending(tx, p.orgId, refOf(row), rowId);
@@ -222,6 +224,7 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
   checkAsk(p, ref, v.status, v.ask ?? null);
   await refuseHardAsk(ctx, p, ref, v.ask);
   checkLine(ref, v.position?.line, v.title, v.decision);
+  await checkRests(ctx, p, registry, undefined, v.restsOn);
   const built = await buildsOn(ctx.db, p, { ref, registry, accepted: v.status === 'accepted', related, prose: `${proseOf(v)}\n${v.design}` }, v.builds, tell);
   return {
     note: `${note}${built}${titled.said}`,
@@ -252,6 +255,7 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
       supersedes_id: supersedes,
       inherits,
       retires: v.retires,
+      rests_on: v.restsOn,
       created_by: p.userId,
     },
     links: await resolveGoverns(ctx, p, workspace, v.governs),
@@ -355,8 +359,10 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     superseded_by_id: link && old ? link.next.id : unlinks ? null : row.superseded_by_id,
     inherits,
     retires: v.retires ?? row.retires,
+    rests_on: v.restsOn ?? row.rests_on,
   };
 
+  if (v.restsOn) await checkRests(ctx, p, registry, row.id, v.restsOn);
   const links = v.governs ? await resolveGoverns(ctx, p, workspace, v.governs) : undefined;
   // Who changes what a record decides reads the records on its seams it does not name (VAN-3072).
   if (!v.minor && (fields.decision !== row.decision || fields.context !== row.context)) {
@@ -569,32 +575,3 @@ async function pendingSuperseded(db: Db, orgId: string, row: PlacedRow, status: 
 function checkAsk(p: Principal, ref: string, status: string, ask: RecordAsk | null): void {
   if (isAgent(p) && status === 'proposed' && !ask) throw badRequest(`${ref} is proposed, so it waits on a person: send what it asks them, in plain words, with each choice's cost and your pick. ${ASK_SHAPE}`);
 }
-
-export function fieldsOf(row: PlacedRow): DecisionFields {
-  return {
-    title: row.title,
-    status: row.status,
-    decided_on: row.decided_on,
-    updated_on: row.updated_on,
-    deciders: row.deciders,
-    authors: row.authors,
-    owner: row.owner,
-    context: row.context,
-    decision: row.decision,
-    design: row.design,
-    said: row.said,
-    words: row.words,
-    words_of: row.words_of,
-    batch: row.batch,
-    ask: row.ask,
-    consequences: row.consequences,
-    alternatives: row.alternatives,
-    related: row.related,
-    position: row.position,
-    supersedes_id: row.supersedes_id,
-    superseded_by_id: row.superseded_by_id,
-    inherits: row.inherits,
-    retires: row.retires,
-  };
-}
-

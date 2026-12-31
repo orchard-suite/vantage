@@ -60,6 +60,8 @@ export async function thingPath(ctx: Pick<AppContext, 'db'>, thing: Thing): Prom
       case 'view':
       case 'box':
         return `${docPath(t)}#${enc(t.name)}`;
+      case 'claim':
+        return docPath(t);
       case 'page': {
         const view = await shownBy(t);
         return `${docPath(t)}${view ? `#${enc(view)}` : ''}`;

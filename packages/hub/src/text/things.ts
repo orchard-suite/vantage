@@ -19,6 +19,7 @@ import { yourDayThing } from '../day/text.ts';
 import { STALE, staleOf } from './stale.ts';
 import { pageState, pageStateText } from '../pages/read.ts';
 import { readingThing } from '../pages/reading.ts';
+import { breaksThing, staleThing, whyThing } from '../graph/say.ts';
 import { mineAt } from './mine-text.ts';
 import type { AppContext } from '../context.ts';
 import { guideDoor, type Principal, type Role } from '../auth/principal.ts';
@@ -254,6 +255,12 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { address: thingAddress(a), version: String(Date.now()), text: await doorText(ctx, p, a.at), kind: 'markdown' };
     case 'reading':
       return { ...(await readingThing(ctx, p, a.of)), kind: 'markdown' };
+    case 'why':
+      return { ...(await whyThing(ctx, p, a.of)), kind: 'markdown' };
+    case 'breaks':
+      return { ...(await breaksThing(ctx, p, a.of)), kind: 'markdown' };
+    case 'stale':
+      return { ...(await staleThing(ctx, p, a.space, a.part)), kind: 'markdown' };
     case 'mine':
       return { address: MINE, version: String(Date.now()), text: await mineAt(ctx, p), kind: 'markdown' };
     case 'document': {

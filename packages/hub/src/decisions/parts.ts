@@ -160,9 +160,12 @@ export interface Shown {
   readonly consequences: string;
   readonly alternatives: readonly { readonly option: string; readonly rejected: string }[];
   readonly position?: { readonly line?: string | undefined } | null | undefined;
+  /** Its reasons, as a write names them or as its row does. */
+  readonly restsOn?: readonly { readonly says?: string | undefined }[] | undefined;
+  readonly rests_on?: readonly { readonly says?: string | undefined }[] | undefined;
 }
 
-export const shownOf = (r: Shown): string => [r.title, r.context, r.decision, r.design ?? '', r.consequences, ...r.alternatives.flatMap((a) => [a.option, a.rejected]), r.position?.line ?? ''].join('\n');
+export const shownOf = (r: Shown): string => [r.title, r.context, r.decision, r.design ?? '', r.consequences, ...r.alternatives.flatMap((a) => [a.option, a.rejected]), r.position?.line ?? '', ...(r.restsOn ?? r.rests_on ?? []).map((l) => l.says ?? '')].join('\n');
 
 /**
  * The first run of words a text copies from what its person said and `since` did not hold, or undefined.
