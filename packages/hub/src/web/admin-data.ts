@@ -14,7 +14,6 @@ import { type SystemRole } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { deleteRule, type DeleteRule, type WorkspaceKind } from '../authz.ts';
 import { tallies } from '../models/event-tallies.ts';
-import { OPEN } from '../comments.ts';
 
 export const DISK_PARTS = ['renders', 'history', 'observed', 'audio', 'icons', 'work', 'files'] as const;
 export type DiskPart = (typeof DISK_PARTS)[number];
@@ -277,7 +276,7 @@ export async function adminWorkspaceDetail(db: Db, fp: Footprint, slug: string):
               (select round(avg((s.value)::text::numeric)) from jsonb_each(h.scores) s where jsonb_typeof(s.value) = 'number')::int as score,
               (select count(*) from versions v where v.document_id = d.id)::int as versions,
               (select count(*) from comments c where c.document_id = d.id)::int as comments,
-              (select count(*) from comments c where c.document_id = d.id and ${OPEN('c')})::int as open_comments,
+              (select count(*) from comments c where c.document_id = d.id and c.reply_to is null and c.resolved_at is null)::int as open_comments,
               (select count(*) from guest_links g where g.document_id = d.id and g.revoked_at is null and g.expires_at > now())::int as guest_links,
               (select count(*) from recordings r where r.document_id = d.id)::int as recordings,
               (select count(*) from stars s where s.document_id = d.id)::int as stars,

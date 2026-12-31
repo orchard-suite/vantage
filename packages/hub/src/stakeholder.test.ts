@@ -62,6 +62,8 @@ const WRITES: Readonly<Record<string, unknown>> = {
   'POST /items/:item/notes': { text: 'Hello.' },
   'PATCH /items/:item/notes/:note': { text: 'Other words.' },
   'POST /items/:item/notes/:note/retract': { reason: 'Wrong.' },
+  'POST /items/:item/notes/:note/settle': { outcome: 'Yes.' },
+  'POST /items/:item/notes/:note/reopen': {},
   'POST /items/:item/suggest': { move: 'accepted' },
   'POST /items/:item/align': { verdict: 'fits', brief: 'It fits.' },
   'POST /items/:item/runs': { event: 'started', runtime: 'claude-code' },

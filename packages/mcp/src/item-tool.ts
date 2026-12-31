@@ -83,6 +83,8 @@ const action = {
   to: z.string().max(120).optional().describe('With a note alone: run addresses it to the run that works the item now, which hears it on its next beat and takes it as a steer; or a run by its id'),
   audience: z.enum(['team', 'public']).optional().describe('With a note, or a move of a request that carries one: who reads it (VAN-3155). public: its asker and whoever reads the request read it as a reply; team, as it is when left out: its team alone. Never put a team fact in a public note'),
   files: z.array(z.string().max(64)).max(50).optional().describe('With a note alone: the ids of files on the item the note speaks of, as vantage_read VAN-12#files shows them; whoever reads the note reads them'),
+  reply_to: z.number().int().min(1).optional().describe('With a note alone: the note or question it answers, by the id vantage_read VAN-12#notes shows. It joins that thread, and the people in it are told'),
+  replaces: z.number().int().min(1).optional().describe('With a note alone: the earlier note whose place it takes, by its id. Use it when you say the same thing again with newer facts: the page keeps one note, and the history both'),
   private: z.boolean().optional().describe("A request's asker alone: true keeps it to them and its team, false lets everyone who may file there read its public view, where its type is open"),
   measure: z.number().optional().describe("A goal's value now (VAN-3085), with a note that says why; only a measure sets its current. A goal whose measure reads a source takes its value from there"),
   checkpoint: z
@@ -312,6 +314,19 @@ const action = {
     .strict()
     .optional()
     .describe('Take a note back, by the people who may edit it: it leaves the notes, the item page, and every count, and its history line stays'),
+  note_settle: z
+    .object({
+      id: z.number().int().min(1).describe('A note of the thread, by the id vantage_read VAN-12#notes shows'),
+      outcome: z.string().min(1).max(300).describe('What came of it, in one line a newcomer follows: it stays on the page as what was decided or done'),
+    })
+    .strict()
+    .optional()
+    .describe('Settle a note and its answers, once nothing about it is open. A question to a person is settled by their answer, never here'),
+  note_reopen: z
+    .object({ id: z.number().int().min(1).describe('The settled note, by its id') })
+    .strict()
+    .optional()
+    .describe('Open a settled note again'),
   suggest: z
     .object({
       move: z.string().describe('The move, by its label or the state it reaches, such as triage'),

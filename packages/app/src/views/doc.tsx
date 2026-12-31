@@ -7,18 +7,18 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ViewerBundle } from '../../../viewer/src/main.ts';
+import type { NotesHost } from '../../../viewer/src/notes.ts';
 import { loadBundle } from '../lib/bundles.ts';
 import { useFrame } from '../lib/frame.ts';
 import { addLeaveGuard } from '../lib/router.ts';
 import type { ViewerMount } from '../../../viewer/src/main.ts';
 import type { PageEditing } from '../../../viewer/src/page-edit.ts';
-import { DocThreads } from '../frame/comments/doc-threads.tsx';
-import { documentOn, sharedKey, shown } from '../frame/comments/shared.ts';
+import { shown } from '../frame/comments/shared.ts';
 import { useDiagramCite } from '../frame/comments/diagram-cite.tsx';
 import { CopiesLine, useCopies } from './deck-copy.tsx';
+import { DocNotes, type Beside } from './doc-notes.tsx';
 import { KeepingMark, useKeeping } from './page-keeping.tsx';
 import { PageFields, useFacts } from './page-fields.tsx';
 import { TemplateLine } from './template-line.tsx';
@@ -35,14 +35,15 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
   // The reader's comments on boxes and slides (VAN-5068): the viewer offers what is selected, and draws the marks.
   const cite = useDiagramCite(m.file);
   const mounted = useRef<ViewerMount | undefined>(undefined);
-  // The threads everyone reads (VAN-3048) stand in the viewer's Comments panel; it says what is on show and when they moved.
-  const [talk] = useState(() => document.createElement('div'));
-  const client = useQueryClient();
   // The files the reader made from it, said under its title, and whether the page is right, said after it; the viewer places the elements, this page fills them.
   const [under] = useState(() => document.createElement('div'));
   const [stamp] = useState(() => document.createElement('div'));
   const { copies, read } = useCopies(m.file);
   const moved = useRef(read);
+  // Its notes, in the panel beside it: the viewer says what is shown and picked, and this page draws them.
+  const [said] = useState(() => document.createElement('div'));
+  const [beside, setBeside] = useState<Beside>();
+  const notes = useMemo((): NotesHost => ({ el: said, changed: (state, acts) => (shown.set({ view: state.view, views: state.views, node: state.node }), setBeside({ state, acts })) }), [said]);
   const keeping = useKeeping(m.file);
   // The page the reader is on, and what it says about itself.
   const [page, setPage] = useState<string>();
@@ -73,7 +74,7 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
     loadBundle<ViewerBundle>('viewer', 'vantageViewer', version)
       .then((b) => {
         if (gone || !el) return;
-        const on = b.mount(el, { file: m.file, ...(m.theme ? { theme: m.theme } : {}), cite: cite.host, edit, under: { el: under, moved: () => moved.current() }, stamp, page: setPage, threads: { el: talk, shown: shown.set, changed: (all) => client.setQueryData(sharedKey(documentOn(m.file)), all) } });
+        const on = b.mount(el, { file: m.file, ...(m.theme ? { theme: m.theme } : {}), cite: cite.host, edit, under: { el: under, moved: () => moved.current() }, stamp, page: setPage, notes });
         mounted.current = on;
         on.marks(marks.current);
         on.light(lit.current);
@@ -91,7 +92,7 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
       mounted.current = undefined;
       setEditing(undefined);
     };
-  }, [m.file, m.theme, version, cite.host, under, talk, client, edit, stamp]);
+  }, [m.file, m.theme, version, cite.host, under, notes, edit, stamp]);
   return (
     <>
       <div id="vantage" className="vt-doc" data-frame="" data-app="" ref={at} />
@@ -105,7 +106,7 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
             editing.el,
           )
         : null}
-      {createPortal(<DocThreads file={m.file} />, talk)}
+      {beside ? createPortal(<DocNotes key={m.file} at={beside} since={m.since} />, said) : null}
       {createPortal(
         <>
           <PageFields key={`facts ${m.file}`} document={m.file} view={page} stamp={stamp} {...facts} saved={(version) => (saved(version), keeping.read())} />

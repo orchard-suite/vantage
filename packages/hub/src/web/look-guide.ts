@@ -111,7 +111,7 @@ export const GUIDE_CSS = `
 .g-hb{display:inline-grid;flex:none;place-items:center;width:32px;height:32px;padding:0;border-radius:var(--r-m);border:0;background:none;color:var(--muted);cursor:pointer}
 .g-hb:hover{background:var(--hover);color:var(--ink)}
 .g-hb.on{background:var(--accent-soft);color:var(--accent-ink)}
-.g-m{display:inline-grid;place-items:center;width:20px;height:20px;margin-left:2px;border:0;background:none;color:var(--faint);vertical-align:middle;border-radius:var(--r-xs);padding:0;cursor:pointer}
+.g-m{display:inline-grid;place-items:center;width:24px;height:24px;margin:-2px -2px -2px 0;border:0;background:none;color:var(--faint);vertical-align:middle;border-radius:var(--r-xs);padding:0;cursor:pointer}
 .g-m:hover{color:var(--ink)}
 .g-m.on{color:var(--accent-ink);background:var(--accent-soft)}
 .g-tip{position:fixed;z-index:60;width:min(340px,calc(100vw - 20px));max-height:60dvh;overflow:auto;background:var(--raise);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow3);padding:14px 16px;font-size:13.5px;line-height:1.5;color:var(--ink2)}

@@ -385,7 +385,7 @@ Some conversations start on an [item](view:items). Point at one in your list, an
 
 You can still write in one that is finished. It comes back to the list. Press **Un-settle** if you want it to stay there.
 
-A day later it is no longer in the list. What you decided is on the item. The activity of the item has a line that opens the conversation, and only you can see that line.
+A day later it is no longer in the list. What you decided is on the item. **Agent work**, under the item's notes, has a line that opens the conversation, and only you can see that line.
 
 ## Rename or delete a conversation
 

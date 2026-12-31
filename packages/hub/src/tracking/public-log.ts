@@ -18,7 +18,7 @@ import { typeNamed } from './request-types.ts';
 import type { EventData, EventType, ItemState, LabelValue, Owner, Question } from './state.ts';
 
 /** The only event types a public reader ever sees. */
-export const PUBLIC_EVENTS = ['created', 'changed', 'moved', 'noted', 'note-edited', 'note-retracted', 'note-audience', 'attached', 'detached', 'asked', 'reworded', 'answered', 'withdrawn', 'opened', 'joined'] as const satisfies readonly EventType[];
+export const PUBLIC_EVENTS = ['created', 'changed', 'moved', 'noted', 'note-edited', 'note-retracted', 'note-audience', 'note-settled', 'note-reopened', 'attached', 'detached', 'asked', 'reworded', 'answered', 'withdrawn', 'opened', 'joined'] as const satisfies readonly EventType[];
 
 /** The kinds with a public view: a request, and a roadmap item. */
 const PUBLIC_ROOTS: ReadonlySet<BaseKind | undefined> = new Set(['request', 'roadmap-item']);
@@ -68,14 +68,20 @@ export const askedOfPublic = (q: { readonly to: readonly Owner[]; readonly by: s
 /** What the whole log says of each note, file, and question now: an old event is shown by what holds today. */
 interface Now {
   readonly notes: ReadonlyMap<number, { readonly audience: Audience; readonly text: string; readonly edited: boolean; readonly retracted: boolean; readonly files: readonly NoteFile[] }>;
+  /** The settlings said while their thread was public, by position: one said for the team keeps its words with the team. */
+  readonly said: ReadonlySet<number>;
   readonly files: ReadonlySet<string>;
   readonly questions: ReadonlySet<string>;
+  /** The questions the public view shows, by the position each was asked at. */
+  readonly asks: ReadonlySet<number>;
 }
 
 function nowOf(rows: readonly Logged[], s: Pick<ItemState, 'askerId' | 'askers'>, r: PublicReader): Now {
   const notes = new Map<number, { audience: Audience; text: string; edited: boolean; retracted: boolean; files: readonly NoteFile[] }>();
   const files = new Set<string>();
   const questions = new Set<string>();
+  const asks = new Set<number>();
+  const said = new Set<number>();
   for (const { position, data: d } of rows) {
     const words = noteText(d);
     if ((d.type === 'noted' || d.type === 'moved') && words !== undefined) notes.set(Number(position), { audience: d.audience ?? 'team', text: words, edited: false, retracted: false, files: d.type === 'noted' ? (d.files ?? []) : [] });
@@ -83,12 +89,13 @@ function nowOf(rows: readonly Logged[], s: Pick<ItemState, 'askerId' | 'askers'>
     if (note && d.type === 'note-edited') Object.assign(note, { text: d.text, edited: true, ...(d.files ? { files: d.files } : {}) });
     if (note && d.type === 'note-retracted') note.retracted = true;
     if (note && d.type === 'note-audience') note.audience = d.audience;
-    if (d.type === 'asked' && askedOfPublic(d, s, r)) questions.add(d.id);
+    if (d.type === 'asked' && askedOfPublic(d, s, r)) questions.add(d.id), asks.add(Number(position));
+    if (d.type === 'note-settled' && (asks.has(d.note) || notes.get(d.note)?.audience === 'public')) said.add(Number(position));
     if (d.type === 'attached' && d.audience === 'public') files.add(d.fileId);
     if (d.type === 'answered' && questions.has(d.asked)) for (const f of d.files ?? []) files.add(f.id);
   }
   for (const n of notes.values()) if (n.audience === 'public' && !n.retracted) for (const f of n.files) files.add(f.id);
-  return { notes, files, questions };
+  return { notes, asks, said, files, questions };
 }
 
 /** A question as its writer put it: its header, why it is asked, and what it may be answered with. What the hub adds for the team is not among them. */
@@ -101,6 +108,9 @@ export const asWritten = (q: Pick<Question, 'header' | 'why' | 'options' | 'choi
   ...(q.words ? { words: true as const } : {}),
   ...(q.fields?.length ? { fields: q.fields } : {}),
 });
+
+/** Whether the thread that began at an event is on the public view: a public note that stands, or a question it shows. */
+const onView = (now: Now, root: number): boolean => now.asks.has(root) || (now.notes.get(root)?.audience === 'public' && now.notes.get(root)?.retracted === false);
 
 /** One event as the public reads it, or none. */
 function shown(x: Logged, now: Now, def: KindDef, type: LabelValue | undefined, bodyMoved: boolean, r: PublicReader): EventData | undefined {
@@ -119,7 +129,12 @@ function shown(x: Logged, now: Now, def: KindDef, type: LabelValue | undefined, 
     case 'moved':
       return { type: 'moved', from: d.from, to: d.to, class: d.class, ...(open ? { note: own.text, audience: 'public' as const } : {}) };
     case 'noted':
-      return open ? { type: 'noted', text: own.text, audience: 'public', ...(own.files.length ? { files: own.files.map((f) => ({ id: f.id, name: f.name })) } : {}) } : undefined;
+      return open ? { type: 'noted', text: own.text, audience: 'public', ...(own.files.length ? { files: own.files.map((f) => ({ id: f.id, name: f.name })) } : {}), ...(d.re !== undefined && onView(now, d.re) ? { re: d.re } : {}), ...(d.replaces !== undefined && now.notes.get(d.replaces)?.audience === 'public' ? { replaces: d.replaces } : {}), ...(d.names?.includes(r.userId) ? { names: [r.userId] } : {}) } : undefined;
+    // What came of a thread is public with the thread; words said while it was the team's stay the team's.
+    case 'note-settled':
+      return onView(now, d.note) ? { type: 'note-settled', note: d.note, outcome: now.said.has(Number(x.position)) ? d.outcome : '' } : undefined;
+    case 'note-reopened':
+      return onView(now, d.note) ? { type: 'note-reopened', note: d.note } : undefined;
     case 'note-edited':
     case 'note-retracted':
     case 'note-audience': {

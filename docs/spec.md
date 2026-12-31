@@ -1851,9 +1851,11 @@ export interface IndexTarget {
   every move open to the reader as a button (the first move on the
   primary one, a move back or aside quiet), its facts on one line (owner,
   size, horizon, when it is likely and surely done, its days), then the
-  work and its Done when, which the body no longer repeats. Its activity
-  (one timeline of people, agents, and proof with each field change old
-  to new), its links, and its properties in groups are folds at its foot.
+  work and its Done when, which the body no longer repeats. Its notes
+  (what is open, what was settled and how, and what only informs, then one
+  line each for its agents' turns and for its history, with each field
+  change old to new), its links, and its properties in groups are folds at
+  its foot.
 - Favorites (VAN-5012) are the panel's Starred, above the spaces: a person's own, starred in
   the panel and ordered by dragging or Alt with an arrow, and the
   workspaces the organization pins for everyone, each at its position (0
@@ -2710,9 +2712,21 @@ export interface IndexTarget {
 
 ### Collaboration
 
-- Comments everyone reads, on a view, on any number of its boxes (nodes
-  and groups), or on a decision record (VAN-3022): author, text, resolved by whom and
-  when. One comments table holds both; a comment is on a document or a
+- **Notes** are one thing everywhere (VAN-5017): on an item, a request, a
+  goal, a record, a page, and a diagram, a reader sees the same groups.
+  Open is what waits on someone: a question nobody answered, a note
+  that names a person who has not replied, or a change that waits for a
+  yes. Settled is one line for what
+  came of a thread, over the question it answers, with the talk kept
+  under it. Notes is what only informs. On an item, one line each for
+  Agent work and History closes them. A thread is settled by whoever may
+  write there, with that one line, and can be opened again. A person's
+  note on an item reaches everyone who follows it (kind `note`). The mark
+  on a passage, a box, or a slide opens the same note the section draws.
+- What a document or a record holds is kept as comments, on a view, on any
+  number of its boxes (nodes and groups), or
+  on a decision record (VAN-3022): author, text, resolved by whom and
+  when, and what came of it. One comments table holds both; a comment is on a document or a
   record, never both. A reply names the comment it answers (`replyTo`); a
   reply to a reply joins the same thread, and sits where the thread does.
   In the viewer a person points a
@@ -2742,7 +2756,7 @@ export interface IndexTarget {
   one card takes both kinds of comment, For Sprout or For everyone here,
   and one not sent to Sprout yet can be posted for everyone instead. The
   page lights each open thread's words and marks their end; a document
-  lists its threads in the Comments panel, a record at its foot.
+  lists its notes in the panel beside it, a record at its foot.
 - A thread settles (VAN-3048): `POST .../comments/:comment/resolve` takes
   `note`, a line on what came of it. The line stays in sight under Settled,
   the talk folds behind it, and it can be opened again.
@@ -2776,7 +2790,7 @@ export interface IndexTarget {
   person per box, toggled. The hub viewer draws the counts as a small badge
   on the box with who on hover; exported pictures never carry them. "Looks
   wrong" takes an optional sentence and files a comment on the box, so it
-  enters the comment flow. The Comments panel sums up the view's
+  enters the comment flow. The Notes panel sums up the view's
   most flagged boxes. A box a later save drops keeps its reactions, marked
   orphaned. Reactions go to open viewers on the document's live channel.
   REST under `.../reactions` (list, add, remove) and `vantage_reactions`.
@@ -6285,8 +6299,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   range is only what happens if it is sent back; the work it waits on
   and the work it frees, each with its state; its Done when as one
   checklist with a meter and each met line's proof under it; the work
-  itself; and then its activity (the agent's runs, newest heard first,
-  then its history), links, fields, and files. The trail of what it is
+  itself; and then its notes (what is open, what was settled, the rest, the
+  agent's turns and runs, then its history), links, fields, and files. The trail of what it is
   part of names each step by its title. Every date and time reads on the
   hub's clock, and every sentence is worked out from what the hub keeps.
 - **Item notices.** An item event becomes a notification for the people

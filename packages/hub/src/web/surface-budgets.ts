@@ -125,7 +125,7 @@ export const BUDGETS: Readonly<Record<string, Budgets>> = {
   journal: at(4),
   item: at(15),
   schedule: at(8),
-  record: at(15),
+  record: at(12),
   document: at(7),
   thumb: at(6),
   'space-map': at(14),
