@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.143.0](https://github.com/orchard-suite/vantage/compare/v11.142.0...v11.143.0) (2026-12-31)
+
+### Features
+
+* **vantage:** move a cut-over mirror into its space ([6f56adf](https://github.com/orchard-suite/vantage/commit/6f56adf6391635585d62524d5030c09f438ddadb))
+* **vantage:** show the plan of a copy's move ([650982a](https://github.com/orchard-suite/vantage/commit/650982a20ea8c46fe18c16b58e28080707c03873))
+
 ## [11.142.0](https://github.com/orchard-suite/vantage/compare/v11.141.0...v11.142.0) (2026-12-31)
 
 ### Features
