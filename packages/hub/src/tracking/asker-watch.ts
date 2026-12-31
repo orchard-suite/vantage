@@ -19,12 +19,13 @@ async function watchOne(tx: Db, id: string): Promise<boolean> {
   return true;
 }
 
-/** Sets every request's asker to watch it, once: one who started or stopped a watch of it already chose. Answers how many. */
+/** Sets every request's asker to watch it, once: one who started or stopped a watch of it already chose, and an import set those it brought. Answers how many. */
 export async function watchAsked(db: Db): Promise<number> {
   const rows = await db.query<{ id: string }>(
     `select i.id from items i join item_kinds k on k.id = i.kind_id
       where k.root = 'request' and i.asker_id is not null and i.asker_id not like 'app:%' and not (i.watchers ? i.asker_id)
         and not exists (select 1 from item_events e where e.item_id = i.id and e.type in ('watched', 'unwatched') and e.data->>'userId' = i.asker_id)
+        and not exists (select 1 from item_events e where e.item_id = i.id and e.type = 'created' and e.actor_kind = 'import')
       order by i.org_id, i.number`,
   );
   let set = 0;

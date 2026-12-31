@@ -56,8 +56,10 @@ test('YouTrack is read with its token page by page: typed fields, links both way
     expect(task!.links).toEqual([{ type: 'subtask-of', key: 'BCN-1' }, { type: 'depends-on', key: 'CMT-7' }, { type: 'relates', key: 'BCN-3' }]);
     expect(bug!.links).toEqual([{ type: 'subtask-of', key: 'CMT-9' }, { type: 'relates', key: 'BCN-2' }]);
     expect(task!.comments).toEqual([
-      { id: '4-1', author: { login: 'ada', email: 'ada@example.com', name: 'Ada Example' }, at: '2026-01-03T00:00:00.000Z', text: 'Looks good.' },
-      { id: '4-2', author: { login: 'login_change_handler_1001', name: 'system', system: true }, at: '2026-01-04T00:00:00.000Z', text: 'Moved from CMT.' },
+      { id: '4-1', author: { login: 'ada', email: 'ada@example.com', name: 'Ada Example' }, at: '2026-01-03T00:00:00.000Z', text: 'Looks good.', audience: 'public' },
+      { id: '4-2', author: { login: 'login_change_handler_1001', name: 'system', system: true }, at: '2026-01-04T00:00:00.000Z', text: 'Moved from CMT.', audience: 'team' },
+      // YouTrack does not say who may read this one, so the reader never guesses.
+      { id: '4-4', author: { login: 'bob' }, at: '2026-01-05T00:00:00.000Z', text: 'Hidden from this token.' },
     ]);
     expect(task!.attachments).toEqual([{ id: '5-1', name: 'form.png', url: 'https://tracker.example.com/api/files/5-1?sign=test', size: 4, contentType: 'image/png' }]);
     expect(task!.formerKeys).toEqual(['CMT-3', 'OPS-5']);

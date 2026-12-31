@@ -195,7 +195,8 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   // An install on finished work reads it once this transaction commits (VAN-3143).
   await queueShowcasePass(tx, input.orgId);
   // Its kind's roadmaps and the people it concerns hear of it from the feed's teller (VAN-3120), never from inside this write.
-  if (kind?.root === 'request' && (await becameAsked(tx, input.before, data))) return askerWatches(tx, input, after, pending);
+  // An import sets the askers of the open requests it brings itself: one that came in closed tells nobody.
+  if (kind?.root === 'request' && input.actor.kind !== 'import' && (await becameAsked(tx, input.before, data))) return askerWatches(tx, input, after, pending);
   return data.type === 'moved' && !input.takesBack && input.actor.kind !== 'import' ? setByMove(tx, input, data, after, pending) : after;
 }
 

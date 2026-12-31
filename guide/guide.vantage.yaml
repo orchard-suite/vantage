@@ -259,7 +259,7 @@ views:
   - id: move-work-in
     kind: doc
     title: 'Bring work from another tool'
-    line: 'This page explains how to move work in from Jira or a list, and how to keep a read-only copy of a project that stays in the other tool.'
+    line: 'This page explains how to move work in from Jira, a YouTrack help desk, or a list, and how to keep a read-only copy of a project that stays in the other tool.'
     file: pages/move-work-in.md
     features: [work-imports, tracker-mirror]
     was: [work-imports, tracker-mirror]

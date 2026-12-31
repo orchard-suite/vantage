@@ -108,6 +108,12 @@ async function all<T>(ctx: Ctx, h: Record<string, string>, path: string): Promis
   return out;
 }
 
+/** Who a comment is for: anyone who sees the issue, its reporter too, or only the groups and people it names. Undefined when YouTrack says neither. */
+function audienceOf(v: { $type?: string } | null | undefined): 'team' | 'public' | undefined {
+  if (v?.$type === 'UnlimitedVisibility') return 'public';
+  return v?.$type === 'LimitedVisibility' ? 'team' : undefined;
+}
+
 /** The project's database id, from its short name when that is what the source gives. */
 async function projectId(ctx: Ctx, h: Record<string, string>): Promise<string> {
   const p = ctx.config.project;
@@ -157,7 +163,7 @@ async function ticketOf(ctx: Ctx, h: Record<string, string>, i: YtIssue): Promis
   const base = `/issues/${encodeURIComponent(i.id)}`;
   const [links, comments, attachments, moves] = await Promise.all([
     all<YtLink>(ctx, h, `${base}/links?fields=direction,linkType(name,sourceToTarget,targetToSource),issues(idReadable)`),
-    all<{ id: string; text?: string; created: number; author?: YtUser; deleted?: boolean }>(ctx, h, `${base}/comments?fields=id,text,created,deleted,author(${USER})`),
+    all<{ id: string; text?: string; created: number; author?: YtUser; deleted?: boolean; visibility?: { $type?: string } | null }>(ctx, h, `${base}/comments?fields=id,text,created,deleted,visibility($type),author(${USER})`),
     all<{ id: string; name: string; url: string; size?: number; mimeType?: string }>(ctx, h, `${base}/attachments?fields=id,name,url,size,mimeType`),
     all<{ removed?: YtIssueKey[] | YtIssueKey }>(ctx, h, `${base}/activities?categories=ProjectCategory&fields=removed(numberInProject,project(shortName))`),
   ]);
@@ -181,7 +187,8 @@ async function ticketOf(ctx: Ctx, h: Record<string, string>, i: YtIssue): Promis
     links: linksOf(links),
     comments: comments.filter((c) => !c.deleted && c.text?.trim()).map((c) => {
       const author = ytPerson(c.author);
-      return { id: c.id, ...(author ? { author } : {}), at: isoOf(c.created), text: c.text! };
+      const audience = audienceOf(c.visibility);
+      return { id: c.id, ...(author ? { author } : {}), at: isoOf(c.created), text: c.text!, ...(audience ? { audience } : {}) };
     }),
     attachments: attachments.map((a) => ({ id: a.id, name: a.name, url: attachmentUrl(ctx.config.url, a.url), ...(a.size !== undefined ? { size: a.size } : {}), ...(a.mimeType ? { contentType: mediaType(a.mimeType) } : {}) })),
     ...(former.length ? { formerKeys: former } : {}),

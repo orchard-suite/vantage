@@ -29,6 +29,8 @@ export interface PublicEvent {
   readonly at: string;
   readonly actorId: string | null;
   readonly agent: boolean;
+  /** Who wrote it in the tracker it was imported from, by the name they had there. */
+  readonly name?: string;
   readonly data: EventData;
   /** On a note: whether its words are an edit's. */
   readonly edited?: true;
@@ -139,6 +141,13 @@ function shown(x: Logged, now: Now, def: KindDef, type: LabelValue | undefined, 
   }
 }
 
+/** Whose an event is when an import only carried it (VAN-3027): the asker opened the request, and each comment is its writer's, all at the tracker's time. */
+function broughtBy(d: EventData): Partial<Pick<PublicEvent, 'at' | 'actorId' | 'agent' | 'name'>> {
+  if (d.type === 'created' && d.imported) return { at: d.imported.opened, actorId: d.askerId, agent: false };
+  if (d.type === 'noted' && d.said) return { at: d.said.at, actorId: d.said.by, agent: false, name: d.said.name };
+  return {};
+}
+
 export interface PublicLog {
   readonly events: readonly PublicEvent[];
   /** The files a public reader may open, by id. */
@@ -170,7 +179,7 @@ export async function publicLogs(db: Db, items: readonly Logs[], r: PublicReader
       if (x.words !== null) words = x.words;
       const data = shown(x, now, def, i.labels['type'], moved);
       const position = Number(x.position);
-      return data ? [{ position, at: new Date(x.at).toISOString(), actorId: x.actor_id, agent: x.agent_id !== null, data, ...(now.notes.get(position)?.edited ? { edited: true as const } : {}) }] : [];
+      return data ? [{ position, at: new Date(x.at).toISOString(), actorId: x.actor_id, agent: x.agent_id !== null, ...broughtBy(x.data), data, ...(now.notes.get(position)?.edited ? { edited: true as const } : {}) }] : [];
     });
     out.set(i.id, { events, files: now.files });
   }
