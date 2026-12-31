@@ -11,7 +11,7 @@ import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import { jiraHeaders, jiraSite } from '../connectors/jira/client.ts';
 import type { JiraSource } from './jira.ts';
 import { addonsPart, type JiraField, type JiraWorkflow, type Workflows } from './jira-addons.ts';
-import { ask, countOf, eachOf, REFUSED, type Held, type UsesRead } from './jira-ask.ts';
+import { ask, countOf, eachOf, pages, REFUSED, type Held, type UsesRead } from './jira-ask.ts';
 import type { SetupDashboards } from './dashboards.ts';
 import { namesProject } from './jira-dashboards.ts';
 import type { SetupBoard, TrackerSetup } from './setup.ts';
@@ -21,29 +21,6 @@ import { USE_THINGS_MAX, type TrackerUses, type Unread, type UsePart, type UsePa
 export const USES_MS = 240_000;
 /** How many of the newest tickets say which targets the project times. */
 const TARGET_TICKETS = 5;
-const PAGE = 50;
-
-interface Page<T> {
-  readonly values?: readonly T[];
-  readonly isLast?: boolean;
-  readonly isLastPage?: boolean;
-  readonly total?: number;
-}
-
-/** Every value of a paged list, at most `max`; `start` is what the list calls where a page begins, and `size` how many it holds. */
-async function pages<T>(r: UsesRead, path: string, o: { readonly start?: string; readonly size?: string; readonly max?: number } = {}): Promise<{ list: T[]; more: number }> {
-  const { start = 'startAt', size = 'maxResults', max = USE_THINGS_MAX } = o;
-  const list: T[] = [];
-  let total = 0;
-  for (;;) {
-    const page = await ask<Page<T>>(r, `${path}${path.includes('?') ? '&' : '?'}${start}=${list.length}&${size}=${PAGE}`);
-    const values = page.values ?? [];
-    list.push(...values);
-    total = Math.max(page.total ?? 0, list.length);
-    if (!values.length || (page.isLast ?? page.isLastPage ?? true)) return { list: list.slice(0, max), more: Math.max(0, list.length - max) };
-    if (list.length >= max) return { list: list.slice(0, max), more: Math.max(1, total - max) };
-  }
-}
 
 const cut = (s: string, max = 300): string => (s.trim() || 'No name').slice(0, max);
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
@@ -58,7 +35,7 @@ async function readWorkflows(r: UsesRead): Promise<Workflows> {
   const names = new Map<string, string>();
   const list: JiraWorkflow[] = [];
   for (;;) {
-    const page = await ask<WorkflowPage>(r, `/rest/api/3/workflows/search?projectId=${encodeURIComponent(r.project.id)}&expand=values.transitions&startAt=${list.length}&maxResults=${PAGE}`);
+    const page = await ask<WorkflowPage>(r, `/rest/api/3/workflows/search?projectId=${encodeURIComponent(r.project.id)}&expand=values.transitions&startAt=${list.length}&maxResults=50`);
     for (const s of page.statuses ?? []) names.set(s.statusReference, s.name);
     list.push(...(page.values ?? []));
     if (page.isLast !== false || !page.values?.length || list.length >= USE_THINGS_MAX) return { names, list: list.slice(0, USE_THINGS_MAX) };

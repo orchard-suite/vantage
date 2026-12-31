@@ -84,6 +84,15 @@ export const TicketSchema = z
       )
       .optional()
       .describe("Who changed what and when, from the tracker's change log, oldest first (VAN-3090); a reader that cannot read it leaves it out"),
+    desk: z
+      .object({
+        type: z.string().min(1).optional().describe('Its request type'),
+        caller: TicketPersonSchema.optional().describe('Whom staff filed it for, where a field of the ticket says so'),
+        approvers: z.array(TicketPersonSchema).optional().describe('Whose approval it waits on, or last took'),
+      })
+      .strict()
+      .optional()
+      .describe('What a service desk says of its ticket (VAN-3155); absent for a ticket of a project that is none'),
   })
   .strict();
 
@@ -168,17 +177,19 @@ export function linkTypeOf(words: string): TicketLinkType | undefined {
   return undefined;
 }
 
-/** What a mapping names fields with: the one that picks the kind, the state, the owner, the holder, and every field it maps to a label or a scope. */
+/** What a mapping names fields with: the one that picks the kind, the state, the owner, the holder, the asker, every field it maps to a label or a scope, and every field it keeps as a contact detail. */
 export interface NamedFields {
   readonly type?: string | undefined;
   readonly state?: string | undefined;
   readonly owner?: string | undefined;
   readonly holder?: string | undefined;
+  readonly asker?: string | null | undefined;
+  readonly contacts?: Readonly<Record<string, boolean>> | undefined;
   readonly labels?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /** Every tracker field a mapping places, once each, so a reader that reads only some fields reads these too; a label field mapped to ~ is left out, so it is not read. */
 export function mappedFields(m: NamedFields): string[] {
   const labels = Object.entries(m.labels ?? {}).flatMap(([field, map]) => (map === null || map === undefined ? [] : [field]));
-  return [...new Set([m.type, m.state, m.owner, m.holder, ...labels].filter((x): x is string => typeof x === 'string' && x.length > 0))];
+  return [...new Set([m.type, m.state, m.owner, m.holder, m.asker, ...labels, ...Object.entries(m.contacts ?? {}).flatMap(([field, kept]) => (kept ? [field] : []))].filter((x): x is string => typeof x === 'string' && x.length > 0))];
 }

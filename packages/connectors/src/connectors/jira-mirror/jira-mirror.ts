@@ -39,6 +39,7 @@ import { batchWarnings, type Batch } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
 import { mediaType } from '../../media-type.ts';
 import { FIELDS_MAX, jiraExtraFields, jiraReader, JiraSourceSchema, readJiraFields, readJiraTickets, readJiraTicketsByKey } from '../../trackers/jira.ts';
+import { jiraDesk } from '../../trackers/jira-desk.ts';
 import type { ExtraFields } from '../../trackers/jira-fields.ts';
 import type { FilledTicket, Ticket } from '../../trackers/ticket.ts';
 import { holdDashboards } from '../../trackers/jira-dashboards.ts';
@@ -124,6 +125,12 @@ async function withFiles(ctx: ConnectorContext<JiraMirrorConfig>, tickets: reado
   return { tickets: out, owed };
 }
 
+/** What the run reads of each ticket beyond the usual fields: the ones the mapping names, and a service desk's own. */
+async function runFields(ctx: ConnectorContext<JiraMirrorConfig>): Promise<ExtraFields> {
+  const [extra, desk] = await Promise.all([jiraExtraFields(ctx), jiraDesk(ctx)]);
+  return desk ? { ...extra, desk } : extra;
+}
+
 /**
  * A run between nets: the tickets the tracker's events named, and those that
  * owe a file, read again by key, and its share of the fill. The mark of what
@@ -133,7 +140,7 @@ async function namedRead(ctx: ConnectorContext<JiraMirrorConfig>): Promise<Batch
   const began = ctx.now();
   const before = Owed.safeParse(ctx.kept?.get(OWED));
   const owedBefore = before.success ? before.data : {};
-  const extra = await jiraExtraFields(ctx);
+  const extra = await runFields(ctx);
   const named = await readJiraTicketsByKey(ctx, [...new Set([...(ctx.config.keys ?? []), ...Object.keys(owedBefore)])], extra);
   if (named.gone.length) ctx.log.warn('jira mirror named tickets gone', { tickets: named.gone });
   const gone = new Set(named.gone);
@@ -219,7 +226,7 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
     // State kept before files were owed may have lost one for good: without an owed list, read every ticket once more to find it.
     const since = !ctx.config.readAll && before.success && typeof last === 'string' && !Number.isNaN(Date.parse(last)) ? (began.getTime() - Date.parse(last)) / 60_000 + OVERLAP_MINUTES : undefined;
     const owedBefore = before.success ? before.data : {};
-    const extra = await jiraExtraFields(ctx);
+    const extra = await runFields(ctx);
     const changed = await readJiraTickets(ctx, { extra, ...(since !== undefined ? { sinceMinutes: since } : {}) });
     // A ticket that owes a file is read again whether or not Jira changed it; one the search just read, or a full read, holds it already.
     const read = new Set(changed.map((t) => t.key));
