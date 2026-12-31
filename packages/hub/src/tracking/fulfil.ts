@@ -23,6 +23,7 @@ import { personOf } from '../standards/steward.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import type { Found } from './access.ts';
 import { refuseFenced } from './fence.ts';
+import { approvalOf } from './approval-read.ts';
 import { checkMove, namedBy, namesWork, type Members } from './gate.ts';
 import { groundOf, type Ground } from './ground.ts';
 import type { KindDef } from './kinds.ts';
@@ -139,19 +140,21 @@ export async function startsAgain(db: Db, def: KindDef, s: ItemState, to: string
 export async function startAgain(ctx: AppContext, p: Principal, f: Found, members: Members, given: { readonly ground: Ground; readonly note?: string | undefined; readonly answering?: true }, key: string | undefined): Promise<WriteAnswer> {
   const def = f.kind.definition;
   const to = f.item.state;
-  const check = (s: ItemState): void => {
-    const tries = accepts(def, to).map((m) => checkMove(def, { ...s, state: m.from }, to, f.caller, members, { ...given, starts: true }));
+  const check = async (db: Db, s: ItemState): Promise<void> => {
+    // Its approvers said yes to the words it had: changed since, it waits for their yes again.
+    const ground = { ...given.ground, approval: await approvalOf(db, def, s) };
+    const tries = accepts(def, to).map((m) => checkMove(def, { ...s, state: m.from }, to, f.caller, members, { ...given, ground, starts: true }));
     const no = tries.find((g) => !g.ok);
     if (no && !no.ok && !tries.some((g) => g.ok)) throw new HttpError(409, `${s.key}'s action did not start again: ${no.reason}`, { say: no.say });
   };
-  check(f.item);
+  await check(ctx.db, f.item);
   await refuseFenced(ctx.db, p, f.item);
   const run = await startAction(ctx, p, f, f.item, to);
   const answer = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const named = (x: ItemState) => namedBy(def, x, members);
     if (s.state !== to) throw new HttpError(409, `${s.key} is ${s.state} now, so its action was not started again`, { say: 'It moved on, so nothing was started.', moved: true });
-    check(s);
+    await check(tx, s);
     const links = await nameRun(tx, s, run);
     if (!links.length) return { events: [], line: `unchanged: ${run.title} is already under way for ${s.key}`, key: s.key, named };
     const asked = given.answering ? [] : s.questions.filter((q) => q.by === null && q.header === FULFIL_HEAD);

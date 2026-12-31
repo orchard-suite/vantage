@@ -18,6 +18,7 @@ kind:
     - { name: system, type: text, title: System }
   types:
     - { name: access-reset, title: Access reset, nature: problem, asks: [system], owner: ada@example.com, fulfilled_by: action, hint: You are locked out of a system. }
+    - { name: till-key, title: A key to the till, nature: problem, asks: [system], owner: ada@example.com, fulfilled_by: action, approvers: [cy@example.com] }
     - { name: question, title: Question, nature: question }
 views: []
 `;
@@ -70,15 +71,15 @@ function catalog() {
 }
 
 const desk = world(async (t) => {
-  // ada runs the IT desk; bob only files there.
-  const [ada, bob] = [await t.bearer('ada'), await t.bearer('bob')];
+  // ada runs the IT desk; bob only files there, and cy approves a key.
+  const [ada, bob, cy] = [await t.bearer('ada'), await t.bearer('bob'), await t.bearer('cy')];
   await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
   const ws = (await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Desk' }) })).body as { slug: string };
   const made = await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: DESK }) });
   expect(made.status).toBe(201);
   await personCheck(t.ctx.db, ws.slug);
   await put(t.ctx, bob.principal, { kind: 'DESK', title: 'Locked out of the till', labels: { type: 'access-reset', system: 'Till' } }, 'p1');
-  return { ada, bob, slug: ws.slug };
+  return { ada, bob, cy, slug: ws.slug };
 });
 
 async function seeded(bound = true) {
@@ -119,7 +120,7 @@ describe('a request an action fulfils', () => {
     expect((await w.bind(w.ada, 'reset')).body).toMatchObject({ line: 'Accepting a request of type Access reset now starts Reset access' });
     expect(w.net.on).toEqual({ reset: [w.entry], notify: [], restart: [] });
     const shown = JSON.parse(await w.page(w.ada, 'flow/it-desk')) as { view: { types: { types: unknown[] } } };
-    expect(shown.view.types.types).toMatchObject([{ name: 'access-reset', edits: true, bound: [{ id: 'reset', title: 'Reset access', href: 'https://orrery.example.com/actions/reset' }] }]);
+    expect(shown.view.types.types).toMatchObject([{ name: 'access-reset', edits: true, bound: [{ id: 'reset', title: 'Reset access', href: 'https://orrery.example.com/actions/reset' }] }, { name: 'till-key', bound: [] }]);
     w.net.on['notify']!.push(w.entry);
     await expect(w.accept()).rejects.toThrow(/2 actions are bound/);
     expect((await w.item()).state).toBe('new');
@@ -180,6 +181,31 @@ describe('a request an action fulfils', () => {
     expect(new Set(w.net.runs.map((r) => r.event)).size).toBe(3);
     await w.ends('succeeded');
     expect((await w.item()).state).toBe('resolved');
+  });
+
+  test('a type with approvers starts nothing before their yes, and starts again only on the words they approved', async () => {
+    const w = await seeded();
+    const { cy } = w.t.made;
+    w.net.on['reset']!.push({ ...w.entry, where: { kind: w.kind, type: 'till-key' } });
+    await put(w.t.ctx, w.bob.principal, { kind: 'DESK', title: 'A key for the north till', labels: { type: 'till-key', system: 'Till' } }, 'k1');
+    const item = async () => (await findItem(w.t.ctx, w.ada.principal, 'DESK-2')).item;
+    const accept = (n: string) => move(w.t.ctx, w.ada.principal, 'DESK-2', { to: 'accepted' }, n);
+    const yes = async (n: string) => answerQuestion(w.t.ctx, cy.principal, 'DESK-2', { question: (await item()).questions.find((q) => q.approval)!.id, option: 'Approve' }, n);
+    await expect(accept('k2')).rejects.toThrow(/cy/);
+    expect(w.net.runs).toEqual([]);
+    await yes('k3');
+    await accept('k4');
+    await w.ends('failed', 'No key left.');
+    await accept('k5');
+    expect(w.net.runs).toHaveLength(2);
+    await w.ends('failed', 'No key left.');
+    expect((await item()).questions.filter((q) => q.approval)).toEqual([]);
+    await put(w.t.ctx, w.ada.principal, { item: 'DESK-2', labels: { system: 'Safe' } }, 'k6');
+    await expect(accept('k7')).rejects.toThrow(/cy/);
+    expect(w.net.runs).toHaveLength(2);
+    await yes('k8');
+    await accept('k9');
+    expect(w.net.runs.at(-1)!.inputs).toMatchObject({ system: 'Safe' });
   });
 
   test('an accept with a value the action needs still unset names the label, and starts nothing', async () => {

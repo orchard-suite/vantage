@@ -3,6 +3,7 @@ import type { ColdCase } from '../case.ts';
 import firstVisit from './first-visit.ts';
 import goalsPage from './goals-page.ts';
 import guidePage from './guide-page.ts';
+import hubAsksApprove from './hub-asks-approve.ts';
 import hubAsksDroppedParts from './hub-asks-dropped-parts.ts';
 import hubAsksDroppedWork from './hub-asks-dropped-work.ts';
 import hubAsksOrphan from './hub-asks-orphan.ts';
@@ -31,6 +32,7 @@ export const CASES: Readonly<Record<string, ColdCase>> = {
   'first-visit': firstVisit,
   'goals-page': goalsPage,
   'guide-page': guidePage,
+  'hub-asks-approve': hubAsksApprove,
   'hub-asks-dropped-parts': hubAsksDroppedParts,
   'hub-asks-dropped-work': hubAsksDroppedWork,
   'hub-asks-orphan': hubAsksOrphan,

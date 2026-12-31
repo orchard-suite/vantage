@@ -16,7 +16,7 @@ import type { Reached } from './reached-shape.ts';
 import type { RunRecord } from './run-record.ts';
 import { RESUME_MINUTES, UNFINISHED, type Claim, type ReleaseHow, type Resume } from './claim-shape.ts';
 import { spentGo, type AnswerFor, type WaitBy, type Waiter, type WakeAfter, type Woke } from './wake-shape.ts';
-import { shapeIn, type Choice, type QuestionShape, type StepHeard, type StepSaid, type StepVia } from './question-shape.ts';
+import { shapeIn, type ApprovalAsk, type Choice, type QuestionShape, type StepHeard, type StepSaid, type StepVia } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
 import { goGiven, goKept, type Go, type GoGiven, type GoKept, type GoNews } from './go.ts';
 import { attestedAfter, confidenceLabels, type Confidence } from './goal-owner.ts';
@@ -217,7 +217,8 @@ export type EventData =
   | { readonly type: 'held'; readonly userId: string }
   /** `how` says how the claim it ends ended (VAN-3080); absent on a release from before it was kept, or one that ends a hold alone. */
   | { readonly type: 'released'; readonly userId: string; readonly how?: ReleaseHow; readonly until?: string; /** For a stop: the run it stops, and why (VAN-3064). */ readonly run?: string; readonly note?: string }
-  | { readonly type: 'watched'; readonly userId: string }
+  /** `asked` is the watch a request's asker starts with (VAN-3155): the hub's own, by its filing. */
+  | { readonly type: 'watched'; readonly userId: string; readonly asked?: true }
   | { readonly type: 'unwatched'; readonly userId: string }
   /** `from` is where the note came from, a link: a journal day, a page, another tool (VAN-3085). `to` addresses it to a run: the one working, or `next` for the next round (VAN-3065). */
   | { readonly type: 'noted'; readonly text: string; readonly said?: Said; readonly from?: string; readonly to?: string; /** Who it is for; the team when absent, as on every note from before VAN-3155. */ readonly audience?: Audience; readonly files?: readonly NoteFile[] }
@@ -252,7 +253,7 @@ export type EventData =
   /** An open question in new words and shape (VAN-3147); whom it asks, who asked, and its run stay. */
   | ({ readonly type: 'reworded'; readonly asked: string; readonly text: string } & QuestionShape)
   /** An open question answered: the option picked, the words, or both; it moves nothing and clears the question. */
-  | { readonly type: 'answered'; readonly asked: string; readonly answer?: string; readonly picks?: readonly string[]; readonly text?: string; /** The pictures it holds, each a file on the item (VAN-3065). */ readonly files?: readonly { readonly id: string; readonly name: string }[]; /** The values a question that asks for them was answered with (ORC-2007 point 3), by field name. */ readonly values?: Readonly<Record<string, string>>; /** On a step its person says they did: what the side that asked runs now, since the press is no proof (VAN-3188). */ readonly verify?: string; /** The person whose answer starts the item when no session that asked resumes it (answer-go.ts). */ readonly go?: string; /** The Sprout conversation that asked, which hears it as its next message (sprout/answer-back.ts); `held` while more of what it asked is open. */ readonly chat?: string; readonly held?: true; /** On a step found done: who saw it, and what made them look. */ readonly via?: StepVia; readonly when?: string }
+  | { readonly type: 'answered'; readonly asked: string; /** An approver's yes on a request (VAN-3155 point 8). */ readonly approved?: ApprovalAsk; readonly answer?: string; readonly picks?: readonly string[]; readonly text?: string; /** The pictures it holds, each a file on the item (VAN-3065). */ readonly files?: readonly { readonly id: string; readonly name: string }[]; /** The values a question that asks for them was answered with (ORC-2007 point 3), by field name. */ readonly values?: Readonly<Record<string, string>>; /** On a step its person says they did: what the side that asked runs now, since the press is no proof (VAN-3188). */ readonly verify?: string; /** The person whose answer starts the item when no session that asked resumes it (answer-go.ts). */ readonly go?: string; /** The Sprout conversation that asked, which hears it as its next message (sprout/answer-back.ts); `held` while more of what it asked is open. */ readonly chat?: string; readonly held?: true; /** On a step found done: who saw it, and what made them look. */ readonly via?: StepVia; readonly when?: string }
   /** A person pressed Explain on a card (VAN-0014 point 7), and then its explanation came: neither moves anything. The press counts against the card's writer (an agent, a job, a person, or a hub line by its title); `to` is who writes it: the run working the item, or `sprout`. */
   | { readonly type: 'explain-asked'; readonly asked: string; readonly writer: { readonly kind: 'agent' | 'job' | 'person' | 'hub'; readonly name: string }; readonly to: string; /** The card is a card of steps: each open step is explained, or taken back. It keeps how many steps the hub's look at the press found done, and the steps left for Sprout when another writer has the rest. */ readonly steps?: { readonly found: number; readonly sprout?: readonly string[] } }
   | { readonly type: 'explained'; readonly asked: string; readonly text: string; readonly by: 'sprout' | 'agent'; /** On a step, from Sprout: it may not be needed, and only the side that asked takes it back. */ readonly doubt?: true }
@@ -485,7 +486,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'answered': {
       // An answer goes back to whoever asked (VAN-3146): the agent that asked, or, when the hub asked, the owner's agents; a person who asked is told.
       const q = before.questions.find((x) => x.id === d.asked);
-      const answer = q && !d.chat && (q.agent || q.by === null) ? { agentId: q.agent, userId: q.agent ? q.by : null, at: e.at, ...(d.go ?? before.answer?.go ? { go: d.go ?? before.answer!.go! } : {}) } : before.answer;
+      const answer = q && !q.approval && !d.chat && (q.agent || q.by === null) ? { agentId: q.agent, userId: q.agent ? q.by : null, at: e.at, ...(d.go ?? before.answer?.go ? { go: d.go ?? before.answer!.go! } : {}) } : before.answer;
       // The side that asked ended its own step from the session at work, or the hub sent its answer to the conversation that asked: nobody waits on it any more.
       return { ...s, questions: before.questions.filter((x) => x.id !== d.asked), answer, ...((d.via === 'agent' && before.claim) || (d.chat && q?.run && before.waiter?.run === q.run) ? { waiter: null } : {}) };
     }

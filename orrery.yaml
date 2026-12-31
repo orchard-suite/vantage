@@ -1503,7 +1503,8 @@ features:
     - GET /api/v1/me/notifications
     - PUT /api/v1/me/notifications
     - GET /api/v1/workspaces/:workspace/notifications
-    pages: [/settings/notifications]
+    - POST /unfollow/:token
+    pages: [/settings/notifications, "/unfollow/:token"]
     jobs: [due-notices, run-notice]
 - id: tokens
   title: Tokens and the API

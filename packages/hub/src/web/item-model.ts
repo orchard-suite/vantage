@@ -166,6 +166,8 @@ export interface ItemModel {
   readonly weighs?: true;
   /** It is a request from someone who does not write its space, in its work type's inbox: the one place the card asks whether to do it (VAN-3214). */
   readonly incoming?: true;
+  /** Whose yes a request still waits for, in whole sentences. */
+  readonly approval?: string;
   /** The person who moves it next, when that is not the reader, and whether their move is a check of the work. */
   readonly mover?: { readonly name: string; readonly checks: boolean };
   /** Its design, where its step is to shape one (VAN-5043): whether it has what its approval needs, what it lacks, who wrote it, and the state its approval takes it to. */
@@ -416,7 +418,7 @@ function newestSays(entries: ItemPageModel['timeline'], me: string | undefined):
 /** When it should be done, or when it ended, in the few words the side column has room for. */
 function whenOf(c: Card, m: ItemPageModel, forecast: ItemForecast | undefined, dropped: boolean, starts: boolean): ItemModel['when'] {
   if (c.class === 'done' || c.class === 'parked') return { label: cap(c.stateText), text: cap(dayText(c.since)) };
-  const waits = m.agents?.runs.question ? (m.agents.runs.question.step ? 'No date while it waits on your step' : 'No date while it waits on your answer') : dropped ? 'No date while what it waits on is set aside' : m.blockers?.steps.length && c.class === 'not-started' && !starts ? 'No date while it is blocked' : undefined;
+  const waits = m.agents?.runs.question ? (m.agents.runs.question.step ? 'No date while it waits on your step' : 'No date while it waits on your answer') : m.approval ? 'No date while it waits for approval' : dropped ? 'No date while what it waits on is set aside' : m.blockers?.steps.length && c.class === 'not-started' && !starts ? 'No date while it is blocked' : undefined;
   return { label: 'Done by', text: waits ?? forecast?.head ?? 'No date yet' };
 }
 
@@ -482,6 +484,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(came && came.by === 'person' ? { sinceBy: came.who } : {}),
     ...(c.resume ? { resume: c.resume.agent } : {}),
     ...(m.incoming ? { incoming: true as const } : {}),
+    ...(m.approval ? { approval: m.approval } : {}),
     ...(m.weighs ? { weighs: true as const } : {}),
     ...(c.lane ? { lane: c.lane } : {}),
     ...(m.mover ? { mover: m.mover } : {}),

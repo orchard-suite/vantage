@@ -42,8 +42,8 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 /** A request id a caller may name: short, and nothing a log line could be broken with. */
 const REQUEST_ID = /^[\w.:-]{1,100}$/;
 
-/** A path as a log and a trace keep it: a guest link's token and an upload's signed address open something, so they are left out. */
-export const quietPath = (path: string): string => path.replace(/((?:^|\/)g\/|\/uploads\/)[^/?]+/g, '$1[redacted]');
+/** A path as a log and a trace keep it: a guest link's token, an upload's signed address, and a mail's stop link do something, so they are left out. */
+export const quietPath = (path: string): string => path.replace(/((?:^|\/)g\/|\/uploads\/|\/unfollow\/)[^/?]+/g, '$1[redacted]');
 
 const surfaceOf = (path: string): Surface => (path.startsWith('/mcp') ? 'mcp' : path.startsWith('/api/v1') ? 'api' : 'browser');
 

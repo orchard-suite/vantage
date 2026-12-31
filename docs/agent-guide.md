@@ -4535,7 +4535,8 @@ views: []
   to `due`, and each is sent once per item and date. A person picks the
   types they hear in their Notifications settings. A notice a job's run
   causes reaches the inbox only, unless its person picked email for
-  `job` (VAN-6006, `guide#jobs`).
+  `job` (VAN-6006, `guide#jobs`), or it is a step of a request they
+  follow (guide#what-an-asker-hears).
 - A type with items keeps every state an item is in. It lives in its
   document's space, and moves with it (`vantage_move`); its items
   then take the new space's code and numbers, and their old keys still
@@ -5939,7 +5940,9 @@ the item that replaced it.
   that cell's label, then moved to its state through the gate.
 - `{"item": "SW-12", "watch": true}` watches the item for your person:
   they hear its questions, its answers, its due dates, a lapsed run, and
-  a move its proof made, without holding it. `"watch": false` stops. A watch is an event on the
+  a move its proof made, without holding it. `"watch": false` stops. A
+  request's asker watches it from its filing, and hears each public step
+  by email (guide#what-an-asker-hears). A watch is an event on the
   item, like a hold, and anyone who may see the item may watch it. The
   card lists its `watchers`. Over HTTP it is `POST /items/SW-12/hold`
   with `{"watch": true}`, and `release` with the same to stop.
@@ -9517,11 +9520,13 @@ for it (VAN-6006):
   when it names the run (`x-vantage-run`) and its install
   (`x-vantage-run-kind: routine:<install>`), and the hub fired that run.
   A space's own notice it causes is stored and never sent to
-  Dispatch.
+  Dispatch. A step of a request is the one exception: whoever follows the
+  request hears it as they hear any other (guide#what-an-asker-hears).
 - A person opts in to job email by picking email for `job` ("A job of
   yours finished") under News in their Notifications settings. Then the
   run's notices reach them by email as each type allows. Nobody else gets
-  email from a job, so turning a job on for many people sends no mail.
+  email from a job but the people who follow a request it works, so
+  turning a job on for many people sends them no mail.
 
 A template's agent signs in with an automation token an admin makes with
 `workspace: installs`: it reaches each space its template is
@@ -9624,8 +9629,8 @@ kind: { name: Payments risks, base: risk }
   dropped, the hub asks the request's owner what becomes of it. A
   person may resolve one with a note (a question answered, a problem
   that needed no change), and the asker may withdraw their own with a
-  note. The asker hears when it is accepted, resolved, declined, or
-  marked a duplicate, with what it became; they may answer a resolve
+  note. The asker hears each public step (guide#what-an-asker-hears);
+  they may answer a resolve
   or a decline back to `new` with a note. A question on a request goes
   to the person who filed it, in whatever state it stands (VAN-3137).
 - With no triage agent installed in the space, nothing of triage shows
@@ -9665,16 +9670,16 @@ search, in a notice, and through Sprout.
 
 - **Whole:** the people who open its space, its owner, and its holders.
   Each note is marked `public` or `team`.
-- **In public:** its asker, a person a question on it was put to, a
-  watcher, and, while the request is open, everyone who may file in its
+- **In public:** its asker, a person a question on it was put to, an
+  approver (guide#approvers-of-a-request), a watcher, and, while the request is open, everyone who may file in its
   space.
 - **Not at all:** everyone else. No list or search holds it, and its key
   answers as one that does not exist.
 
 The public view is its title, its body, the plain state, the type and
 the labels that type asks, its owner, who works it, the public notes and
-their files, what was asked of its asker, the line it was declined
-against, and the work it became. Work in a restricted space, or in a
+their files, what was asked of its asker, who must still approve it,
+the line it was declined against, and the work it became. Work in a restricted space, or in a
 person's own, shows its state alone. Its text says `view: public`, and
 the parts it has are `#notes`, `#history`, `#links`, `#files`, and
 `#stage`. The alignment, the runs, the triage agent's analysis, the
@@ -9701,6 +9706,31 @@ note, or with a move that carries one:
 - `note_edit` with `audience` changes who reads a note, as an event the
   history keeps. The asker's words and the answer they were given stay
   public. Notes from before audiences are the team's.
+
+#### What an asker hears
+
+A request's asker watches it from the moment it is filed, whoever or
+whatever filed it for them. They, and everyone else who watches it, are
+told each public step, on its own: it was taken on, a public reply, a
+question and its answer, resolved, declined, a duplicate, withdrawn, open
+again, and each piece of the work it became that is done. A move of
+triage says nothing. So:
+
+- A `public` note is an email to the asker. Write it as one: whole, in
+  plain words, and one where one will do.
+- A `team` note tells nobody who reads only the public view, even one it
+  names. A note made public later is told then.
+- Each notice holds only what the public view shows: no key of the work,
+  and no title of work in a restricted or a personal space.
+- It goes by email and to their Inbox. A person turns the email down for
+  every request in Settings, Notifications (`request`), and the space's own
+  list of kinds never does it for them. A person the hub knows only by an
+  address is mailed too.
+- One request alone stops with `{"item": "REQ-4", "watch": false}`,
+  **Stop watching** on its page, or the stop link in each email, which
+  needs no sign-in.
+- What the asker writes, answers, takes back, or answers back tells the
+  request's owner and whoever holds it. You need not pass it on.
 
 **Open or private.** The type says which (`open: true`,
 guide#types-of-request). The asker of a type that is open files with
@@ -9754,6 +9784,8 @@ views: []
   `team:<slug>`. An owner named in the write wins. With neither, the
   scope's steward owns it, as any item. A name nobody here has is
   refused as the file is saved.
+- `approvers` names who must say yes before the team may accept a request
+  of the type (guide#approvers-of-a-request).
 - `open: true` lets everyone who may file in the space read its
   requests' public view (guide#who-reads-a-request). A type that does not
   say is private. The shipped `change` is open; `question` and `problem`
@@ -9807,8 +9839,55 @@ the action bound to its type (VAN-3163):
   agents, the next run gets a note with the reason; on any other, its
   owner is asked, and Start it again starts a new run. An accept sent
   again does the same.
+- A type with approvers (guide#approvers-of-a-request) starts its action
+  only once each has said yes. Starting it again needs their yes to the
+  request as it reads then, so one whose words changed asks them again.
 - The hub never calls the system the action changes, and holds none of
   its credentials.
+
+### Approvers of a request
+
+A type may name who approves its requests before the team takes one on,
+such as access to a system or money to spend (VAN-3155 point 8):
+
+```yaml
+labels:
+  - { name: manager, type: text, title: Your manager }
+  - { name: cost, type: number, title: What it costs }
+types:
+  - name: spend
+    title: Something to buy
+    nature: change
+    asks: [manager, cost]
+    approvers: [cy@example.com, team:legal, "label:manager"]
+```
+
+- An approver is a person by email, a team as `team:<slug>`, whose one
+  yes from any member is enough, or `label:<name>`: the person the asker
+  names on the form. That label is one the type asks, of type `text`. The
+  form then asks for a person, and takes the email of one who is here.
+- When a request of the type arrives, the hub asks each approver one
+  question, Approve or Decline, and tells them. One person who is two of the approvers
+  answers once. They read the request's public view and nothing else in
+  the space (guide#who-reads-a-request). Once they answer they follow the
+  request, so they hear what became of it, and may stop.
+- The accept needs every yes. Until then it is refused, and the refusal
+  names who is still to answer. The asker's page and the text say the
+  same: `It waits for cy@example.com and team:legal to approve it.`
+- A decline needs a reason. It declines the request at once, and the
+  reason is the public note its asker reads. The asker may answer back,
+  which opens it again: whoever declined is asked again, and a yes
+  already given stands.
+- A yes holds for the words its approver read. Change the title, the
+  public words, or a label the form asked, and everyone is asked again.
+  Text from `## For the agent` on changes nothing for them.
+- Nobody approves their own request. A team the asker is in is asked
+  through its other members. Where the asker is the only approver, the
+  request waits until its type is given another one.
+- Only the person asked answers, on their own page. An agent never
+  answers for them, and the team cannot take the question back. A change
+  to the type's `approvers` reaches the requests that are open.
+- There is one round. A second round is not something a type can say.
 
 ### Unknowns
 

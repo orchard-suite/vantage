@@ -132,7 +132,7 @@ describe('requests', () => {
     await move(t.ctx, bot, 'ADA-2', { to: 'duplicate' }, 't4');
     // Unclear, it asks the asker, who hears the question.
     await ask(t.ctx, bot, 'ADA-3', 'Refund to the card or to store credit?', 't5', { header: 'A question', why: 'The work waits on it.', words: true, asks: 'yours' });
-    const told = await t.ctx.db.query<{ kind: string }>("select kind from notifications where user_id = $1 and kind = 'question'", [carol.principal.userId]);
+    const told = await t.ctx.db.query<{ kind: string }>("select kind from notifications where user_id = $1 and kind = 'request' and title like '%asks you on ADA-3%'", [carol.principal.userId]);
     expect(told.length).toBe(1);
     // Its asker is outside the team, so accepting waits for an alignment, which the agent writes (VAN-3148).
     expect((await refusal(move(t.ctx, bot, 'ADA-1', { to: 'accepted', note: 'Planned.' }, 't6a'))).message).toContain('and an alignment first (VAN-3148)');

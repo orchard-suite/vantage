@@ -20,17 +20,18 @@ import { rootOf, type KindDef } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { NOTE_MAX, QUESTION_MAX, type Choice, type EventData, type ItemState, type Owner, type Question, type QuestionShape } from './state.ts';
 import type { StartAsk } from './question-shape.ts';
-import { ASKS, headOf, STEP_DONE, STEP_FOUND, STEP_NOT_NEEDED, VERIFY_ANYWAY, type Asks, type HubQuestion, type StepSaid } from './question-shape.ts';
+import { ASKS, DECLINE, headOf, STEP_DONE, STEP_FOUND, STEP_NOT_NEEDED, VERIFY_ANYWAY, type Asks, type HubQuestion, type StepSaid } from './question-shape.ts';
 import { thingName } from './event-text.ts';
 import { findItem, findReadable, requireNotManaged, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
 import { append, HUB } from './store.ts';
-import { commit, repeat, type WriteAnswer } from './write.ts';
+import { commit, repeat, type Pending, type WriteAnswer } from './write.ts';
 import { askingSide } from './still-asked.ts';
 import { START_AGAIN } from '../catalog/runs.ts';
 import { startedByAnswer } from './fulfil.ts';
 import { TRY_AGAIN } from './hub-questions.ts';
 import { gateAnswered, mayTryAgain } from './start-asks.ts';
+import { approvalAnswered } from './approvals.ts';
 import type { CommentPicture } from '../page-comments/contract.ts';
 import { answerStarts } from './answer-starts.ts';
 import { renewIfSpent } from '../sprout/run-budget.ts';
@@ -230,8 +231,9 @@ export interface AskCard extends QuestionCard {
   readonly choices: readonly CardChoice[];
 }
 
-export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'why' | 'choices' | 'multi' | 'options' | 'before' | 'silent' | 'step' | 'start' | 'fields'>>): QuestionCard {
-  return { id: q.id, header: q.header ?? 'Question', ...(q.why ? { why: q.why } : {}), text: q.text, choices: q.choices ?? (q.options ?? []).map((label) => ({ label, line: '' })), multi: q.multi === true, ...(q.fields?.length ? { fields: q.fields } : {}), ...(q.step ? { step: true as const } : {}), ...(q.before ? { before: q.before } : {}), ...(q.silent ? { silent: q.silent } : {}), ...(q.start ? { start: { ...q.start, templates: [] } } : {}) };
+export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'why' | 'choices' | 'multi' | 'options' | 'before' | 'silent' | 'step' | 'start' | 'fields' | 'approval'>>): QuestionCard & Partial<Pick<AskCard, 'kind'>> {
+  const choices: readonly CardChoice[] = (q.choices ?? (q.options ?? []).map((label) => ({ label, line: '' }))).map((c) => (q.approval && c.label === DECLINE ? { ...c, note: 'needed' as const } : c));
+  return { id: q.id, header: q.header ?? 'Question', ...(q.why ? { why: q.why } : {}), text: q.text, choices, multi: q.multi === true, ...(q.approval ? { kind: 'approval' as const } : {}), ...(q.fields?.length ? { fields: q.fields } : {}), ...(q.step ? { step: true as const } : {}), ...(q.before ? { before: q.before } : {}), ...(q.silent ? { silent: q.silent } : {}), ...(q.start ? { start: { ...q.start, templates: [] } } : {}) };
 }
 
 /** Two or more lines of the question that read as a list: choices named in its words. */
@@ -361,8 +363,8 @@ export const asks = (q: Pick<Question, 'to'>, who: { readonly userId: string; re
 /** The open question that asks this person, newest first; any open one when none asks them by name. */
 export function questionFor(s: Pick<ItemState, 'questions'>, who: { readonly userId: string; readonly teamIds: readonly string[] }): Question | undefined {
   const open = [...s.questions].reverse();
-  // The yes a start waits on is asked only of whoever may give it (VAN-2045): anyone else reads that it waits.
-  return open.find((q) => asks(q, who)) ?? open.find((q) => !q.gate);
+  // The yes a start waits on is asked only of whoever may give it (VAN-2045), and a request's approval of its approvers: anyone else reads that it waits.
+  return open.find((q) => asks(q, who)) ?? open.find((q) => !q.gate && !q.approval);
 }
 
 const isLabels = (s: QuestionShape | readonly string[]): s is readonly string[] => Array.isArray(s);
@@ -456,8 +458,9 @@ async function asksAs(tx: Db, orgId: string, before: ItemState, to: readonly Own
 }
 
 
-/** Whether a person may answer an item's question: one it asks, the item's owner, or one who writes its space. */
-export function mayAnswer(f: { readonly item: Pick<ItemState, 'owner'>; readonly caller: { readonly role?: string | undefined } }, q: Pick<Question, 'to'>, p: { readonly userId: string; readonly teamIds: readonly string[] }): boolean {
+/** Whether a person may answer an item's question: one it asks, the item's owner, or one who writes its space; an approver's yes, only one it asks. */
+export function mayAnswer(f: { readonly item: Pick<ItemState, 'owner'>; readonly caller: { readonly role?: string | undefined } }, q: Pick<Question, 'to' | 'approval'>, p: { readonly userId: string; readonly teamIds: readonly string[] }): boolean {
+  if (q.approval) return asks(q, p);
   const o = f.item.owner;
   const owns = o ? (o.kind === 'user' ? o.id === p.userId : p.teamIds.includes(o.id)) : false;
   return asks(q, p) || owns || f.caller.role === 'author';
@@ -490,8 +493,9 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     // A question asked of someone else is not one a public reader is shown.
     if (!q || (f.publicly && !asks(q, p))) throw new HttpError(409, input.question ? `${s.key} has no open question ${input.question}` : `${s.key} has no open question; write a note instead`, { say: 'This was answered or taken back already, so your answer was not sent.', moved: true });
     // The yes a start waits on is only for whoever may start builders in the space (VAN-2045), and starts each item it covers with the answer.
-    const gate = q.gate ? await gateAnswered(tx, p, s, q, picked[0]) : undefined;
-    if (!gate && !mayAnswer({ item: s, caller: f.caller }, q, p)) throw forbidden(`${s.key}'s question asks someone else; its owner, the people it asks, and the people who write its space answer it`);
+    // An approver's answer is theirs alone, and a decline declines the request with it (VAN-3155 point 8).
+    const acts: { readonly marks?: Partial<AnsweredData>; readonly events: readonly Pending[]; readonly line: string } | undefined = q.gate ? await gateAnswered(tx, p, s, q, picked[0]) : q.approval ? approvalAnswered(def, s, q, p, picked[0], words) : undefined;
+    if (!acts && !mayAnswer({ item: s, caller: f.caller }, q, p)) throw forbidden(`${s.key}'s question asks someone else; its owner, the people it asks, and the people who write its space answer it`);
     // Every step offers Not needed (VAN-3188 point 6), one asked before it did too.
     const labels = [...new Set([...cardOf(q).choices.map((c) => c.label), ...(q.step ? [STEP_NOT_NEEDED] : [])])];
     // Values sent are the yes of a question that asks for them: its one send choice, picked or not.
@@ -513,11 +517,11 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     // A press says the act is done, never that it worked (VAN-3188): the side that asked hears what to run now. A secret is seen as it is stored.
     const verify = q.step && chose[0] === STEP_DONE && q.needs !== 'secret' ? { verify: q.verify ?? VERIFY_ANYWAY } : {};
     // A Sprout conversation that asked goes on with the answer as its next message, in this same write (VAN-3146).
-    const chat = (back.chat = gate ? undefined : await chatThatAsked(tx, s, q));
-    const data: AnsweredData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}), ...(kept.length ? { files: kept.map((k) => ({ id: k.fileId, name: k.name })) } : {}), ...verify, ...(values && Object.keys(values).length ? { values } : {}), ...(chat ? answeredIn(chat) : !gate && (await answerStarts(tx, f, s, q, p)) ? { go: p.userId } : {}) };
+    const chat = (back.chat = acts ? undefined : await chatThatAsked(tx, s, q));
+    const data: AnsweredData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}), ...(kept.length ? { files: kept.map((k) => ({ id: k.fileId, name: k.name })) } : {}), ...verify, ...acts?.marks, ...(values && Object.keys(values).length ? { values } : {}), ...(chat ? answeredIn(chat) : !acts && (await answerStarts(tx, f, s, q, p)) ? { go: p.userId } : {}) };
     if (chat) await sendAnswer(tx, s, q, chat, data);
     // The hub's own question of who owns the item acts on its answer: the person picked owns it (VAN-0014 point 4).
-    if (gate) return { events: [...(await landPictures(tx, s.id, kept)).map((d) => ({ id: s.id, data: d })), { id: s.id, data }, ...gate.events], line: `${s.key} answered: ${chose[0] ?? 'in words'}; ${gate.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    if (acts) return { events: [...(await landPictures(tx, s.id, kept)).map((d) => ({ id: s.id, data: d })), { id: s.id, data }, ...acts.events], line: `${s.key} answered: ${chose[0] ?? 'in words'}; ${acts.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
     const owner = !s.owner && q.by === null && chose.length === 1 ? q.choices?.find((c) => c.label === chose[0])?.owner : undefined;
     const events: EventData[] = [...(await landPictures(tx, s.id, kept)), data, ...(owner ? [{ type: 'assigned' as const, owner }] : [])];
     return { events: events.map((d) => ({ id: s.id, data: d })), line: `${s.key} answered${chose.length ? `: ${chose.join(', ')}` : ''}${owner ? ', who owns it now' : ''}${kept.length ? ` with ${kept.length === 1 ? 'a picture' : `${kept.length} pictures`}` : ''}; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
@@ -554,7 +558,7 @@ export async function withdrawQuestion(ctx: AppContext, p: Principal, ref: strin
     if (titled.length > 1) throw new HttpError(409, `${s.key} has ${titled.length} open questions titled "${want}"; name one by its id.${open}`);
     const q = want ? (s.questions.find((x) => x.id === want) ?? titled[0]) : mine[0];
     if (!q) throw new HttpError(409, want ? `${s.key} has no open question "${want}".${open}` : `${s.key} has no open question your side asked`);
-    if (q.gate) throw new HttpError(409, `${s.key} asks for the yes its start waits on; stop the start to take the question back`);
+    if (q.gate || q.approval) throw new HttpError(409, q.gate ? `${s.key} asks for the yes its start waits on; stop the start to take the question back` : `${s.key} asks its approver, as its type says; the question goes when they answer, or when the request no longer needs them`);
     if (!askingSide(q, s, p)) throw forbidden(`${s.key}'s question was asked by someone else; only the side that asked withdraws it, and only the person it asks answers it`);
     if (input.done) {
       // The side that asked tried what the step was for, and it works (VAN-3188): the step is found done, in the words of what it saw.

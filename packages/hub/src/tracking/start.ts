@@ -413,7 +413,7 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
   const where = plan ? ` in ${plan.title}` : '';
   if (a.ask) return { status: 'done', line: `${s.key} waits for a yes: only ${a.ask.who} may start builders in ${a.ask.space}, and is asked now. It starts in the name of whoever says yes`, key: s.key };
   // An open ask holds the start until it is answered, and the answer names each: no builder opens before that.
-  const asks = ((await stateById(ctx.db, s.id))?.questions ?? []).filter((q) => !q.gate);
+  const asks = ((await stateById(ctx.db, s.id))?.questions ?? []).filter((q) => !q.gate && !q.approval);
   if (asks.length) return { status: 'done', line: `${s.key} is started${where}, and held: no builder opens until ${asks.length === 1 ? 'its open ask is' : `each of its ${asks.length} open asks is`} answered or withdrawn: ${asks.map(askName).join('; ')}`, key: s.key };
   const held = anyway === 'after' && a.warnings.some((w) => w.id === 'waits');
   const line = held ? `${s.key} starts once what it waits on is done${where}` : a.queue ? `${s.key} is first in line${where}: ${a.queue.why.split('. ')[0]}, and it starts the moment that lets go` : `${s.key} starts now${where}${past ? ', past what it waits on' : ''}`;

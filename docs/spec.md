@@ -135,8 +135,8 @@ These are built in the first phase they can apply to and never deferred.
    chains, and every event carries the workspace's label for Dispatch
    subscriptions. A mention, an item's notice, and drift are addressed to
    one person each. Every kind lands in the person's inbox; email starts
-   only for what an admin must handle, and drift starts off (VAN-6003,
-   VAN-6007).
+   only for a request's steps (VAN-3155) and what an admin must handle,
+   and drift starts off (VAN-6003, VAN-6007).
 9. **Layout regression tests.** Golden renders of every example set compared
    in CI. A layout change that alters a golden fails the build unless the
    golden is updated in the same commit.
@@ -5992,7 +5992,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person on one channel (VAN-6003): email, the inbox alone, or off. While an
   organization names who its notices reach, anyone else hears nothing, and a
   workspace's list reaches only its people on that list (VAN-6004). Email
-  starts only for what an admin must handle (VAN-6007): a failed
+  starts only for a step of a request they follow (VAN-3155) and for what
+  an admin must handle (VAN-6007): a failed
   publication and a request to read a bundle they steward. Every other
   kind starts in the inbox: a move that waits on them, a question, a
   mention, overdue work, being given an item, a delegation, an answer, due
@@ -6002,10 +6003,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   off: a reader who turns it on hears it alone, only when a document's
   disagreements with its sources change. A person changes any kind's
   channel in their Notifications settings (`PUT /me/notifications`); a workspace's
-  settings still choose the kinds it sends and its routes. A job's run
+  settings still choose the kinds it sends and its routes, save `request`,
+  which its list never governs. A job's run
   (VAN-6006) tells its person, or each admin of its workspace, once as it ends
   (`job`, in the inbox); every notice a run causes reaches the inbox
-  only, and email only for a person who picked email for `job`. A notice
+  only, and email only for a person who picked email for `job`, or a step
+  of a request to whoever follows it. A notice
   carries a title, a text of at most 280 characters a Teams card shows
   whole, a link to the item, and the item's key as a label.
 - **Roadmaps.** A roadmap item names its outcome, who owes it, its place
@@ -6909,7 +6912,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the kind block (`types`: a name, a nature, the labels its form asks,
   an owner, and whether its requests are open); the shipped kind lists a
   question, a problem, and a change, a kind with its own list takes
-  that one in its place, and a new request takes its type's owner. Triage names its scope,
+  that one in its place, and a new request takes its type's owner. A type
+  may name its approvers (`approvers`: people, teams, or `label:<name>`,
+  the person its asker names on the form; VAN-3155 point 8). The hub asks
+  each one question, approve or decline, in `tracking/approvals.ts`; the
+  accept needs every yes (the `approved` need, worked out from the type
+  and the answers in `tracking/approval-read.ts`, never a state), for the
+  words they read; a decline declines the request with its reason as the
+  public note; and nobody approves their own. Triage names its scope,
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, triaging, waiting, triaged,
@@ -6918,7 +6928,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   function answers (`findReadable` in `tracking/access.ts`; `findItem`
   answers the whole alone and refuses a public reader). The space's
   people, its owner, and its holders read it whole. Its asker, a person
-  it asks, a watcher, and while it is open everyone who may file there
+  it asks, its approvers, a watcher, and while it is open everyone who may file there
   read its public view: `tracking/public-view.ts` and
   `tracking/public-log.ts` build it from a list of what is shown, and
   every way out (the page, the API, the text, the change feed, a list, a
@@ -7007,7 +7017,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   when its alignment quotes the line (the need `cited`, VAN-3149); the
   asker is told what became of their request, with the line, and may
   answer back, which returns it to new and tells whoever declined it
-  (or the person their agent acts for) and its owner, not the agent. Once accepted, the asker hears again when the work it became (an item that links `came-from` it) is done, with the request's link (ORC-0077 point 11). A kind's `#declines` part counts its declined items by the
+  (or the person their agent acts for) and its owner, not the agent.
+  The asker watches their request from its filing (`tracking/store.ts`),
+  and may stop. Its watchers are told each public step
+  (`tracking/request-steps.ts`): taken on, a reply, a question and its
+  answer, resolved, declined, a duplicate, withdrawn, open again, and each
+  piece of the work it became that is done. Each is a `request` notice
+  built from the event's public form, so a team note tells them nothing.
+  It goes by email by default, also to a person who never signed in, with
+  a signed link that ends that one watch and does nothing else
+  (`tracking/unfollow.ts`). A word the asker adds tells its owner and its
+  holders. `vantage.request.notices` counts those emails, sent and failed.
+  A kind's `#declines` part counts its declined items by the
   line each quotes.
 - **Goals.** The hub ships `goal`, a kind a workspace builds on. A goal
   has a year or a period, a weight (its owner's review weight, in

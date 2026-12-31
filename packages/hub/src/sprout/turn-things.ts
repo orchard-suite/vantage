@@ -101,9 +101,15 @@ async function toolsOf(ctx: AppContext, orgId: string): Promise<ToolSaid> {
 /** The turn's own tool calls that ended, in order; a subagent's are its own. */
 async function callsOf(db: Db, t: EndedTurn): Promise<Call[]> {
   const rows = await db.query<{ call: string; name: string; input: unknown; output: string; error: boolean; at: Date }>(
-    `select s.body->>'call' as call, s.body->>'name' as name, coalesce(e.body->'input', s.body->'input') as input, e.body->>'output' as output, (e.body->>'error')::boolean as error, e.at
-       from sprout_events s join sprout_events e on e.conversation_id = s.conversation_id and e.body->>'kind' = 'tool.ended' and e.body->>'call' = s.body->>'call'
-      where s.conversation_id = $1 and s.body->>'kind' = 'tool.started' and s.body->>'turn' = $2 and not (s.body ? 'parent') order by s.seq`,
+    // Each side is read out of its events once, then joined on those words: a join on the events themselves opens each one again for every call it is held against.
+    `with began as materialized (
+       select s.seq, s.body->>'call' as call, s.body->>'name' as name, s.body->'input' as input
+         from sprout_events s where s.conversation_id = $1 and s.body->>'kind' = 'tool.started' and s.body->>'turn' = $2 and not (s.body ? 'parent')),
+          ended as materialized (
+       select e.at, e.body->>'call' as call, e.body->'input' as input, e.body->>'output' as output, (e.body->>'error')::boolean as error
+         from sprout_events e where e.conversation_id = $1 and e.body->>'kind' = 'tool.ended')
+     select b.call, b.name, coalesce(e.input, b.input) as input, e.output, e.error, e.at
+       from began b join ended e on e.call = b.call order by b.seq`,
     [t.conversationId, t.turn],
   );
   return rows.map((r) => ({ ...r, at: new Date(r.at).toISOString() }));

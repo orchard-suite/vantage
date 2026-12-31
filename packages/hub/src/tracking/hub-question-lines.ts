@@ -5,12 +5,12 @@
  * judges it as a case of its own (scripts/cold/cases).
  */
 import { FULFIL_ASK, RUN_ASK } from '../catalog/runs.ts';
-import { droppedPartsQuestion, droppedWorkQuestion, mayStartQuestion, orphanQuestion, personLineQuestion, spentQuestion, stoppedQuestion } from './hub-questions.ts';
+import { approveQuestion, droppedPartsQuestion, droppedWorkQuestion, mayStartQuestion, orphanQuestion, personLineQuestion, spentQuestion, stoppedQuestion } from './hub-questions.ts';
 import type { HubQuestion } from './question-shape.ts';
 import { RECORD_ASK } from './record-waits.ts';
 import { waitQuestion } from './waited.ts';
 
-export const HUB_LINES = ['orphan', 'person-line', 'stopped-goal', 'spent-budget', 'run-ended-badly', 'action-ended-badly', 'record-not-accepted', 'dropped-work', 'dropped-parts', 'start'] as const;
+export const HUB_LINES = ['orphan', 'person-line', 'stopped-goal', 'spent-budget', 'run-ended-badly', 'action-ended-badly', 'record-not-accepted', 'dropped-work', 'dropped-parts', 'start', 'approve'] as const;
 export type HubLine = (typeof HUB_LINES)[number];
 
 /** The hub's questions about one item; each wait's words are as the hub makes them from what it waited on. */
@@ -30,6 +30,7 @@ export function hubLines(key: string, title: string): Readonly<Record<HubLine, H
       { key: 'SW-42', title: 'Open a saved cart on a phone', url: 'https://hub.example/w/shop/work/SW-42', state: 'Dropped', on: '2026-12-14', why: 'Too few shoppers asked for it.', next: [] },
     ]),
     start: mayStartQuestion('Bo', 'Shop', [`${key} (${title})`, 'SW-41 (Show the sale price on the cart page)'], 'Ship the shop for the spring sale'),
+    approve: approveQuestion(key, title, 'Something to buy', [{ title: 'Store', value: 'North' }, { title: 'What it costs a month', value: 40 }], 'Shoppers lose what they picked when they close the page. The cart service we want to pay for keeps it for them.'),
     'record-not-accepted': waitQuestion(RECORD_ASK, '**SHOP-2001 (Prices come from one cache) was declined.**', 'Two caches are kept until the old tills are replaced.', ' [The decision](https://hub.example/w/shop/decisions/SHOP-2001).'),
   };
 }
