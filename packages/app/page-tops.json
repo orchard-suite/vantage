@@ -1082,6 +1082,20 @@
       }
     },
     {
+      "path": "/w/beacon/activity",
+      "view": "space-activity",
+      "for": "what changed",
+      "at": ".st-tbl",
+      "wide": {
+        "above": 1,
+        "starts": "ae ada example"
+      },
+      "phone": {
+        "above": 0,
+        "starts": "ae ada example"
+      }
+    },
+    {
       "path": "/w/beacon/jobs",
       "view": "space-jobs",
       "for": "the jobs",

@@ -1279,7 +1279,7 @@ features:
     - PUT /api/v1/workspaces/:workspace/leads
     - PUT /api/v1/workspaces/:workspace/owner
     - PUT /api/v1/workspaces/:workspace/read-only
-    pages: [/w/:workspace, /settings/spaces/:workspace, "/w/:workspace?tab=activity", "/w/:workspace?tab=settings"]
+    pages: [/w/:workspace, /settings/spaces/:workspace, /w/:workspace/activity, "/w/:workspace?tab=settings"]
     tools: [vantage_workspaces]
     jobs: [space-lists]
 - id: members

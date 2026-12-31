@@ -21,7 +21,7 @@ import { delegationRows } from './account-delegations.ts';
 import { grantsModel } from '../grants/model.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { kindSetup } from './work-routes.ts';
-import { workspaceActivity, workspaceInvites, workspaceMembers, workspacePublications, workspaceSources } from './workspace-data.ts';
+import { workspaceInvites, workspaceMembers, workspacePublications, workspaceSources } from './workspace-data.ts';
 import { workspaceAuthority } from '../governance/workspace-authority.ts';
 import { workspaceScope } from '../scopes/outline.ts';
 import { moveReportOf } from '../sources/move-report.ts';
@@ -51,7 +51,7 @@ import { hubPolicy } from '../hub-settings.ts';
 import { can, overrides } from '../roles.ts';
 
 /** The workspace tabs whose content is a space's settings now, and the section each one opens. */
-export const SETTINGS_TABS: Readonly<Record<string, string>> = { members: 'sp-members', connectors: 'sp-connectors', publications: 'sp-pubs', settings: 'sp-general', activity: 'sp-activity' };
+export const SETTINGS_TABS: Readonly<Record<string, string>> = { members: 'sp-members', connectors: 'sp-connectors', publications: 'sp-pubs', settings: 'sp-general' };
 
 export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -119,13 +119,12 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     const author = workspace.granted === 'author';
     const kinds = await kindsIn(ctx.dbRead, p.orgId, [workspace.id]);
     const owner = isWorkspaceOwner(p, workspace);
-    const [workspaces, sources, publications, members, invites, activity, setup, authority, source, scope, program, ownerPerson, scopes, jobs, layer, builders, move] = await Promise.all([
+    const [workspaces, sources, publications, members, invites, setup, authority, source, scope, program, ownerPerson, scopes, jobs, layer, builders, move] = await Promise.all([
       memberWorkspaces(ctx.db, p),
       workspaceSources(ctx, workspace),
       workspacePublications(ctx.db, workspace),
       author ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined),
       author ? workspaceInvites(ctx.db, workspace) : Promise.resolve(undefined),
-      workspaceActivity(ctx.db, workspace, p.userId),
       kinds.length ? kindSetup(ctx, p, workspace.slug, kinds) : Promise.resolve([]),
       workspace.kind === 'team' ? workspaceAuthority(ctx.dbRead, p, workspace) : Promise.resolve(undefined),
       mirrorView(ctx, workspace),
@@ -153,7 +152,6 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       publications,
       approvalRequired: (await hubPolicy(ctx, p.orgId)).PUBLICATION_APPROVAL,
       connectorApproval: (await hubPolicy(ctx, p.orgId)).CONNECTOR_APPROVAL,
-      activity,
       setup,
       source,
       ...(move ? { move } : {}),

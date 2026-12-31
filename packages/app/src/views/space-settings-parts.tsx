@@ -323,5 +323,3 @@ export function AuthoritySec({ a }: { readonly a: NonNullable<Space['authority']
 }
 
 const MEMBER_COLS = cols('minmax(0,2fr) minmax(0,1.4fr) 152px minmax(0,.8fr) 84px');
-
-export const ACTIVITY_COLS = cols('minmax(0,1fr) auto');
