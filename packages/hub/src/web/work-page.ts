@@ -228,6 +228,8 @@ export const WORK_CSS = `
 .rq-near li span{color:var(--muted);font-size:var(--fs-s);line-height:1.45}
 .rq-near li .btn{margin-top:6px}
 @container main (min-width:940px){.rq-near:not(.none){position:absolute;left:664px;top:0;width:calc(100% - 664px);max-width:380px;margin:0}}
+.rq-where{width:100%;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.rq-else{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:0;max-width:640px;color:var(--ink2);font-size:var(--fs-s)}
 .rq-types{width:100%;max-width:960px;margin:0 0 6px;padding:0;border:0}
 .rq-types legend{padding:0;margin:0 0 8px}
 

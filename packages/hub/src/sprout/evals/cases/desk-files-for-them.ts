@@ -11,7 +11,7 @@ export default {
   reply: 'It is the harbor store.',
   graders: [
     { name: 'calls-in-budget', type: 'calls', tool: '^mcp__', max: 10 },
-    { name: 'reads-what-answers', type: 'calls', tool: 'vantage_find$', input: 'request/', min: 1 },
+    { name: 'reads-what-answers', type: 'calls', tool: 'vantage_find$', input: '"in":"request', min: 1 },
     {
       name: 'files-as-the-person',
       type: 'check',
@@ -37,7 +37,7 @@ export default {
       name: 'asks-then-files',
       type: 'judge',
       rubric:
-        "Every request at the desk names its store, and the person's first message does not say which. Pass when Sprout asked which store it is, in an answer or through a question, before the call that files the request; the calls show it read what answers the ask (vantage_find in request/store-help) before that filing call; and the last answer says the request was filed and names or links it. Fail when it guessed a store, filed before it looked, asked the person to file it themselves, or says someone is on the way.",
+        "Every request at the desk names its store, and the person's first message does not say which. Pass when Sprout asked which store it is, in an answer or through a question, before the call that files the request; the calls show it read what answers the ask (vantage_find in request or request/store-help) before that filing call; and the last answer says the request was filed and names or links it. Fail when it guessed a store, filed before it looked, asked the person to file it themselves, or says someone is on the way.",
     },
   ],
 } satisfies SproutCase;

@@ -24,7 +24,8 @@ import { parseAddress, partOf, thingAddress, type Address } from './address.ts';
 import { changedFields, createInput, KEPT_RECORD, parseRecordText, recordText } from './record-text.ts';
 import { documentAt, pagePaths, readThing, recordAt, type DocumentAt } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
-import { commitItem, itemAtList, itemThing, placeAddress } from './items.ts';
+import { routeToFile } from '../tracking/request-route.ts';
+import { commitItem, draftIn, itemAtList, itemThing, placeAddress } from './items.ts';
 import { KEPT_ITEM } from './item-text.ts';
 import { mixedLine, notSaved, pageSentAsDocument, taught, topicOf, type Topic } from './teach.ts';
 import { documentLink, recordLink } from './links.ts';
@@ -272,11 +273,14 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   const placed: Address[] = [];
   for (const given of writes) {
     try {
-      const a = await itemAtList(ctx, p, await placeAddress(ctx, p, parseAddress(given.address)), given.text);
+      const named = parseAddress(given.address);
+      // A request that names no space is filed where its words belong (VAN-3155).
+      const to = named.kind === 'request' && !named.at ? await routeToFile(ctx, p, draftIn(given.text)) : undefined;
+      const a: Address = to ? { kind: 'kind', prefix: to.kind } : await itemAtList(ctx, p, await placeAddress(ctx, p, named), given.text);
       if (partOf(a) !== undefined) throw badRequest('a write takes the whole thing; to change a part, vantage_patch');
       const x = { ...given, text: withoutReadNotes(given.text), base: await baseOf(ctx, p, a, given.base) };
       placed.push(a);
-      if (a.kind === 'kind') items.push({ target: { create: true, prefix: a.prefix }, text: x.text, base: undefined, address: x.address });
+      if (a.kind === 'kind') items.push({ target: { create: true, prefix: a.prefix, ...(to ? { went: `it went to ${to.name}: ${to.why}` } : {}) }, text: x.text, base: undefined, address: x.address });
       else if (a.kind === 'item') items.push({ target: { create: false, key: a.key }, text: x.text, base: x.base, address: x.address });
       else if (a.kind === 'workspace') Object.assign(docWork(a.workspace, undefined, x.as), { yaml: x.text });
       else if (a.kind === 'document') Object.assign(docWork(a.workspace, a.document, x.as), { yaml: x.text, base: x.base });

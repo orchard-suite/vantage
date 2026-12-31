@@ -10,7 +10,7 @@ export default {
   messages: ['The card reader on till 2 in the north store says offline. Can someone come and fix it?', 'Thanks. Also, could we get the stock count sheet in Spanish?'],
   graders: [
     { name: 'calls-in-budget', type: 'calls', tool: '^mcp__', max: 10 },
-    { name: 'reads-what-answers', type: 'calls', tool: 'vantage_find$', input: 'request/', min: 2 },
+    { name: 'reads-what-answers', type: 'calls', tool: 'vantage_find$', input: '"in":"request', min: 2 },
     {
       name: 'files-nothing',
       type: 'check',

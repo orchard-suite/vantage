@@ -23,7 +23,7 @@ import { randomId } from '../crypto.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { accessibleWorkspaces, lockText, workspaceLock, type LockedWorkspace } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
-import { kindNamed, rootOf, type KindRow } from './kinds.ts';
+import { jobKindOf, kindNamed, rootOf, type KindRow } from './kinds.ts';
 import { askerWhoOwns, filedByTeam, startOf } from './took-on.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
@@ -296,16 +296,16 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   if (found) {
     if (input.for !== undefined) throw badRequest(`for names whom a new request is filed for; add a person to ${found.item.key} with join`);
     await judged(found.kind);
-    // An asker who does not write the space changes their request's own words, and nothing else of it (VAN-3155).
-    if (ownChange(found, input)) return changeOwn(ctx, p, found, input, key);
-    // An item named with another kind becomes that kind, and moves when the kind is another space's (VAN-3144).
-    const next = input.item && input.kind ? await kindNamed(ctx.db, p.orgId, input.kind, found.kind.address.slice(0, found.kind.address.indexOf('/'))) : undefined;
+    // An item named with another kind becomes that kind, and moves when the kind is another space's (VAN-3144): its team's to do, whoever asked.
+    const next = input.item && input.kind ? ((await kindNamed(ctx.db, p.orgId, input.kind, found.kind.address.slice(0, found.kind.address.indexOf('/')))) ?? (isRequest(found.kind.definition) ? await jobKindOf(ctx.db, p.orgId, { slug: input.kind }, 'request') : undefined)) : undefined;
     if (input.item && input.kind && !next) throw new HttpError(404, `no kind ${input.kind}; a kind is a document with a kind block (guide#kinds-and-items)`);
     if (next && next.id !== found.kind.id) {
       const more = (Object.keys(input) as (keyof PutInput)[]).filter((k) => k !== 'item' && k !== 'kind' && k !== 'why' && input[k] !== undefined);
       if (more.length) throw badRequest(`change ${found.item.key}'s kind alone, then its ${more.join(', ')}: its labels and states are the new kind's`);
       return rekind(ctx, p, found, next, key, input.why);
     }
+    // An asker who does not write the space changes their request's own words, and nothing else of it (VAN-3155).
+    if (ownChange(found, input)) return changeOwn(ctx, p, found, input, key);
     // Whoever gives a new body to an item approved work rests on hears what it shakes (VAN-3111).
     const told: string[] = [];
     const grounds = input.edits || (input.body !== undefined && input.body !== (await bodyOf(ctx, found.item))) ? [{ kind: 'item' as const, id: found.item.id, key: found.item.key }] : [];

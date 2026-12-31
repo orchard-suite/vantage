@@ -5,7 +5,7 @@
  * and a person who may not see it is answered as if it did not exist.
  */
 import { ownersOf, sharersOf } from '../scopes/owning.ts';
-import { askedTypes } from './request-model.ts';
+import { requestForm } from './request-model.ts';
 import { spaceTags } from '../tracking/tags.ts';
 import { askedGot } from '../review/asked.ts';
 import { itemHref } from './item-href.ts';
@@ -65,7 +65,7 @@ import { classOf, kindNamed, kindSlug, kindsIn, rootOf, type KindRow, linesUp } 
 import { taskKindIn } from '../tracking/projects.ts';
 import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
-import { requestDoor } from '../tracking/request-door.ts';
+import { placesToAsk, requestDoor } from '../tracking/request-door.ts';
 import { draftFor } from '../tracking/request-drafts.ts';
 import { publicItem, requestSide } from './public-item.ts';
 import { itemUrl } from './work-page.ts';
@@ -184,14 +184,19 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/request/:at', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    const { kind, mine } = await requestDoor(ctx, p, c.req.param('at'));
+    const door = await requestDoor(ctx, p, c.req.param('at'));
     // A draft the reader kept fills the form (VAN-3155 point 14); one already sent opens the request it became.
     const kept = c.req.query('draft');
     const draft = kept ? await draftFor(ctx, p, kept) : undefined;
     if (draft && 'key' in draft) return c.redirect(itemHref(draft.workspace, draft.key));
-    const at = await maybe<{ slug: string; scope: string | null }>(ctx.db, 'select slug, scope from workspaces where id = $1', [kind.workspace_id]);
-    const scope = at?.scope ? ((await scopeNamed(ctx.db, p.orgId, at.scope))?.name ?? at.scope) : null;
-    return sendPage(ctx, c, { title: kind.name, place: { kind: 'work' }, crumbs: [{ label: kind.name }], view: { kind: 'request', asks: { address: kind.address, name: kind.name }, workspace: at?.slug ?? '', scope, types: askedTypes(kind.definition), ...(draft && draft.kind === kind.address ? { draft } : {}), ...(mine?.role === 'author' ? { team: true as const } : {}) } });
+    return sendPage(ctx, c, { title: door.kind.name, place: { kind: 'work' }, crumbs: [{ label: door.kind.name }], view: { kind: 'request', form: await requestForm(ctx, p, door), ...(draft && draft.kind === door.kind.address ? { draft } : {}) } });
+  });
+
+  // The door that names no space (VAN-3155 point 6): the words say where a request belongs, and the asker may pick another.
+  app.get('/request', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    return sendPage(ctx, c, { title: 'New request', place: { kind: 'work' }, crumbs: [{ label: 'New request' }], view: { kind: 'request', places: await placesToAsk(ctx, p) } });
   });
 
   // A scope's status update (VAN-3031), as the text space answers it.

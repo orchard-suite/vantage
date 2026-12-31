@@ -12,7 +12,7 @@ import type { Asked, AskedRow, SentRow } from '../../../hub/src/tracking/asked.t
 import type { AskPlace } from '../../../hub/src/tracking/request-door.ts';
 import type { RequestDraft } from '../../../hub/src/tracking/request-drafts.ts';
 import { dayOf, nearDay } from '../../../hub/src/day.ts';
-import { MenuButton, WriteError } from '../kit/controls.tsx';
+import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { PageHeader, Ring } from '../kit/marks.tsx';
 import { useActs } from '../lib/acts.tsx';
@@ -27,17 +27,15 @@ export const draftApi = (id: string): string => `/api/v1/me/request-drafts/${enc
 /** The form a draft was written on, filled with it. */
 const draftForm = (d: RequestDraft): string => `/request/${encodeURIComponent(d.kind.replace('/', ':'))}?draft=${encodeURIComponent(d.id)}`;
 
-/** Where the reader may ask for something new: the one space, or a choice of them. */
+/** Where the reader may ask for something new: the one space that takes it, or the page where their words say which. */
 export function AskFor({ places }: { readonly places: readonly AskPlace[] }) {
   if (!places.length) return null;
-  if (places.length === 1)
-    return (
-      <a className="btn sm primary" href={places[0]!.href}>
-        <Icon name="plus" size={14} />
-        New request
-      </a>
-    );
-  return <MenuButton label="New request" ariaLabel="New request, in which space" align="right" items={places.map((s) => ({ label: s.name, href: s.href }))} />;
+  return (
+    <a className="btn sm primary" href={places.length === 1 ? places[0]!.href : '/request'}>
+      <Icon name="plus" size={14} />
+      New request
+    </a>
+  );
 }
 
 function Section({ id, title, n, act, children }: { readonly id: string; readonly title: string; readonly n: number; /** What the heading's line offers, at its end. */ readonly act?: ReactNode; readonly children: ReactNode }) {

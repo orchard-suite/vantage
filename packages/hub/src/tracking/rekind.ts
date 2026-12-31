@@ -19,6 +19,7 @@ import { mint } from './codes.ts';
 import { takesPart, type KindRow } from './kinds.ts';
 import { checkLabels, withRequired } from './labels.ts';
 import type { EventData, ItemState } from './state.ts';
+import { arrivesNew, firstState, freshThere, maySendTo, sendsOn, sentLine } from './request-send-on.ts';
 import { spaceTags, tagEvent } from './tags.ts';
 import { commit, type WriteAnswer } from './write.ts';
 
@@ -83,15 +84,18 @@ export async function rekind(ctx: AppContext, p: Principal, f: Found, kind: Kind
   });
 }
 
-/** Moves an item to a kind of another space, in one act: its mover writes both spaces, and the space it goes to is at its level or higher (VAN-2015). */
+/** Moves an item to a kind of another space, in one act: its mover writes both spaces, or sends a request on to where it belongs, and the space it goes to is at its level or higher (VAN-2015). */
 async function across(ctx: AppContext, p: Principal, f: Found, kind: KindRow, members: Awaited<ReturnType<typeof membersOf>>, key: string | undefined, why: string | undefined): Promise<WriteAnswer> {
   const here = (await workspaceById(ctx.db, f.item.workspaceId))!;
-  const to = await requireWorkspaceById(ctx.db, p, kind.workspace_id, 'author');
+  // A request goes on to the space it belongs in, which its team need not write (VAN-3155 point 6).
+  const on = sendsOn(f.item, f.kind, kind);
+  const to = on ? (await workspaceById(ctx.db, kind.workspace_id))! : await requireWorkspaceById(ctx.db, p, kind.workspace_id, 'author');
+  if (on) await maySendTo(ctx, p, to, f.item);
   const exit = await mayGo(ctx.db, p.orgId, { userId: p.userId, inSession: inSession(p), why }, f.item.key, here, to);
   const kept = new Set((await spaceTags(ctx.db, to.id)).map((t) => t.name));
   const answer = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
-    const at = stateIn(kind, s.state, s.class);
+    const at = on && arrivesNew(f.kind.definition, s) ? firstState(kind.definition) : stateIn(kind, s.state, s.class);
     const m = await mint(tx, kind);
     const stray = strayLabels(kind, s.labels);
     const tagged = tagEvent(s.tags, s.tags.filter((t) => kept.has(t)));
@@ -105,13 +109,15 @@ async function across(ctx: AppContext, p: Principal, f: Found, kind: KindRow, me
       ...(s.rank !== null ? [{ type: 'placed' as const, rank: null }] : []),
       // One that served its old space's scope, or none, serves the scope of the space it goes to; a scope set by hand stands.
       ...(serves ? [{ type: 'scoped' as const, scope: to.scope }] : []),
+      ...(on ? [{ type: 'noted' as const, text: sentLine(here, to, m.key, why), audience: 'public' as const }] : []),
       { type: 'rekinded', kindId: kind.id, from: f.kind.id, state: at.id, class: at.class, workspaceId: to.id },
       { type: 'renumbered', series: m.series, number: m.number, key: m.key, from: s.key },
-      ...filled(kind, s.labels, stray),
+      // What a request's form asks there is its new team's to fill, never the hub's to guess.
+      ...(on ? await freshThere(tx, p.orgId, s, f.kind, kind) : filled(kind, s.labels, stray)),
     ];
     return {
       events: events.map((data) => ({ id: s.id, data })),
-      line: `${s.key} moved to ${listAddress(kind.address)} as ${m.key}, in ${at.id}; its old key still finds it${serves ? `; it serves ${to.scope} now` : ''}${lost.length ? `; ${to.slug} has no place for ${lost.join(', ')}, which its history keeps` : ''}`,
+      line: `${s.key} ${on ? 'was sent on' : 'moved'} to ${listAddress(kind.address)} as ${m.key}, in ${at.id}; its old key still finds it${serves ? `; it serves ${to.scope} now` : ''}${lost.length ? `; ${to.slug} has no place for ${lost.join(', ')}, which its history keeps` : ''}`,
       key: m.key,
       named: (x) => namedBy(kind.definition, x, members),
     };

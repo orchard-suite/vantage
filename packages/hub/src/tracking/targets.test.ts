@@ -104,6 +104,10 @@ describe('working time', () => {
     expect(on(log([filed, declined, back]), '2026-10-13T10:00').targets[1]).toMatchObject({ state: 'running', left: 6 * HOUR_MS });
     expect(on(log([filed, ['2026-10-09T16:00', { type: 'moved', from: 'new', to: 'withdrawn', class: 'parked', note: 'Found it' }, asker]]), '2026-10-20T10:00').targets).toEqual([]);
     expect(on(log([filed]), '2026-10-09T16:00', 'change').targets.map((x) => x.what)).toEqual(['answer']);
+
+    // Sent on from another space after a week, with its old team's answer, it owes its new team's whole time from then.
+    const sent = ['2026-10-13T10:00', { type: 'rekinded', kindId: 'k2', from: 'k1', state: 'new', class: 'not-started', workspaceId: 'w2' }, null, 'person'] as const;
+    expect(on(log([filed, note('2026-10-09T15:40', bob, 'person', 'public'), sent] as never), '2026-10-13T11:00').targets[0]).toMatchObject({ state: 'running', left: 3 * HOUR_MS });
     expect(id).toBe(item.id);
   });
 });
