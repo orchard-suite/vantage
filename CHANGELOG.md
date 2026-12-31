@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.150.0](https://github.com/orchard-suite/vantage/compare/v11.149.0...v11.150.0) (2026-12-31)
+
+### Features
+
+* **vantage:** show each page's data at its top ([4833bc5](https://github.com/orchard-suite/vantage/commit/4833bc5df529a0e270296e829fd6cac47cd0c34b))
+
 ## [11.149.0](https://github.com/orchard-suite/vantage/compare/v11.148.0...v11.149.0) (2026-12-31)
 
 ### Features
