@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.153.2](https://github.com/orchard-suite/vantage/compare/v11.153.1...v11.153.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** save and find pages in fewer trips ([4a17663](https://github.com/orchard-suite/vantage/commit/4a176635b10a02f42c11539244a8f22bb5b17cf6))
+
 ## [11.153.1](https://github.com/orchard-suite/vantage/compare/v11.153.0...v11.153.1) (2026-12-31)
 
 ### Bug Fixes
