@@ -17,15 +17,15 @@
  * answers a mail a request holds is a public note on that request instead,
  * whoever on the thread sent it: it files nothing, and lets them read nothing.
  *
- * A sender nobody vouched for, and one the hub has not met, gets no answer:
- * a reply to a made-up address would be mail to a stranger. Everything taken
- * and dropped is counted, by why.
+ * A sender the hub has not met is let in when the organization's catalog
+ * lists them (people/listed.ts). A sender nobody vouched for, and one neither
+ * knows, gets no answer: a reply to a made-up address would be mail to a
+ * stranger. Everything taken and dropped is counted, by why.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { normalAddress } from '../auth/address.ts';
-import { holdersOf } from '../auth/people.ts';
 import { sha256 } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
 import { filesInto, whomToAsk, type Space } from '../filers.ts';
@@ -33,6 +33,7 @@ import { badRequest, HttpError } from '../http.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { notifyPerson } from '../notify/notify.ts';
 import { replyToken } from '../notify/reply-token.ts';
+import { holderOrListed } from '../people/listed.ts';
 import { findReadableById, requireAuthorOrAsker, type Found } from '../tracking/access.ts';
 import { askersWords } from '../tracking/audience-rule.ts';
 import { noteOn } from '../tracking/attach-write.ts';
@@ -105,7 +106,7 @@ export async function takeAnswer(ctx: AppContext, app: Principal, client: string
 async function fromPerson(ctx: AppContext, app: Principal, client: string, event: Event, d: SentData): Promise<AnswerTaken> {
   if (!d.vouched) return { event: 'dropped', reason: 'unvouched' };
   const from = normalAddress(d.from);
-  const holder = from && (await holdersOf(ctx.db, app.orgId, [from])).get(from);
+  const holder = from && (await holderOrListed(ctx, app.orgId, from));
   const sender = holder && !holder.disabled ? await personPrincipal(ctx.db, holder.userId) : undefined;
   if (!sender || sender.orgId !== app.orgId) return { event: 'dropped', reason: 'stranger' };
   return 'token' in d ? reply(ctx, app, client, event, d, sender) : mail(ctx, app, client, event, d, sender);

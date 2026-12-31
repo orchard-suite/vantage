@@ -10868,8 +10868,12 @@ request form, the space's outline, and `request/<space>` show it.
   that thread, files nothing: its new words are its sender's public note
   on the request, and the request's owner hears. So never file a second
   request for it. A sender who could not read the request still cannot.
+- A sender who never signed in is let in when the organization's catalog
+  lists their address (the `people` of `scopes#catalog`), and files as
+  themselves.
 - A sender the hub knows who may not file there is mailed whom to ask. One
-  it does not know, or cannot be sure of, gets no answer.
+  neither it nor the catalog knows, or it cannot be sure of, gets no
+  answer.
 
 ### Stakeholders
 
@@ -14984,7 +14988,9 @@ to that link.
   mirrored. An item whose parent is mirrored later joins it on a later
   run, and items mirrored before the hub kept parents gain them on the
   next runs, with no full read. A ticket's other links (waits on,
-  relates, duplicates) cross projects the same way. So `under: SHOP-1` finds the whole
+  relates, duplicates) cross projects the same way. Once the other
+  project's work has moved in, its links stay when the tracker stops
+  naming them, as it does for a project it archives. So `under: SHOP-1` finds the whole
   tree, a board's cards name the type and the parent, and
   `SHOP-1/parts` draws the tree as a roadmap.
 - **Secrets never come across.** Every text a connector brings in (a
