@@ -24,11 +24,12 @@ import type { Question } from '../tracking/state.ts';
 import { startedOn } from '../tracking/started.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
 import { deskOf } from '../desk/held.ts';
-import { ITEM_FORMS } from '../desk/queue.ts';
+import { ITEM_FORMS, type DeskRow } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
 import { timeSetting } from '../time/settings.ts';
 import { dayOf, dayText, minuteText, nearDay } from '../day.ts';
-import { YOUR_TURN } from './go-words.ts';
+import { seenEnds, type HeldEnd } from '../tracking/held-up.ts';
+import { waitOnIt, YOUR_TURN } from './go-words.ts';
 import { runHref } from '../floor/words.ts';
 import { itemUrl } from './work-views.ts';
 import { readingsOf } from '../sprout/plan-refresh.ts';
@@ -36,7 +37,7 @@ import { checkedSoFar, locksOf, type Lock } from '../tracking/lock.ts';
 import { reviewOpen, type Review } from '../tracking/review-shape.ts';
 import { openKeys } from '../tracking/plan-refresh.ts';
 import { viewNamed } from './orchestrate-filter.ts';
-import { highAt, highName, viewAt, type AtWorkNow, type AtWorkRow, type PlanGroup, type PlanLine, type Stopped } from './orchestrate-page-model.ts';
+import { highAt, highName, viewAt, type AtWorkNow, type AtWorkRow, type PlanGroup, type PlanLine, type Stopped, type WaitingPlan } from './orchestrate-page-model.ts';
 import { planRefresh } from './plan-refresh.ts';
 
 /** The most open plans listed, and how many of the finished. */
@@ -65,8 +66,9 @@ interface Row {
 
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
-/** The items the reader's Inbox holds an ask on: what needs them in a plan, by the one rule its own page groups by. */
-const askKeys = async (ctx: AppContext, p: Principal): Promise<string[]> => (await deskOf(ctx, p, (s) => s)).desk.rows.filter((r) => isAsk(r.lane) && ITEM_FORMS.has(r.form)).map((r) => r.key);
+/** What the reader's Inbox asks them: what needs them in a plan, by the one rule its own page groups by. */
+const asksNow = async (ctx: AppContext, p: Principal): Promise<readonly DeskRow[]> => (await deskOf(ctx, p, (s) => s)).desk.rows.filter((r) => isAsk(r.lane));
+const itemKeys = (rows: readonly DeskRow[]): string[] => rows.filter((r) => ITEM_FORMS.has(r.form)).map((r) => r.key);
 
 /** Each plan in view, as its line. */
 export async function planLines(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], own: boolean, today: string, views: Promise<readonly SavedQuery[]> | readonly SavedQuery[] = []): Promise<readonly PlanLine[]> {
@@ -83,7 +85,9 @@ export async function planLines(ctx: AppContext, p: Principal, places: readonly 
         where i.org_id = $1 and k.root = 'plan' and ${which} and ${part} and ${vis.sql} order by (i.review is not null and i.review -> 'ended' is null) desc, i.updated_at desc, i.key limit $${n}`,
       [p.orgId, p.userId, list, ...vis.params, limit],
     );
-  const [open, done, asked, saved] = await Promise.all([read("i.class in ('not-started', 'in-progress')", OPEN_PLANS), read("i.class = 'done'", FINISHED), askKeys(ctx, p), views]);
+  const [open, done, desk, saved, ends] = await Promise.all([read("i.class in ('not-started', 'in-progress')", OPEN_PLANS), read("i.class = 'done'", FINISHED), asksNow(ctx, p), views, seenEnds(ctx, p)]);
+  const asked = itemKeys(desk);
+  const holds = ends.filter((e) => asked.includes(e.item.key));
   const running = open.filter((r) => r.class === 'in-progress');
   const drafts = open.filter((r) => !r.aside);
   const [mine, stands, checks] = await Promise.all([
@@ -100,12 +104,14 @@ export async function planLines(ctx: AppContext, p: Principal, places: readonly 
     const working = [...at.values()].filter((s) => s === 'working').length;
     // A builder at an item counts as at work, as At work now counts it, even while the item asks something too.
     const you = new Set(mine.filter((x) => x.plan === r.id && at.get(x.key) !== 'working').map((x) => x.key));
+    // What holds its work up from outside it needs the reader for it too.
+    const outside = group === 'running' ? holds.filter((e) => e.item.plan?.key !== r.key && e.behind.some((b) => b.plan?.key === r.key)).length : 0;
     const building = working + [...at].filter(([k, s]) => !you.has(k) && s === 'quiet').length;
     const end = text(r.labels['end']);
     const asks = group === 'finished' && r.yours && reviewOpen(r.review);
     const says = group === 'finished' ? reviewWords(r, today) ?? endedWords(r, moved[done.indexOf(r)]!, today) : checks.get(r.id) ?? (group === 'ready' ? readyWords(r, names, today) : undefined);
     const place = lane(r);
-    return { key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), group, items: r.items, shipped: r.shipped, open: r.open, building, working, you: you.size, ...(says ? { says } : {}), ...(asks ? { asks: true as const } : {}), ...(place ? { lane: place } : {}), ...(end ? { by: end } : {}), yours: r.yours };
+    return { key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), group, items: r.items, shipped: r.shipped, open: r.open, building, working, you: you.size, ...(outside ? { outside } : {}), ...(says ? { says } : {}), ...(asks ? { asks: true as const } : {}), ...(place ? { lane: place } : {}), ...(end ? { by: end } : {}), yours: r.yours };
   };
   return [...open, ...done].map(line);
 }
@@ -201,27 +207,57 @@ function startsAfter(waits: readonly OpenWait[]): string {
   return waits.length === 1 ? `starts after ${first.name}` : `starts after ${first.name} and ${waits.length - 1} more`;
 }
 
+/** Where a press puts work nobody started: into the reader's running plan that waits for most of it, the unstarted work between with it; else it starts on its own. Work set aside is the reader's to bring back first, on its page. */
+function freeing(e: HeldEnd, p: Pick<Principal, 'userId'>): Pick<AtWorkRow, 'idle' | 'holds' | 'add' | 'start'> {
+  const plans = new Map<string, { title: string; owner: string | null; behind: string[] }>();
+  for (const b of e.behind) if (b.plan?.runs) (plans.get(b.plan.key) ?? plans.set(b.plan.key, { title: b.plan.title, owner: b.plan.owner, behind: [] }).get(b.plan.key)!).behind.push(b.key);
+  const [first] = [...plans].sort((a, b) => b[1].behind.length - a[1].behind.length);
+  const [one] = e.behind;
+  const { aside, plan } = e.item;
+  return {
+    idle: { ...(plan && !plan.runs ? { plan: plan.title } : {}), ...(aside ? { aside: true as const } : {}) },
+    holds: first ? first[1].title : e.behind.length === 1 ? `${one!.key} (${one!.title})` : `${e.behind.length} items someone started`,
+    ...(aside ? {} : first && first[1].owner === p.userId ? { add: { plan: first[0], title: first[1].title, keys: [e.item.key, ...e.between.map((b) => b.key)], before: first[1].behind[0]! } } : { start: true as const }),
+  };
+}
+
+/** A running plan's waiting work by what it is behind: each item once, under the first end that holds it. */
+function behindOf(keys: readonly string[], ends: readonly HeldEnd[]): WaitingPlan['behind'] {
+  const left = new Set(keys);
+  const out = ends.flatMap((e) => {
+    const n = e.behind.filter((b) => left.delete(b.key)).length;
+    return n ? [{ key: e.item.key, href: itemUrl(e.item.workspace, e.item.key), n }] : [];
+  });
+  return out.length ? out : undefined;
+}
+
 /**
  * The started work the reader may see, in three parts. First, every builder
  * at work, by the plan its work is in, longest at it first. Then what stops
- * until the reader acts, the longest open question first: in a running plan
- * by the rule the plan's own page groups by, else by whose move it is. Last,
- * what waits on anything else: a walk-in (work a person started outside a
- * running plan) as a row, and a running plan's as a count, since the plan's
- * own page holds it. Only the first part takes places under the limit.
+ * until the reader acts, what frees the most started work first, then the
+ * longest open question: in a running plan by the rule the plan's own page
+ * groups by, else by whose move it is. Work nobody started that started
+ * work waits for is here too, wherever it sits (held-up.ts), and so is a
+ * ruling of theirs that started work waits for. Last, what waits on
+ * anything else: a walk-in (work a person started outside a running plan)
+ * as a row, and a running plan's as a count by what it is behind, since the
+ * plan's own page holds it. Only the first part takes places under the limit.
  */
 export async function atWorkNow(ctx: AppContext, p: Principal, work: readonly AtWork[], spaces: readonly string[]): Promise<AtWorkNow> {
-  const [reach, asked] = await Promise.all([reachOf(ctx, p), askKeys(ctx, p)]);
-  const vis = visibleWhere(reach, 5);
+  const [reach, desk, ends] = await Promise.all([reachOf(ctx, p), asksNow(ctx, p), seenEnds(ctx, p)]);
+  const asked = itemKeys(desk);
+  const needs = new Set(asked);
+  const holding = new Map(ends.filter((e) => needs.has(e.item.key)).map((e) => [e.item.key, e] as const));
+  const vis = visibleWhere(reach, 6);
   const rows = await ctx.dbRead.query<{ key: string; title: string; workspace: string; type: string | null; size: string | null; plan: string | null; plan_title: string | null; runs: boolean; at: Date | null; busy: boolean; questions: readonly Question[]; after: OpenWait[] | null }>(
     `select i.key, i.title, w.slug as workspace, i.labels ->> 'type' as type, i.labels ->> 'size' as size, pl.key as plan, pl.title as plan_title, coalesce(pl.class = 'in-progress', false) as runs, i.key = any($2::text[]) as busy, i.questions,
             case when i.key = any($2::text[]) then (select max(e.at) from item_events e where e.item_id = i.id and e.type = 'claimed') end as at,
             case when i.key <> all($2::text[]) and pl.class is distinct from 'in-progress' and not coalesce((i.go ->> 'past')::boolean, false) and not coalesce((i.go ->> 'paused')::boolean, false) and jsonb_array_length(i.questions) = 0 then ${openWaits(vis.sql)} end as after
        from items i join workspaces w on w.id = i.workspace_id left join items pl on pl.id = i.plan_id
       where i.org_id = $1 and ${vis.sql} and i.class in ('not-started', 'in-progress')
-        and (i.key = any($2::text[]) or (i.go is not null and i.workspace_id = any($3::text[])) or (pl.class = 'in-progress' and i.key = any($4::text[])))
+        and (i.key = any($2::text[]) or (i.go is not null and i.workspace_id = any($3::text[])) or (pl.class = 'in-progress' and i.key = any($4::text[])) or i.key = any($5::text[]))
       order by at nulls last, i.go ->> 'at' desc, i.key`,
-    [p.orgId, work.map((x) => x.key), [...new Set(spaces)], asked, ...vis.params],
+    [p.orgId, work.map((x) => x.key), [...new Set(spaces)], asked, [...holding.keys()], ...vis.params],
   );
   const started = await startedOn(ctx, p, rows.map((r) => r.key));
   type Read = (typeof rows)[number];
@@ -235,25 +271,49 @@ export async function atWorkNow(ctx: AppContext, p: Principal, work: readonly At
     const minutes = r.at ? Math.max(1, Math.round((Date.now() - new Date(r.at).getTime()) / 60_000)) : undefined;
     g.rows.push(row(r, minutes === undefined ? 'just started' : `${sofar(minutes)} so far`));
   }
-  const needs = new Set(asked);
   const still = rows.filter((x) => !x.busy && (started.has(x.key) || needs.has(x.key)));
+  // A ruling the reader makes is one ask, on the first started item that waits for it.
+  const rulings = new Map<string, DeskRow>();
+  for (const d of desk) {
+    const held = d.holds?.length && !ITEM_FORMS.has(d.form) ? still.find((r) => started.has(r.key) && !needs.has(r.key) && d.holds!.includes(r.key)) : undefined;
+    if (held && !rulings.has(held.key)) rulings.set(held.key, d);
+  }
   const who = { userId: p.userId, teamIds: p.teamIds ?? [] };
   const you = still
-    .filter((r) => (r.runs ? needs.has(r.key) : !r.after?.length && started.get(r.key)?.yours))
-    .map((r) => ({ r, q: r.questions.filter((q) => asks(q, who)).sort((a, b) => a.at.localeCompare(b.at))[0] }))
-    .sort((a, b) => Number(!a.q) - Number(!b.q) || (a.q?.at ?? '').localeCompare(b.q?.at ?? ''));
+    .filter((r) => holding.has(r.key) || rulings.has(r.key) || (r.runs ? needs.has(r.key) : !r.after?.length && started.get(r.key)?.yours))
+    .map((r) => {
+      const q = r.questions.filter((x) => asks(x, who)).sort((a, b) => a.at.localeCompare(b.at))[0];
+      const ruling = rulings.get(r.key);
+      return { r, q, ruling, end: holding.get(r.key), at: q?.at ?? ruling?.at };
+    })
+    .sort((a, b) => (b.end?.behind.length ?? 0) - (a.end?.behind.length ?? 0) || Number(!a.at) - Number(!b.at) || (a.at ?? '').localeCompare(b.at ?? ''));
   const mine = new Set(you.map((x) => x.r.key));
   // A question of a run the hub keeps opens in that agent's panel.
   const asking = you.flatMap(({ q }) => (q?.run ? [q.run] : []));
   const kept = new Set((asking.length ? await ctx.dbRead.query<{ id: string }>('select id from runs where org_id = $1 and agent_id is not null and id = any($2::text[])', [p.orgId, asking]) : []).map((r) => r.id));
   const rest = still.filter((r) => !mine.has(r.key));
   const loose = rest.filter((r) => !r.runs).sort((a, b) => Number(started.get(a.key)!.tone !== 'warn' || !!a.after?.length) - Number(started.get(b.key)!.tone !== 'warn' || !!b.after?.length));
-  const plans = new Map<string, { key: string; title: string; n: number }>();
-  for (const r of rest) if (r.runs) plans.set(r.plan!, { key: r.plan!, title: r.plan_title!, n: (plans.get(r.plan!)?.n ?? 0) + 1 });
+  const plans = new Map<string, { key: string; title: string; keys: string[] }>();
+  for (const r of rest) if (r.runs) (plans.get(r.plan!) ?? plans.set(r.plan!, { key: r.plan!, title: r.plan_title!, keys: [] }).get(r.plan!)!).keys.push(r.key);
+  const stands = (x: (typeof you)[number]): string => (x.end ? waitOnIt(x.end.behind.length) : x.at ? `since ${sinceText(x.at)}` : x.r.runs ? YOUR_TURN : started.get(x.r.key)!.turn);
+  const asksOf = ({ q, ruling }: (typeof you)[number]): string | undefined => (q ? askTitle(q) : ruling?.title);
   return {
     at: [...groups.values()].sort((a, b) => Number(!a.plan) - Number(!b.plan) || b.rows.length - a.rows.length),
-    you: shown(you.map(({ r, q }) => ({ ...row(r, q ? `since ${sinceText(q.at)}` : r.runs ? YOUR_TURN : started.get(r.key)!.turn), ...(q ? { asks: askTitle(q) } : {}), ...(q?.run && kept.has(q.run) ? { run: runHref(q.run) } : {}), ...(r.runs ? { plan: r.plan_title! } : {}) }))),
-    waiting: { ...shown(loose.map((r) => row(r, r.after?.length ? startsAfter(r.after) : started.get(r.key)!.turn))), plans: [...plans.values()] },
+    you: shown(
+      you.map((x) => {
+        const { next: _next, ...bare } = row(x.r, stands(x));
+        const says = asksOf(x);
+        const panel = x.q?.run && kept.has(x.q.run) ? runHref(x.q.run) : x.ruling?.href;
+        return { ...bare, ...(says ? { asks: says } : {}), ...(panel ? { run: panel } : {}), ...(x.r.runs ? { plan: x.r.plan_title! } : {}), ...(x.end ? { frees: x.end.behind.length } : {}), ...(x.end?.stands === 'unstarted' ? freeing(x.end, p) : {}) };
+      }),
+    ),
+    waiting: {
+      ...shown(loose.map((r) => row(r, r.after?.length ? startsAfter(r.after) : started.get(r.key)!.turn))),
+      plans: [...plans.values()].map(({ keys, ...x }) => {
+        const behind = behindOf(keys, [...you.flatMap((y) => (y.end ? [y.end] : [])), ...ends.filter((e) => !mine.has(e.item.key))]);
+        return { ...x, n: keys.length, ...(behind ? { behind } : {}) };
+      }),
+    },
   };
 }
 

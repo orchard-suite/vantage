@@ -34,6 +34,7 @@ import { waitsOn } from './notices.ts';
 import { changesOf, recordsWaitingOn, type WaitingRecord } from '../decisions/rule.ts';
 import { conflictAsk, conflictsSettledAlone, conflictsWaitingOn, NEWS_DAYS, type WaitingConflict } from '../conflicts/waiting.ts';
 import { isInsight } from '../insights/insight.ts';
+import { freesFor, type Frees } from './held-up.ts';
 import { loadOf, loadsOf, loadText, type Load } from '../people/load.ts';
 
 export interface MineList {
@@ -51,7 +52,7 @@ export interface Mine {
   /** Work they started whose move is their machine's: a worker there must be opened or woken, and only it can (VAN-3211). */
   readonly machine: MineList;
   /** Items that wait on the person, each with what it waits for, and the proposed records they accept or decline. */
-  readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; /** The keys among them whose move the person makes is an approval: work waits on their yes. */ readonly approvals: readonly string[]; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number }; readonly conflicts: { readonly rows: readonly WaitingConflict[]; readonly total: number; /** Conflicts an agent settled alone: news, never an ask. */ readonly news?: readonly WaitingConflict[] }; readonly insights: readonly InsightGroup[]; /** Cards the hub took off this week by a rule of what may wait on a person: news, never an ask. */ readonly unasked?: readonly Unasked[] };
+  readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; /** What started work waits behind the ones nobody started, by the key of each: starting it is the one act that frees them (held-up.ts). Absent in a row kept from before. */ readonly frees?: Readonly<Record<string, Frees>>; /** The keys among them whose move the person makes is an approval: work waits on their yes. */ readonly approvals: readonly string[]; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number }; readonly conflicts: { readonly rows: readonly WaitingConflict[]; readonly total: number; /** Conflicts an agent settled alone: news, never an ask. */ readonly news?: readonly WaitingConflict[] }; readonly insights: readonly InsightGroup[]; /** Cards the hub took off this week by a rule of what may wait on a person: news, never an ask. */ readonly unasked?: readonly Unasked[] };
   /** Items the person moves next only by starting them, or handing them to agents: nobody holds them and none is delegated (ORC-4026). */
   readonly start: MineList;
   /** What the person owns or asked for that someone else moves next, the longest wait first, each with who holds it (ORC-4026 point 6). */
@@ -147,6 +148,8 @@ export interface WaitingOnMe {
   readonly insights: string[];
   /** The keys among them the reader starts, or hands to agents: nobody holds them and none is delegated. */
   readonly start: string[];
+  /** The ones among the asks that nobody started and that hold up started work, by key. */
+  readonly frees: Record<string, Frees>;
   /** What the reader owns or asked for that someone else moves next, the longest wait first. */
   readonly held: Held[];
 }
@@ -185,12 +188,15 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
       )
     ).map((r) => r.id),
   );
-  const ids = [...(await scan(false, OWN_SCAN)), ...(await scan(true, INSIGHT_SCAN)), ...reviews, ...[...publicly].map((id) => ({ id }))];
+  // Work nobody started that holds up started work is theirs to start, though nothing on it may name them (held-up.ts).
+  const holds = await freesFor(ctx, p);
+  const ids = [...(await scan(false, OWN_SCAN)), ...(await scan(true, INSIGHT_SCAN)), ...reviews, ...[...publicly].map((id) => ({ id })), ...[...holds.keys()].map((id) => ({ id }))];
   const kinds = new Map<string, { kind: KindRow; members: Members } | undefined>();
   let address: Promise<string | null> | undefined;
   const email = (): Promise<string | null> => (address ??= maybe<{ email: string | null }>(ctx.dbRead, 'select email from users where id = $1', [p.userId]).then((r) => r?.email ?? null));
   const asks: string[] = [];
   const start: string[] = [];
+  const frees: Record<string, Frees> = {};
   const insights: string[] = [];
   const why: Record<string, string[]> = {};
   const approvals: string[] = [];
@@ -213,8 +219,9 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
     const k = kinds.get(item.kindId);
     if (!k) continue;
     const def = k.kind.definition;
+    const freed = holds.get(item.id);
     // Triage is an agent's job (VAN-3134): an item that waits on triage in a kind that names no job waits on no person (VANR-392).
-    if (awaitsTriage(def, item.state) && !(publicly.has(item.id) && item.questions.some((q) => asksReader(q, p)))) continue;
+    if (!freed && awaitsTriage(def, item.state) && !(publicly.has(item.id) && item.questions.some((q) => asksReader(q, p)))) continue;
     const moves = waitsOn(def, item, p, k.members, selfOff.has(item.workspaceId), jobs.get(item.workspaceId), steps.get(item.id));
     if (publicly.has(item.id)) {
       const theirs = moves.length > 0 && (item.questions.some((q) => asksReader(q, p)) || movesReader((await itemTurn(ctx, item, def, reads)).turn?.mover ?? { kind: 'nobody', fault: 'unowned', since: item.stateSince }, p));
@@ -239,23 +246,25 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
     }
     // One fold says who moves next (ORC-4026): the reader's own move is on their first list, anyone else's on what they wait on.
     const { turn, parts } = await itemTurn(ctx, item, def, reads);
-    if (!turn) continue;
-    const mover = turn.mover;
+    if (!turn && !freed) continue;
+    const mover = turn?.mover ?? { kind: 'nobody' as const, fault: 'unowned' as const, since: item.stateSince };
     // A yes a start waits for is asked of everyone who may give it (VAN-2045), so each of them sees it, never only the first.
-    if (movesReader(mover, p) || item.questions.some((q) => q.gate && asksReader(q, p))) {
+    if (freed || movesReader(mover, p) || item.questions.some((q) => q.gate && asksReader(q, p))) {
       // A turn a standing rule made is not the moves the kind draws for the reader (ask-rules.ts): it asks only what the rule says.
-      const own = turn.ruled || turn.guess === 'review' ? [] : moves;
-      const labels = own.length ? own : [askOfTurn(item, turn)];
-      (labels[0] === START_IT && !own.length ? start : asks).push(item.key);
+      const own = !turn || turn.ruled || turn.guess === 'review' ? [] : moves;
+      const labels = own.length ? own : [turn && movesReader(mover, p) ? askOfTurn(item, turn) : freed ? START_IT : askOfTurn(item, turn!)];
+      // Started work waits for this one, so it is an ask and never only something to start.
+      (labels[0] === START_IT && !own.length && !freed ? start : asks).push(item.key);
+      if (freed) frees[item.key] = freed;
       why[item.key] = labels;
       if (approves && own.length) approvals.push(item.key);
     } else if (mover.kind !== 'nobody' && ((item.owner?.kind === 'user' && item.owner.id === p.userId) || isAsker(item, p.userId))) {
-      held.push({ key: item.key, mover, line: turn.text, agent: parts.claim.claim?.split(' for ')[0], since: mover.since });
+      held.push({ key: item.key, mover, line: turn!.text, agent: parts.claim.claim?.split(' for ')[0], since: mover.since });
     }
   }
   const keys = [...asks, ...start].slice(0, limit);
   const kept = new Set(keys);
-  return { keys, why, approvals: approvals.filter((a) => kept.has(a)), insights, start: start.filter((s) => kept.has(s)), held: held.sort((a, b) => a.since.localeCompare(b.since)) };
+  return { keys, why, approvals: approvals.filter((a) => kept.has(a)), insights, start: start.filter((s) => kept.has(s)), frees, held: held.sort((a, b) => a.since.localeCompare(b.since)) };
 }
 
 /** Insight cards by workspace and detector, each group's first the one raised first; a card the person may not see is left out. */
@@ -307,7 +316,7 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opt
   const records = await recordsWaitingOn(ctx, p, asks);
   const conflicts = { ...(await conflictsWaitingOn(ctx, p, asks)), news: await conflictsSettledAlone(ctx, p) };
   const unasked = await unaskedOf(ctx, p, WAIT_SCAN);
-  const waiting = { rows: waitRows.rows, total: askKeys.length, why: w.why, approvals: w.approvals, records, conflicts, insights: await insightGroups(ctx, p, w.insights), ...(unasked.length ? { unasked } : {}) };
+  const waiting = { rows: waitRows.rows, total: askKeys.length, why: w.why, ...(Object.keys(w.frees).length ? { frees: w.frees } : {}), approvals: w.approvals, records, conflicts, insights: await insightGroups(ctx, p, w.insights), ...(unasked.length ? { unasked } : {}) };
   const watched = await list(await find(ctx, p, { watcher: 'me', publicly: true, ...page }));
   // What is due among the person's own: owned, held, or watched, overdue first.
   const theirs = [...new Set([...owned.rows, ...(await find(ctx, p, { holder: 'me', open: true, limit: 100 })).rows, ...watched.rows].map((r) => r.key))];

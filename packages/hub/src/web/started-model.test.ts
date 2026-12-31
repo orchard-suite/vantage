@@ -17,7 +17,9 @@ import { foundBy } from './orchestrate-found.ts';
 import { link } from '../tracking/link-write.ts';
 import { nextUp } from '../floor/next.ts';
 import type { AtWork } from '../tracking/fuse.ts';
-import { atWorkNow } from './orchestrate-plans.ts';
+import { move } from '../tracking/move-write.ts';
+import { heldEnds, type WalkItem } from '../tracking/held-up.ts';
+import { atWorkNow, planLines } from './orchestrate-plans.ts';
 import { startedOf, startedView } from './started-model.ts';
 
 const WORK = 'title: Shop builds\nkind: { prefix: SB, name: Shop builds, base: agentic-work }\nviews: []\n';
@@ -109,4 +111,44 @@ test("a list never tells one reader that another person's move is theirs: each s
   expect((await told(p))[0]).toBe('starts after a run in Orrery');
   // Work in a space the page does not draw is not listed.
   expect(await atWorkNow(ctx, bob, [], [])).toEqual({ at: [], you: { rows: [] }, waiting: { rows: [], plans: [] } });
+});
+
+const held = (id: string, next: readonly string[], more: Partial<WalkItem> = {}): WalkItem => ({ id, key: id, title: id, parent_id: null, workspace: 'shop', workspace_id: 'ws', type: null, size: null, class: 'not-started', owner_kind: null, owner_id: null, by: null, started: false, asked: false, blocked: next.length > 0, builds: true, aside: false, next, plan: null, ...more });
+const goal = (id: string, next: readonly string[]): WalkItem => held(id, next, { by: 'ada', started: true });
+
+test('started work is followed to the last thing that holds it, through a chain, a question, an epic, and a loop of waits', () => {
+  const said = (items: readonly WalkItem[]): unknown => heldEnds(items).map((e) => [e.item.key, e.stands, e.behind.map((b) => b.key), e.between.map((b) => b.key)]);
+  // Down a chain to its root, and each unstarted link between needs a start too, the deepest first.
+  expect(said([goal('a', ['b']), goal('z', ['root']), held('b', ['c']), held('c', ['root']), held('root', [])])).toEqual([['root', 'unstarted', ['a', 'z'], ['c', 'b']]]);
+  // A question ends the walk where it is asked, and what is under it still counts.
+  expect(said([goal('a', ['q']), held('q', ['r'], { asked: true, started: true }), held('r', [])])).toEqual([['q', 'asks', ['a'], []], ['r', 'unstarted', ['a'], []]]);
+  // An epic is held by its open parts, and is never itself a thing to start first.
+  expect(said([goal('a', ['epic']), held('epic', ['p1', 'p2']), held('p1', [], { parent_id: 'epic' }), held('p2', [], { parent_id: 'epic', started: true })])).toEqual([['p1', 'unstarted', ['a'], []], ['p2', 'other', ['a'], []]]);
+  expect(said([goal('a', ['b']), held('b', ['a'])])).toEqual([]);
+});
+
+test('work nobody started that started work waits for is its reader\'s move, in one press, and leaves once it is started', async () => {
+  const w = await shop();
+  const { ctx } = w;
+  const { p, bob, own, shop: here, one, two, three } = w.made;
+  const plan = (await put(ctx, p, { kind: `${own}/plans`, title: 'Prices week' }, 'h1')).key;
+  await put(ctx, p, { item: one, plan }, 'h2');
+  await move(ctx, p, plan, { to: 'running' }, 'h3');
+  await link(ctx, p, one, { rel: 'waits-on', target: three }, 'h4');
+  await link(ctx, p, two, { rel: 'waits-on', target: three }, 'h5');
+  await settleModels(ctx);
+  const now = await atWorkNow(ctx, p, [], [here]);
+  expect(now.you.rows).toEqual([expect.objectContaining({ key: three, says: '2 wait on it', frees: 2, idle: {}, holds: 'Prices week', add: { plan, title: 'Prices week', keys: [three], before: one } })]);
+  expect(now.waiting.plans).toEqual([expect.objectContaining({ key: plan, n: 1, behind: [expect.objectContaining({ key: three, n: 1 })] })]);
+  // The Inbox holds the one card, for the work to start and never for the work that waits.
+  const asks = async (who: typeof p): Promise<string[]> => (await readDesk(ctx, who, (s) => s)).desk.rows.filter((r) => r.lane !== 'start' && [one, two, three].includes(r.key)).map((r) => r.key);
+  expect(await asks(p)).toEqual([three]);
+  expect(await asks(bob)).toEqual([]);
+  const line = async () => (await planLines(ctx, p, [], true, '2026-12-30')).find((x) => x.key === plan)!;
+  expect(await line()).toMatchObject({ you: 0, outside: 1 });
+  await put(ctx, p, { item: three, plan, place: { before: one } }, 'h6');
+  await settleModels(ctx);
+  expect((await atWorkNow(ctx, p, [], [here])).you.rows).toEqual([]);
+  expect(await asks(p)).toEqual([]);
+  expect((await line()).outside).toBeUndefined();
 });

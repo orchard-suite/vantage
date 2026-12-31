@@ -70,6 +70,7 @@ import { draftFor } from '../tracking/request-drafts.ts';
 import { publicItem, requestSide } from './public-item.ts';
 import { itemUrl } from './work-page.ts';
 import { draftPlanOf, goLeadOf } from './item-go.ts';
+import { heldAt } from '../tracking/held-up.ts';
 import type { ItemPageModel } from './item-page.ts';
 import { itemLock } from './item-lock.ts';
 import { goSteps, parentTurn } from './item-parent.ts';
@@ -372,6 +373,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       ...(plan ? { plan, run: await shownSheet(ctx.dbRead, p.orgId, runSheet(plan.schedule, f.item.key, card.holders[0])) } : {}),
       go: f.item.class === 'done' || f.item.class === 'parked' ? undefined : await goLeadOf(ctx, p, f),
       draftPlan: f.item.class === 'not-started' ? await draftPlanOf(ctx, p, f) : undefined,
+      heldUp: f.item.class === 'not-started' ? await heldAt(ctx, p, f.item.key) : undefined,
       questionKind: f.caller.role === 'author' ? questionOffer(taskKindIn(await kindsIn(ctx.db, p.orgId, [f.item.workspaceId]))) : undefined,
       fenced: f.caller.fenced ? { approves: !!card.plan?.ready && openMoves(f.kind.definition, f.item, { ...f.caller, fenced: undefined }, members).some((o) => o.to === card.plan?.to) } : undefined,
       stops: await stopsFor(ctx, p, f),

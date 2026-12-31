@@ -26,6 +26,8 @@ import { abort } from './abort.ts';
 import { startItem as startItemOf } from './start.ts';
 import { readDesk } from '../desk/read.ts';
 import { planPageOf as planPageRead } from '../web/plan-page.ts';
+import { bringActions, withAlong } from '../web/plan-along.ts';
+import { planNeeds } from './plan-along.ts';
 import { planRefresh } from '../web/plan-refresh.ts';
 import { planLines } from '../web/orchestrate-plans.ts';
 import { orchestratePage as orchestratePageOf } from '../web/orchestrate-page.ts';
@@ -433,6 +435,41 @@ describe('a plan', () => {
     await put(ctx, w.p, { item: w.two, plan: w.plan }, 'home');
     await goPass(ctx, w.p.orgId);
     expect([await state(), await w.inPlan(w.plan)]).toEqual(['draft', [w.one, w.three, w.two]]);
+  });
+
+  test("a plan's start brings along the unstarted work outside it that its work waits behind, less what its person leaves out, so nothing in it waits for work nobody started", async () => {
+    const w = await seeded();
+    const { ctx } = w.t;
+    const made = async (title: string, more: Record<string, unknown> = {}): Promise<string> => (await put(ctx, w.p, { kind: 'BW', title, owner: 'me', labels: { type: 'story' }, ...more }, title)).key;
+    const other = (await put(ctx, w.p, { kind: `${w.own.slug}/plans`, title: 'Later work' }, 'other')).key;
+    const root = await made('Read the price feed');
+    const mid = await made('Keep one price list', { plan: other });
+    const first = await made('Show one price', { plan: w.plan });
+    const last = await made('Show every price', { plan: w.plan });
+    await link(ctx, w.p, mid, { rel: 'waits-on', target: root }, 'l1');
+    await link(ctx, w.p, first, { rel: 'waits-on', target: mid }, 'l2');
+    await link(ctx, w.p, last, { rel: 'waits-on', target: first }, 'l3');
+    const read = async () => planPageOf(ctx, w.p, await findItem(ctx, w.p, w.plan), { slug: w.own.slug, name: w.own.name });
+    const m = await read();
+    const said = (left: readonly string[]): unknown => {
+      const x = withAlong(m, new Set(left));
+      return [x.come.map((r) => r.key), x.open, x.rows.filter((r) => r.along).map((r) => [r.key, r.group, r.note, r.along])];
+    };
+    expect(said([])).toEqual([[root, mid], { now: 1, waits: 2, outside: 0 }, [[root, 'ready', '2 wait on it', 'Comes along when you start. In no plan now.'], [mid, 'waiting', `waits on ${root}`, 'Comes along when you start. In Later work now.']]]);
+    // Left out, the one between takes what only it needs with it.
+    expect(said([mid])).toEqual([[], { now: 0, waits: 1, outside: 1 }, []]);
+    for (const [i, { verb: _verb, ...a }] of bringActions(w.plan, withAlong(m, new Set()).come, m.sprint.rows.map((r) => r.key)).entries()) await put(ctx, w.p, a, `b${i}`);
+    await move(ctx, w.p, w.plan, { to: 'running' }, 'run');
+    await goPass(ctx, w.p.orgId);
+    expect((await ctx.db.query<{ key: string }>('select key from items where key = any($1::text[]) and go is not null order by key', [[root, mid, first, last]])).map((r) => r.key)).toEqual([root, mid, first, last].sort());
+    expect((await read()).along).toBeUndefined();
+  });
+
+  test('what a start brings along stops at work someone started or set aside, and an epic stands for its open parts', () => {
+    const at = (key: string, next: readonly string[], more: object = {}) => ({ id: key, key, title: key, parent_id: null, workspace: 'shop', workspace_id: 'ws', type: null, size: null, class: 'not-started' as const, owner_kind: null, owner_id: null, by: null, started: false, asked: false, blocked: false, builds: true, aside: false, next, plan: null, ...more });
+    const n = planNeeds([at('A', ['epic', 'busy', 'aside'], { by: 'plan' }), at('epic', ['p1', 'p2']), at('p1', [], { parent_id: 'epic' }), at('p2', [], { parent_id: 'epic', started: true }), at('busy', ['under'], { started: true }), at('aside', ['under'], { aside: true }), at('under', [])]);
+    expect(n.along.map((x) => [x.item.key, x.behind, x.holds, x.epics])).toEqual([['p1', ['A'], ['A'], ['epic']]]);
+    expect(n.aside.map((x) => x.item.key)).toEqual(['aside']);
   });
 
   test('a sprint with a cadence ends the day after its end day and hands what is left to the next, dated after it', async () => {

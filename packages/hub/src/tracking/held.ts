@@ -18,7 +18,7 @@ import { HttpError } from '../http.ts';
 import { requireDecision } from '../decisions/read.ts';
 import { refOf } from '../decisions/repo.ts';
 import { itemLink, titledLink } from '../text/links.ts';
-import { HELD, WAIT_NAME } from './sql-rules.ts';
+import { HELD, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { applyMarks, writableOf, type Shaken } from './shaken.ts';
 import type { Found } from './access.ts';
@@ -68,7 +68,9 @@ export async function heldNames(db: Db, ids: readonly string[]): Promise<Map<str
 export async function holding(db: Db, orgId: string, targets: readonly string[]): Promise<Map<string, string[]>> {
   if (!targets.length) return new Map();
   const rows = await db.query<{ target: string; keys: string[] }>(
-    `select h.target, array_agg(i.key order by i.number) as keys from ${HELD} h join items i on i.id = h.item_id where i.org_id = $1 and h.target = any($2::text[]) group by h.target`,
+    // By its ground, or because the item says it waits for the ruling (VAN-3156).
+    `select h.target, array_agg(i.key order by i.number) as keys from (select distinct l.item_id, l.target from ${WAIT_LINKS} l where l.target = any($2::text[])) h join items i on i.id = h.item_id
+      where i.org_id = $1 and i.class not in ('done', 'parked') group by h.target`,
     [orgId, [...targets]],
   );
   return new Map(rows.map((r) => [r.target, r.keys]));

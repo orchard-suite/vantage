@@ -97,6 +97,10 @@ describe('what a person can do with an item', () => {
     const root = { id: 'w:SW-7', html: 'Read the price feed', dot: 'work', key: 'SW-7' } as const;
     const held = item({ cls: 'not-started', ...planned, ...blockers({ ready: false, steps: [root] }), builds: true, go, ahead: { warnings: [], go: { label: 'Start after SW-7' } } }).card;
     expect([held.at, held.pill.word, held.say, held.say2, held.bar]).toEqual(['in-line', 'In line', 'Nothing to do. It starts by itself after SW-7.', 'You started it.', [{ kind: 'start', label: 'Start ahead of its turn', tone: 'ghost', waits: true, now: true, bare: true }]]);
+    // Held by work nobody started, it never says there is nothing to do: that work's own Start leads.
+    const idle = { ...root, dot: 'go', start: { key: 'SW-7', api: '/api/v1/items/SW-7' } } as const;
+    const stuck = item({ cls: 'not-started', ...planned, ...blockers({ ready: false, steps: [idle] }), builds: true, go, ahead: { warnings: [], go: { label: 'Start after SW-7' } }, heldUp: { by: ['SW-7'] } }).card;
+    expect([stuck.at, stuck.say, stuck.say2, stuck.rows[0]?.start?.tone]).toEqual(['held-up', 'It waits for SW-7, which nobody started.', 'You started this one. It goes on by itself once that is done.', 'primary']);
   });
 
   test('a card never says a part is in line when nobody started it, and never pushes a start past a line or a plan', () => {

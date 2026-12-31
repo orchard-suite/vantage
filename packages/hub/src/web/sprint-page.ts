@@ -55,6 +55,8 @@ export interface SprintRow extends PlanRow {
   readonly carries?: number;
   /** The work merged into it, by key: one fix does them all. */
   readonly holds?: readonly string[];
+  /** It is outside the plan, and comes along when the plan starts: so, and where it is now. */
+  readonly along?: string;
   /** Minutes its builder has been at it. */
   readonly spent?: number;
 }
