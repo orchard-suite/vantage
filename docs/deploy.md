@@ -1293,6 +1293,11 @@ pass the door: route these paths around it, and strip any
 `X-Forwarded-User`, `X-Forwarded-Email`, `X-Forwarded-Groups`, and
 `X-Forwarded-Photo` a caller sent on them.
 
+When a person's sign-in at the door runs out while a page is open, the app
+opens `/signin?return=<page>`. The door must answer a page with its own
+sign-in and a script's request with a 401. Once the door lets the person
+through, the hub sends them straight back to the page they were on.
+
 A door that knows each person's photo names it in `X-Forwarded-Photo`:
 the first 32 hex digits of the bytes' SHA-256, a dot, and the picture's
 extension (`jpg`, `png`, `gif`, `webp`), or empty for a person who keeps

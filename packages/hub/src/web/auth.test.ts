@@ -142,6 +142,19 @@ describe('auth and grants', () => {
     expect(moved.every((w) => w.owner_user_id === admin.principal.userId)).toBe(true);
   });
 
+  test('behind a front door, sign-in goes straight back to the page the reader was on, and never off the hub', async () => {
+    const t = await bare();
+    const who = { 'x-forwarded-user': 'alpha@example.com', 'sec-fetch-dest': 'document' };
+    const lands = async (door: string, back: string): Promise<string | null> => (await t.app.request(`${door}?return=${encodeURIComponent(back)}`, { headers: who })).headers.get('location');
+    for (const door of ['/signin', '/auth/login']) {
+      expect(await lands(door, '/orchestrate?at=a%20b&view=run')).toBe('/orchestrate?at=a%20b&view=run');
+      for (const away of ['https://evil.example/', '//evil.example/', '/\\evil.example/', '/\t/evil.example/', '/.//evil.example/']) expect(await lands(door, away)).toBe('/');
+    }
+    expect((await t.app.request('/signin', { headers: who })).headers.get('location')).toBe('/');
+    // One the door let through unsigned is refused on the page itself, so the two never send them round in a circle.
+    expect((await t.app.request('/orchestrate', { headers: { accept: 'text/html', 'sec-fetch-dest': 'document' } })).status).toBe(401);
+  });
+
   test('signing out answers a person who opens it, never a picture, a video, or a script that loads its address', async () => {
     const t = await bare();
     const who = { 'x-forwarded-user': 'alpha@example.com' };
