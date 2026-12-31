@@ -11,9 +11,9 @@ import { badRequest } from '../http.ts';
 import { isGoal, parseReads } from './goal.ts';
 import { CONFIDENCE_LABELS } from './goal-owner.ts';
 import type { KindDef } from './kinds.ts';
-import { checkLabels } from './label-check.ts';
+import { checkLabels, severalOf } from './label-check.ts';
 import { labelTakes } from './label-guide.ts';
-import { LABEL_TEXT_MAX, type LabelValue } from './state.ts';
+import { LABEL_TEXT_MAX, LIST_SEPARATOR, type LabelValue } from './state.ts';
 export { checkLabels, HORIZON_WORKED } from './label-check.ts';
 
 /** What a call that leaves out a label may send for it: its first choice, or a value of its type. */
@@ -25,9 +25,9 @@ export function needsLabels(def: Pick<KindDef, 'labels'>, labels: Readonly<Recor
   if (left.length) throw badRequest(`${what} needs its ${left.map((l) => `${l.name}: ${labelTakes(l)}`).join('; and its ')}; send ${left.length === 1 ? 'it' : 'them'} in labels: { ${left.map((l) => `${l.name}: ${sample(l)}`).join(', ')} }`);
 }
 
-/** Labels with every choice the kind requires: work that is brought in or that the hub writes never fails for want of a label, and takes `want` where the choice offers it, else the last one. A required label of another type has no value to make up, so it stays unset for whoever triages the item. */
+/** Labels with every choice the kind requires: work that is brought in or that the hub writes never fails for want of a label, and takes `want` where the choice offers it, else the last one. A required label of another type, or a choice that holds several, has no value to make up, so it stays unset for whoever triages the item. */
 export function withRequired(def: Pick<KindDef, 'labels'>, labels: Readonly<Record<string, LabelValue>>, want?: string): Record<string, LabelValue> {
-  const left = def.labels.filter((l) => l.required && l.type === 'choice' && labels[l.name] === undefined);
+  const left = def.labels.filter((l) => l.required && l.type === 'choice' && !l.several && labels[l.name] === undefined);
   return { ...labels, ...Object.fromEntries(left.map((l) => [l.name, want !== undefined && l.choices!.includes(want) ? want : l.choices!.at(-1)!])) };
 }
 
@@ -41,8 +41,12 @@ export interface FitLabels {
   readonly refused: readonly { readonly name: string; readonly value: LabelValue; readonly why: string }[];
 }
 
-/** A choice as the label spells it, whatever case the value came in. */
-const spelled = (l: KindLabel | undefined, value: LabelValue): LabelValue => (l?.type === 'choice' && typeof value === 'string' && !l.choices!.includes(value) ? (l.choices!.find((c) => c.toLowerCase() === value.toLowerCase()) ?? value) : value);
+/** A choice as the label spells it, whatever case the value came in; each one where the label holds several. */
+function spelled(l: KindLabel | undefined, value: LabelValue): LabelValue {
+  if (l?.type !== 'choice' || typeof value !== 'string') return value;
+  const one = (v: string): string => (l.choices!.includes(v) ? v : (l.choices!.find((c) => c.toLowerCase() === v.toLowerCase()) ?? v));
+  return l.several ? severalOf(value).map(one).join(LIST_SEPARATOR) : one(value);
+}
 
 export function fitLabels(def: KindDef, labels: Readonly<Record<string, LabelValue>>): FitLabels {
   const out: Record<string, LabelValue> = {};

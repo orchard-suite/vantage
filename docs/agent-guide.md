@@ -4452,7 +4452,13 @@ views: []
   until someone sets it: the hub never makes a value up.
 - A label holds one value. A plain word an item carries, such as
   `performance`, is a tag its space keeps, never a label
-  (guide#tags).
+  (guide#tags). One label holds several: a choice marked
+  `several: true`, which a mirror fills from its tracker's own list, such
+  as Jira's components. An item keeps its values joined by `, `, and a
+  write sends them all the same way: `component: Cart, Checkout`. A value
+  the type does not list is refused. Only a mirror adds such a label; a
+  person's or an agent's is refused. It stays after the mirror ends, and
+  the type's own space may then change its choices.
 - A label's `hint` (up to 160 characters) says what it is for, and a
   choice's `hints` (up to 120 each) say when each value applies. An
   agent meets them where it files: the type's outline and its blank
@@ -6099,7 +6105,7 @@ them makes alternatives, and parentheses group them:
 | `agent` | `any`, `none`, or an agent's name: the items an agent works now under a live claim, or holds to resume |
 | `scope` | a scope, with every scope under it |
 | `delegated`, `proof` | `yes` or `no`; proof is parts or a link named as proof |
-| `label` | `name=value`, `name=*` for any value, `name=` for none; a text label holding a list joined by `, ` matches any one value |
+| `label` | `name=value`, `name=*` for any value, `name=` for none; a label holding several values, or a list joined by `, `, matches any one of them |
 | `tag` | a tag (guide#tags), several joined by commas for any of them, `*` for any tag, or `none` |
 | `type`, `priority` | a value of that label (`type: bug`, `priority: high,highest`), `*` for any value, or `none` |
 | `parent` | an item's key, or `none` |
@@ -13706,7 +13712,8 @@ schedule is only a bridge while a team waits to move.
 
   A field with several values (Jira's Labels, Components, Fix Versions,
   Affects Versions, a multi-select) fills a text label with every value,
-  joined by `, ` in the tracker's order. A label filter matches the whole
+  joined by `, ` in the tracker's order. In a Jira mirror the components are
+  a choice that holds several (guide#mirroring-a-jira-project-into-a-workspace). A label filter matches the whole
   text or any one value: `label: components=Web` finds `Payments, Web`.
   Word search finds each value too. With `values`, the first value that
   maps to a choice is the label. A time field (Jira's Original Estimate,
@@ -13886,10 +13893,25 @@ to that link.
   type the first time a ticket has it. So `type: Story` or
   `type: "New Feature"` finds them, in any case, and a list groups by
   Type. `Issue Type: ~` leaves it out, and an old one is taken out of the
-  mapping as the priority's is. To
-  carry Labels, Components, and Original Estimate, the mapping says:
-  `Labels: { label: tags }`, `Components: { label: components }`, and
+  mapping as the priority's is. To carry Labels and Original Estimate, the
+  mapping says: `Labels: { label: tags }` and
   `Original Estimate: { label: estimate, unit: hours }` under `labels`.
+- **Components.** Every Jira mirror carries the project's components in a
+  `component` label, a choice that holds several: its choices are Jira's
+  own list, one with no ticket too, and an item names each component its
+  ticket is in, so `label: component=Cart` finds `Cart, Checkout`. A `, `
+  in a component's name reads ` / ` here. The list follows Jira: a new
+  component joins it on the next run, a renamed one is renamed on its
+  items, and one Jira removed goes once no item is in it. A component whose
+  default assignee is its lead, or the project's, is also a rule of the
+  type (`from: jira-component:<id>`): each new item in it goes to that
+  person, whoever its maker named. Where an item is in two, the first by
+  name decides, as in Jira. The rules run before the project's automation
+  rules, and like them only from the day the mirror ends. The setup's lines
+  name each component whose assignee has no one here, and one past the most
+  rules a type holds. `Components: { label: area }` names the label;
+  one with `values` maps them to choices of its own, one to an item; and
+  `Components: ~` leaves them out.
 - **Custom fields.** The mirror's connector reads every field its mapping
   names, custom fields among them (see the import's mapping above): the
   hub hands it the names, and each run resolves them to Jira's ids once

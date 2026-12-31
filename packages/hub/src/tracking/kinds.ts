@@ -16,7 +16,7 @@ import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
 import { applyChanges, withFree } from './kind-changes.ts';
 import { wholeOf } from './kind-whole.ts';
-import { LINK_RELS } from './state.ts';
+import { LINK_RELS, LIST_SEPARATOR } from './state.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
 import { layRules } from './rules.ts';
 import { laySteps, type KindMove, type SomeLevels } from './steps.ts';
@@ -378,6 +378,9 @@ function checkKind(def: KindDef): void {
     if (l.type === 'choice' && !l.choices?.length) throw badRequest(`label ${l.name} is a choice and names no choices`);
     if (l.type !== 'choice' && l.choices) throw badRequest(`label ${l.name} is a ${l.type}; only a choice names choices`);
     if (l.type !== 'number' && (l.min !== undefined || l.max !== undefined)) throw badRequest(`label ${l.name} is a ${l.type}; only a number has a min and a max`);
+    if (l.type !== 'choice' && l.several) throw badRequest(`label ${l.name} is a ${l.type}; only a choice holds several of its values`);
+    const joined = l.several ? (l.choices ?? []).filter((v) => v.includes(LIST_SEPARATOR)) : [];
+    if (joined.length) throw badRequest(`label ${l.name} holds several of its values joined by "${LIST_SEPARATOR}", so no choice may hold that: ${joined.join('; ')}`);
     if (l.type !== 'choice' && l.hints) throw badRequest(`label ${l.name} is a ${l.type}; only a choice names a hint for each value`);
     const stray = Object.keys(l.hints ?? {}).filter((v) => !l.choices?.includes(v));
     if (stray.length) throw badRequest(`label ${l.name} names hints for ${stray.join(', ')}, which are not its choices (${l.choices?.join(', ')})`);
