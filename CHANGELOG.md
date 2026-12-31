@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.165.1](https://github.com/orchard-suite/vantage/compare/v11.165.0...v11.165.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** open a found file with # in its name ([3c83ccf](https://github.com/orchard-suite/vantage/commit/3c83ccf1cc4ad5d6e7b9c01deaf23778439940ed))
+
 ## [11.165.0](https://github.com/orchard-suite/vantage/compare/v11.164.1...v11.165.0) (2026-12-31)
 
 ### Features
