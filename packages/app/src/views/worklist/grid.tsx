@@ -23,7 +23,7 @@ import { useWorkList } from './kit.tsx';
 
 /** How wide each fact is, in a list short of room and in one with plenty; the title takes the rest. */
 type Room = readonly [least: number, most: number];
-const WIDTH: Readonly<Partial<Record<Column, Room>>> = { state: [96, 112], program: [72, 112], plan: [72, 150], epic: [80, 170], priority: [72, 76], size: [72, 88], asker: [72, 120], created: [60, 68], updated: [60, 72] };
+const WIDTH: Readonly<Partial<Record<Column, Room>>> = { state: [96, 112], askers: [80, 130], left: [80, 96], program: [72, 112], plan: [72, 150], epic: [80, 170], priority: [72, 76], size: [72, 88], asker: [72, 120], created: [60, 68], updated: [60, 72] };
 const FACT: Room = [72, 104];
 
 const PILL: Readonly<Partial<Record<Stand, string>>> = { you: 'moving', ready: 'ready', blocked: 'blocked', moving: 'moving', incoming: 'moving' };
@@ -305,7 +305,7 @@ function Row({ r, place, facts, typed, on, peeked, picking, open, pick, spot, ov
           <a className="t" href={r.href} tabIndex={r.off ? 0 : -1} draggable={false}>
             {r.title}
           </a>
-          <Under r={r} epic={epic} />
+          <Under r={r} epic={epic} queued={shape.cols.includes('left') && !facts.includes('left')} />
         </span>
         {facts.map((c) => (
           <Fact key={c} r={r} c={c} />

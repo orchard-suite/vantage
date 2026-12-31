@@ -846,7 +846,7 @@ features:
     - POST /api/v1/items/:item/suggest
     - GET /api/v1/workspaces/:workspace/lanes
     pages: [/request/:at]
-    jobs: [job-intake]
+    jobs: [job-intake, target-notice]
 - id: insights
   title: Insights
   domain: programs

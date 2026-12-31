@@ -73,6 +73,7 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   proof: 'An item you follow shipped or reopened',
   ended: 'Work you started ended',
   request: 'A request you asked for, follow, or work on moves or gets a reply',
+  target: 'A request you work runs out of time, or is late',
   bundle: 'A bundle you follow changed',
   'bundle-ask': 'Someone asks to read a bundle you steward',
   token: 'An admin gives a token of yours an end date',
@@ -117,6 +118,7 @@ export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
   proof: 'inbox',
   ended: 'inbox',
   request: 'email',
+  target: 'inbox',
   bundle: 'inbox',
   'bundle-ask': 'email',
   token: 'inbox',
@@ -215,7 +217,7 @@ async function workspaceNotifying(ctx: AppContext, workspaceId: string | null): 
 
 /** Dispatch's event kind for a notification: vantage.drift, vantage.item.overdue. */
 const eventKind = (k: NotificationKind): string => ((ITEM_NOTICE_KINDS as readonly string[]).includes(k) && k !== 'mention' ? `vantage.item.${k.replace('-', '_')}` : `vantage.${k.replace('-', '_')}`);
-const WARNING: readonly NotificationKind[] = ['drift', 'publication-failed', 'overdue', 'lapsed', 'tools', 'security'];
+const WARNING: readonly NotificationKind[] = ['drift', 'publication-failed', 'overdue', 'target', 'lapsed', 'tools', 'security'];
 const DISPATCH_TIMEOUT_MS = 10_000;
 
 /** One event to Dispatch; a refusal or failure is the delivery's outcome, never thrown. */

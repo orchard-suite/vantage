@@ -11,7 +11,7 @@
  */
 import { dateRange, parseQuery, queryText, type Clause, type ParsedQuery } from '../tracking/query.ts';
 import type { CountedRow } from './orchestrate-work-model.ts';
-import type { GroupBy, SortBy } from './worklist-model.ts';
+import type { Column, GroupBy, SortBy } from './worklist-model.ts';
 
 /** A view that ships: a name, what it holds, as a query or a rule the page reads off the rows, and how it opens. */
 export interface ShippedView {
@@ -23,6 +23,8 @@ export interface ShippedView {
   /** How it is grouped and ordered as it opens; else by what can start, the last changed first. */
   readonly group?: GroupBy;
   readonly sort?: SortBy;
+  /** The columns it opens with, while it is grouped its own way. */
+  readonly cols?: readonly Column[];
   /** A space's list has it, and Orchestrate, which is the reader's own work already, does not. */
   readonly space?: true;
 }
@@ -38,7 +40,7 @@ export const VIEWS: readonly ShippedView[] = [
   { id: 'loose', name: 'In no plan', query: `plan: none ${OPEN}` },
   { id: 'bugs', name: 'Bugs', query: `type: bug,problem ${OPEN}` },
   { id: 'untyped', name: 'No type yet', query: `type: none ${OPEN}` },
-  { id: 'requests', name: 'Requests', query: `base: request ${OPEN}` },
+  { id: 'requests', name: 'Requests', query: `base: request ${OPEN}`, group: 'turn', sort: 'left', cols: ['type', 'state', 'askers', 'left', 'created'] },
   { id: 'open', name: 'Everything open', query: OPEN, group: 'none', sort: 'created' },
   { id: 'all', name: 'Everything, with finished', query: '', group: 'none' },
 ];

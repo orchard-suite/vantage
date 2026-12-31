@@ -30,7 +30,7 @@ import { simulate, type Plan, type PlanItem, type PlanMilestone } from './simula
 import { linesOf, stepRuns, stepTimesAt, type StepRun } from './steps.ts';
 
 /** How forecasts are played now. Raise it when the simulation or this file changes what a forecast says: every kept one is played again. */
-export const REPLAY_HOW = 2;
+export const REPLAY_HOW = 3;
 /** How far back work may have begun and still be played: a long piece of work whose line falls in the window began well before it. */
 export const REPLAY_DAYS = HOLD_DAYS * 2;
 /** How many forecasts one run plays; the rest wait for the next run, which it asks for. */

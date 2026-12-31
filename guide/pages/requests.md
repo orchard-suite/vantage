@@ -90,6 +90,17 @@ The page says **Routed to** you **to decide**, because the request came to you f
 
 The person who asked gets an email each time, and so does everyone who watches the request. Clear the list every few days. No answer is the worst answer.
 
+### Answer the most urgent one first {#queue}
+
+Press **Requests** in the list of views. It has two parts:
+
+- **Waits on the team** is what you owe an answer. The one with the least time left is at the top.
+- **Waits on the asker** is what you asked a question about. Its clock stands still until they answer.
+
+![The queue of requests, with the time left on each](pictures/request-queue.webp)
+
+Each row shows the person's group, the type, and the **Time left**, such as "3h 20m left" or "1h late". Point at it to see what is due and when, in your own time zone. The times come from [what your team promised](#promises).
+
 ### Write to the person who asked, or only to your team {#write-a-note}
 
 Open **Activity** on the request and write your note. Then pick who it is for.
@@ -297,11 +308,43 @@ To change a group, or add one:
 2. Tick who is in it, or write the emails of the people. For a team, write **team:** and its short name.
 3. Say if each request is checked first.
 4. If you want, say who approves the design and who checks the finished work. This holds for all work that came from the group.
-5. Press **Save**.
+5. If you want, promise [how fast you answer](#promises).
+6. Press **Save**.
 
 Order matters. A person goes into the first group that names them, and the last group takes everyone who is left. Press **Edit**, then **Move up**, to change the order.
 
 Say the shop's owner wants a person to check everything the finance team asked for. They add a group called Finance, name the team, and set **Built work checked by** to **A person**.
+
+## Promise how fast you answer {#promises}
+
+Each group of people can have its own promise. In **Who asks**, press **Edit** on a group and fill in one or both:
+
+| Box | What you promise |
+|---|---|
+| **First answer within** | A person on the team replies, or the request moves, in this many working hours |
+| **Resolved within** | A question or a problem is closed in this many working hours |
+
+Leave a box empty to promise nothing.
+
+Say the shop wants to answer its managers in half a day. For the group Managers, type `4` in **First answer within**.
+
+**Only working hours count.** Nights, weekends, and days off do not. A working day runs from 9:00 to 17:00, unless an admin [sets other hours](view:time#working-day). A request sent on Friday at 16:00 with a promise of 4 hours is due on Monday at 12:00.
+
+**What counts as a first answer:**
+
+- a reply to the asker from a person on the team
+- a move the asker is told of, such as **Accept** or **Decline**
+- an answer Vantage wrote, but only when the asker says it solved it
+
+A note for the team does not count. Neither does a reply from an agent.
+
+**The clock stops** while your question waits on the asker. It goes on when they answer.
+
+**A change has no time to be resolved in.** It shows the day the work is likely done.
+
+You are told when a quarter of the time is left, and again when it is late. If nobody works on the request yet, its owner is told. If it has no owner, the space's owner is told. The asker does not see the promise.
+
+To see how often you keep your promises, ask your agent for the **targets** of your request list. It counts what was met and missed, by group and type.
 
 ## Requests from other apps {#from-other-apps}
 
