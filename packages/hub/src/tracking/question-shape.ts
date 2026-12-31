@@ -6,6 +6,7 @@
  * what stays stuck with no answer (VAN-0014): the hub holds those facts.
  */
 import type { GrantAct, HeldStepNeeds, QuestionField, StepCheck, StepNeeds } from '@vantage/mcp';
+import { plainText } from '../decisions/lead.ts';
 
 /** One choice a question offers (VAN-3142): its label, a line that says what it does and costs, and whether it is the asker's pick. */
 export interface Choice {
@@ -150,6 +151,17 @@ export interface StepHeard {
 
 /** A question's title: the bold words it opens with, else its first line. */
 export const headOf = (text: string): string => (/^\*\*(.+?)\*\*/.exec(text)?.[1] ?? text.split('\n')[0] ?? '').trim();
+
+/** The most of an ask's own words a row or a line repeats. */
+const TITLE_MAX = 80;
+
+/** An ask in a few words, for a row or a line that points at its card: its header, else its title in plain words. A step's header is the same on every step, so a step is always named by its title. */
+export function askTitle(q: Pick<QuestionShape, 'header' | 'step'> & { readonly text: string }): string {
+  if (q.header && !q.step) return q.header;
+  const line = plainText(headOf(q.text));
+  const one = line.split(/(?<=[.?!])\s/)[0] ?? line;
+  return one.length > TITLE_MAX ? `${one.slice(0, TITLE_MAX - 1).trimEnd()}…` : one;
+}
 
 const STEP_CHECK = 'step:';
 
