@@ -3729,7 +3729,8 @@ export interface IndexTarget {
   enters a repository the estate maps to it (`POST /api/v1/session/where`).
   Each is said once in a conversation and again after a compaction, which
   the start hook reports as its `source`. What a session was opened with
-  stays through one. A subagent's context is its own.
+  stays through one. A message sent right behind a session's open never
+  carries its space's layer: the stack read back as it opens holds it. A subagent's context is its own.
 - Builders by name (`named-builders.ts`, `start-places.ts`). The shed
   declares each in an entry, with the agent template it runs on; its
   stack and its tools follow from that entry. A start takes the builder a

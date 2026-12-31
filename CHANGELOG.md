@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.170.2](https://github.com/orchard-suite/vantage/compare/v11.170.1...v11.170.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** say a chat's space layer once ([1719191](https://github.com/orchard-suite/vantage/commit/17191911b8b43f5ece036b0b0f988054a55875df))
+
 ## [11.170.1](https://github.com/orchard-suite/vantage/compare/v11.170.0...v11.170.1) (2026-12-31)
 
 ### Bug Fixes

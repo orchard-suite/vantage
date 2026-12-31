@@ -87,6 +87,41 @@ describe('a conversation on the shared host', () => {
     expect((await s.runtime(`/sprout/shared/${c.id}/attachments/${'0'.repeat(64)}.txt`)).status).toBe(404);
   });
 
+  test("a space's instructions come once: with the stack of a chat opened there, and with the next message of one its person moves there", async () => {
+    const s = await sandbox();
+    const post = async (path: string, body: object, verb = 'POST') => {
+      const r = await s.h.call(BEN, path, verb, body);
+      expect(r.status).toBeLessThan(300);
+      return r.body;
+    };
+    for (const [slug, text] of [['shop', 'Call orders tickets.'], ['billing', 'Round to cents.']] as const) {
+      await post('/api/v1/workspaces', { name: slug, slug });
+      expect((await post('/api/v1/text/write', { writes: [{ address: `instructions/${slug}`, text }] }))['results']).toMatchObject([{ status: 'saved' }]);
+    }
+    /** What the runtime reads back as it opens the session, after the message behind the open is written. */
+    const opens = async (id: string) => ((await (await s.runtime(`/sprout/shared/${id}?opening=1`)).json()) as { stack: { parts: { layer: string; name: string }[] } }).stack.parts.filter((x) => x.layer === 'space').map((x) => x.name);
+    const turn = async (id: string, n: number, sent: Row) => {
+      await s.up(s.event(id, 2 * n - 1, { kind: 'turn.started', turn: sent.command.turn!, message: 'x', model: 'claude-test' }), s.ended(id, 2 * n, sent.command.turn!));
+      await s.h.when(id, (x) => s.h.ended(x).length === n);
+    };
+    const c = (await post(SPROUT_API, { template: CODER, space: 'shop', say: { text: 'Count the till.' } })) as unknown as ConversationSummary;
+    await s.next(c.id, 'send');
+    expect(await opens(c.id)).toEqual(['shop']);
+    const first = await s.take(c.id, 'start');
+    expect(first.command.words).toContain('/w/shop]');
+    expect(first.command.words).not.toContain('Call orders tickets.');
+    await turn(c.id, 1, first);
+    // Moved while its session is open: the next message brings the second space's, once.
+    await post(`${SPROUT_API}/${c.id}`, { space: 'billing' }, 'PATCH');
+    await s.h.say(BEN, c.id, 'Now price it.');
+    const second = await s.take(c.id);
+    expect(second.command.words!.split('Round to cents.')).toHaveLength(2);
+    expect(second.command.words).not.toContain('Call orders tickets.');
+    await turn(c.id, 2, second);
+    await s.h.say(BEN, c.id, 'And again.');
+    expect((await s.take(c.id)).command.words).not.toContain('Round to cents.');
+  });
+
   test('a model or a level picked partway through goes with the next message', async () => {
     const s = await sandbox();
     const c = await s.chat(BEN);

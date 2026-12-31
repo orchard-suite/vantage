@@ -75,6 +75,14 @@ describe('a conversation the hub runs', () => {
     expect(await touch(c.id, 'billing')).toContain('Round to cents.');
   });
 
+  test('a chat opened in a space hears a second space it touches later, once, and never its own again', async () => {
+    const c = await chat({ in: 'shop' });
+    expect((await parts(c.id, true)).filter((x) => x.startsWith('space'))).toEqual(['space shop']);
+    expect(await movedInto(t.ctx, t.ctx.db, c, 'shop')).toBeUndefined();
+    const heard = [await touch(c.id, 'shop'), await touch(c.id, 'billing'), await touch(c.id, 'shop'), await touch(c.id, 'billing')];
+    expect(heard.map((x) => x?.match(/Round to cents\.|Call orders tickets\./g) ?? [])).toEqual([[], ['Round to cents.'], [], []]);
+  });
+
   test("hears again what a subagent alone was told, and not what a task with no hub tool ran beside", async () => {
     const c = await chat();
     const task = randomId();
