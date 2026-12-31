@@ -37,9 +37,11 @@ export class LiveViewPane {
     this.el.hidden = true;
   }
 
-  /** The prefixes the bundle's roadmaps draw, for the live stream to watch. */
-  static kinds(views: readonly BundleView[], hub: BundleHub | undefined): string[] {
-    return [...new Set(views.flatMap((v) => [...(v.roadmap ? [ofKind(v.roadmap.of, hub)] : []), ...(v.board?.marks ?? []).flatMap((m) => /^([A-Z][A-Z0-9]*)-[0-9]+$/.exec(m.item ?? m.embed ?? '')?.[1] ?? [])]))].filter(Boolean);
+  /** What the live stream watches for the bundle, as its query: the kinds its roadmaps draw, and the codes its whiteboards' items are keyed under. */
+  static watched(views: readonly BundleView[], hub: BundleHub | undefined): { kinds?: string; codes?: string } {
+    const kinds = new Set(views.flatMap((v) => (v.roadmap ? [ofKind(v.roadmap.of, hub)] : [])).filter(Boolean));
+    const codes = new Set(views.flatMap((v) => (v.board?.marks ?? []).flatMap((m) => /^([A-Z][A-Z0-9]*)-[0-9]+$/.exec(m.item ?? m.embed ?? '')?.[1] ?? [])));
+    return { ...(kinds.size ? { kinds: [...kinds].join(',') } : {}), ...(codes.size ? { codes: [...codes].join(',') } : {}) };
   }
 
   /** Shows the view when the hub fills it; any other view gives the area back to the canvas. */

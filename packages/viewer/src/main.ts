@@ -215,11 +215,10 @@ async function open(mount: HTMLElement, file: string | null, theme: string | nul
   if (bundle.recordings) talk = new Talk(app, bundle, (leaf) => besideBundle(bundleUrl, leaf));
   wired(app, bundle);
   if (bundle.live) {
-    // A roadmap on the page hears when the items of the kinds it draws move (VAN-3036).
+    // A roadmap or a whiteboard on the page hears when the items it draws move (VAN-3036).
     const es = new LiveStream();
     watch = (now) => {
-      const kinds = LiveViewPane.kinds(now.views, now.hub);
-      const query = new URLSearchParams({ ...(file ? { file } : {}), ...(kinds.length ? { kinds: kinds.join(',') } : {}) }).toString();
+      const query = new URLSearchParams({ ...(file ? { file } : {}), ...LiveViewPane.watched(now.views, now.hub) }).toString();
       es.watch(`/api/events${query ? `?${query}` : ''}`);
     };
     watch(bundle);

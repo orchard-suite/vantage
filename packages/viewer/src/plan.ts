@@ -147,8 +147,9 @@ export class Plan {
       const key = a.dataset['item'] ?? '';
       const s = this.states.get(key);
       if (!a.textContent) a.textContent = key;
-      if (!s || a.dataset['linked'] === '1') continue;
-      a.dataset['linked'] = '1';
+      const said = s && [s.state, s.class, s.title, s.url].join(' ');
+      if (!s || a.dataset['linked'] === said) continue;
+      a.dataset['linked'] = said;
       a.href = s.url;
       a.target = '_blank';
       a.rel = 'noopener';

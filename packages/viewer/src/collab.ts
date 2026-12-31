@@ -194,10 +194,7 @@ export class Collab {
 
   /** The items a stage names and the things it embeds are read again: something moved. */
   private readAgain(stage: HTMLElement): void {
-    for (const a of stage.querySelectorAll<HTMLElement>('a.v-work-ref[data-item]')) {
-      this.asked.delete(a.dataset['item'] ?? '');
-      delete a.dataset['linked'];
-    }
+    for (const a of stage.querySelectorAll<HTMLElement>('a.v-work-ref[data-item]')) this.asked.delete(a.dataset['item'] ?? '');
     for (const f of stage.querySelectorAll<HTMLElement>('figure.v-embedded[data-asked]')) delete f.dataset['asked'];
     void this.itemStates();
     void this.embeds.draw(stage);
