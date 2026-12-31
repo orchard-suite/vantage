@@ -347,6 +347,8 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   event_outbox: none('machinery'),
   event_tallies: none('machinery'),
   stage_entries: none('machinery'),
+  handed_out: none('machinery'),
+  run_layers: none('machinery'),
   step_ends: none('history'),
   feed_bookmarks: none('machinery'),
   catalog_push: none('machinery'),

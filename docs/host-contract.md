@@ -53,6 +53,7 @@ A host names what it can do beyond those verbs with `can`, by name:
 | `grow` | A send's limits may name a bigger budget (`more`), which a turn that nears them moves to by itself. |
 | `secrets` | The agent asks its person for a secret on a card. |
 | `model`, `effort`, `persona` | The picks a conversation takes before its first message. A start or a resume on a person's machine names the model and the effort. |
+| `stack` | A start or a resume may carry every instruction the conversation reads (`stack`), and the host keeps its person's own instruction files out of it. |
 | `worktree` | A start or a resume names the repository the conversation builds in (`repository`), and the host runs it in a worktree of that repository made for it alone. |
 | `names` | A start or a resume says which emoji leads the conversation's name (`mark`), a `rename` changes either, and the host tells a name its person gave it there (see What a conversation is called). |
 | `hold` | A conversation stays in its person's list until the hub settles it, and a turn's end says whether work it left goes on (see An item's builder). |
@@ -99,8 +100,8 @@ Each command has `do`, an `id` of its own, and the `conversation`.
 
 | `do` | More fields | What the host does |
 |---|---|---|
-| `start` | `person`, `name`, `mark`, `template`, `model`, `effort`, `repository` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
-| `resume` | `person`, `name`, `mark`, `session`, `template`, `model`, `effort`, `from`, `repository` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. `from`, to a host that named `rewind`, goes on from an earlier point instead (see Going back). |
+| `start` | `person`, `name`, `mark`, `template`, `model`, `effort`, `repository`, `stack` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
+| `resume` | `person`, `name`, `mark`, `session`, `template`, `model`, `effort`, `from`, `repository`, `stack` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. `from`, to a host that named `rewind`, goes on from an earlier point instead (see Going back). |
 | `send` | `turn`, `message`, `words`, `files`, `limits`, `hold` | Hands the agent one message, with the files it carries, to a host that named `files`, what its turn may take, to one that named `limits`, and `hold: true` for an item's builder, to one that named `hold`. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
 | `steer` | `turn`, `message`, `words` | Hands the agent one more message of its person's during the turn named, which it reads as an instruction between its steps, as on the person's own machine (ORC-0077 point 12). The turn goes on with it. A steer the host took already is answered as taken. |
 | `answer` | `call`, `answer` | The person's answer to the question the agent asked in `call` (an `asked` event). The turn goes on with it. |
@@ -136,6 +137,17 @@ worktree while it keeps the session, so a resume goes on in the same
 folder. A host that holds no copy of the repository runs the conversation
 where it runs any other, and the start is no failure. The shared host
 names no `worktree`: its sandbox is already a copy of its own.
+
+`stack`, to a person's machine that named `stack`, is every instruction
+the conversation reads, as one text the hub worked out: an item's
+builder's, which hold none of its person's words, or their chief of
+staff's. The host puts it after its agent's own words, whole, and keeps
+its person's own instruction files out of the session, so nothing is read
+twice and a builder reads nobody's. It sets `VANTAGE_STACK_HANDED` in
+the session, so the hooks there write and say nothing. A resume carries it as it
+reads then. A start with none runs a session as the person's own there
+do, on the memory file the plugin keeps. The shared host reads its own
+back from the hub (`stack`).
 
 `person` is the sign-in address the conversation runs for. `name` is what
 the conversation is called where its person sees it on the host: a session's

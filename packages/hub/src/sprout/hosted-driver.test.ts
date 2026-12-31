@@ -1,6 +1,7 @@
 /** The hub's side of the host contract (ORC-0077), with a host answered by hand: the turns of the contract a well-kept host rarely takes. */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { fitTo, type Command } from '@vantage/host/contract';
+import { agent } from '../mcp/testing.ts';
 import { ANA, hostBench, ITEM, MACHINE } from './hosted-bench.ts';
 import { machinesOf } from './hosts.ts';
 import { pickRepository } from './run-repository.ts';
@@ -202,6 +203,22 @@ describe("the hub's side of the host contract", () => {
     // Among many repositories a feature names its own; with no feature, only the one repository the item's space reads is named.
     const [shop, till] = ['github.com/acme/shop', 'github.com/acme/till'];
     expect([pickRepository([shop, till], [shop, till], ['github/acme/till/drawer']), pickRepository([shop, till], [shop, till], []), pickRepository([shop, till], [shop], [])]).toEqual([till, undefined, shop]);
+  });
+
+  test("a builder on a machine that named `stack` is sent every instruction it reads, none of them its person's; a chat there is sent none", async () => {
+    const { h, up, next, c } = await byHand();
+    await up({ hello: 1, agent: 'scripted', person: 'ana@example.com', can: ['stack'] });
+    expect((await h.call(ANA, '/api/v1/me/prefs', 'PUT', { 'sprout.instructions': 'Call me Captain.' })).status).toBeLessThan(300);
+    await (await agent(h.t, (await h.t.bearer('ada', { admin: true })).headers)).call('vantage_write', { writes: [{ address: 'instructions', text: 'Orders are called tickets.' }] });
+    expect((await h.call(ANA, `/api/v1/items/${ITEM.key}/start`, 'POST', { host: MACHINE })).body).toMatchObject({ started: true });
+    const start = (await next('start')).command as Extract<Command, { do: 'start' }>;
+    expect(start.stack).toContain('Orders are called tickets.');
+    expect(start.stack).not.toContain('Call me Captain.');
+    expect(fitTo(start, [])).not.toHaveProperty('stack');
+    await h.say(ANA, c.id, 'Hello');
+    const chat = (await until(() => h.waiting(ANA), (rows) => rows.length > 1)).map((x) => x.command as Command).find((x) => x.conversation === c.id);
+    expect(chat).toMatchObject({ do: 'start' });
+    expect(chat).not.toHaveProperty('stack');
   });
 
   test('a session that ends under a message or a turn ends that turn too, so the conversation stops showing as working, and what waited goes on', async () => {
