@@ -196,6 +196,7 @@ export const NO_BADGE: Readonly<Record<string, string>> = {
   areas: 'Shows that closed work exists.',
   agents: 'A page to look at. Agent Professor covers it.',
   'control-room': 'A page to look at.',
+  'hub-pulse': 'A thing to look at.',
   'view-as': 'Looking at a person must never pay.',
   retention: 'Runs by itself.',
   'ai-limits': 'Money. Never a score.',
