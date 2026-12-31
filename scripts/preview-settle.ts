@@ -60,6 +60,9 @@ const SEEDED_IN = '5 minutes';
 export async function level({ db }: Pick<AppContext, 'db'>): Promise<void> {
   const at = ['created_at', 'updated_at', 'active_at'].map((c) => `${c} = case when i.${c} > now() - interval '${SEEDED_IN}' then now() - interval '1 minute' else date_trunc('minute', i.${c}) end - o.n * interval '1 millisecond'`).join(', ');
   await db.query(`update item_rows i set ${at} from (select id, row_number() over (order by length(key) desc, key desc) as n from item_rows) o where o.id = i.id`);
+  // A chat the seed held now moved last whenever its turn ended, and turns end side by side: the one begun last comes first.
+  await db.query(`update sprout_conversation_rows c set updated_at = now() - interval '1 minute' - o.n * interval '1 millisecond'
+    from (select id, row_number() over (order by created_at desc, id desc) as n from sprout_conversation_rows where updated_at > now() - interval '${SEEDED_IN}') o where o.id = c.id`);
   // The builders took their work side by side too.
   await db.query(`update item_events e set at = i.updated_at from item_rows i where i.id = e.item_id and e.type = 'claimed' and i.claim_run like 'conversation:%' and i.claim_until > now() and e.at > now() - interval '5 minutes'`);
 }
