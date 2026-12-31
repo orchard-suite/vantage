@@ -7014,9 +7014,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   checkout keeps of its own HEAD, so a quiet commit counts
   (`POST /session/commits`, VANW-1426), with its message and the files it
   changed. The hub keeps the items the message names and the files that
-  draw a screen. A commit the git connector reads
-  that a live run reported making claims each item it names that nobody
-  holds for that run; a run whose folder only stands on the commit
+  draw a screen, and claims each item it names that nobody holds for that
+  run at once, as the session's own claim, with a walk-in go (VAN-3172),
+  so its builder counts as at work while it builds. A commit the git
+  connector reads that a live run reported making claims what is still
+  unheld the same way; a run whose folder only stands on the commit
   claims nothing, since another session in the same checkout made it
   (VAN-5035). A commit that says an item is done meets every code
   line of its Done when still open, so no session ticks a list by hand
