@@ -4,9 +4,8 @@ dist/
 *.tsbuildinfo
 .DS_Store
 out/
-# The guide's films and pictures are made from its walks (make films).
-guide/films/
-guide/pictures/
+# The screen a film or a picture that could not be made stopped at (make films).
+*.stopped.png
 # What a run of the evals writes: its report and results, and the port its eval hub answers on.
 evals/results/
 evals/.port

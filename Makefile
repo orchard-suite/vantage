@@ -1,4 +1,4 @@
-.PHONY: check evals eval-schedule land proof
+.PHONY: check evals eval-schedule picture-schedule land proof
 
 # The check: sizes, the typecheck, and tests. On the machine that lands it
 # waits its turn in the landing line (scripts/turn.ts), then runs the tests
@@ -19,8 +19,9 @@ check-now:
 # hub, and takes its pictures, from the lists beside them, so it is also the
 # check that those tasks and screens still work: it names the step one
 # stopped at. make films ONLY="plan-a-batch inbox" does the films and
-# pictures named. It needs Chrome, ffmpeg, and node. GitHub makes the ones
-# readers see (.github/workflows/films.yml).
+# pictures named. It needs Chrome, ffmpeg, and node. What it makes is
+# committed with the page that shows it, and one whose screen did not
+# change keeps its file. The schedule takes them all again each day.
 .PHONY: films
 films:
 	@mkdir -p out && bun scripts/make-films.ts $(ONLY)
@@ -71,6 +72,11 @@ evals:
 # `make eval-schedule NOW=1` also asks now.
 eval-schedule:
 	@bun scripts/eval-schedule.ts $(if $(NOW),--now)
+
+# The daily retake of the guide's films and pictures on the runner's machine
+# (scripts/picture-run.ts). `make picture-schedule NOW=1` also takes them now.
+picture-schedule:
+	@bun scripts/picture-schedule.ts $(if $(NOW),--now)
 
 # Lands main: release-damnit land runs the config's check (make check) on
 # exactly what lands and signs its proof, which the release verifies. It

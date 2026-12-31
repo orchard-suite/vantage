@@ -118,21 +118,21 @@ export function proposalOf(roadmap: string, item: string): string {
 }
 
 /** Proposes a work item to the roadmap the tree's vantage.yaml names, in its space's proposals, through the hub this machine is signed in to. */
-export async function fileItem(tree: string, text: string): Promise<string | undefined> {
+export async function fileItem(tree: string, text: string, by = 'eval run'): Promise<string | undefined> {
   const { readHubLink } = await import('../packages/mcp/src/hub.ts');
   const { restOf, textApiOf } = await import('../packages/mcp/src/hub-http.ts');
   const { RUN_HEADER } = await import('../packages/mcp/src/bridge.ts');
   const roadmap = /^roadmap:\s*(\S+)/m.exec(readFileSync(join(tree, 'vantage.yaml'), 'utf8'))?.[1];
   const link = readHubLink();
   if (!roadmap || !link) {
-    console.log('eval run: no hub is linked here, so no work item was proposed');
+    console.log(`${by}: no hub is linked here, so no work item was proposed`);
     return undefined;
   }
   const address = `${roadmap.split("/")[0]}/work/proposals`;
   // A run of its own: with none, every script on this machine's sign-in shares one run, and carries whatever mark another left on it.
-  const run = { [RUN_HEADER]: `eval-run:${Date.now()}` };
+  const run = { [RUN_HEADER]: `${by.replaceAll(' ', '-')}:${Date.now()}` };
   const [result] = await textApiOf(restOf(link, globalThis.fetch, run)).write({ writes: [{ address, text: proposalOf(roadmap, text) }] });
-  console.log(`eval run: ${result?.status ?? 'no answer'} ${result?.address ?? ''} ${result?.message ?? ''}`);
+  console.log(`${by}: ${result?.status ?? 'no answer'} ${result?.address ?? ''} ${result?.message ?? ''}`);
   return result?.status === 'created' || result?.status === 'saved' ? result.address : undefined;
 }
 

@@ -30,33 +30,8 @@ jobs:
     with:
       allowed-signers: ${{ vars.RELEASE_DAMNIT_ALLOWED_SIGNERS }}
 
-  # A page that shows a new picture ships with it. Nothing new, no wait.
-  pictures:
-    needs: version
-    if: needs.version.outputs.tag != ''
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: read
-      actions: read
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.version.outputs.tag }}
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-      - run: scripts/await-pictures.sh
-        # A picture never stops a release.
-        continue-on-error: true
-        env:
-          IMAGE: ghcr.io/orchard-suite/vantage
-          GH_TOKEN: ${{ github.token }}
-
   build:
-    needs: [version, pictures]
+    needs: version
     if: needs.version.outputs.tag != ''
     uses: ./.github/workflows/build.yml
     with:

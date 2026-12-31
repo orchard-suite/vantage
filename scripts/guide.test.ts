@@ -8,7 +8,7 @@ import { Glob } from 'bun';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { headingSlug } from '@vantage/model';
-import { docDiagnostics } from '@vantage/render';
+import { docDiagnostics, isFilm, stillOf } from '@vantage/render';
 import { GUIDE_PAGES } from '../packages/app/src/frame/page-guide.ts';
 import { picturesIn, practicesIn } from '../packages/film/src/index.ts';
 import { shippedCovered } from '../packages/hub/src/guide/coverage.ts';
@@ -80,10 +80,16 @@ describe("Vantage's own guide", () => {
     const pictures = new Set([...picturesIn(walks).map((p) => `pictures/${p.name}.webp`), ...practicesIn(walks).map((p) => `pictures/practices/${p.name}.json`)]);
     expect(named.length).toBeGreaterThan(0);
     expect(named.filter((m) => !pictures.has(m) && !existsSync(join(walks, m.replace(/^films\/(.+)\.mp4$/, '$1.walk.yaml'))))).toEqual([]);
-    // One no page shows is taken on every release for nobody.
+    // One no page shows is taken every day for nobody.
     const shown = new Set(named);
     expect([...pictures].filter((p) => !shown.has(p))).toEqual([]);
     expect((book.guide.try ?? []).filter((x) => !shown.has(`pictures/practices/${x}.json`))).toEqual([]);
+  });
+
+  test('a page that would ship with an empty place: a film or a picture it shows was never taken, and make films ONLY="<name>" takes it', () => {
+    const looks = JSON.parse(readFileSync(join(ROOT, 'guide/films/looks.json'), 'utf8')) as Record<string, unknown>;
+    const made = (m: string): boolean => m in looks && existsSync(join(ROOT, 'guide', m)) && (!isFilm(m) || existsSync(join(ROOT, 'guide', stillOf(m))));
+    expect([...new Set(pages().flatMap((p) => p.media))].filter((m) => !made(m))).toEqual([]);
   });
 
   test('a picture whose numbers no list under it explains, or a list numbered like a picture that has none', () => {
