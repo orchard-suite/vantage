@@ -118,13 +118,14 @@ type Call = (headers: Record<string, string>, method: string, path: string, body
 
 /** Files the work one apply is for: a part of a bigger one, with the record that decided it. The apply waits once its work has a key. */
 export async function seedApprovals(call: Call, ada: { readonly headers: Record<string, string>; readonly email: string }, space: string): Promise<void> {
-  await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Shop work kind', yaml: 'title: Shop work\nkind: { prefix: SHOP, name: Shop work, base: agentic-work, parts: [SHOP] }\nviews: []\n' });
+  await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Shop work kind', yaml: 'title: Shop work\nkind: { prefix: SHOP, name: Shop work, base: work-item, parts: [SHOP] }\nviews: []\n' });
   await call(ada.headers, 'POST', `/workspaces/${space}/registries`, { prefix: 'SHD', name: 'Shop decisions' });
   const file = async (title: string, more: Record<string, unknown> = {}): Promise<string> => ((await call(ada.headers, 'PUT', '/items', { kind: 'SHOP', title, owner: ada.email, ...more })) as { key: string }).key;
   const sale = await file('The shop holds up on a sale day', { body: 'The spring sale brings the most shoppers of the year. The shop must stay up, and keep them signed in, all day.' });
   const work = await file('Shoppers stay signed in on busy days', { parent: sale, body: 'On busy days in November, the sign-in cache filled up, and shoppers were signed out while they were buying. Sign-ins get a cache of their own, one that can grow, before the spring sale.' });
   const { decision } = (await call(ada.headers, 'POST', '/registries/SHD/decisions', { title: 'Sign-ins live in a cache of their own', status: 'accepted', context: 'A full cache signed shoppers out.', decision: 'Sign-ins are kept in a cache of their own.', category: 2, consequences: '### Benefits\n\nA busy day signs nobody out.\n\n### Costs\n\nOne more cache to look after.', alternatives: [{ option: 'A bigger shared cache', rejected: 'It fills up again.' }], deciders: [ada.email], decidedOn: '2026-12-06', updatedOn: '2026-12-06' })) as { decision: { ref: string } };
   await call(ada.headers, 'POST', `/items/${work}/links`, { rel: 'decision', target: decision.ref });
+  await call(ada.headers, 'POST', `/items/${work}/move`, { to: 'doing' });
   ROWS.unshift(row(100, 'Apply infrastructure on shop', FOR_WORK, 88, 6, { why: 'Give sign-ins a cache that can grow before the spring sale', asker: `claude, for ${ada.email}`, work }));
 }
 

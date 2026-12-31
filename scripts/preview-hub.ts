@@ -492,8 +492,8 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedRequestList((h, m, path, b) => call(t, h, m, path, b), sam, bob, eve);
   const [own] = await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [cy.id]);
   await seedOwnDesk((h, m, path, b) => call(t, h, m, path, b), own!.slug, cy, dee);
-  await seedMirror(t, (h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
   await seedApprovals((h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
+  await seedMirror(t, (h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
   return stage;
 }
 
