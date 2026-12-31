@@ -10,7 +10,7 @@
 import { useMemo } from 'react';
 import { tickTextContent } from '../lib/tick-text.ts';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from '../ui/dialog.tsx';
-import { BotIcon } from '../ui/icons.tsx';
+import { BeeIcon } from '../ui/icons.tsx';
 import { ChatMarkdown } from '../markdown/chat-markdown.tsx';
 import { SimpleWorkEntryRow } from './work-entry-row.tsx';
 import { WorkLogList } from './work-log.tsx';
@@ -33,7 +33,7 @@ export function SubagentBar({ agent }: { readonly agent: Subagent }) {
   return (
     <div className="flex min-w-0 items-center gap-2 rounded-l border border-line bg-sunken px-3 py-2 text-s">
       <span role="status" className="sr-only">{`${label} subagent: ${SUBAGENT_STATUS_LABEL[agent.status]}`}</span>
-      <BotIcon className="size-4 shrink-0 text-muted" />
+      <BeeIcon className="size-4 shrink-0 text-muted" />
       <span className="min-w-0 truncate font-medium text-ink">{label}</span>
       <span ref={ref} aria-hidden className="min-w-0 flex-1 truncate text-muted tabular-nums" />
       {agent.background ? <span className="shrink-0 text-muted">Runs on its own</span> : null}

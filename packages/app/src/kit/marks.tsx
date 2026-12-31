@@ -13,6 +13,7 @@ import { toWho, type Who } from '../../../hub/src/auth/address.ts';
 import { aiOf, type AgentShown, type Ai } from '../../../hub/src/auth/agent-shown.ts';
 import type { Waits } from '../../../hub/src/web/waits.ts';
 import { agentWords, initials, nameShow, photoOf, whoName } from '../lib/people.ts';
+import { SproutFace } from '../frame/sprout-face.tsx';
 import { Icon, type IconName } from './icon.tsx';
 import { AboutPop } from './controls.tsx';
 import { useBar, useBarAbout, useBarName, usePhone } from '../frame/page-bar.ts';
@@ -93,13 +94,13 @@ export function Face({ who }: { readonly who: Who }) {
 /** What an agent's mark says on hover: its name, and where it runs. */
 const agentSaid = (a: AgentShown): string => `${agentWords(a)}${a.place ? `, on ${a.place.text}` : ''}`;
 
-/** An AI's logo; a small robot for an agent whose AI nothing says. */
-const AiLogo = ({ ai }: { readonly ai: Ai | undefined }) => (ai ? <span className={`ai-logo ai-${ai}`} /> : <Icon name="bot" size={14} />);
+/** An AI's logo; the line bee for an agent whose AI nothing says. */
+const AiLogo = ({ ai }: { readonly ai: Ai | undefined }) => (ai ? <span className={`ai-logo ai-${ai}`} /> : <Icon name="bee" size={14} />);
 
 /**
  * An agent's mark (VAN-5010): the face of the person it works for with its
  * AI's logo on the corner. A background job, which no person started, is
- * Graft's bee, whole; an agent with no person a reader may know is a robot.
+ * Graft's bee, whole; an agent with no person a reader may know is the line bee.
  * A dot while it works.
  */
 export function AgentMark({ a, live = false, size = 'row' }: { readonly a: AgentShown; readonly live?: boolean; readonly size?: FaceSize }) {
@@ -150,7 +151,7 @@ export function AgentLine({ a, live = false, note, short = false }: { readonly a
   );
 }
 
-/** A sign-in of an agent, where its key is managed: the logo its name says, else a robot, on a tile; a dot while it works. */
+/** A sign-in of an agent, where its key is managed: the logo its name says, else the line bee, on a tile; a dot while it works. */
 export function SignInFace({ label, live = false, size = 'md' }: { readonly label: string; readonly live?: boolean; readonly size?: FaceSize }) {
   const graft = /^graft\b/i.test(label.trim());
   return (
@@ -218,7 +219,7 @@ export function SpaceTile({ slug, name, small = false }: { readonly slug: string
 
 /** The forms a page header's 28px tile shows. */
 export type Tile =
-  | { readonly form: 'work' | 'records' | 'standard' | 'exception' | 'docs' | 'desk' | 'floor' | 'library' | 'search' | 'settings' }
+  | { readonly form: 'work' | 'records' | 'standard' | 'exception' | 'docs' | 'desk' | 'floor' | 'library' | 'search' | 'settings' | 'sprout' }
   | { readonly form: 'space'; readonly name: string; readonly slug: string; readonly letter?: string }
   | { readonly form: 'item'; readonly ring: RingClass }
   | { readonly form: 'record'; readonly seal: SealStatus }
@@ -266,6 +267,12 @@ export function MarkTile({ tile: t }: { readonly tile: Tile }) {
       return (
         <span className="ptile face" aria-hidden="true">
           <SignInFace label={t.label} live={t.live ?? false} size="lg" />
+        </span>
+      );
+    case 'sprout':
+      return (
+        <span className="ptile" aria-hidden="true">
+          <SproutFace state="resting" size={18} />
         </span>
       );
     case 'icon':

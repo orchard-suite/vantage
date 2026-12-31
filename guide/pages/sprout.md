@@ -354,7 +354,7 @@ The full page has a list of your conversations on the left.
 
 ![The list of conversations](pictures/sprout-list.webp)
 
-Each one stands under the [space](view:spaces) it is about. The picture in front says what kind it is: 🌱 a chat with Sprout, 💭 one that plans an item, 🤖 an agent that works by itself, or 💼 the one that runs your day.
+Each one stands under the [space](view:spaces) it is about. The picture in front says what kind it is: 🌱 a chat with Sprout, 💭 one that plans an item, 🐝 an agent that works by itself, or 💼 the one that runs your day.
 
 In each space, what needs you is at the top. The word at the end of the line says why.
 

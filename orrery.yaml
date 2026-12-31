@@ -82,6 +82,12 @@ features:
     - GET /api/v1/day/transcript
     - GET /api/v1/day/transcript/download
     pages: [/, /dashboard/:ws/:slug]
+- id: hub-pulse
+  title: The hub's pulse
+  domain: today
+  status: released
+  surfaces:
+    api: [GET /api/v1/pulse]
 - id: inbox
   title: Inbox
   domain: today

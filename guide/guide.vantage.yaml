@@ -79,9 +79,9 @@ views:
   - id: find-your-way
     kind: doc
     title: 'Find your way around'
-    line: 'This page explains the bar on the left, the list of spaces, search, and the help on every page.'
+    line: 'This page explains the bar on the left, the list of spaces, search, the help on every page, and the numbers at the top that show how busy the hub is.'
     file: pages/find-your-way.md
-    features: [search, favorites]
+    features: [search, favorites, hub-pulse]
     teaches: [Library]
     was: [spaces-library-search, search, favorites]
   - id: today

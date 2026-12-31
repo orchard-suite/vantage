@@ -1201,7 +1201,7 @@ export interface IndexTarget {
   1100px and below it lays over the page. One place is current: a rail
   place, or a row in the panel, never both. The top bar holds the panel's
   toggle, the breadcrumb from the scope path (a key as a key chip), up to
-  three page actions, the search field that opens the palette, and "+ New"
+  three page actions, the hub's pulse, the search field that opens the palette, and "+ New"
   that opens create (not on Preferences or Admin). On a narrow screen the breadcrumb
   keeps only the page's name, with a way back to its parent, and the
   search field is its icon. On a phone a bottom bar, the same on every
@@ -1210,6 +1210,21 @@ export interface IndexTarget {
   does not; More opens Goals, Library, Admin for those who open it, and Preferences, then Spaces (the panel as a
   sheet) and New, and is lit on each of them, so every place stays a
   press away.
+- The hub's pulse (VAN-5067) sits at the end of the top bar on every page:
+  the last hour's agent events in thirty bars, then how many builders are
+  at work (Orchestrate's own count), how many Sprout chats are active (a
+  turn runs, or it moved in the last five minutes), and how many people
+  have the hub open, left out under five. They are totals for the whole
+  organization, the same for every reader. It gives way to the page: a
+  narrow bar keeps the graph and the first count, and a phone the graph
+  alone; with nothing at work it says Quiet. A press opens a card: the
+  numbers, today against yesterday by the half hour, what shipped, was
+  decided, and was answered today, and the last four things that happened,
+  where a thing has a name only for a reader who may open it (VAN-3081).
+  Each person may hide it (`bar.pulse`). Its cost does not grow with the
+  open pages: each process says who it holds streams for every ten
+  seconds, one of them counts for all, and one notice hands the count to
+  every stream (`event: hub` on the person's own stream).
 - An empty spot says what would be there, how it fills, and one act
   (VAN-5066 point 1): every widget kind, and the Inbox, Orchestrate, its
   Work, Goals, and Library, carries its words in the hub

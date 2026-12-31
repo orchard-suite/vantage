@@ -13,7 +13,7 @@ function Job({ j }: { readonly j: JobForAsker }) {
   const act = j.turnOn;
   return (
     <li>
-      <Icon name="bot" size={16} />
+      <Icon name="bee" size={16} />
       <div>
         {j.href ? (
           <a className="link" href={j.href}>

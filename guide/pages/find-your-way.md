@@ -121,9 +121,32 @@ Point at the space under **All spaces** and press **Hide**. It moves to **Show h
 
 Press **Hide Spaces** at the top of the list, or press the **[** key. The bar on the left stays. Press **Spaces** to open the list again.
 
+## See how busy the hub is
+
+At the top of every page, beside the **?**, is a small graph with a few numbers. It is the whole hub right now, not only your work.
+
+![The graph at the top of a page, with its three numbers](pictures/start-pulse.webp)
+
+- **The graph** is the last hour. A tall bar means the agents were busy, and the last bar is now.
+- **The bee** counts the [builders](view:start-work) at work.
+- **The sprout** counts the chats with [Sprout](view:sprout) that are moving.
+- **The people** are everyone who has Vantage open. With fewer than five, the number stays away, so it never points at one person.
+
+The numbers move by themselves. Press them to see the day.
+
+![The card with the day against yesterday, what got done, and what just happened](pictures/start-pulse-card.webp)
+
+The green bars are today, and the pale bars behind them are yesterday. Under them is what shipped, what was decided, and how many questions were answered so far. **Just now** is the last few things that happened.
+
+Everyone sees the same numbers. A line names a thing only when you can open it. For anything else it says only what kind of thing happened, such as "A builder shipped work in another space".
+
+## Hide the numbers at the top
+
+Open **Preferences**, then **Appearance**, and set **The hub's pulse in the top bar** to **Hide**. Only your own pages change.
+
 ## On a phone
 
-The bar moves to the foot of the screen, with the places you use most. Press **More** for the rest: your goals, the Library, your preferences, this guide, your spaces, and **New**.
+The bar moves to the foot of the screen, with the places you use most. Press **More** for the rest: your goals, the Library, your preferences, this guide, your spaces, and **New**. The top keeps only the graph of the last hour. Press it for the numbers.
 
 ```quiz
 - word: Library
@@ -149,11 +172,11 @@ The bar moves to the foot of the screen, with the places you use most. Press **M
     - 'They made up the name'
   why: 'You see only the spaces you can open. Ask its owner to let you in.'
   part: 'Open a space'
-- ask: 'You hide a space you never use. What changes for other people?'
-  right: 'Nothing'
+- ask: 'The card at the top says "A builder shipped work in another space". Why is there no name?'
+  right: 'You cannot open that work'
   wrong:
-    - 'They lose it too'
-    - 'They get a message'
-  why: 'Hiding a space tidies your own list. Show hidden brings it back.'
-  part: 'Hide a space you never use'
+    - 'The work has no name yet'
+    - 'The builder asked to stay secret'
+  why: 'Everyone sees the numbers. Names show only to people who can open the thing.'
+  part: 'See how busy the hub is'
 ```

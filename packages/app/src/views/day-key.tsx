@@ -58,7 +58,7 @@ export function Key({ calls }: { readonly calls: boolean }) {
           <span><i className="rb-ln s-approved"><i /><i className="rb-end"><Icon name="check" size={10} /></i></i>As long as it sat, then settled</span>
           <span><i className="rb-ln s-declined"><i /><i className="rb-end"><Icon name="close" size={10} /></i></i>Declined</span>
           <span><i className="rb-pin dk-closed"><Icon name="check" size={12} /></i>You closed it</span>
-          <span><i className="rb-pin dk-run"><Icon name="bot" size={12} /></i>Your agents closed it</span>
+          <span><i className="rb-pin dk-run"><Icon name="bee" size={12} /></i>Your agents closed it</span>
         </Group>
         <Group title="Made for you">
           <span><i className="rb-mp"><Icon name="page" size={12} /></i>Came on its schedule</span>

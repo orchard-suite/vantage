@@ -166,7 +166,7 @@ export function workSlim({ asks, closes, l }: { readonly asks: readonly Activity
           <b className="t-acc">{waits.length} {waits.length === 1 ? 'waits' : 'wait'}</b>, oldest {l.early(first.at) ? l.date(first.at) : l.clock(first.at)}
         </span>
       ) : null}
-      {drawn(dots(done, first ? end - HALF - 3 : Infinity), l, 'work', (d) => (d.tone === 'w-no' ? 'close' : d.tone === 'w-bot' ? 'bot' : 'check'), (d) => (d.items.length === 1 ? d.items[0]!.title : d.tone === 'w-bot' ? 'closed by your agents' : d.tone === 'w-no' ? 'declined' : 'settled or closed'))}
+      {drawn(dots(done, first ? end - HALF - 3 : Infinity), l, 'work', (d) => (d.tone === 'w-no' ? 'close' : d.tone === 'w-bot' ? 'bee' : 'check'), (d) => (d.items.length === 1 ? d.items[0]!.title : d.tone === 'w-bot' ? 'closed by your agents' : d.tone === 'w-no' ? 'declined' : 'settled or closed'))}
     </Track>
   );
 }

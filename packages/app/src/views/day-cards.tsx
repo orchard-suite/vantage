@@ -324,7 +324,7 @@ export function Ask({ a, m, now }: { readonly a: Activity; readonly m: DayModel;
       </p>
       {a.started ? (
         <ul className="rb-facts">
-          <Fact icon="bot" at={when(a.started.at)}>
+          <Fact icon="bee" at={when(a.started.at)}>
             <a href={a.started.href}>An agent started {a.started.key}</a>
           </Fact>
         </ul>
@@ -431,7 +431,7 @@ export function Run({ a, m, all, now }: { readonly a: Activity; readonly m: DayM
   const open = (Date.parse(end) - Date.parse(p?.began ?? a.at)) / 60_000;
   return (
     <>
-      <Head k={`r-${a.run ?? 'finished'}`} icon="bot" word={a.job ? 'A job' : `${a.title}${a.key ? `, ${a.key}` : ''}`} />
+      <Head k={`r-${a.run ?? 'finished'}`} icon="bee" word={a.job ? 'A job' : `${a.title}${a.key ? `, ${a.key}` : ''}`} />
       <h3 className="rb-pt">{a.job ? a.title : stand}</h3>
       {a.job ? (
         <p className="rb-pm">

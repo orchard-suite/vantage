@@ -77,7 +77,7 @@ export function AgentsWidget({ data, size }: { readonly data: WidgetData['agents
   const runs = [...data.runs].sort((a, b) => RUN_FIRST[a.state] - RUN_FIRST[b.state]);
   const applies = useApplies('agents');
   return (
-    <Instrument kind="agents" size={size} icon="bot" empty={!applies && !data.runs.length} n={trouble || working} line={`${line}.`} warn={trouble > 0} opened={trouble > 0} viz={data.runs.length ? <RunMarks runs={runs} /> : undefined} more={{ href: buildersHref(), text: 'Orchestrate' }}>
+    <Instrument kind="agents" size={size} icon="bee" empty={!applies && !data.runs.length} n={trouble || working} line={`${line}.`} warn={trouble > 0} opened={trouble > 0} viz={data.runs.length ? <RunMarks runs={runs} /> : undefined} more={{ href: buildersHref(), text: 'Orchestrate' }}>
       {data.runs.length ? (
         <Few items={runs} keep={KEEP} word="runs" beyond={{ total: data.total, href: buildersHref(), where: 'Orchestrate' }}>
           {(shown) => (
@@ -350,7 +350,7 @@ export function RunsWidget({ data, size }: { readonly data: WidgetData['runs']; 
   const waits = data.runs.filter((r) => r.state === 'waiting').length;
   const line = data.runs.length ? [`${data.runs.length === 1 ? 'piece' : 'pieces'} of work today`, waits ? `${waits} ${waits === 1 ? 'waits' : 'wait'} on you` : '', working ? `${working} working now` : '', stopped ? `${stopped} stopped` : ''].filter(Boolean).join(', ') : 'No agent has run for you today.';
   return (
-    <Instrument kind="runs" size={size} icon="bot" empty={!applies && !data.runs.length} n={data.runs.length} line={`${line}.`} warn={stopped > 0} more={{ href: buildersHref(), text: 'Orchestrate' }}>
+    <Instrument kind="runs" size={size} icon="bee" empty={!applies && !data.runs.length} n={data.runs.length} line={`${line}.`} warn={stopped > 0} more={{ href: buildersHref(), text: 'Orchestrate' }}>
       {data.runs.length ? <RunLaneFit yours runs={data.runs} from={data.from} to={data.to} /> : null}
     </Instrument>
   );

@@ -23,7 +23,7 @@ function Strip({ c }: { readonly c: Conversation }) {
   return (
     <div className="nw-live" role="group" aria-label="What the builder does now">
       <span className="nw-bot">
-        <Icon name="bot" size={18} />
+        <Icon name="bee" size={18} />
       </span>
       <b>{read ? stepNow(c) : READY}</b>
       {read && c.turns.length ? <span className="nw-clk" title="How long it has worked" ref={tickTextContent((now) => clockText(workedMs(c.turns, now)), c.turns.some((t) => !t.ended))} /> : null}

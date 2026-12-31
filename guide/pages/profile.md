@@ -56,6 +56,7 @@ If you travel, change your time zone here. Your colleagues still see their own.
 - **Reading width.** How wide a page of text gets on a large screen.
 - **Spaces panel.** Open or folded when a page opens. Press `[` at any time to switch.
 - **In the rail.** Which buttons the menu on the left shows. **Once it applies** shows a button from the day you need it.
+- **The hub's pulse in the top bar.** The small graph at the top of every page, with the [numbers beside it](view:find-your-way). Hide it when you do not want it.
 
 ## Choose what Today shows
 

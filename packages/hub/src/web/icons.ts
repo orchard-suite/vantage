@@ -1,3 +1,9 @@
+const BEE_WINGS = 'M4.72 1.25A2 2.9 -24 0 1 7.08 6.55A2 2.9 -24 0 1 4.72 1.25ZM10.8 1.01A2 2.9 16 0 1 9.2 6.59A2 2.9 16 0 1 10.8 1.01Z';
+const BEE_BODY = 'M6.4 6.9H11a3.8 3.8 0 0 1 0 7.6H6.4a3.8 3.8 0 0 1 0-7.6ZM2.6 10.7H1M6.2 7v7.4';
+const BEE_STRIPE = 'M9.3 6.9v7.6';
+/** The worker bee every agent wears (VAN-5010), in its parts: the wings carry a tint, and the eye and the second stripe are drawn apart. A small one leaves that stripe out. */
+export const BEE = { wings: BEE_WINGS, body: BEE_BODY, stripe: BEE_STRIPE, eye: 'M12.3 10h.01', width: 1.35, eyeWidth: 1.7, small: 12 } as const;
+
 /** The hub pages' 16px line icons: 1.5px round strokes on a 16 grid, in the current color (as the viewer's icons.ts). */
 export const PATHS = {
   plus: 'M8 3v10M3 8h10',
@@ -118,7 +124,7 @@ export const PATHS = {
   quote: 'M3 7.5h3V11H3ZM3 7.5C3 5.2 3.9 3.9 6 3.3M9.5 7.5h3V11h-3Zm0 0c0-2.3.9-3.6 3-4.2',
   wrench: 'M9.8 4.2a.67.67 0 0 0 0 .93l1.07 1.07a.67.67 0 0 0 .93 0l2.51-2.51a4 4 0 0 1-5.29 5.29l-4.61 4.61a1.41 1.41 0 0 1-2-2l4.61-4.61a4 4 0 0 1 5.29-5.29Z',
   hammer: 'M10 8l-5.58 5.58a.67.67 0 1 1-2-2L8 6M12 10l2.67-2.67M14.33 7.67l-1.28-1.28a1.33 1.33 0 0 1-.38-.94v-.78l-1.51-1.51a4 4 0 0 0-2.8-1.17L6 1.97l.61.55A4.12 4.12 0 0 1 8 5.6v1.07L9.33 8h.78a1.33 1.33 0 0 1 .94.39l1.28 1.28',
-  bot: 'M8 5.5V3H5.5M3.5 5.5h9v7h-9ZM1.5 9h2M12.5 9h2M10 8.5v1.5M6 8.5v1.5',
+  bee: `${BEE_WINGS}${BEE_BODY}${BEE_STRIPE}M12.3 10h.01`,
   expand: 'M9.5 2.5h4v4M13.5 2.5l-4 4M6.5 13.5h-4v-4M2.5 13.5l4-4',
   minus: 'M3 8h10',
   video: 'M2.5 4.5h7a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1ZM10.5 7l4-2.2v6.4l-4-2.2',
@@ -134,6 +140,8 @@ export const PATHS = {
 export type IconName = keyof typeof PATHS;
 
 export function ico(name: IconName, size = 16): string {
+  if (name === 'bee')
+    return `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="${BEE.width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${BEE.wings}" fill="currentColor" fill-opacity=".18"/><path d="${BEE.body}${size > BEE.small ? BEE.stripe : ''}"/><path d="${BEE.eye}" stroke-width="${BEE.eyeWidth}"/></svg>`;
   const w = name === 'more' || name === 'grip' ? 2.4 : 1.5;
   return `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
 }

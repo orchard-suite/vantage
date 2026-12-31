@@ -140,6 +140,7 @@ async function pruneHistory(ctx: AppContext, orgId: string): Promise<{ jobsRemov
     (await count("delete from source_runs where org_id = $1 and started_at < now() - ($2 || ' days')::interval returning id")) +
     (await count("delete from publication_runs where org_id = $1 and started_at < now() - ($2 || ' days')::interval returning id"));
   const pulseRemoved = await count("delete from agent_pulse where org_id = $1 and minute < now() - ($2 || ' days')::interval returning user_id as id");
+  await ctx.db.query("delete from hub_pulse where org_id = $1 and minute < now() - ($2 || ' days')::interval", [orgId, days]);
   if (pulseRemoved) ctx.log.info('gc.pulse.removed', { orgId, removed: pulseRemoved });
   const notificationsRemoved = await count("delete from notifications where org_id = $1 and created_at < now() - ($2 || ' days')::interval returning id");
   const signInsRemoved = (await pruneOAuth(ctx.db, orgId)) + (await pruneDevices(ctx.db)) + (await pruneSessions(ctx.db));

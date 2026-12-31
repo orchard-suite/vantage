@@ -11,7 +11,7 @@
 import { useMemo, useState, type ComponentType } from 'react';
 import { tickTextContent } from '../lib/tick-text.ts';
 import { cn } from '../ui/cn.ts';
-import { BotIcon, ChevronRightIcon, EraserIcon, ForkIcon, PlayIcon, RefreshIcon } from '../ui/icons.tsx';
+import { BeeIcon, ChevronRightIcon, EraserIcon, ForkIcon, PlayIcon, RefreshIcon } from '../ui/icons.tsx';
 import { MiddleTruncate } from '../ui/middle-truncate.tsx';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { formatSubagentElapsed, isSubagentActive, SUBAGENT_STATUS_LABEL, subagentCardDetail, type Subagent, type SubagentStatus } from './subagents.ts';
@@ -67,7 +67,7 @@ const STATUS_DOT: Readonly<Record<SubagentStatus, string>> = { running: 'bg-acce
 export function SubagentAvatar({ status, className }: { readonly status?: SubagentStatus | undefined; readonly className?: string }) {
   return (
     <span aria-hidden className={cn('relative inline-flex size-6 shrink-0 items-center justify-center rounded-pill border border-line bg-raise ring-2 ring-bg', className)}>
-      <BotIcon className="size-3.5 text-muted" />
+      <BeeIcon className="size-3.5 text-muted" />
       {status ? <span className={cn('absolute -right-px -bottom-px size-2 rounded-pill ring-2 ring-bg', STATUS_DOT[status])} /> : null}
     </span>
   );

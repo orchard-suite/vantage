@@ -22,7 +22,7 @@ export const TODAY_CSS = `
 /* The headline in the top bar: one line beside the bar's own controls. */
 .tb-page{flex:1 1 auto;min-width:0}
 .td-page.barred{margin-top:-14px}
-.tb-page+.sp{display:none}
+.tb-page:not(:empty)+.sp{display:none}
 .tb-page h1{font-size:var(--fs-2xl)}
 .tb-page .td-facts{flex-wrap:nowrap;gap:4px 14px;font-size:var(--fs-s);white-space:nowrap}
 .tb-page .td-facts b{font-size:var(--fs-xl)}
