@@ -78,6 +78,16 @@ describe('a Jira project mirrors into a space of its own (VAN-3076)', () => {
     expect(await parentOf('SHOP-1')).toBeNull();
     await mirrorTickets(s.t.ctx, bcn, [under('BCN-2')]);
     expect(await parentOf('BCN-1')).toBe('SHOP-2');
+
+    // Every other link across the two projects holds the same way: made whichever came first, once for a pair, and gone when the tracker drops it.
+    const linksOf = async (key: string) => (await s.t.ctx.db.query<{ link: string }>("select l.rel || ' ' || t.key as link from item_links l join items i on i.id = l.item_id join items t on t.id = l.target where i.key = $1 and l.rel <> 'part-of' order by 1", [key])).map((r) => r.link);
+    const pair = { type: 'relates' as const, key: 'SHOP-4' };
+    await mirrorTickets(s.t.ctx, bcn, [ticket('BCN-3', { links: [pair, { type: 'depends-on', key: 'SHOP-5' }] })]);
+    await s.push([ticket('SHOP-4', { links: [{ type: 'relates', key: 'BCN-3' }] }), ticket('SHOP-5')]);
+    await mirrorTickets(s.t.ctx, bcn, [ticket('BCN-4')]);
+    expect([await linksOf('BCN-3'), await linksOf('SHOP-4')]).toEqual([['relates SHOP-4', 'waits-on SHOP-5'], []]);
+    await mirrorTickets(s.t.ctx, bcn, [ticket('BCN-3', { links: [pair] })]);
+    expect(await linksOf('BCN-3')).toEqual(['relates SHOP-4']);
   });
 
   test('a live mirror refuses every edit, even from its owner and the item\'s owner, and reads as before', async () => {
