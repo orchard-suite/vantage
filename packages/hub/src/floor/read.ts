@@ -29,6 +29,7 @@ import { ASKED, UNCLAIMED, WAITS } from '../tracking/facts.ts';
 import { asks } from '../tracking/questions.ts';
 import { moversOf } from '../tracking/movers.ts';
 import { moverText } from '../tracking/mover.ts';
+import { askStands } from '../tracking/run-asks.ts';
 
 export { spendOf } from './words.ts';
 
@@ -83,7 +84,7 @@ export interface FloorRun {
   readonly stop: FloorStop | null;
   /** What its finishes say it cost, summed; null when none named a cost. */
   readonly spend: { readonly amount: number; readonly currency: string } | null;
-  /** A question it asked is still open, on the item it claims or one it let go of to wait, and whose answer it needs. */
+  /** A question it asked is still open, on the item it claims or one it let go of to wait, or in the app it runs in, and whose answer it needs. */
   readonly asks: { readonly owner: string | null } | null;
   /** What its last finish said it did. */
   readonly summary: string | null;
@@ -233,7 +234,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
   const q = <T extends object>(sql: string): Promise<T[]> => ctx.dbRead.query<T>(sql, [p.orgId, ids, ...seen.params]);
   // The events of these runs, found by their keys and read by position.
   const ofRuns = `${keyed('$1', workKeys('$2', true), true)} k ${eventOf('k', 'e')} ${runOfEvent('e', 'er', WORKS_FOR('e'))} join items i on i.id = e.item_id`;
-  const [claims, lasts, spends, counts, rawEnds, people, agents, installs, pending, handedOpen] = await Promise.all([
+  const [claims, lasts, spends, counts, rawEnds, people, agents, installs, pending, handedOpen, inApp] = await Promise.all([
     q<FloorItem & { run: string; owner_id: string | null; asked: boolean }>(
       `select i.claim_run as run, i.key, ${SLUG}, i.title, i.state, i.class, i.owner_id,
               coalesce((select (m.data ->> 'question')::boolean and m.data ->> 'to' = i.state from item_events m where m.item_id = i.id and m.type = 'moved' order by m.position desc limit 1), false) as asked
@@ -266,6 +267,11 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
         where i.class not in ('done', 'parked') and (${ASKED} or i.waiter ->> 'run' = any($2::text[])) and ${seen.sql} order by i.updated_at desc`,
     ),
     handedStill(ctx, p.orgId, runs),
+    // What it asks its person in the app it runs in, with the work it held as it asked where the reader may see that.
+    q<FloorItem & { run: string; asked_at: Date; key: string | null }>(
+      `select a.run, a.asked_at, i.* from run_asks a left join lateral (select i.key, ${SLUG}, i.title, i.state, i.class from items i where i.id = a.item_id and ${seen.sql}) i on true
+        where a.org_id = $1 and a.run = any($2::text[]) and ${askStands('a')} order by a.asked_at`,
+    ),
   ]);
   // An end leaves work behind while its item is open, nobody took it since, and its turn is not one the hub or a person carries on (VANW-1410): a run that let go there finished its part. A person's stop always stands.
   const open = rawEnds.filter((e) => !e.taken && e.class !== 'done' && e.class !== 'parked');
@@ -289,20 +295,23 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
     // Its question keeps it waiting after it let go of the item, or closed: the answer sends it back. A person's stop still stands.
     const asking = loose ? undefined : pending.find((i) => i.questions.some((x) => x.run === r.id) && (!end || (end.key === i.key && end.how !== 'stopped')));
     const asked = asking?.questions.find((x) => x.run === r.id);
+    // Its question in the app it runs in keeps it waiting too, while that session or its sleeping computer stands.
+    const told = inApp.find((x) => x.run === r.id);
+    const toldOn = inApp.find((x) => x.run === r.id && x.key);
     const resumed = !!(end && end.how === 'stopped' && r.resumed_at && r.resumed_at > end.at);
     const stop: FloorStop | null =
-      !claim && !asking && end && !resumed
+      !claim && !asking && !told && end && !resumed
         ? { how: end.how, at: iso(end.at), ...(end.by ? { by: end.by } : {}), resumable: end.how === 'stopped' && !r.gone, ...(end.resume_agent === r.agent_id && end.resume_until && end.resume_until > new Date() ? { heldUntil: iso(end.resume_until) } : {}), ...(end.handed ? { handedBack: iso(end.handed) } : {}) }
         : null;
     const live = r.beats && !r.gone;
     const handed = handedOn.find((e) => e.run === r.id);
     const rests = live && r.turn === 'person' && !!r.turn_at && r.turn_at >= r.last_at;
-    const inHand = !!(claim || asking || (end && resumed) || r.handout?.items?.some((k) => handedOpen.has(k)));
+    const inHand = !!(claim || asking || told || (end && resumed) || r.handout?.items?.some((k) => handedOpen.has(k)));
     // An open session is done once its turn ended with nothing in hand and nothing it waits for.
     const over = rests && !inHand && !pending.some((i) => i.waiter === r.id);
-    const state: FloorState = claim || asking || (live && !stop && !over) ? 'working' : stop ? 'stopped' : 'finished';
+    const state: FloorState = claim || asking || told || (live && !stop && !over) ? 'working' : stop ? 'stopped' : 'finished';
     // A card's title is the item its line is about: the claim, the stop, or the last act.
-    const item = claim ?? asking ?? (stop && end ? end : (handed ?? last));
+    const item = claim ?? asking ?? toldOn ?? (stop && end ? end : (handed ?? last));
     return {
       id: r.id,
       // What a person first asked of a session names it for them alone; a job is named for its routine, else for its agent.
@@ -320,10 +329,10 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
       ended: r.ended_at ? iso(r.ended_at) : over && state === 'finished' ? iso(r.turn_at!) : null,
       stop,
       spend: reported.has(r.id) ? { amount: reported.get(r.id)!, currency: 'USD' } : spend && spend.currency ? { amount: Number(spend.amount), currency: spend.currency } : null,
-      asks: asked ? { owner: asks(asked, p) ? p.userId : (asked.to.find((o) => o.kind === 'user')?.id ?? null) } : claim?.asked ? { owner: claim.owner_id } : null,
+      asks: asked ? { owner: asks(asked, p) ? p.userId : (asked.to.find((o) => o.kind === 'user')?.id ?? null) } : told ? { owner: r.user_id } : claim?.asked ? { owner: claim.owner_id } : null,
       summary: spend?.summary ?? null,
       resumed,
-      waits: asked ? asked.at : rests && inHand && state === 'working' ? iso(r.turn_at!) : null,
+      waits: asked ? asked.at : told ? iso(told.asked_at) : rests && inHand && state === 'working' ? iso(r.turn_at!) : null,
       job: r.background ? (r.background.startsWith('delegation:') ? 'delegation' : 'routine') : null,
       ...(state === 'finished' && handed ? { next: { key: handed.key, who: moverText(movers.get(handed.item_id)!.mover) } } : {}),
       left: ends.filter((e, n, all) => !loose && e.run === r.id && all.findIndex((x) => x.run === r.id && x.item_id === e.item_id) === n).map((e) => {

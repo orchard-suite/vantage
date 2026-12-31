@@ -173,6 +173,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   rule_runs: none('history'),
   item_event_keys: none('history'),
   wake_outcomes: none('history'),
+  run_asks: none('machinery'),
   scope_moves: none('history'),
   card_asks: none('history'),
   card_misses: none('history'),

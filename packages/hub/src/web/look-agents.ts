@@ -175,6 +175,10 @@ button.dy-name{width:100%;border:0;border-right:1px solid var(--line);font:inher
 .rn-box h2 span{font-weight:400;color:var(--muted)}
 .rn-box blockquote{margin:0;padding-left:12px;border-left:3px solid var(--accent);white-space:pre-wrap;color:var(--ink)}
 .rn-box p{margin:0}
+.rn-ask{gap:12px}.rn-ask .fl-note{max-width:none}.rn-ask .fl-note a{color:var(--accent-ink);text-decoration:none}.rn-ask .fl-note a:hover{text-decoration:underline}
+.rn-ask .chat-markdown-codeblock-header{display:none}
+.rn-ask .fl-note+.rn-secret{border-top:1px solid var(--line);padding-top:12px}
+.rn-say{display:grid;gap:8px;justify-items:start}.rn-say .field{width:100%}
 .rn-steps li{display:grid;grid-template-columns:4ch minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 12px;border-top:1px solid var(--line);font-size:var(--fs-s)}
 .rn-n{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
 .rn-what{min-width:0;overflow-wrap:anywhere}

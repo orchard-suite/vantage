@@ -40,6 +40,7 @@ import { servedBy } from '../proving/org.ts';
 import { keyed } from '../models/event-keys.ts';
 import { namedKeys } from '@vantage/connectors';
 import { drawsScreen } from './screens.ts';
+import { closeAsks, dropGoneAsks } from './run-asks.ts';
 
 import { LOST_SECONDS, RUN_GONE_SQL, type Seat } from './wake-shape.ts';
 // Kept beside the time they use, which imports nothing, so a read that names a lost run loads without this module.
@@ -319,8 +320,9 @@ export async function endRun(ctx: AppContext, p: Principal): Promise<{ released:
   if (!p.agent) throw new HttpError(403, 'only an agent ends its run');
   const run = runOf(p);
   const ended = await ctx.db.query<{ id: string }>("update runs set ended = 'exited', ended_at = now() where org_id = $1 and id = $2 and user_id = $3 and ended is null returning id", [p.orgId, run, p.userId]);
+  const asked = await closeAsks(ctx.db, p.orgId, run);
   const released = await endClaims(ctx, p.orgId, `claim_run = $2 and claim_user = $3 and claim_until > now()`, [run, p.userId], actorOf(p), 'exited');
-  if (ended.length || released.length) await tellPerson(ctx.db, p.userId);
+  if (ended.length || released.length || asked) await tellPerson(ctx.db, p.userId);
   ctx.log.info('run.ended', { run, how: 'exited', released: released.length });
   return { released };
 }
@@ -334,7 +336,7 @@ export async function endRun(ctx: AppContext, p: Principal): Promise<{ released:
 export async function runsLive(db: Db): Promise<{ live: boolean; answers: boolean }> {
   const row = await db.query<{ live: boolean; answers: boolean }>(
     `select exists (select 1 from runs where beats and ended is null) or exists (select 1 from items where claim_user is not null)
-         or exists (select 1 from items where waiter is not null) or exists (select 1 from wake_outcomes where picked_at is null and outcome is null) as live,
+         or exists (select 1 from items where waiter is not null) or exists (select 1 from wake_outcomes where picked_at is null and outcome is null) or exists (select 1 from run_asks) as live,
          exists (select 1 from items i where ${ANSWER_WAITS}) as answers`,
   );
   const answers = row[0]?.answers === true;
@@ -359,6 +361,7 @@ export async function runsPass(ctx: AppContext): Promise<{ lost: number; lapsed:
     lost += (await endClaims(ctx, g.org_id, 'claim_run = $2 and claim_until > now()', [g.id], HUB, 'lost')).length;
     if (g.user_id) await tellPerson(ctx.db, g.user_id);
   }
+  await dropGoneAsks(ctx.db);
   const orgs = await ctx.db.query<{ org_id: string }>(`select distinct org_id from items where claim_user is not null and claim_until <= now() and ${inService('items.workspace_id')}`);
   for (const o of orgs) lapsed += (await endClaims(ctx, o.org_id, `claim_user is not null and claim_until <= now() and ${inService('items.workspace_id')}`, [], HUB, 'lapsed')).length;
   if (gone.length || lapsed) ctx.log.info('run.pass', { lost, lapsed, runs: gone.length });

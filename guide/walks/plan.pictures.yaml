@@ -15,6 +15,7 @@ pictures:
   - {name: plan-new, at: /orchestrate, crop: {x: 470, height: 420}, steps: [{press: 'button "New plan"'}]}
   - {name: plan-add, at: '/orchestrate?tab=plans&at=BCN-85', crop: {x: 220, height: 460}, steps: [{press: 'css .oz-work button:has-text("Add work")'}]}
   - {name: plan-draft, at: '/orchestrate?tab=plans&at=BCN-85', crop: {x: 220, height: 520}, box: ['css .oz-work button:has-text("Refresh")', 'css .oz-work button:has-text("Start anyway")']}
+  - {name: plan-along, at: '/orchestrate?tab=plans&at=BCN-123', crop: {x: 220, height: 520}, box: ['css .oz-work button:has-text("Leave it out")']}
   - {name: plan-epic, at: '/orchestrate?tab=plans', of: 'css [aria-label="New plan from an epic"]', pad: 0, steps: [{press: 'css main button:has-text("New plan")'}, {press: 'css button:text-is("An epic")'}, {press: 'css [aria-label="New plan from an epic"] button:has-text("Beacon")'}, {press: 'css .oz-list button:has-text("Ember")'}, {press: 'css button.ep:has-text("An order is packed")'}]}
   - {name: plan-running, at: '/orchestrate?tab=plans&at=BCN-78', crop: {x: 220, height: 700}}
   - {name: plan-more, at: '/orchestrate?tab=plans&at=BCN-85', crop: {x: 220, height: 470}, steps: [{press: 'css .oz-work button[aria-label="More"]'}]}
@@ -37,6 +38,7 @@ pictures:
   - {name: start-epic, at: /w/ember/work/EMB-4, crop: {height: 600}, box: ['css main button:has-text("Start all")'], steps: [{press: 'css main button:has-text("Start") >> nth=0'}]}
   - {name: now-needs, at: '/orchestrate?tab=plans&at=now', size: {width: 1300, height: 2300}, of: css .oz-work, crop: {y: 1080, height: 700}}
   - {name: now-reply, at: '/orchestrate?tab=plans&at=now', of: css .ib-peek, crop: {height: 460}, steps: [{press: 'css .dy-row.waits .dy-acts a:has-text("Reply")'}]}
+  - {name: now-ask, at: '/orchestrate?tab=plans&at=now', of: css .ib-peek, crop: {height: 560}, box: ['css .rn-ask .iq-go'], steps: [{press: 'css .dy-row:has-text("Every shelf label") .dy-acts a:has-text("Answer")'}, {show: 'css .rn-ask'}]}
   - {name: now-limit, at: '/orchestrate?tab=plans&at=now', crop: {x: 220, height: 460}, steps: [{press: 'button "Change the limit"'}]}
   - {name: now-steer, at: /w/payments/work/PAY-100, of: css .nw, pad: 12, box: ['css .nw-acts button:has-text("Stop the agent")'], steps: [{press: css .nw-menu summary}, {press: 'css .nw-menu .menu button:has-text("Steer the agent")'}]}
   # Forecasts

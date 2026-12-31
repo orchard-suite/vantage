@@ -16,6 +16,7 @@ import { agentName, money, runHref, runStatus, shortWhen } from '../floor/words.
 import { hubNamed } from '../auth/principal.ts';
 import type { PickUp } from '../floor/pick-up.ts';
 import type { Reply } from '../floor/reply.ts';
+import type { RunAsks } from '../floor/run-ask.ts';
 import type { AskCard } from '../tracking/questions.ts';
 import type { DeskRun } from '../desk/acts.ts';
 import { stateWord } from './desk-model.ts';
@@ -47,6 +48,8 @@ export interface RunInput {
   readonly pickUp?: PickUp | null;
   /** The questions it waits on that the reader answers. */
   readonly asks?: readonly AskCard[];
+  /** What it asks its reader in the app it runs in. */
+  readonly inApp?: RunAsks | null;
   /** Whether the reader can write to it, when it stopped with work in its hands and asked nothing. */
   readonly reply?: Reply | null;
 }
@@ -62,7 +65,7 @@ export interface RunView {
   readonly title: string;
   readonly agent: { readonly name: string; readonly shown: AgentShown; readonly href?: string; readonly live: boolean };
   readonly sub: string;
-  /** The first two items it worked, and how many more. */
+  /** The items it worked, the one it holds first: both of two, else one and how many more. */
   readonly on: readonly RunKey[];
   readonly onMore: number;
   readonly started: string;
@@ -82,6 +85,8 @@ export interface RunView {
   readonly run: string;
   /** The questions it waits on that the reader answers: first on its page, each a card. */
   readonly asks: readonly AskCard[];
+  /** What it asks its reader in the app it runs in: the same question that is open there. */
+  readonly inApp: RunAsks | null;
   /** Its reader writes to it here, or reads why not, when it stopped with work in its hands and asked nothing. */
   readonly reply: Reply | null;
   /** How it ended, when it let go of work before it finished: first on its page. */
@@ -222,6 +227,7 @@ export function jobOnlyView(j: DeskRun, reader: string): RunView {
     lastSteps: null,
     run: j.run,
     asks: [],
+    inApp: null,
     reply: null,
     ended: null,
     loose: false,
@@ -250,13 +256,17 @@ export function runView(v: RunInput): RunView {
   const p = v.place;
   const h = r.handout;
   const loose = hubNamed(r.id);
+  // An agent at work is named by the item it holds now; one that ended, by the first it worked.
+  const holds = f?.state === 'working' ? f.item : null;
+  const worked = holds ? [holds, ...r.items.filter((i) => i.key !== holds.key)] : r.items;
+  const named = worked.length > 2 ? 1 : 2;
   const shownTo = r.first + r.events.length - 1;
   return {
-    title: h?.name ?? (loose ? `Calls ${agentShort(v.shown)} made outside a session` : (r.items[0]?.title ?? r.name)),
+    title: h?.name ?? (loose ? `Calls ${agentShort(v.shown)} made outside a session` : (worked[0]?.title ?? r.name)),
     agent: { name, shown: v.shown, ...(v.agentId ? { href: `/agents/${encodeURIComponent(v.agentId)}` } : {}), live: !!f?.live },
     sub: v.shown.job ? `Work by ${v.shown.job}` : `Work by ${agentShort(v.shown)} for ${f?.person.id === v.reader ? 'you' : (f?.person.name ?? r.person)}`,
-    on: r.items.slice(0, 2).map((i) => key(i.key)),
-    onMore: Math.max(0, r.items.length - 2),
+    on: worked.slice(0, named).map((i) => key(i.key)),
+    onMore: Math.max(0, worked.length - named),
     started: whenText(r.started),
     status: loose ? { text: 'No session', tone: 'quiet' } : { text: st.text.charAt(0).toUpperCase() + st.text.slice(1), tone: st.tone },
     // Calls that named no session span days and many jobs: how long they span says nothing.
@@ -270,6 +280,7 @@ export function runView(v: RunInput): RunView {
     lastSteps: shownTo < r.total ? `${runHref(r.id)}?steps=last` : null,
     run: r.id,
     asks: v.asks ?? [],
+    inApp: v.inApp ?? null,
     reply: v.reply ?? null,
     ended: f ? endedOf(f, r, key, v.pickUp ?? null) : null,
     loose,

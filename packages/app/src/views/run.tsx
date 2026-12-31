@@ -12,6 +12,7 @@ import { KeyChip, PageHeader, PersonLine } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
 import { ItemQuestion } from './item-question.tsx';
 import { ReplyBox } from './run-reply.tsx';
+import { RunAskCards } from './run-ask.tsx';
 import { FloorCard } from './floor-card.tsx';
 import { AskButton } from './desk-stage-ends.tsx';
 import { useWrite } from '../lib/write.ts';
@@ -165,6 +166,7 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
           {m.asks.map((a) => (
             <ItemQuestion key={a.id ?? 'question'} card={a} />
           ))}
+          {m.inApp ? <RunAskCards run={m.run} m={m.inApp} /> : null}
           {m.reply ? <ReplyBox run={m.run} r={m.reply} /> : null}
           {m.ended ? <EndedBox e={m.ended} /> : null}
           {m.job ? <JobBox j={m.job} /> : null}
@@ -299,7 +301,7 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
         <aside className="ag-side">
           {m.floor ? (
             <section aria-label="Now">
-              <FloorCard r={m.floor} reader={m.reader} own steers={!m.reply} />
+              <FloorCard r={m.floor} reader={m.reader} own steers={!m.reply && !m.inApp} />
             </section>
           ) : null}
           <section aria-labelledby="rn-run">

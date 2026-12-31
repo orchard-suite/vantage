@@ -13,12 +13,17 @@
 #           and it hears its news.
 #   turn    PreToolUse: keeps the session where no first hook did, and
 #           reports before the tool runs; the turn is the agent's, or its person's while a
-#           tool asks them something and waits for the answer.
+#           tool asks them something and waits for the answer. What it asks
+#           goes to the hub too, so the same question opens in Vantage for
+#           its person alone (VANW-7789): the question or the plan as the
+#           tool draws it, and of a secret its label, never a value.
 #   heard   PostToolUse: what people said and did to the run since; the
-#           turn is the agent's again once a question is answered; and
+#           turn is the agent's again once a question is answered, and the
+#           question closes in Vantage; and
 #           the commits a shell call made, which the hub claims items
 #           for (VANW-1426), with the files each changed, so the end of
 #           the turn can ask for the picture of a changed screen (VAN-3135).
+#   failed  PostToolUseFailure: a question its person turned down closes in Vantage.
 #   stop    Stop: while a piece of its hand-out is the run's own, the turn
 #           goes on (VAN-3131), and so it does once for a screen it
 #           changed and has not shown (VAN-3135); a finish that keeps the conversation open
@@ -127,6 +132,82 @@ asks() {
     AskUserQuestion | ExitPlanMode | *__request_secret) return 0 ;;
   esac
   return 1
+}
+
+# One value of a call's tool_input on stdin, as the JSON it stands as; nothing where it has none.
+input_value() {
+  LC_ALL=C grep -aoE '"(\\.|[^"\\])*"|[][{}:,]|[^][{}:,"[:space:]]+' | LC_ALL=C awk -v want="\"$1\"" '
+    { t = $0 }
+    on { out = out t }
+    t == "{" || t == "[" { depth++; if (depth == 2 && prev == ":" && key == "\"tool_input\"") inside = 1; prev = t; next }
+    t == "}" || t == "]" {
+      depth--
+      if (on && depth < 2) { out = substr(out, 1, length(out) - 1); exit }
+      if (depth < 2) inside = 0
+      prev = t
+      if (on && depth == 2) exit
+      next
+    }
+    on && depth == 2 { if (t == ",") out = substr(out, 1, length(out) - 1); exit }
+    t == ":" && inside && depth == 2 && key == want { on = 1 }
+    t != ":" && t != "," && (prev == "{" || prev == ",") { key = t }
+    { prev = t }
+    END { printf "%s", out }'
+}
+
+# Where an ask is kept while it is open in its app, by the id the host gives the call.
+ask_file() {
+  k_id="$(printf '%s' "$1" | vantage_field tool_use_id)"
+  case "$k_id" in '' | *[!A-Za-z0-9_-]*) return 1 ;; esac
+  printf '%s/ask-%s' "$dir" "$k_id"
+}
+
+# Where the conversation opens in T3 Code, asked of its own command line once.
+t3_link() {
+  if [ ! -s "$dir/t3-link" ]; then
+    l_thread="$(vantage_field thread < "$dir/seat" 2>/dev/null)"
+    [ -n "$l_thread" ] || return 1
+    l_t3="${T3CODE_CLI_PATH:-}"
+    [ -x "$l_t3" ] || l_t3="$(command -v t3 2>/dev/null)" || l_t3="$HOME/.t3/bin/t3"
+    [ -x "$l_t3" ] || return 1
+    l_at="$("$l_t3" thread show "$l_thread" --json --messages 0 </dev/null 2>/dev/null | vantage_field link)"
+    case "$l_at" in https://*) printf '%s' "$l_at" > "$dir/t3-link" ;; *) return 1 ;; esac
+  fi
+  cat "$dir/t3-link"
+}
+
+# Sends what a call asks, while it is open: $1 the hook's input, $2 where it is kept. It closes itself when the question closed on the way.
+ask_open() {
+  a_call="${2##*/ask-}"
+  case "$(printf '%s' "$1" | vantage_field tool_name)" in
+    AskUserQuestion) a_kind=question a_name=questions ;;
+    ExitPlanMode) a_kind=plan a_name=plan ;;
+    *) a_kind=secret a_name=label ;;
+  esac
+  a_value="$(printf '%s' "$1" | input_value "$a_name")"
+  # One that would not fit a call is asked in its app alone.
+  [ -n "$a_value" ] && [ "${#a_value}" -le 60000 ] || return 0
+  a_try=0
+  until [ ! -e "$2" ] || post ask "{\"call\":\"$a_call\",\"kind\":\"$a_kind\",\"$a_name\":$a_value}" >/dev/null; do
+    a_try=$((a_try + 1))
+    [ "$a_try" -lt 5 ] || return 0
+    sleep 3
+  done
+  a_link="$([ -e "$2" ] && t3_link)" && [ -e "$2" ] && post ask "{\"call\":\"$a_call\",\"link\":\"$(vantage_json "$a_link")\"}" >/dev/null
+  [ -e "$2" ] || post ask-end "{\"call\":\"$a_call\"}" >/dev/null
+}
+
+# An ask closed in its app: it closes in Vantage.
+ask_closed() {
+  rm -f "$1"
+  post ask-end "{\"call\":\"${1##*/ask-}\"}" >/dev/null
+}
+
+# A turn that goes on or ends has nothing open: whatever no hook closed is let go of.
+asks_over() {
+  o_any=""
+  for o_ask in "$dir"/ask-*; do [ -e "$o_ask" ] && o_any=1 && rm -f "$o_ask"; done
+  [ -z "$o_any" ] || post ask-end '{}' >/dev/null
 }
 
 # Whether a hook's input is a shell call that commits.
@@ -414,7 +495,7 @@ case "$cmd" in
     # A prompt is a new turn even where the last one ended paused on its own work, still the agent's: the hub hears each, so a wake it answers counts.
     rm -f "$dir/sent-turn"
     [ -z "$adopted" ] || turn agent 3 >/dev/null 2>&1
-    (name; opened; turn agent) </dev/null >/dev/null 2>&1 &
+    (asks_over; name; opened; turn agent) </dev/null >/dev/null 2>&1 &
     ;;
   turn)
     input="$(tr -d '\n\r')"
@@ -422,7 +503,10 @@ case "$cmd" in
     pulse
     commits_in "$input" && call="$(call_file "$input")" && call_kept "$input" > "$call"
     want=agent
-    asks "$input" && want=person
+    if asks "$input"; then
+      want=person
+      ask="$(ask_file "$input")" && : > "$ask" && { (ask_open "$input" "$ask") </dev/null >/dev/null 2>&1 & }
+    fi
     [ "$(cat "$dir/sent-turn" 2>/dev/null)" = "$want" ] && exit 0
     # A session kept just now reports before the tool runs, so the hub ties its connection first.
     if [ -n "$adopted" ]; then turn "$want" 3 >/dev/null 2>&1; else (turn "$want") </dev/null >/dev/null 2>&1 & fi
@@ -431,13 +515,19 @@ case "$cmd" in
     input="$(tr -d '\n\r')"
     heard PostToolUse
     [ -s "$dir/run" ] || exit 0
-    asks "$input" && { (turn agent) </dev/null >/dev/null 2>&1 & }
+    asks "$input" && { (ask="$(ask_file "$input")" && [ -e "$ask" ] && ask_closed "$ask"; turn agent) </dev/null >/dev/null 2>&1 & }
     call="$(call_file "$input")" && [ -s "$call" ] && { (report "$call") </dev/null >/dev/null 2>&1 & }
+    ;;
+  failed)
+    input="$(tr -d '\n\r')"
+    [ -s "$dir/run" ] && asks "$input" || exit 0
+    ask="$(ask_file "$input")" && [ -e "$ask" ] && { (ask_closed "$ask") </dev/null >/dev/null 2>&1 & }
     ;;
   stop)
     input="$(tr -d '\n\r')"
     pulse
     [ -s "$dir/run" ] || exit 0
+    asks_over
     # A call that failed after it committed, or that still runs, had no hook of its own.
     for call in "$dir"/call-*; do
       case "${call##*/}" in *[!A-Za-z0-9_-]*) ;; *) [ -s "$call" ] && report "$call" ;; esac

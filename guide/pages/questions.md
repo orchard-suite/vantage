@@ -13,6 +13,12 @@ One answer may say **Recommended**. It is what the one who asked would do.
 
 If no answer fits, press **Other** and write your own. You can paste a picture there.
 
+## A question from an agent on your computer {#on-your-computer}
+
+An agent in T3 Code can ask you something there. The same question opens in Vantage, for you alone. Answer it in either place, and it closes in both. It is not in your Inbox. You find it on **Orchestrate**, under **Needs you**.
+
+[Start work and follow it](view:start-work#asks-in-its-app) shows how.
+
 ## Get help before you answer
 
 Press **More about this**. It says what led here, why one answer is recommended, and what happens if you do not answer.

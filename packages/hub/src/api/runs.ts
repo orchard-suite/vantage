@@ -13,7 +13,7 @@ import { runsThing } from '../tracking/runs-text.ts';
 import { leftOf } from '../tracking/left.ts';
 import { z } from 'zod';
 import { body } from './common.ts';
-import { beat, endRun } from '../tracking/liveness.ts';
+import { beat, endRun, tellPerson } from '../tracking/liveness.ts';
 import { setTurn } from '../tracking/rest.ts';
 import { listenerBeat, listenerEnd } from '../tracking/wake.ts';
 import { REPORTED, reportWake } from '../tracking/wake-outcome.ts';
@@ -23,6 +23,8 @@ import { resumeRun, steerRun, stopRun } from '../floor/control.ts';
 import { STEER_MAX } from '../floor/words.ts';
 import { pickUp } from '../floor/pick-up.ts';
 import { replyRun } from '../floor/reply.ts';
+import { answerRun } from '../floor/run-ask.ts';
+import { answersFor, reportAnswer } from '../tracking/run-asks.ts';
 import { runOnFloor } from '../floor/agents.ts';
 import { reportSpend, SpendSchema, restateSpend, RestateSchema } from '../tracking/spend.ts';
 import { JoinBody, joinSessions, piecesOf } from '../tracking/run-parts.ts';
@@ -34,6 +36,7 @@ import { nameStanding } from '../tracking/standing-run.ts';
 const TurnBody = z.object({ turn: z.enum(['agent', 'person']) }).strict();
 const StandBody = z.object({ scope: z.string().trim().min(1).max(200) }).strict();
 const SteerBody = z.object({ text: z.string().min(1).max(STEER_MAX) }).strict();
+const AnswerBody = z.object({ question: z.string().min(1).max(200), text: z.string().min(1).max(STEER_MAX) }).strict();
 
 /** Where the bridge's session stood in git when it beat (VAN-3080). */
 export const BeatBody = z.object({
@@ -81,22 +84,27 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   app.post('/runs/:id/spend', async (c) => c.json(await reportSpend(ctx, principal(c), c.req.param('id'), await body(c, SpendSchema))));
   reg.add({ method: 'post', path: '/runs/:id/spend/restate', summary: "Puts one of your runs' spend reports in place of the ones it sent, when its runtime finds it counted wrong: each report its tokens so far by kind for each model, at the time it stood. Totals only. The hub prices them again and keeps each that adds to the one before; every read of the run's spend reads them from then on", tag: 'floor', params: ['id'], body: { reports: '[{ at, usage: [{ model, input, cacheWrite, cacheWrite1h?, cacheRead, output }], peak? }]' }, auth: 'user', responses: { '200': '{ restated, reports?, usd? }' } });
   app.post('/runs/:id/spend/restate', async (c) => c.json(await restateSpend(ctx, principal(c), c.req.param('id'), await body(c, RestateSchema))));
-  reg.add({ method: 'post', path: '/listeners/beat', summary: "A listener's beat (ORC-1027): the listener the plugin set up on its person's machine is awake. Answers whether it listens (only an admin turns it off, for the hub or for one person, ORC-0076), the seconds to its next beat, and the wakes that hold an item for a session the person started on this machine (ORC-1021), each with the run, its seat, and until when, for the listener to resume in the app it started in. A call that accepts text/plain gets plain lines a shell reads: on|off <seconds>, then wake, its id, app, thread or session, folder, item, and words, split by tabs. Its bearer is a token, or the listener key its machine sent over its signed-in connection, as Bearer vlk_<key>, which opens the listener's routes alone", tag: 'floor', auth: 'none', body: { machine: 'its name', apps: '["t3", "claude"]' }, responses: { '200': '{ on, every, wakes }, or plain lines', '401': 'no token and no listener key the hub keeps' } });
+  reg.add({ method: 'post', path: '/listeners/beat', summary: "A listener's beat (ORC-1027): the listener the plugin set up on its person's machine is awake. Answers whether it listens (only an admin turns it off, for the hub or for one person, ORC-0076), the seconds to its next beat, and the wakes that hold an item for a session the person started on this machine (ORC-1021), each with the run, its seat, and until when, for the listener to resume in the app it started in. A call that accepts text/plain gets plain lines a shell reads: on|off <seconds>, then wake, its id, app, thread or session, folder, item, and words, split by tabs; an answer a person gave in Vantage to a question open in T3 Code there is a line of the same shape that starts with answer, for a listener that names t3:answers among its apps. Its bearer is a token, or the listener key its machine sent over its signed-in connection, as Bearer vlk_<key>, which opens the listener's routes alone", tag: 'floor', auth: 'none', body: { machine: 'its name', apps: '["t3", "claude", "t3:answers"]' }, responses: { '200': '{ on, every, wakes, answers }, or plain lines', '401': 'no token and no listener key the hub keeps' } });
   app.post('/listeners/beat', async (c) => {
     const p = await listenerPerson(ctx, c);
     const b = await body(c, ListenerBody);
     const on = await listenerOn(ctx, p.orgId, p.userId);
     const who = { orgId: p.orgId, userId: p.userId, machine: b.machine };
     const wakes = on ? await listenerBeat(ctx.db, { ...who, apps: b.apps }) : [];
+    const answers = on ? await answersFor(ctx.db, { ...who, apps: b.apps }) : [];
     if (!on && (await listenerEnd(ctx.db, who))) ctx.log.info('listener.quiet', { userId: p.userId, machine: b.machine });
-    if (c.req.header('accept')?.includes('text/plain')) return c.text(wakeLines(on, wakes));
-    return c.json({ on, every: on ? LISTEN_SECONDS : QUIET_SECONDS, wakes });
+    if (c.req.header('accept')?.includes('text/plain')) return c.text(wakeLines(on, wakes, answers));
+    return c.json({ on, every: on ? LISTEN_SECONDS : QUIET_SECONDS, wakes, answers });
   });
-  reg.add({ method: 'post', path: '/listeners/wakes', summary: "A listener says what became of a wake it tried (ORC-1027): landed, failed (the next beat tries again), no-session (it names no thread or session), or app-gone (this machine lacks its app), with why. A turn of that session already marked stands. Its bearer is the beat's", tag: 'floor', auth: 'none', body: { id: "the wake's id, as the beat gave it", outcome: 'landed | failed | no-session | app-gone', reason: 'why, at most 300 characters' }, responses: { '200': '{ kept }', '401': 'no token and no listener key the hub keeps' } });
+  reg.add({ method: 'post', path: '/listeners/wakes', summary: "A listener says what became of a wake it tried (ORC-1027): landed, failed (the next beat tries again), no-session (it names no thread or session), or app-gone (this machine lacks its app), with why. A turn of that session already marked stands. It says the same of an answer it carried: no-session is a question no longer open there, and any other failure opens it to its person again. Its bearer is the beat's", tag: 'floor', auth: 'none', body: { id: "the wake's id, as the beat gave it", outcome: 'landed | failed | no-session | app-gone', reason: 'why, at most 300 characters' }, responses: { '200': '{ kept }', '401': 'no token and no listener key the hub keeps' } });
   app.post('/listeners/wakes', async (c) => {
     const p = await listenerPerson(ctx, c);
     const b = await body(c, OutcomeBody);
-    return c.json({ kept: await reportWake(ctx.db, p, b.id, b.outcome, b.reason) });
+    if (!b.id.startsWith('ask:')) return c.json({ kept: await reportWake(ctx.db, p, b.id, b.outcome, b.reason) });
+    const kept = await reportAnswer(ctx.db, p, b.id, b.outcome, b.reason);
+    if (kept && b.outcome !== 'landed') await tellPerson(ctx.db, p.userId);
+    ctx.log.info('run.answered', { id: b.id, outcome: b.outcome, kept });
+    return c.json({ kept });
   });
   reg.add({ method: 'get', path: '/past-sessions', summary: "The caller's own runs that no session reported (VAN-3167), with their events in a window, oldest first: a run the hub named for a connection (whole: one session's), and the run that holds the calls that named no run of each agent that signed in from the caller's own machine. The machine that ran the sessions places each event against its transcripts, then joins them with the POST. A transcript names an item by the key it had then: was is the key an event's item held as the event was written, when it took another number since, and held gives each other key that still finds an item, by the key it holds now. A page of five thousand events; next names the position to read on from", tag: 'floor', query: ['from', 'to', 'after'], auth: 'user', responses: { '200': '{ parts: [{ id, whole }], events: [{ part, position, at, key, was?, type, surface }], held?: { <key>: [<key it held>] }, next? }' } });
   app.get('/past-sessions', async (c) => {
@@ -132,6 +140,11 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
     const f = await runOnFloor(ctx, p, id);
     if (!f) throw new HttpError(404, `no agent run ${id}`);
     return c.json(await replyRun(ctx, p, f, text));
+  });
+  reg.add({ method: 'post', path: '/runs/:run/answer', summary: "Answer the question your agent has open in T3 Code on your computer (VANW-7789): the listener there answers that same question with the words, and it closes in both places. Only the run's own person answers, one question at a time; a card of several questions, a plan, and a secret are answered in the app", tag: 'floor', params: ['run'], body: { question: 'the id of the ask, as its page names it', text: 'the choice by its label, or your own words' }, auth: 'user', responses: { '200': '{ said, machine? }', '409': 'the question is closed, or an answer is on its way' } });
+  app.post('/runs/:run/answer', async (c) => {
+    const b = await body(c, AnswerBody);
+    return c.json(await answerRun(ctx, principal(c), c.req.param('run'), b.question, b.text));
   });
   reg.add({ method: 'post', path: '/runs/:run/steer', summary: 'Steer a run with a line: a note on the item it works now, which it hears on its next beat', tag: 'floor', params: ['run'], body: { text: 'what the run should know' }, auth: 'user', responses: { '200': '{ status, line, key }' } });
   app.post('/runs/:run/steer', async (c) => c.json(await steerRun(ctx, principal(c), c.req.param('run'), (await body(c, SteerBody)).text)));

@@ -21,7 +21,7 @@ export const money = (amount: number, currency: string): string => (currency.toU
 /** The one word at the card's right: how the run stands now. */
 export function runStatus(r: FloorRun, reader: string): { readonly text: string; readonly tone: 'ok' | 'wait' | 'quiet' } {
   if (r.state === 'working') {
-    if (r.asks) return { text: r.asks.owner === reader ? 'waits on you' : 'waits on an answer', tone: 'wait' };
+    if (r.asks) return { text: r.asks.owner === reader ? 'asks you' : 'waits on an answer', tone: 'wait' };
     if (r.waits) return { text: r.person.id === reader ? 'waits on you' : `waits on ${r.person.name}`, tone: 'wait' };
     if (r.resumed) return { text: 'resumed', tone: 'ok' };
     return { text: r.claimed ? 'working' : 'idle', tone: 'ok' };
