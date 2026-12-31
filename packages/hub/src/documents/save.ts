@@ -299,10 +299,9 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     const terms = await indexGlossary(tx, input.orgId, doc.id, facts.glossaries);
     if (terms) log.info('save.glossary', { documentId: doc.id, terms });
     // Everything its pages name, its own new terms among them (VANW-267).
-    await indexNames(tx, input.orgId, { kind: 'document', id: doc.id, version: id }, facts.names);
-    const broken = await brokenLinks(tx, doc.id, facts.holds);
+    const names = indexNames(tx, input.orgId, { kind: 'document', id: doc.id, version: id }, facts.names);
+    const [broken, stranded] = await Promise.all([brokenLinks(tx, doc.id, facts.holds), strandedItems(tx, doc.id, facts.holds), names]);
     if (broken.length) log.info('save.links.broken', { documentId: doc.id, broken: broken.length });
-    const stranded = await strandedItems(tx, doc.id, facts.holds);
     if (stranded.length) log.info('save.links.stranded', { documentId: doc.id, stranded: stranded.length });
     phases.lap('links');
     const jobId = await enqueueDraw(tx, { orgId: input.orgId, kind: 'render', documentId: doc.id, payload: { versionId: id } });

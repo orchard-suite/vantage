@@ -64,6 +64,8 @@ beforeAll(async () => {
   // A rewrite names the version its session read.
   await ada.call('vantage_read', { addresses: ['shop/note-3'] });
   Object.assign(t.ctx, { db: counting(t.ctx.db) });
+  // The first save reads the facts every process then holds, such as who is here.
+  await ada.call('vantage_patch', { edits: [{ address: 'shop/note-4', old: 'title: Note 4', new: 'title: Note four' }] });
 });
 
 test('a patch of one line sends as many statements on a document of twenty pages as on one of two, within its budget', async () => {

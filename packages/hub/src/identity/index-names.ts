@@ -133,14 +133,13 @@ export async function indexNames(db: Db, orgId: string, source: NameSource, plac
     if ('thing' in to) rows.push({ kind: u.p.kind, place: u.p.id, rel: 'key', target: to.thing, ref: u.at.address, written: u.url });
     else rows.push({ kind: u.p.kind, place: u.p.id, rel: 'page', target: to.id, ref: to.ref, written: u.url });
   }
-  await db.query('delete from links where source_id = $1 and rel = any($2::text[])', [source.id, [...NAMED]]);
   // A thing never lists itself; a page of a document lists the document's other pages.
   const kept = rows.filter((r) => r.rel === 'page' || r.target !== source.id);
-  if (!kept.length) return;
   await db.query(
-    `insert into links (org_id, source_kind, source_id, version_id, place_kind, place_id, rel, target_id, target_ref, written_as)
+    `with gone as (delete from links where source_id = $3 and rel = any($6::text[]))
+     insert into links (org_id, source_kind, source_id, version_id, place_kind, place_id, rel, target_id, target_ref, written_as)
        select distinct $1, $2, $3, $4, r.kind, r.place, r.rel, r.target, r.ref, r.written from jsonb_to_recordset($5::jsonb) as r(kind text, place text, rel text, target text, ref text, written text)`,
-    [orgId, source.kind, source.id, source.version ?? null, JSON.stringify(kept)],
+    [orgId, source.kind, source.id, source.version ?? null, JSON.stringify(kept), [...NAMED]],
   );
 }
 
