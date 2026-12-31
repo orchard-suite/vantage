@@ -47,10 +47,10 @@ describe('stale references', () => {
     const { raised } = await runDetectors(t.ctx, ada.principal.orgId, 'event');
     const items = await Promise.all(raised.map(async (key) => (await findItem(t.ctx, ada.principal, key)).item));
     const byTitle = new Map(items.map((i) => [i.title, i]));
-    expect([...byTitle.keys()].sort()).toEqual(['"Claims expire" still points to "The queue offers roles", which was replaced', '"Members say who" still says `people: true`, a name dropped for `who: [people]`']);
+    expect([...byTitle.keys()].sort()).toEqual(['"Claims expire" still points to a decision that was replaced', '"Members say who" still says `people: true`, a name dropped for `who: [people]`']);
     // Each fix is one exact edit, so the hub made it itself and each card ended as news (VAN-3195).
     for (const card of items) expect((await findItem(t.ctx, ada.principal, card.key)).item.class).toBe('done');
-    const cites = byTitle.get('"Claims expire" still points to "The queue offers roles", which was replaced')!;
+    const cites = byTitle.get('"Claims expire" still points to a decision that was replaced')!;
     expect(await bodyOf(t.ctx, cites)).toContain('To undo it, write ARC-3001 again where it now says ARC-3003.');
     expect(await bot.call('vantage_read', { addresses: ['ARC-3005#decision'] })).toContain('A claim follows the queue of ARC-3003.');
     expect(await bot.call('vantage_read', { addresses: ['ARC-3002#decision'] })).toContain('A move names its people with `who: [people]`.');
@@ -68,7 +68,7 @@ describe('stale references', () => {
 
     const { raised } = await runDetectors(t.ctx, orgId, 'event');
     const titles = await Promise.all(raised.map(async (key) => (await findItem(t.ctx, ada.principal, key)).item.title));
-    expect(titles).toEqual(['"Claims expire" still points to "The queue offers roles", which was replaced']);
+    expect(titles).toEqual(['"Claims expire" still points to a decision that was replaced']);
 
     // A card an older detector raised about the record that did the replacing ends by itself.
     const wrong = { record: 'ARC-3005', recordId: '', scope: null, why: 'superseded' as const, cited: 'ARC-3001', by: 'ARC-3005', use: 'ARC-3005', where: 'decision' };
@@ -91,11 +91,11 @@ describe('stale references', () => {
     expect((await patch('ARC-3001', { title: 'The queue offers its roles', minor: true })).status).toBe(200);
     expect(await titles()).toEqual([]);
     expect((await patch('ARC-3001', { decision: 'An agent picks up what a role may hold, and what is delegated to it.' })).status).toBe(200);
-    expect((await titles()).join('\n')).toContain('changed after it was written');
+    expect((await titles()).join('\n')).toContain('may be out of date: a decision it builds on has changed');
     // Brought in line, it is no longer flagged.
     expect((await patch('ARC-3002', { decision: 'A claim follows the queue of ARC-3001, delegated work included.' })).status).toBe(200);
     await runDetectors(t.ctx, orgId, 'event');
-    const left = await t.ctx.db.query("select 1 from items i where i.class not in ('done', 'parked') and i.title like '%changed after it was written%'");
+    const left = await t.ctx.db.query("select 1 from items i where i.class not in ('done', 'parked') and i.title like '%may be out of date%'");
     expect(left).toEqual([]);
   });
 });

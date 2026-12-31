@@ -166,9 +166,9 @@ describe('detectors', () => {
       }),
     );
     expect(found.map((x) => x.subject)).toEqual(['SHOP-3005 cites SHOP-3008', 'SHOP-2005 cites SHOP-2004', 'SHOP-2009 says people: true', 'SHOP-2011 says Desk']);
-    expect(found[0]!.title).toBe('SHOP-3005 still points to SHOP-3008, which was replaced');
-    expect(found[0]!.lead).toBe('Point it to SHOP-3010, or keep it if the mention is history.');
-    expect(found[1]!.title).toBe('SHOP-2005 still lists SHOP-2004 as related, though it no longer holds');
+    expect(found[0]!.title).toBe('SHOP-3005 still points to a decision that was replaced');
+    expect(found[0]!.lead).toBe('SHOP-3010 replaced SHOP-3008. Point it to SHOP-3010, or keep it if the mention is history.');
+    expect(found[1]!.title).toBe('SHOP-2005 still lists a related decision that no longer holds');
     expect(found[0]!.fix).toMatchObject({ address: 'SHOP-3005', old: 'SHOP-3008', new: 'SHOP-3010', all: true });
     expect(found[1]!.fix).toMatchObject({ address: 'SHOP-2005', old: '  - SHOP-2004\n', new: '' });
     expect(found[2]!.title).toBe('SHOP-2009 still says "people: true", a name dropped for "who: [people]"');
