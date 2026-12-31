@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.180.1](https://github.com/orchard-suite/vantage/compare/v11.180.0...v11.180.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** plan with the room every server has ([d79d80e](https://github.com/orchard-suite/vantage/commit/d79d80e7ab215440b5fc915e2bfc0b7ed272af1d))
+
 ## [11.180.0](https://github.com/orchard-suite/vantage/compare/v11.179.0...v11.180.0) (2026-12-31)
 
 ### Features
