@@ -12,7 +12,7 @@ import { itemStanding, recordStanding, standingText } from '../tracking/stages.t
 import { itemLink, recordLink, titledLink, workspaceSlug } from './links.ts';
 import { publicStage } from './public-text.ts';
 import { recordAt } from './things.ts';
-import { requestStage } from '../tracking/request-status.ts';
+import { requestWork } from '../tracking/request-status.ts';
 import { STAGE_WORDS, WORK_STAGES } from '../tracking/work-behind.ts';
 
 /** The part name, on an item and on a record. */
@@ -36,7 +36,7 @@ export async function itemStage(ctx: AppContext, p: Principal, key: string): Pro
   const named = other ? (await people(ctx, [other])).get(other) : undefined;
   const holding = { agent: !!claim?.agentId, you: item.holders.includes(p.userId), ...(named ? { person: named } : {}) };
   // A request that waits on its work stands where that work does (VAN-3211).
-  const stage = await requestStage(ctx, p, kind.definition, item);
+  const stage = (await requestWork(ctx, p, kind.definition, item))?.stage;
   const at = stage ? WORK_STAGES.indexOf(stage) : -1;
   const standing = stage
     ? { state: STAGE_WORDS[stage], words: 'as its work stands', stages: WORK_STAGES.map((s, i) => ({ name: STAGE_WORDS[s], mark: i < at || stage === 'shipped' ? ('done' as const) : i === at ? ('now' as const) : ('next' as const) })) }

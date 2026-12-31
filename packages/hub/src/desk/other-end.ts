@@ -257,7 +257,7 @@ export function closedMoves(def: KindDef, item: ItemState, caller: Caller, membe
   const out: Closed[] = [];
   for (const m of shapedMoves(def, caller).filter((x) => x.from === item.state)) {
     if (!mayMake({ ...m, approval: false }, item, caller, members)) continue;
-    const gate = checkMove(def, item, m.to, caller, members, { note: 'a note', ground });
+    const gate = checkMove(def, item, m.to, caller, members, { note: 'a note', ground, starts: true });
     if (!gate.ok) out.push({ label: m.label ?? `to ${m.to}`, why: gate.reason });
   }
   return out;

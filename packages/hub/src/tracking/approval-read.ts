@@ -17,7 +17,8 @@ import { maybe } from '../db/db.ts';
 import { publicBody } from './audience.ts';
 import { classOf, kindById, rootOf, type KindDef } from './kinds.ts';
 import { namedOwner, ownerKey, ownerLabels } from './owner.ts';
-import { approverLabels, typeNamed, type RequestType } from './request-types.ts';
+import { approverLabels, byAction, typeNamed, type RequestType } from './request-types.ts';
+import { fulfilledBy } from './run-work.ts';
 import type { ItemState, Owner } from './state.ts';
 
 /** One approver whose yes a request waits for. */
@@ -48,6 +49,9 @@ export interface Approval {
 /** Whether the accept still lies ahead of a request in this state. */
 export const acceptAhead = (def: KindDef, state: string): boolean => rootOf(def) === 'request' && (classOf(def, state) === 'not-started' || def.moves.some((m) => m.from === state && (m.needs ?? []).some((n) => n.split('|').includes('work'))));
 
+/** Whether the action that fulfils an accepted request ended without doing it (VAN-3163): starting it again acts on the words as they read then, so it needs their yes as the accept did. */
+const stalled = async (db: Db, def: KindDef, item: ItemState): Promise<boolean> => rootOf(def) === 'request' && classOf(def, item.state) === 'in-progress' && byAction(def, item.labels) && (await fulfilledBy(db, item))?.class === 'parked';
+
 /** The public words of a request, and a digest of what an approver reads and says yes to: the title, the public words, the type, and what its form asked. Who approves it is no part of that. */
 async function wordsOf(db: Db, type: RequestType, item: Pick<ItemState, 'title' | 'labels' | 'bodyId'>): Promise<Pick<Approval, 'of' | 'words'>> {
   const text = item.bodyId ? ((await maybe<{ text: string }>(db, 'select text from item_bodies where id = $1', [item.bodyId]))?.text ?? '') : '';
@@ -70,10 +74,10 @@ async function approversOf(db: Db, item: ItemState, type: RequestType): Promise<
   return out;
 }
 
-/** Where a request stands with its approvers; undefined when its type names none, or its accept is behind it. */
+/** Where a request stands with its approvers; undefined when its type names none, or its accept is behind it and nothing is left to start. */
 export async function approvalOf(db: Db, def: KindDef, item: ItemState): Promise<Approval | undefined> {
   const type = typeNamed(def, item.labels['type']);
-  if (!type?.approvers?.length || !acceptAhead(def, item.state)) return undefined;
+  if (!type?.approvers?.length || !(acceptAhead(def, item.state) || (await stalled(db, def, item)))) return undefined;
   const { of, words } = await wordsOf(db, type, item);
   const named = await approversOf(db, item, type);
   const teamIds = named.flatMap((a) => (a.owner?.kind === 'team' ? [a.owner.id] : []));

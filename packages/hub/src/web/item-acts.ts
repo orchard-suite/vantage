@@ -425,6 +425,13 @@ export function oneCard(m: ItemFacts): OneCard {
       if (left && m.run) return { at: 'rests', pill: ['Paused', 'plain'], say: `Paused. ${m.run.done ? `${m.run.done} of its ${m.run.total} parts ${m.run.done === 1 ? 'is' : 'are'} done` : `None of its ${m.run.total} parts is done`}, and nobody is on it now.`, say2: `${last}Resume runs its ${plural(left, 'open part')}.${m.run.free ? ` ${m.run.free} can start now.` : ''}`, bar: [start('Resume', 'primary'), talk('plain')], ends: m.author ? 'done' : 'none' };
       return { at: 'rests', pill: ['Paused', 'plain'], say: 'Paused. Nobody is on it now.', say2: `${last}Resume tells that conversation to carry on.`, bar: [{ kind: 'start', label: 'Resume', tone: 'primary', waits: false, own: true }, talk('plain')], ends: m.author ? 'done' : 'none' };
     }
+    // 15a2. A request its work carries: an action's run by its name, any other work by its key.
+    if (m.behind && m.cls === 'in-progress') {
+      const { key, text, href, stage } = m.behind;
+      const say = stage ? 'The work it became carries it from here.' : `${key ?? 'Its action'} is running.`;
+      const at = stage && key ? `${key}: ${text}. ` : '';
+      return { at: 'on-work', pill: [m.state.text, 'work'], say, say2: `${at}This request is resolved when ${stage ? 'that is done' : 'it finishes'}.`, ...under, bar: [href ? { kind: 'link', href, label: stage ? `Open ${key}` : 'Open it in Orrery', tone: 'plain' } : undefined], ends: byClass };
+    }
     // 15b. Started, and nobody is on it now.
     if (h?.look === 'paused') {
       const again = floor?.state === 'stopped' && floor.stop?.resumable && (!m.ahead?.ask || floor.person.id === m.reader) ? ({ kind: 'resume', run: floor.id, label: 'Start again', tone: 'primary' } as const) : start('Start again', 'primary');

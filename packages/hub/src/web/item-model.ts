@@ -183,6 +183,7 @@ export interface ItemModel {
   readonly track?: readonly TrackStep[];
   /** How it stands in its look, for its card to say: certified, building, paused, on someone's word, or dropped; none for a planned item. */
   readonly hero?: Hero;
+  /** The work that carries it, for a request (VAN-3211). */ readonly behind?: Card['behind'];
   readonly owner: string | null;
   /** Who works on it now. */
   readonly holders: readonly string[];
@@ -495,7 +496,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.waits ? { waits: m.waits } : {}),
     ...(shaped.sendBack ? { sendBack: shaped.sendBack } : {}),
     ...(trackOf(m.lifecycle) ? { track: trackOf(m.lifecycle)! } : {}),
-    ...(hero ? { hero } : {}),
+    ...(hero ? { hero } : {}), ...(c.behind ? { behind: c.behind } : {}),
     owner: c.owner,
     holders: c.holders,
     ...(horizon ? { horizon } : {}),
