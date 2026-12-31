@@ -33,7 +33,7 @@ To give a tool to many people at once, type the name of the tool in the box, pre
 
 They have it from their next conversation. Their computer gets it a few minutes later, or loses it, when Tender keeps the tools there. Until then the line you see after you press says what the computer still holds. **Undo** under **Changed by people** takes your last change back.
 
-Some tools need a second yes: one that signs in with a key of its own, or one meant for other people. You press **Give** the same way, and the tool waits under **Needs you**. **Decide** opens the place where somebody says yes or no. Taking a tool back never waits.
+Some tools need a second yes: one that signs in with a key of its own, or one meant for other people. You press **Give** the same way, and the tool waits under **Needs you**. Its row on the person says **waits for a second yes**. **Decide**, in both places, opens the place where somebody says yes or no. Taking a tool back never waits.
 
 When a person changes teams, their tools change with them. Nobody presses anything. You get a notice, and **Changed by people** shows what they got and lost.
 

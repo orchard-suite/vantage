@@ -60,6 +60,8 @@ export interface PanePerson {
   readonly hold: Readonly<Record<string, readonly [number | null, number]>>;
   /** Tools most of their department holds, and they do not; most of a team of theirs, on a hub that knows no departments. */
   readonly gaps: readonly string[];
+  /** Each tool that waits for a second yes for them, and where it is decided: empty where the Toolshed names no place. */
+  readonly waits?: Readonly<Record<string, string>>;
   /** Each day of the month: dollars used, dollars the hub was told of, and questions asked. Empty for a month with none. */
   readonly spend: readonly number[];
   readonly rep: readonly number[];

@@ -28,7 +28,7 @@ import { setupNeed } from '../sprout-console/setup.ts';
 import { appTitles, countsIn, lastDays, quietOnes } from '../sprout-console/facts.ts';
 import { timeOf } from '../sprout-console/trouble.ts';
 import { USE_DAYS } from '../../money/uses.ts';
-import { givable } from '../../toolshed/holdings.ts';
+import { givable, nameOf } from '../../toolshed/holdings.ts';
 import { departmentsOf } from './departments.ts';
 import { gapsOf, heldBy, type Held } from './held.ts';
 import { needsOf } from './needs.ts';
@@ -175,6 +175,8 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     for (const u of everyone) if (!u.disabled) for (const g of depts.list.length ? (depts.of.get(u.id) ?? []).slice(0, 1) : inTeams(u.id)) by.set(g, [...(by.get(g) ?? []), { id: u.id, tools: new Set(held.people.get(u.id)?.keys() ?? []) }]);
     for (const some of by.values()) for (const [id, g] of gapsOf(some)) if (g.length) gaps.set(id, [...new Set([...(gaps.get(id) ?? []), ...g])]);
   }
+  const mail = mailOf(folk);
+  const waits = waitsBy(held);
   const quiet = new Set(seesUse ? quietOnes(held.sprout, today).map((u) => u.id) : []);
   const rows = everyone.map((u): PanePerson => {
     const m = spent.people.get(u.id) ?? NO_MONEY;
@@ -182,6 +184,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     const used = [seen.get(u.id), held.seen.get(u.id), spent.days[lastDay(m.spend)]].filter((d): d is string => !!d).sort().at(-1);
     const work = titles.get(u.id);
     const cap = own.get(u.id)?.monthlyUsd;
+    const waiting = Object.assign({}, ...(mail.get(u.id) ?? []).map((a) => waits.get(a.toLowerCase()) ?? {})) as Record<string, string>;
     return {
       id: u.id,
       name: u.displayName ?? u.email ?? u.subject,
@@ -193,6 +196,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
       last: used && seesUse ? daysBetween(used, today) : null,
       hold: Object.fromEntries(held.people.get(u.id) ?? []),
       gaps: gaps.get(u.id) ?? [],
+      ...(Object.keys(waiting).length ? { waits: waiting } : {}),
       spend: m.spend,
       rep: m.rep,
       seen: m.seen,
@@ -217,7 +221,6 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
   const base = { departments: depts.list.filter((d) => present.some((r) => r.depts.includes(d.id))), teams: [...listed, ...(used.has(NO_TEAM) ? [TEAMLESS] : [])], tools, spaces: access.spaces };
   const boxes = hubBoxes(facts);
   const bySlug = new Map(access.spaces.map((w) => [w.slug, w.id]));
-  const mail = mailOf(folk);
   const byName = new Map(rows.flatMap((r) => [[r.name.toLowerCase(), r] as const, ...(mail.get(r.id) ?? []).map((a) => [a, r] as const)]));
   const named = (x: string | undefined): string => (x ? (byName.get(x.toLowerCase())?.name ?? x) : '');
   const changes = facts.changes.map((a): PaneChange => {
@@ -245,6 +248,17 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     gives,
     says: saysOf(held, spent, seesUse),
   };
+}
+
+/** What waits for a second yes for one person, by their address: each tool, and where it is decided. */
+function waitsBy(held: Held): ReadonlyMap<string, Readonly<Record<string, string>>> {
+  const out = new Map<string, Record<string, string>>();
+  for (const w of held.shed.state === 'read' ? held.shed.holds.waiting : [])
+    for (const c of w.changes) {
+      const at = c.person?.toLowerCase();
+      if (at) out.set(at, { ...out.get(at), [nameOf(c.tool ?? c.shelf ?? '')]: w.url ?? '' });
+    }
+  return out;
 }
 
 /** Whether the Toolshed gives and takes this tool. */
