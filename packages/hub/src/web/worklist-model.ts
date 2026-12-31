@@ -20,9 +20,9 @@ export const NONE_WORD: Readonly<Partial<Record<GroupBy, string>>> = { epic: 'In
 export const TURNS = ['team', 'asker'] as const;
 export const TURN_WORD: Readonly<Record<(typeof TURNS)[number], string>> = { team: 'Waits on the team', asker: 'Waits on the asker' };
 
-export const COLUMNS = ['type', 'state', 'askers', 'left', 'program', 'plan', 'epic', 'priority', 'size', 'asker', 'created', 'updated', 'site', 'owner', 'holder', 'due', 'forecast', 'parts', 'tags', 'waits', 'frees', 'built', 'age', 'failed', 'ref'] as const;
+export const COLUMNS = ['type', 'state', 'askers', 'left', 'program', 'plan', 'epic', 'priority', 'size', 'asker', 'asked', 'created', 'updated', 'site', 'owner', 'holder', 'due', 'forecast', 'parts', 'tags', 'waits', 'frees', 'built', 'age', 'failed', 'ref'] as const;
 export type Column = (typeof COLUMNS)[number];
-export const COLUMN_WORD: Readonly<Record<Column, string>> = { type: 'Type', state: 'State', askers: 'Asker group', left: 'Time left', program: 'Program', plan: 'In plan', epic: 'Epic', priority: 'Priority', size: 'Size', asker: 'Filed by', created: 'Filed', updated: 'Updated', site: 'Domain and feature', owner: 'Owner', holder: 'Working on it', due: 'Due', forecast: 'Forecast', parts: 'Parts', tags: 'Tags', waits: 'Waits on', frees: 'Frees', built: 'Built by', age: 'Since it moved', failed: 'Failed', ref: 'Outside link' };
+export const COLUMN_WORD: Readonly<Record<Column, string>> = { type: 'Type', state: 'State', askers: 'Asker group', left: 'Time left', program: 'Program', plan: 'In plan', epic: 'Epic', priority: 'Priority', size: 'Size', asker: 'Filed by', asked: 'Asked by', created: 'Filed', updated: 'Updated', site: 'Domain and feature', owner: 'Owner', holder: 'Working on it', due: 'Due', forecast: 'Forecast', parts: 'Parts', tags: 'Tags', waits: 'Waits on', frees: 'Frees', built: 'Built by', age: 'Since it moved', failed: 'Failed', ref: 'Outside link' };
 /** The columns read apart, for the rows drawn, and only while one is shown. */
 export const WIDE = ['forecast', 'parts', 'failed'] as const satisfies readonly Column[];
 export type Wide = (typeof WIDE)[number];
@@ -33,6 +33,7 @@ const SORTABLE: readonly SortBy[] = [...COLUMNS, 'title', 'key', 'lineup'];
 export const SORTS: readonly { readonly by: SortBy; readonly text: string }[] = [
   { by: 'updated', text: 'Updated' },
   { by: 'created', text: 'Filed' },
+  { by: 'asked', text: 'Most asked for' },
   { by: 'priority', text: 'Priority' },
   { by: 'size', text: 'Size' },
   { by: 'left', text: 'Time left' },
@@ -134,7 +135,7 @@ export interface Knows {
 export const KNOWS_KEYS: Knows = { plan: (r) => r.plan, name: () => undefined, line: () => undefined };
 
 /** Whether a list's groups and order read from the outline of a row alone, so its first rows are known before their words are (orchestrate-rest.ts). */
-export const OUTLINED = (s: Pick<Shape, 'group' | 'sort'>): boolean => ['start', 'none', 'epic', 'program', 'type', 'day', 'asker', 'turn'].includes(s.group) && ['updated', 'created', 'state', 'key', 'type', 'waits', 'frees', 'ref', 'askers', 'left'].includes(s.sort);
+export const OUTLINED = (s: Pick<Shape, 'group' | 'sort'>): boolean => ['start', 'none', 'epic', 'program', 'type', 'day', 'asker', 'turn'].includes(s.group) && ['updated', 'created', 'state', 'key', 'type', 'waits', 'frees', 'ref', 'askers', 'left', 'asked'].includes(s.sort);
 
 /** What a row sorts by: a number, or words, and nothing where it has none. Days and counts lead with the most, everything else with the first. */
 function valueOf(r: CountedRow & { readonly title?: string }, by: SortBy, k: Knows): number | string | undefined {
@@ -180,6 +181,8 @@ function valueOf(r: CountedRow & { readonly title?: string }, by: SortBy, k: Kno
       return r.waits?.length ? -r.waits.length : undefined;
     case 'frees':
       return r.frees ? -r.frees : undefined;
+    case 'asked':
+      return r.asked ? -r.asked : undefined;
     case 'key':
       return r.key;
     case 'lineup':

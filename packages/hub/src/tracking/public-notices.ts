@@ -1,7 +1,7 @@
 /**
  * The notices of a request, each told as its reader reads it (VAN-3155).
  * Whoever follows it is told each public step (request-steps.ts), and its
- * owner and holders each word its asker adds. Beside those, whoever reads
+ * owner and holders each word an asker adds. Beside those, whoever reads
  * the request whole is told what the rules in notices.ts say of the event,
  * and anyone else it names what the same rules say of the event's public
  * form: nothing at all of an event the public view does not show. One
@@ -15,8 +15,9 @@ import type { BaseKind } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { noticesOf, type Notice, type NoticeInput } from './notices.ts';
 import { rootOf, type KindDef } from './kinds.ts';
-import { askerOf, publicLog, shownLabels, type PublicReader } from './public-log.ts';
-import { ASKER, askersWords, mayStep, stepOf } from './request-steps.ts';
+import { askingOf, publicLog, shownLabels, type PublicReader } from './public-log.ts';
+import { askerCalled, isAsker } from './asker-shape.ts';
+import { askersWords, broughtIn, mayStep, stepOf } from './request-steps.ts';
 import { stakeholderSql } from './sql-rules.ts';
 import type { EventData, ItemState } from './state.ts';
 
@@ -70,7 +71,7 @@ export async function readersNotices(db: Db, input: NoticeInput): Promise<Notice
   const root = rootOf(def);
   if (!PUBLIC.has(root)) return all;
   const request = root === 'request';
-  const asker = askerOf(def, after);
+  const asking = askingOf(def, after);
   // Nobody is told of what they did, save by an agent of theirs that asks them.
   const self = actor.person || data.type !== 'asked' ? actor.userId : null;
   const followers = request && mayStep(data) ? after.watchers.filter((u) => u !== self) : [];
@@ -88,19 +89,19 @@ export async function readersNotices(db: Db, input: NoticeInput): Promise<Notice
     const teamIds = teams.get(user) ?? [];
     const shown = await shownTo(db, after, data, { userId: user, teamIds });
     if (!shown) continue;
-    const who = actor.userId !== null && actor.userId === asker ? ASKER : (actor.name ?? actor.label);
+    const who = askerCalled(asking, actor.userId) ?? (actor.name ?? actor.label);
     const open = { ...after, labels: shownLabels(def, after.labels) };
     if (!whole.has(user)) news.push(...only(noticesOf({ ...rest, data: shown, after: open, actor: { ...actor, label: who }, ...cited }), (u) => u === user));
     if (!followers.includes(user)) continue;
     const asked = shown.type === 'asked' && shown.to.some((o) => (o.kind === 'user' ? o.id === user : teamIds.includes(o.id)));
-    const step = stepOf({ def, before, after: open, data: shown, who, byHub: actor.hub === true, yours: user === asker, asked, ...cited, ...(input.shipped ? { shipped: input.shipped } : {}) });
+    const step = stepOf({ def, before, after: open, data: shown, who, byHub: actor.hub === true, yours: user === asking.askerId, asks: isAsker(asking, user), asked, ...cited, ...(input.shipped ? { shipped: input.shipped } : {}) });
     if (step) steps.push({ ...step, ...(data.type === 'note-audience' ? { once: `opened:${after.id}:${data.note}` } : {}), kind: 'request', to: [user], follows: after.id });
   }
   const told = (notices: readonly Notice[]): Set<string> => new Set(notices.flatMap((n) => n.to));
   const waits = news.filter((n) => n.kind === 'waiting');
   const stepped = only(steps, (u) => !told(waits).has(u));
   const said = only(words, (u) => !told([...waits, ...stepped]).has(u));
-  return [...waits, ...stepped, ...said, ...only(news.filter((n) => n.kind !== 'waiting'), (u) => !told([...stepped, ...said]).has(u))];
+  return [...broughtIn(input), ...waits, ...stepped, ...said, ...only(news.filter((n) => n.kind !== 'waiting'), (u) => !told([...stepped, ...said]).has(u))];
 }
 
 /** The spaces among `ids` whose work a request's asker is told of by its state alone: a restricted one, and a person's own. */

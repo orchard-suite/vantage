@@ -11,6 +11,7 @@ import { agentLabels } from '../auth/agents.ts';
 import { calledTool } from '../areas/mark.ts';
 import { askerStanding } from '../filers.ts';
 import type { Found } from './access.ts';
+import { neverSignedIn } from './asker-read.ts';
 import { appOf } from './apps.ts';
 import { howText, standsText, type AskedFor, type Came, type Filing, type Way } from './came-words.ts';
 import { newestEvent } from './newest-event.ts';
@@ -36,6 +37,7 @@ export function cameNow(actor: Actor, o: { readonly mailed?: boolean | undefined
 
 interface Filed {
   readonly came: Came | null;
+  readonly filed_by: string | null;
   readonly actor_id: string | null;
   readonly actor_kind: ActorKind;
   readonly agent_id: string | null;
@@ -65,12 +67,17 @@ export async function filingOf(ctx: AppContext, f: Found): Promise<Filing | unde
     came?.way === 'agent' && filed?.agent_id ? agentLabels(ctx.dbRead, [filed.agent_id]).then((m) => m.get(filed.agent_id!)) : undefined,
     came?.way === 'product' && filed?.actor_id ? throughOf(ctx, item.orgId, filed.actor_id) : undefined,
   ]);
-  const how = came && howText(came, { mine, agent, product });
+  const filedBy = filed?.filed_by ?? undefined;
+  const [names, unmet] = await Promise.all([filedBy ? people(ctx, [filedBy]) : undefined, mine ? false : neverSignedIn(ctx.dbRead, item.askerId)]);
+  const how = came && howText(came, { mine: (filedBy ?? item.askerId) === f.caller.userId, agent, product });
   const undecided = item.class === 'not-started' && (request || isInbox(def, item.state));
   return {
     ...(how ? { how } : {}),
     stands,
-    ...(mine ? { mine: true as const } : { words: filed?.changed ? ('changed' as const) : ('theirs' as const) }),
+    ...(filedBy ? { filedBy: names?.get(filedBy) ?? 'a person' } : {}),
+    ...(unmet ? { unmet: true as const } : {}),
+    // Words filed for someone are their filer's.
+    ...(mine ? { mine: true as const } : filedBy ? {} : { words: filed?.changed ? ('changed' as const) : ('theirs' as const) }),
     // A tracker's kinds keep its words, Assignee and Reporter (VAN-3154).
     ...(onPeopleWork(def) ? {} : undecided ? { routed: 'to-decide' as const } : request ? { routed: 'decided' as const } : {}),
   };

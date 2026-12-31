@@ -17,6 +17,7 @@ import { WriteError } from '../kit/controls.tsx';
 import { useFileViewer } from '../kit/file-viewer.tsx';
 import { KeyChip, PageHeader, PersonLine, Ring } from '../kit/marks.tsx';
 import { Files } from './item-files.tsx';
+import { AskedBy, JoinButton } from './item-askers.tsx';
 import { Fact } from './item-lead.tsx';
 import { OwnRequestActs } from './item-own.tsx';
 import { ItemQuestion } from './item-question.tsx';
@@ -43,7 +44,7 @@ function stands(m: PublicItemModel): string {
   if (m.repeats) return 'It asks for the same thing as another request.';
   if (m.line) return 'It was declined.';
   if (m.approval) return m.approval.waits.length ? 'It waits for approval.' : 'It cannot be approved yet.';
-  if (m.cls === 'done') return m.yours ? 'Your request is answered.' : 'This request is answered.';
+  if (m.cls === 'done') return m.asking?.mine ? 'Your request is answered.' : 'This request is answered.';
   if (m.cls === 'parked') return 'It is closed.';
   if (m.became.length) return m.became.length === 1 ? 'It became this work.' : 'It became these pieces of work.';
   if (m.holders.length) return 'Someone is looking at it.';
@@ -119,6 +120,7 @@ function Card({ m }: { readonly m: PublicItemModel }) {
         <WriteError text={w.error} />
       </div>
       <div className="nw-acts">
+        {m.asking?.join ? <JoinButton a={m.asking} /> : null}
         {m.moves.map((o) => (
           <button key={o.to} type="button" className="btn sm" disabled={w.busy} onClick={() => press(o)}>
             {o.label}
@@ -139,7 +141,7 @@ export function AskedCase({ m }: { readonly m: PublicItemModel }) {
   return (
     <>
       <div className="case item-case" onClick={onClick}>
-        <PageHeader tile={{ form: 'item', ring: m.cls }} title={m.title} sub={[<KeyChip key="k" k={m.key} href="" />, `Filed ${m.filed}`, m.plan ? "The space's stakeholders can read this page" : m.open ? 'Everyone who may file here can read this page' : 'Private']} />
+        <PageHeader tile={{ form: 'item', ring: m.cls }} title={m.title} sub={[<KeyChip key="k" k={m.key} href="" />, `Filed ${m.filed}${m.filedBy ? ` by ${m.filedBy} for you` : ''}`, m.plan ? "The space's stakeholders can read this page" : m.open ? 'Everyone who may file here can read this page' : 'Private']} />
         <div className="oi-cols">
           <div className="oi-main">
             <Card m={m} />
@@ -151,12 +153,13 @@ export function AskedCase({ m }: { readonly m: PublicItemModel }) {
             {m.own ? <OwnRequestActs key={`${m.own.title}-${m.own.open}`} own={m.own} /> : null}
             <section className="oi-lead" aria-label="What was said">
               <h2>What was said</h2>
-              {m.own ? <ReplyForm api={m.api} notes="own" /> : null}
+              {m.asking?.mine ? <ReplyForm api={m.api} notes="own" /> : null}
               <Timeline t={m.timeline} api={m.api} notes={false} />
             </section>
           </div>
           <aside className="oi-side" aria-label="Its facts">
             <dl className="ic-facts">
+              {m.asking ? <AskedBy a={m.asking} /> : null}
               <Fact label="Owner">{m.owner ? <PersonLine who={toWho(m.owner)} /> : none}</Fact>
               <Fact label="Working on it">{m.holders.length ? m.holders.map((h) => <PersonLine key={h} who={toWho(h)} />) : none}</Fact>
               {m.plan ? <Fact label="Asked for by">{m.plan.asked === 1 ? '1 person' : m.plan.asked ? `${m.plan.asked} people` : none}</Fact> : null}

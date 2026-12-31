@@ -9,6 +9,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { findReadable, requireNotManaged, requireNotStake } from './access.ts';
+import { askersFollow } from './asker-join.ts';
 import { landPictures } from './answer-pictures.ts';
 import { approvalOf } from './approval-read.ts';
 import { audienceOf } from './audience-rule.ts';
@@ -88,7 +89,8 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     const runs = run ? await nameRun(tx, s, run) : [];
     const sent = await sentWith(tx, sends, s.id);
     const shown = await landPictures(tx, s.id, input.pictures ?? []);
-    return { events: [...given.events.map((x) => ({ id: s.id, data: x })), { id: s.id, data, move: gate.move }, ...shown.map((x) => ({ id: s.id, data: x })), ...[...runs, ...takes].map((x) => ({ id: s.id, data: x })), ...sent.events, ...(gate.move.label === 'decline' ? read : [])], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${wrote}${run ? `; it started ${run.title} in Orrery, and that run is its work` : ''}${taken}${sent.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    const joined = await askersFollow(tx, p.orgId, def, s, gate.move);
+    return { events: [...given.events.map((x) => ({ id: s.id, data: x })), { id: s.id, data, move: gate.move }, ...shown.map((x) => ({ id: s.id, data: x })), ...joined, ...[...runs, ...takes].map((x) => ({ id: s.id, data: x })), ...sent.events, ...(gate.move.label === 'decline' ? read : [])], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${wrote}${run ? `; it started ${run.title} in Orrery, and that run is its work` : ''}${taken}${sent.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
   // Whatever refuses an accept does so first, on a write that keeps nothing, so no action starts for one that would not go through.
   let moved = await write();

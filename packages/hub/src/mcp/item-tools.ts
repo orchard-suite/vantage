@@ -17,6 +17,7 @@ import { badRequest } from '../http.ts';
 import { namedFile } from '../uploads.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { abort } from '../tracking/abort.ts';
+import { join } from '../tracking/asker-join.ts';
 import { startItem } from '../tracking/start.ts';
 import { workOutAgain } from '../tracking/plan-graph.ts';
 import { attachmentType } from '../sprout/contract.ts';
@@ -109,6 +110,8 @@ interface Action {
   readonly area?: string | false | undefined;
   readonly as?: string | undefined;
   readonly watch?: boolean | undefined;
+  /** Ask for a request too, or the email of the person who does (VAN-3155). */
+  readonly join?: true | string | undefined;
   readonly snooze?: string | false | undefined;
   readonly undo?: { run: string; positions?: number[] | undefined; preview?: boolean | undefined } | undefined;
   readonly stand?: { scope: string } | undefined;
@@ -170,7 +173,7 @@ function itemFileType(name: string, given: string): string {
   return type === 'text/plain' && /\.html?$/i.test(name) ? 'text/html' : type;
 }
 
-/** Runs one action: exactly one of move, task, hold, release, watch, snooze, place, delegate, start, workout, measure, checkpoint, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, suggest, align, link, unlink, attach, detach, or a note alone. */
+/** Runs one action: exactly one of move, task, hold, release, watch, join, snooze, place, delegate, start, workout, measure, checkpoint, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, suggest, align, link, unlink, attach, detach, or a note alone. */
 export async function runAction(ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> {
   const key = a.key ?? randomId();
   if (a.command !== undefined) {
@@ -192,7 +195,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     if (Object.entries(a).some(([k, v]) => v !== undefined && !['item', 'plan', 'place', 'key'].includes(k))) throw badRequest('a plan goes in its own action, with place when it says where: {"item": "SW-12", "plan": "SW-40", "place": "first"}');
     return put(ctx, p, { item, plan: a.plan.trim().toLowerCase() === 'none' ? null : a.plan, place: a.place }, key);
   }
-  const verbs = (['move', 'kind', 'hold', 'release', 'abort', 'place', 'link', 'unlink', 'attach', 'detach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'start', 'workout', 'area', 'watch', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
+  const verbs = (['move', 'kind', 'hold', 'release', 'abort', 'place', 'link', 'unlink', 'attach', 'detach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'start', 'workout', 'area', 'watch', 'join', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
   // A title, labels, and an owner are one change to the item's fields, made as put makes it.
   // With a move, labels and an owner are the values it saves as it moves.
   const fields = a.title !== undefined || a.private !== undefined || (a.move === undefined && (a.labels !== undefined || a.owner !== undefined));
@@ -242,6 +245,8 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return relocate(ctx, p, a.item, a.area!, { why: a.why ?? a.note, as: a.as }, key);
     case 'watch':
       return watch(ctx, p, a.item, a.watch!, key);
+    case 'join':
+      return join(ctx, p, a.item, a.join!, key);
     case 'snooze':
       return a.snooze === false ? unsnooze(ctx, p, a.item) : snooze(ctx, p, a.item, a.snooze!);
     case 'accept':

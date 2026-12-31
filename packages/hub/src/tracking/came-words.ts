@@ -19,6 +19,10 @@ export interface Filing {
   readonly how?: string;
   /** How its asker stands in its space now (VAN-2027). */
   readonly stands?: AskerStanding;
+  /** Who filed it, when they filed it for its asker (VAN-3155). */
+  readonly filedBy?: string;
+  /** Its asker is known by an address alone: they have never signed in, and hear by mail. */
+  readonly unmet?: true;
   /** The reader is who asked. */
   readonly mine?: true;
   /** Whether its words are still the asker's, or someone else changed them since; absent for the reader's own. */

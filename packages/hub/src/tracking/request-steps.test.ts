@@ -2,12 +2,16 @@
 import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
+import { PAGE_HEADER } from '../web/app-paths.ts';
 import { setChannels } from '../notify/notify.ts';
 import { findItem } from './access.ts';
 import { align } from './align.ts';
+import { join } from './asker-join.ts';
 import { watchAsked } from './asker-watch.ts';
 import { editNote } from './note-fix.ts';
 import { answerQuestion, ask } from './questions.ts';
+import { get } from './read.ts';
+import { reshape } from './reshape.ts';
 import { rebuild } from './store.ts';
 import { link, move, note, put, watch } from './write.ts';
 
@@ -178,5 +182,77 @@ describe('the steps of a request', () => {
     expect([await watchAsked(t.ctx.db), await watchAsked(t.ctx.db)]).toEqual([1, 0]);
     const watchers = async (key: string) => (await findItem(t.ctx, ada.principal, key)).item.watchers;
     expect([await watchers('ASK-1'), await watchers('ASK-2')]).toEqual([[bob.principal.userId], []]);
+  });
+});
+
+describe('who asks for a request', () => {
+  const refusal = (run: Promise<unknown>): Promise<string> => run.then(() => 'not refused', (e: Error) => e.message);
+
+  test('a second person who needs it is no asker: they hear no step, write no note, or are named to the public', async () => {
+    const { t, ada, bob, cy, eve, k, heard } = await asked();
+    const { ctx } = t;
+    const post = (who: { headers: Record<string, string> }, body: unknown) => t.json('/api/v1/items/ASK-1/askers', { method: 'POST', headers: { ...who.headers, 'idempotency-key': k() }, body: JSON.stringify(body) });
+    // A reader who has not joined adds nobody.
+    expect((await post(cy, { person: 'eve@example.com' })).status).toBe(403);
+    expect((await post(cy, {})).status).toBe(200);
+    expect(((await post(cy, {})).body as { status: string }).status).toBe('unchanged');
+    expect((await post(cy, { person: 'eve@example.com' })).status).toBe(200);
+    const { item } = await findItem(ctx, ada.principal, 'ASK-1');
+    expect([item.askerId, item.askers]).toEqual([bob.principal.userId, [cy.principal.userId, eve.principal.userId]]);
+    expect(item.watchers).toEqual([bob.principal.userId, cy.principal.userId, eve.principal.userId]);
+    const { folded, stored } = await rebuild(ctx.db, item.id);
+    expect(folded).toEqual(stored);
+    expect((await heard(eve)).map((n) => n.title)).toContain('You were added to ASK-1: A refund page');
+    await note(ctx, ada.principal, 'ASK-1', 'We start on Monday.', k(), { audience: 'public' });
+    expect((await heard(cy)).map((n) => n.title)).toEqual(['ada@example.com replied on ASK-1: A refund page']);
+    // What a second asker writes is public, and another reader is not told who they are.
+    await note(ctx, cy.principal, 'ASK-1', 'So do we.', k());
+    expect((await heard(bob)).at(-1)!.title).toBe('Another asker wrote on ASK-1: A refund page');
+    const page = JSON.stringify((await t.json('/w/' + t.made.slug + '/work/ASK-1', { headers: { ...bob.headers, [PAGE_HEADER]: '1' } })).body);
+    expect(page).toContain('So do we.');
+    expect(page).not.toContain('cy@example.com');
+    // The words, who reads it, and the withdraw stay the first asker's.
+    expect(await refusal(put(ctx, cy.principal, { item: 'ASK-1', title: 'Mine now' }, k()))).not.toBe('not refused');
+    expect(await refusal(put(ctx, cy.principal, { item: 'ASK-1', private: true }, k()))).not.toBe('not refused');
+    expect(await refusal(move(ctx, cy.principal, 'ASK-1', { to: 'withdrawn', note: 'No.' }, k()))).not.toBe('not refused');
+    // Once it is private nobody new comes by themselves, or by a second asker's hand; the first asker still adds people.
+    await put(ctx, bob.principal, { item: 'ASK-1', private: true }, k());
+    await t.bearer('dan');
+    expect(await refusal(join(ctx, cy.principal, 'ASK-1', 'dan@example.com', k()))).toContain('only the person who asked first');
+    expect(await refusal(join(ctx, bob.principal, 'ASK-1', 'nobody@example.com', k()))).toContain('nobody here goes by');
+    await join(ctx, bob.principal, 'ASK-1', 'dan@example.com', k());
+    expect((await findItem(ctx, ada.principal, 'ASK-1')).item.askers).toHaveLength(3);
+  });
+
+  test('a request filed for someone is its filer\'s, or hides that its asker never signed in', async () => {
+    const { t, ada, bob, cy, k, heard, mailed } = await asked();
+    const { ctx } = t;
+    expect(await refusal(put(ctx, bob.principal, { kind: 'ASK', title: 'For cy', for: 'cy@example.com' }, k()))).toContain('only the team');
+    await put(ctx, ada.principal, { kind: 'ASK', title: 'Gift cards', labels: { type: 'change' }, for: 'cy@example.com' }, k());
+    await put(ctx, ada.principal, { kind: 'ASK', title: 'Loyalty points', labels: { type: 'change' }, for: 'new@example.com' }, k());
+    expect((await findItem(ctx, ada.principal, 'ASK-2')).item.askerId).toBe(cy.principal.userId);
+    expect((await heard(cy)).map((n) => n.title)).toEqual(['ASK-2 was filed for you: Gift cards']);
+    expect((await mailed('new@example.com')).map((m) => m.title)).toEqual(['ASK-3 was filed for you: Loyalty points']);
+    const cards = (await get(ctx, ada.principal, ['ASK-2', 'ASK-3'])).flatMap((c) => ('card' in c ? [c.card] : []));
+    expect(cards.map((c) => [c.asker, c.filing?.filedBy, c.filing?.unmet])).toEqual([['cy@example.com', 'ada@example.com', undefined], ['new@example.com', 'ada@example.com', true]]);
+  });
+
+  test('a merge or a repeat drops who asked, tells them nothing, or signs up one who had stopped', async () => {
+    const { t, ada, bob, cy, eve, k, heard } = await asked();
+    const { ctx } = t;
+    await put(ctx, cy.principal, { kind: 'ASK', title: 'Money back', labels: { type: 'change' } }, k());
+    await join(ctx, eve.principal, 'ASK-2', true, k());
+    await watch(ctx, eve.principal, 'ASK-2', false, k());
+    await reshape(ctx, ada.principal, 'ASK-2', { do: 'merge', into: 'ASK-1' }, k());
+    const now = (await findItem(ctx, ada.principal, 'ASK-1')).item;
+    expect(now.askers).toEqual([cy.principal.userId, eve.principal.userId]);
+    expect(now.watchers).toEqual([bob.principal.userId, cy.principal.userId]);
+    expect((await heard(bob)).at(-1)!.body).toContain('ASK-2 (Money back) asked for the same thing and was joined to this one. 3 people asked for it now');
+    expect((await heard(cy)).at(-1)!.title).toContain('ASK-1');
+    const dan = await t.bearer('dan');
+    await put(ctx, dan.principal, { kind: 'ASK', title: 'Refunds', labels: { type: 'change' } }, k());
+    await link(ctx, dan.principal, 'ASK-3', { rel: 'duplicates', target: 'ASK-1' }, k());
+    await move(ctx, dan.principal, 'ASK-3', { to: 'duplicate' }, k());
+    expect((await findItem(ctx, ada.principal, 'ASK-1')).item.askers).toHaveLength(3);
   });
 });

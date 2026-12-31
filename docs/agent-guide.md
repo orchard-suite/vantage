@@ -6090,7 +6090,7 @@ them makes alternatives, and parentheses group them:
 | `class` | a class |
 | `owner` | `me`, an email, `team:<slug>`, or `none` |
 | `holder` | `me`, an email, or `none` |
-| `asker`, `watcher`, `working` | `me` or an email; `working` is a live run of that person's agents |
+| `asker`, `watcher`, `working` | `me` or an email; `asker` finds a request by anyone who asked for it, first or later; `working` is a live run of that person's agents |
 | `ref` | the key an item keeps from where it came from, such as another hub's request: `ref: OPS-12`, or `ref: OPS-*` for every key that starts `OPS-` |
 | `agent` | `any`, `none`, or an agent's name: the items an agent works now under a live claim, or holds to resume |
 | `scope` | a scope, with every scope under it |
@@ -6119,12 +6119,13 @@ the default for one type, which for a request type is the nearest target first; 
 types; `plan`, the order a person gave the work of a plan and the
 default when the query names one; `created`; `age`, longest in its
 state first; `key`; `forecast`, soonest first; `target`, requests by the
-nearest target of their lane (guide#targets); `lineup`, the order of the lineup of the scope `scope:`
+nearest target of their lane (guide#targets); `asked`, what the most
+people asked for first (guide#who-asks-for-a-request); `lineup`, the order of the lineup of the scope `scope:`
 names, each lined-up item before its parts and the rest after, newest
 first (guide#steering-a-department); `-` before one turns it round),
 `columns:` (any of
 `parent`, `epic`, `plan`, `parts`, `waits-on`, `toward`, `decision`, `relates`, `duplicates`,
-`came-from` (an item's key, or a ticket as `connector#KEY`), `proof`, `owner`, `scope`, `asker`, `ref`, `created`, `moved`, `forecast`),
+`came-from` (an item's key, or a ticket as `connector#KEY`), `proof`, `owner`, `scope`, `asker`, `asked`, `ref`, `created`, `moved`, `forecast`),
 `limit:` (at
 most 100, 40 by default), and `page:`.
 
@@ -9718,15 +9719,15 @@ search, in a notice, and through Sprout.
 
 - **Whole:** the people who open its space, its owner, and its holders.
   Each note is marked `public` or `team`.
-- **In public:** its asker, a person a question on it was put to, an
-  approver (guide#approvers-of-a-request), a watcher, and, while the
+- **In public:** everyone who asked for it, a person a question on
+  it was put to, an approver (guide#approvers-of-a-request), a watcher, and, while the
   request is open, everyone who may file in its space, its stakeholders
   among them.
 - **Not at all:** everyone else. No list or search holds it, and its key
   answers as one that does not exist.
 
 The public view is its title, its body, the plain state, the type and
-the labels that type asks, its owner, who works it, the public notes and
+the labels that type asks, how many people asked for it, its owner, who works it, the public notes and
 their files, what was asked of its asker, who must still approve it,
 the line it was declined against, and the work it became. Work in a restricted space, or in a
 person's own, shows its state alone. Its text says `view: public`, and
@@ -9759,7 +9760,8 @@ note, or with a move that carries one:
 #### What an asker hears
 
 A request's asker watches it from the moment it is filed, whoever or
-whatever filed it for them. They, and everyone else who watches it, are
+whatever filed it for them, and each person who asks for it later from
+the moment they join (guide#who-asks-for-a-request). They, and everyone else who watches it, are
 told each public step, on its own: it was taken on, a public reply, a
 question and its answer, resolved, declined, a duplicate, withdrawn, open
 again, and each piece of the work it became that is done. A move of
@@ -9784,14 +9786,64 @@ triage says nothing. So:
 **Open or private.** The type says which (`open: true`,
 guide#types-of-request). The asker of a type that is open files with
 `"private": true`, or sends it later; only they send `"private": false`
-again, never the team.
+again, never the team, and never a person who joined later.
 
 **What an asker does on their own request**, though they write nothing
 else in its space: add a note with files (its owner and holders are
 told), change its title and words (the history keeps both; the part for
 the agent stays as it was), make it private or open, withdraw it, answer
 back, and close it as a repeat of another request they can read: link
-`duplicates` to it, then move to `duplicate`.
+`duplicates` to it, then move to `duplicate`. A person who joined later
+adds notes with files and may stop watching; the rest stays the first
+asker's.
+
+### Who asks for a request
+
+One request may have many askers (VAN-3155 point 3): the first, whose
+words it holds, and each person who joined it or was added. All of them
+watch it, read its public view, write public notes on it, and hear each
+step. Before you file a request for your person, search the space's open
+ones; when one asks for the same thing, join it.
+
+```json
+{"item": "REQ-4", "join": true}
+{"item": "REQ-4", "join": "bob@example.com"}
+```
+
+- `join: true` makes the caller an asker. They must be able to read the
+  request, it must be open (guide#types-of-request) and not closed, and
+  they must be someone who may file in its space.
+- `join: "<email>"` adds another person who may file there. Any asker
+  may, and so may anyone who writes the space. On a private request only
+  its first asker does. An asker names a person the hub knows; the team
+  may also name an address it has not met, where the whole organization
+  may file.
+- Joining twice changes nothing. Over HTTP it is
+  `POST /api/v1/items/REQ-4/askers`, with `{"person": "<email>"}` to add
+  someone; an empty body joins the caller.
+- **File one for someone else** with `for: <email>` in a new request's
+  header, on `PUT /api/v1/items`, or with the switch on the form. Only
+  someone who writes the space may. That person is the asker: it is in
+  their lane, it is theirs to withdraw, and they are told it was filed
+  for them. It says who filed it.
+- A first asker who never signed in is said to the team, in the text and
+  on the page: they hear of the request by mail alone.
+- Merging one request into another, or closing one as a duplicate, moves
+  its askers to the one that stays. A public line there says so and how
+  many ask for it now, so everyone who follows it is told.
+- The request stays in its first asker's lane, whoever joins.
+- Other readers are told how many asked, never who. The team reads each
+  name.
+
+**Work says who asked for it.** The card of an item that came from
+requests has `askedBy`: each person once, however many of its requests
+they asked for, and how many are in each lane. It is worked out from its
+`came-from` links each time it is read. `sort: asked` puts the work the
+most people asked for first, and the column `asked` prints the count:
+
+```text
+kind: SW state: open sort: asked columns: asked
+```
 
 ### Stakeholders
 
@@ -9799,7 +9851,7 @@ A space's roles rank filer, stakeholder, viewer, author (VAN-3155 point
 13). A stakeholder is a person who has a stake in a space's work and no
 part in it:
 
-- They file requests and watch them, as a filer does.
+- They file requests, join them, and watch them, as a filer does.
 - They read every open request of the space, and every item of its
   roadmap, in the public view (guide#who-reads-a-request). A private
   request stays private. A roadmap item's public view says how many

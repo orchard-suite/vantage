@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { resting } from '../../../../hub/src/web/orchestrate-filter.ts';
 import type { WorkRow } from '../../../../hub/src/web/orchestrate-work-model.ts';
 import { STAND_WORD, standOf, type Column } from '../../../../hub/src/web/worklist-model.ts';
+import { peopleWords } from '../../../../hub/src/tracking/asker-shape.ts';
 import type { Look } from '../../../../hub/src/tracking/look.ts';
 import { Icon } from '../../kit/icon.tsx';
 import { Ring } from '../../kit/marks.tsx';
@@ -65,6 +66,8 @@ export function factOf(r: WorkRow, c: Column, { p, n, today }: Pick<Oz, 'p' | 'n
       return (r[c] ?? []).join(', ');
     case 'frees':
       return r.frees ? String(r.frees) : '';
+    case 'asked':
+      return r.asked ? peopleWords(r.asked) : '';
     case 'age':
       return r.since ? daysSince(r.since, today) : '';
     case 'forecast':

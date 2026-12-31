@@ -163,7 +163,7 @@ describe('requests', () => {
       return c && 'card' in c ? c.card : undefined;
     };
     expect((await card(theirs))?.stateText).toBe('Backlog');
-    expect((await card(work))?.askedBy).toHaveLength(2);
+    expect((await card(work))?.askedBy?.who).toHaveLength(2);
     await hold(t.ctx, a, work, 'me', 'j7');
     await move(t.ctx, a, work, { to: 'doing' }, 'j8');
     expect([(await card(theirs))?.stateText, (await card(mine))?.stateText]).toEqual(['Building', 'Building']);

@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.133.0](https://github.com/orchard-suite/vantage/compare/v11.132.0...v11.133.0) (2026-12-31)
+
+### Features
+
+* **vantage:** let a lane name the stakeholders ([6c415e8](https://github.com/orchard-suite/vantage/commit/6c415e8d8d1fa1ebbb72eac5032e1574bcbe67e8))
+* **vantage:** give a space stakeholders ([ed916f6](https://github.com/orchard-suite/vantage/commit/ed916f6005d42911cbd779b704d25de642f6b984))
+* **vantage:** open a space for its stakeholder ([bb5c842](https://github.com/orchard-suite/vantage/commit/bb5c842622661c2f480a333496ba7f2802373e95))
+* **vantage:** let more people ask for one request ([5dd7eda](https://github.com/orchard-suite/vantage/commit/5dd7eda6001406a651503fa1b30b05ff522033bf))
+* **vantage:** sort work by how many asked ([cb1141e](https://github.com/orchard-suite/vantage/commit/cb1141e48321b726d4cf4adde4d3730737569656))
+* **vantage:** show who asked, and join a request ([48ed2c9](https://github.com/orchard-suite/vantage/commit/48ed2c90c574b808d076632bffeb4b434c0b50f8))
+
+### Bug Fixes
+
+* **vantage:** refresh the frame on a roster change ([f0770a7](https://github.com/orchard-suite/vantage/commit/f0770a7bf220bf530ab239c49ac23d938ffe6d53))
+* **vantage:** move Sprout's pin for the proving tool ([7edb190](https://github.com/orchard-suite/vantage/commit/7edb19050a42c4de07b3c65847a74824070df3e1))
+
 ## [11.132.0](https://github.com/orchard-suite/vantage/compare/v11.131.0...v11.132.0) (2026-12-31)
 
 ### Features

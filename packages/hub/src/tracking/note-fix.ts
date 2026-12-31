@@ -8,6 +8,7 @@
  * author, the item's owner, the owner of its kind's workspace, or a Platform
  * admin may change a note; anyone else is refused.
  */
+import { isAsker } from './asker-shape.ts';
 import { overrides } from '../roles.ts';
 import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
@@ -83,7 +84,7 @@ async function audienceChange(tx: Db, f: Found, s: ItemState, n: Target, audienc
   if (n.data.type !== 'noted' && n.data.type !== 'moved') throw badRequest(`note ${n.position} on ${s.key} is a proof its team wrote, and stays with the team`);
   const last = await maybe<{ audience: Audience | null }>(tx, `select ${AUDIENCE_NOW('e')} as audience from item_events e where e.item_id = $1 and e.position = $2`, [s.id, n.position]);
   if ((last?.audience ?? n.data.audience ?? 'team') === audience) return undefined;
-  if (audience === 'team' && n.data.audience === 'public' && (n.actorId === s.askerId || (n.data.type === 'moved' && answersAsker(f.kind.definition, n.data.from, n.data.to)))) throw badRequest(`note ${n.position} on ${s.key} stays public: it is the asker's own, or the answer they were given. Retract it to take it back`);
+  if (audience === 'team' && n.data.audience === 'public' && (isAsker(s, n.actorId) || (n.data.type === 'moved' && answersAsker(f.kind.definition, n.data.from, n.data.to)))) throw badRequest(`note ${n.position} on ${s.key} stays public: it is an asker's own, or the answer they were given. Retract it to take it back`);
   return { type: 'note-audience', note: n.position, audience };
 }
 

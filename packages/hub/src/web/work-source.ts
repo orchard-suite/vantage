@@ -21,6 +21,7 @@ import type { Choice, DisplayOptions, ViewId } from './list/display.ts';
 import { hueOf, moveDrop, type Cell, type Group, type Grouping, type ListRow, type Mark, type Prop, type RowSub } from './list/model.ts';
 import { tookText } from '../tracking/runs-text.ts';
 import { dayOf } from '../day.ts';
+import { peopleWords } from '../tracking/asker-shape.ts';
 import { kindWords } from './work-day.ts';
 import { STAGE_WORDS, type WorkBehind } from '../tracking/work-behind.ts';
 import { waitsOnWork } from '../tracking/request-work.ts';
@@ -84,6 +85,7 @@ export function itemProps(k: KindDef | undefined): Prop[] {
   return [
     ...(k ? [] : [{ id: 'kind', text: 'Work type', track: 'minmax(72px,auto)' }]),
     { id: 'asker', text: 'Filed by', track: 'minmax(110px,auto)' },
+    { id: 'asked', text: 'Asked by', track: 'minmax(80px,auto)' },
     { id: 'state', text: 'State', track: 'minmax(110px,auto)' },
     { id: 'owner', text: roleWords(k).owner, track: 'minmax(110px,auto)' },
     { id: 'holder', text: 'Working on it', track: 'minmax(120px,auto)' },
@@ -105,7 +107,7 @@ export function itemProps(k: KindDef | undefined): Prop[] {
 
 /** The orders the item query reads (VAN-3042), the kind's hand order first. */
 export function itemOrders(k: KindDef | undefined): Choice[] {
-  return [...(k ? [{ id: 'rank', text: 'By hand' }] : []), { id: 'updated', text: 'Updated' }, { id: 'created', text: 'Created' }, { id: 'age', text: 'Longest in its state' }, { id: 'forecast', text: 'Forecast' }, { id: 'key', text: 'Key' }];
+  return [...(k ? [{ id: 'rank', text: 'By hand' }] : []), { id: 'updated', text: 'Updated' }, { id: 'created', text: 'Created' }, { id: 'age', text: 'Longest in its state' }, { id: 'forecast', text: 'Forecast' }, { id: 'asked', text: 'Most asked for' }, { id: 'key', text: 'Key' }];
 }
 
 /** The groups of a list read by what can start (VAN-5084), in the order a person works them: start, unblock, watch, answer, and what is set aside. */
@@ -231,6 +233,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     ...(r.failed ? { failed: { kind: 'pill', tone: 'bad', text: 'Failed', title: `${r.failed.what}, at ${r.failed.stage}` } } : {}),
     kind: text(kindWords(r.kindName, own ? jobOf(own) : undefined).one, { hue: hueOf(r.kind) }),
     asker: r.asker ? face(r.asker) : text('The hub', { title: 'The hub made it' }),
+    ...(cols['asked'] && cols['asked'] !== 'none' ? { asked: text(peopleWords(Number(cols['asked']))) } : {}),
     created: text(shortDay(r.created), { title: `Filed ${r.created}` }),
     ...(r.work ? { work: { kind: 'work', ...r.work } } : {}),
   };

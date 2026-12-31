@@ -21,6 +21,7 @@
  * never given a role, so everything else of the space stays closed to
  * them, and a write that is not theirs is refused with the standing named.
  */
+import { isAsker } from './asker-shape.ts';
 import { JOB_ACTS, type JobAct } from '@vantage/model';
 import { once } from '../load/loader.ts';
 import { bundledItem } from '../bundles/items.ts';
@@ -364,8 +365,14 @@ export function requireAuthorOrAsker(f: Found): void {
   requireAuthor(f);
 }
 
-/** Whether the caller is the item's asker, themselves or through their agent: never a job, nor an automation token, which holds no more than its role (VAN-2014). */
-export const notesAsAsker = (f: Found): boolean => !!f.item.askerId && f.item.askerId === f.caller.userId && !f.caller.job && !f.caller.automation && !f.locked && !f.managed && !f.bundled;
+/** Whether the caller acts for themselves on the item, in person or through their agent: never a job, nor an automation token, which holds no more than its role (VAN-2014). */
+const forThemselves = (f: Found): boolean => !f.caller.job && !f.caller.automation && !f.locked && !f.managed && !f.bundled;
+
+/** Whether the caller is one of those who asked for the item, so they write public notes and files on it. */
+export const notesAsAsker = (f: Found): boolean => forThemselves(f) && isAsker(f.item, f.caller.userId);
+
+/** Whether the caller asked for the item first, so its words, who may read it, and its withdrawal are theirs (VAN-3155). */
+export const ownsAsk = (f: Found): boolean => forThemselves(f) && f.item.askerId === f.caller.userId;
 
 /**
  * Throws 403 unless the caller may work the item (VAN-3010): claim it, renew
