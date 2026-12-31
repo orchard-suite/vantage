@@ -42,16 +42,7 @@ const REC: Rec = {
     ['ID', { id: { ref: 'HBR-2001', machine: 'harbor:2001' } }],
   ],
   history: [{ at: '2026-12-01T15:00:00.000Z', when: 'Dec 1, 9:00 AM', who: { name: 'Avery Example' }, what: 'created', surface: 'web' }],
-  comments: {
-    api: '/api/v1/decisions/HBR-2001/comments',
-    threads: [
-      {
-        root: { id: 'c1', who: 'Avery Example', at: '2026-12-01T15:00:00.000Z', when: 'Dec 1', resolved: false, text: 'Which regions?\nAll of them?' },
-        replies: [{ id: 'c2', who: 'Bob Example', at: '2026-12-01T16:00:00.000Z', when: 'Dec 1', resolved: false, text: 'All of them.' }],
-        resolve: '/api/v1/decisions/HBR-2001/comments/c1/resolve',
-      },
-    ],
-  },
+  notes: { port: 'comments', api: '/api/v1/decisions/HBR-2001/comments', rows: [] },
   ruling: { bold: 'You decide this record.', what: 'Accept it or decline it with a note.', forOwner: true },
   steps: { at: 2, total: 9, prev: '/w/harbor/decisions/HBR-1009', next: '/w/harbor/decisions/HBR-2002' },
 };

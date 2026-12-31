@@ -27,7 +27,8 @@ import { broughtAt, lastActive } from './activity.ts';
 import type { InPlan } from './in-plan.ts';
 import { reviewAfter, type Review, type ReviewEvent } from './review-shape.ts';
 import type { Imported, Said, TrackedChange } from './import-shape.ts';
-import type { Audience, AudienceEvent, NoteFile } from './audience.ts';
+import type { Audience, AudienceEvent } from './audience.ts';
+import { notesAfter, type NoteEvent } from './note-events.ts';
 import { askersAfter, type JoinedEvent } from './asker-shape.ts'; import type { MaskedEvent, WithheldEvent } from './masked.ts'; export type { Choice, QuestionShape };
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
 
@@ -221,12 +222,7 @@ export type EventData =
   /** `asked` is the watch a request's asker starts with (VAN-3155): the hub's own, by its filing. */
   | { readonly type: 'watched'; readonly userId: string; readonly asked?: true }
   | { readonly type: 'unwatched'; readonly userId: string }
-  /** `from` is where the note came from, a link: a journal day, a page, another tool (VAN-3085). `to` addresses it to a run: the one working, or `next` for the next round (VAN-3065). */
-  | { readonly type: 'noted'; readonly text: string; readonly said?: Said; readonly from?: string; readonly to?: string; /** Who it is for; the team when absent, as on every note from before VAN-3155. */ readonly audience?: Audience; readonly files?: readonly NoteFile[] }
-  /** A note's words changed by its author, the item's owner, or a workspace owner (VAN-3006): `note` is the position of the note's event, `was` what it said before. */
-  | { readonly type: 'note-edited'; readonly note: number; readonly text: string; readonly was: string }
-  /** A note taken back by the same people: it leaves the notes and every count, and its events stay. */
-  | { readonly type: 'note-retracted'; readonly note: number; readonly reason?: string }
+  | NoteEvent
   | AudienceEvent | JoinedEvent
   /** A runtime reports its run as it goes (VAN-3065), and a person retries, refines, or withdraws a run that ended asking for them. */
   | RunEvent
@@ -479,7 +475,11 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'erased':
       return { ...s, title: ERASED, labels: {}, tags: [], shares: {}, ref: null, revision: null, bodyId: null };
     case 'noted':
-      return { ...s, notes: before.notes + 1 };
+    case 'note-edited':
+    case 'note-retracted':
+    case 'note-settled':
+    case 'note-reopened':
+      return { ...s, notes: notesAfter(before.notes, d) };
     case 'asked':
       return { ...s, questions: [...before.questions.filter((q) => q.id !== d.id), { id: d.id, text: d.text, ...shapeIn(d), ...(d.options ? { options: d.options } : {}), to: d.to, by: d.by, agent: d.agent ?? null, run: d.run ?? null, at: e.at }], ...(d.agent && d.run && d.by && before.claim?.run === d.run ? { waiter: { run: d.run, agentId: d.agent, userId: d.by, at: e.at } } : {}) };
     case 'reworded':
@@ -502,15 +502,12 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return before.questions.some((q) => q.id === d.asked && q.step) ? { ...s, questions: before.questions.map((q) => (q.id === d.asked ? { ...q, said: { text: d.text, by: d.by, ...(d.doubt ? { doubt: true as const } : {}) } } : q)) } : s;
     case 'heard':
       return { ...s, questions: before.questions.map((q) => (q.id === d.asked ? { ...q, heard: { at: e.at, by: d.by, thing: d.thing, ...(d.event ? { event: d.event } : {}) } } : q)) };
-    case 'note-edited':
     case 'waited':
     case 'told':
     case 'unasked':
     case 'suggested':
     case 'aligned':
       return s;
-    case 'note-retracted':
-      return { ...s, notes: Math.max(0, before.notes - 1) };
     case 'measured':
       return { ...s, labels: { ...before.labels, current: d.value }, notes: before.notes + (d.note ? 1 : 0) };
     case 'attested':

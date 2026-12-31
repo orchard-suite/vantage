@@ -33,8 +33,10 @@ import { linksFor } from '../text/links.ts';
 import { bodyHtml, keysOf } from './decisions-page.ts';
 import type { Prose } from './desk-stage-model.ts';
 import { itemHref } from './item-href.ts';
+import { itemNotesModel, publicTalkOf, type ItemTalk } from './item-notes.ts';
 import { foldTimeline, type RawEvent } from './item-timeline.ts';
-import { timelineModel, type TimelineModel } from './item-timeline-model.ts';
+import type { NotesModel } from './notes-model.ts';
+import { lastVisit } from './recent.ts';
 import type { ItemModel } from './item-model.ts';
 
 /** What the asker of a request may change on it: its title, its words, who reads it, and that it repeats another. */
@@ -64,8 +66,6 @@ export interface Asking {
 
 /** What the page of a request says of its notes and offers its asker, beside the item it draws whole. */
 export interface RequestSide {
-  /** A note says who it is for: the reader's own words are public, or the page asks. */
-  readonly notes: 'asks' | 'own';
   readonly asking: Asking;
   readonly own?: OwnRequest;
   /** The space's help pages, for its team to answer with: the ones that fit first, then the rest in their order. */
@@ -121,7 +121,8 @@ export interface PublicItemModel {
   readonly card?: AskCard;
   readonly moves: readonly PublicMove[];
   readonly files: ItemModel['files'];
-  readonly timeline: TimelineModel;
+  /** What was said on it, by where it stands, and its history. */
+  readonly notes: NotesModel;
   readonly own?: OwnRequest;
 }
 
@@ -155,29 +156,26 @@ export async function requestSide(ctx: AppContext, p: Principal, f: Found, moves
   const [names, acts, help] = await Promise.all([people(ctx, askers), askerActs(ctx, p, f), mine ? undefined : helpToSend(ctx, p, f)]);
   const asking: Asking = { api: apiOf(f.item.key), count: askers.length, mine, who: askers.map((a) => names.get(a) ?? 'a person'), ...acts };
   const sendOn = f.caller.role === 'author' && !f.locked && !f.managed && !f.bundled && f.item.class !== 'done' && f.item.class !== 'parked';
-  return { notes: mine ? 'own' : 'asks', asking, ...(sendOn ? { sendOn: true as const } : {}), ...(help ? { help } : {}), ...(jobs.length ? { jobs } : {}), ...(ownsAsk(f) ? { own: await ownOf(ctx, f, moves, await bodyOf(ctx, f.item)) } : {}) };
+  return { asking, ...(sendOn ? { sendOn: true as const } : {}), ...(help ? { help } : {}), ...(jobs.length ? { jobs } : {}), ...(ownsAsk(f) ? { own: await ownOf(ctx, f, moves, await bodyOf(ctx, f.item)) } : {}) };
 }
 
-/** The activity of a request as the public reads it, from its public stream. */
-async function activity(ctx: AppContext, p: Principal, f: Found, v: PublicView, keys: Awaited<ReturnType<typeof linksFor>>, stream: Awaited<ReturnType<typeof logOf>>): Promise<TimelineModel> {
+/** What was said and done on a request as the public reads it, from its public stream. */
+async function publicTalk(ctx: AppContext, p: Principal, f: Found, stream: Awaited<ReturnType<typeof logOf>>): Promise<ItemTalk> {
   const who = await publicActors(ctx, f.item, stream.events, readerOfPublic(f));
-  const may = !f.locked && !f.managed && !f.bundled;
-  const mine = new Set(may ? stream.events.filter((e) => e.actorId === p.userId).map((e) => e.position) : []);
   const events = stream.events.map((e): RawEvent => {
     const actor = who(e);
     return { at: e.at, position: e.position, data: e.data, ...(actor ? { actor } : {}), ...(e.agent ? { agent: 'An agent' } : {}) };
   });
-  const me = (await people(ctx, [p.userId])).get(p.userId);
-  const states = new Map(f.kind.definition.states.map((s) => [s.id, s.text ?? s.id]));
-  return timelineModel(foldTimeline(events, new Map(), new Map(), (n) => mine.has(n)), 0, keys, me, (id) => (id === v.state ? v.stateText : states.get(id)));
+  return publicTalkOf(ctx, p, f, stream, foldTimeline(events, new Map(), new Map()));
 }
 
 /** The page of an item for a reader of its public view. */
 export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promise<PublicItemModel> {
   const stream = await logOf(ctx, f);
   const [v, files, acts] = await Promise.all([publicView(ctx, p, f, stream), filesOf(ctx, f), askerActs(ctx, p, f)]);
-  const notes = stream.events.flatMap((e) => ('text' in e.data && e.data.text ? [e.data.text] : 'note' in e.data && typeof e.data.note === 'string' ? [e.data.note] : []));
-  const keys = await linksFor(ctx, p, keysOf(v.body, ...notes));
+  const [talk, since, me] = await Promise.all([publicTalk(ctx, p, f, stream), lastVisit(ctx, p.userId, 'item', f.item.id), people(ctx, [p.userId])]);
+  const keys = await linksFor(ctx, p, [...keysOf(v.body), ...talk.keys]);
+  const states = new Map(f.kind.definition.states.map((s) => [s.id, s.text ?? s.id]));
   const card = publicCard(p, f, v.key);
   return {
     key: v.key,
@@ -204,7 +202,7 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
     ...(card ? { card } : {}),
     moves: v.moves.filter((m) => m.to !== duplicateOf(v.moves)).map((m) => ({ to: m.to, label: `${m.label.charAt(0).toUpperCase()}${m.label.slice(1)}`, note: asksNote(m.needs) })),
     files: files.map((x) => ({ name: x.name, ...fileLink(v.key, x), size: `${x.size.toLocaleString('en-US')} bytes` })),
-    timeline: await activity(ctx, p, f, v, keys, stream),
+    notes: itemNotesModel(talk, apiOf(v.key), keys, { me: me.get(p.userId), write: v.asks ? { as: 'own' } : undefined, since, states: (id) => (id === v.state ? v.stateText : states.get(id)) }),
     ...(ownsAsk(f) ? { own: await ownOf(ctx, f, v.moves, publicBody(await bodyOf(ctx, f.item))) } : {}),
   };
 }

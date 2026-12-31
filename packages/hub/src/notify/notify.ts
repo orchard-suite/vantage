@@ -60,6 +60,7 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   job: 'A job of yours finished, with its report',
   rule: 'A rule of a space tells you something, or one you lead stopped',
   mention: 'Someone mentions you',
+  note: 'Someone writes a note on something you follow, or answers or settles yours',
   assigned: 'You are given an item',
   delegated: 'An item is handed to your agents',
   waiting: 'An item needs you',
@@ -105,6 +106,7 @@ export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
   job: 'inbox',
   rule: 'inbox',
   mention: 'inbox',
+  note: 'inbox',
   assigned: 'inbox',
   delegated: 'inbox',
   waiting: 'inbox',
@@ -216,7 +218,7 @@ async function workspaceNotifying(ctx: AppContext, workspaceId: string | null): 
 }
 
 /** Dispatch's event kind for a notification: vantage.drift, vantage.item.overdue. */
-const eventKind = (k: NotificationKind): string => ((ITEM_NOTICE_KINDS as readonly string[]).includes(k) && k !== 'mention' ? `vantage.item.${k.replace('-', '_')}` : `vantage.${k.replace('-', '_')}`);
+const eventKind = (k: NotificationKind): string => ((ITEM_NOTICE_KINDS as readonly string[]).includes(k) && k !== 'mention' && k !== 'note' ? `vantage.item.${k.replace('-', '_')}` : `vantage.${k.replace('-', '_')}`);
 const WARNING: readonly NotificationKind[] = ['drift', 'publication-failed', 'overdue', 'target', 'lapsed', 'tools', 'security'];
 const DISPATCH_TIMEOUT_MS = 10_000;
 

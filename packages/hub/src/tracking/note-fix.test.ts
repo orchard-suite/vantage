@@ -8,6 +8,7 @@ import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { runAction } from '../mcp/item-tools.ts';
+import { itemTalk } from '../web/item-notes.ts';
 import { timelineOf } from '../web/item-timeline.ts';
 import { findItem } from './access.ts';
 import { history, notes } from './read.ts';
@@ -75,9 +76,10 @@ describe('edit and retract a note (VAN-3006)', () => {
     expect(n.total).toBe(1);
     expect(n.lines).toHaveLength(1);
     expect(n.lines[0]).toContain(`(note ${wrong})`);
-    const page = await timelineOf(t.ctx, f, ada);
-    expect(page.entries.some((e) => e.text?.includes('Correction'))).toBe(false);
-    expect(page.entries.find((e) => e.what === 'retracted a note')?.text).toBe('It talks about the conversation.');
+    const page = await timelineOf(t.ctx, f);
+    const talk = await itemTalk(t.ctx, ada, f, page);
+    expect(talk.threads.flatMap((x) => x.said.map((w) => w.text))).toEqual(['The cache waits for approval.']);
+    expect(page.entries.find((e) => e.what === 'took a note back')?.text).toBe('It talks about the conversation.');
     expect((await history(t.ctx, f)).lines.join('\n')).toContain(`retracted note ${correction}: It talks about the conversation.`);
     // Once retracted, it is not retracted again and takes no edit.
     expect((await retractNote(t.ctx, bob, 'ADA-1', { id: correction }, 'r2')).status).toBe('unchanged');
@@ -105,9 +107,12 @@ describe('edit and retract a note (VAN-3006)', () => {
     expect((await refusal(retractNote(t.ctx, dee, 'ADA-1', { id: wrong }, 'r1'))).status).toBe(403);
     expect((await editNote(t.ctx, ada, 'ADA-1', { id: wrong, text: 'Fixed by the owner.' }, 'e2')).status).toBe('done');
     // The page offers the change only to people who may make it.
-    const f = await findItem(t.ctx, dee, 'ADA-1');
-    expect((await timelineOf(t.ctx, f, dee)).entries.filter((e) => e.note).every((e) => e.note!.may === false)).toBe(true);
-    expect((await timelineOf(t.ctx, await findItem(t.ctx, ada, 'ADA-1'), ada)).entries.filter((e) => e.note).every((e) => e.note!.may)).toBe(true);
+    const offered = async (p: typeof ada) => {
+      const f = await findItem(t.ctx, p, 'ADA-1');
+      return (await itemTalk(t.ctx, p, f, await timelineOf(t.ctx, f))).threads.flatMap((x) => x.said.map((w) => w.edit !== undefined));
+    };
+    expect(await offered(dee)).toEqual([false, false]);
+    expect(await offered(ada)).toEqual([true, true]);
   });
 
   test('a note that is not on the item is refused with where to find the ids', async () => {

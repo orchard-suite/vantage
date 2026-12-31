@@ -1,7 +1,7 @@
 /**
- * Picking boxes on the stage for a comment. While picking is on, a click on
+ * Picking boxes on the stage for a note. While picking is on, a click on
  * a box adds it or takes it out, and a click anywhere else adds the box
- * nearest the spot: a comment points at the things on the diagram, never at
+ * nearest the spot: a note points at the things on the diagram, never at
  * a place, because the layout moves after every edit. Escape stops picking.
  */
 import type { BundleBox, BundleView } from './bundle.ts';
@@ -41,7 +41,7 @@ export class Picker implements StagePick {
     this.show();
   }
 
-  /** Empties the pick and stops picking; after a comment is posted. */
+  /** Empties the pick and stops picking; after a note is posted. */
   clear(): void {
     this.on = false;
     this.picked = [];
@@ -84,7 +84,7 @@ export class Picker implements StagePick {
     else if (this.lit) this.pin(undefined);
   }
 
-  /** Lights other boxes for a moment (a comment's, while the pointer is on it); undefined goes back to the pick. */
+  /** Lights other boxes for a moment (a note's, while the pointer is on it); undefined goes back to the pick. */
   peek(ids: readonly string[] | undefined): void {
     if (ids?.length) this.pin(ids);
     else this.refresh();

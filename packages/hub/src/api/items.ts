@@ -21,7 +21,7 @@ import { findItem, findReadable, requireNotStake } from '../tracking/access.ts';
 import { fileHref, previewOf, previewType } from '../tracking/file-preview.ts';
 import { storedFile } from '../tracking/item-pages.ts';
 import { PUBLIC_FIELDS, publicView } from '../tracking/public-view.ts';
-import { bodyOf, cardOf, changes, describeKind, find, get, history, kindsFor, notes, planOf } from '../tracking/read.ts';
+import { bodyOf, cardOf, changes, describeKind, find, get, history, kindsFor, planOf } from '../tracking/read.ts';
 import { DUE_FILTERS, type DueFilter } from '../tracking/due.ts';
 import { FACTS, factNamed } from '../tracking/facts.ts';
 import { detach } from '../tracking/detach.ts';
@@ -49,7 +49,6 @@ import { reshape } from '../tracking/reshape.ts';
 import { showcase } from '../tracking/showcase.ts';
 import { tick } from '../tracking/tick.ts';
 import { markStarter, stamp } from '../tracking/stamp.ts';
-import { editNote, retractNote } from '../tracking/note-fix.ts';
 import { suggest } from '../tracking/suggest.ts';
 import { align } from '../tracking/align.ts';
 import { MARKS } from '../tracking/footing.ts';
@@ -81,7 +80,7 @@ const BodyEdit = z.object({ old: z.string().min(1), new: z.string() }).strict();
 // A place puts an item in order among its kind in its worked-out horizon (VAN-3211). With plan, it is the place in that plan.
 const Place = z.union([z.enum(['first', 'last']), z.object({ before: z.string().min(1) }).strict(), z.object({ after: z.string().min(1) }).strict()]);
 /** Who a note on a request is for (VAN-3155). */
-const AudienceWord = z.enum(['team', 'public']);
+export const AudienceWord = z.enum(['team', 'public']);
 const PutBody = z.object({ why: z.string().max(2000).optional(), private: z.boolean().optional(), for: z.string().min(3).max(254).optional(), touches: z.record(z.string(), z.enum(MARKS)).optional(), kind: z.string().optional(), item: z.string().optional(), ref: z.string().min(1).max(200).optional(), title: z.string().optional(), labels: Labels.optional(), tags: z.array(z.string().min(1).max(40)).max(20).optional(), shares: z.record(z.string().min(1).max(200), z.number()).optional(), revision: z.string().min(1).max(200).optional(), body: z.string().max(200_000).optional(), edits: z.array(BodyEdit).min(1).max(50).optional(), parent: z.string().optional(), place: Place.optional(), plan: z.string().min(1).max(200).nullable().optional(), owner: z.string().min(1).max(200).nullable().optional(), scope: z.string().min(1).max(200).nullable().optional(), delegate: z.union([z.boolean(), z.string().min(1).max(200)]).optional(), start: z.union([z.literal(true), z.literal('anyway'), z.literal('now')]).optional(), words: z.string().min(1).max(2_000).optional(), workout: z.literal(true).optional(), waits: z.array(z.string().min(1).max(200)).min(1).max(50).optional() }).strict();
 // work makes the ask a Start card (VAN-3201): the work the item waits on, filed and started only on its person's press.
 const StartWork = z.object({ title: z.string().max(400).optional(), done: z.array(z.string().max(400)).max(20).optional(), template: z.string().max(64).optional() }).strict();
@@ -95,9 +94,7 @@ const HoldBody = z.object({ person: z.string().optional(), claim: z.union([z.lit
 const Run = z.object({ summary: z.string(), proof: z.array(z.string()).optional(), handoff: z.string().optional(), seconds: z.number().nonnegative().optional(), ended: z.string().min(1).max(40).optional(), cost: z.object({ amount: z.number(), currency: z.string().min(1).max(10), tokens: z.number().int().nonnegative().optional() }).strict().optional() }).strict();
 // Finishing a run is a release that carries the run record, and the move it ends with.
 const ReleaseBody = z.object({ person: z.string().optional(), run: Run.optional(), move: z.string().optional(), watch: z.literal(true).optional(), snooze: z.literal(true).optional() }).strict();
-const NoteBody = z.object({ text: z.string(), from: z.string().max(2000).optional(), to: z.string().max(120).optional(), audience: AudienceWord.optional(), files: z.array(z.string().min(1).max(64)).max(50).optional() }).strict();
-const NoteEditBody = z.object({ text: z.string().optional(), audience: AudienceWord.optional() }).strict();
-const NoteRetractBody = z.object({ reason: z.string().optional() }).strict();
+export const NoteBody = z.object({ text: z.string(), from: z.string().max(2000).optional(), to: z.string().max(120).optional(), audience: AudienceWord.optional(), files: z.array(z.string().min(1).max(64)).max(50).optional(), replyTo: z.number().int().min(1).optional(), replaces: z.number().int().min(1).optional() }).strict();
 const SuggestBody = z.object({ move: z.string(), values: z.record(z.string(), z.string()).optional(), why: z.record(z.string(), z.string()).optional(), duplicate: z.string().optional(), unsure: z.string().optional(), set: z.object({ need: z.string().optional(), work: z.string().optional(), new: z.object({ title: z.string(), kind: z.string() }).strict().optional(), with: z.string().optional() }).strict().optional() }).strict();
 const AlignBody = z.object({ verdict: z.string(), brief: z.string(), line: z.object({ record: z.string(), quote: z.string() }).strict().optional() }).strict();
 const AnswerBody = z.object({ start: StartWork.optional(), option: z.string().max(200).optional(), options: z.array(z.string().max(200)).min(1).max(8).optional(), text: z.string().optional(), question: z.string().max(64).optional(), values: z.record(z.string().max(40), z.string().max(2_000)).optional(), pictures: z.array(Picture).max(PICTURES_PER_ANSWER).optional() }).strict();
@@ -144,13 +141,6 @@ const BatchBody = z.object({
     .min(1)
     .max(100),
 });
-
-/** A note's id in a path: the number #notes shows. */
-function noteId(c: Context<HubEnv>): number {
-  const n = Number(c.req.param('note'));
-  if (!Number.isSafeInteger(n) || n < 1) throw badRequest('a note is named by the id #notes shows, a whole number');
-  return n;
-}
 
 /** The key that makes a write safe to send twice; every write carries one. */
 export function idempotencyKey(c: Context<HubEnv>): string {
@@ -228,17 +218,20 @@ function heldOf(raw: string | undefined): Record<string, number> {
   return out;
 }
 
-const answer = (c: Context<HubEnv>, a: WriteAnswer, created = false) => c.json({ status: a.status, key: a.key, line: a.line, ...(a.file ? { file: a.file } : {}), ...(a.left ? { left: a.left } : {}) }, created && a.status === 'done' ? 201 : 200);
-const intParam = (raw: string | undefined, name: string): number | undefined => {
+/** A write's answer as every item route gives it. */
+export const answer = (c: Context<HubEnv>, a: WriteAnswer, created = false) => c.json({ status: a.status, key: a.key, line: a.line, ...(a.file ? { file: a.file } : {}), ...(a.left ? { left: a.left } : {}) }, created && a.status === 'done' ? 201 : 200);
+export const intParam = (raw: string | undefined, name: string): number | undefined => {
   if (raw === undefined || raw === '') return undefined;
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 0) throw badRequest(`${name} is a whole number`);
   return n;
 };
 
+/** The item a path names. */
+export const item = (c: Context<HubEnv>): string => decodeURIComponent(c.req.param('item') ?? '');
+
 export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
-  const item = (c: Context<HubEnv>): string => decodeURIComponent(c.req.param('item') ?? '');
 
   reg.add({ method: 'get', path: '/kinds', summary: 'describe: the kinds of item the caller may see, each with its address, the name a write files in it by', tag: 'items', auth: 'user' });
   app.get('/kinds', async (c) => c.json({ kinds: (await kindsFor(ctx, principal(c))).map((k) => ({ address: k.address, ...k.definition })) }));
@@ -285,16 +278,6 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'post', path: '/items/:item/abort', summary: "abort: stop the agent run that holds the item, with why (VAN-3064). While a run's claim is live, no other run writes to it and no person moves it; a note, a watch, and an answer to the run still land. The person the claim is for, or an author of the item, aborts it. It ends the claim, puts a stop for the run on the broker, and stays in the item's history. An abort of a running sprint is its Stop: every open item of it pauses in its order and each run on one is aborted; a start of the sprint starts it again", tag: 'items', params: ['item'], body: { note: 'why' }, auth: 'user' });
   app.post('/items/:item/abort', async (c) => answer(c, await abort(ctx, principal(c), item(c), (await body(c, AbortBody)).note, idempotencyKey(c))));
 
-  reg.add({ method: 'post', path: '/items/:item/notes', summary: 'note: a note on the item; a longer text is a file. from: the link to where it came from; the item shows the newest note from each place', tag: 'items', params: ['item'], body: { text: 'the note', audience: 'optional, on a request: public for a reply its asker reads, team for a note its team alone reads, as it is when left out', files: "optional: the ids of the item's files the note speaks of; whoever reads the note reads them", from: 'optional: an http or https link to where it came from', to: 'optional: run, to the run working the item (or its next round when none works it), or a run by its id; the broker carries it to the runtime' }, auth: 'author' });
-  app.post('/items/:item/notes', async (c) => {
-    const b = await body(c, NoteBody);
-    return answer(c, await note(ctx, principal(c), item(c), b.text, idempotencyKey(c), b));
-  });
-
-  reg.add({ method: 'patch', path: '/items/:item/notes/:note', summary: "edit a note's words, or on a request who it is for (audience team or public, VAN-3155): its author, the item's owner, the owner of its kind's space, or a Platform admin. note is the id #notes shows. The history keeps what it said before", tag: 'items', params: ['item', 'note'], body: { text: 'optional: the new words', audience: 'optional: team or public' }, auth: 'viewer', responses: { '403': 'not the note\'s author, the item\'s owner, or a space owner', '404': 'no such note', '409': 'the note is retracted' } });
-  app.patch('/items/:item/notes/:note', async (c) => answer(c, await editNote(ctx, principal(c), item(c), { id: noteId(c), ...(await body(c, NoteEditBody)) }, idempotencyKey(c))));
-  reg.add({ method: 'post', path: '/items/:item/notes/:note/retract', summary: 'retract a note, by the people who may edit it: it leaves #notes, the item page, and every count, and its history line stays. reason says why', tag: 'items', params: ['item', 'note'], body: { reason: 'optional: why it goes' }, auth: 'viewer', responses: { '403': 'not the note\'s author, the item\'s owner, or a space owner', '404': 'no such note' } });
-  app.post('/items/:item/notes/:note/retract', async (c) => answer(c, await retractNote(ctx, principal(c), item(c), { id: noteId(c), reason: (await body(c, NoteRetractBody)).reason }, idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/suggest', summary: 'propose the values a move needs, each with one line of why, and an item it may repeat (VANR-391); it changes nothing on the item and stands until the item moves, and a card that asks for the move\'s needs shows it filled in', tag: 'items', params: ['item'], body: { move: 'the move, by its label or the state it reaches', values: 'optional: a value for each need, by name: owner (an email), scope, label:<name>, link:<rel>', why: 'one line of why for each value, by the same names', duplicate: 'optional: an item in the space it looks like a repeat of', unsure: 'optional: what it would need to know to fill a need', set: 'optional: the requests it shares one need with, shown to the owner as one card. On the first: need, the need in one or two sentences, and the one piece of work that serves them, as work (an item by key) or new {title, kind}. On each other: with, the first one by key' }, auth: 'author', responses: { '400': 'a value its need does not take, or one with no why' } });
   app.post('/items/:item/suggest', async (c) => answer(c, await suggest(ctx, principal(c), item(c), await body(c, SuggestBody), idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/align', summary: "align: write how the item weighs against what its program wrote down (VAN-3151), of the problem when an ask arrives and of the fix when its plan is shaped. verdict fits or against, a brief a person reads in two minutes, and for against the line it goes against: the accepted record and the line's own words, which the hub checks. It changes nothing on the item and stands until its title or body changes; an ask from outside the space's team is accepted, and its plan approved, only with one that fits (VAN-3148)", tag: 'items', params: ['item'], body: { verdict: 'fits or against', brief: 'what the weighing found, at most 1600 characters', line: 'optional, with against: {record, quote}' }, auth: 'author' });
@@ -493,9 +476,6 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'get', path: '/items/:item/history', summary: "An item's events, newest first, a page at a time", tag: 'items', params: ['item'], query: ['before', 'limit'], auth: 'viewer' });
   app.get('/items/:item/history', async (c) => c.json(await history(ctx, await findReadable(ctx, principal(c), item(c)), { ...(intParam(c.req.query('before'), 'before') ? { before: intParam(c.req.query('before'), 'before')! } : {}), ...(intParam(c.req.query('limit'), 'limit') ? { limit: intParam(c.req.query('limit'), 'limit')! } : {}) })));
-
-  reg.add({ method: 'get', path: '/items/:item/notes', summary: "An item's notes, newest first, a page at a time", tag: 'items', params: ['item'], query: ['before', 'limit'], auth: 'viewer' });
-  app.get('/items/:item/notes', async (c) => c.json(await notes(ctx, await findReadable(ctx, principal(c), item(c)), { ...(intParam(c.req.query('before'), 'before') ? { before: intParam(c.req.query('before'), 'before')! } : {}), ...(intParam(c.req.query('limit'), 'limit') ? { limit: intParam(c.req.query('limit'), 'limit')! } : {}) })));
 
   reg.add({ method: 'get', path: '/items', summary: 'get many by key (keys=VAN-1,VAN-2, held=VAN-1@5), or find: a page of items the caller may see, filtered, with the total; owner=me|email|team:<slug>, scope=<id> (and the scopes under it), delegated=true|false, due=soon|overdue (a work item due date: within DUE_SOON_DAYS of today, or before today and not done or parked, in the hub time zone); fact=backlog|stale|quiet|blocked|orphan|unproven|freed (worked out, never stored: approved and not started, in no plan, with no go and no milestone; approved, and something its approval rests on moved since (VAN-3111); open with no activity for the stale_days of its kind (for an item a tracker brought, the last change in its tracker); open and waiting on an item or a ticket not closed; under way, nobody holds it, and a release carries every commit that names it, but nobody reported it done; done on a person\'s word, and the proof it names has not certified it yet; not started, nobody holds or claims it, not stale, and everything it waited on is done or parked (VAN-0007)); count=state|class|kind|holder answers counts; watcher=me|email (the items they watch), working=me|email (the items their agents work now, under a live claim), open=true (not done and not parked); list=queue answers what the caller may pick up (the items delegated to its agents, and those a role it holds waits on); list=mine answers the work of the caller across every space: owned, running (live runs of their agents), waiting (reviews, questions, and role moves that wait on them, each with why), watched, and due, each a page of rows with its total; list=asked answers every request they asked or joined, in every space, open first, each as its public view says it, with its latest public note and the question that waits on them, and the drafts they have not sent (page=2 for the next page); fields=title,state answers only those; query=<the item query> (VAN-3042, guide#queries) names the set in one text, alone or with fields, and answers a page of rows with the columns it asks for, the total, page, pages, and next: the query that reads the next page', tag: 'items', query: ['keys', 'held', 'kind', 'state', 'class', 'holder', 'asker', 'owner', 'watcher', 'working', 'open', 'scope', 'delegated', 'due', 'fact', 'parent', 'q', 'label.<name>', 'limit', 'offset', 'count', 'list', 'page', 'fields', 'query'], auth: 'user' });
   app.get('/items', async (c) => {

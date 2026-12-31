@@ -14,6 +14,8 @@ import type { Audience, NoteFile } from './audience.ts';
 import { audienceOf } from './audience-rule.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { rootOf } from './kinds.ts';
+import { namedOthers } from './note-names.ts';
+import { replaceable, threadOf } from './note-thread.ts';
 import { logOf } from './public-view.ts';
 import { NEXT_ROUND, NOTE_MAX, working } from './state.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
@@ -27,6 +29,10 @@ export interface NoteInput {
   readonly audience?: Audience | undefined;
   /** The files it speaks of, by their ids on the item: each is read by whoever reads the note. */
   readonly files?: readonly string[] | undefined;
+  /** The note or question it answers, by its id: an answer to an answer joins the same thread. */
+  readonly replyTo?: number | undefined;
+  /** The earlier note whose place it takes: that one leaves the notes, and the history keeps it. */
+  readonly replaces?: number | undefined;
   /** The journal wrote it from a day that names the item by key. */
   readonly dayOwn?: boolean | undefined;
 }
@@ -59,12 +65,16 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   if (to !== undefined && !/^[\w:.-]{1,120}$/.test(to)) throw badRequest('to is run, for the run working the item or its next round, or a run by its id');
   const audience = audienceOf(f, p, input.audience);
   const files = await filesNamed(ctx.db, ctx, f, [...new Set(input.files ?? [])]);
-  return commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (_tx, before) => {
+  const names = await namedOthers(ctx.db, p, f.item.workspaceId, t);
+  if (input.replyTo !== undefined && input.replaces !== undefined) throw badRequest('a note answers a thread, or takes the place of a note, never both');
+  return commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {
+    const re = input.replyTo === undefined ? undefined : (await threadOf(tx, f, before!, input.replyTo)).root;
+    const old = input.replaces === undefined ? undefined : await replaceable(ctx, tx, p, f, before!, input.replaces);
     // The run a note to `run` reaches: the one a runtime reports at work, else the one whose claim holds, else the next round.
     const held = before!.claim && Date.parse(before!.claim.until) > Date.now() ? before!.claim.run : undefined;
     const run = to === 'run' ? (working(before!.live) ? before!.live.run : (held ?? NEXT_ROUND)) : to;
     const said = run === undefined ? '' : run === NEXT_ROUND ? ', for the next round' : `, to run ${run}`;
     const who = audience === undefined ? '' : audience === 'public' ? ', public: whoever reads it in public reads this too' : ', for the team';
-    return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}), ...(audience === 'public' ? { audience } : {}), ...(files.length ? { files } : {}) } }], line: `noted on ${before!.key}${said}${from ? `, from ${from}` : ''}${who}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
+    return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}), ...(audience === 'public' ? { audience } : {}), ...(files.length ? { files } : {}), ...(re !== undefined ? { re } : {}), ...(old !== undefined ? { replaces: old } : {}), ...(names.length ? { names } : {}) } }], line: `${re !== undefined ? `answered note ${re}` : 'noted'} on ${before!.key}${old !== undefined ? `, in place of note ${old}` : ''}${said}${from ? `, from ${from}` : ''}${who}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
 }

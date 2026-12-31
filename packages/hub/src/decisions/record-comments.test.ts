@@ -48,7 +48,7 @@ describe('comments on a record', () => {
     expect(listed.map((c) => c.replyTo)).toEqual([null, root.id, root.id]);
     const mentions = (await s.t.json('/api/v1/me/mentions', { headers: s.reader.headers })).body['mentions'] as { record: string | null; document: string | null; link: string }[];
     expect(mentions.map((m) => [m.record, m.document])).toEqual([[s.record.ref, null]]);
-    expect(mentions[0]!.link).toEndWith(`/w/${s.ws.slug}/decisions/${s.record.ref}#comments`);
+    expect(mentions[0]!.link).toEndWith(`/w/${s.ws.slug}/decisions/${s.record.ref}#note-${root.id}`);
   });
 
   test('refuses a view or boxes, a mention of someone who cannot read it, a reply to a comment elsewhere, and a reader who cannot open it', async () => {
@@ -60,16 +60,27 @@ describe('comments on a record', () => {
     expect((await s.t.ctx.db.query('select id from comments')).length).toBe(0);
   });
 
-  test('only the author edits, anyone who reads it resolves, an author of the space deletes', async () => {
+  test('only its writer edits, anyone who reads it settles it, and one answered by another goes only by an author of the space', async () => {
     const s = await hub();
     const c = (await s.say({ text: 'Typo in Context' }, s.reader.headers)).body as unknown as Said;
     const at = `/api/v1/decisions/${s.record.ref}/comments/${c.id}`;
     expect((await s.t.json(at, { method: 'PATCH', headers: s.other.headers, body: JSON.stringify({ text: 'mine now' }) })).status).toBe(403);
     expect((await s.t.json(at, { method: 'PATCH', headers: s.reader.headers, body: JSON.stringify({ text: 'Typo in Decision' }) })).status).toBe(200);
-    expect((await s.t.json(`${at}/resolve`, { method: 'POST', headers: s.reader.headers, body: '{}' })).status).toBe(200);
+    // Its answer is settled with it, and opening it again drops what came of it.
+    const answer = (await s.say({ text: 'Fixed.', replyTo: c.id })).body as unknown as Said;
+    const settled = (await s.t.json(`/api/v1/decisions/${s.record.ref}/comments/${answer.id}/resolve`, { method: 'POST', headers: s.me.headers, body: JSON.stringify({ outcome: 'The Decision reads right now.' }) })).body;
+    expect([settled['id'], settled['outcome']]).toEqual([c.id, 'The Decision reads right now.']);
+    // Whoever follows the record hears of the note, and its writer hears the answer and what came of it.
+    const news = await s.t.ctx.db.query<{ user_id: string; title: string }>("select user_id, title from notifications where kind = 'note' order by created_at");
+    const on = `${s.record.ref} ${s.record.title}`;
+    expect(news.map((n) => [n.user_id, n.title.replace(/^.*?(?=wrote|answered|settled)/, '')])).toEqual([[s.me.principal.userId, `wrote a note on ${on}`], [s.reader.principal.userId, `answered a note on ${on}`], [s.reader.principal.userId, `settled your note on ${on}`]]);
     expect(((await s.t.json(`/api/v1/decisions/${s.record.ref}/comments?open=true`, { headers: s.me.headers })).body['comments'] as Said[]).length).toBe(0);
+    const again = (await s.t.json(`${at}/resolve`, { method: 'POST', headers: s.reader.headers, body: JSON.stringify({ resolved: false }) })).body;
+    expect(again['outcome']).toBeUndefined();
     expect((await s.t.app.request(at, { method: 'DELETE', headers: s.reader.headers })).status).toBe(403);
     expect((await s.t.app.request(at, { method: 'DELETE', headers: s.me.headers })).status).toBe(204);
+    const alone = (await s.say({ text: 'Never mind' }, s.reader.headers)).body as unknown as Said;
+    expect((await s.t.app.request(`/api/v1/decisions/${s.record.ref}/comments/${alone.id}`, { method: 'DELETE', headers: s.reader.headers })).status).toBe(204);
   });
 
   test('agents comment on a record, reply, and read through the review tools', async () => {
@@ -89,7 +100,7 @@ describe('comments on a record', () => {
     expect(listed).toContain('Check this, @Reader Example');
     expect(listed).not.toContain('view=');
     expect(await call('vantage_comment', { record: s.record.ref, workspace: s.ws.slug, document: 'x', text: 'x' })).toContain('not both');
-    expect(await call('vantage_resolve_comment', { record: s.record.ref, comment: id })).toBe(`comment ${id} resolved`);
+    expect(await call('vantage_resolve_comment', { record: s.record.ref, comment: id })).toBe(`comment ${id} settled`);
     await client.close();
   });
 });

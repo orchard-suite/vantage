@@ -31,7 +31,7 @@ import type { DelegationBox, RunsPanel } from './item-runs-data.ts';
 import type { Prose } from './desk-stage-model.ts';
 import { lineProse, lineView, type LineView } from './criteria-view.ts';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
-import { forWhom, named } from './marks.ts';
+import { named } from './marks.ts';
 import { nameOf } from './people.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { AGENT_LABELS, type InsightActs } from './insight-view.ts';
@@ -42,7 +42,8 @@ import type { AskedGot } from '../review/contract.ts';
 import { alignmentModel, type AlignmentModel } from './item-alignment.ts';
 import type { StartAhead } from '../tracking/start.ts';
 import { goalModel, type GoalModel } from './goal-model.ts';
-import { timelineModel, type TimelineModel } from './item-timeline-model.ts';
+import { itemNotesModel } from './item-notes.ts';
+import type { NotesModel } from './notes-model.ts';
 import { itemUrl } from './work-views.ts';
 import { showcasePath } from '../tracking/showcase-rules.ts';
 import { fileHref, fileLink, type PreviewKind } from '../tracking/file-preview.ts';
@@ -215,9 +216,6 @@ export interface ItemModel {
   /** Its one card: where it stands, what is in its way, and every act the reader has (item-acts.ts). The page draws this at its top and nothing else. */
   readonly card: OneCard;
   readonly author: boolean;
-  readonly notes?: true;
-  /** Whether an agent will read a note sent now (VAN-5039). */
-  readonly noteReach?: string;
   readonly held: boolean;
   readonly watching: boolean;
   /** For an open item: the snooze choices of its workspace, and when it comes back if the reader snoozed it (VAN-3141). */
@@ -268,15 +266,16 @@ export interface ItemModel {
   readonly frontier?: { readonly groups: readonly { readonly title: string; readonly rows: readonly FrontRow[] }[]; readonly more?: More; readonly hidden: number };
   readonly question?: QuestionKind;
   readonly links?: { readonly groups: readonly LinkGroup[]; readonly hidden: number };
-  /** What a fold says while it is shut (VAN-5084): the newest thing that happened, where its commits went, and what its files are. */
-  readonly folds: { readonly activity?: string; readonly commits?: string; readonly files?: string };
+  /** What a fold says while it is shut (VAN-5084): where its commits went, and what its files are. */
+  readonly folds: { readonly commits?: string; readonly files?: string };
   /** When it should be done, in a few words, or when it ended: the side column's fact. */
   readonly when: { readonly label: string; readonly text: string };
   /** What proves it done, for work that ended. */
   readonly proof?: Prose;
   /** Each file, how it opens in place when it does, and for the reader who may remove it, the address its remove control sends DELETE to. */
   readonly files: readonly { readonly name: string; readonly href: string; readonly preview?: PreviewKind; readonly size: string; readonly remove?: string }[];
-  readonly timeline: TimelineModel;
+  /** Its notes by where they stand, its agents' turns, and its history. */
+  readonly notes: NotesModel;
   /** When it should be done, leading the page (item-forecast.ts). */
   readonly forecast?: ItemForecast;
   /** Whether it can start, and what stops it, in the order to clear them (item-start.ts). */
@@ -408,14 +407,6 @@ function commitsSays(evidence: NonNullable<ItemPageModel['evidence']>): string |
   return released === shas ? `All released in ${releases[0]!.name}` : released ? `${shas} landed, ${released} released` : `${shas} landed, none released yet`;
 }
 
-/** The newest thing that happened, in a few words, for the fold that holds its activity. */
-function newestSays(entries: ItemPageModel['timeline'], me: string | undefined): string | undefined {
-  const e = entries[entries.length - 1];
-  if (!e) return undefined;
-  const who = e.by === 'person' ? (me && e.who === me ? 'You' : nameOf(e.who)) : forWhom(named(e.who));
-  return `${who} ${e.what.replace(/[.\s]+$/, '')}, ${whenText(e.at).replace(/^today, /, '')}`;
-}
-
 /** When it should be done, or when it ended, in the few words the side column has room for. */
 function whenOf(c: Card, m: ItemPageModel, forecast: ItemForecast | undefined, dropped: boolean, starts: boolean): ItemModel['when'] {
   if (c.class === 'done' || c.class === 'parked') return { label: cap(c.stateText), text: cap(dayText(c.since)) };
@@ -446,7 +437,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const add = m.author && m.partKinds.length ? `Add a part by its key, like ${m.partKinds[0]!}-12` : undefined;
   const f = m.frontier;
   const question = m.author ? m.questionKind : undefined;
-  const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
+  const talk = m.insight ? { ...m.talk, entries: m.talk.entries.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) } : m.talk;
   const moves = movesOf(m);
   const shaped = shapeOf(m, moves);
   const proposal = c.proposal ? proposalModel(c.key, c.proposal, !!m.accepts && c.proposal.cards.length > 0, m.keys) : undefined;
@@ -456,7 +447,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const forecast = forecastOf(c, m.keys, approves), teams = itemTeams(c, m.sharers);
   const heroed = c.goal || m.insight ? undefined : heroOf(c, m.evidence ?? [], { total: partsTotal, done: c.goal ? 0 : r.partsDone }, m.me, !!m.findsProof);
   // The move that brought it to the state it stands in: who made it, and the note it carried.
-  const came = [...m.timeline].reverse().find((e) => e.changes.some((x) => x.field === 'State' && x.to === c.state));
+  const came = m.talk.entries.findLast((e) => e.changes.some((x) => x.field === 'State' && x.to === c.state));
   // Dropped work says why, in the words of the note its drop carried.
   const why = heroed?.look === 'dropped' ? came?.text : undefined;
   const hero = heroed && why && why.length <= 140 && !why.includes('\n') ? { ...heroed, line: `${heroed.line} \u201c${why}\u201d` } : heroed;
@@ -509,14 +500,12 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     assign: { owner: edits, hold: edits && c.class !== 'done' },
     ...(m.fenced ? { fenced: m.fenced } : {}),
     ...(m.stops ? { stops: m.stops } : {}),
-    ...(m.noteReach ? { noteReach: m.noteReach } : {}),
     ...(m.blockers ? { blockers: m.blockers } : {}),
     // Nobody works a proposal: its owner answers it, so no run starts from it.
     ...(m.start && !c.proposal ? { start: m.start } : {}),
     ...(m.builds && !c.proposal ? { builds: true as const, ...(m.ahead && !m.locked ? { ahead: m.ahead } : {}) } : {}),
     ...(m.locked ? { locked: m.locked } : {}),
     author: m.author,
-    ...(m.notes ? { notes: true as const } : {}),
     held: m.held,
     watching: m.watching,
     ...(c.class === 'done' || c.class === 'parked' ? {} : { snooze: { choices: choicesOf(ws?.settings).map((x) => x.label), ...(m.snoozed?.until ? { until: untilText(m.snoozed.until), ...(m.snoozed.auto ? { auto: true } : {}) } : {}), ...(m.snoozed?.follows ? { follows: `${m.snoozed.follows.key} ${m.snoozed.follows.title}` } : {}) } }),
@@ -580,7 +569,6 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(question ? { question } : {}),
     ...(r.links.length || r.linksHidden ? { links: { groups: r.links.map((g) => ({ ...g, label: GROUP_TEXT[g.label] ?? g.label })), hidden: r.linksHidden } } : {}),
     folds: {
-      ...(newestSays(entries, m.me) ? { activity: newestSays(entries, m.me)! } : {}),
       ...(commitsSays(m.evidence ?? []) ? { commits: commitsSays(m.evidence ?? [])! } : {}),
       ...(m.files.length ? { files: m.showcaseFile && m.files.some((x) => x.id === m.showcaseFile) ? (m.files.length === 1 ? 'A showcase' : `A showcase and ${m.files.length - 1} more`) : m.files.length === 1 ? m.files[0]!.name : '' } : {}),
     },
@@ -588,9 +576,14 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(c.proof && (c.class === 'done' || c.class === 'parked') ? { proof: { html: keyedHtml(c.proof, m.keys) } } : {}),
     // Its showcase opens on its own page inside Vantage; every other file opens in place when a browser can draw it, and downloads when not.
     files: m.files.map((x) => ({ name: x.name, ...(x.id === m.showcaseFile ? { href: showcasePath(r.workspace, c.key) } : fileLink(c.key, x)), size: `${x.size.toLocaleString('en-US')} bytes`, ...(x.removable ? { remove: fileHref(c.key, x.id) } : {}) })),
-    timeline: timelineModel(entries, m.older, m.keys, m.me, (id) => {
-      const t = m.lifecycle.states.find((s) => s.id === id)?.text;
-      return t ? cap(t) : undefined;
+    notes: itemNotesModel(talk, `/api/v1/items/${encodeURIComponent(c.key)}`, m.keys, {
+      me: m.me,
+      write: m.write,
+      since: m.since,
+      states: (id) => {
+        const t = m.lifecycle.states.find((s) => s.id === id)?.text;
+        return t ? cap(t) : undefined;
+      },
     }),
     ...(forecast ? { forecast } : {}),
     ...(m.blockers ? { blockers: m.blockers } : {}),

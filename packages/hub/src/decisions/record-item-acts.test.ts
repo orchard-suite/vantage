@@ -10,7 +10,7 @@ describe('a decision record as the item', () => {
     const d = await s.create({ status: 'proposed' });
     const r = await runAction(s.t.ctx, s.me.principal, { item: d.ref, note: 'Ready to decline: the store it names is gone.' });
     expect(r.line).toContain(`${d.ref} has your note as comment`);
-    expect(r.line).toContain(`/decisions/${d.ref}#comments`);
+    expect(r.line).toContain(`/decisions/${d.ref}#note-`);
     const said = await s.t.json(`/api/v1/decisions/${d.ref}/comments`, { headers: s.me.headers });
     expect(JSON.stringify(said.body)).toContain('Ready to decline: the store it names is gone.');
   });

@@ -46,7 +46,7 @@ export interface MenuItem {
 }
 
 /** A menu button: bordered, with a chevron, that opens a role=menu popover. A pick of a choice closes it and calls `onPick` with its value. */
-export function MenuButton({ label, items, ariaLabel, align, onPick, current: shown }: { readonly label: string; readonly items: readonly MenuItem[]; readonly ariaLabel?: string; readonly align?: 'left' | 'right'; readonly onPick?: (value: string) => void; readonly current?: ReactNode }) {
+export function MenuButton({ label, items, ariaLabel, align, onPick, current: shown, className }: { readonly label: string; readonly items: readonly MenuItem[]; readonly ariaLabel?: string; readonly align?: 'left' | 'right'; readonly onPick?: (value: string) => void; readonly current?: ReactNode; /** A look of its own for a button that reads as words, with no chevron. */ readonly className?: string }) {
   const [open, setOpen] = useState(false);
   const at = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -66,9 +66,9 @@ export function MenuButton({ label, items, ariaLabel, align, onPick, current: sh
   };
   return (
     <div className={`select${align === 'left' ? ' left' : ''}`} ref={at}>
-      <button type="button" className="selbtn" aria-haspopup="menu" aria-expanded={open} {...(ariaLabel ? { 'aria-label': ariaLabel } : {})} ref={button} onClick={() => setOpen(!open)}>
+      <button type="button" className={className ?? 'selbtn'} aria-haspopup="menu" aria-expanded={open} {...(ariaLabel ? { 'aria-label': ariaLabel } : {})} ref={button} onClick={() => setOpen(!open)}>
         <span className="lbl">{current}</span>
-        <Icon name="chevron" size={12} />
+        {className ? null : <Icon name="chevron" size={12} />}
       </button>
       <div className={`menu${open ? ' open' : ''}`} role="menu" onKeyDown={keys}>
         {items.map((i, n) => {

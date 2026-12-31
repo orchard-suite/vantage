@@ -3,6 +3,7 @@ import { App } from './app.ts';
 import { LiveViewPane } from './live-view-pane.ts';
 import { movedHref, type Bundle, type BundleLent } from './bundle.ts';
 import { Collab } from './collab.ts';
+import type { NotesHost } from './notes.ts';
 import { Talk } from './talk.ts';
 import { wireDocumentActions } from './actions.ts';
 import { startPresence } from './follow.ts';
@@ -137,6 +138,8 @@ export interface ViewerMountOptions {
   readonly cite?: CiteHost;
   /** An element of the app's that stands under the title, and hears when a newer version of the document is on the page. */
   readonly under?: { readonly el: HTMLElement; readonly moved: () => void };
+  /** Where the app draws the document's notes, in the panel beside it. */
+  readonly notes?: NotesHost;
 }
 
 /** A mounted document: its teardown, and whether its YAML editor holds a change not yet saved. */
@@ -158,7 +161,7 @@ export interface ViewerBundle {
 }
 
 /** Opens the document on `mount` and keeps it live until its life ends. `gone` says the mount ended while it loaded. */
-async function open(mount: HTMLElement, file: string | null, theme: string | null, gone: () => boolean, edits: (p: EditPanel) => void, wired: (app: App) => void = () => undefined, moved: () => void = () => undefined): Promise<void> {
+async function open(mount: HTMLElement, file: string | null, theme: string | null, gone: () => boolean, edits: (p: EditPanel) => void, wired: (app: App) => void = () => undefined, moved: () => void = () => undefined, notes?: NotesHost): Promise<void> {
   let bundle = window.__VANTAGE__;
   const bundleUrl = `/api/bundle${file ? `?file=${encodeURIComponent(file)}` : ''}${theme ? `${file ? '&' : '?'}theme=${theme}` : ''}`;
   if (!bundle) {
@@ -193,7 +196,7 @@ async function open(mount: HTMLElement, file: string | null, theme: string | nul
     ahead(next);
     return next;
   };
-  if (bundle.hub && app.dock) collab = new Collab(app, { ...bundle, hub: bundle.hub }, refresh);
+  if (bundle.hub && app.dock) collab = new Collab(app, { ...bundle, hub: bundle.hub }, refresh, notes);
   if (bundle.hub) wireDocumentActions(app, bundle.hub, bundle.title);
   if (bundle.hub?.canEdit) edits((editor = wireEditor(app, bundle.hub, bundle.theme)));
   if (bundle.recordings) talk = new Talk(app, bundle, (leaf) => besideBundle(bundleUrl, leaf));
@@ -242,7 +245,7 @@ function mountViewer(el: HTMLElement, o: ViewerMountOptions): ViewerMount {
     cite.marks(marks);
     if (lit !== undefined) cite.light(lit);
   };
-  open(el, o.file, o.theme ?? null, () => life.aborted, (p) => (editor = p), wired, o.under?.moved).catch((err: unknown) => life.aborted || broke(el, err));
+  open(el, o.file, o.theme ?? null, () => life.aborted, (p) => (editor = p), wired, o.under?.moved, o.notes).catch((err: unknown) => life.aborted || broke(el, err));
   return {
     marks: (list) => {
       marks = list;

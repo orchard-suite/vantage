@@ -5,8 +5,8 @@
  * says where it stands, what is in its way, and what to do next, and holds
  * every act. Then the work: what it is, its parts in the order they run, and
  * its Done when. Everything else folds to one line each (the rest of what
- * was written, the agent's notes, files, where its commits went, how it was
- * weighed, and its activity), and a fold a person opened stays open. Beside
+ * was written, what is for the agent, files, where its commits went, how it was
+ * weighed, and its notes), and a fold a person opened stays open. Beside
  * the work, a column of its facts and its links. Every button calls the same
  * verbs the API and the agents call; a peek of the Work tab draws the same
  * view.
@@ -29,16 +29,12 @@ import { DoneWhen } from './item-done-when.tsx';
 import { Parts } from './item-parts.tsx';
 import { ItemTeams } from './item-teams.tsx';
 import { EpicAbout, EpicMark } from './item-epic.tsx';
-import { Runs } from './item-runs.tsx';
-import { MyChats } from './item-chats.tsx';
 import { Alignment, Frontier, Insight, Standing, Steps } from './item-sections.tsx';
 import { Files } from './item-files.tsx';
 import { OwnRequestActs } from './item-own.tsx';
 import { GoalSection } from './item-goal.tsx';
 import { JobsThatDoIt } from './item-jobs.tsx';
-import { SendHelp } from './item-help.tsx';
-import { SendOn } from './item-send-on.tsx';
-import { Timeline } from './item-timeline.tsx';
+import { ItemNotes } from './item-notes.tsx';
 import { ParentLine } from './item-lead.tsx';
 import { NoBody } from './item-write-body.tsx';
 import { CameFrom } from '../frame/comments/came-from.tsx';
@@ -210,11 +206,7 @@ export function ItemCase({ m, ask }: { readonly m: ItemModel; readonly ask?: Req
                   <Steps s={m.steps} />
                 </Fold>
               ) : null}
-              {/* The agent's runs sit in the activity, newest heard first, never as a card of their own. */}
-              <Fold id="activity" title="Activity" n={m.timeline.total} right={m.folds.activity} lead={<MyChats itemKey={m.key} />}>
-                {runs ? <Runs p={runs} /> : null}
-                <Timeline t={m.timeline} api={m.api} notes={!!m.notes || ask?.notes === 'own'} reach={m.noteReach} audience={ask?.notes} under={<>{ask?.help ? <SendHelp api={m.api} help={ask.help} /> : null}{ask?.sendOn ? <SendOn item={m.key} /> : null}</>} />
-              </Fold>
+              <ItemNotes m={m} ask={ask} />
             </div>
           </div>
           <Rail m={m} asking={ask?.asking} />

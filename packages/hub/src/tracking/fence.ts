@@ -14,7 +14,7 @@ import { claimHolds, freesText, holderLabel, holderText } from './liveness.ts';
 import type { Claim, EventData, ItemState } from './state.ts';
 
 /** The events that only talk on an item, which a claim never fences. */
-const TALK: readonly EventData['type'][] = ['noted', 'note-edited', 'note-retracted', 'watched', 'unwatched', 'timed', 'checkpoint'];
+const TALK: readonly EventData['type'][] = ['noted', 'note-edited', 'note-retracted', 'note-settled', 'note-reopened', 'watched', 'unwatched', 'timed', 'checkpoint'];
 
 /** Whether this call comes from the run that holds the claim: the same person, and the same run (VAN-2009). */
 export function claimedBy(c: Claim, p: Principal): boolean {

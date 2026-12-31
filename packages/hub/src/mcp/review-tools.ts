@@ -15,8 +15,9 @@ import { requireWorkspace } from '../authz.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { BUDGET } from '@vantage/mcp';
 import { guardFor } from './run.ts';
-import { listComments, mentionTokens, resolveComment } from '../comments.ts';
-import { documentReaders, listMentions, postComment, recordMentionScope, renderMentions, subjectOf, userLabels, type MentionScope } from '../mentions.ts';
+import { OUTCOME_MAX } from '../tracking/note-events.ts';
+import { listComments, mentionTokens } from '../comments.ts';
+import { documentReaders, listMentions, postComment, recordMentionScope, renderMentions, subjectOf, settleComment, userLabels, type MentionScope } from '../mentions.ts';
 import { addReaction, listReactions, reactionsText, ReactionKindSchema, removeReaction, type ReactionKind } from '../reactions.ts';
 import { clockOf } from '../day.ts';
 import { listRecordings } from '../recordings.ts';
@@ -65,6 +66,7 @@ export function registerReviewTools(server: McpServer, ctx: AppContext, p: Princ
     guarded<On & { view?: string | undefined; include_resolved?: boolean | undefined; from?: number | undefined }>('vantage_comments', async (args) => {
       const s = await place(args);
       const all = await listComments(ctx.db, subjectOf(s), { view: args.view, open: !args.include_resolved });
+      const settled = new Set(all.filter((c) => c.resolved_at).map((c) => c.id));
       const from = args.from ?? 0;
       const rows = all.slice(from, from + BUDGET.listRows);
       const more = all.length - from - rows.length;
@@ -74,7 +76,7 @@ export function registerReviewTools(server: McpServer, ctx: AppContext, p: Princ
         return ids.length ? `  mentions=${ids.map((id) => `${labels.get(id) ?? id} <@${id}>`).join(',')}` : '';
       };
       const at = (c: (typeof rows)[number]): string => ('record' in s ? '' : `  view=${c.view_id ?? '-'} boxes=${c.targets.join(',') || '-'}`);
-      const lines = rows.map((c) => `${c.id}  ${c.resolved_at ? 'resolved' : 'open'}${c.reply_to ? `  reply-to=${c.reply_to}` : ''}${at(c)}  by ${c.author_user_id ?? '-'}${c.agent ? ` (${c.agent} for them)` : ''}${mentions(c)}\n  ${renderMentions(c.text, labels).replace(/\n/g, '\n  ')}`);
+      const lines = rows.map((c) => `${c.id}  ${settled.has(c.reply_to ?? c.id) ? 'settled' : 'open'}${c.outcome ? `: ${c.outcome}` : ''}${c.reply_to ? `  reply-to=${c.reply_to}` : ''}${at(c)}  by ${c.author_user_id ?? '-'}${c.agent ? ` (${c.agent} for them)` : ''}${mentions(c)}\n  ${renderMentions(c.text, labels).replace(/\n/g, '\n  ')}`);
       if (more > 0) lines.push(`${more} more comment${more === 1 ? '' : 's'}. more: vantage_comments ${JSON.stringify({ ...where(args), ...(args.view ? { view: args.view } : {}), ...(args.include_resolved ? { include_resolved: true } : {}), from: from + rows.length })}`);
       return text(lines.join('\n') || 'no comments');
     }),
@@ -95,10 +97,10 @@ export function registerReviewTools(server: McpServer, ctx: AppContext, p: Princ
 
   server.registerTool(
     'vantage_resolve_comment',
-    { description: 'Resolve a comment on a document or a record after addressing it.', inputSchema: { ...on, comment: z.string() } },
-    guarded<On & { comment: string }>('vantage_resolve_comment', async (args) => {
-      await resolveComment(ctx.db, ctx.log, actor, subjectOf(await place(args)), args.comment, true);
-      return text(`comment ${args.comment} resolved`);
+    { description: 'Settle the thread of a comment on a document or a record after addressing it, or open it again with reopen: true.', inputSchema: { ...on, comment: z.string(), outcome: z.string().max(OUTCOME_MAX).optional().describe('What came of it, in one line: whoever began the thread is told'), reopen: z.boolean().optional() } },
+    guarded<On & { comment: string; outcome?: string | undefined; reopen?: boolean | undefined }>('vantage_resolve_comment', async (args) => {
+      await settleComment(ctx, actor, await place(args), args.comment, { resolved: !args.reopen, outcome: args.outcome });
+      return text(`comment ${args.comment} ${args.reopen ? 'open again' : 'settled'}`);
     }),
   );
 

@@ -6,6 +6,7 @@
  * the viewer with its tools floating over it. A reader with no seat in the
  * hub (a guest link, an embed) keeps the viewer's own bare page (html.ts).
  */
+import { lastVisit } from './recent.ts';
 import { shownDocument } from '../access/narrowing.ts';
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
@@ -27,6 +28,8 @@ import { VIEW_AS_CSS, viewingBanner, type Viewing } from './view-as-banner.ts';
 export interface DocView {
   readonly file: string;
   readonly theme?: 'light' | 'dark';
+  /** When the reader last opened it before now, so its notes mark what is new. */
+  readonly since?: string;
 }
 
 export function docRoutes(ctx: AppContext, viewing: (p: Principal, by: string) => Promise<Viewing>, guestLimiter: RateLimiter): Hono<HubEnv> {
@@ -59,6 +62,7 @@ export function docRoutes(ctx: AppContext, viewing: (p: Principal, by: string) =
     // A guide opens as a guide (VAN-5098); ?as=document opens the document it is kept in.
     const guide = head && c.req.query('as') !== 'document' ? await guideFor(ctx, p, here.slug, document, head) : undefined;
     if (guide) return sendGuide(ctx, c, p, guide, view, { place: { kind: 'workspace', slug: here.slug }, node: 'docs', crumbs: [{ label: 'Docs', href: `/library?space=${encodeURIComponent(here.slug)}` }], actions: guideActs(ctx, guide, view, { on: starredHere, act: `star:${document.id}` }) });
+    const since = await lastVisit(ctx, p.userId, 'doc', document.id);
     ctx.log.debug('doc.render', { userId: p.userId, document: document.id, framed: true });
     return sendPage(ctx, c, {
       title: document.name,
@@ -70,7 +74,7 @@ export function docRoutes(ctx: AppContext, viewing: (p: Principal, by: string) =
         { label: starredHere ? `Remove the star from ${document.name}` : `Star ${document.name}`, icon: 'star', pressed: starredHere, act: `star:${document.id}` },
         { label: 'Copy the link', icon: 'link', copy: link },
       ],
-      view: { kind: 'doc', file, ...(theme === 'light' || theme === 'dark' ? { theme } : {}) },
+      view: { kind: 'doc', file, ...(theme === 'light' || theme === 'dark' ? { theme } : {}), ...(since ? { since } : {}) },
     });
   });
   return app;

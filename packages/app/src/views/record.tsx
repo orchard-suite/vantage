@@ -17,8 +17,9 @@ import type { PropValue, RailList, RailRow } from '../../../hub/src/web/record-v
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip, PageHeader, PersonLine, PersonName, Ring, Seal } from '../kit/marks.tsx';
 import { CopyButton } from '../kit/controls.tsx';
+import { Notes, useSince } from '../kit/notes.tsx';
 import { Time } from '../kit/time.tsx';
-import { Comments, Diff, Ruling } from '../kit/record.tsx';
+import { Diff, Ruling } from '../kit/record.tsx';
 import { navigate } from '../lib/router.ts';
 import { typing } from '../lib/keys.ts';
 import { ProseBlock } from './desk-marks.tsx';
@@ -252,6 +253,7 @@ function Says({ m }: { readonly m: Rec }) {
 
 export function RecordView({ view: m }: { readonly view: Rec }) {
   const steps = m.steps;
+  const seen = useSince(m.notes.api, m.notes.since);
   useEffect(() => {
     if (!steps) return;
     const press = (e: KeyboardEvent): void => {
@@ -379,8 +381,9 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
                 <p className="none">No revisions kept.</p>
               )}
             </section>
-            <section className="rec-around">
-              <Comments m={m.comments} />
+            <section className="rec-around" id="notes">
+              <h2 id="comments">Notes</h2>
+              <Notes m={m.notes} since={seen} start />
             </section>
           </article>
           <aside className="rc-side" aria-label="How it connects">

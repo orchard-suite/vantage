@@ -5,16 +5,18 @@
  * listener it started; while its YAML editor holds a change not yet saved,
  * the app asks before it leaves.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ViewerBundle } from '../../../viewer/src/main.ts';
+import type { NotesHost } from '../../../viewer/src/notes.ts';
 import { loadBundle } from '../lib/bundles.ts';
 import { useFrame } from '../lib/frame.ts';
 import { addLeaveGuard } from '../lib/router.ts';
 import type { ViewerMount } from '../../../viewer/src/main.ts';
 import { useDiagramCite } from '../frame/comments/diagram-cite.tsx';
 import { CopiesLine, useCopies } from './deck-copy.tsx';
+import { DocNotes, type Beside } from './doc-notes.tsx';
 
 const UNSAVED = 'The YAML has changes that are not saved. Leave anyway?';
 
@@ -29,6 +31,10 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
   const { copies, read } = useCopies(m.file);
   const moved = useRef(read);
   moved.current = read;
+  // Its notes, in the panel beside it: the viewer says what is shown and picked, and this page draws them.
+  const [said] = useState(() => document.createElement('div'));
+  const [beside, setBeside] = useState<Beside>();
+  const notes = useMemo((): NotesHost => ({ el: said, changed: (state, acts) => setBeside({ state, acts }) }), [said]);
   const marks = useRef(cite.marks);
   marks.current = cite.marks;
   const lit = useRef(cite.lit);
@@ -43,7 +49,7 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
     loadBundle<ViewerBundle>('viewer', 'vantageViewer', version)
       .then((b) => {
         if (gone || !el) return;
-        const on = b.mount(el, { file: m.file, ...(m.theme ? { theme: m.theme } : {}), cite: cite.host, under: { el: under, moved: () => moved.current() } });
+        const on = b.mount(el, { file: m.file, ...(m.theme ? { theme: m.theme } : {}), cite: cite.host, under: { el: under, moved: () => moved.current() }, notes });
         mounted.current = on;
         on.marks(marks.current);
         on.light(lit.current);
@@ -59,12 +65,13 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
       stop?.();
       mounted.current = undefined;
     };
-  }, [m.file, m.theme, version, cite.host, under]);
+  }, [m.file, m.theme, version, cite.host, under, notes]);
   return (
     <>
       <div id="vantage" className="vt-doc" data-frame="" data-app="" ref={at} />
       {cite.overlay}
       {createPortal(<CopiesLine key={m.file} copies={copies} read={read} />, under)}
+      {beside ? createPortal(<DocNotes key={m.file} at={beside} since={m.since} />, said) : null}
     </>
   );
 }
