@@ -34,6 +34,5 @@ export const SPROUT_PLAN_CSS = `
 .pl-chart>p{grid-column:2;margin:0;text-align:center}
 .pl .scn-scroll th{vertical-align:bottom;white-space:normal}
 .pl-pick td{font-weight:var(--w-medium)}
-.scn-tip{white-space:pre-line}
 @container main (max-width:760px){.pl-asks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.pl-asks>:is(:nth-child(3)){grid-column:1/-1}.pl-asks select.field{width:100%}.pl-chart{grid-template-columns:54px minmax(0,1fr)}}
 `;
