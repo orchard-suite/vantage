@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import type { Principal } from '../auth/principal.ts';
 import { bare, type TestApp } from '../testing.ts';
+import { newWork, within } from '../load/work.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { writePrefs } from '../prefs/repo.ts';
 import { sessionLayers } from './layers-text.ts';
@@ -102,6 +103,28 @@ describe("Sprout's instruction layers", () => {
     // Any part that moves moves the version a session records.
     await writePrefs(t.ctx.db, eveId, { 'sprout.instructions': 'Call me Eve, please.' });
     expect((await personStack(t.ctx, eveP, { space: 'shop' })).version).not.toBe(stack.version);
+  });
+
+  test("a stack for every space reads their layers in one statement, by slug, each with its version, and leaves out a space that says nothing", async () => {
+    const dee = await t.bearer('dee');
+    const hers = await agent(t, dee.headers);
+    const counted = async () => {
+      const work = newWork('GET /me/stack', 'people', 'dee', 'people');
+      const stack = await within(work, () => personStack(t.ctx, dee.principal));
+      return { trips: work.trips, spaces: stack.parts.filter((x) => x.layer === 'program').map((x) => `${x.name} ${x.version} ${x.text}`) };
+    };
+    const make = async (slug: string, ...texts: string[]): Promise<void> => {
+      await hers.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: slug, slug } });
+      for (const text of texts) await hers.call('vantage_write', { writes: [{ address: `instructions/${slug}`, text }] });
+    };
+    await make('yard', 'Yard one.', 'Yard two.');
+    const few = await counted();
+    await make('depot', 'Depot one.');
+    await make('blank');
+    await make('annex', 'Annex one.');
+    const more = await counted();
+    expect(more.spaces.filter((x) => !x.startsWith('shop '))).toEqual(['annex 1 Annex one.', 'depot 1 Depot one.', 'yard 2 Yard two.']);
+    expect(more.trips).toBe(few.trips);
   });
 
   test("an admin's lock on a person's model beats their pick and their own default; unlocked, the pick wins, then theirs, then the admin's, then the hub's", async () => {
