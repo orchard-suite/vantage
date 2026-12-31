@@ -18,6 +18,8 @@ A green box means the line is met. The words under it are the **proof**: what sh
 
 Vantage ticks many lines by itself. It sees when code goes in, when a test passes, and when a release goes out. You do not report those.
 
+When the work is in and lines are still open, press **Check it for me** in the box at the top. An agent tests each line and ticks the ones that are true.
+
 ## Tick a line yourself
 
 Some things only a person can see, such as "the sign is up in every store".

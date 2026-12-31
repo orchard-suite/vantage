@@ -61,7 +61,7 @@ import { refuseStart } from './seen.ts';
 import { startChain, startFirst, type StartFirst } from './start-first.ts';
 import { workOutAgain } from './plan-graph.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
-import { landedAhead, landedSays } from './landed.ts';
+import { landedAhead, landedShort } from './landed.ts';
 import { startingOf } from './starting.ts';
 import { stateById } from './store.ts';
 import type { ItemState, Question } from './state.ts';
@@ -84,7 +84,7 @@ export interface StartFix {
 
 /** Something a person should know before they start an item; a start sent `anyway` starts past it. */
 export interface StartWarning {
-  readonly id: 'landed' | 'waits' | 'parent' | 'over';
+  readonly id: 'waits' | 'parent' | 'over';
   /** One sentence, in plain words, that names what it is about. */
   readonly why: string;
   /** The same in few words, for a line that names what it is about beside it. */
@@ -100,6 +100,8 @@ export interface StartWarning {
 /** What a person should know before they start an item, and each way to start it. */
 export interface StartAhead {
   readonly warnings: readonly StartWarning[];
+  /** Its work landed though nobody started it, as a sentence with no full stop: a start checks its open lines first, so it is never a warning. */
+  readonly landed?: string;
   /** An epic's: the work outside it that it needs and nobody started, with one press for all of it. It holds nothing: its own parts start as what they wait on ships. */
   readonly first?: StartFirst;
   /** A hard limit is full: the start queues first in line and starts the moment it lets go. Never a warning. */
@@ -202,15 +204,6 @@ async function standing(ctx: AppContext, p: Principal, f: Found): Promise<Stands
 
   const warnings: StartWarning[] = [];
   const landed = landedAhead(s);
-  if (landed)
-    warnings.push({
-      id: 'landed',
-      why: `${landedSays(landed)}, though nobody started it: a builder would start on work that is in already.`,
-      head: 'Its work has landed already',
-      about: { key: landed.newest, title: landedSays(landed) },
-      says: 'If that is all of it, check its Done when lines in place of a start.',
-      fixes: [],
-    });
   // An epic's start starts its parts, and what the epic itself waits on holds none of them (epic-work.ts).
   const waits = facts?.epic ? [] : open;
   // Work a start already stands on is on its way, so what waits on it starts after it.
@@ -248,7 +241,7 @@ async function standing(ctx: AppContext, p: Principal, f: Found): Promise<Stands
     }
   }
   // It waits for the builders beside it as for any other work: a link each, then its start. Past a wait nobody works, it would start past these too, so there it is not offered.
-  const past = warnings.some((w) => w.id === 'over' || w.id === 'landed');
+  const past = warnings.some((w) => w.id === 'over');
   const stamp = Date.now();
   const after: StartFix | undefined =
     reach === 'starts' && beside.length && !outside.length
@@ -271,7 +264,7 @@ async function standing(ctx: AppContext, p: Principal, f: Found): Promise<Stands
     plan,
     working,
     limits: { builders: { at: builders.at, ...(builders.of !== undefined ? { of: builders.of } : {}) }, ...(spend ? { spend } : {}) },
-    ahead: { warnings, ...(first ? { first } : {}), ...(queue ? { queue } : {}), ...(after ? { after } : {}), ...(chain ? { chain } : {}), go: { label, call: startCall(s.key, warnings.length > 0) }, ...(ask ? { ask } : {}) },
+    ahead: { warnings, ...(landed ? { landed: landedShort(landed) } : {}), ...(first ? { first } : {}), ...(queue ? { queue } : {}), ...(after ? { after } : {}), ...(chain ? { chain } : {}), go: { label, call: startCall(s.key, warnings.length > 0) }, ...(ask ? { ask } : {}) },
     reach,
     yes,
   };

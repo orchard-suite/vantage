@@ -10257,7 +10257,8 @@ never fires a run (ORC-4007):
   when it becomes an orphan; the run's own ticks never fire it. Work its
   owner set aside is never released: nothing hands it out until they
   bring it back. Its trigger names `items` (each `key`, `release`, and `orphan`) and `read`
-  (guide#the-close-shipped-job).
+  (guide#the-close-shipped-job). When its run ends, each item it left with
+  an open line gets a builder, started for its owner.
 - `{"on": "intake"}`, for a space job: each request filed on another
   hub for the space that no item here answers yet, as its `vantage-hub`
   connectors' `intake` reads them (VAN-3213), 30 seconds after the read
@@ -11351,7 +11352,10 @@ is the backlog.
   `warnings` (it waits on work outside the plan, another builder is on
   the same parent, or the plan no longer fits), each with what it is
   `about` and its `fixes` as calls or pages; the ways to start it, `go`
-  now and `after` once the builders beside it finish; and `limits`, the
+  now and `after` once the builders beside it finish; `landed`, when its
+  commits landed though nobody started it: no warning, since its builder
+  is told to check each open line against what landed first, to tick what
+  is true, and to build only what is missing; and `limits`, the
   two hard limits: builders at once, and spend. An item's page says all
   of it on its card before the press, and a row under it after one. A start with warnings answers 409 with the answer in
   `details.start`; the person's `"start": "anyway"` starts it past them,

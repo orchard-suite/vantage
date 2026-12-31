@@ -105,6 +105,17 @@ describe('the released trigger', () => {
     expect((await s.fires()).length).toBe(1);
   });
 
+  test('shipped work of a type that never read as started goes to a builder too, and is not refused because it landed', async () => {
+    const s = await world();
+    const yaml = 'title: Shop work\nkind: { prefix: WRK, name: Shop work, base: work-item }\nviews: []\n';
+    expect((await s.t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+    const { key } = await put(s.t.ctx, s.p, { kind: 'WRK', title: 'Prices answer from a cache', owner: 'me', body: TWO }, 'w1');
+    await s.ship('a', [key!], 'v1.0.0');
+    expect((await findItem(s.t.ctx, s.p, key!)).item.class).toBe('not-started');
+    await releasedPass(s.t.ctx, s.p.orgId);
+    expect(await handBack(s.t.ctx, s.p.orgId, (await s.fires())[0]!.run)).toEqual([key!]);
+  });
+
   test('an install that is off fires nothing, and only a space job takes the trigger', async () => {
     const s = await world({ on: false });
     expect((await refusal(installJob(s.t.ctx, s.p, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], trigger: { on: 'released' } }))).message).toContain('only a space job');

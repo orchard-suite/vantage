@@ -31,6 +31,7 @@ import { listed, planOfItem, stepJob, type PlanReady, type StepJob } from '../tr
 import type { About, AboutRef } from './contract.ts';
 import { runHref } from '../floor/words.ts';
 import { builtOn } from '../tracking/built-on.ts';
+import { landedOn, landedSays } from '../tracking/landed.ts';
 import { climb, climbReach } from '../tracking/climb.ts';
 import { rewordFirst } from '../writing/prove-judge.ts';
 import { itemRepository } from './run-repository.ts';
@@ -58,6 +59,9 @@ export const TURN_ENDS = [
   '- Only the person can answer: ask on the item (vantage_item with ask).',
   '- A command of yours still runs in the background and wakes you when it ends.',
 ].join('\n');
+
+/** What a builder does first when commits for its item are in already: what is there is proven, never built again. */
+const CHECK_FIRST = 'Before you build anything, check each open line of its Done when against what is there now, by running the check it names on the live thing. Tick each line that is true, with what the check showed (vantage_item with tick). Build only what a line that is false still lacks. When every line is true, build nothing and finish.';
 
 /** What starting an item did: this conversation is its run. */
 const STARTED = `The person pressed Start on this item: this conversation is its run. It was planned before it was handed, so work it to done without waiting on the person. The hub holds it for you while you work: move it as the hub allows.\n\n${TURN_ENDS}`;
@@ -121,6 +125,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
   // A run the hub starts is handed what it begins from: where to read first, and what the work it waited on left (VAN-3211).
   const read = start ? [`${s.key} (its card and body)`, ...(await climb(ctx, p, await climbReach(ctx, p), { id: s.id, parentId: s.links.find((l) => l.rel === 'part-of')?.target ?? null, workspaceId: s.workspaceId, scope: s.scope }))] : [];
   const answers = start ? await answerLines(ctx.dbRead, s) : [];
+  const landed = start ? landedOn(s) : undefined;
   const built = start ? await builtOn(ctx, p, s) : [];
   const repository = start ? await itemRepository(ctx, ctx.dbRead, { orgId: p.orgId, workspaceId: s.workspaceId, feature: s.labels['feature'] }) : undefined;
   // A line only days or other people could meet is reworded before the work begins, so nothing waits on it later (VAN-3131).
@@ -138,6 +143,8 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
     ...(answer ? ['', '## What an answer would cause', answer.before, `The answer clears the question and ${s.key} stays where it is.`] : []),
     ...(moves.length ? ['', '## Moves open to the person', ...moves.map((m) => `- ${m.label} (to ${m.to})`)] : []),
     ...(read.length ? ['', '## Read first', ...read.map((r) => `- ${r}`)] : []),
+    ...(start && s.go?.words ? ['', '## What was said as it was started', s.go.words] : []),
+    ...(landed ? ['', '## What has landed already', `${landedSays(landed)}. ${CHECK_FIRST}`] : []),
     ...(built.length ? ['', '## What it is built on', 'Each item below is work this one waited on. Its handoff is what that run left for you. Check first that this item still needs doing now that they are done: when their work finished it, report it done with that as its proof and build nothing.', ...built.map((b) => `- ${b}`)] : []),
     ...(repository ? ['', '## Where it is built', builtIn(repository)] : []),
     ...(start && def.safePlace ? ['', '## Where to prove it', def.safePlace] : []),

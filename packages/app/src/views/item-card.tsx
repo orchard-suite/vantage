@@ -12,6 +12,7 @@ import { use, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { ItemModel, MoveModel } from '../../../hub/src/web/item-model.ts';
 import type { CardBtn, CardRow, Tone } from '../../../hub/src/web/item-acts.ts';
 import type { CardLine } from '../../../hub/src/web/item-card-line.ts';
+import { WORDS } from '../../../hub/src/web/item-card-words.ts';
 import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import type { StartPick } from '../../../hub/src/sprout/start-places.ts';
 import { send } from '../lib/api.ts';
@@ -66,6 +67,8 @@ export interface Starts {
   readonly again: () => void;
   /** Starts work in line now, past all it waits on. */
   readonly now: () => void;
+  /** Starts work that landed already for what it still lacks, and says so to the builder. */
+  readonly more: () => void;
   /** Starts several in order, each after the one before it. */
   readonly chain: (goals: readonly string[]) => void;
   /** Starts it so it goes on by itself once what it waits on is done. */
@@ -105,7 +108,7 @@ function useItemStart(m: ItemModel): Starts & { readonly error: string | null; r
   const chain = (goals: readonly string[]): void => void all.start(goals, m.ahead?.warnings);
   const first = m.start?.default;
   const others = (m.start?.picks ?? []).filter((x) => !(first && x.host === first.host && x.template === first.template && x.builder === first.builder));
-  return { press: () => void go.press(), after: () => void go.press(true), menu: () => void menu.press(), again: () => void w.run('POST', `${m.api}/start`, {}), now: () => void w.run('PUT', '/api/v1/items', { item: m.key, start: 'now' }, () => started(m.key)), chain, later: () => chain([m.key]), first: () => void alone.press(), on, others, busy: busy || go.busy || menu.busy || alone.busy || all.busy || w.busy, error: error ?? go.error ?? menu.error ?? alone.error ?? all.error ?? w.error, ask: menu.ask ?? alone.ask ?? go.ask };
+  return { press: () => void go.press(), after: () => void go.press(true), menu: () => void menu.press(), again: () => void w.run('POST', `${m.api}/start`, {}), now: () => void w.run('PUT', '/api/v1/items', { item: m.key, start: 'now' }, () => started(m.key)), more: () => void w.run('PUT', '/api/v1/items', { item: m.key, start: true, words: WORDS.moreSaid }, () => started(m.key)), chain, later: () => chain([m.key]), first: () => void alone.press(), on, others, busy: busy || go.busy || menu.busy || alone.busy || all.busy || w.busy, error: error ?? go.error ?? menu.error ?? alone.error ?? all.error ?? w.error, ask: menu.ask ?? alone.ask ?? go.ask };
 }
 
 /** The card's one line: where it stands, and how many more are in its way, a press that lists them. */
@@ -277,7 +280,7 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
         );
       case 'start':
         return (
-          <button key="start" type="button" className={TONES[b.tone]} disabled={starts.busy || held} title={b.own ? 'Its conversation carries on from where it stopped' : 'Start it now'} onClick={b.own ? starts.again : b.now ? starts.now : starts.press}>
+          <button key={b.more ? 'more' : 'start'} type="button" className={TONES[b.tone]} disabled={starts.busy || held} title={b.own ? 'Its conversation carries on from where it stopped' : b.label === WORDS.check ? 'An agent proves each open line, and builds only what is missing' : 'Start it now'} onClick={b.own ? starts.again : b.now ? starts.now : b.more ? starts.more : starts.press}>
             {b.bare ? null : <Icon name="play" size={14} />}
             {b.label}
           </button>

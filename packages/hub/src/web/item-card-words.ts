@@ -24,6 +24,12 @@ export const WORDS = {
   anyway: 'Start this one anyway',
   /** Start it now, though it is in line and would start by itself. */
   ahead: 'Start ahead of its turn',
+  /** Start work that landed already: the builder proves each open line first. */
+  check: 'Check it for me',
+  /** Start work that landed already, for what it still lacks. */
+  more: 'Build more',
+  /** What a press on Build more says to the builder. */
+  moreSaid: 'There is more to build than what has landed.',
   /** Start it alone, out of a plan nobody has run. */
   alone: 'Start only this one',
   /** Out of a done state, back into the work. */
