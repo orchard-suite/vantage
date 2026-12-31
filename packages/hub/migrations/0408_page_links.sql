@@ -43,6 +43,7 @@ create trigger page_links_pages_moved after update of name, path, deleted_at on 
   when (new.kind = 'view' and (old.name is distinct from new.name or old.path is distinct from new.path or old.deleted_at is distinct from new.deleted_at))
   execute function page_links_moved();
 
--- The links pages already held are read once, a batch at a time.
+-- The links pages already held are read once, a batch at a time, once the release that knows the job has taken over.
 insert into jobs (id, org_id, kind, payload, run_at, max_attempts)
-  select md5(random()::text || clock_timestamp()::text || id), id, 'page-links', '{"after": ""}'::jsonb, now(), 3 from orgs;
+  select md5(random()::text || clock_timestamp()::text || o.id), o.id, 'page-links', '{"after": ""}'::jsonb, now() + interval '10 minutes', 3 from orgs o
+   where exists (select 1 from documents where org_id = o.id);
