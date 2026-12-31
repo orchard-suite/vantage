@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.140.0](https://github.com/orchard-suite/vantage/compare/v11.139.1...v11.140.0) (2026-12-31)
+
+### Features
+
+* **vantage:** show whose agent it is, and which AI ([b1f3f7e](https://github.com/orchard-suite/vantage/commit/b1f3f7e6057a9dc1c61c598c5c113e9a5231bf07))
+
+### Bug Fixes
+
+* **vantage:** give the computer its own line on phones ([cdc0ee0](https://github.com/orchard-suite/vantage/commit/cdc0ee04b8cced49528b9cb7c8dea3bb1421e71e))
+
 ## [11.139.1](https://github.com/orchard-suite/vantage/compare/v11.139.0...v11.139.1) (2026-12-31)
 
 ### Bug Fixes
