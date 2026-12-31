@@ -50,6 +50,8 @@ Never type a secret into an ordinary answer or a comment.
 
 If Sprout asked, your answer goes to the conversation that asked, and Sprout goes on by itself. If it asked several things, it goes on after the last one.
 
+You do not have to start it again. The item says **Your answer is in. The agent is picking it up** until the agent is back. That can take a while when the agent runs on a computer that is asleep. If the agent cannot come back, the item lets you start it again.
+
 The item shows what you chose, and what Sprout is doing with it. If it says that Sprout has not picked it up yet, press **Continue in Sprout**. That sends your answer and opens the conversation.
 
 ## Change your answer

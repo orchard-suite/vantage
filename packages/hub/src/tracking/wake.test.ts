@@ -16,6 +16,7 @@ import { pauseTurn, setTurn } from './rest.ts';
 import { moversOf } from './movers.ts';
 import { wakesThing } from './wakes-text.ts';
 import { listenerBeat, wakePass } from './wake.ts';
+import { wakingOf } from './waking.ts';
 import { registerListenerKey } from './listener.ts';
 import { hubPolicy, saveHubSettings, settingsOf } from '../hub-settings.ts';
 import { LISTENER_KEY_BEARER } from '@vantage/mcp';
@@ -127,7 +128,7 @@ describe('a wake names the session that waited', () => {
     expect((await refusal(claim(w.t.ctx, w.b, 'ADA-1', undefined, 'c2'))).status).toBe(409);
   });
 
-  test('a question the session asked wakes it when the person answers', async () => {
+  test("the answer itself wakes the session that asked, and the item says an agent is on its way until that wake cannot land", async () => {
     const w = await seeded();
     const key = (await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Pick the cache size', owner: 'me', delegate: true }, 'p2')).key;
     await claim(w.t.ctx, w.a, key, undefined, 'c4');
@@ -135,9 +136,19 @@ describe('a wake names the session that waited', () => {
     await release(w.t.ctx, w.a, key, undefined, 'r2');
     expect((await findItem(w.t.ctx, w.ada.principal, key)).item.waiter).toMatchObject({ run: 'run-a' });
     expect(await wakePass(w.t.ctx)).toBe(0);
-    await answerQuestion(w.t.ctx, w.ada.principal, key, { option: 'Large' }, 'q1');
-    expect(await wakePass(w.t.ctx)).toBe(1);
-    expect((await findItem(w.t.ctx, w.ada.principal, key)).item.resume).toMatchObject({ run: 'run-a', woke: true });
+    const p = w.ada.principal;
+    await listenerBeat(w.t.ctx.db, { orgId: p.orgId, userId: p.userId, machine: 'laptop-1', apps: ['t3'] });
+    const waking = async () => wakingOf(w.t.ctx, (await findItem(w.t.ctx, p, key)).item);
+    expect(await waking()).toBeUndefined();
+    await answerQuestion(w.t.ctx, p, key, { option: 'Large' }, 'q1');
+    expect((await findItem(w.t.ctx, p, key)).item.resume).toMatchObject({ run: 'run-a', woke: true });
+    expect(await wakePass(w.t.ctx)).toBe(0);
+    expect(await waking()).toEqual({ answeredBy: p.userId });
+    // Its machine sleeps past the hold: the wake is still to come. One that failed is not, so a person may start it again.
+    await w.t.ctx.db.query("update item_rows set resume_until = now() - interval '1 minute' where key = $1", [key]);
+    expect(await waking()).toEqual({ answeredBy: p.userId });
+    await w.t.ctx.db.query("update wake_outcomes set outcome = 'failed', outcome_at = now() where run = 'run-a'");
+    expect(await waking()).toBeUndefined();
   });
 
   test('a session that closes while it waits and comes back takes nothing back: its turn names the wait, and the wait ending still wakes it', async () => {

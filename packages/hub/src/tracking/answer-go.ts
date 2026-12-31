@@ -24,14 +24,14 @@ import { giveGo, markStarted } from './go-give.ts';
 import { WAKE_HELD } from './wake-hold.ts';
 
 /** SQL: nothing holds the item (aliased `i`) any more, and no session may still resume it. */
-const FREE = `${ANSWER_WAITS} and i.waiter is null and not ${WAKE_HELD} and not ${WAITS} and not ${ASKED} and ${UNCLAIMED}`;
+export const ANSWERED_FREE = `${ANSWER_WAITS} and i.waiter is null and not ${WAKE_HELD} and not ${WAITS} and not ${ASKED} and ${UNCLAIMED}`;
 
-/** Queues the start of each item an answer starts, inside the fuses; one a fuse holds is asked for again by the next pass. Answers how many it queued. The rule is a costly one to ask, so the worker asks it only while an answer waits (`runsLive`). */
-export async function answerPass(ctx: AppContext, orgId?: string): Promise<number> {
+/** Queues the start of each item an answer starts, inside the fuses; one a fuse holds is asked for again by the next pass. Answers how many it queued. The rule is a costly one to ask, so the worker asks it only while an answer waits (`runsLive`), and an answer asks it of its own item. */
+export async function answerPass(ctx: AppContext, orgId?: string, itemId?: string): Promise<number> {
   const due = await ctx.db.query<{ id: string; org_id: string; by: string; scope: string | null; space: string }>(
     `select i.id, i.org_id, i.workspace_id as space, i.answer ->> 'go' as by, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope
-       from items i where ${FREE} and ($1::text is null or i.org_id = $1) and ${inService('i.workspace_id')} order by i.answer ->> 'at' limit 50`,
-    [orgId ?? null],
+       from items i where ${ANSWERED_FREE} and ($1::text is null or i.org_id = $1) and ($2::text is null or i.id = $2) and ${inService('i.workspace_id')} order by i.answer ->> 'at' limit 50`,
+    [orgId ?? null, itemId ?? null],
   );
   const fuses = new Map<string, Awaited<ReturnType<typeof fusesFor>>>();
   let queued = 0;
@@ -51,7 +51,7 @@ export async function answerPass(ctx: AppContext, orgId?: string): Promise<numbe
  * again and tells them, so an answer never ends in silence.
  */
 export async function startAnswered(ctx: AppContext, orgId: string, itemId: string): Promise<void> {
-  const row = await maybe<{ key: string; by: string }>(ctx.db, `select i.key, i.answer ->> 'go' as by from items i where i.id = $1 and i.org_id = $2 and ${FREE}`, [itemId, orgId]);
+  const row = await maybe<{ key: string; by: string }>(ctx.db, `select i.key, i.answer ->> 'go' as by from items i where i.id = $1 and i.org_id = $2 and ${ANSWERED_FREE}`, [itemId, orgId]);
   const p = row ? await personPrincipal(ctx.db, row.by) : undefined;
   if (!row || !p) return;
   try {

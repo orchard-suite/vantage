@@ -22,6 +22,7 @@ import type { ItemState } from './state.ts';
 import { dueStepChecks, keepStepAnswer } from './step-checks.ts';
 import { stepOfCheck } from './question-shape.ts';
 import { append, HUB, stateById } from './store.ts';
+import { turnWoken, wakeAnswered } from './wake.ts';
 import { rework, tellReworked } from './worked.ts';
 import { turnAnswered } from '../sprout/answer-back.ts';
 import { workspaceById } from '../workspace-by-id.ts';
@@ -92,7 +93,7 @@ export async function dueChecks(db: Db, source: SourceRow): Promise<CheckCall[]>
 export async function keepChecks(ctx: AppContext, source: SourceRow, answers: readonly CheckAnswer[]): Promise<{ kept: number; moved: string[]; warnings: string[] }> {
   const told: Appended[] = [];
   const warnings: string[] = [];
-  const out = await itemTransaction(ctx.db, async (tx) => {
+  const { woken, ...out } = await itemTransaction(ctx.db, async (tx) => {
     const rows = await tx.query<{ id: string; key: string }>('select id, key from items where org_id = $1 and key = any($2::text[])', [source.org_id, [...new Set(answers.map((a) => a.item))]]);
     const byKey = new Map(rows.map((r) => [r.key, r.id]));
     await lockItems(tx, rows.map((r) => r.id));
@@ -126,9 +127,10 @@ export async function keepChecks(ctx: AppContext, source: SourceRow, answers: re
       kept++;
     }
     const moved = touched.size ? await rework(tx, source.org_id, touched, told) : [];
-    return { kept, moved };
+    return { kept, moved, woken: await wakeAnswered(tx, told) };
   });
   await tellReworked(ctx, told);
   await turnAnswered(ctx, told);
+  await turnWoken(ctx, woken);
   return { ...out, warnings };
 }
