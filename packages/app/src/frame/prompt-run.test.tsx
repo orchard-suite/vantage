@@ -84,3 +84,66 @@ test('a prompt with a blank left empty is never sent, by a pick or by Enter, and
   expect(sent.length).toBe(1);
   expect(sent[0]).toMatchObject({ body: { space: 'harbor', say: { text } } });
 });
+
+test('a blank for a thing in Orrery sends the picked thing with its link, drops a pick from another project, keeps words of the reader\'s own, and is a plain field when Orrery is away', async () => {
+  let up = true;
+  const site = { id: 'project:site', title: 'Comet site', link: 'https://forge.example.com/site' };
+  const build = { id: 'pipeline:9', title: 'Nightly build', link: 'https://forge.example.com/9' };
+  const sent = wire((url) => {
+    if (!url.startsWith('/api/v1/orrery/things')) return { id: 'cnv_3' };
+    if (!up) return new Reply(502, { error: 'the catalog is away' });
+    const q = new URL(url, 'http://hub.test').searchParams;
+    if (q.get('kind') === 'pipeline') return q.get('in') === site.id ? { things: [build], total: 1 } : { things: [], total: 40 };
+    if (!q.get('q')) return { things: [site], total: 9 };
+    return 'comet site'.includes(q.get('q')!.toLowerCase()) ? { things: [site], total: 1, exact: q.get('q')!.toLowerCase() === 'comet site' ? 1 : 0 } : { things: [], total: 0, exact: 0 };
+  });
+  history.replaceState(null, '', '/w/harbor/d/builds');
+  const draw = () => drawIn(
+    <>
+      <main id="main" dangerouslySetInnerHTML={{ __html: promptHtml({ words: 'Why did {{Pipeline: orrery:pipeline in project}} fail in {{Project: orrery:project}}?', hidden: false }) }} />
+      <PromptRuns frame={testFrame()} page={undefined} space="harbor" docks loading={false} say={() => undefined} />
+    </>,
+  );
+  let screen = draw();
+  await settle();
+  fireEvent.click(screen.getByText('Open in Sprout'));
+  await settle();
+  const said = () => screen.getByRole('dialog').querySelector('.say p')?.textContent;
+  const project = screen.getByLabelText('Project') as HTMLInputElement;
+  const pipeline = screen.getByLabelText('Pipeline') as HTMLInputElement;
+  const typed = async (field: HTMLInputElement, value: string) => {
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value } });
+    await settle();
+  };
+  await typed(project, 'comet');
+  expect(screen.getByText('Use "comet" as typed')).toBeDefined();
+  fireEvent.click(screen.getByText('Comet site'));
+  await settle();
+  act(() => pipeline.focus());
+  await settle();
+  fireEvent.click(screen.getByText('Nightly build'));
+  expect(said()).toBe('Why did Nightly build (https://forge.example.com/9) fail in Comet site (https://forge.example.com/site)?');
+  await typed(project, 'The old till');
+  expect(said()).toBe('Why did Pipeline fail in The old till?');
+  act(() => project.blur());
+  await settle();
+  expect(screen.getByText('Orrery shows you no project with this name. It goes as you typed it.')).toBeDefined();
+  // The exact name typed by hand is the thing.
+  await typed(project, 'comet  Site');
+  act(() => project.blur());
+  await settle();
+  expect(said()).toBe('Why did Pipeline fail in Comet site (https://forge.example.com/site)?');
+  screen.unmount();
+
+  up = false;
+  screen = draw();
+  await settle();
+  fireEvent.click(screen.getByText('Open in Sprout'));
+  await settle();
+  for (const name of ['Pipeline', 'Project']) fireEvent.change(screen.getByLabelText(name), { target: { value: `my ${name}` } });
+  await settle();
+  fireEvent.click(screen.getAllByRole('option')[0]!);
+  await settle();
+  expect(sent.at(-1)).toMatchObject({ body: { say: { text: 'Why did my Pipeline fail in my Project?' } } });
+});

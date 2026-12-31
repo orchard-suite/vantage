@@ -32,6 +32,7 @@ pictures:
   - {name: prompt-block, at: /w/comet/comet-runbook, size: {width: 1100, height: 700}, of: 'css .v-prompt', pad: 12, box: ['css .v-prompt-go']}
   - {name: prompt-pick, at: /w/comet/comet-runbook, size: {width: 1100, height: 900}, of: 'css dialog[open]', steps: [{press: 'css .v-prompt-go'}]}
   - {name: prompt-fill, at: /w/comet/comet-runbook, size: {width: 1100, height: 900}, of: 'css dialog[open]', box: ['css dialog[open] .fill'], steps: [{press: 'css .v-prompt-go >> nth=1'}, {press: 'css dialog[open] .chip:has-text("this week")'}]}
+  - {name: prompt-thing, at: /w/comet/comet-runbook, size: {width: 1100, height: 900}, of: 'css dialog[open]', box: ['css dialog[open] .offers'], steps: [{press: 'css .v-prompt-go >> nth=2'}, {type: comet, into: 'css dialog[open] .fill input >> nth=0'}, {show: 'css dialog[open] .offers .own'}]}
   - {name: prompt-copy, at: /sprout, size: {width: 1300, height: 1300}, crop: {x: 644, y: 42, height: 190}, box: ['css [aria-label="Copy as a prompt for a page"] >> nth=0'], steps: [{press: 'text "Slides for the store managers"'}, {show: 'css [aria-label="Copy as a prompt for a page"] >> nth=0'}]}
   # Your Sprout
   - {name: tune-open, at: /sprout, crop: {x: 644, y: 0, height: 90}, box: ['css a:text-is("Tune")']}

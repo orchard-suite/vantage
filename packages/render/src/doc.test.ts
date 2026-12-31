@@ -87,15 +87,18 @@ test('a prompt hides no words from the reader who sends it: unseen characters go
 });
 
 test('a blank in a prompt is asked for once and filled in everywhere, and braces that are not a blank go as they were written', () => {
-  const words = 'Look at {{Person}} for {{ time_span : last week | last month }}. Ask {{person: person}} about {{Project: its number}}.';
+  const words = 'Look at {{Person}} for {{ time_span : last week | last month }}. Ask {{person: person}} about {{Project: its number}}. See {{Build: Orrery:sw_pipeline in  Project}} and {{Site: orrery: site}}, orrery {{How: orrery says}}.';
   const parts = promptParts(words);
   expect(promptBlanks(parts)).toEqual([
     { key: 'person', name: 'Person', asks: 'person', choices: [] },
     { key: 'time span', name: 'Time span', asks: 'choice', choices: ['last week', 'last month'] },
     { key: 'project', name: 'Project', asks: 'words', choices: [], hint: 'Its number' },
+    { key: 'build', name: 'Build', asks: 'thing', choices: [], kind: 'sw_pipeline', within: 'project' },
+    { key: 'site', name: 'Site', asks: 'thing', choices: [], kind: 'site' },
+    { key: 'how', name: 'How', asks: 'words', choices: [], hint: 'Orrery says' },
   ]);
   // What a reader types is never read for blanks of its own.
-  expect(promptText(parts, (b) => (b.key === 'person' ? '{{Project}}' : b.name))).toBe('Look at {{Project}} for Time span. Ask {{Project}} about Project.');
+  expect(promptText(parts, (b) => (b.key === 'person' ? '{{Project}}' : b.name))).toBe('Look at {{Project}} for Time span. Ask {{Project}} about Project. See Build and Site, orrery How.');
   for (const plain of ['image: {{ .Values.image }}', '{{}} {{1}} {{a\nb}}', '{ {Person} }']) expect(promptParts(plain)).toEqual([{ text: plain }]);
   expect(promptParts('Write \\{{Person}} here')).toEqual([{ text: 'Write {{Person}} here' }]);
   // A sent message that holds one copies as those words, never as a blank.

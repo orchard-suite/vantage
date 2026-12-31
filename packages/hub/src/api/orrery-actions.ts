@@ -1,8 +1,10 @@
 /**
- * An Orrery self-service action run from a dashboard (VAN-5058 point 8):
- * the form a person runs it with, and the run, asked in their name. Only a
- * person runs one here, as only a person decides an approval (VAN-5013); an
- * agent asks Orrery through its own tools.
+ * What a page asks Orrery for its reader. An Orrery self-service action run
+ * from a dashboard (VAN-5058 point 8): the form a person runs it with, and
+ * the run, asked in their name. Only a person runs one here, as only a
+ * person decides an approval (VAN-5013); an agent asks Orrery through its
+ * own tools. And the things of one kind a blank in a prompt offers
+ * (VAN-5099).
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -10,10 +12,13 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
-import { HttpError } from '../http.ts';
+import { HttpError, badRequest } from '../http.ts';
 import { actionForm, runAction } from '../widgets/orrery-actions.ts';
+import { orreryThings } from '../widgets/orrery-things.ts';
 
 const RunBody = z.object({ target: z.string().min(3).max(500).optional(), inputs: z.record(z.string(), z.union([z.string().max(2_000), z.boolean()])).default({}) }).strict();
+
+const ThingsQuery = z.object({ kind: z.string().regex(/^[\w-]{1,100}$/), q: z.string().max(500).default(''), in: z.string().regex(/^[\w-]{1,100}:./).max(600).optional() });
 
 export function orreryActionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -30,6 +35,14 @@ export function orreryActionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<
   app.post('/orrery/actions/:id/run', async (c) => {
     const p = person(c);
     return c.json(await runAction(ctx, p, c.req.param('id'), await body(c, RunBody)));
+  });
+
+  reg.add({ method: 'get', path: '/orrery/things', summary: "The things of one kind in Orrery that you may see, by name, as a blank in a prompt offers them: ?kind= is the kind, by its blueprint's id; ?q= keeps the names that have every word of it; ?in=blueprint:key keeps what is linked to that thing", tag: 'dashboards', auth: 'user', responses: { '200': '{ things: [{ id, title, link? }], total, exact? }: the first few, how many match in all, and how many have exactly the name asked, those first', '400': 'not a kind of thing', '404': 'no catalog', '502': 'Orrery did not answer' } });
+  app.get('/orrery/things', async (c) => {
+    const p = principal(c);
+    const q = ThingsQuery.safeParse(c.req.query());
+    if (!q.success) throw badRequest("name a kind of thing by its blueprint's id, and a thing to look in as blueprint:key");
+    return c.json(await orreryThings(ctx, p, q.data.kind, q.data.q, q.data.in));
   });
   return app;
 }

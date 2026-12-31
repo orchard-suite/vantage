@@ -32,9 +32,14 @@ export const PROMPT_LOOK_CSS = `${PROMPT_CSS}
 .sprun .fill .chip{min-height:36px;height:auto;padding:0 12px;border-radius:var(--r-m);white-space:normal;text-align:left}
 .sprun .fill .chip[aria-pressed=true]{border-color:var(--leaf);background:color-mix(in srgb,var(--leaf) 13%,transparent);color:var(--ink)}
 .sprun .fill .f-error{display:block;margin:0;font-size:var(--fs-s);line-height:1.4}
-.sprun .offers{position:fixed;z-index:1;max-height:236px;overflow-y:auto;padding:4px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--raise);box-shadow:var(--shadow3);font:400 var(--fs-m)/1.4 var(--font)}
+.sprun .offers{position:fixed;z-index:1;display:flex;flex-direction:column;max-height:min(320px,50dvh);overflow-y:auto;padding:4px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--raise);box-shadow:var(--shadow3);font:400 var(--fs-m)/1.4 var(--font)}
+.sprun .offers>*{flex:none}
 .sprun .offers>div{padding:6px 8px;border-radius:var(--r-s);overflow-wrap:anywhere;cursor:pointer}
 .sprun .offers>[aria-selected=true]{background:var(--hover)}
+.sprun .offers small{display:block;font-size:var(--fs-s);color:var(--muted)}
+.sprun .offers .own{order:2;border-top:1px solid var(--line);border-radius:0 0 var(--r-s) var(--r-s);margin-top:2px;color:var(--ink2)}
+.sprun .offers>p{margin:0;padding:6px 8px;font-size:var(--fs-s);color:var(--muted)}
+.sprun .fill .note{margin:0;font-size:var(--fs-s);line-height:1.4;color:var(--warn-ink)}
 .sprun.asks .res{flex:1 1 auto;min-height:180px}
 .sprun.asks .foot{flex:none}
 .sprun .pin{border-top:1px solid var(--line);padding:9px 16px}

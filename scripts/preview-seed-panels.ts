@@ -137,6 +137,19 @@ function around(s: Service): Record<string, unknown> {
   };
 }
 
+/** What a blank in a prompt offers: projects on a forge, and the pipelines of the first. */
+const PROJECTS = ['Comet - Test Automation', 'Comet API', 'Comet Company Site', 'Comet Data', 'Comet Labels', 'Comet Price Feed', 'Comet Receipts', 'Comet Stores', 'Comet Till', 'Beacon', 'Harbor'];
+const PIPELINES = ['checkout-api-tests', 'nightly-ui-tests', 'store-sync-tests'];
+const FORGE = 'https://forge.example.com';
+function offered(ask: URLSearchParams): Response | undefined {
+  const kind = ask.get('blueprint');
+  if (kind !== 'project' && kind !== 'pipeline') return undefined;
+  const only = (JSON.parse(ask.get('filter') ?? '{"and":[]}') as { and: { value?: string; relatedTo?: string }[] }).and;
+  const all = kind === 'project' ? PROJECTS : only.some((o) => o.relatedTo && o.relatedTo !== `project:${PROJECTS[0]}`) ? [] : PIPELINES;
+  const found = all.filter((name) => only.every((o) => !o.value || name.toLowerCase().includes(o.value))).sort();
+  return Response.json({ entities: found.slice(0, Number(ask.get('limit'))).map((name) => ({ blueprint: kind, key: name, title: name, fields: { url: `${FORGE}/${encodeURIComponent(name)}` } })), total: found.length });
+}
+
 /** A stand-in for the reads a panel makes of the catalog as the person; anything else goes to the next stand-in. */
 export function panelsEndpoint(next: typeof fetch): typeof fetch {
   return Object.assign(
@@ -149,6 +162,8 @@ export function panelsEndpoint(next: typeof fetch): typeof fetch {
       if (p === '/v1/datasets') return Response.json({ datasets: [{ id: 'gateway_requests', title: 'AI gateway requests', columns: GATEWAY_COLUMNS.map(({ id, title }) => ({ id, title, type: id === 'requests' ? 'number' : 'string' })), fresh: 'live', range: { last: '30d', step: '1d' } }] });
       if (p === '/v1/query' && init?.method === 'POST' && String(init.body ?? '').includes('"agent_run"')) return next(input, init);
       if (p === '/v1/query' && init?.method === 'POST') return query(JSON.parse(String(init.body ?? '{}')) as Asked, Number(url.searchParams.get('limit') ?? 25));
+      const offers = p === '/v1/entities' ? offered(url.searchParams) : undefined;
+      if (offers) return offers;
       if (p === '/v1/entities' && url.searchParams.get('blueprint') === 'service') {
         const share = (field: 'team' | 'tier') => ({ buckets: Object.entries(SERVICES.reduce<Record<string, number>>((m, s) => ({ ...m, [s[field]]: (m[s[field]] ?? 0) + 1 }), {})).map(([value, count]) => ({ value, label: value, count })), other: 0 });
         if (url.searchParams.get('distribution') === 'only') return Response.json({ entities: [], total: SERVICES.length, distribution: { 'f:team': share('team'), 'f:tier': share('tier') } });
