@@ -23,6 +23,7 @@ import { SteerPanel } from './steer.ts';
 import { CommentsPanel, type ThreadsHost } from './comments.ts';
 import { HistoryPanel } from './history.ts';
 import { Picker } from './pick.ts';
+import { Hands } from './hands.ts';
 import type { SteerAction } from './steer-actions.ts';
 
 const POLL_MS = 800;
@@ -39,6 +40,8 @@ export class Collab {
   private readonly plan: Plan;
   private readonly keys: KeyLinker;
   private readonly embeds: Embeds;
+  /** The controls on the picture itself, for a reader who may edit it. */
+  private readonly hands: Hands | undefined;
   private people: Promise<readonly HubPerson[]> | undefined;
   private readonly status: HTMLElement;
   private readonly bodies = new Map<string, HTMLElement>();
@@ -56,9 +59,8 @@ export class Collab {
     const hub = bundle.hub;
     const dock = app.dock!;
     this.client = new HubClient(hub);
-    this.steer = new SteerPanel({ canEdit: hub.canEdit, send: (a) => this.send(a), styles: () => this.client.styles() });
+    this.steer = new SteerPanel({ canEdit: hub.canEdit, send: async (a) => void (await this.send(a)), styles: () => this.client.styles() });
     this.picker = new Picker({ stage: () => ({ svg: app.main.querySelector<SVGSVGElement>('.v-stage > svg') ?? undefined, view: app.context.drawn }), highlight: (ids) => app.highlight(ids), changed: () => this.comments.render(app.context) });
-    app.picker = this.picker;
     this.reactions = new Reactions({ toggle: (v, b, k, on, text) => this.react(v, b, k, on, text), select: (box) => this.select(box) });
     this.decisions = new Decisions({ select: (box) => this.select(box) });
     this.plan = new Plan({ select: (box) => this.select(box) });
@@ -118,6 +120,8 @@ export class Collab {
     dock.append(bar, ...panels.map(([, el]) => el), this.status);
     app.main.append(this.history.overlay);
     this.show(panels[0]![0]);
+    this.hands = hub.canEdit ? new Hands(app, { send: (a) => this.send(a), cited: (of) => this.client.cited(of), picker: this.picker }) : undefined;
+    app.picker = this.hands ?? this.picker;
     app.onContext = (ctx) => this.onContext(ctx);
     app.onPresent = () => this.client.did('presented');
     this.onContext(app.context);
@@ -171,6 +175,7 @@ export class Collab {
       this.decisions.paint(stage, this.app.context.view, this.app.context.drawn);
       this.plan.paint(stage, this.app.context.view, this.app.context.drawn);
     }
+    this.hands?.redrawn();
   }
 
   /** The items that plan changes to this document's boxes, and the state of every item its pages name. A reader the hub refuses simply sees none. */
@@ -278,6 +283,7 @@ export class Collab {
     this.paint();
     this.fillPanel(ctx);
     this.history.render(ctx);
+    this.hands?.context(ctx);
   }
 
   private show(name: string): void {
@@ -293,15 +299,18 @@ export class Collab {
     this.status.className = `v-status ${tone}`;
   }
 
-  private async send(action: SteerAction): Promise<void> {
+  /** Saves one act and waits for its picture; answers why the hub refused it, or nothing. */
+  private async send(action: SteerAction): Promise<string | undefined> {
     try {
       const r = await this.client.steer(action);
-      if (r.status === 'unchanged') return this.say('Nothing to change.');
+      if (r.status === 'unchanged') return void this.say('Nothing to change.');
       this.own.add(r.version.id);
       this.say(`Saved: ${r.message ?? r.version.message}. Rendering.`);
       await this.awaitVersion(r.version.id);
+      return undefined;
     } catch (err) {
       await this.failed(err);
+      return this.status.textContent ?? 'The save failed.';
     }
   }
 
