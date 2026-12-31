@@ -183,6 +183,7 @@ export const BADGES: readonly Badge[] = [
 /** Features no badge and no first covers, each with its reason. */
 export const NO_BADGE: Readonly<Record<string, string>> = {
   icons: 'Part of drawing. Mapmaker covers it.',
+  'page-templates': 'Part of writing a page. First Draft covers it.',
   viewer: 'Reading is not an act to reward.',
   bundles: 'A plain tool.',
   exceptions: 'A badge must never pay for a way around a rule.',
