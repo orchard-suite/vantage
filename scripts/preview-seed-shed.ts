@@ -10,6 +10,7 @@
 import { dayOf } from '../packages/hub/src/day.ts';
 import type { Db } from '../packages/hub/src/db/db.ts';
 import { replacePlaces } from '../packages/hub/src/people/managers.ts';
+import { shedEntries } from '../packages/hub/src/toolshed/handed.ts';
 import { shedAnswers, type FakeEntry } from '../packages/hub/src/toolshed/testing.ts';
 import { MONEY_ENV } from './preview-seed-money.ts';
 
@@ -53,7 +54,21 @@ const ENTRIES: readonly FakeEntry[] = [
   { name: 'platform', under: 'technology', unit: 'Platform', layer: 'platform', people: ['ada@example.com', 'bob@example.com', 'cy@example.com'], builders: [{ name: 'platform-builder', template: 'code-builder' }] },
   { name: 'payments', under: 'technology', unit: 'Payments', layer: 'payments', people: ['sam@example.com', 'dee@example.com'], builders: [{ name: 'payments-builder', template: 'code-builder' }] },
 ];
-const answers = shedAnswers(ENTRIES);
+const whole = shedAnswers(ENTRIES);
+const early = shedAnswers(ENTRIES.map(({ builders: _, ...e }) => e));
+let answers = early;
+
+/**
+ * Declares the builders, once Ada's work is started. A go keeps the builder
+ * it was given, and one of these runs on the shared host, which nobody
+ * keeps alive here: her started items would lapse minutes later, and a page
+ * would read one way early and another way late.
+ */
+export async function declareBuilders(ctx: Parameters<typeof shedEntries>[0], orgId: string): Promise<void> {
+  answers = whole;
+  // A minute on, so the outline as read before is let go.
+  await shedEntries(ctx, orgId, Date.now() + 60_000);
+}
 
 /** The words of each layer, and of the persona technology names. Leaders holds none yet, so the page shows one that is owed. */
 export async function seedLayers(call: (method: string, path: string, body?: unknown) => Promise<unknown>): Promise<void> {
