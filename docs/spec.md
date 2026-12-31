@@ -8152,7 +8152,9 @@ same anchors the page draws).
   something changed, is a piece of work too, named for its loop or its
   channel, so no time is spent under no name; what still is shows as
   its own check. What a gauge reads at each export of the metrics is
-  the loop `gauges`, and a release's migrations and backfills are the
+  the loop `gauges`: a gauge that counts what the whole hub holds is read
+  by one process at a time, which keeps the turn until it stops, and
+  each process reports only itself beside it; and a release's migrations and backfills are the
   loop `migrate`. Each piece of work's time is kept down to the
   statement, by an id of the statement's text, and the ledger is added
   up by the day beside the hour. Each kind of work counts its trips to

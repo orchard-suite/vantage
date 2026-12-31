@@ -1287,7 +1287,12 @@ for each pod and two pods never write over each other. A dashboard adds a
 counter up across instances. For a gauge each process reports for itself,
 it adds up only the instances that
 reported in the last minute or two, because a pod that is gone leaves its
-last value behind for as long as the store looks back.
+last value behind for as long as the store looks back. A gauge of what
+the whole hub holds (the queue, the read models, spend, plans) comes from
+one process at a time, web or worker: the others send none, and when that
+process stops another takes over at its next export, within a minute and a
+half. A chart of one takes the highest across instances, so a change of
+process never shows as a double.
 `OTEL_RESOURCE_ATTRIBUTES` names another instance where two processes
 share a host. Every request is a span named by its route pattern. What the load ledger
 times reaches the metrics by the minute (VAN-6005), each in seconds:

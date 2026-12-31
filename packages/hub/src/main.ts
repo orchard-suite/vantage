@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 /** vantage-hub web|worker|migrate|restore|index-reconcile */
+import { hostname } from 'node:os';
 import { observeModels } from './models/models.ts';
 import { syncBroker } from './events/outbox.ts';
 import { syncCatalogPush } from './catalog/push.ts';
@@ -10,7 +11,7 @@ import { setTimeZone } from './day.ts';
 import { setHubDay } from './db/hub-day.ts';
 import { createLogger, type Logger } from './log.ts';
 import { startTelemetry } from './telemetry.ts';
-import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeBadges, observeCards, observeStarted, observePlans, observeSpend, observeSproutMeasures } from './metrics.ts';
+import { createHubMetrics, hubMeter, observeIndex, observeProcess, observeQueue, observeBadges, observeCards, observeStarted, observePlans, observeSpend, observeSproutMeasures } from './metrics.ts';
 import { sproutUpkeep } from './sprout/upkeep.ts';
 import { connectPostgres, type PoolOptions } from './db/postgres.ts';
 import { hubTotal, kindOf, PER_CORE, shareOf, type Role } from './db/shares.ts';
@@ -41,6 +42,7 @@ import { createRenderPool } from './render/pool.ts';
 import { Load } from './load/load.ts';
 import { gatedFetch } from './proving/gate.ts';
 import { gaugeDb, measuredBlob, measuredDb, measuredFetch, measuredRender, sampleProcess } from './load/measure.ts';
+import { gaugeTurn, turnMeter } from './load/gauge-reader.ts';
 import { AREAS, currentWork, waitedForPool } from './load/work.ts';
 import { openBlobStore } from './blob/index.ts';
 import { heldBlob } from './blob/held.ts';
@@ -147,15 +149,20 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
   const indexTargets = defaultIndexTargets();
   // A gauge reads at every export of the metrics, with no request or job around it: its reads are the loop `gauges`.
   const gauges = gaugeDb(db, load);
-  observeQueue(gauges, lanesOf(config));
-  observeModels(gauges);
-  observeSpend(gauges);
-  observeStarted(gauges);
-  observePlans(gauges);
-  observeCards(gauges);
-  observeBadges(gauges);
-  observeSproutMeasures(gauges);
-  if (config.INDEX_TARGET) observeIndex(gauges);
+  // What the whole hub holds is the same from every process, so the one that has the turn reads it (gauge-reader.ts).
+  const turn = LIMITED.has(cmd) ? gaugeTurn(gauges, `${hostname()}:${process.pid}`) : undefined;
+  if (turn) {
+    const meter = turnMeter(hubMeter(), turn.mine);
+    observeQueue(gauges, lanesOf(config), meter);
+    observeModels(gauges, meter);
+    observeSpend(gauges, meter);
+    observeStarted(gauges, meter);
+    observePlans(gauges, meter);
+    observeCards(gauges, meter);
+    observeBadges(gauges, meter);
+    observeSproutMeasures(gauges, meter);
+    if (config.INDEX_TARGET) observeIndex(gauges, meter);
+  }
   observeProcess();
   log.info('hub.plugins', { connectors: connectors.list().map((c) => c.id), targets: targets.list().map((t) => t.id), indexTargets: indexTargets.list().map((t) => t.id) });
   // A command that runs once draws nothing, so it starts no threads.
@@ -166,7 +173,7 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
   // Ended in the order nothing reaches what is closed: the last metric export reads the database, the
   // ledger then stores what everything noted, and only then do the pools end. A pool left open keeps the
   // process alive, so a command that ran once would never exit.
-  const ends: (() => Promise<void>)[] = [() => telemetry.shutdown(), () => render.close(), () => load.ledger.flush(), ...(dbRead !== db ? [() => dbRead.close()] : []), () => db.close()];
+  const ends: (() => Promise<void>)[] = [() => telemetry.shutdown(), ...(turn ? [turn.end] : []), () => render.close(), () => load.ledger.flush(), ...(dbRead !== db ? [() => dbRead.close()] : []), () => db.close()];
   const close = async (): Promise<void> => {
     for (const end of ends) await end().catch((err: Error) => log.error('hub.close.step.failed', { error: err }));
   };

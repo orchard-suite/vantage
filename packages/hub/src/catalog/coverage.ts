@@ -155,6 +155,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   load_census: part('person'),
   load_days: part('person'),
   load_hours: part('person'),
+  gauge_reader: none('machinery'),
   load_slow: part('person'),
   load_statements: part('person'),
   load_db_seen: none('machinery'),
