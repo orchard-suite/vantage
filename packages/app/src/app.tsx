@@ -32,6 +32,7 @@ import { useRecent } from './frame/recent.tsx';
 import { Create, type CreateAs, type CreateOpen } from './frame/create.tsx';
 import { PinDialog, type PinWhat } from './widgets/pin.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
+import { FileLinkCards } from './frame/file-link-cards.tsx';
 import { BadgeDefs } from './kit/badge.tsx';
 import { BadgeNewsCard } from './frame/badge-news.tsx';
 import { BadgeCards } from './frame/badge-cards.tsx';
@@ -397,7 +398,8 @@ export function App() {
           <PinDialog what={pin} close={() => setPin(null)} />
         </ActsContext.Provider>
       ) : null}
-      <HoverCards />
+      <HoverCards files={frame.files} />
+      {frame.files ? <FileLinkCards stores={frame.files} /> : null}
       <BadgeDefs />
       <FaceCards />
       <BadgeCards />
