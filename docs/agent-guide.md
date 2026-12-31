@@ -2401,7 +2401,8 @@ keeper, in its space's insights: one that says each reason. With
    the item.
 2. Write one proposal with a change `do: page`: `page` is the document,
    and `edits` swaps exact words, each with `old`, `new`, and `in`, the
-   page's file where the document holds more than one. No edits says the
+   page's file, or its view's id where the document holds the words itself,
+   when there is more than one. No edits says the
    page is right as it stands. Its `evidence` names the commits, records,
    and items that made the page stale.
 3. Link the proposal `came-from` the item.

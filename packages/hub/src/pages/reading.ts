@@ -149,7 +149,7 @@ async function pagesOf(ctx: AppContext, p: Principal, reach: ClimbReach, refs: r
   if (!refs.length) return [];
   const rows = await ctx.dbRead.query<PageRow>(
     `select distinct on (d.id) d.id, k.document_id, d.workspace_id, d.slug, d.name, w.slug as space, t.path, ${STALE_NOW} as stale, k.reasons, k.due_at, k.confirmed_at,
-            (select sum((a ->> 'size')::bigint) from jsonb_array_elements(v.attachments) a where case when t.path is null then a ->> 'path' ilike '%.md' else a ->> 'path' = t.path end) as size
+            coalesce((select sum((a ->> 'size')::bigint) from jsonb_array_elements(v.attachments) a where case when t.path is null then a ->> 'path' ilike '%.md' else a ->> 'path' = t.path end), octet_length(v.yaml)) as size
        from unnest($2::text[], $3::text[]) with ordinality r(document, view, n)
        join page_keep k on k.document_id = r.document join documents d on d.id = r.document join workspaces w on w.id = d.workspace_id
        left join versions v on v.id = d.head_version_id
