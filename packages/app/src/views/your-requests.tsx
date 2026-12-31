@@ -11,10 +11,11 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { Asked, AskedRow, SentRow } from '../../../hub/src/tracking/asked.ts';
 import type { AskPlace } from '../../../hub/src/tracking/request-door.ts';
 import type { RequestDraft } from '../../../hub/src/tracking/request-drafts.ts';
+import { toWho } from '../../../hub/src/auth/address.ts';
 import { dayOf, nearDay } from '../../../hub/src/day.ts';
 import { MenuButton, WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
-import { PageHeader, Ring } from '../kit/marks.tsx';
+import { PageHeader, PersonFace, Ring } from '../kit/marks.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { nameOf } from '../lib/people.ts';
 import { useWrite } from '../lib/write.ts';
@@ -37,7 +38,7 @@ export function AskFor({ places }: { readonly places: readonly AskPlace[] }) {
         New request
       </a>
     );
-  return <MenuButton label="New request" ariaLabel="New request, in which space" align="right" items={places.map((s) => ({ label: s.name, href: s.href }))} />;
+  return <MenuButton label="New request" ariaLabel="New request, to which space or person" align="right" items={places.map((s) => ({ label: s.name, href: s.href, ...(s.person ? { lead: <PersonFace who={toWho(s.person)} size="sm" /> } : {}) }))} />;
 }
 
 function Section({ id, title, n, act, children }: { readonly id: string; readonly title: string; readonly n: number; /** What the heading's line offers, at its end. */ readonly act?: ReactNode; readonly children: ReactNode }) {
