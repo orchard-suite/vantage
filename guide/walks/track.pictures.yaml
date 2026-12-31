@@ -186,6 +186,11 @@ pictures:
     size: {width: 1100, height: 2400}
     of: 'css #sp-help'
     pad: 8
+  - name: space-mail
+    at: /settings/spaces/stores
+    size: {width: 1100, height: 2400}
+    of: 'css #sp-mail'
+    pad: 8
   - name: move-plan
     at: /settings/spaces/tills-from-jira
     size: {width: 1100, height: 2400}

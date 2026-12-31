@@ -1,0 +1,208 @@
+/**
+ * What people send back, as Dispatch hands it to the event door (VAN-3155
+ * points 9 and 15): an answer to a notice, by mail or in chat, and mail to
+ * a space's address. Dispatch reads the mailbox, drops what a machine sent,
+ * takes the quoted text off, and says whether the service that carried it
+ * vouched for the sender. What it may do is decided here.
+ *
+ * An answer lands on the request its token names, as its sender's public
+ * note, or as their answer when the notice asked a question. It is taken
+ * from the person the notice told and from whoever may write on the request
+ * themselves, and it never moves one: an approver's yes and a start are
+ * pressed, never said in a mail, so words on those are a note too.
+ *
+ * Mail to a space's address is a request of its sender's, filed as they
+ * would file it. One who may not file there is told whom to ask.
+ *
+ * A sender nobody vouched for, and one the hub has not met, gets no answer:
+ * a reply to a made-up address would be mail to a stranger. Everything taken
+ * and dropped is counted, by why.
+ */
+import { z } from 'zod';
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { normalAddress } from '../auth/address.ts';
+import { holdersOf } from '../auth/people.ts';
+import { sha256 } from '../crypto.ts';
+import { maybe } from '../db/db.ts';
+import { filesInto, whomToAsk, type Space } from '../filers.ts';
+import { badRequest, HttpError } from '../http.ts';
+import { personPrincipal } from '../models/desk.ts';
+import { notifyPerson } from '../notify/notify.ts';
+import { replyToken } from '../notify/reply-token.ts';
+import { findReadableById, requireAuthorOrAsker, type Found } from '../tracking/access.ts';
+import { noteOn } from '../tracking/attach-write.ts';
+import { jobKindOf } from '../tracking/kinds.ts';
+import { note } from '../tracking/note-write.ts';
+import { answerQuestion, mayAnswer } from '../tracking/questions.ts';
+import { spaceByMail } from '../tracking/space-mail.ts';
+import { NOTE_MAX, TITLE_MAX } from '../tracking/state.ts';
+import { put, type WriteAnswer } from '../tracking/write.ts';
+import { holdAnswered, holdFiles, SENT_FILE_MAX } from './sent-files.ts';
+import { sweeper } from './swept.ts';
+
+/** An answer to a notice the hub sent. */
+export const REPLY_EVENT = 'dispatch.reply.received';
+/** Mail to an address one of the hub's spaces names. */
+export const MAIL_EVENT = 'dispatch.mail.received';
+
+/** A file as Dispatch names it: its bytes are read from Dispatch, at this path and nowhere else. */
+const File = z.object({ name: z.string().max(500), type: z.string().max(200), size: z.number().int().nonnegative(), sha256: z.string().regex(/^[0-9a-f]{64}$/i), path: z.string().regex(/^\/v1\/answers\/[\w-]+\/files\/\d+$/).max(300) });
+export type AnsweredFile = z.infer<typeof File>;
+
+const Sent = { medium: z.string().max(40), from: z.string().max(320), vouched: z.boolean(), text: z.string().max(100_000), files: z.array(File).max(100) };
+const ReplyData = z.object({ ...Sent, token: z.string().min(1).max(2_000) });
+const MailData = z.object({ ...Sent, address: z.string().min(1).max(320), subject: z.string().max(2_000).optional() });
+type SentData = z.infer<typeof ReplyData> | z.infer<typeof MailData>;
+
+/** Why something sent back was not taken. */
+type Dropped = 'unvouched' | 'stranger' | 'not-theirs' | 'empty' | 'may-not-file';
+
+export type AnswerTaken = { readonly event: 'taken'; readonly key: string } | { readonly event: 'dropped'; readonly reason: Dropped };
+
+interface Event {
+  readonly id: string;
+  readonly source: string;
+  readonly type: string;
+  readonly data?: unknown;
+}
+
+const issues = (e: z.ZodError): string => e.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ');
+
+/**
+ * Takes one answer or one mail. A refusal here is final and tells Dispatch
+ * why, which tells the sender it was not taken: whatever the hub's own rules
+ * refuse (the request is locked, the space takes none) is one, never a
+ * failure Dispatch tries again for days.
+ */
+export async function takeAnswer(ctx: AppContext, app: Principal, client: string, event: Event): Promise<AnswerTaken> {
+  const kind = event.type === REPLY_EVENT ? 'reply' : 'mail';
+  const read = (kind === 'reply' ? ReplyData : MailData).safeParse(event.data);
+  if (!read.success) throw badRequest(`a ${event.type} event's data is ${kind === 'reply' ? '{ token, medium, from, vouched, text, files }' : '{ address, subject, medium, from, vouched, text, files }'}: ${issues(read.error)}`);
+  const said = (outcome: 'taken' | 'dropped' | 'refused', reason: string, more: Record<string, unknown> = {}): void => {
+    ctx.metrics.answers.add(1, { kind, outcome, reason });
+    ctx.log.info('events.answer', { client, event: event.id, kind, outcome, reason, medium: read.data.medium, ...more });
+  };
+  try {
+    const took = await fromPerson(ctx, app, client, event, read.data);
+    said(took.event, took.event === 'taken' ? 'taken' : took.reason, took.event === 'taken' ? { key: took.key } : {});
+    return took;
+  } catch (err) {
+    if (!(err instanceof HttpError) || err.status >= 500) throw err;
+    said('refused', err.status === 410 ? 'ended' : 'refused', { status: err.status });
+    throw err.status === 410 || err.status === 400 ? err : new HttpError(409, err.message);
+  }
+}
+
+async function fromPerson(ctx: AppContext, app: Principal, client: string, event: Event, d: SentData): Promise<AnswerTaken> {
+  if (!d.vouched) return { event: 'dropped', reason: 'unvouched' };
+  const from = normalAddress(d.from);
+  const holder = from && (await holdersOf(ctx.db, app.orgId, [from])).get(from);
+  const sender = holder && !holder.disabled ? await personPrincipal(ctx.db, holder.userId) : undefined;
+  if (!sender || sender.orgId !== app.orgId) return { event: 'dropped', reason: 'stranger' };
+  return 'token' in d ? reply(ctx, app, client, event, d, sender) : mail(ctx, app, client, event, d, sender);
+}
+
+/** The words to keep of what was sent, swept, no longer than `max`; the whole of longer ones goes along as a file. */
+async function wordsOf(d: SentData, max: number): Promise<{ readonly text: string; readonly whole?: Uint8Array; readonly sweep: ReturnType<typeof sweeper> }> {
+  const sweep = sweeper();
+  const words = sweep.take(d.text.trim());
+  const text = words || (d.files.length ? `Sent ${d.files.length === 1 ? 'a file' : `${d.files.length} files`}, with no words.` : '');
+  if (text.length <= max) return { text, sweep };
+  const more = '\n\n(The rest is in the file message.txt.)';
+  // Dispatch sends words it had to cut as a file of that name itself.
+  return { text: `${text.slice(0, max - more.length).trimEnd()}${more}`, ...(d.files.some((f) => f.name === 'message.txt') ? {} : { whole: new TextEncoder().encode(words) }), sweep };
+}
+
+/** The steps after the words are in, each done once for an event: what was cut out of them is said on the item, and its files wait for their sweep. */
+async function rest(ctx: AppContext, app: Principal, client: string, event: Event, item: string, sender: Principal, d: SentData, words: Awaited<ReturnType<typeof wordsOf>>): Promise<void> {
+  const sent = `${event.source}\n${event.id}`;
+  const cut = words.sweep.cut();
+  if (cut.count) await noteOn(ctx, app, item, { type: 'masked', count: cut.count, kinds: cut.kinds }, `swept:${await sha256(sent)}`);
+  if (words.whole) await holdFiles(ctx, app.orgId, client, item, `${sent}\nwhole`, [{ name: 'message.txt', bytes: words.whole }], sender.userId);
+  for (const f of d.files.filter((x) => x.size > SENT_FILE_MAX)) await noteOn(ctx, app, item, { type: 'withheld', file: sweeper().take(f.name), why: 'size' }, `swept:${await sha256(`${sent}\n${f.path}`)}`);
+  await holdAnswered(ctx, app.orgId, client, item, sent, d.files.filter((x) => x.size <= SENT_FILE_MAX), sender.userId);
+}
+
+const keyOf = (event: Event): string => `event:${event.source}:${event.id}`.slice(0, 200);
+
+/** The request a token still answers, as the person it was sent to reads it; undefined once they stopped watching or may not read it. */
+async function standing(ctx: AppContext, orgId: string, raw: string): Promise<{ readonly f: Found; readonly person: string; readonly question: string | null } | undefined> {
+  const t = await replyToken(ctx.db, orgId, raw);
+  const person = t && (await personPrincipal(ctx.db, t.user_id));
+  if (!t || !person) return undefined;
+  const f = await readable(ctx, person, t.item_id);
+  return f && (!t.follows || f.item.watchers.includes(t.user_id)) ? { f, person: t.user_id, question: t.question_id } : undefined;
+}
+
+/** The request as someone reads it; undefined when they do not. */
+const readable = (ctx: AppContext, p: Principal, id: string): Promise<Found | undefined> =>
+  findReadableById(ctx, p, id).catch((err: unknown) => {
+    if (err instanceof HttpError && (err.status === 403 || err.status === 404)) return undefined;
+    throw err;
+  });
+
+/** Whether someone who holds another person's notice, passed on to them, may write on the request themselves. */
+function writesOn(f: Found): boolean {
+  try {
+    requireAuthorOrAsker(f);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function reply(ctx: AppContext, app: Principal, client: string, event: Event, d: z.infer<typeof ReplyData>, sender: Principal): Promise<AnswerTaken> {
+  const at = await standing(ctx, app.orgId, d.token);
+  if (!at) throw new HttpError(410, 'this notice takes no answer any more: whoever it told stopped watching the request, or can no longer read it');
+  const theirs = at.person === sender.userId;
+  const f = theirs ? at.f : await readable(ctx, sender, at.f.item.id);
+  if (!f || !(theirs || writesOn(f))) return { event: 'dropped', reason: 'not-theirs' };
+  const words = await wordsOf(d, NOTE_MAX);
+  if (!words.text) return { event: 'dropped', reason: 'empty' };
+  const answer = (await asAnswer(ctx, sender, f, at.question, words.text, keyOf(event))) ?? (await note(ctx, sender, f.item.key, words.text, keyOf(event), { audience: 'public', ...(theirs ? { replied: true as const } : {}) }));
+  await rest(ctx, app, client, event, f.item.id, sender, d, words);
+  return { event: 'taken', key: answer.key };
+}
+
+/** The words as an answer to the question the notice asked; undefined where they are a note: it is closed, it asks someone else, or only a press decides it. */
+async function asAnswer(ctx: AppContext, sender: Principal, f: Found, question: string | null, text: string, key: string): Promise<WriteAnswer | undefined> {
+  const q = question ? f.item.questions.find((x) => x.id === question) : undefined;
+  if (!q || q.gate || q.approval || q.needs === 'secret' || !mayAnswer(f, q, sender)) return undefined;
+  try {
+    return await answerQuestion(ctx, sender, f.item.key, { text, question: q.id }, key);
+  } catch (err) {
+    // Someone answered it since it was read.
+    if (err instanceof HttpError && err.status === 409) return undefined;
+    throw err;
+  }
+}
+
+/** A mail's subject as a request's title: with no Re: or Fwd: before it, and where it has none, how its words start. */
+function titleOf(subject: string, text: string): string {
+  const bare = subject.replace(/^\s*((re|fw|fwd)\s*:\s*)+/i, '').replace(/\s+/g, ' ').trim();
+  const title = bare || (text.split('\n').find((l) => l.trim()) ?? '').trim();
+  return title.length <= TITLE_MAX ? title : `${title.slice(0, TITLE_MAX - 1).trimEnd()}…`;
+}
+
+/** The longest words a request filed from a mail starts with: what an app may send. */
+const BODY_MAX = 20_000;
+
+async function mail(ctx: AppContext, app: Principal, client: string, event: Event, d: z.infer<typeof MailData>, sender: Principal): Promise<AnswerTaken> {
+  const ws = await spaceByMail(ctx.db, app.orgId, d.address);
+  const kind = ws && (await jobKindOf(ctx.db, app.orgId, { slug: ws.slug }, 'request'));
+  if (!ws || !kind) throw new HttpError(409, `no space takes requests by mail at ${d.address}`);
+  const words = await wordsOf(d, BODY_MAX);
+  const title = titleOf(words.sweep.take(d.subject ?? ''), words.text);
+  if (!title) return { event: 'dropped', reason: 'empty' };
+  const space = (await maybe<Space & { readonly name: string }>(ctx.db, 'select id, org_id, kind, owner_user_id, name from workspaces where id = $1', [ws.id]))!;
+  if (!(await filesInto(ctx.db, space, sender.userId, sender.teamIds))) {
+    await notifyPerson(ctx, { orgId: app.orgId, workspaceId: null, userId: sender.userId, kind: 'request', title: `Your request to ${space.name} was not filed`, body: `You sent "${title}" to ${d.address}. ${space.name} takes requests only from its members and the people it names. Ask ${await whomToAsk(ctx.db, space)} to add you, then send it again.`, once: `mail-refused:${keyOf(event)}`, answers: true });
+    return { event: 'dropped', reason: 'may-not-file' };
+  }
+  const key = keyOf(event);
+  const answer = await put(ctx, sender, { kind: kind.address, title, copied: true, body: words.text, mailed: true }, key);
+  const item = await maybe<{ item_id: string }>(ctx.db, 'select item_id from item_event_keys where org_id = $1 and key = $2', [app.orgId, key]);
+  if (item) await rest(ctx, app, client, event, item.item_id, sender, d, words);
+  return { event: 'taken', key: answer.key };
+}

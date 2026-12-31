@@ -365,6 +365,12 @@ export function requireAuthorOrAsker(f: Found): void {
   requireAuthor(f);
 }
 
+/** Throws 403 unless the caller, told of a request by a notice, may answer it with a public note (VAN-3155): anyone who reads it, save as its owner's manager or through a bundle, and nobody while its space takes no change. */
+export function requireMayReply(f: Found): void {
+  requireNotManaged(f);
+  if (f.locked) throw forbidden(f.locked);
+}
+
 /** Whether the caller acts for themselves on the item, in person or through their agent: never a job, nor an automation token, which holds no more than its role (VAN-2014). */
 const forThemselves = (f: Found): boolean => !f.caller.job && !f.caller.automation && !f.locked && !f.managed && !f.bundled;
 
