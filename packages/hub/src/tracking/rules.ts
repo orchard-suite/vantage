@@ -171,10 +171,11 @@ function whenWords(r: KindRule, state: (id: string) => string): string {
     return `${says === 'On a schedule' ? `On the schedule ${w.at}` : says}${w.find ? `, for each item that matches "${w.find}"` : ''}`;
   }
   if (w.on === 'created') return 'When an item is made';
-  if (w.on === 'noted') return 'When someone writes a note';
+  const by = 'by' in w && w.by ? (w.by === 'team' ? 'someone on the team' : 'someone who asked for it') : undefined;
+  if (w.on === 'noted') return `When ${by ?? 'someone'} writes a note`;
   if (w.on === 'linked') return `When it is linked${w.rel ? ` by ${join(w.rel)}` : ''}`;
   if (w.on === 'changed') return w.fields ? `When its ${join(w.fields)} changes` : 'When any field changes';
-  return `When it moves${w.from ? ` from ${join(w.from.map(state))}` : ''}${w.to ? ` to ${join(w.to.map(state))}` : ''}`;
+  return `When ${by ? `${by} moves it` : 'it moves'}${w.from ? ` from ${join(w.from.map(state))}` : ''}${w.to ? ` to ${join(w.to.map(state))}` : ''}`;
 }
 
 /** One act in words. */

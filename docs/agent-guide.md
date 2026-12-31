@@ -5200,7 +5200,9 @@ kind:
 
 - **What starts it (`when`).** One of: an item event (`on: created`,
   `moved` with `from` and `to`, `changed` with `fields`, `noted`, or
-  `linked` with `rel`); a time (`at`, five cron fields in the estate's
+  `linked` with `rel`; a move or a note may say who did it, `by: team` for
+  a person of its space who did not ask for it, `by: asker` for one who
+  did); a time (`at`, five cron fields in the estate's
   time zone, with `find`, the query that names its items, at most 50 a
   run); or a person's press (`press`, the words on the button, which
   shows in the item's menu).
