@@ -261,10 +261,10 @@ async function madeDesk(ctx: AppContext, p: Principal, desk: KindRow): Promise<K
 }
 
 /** Why a read of such a list finds no kind before its first item: the hub makes it then, so the reader writes there. */
-export function unmadeList(name: string): string | undefined {
+export async function unmadeList(db: Db, orgId: string, name: string): Promise<string | undefined> {
   const job = jobListNamed(name);
-  const desk = OWN_DESK.exec(name.trim());
-  if (desk?.[2]) return `${desk[1]} keeps no ${REQUEST_LIST} list yet: in a person's own space the hub makes it with the first request their manager writes to ${desk[1]}/work/requests (VAN-3155)`;
+  const slug = job ? undefined : (await ownDesk(db, orgId, name))?.address.split('/')[0];
+  if (slug) return `${slug} keeps no ${REQUEST_LIST} list yet: in a person's own space the hub makes it with the first request their manager writes to ${slug}/work/requests (VAN-3155)`;
   return job ? `${job.space} keeps no ${JOB_LISTS[job.list][1]} list yet: the hub makes it with the first item written to ${job.space}/work/${job.list}, so write that item there (VAN-3201)` : undefined;
 }
 
