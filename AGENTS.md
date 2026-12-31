@@ -70,7 +70,7 @@ same pass.
   them with the page. `scripts/guide.test.ts` refuses a landing whose page
   shows one that was never taken, and nothing waits for one after that. It
   stands at one moment on any machine and any day (`MOMENT` in
-  `scripts/make-films.ts`), and one whose screen did not change keeps its
+  `scripts/preview-still.ts`), and one whose screen did not change keeps its
   file. Once a day the runner's machine takes them all again
   (`make picture-schedule`, `scripts/picture-run.ts`), lands the ones
   whose screen changed, and proposes one work item for what it could not

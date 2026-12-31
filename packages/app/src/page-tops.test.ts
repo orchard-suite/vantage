@@ -7,6 +7,7 @@
  */
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { stillHub } from '../../../scripts/preview-still.ts';
 import type { Idle } from '../../hub/src/web/orchestrate-page-model.ts';
 
 const root = join(import.meta.dir, '../../..');
@@ -55,7 +56,8 @@ async function idIn(page: string, named: RegExp): Promise<string> {
 
 test('nothing is added above what a page is for', async () => {
   const hub = `http://localhost:${await freePort()}`;
-  const child = Bun.spawn(['bun', 'scripts/preview-hub.ts', new URL(hub).port], { cwd: root, stdout: 'ignore', stderr: 'pipe' });
+  // At rest and at one moment: a list whose rows still move starts with other words on a slow machine.
+  const child = Bun.spawn(['bun', 'scripts/preview-hub.ts', new URL(hub).port], { cwd: root, env: { ...process.env, ...stillHub() }, stdout: 'ignore', stderr: 'pipe' });
   const eve = as('eve', hub);
   const bob = as('bob', hub);
   const free = as('ada', hub, idle);
