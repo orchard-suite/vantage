@@ -64,7 +64,7 @@ function Person({ m, p, sheet }: { readonly m: PaneModel; readonly p: PanePerson
   const counted = have.some((t) => p.hold[t.id]![0] !== null);
   const me = [`user:${p.id}`];
   const gaps = m.tools.filter((t) => p.gaps.includes(t.id));
-  const gives = gaps.filter((t) => forPerson(m, t));
+  const gives = gaps.filter((t) => forPerson(m, t) && p.waits?.[t.id] === undefined);
   const same = Math.abs(p.counted - used(p)) < 0.5;
   const limit = p.limit === null ? 'used, no limit' : !use ? `used, limit ${money(p.limit)}` : same ? `of ${money(p.limit)} limit` : `used, ${money(p.counted)} of a ${money(p.limit)} limit`;
   return (
@@ -91,6 +91,8 @@ function Person({ m, p, sheet }: { readonly m: PaneModel; readonly p: PanePerson
       {[...have, ...not].map((t) => {
         const h = p.hold[t.id];
         const k = markOf(p, t.id);
+        const at = h ? undefined : p.waits?.[t.id];
+        if (at !== undefined) return <SheetLine key={t.id} mark={<Mk is={k} />} name={t.name} dim line="waits for a second yes" act={at ? <a className="lnk" href={at}>Decide</a> : null} />;
         return <SheetLine key={t.id} mark={<Mk is={k} />} name={t.name} dim={!h} tone={k === 'fail' ? 'bad' : undefined} line={h ? (h[0] === null ? 'use not counted' : h[0] ? `${pl(h[0], 'use')}${h[1] ? `, ${h[1]} failed` : ''}` : 'not used') : ''} act={forPerson(m, t) && (h || !p.left) ? <CallText label={h ? 'Take' : 'Give'} call={giving(me, h ? { take: [t.id] } : { give: [t.id] })} /> : null} />;
       })}
       {p.left && !open.length ? null : (
