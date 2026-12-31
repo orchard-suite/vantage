@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.180.0](https://github.com/orchard-suite/vantage/compare/v11.179.0...v11.180.0) (2026-12-31)
+
+### Features
+
+* **vantage:** join a mail reply to its request ([fe7b992](https://github.com/orchard-suite/vantage/commit/fe7b992da712a347aa419747d8b7999c966b079d))
+* **vantage:** let a rule say who set it off ([db74369](https://github.com/orchard-suite/vantage/commit/db7436901162d695d4a1fd7e1dc57d5eaf220ad6))
+
 ## [11.179.0](https://github.com/orchard-suite/vantage/compare/v11.178.0...v11.179.0) (2026-12-31)
 
 ### Features
