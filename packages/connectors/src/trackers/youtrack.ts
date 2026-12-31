@@ -1,33 +1,21 @@
 /**
- * Reads a YouTrack project (REST, `<url>/api/`) for an import: its issues
- * page by page from the project's admin list, which archived projects
- * answer too, then each issue's links, comments, attachments, and the
- * project moves in its history, which carry the keys it had before. Times
- * come in Unix milliseconds and periods in minutes. Accounts YouTrack uses
- * for its own changes are marked as the system.
+ * Reads a YouTrack project (REST, `<url>/api/`): its issues page by page
+ * from the project's admin list, which archived projects answer too, then
+ * each issue's links, comments, attachments, and history, whose project
+ * moves carry the keys it had before. Times come in Unix milliseconds and
+ * periods in minutes. Accounts YouTrack uses for its own changes are marked
+ * as the system. A mail's HTML is written as Markdown, with each picture
+ * named by the file that holds it (`mail-text.ts`). A mirror reads the
+ * issues that changed the same way, each by its id.
  */
-import { z } from 'zod';
-import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
+import { createHash } from 'node:crypto';
 import { mediaType } from '../media-type.ts';
+import { isMail, mailText, type MailPicture } from './mail-text.ts';
 import { isoOf, linkTypeOf, withInverses, type Ticket, type TicketAttachment, type TicketLink, type TicketPerson, type TicketValue, type TrackerReader } from './ticket.ts';
+import { all, askOne, download, pages, projectOf, site, USER, YoutrackSourceSchema, ytPerson, type YoutrackSource, type YtCtx, type YtProject, type YtUser } from './youtrack-client.ts';
+import { activitiesOf, formerKeysOf, historyOf } from './youtrack-history.ts';
 
-export const YoutrackSourceSchema = z
-  .object({
-    url: z.string().url().describe('The instance, for example https://tracker.example.com'),
-    project: z.string().min(1).describe("The project's short name (SHOP) or its database id (0-12)"),
-    token: z.string().min(1).describe('Secret reference for a permanent token; on a laptop, the path of the file that holds it'),
-    pageSize: z.number().int().min(1).max(500).default(100),
-  })
-  .strict();
-
-export type YoutrackSource = z.output<typeof YoutrackSourceSchema>;
-
-interface YtUser {
-  login?: string;
-  email?: string;
-  fullName?: string;
-  name?: string;
-}
+export { YoutrackSourceSchema, ytPerson, type YoutrackSource } from './youtrack-client.ts';
 
 interface YtValue extends YtUser {
   minutes?: number;
@@ -51,20 +39,14 @@ interface YtIssue {
   resolved?: number | null;
   reporter?: YtUser | null;
   customFields?: YtField[];
+  project?: { id?: string } | null;
+  tags?: { name?: string }[];
+  channel?: { $type?: string } | null;
+  visibility?: { permittedUsers?: YtUser[] } | null;
+  watchers?: { issueWatchers?: { user?: YtUser | null }[] } | null;
 }
 
-const USER = 'login,email,fullName,name';
-const ISSUE_FIELDS = `id,idReadable,summary,description,created,updated,resolved,reporter(${USER}),customFields(name,$type,value(${USER},minutes,presentation,text))`;
-
-/** Accounts YouTrack makes its own changes as; history by them is the system's. */
-const SYSTEM = /^(login_change_handler_|custom_fields_user_|system_user@)/;
-
-export function ytPerson(u: YtUser | null | undefined): TicketPerson | undefined {
-  if (!u) return undefined;
-  const login = u.login ?? undefined;
-  if (login !== undefined && SYSTEM.test(login)) return { login, name: 'system', system: true };
-  return { ...(login !== undefined ? { login } : {}), ...(u.email ? { email: u.email } : {}), ...((u.fullName ?? u.name) ? { name: (u.fullName ?? u.name)! } : {}) };
-}
+const ISSUE_FIELDS = `id,idReadable,summary,description,created,updated,resolved,reporter(${USER}),project(id),tags(name),channel($type),visibility(permittedUsers(${USER})),watchers(issueWatchers(user(${USER}))),customFields(name,$type,value(${USER},minutes,presentation,text))`;
 
 /** A custom field's value in the ticket's typed shape; undefined when it is empty. */
 export function ytValue(f: YtField): TicketValue | undefined {
@@ -84,43 +66,10 @@ export function ytValue(f: YtField): TicketValue | undefined {
   return text !== undefined ? { type: 'text', value: text } : undefined;
 }
 
-type Ctx = ConnectorContext<YoutrackSource>;
-
-async function headers(ctx: Ctx): Promise<Record<string, string>> {
-  return { authorization: `Bearer ${await ctx.secrets(ctx.config.token)}`, accept: 'application/json' };
-}
-
-const api = (ctx: Ctx): string => `${ctx.config.url.replace(/\/$/, '')}/api`;
-
-/** Every row of a list, asked for a page at a time with $top and $skip. */
-async function* pages<T>(ctx: Ctx, h: Record<string, string>, path: string): AsyncIterable<T> {
-  const size = ctx.config.pageSize;
-  for (let skip = 0; ; skip += size) {
-    const rows = await fetchJson<T[]>(ctx, `${api(ctx)}${path}${path.includes('?') ? '&' : '?'}$top=${size}&$skip=${skip}`, { headers: h });
-    yield* rows;
-    if (rows.length < size) return;
-  }
-}
-
-async function all<T>(ctx: Ctx, h: Record<string, string>, path: string): Promise<T[]> {
-  const out: T[] = [];
-  for await (const r of pages<T>(ctx, h, path)) out.push(r);
-  return out;
-}
-
 /** Who a comment is for: anyone who sees the issue, its reporter too, or only the groups and people it names. Undefined when YouTrack says neither. */
 function audienceOf(v: { $type?: string } | null | undefined): 'team' | 'public' | undefined {
   if (v?.$type === 'UnlimitedVisibility') return 'public';
   return v?.$type === 'LimitedVisibility' ? 'team' : undefined;
-}
-
-/** The project's database id, from its short name when that is what the source gives. */
-async function projectId(ctx: Ctx, h: Record<string, string>): Promise<string> {
-  const p = ctx.config.project;
-  if (/^\d+-\d+$/.test(p)) return p;
-  const found = (await all<{ id: string; shortName: string }>(ctx, h, '/admin/projects?fields=id,shortName')).find((x) => x.shortName.toLowerCase() === p.toLowerCase());
-  if (!found) throw new Error(`YouTrack has no project ${p} that this token can read`);
-  return found.id;
 }
 
 interface YtLink {
@@ -141,16 +90,6 @@ function linksOf(rows: readonly YtLink[]): TicketLink[] {
   return out;
 }
 
-/** The key a project move took away: YouTrack sends the number and the project, never the readable key. */
-interface YtIssueKey {
-  numberInProject?: number;
-  project?: { shortName?: string };
-}
-
-function keyOf(k: YtIssueKey): string {
-  return k.project?.shortName && k.numberInProject !== undefined ? `${k.project.shortName}-${k.numberInProject}` : '';
-}
-
 /** Where an attachment downloads from: its url under the instance, signed with the same token. */
 export function attachmentUrl(base: string, url: string): string {
   if (/^https?:\/\//.test(url)) return url;
@@ -159,40 +98,163 @@ export function attachmentUrl(base: string, url: string): string {
   return path && url.startsWith(`${path}/`) ? `${u.origin}${url}` : `${base.replace(/\/$/, '')}${url}`;
 }
 
-async function ticketOf(ctx: Ctx, h: Record<string, string>, i: YtIssue): Promise<Ticket> {
+interface YtFile {
+  id: string;
+  name: string;
+  url: string;
+  size?: number;
+  mimeType?: string;
+}
+
+interface YtComment {
+  id: string;
+  text?: string | null;
+  created: number;
+  updated?: number | null;
+  author?: YtUser;
+  deleted?: boolean;
+  visibility?: { $type?: string } | null;
+  attachments?: { id?: string; name?: string }[];
+}
+
+const decoded = (s: string): string => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+
+/** A picture written into a mail's own HTML, as a file: YouTrack keeps none for it. */
+const DATA = /^data:([\w.+-]+\/[\w.+-]+)?(?:;[\w-]+=[^;,]*)*;base64,([\s\S]*)$/i;
+
+/** The files of an issue as its texts name them, and the ones found inside the texts. */
+class Files {
+  readonly inline = new Map<string, TicketAttachment>();
+  constructor(private readonly files: readonly YtFile[]) {}
+
+  /** Which file a picture's address is; undefined for one on the web. */
+  readonly find = (src: string): MailPicture | undefined => {
+    const id = /\/files\/(\d+-\d+)/.exec(src)?.[1];
+    const cid = /^cid:([^@]*)/i.exec(src)?.[1];
+    const name = decoded(cid ?? src);
+    const held = this.files.find((f) => f.id === id) ?? this.files.find((f) => f.name === name);
+    if (held) return { file: held.name };
+    const data = DATA.exec(src);
+    if (data) {
+      const bytes = Buffer.from(data[2]!, 'base64');
+      const at = `inline-${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}`;
+      const type = mediaType(data[1] ?? 'application/octet-stream');
+      const file = { id: at, name: `${at}.${type.split('/')[1]!.replace(/\W.*$/, '')}`, url: src, size: bytes.length, contentType: type };
+      this.inline.set(at, file);
+      return { file: file.name };
+    }
+    return /^https?:/i.test(src) ? undefined : { gone: 'a picture YouTrack did not keep' };
+  };
+
+  /** A text as Markdown, then each file sent with it that it does not draw. */
+  text(said: string | null | undefined, sent: readonly { id?: string; name?: string }[] = []): string {
+    const drawn = new Set<string>();
+    const text = isMail(said ?? '')
+      ? mailText(said!, (src) => {
+          const at = this.find(src);
+          if (at && 'file' in at) drawn.add(at.file);
+          return at;
+        })
+      : // YouTrack gives a picture's size in braces after it.
+        (said ?? '').replace(/(!\[[^\]\n]*\]\(([^)\n]*)\))(?:\{[^}\n]*\})?/g, (_, picture: string, name: string) => (drawn.add(decoded(name.trim())), picture));
+    const rest = sent.flatMap((f) => (f.name && !drawn.has(f.name) ? [`![${f.name.replace(/[[\]]/g, '')}](${encodeURIComponent(f.name).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)})`] : []));
+    return [text, ...(rest.length ? [rest.join('\n')] : [])].filter((x) => x.trim()).join('\n\n');
+  }
+}
+
+/** How a ticket of a help desk came in; undefined when someone on the team made it. */
+const CHANNELS: Readonly<Record<string, string>> = { MailboxChannel: 'Email', FeedbackForm: 'Form' };
+
+/** Who follows an issue beside whoever wrote it: on a help desk the people copied on its mail, elsewhere its watchers. */
+function followersOf(i: YtIssue, project: YtProject): TicketPerson[] {
+  const users = project.desk ? (i.visibility?.permittedUsers ?? []) : (i.watchers?.issueWatchers ?? []).map((w) => w.user);
+  const people = users.flatMap((u) => ytPerson(u) ?? []).filter((p) => !p.system && p.login !== i.reporter?.login && (!project.mailbox || p.email?.toLowerCase() !== project.mailbox.toLowerCase()));
+  return [...new Map(people.map((p) => [p.login ?? p.email, p])).values()];
+}
+
+async function ticketOf(ctx: YtCtx, project: YtProject, i: YtIssue): Promise<Ticket> {
   const base = `/issues/${encodeURIComponent(i.id)}`;
-  const [links, comments, attachments, moves] = await Promise.all([
-    all<YtLink>(ctx, h, `${base}/links?fields=direction,linkType(name,sourceToTarget,targetToSource),issues(idReadable)`),
-    all<{ id: string; text?: string; created: number; author?: YtUser; deleted?: boolean; visibility?: { $type?: string } | null }>(ctx, h, `${base}/comments?fields=id,text,created,deleted,visibility($type),author(${USER})`),
-    all<{ id: string; name: string; url: string; size?: number; mimeType?: string }>(ctx, h, `${base}/attachments?fields=id,name,url,size,mimeType`),
-    all<{ removed?: YtIssueKey[] | YtIssueKey }>(ctx, h, `${base}/activities?categories=ProjectCategory&fields=removed(numberInProject,project(shortName))`),
+  const [links, comments, attachments, activities] = await Promise.all([
+    all<YtLink>(ctx, `${base}/links?fields=direction,linkType(name,sourceToTarget,targetToSource),issues(idReadable)`),
+    all<YtComment>(ctx, `${base}/comments?fields=id,text,created,updated,deleted,visibility($type),attachments(id,name),author(${USER})`),
+    all<YtFile>(ctx, `${base}/attachments?fields=id,name,url,size,mimeType`),
+    activitiesOf(ctx, i.id),
   ]);
   const fields: Record<string, TicketValue> = {};
   for (const f of i.customFields ?? []) {
     const v = ytValue(f);
     if (v) fields[f.name] = v;
   }
-  const former = [...new Set(moves.flatMap((m) => (Array.isArray(m.removed) ? m.removed : m.removed ? [m.removed] : []).map(keyOf)).filter((k) => k && k !== i.idReadable))];
+  const tags = (i.tags ?? []).flatMap((t) => t.name ?? []);
+  if (tags.length) fields['Tags'] ??= { type: 'choice', values: tags };
+  const channel = CHANNELS[i.channel?.$type ?? ''];
+  if (channel) fields['Channel'] ??= { type: 'choice', values: [channel] };
+  const files = new Files(attachments);
+  const body = files.text(i.description);
+  const said = comments.filter((c) => !c.deleted).flatMap((c): Ticket['comments'] => {
+    const text = files.text(c.text, c.attachments);
+    if (!text.trim()) return [];
+    const author = ytPerson(c.author);
+    const audience = audienceOf(c.visibility);
+    return [{ id: c.id, ...(author ? { author } : {}), at: isoOf(c.created), ...(c.updated && c.updated > c.created ? { edited: isoOf(c.updated) } : {}), text, ...(audience ? { audience } : {}) }];
+  });
+  const former = formerKeysOf(activities, i.idReadable);
+  const history = historyOf(activities);
   const reporter = ytPerson(i.reporter);
+  const followers = followersOf(i, project);
   return {
     key: i.idReadable,
-    url: `${ctx.config.url.replace(/\/$/, '')}/issue/${i.idReadable}`,
+    url: `${site(ctx)}/issue/${i.idReadable}`,
     title: i.summary ?? i.idReadable,
-    body: i.description ?? '',
+    body,
     created: isoOf(i.created),
     ...(i.updated ? { updated: isoOf(i.updated) } : {}),
     ...(i.resolved ? { resolved: isoOf(i.resolved) } : {}),
     ...(reporter ? { reporter } : {}),
+    ...(followers.length ? { followers } : {}),
     fields,
     links: linksOf(links),
-    comments: comments.filter((c) => !c.deleted && c.text?.trim()).map((c) => {
-      const author = ytPerson(c.author);
-      const audience = audienceOf(c.visibility);
-      return { id: c.id, ...(author ? { author } : {}), at: isoOf(c.created), text: c.text!, ...(audience ? { audience } : {}) };
-    }),
-    attachments: attachments.map((a) => ({ id: a.id, name: a.name, url: attachmentUrl(ctx.config.url, a.url), ...(a.size !== undefined ? { size: a.size } : {}), ...(a.mimeType ? { contentType: mediaType(a.mimeType) } : {}) })),
+    comments: said,
+    attachments: [...attachments.map((a) => ({ id: a.id, name: a.name, url: attachmentUrl(ctx.config.url, a.url), ...(a.size !== undefined ? { size: a.size } : {}), ...(a.mimeType ? { contentType: mediaType(a.mimeType) } : {}) })), ...files.inline.values()],
     ...(former.length ? { formerKeys: former } : {}),
+    ...(history.length ? { history } : {}),
+    ...(project.desk ? { desk: {} } : {}),
   };
+}
+
+/** How many issues are read side by side. */
+const AT_ONCE = 4;
+
+/** The tickets of these issues, in their order, a few read at a time. */
+async function ticketsOf(ctx: YtCtx, project: YtProject, issues: readonly YtIssue[]): Promise<Ticket[]> {
+  const out: Ticket[] = [];
+  for (let at = 0; at < issues.length; at += AT_ONCE) out.push(...(await Promise.all(issues.slice(at, at + AT_ONCE).map((i) => ticketOf(ctx, project, i)))));
+  return out;
+}
+
+/** Every ticket of the project. */
+export async function readYoutrackTickets(ctx: YtCtx, project: YtProject): Promise<Ticket[]> {
+  const read: YtIssue[] = [];
+  for await (const i of pages<YtIssue>(ctx, `/admin/projects/${encodeURIComponent(project.id)}/issues?fields=${ISSUE_FIELDS}`)) read.push(i);
+  return withInverses(await ticketsOf(ctx, project, read));
+}
+
+/** These tickets, each by its id or its key, and the ones the project holds no more: deleted, or moved to another. */
+export async function readYoutrackTicketsById(ctx: YtCtx, project: YtProject, ids: readonly string[]): Promise<{ readonly tickets: Ticket[]; readonly gone: string[] }> {
+  const read: YtIssue[] = [];
+  const gone: string[] = [];
+  for (const id of ids) {
+    const i = await askOne<YtIssue>(ctx, `/issues/${encodeURIComponent(id)}?fields=${ISSUE_FIELDS}`);
+    if (!i || (i.project?.id !== undefined && i.project.id !== project.id)) gone.push(id);
+    else read.push(i);
+  }
+  return { tickets: await ticketsOf(ctx, project, read), gone };
 }
 
 export const youtrackReader: TrackerReader<YoutrackSource> = {
@@ -201,16 +263,12 @@ export const youtrackReader: TrackerReader<YoutrackSource> = {
   fields: { state: 'State', type: 'Type', owner: 'Assignee' },
   describe: (s) => `YouTrack ${s.url.replace(/\/$/, '')} project ${s.project}`,
   async *read(ctx) {
-    const h = await headers(ctx);
-    const id = await projectId(ctx, h);
-    const read: Ticket[] = [];
-    for await (const i of pages<YtIssue>(ctx, h, `/admin/projects/${encodeURIComponent(id)}/issues?fields=${ISSUE_FIELDS}`)) read.push(await ticketOf(ctx, h, i));
+    const read = await readYoutrackTickets(ctx, await projectOf(ctx));
     ctx.log.info('youtrack project read', { project: ctx.config.project, issues: read.length });
-    yield* withInverses(read);
+    yield* read;
   },
   async download(ctx, a: TicketAttachment) {
-    const res = await ctx.fetch(a.url, { headers: await headers(ctx), signal: ctx.signal });
-    if (!res.ok) throw new HttpError(res.status, a.url, await res.text());
-    return res.body ?? new Blob([]).stream();
+    const data = DATA.exec(a.url);
+    return data ? new Blob([Buffer.from(data[2]!, 'base64')]).stream() : download(ctx, a.url);
   },
 };

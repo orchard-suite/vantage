@@ -36,12 +36,12 @@
  */
 import { z } from 'zod';
 import { batchWarnings, type Batch } from '../../batch.ts';
-import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
-import { mediaType } from '../../media-type.ts';
+import type { Connector, ConnectorContext } from '../../connector.ts';
 import { FIELDS_MAX, jiraExtraFields, jiraReader, JiraSourceSchema, readJiraFields, readJiraTickets, readJiraTicketsByKey } from '../../trackers/jira.ts';
 import { jiraDesk } from '../../trackers/jira-desk.ts';
 import type { ExtraFields } from '../../trackers/jira-fields.ts';
-import type { FilledTicket, Ticket } from '../../trackers/ticket.ts';
+import { Owed, withFiles, type MirrorFiles } from '../../trackers/mirror-files.ts';
+import type { FilledTicket } from '../../trackers/ticket.ts';
 import { holdDashboards } from '../../trackers/jira-dashboards.ts';
 import { readJiraSetup } from '../../trackers/jira-setup.ts';
 import { readJiraUses } from '../../trackers/jira-uses.ts';
@@ -59,8 +59,7 @@ export type JiraMirrorConfig = z.output<typeof JiraMirrorConfigSchema>;
 export const OVERLAP_MINUTES = 5;
 
 const SINCE = 'jira-mirror:since';
-const FILES = 'jira-mirror:files';
-const OWED = 'jira-mirror:owed';
+const FILES: MirrorFiles<JiraMirrorConfig> = { files: 'jira-mirror:files', owed: 'jira-mirror:owed', says: 'jira mirror', download: (ctx, a) => jiraReader.download(ctx, a) };
 const FILL = 'jira-mirror:fill';
 const USES = 'jira-mirror:uses';
 
@@ -72,58 +71,6 @@ export const FILL_MOST = 5_000;
 
 /** Where a fill stopped: the fields it reads, and the last ticket it read. */
 const FillMark = z.object({ fields: z.array(z.string()), after: z.string().min(1) }).strict();
-
-const Files = z.record(z.string(), z.string().regex(/^[0-9a-f]{64}$/));
-/** The attachment ids not yet sent, by their ticket's key. */
-const Owed = z.record(z.string(), z.array(z.string()).min(1));
-type Owed = z.output<typeof Owed>;
-
-/**
- * The tickets with each attachment's bytes sent to the hub, by the hashes
- * kept from earlier runs or sent now, and the files still owed. Each file
- * sent, and each still owed with those owed before, is held as it happens,
- * so a run stopped here keeps them.
- */
-async function withFiles(ctx: ConnectorContext<JiraMirrorConfig>, tickets: readonly Ticket[], before: Owed): Promise<{ tickets: Ticket[]; owed: Owed }> {
-  const kept = Files.safeParse(ctx.kept?.get(FILES));
-  const sent: Record<string, string> = kept.success ? { ...kept.data } : {};
-  const owed: Owed = {};
-  const owe = (key: string, id: string): void => {
-    (owed[key] ??= []).push(id);
-    ctx.kept?.hold(OWED, { ...before, ...owed });
-  };
-  const out: Ticket[] = [];
-  let failed = 0;
-  for (const t of tickets) {
-    const attachments: Ticket['attachments'] = [];
-    for (const a of t.attachments) {
-      let sha = sent[a.id];
-      if (!sha && !ctx.files) owe(t.key, a.id);
-      else if (!sha && ctx.files) {
-        try {
-          sha = await ctx.files.put(await jiraReader.download(ctx, a), mediaType(a.contentType));
-          sent[a.id] = sha;
-          ctx.kept?.hold(FILES, sent);
-        } catch (err) {
-          if (ctx.signal.aborted) throw err;
-          if (err instanceof HttpError && err.status === 404) {
-            ctx.log.warn('jira mirror file gone', { ticket: t.key, attachment: a.id });
-          } else {
-            failed++;
-            owe(t.key, a.id);
-            ctx.log.warn('jira mirror file not sent', { ticket: t.key, attachment: a.id, error: (err as Error).message });
-          }
-        }
-      }
-      attachments.push(sha ? { ...a, sha256: sha } : a);
-    }
-    out.push({ ...t, attachments });
-  }
-  ctx.kept?.set(FILES, sent);
-  if (!ctx.files) ctx.log.warn('jira mirror has no file drop; files wait for a run in a runner', { tickets: tickets.length });
-  if (failed) ctx.log.warn('jira mirror files failed', { failed });
-  return { tickets: out, owed };
-}
 
 /** What the run reads of each ticket beyond the usual fields: the ones the mapping names, and a service desk's own. */
 async function runFields(ctx: ConnectorContext<JiraMirrorConfig>): Promise<ExtraFields> {
@@ -138,14 +85,14 @@ async function runFields(ctx: ConnectorContext<JiraMirrorConfig>): Promise<Extra
  */
 async function namedRead(ctx: ConnectorContext<JiraMirrorConfig>): Promise<Batch> {
   const began = ctx.now();
-  const before = Owed.safeParse(ctx.kept?.get(OWED));
+  const before = Owed.safeParse(ctx.kept?.get(FILES.owed));
   const owedBefore = before.success ? before.data : {};
   const extra = await runFields(ctx);
   const named = await readJiraTicketsByKey(ctx, [...new Set([...(ctx.config.keys ?? []), ...Object.keys(owedBefore)])], extra);
   if (named.gone.length) ctx.log.warn('jira mirror named tickets gone', { tickets: named.gone });
   const gone = new Set(named.gone);
-  const { tickets, owed } = await withFiles(ctx, named.tickets, Object.fromEntries(Object.entries(owedBefore).filter(([k]) => !gone.has(k))));
-  ctx.kept?.set(OWED, owed);
+  const { tickets, owed } = await withFiles(ctx, FILES, named.tickets, Object.fromEntries(Object.entries(owedBefore).filter(([k]) => !gone.has(k))));
+  ctx.kept?.set(FILES.owed, owed);
   // The mark stays as the last net left it, so the next net reads every change since.
   const mark = ctx.kept?.get(SINCE);
   if (mark !== undefined) ctx.kept?.set(SINCE, mark);
@@ -222,7 +169,7 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
     }
     const began = ctx.now();
     const last = ctx.kept?.get(SINCE);
-    const before = Owed.safeParse(ctx.kept?.get(OWED));
+    const before = Owed.safeParse(ctx.kept?.get(FILES.owed));
     // State kept before files were owed may have lost one for good: without an owed list, read every ticket once more to find it.
     const since = !ctx.config.readAll && before.success && typeof last === 'string' && !Number.isNaN(Date.parse(last)) ? (began.getTime() - Date.parse(last)) / 60_000 + OVERLAP_MINUTES : undefined;
     const owedBefore = before.success ? before.data : {};
@@ -233,9 +180,9 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
     const again = since === undefined ? { tickets: [], gone: [] } : await readJiraTicketsByKey(ctx, [...new Set([...Object.keys(owedBefore), ...(ctx.config.keys ?? [])])].filter((k) => !read.has(k)), extra);
     if (again.gone.length) ctx.log.warn('jira mirror owed files gone with their tickets', { tickets: again.gone });
     const gone = new Set(again.gone);
-    const { tickets, owed } = await withFiles(ctx, [...again.tickets, ...changed], Object.fromEntries(Object.entries(owedBefore).filter(([k]) => !gone.has(k))));
+    const { tickets, owed } = await withFiles(ctx, FILES, [...again.tickets, ...changed], Object.fromEntries(Object.entries(owedBefore).filter(([k]) => !gone.has(k))));
     ctx.kept?.set(SINCE, began.toISOString());
-    ctx.kept?.set(OWED, owed);
+    ctx.kept?.set(FILES.owed, owed);
     const owes = Object.values(owed).reduce((n, ids) => n + ids.length, 0);
     ctx.log.info('jira mirror read', { project: ctx.config.project, tickets: tickets.length, full: since === undefined, retried: again.tickets.length, owed: owes });
     const warned: string[] = [];

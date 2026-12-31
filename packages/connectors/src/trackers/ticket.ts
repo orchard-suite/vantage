@@ -68,6 +68,7 @@ export const TicketSchema = z
     updated: z.string().optional(),
     resolved: z.string().optional().describe('ISO time it was closed, when it is'),
     reporter: TicketPersonSchema.optional(),
+    followers: z.array(TicketPersonSchema).optional().describe('Who else follows it: the people copied on its mail, or its watchers; left out when the tracker names none'),
     fields: z.record(z.string(), TicketValueSchema),
     links: z.array(z.object({ type: z.enum(TICKET_LINKS), key: z.string().min(1) }).strict()),
     versions: z
@@ -75,7 +76,7 @@ export const TicketSchema = z
       .strict()
       .optional()
       .describe('The versions it is to ship in and the ones it was found in, each by its id in the tracker, which a rename leaves as it is'),
-    comments: z.array(z.object({ id: z.string(), author: TicketPersonSchema.optional(), at: z.string(), text: z.string(), audience: z.enum(['team', 'public']).optional().describe('Who may read it, as the tracker says: public is whoever opened the ticket too, team is the people who work it; left out when the tracker does not say, and never guessed (VAN-3155)') }).strict()),
+    comments: z.array(z.object({ id: z.string(), author: TicketPersonSchema.optional(), at: z.string(), edited: z.string().optional().describe('ISO time its words last changed, where the tracker says; its new words then take the place of the old ones'), text: z.string(), audience: z.enum(['team', 'public']).optional().describe('Who may read it, as the tracker says: public is whoever opened the ticket too, team is the people who work it; left out when the tracker does not say, and never guessed (VAN-3155)') }).strict()),
     attachments: z.array(z.object({ id: z.string(), name: z.string(), url: z.string(), size: z.number().optional(), contentType: z.string().optional(), sha256: z.string().regex(/^[0-9a-f]{64}$/).optional().describe("Set when a mirror's connector already sent the file's bytes to the hub (VAN-3076)") }).strict()),
     formerKeys: z.array(z.string()).optional().describe('Keys it had before it moved from another project'),
     history: z
