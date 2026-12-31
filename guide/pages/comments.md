@@ -1,11 +1,11 @@
 ## Pick the right kind of comment
 
-There are two, and they do different things.
+There are two, and they do different things. One is a comment, the other is a note.
 
 | You want | Use |
 |---|---|
 | Something changed | A comment to Sprout. Only you see it. |
-| To talk with other people | A comment on the document. Everyone who can open it sees it. |
+| To talk with other people | A note on the thing itself. Everyone who can open it sees it. |
 
 ## Get something changed
 
@@ -25,17 +25,38 @@ Sprout answers each comment and says what it changed.
 
 Do it here first. Then do it in your own space.
 
-![Leave a comment](pictures/practices/comment-on-a-diagram.json)
+![Leave a note](pictures/practices/comment-on-a-diagram.json)
 
 1. Open the document and press the first button at the top right.
 
-   ![Two comments on a diagram, and the box to add one](pictures/comments-dock.webp)
+   ![The notes on a diagram, and the box to add one](pictures/comments-dock.webp)
 
-2. Type your comment. Type **@** and a name to get someone's attention.
+2. Type your note. Type **@** and a name to get someone's attention.
 3. On a diagram, press **Pick boxes** and press the boxes you mean.
-4. Press **Comment**.
+4. Press **Add note**.
 
-When it is settled, press **Resolve**. The comment closes and is kept.
+An item, a goal, and a decision have the same notes. They are under **Notes**, at the foot of the page.
+
+## Find what still needs someone
+
+Notes sort themselves, so you do not have to read them all.
+
+![The notes on an item: what is open, what was settled, and the rest](pictures/item-notes.webp)
+
+1. **Open** is what still waits: a question nobody has answered, or a note that names someone who has not replied.
+2. **Settled** is what people agreed. Each line is the answer, so you can read it without the talk behind it.
+3. **Notes** is everything else worth knowing.
+4. **Agent work** and **History** are one line each. Press one to see every turn an agent took, or every change to the item.
+
+Press any line to read all of it, with its replies.
+
+## Settle a talk
+
+1. Press the note, then **Settle**.
+2. Write one line that says what was decided, such as "The till keeps the old price for a day."
+3. Press **Settle** again.
+
+The note moves to **Settled** and shows your line. The talk is kept under it. Press **Open again** if it turns out not to be over.
 
 ---
 
@@ -65,25 +86,25 @@ If you may not edit the document, Sprout offers to pass your words on to someone
 
 ## Ask Sprout in front of everyone
 
-Write `@Sprout` in a comment on the document. Its answer comes as a reply that everyone can read.
+Write `@Sprout` in a note. Its answer comes as a reply that everyone can read.
 
-## Answer, close, and open again
+## Answer a note, or change your own
 
-Press **Reply** under a comment to keep one talk together. A resolved comment can be opened again. Only you can change your own words.
+Press a note, then **Reply**, to keep one talk together. The three dots hold the rest: change your words, or **Take it back**. A note you take back leaves the page.
 
-If a box or a passage is removed, the comments on it stay. They are marked, so you know they point at nothing.
+If a box or a passage is removed, the notes on it stay. They are marked, so you know they point at nothing.
 
-## Where you can comment
+## Where you can write a note
 
-On pages, slides, diagrams, decision records, and items. Anyone who can open a thing can comment on it. Someone with only a [guest link](view:share) cannot.
+On pages, slides, diagrams, decision records, and items. Anyone who can open a thing can write a note on it. Someone with only a [guest link](view:share) cannot.
 
 ```quiz
-- ask: 'You want a teammate to read your comment. Which kind do you write?'
-  right: 'A comment on the document'
+- ask: 'You want a teammate to read what you write. Which kind do you pick?'
+  right: 'A note on the document'
   wrong:
     - 'A comment to Sprout'
     - 'A note for all of them'
-  why: 'Only you see a comment to Sprout. Everyone who can open the document sees the other kind.'
+  why: 'Only you see a comment to Sprout. Everyone who can open the document sees a note.'
   part: 'Pick the right kind of comment'
 - ask: 'You marked five places for Sprout. When does it start?'
   right: 'When you press Send'
@@ -99,11 +120,11 @@ On pages, slides, diagrams, decision records, and items. Anyone who can open a t
     - 'You must do it yourself'
   why: 'The comment then shows how far the item is.'
   part: 'What comes back'
-- ask: 'A talk on a page is settled. What do you press?'
-  right: 'Resolve'
+- ask: 'You all agreed on the answer to a note. What do you press?'
+  right: 'Settle, and write the answer in one line'
   wrong:
-    - 'Delete'
+    - 'Take it back'
     - 'Pick boxes'
-  why: 'The comment closes and is kept. It can be opened again.'
-  part: 'Talk with other people'
+  why: 'The next reader sees the answer without the talk. The talk is kept under it.'
+  part: 'Settle a talk'
 ```

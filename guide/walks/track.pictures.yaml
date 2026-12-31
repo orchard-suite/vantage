@@ -8,7 +8,7 @@ pictures:
     at: /w/payments/work/PAY-100
     pad: 0
     crop: {x: 12, y: 12, height: 790}
-    marks: [{after: css .nw-road}, {after: css .nw-say}, {after: css .oi-lead p}, {after: 'css #done-when .oi-n'}, {after: 'css #activity .fo-n'}, {after: css .ic-facts dt >> nth=0}]
+    marks: [{after: css .nw-road}, {after: css .nw-say}, {after: css .oi-lead p}, {after: 'css #done-when .oi-n'}, {after: 'css #notes .fo-n'}, {after: css .ic-facts dt >> nth=0}]
   - name: item-summary
     at: /w/payments/work/PAY-100
     of: css .sz

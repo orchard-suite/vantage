@@ -326,6 +326,8 @@ features:
     - POST /api/v1/decisions/:ref/comments/:comment/resolve
     - GET /api/v1/documents/:id/comments
     - POST /api/v1/documents/:id/comments
+    - DELETE /api/v1/documents/:id/comments/:comment
+    - PATCH /api/v1/documents/:id/comments/:comment
     - POST /api/v1/documents/:id/comments/:comment/resolve
     - GET /api/v1/workspaces/:workspace/documents/:doc/comments
     - POST /api/v1/workspaces/:workspace/documents/:doc/comments
@@ -341,6 +343,7 @@ features:
     api:
     - GET /api/v1/decisions/:ref/people
     - GET /api/v1/documents/:id/people
+    - GET /api/v1/items/:item/people
     - GET /api/v1/me/mentions
     - GET /api/v1/workspaces/:workspace/documents/:doc/people
     pages: ["/?show=mentions"]
@@ -513,7 +516,9 @@ features:
     - GET /api/v1/items/:item/notes
     - POST /api/v1/items/:item/notes
     - PATCH /api/v1/items/:item/notes/:note
+    - POST /api/v1/items/:item/notes/:note/reopen
     - POST /api/v1/items/:item/notes/:note/retract
+    - POST /api/v1/items/:item/notes/:note/settle
     - POST /api/v1/items/:item/release
     - POST /api/v1/items/:item/restore
     - GET /api/v1/items/:item/summary

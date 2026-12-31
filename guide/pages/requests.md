@@ -243,7 +243,7 @@ When you mark a request as a duplicate, the people who asked for it move to the 
 
 Is the request for another team? Do not decline it. Send it on.
 
-1. Open the request and go to **Activity**. Under the box for a note, press **Not yours to answer? Send it on**.
+1. Open the request and go to **Notes**. Under the box for a note, press **Not yours to answer? Send it on**.
 2. Vantage reads the request and picks a team. Choose another if you know better.
 3. Say why, in a few words. Everyone who follows the request reads it.
 4. Press **Send it on**.
@@ -295,7 +295,7 @@ Each row shows the person's group, the type, and the **Time left**, such as "3h 
 
 ### Write to the person who asked, or only to your team {#write-a-note}
 
-Open **Activity** on the request and write your note. Then pick who it is for.
+Open **Notes** on the request and write your note. Then pick who it is for.
 
 ![The box for a note on a request, with a button for the team and one for the person who asked](pictures/request-note.webp)
 
@@ -308,7 +308,7 @@ Open **Activity** on the request and write your note. Then pick who it is for.
 
 You see this when your space has [help pages](#help-pages).
 
-A file you add is read by the same people as its note. Each note says **Team** or **Public**. If you picked the wrong one, open **Edit or retract** under the note and change it. The page keeps a line that says you did. A note that was public for a while may have been read.
+A file you add is read by the same people as its note. Each note says **Team** or **Public**. If you picked the wrong one, press the note, then the three dots, and change it. The page keeps a line that says you did. A note that was public for a while may have been read.
 
 ---
 

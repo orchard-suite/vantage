@@ -26,7 +26,6 @@ export const ITEM_CSS = `
 .ic-nobody{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
 .ic-nobody>.none{margin:0;color:var(--muted);font-size:var(--fs-m)}
 .ic-nobody>form{flex-basis:100%}
-.item-case .item-runs>h2{margin:0 0 10px;font:var(--w-strong) var(--fs-m) var(--font);color:var(--ink)}
 .it-fact-btn{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .it-fact-btn:hover{color:var(--accent-ink)}
 .it-sited{display:flex;flex-direction:column;gap:2px}
@@ -51,7 +50,6 @@ form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 .item-links li>a{display:inline-block;min-height:24px;line-height:24px}
 .item-links .t{color:var(--muted)}
 @container main (max-width:640px){
-.item-case .tl-h a.key{display:inline-block;min-width:44px;padding-block:14px;margin-block:-14px}
 .ip-card .ip-tick{width:44px;height:44px;margin:-14px}
 .it-fact-btn,.ic-up-step a,.case:not(.item-case) .psub a{min-height:44px}
 .ic-parent{min-height:44px;flex-wrap:wrap;row-gap:2px}
@@ -80,11 +78,8 @@ form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 .item-quiet>summary::-webkit-details-marker{display:none}
 .item-quiet>summary:hover{color:var(--ink)}
 .item-quiet[open]>summary{margin-bottom:8px}
-.item-say{margin:14px 0 0}
-.item-say .field{max-width:none}
 .work-note textarea{resize:vertical}
 .rq-acts{display:flex;flex-wrap:wrap;gap:8px}
-.work-note-reach{margin:0;color:var(--muted);font-size:var(--fs-s);line-height:1.45}
 .rec-props .role{display:inline-flex;align-items:center;height:20px;padding:0 7px;border:1px solid var(--line2);border-radius:var(--r-pill);font-size:var(--fs-s);color:var(--ink2)}
 .rec-props .since{color:var(--muted)}
 .rec-props .none{color:var(--muted)}

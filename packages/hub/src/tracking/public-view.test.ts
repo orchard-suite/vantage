@@ -10,6 +10,7 @@ import { PAGE_HEADER } from '../web/app-paths.ts';
 import { findItem, findReadable } from './access.ts';
 import { align } from './align.ts';
 import { editNote } from './note-fix.ts';
+import { settleNote } from './note-thread.ts';
 import { answerQuestion, ask } from './questions.ts';
 import { find } from './read.ts';
 import { suggest } from './suggest.ts';
@@ -67,6 +68,15 @@ describe('the public view of a request', () => {
     await file(ada, `${TEAM}-loose.txt`);
     await note(ctx, ada.principal, 'ASK-1', 'Card payments, or cash too?', k(), { audience: 'public', files: [await file(ada, 'choices.txt')] });
     await note(ctx, bob.principal, 'ASK-1', 'Both, please.', k(), { files: [await file(bob, 'receipt.txt')] });
+    // What came of a talk is read by whoever read the talk when it was settled, even once the talk is let out.
+    const noted = async (text: string, more: Parameters<typeof note>[5]) => {
+      await note(ctx, ada.principal, 'ASK-1', text, k(), more);
+      return Number((await ctx.db.query<{ position: string }>("select max(position) as position from item_events where type = 'noted'"))[0]!.position);
+    };
+    const inside = await noted('When can the page open?', { audience: 'team' });
+    await settleNote(ctx, ada.principal, 'ASK-1', { id: inside, outcome: `After the ${TEAM} audit.` }, k());
+    await editNote(ctx, ada.principal, 'ASK-1', { id: inside, audience: 'public' }, k());
+    await settleNote(ctx, ada.principal, 'ASK-1', { id: await noted('Is one page enough?', { audience: 'public' }), outcome: 'One page is enough.' }, k());
     await link(ctx, ada.principal, 'ASK-1', { rel: 'waits-on', target: 'ASK-3', why: `Same ${TEAM} code.` }, k());
     for (const target of ['ASK-2', 'VLT-1']) await link(ctx, ada.principal, 'ASK-1', { rel: 'proof', target }, k());
     await put(ctx, ada.principal, { item: 'ASK-1', owner: 'me' }, k());
@@ -111,6 +121,7 @@ describe('the public view of a request', () => {
     for (const way of ['page', 'page model', 'item', 'list', 'text ', 'found by its title', 'palette', 'Sprout']) expect([way, said[way]!.includes('A refund page')]).toEqual([way, true]);
     for (const way of ['page model', 'notes', 'history', 'text #notes', 'feed']) expect([way, said[way]!.includes('Card payments, or cash too?'), said[way]!.includes('Both, please.')]).toEqual([way, true, true]);
     expect(said['notices']).toContain('Card payments, or cash too?');
+    for (const way of ['page model', 'text #notes']) expect([way, said[way]!.includes('One page is enough.'), said[way]!.includes('When can the page open?')]).toEqual([way, true, true]);
     // The work it became: by its title, and in a restricted space by its state alone.
     const view = JSON.parse(said['item']!) as { body: string; card: { became: { title?: string; key?: string }[]; owner: string } };
     expect(view.card.became.map((w) => w.title)).toEqual(['Build the refund page', undefined]);

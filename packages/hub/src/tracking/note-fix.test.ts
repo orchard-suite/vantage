@@ -14,6 +14,7 @@ import { findItem } from './access.ts';
 import { history, notes } from './read.ts';
 import { move, note, put } from './write.ts';
 import { editNote, retractNote } from './note-fix.ts';
+import { reopenNote, settleNote } from './note-thread.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -136,5 +137,35 @@ describe('edit and retract a note (VAN-3006)', () => {
     const yes = await t.json(`/api/v1/items/ADA-1/notes/${wrong}/retract`, { method: 'POST', headers: { ...bob.headers, 'idempotency-key': 'h3' }, body: JSON.stringify({}) });
     expect(yes.status).toBe(200);
     expect((await findItem(t.ctx, cy, 'ADA-1')).item.notes).toBe(0);
+  });
+
+  test('a talk that loses its thread, a settled note that still reads open, or a report said twice', async () => {
+    const { t, ada, bob, cy, dee, wrong } = await seeded();
+    const rows = async (p = ada) => {
+      const f = await findItem(t.ctx, p, 'ADA-1');
+      const talk = await itemTalk(t.ctx, p, f, await timelineOf(t.ctx, f));
+      return talk.threads.map((x) => ({ id: Number(x.id), said: x.said.map((w) => w.text), ...(x.waits ? { you: x.waits.you } : {}), ...(x.settled ? { came: x.settled.outcome } : {}) }));
+    };
+    const last = async () => Number((await t.ctx.db.query<{ position: string }>("select max(position) as position from item_events where type = 'noted'"))[0]!.position);
+    // A note that names someone waits on them, on their page as theirs, until they answer. An answer to an answer joins the one thread.
+    await note(t.ctx, cy, 'ADA-1', `Who warms the cache, <@${bob.userId}>?`, 'a1');
+    const asked = await last();
+    expect([(await rows(bob))[0], (await rows())[0]]).toMatchObject([{ id: asked, you: true }, { id: asked, you: false }]);
+    await note(t.ctx, bob, 'ADA-1', 'The feed does.', 'a2', { replyTo: asked });
+    await note(t.ctx, cy, 'ADA-1', 'Good.', 'a3', { replyTo: await last() });
+    expect((await rows())[0]).toEqual({ id: asked, said: ['Who warms the cache, @Bob Example?', 'The feed does.', 'Good.'] });
+    // Settling any of it settles the whole, in one line, and opening it again takes the line away.
+    expect((await settleNote(t.ctx, dee, 'ADA-1', { id: await last(), outcome: ' The feed warms\nthe cache. ' }, 's1')).line).toBe(`settled note ${asked} on ADA-1: The feed warms the cache.`);
+    expect((await rows())[0]?.came).toBe('The feed warms the cache.');
+    expect((await notes(t.ctx, await findItem(t.ctx, ada, 'ADA-1'))).lines.join('\n')).toContain('The feed warms the cache.');
+    expect((await reopenNote(t.ctx, bob, 'ADA-1', { id: asked }, 's2')).status).toBe('done');
+    expect((await rows())[0]?.came).toBeUndefined();
+    expect((await refusal(settleNote(t.ctx, bob, 'ADA-1', { id: asked, outcome: ' ' }, 's3'))).status).toBe(400);
+    // A newer note takes the place of its writer's old one, and nobody else's.
+    expect((await refusal(note(t.ctx, dee, 'ADA-1', 'It is live.', 'r1', { replaces: wrong }))).status).toBe(403);
+    await note(t.ctx, cy, 'ADA-1', 'The cache is live.', 'r2', { replaces: wrong });
+    const said = (await rows()).flatMap((x) => x.said);
+    expect([said.includes('The cache is live.'), said.includes('The cache waits for approval.')]).toEqual([true, false]);
+    expect((await refusal(note(t.ctx, cy, 'ADA-1', 'x', 'r3', { replaces: wrong, replyTo: asked }))).status).toBe(400);
   });
 });

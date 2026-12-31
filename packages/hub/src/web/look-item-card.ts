@@ -131,11 +131,10 @@ export const ITEM_CARD_CSS = `
 .rp-part>summary::-webkit-details-marker{display:none}
 .rp-part>summary b{font:600 13px/1 var(--font);letter-spacing:.02em}
 .rp-part>.oi-checks{margin:0 0 12px}
-.rp-part>.item-say{margin:12px 0}
+.rp-part>.nt{margin:12px 0}
+.rp-part .nt-say{margin:0}
 .rp-part>.nw-quiet{margin:12px 0}
 /* A note to the builder: one line, until the person writes in it. */
-.item-say.one-line .field{min-height:0;max-height:14em;field-sizing:content;resize:none}
-.item-say.one-line:not(:focus-within):has(.field:placeholder-shown)>:is(.btn,.work-note-reach){display:none}
 /* A part of the page with its heading open: Parts, Done when. */
 .oi-lead{margin-top:26px}
 .oi-lead>h2{margin:0 0 8px;font:600 13px/1 var(--font);letter-spacing:.02em;color:var(--ink)}
