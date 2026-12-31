@@ -144,7 +144,7 @@ async function signedOf(ctx: AppContext, p: Principal, who: Of, send: Act | unde
     switches(db, p.orgId),
     appTitles(db, p.orgId),
     db.query<{ app: string; at: Date }>("select app, min(at) as at from sprout_tool_fails where org_id = $1 and user_id = $2 and kind = 'signin' and at >= $3::date group by app", [p.orgId, who.id, dayFrom(today, -14)]),
-    db.query<{ app: string; kind: keyof typeof FAIL_WORDS; n: number }>("select app, kind, count(*)::int as n from sprout_tool_fails where org_id = $1 and user_id = $2 and kind <> 'signin' and at >= $3::date group by app, kind having count(*) >= 3 order by count(*) desc limit 4", [p.orgId, who.id, today]),
+    db.query<{ app: string; kind: keyof typeof FAIL_WORDS; n: number }>("select app, mode() within group (order by kind) as kind, count(*)::int as n from sprout_tool_fails where org_id = $1 and user_id = $2 and kind <> 'signin' and at >= $3::date group by app having count(*) >= 3 order by count(*) desc limit 4", [p.orgId, who.id, today]),
     maybe<{ at: Date }>(db, "select t.created_at as at from sprout_turns t where t.org_id = $1 and t.user_id = $2 and t.outcome = 'failed' and t.why = 'machine' and t.created_at >= $3::date and not exists (select 1 from sprout_turns n where n.user_id = t.user_id and n.created_at > t.created_at and n.outcome <> 'failed') order by t.created_at desc limit 1", [p.orgId, who.id, dayFrom(today, -7)]),
   ]);
   // People's own tools share one sign-in, so a day that could not be read for the want of it is a want of each.
@@ -158,11 +158,18 @@ async function signedOf(ctx: AppContext, p: Principal, who: Of, send: Act | unde
     return f ? `Ran out ${dayName(dayOf(f.at))}` : 'Ran out';
   };
   const sub = `${who.first} signs in again`;
+  // An app takes one line: what fails most there stands in place of that they are signed in to it.
+  const trouble = (f: (typeof fails)[number]): PersonLine => ({ k: title(f.app), v: 'In trouble', sub: `Failed ${f.n.toLocaleString('en-US')} times today. Most often: ${FAIL_WORDS[f.kind].toLowerCase()}`, bad: true });
+  const lineOf = (app: string): PersonLine => {
+    if (lacks(app)) return { k: title(app), v: ran(app), sub, bad: true, ...act };
+    const f = fails.find((x) => x.app === app);
+    return f ? trouble(f) : { k: title(app), v: 'Signed in' };
+  };
   return {
     rows: [
-      ...apps.map((app): PersonLine => (lacks(app) ? { k: title(app), v: ran(app), sub, bad: true, ...act } : { k: title(app), v: 'Signed in' })),
+      ...apps.map(lineOf),
       ...(want.has(OWN_TOOLS) && !own.length ? [{ k: 'Mail and files', v: 'Ran out', sub, bad: true as const, ...act }] : []),
-      ...fails.map((f): PersonLine => ({ k: title(f.app), v: 'In trouble', sub: `${FAIL_WORDS[f.kind]}, ${f.n.toLocaleString('en-US')} times today`, bad: true })),
+      ...fails.filter((f) => !apps.includes(f.app)).map(trouble),
       ...(dead ? [{ k: 'Chat machine', v: `Stopped ${dayAt(dead.at)}`, sub: 'No answer finished since', bad: true as const }] : []),
     ],
     why: Object.fromEntries(apps.filter(lacks).map((app) => [app.toLowerCase(), 'The sign-in ran out.'])),
