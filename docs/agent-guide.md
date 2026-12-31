@@ -12431,8 +12431,8 @@ anyone for an estimate.
   toward the milestone began, from the events up to then, and judges it
   once its 85 percent day has passed. `#forecast` says `forecasts like
   this held their 85 percent day 17 of 20 times`, over the last 90 days,
-  for that scope and type; the card's line says it short. Under 70 in 100
-  it says `too rarely` and names why where the events show it: work added
+  for that scope and type, with work that has parts counted apart from
+  single pieces; the card's line says it short. Under 70 in 100 it says `too rarely` and names why where the events show it: work added
   after the forecast, or a wait that ended later than its own forecast
   said. Before you promise a date that holds too rarely, say so. With
   fewer than five judged, it says there are too few.
@@ -13490,6 +13490,50 @@ schedule is only a bridge while a team waits to move.
 - A type whose items are done only by proof (a roadmap item) never comes
   in shipped: map its done to `reported`, and its parts ship it, or to
   `~` to leave it in the old tracker.
+- **A help desk project from YouTrack** comes in as a space's requests:
+  import it into a type whose base is `request`. Then:
+
+  - The ticket's reporter is the request's asker, found by email. One who
+    never signed in here is held a place until they do.
+  - A comment anyone on the ticket may read is a public note, which the
+    asker reads. One limited to some people or groups is a team note. When
+    the tracker does not say, it is a team note, and the dry run counts it
+    under `comments kept for the team`. Files come in for the team alone.
+  - A ticket the tracker marks resolved comes in `resolved`, whatever open
+    state its own state maps to, and also when the mapping names none. Map
+    a state to `declined`, `duplicate`, or `withdrawn` to end it that way,
+    or to `~` to leave it behind. An open ticket takes the state its
+    fields map to.
+  - The asker of a request still open watches it. The import tells nobody;
+    what the team does next does. Each request is private, and links back
+    to its ticket.
+  - Name who answers for unassigned tickets in `defaults.owner`. With no
+    assignee, no default, and no steward, a request is its asker's.
+  - An open ticket mapped to `new` is one the space's triage agent may
+    take. Map it to `triaged` to keep it with the people who had it.
+
+  ```json
+  {"reader": "youtrack", "kind": "ASK",
+   "source": {"url": "https://tracker.example.com", "project": "HELP"},
+   "tokenFile": "/home/ada/.config/youtrack.token",
+   "mapping": "/home/ada/work/help-import.yaml"}
+  ```
+
+  ```yaml
+  connector: youtrack
+  state: State
+  states:
+    ASK: { New: new, In Progress: triaged, Won't fix: declined }
+  owner: Assignee
+  labels:
+    Priority: ~
+  defaults: { owner: team:support }
+  ```
+
+  Read the dry run's `notes 40 (28 public, 12 for the team)` before the
+  real run: a public note is one the asker reads. The token must see the
+  team's comments, or they stay behind unseen. Only the YouTrack reader
+  says who may read a comment; from any other, each is a team note.
 - Running it again makes nothing twice: a ticket an item already came
   from, by its key or a key it had before it moved, is kept as it is, a
   ticket left out stays out, and a second dry run answers nothing to

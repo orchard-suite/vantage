@@ -13,6 +13,7 @@ import { addDays } from '../tracking/due.ts';
 import { inService } from '../in-service.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
 import { cycleOf, FLOW_WINDOW_DAYS, percentile } from '../forecast/flow.ts';
+import { HAS_PARTS } from '../forecast/holds.ts';
 import { flowLogs } from '../forecast/plan.ts';
 import { placeSql } from '../tracking/item-facts.ts';
 import { waitsOnProof } from '../tracking/worked.ts';
@@ -36,11 +37,9 @@ export interface AgingWork {
   readonly items: readonly { readonly key: string; readonly began: string; readonly passed: string }[];
 }
 
-const PARTS = "exists (select 1 from items c where c.parent_id = i.id and c.class <> 'parked')";
-
 export async function agingWork(db: Db, orgId: string, now = new Date()): Promise<AgingWork[]> {
   const open = await db.query<{ key: string; state: string; began: Date; scope: string | null; kind: string; parts: boolean; address: string; name: string }>(
-    `select i.key, i.state, b.at as began, ${placeSql()} as scope, i.kind_id as kind, ${PARTS} as parts, k.address, k.name
+    `select i.key, i.state, b.at as began, ${placeSql()} as scope, i.kind_id as kind, ${HAS_PARTS} as parts, k.address, k.name
        from items i join item_kinds k on k.id = i.kind_id
        cross join lateral (select min(e.at) as at from item_events e where e.item_id = i.id and e.type in ('created', 'moved') and e.data ->> 'class' = 'in-progress') b
       where i.org_id = $1 and i.class = 'in-progress' and coalesce(k.root, '') <> all($2::text[]) and ${inService('i.workspace_id')} and b.at < $3
@@ -50,7 +49,7 @@ export async function agingWork(db: Db, orgId: string, now = new Date()): Promis
   if (!open.length) return [];
   const defs = new Map((await db.query<{ id: string; definition: KindDef }>('select id, definition from item_kinds where id = any($1::text[])', [[...new Set(open.map((o) => o.kind))]])).map((k) => [k.id, k.definition]));
   const logs = (await flowLogs(db, orgId, now)).filter((l) => open.some((o) => o.address === l.kind));
-  const places = new Map((await db.query<{ id: string; scope: string | null; parts: boolean }>(`select i.id, ${placeSql()} as scope, ${PARTS} as parts from items i where i.id = any($1::text[])`, [logs.map((l) => l.id)])).map((r) => [r.id, r]));
+  const places = new Map((await db.query<{ id: string; scope: string | null; parts: boolean }>(`select i.id, ${placeSql()} as scope, ${HAS_PARTS} as parts from items i where i.id = any($1::text[])`, [logs.map((l) => l.id)])).map((r) => [r.id, r]));
   const paceKey = (scope: string | null, address: string, parts: boolean): string => `${scope ?? ''}|${address}|${parts}`;
   const took = new Map<string, number[]>();
   for (const l of logs) {

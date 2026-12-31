@@ -103,7 +103,7 @@ export const logOf = (ctx: AppContext, f: Found): Promise<PublicLog> => publicLo
 export async function publicActors(ctx: AppContext, item: Pick<ItemState, 'askerId' | 'kindId'>, events: readonly PublicEvent[], r: PublicReader): Promise<(e: PublicEvent) => string | null> {
   const [names, kind] = await Promise.all([people(ctx, events.map((e) => e.actorId)), kindById(ctx.db, item.kindId)]);
   const asker = kind ? askerOf(kind.definition, item) : item.askerId;
-  return (e) => (e.actorId === null ? null : e.actorId === asker && e.actorId !== r.userId ? 'The asker' : (names.get(e.actorId) ?? 'a person'));
+  return (e) => (e.actorId === null ? (e.name ?? null) : e.actorId === asker && e.actorId !== r.userId ? 'The asker' : (names.get(e.actorId) ?? e.name ?? 'a person'));
 }
 
 /** The notes of a public stream: the events whose words are a note, and still stand. */
@@ -201,7 +201,7 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
     stateText: least && least !== 'dropped' ? STAGE_WORDS[least] : (stateOf(def, item.state)?.text ?? item.state),
     class: item.class,
     since: dayOf(item.stateSince),
-    filed: dayOf(item.createdAt),
+    filed: dayOf(stream.events.find((e) => e.data.type === 'created')?.at ?? item.createdAt),
     yours: asker !== null && asker === reader.userId,
     open: isOpen(def, item),
     ...(type ? { type: { name: type.name, title: typeTitle(type) } } : {}),
