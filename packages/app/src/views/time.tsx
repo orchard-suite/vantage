@@ -177,6 +177,17 @@ export function TimeView({ view: m }: { readonly view: ViewOf<'time'> }) {
     });
   const actions = (
     <>
+      <span className="ts-nav">
+        <a className="btn" href={m.nav.earlier} aria-label="Earlier">
+          ‹
+        </a>
+        <a className="btn" href={m.nav.now}>
+          {m.nav.nowLabel}
+        </a>
+        <a className="btn" href={m.nav.later} aria-label="Later">
+          ›
+        </a>
+      </span>
       <Segmented
         label="View"
         options={[
@@ -190,18 +201,7 @@ export function TimeView({ view: m }: { readonly view: ViewOf<'time'> }) {
   const sub = [m.person, m.period, `${m.total} of ${m.expectedTotal} h`, m.shortDays ? <span className="ts-short">{`${m.shortDays} short day${m.shortDays === 1 ? '' : 's'}`}</span> : null, <code>{m.address}</code>];
   return (
     <div className="ts">
-      <PageHeader tile={{ form: 'icon', icon: 'clock' }} title="Timesheet" sub={sub} actions={actions} />
-      <div className="runs-bar">
-        <a className="btn" href={m.nav.earlier}>
-          ‹ Earlier
-        </a>
-        <a className="btn" href={m.nav.now}>
-          {m.nav.nowLabel}
-        </a>
-        <a className="btn" href={m.nav.later}>
-          Later ›
-        </a>
-      </div>
+      <PageHeader tile={{ form: 'icon', icon: 'clock' }} title="Timesheet" long sub={sub} actions={actions} />
       {m.week !== undefined ? (
         <>
           {m.status ? <StatusBox m={m} s={m.status} w={w} /> : null}

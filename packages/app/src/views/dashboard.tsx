@@ -36,7 +36,8 @@ import { ShareDashboard } from './dashboard-share.tsx';
 import { usePacking } from './board-pack.ts';
 import { Board } from './dashboard-grid.tsx';
 import { FilterBar } from './dashboard-bar.tsx';
-import { SprintLinesView } from './sprint-lines.tsx';
+import { usePhone } from '../frame/page-bar.ts';
+import { RunningSprints } from './sprint-lines.tsx';
 
 /** Whether a dashboard holds a pick already; it may hold any number of panels and sections. */
 const same = (a: Pick, b: Pick): boolean => a.kind !== 'panel' && a.kind !== 'section' && a.kind === b.kind && (a.ref ?? '') === (b.ref ?? '');
@@ -155,6 +156,7 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
   };
   const copy = (): void => void send<{ href: string }>('POST', `${api}/copy`).then((r) => navigate(r.href), (e: Error) => say(e.message || 'That did not copy.'));
   const off = hidden.includes(b.ref);
+  const phone = usePhone();
   const hide = (): void => void hideTabs(off ? hidden.filter((h) => h !== b.ref) : [...hidden, b.ref]).then(() => refresh(), (e: Error) => say(e.message || 'That did not save.'));
   const from = b.canEdit ? (overview ? (b.hub ? "The hub lays it out from what the space holds, until you customize it." : 'Every member sees it as you laid it out.') : b.space ? 'Every member sees it here and beside Today.' : undefined) : overview ? undefined : 'Only its owner changes it.';
   const drag = (i: number) => ({
@@ -233,14 +235,14 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
               <>
                 {bar}
                 {actions}
+                {phone ? customize : null}
               </>
             ),
             from,
-            mode: customize,
+            mode: phone ? undefined : customize,
             line: healthData ? <HealthLine h={healthData} /> : undefined,
           })
         : null}
-      {head && healthRead?.sprints && !editing ? <SprintLinesView s={healthRead.sprints} /> : null}
       {head ? null : <PageHeader lead={bar} title={b.name} {...(name ? { editor: name } : {})} {...(from ? { about: from } : {})} actions={actions} />}
       {(head && name) || b.filters ? (
         <div className="db-head">
@@ -266,6 +268,7 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
         <div className="db-board" ref={grid}>
           <Board
             board={b.ref}
+            {...(head && healthRead?.sprints && !editing ? { runs: <RunningSprints s={healthRead.sprints} /> } : {})}
             slots={slots}
             editing={editing}
             acts={{

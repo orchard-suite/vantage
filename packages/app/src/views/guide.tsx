@@ -10,7 +10,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { GuidePageView, GuidePartView, GuideQuiz, GuideView as Guide } from '../../../hub/src/web/guide-model.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { MenuButton } from '../kit/controls.tsx';
+import { MenuButton, AboutPop } from '../kit/controls.tsx';
 import { GuideArt } from '../kit/guide-art.tsx';
 import { Practice } from '../kit/guide-do.tsx';
 import { Blocks } from '../kit/guide-media.tsx';
@@ -20,6 +20,9 @@ import { OrgBand, OrgFoot, OrgGroup, OrgHead, OrgList, OrgNote } from './guide-o
 import { Icon } from '../kit/icon.tsx';
 import { BarTitle } from '../kit/marks.tsx';
 import { anchored } from '../lib/anchor.ts';
+import { createPortal } from 'react-dom';
+import { useBar, useBarAbout, usePhone } from '../frame/page-bar.ts';
+import { BarPick } from '../kit/settings.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { send } from '../lib/api.ts';
 
@@ -145,15 +148,17 @@ const LOOSE: ReadonlySet<string> = new Set(['words', 'all']);
 function Home({ m }: { readonly m: Guide }) {
   const setPath = usePath(m);
   const about = / guide$/i.test(m.name) ? `Learn ${m.name.replace(/ guide$/i, '')}` : m.name;
+  const line = m.line && !m.tries.length ? m.line : undefined;
+  useBarAbout(line);
   return (
     <div className="gh-page">
       <header className="gh-top">
-        <div>
+        <div className="ptitle">
           <BarTitle title={m.tries.length ? `${about} by using it` : about} />
-          {m.line && !m.tries.length ? <p className="lede">{m.line}</p> : null}
+          {line ? <AboutPop>{line}</AboutPop> : null}
         </div>
         {m.paths.length > 1 ? (
-          <div className="gh-paths" role="group" aria-label="Your path through the guide">
+          <div className="gh-paths pline" role="group" aria-label="Your path through the guide">
             {m.paths.map((p) => (
               <button key={p.id} type="button" className={p.id === m.path ? 'on' : undefined} aria-pressed={p.id === m.path} onClick={() => setPath(p.id)}>
                 {p.name}
@@ -419,10 +424,18 @@ function OwnPage({ org, p, on }: { readonly org: NonNullable<Guide['org']>; read
 
 function Page({ m, p }: { readonly m: Guide; readonly p: GuidePageView }) {
   const [open, setOpen] = useState(false);
+  const phone = usePhone();
+  const tail = useBar('tail');
   useEffect(() => setOpen(false), [p.id]);
   const all = m.parts.reduce((n, x) => n + x.pages.length, 0);
   return (
     <div className="g-doc">
+      {phone && tail ? createPortal(
+        <BarPick {...(p.no ? { count: `${p.no} of ${all}` } : {})}>
+          <button type="button" aria-label="Every page of the guide" aria-expanded={open} aria-controls="g-tree" onClick={() => setOpen(!open)} />
+        </BarPick>,
+        tail,
+      ) : null}
       <button type="button" className="g-here" aria-expanded={open} aria-controls="g-tree" onClick={() => setOpen(!open)}>
         <span>{p.no ? `${p.no} of ${all}: ${p.title}` : p.org ? p.title : m.name}</span>
         <Icon name="chevron" size={14} />

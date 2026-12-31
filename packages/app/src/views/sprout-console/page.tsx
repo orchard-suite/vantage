@@ -8,7 +8,7 @@ import type { Block, Roster } from '../../../../hub/src/web/sprout-console/block
 import type { ViewOf } from '../../../../hub/src/web/views.ts';
 import { SignInFace, PageHeader } from '../../kit/marks.tsx';
 import { navigate } from '../../lib/router.ts';
-import { SproutTabs } from '../sprout-tabs.tsx';
+import { SproutHead, tabHrefs } from '../sprout-tabs.tsx';
 import { Leaf } from '../your-sprout.tsx';
 import { Pill, useOpening } from './acts.tsx';
 import { OrgCardView } from './org-card.tsx';
@@ -139,13 +139,13 @@ function useTip(): { readonly at: React.RefObject<HTMLDivElement | null>; readon
 
 export function SproutConsoleView({ view: m }: { readonly view: ViewOf<'sprout-console'> }) {
   const roster = m.roster ?? {};
-  const head = useOpening(m.acts, roster, true);
+  const beside = tabHrefs(m.tab);
+  const head = useOpening(m.acts.filter((a) => !('href' in a && beside.has(a.href))), roster, true);
   const { at, tip, move, leave } = useTip();
   useAgain(m.again, m.live);
   return (
     <div className="scn" ref={at} onPointerMove={move} onPointerLeave={leave}>
-      {m.tab ? <SproutTabs at={m.tab} /> : null}
-      <PageHeader title={m.title} sub={[m.says]} {...(m.leaf ? { lead: <Leaf size={38} /> } : {})} {...(head.acts ? { actions: head.acts } : {})} />
+      <SproutHead at={m.tab} title={m.title} about={m.says} {...(m.facts ? { facts: m.facts } : {})} {...(m.leaf ? { lead: <Leaf size={38} /> } : {})} {...(head.acts ? { actions: head.acts } : {})} />
       {head.under ? <div className="scn-sec">{head.under}</div> : null}
       <HotBoxes>
         {m.blocks.map((b, i) => (

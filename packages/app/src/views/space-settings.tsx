@@ -19,6 +19,7 @@ import { BuildersSec, LimitReached } from './space-builders.tsx';
 import { FoldInto, foldLine } from './space-fold.tsx';
 import { MoveReportSec } from './move-report.tsx';
 import { HelpSec } from './space-help.tsx';
+import { MailSec } from './space-mail.tsx';
 import { LanesSec } from './space-lanes.tsx';
 import { SpaceSproutSec } from './space-sprout.tsx';
 import { ACTIVITY_COLS, AuthoritySec, ConnectorsSec, KindsSec, MembersSec, PublicationsSec } from './space-settings-parts.tsx';
@@ -453,7 +454,7 @@ function Lock({ l }: { readonly l: NonNullable<Space['lock']> }) {
 export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
   return (
     <>
-      <PageHeader tile={{ form: 'space', name: m.name, slug: m.slug }} title={m.name} sub={[m.sub]} />
+      <PageHeader tile={{ form: 'space', name: m.name, slug: m.slug }} title={m.name} about={m.sub} />
       {m.lock ? <Lock l={m.lock} /> : null}
       {m.builders?.full ? <LimitReached b={m.builders} /> : null}
       <General m={m} />
@@ -462,6 +463,7 @@ export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
       {m.steps ? <StepsSec slug={m.slug} s={m.steps} /> : null}
       {m.lanes ? <LanesSec slug={m.slug} l={m.lanes} /> : null}
       {m.help ? <HelpSec slug={m.slug} h={m.help} /> : null}
+      {m.mail ? <MailSec slug={m.slug} m={m.mail} /> : null}
       {m.builders ? <BuildersSec slug={m.slug} b={m.builders} /> : null}
       {m.sprout ? <SpaceSproutSec key={m.sprout.version} s={m.sprout} /> : null}
       {m.voice ? (

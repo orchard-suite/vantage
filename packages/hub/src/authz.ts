@@ -304,6 +304,11 @@ export async function requireWorkspace(db: Db, p: Principal | undefined, slug: s
   return fenced(db, p, await checked(db, ws, role, o), role, o);
 }
 
+/** Whether the caller may change what the workspace holds, for a page that offers the change. */
+export async function mayWrite(ctx: { readonly db: Db }, p: Principal, slug: string): Promise<boolean> {
+  return (await accessibleWorkspaces(ctx.db, p)).some((w) => w.slug === slug && w.role !== 'viewer');
+}
+
 /** Like requireWorkspace, for a workspace the caller reached through a document id. */
 export async function requireWorkspaceById(db: Db, p: Principal, workspaceId: string, role: Role, o: RoleCheck = {}): Promise<AccessibleWorkspace> {
   const all = await accessibleWorkspaces(db, p);

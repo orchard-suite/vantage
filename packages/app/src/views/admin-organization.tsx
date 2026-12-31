@@ -134,7 +134,7 @@ function Node({ n }: { readonly n: OrgNode }) {
         ) : null}
       </p>
       <p className="org-say">{n.say}</p>
-      <AdmSec title="Who may open its spaces" note="A for author, V for viewer. View as shows the hub as that person sees it.">
+      <AdmSec title="Who may open its spaces" about="A for author, V for viewer. View as shows the hub as that person sees it.">
         <Grid g={n.grid} />
       </AdmSec>
       <div className="org-two">
@@ -313,8 +313,7 @@ export function AdminOrganization({ view: v }: { readonly view: ViewOf<'admin-or
   const m = v.org;
   return (
     <div className="adm org">
-      <PageHeader tile={{ form: 'icon', icon: 'org' }} title="Organization" sub={m.narrowed ? [m.narrowed] : []} />
-      <ViewTabs label="Organization" tabs={m.tabs} />
+      <PageHeader tile={{ form: 'icon', icon: 'org' }} title="Organization" sub={m.narrowed ? [m.narrowed] : []} actions={<ViewTabs label="Organization" tabs={m.tabs} />} bar />
       {m.tab === 'scope' ? (
         <div className="org-split">
           <Tree m={m} />

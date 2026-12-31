@@ -128,6 +128,7 @@ export const GUIDE_CSS = `
 .g-p h2{font-size:19px;line-height:1.25;color:var(--ink);margin:0 0 6px;font-weight:var(--w-strong)}
 .g-p h3{font-size:13px;color:var(--muted);font-weight:var(--w-medium);margin:20px 0 6px}
 .g-p>p{margin:0 0 12px}
+.g-about{margin:0 0 16px;padding:10px 12px;border-radius:var(--r-m);background:var(--sunken);color:var(--ink)}.g-about p{margin:0}.g-about p+p{margin-top:8px}
 .g-says{font-size:12.5px;color:var(--muted);margin-top:6px}
 .g-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);color:var(--ink);cursor:pointer;list-style:none}
 .g-row::-webkit-details-marker{display:none}
@@ -185,4 +186,6 @@ export const GUIDE_CSS = `
 .g-l>span:not(.acts){grid-column:1/-1}
 .g-l .acts{grid-column:1/-1;margin-top:4px}
 }
+/* On a phone the tree opens from the top bar. */
+@media (max-width:640px){.g-here{display:none}}
 `;

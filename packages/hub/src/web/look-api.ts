@@ -1,23 +1,16 @@
 /**
- * The API page (api-page.ts): the head with the addresses to copy, three
- * short facts, then the groups beside a sticky list of them. Each endpoint
+ * The API page (api-page.ts): the head, one line of addresses to
+ * copy and words to open, then the groups beside a sticky list of them. Each endpoint
  * is a row that opens to its fields. Parts shared with other pages come
  * from the kit; this is layout only.
  */
 export const API_CSS = `
-.api-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:24px;margin-bottom:-8px}
-.api-links{flex:1 1 min(380px,100%);min-width:0;max-width:520px;display:flex;flex-direction:column;gap:10px}
-.api-url{display:flex;flex-direction:column;gap:5px}
-.api-url .url{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;border-radius:var(--r-m);background:var(--sunken);border:1px solid var(--line)}
-.api-url code{flex:1;min-width:0;font:510 var(--fs-s) var(--mono);color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.api-url .btn.sm:not(.icon){height:28px}
-.api-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
-.api-facts>div{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}
-.api-facts b{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:590}
-.api-facts b svg{color:var(--muted)}
-.api-facts p{margin:0;font-size:var(--fs-m);line-height:19px;color:var(--ink2)}
-.api-facts code,.api-fields code{font:510 var(--fs-s) var(--mono);padding:1px 5px;border-radius:var(--r-xs);background:var(--sunken);border:1px solid var(--line)}
-.api-facts a{color:var(--accent-ink);text-underline-offset:2px}
+.api-copy .api-l{color:var(--muted)}
+.api-copy code{font:510 var(--fs-s) var(--mono)}
+.api-raw{display:none}
+@media (max-width:640px){.api-raw{display:inline-flex}.api-copy{flex-direction:row-reverse}.api-copy code{display:none}.api-copy .api-l{color:inherit}}
+.api-top .pop code,.api-fields code{font:510 var(--fs-s) var(--mono);padding:1px 5px;border-radius:var(--r-xs);background:var(--sunken);border:1px solid var(--line)}
+.api-top .pop a{color:var(--accent-ink);text-underline-offset:2px}
 .api-body{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;align-items:start}
 .api-toc{position:sticky;top:calc(var(--topbar) + 88px);display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 112px - var(--topbar));overflow:auto}
 .api-toc .well{height:36px}

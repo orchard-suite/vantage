@@ -3,16 +3,34 @@
  * Control room opens: Workspaces (or what a search found).
  * The hub's models carry every number; each button calls the admin API.
  */
+import { Icon } from '../kit/icon.tsx';
+import { usePhone } from '../frame/page-bar.ts';
 import { useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { PageHeader } from '../kit/marks.tsx';
+import { PageHeader, InBar } from '../kit/marks.tsx';
 import { navigate } from '../lib/router.ts';
 import { useCall } from '../kit/settings.tsx';
 import { AreasSection } from './admin-areas.tsx';
 import { AdmSec, DiskWhole, Flows, Named, PeopleList, Pill, Treemap, WsList } from '../kit/admin.tsx';
 
-/** The box that finds a workspace, a person, or a diagram; it opens Workspaces with what was asked. */
+/** The box that finds a workspace, a person, or a diagram; it opens Workspaces with what was asked. On a phone it opens from an icon in the top bar. */
 function FindBox({ q }: { readonly q: string }) {
+  const phone = usePhone();
+  const [open, setOpen] = useState(q !== '');
+  if (!phone) return <FindForm q={q} />;
+  return (
+    <>
+      <InBar>
+        <button type="button" className="btn tb-find" aria-label="Find a space, person, or diagram" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Icon name="search" size={18} />
+        </button>
+      </InBar>
+      {open ? <FindForm q={q} /> : null}
+    </>
+  );
+}
+
+function FindForm({ q }: { readonly q: string }) {
   return (
     <form
       className="adm-find"
@@ -88,7 +106,6 @@ export function AdminWorkspaces({ view: m }: { readonly view: ViewOf<'admin-work
         ]}
         actions={<FindBox q="" />}
       />
-      <DiskWhole d={m.disk} />
       {m.purging ? (
         <p className="attn">
           <a className="pill bad" href="#s-off">
@@ -122,6 +139,7 @@ export function AdminWorkspaces({ view: m }: { readonly view: ViewOf<'admin-work
           </p>
         )}
       </section>
+      <DiskWhole d={m.disk} />
       <AdmSec id="s-ws" title="In service" count={m.live.length} note="Biggest first. People counts everyone who can open it. Your Spaces panel holds only what you own or were shared; every space in service is here.">
         <WsList rows={m.live} />
       </AdmSec>

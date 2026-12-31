@@ -29,6 +29,7 @@ import { sweepLive } from '../live/session.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { dropLapsedUploads } from '../uploads.ts';
 import { dropHeldFiles } from '../events/file-sweep.ts';
+import { resendAddresses } from '../tracking/space-mail.ts';
 
 export interface GcOutcome {
   readonly versionsRemoved: number;
@@ -84,6 +85,7 @@ export async function runGc(ctx: AppContext, orgId: string, jlog: JobLog): Promi
   blobsRemoved += await dropOrphanRecordings(ctx, orgId);
   blobsRemoved += await dropLapsedUploads(ctx, orgId);
   blobsRemoved += await dropHeldFiles(ctx, orgId);
+  await resendAddresses(ctx);
   const history = await pruneHistory(ctx, orgId);
   // A watch nobody moved past its check day leaves the agent watchlist between releases too (VAN-3201).
   const watches = await dropStaleWatches(ctx, orgId);

@@ -17,6 +17,7 @@ export const ROWS_CSS = `
 .sc-asked h2 svg{color:var(--warn-ink)}
 .sc-more{display:flex;gap:8px;margin:16px 12px 0}
 .scv-acts{display:flex;gap:8px}
+@media (max-width:640px){.scv>.phead{grid-template-columns:minmax(0,1fr)}.scv>.phead>.ptile{display:none}}
 .scv-due{display:inline-block;margin:0 0 12px}
 .scv-frame{display:block;width:100%;height:max(560px,calc(100dvh - 240px));border:1px solid var(--line);border-radius:var(--r-m);background:${PLAIN.paper};color-scheme:light}
 .ib-list-flat{display:flex;flex-direction:column;gap:1px}

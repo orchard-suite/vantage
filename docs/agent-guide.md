@@ -3445,6 +3445,21 @@ ids in `targets`; a comment on a record takes no view. To answer a
 comment, give its id in `reply_to`: the reply joins that thread and sits
 where it does.
 
+A comment can sit on words. Give `quote`, the exact words as the page
+shows them, with the page's `view` (a record takes no view); they must
+stand there once. The comment follows its words through every save, and
+says so when they changed: `vantage_comments` then shows what it was on.
+
+Asked in a thread for a change, propose it: reply with `edit`,
+`{ old, new }`, where `old` is the text as `vantage_read` gives it and
+stands there once (`page` names the file when it is not the one the
+thread is on). Nothing changes until a person who may write the thing
+presses Accept; it is then saved as their change and the thread settles.
+An agent never accepts one. Patch the thing yourself only when your own
+person asked you to, outside the thread. `note` on
+`vantage_resolve_comment` says in a line what came of the thread, which
+stays in sight when it folds away.
+
 To mention a person, write `<@id>` in the text with an id from
 `vantage_people`, which lists who can read the document or the record. The hub tells
 each one, through Dispatch when the hub is connected to it. A mention of anyone who
@@ -9825,6 +9840,11 @@ triage says nothing. So:
 - One request alone stops with `{"item": "REQ-4", "watch": false}`,
   **Stop watching** on its page, or the stop link in each email, which
   needs no sign-in.
+- They may reply to the notice, by mail or in chat. The reply is their
+  public note, or their answer when the notice asked a question, with its
+  files. It moves nothing, so read what it says before you act: "please
+  close it" in a reply closes nothing. An approval is never given by a
+  reply. A notice takes no answer once its person stopped watching.
 - What the asker writes, answers, takes back, or answers back tells the
   request's owner and whoever holds it. You need not pass it on.
 
@@ -10054,6 +10074,21 @@ settings page or with
 - The team sends a page to an asker from the request's page in one press,
   as a public note with its link. You do it with a note whose `audience`
   is `public`.
+
+### Requests by mail
+
+A team space takes requests at a mail address when its owner names one, on
+the space's settings page or with `PATCH /api/v1/workspaces/<space>`
+`{"settings": {"mail": "desk+shop@example.com"}}`; `null` takes it away.
+The address must reach the mailbox the hub's mail is read from, and one
+space holds it. Dispatch's own reason comes back when it refuses one. The
+request form, the space's outline, and `request/<space>` show it.
+
+- A mail there is filed for whoever sent it, with the subject as its title
+  and its files, each read for secrets first. It says it came by mail. It
+  names no type, so set the type in triage.
+- A sender the hub knows who may not file there is mailed whom to ask. One
+  it does not know, or cannot be sure of, gets no answer.
 
 ### Stakeholders
 

@@ -9,6 +9,7 @@ export const WORKLIST_CSS = `
 .main:has(>.wrap>.wl-page>.oz) .topbar:not(:has(.ctray-btn)){display:none}
 .wl-page{position:relative;background:var(--panel);color:var(--ink);font-size:var(--fs-m);line-height:1.45}
 .wl-page .oz{display:block;flex:none;background:none}
+.wl-page .oz.st-here{display:inline-flex}
 .wl-page>.alert{margin:12px 18px}
 .wl-page>.none-here{margin:24px 18px}
 .wl-line{display:flex;align-items:center;gap:12px;height:52px;flex:none;padding:0 18px;border-bottom:1px solid var(--line);background:var(--bg)}
@@ -169,16 +170,13 @@ export const WORKLIST_CSS = `
 
 .wl.over>.wl-peek{position:absolute;right:0;top:0;bottom:0;width:min(440px,100%);z-index:14;box-shadow:var(--shadow3)}
 
-.ph .wl-bar{flex-wrap:nowrap;padding:8px 12px}
+.ph .wl-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:8px 12px}
+.ph .wl-bar>*{flex:none}
 .ph :is(.wl-b,.wl-chip){height:44px}
-.ph .wl-b.view{flex:1 1 0;min-width:0;justify-content:space-between}
+.ph .wl-b.view{justify-content:space-between}
 .ph .wl-b.view span{overflow:hidden;text-overflow:ellipsis}
 .ph .wl-say{padding:8px 14px;border-bottom:1px solid var(--line);color:var(--ink2);line-height:19px}
 .ph .wl-say p{margin:0}
-.ph .wl-on{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
-.ph .wl-on .wl-chip{height:32px;overflow:visible}
-.ph .wl-on .wl-chip button{position:relative}
-.ph .wl-on .wl-chip button:after{content:"";position:absolute;inset:-6px 0}
 .ph .wl-grid{grid-template-columns:auto auto minmax(0,1fr) auto}
 .ph .wl-g{top:0;padding:4px 14px;flex-wrap:wrap}
 .ph .wl-r{padding:9px 0}
@@ -205,6 +203,8 @@ export const WORKLIST_CSS = `
 .ph .wl-pills button{padding:12px 14px}
 .ph .wl-in{height:44px}
 @media (max-width:700px){
+.wl-page .oz.st-here,.st-here .oz-drop{position:static}
+.st-here .oz-pop.wide{position:fixed;z-index:60;left:8px;right:8px;top:auto;bottom:calc(72px + env(safe-area-inset-bottom));width:auto}
 .wl-line{padding:0 14px;gap:8px}
 .wl-line .q,.wl-looks span{display:none}
 .wl-looks a{min-width:44px;height:44px;justify-content:center}
