@@ -1,6 +1,6 @@
 /**
- * The text of a request for a person who reads its public view alone
- * (VAN-3155 point 12). Each form here draws the view public-view.ts makes,
+ * The text of a request, or of a roadmap item a stakeholder reads, for a
+ * person who reads its public view alone (VAN-3155 points 12 and 13). Each form here draws the view public-view.ts makes,
  * or the item's public stream, and asks nothing else of the item, so a
  * field an item gains is never in the asker's text until the view lists it.
  */
@@ -14,9 +14,13 @@ import type { KindRow } from '../tracking/kinds.ts';
 import { find as findItems } from '../tracking/read.ts';
 import { publicView, type BecameWork, type PublicQuestion, type PublicView } from '../tracking/public-view.ts';
 import { typeLine } from '../tracking/request-types.ts';
+import { isRequest } from '../tracking/risk.ts';
 import { listAddress } from './address.ts';
 import { itemLink, titledLink } from './links.ts';
 import type { TextThing } from './things.ts';
+
+/** How many people asked for a roadmap item, in words. */
+export const askedText = (n: number): string => (n === 1 ? '1 person asked for it' : n ? `${n} people asked for it` : 'nobody asked for it by a request yet');
 
 /** A piece of work in a line: its state, with its title and its link where the reader may have them. */
 export function workLine(ctx: Pick<AppContext, 'config'>, w: BecameWork): string {
@@ -33,11 +37,11 @@ export function publicText(ctx: AppContext, v: PublicView): string {
   const header = {
     item: v.key,
     url: urlOf(ctx, v),
-    view: `public: the words between ${v.yours ? 'you' : 'its asker'} and the team; the team's own notes are not shown (guide#who-reads-a-request)`,
+    view: v.asked === undefined ? `public: the words between ${v.yours ? 'you' : 'its asker'} and the team; the team's own notes are not shown (guide#who-reads-a-request)` : "public: you read it as its space's stakeholder; the team's own notes are not shown (guide#stakeholders)",
     kind: `${v.kind} ${v.kindName}`,
     title: v.title,
     state: `${v.state} (${v.stateText}, ${v.class.replace('-', ' ')}, since ${v.since})`,
-    private: !v.open,
+    ...(v.asked === undefined ? { private: !v.open } : { ...(v.horizon ? { horizon: v.horizon } : {}), asked: askedText(v.asked) }),
     owner: v.owner ?? 'none',
     holders: [...v.holders],
     ...(v.type || v.labels.length ? { labels: { ...(v.type ? { type: v.type.name } : {}), ...Object.fromEntries(v.labels.map((l) => [l.name, l.value])) } } : {}),
@@ -63,7 +67,7 @@ export async function publicOutline(ctx: AppContext, p: Principal, f: Found): Pr
   const v = await publicView(ctx, p, f);
   return [
     `${v.key}: ${v.title}  version ${v.version}  ${v.kind} ${v.kindName}, its public view`,
-    `${v.state} (${v.stateText}) since ${v.since}; ${v.open ? 'open' : 'private'}; owner ${v.owner ?? 'none'}; worked by ${v.holders.join(', ') || 'nobody'}`,
+    `${v.state} (${v.stateText}) since ${v.since}; ${v.asked === undefined ? (v.open ? 'open' : 'private') : `${v.horizon ? `${v.horizon}; ` : ''}${askedText(v.asked)}`}; owner ${v.owner ?? 'none'}; worked by ${v.holders.join(', ') || 'nobody'}`,
     ...(v.approval ? [v.approval.says] : []),
     `moves open to you: ${v.moves.map(moveText).join('; ') || 'none'}`,
     `link: ${titledLink(v.key, v.title, urlOf(ctx, v))}`,
@@ -84,7 +88,7 @@ export async function publicLinks(ctx: AppContext, p: Principal, f: Found): Prom
 
 export async function publicStage(ctx: AppContext, p: Principal, f: Found): Promise<string> {
   const v = await publicView(ctx, p, f);
-  return `${titledLink(v.key, v.title, urlOf(ctx, v))} · Request${v.type ? `, ${v.type.title}` : ''} · ${v.stateText}${v.approval ? `. ${v.approval.says}` : ''}`;
+  return `${titledLink(v.key, v.title, urlOf(ctx, v))} · ${v.asked === undefined ? 'Request' : v.kindName}${v.type ? `, ${v.type.title}` : ''} · ${v.stateText}${v.approval ? `. ${v.approval.says}` : ''}`;
 }
 
 /** A kind's outline for a person outside its space: how a request is filed there, and the requests they may read. What the team counts and orders is its own. */
@@ -95,7 +99,7 @@ export async function filersOutline(ctx: AppContext, p: Principal, kind: KindRow
   const page = await findItems(ctx, p, { kinds: [kind.address], publicly: true, ...(state ? { state: state.id } : {}), limit: 40 });
   const total = Object.values(counts).reduce((s, x) => s + x, 0);
   return [
-    `${at}: ${kind.name}  ${total} item${total === 1 ? '' : 's'} you may read; you do not open its space, so a request reads as its public view (guide#who-reads-a-request)`,
+    `${at}: ${kind.name}  ${total} item${total === 1 ? '' : 's'} you may read; you do not open its space, so ${isRequest(def) ? 'a request reads as its public view (guide#who-reads-a-request)' : 'each reads as its public view (guide#stakeholders)'}`,
     `states: ${def.states.map((s) => `${s.id} (${s.class}) ${counts[s.id] ?? 0}`).join(', ')}`,
     ...(def.types?.length ? ['types of request, by the type label (guide#types-of-request):', ...def.types.map(typeLine)] : []),
     '',

@@ -20,6 +20,7 @@ type Gate = Lane['gate'];
 const WORDS = [
   { ref: 'writers', label: 'The owner and everyone who can edit' },
   { ref: 'managers', label: "The owner's managers" },
+  { ref: 'stakeholders', label: 'Stakeholders' },
   { ref: 'filers', label: 'Everyone who can file requests' },
   { ref: 'org', label: 'Everyone in the organization' },
 ] as const;

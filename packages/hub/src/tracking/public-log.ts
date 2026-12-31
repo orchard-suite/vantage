@@ -1,12 +1,14 @@
 /**
- * A request's history as its public view shows it (VAN-3155): the events
- * everyone who reads the request may see, each one built again from the
+ * The history of a request, or of a roadmap item its space's stakeholders
+ * read, as its public view shows it (VAN-3155): the events everyone who
+ * reads that view may see, each one built again from the
  * fields named here. An event type, or a field, this file does not name is
  * never shown, so a new one is hidden until someone lists it. The history,
  * the notes, the timeline, and the change feed of a public reader all come
  * from this one stream, and draw it with the words they draw every event
  * with.
  */
+import type { BaseKind } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { PUBLIC_BODY, type Audience, type NoteFile } from './audience.ts';
 import { kindById, rootOf, type KindDef } from './kinds.ts';
@@ -16,6 +18,12 @@ import type { EventData, EventType, ItemState, LabelValue, Owner, Question } fro
 
 /** The only event types a public reader ever sees. */
 export const PUBLIC_EVENTS = ['created', 'changed', 'moved', 'noted', 'note-edited', 'note-retracted', 'note-audience', 'attached', 'detached', 'asked', 'reworded', 'answered', 'withdrawn', 'opened'] as const satisfies readonly EventType[];
+
+/** The kinds with a public view: a request, and a roadmap item. */
+const PUBLIC_ROOTS: ReadonlySet<BaseKind | undefined> = new Set(['request', 'roadmap-item']);
+
+/** Who asked, as the public view knows an asker: a request's. Any other item was filed by its team. */
+export const askerOf = (def: Pick<KindDef, 'base' | 'root'>, item: Pick<ItemState, 'askerId'>): string | null => (rootOf(def) === 'request' ? item.askerId : null);
 
 /** Who reads the stream: a question asked of them is theirs to see. */
 export interface PublicReader {
@@ -156,7 +164,7 @@ export interface PublicLog {
 
 type Logs = Pick<ItemState, 'id' | 'kindId' | 'askerId' | 'labels'>;
 
-/** Each request's public stream, oldest first, read together. An item that is no request has none. */
+/** Each item's public stream, oldest first, read together. An item of a kind with no public view has none. */
 export async function publicLogs(db: Db, items: readonly Logs[], r: PublicReader): Promise<Map<string, PublicLog>> {
   if (!items.length) return new Map();
   const rows = await db.query<Logged>(
@@ -170,9 +178,9 @@ export async function publicLogs(db: Db, items: readonly Logs[], r: PublicReader
   const out = new Map<string, PublicLog>();
   for (const i of items) {
     const def = (await kindById(db, i.kindId))?.definition;
-    if (!def || rootOf(def) !== 'request') continue;
+    if (!def || !PUBLIC_ROOTS.has(rootOf(def))) continue;
     const mine = by.get(i.id) ?? [];
-    const now = nowOf(mine, i.askerId, r);
+    const now = nowOf(mine, askerOf(def, i), r);
     let words: string | null = null;
     const events = mine.flatMap((x): PublicEvent[] => {
       const moved = x.words !== null && x.words !== words;
@@ -186,5 +194,5 @@ export async function publicLogs(db: Db, items: readonly Logs[], r: PublicReader
   return out;
 }
 
-/** One request's public stream. */
+/** One item's public stream. */
 export const publicLog = async (db: Db, item: Logs, r: PublicReader): Promise<PublicLog> => (await publicLogs(db, [item], r)).get(item.id) ?? { events: [], files: new Set() };

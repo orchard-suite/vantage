@@ -10,7 +10,9 @@
  * (VAN-2015). With `replace`, every other grant to a person or a team and
  * every other waiting invite goes, so the call sets the whole roster; the
  * owner and the organization grant stay. A filer (VAN-2027) is set the
- * same way: it files requests into the space and opens nothing else, and
+ * same way: it files requests into the space and opens nothing else. A
+ * stakeholder (VAN-3155) stands on the same roster and reads its queue and
+ * its roadmap in public, and
  * a subject holds one role, so a filer row and a grant replace each other.
  * It answers the authors of the workspace, lock or not: membership is not
  * content.
@@ -25,13 +27,13 @@ import { maybe, type Db } from './db/db.ts';
 import { normalEmail, userByEmail } from './library/invites.ts';
 import { alone } from './areas/area.ts';
 import { teamForGroup } from './auth/identity.ts';
-import { dropFiler, setFiler, type Space, type SubjectKind } from './filers.ts';
+import { dropFiler, isFilerRole, setFiler, type Space, type SubjectKind } from './filers.ts';
 import { overrides } from './roles.ts';
 
 export const MemberSchema = z
   .object({
     who: z.string().trim().min(1).max(254).describe('A person by email, a team as team:<slug>, or a sign-in group as group:<name>, its name exactly as the groups claim carries it, granted before anyone in it signs in'),
-    role: z.enum(['filer', 'viewer', 'author']).describe('filer files requests into the space and opens nothing else in it (VAN-2027); viewer reads it; author writes it'),
+    role: z.enum(['filer', 'stakeholder', 'viewer', 'author']).describe('filer files requests into the space and opens nothing else in it (VAN-2027); stakeholder also reads its open requests and its roadmap in the public view (VAN-3155); viewer reads it; author writes it'),
   })
   .strict();
 
@@ -47,9 +49,9 @@ export interface MembersAnswer {
   readonly refused: readonly string[];
 }
 
-/** One subject at exactly this role, set by hand: a grant to a member, or a filer row (VAN-2027), each taking the other's place. */
+/** One subject at exactly this role, set by hand: a grant to a member, or a row on the filers roster (VAN-2027, VAN-3155), each taking the other's place. */
 export async function setRole(tx: Db, ws: Space, kind: SubjectKind, subjectId: string, role: Member['role']): Promise<void> {
-  if (role === 'filer') return setFiler(tx, ws, kind, subjectId);
+  if (isFilerRole(role)) return setFiler(tx, ws, kind, subjectId, role);
   await tx.query(
     "insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ($1, $2, $3, $4, $5, $6) on conflict (workspace_id, subject_kind, subject_id) do update set role = excluded.role, origin = 'hand', via = null",
     [randomId(), ws.org_id, ws.id, role, kind, subjectId],

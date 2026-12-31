@@ -261,10 +261,11 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const ws = await workspaceById(ctx.db, f.item.workspaceId);
     // An item is read from the workspace that holds its kind, under the key it has now; an old or hand-made link is sent there (VAN-3144).
     if (ws && (ws.slug !== c.req.param('workspace') || f.item.key !== c.req.param('key'))) return c.redirect(itemUrl(ws.slug, f.item.key));
-    // Who reads a request in public alone reads its public view (VAN-3155), a page of its own that asks nothing else of the item.
+    // Who reads an item in public alone reads its public view (VAN-3155), a page of its own that asks nothing else of the item. A stakeholder's crumbs lead back to the space's queue.
     if (f.publicly) {
       const ask = await publicItem(ctx, p, f);
-      return sendPage(ctx, c, { title: `${ask.key} ${ask.title}`, place: { kind: 'other' }, crumbs: [{ label: f.kind.name }, { label: ask.key }], view: { kind: 'asked', ask } });
+      const staked = f.caller.stakes && ws ? { label: f.caller.stakes, href: `/w/${encodeURIComponent(ws.slug)}` } : undefined;
+      return sendPage(ctx, c, { title: `${ask.key} ${ask.title}`, place: staked ? { kind: 'workspace', slug: ws!.slug } : { kind: 'other' }, crumbs: [...(staked ? [staked] : []), { label: f.kind.name }, { label: ask.key }], view: { kind: 'asked', ask } });
     }
     // A plan opens on its work (VAN-3211); its item page, with its history and its fields, is `?as=item`.
     if (isPlan(f.kind.definition) && c.req.query('as') !== 'item') {

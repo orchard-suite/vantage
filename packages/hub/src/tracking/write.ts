@@ -48,7 +48,7 @@ import { isRequest } from './risk.ts';
 import { checkNamedApprovers, holdApp, holdFiler, typeOwner } from './request-filing.ts';
 import { changeOwn, openedEvent, opensNew, ownChange } from './asker-write.ts';
 import { audienceOf } from './audience-rule.ts';
-import { requireFiles } from '../filers.ts';
+import { refuseStakeholder, requireFiles } from '../filers.ts';
 import { actOnInsights } from '../insights/insight.ts';
 import { settleProposals } from './proposal-settle.ts';
 import { personByAddress } from '../auth/people.ts';
@@ -323,6 +323,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     if (!p.mirror) holdApp(kind, input.labels);
   } else {
     const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id);
+    if (!ws && !isRequest(kind.definition)) await refuseStakeholder(ctx.db, p, kind.workspace_id);
     if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.address} item needs the author role in the space that holds the kind`);
     if (!ws) await requireFiles(ctx.db, p, kind.workspace_id);
     if (ws?.role !== 'author') holdFiler(kind, input);

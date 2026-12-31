@@ -90,6 +90,7 @@ pictures:
   - {name: request-queue, at: '/w/beacon?tab=work&view=requests', size: {width: 1500, height: 1000}, crop: {height: 700}}
   - {name: request-page, at: '/w/beacon?tab=work&view=requests', of: css .item-case, pad: 14, crop: {height: 640}, steps: [{press: 'link "I need two labels for a large parcel"'}]}
   - {name: request-asked, at: '/w/stores/work/STO-1', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 1010}, headers: {x-forwarded-user: bob, x-forwarded-email: bob@example.com, cookie: vt_pass=1}}
+  - {name: space-stakeholder, at: /w/stores, size: {width: 1300, height: 1500}, of: css .stakepage, pad: 14, headers: {x-forwarded-user: bob, x-forwarded-email: bob@example.com, cookie: vt_pass=1}}
   - {name: request-approve, at: '/w/stores/work/STO-3', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 840}, headers: {x-forwarded-user: cy, x-forwarded-email: cy@example.com, cookie: vt_pass=1}}
   - {name: request-note, at: '/w/stores/work/STO-1#activity', size: {width: 1300, height: 2200}, of: 'css #activity', pad: 14, crop: {height: 900}}
   - {name: request-action, at: '/w/it-desk/flow/it-desk-kind', size: {width: 1300, height: 2400}, of: 'css #fl-types', pad: 14}

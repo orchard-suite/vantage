@@ -11,6 +11,9 @@
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, notFound } from '../http.ts';
+import type { Principal } from '../auth/principal.ts';
+import { stakeholderText } from '../filers.ts';
+import { stakeholderSql } from '../tracking/sql-rules.ts';
 import { addressesOf, thingsById, type Thing } from './things.ts';
 
 interface PlaceRow {
@@ -48,11 +51,18 @@ export async function grantorsOf(db: Db, workspaceId: string): Promise<string[]>
 
 /**
  * The answer for a reader who cannot open a workspace: that `what` exists there and who to ask, as
- * a 403; or not found, when the workspace is out of service, gone, or hides what it holds.
+ * a 403; or not found, when the workspace is out of service, gone, or hides what it holds. A
+ * stakeholder of the workspace is told that standing, which is what bounds them there. In one that
+ * hides what it holds they are told so only when they named the workspace itself (`space`), since
+ * a thing in it stays out of every answer.
  */
-export async function closedAnswer(db: Db, workspaceId: string | null, what: string, thingId?: string): Promise<HttpError> {
+export async function closedAnswer(db: Db, workspaceId: string | null, what: string, reader: Pick<Principal, 'userId' | 'token' | 'module'>, o: { readonly space?: true } = {}): Promise<HttpError> {
   const ws = workspaceId ? await maybe<PlaceRow>(db, 'select id, slug, name, level, disabled_at, owner_user_id from workspaces where id = $1', [workspaceId]) : undefined;
-  if (!ws || ws.disabled_at || hiddenFrom(ws, thingId)) return notFound(what);
+  if (!ws || ws.disabled_at) return notFound(what);
+  const hidden = hiddenFrom(ws);
+  const person = !reader.module && reader.token?.kind !== 'automation';
+  if (person && (!hidden || o.space) && (await maybe(db, `select 1 as x where ${stakeholderSql('$1', '$2')}`, [ws.id, reader.userId]))) return new HttpError(403, stakeholderText(ws.name), { exists: true, workspace: ws.slug, stakeholder: true });
+  if (hidden) return notFound(what);
   const grantors = await grantorsOf(db, ws.id);
   const ask = grantors.length ? `ask ${grantors.join(' or ')}` : 'ask an admin of the organization';
   return new HttpError(403, `${what} exists in ${ws.name} (${ws.slug}), which you cannot open; ${ask} for access`, { exists: true, workspace: ws.slug, grantors });

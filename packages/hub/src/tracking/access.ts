@@ -15,6 +15,11 @@
  * its public view and nothing more. `findItem` and `visibleWhere` never
  * open it to them: only a way out that hands out the public view asks
  * through `findReadable` and `publicWhere`, so one that forgets refuses.
+ *
+ * A space's stakeholder reads two things there through that same door
+ * (VAN-3155 point 13): its open requests, and its roadmap items. They are
+ * never given a role, so everything else of the space stays closed to
+ * them, and a write that is not theirs is refused with the standing named.
  */
 import { JOB_ACTS, type JobAct } from '@vantage/model';
 import { once } from '../load/loader.ts';
@@ -44,6 +49,8 @@ import { scopesUnder } from '../scopes/repo.ts';
 import { heldSpacesOf } from '../workspace-by-id.ts';
 import { teams } from '../shared/facts.ts';
 import { shared } from '../shared/held.ts';
+import { stakeholderText } from '../filers.ts';
+import { stakedSpacesSql, stakeholderSql } from './sql-rules.ts';
 
 /** `VAN-12`, the hub's key. */
 export const ITEM_KEY = /^([A-Z][A-Z0-9]{1,11})-(\d{1,9})$/;
@@ -179,14 +186,17 @@ export function visibleWhere(r: Reach, next: number): { sql: string; params: unk
 /** Who a person files as, in SQL over a `filers` row `f`: the organization, themselves, or a team of theirs. `user` and `teams` name the parameters that hold them. */
 const filesAs = (org: string, user: string, teams: string): string => `((f.subject_kind = 'org' and f.subject_id = ${org}) or (f.subject_kind = 'user' and f.subject_id = ${user}) or (f.subject_kind = 'team' and f.subject_id = any(${teams}::text[])))`;
 
-/** The `item_named` rows (aliased `n`) that open the public view of a request in `workspace` to a caller; `open` takes in the requests open to everyone who may file there. */
+/** The `item_named` rows (aliased `n`) that open the public view of a request in `workspace` to a caller; `open` takes in the requests open to everyone who may file there, its stakeholders among them. */
 const publicNames = (org: string, workspace: string, user: string, teams: string, open: boolean): string =>
-  `(n.reads = 'public' and ((n.subject_kind = 'user' and n.subject_id = ${user}) or (n.subject_kind = 'team' and n.subject_id = any(${teams}::text[]))${open ? ` or (n.subject_kind = 'filers' and exists (select 1 from filers f where f.workspace_id = ${workspace} and ${filesAs(org, user, teams)}))` : ''}))`;
+  `(n.reads = 'public' and ((n.subject_kind = 'user' and n.subject_id = ${user}) or (n.subject_kind = 'team' and n.subject_id = any(${teams}::text[]))${open ? ` or (n.subject_kind = 'filers' and exists (select 1 from filers f where f.workspace_id = ${workspace} and ${filesAs(org, user, teams)}))` : ''}${open ? ` or (n.subject_kind = 'filers' and ${workspace} = any(${stakedSpacesSql(user, teams)}))` : ''}))`;
+
+/** The roadmap items (aliased `i`) whose public view a stakeholder of their space reads (VAN-3155 point 13): every one, in any state, while the space opens to whom it names. */
+const stakedSql = (user: string, teams: string): string => `(i.workspace_id = any(${stakedSpacesSql(user, teams)}) and exists (select 1 from item_kinds rk where rk.id = i.kind_id and rk.root = 'roadmap-item') and ${openToNamed('i.workspace_id')})`;
 
 /**
- * The condition of a request (aliased `i`) whose public view the caller
- * reads by being named on it, or, with `open`, by filing in its space. A
- * list adds it beside `visibleWhere` only when it shows such a row as its
+ * The condition of an item (aliased `i`) whose public view the caller
+ * reads: a request that names them, and, with `open`, a request open where
+ * they file and a roadmap item where they are a stakeholder. A list adds it beside `visibleWhere` only when it shows such a row as its
  * public view says. An app and an automation token file for others, so an
  * open request opens nothing to them.
  */
@@ -194,7 +204,7 @@ export function publicWhere(r: Reach, next: number, open: boolean): { sql: strin
   if (r.appKinds) return { sql: 'false', params: [] };
   const named = `(exists (select 1 from item_named n where n.item_id = i.id and ${publicNames('i.org_id', 'i.workspace_id', `$${next}`, `$${next + 1}`, open && !r.within)}) and ${openToNamed('i.workspace_id')})`;
   const params: unknown[] = [r.userId, [...r.teamIds]];
-  return r.within ? { sql: `(i.workspace_id = any($${next + 2}::text[]) and ${named})`, params: [...params, [...r.within]] } : { sql: named, params };
+  return r.within ? { sql: `(i.workspace_id = any($${next + 2}::text[]) and ${named})`, params: [...params, [...r.within]] } : { sql: open ? `(${named} or ${stakedSql(`$${next}`, `$${next + 1}`)})` : named, params };
 }
 
 /** For an automation token, the condition that keeps a list of items (aliased `i`) inside the workspaces its scope covers; for anyone else, none. */
@@ -242,7 +252,7 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   return whole(await foundItem(ctx, p, ref, await itemOf(ctx, p.orgId, ref.trim()), r ?? (await reachOf(ctx, p)), discarded));
 }
 
-/** As `findItem`, and also for a request whose public view alone the caller reads, marked `publicly` (VAN-3155). A caller of this hands such a reader only what public-view.ts makes. */
+/** As `findItem`, and also for a request or a roadmap item whose public view alone the caller reads, marked `publicly` (VAN-3155). A caller of this hands such a reader only what public-view.ts makes. */
 export async function findReadable(ctx: AppContext, p: Principal, ref: string, r?: Reach): Promise<Found> {
   return foundItem(ctx, p, ref, await itemOf(ctx, p.orgId, ref.trim()), r ?? (await reachOf(ctx, p)));
 }
@@ -252,6 +262,7 @@ export const findReadableById = async (ctx: AppContext, p: Principal, id: string
 
 /** The item, for a caller who reads it whole; a reader of its public view is told so. */
 function whole(f: Found): Found {
+  if (f.caller.stakes) throw forbidden(stakeholderText(f.caller.stakes));
   if (f.publicly) throw forbidden(`you read the public view of ${f.item.key} (guide#who-reads-a-request), and this is for the people who read it whole: its space's members, its owner, and its holders`);
   return f;
 }
@@ -272,7 +283,7 @@ async function foundItem(ctx: AppContext, p: Principal, ref: string, item: ItemS
   // A showcase job's run reads the pieces of the item it is for, read only (VAN-3143).
   const pieced = !app && !role && !named && !publicly && !managed && !bundled && reach.pieces?.includes(item.id) === true;
   if (!app && !role && !named && !publicly && !managed && !bundled && !pieced) throw missing(ref);
-  if (item.discarded && !discarded) throw new HttpError(410, publicly ? `${item.key} was discarded; whoever asked may file it again` : await discardedLine(ctx.db, item.key, item.discarded));
+  if (item.discarded && !discarded) throw new HttpError(410, publicly ? `${item.key} was discarded${rootOf((await kindById(ctx.db, item.kindId))?.definition ?? {}) === 'request' ? '; whoever asked may file it again' : ''}` : await discardedLine(ctx.db, item.key, item.discarded));
   const kind = await kindById(ctx.db, item.kindId);
   if (!kind) throw missing(ref);
   // A background run may work what a standing delegation in force gives it, as the queue offers it (VAN-2010, VAN-2020).
@@ -292,7 +303,8 @@ async function foundItem(ctx: AppContext, p: Principal, ref: string, item: ItemS
   const lead = ws && p.token?.kind !== 'automation' && kind.definition.moves.some((m) => m.who?.includes('lead')) && (await isLead(ctx.db, p, ws));
   const locked = ws && workspaceLock(ws) !== undefined && p.mirror?.workspaceId !== ws.id ? await lockedItemText(ctx.db, ws, item) : undefined;
   const fenced = await fencing(ctx.db, p, item);
-  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(fenced ? { fenced } : {}), ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled || pieced ? 'viewer' : undefined), agent: isAgent(p), ...(p.rule ? { rule: true as const } : {}), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfOff ? { selfApproveOff: true as const } : {}), ...(p.background ? { background: true as const } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(lead ? { lead: true as const } : {}), ...(p.token?.kind === 'automation' ? { automation: true as const } : {}), ...(installsReach(p) ? { job: true as const } : {}), ...(jobs.length ? { jobs } : {}), ...(steps ? { steps } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}), ...(publicly ? { publicly: true as const } : {}) };
+  const stakes = publicly && !reach.within ? await stakesIn(ctx, item.workspaceId, p.userId) : undefined;
+  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(stakes ? { stakes } : {}), ...(fenced ? { fenced } : {}), ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled || pieced ? 'viewer' : undefined), agent: isAgent(p), ...(p.rule ? { rule: true as const } : {}), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfOff ? { selfApproveOff: true as const } : {}), ...(p.background ? { background: true as const } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(lead ? { lead: true as const } : {}), ...(p.token?.kind === 'automation' ? { automation: true as const } : {}), ...(installsReach(p) ? { job: true as const } : {}), ...(jobs.length ? { jobs } : {}), ...(steps ? { steps } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}), ...(publicly ? { publicly: true as const } : {}) };
 }
 
 type ItemSpace = { on: boolean | null; id: string; slug: string; owner_user_id: string | null; read_only: boolean; disabled_at: Date | null; mirror_live: boolean; jobs: JobAct[] | null };
@@ -327,13 +339,23 @@ async function grantedByOwner(ctx: AppContext, item: ItemState, covers: readonly
   return grantors.some((g) => ofPerson.get(g)?.includes(owner.id)) ? true : undefined;
 }
 
+/** What a refusal adds for a stakeholder of the item's space: the standing that bounds them. */
+const stakeSuffix = (c: Pick<Caller, 'stakes'>): string => (c.stakes ? `; ${stakeholderText(c.stakes)}` : '');
+
+/** Throws 403 for a stakeholder's write to an item that is not their own request, naming the standing; `theirs` lets one through that the item puts to them, such as the answer to a question. */
+export function requireNotStake(f: Found, theirs = false): void {
+  if (f.caller.stakes && !theirs && !notesAsAsker(f)) throw forbidden(stakeholderText(f.caller.stakes));
+}
+
 /** Throws 403 unless the caller writes the item's workspace: being named grants moves, and no other write. */
 export function requireAuthor(f: Found): void {
   requireNotManaged(f);
   if (f.locked) throw forbidden(f.locked);
   if (f.app) return;
   if (f.caller.role === 'viewer') throw forbidden(`you view ${f.item.key}'s space and change nothing in it; changes are for people who write it`);
-  if (f.caller.role !== 'author') throw forbidden(f.item.askerId === f.caller.userId && rootOf(f.kind.definition) === 'request' ? `${f.item.key} is your request: you add a note or a file to it, change its title and its words, open it or keep it private, say it repeats another, and make the moves its lifecycle gives you; other changes are for people who write its space` : `${f.item.key} names you, which lets you make the moves its lifecycle gives you; other changes are for people who write its space`);
+  const own = f.item.askerId === f.caller.userId && rootOf(f.kind.definition) === 'request';
+  if (f.caller.stakes && !own) throw forbidden(stakeholderText(f.caller.stakes));
+  if (f.caller.role !== 'author') throw forbidden(own ? `${f.item.key} is your request: you add a note or a file to it, change its title and its words, open it or keep it private, say it repeats another, and make the moves its lifecycle gives you; other changes are for people who write its space${stakeSuffix(f.caller)}` : `${f.item.key} names you, which lets you make the moves its lifecycle gives you; other changes are for people who write its space`);
 }
 
 /** Throws 403 unless the caller writes the item's workspace, or is its asker: an asker adds a note, with files, to their own request, even when they cannot write its space (VAN-3155 point 12, VAN-2004). */
@@ -379,9 +401,13 @@ async function isNamed(ctx: AppContext, item: ItemState, r: Reach): Promise<bool
   return !!(await maybe(ctx.db, `select 1 as x from item_named where item_id = $1 and reads = 'whole' and ((subject_kind = 'user' and subject_id = $2) or (subject_kind = 'team' and subject_id = any($3::text[]))) and ${openToNamed('$4')} limit 1`, [item.id, r.userId, [...r.teamIds], item.workspaceId]));
 }
 
-/** Whether the caller reads the request's public view: named on it as its asker, its approver, or its watcher, or it is open and they may file in its space (VAN-3155). */
+/** The space's name where a person is one of its stakeholders, and nothing more there. */
+const stakesIn = async (ctx: AppContext, workspaceId: string, userId: string): Promise<string | undefined> => (await maybe<{ name: string }>(ctx.db, `select w.name from workspaces w where w.id = $1 and ${stakeholderSql('$1', '$2')}`, [workspaceId, userId]))?.name;
+
+/** Whether the caller reads the item's public view: a request that names them as its asker, its approver, or its watcher, or is open where they file; or a roadmap item where they are a stakeholder (VAN-3155). */
 async function readsPublic(ctx: AppContext, item: ItemState, r: Reach): Promise<boolean> {
   if (r.appKinds || (r.within && !r.within.includes(item.workspaceId))) return false;
+  if (!r.within && (await maybe(ctx.db, `select 1 as x from items i where i.id = $1 and ${stakedSql('$2', '$3')}`, [item.id, r.userId, [...r.teamIds]]))) return true;
   return !!(await maybe(ctx.db, `select 1 as x from item_named n where n.item_id = $1 and ${publicNames('$5', '$4', '$2', '$3', !r.within)} and ${openToNamed('$4')} limit 1`, [item.id, r.userId, [...r.teamIds], item.workspaceId, item.orgId]));
 }
 

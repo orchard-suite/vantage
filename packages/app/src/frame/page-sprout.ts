@@ -71,6 +71,7 @@ export const DECLARATIONS: Declarations = {
   work: (v) => ({ things: [{ kind: 'work list', title: v.work.head.title, address: v.head.slug }], acts: ['go', 'panel', 'filter'], filters: workFilters(v) }),
   'space-work': (v) => ({ things: [{ kind: 'work list', title: `${v.head.name}: Work`, address: v.head.slug }], acts: ['go', 'panel', 'filter'], filters: listViews(v.page) }),
   bundle: (v) => ({ things: [{ kind: 'bundle', title: v.name, address: v.slug }, ...v.documents.slice(0, 8).map((d): PageThing => ({ kind: 'document', title: d.name, address: d.address }))], acts: READS }),
+  stakeholder: (v) => ({ things: [{ kind: 'workspace', title: v.name, address: v.slug }], acts: READS }),
   library: page('library'),
   search: page('search'),
   room: page('workspace'),

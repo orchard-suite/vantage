@@ -107,7 +107,7 @@ export interface LaneView {
   readonly targets?: LaneTargets;
 }
 
-const GROUP_WORDS: Readonly<Record<LaneGroup, string>> = { writers: 'its owner and writers', managers: "its owner's managers", filers: 'the people it lets ask', org: 'everyone in the organization' };
+const GROUP_WORDS: Readonly<Record<LaneGroup, string>> = { writers: 'its owner and writers', managers: "its owner's managers", stakeholders: 'its stakeholders', filers: 'the people it lets ask', org: 'everyone in the organization' };
 
 /** A space's lanes with each holder's name. */
 export async function lanesView(db: Db, settings: unknown): Promise<LaneView[]> {

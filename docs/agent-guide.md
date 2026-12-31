@@ -5328,7 +5328,8 @@ names them, else the last. A space that names none has three:
   the levels of guide#who-does-each-step. The strictest of the lane, the
   space, and the type holds, so a lane never lowers one.
 - A holder is a person's email, `team:<slug>`, or a word: `writers`,
-  `managers`, `filers`, or `org`. A sign-in group is a team. The last
+  `managers`, `stakeholders` (guide#stakeholders), `filers`, or `org`. A
+  sign-in group is a team. The last
   lane may name nobody, since it takes everyone the others leave.
 - Only the space's owner or a Platform admin sets them, whole, on its
   settings page under Who asks or with `PATCH /api/v1/workspaces/<slug>`:
@@ -9604,8 +9605,8 @@ kind: { name: Payments risks, base: risk }
   `accepted` (its owner carries it, a person's move), `closed`, and
   `realized`, which needs a `became` link to the item or
   `incident:<id>` it turned into.
-- A request is a program's front door. The space's members and the
-  filers it names file one, with a title, a body, and which type of
+- A request is a program's front door. The space's members, its
+  stakeholders, and the filers it names file one, with a title, a body, and which type of
   request it is: at `/request/<space>` on the hub (the
   Work tab links it), with a `vantage_write` to the request list, or a module's
   put. Someone who only files sets the `type` label and the labels that
@@ -9616,8 +9617,10 @@ kind: { name: Payments risks, base: risk }
   [{"who": "lead@example.com", "role": "filer"}]}`: a person, a
   `team:<slug>`, or a `group:<name>`. A filer files requests into the
   space and opens nothing else in it: they read the public view of the
-  requests they asked and of the open ones (guide#who-reads-a-request). A subject holds one role, so naming a member a filer takes
-  their grant away. A space gets the organization as a filer with its
+  requests they asked and of the open ones (guide#who-reads-a-request).
+  A subject holds one role, so naming a member a filer takes
+  their grant away. The next role up is `stakeholder`
+  (guide#stakeholders), who also reads the roadmap. A space gets the organization as a filer with its
   first request type; that row is the open door, and removing it on the
   Members page closes the door to everyone who is not a member or a
   named filer. A refusal names whom to ask.
@@ -9635,8 +9638,8 @@ kind: { name: Payments risks, base: risk }
   nobody has decided reads as routed to its owner to decide. An Inbox
   row and a board card say who it is from.
 - A request's card says how its asker stands, worked out when it is
-  read: `asker stands: member`, `filer`, or `neither` (their way in was
-  taken away after they filed). That says who may file. What a request
+  read: `asker stands: member`, `stakeholder`, `filer`, or `neither`
+  (their way in was taken away after they filed). That says who may file. What a request
   waits for is its lane's word, `lane: Managers` (guide#lanes): one from
   a lane that is weighed is aligned first (VAN-3148, guide#alignment),
   so the hub refuses to accept it until an alignment that fits stands
@@ -9716,8 +9719,9 @@ search, in a notice, and through Sprout.
 - **Whole:** the people who open its space, its owner, and its holders.
   Each note is marked `public` or `team`.
 - **In public:** its asker, a person a question on it was put to, an
-  approver (guide#approvers-of-a-request), a watcher, and, while the request is open, everyone who may file in its
-  space.
+  approver (guide#approvers-of-a-request), a watcher, and, while the
+  request is open, everyone who may file in its space, its stakeholders
+  among them.
 - **Not at all:** everyone else. No list or search holds it, and its key
   answers as one that does not exist.
 
@@ -9788,6 +9792,37 @@ told), change its title and words (the history keeps both; the part for
 the agent stays as it was), make it private or open, withdraw it, answer
 back, and close it as a repeat of another request they can read: link
 `duplicates` to it, then move to `duplicate`.
+
+### Stakeholders
+
+A space's roles rank filer, stakeholder, viewer, author (VAN-3155 point
+13). A stakeholder is a person who has a stake in a space's work and no
+part in it:
+
+- They file requests and watch them, as a filer does.
+- They read every open request of the space, and every item of its
+  roadmap, in the public view (guide#who-reads-a-request). A private
+  request stays private. A roadmap item's public view says how many
+  people asked for it and whether it is planned for now, next, or later.
+- They read no team note, no document, no record, and no other type of
+  item, and they change nothing. Every other write is refused, and the
+  refusal says they are a stakeholder. On their own request they keep
+  what any asker may do.
+- Name one like any member: `vantage_workspaces {"action": "members",
+  "slug": "shop", "members": [{"who": "lead@example.com", "role":
+  "stakeholder"}]}`. It is no grant: nothing that reads a space's grants
+  meets one, and the scope tree never makes or takes one. A subject holds
+  one role, so naming them anything else ends it.
+- The managers of the space's owner, however far up, are its
+  stakeholders with nobody naming them, unless the space gives them more.
+  A restricted space and a person's own space take only whom they name.
+- The space opens for them on its requests, their own first, then its
+  roadmap. List what they may read with `vantage_find` or the outline of
+  the space's request list or roadmap.
+
+A person you act for who is a stakeholder may ask you what a space is
+doing: read the item, and answer from its public view. To have something
+changed, file a request.
 
 ### Types of request
 
@@ -13424,7 +13459,8 @@ program's agent on the event that needs it, not on a clock.
   labels that type asks (guide#types-of-request). A label the type does
   not ask is refused. An app that names no type may send any label the
   list has, checked as a put checks them. The request is filed by the app,
-  for the asker, who must be a member or a filer of the space (VAN-2027);
+  for the asker, who must be a member, a stakeholder, or a filer of the
+  space (VAN-2027);
   the same event sent twice files one.
 - **Feedback typed in an app carries its page and version as labels.** Give
   the space's request list a type that asks for them, and the app sends
@@ -14179,7 +14215,7 @@ owner or a Platform admin gives it, on the Members page or with
 `vantage_workspaces {"action": "starters", "slug": "shop", "starters": ["ada@example.com", "team:floor"]}`,
 with `"remove": true` to take it back (`PUT
 /api/v1/workspaces/<ws>/starters` with `add` and `remove`). It takes an
-author by name, a person or a team: a viewer, a filer, and a grant to
+author by name, a person or a team: a viewer, a stakeholder, a filer, and a grant to
 the whole organization never hold it, and it ends when its holder stops
 being an author. A person's agent starts what its person may.
 

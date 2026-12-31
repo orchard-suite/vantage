@@ -86,8 +86,8 @@ export async function summaryOn(ctx: AppContext, p: Principal, ref: string, ask?
 /** A person opened the summary: the kept words while its facts hold, else a write to wait on, shared by everyone who asks from the same facts. */
 export async function askSummary(ctx: AppContext, p: Principal, ref: string): Promise<Summary> {
   if (p.agent) throw new HttpError(403, "a summary is a person's press on an item's page; an agent reads the item itself");
-  if (!sproutConfigured(ctx.config)) throw new HttpError(404, 'this hub has no Sprout to write a summary');
   const f = await findItem(ctx, p, ref);
+  if (!sproutConfigured(ctx.config)) throw new HttpError(404, 'this hub has no Sprout to write a summary');
   const facts = await summaryFacts(ctx, p, f);
   const kept = await keptOn(ctx, f.item.id, facts.print);
   if (kept) return shown(kept);

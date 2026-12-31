@@ -4,7 +4,8 @@
  * everyone who may file in its space. Its card says where it stands, what
  * it became, and what the reader may do; under it are the words asked, the
  * box that writes back, and what was said. public-item.ts lays it out, and
- * nothing here reads anything else of the item.
+ * nothing here reads anything else of the item. A roadmap item draws here
+ * too, for a stakeholder of its space (point 13).
  */
 import { useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -25,9 +26,20 @@ import { Timeline } from './item-timeline.tsx';
 /** The look of the state's mark, by how far along it is. */
 const LOOK: Readonly<Record<PublicItemModel['cls'], string>> = { 'not-started': 'plain', 'in-progress': 'work', done: 'done', parked: 'plain' };
 
+const WHEN = { now: 'It is planned for now.', next: 'It is planned next.', later: 'It is planned for later.' } as const;
+
+/** One line that says where a piece of the roadmap stands. */
+function planned(m: PublicItemModel): string {
+  if (m.cls === 'done') return 'It is done.';
+  if (m.cls === 'parked') return 'It was set aside.';
+  if (m.cls === 'in-progress') return 'It is being worked on.';
+  return m.plan?.horizon ? WHEN[m.plan.horizon] : 'It has no place on the roadmap yet.';
+}
+
 /** One line that says where it stands, for a reader who knows none of the team's words. */
 function stands(m: PublicItemModel): string {
   if (m.card) return 'It needs an answer from you.';
+  if (m.plan) return planned(m);
   if (m.repeats) return 'It asks for the same thing as another request.';
   if (m.line) return 'It was declined.';
   if (m.approval) return m.approval.waits.length ? 'It waits for approval.' : 'It cannot be approved yet.';
@@ -127,12 +139,12 @@ export function AskedCase({ m }: { readonly m: PublicItemModel }) {
   return (
     <>
       <div className="case item-case" onClick={onClick}>
-        <PageHeader tile={{ form: 'item', ring: m.cls }} title={m.title} sub={[<KeyChip key="k" k={m.key} href="" />, `Filed ${m.filed}`, m.open ? 'Everyone who may file here can read this page' : 'Private']} />
+        <PageHeader tile={{ form: 'item', ring: m.cls }} title={m.title} sub={[<KeyChip key="k" k={m.key} href="" />, `Filed ${m.filed}`, m.plan ? "The space's stakeholders can read this page" : m.open ? 'Everyone who may file here can read this page' : 'Private']} />
         <div className="oi-cols">
           <div className="oi-main">
             <Card m={m} />
             {m.body ? (
-              <section className="oi-lead" aria-label="What was asked">
+              <section className="oi-lead" aria-label={m.plan ? 'What it is' : 'What was asked'}>
                 <div className="rec-body" dangerouslySetInnerHTML={{ __html: m.body.html }} />
               </section>
             ) : null}
@@ -147,6 +159,7 @@ export function AskedCase({ m }: { readonly m: PublicItemModel }) {
             <dl className="ic-facts">
               <Fact label="Owner">{m.owner ? <PersonLine who={toWho(m.owner)} /> : none}</Fact>
               <Fact label="Working on it">{m.holders.length ? m.holders.map((h) => <PersonLine key={h} who={toWho(h)} />) : none}</Fact>
+              {m.plan ? <Fact label="Asked for by">{m.plan.asked === 1 ? '1 person' : m.plan.asked ? `${m.plan.asked} people` : none}</Fact> : null}
               {m.approval ? <Fact label="Waits for approval by">{m.approval.waits.length ? m.approval.waits.map((a) => <PersonLine key={a} who={toWho(a)} />) : none}</Fact> : null}
               {m.approval?.approved.length ? (
                 <Fact label="Approved by">

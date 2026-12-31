@@ -6,19 +6,27 @@
  * and anyone else it names what the same rules say of the event's public
  * form: nothing at all of an event the public view does not show. One
  * event tells a person of a request once: a move that waits on them stands
- * for the step, and the step stands for any other news of it.
+ * for the step, and the step stands for any other news of it. A
+ * stakeholder who watches a roadmap item is told of it by its public form
+ * too, and takes no steps: those are a request's.
  */
 import { RESTRICTED } from '../authz.ts';
+import type { BaseKind } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { noticesOf, type Notice, type NoticeInput } from './notices.ts';
 import { rootOf, type KindDef } from './kinds.ts';
-import { publicLog, shownLabels, type PublicReader } from './public-log.ts';
+import { askerOf, publicLog, shownLabels, type PublicReader } from './public-log.ts';
 import { ASKER, askersWords, mayStep, stepOf } from './request-steps.ts';
+import { stakeholderSql } from './sql-rules.ts';
 import type { EventData, ItemState } from './state.ts';
 
-/** The people among `people` who read an item whole: its space's own, and those it names for more than its public view. Everyone, on an item that is no request. */
+/** The kinds whose readers may read a public view alone. */
+const PUBLIC: ReadonlySet<BaseKind | undefined> = new Set(['request', 'roadmap-item']);
+
+/** The people among `people` who read an item whole: its space's own, and those it names for more than its public view. On a roadmap item everyone but the space's stakeholders, who read it in public; on any other item, everyone. */
 export async function wholeAmong(db: Db, def: KindDef, item: Pick<ItemState, 'id' | 'workspaceId'>, people: readonly string[]): Promise<Set<string>> {
-  if (rootOf(def) !== 'request' || !people.length) return new Set(people);
+  const root = rootOf(def);
+  if (!PUBLIC.has(root) || !people.length) return new Set(people);
   const rows = await db.query<{ id: string }>(
     `select u.id from users u join workspaces w on w.id = $2
       where u.id = any($3::text[]) and (
@@ -30,7 +38,7 @@ export async function wholeAmong(db: Db, def: KindDef, item: Pick<ItemState, 'id
           or (g.subject_kind = 'team' and exists (select 1 from team_members m where m.team_id = g.subject_id and m.user_id = u.id))))
         or exists (select 1 from item_named n where n.item_id = $1 and n.reads = 'whole' and (
              (n.subject_kind = 'user' and n.subject_id = u.id)
-          or (n.subject_kind = 'team' and exists (select 1 from team_members m where m.team_id = n.subject_id and m.user_id = u.id)))))`,
+          or (n.subject_kind = 'team' and exists (select 1 from team_members m where m.team_id = n.subject_id and m.user_id = u.id))))${root === 'request' ? '' : ` or not ${stakeholderSql('$2', 'u.id')}`})`,
     [item.id, item.workspaceId, [...new Set(people)]],
   );
   return new Set(rows.map((r) => r.id));
@@ -59,11 +67,14 @@ async function shownTo(db: Db, item: ItemState, data: EventData, r: PublicReader
 export async function readersNotices(db: Db, input: NoticeInput): Promise<Notice[]> {
   const all = noticesOf(input);
   const { def, before, after, data, actor } = input;
-  if (rootOf(def) !== 'request') return all;
+  const root = rootOf(def);
+  if (!PUBLIC.has(root)) return all;
+  const request = root === 'request';
+  const asker = askerOf(def, after);
   // Nobody is told of what they did, save by an agent of theirs that asks them.
   const self = actor.person || data.type !== 'asked' ? actor.userId : null;
-  const followers = mayStep(data) ? after.watchers.filter((u) => u !== self) : [];
-  const words = only(askersWords(input), (u) => u !== actor.userId);
+  const followers = request && mayStep(data) ? after.watchers.filter((u) => u !== self) : [];
+  const words = request ? only(askersWords(input), (u) => u !== actor.userId) : [];
   const people = [...new Set([...all, ...words].flatMap((n) => n.to).concat(followers))];
   const whole = await wholeAmong(db, def, after, people);
   const teams = new Map<string, string[]>();
@@ -77,12 +88,12 @@ export async function readersNotices(db: Db, input: NoticeInput): Promise<Notice
     const teamIds = teams.get(user) ?? [];
     const shown = await shownTo(db, after, data, { userId: user, teamIds });
     if (!shown) continue;
-    const who = actor.userId !== null && actor.userId === after.askerId ? ASKER : (actor.name ?? actor.label);
+    const who = actor.userId !== null && actor.userId === asker ? ASKER : (actor.name ?? actor.label);
     const open = { ...after, labels: shownLabels(def, after.labels) };
     if (!whole.has(user)) news.push(...only(noticesOf({ ...rest, data: shown, after: open, actor: { ...actor, label: who }, ...cited }), (u) => u === user));
     if (!followers.includes(user)) continue;
     const asked = shown.type === 'asked' && shown.to.some((o) => (o.kind === 'user' ? o.id === user : teamIds.includes(o.id)));
-    const step = stepOf({ def, before, after: open, data: shown, who, byHub: actor.hub === true, yours: user === after.askerId, asked, ...cited, ...(input.shipped ? { shipped: input.shipped } : {}) });
+    const step = stepOf({ def, before, after: open, data: shown, who, byHub: actor.hub === true, yours: user === asker, asked, ...cited, ...(input.shipped ? { shipped: input.shipped } : {}) });
     if (step) steps.push({ ...step, ...(data.type === 'note-audience' ? { once: `opened:${after.id}:${data.note}` } : {}), kind: 'request', to: [user], follows: after.id });
   }
   const told = (notices: readonly Notice[]): Set<string> => new Set(notices.flatMap((n) => n.to));

@@ -38,7 +38,7 @@ import { seedShowcases } from './preview-seed-showcases.ts';
 import { SPROUT_ENV, startSprout } from './preview-seed-summary.ts';
 import { seedStarted } from './preview-seed-started.ts';
 import { seedStops } from './preview-seed-stops.ts';
-import { seedPictures } from './preview-seed-pictures.ts';
+import { seedPictures, seedStakeholder } from './preview-seed-pictures.ts';
 import { DEPARTMENT_TEAMS, seedDepartment } from './preview-seed-department.ts';
 import { seedPlans } from './preview-seed-plans.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
@@ -483,6 +483,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedTargets(t, (m, path, b) => call(t, ada.headers, m, path, b), ada.principal, beacon.slug);
   // A rule Ada pressed, so an item's activity shows what it did.
   await call(t, ada.headers, 'POST', `/items/${keys[17]!}/rule`, { rule: 'second-look' });
+  await seedStakeholder((h, m, path, b) => call(t, h, m, path, b), sam, bob, [cy, dee]);
   return stage;
 }
 

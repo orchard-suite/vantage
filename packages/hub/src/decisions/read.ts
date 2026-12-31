@@ -59,7 +59,7 @@ export async function requireRegistry(ctx: AppContext, p: Principal, prefix: str
   const row = await registryByPrefix(ctx.db, p.orgId, prefix);
   if (!row) throw notFound(`registry ${prefix}`);
   const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === row.workspace_id);
-  if (!ws) throw await closedAnswer(ctx.db, row.workspace_id, `registry ${row.prefix}`);
+  if (!ws) throw await closedAnswer(ctx.db, row.workspace_id, `registry ${row.prefix}`, p);
   await requireWorkspace(ctx.db, p, ws.slug, role);
   return { row, workspace: ws.slug };
 }

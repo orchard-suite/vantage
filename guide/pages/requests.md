@@ -136,7 +136,7 @@ The team reads all of it. So do the person who owns it and the people who work o
 | Who | What they read |
 |---|---|
 | The person who asked, people the team asked a question, and people who must approve it | The shorter page |
-| Others who can ask this team for things | The shorter page, if the request is open. If it is private, they do not find it at all |
+| Others who can ask this team for things, and the space's [stakeholders](view:who-can-open#stakeholders) | The shorter page, if the request is open. If it is private, they do not find it at all |
 | Everyone else | Nothing |
 
 The shorter page shows:
@@ -219,6 +219,8 @@ If a request needs no work, such as a question you answered, press **Resolve** a
 3. To let in only some people, add them and give them that role.
 
 A person with that role can send requests, and read their own and the open ones. They cannot open anything else in the space.
+
+To let someone also read all the open requests in one list, and the team's roadmap, make them a [stakeholder](view:who-can-open#stakeholders).
 
 ## Choose what people can ask for {#types}
 
@@ -305,7 +307,7 @@ The space's owner can change them. Open the space's **Settings**, then **Who ask
 To change a group, or add one:
 
 1. Press **Edit** on a group, or **Add a group**.
-2. Tick who is in it, or write the emails of the people. For a team, write **team:** and its short name.
+2. Tick who is in it, such as **Stakeholders**, or write the emails of the people. For a team, write **team:** and its short name.
 3. Say if each request is checked first.
 4. If you want, say who approves the design and who checks the finished work. This holds for all work that came from the group.
 5. If you want, promise [how fast you answer](#promises).
