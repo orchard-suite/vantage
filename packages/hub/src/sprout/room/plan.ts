@@ -171,7 +171,7 @@ export function planFor(f: PlanFacts, asked: Asked): Plan {
   return { asked, choices, ...(best ? { pick: best } : {}), builders, chats, warm: wants(f.spares, builders) + wants(f.spares, chats), warmBuilders: wants(f.spares, builders) };
 }
 
-const count = (n: number, one: string): string => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`;
+export const count = (n: number, one: string): string => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`;
 export const usd = (n: number): string => `$${Math.round(n).toLocaleString('en-US')}`;
 /** Whether some of the servers go when nobody needs them. */
 const moves = (c: Choice): boolean => c.average < c.top - 0.05;
