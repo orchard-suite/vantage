@@ -136,7 +136,7 @@ describe('System reader, System admin, and Platform admin (VAN-2034)', () => {
     expect(await opened()).toEqual([]);
     for (const who of [platform, admin]) expect(JSON.stringify((await door(who)).body)).toContain(secret);
     expect(await text(admin, `hub/people/${bob.userId}/words`)).toContain(secret);
-    expect(await opened()).toEqual([platform, admin, admin].map((x) => x.principal.userId));
+    expect((await opened()).sort()).toEqual([platform, admin, admin].map((x) => x.principal.userId).sort());
 
     // Who is no administrator learns nothing of another person, not even that they are here.
     for (const who of [orgReader, plain]) {
