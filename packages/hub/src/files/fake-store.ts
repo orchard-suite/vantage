@@ -107,7 +107,9 @@ export function fakeStore(tools: readonly { id: string; tier: string }[] = ALL_T
       const words = requests[0].query.queryString.toLowerCase().replace(' isdocument:1', '').split(' ').map((w) => w.replace('*', ''));
       const hits = [...drive, ...site].filter(([, f]) => words.every((w) => f.name.toLowerCase().includes(w)));
       const { from, size } = requests[0];
-      return json(200, { value: [{ hitsContainers: [{ hits: hits.slice(from, from + size).map(([id, f]) => ({ hitId: id, resource: item(id, f) })), moreResultsAvailable: hits.length > from + size }] }] });
+      // The store's search writes an address with nothing escaped, unlike its other answers.
+      const found = (id: string, f: Stored) => ({ ...item(id, f), webUrl: decodeURIComponent(item(id, f).webUrl) });
+      return json(200, { value: [{ hitsContainers: [{ hits: hits.slice(from, from + size).map(([id, f]) => ({ hitId: id, resource: found(id, f) })), moreResultsAvailable: hits.length > from + size }] }] });
     }
     const search = /^\/v1\.0\/me\/drive\/root\/search\(q='(.*)'\)$/.exec(path);
     if (search) return json(200, { value: [...drive].filter(([, f]) => f.name.toLowerCase().includes(search[1]!.toLowerCase())).map(([id, f]) => item(id, f)) });
