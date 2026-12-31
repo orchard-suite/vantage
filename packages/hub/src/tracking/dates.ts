@@ -30,9 +30,12 @@ export function checkDates(def: KindDef, labels: Readonly<Record<string, LabelVa
 
 const DATE = "'^\\d{4}-\\d{2}-\\d{2}$'";
 
-/** The SQL for the span of the item whose id is `idSql`, as json {start, end, parts}, or null when it has no parts. Most items have none, so the walk down starts only under one that does. */
+/**
+ * The SQL for the span of the item whose id is `idSql`, as json {start, end, parts}, or null when it has no parts. Most items have none, so the walk down starts only under one that does.
+ * It asks for one part, by the index on the parent: written as `exists`, a list planned to hold many rows reads every item of the hub first, to test the few it shows.
+ */
 export function spanSql(idSql: string): string {
-  return `case when exists (select 1 from items c where c.parent_id = ${idSql}) then (with recursive d(id, labels) as (select c.id, c.labels from items c where c.parent_id = ${idSql} union select c.id, c.labels from items c join d on c.parent_id = d.id)
+  return `case when (select c.id from items c where c.parent_id = ${idSql} limit 1) is not null then (with recursive d(id, labels) as (select c.id, c.labels from items c where c.parent_id = ${idSql} union select c.id, c.labels from items c join d on c.parent_id = d.id)
      select case when count(*) = 0 then null else jsonb_build_object('start', min(d.labels ->> 'start') filter (where d.labels ->> 'start' ~ ${DATE}), 'end', max(d.labels ->> 'end') filter (where d.labels ->> 'end' ~ ${DATE}), 'parts', count(*)) end from d) end`;
 }
 
