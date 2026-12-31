@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.169.1](https://github.com/orchard-suite/vantage/compare/v11.169.0...v11.169.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** close the gap on a catalog page ([58aaf94](https://github.com/orchard-suite/vantage/commit/58aaf942c8cc45ca3a42848a5c99907c6be030ca))
+
 ## [11.169.0](https://github.com/orchard-suite/vantage/compare/v11.168.1...v11.169.0) (2026-12-31)
 
 ### Features
