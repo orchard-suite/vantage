@@ -5216,6 +5216,29 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the answer to an agent's filing names what is
   close to it; and the request's own page offers its team the help pages,
   each sent to the asker as a public note in one press.
+- **What people send back.** Where an admin named the client Dispatch
+  signs in with (`DISPATCH_CLIENT_ID`), each notice of a request carries
+  a reply token (VAN-3155 point 15) that names the request, its person,
+  and the notice (`notify/reply-token.ts`). The hub keeps its hash and
+  never the token. Dispatch hands an answer to the event door as
+  `dispatch.reply.received`, with the token and whether the service that
+  carried it vouched for its sender (`events/answers.ts`). It becomes the
+  sender's public note, or their answer in words when the notice asked a
+  question that is still open. It never moves a request: a yes to an
+  approval or a start is pressed, so words on one are a note. It is taken
+  from the person the notice told and from whoever may write on the
+  request themselves. The token ends when its person stops watching or
+  can no longer read the request, and Dispatch then tells the sender it
+  was not taken. A team space names an address in `settings.mail`, held
+  by one space alone, and the hub registers its whole set with Dispatch,
+  on each change and once a day. Mail to it (`dispatch.mail.received`) is
+  a request its sender files, by mail, with the subject as its title. One
+  who may not file there is mailed whom to ask. A sender nobody vouched
+  for, or one the hub has not met, gets no answer. Words are swept for
+  secrets first, and a file is read from Dispatch by the `file-sweep`
+  job, at most 10 MB. `vantage.answers` counts each by kind, outcome, and
+  reason. Dispatch reads the mailbox, drops what a machine sent, and
+  takes the quoted text off.
 - **A job that does what was asked** (VAN-3155 point 20). The jobs are a
   source of that same read (`jobs/answers.ts`): the installs in the spaces
   the asker opens, the ones that name them, and the templates that fit

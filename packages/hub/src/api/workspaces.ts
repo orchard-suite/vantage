@@ -34,6 +34,7 @@ import { alone } from '../areas/area.ts';
 import { MemberSchema, setRole } from '../workspace-members.ts';
 import { isFilerRole } from '../filers.ts';
 import { keptHelp } from '../tracking/help-pages.ts';
+import { keptMail } from '../tracking/space-mail.ts';
 import { keptLanes, lanesAnswer } from '../tracking/lanes.ts';
 import { queueTargets } from '../tracking/target-queue.ts';
 import { startProject } from '../tracking/projects.ts';
@@ -63,6 +64,8 @@ const Settings = z
     lanes: LanesSchema.nullable().optional(),
     /** Its help pages (VAN-3155): one document of the space, by its slug, which everyone who may file in the space reads and the request page searches. Only its owner and Platform admins name it; null takes it away. */
     help: z.string().trim().min(1).max(200).nullable().optional(),
+    /** The address it takes requests by mail at (VAN-3155), one that reaches the mailbox Dispatch reads. Only its owner and Platform admins name it; null takes it away. */
+    mail: z.string().trim().min(3).max(254).nullable().optional(),
     /** The snooze choices its items offer (VAN-3141), replacing the hub's; a picked day is always offered too. Only its owner and Platform admins change it; null brings back the hub's. */
     snooze: SnoozeChoicesSchema.nullable().optional(),
     /** The plain words its items may carry (VAN-3219), each with a hint; its leads set the whole list, and [] clears it. */
@@ -106,7 +109,7 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, owner: owner?.email ?? null, leads: (await leadsOf(ctx.db, ws)).map((l) => l.email).filter((e): e is string => !!e), starters: await startersIn(ctx.db, ws.id), settings: ws.settings, level: levelOf(ws.level), workKind: ws.work_kind, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(await mirrorFacts(ctx, ws)), ...(grants ? { grants } : {}) });
   });
 
-  reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a space or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal, who does each step of its work, its lanes, its help pages). Only the space owner and Platform admins change deleteDiagrams, journal, steps, lanes, and help', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'steps: { plan: agent|person, check: proof|agent|person } (who approves the plan and who checks built work, VAN-3135; proof and agent are the defaults, and a kind may turn one up), lanes: [{ name, holders: [email | team:<slug> | writers | managers | stakeholders | filers | org], gate: { weigh: true|false, plan: agent|person, check: proof|agent|person }, targets: { answer: hours, resolve: hours } }] (targets: how fast the team promises a first answer and a resolve, in working hours) the whole list of the space\'s groups of askers, highest first (VAN-3155), or null for the three every space starts with, retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team space), journalMemberWriters and journalTokenWriters: off|on (who writes a team journal, VAN-2030; its owner and Platform admins only), journalBackgroundWriters: off|on (a personal space, its owner only), snooze: [{label, hours | days | weekday}] the snooze choices its items offer (VAN-3141), or null for the hub defaults, its owner and Platform admins only, tags: [{name, hint}] the whole list of tags its items may carry (VAN-3219), its leads only, status: { word: on track|watch|at risk, story } how it is going, shown atop its Overview (VAN-5044), null on either for the drafted one, its owner and Platform admins only, notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or a Platform admin' } });
+  reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a space or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal, who does each step of its work, its lanes, its help pages, the address it takes requests by mail at). Only the space owner and Platform admins change deleteDiagrams, journal, steps, lanes, help, and mail', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'steps: { plan: agent|person, check: proof|agent|person } (who approves the plan and who checks built work, VAN-3135; proof and agent are the defaults, and a kind may turn one up), lanes: [{ name, holders: [email | team:<slug> | writers | managers | stakeholders | filers | org], gate: { weigh: true|false, plan: agent|person, check: proof|agent|person }, targets: { answer: hours, resolve: hours } }] (targets: how fast the team promises a first answer and a resolve, in working hours) the whole list of the space\'s groups of askers, highest first (VAN-3155), or null for the three every space starts with, help: the slug of one of its documents that has pages, or null, mail: the address it takes requests by mail at, one that reaches the mailbox Dispatch reads, or null, retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team space), journalMemberWriters and journalTokenWriters: off|on (who writes a team journal, VAN-2030; its owner and Platform admins only), journalBackgroundWriters: off|on (a personal space, its owner only), snooze: [{label, hours | days | weekday}] the snooze choices its items offer (VAN-3141), or null for the hub defaults, its owner and Platform admins only, tags: [{name, hint}] the whole list of tags its items may carry (VAN-3219), its leads only, status: { word: on track|watch|at risk, story } how it is going, shown atop its Overview (VAN-5044), null on either for the drafted one, its owner and Platform admins only, notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or a Platform admin', '409': 'another space, or another product of Dispatch, takes mail at that address' } });
   app.patch('/workspaces/:workspace', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
@@ -118,6 +121,8 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     if (input.settings?.lanes !== undefined && ws.kind === 'personal') throw badRequest("a person's own space has one lane, held by the person's manager, and its settings do not change it (VAN-3155)");
     if (input.settings?.help !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins name its help pages');
     if (input.settings?.help && ws.kind === 'personal') throw badRequest("a person's own space names no help pages: the person's manager reads what they asked there, and nothing else of it (VAN-3155)");
+    if (input.settings?.mail !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins name the address it takes mail at');
+    if (input.settings?.mail && ws.kind !== 'team') throw badRequest('only a team space takes requests by mail (VAN-3155)');
     if (input.settings?.snooze !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins set its snooze choices');
     if (input.settings?.status !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins say how it is going');
     if (input.settings?.journal !== undefined && ws.kind !== 'team') throw badRequest('a personal space and its restricted area always keep their journal');
@@ -126,7 +131,7 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     if (teamWriters !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins decide who writes its journal');
     if (input.settings?.journalBackgroundWriters !== undefined && ws.kind !== 'personal') throw badRequest("background writers is a personal space's setting; a team journal's writers are journalMemberWriters and journalTokenWriters");
     if (input.settings?.journalBackgroundWriters !== undefined && ws.owner_user_id !== p.userId) throw forbidden('only the owner of a personal space lets background runs write its journal');
-    const { snooze, status, tags, lanes, help, ...rest } = input.settings ?? {};
+    const { snooze, status, tags, lanes, help, mail, ...rest } = input.settings ?? {};
     if (tags !== undefined) await spaceTagsAct(ctx, p, who(p), ws.slug, tags);
     const settings: Record<string, unknown> = { ...ws.settings, ...rest, ...(tags?.length ? { tags } : {}) };
     if (tags && !tags.length) delete settings['tags'];
@@ -144,6 +149,11 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     else if (lanes !== undefined) settings['lanes'] = await keptLanes(ctx.db, p.orgId, lanes);
     if (help === null) delete settings['help'];
     else if (help !== undefined) settings['help'] = await keptHelp(ctx.db, ws, help);
+    if (mail !== undefined) {
+      const address = await keptMail(ctx, ws, mail);
+      if (address) settings['mail'] = address;
+      else delete settings['mail'];
+    }
     if (snooze === null) delete settings['snooze'];
     else if (snooze !== undefined) settings['snooze'] = snooze;
     await ctx.db.query('update workspaces set name = $2, settings = $3 where id = $1', [ws.id, input.name ?? ws.name, JSON.stringify(settings)]);
