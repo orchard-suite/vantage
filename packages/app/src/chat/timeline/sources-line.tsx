@@ -14,14 +14,13 @@ import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
 import { ChevronRightIcon } from '../ui/icons.tsx';
 import { LAYER } from '../ui/layers.ts';
-import { SourceIcon, AppIcon } from './source-icon.tsx';
+import { APPS_NAMED, AppIcon, AppName, SourceIcon } from './source-icon.tsx';
 import { NUMBER } from './source-number.tsx';
 import { useSourceActs } from './source-context.ts';
 import { appsOf, counted, manyWords, matchesSaid, readItems, whereOf, type ShownSource, type SourceItem } from './sources.ts';
 import { formatChatTimestampTooltip } from './timestamp-format.ts';
 
 const PHONE = '(max-width: 639px)';
-const NAMES = { wide: 3, phone: 2 } as const;
 /** So many matches of a search show before the rest are asked for. */
 const MATCHES_SHOWN = 8;
 
@@ -53,17 +52,10 @@ export function SourcesLine({ sources }: { readonly sources: readonly ShownSourc
   );
 }
 
-const Name = ({ of, name }: { readonly of: ShownSource; readonly name: string }) => (
-  <span className="me-1 inline-flex min-w-0 items-center gap-1.25 text-ink">
-    <AppIcon of={of} />
-    <span className="truncate">{name}</span>
-  </span>
-);
-
 /** The closed line of an answer that read something. */
 function Reads({ sources, reads, phone }: { readonly sources: readonly ShownSource[]; readonly reads: readonly ShownSource[]; readonly phone: boolean }) {
   const apps = appsOf(reads);
-  const most = phone ? NAMES.phone : NAMES.wide;
+  const most = phone ? APPS_NAMED.phone : APPS_NAMED.wide;
   const searches = sources.filter((s) => s.how === 'search').length;
   const missed = sources.filter((s) => s.how === 'missed').length;
   const more = apps.length - most;
@@ -75,7 +67,7 @@ function Reads({ sources, reads, phone }: { readonly sources: readonly ShownSour
   return (
     <>
       {apps.slice(0, most).map((a) => (
-        <Name key={a.key} of={a.of} name={a.name} />
+        <AppName key={a.key} of={a.of} name={a.name} />
       ))}
       {rest ? <span>{rest}</span> : null}
     </>
@@ -92,7 +84,7 @@ function Unread({ sources }: { readonly sources: readonly ShownSource[] }) {
       <span className="font-medium text-ink">No sources opened</span>
       {searches.length ? <span>· searched</span> : null}
       {appsOf(searches).map((a) => (
-        <Name key={a.key} of={a.of} name={a.name} />
+        <AppName key={a.key} of={a.of} name={a.name} />
       ))}
       {searches.length ? <span>· {found ? counted(found, 'match', 'matches') : 'no matches'}</span> : null}
       {missed ? <span>· {missed} not reached</span> : null}

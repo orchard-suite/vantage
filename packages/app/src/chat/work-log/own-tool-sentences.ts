@@ -40,8 +40,9 @@ const OWN: ReadonlyMap<string, OwnTool> = new Map<string, OwnTool>([
   ['Write', { action: 'edit', verb: ['write', 'Writing', 'Wrote'], object: file }],
   ['Grep', { action: 'search', verb: SEARCH, object: () => 'the files' }],
   ['Glob', { action: 'search', verb: ['look for', 'Looking for', 'Looked for'], object: () => 'files' }],
-  ['WebSearch', { action: 'search', verb: SEARCH, object: () => 'the web' }],
-  ['WebFetch', { action: 'read', verb: READ, object: () => 'a web page' }],
+  ['WebSearch', { action: 'search', verb: SEARCH, object: (i) => (field(i, 'query') ? `for “${field(i, 'query')}”` : 'for something') }],
+  ['WebFetch', { action: 'read', verb: READ, object: () => 'a page' }],
+  ['ToolSearch', { verb: ['look up', 'Looking up', 'Looked up'], object: () => 'its tools' }],
   ['Task', HAND],
   ['Agent', HAND],
 ]);

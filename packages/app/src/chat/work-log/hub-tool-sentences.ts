@@ -6,10 +6,11 @@
  * the catalog says it only reads.
  */
 import { READS } from '../../../../mcp/src/catalog.ts';
+import { actKind, actSentence, inTense, type ActKind } from './act-sentences.ts';
 import type { WorkStatus } from './entry.ts';
 
-/** How a group counts the call: something read, something looked for, something changed. */
-export type HubToolAction = 'read' | 'search' | 'edit';
+/** How a group counts the call: something read, something looked for, something changed, or a tool that says none of them. */
+export type HubToolAction = ActKind;
 
 /** The verb as an order, at work, and done: read, Reading, Read. */
 type Verb = readonly [base: string, running: string, done: string];
@@ -52,7 +53,12 @@ function hubTool(toolName: string): HubTool {
   return READS.has(toolName) ? { action: 'read', verb: READ, object } : { action: 'edit', verb: ['use', 'Using', 'Used'], object };
 }
 
-export const hubToolAction = (toolName: string): HubToolAction => hubTool(toolName).action;
+/** A call by its method and path, through the hub's plain door. */
+const isPath = (toolName: string): boolean => /^[A-Z]+ \//.test(toolName);
+/** The item a path names by its key. */
+const ITEM_PATH = /\/items\/([A-Za-z]+-\d+)(?=[/?#]|$)/;
+
+export const hubToolAction = (toolName: string): HubToolAction => (isPath(toolName) ? actKind(toolName) : hubTool(toolName).action);
 
 const asRecord = (value: unknown): Record<string, unknown> | undefined => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined);
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined);
@@ -92,8 +98,10 @@ function objectOf(tool: HubTool, input: unknown): string {
 
 /** A hub tool's call as one line, in the words of where it stands. */
 export function hubToolSentence(toolName: string, input: unknown, status: WorkStatus): string {
+  if (isPath(toolName)) {
+    const key = toolName.startsWith('GET ') ? ITEM_PATH.exec(text(asRecord(input)?.['path']) ?? '')?.[1] : undefined;
+    return key ? inTense(READ, key, status) : actSentence(toolName, status);
+  }
   const tool = hubTool(toolName);
-  const [base, running, done] = tool.verb;
-  const verb = status === 'inProgress' ? running : status === 'completed' ? done : status === 'failed' ? `Failed to ${base}` : `Stopped ${running.toLowerCase()}`;
-  return `${verb} ${objectOf(tool, input)}`;
+  return inTense(tool.verb, objectOf(tool, input), status);
 }

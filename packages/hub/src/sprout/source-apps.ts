@@ -3,26 +3,12 @@
  * tool call reached, and what kind of thing it looks at. A tool's server
  * has whatever name its organization gave it, so a Microsoft app is told
  * by the pages its answers link and by the product its tool says it calls,
- * never by the server's name alone. Pure.
+ * unless the server is named for its product (apps.ts). Pure.
  */
+import { appNamed, appOfPage, appOfServer, type SourceApp } from './apps.ts';
 import type { Act } from './watch/act-name.ts';
 
-export interface SourceApp {
-  readonly app: string;
-  readonly name: string;
-}
-
-const NAMED: Readonly<Record<string, string>> = { vantage: 'Vantage', orrery: 'Orrery', outlook: 'Outlook', teams: 'Teams', sharepoint: 'SharePoint', onedrive: 'OneDrive', defender: 'Defender', web: 'The web' };
-const named = (app: string): SourceApp => ({ app, name: NAMED[app]! });
-
-/** The Microsoft app a page belongs to. */
-function appOfHost(host: string): string | undefined {
-  if (/(^|\.)outlook\.(office|office365|live|cloud\.microsoft)(\.com)?$/.test(host) || host === 'outlook.cloud.microsoft') return 'outlook';
-  if (host === 'teams.microsoft.com' || host === 'teams.cloud.microsoft') return 'teams';
-  if (/-my\.sharepoint\.com$/.test(host)) return 'onedrive';
-  if (/\.sharepoint\.com$/.test(host)) return 'sharepoint';
-  return undefined;
-}
+export type { SourceApp } from './apps.ts';
 
 export const hostOf = (link: string | undefined): string | undefined => {
   try {
@@ -35,24 +21,31 @@ export const hostOf = (link: string | undefined): string | undefined => {
 /** What an organization says of a tool: the name it gave it, and the host of the product it calls. */
 export type ToolSaid = (server: string) => { readonly title?: string; readonly product?: string } | undefined;
 
-const words = (s: string): string => {
+/** A server's name as a person reads it: `shop-mail` is Shop mail. */
+export const serverWords = (s: string): string => {
   const said = s.replace(/[_-]+/g, ' ').trim();
   return said.charAt(0).toUpperCase() + said.slice(1);
 };
 
-/** The app a call's server is, from the pages it links, then what its organization says of it, then its name. */
+/** The app a call's server is: the one it is named for, else the one its answers link, then what its organization says of it, then its name. */
 export function appOf(server: string, links: readonly string[], said: ToolSaid): SourceApp {
-  for (const link of links) {
-    const app = appOfHost(hostOf(link) ?? '');
-    if (app) return named(app);
-  }
-  if (NAMED[server]) return named(server);
+  const app = appOfServer(server) ?? appOfLinks(links);
+  if (app) return app;
   const tool = said(server);
   if (/(^|\.)(graph\.microsoft|office|office365)\.com$/.test(tool?.product ?? '')) {
-    if (/mail|calendar/i.test(server)) return named('outlook');
-    if (/chat|teams/i.test(server)) return named('teams');
+    if (/mail|calendar/i.test(server)) return appNamed('outlook');
+    if (/chat|teams/i.test(server)) return appNamed('teams');
   }
-  return { app: server, name: tool?.title ?? words(server) };
+  return { app: server, name: tool?.title ?? serverWords(server) };
+}
+
+/** The app the pages some answers link are in, by the first that says. */
+export function appOfLinks(links: readonly string[]): SourceApp | undefined {
+  for (const link of links) {
+    const app = appOfPage(hostOf(link) ?? '');
+    if (app) return app;
+  }
+  return undefined;
 }
 
 /** What a call does with what it reaches: opens a thing, or looks for some. None: it changes something, or only helps the work along. */
