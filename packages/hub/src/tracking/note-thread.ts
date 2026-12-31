@@ -84,8 +84,8 @@ async function thread(ctx: AppContext, p: Principal, ref: string, id: number, ke
 /** Settles a thread: what came of it, in one line that stays on the page. */
 export async function settleNote(ctx: AppContext, p: Principal, ref: string, input: { readonly id: number; readonly outcome: string }, key: string | undefined): Promise<WriteAnswer> {
   const outcome = input.outcome.replace(/\s+/g, ' ').trim();
-  if (!outcome) throw badRequest('outcome says what came of it, in one line: what was decided or done');
-  if (outcome.length > OUTCOME_MAX) throw badRequest(`an outcome is one line of at most ${OUTCOME_MAX} characters, and this has ${outcome.length}; answer the note with the rest`);
+  if (!outcome) throw badRequest('`outcome` says what came of it, in one line: what was decided or done');
+  if (outcome.length > OUTCOME_MAX) throw badRequest(`\`outcome\` is one line of at most ${OUTCOME_MAX} characters, and this has ${outcome.length}; answer the note with the rest`);
   return thread(ctx, p, ref, input.id, key, async (tx, s, { root, data }) => {
     if (data.type === 'asked' && s.questions.some((q) => q.id === data.id)) throw new HttpError(409, `the question at ${root} on ${s.key} is open; its answer settles it`);
     if ((await settledAs(tx, s.id, root)) === outcome) return { line: `unchanged: note ${root} on ${s.key} is settled with those words` };

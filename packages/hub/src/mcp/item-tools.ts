@@ -217,7 +217,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
-  if ((a.note_edit || a.note_retract || a.note_settle || a.note_reopen) && a.note !== undefined) throw badRequest('note_edit, note_retract, and note_settle carry their own words: text, reason, or outcome; leave out note');
+  if ((a.note_edit || a.note_retract || a.note_settle || a.note_reopen) && a.note !== undefined) throw badRequest('note_edit, note_retract, and note_settle carry their own words: `text`, `reason`, or `outcome`; leave out note');
   if ((a.reply_to !== undefined || a.replaces !== undefined) && (verbs.length || a.note === undefined)) throw badRequest('reply_to and replaces go with a note alone: the id of the note or question it answers, or of the note whose place it takes');
   if (a.from !== undefined && (verbs.length || a.note === undefined)) throw badRequest('from goes with a note alone: the link to where the note came from');
   if (a.to !== undefined && (verbs.length || a.note === undefined)) throw badRequest('to goes with a note alone: run, for the run that works the item now, or a run by its id');
