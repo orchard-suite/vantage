@@ -137,10 +137,14 @@ const change = (field: string, from: string | undefined, to: string | undefined)
 export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<string, string>, owners: ReadonlyMap<string, string>, may: (position: number) => boolean = () => false, request = false): TimelineEntry[] {
   // A note reads as its newest edit says, and a retracted one leaves the page; the edit and the retraction stay as history.
   const edits = new Map<number, string>();
+  const files = new Map<number, readonly NoteFile[]>();
   const retracted = new Set<number>();
   const audiences = new Map<number, Audience>();
   for (const e of events) {
-    if (e.data.type === 'note-edited') edits.set(e.data.note, e.data.text);
+    if (e.data.type === 'note-edited') {
+      edits.set(e.data.note, e.data.text);
+      if (e.data.files) files.set(e.data.note, e.data.files);
+    }
     if (e.data.type === 'note-retracted') retracted.add(e.data.note);
     if (e.data.type === 'note-audience') audiences.set(e.data.note, e.data.audience);
     else if (e.position !== undefined && (e.data.type === 'noted' || e.data.type === 'moved') && e.data.audience) audiences.set(e.position, e.data.audience);
@@ -288,10 +292,15 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
       case 'unwatched':
         push('stopped watching it');
         break;
-      case 'noted':
-        if (d.said) theirs(d.said, `commented in ${trackerName(tracker ?? 'its tracker')}`, [], { text: d.text });
-        else push(d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : 'added a note', [], { text: `${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}`, ...(d.files?.length ? { files: d.files } : {}) });
+      case 'noted': {
+        if (d.said) {
+          theirs(d.said, `commented in ${trackerName(tracker ?? 'its tracker')}`, [], { text: d.text });
+          break;
+        }
+        const filesNow = (e.position !== undefined ? files.get(e.position) : undefined) ?? d.files;
+        push(d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : 'added a note', [], { text: `${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}`, ...(filesNow?.length ? { files: filesNow } : {}) });
         break;
+      }
       case 'note-edited':
         break;
       case 'note-audience':
@@ -337,7 +346,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push(`attested ${d.points > 0 ? '+' : ''}${d.points} points`, [], { text: d.note });
         break;
       case 'attached':
-        push(`attached ${d.name}`);
+        push(`attached ${d.name}${d.caption ? `: ${d.caption}` : ''}`);
         break;
       case 'detached':
         push(`removed ${d.name}`, [], d.note ? { text: d.note } : {});

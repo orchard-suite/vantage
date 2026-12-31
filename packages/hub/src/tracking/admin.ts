@@ -80,7 +80,7 @@ export async function erase(ctx: AppContext, p: Principal, ref: string, reason: 
     const events = await tx.query<{ position: string; data: EventData }>('select position, data from item_events where item_id = $1 order by position', [f.item.id]);
     for (const e of events) await tx.query('update item_events set data = $2 where position = $1', [e.position, JSON.stringify(blank(e.data))]);
     await tx.query("update item_bodies set text = '' where item_id = $1", [f.item.id]);
-    await tx.query("update item_files set name = '(erased)' where item_id = $1", [f.item.id]);
+    await tx.query("update item_files set name = '(erased)', caption = null, shot = null where item_id = $1", [f.item.id]);
     await tx.query('delete from item_summaries where item_id = $1', [f.item.id]);
     // An approval's words may tell this item's story.
     await tx.query("delete from approval_summaries where org_id = $1 and held -> 'items' ? $2", [p.orgId, f.item.id]);

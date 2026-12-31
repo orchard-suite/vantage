@@ -369,7 +369,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json(await mapOf(ctx, principal(c), c.req.param('workspace'), { mode, ...(open ? { open } : {}), ...(days !== undefined ? { days } : {}) }));
   });
 
-  reg.add({ method: 'post', path: '/items/:item/files', summary: 'attach: a file about the work, sent as the request body; the file is stored before the event. A picture may say what it shows (VAN-3143): screen, when (before or after the change), and data (the test or demo data it was taken on)', tag: 'items', params: ['item'], query: ['name', 'screen', 'when', 'data'], auth: 'author' });
+  reg.add({ method: 'post', path: '/items/:item/files', summary: 'attach: a file about the work, sent as the request body; the file is stored before the event. caption says what it shows, in a few words. A picture may say what it shows (VAN-3143): screen, when (before or after the change), and data (the test or demo data it was taken on)', tag: 'items', params: ['item'], query: ['name', 'caption', 'screen', 'when', 'data'], auth: 'author' });
   app.post('/items/:item/files', async (c) => {
     const name = c.req.query('name');
     if (!name) throw badRequest('name the file: ?name=proof.pdf');
@@ -378,7 +378,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (screen && when !== 'before' && when !== 'after') throw badRequest('a picture that names its screen says when it was taken: when=before or when=after');
     const shot = screen ? { screen, when: when as 'before' | 'after', data: c.req.query('data') } : undefined;
     const body = c.req.raw.body ?? new Uint8Array();
-    return answer(c, await attach(ctx, principal(c), item(c), { name, contentType: c.req.header('content-type') ?? 'application/octet-stream', body, shot }, idempotencyKey(c)));
+    return answer(c, await attach(ctx, principal(c), item(c), { name, contentType: c.req.header('content-type') ?? 'application/octet-stream', body, caption: c.req.query('caption'), shot }, idempotencyKey(c)));
   });
 
   reg.add({ method: 'post', path: '/items/:item/showcase', summary: "showcase: a done item's verdict on its one page for people who were not there (VAN-3143): file (an HTML file attached to the item, by name or id) with sentence (its first sentence), none (why it gets no page), ask (a person asks for a page of this item, done or not: who it is for, empty for nobody named), unask: true (the ask is taken back), or remove: true (a person takes its page away). A job never replaces a person's page; 409 when the item is not done and nobody asked", tag: 'items', params: ['item'], body: { file: 'the page: an HTML file on the item', sentence: "with file: the page's first sentence", none: 'why it gets no page', ask: 'who the page is for, empty for nobody named', unask: 'true: the ask is taken back', remove: 'true: a person takes its page away' }, auth: 'author' });

@@ -256,6 +256,17 @@ Vantage finds the pages for you. When a page, a decision, or a day of your journ
 
 ![The pages that name an item](pictures/item-named-in.webp)
 
+## See the pictures on an item
+
+1. Under the item, find **Files**. Each picture and page shows small, with what it shows. The plan and the finished screen stand side by side.
+
+   ![The Files line of an item, with its pictures under it](pictures/item-pictures.webp)
+
+2. Press a picture. It opens at full size over the page.
+3. Press **Files** to see every file, with the day it came.
+
+A picture can stand in the words too. In the item or in a note, type `![The board we agreed on](price-board.html)`, with your file's name between the round brackets.
+
 ## Read a file on an item
 
 1. Under the item, press **Files**, then the file's name. It opens over the page.

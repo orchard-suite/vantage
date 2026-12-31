@@ -133,7 +133,7 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
       const part = partOf(a);
       const file = a.kind === 'item' ? fileIn(part) : undefined;
       if (a.kind === 'item' && file) {
-        const shown = await itemFile(ctx, p, a.key, file, images.length < PICTURES_PER_READ);
+        const shown = await itemFile(ctx, p, a.key, file, images.length < PICTURES_PER_READ, room);
         out.push(`=== ${raw} ===\n${shown.text}`);
         if (shown.image) images.push(shown.image);
         room -= shown.text.length;
