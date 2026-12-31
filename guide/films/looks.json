@@ -1,19 +1,19 @@
 {
   "films/comment-on-a-slide.mp4": {
     "look": "ca602921334b1503",
-    "seconds": 29
+    "seconds": 26.6
   },
   "films/explain-as-a-deck.mp4": {
-    "look": "9802641420000809",
-    "seconds": 25.3
+    "look": "b002641420000809",
+    "seconds": 24.9
   },
   "films/make-sprout-yours.mp4": {
-    "look": "0220200303012320",
-    "seconds": 22.4
+    "look": "0e20200303012320",
+    "seconds": 21.8
   },
   "films/plan-a-batch.mp4": {
     "look": "0800115050211161",
-    "seconds": 32.1
+    "seconds": 32.5
   },
   "pictures/access-close.webp": {
     "look": "008103229203a100",
@@ -31,7 +31,7 @@
     "height": 780
   },
   "pictures/agent-holds.webp": {
-    "look": "0c4ba3e4244cb424",
+    "look": "0c4ba3a4644cb424",
     "width": 1032,
     "height": 420
   },
@@ -101,7 +101,7 @@
     "height": 760
   },
   "pictures/badge-card.webp": {
-    "look": "80c2c8cba9c5c3c0",
+    "look": "80c2c8cba9c5c3e0",
     "width": 420,
     "height": 423
   },
@@ -146,12 +146,12 @@
     "height": 204
   },
   "pictures/badge-profile.webp": {
-    "look": "0000844000b2f2a2",
+    "look": "0004d000b2f2a696",
     "width": 976,
     "height": 860
   },
   "pictures/badge-search.webp": {
-    "look": "014106c641c1e1a1",
+    "look": "014106c641c1c1e1",
     "width": 640,
     "height": 474
   },
@@ -491,7 +491,7 @@
     "height": 420
   },
   "pictures/epic-page.webp": {
-    "look": "8084818000c686a0",
+    "look": "8084818000c682a2",
     "width": 642,
     "height": 700
   },
@@ -739,7 +739,7 @@
     "height": 329
   },
   "pictures/inbox-updates.webp": {
-    "look": "8a090808899c8889",
+    "look": "8a09080a891c8889",
     "width": 1032,
     "height": 560
   },
@@ -764,7 +764,7 @@
     "height": 143
   },
   "pictures/item-aside.webp": {
-    "look": "0081c4ac8c81a100",
+    "look": "008190cc8c818100",
     "width": 638,
     "height": 185
   },
@@ -856,9 +856,9 @@
     "height": 125
   },
   "pictures/item-more.webp": {
-    "look": "c080213131313131",
+    "look": "c0a08931b1393131",
     "width": 650,
-    "height": 620
+    "height": 474
   },
   "pictures/item-named-in.webp": {
     "look": "8000008080809000",
@@ -1135,7 +1135,7 @@
     "height": 560
   },
   "pictures/lists-board.webp": {
-    "look": "082c252c2d2ca429",
+    "look": "082c252829242c30",
     "width": 976,
     "height": 700
   },
@@ -1235,17 +1235,17 @@
     "height": 560
   },
   "pictures/now-limit.webp": {
-    "look": "198e8d898cc8d1c9",
+    "look": "198e8d89aed0d1c9",
     "width": 756,
     "height": 460
   },
   "pictures/now-needs.webp": {
-    "look": "c4c4c4c4c4c4c4c4",
+    "look": "c4c0c4c4d0c4c0c4",
     "width": 756,
     "height": 700
   },
   "pictures/now-page.webp": {
-    "look": "19878383c1c1c1c4",
+    "look": "19878383c1c1c0d4",
     "width": 756,
     "height": 560
   },
@@ -1260,7 +1260,7 @@
     "height": 249
   },
   "pictures/numbers-charts.webp": {
-    "look": "8c888e8e8c0c0c00",
+    "look": "8c888d8e8c0c0c00",
     "width": 956,
     "height": 333
   },
@@ -1275,7 +1275,7 @@
     "height": 344
   },
   "pictures/numbers-tables.webp": {
-    "look": "c0808ccecc080c08",
+    "look": "c0808ccdce080c08",
     "width": 976,
     "height": 500
   },
@@ -1290,12 +1290,12 @@
     "height": 620
   },
   "pictures/one-department.webp": {
-    "look": "84c654484e4c4444",
+    "look": "84c654444e4a4844",
     "width": 1138,
     "height": 900
   },
   "pictures/one-grouped.webp": {
-    "look": "6268184818100850",
+    "look": "6268084808080850",
     "width": 1130,
     "height": 874
   },
@@ -1310,7 +1310,7 @@
     "height": 674
   },
   "pictures/one-page.webp": {
-    "look": "a350504c6c4c4854",
+    "look": "a35050446c4c4c54",
     "width": 1138,
     "height": 1150
   },
@@ -1324,6 +1324,11 @@
     "width": 730,
     "height": 353
   },
+  "pictures/one-team.webp": {
+    "look": "4361022626242624",
+    "width": 1700,
+    "height": 1010
+  },
   "pictures/one-tool.webp": {
     "look": "8180838383838282",
     "width": 520,
@@ -1335,7 +1340,7 @@
     "height": 292
   },
   "pictures/one-who.webp": {
-    "look": "50506044444a4e70",
+    "look": "50506044444a4674",
     "width": 1130,
     "height": 874
   },
@@ -1500,7 +1505,7 @@
     "height": 780
   },
   "pictures/plan-running.webp": {
-    "look": "190890444444c4e4",
+    "look": "190890444444c4c4",
     "width": 756,
     "height": 700
   },
@@ -1510,7 +1515,7 @@
     "height": 320
   },
   "pictures/plans-page.webp": {
-    "look": "2322282828280080",
+    "look": "2322282828220080",
     "width": 700,
     "height": 1180,
     "marks": [
@@ -1580,13 +1585,13 @@
     "look": "0f09189898889818"
   },
   "pictures/practices/ask-sprout.json": {
-    "look": "5ed280c0808000c0"
+    "look": "5cd280c0808000c0"
   },
   "pictures/practices/comment-on-a-diagram.json": {
     "look": "5a00001292000040"
   },
   "pictures/practices/comment-on-a-page.json": {
-    "look": "5cd2a080208000c0"
+    "look": "5ed2a080208000c0"
   },
   "pictures/practices/file-a-request.json": {
     "look": "0c002c8000808000"
@@ -1607,7 +1612,7 @@
     "look": "0c04242426202020"
   },
   "pictures/practices/give-a-tool.json": {
-    "look": "15620c0a0b4b0a0a"
+    "look": "156208080b4a0a0a"
   },
   "pictures/practices/hide-a-panel.json": {
     "look": "035a5373410b480b"
@@ -1616,16 +1621,16 @@
     "look": "0626060320220415"
   },
   "pictures/practices/look-at-one-department.json": {
-    "look": "2c180828084a0a0a"
+    "look": "2c180828084b0a0a"
   },
   "pictures/practices/make-a-dashboard.json": {
-    "look": "020c0eac1c9c9c0c"
+    "look": "030c0eac1c9c9c0c"
   },
   "pictures/practices/make-a-space.json": {
     "look": "0c04260e26202425"
   },
   "pictures/practices/make-a-team.json": {
-    "look": "0c04192a2a2a2aaa"
+    "look": "0c00192a2a2a2aaa"
   },
   "pictures/practices/make-a-token.json": {
     "look": "0b22280920200000"
@@ -1646,16 +1651,16 @@
     "look": "0c0021ac2c202023"
   },
   "pictures/practices/present-a-deck.json": {
-    "look": "ca203147070c0404"
+    "look": "ca203147030c0404"
   },
   "pictures/practices/propose-a-rule.json": {
     "look": "8e00888244060400"
   },
   "pictures/practices/put-a-badge-first.json": {
-    "look": "0cb2f2a090d9c819"
+    "look": "0c0080b2f2a099d9"
   },
   "pictures/practices/put-a-question-off.json": {
-    "look": "0800988883948080"
+    "look": "0800988803948080"
   },
   "pictures/practices/put-an-epic-first.json": {
     "look": "8c978f8f909392c2"
@@ -1664,7 +1669,7 @@
     "look": "5a00001292000040"
   },
   "pictures/practices/say-a-page-is-right.json": {
-    "look": "0f45287a22232121"
+    "look": "0f45287222232121"
   },
   "pictures/practices/say-it-in-your-words.json": {
     "look": "0c0020a020202600"
@@ -1676,16 +1681,16 @@
     "look": "8c00202420606070"
   },
   "pictures/practices/see-as-someone.json": {
-    "look": "2c180828084a0a0a"
+    "look": "2c180828084b0a0a"
   },
   "pictures/practices/see-goals-as-a-table.json": {
-    "look": "0e40306000000000"
+    "look": "0e44306000000000"
   },
   "pictures/practices/see-one-persons-work.json": {
-    "look": "0f0a111211311212"
+    "look": "0b02111211311212"
   },
   "pictures/practices/see-the-history.json": {
-    "look": "54d280c0a08000c0"
+    "look": "56d280c0808000c0"
   },
   "pictures/practices/settle-an-insight.json": {
     "look": "0f0a393888981819"
@@ -1697,7 +1702,7 @@
     "look": "0f0a089899989899"
   },
   "pictures/practices/star-a-document.json": {
-    "look": "0d81010181010181"
+    "look": "0d81010181018181"
   },
   "pictures/practices/start-an-item.json": {
     "look": "0f02060606060200"
@@ -1725,7 +1730,7 @@
     "height": 760
   },
   "pictures/prefs-look.webp": {
-    "look": "00c602e626868783",
+    "look": "00c602c226868783",
     "width": 732,
     "height": 951
   },
@@ -1755,7 +1760,7 @@
     "height": 215
   },
   "pictures/program-left.webp": {
-    "look": "1082a68084848188",
+    "look": "1082a680848481c8",
     "width": 576,
     "height": 440
   },
@@ -2023,7 +2028,7 @@
     "height": 796
   },
   "pictures/request-yours.webp": {
-    "look": "2286828282c68284",
+    "look": "228681c682828284",
     "width": 976,
     "height": 1000
   },
@@ -2043,7 +2048,7 @@
     "height": 207
   },
   "pictures/road-levels.webp": {
-    "look": "20a290306c6c6476",
+    "look": "20a290326c6c6476",
     "width": 976,
     "height": 460
   },
@@ -2106,12 +2111,12 @@
     ]
   },
   "pictures/road-past.webp": {
-    "look": "2c6c6c64667676f0",
+    "look": "2c686c64647676e0",
     "width": 976,
     "height": 280
   },
   "pictures/road-pick.webp": {
-    "look": "50b080a1313331c1",
+    "look": "50b080a1313333c1",
     "width": 772,
     "height": 500
   },
@@ -2693,7 +2698,7 @@
     "height": 420
   },
   "pictures/start-board.webp": {
-    "look": "28292828a86820a8",
+    "look": "282928682a682a68",
     "width": 1032,
     "height": 520
   },
@@ -2797,7 +2802,7 @@
     "height": 77
   },
   "pictures/start-pulse-card.webp": {
-    "look": "0525e015894040c2",
+    "look": "0525e015894040ca",
     "width": 424,
     "height": 586
   },
@@ -3051,7 +3056,7 @@
     "height": 260
   },
   "pictures/today-day.webp": {
-    "look": "d245631153117361",
+    "look": "d245631153117371",
     "width": 790,
     "height": 869
   },
@@ -3086,7 +3091,7 @@
     "height": 736
   },
   "pictures/today-slim.webp": {
-    "look": "6064cbb493c90ab3",
+    "look": "6064cbb493c90a33",
     "width": 996,
     "height": 277
   },
@@ -3181,7 +3186,7 @@
     "height": 740
   },
   "pictures/work-filter.webp": {
-    "look": "1d0093931383d0f0",
+    "look": "1d0093931383c0f0",
     "width": 776,
     "height": 640
   },

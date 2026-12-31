@@ -13,7 +13,7 @@ import { Refused, send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 import { useActs } from '../lib/acts.tsx';
-import { ACCOUNT_LINKS, ADMIN_MENU, type AdminLine, CONTROL_ROOM, sameOn, spaceSettingsHref, type SettingsNavModel, type SettingsOn, YOUR_SPROUT } from '../../../hub/src/web/settings-model.ts';
+import { ACCOUNT_LINKS, adminMenu, type AdminLine, CONTROL_ROOM, sameOn, spaceSettingsHref, type SettingsNavModel, type SettingsOn, YOUR_SPROUT } from '../../../hub/src/web/settings-model.ts';
 import { useFrame } from '../lib/frame.ts';
 import { SproutFace } from '../frame/sprout-face.tsx';
 import { Icon } from './icon.tsx';
@@ -71,7 +71,7 @@ function AdminPick({ nav }: { readonly nav: SettingsNavModel }) {
           </option>
         )}
         {option(CONTROL_ROOM)}
-        {ADMIN_MENU.map((g) => (
+        {adminMenu(nav.leads).map((g) => (
           <optgroup key={g.title} label={g.title}>
             {g.lines.map(option)}
           </optgroup>
@@ -123,7 +123,7 @@ function AdminNav({ nav }: { readonly nav: SettingsNavModel }) {
   return (
     <nav ref={box} className="st-nav" aria-label="Admin" onScroll={(e) => (menuTop = e.currentTarget.scrollTop)}>
       {line(CONTROL_ROOM)}
-      {ADMIN_MENU.map((g) => (
+      {adminMenu(nav.leads).map((g) => (
         <Fragment key={g.title}>
           <div className="st-sg">{g.title}</div>
           {g.lines.map(line)}

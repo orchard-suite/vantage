@@ -11,7 +11,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { View } from './views.ts';
 import { memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
 import { sendPage, type Crumb, type PageAction } from './app-page.ts';
-import { can, ROLE_WORDS, ROOM_ROLES } from '../roles.ts';
+import { can, opensHub, ROLE_WORDS, ROOM_ROLES } from '../roles.ts';
 import { adminCounts } from './admin-counts.ts';
 import { adminLineAt, CONTROL_ROOM, type AdminCount, type AdminPage, type SettingsNavModel, type SettingsOn, type SettingsSection } from './settings-model.ts';
 
@@ -33,7 +33,7 @@ export interface SettingsPlace {
   readonly reads?: string;
 }
 
-export function settingsNavModel(workspaces: readonly AccessibleWorkspace[], p: Pick<Principal, 'userId'>, o: SettingsPlace, admin?: { readonly at?: string; readonly counts: Readonly<Record<string, AdminCount>> }): SettingsNavModel {
+export function settingsNavModel(workspaces: readonly AccessibleWorkspace[], p: Pick<Principal, 'userId'>, o: SettingsPlace, admin?: { readonly at?: string; readonly leads?: true; readonly counts: Readonly<Record<string, AdminCount>> }): SettingsNavModel {
   const owned = ownedTeamSpaces(workspaces, p.userId);
   const shown = owned.slice(0, NAV_SPACES).map((w) => ({ slug: w.slug, name: w.name }));
   const open = 'space' in o.on ? o.on.space : undefined;
@@ -53,9 +53,9 @@ export interface SettingsPage extends SettingsPlace {
 }
 
 export async function sendSettings(ctx: AppContext, c: Context<HubEnv>, p: Principal, o: SettingsPage, desk?: DeskCount): Promise<Response> {
-  const [spaces, counts] = await Promise.all([memberWorkspaces(ctx.db, p), 'admin' in o.on ? adminCounts(ctx, p) : undefined]);
+  const [spaces, counts] = await Promise.all([memberWorkspaces(ctx.db, p), 'admin' in o.on ? (opensHub(p) ? adminCounts(ctx, p) : {}) : undefined]);
   const line = adminLineAt(c.req.path);
-  const settings = settingsNavModel(spaces, p, o, counts ? { counts, ...(line ? { at: line.href } : {}) } : undefined);
+  const settings = settingsNavModel(spaces, p, o, counts ? { counts, ...(opensHub(p) ? {} : { leads: true as const }), ...(line ? { at: line.href } : {}) } : undefined);
   const menu = 'account' in o.on && o.on.account === 'menu';
   // An admin page's trail starts at Admin (adminCrumbs); every other page's at Preferences.
   const crumbs: Crumb[] = menu ? [{ label: 'Preferences' }] : 'admin' in o.on ? adminCrumbs(c.req.path, o.crumbs) : [{ label: 'Preferences', href: '/settings' }, ...(o.crumbs ?? [{ label: o.title }])];

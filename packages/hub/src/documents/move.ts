@@ -110,7 +110,7 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
         continue;
       }
       const series = await spaceSeries(tx, to.id);
-      const ids = await tx.query<{ id: string }>('select id from item_rows where kind_id = $1 and series_id is distinct from $2 order by created_at, id', [k.id, series]);
+      const ids = await tx.query<{ id: string }>('select id from item_rows where kind_id = $1 and series_id is distinct from $2 order by created_at, number, id', [k.id, series]);
       await intoSeries(tx, actor.orgId, ids.map((r) => r.id), series);
       await tx.query('update key_codes set series_id = $2 where kind_id = $1 and home_id = $1', [k.id, series]);
     }

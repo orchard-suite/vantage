@@ -9,7 +9,7 @@
  * wherever this runs, so a picture looks different only when its screen
  * does, and never because it is a Sunday.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { film } from '../packages/film/src/index.ts';
 import { filmed } from '../packages/cli/src/film.ts';
@@ -37,12 +37,15 @@ const chrome = findChrome();
 if (!chrome) throw new Error('no Chrome on this machine: name one in CHROME_PATH');
 const slides = serveRenderer({ port: 0, chrome, browsers: 2 });
 const env = { ...process.env, SLIDE_RENDERER_URL: `http://127.0.0.1:${slides.port}`, ...stillHub() };
+// The last run's words would say this one is ready.
+writeFileSync(join(root, 'out/films-hub.log'), '');
 const hub = Bun.spawn(['bun', join(root, 'scripts/preview-hub.ts'), String(port)], { cwd: root, env, stdout: Bun.file(join(root, 'out/films-hub.log')), stderr: 'inherit' });
 const said = (): string => readFileSync(join(root, 'out/films-hub.log'), 'utf8').slice(-2000);
 const base = `http://localhost:${port}`;
 try {
   const until = Date.now() + 180_000;
-  while (!(await fetch(base, { method: 'HEAD' }).then((r) => r.ok, () => false))) {
+  // It answers before its builders are at work, and says so once they are.
+  while (!said().includes(`preview hub on ${base}`)) {
     if (hub.exitCode !== null) throw new Error(`the preview hub stopped. The end of out/films-hub.log:\n${said()}`);
     if (Date.now() > until) throw new Error(`the preview hub did not start in three minutes. The end of out/films-hub.log:\n${said()}`);
     await Bun.sleep(300);

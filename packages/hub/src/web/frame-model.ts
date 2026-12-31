@@ -12,6 +12,7 @@ import { FRAME_PATH } from './app-paths.ts';
 import type { Principal } from '../auth/principal.ts';
 import { beyondWorkspaces, mayCreateTeamWorkspace, memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
 import { opensHub, overrides } from '../roles.ts';
+import { leadsTeam } from './admin-pane/team.ts';
 import { readerTheme, type ReaderTheme } from '../theme.ts';
 import { favoriteState } from '../favorites/repo.ts';
 import { keepsFavorites } from '../favorites/write.ts';
@@ -53,8 +54,10 @@ export interface FrameUser {
   readonly who: Who;
   readonly signOut: boolean;
   readonly admin: boolean;
-  /** Whether the rail shows Hub, the Control room: an admin's, or an org reader's to read. */
+  /** Whether the Control room opens to them: a system role's whole hub, or the team they look after. */
   readonly hub: boolean;
+  /** It opens as that team alone, so Admin's menu holds only the pages a team's own reader opens (VAN-5048 point 8). */
+  readonly leads?: true;
   readonly makesWorkspaces: boolean;
   readonly theme: ReaderTheme;
   readonly favorites?: FavoriteState;
@@ -115,7 +118,7 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
   // The version is read before anything it covers, so what follows is at least as new.
   const tag = await frameTag(ctx, p, csrf);
   const [workspaces, beyond] = await Promise.all([memberWorkspaces(ctx.db, p), beyondWorkspaces(ctx.db, p)]);
-  const [identity, counts, makes, favorites, shell, viewing, people, files] = await Promise.all([
+  const [identity, counts, makes, favorites, shell, viewing, people, files, leads] = await Promise.all([
     readerIdentity(ctx.db, p),
     homeCounts(ctx.dbRead, workspaces, p),
     mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p),
@@ -124,11 +127,12 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
     p.viewAs ? viewingOf(ctx, p, p.viewAs.by) : Promise.resolve(undefined),
     requestPeople() ?? orgPeople(ctx.dbRead, p.orgId),
     p.viewAs ? false : switchedOn(ctx.dbRead, p.orgId, ctx.config.SPROUT_FILES_TEMPLATE),
+    leadsTeam(ctx, p),
   ]);
   const shape = frameShape();
   const { spaces, shared, starred } = frameWorkspaces(workspaces, counts, p.userId);
   return {
-    user: { id: p.userId, ...identity, signOut: p.via === 'session', admin: overrides(p), hub: opensHub(p), makesWorkspaces: makes, theme: readerTheme(p), ...(favorites ? { favorites } : {}), ...(viewing ? { viewing } : {}) },
+    user: { id: p.userId, ...identity, signOut: p.via === 'session', admin: overrides(p), hub: leads || opensHub(p), ...(leads ? { leads } : {}), makesWorkspaces: makes, theme: readerTheme(p), ...(favorites ? { favorites } : {}), ...(viewing ? { viewing } : {}) },
     workspaces: spaces,
     beyond: beyondFrame(workspaces, beyond, p.userId),
     sharedCount: shared,

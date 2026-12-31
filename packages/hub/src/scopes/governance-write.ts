@@ -51,19 +51,25 @@ class DryRun extends Error {
 
 /** Whether the principal may change governance at a scope: whoever acts in the Organization room, or the steward of it or a scope above it. */
 export async function mayGovern(ctx: Pick<AppContext, 'db'>, p: Principal, tree: readonly Scope[], scope: string): Promise<boolean> {
-  return can(p, 'organization', 'act') || (!p.viewAs && (await leadsScope(ctx, p, tree, scope)));
+  return can(p, 'organization', 'act') || (!p.viewAs && (await scopesLed(ctx.db, p, tree)).includes(scope));
 }
 
-/** Whether the person is the steward of the scope or of one above it: what they lead, read even through an admin's View as, which changes nothing. */
-async function leadsScope(ctx: Pick<AppContext, 'db'>, p: Principal, tree: readonly Scope[], scope: string): Promise<boolean> {
-  if (overrides(p)) return true;
+/** Every scope the person leads, as the steward of it or of one above it, in the tree's order; every scope for a Platform admin. Read even through an admin's View as, which changes nothing. */
+export async function scopesLed(db: Db, p: Principal, tree: readonly Scope[]): Promise<string[]> {
+  if (overrides(p)) return tree.map((s) => s.id);
+  const theirs = new Set<string>();
+  for (const name of new Set(tree.flatMap((s) => s.steward ?? []))) if (await knownAs(db, p.orgId, p.userId, name)) theirs.add(name);
+  if (!theirs.size) return [];
   const byId = new Map(tree.map((s) => [s.id, s]));
-  const seen = new Set<string>();
-  for (let at = byId.get(scope); at && !seen.has(at.id); at = at.parent !== undefined ? byId.get(at.parent) : undefined) {
-    seen.add(at.id);
-    if (at.steward !== undefined && (await knownAs(ctx.db, p.orgId, p.userId, at.steward))) return true;
-  }
-  return false;
+  const leads = (id: string): boolean => {
+    const seen = new Set<string>();
+    for (let at = byId.get(id); at && !seen.has(at.id); at = at.parent !== undefined ? byId.get(at.parent) : undefined) {
+      seen.add(at.id);
+      if (at.steward !== undefined && theirs.has(at.steward)) return true;
+    }
+    return false;
+  };
+  return tree.map((s) => s.id).filter(leads);
 }
 
 /** A home binding is an admin's, on a scope of a kind that gets a home, to a workspace that scope owns (VAN-3093). */
@@ -203,8 +209,7 @@ export interface GovernanceView {
 export async function governanceView(ctx: AppContext, p: Principal): Promise<GovernanceView> {
   const setting = await scopeSetting(ctx.db, p.orgId);
   const scopes = await listScopes(ctx.db, p.orgId, setting.source);
-  const leads: string[] = [];
-  for (const s of scopes) if (await leadsScope(ctx, p, scopes, s.id)) leads.push(s.id);
+  const leads = await scopesLed(ctx.db, p, scopes);
   if (!can(p, 'organization', 'read') && p.reader !== true && !leads.length) throw forbidden('governance opens to the system roles, org readers, and the stewards of the tree');
   return { scopes, history: history(await governanceEvents(ctx.db, p.orgId)), governs: p.viewAs ? [] : leads, leads, homeKinds: setting.homes ?? [], admin: can(p, 'organization', 'act') };
 }

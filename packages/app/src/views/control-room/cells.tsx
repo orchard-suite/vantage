@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import type { GridColumn } from '@orchard-suite/ui';
 import type { Apart, PaneModel, PanePerson } from '../../../../hub/src/web/admin-pane/shape.ts';
-import { deptPath, fails, kin, lastSaid, markOf, money, nameOf, pl, sum, untold, used, usedLately, type Mark, type Shown } from '../../../../hub/src/web/admin-pane/facts.ts';
+import { deptPath, fails, kin, lastSaid, leftOut, markOf, money, nameOf, pl, showsUse, sum, untold, used, usedLately, type Mark, type Shown } from '../../../../hub/src/web/admin-pane/facts.ts';
 import type { Across, GroupBy } from '../../../../hub/src/web/admin-pane/paths.ts';
 import { DAY, SPACE, TOOL, type Fixed } from '../../../../hub/src/web/admin-pane/rows.ts';
 import { markSays } from './bits.tsx';
@@ -48,7 +48,7 @@ const fixed = (of: Fixed, name: string, width: number, end = true): Col => ({ id
 /** The columns, left to right: who, what they use and cost, then a tool, a space, or a day each. */
 export function columnsOf(x: Shown, o: { readonly across: Across; readonly by: GroupBy | undefined; readonly narrow: boolean; readonly hidden: ReadonlySet<string>; readonly sort: string }): readonly Col[] {
   const { m, people } = x;
-  const use = !m.everybody;
+  const use = showsUse(m);
   const across =
     o.across === 'tools'
       ? m.tools.filter((t) => !t.nobody).map((t): Col => ({ id: `${TOOL}${t.id}`, of: 'tool', name: t.name.replaceAll('-', ' '), end: true, ref: t.id, day: -1, width: toolWidth(t.name.replaceAll('-', ' '), people, t.id, o.sort === `${TOOL}${t.id}`) }))
@@ -99,8 +99,11 @@ const Faint = ({ on = true, children }: { readonly on?: boolean; readonly childr
 const Lost = ({ v }: { readonly v: number }) => (v >= 1 ? <span className="bad">{money(v)}</span> : <Faint>0</Faint>);
 const Spent = ({ v }: { readonly v: number }) => <Faint on={v < 0.005}>{money(v)}</Faint>;
 
+/** The columns that say a number about one person. */
+const NUMBERS: ReadonlySet<Col['of']> = new Set(['used', 'spent', 'lost', 'failed', 'day']);
+
 /** The last column before the tools carries the rule that parts them. */
-const parts = (m: PaneModel, c: Col): boolean => c.of === (m.everybody ? 'lost' : 'failed');
+const parts = (m: PaneModel, c: Col): boolean => c.of === (showsUse(m) ? 'failed' : 'lost');
 const Edge = ({ m, c, children }: { readonly m: PaneModel; readonly c: Col; readonly children: ReactNode }) => (parts(m, c) ? <span className="edge">{children}</span> : <>{children}</>);
 
 export function PersonCell({ m, p, c, indent, onOpen, onDept }: { readonly m: PaneModel; readonly p: PanePerson; readonly c: Col; readonly indent: number; readonly onOpen: () => void; readonly onDept: (id: string) => void }): ReactNode {
@@ -121,6 +124,7 @@ export function PersonCell({ m, p, c, indent, onOpen, onDept }: { readonly m: Pa
     ) : (
       <Faint>None</Faint>
     );
+  if (p.hidden && NUMBERS.has(c.of)) return <Edge m={m} c={c}>{null}</Edge>;
   if (c.of === 'used') return <Faint on={p.last === null}>{lastSaid(p)}</Faint>;
   if (c.of === 'spent') return <Edge m={m} c={c}><Spent v={used(p)} /></Edge>;
   if (c.of === 'lost') return <Edge m={m} c={c}><Lost v={untold(p)} /></Edge>;
@@ -134,6 +138,7 @@ export function PersonCell({ m, p, c, indent, onOpen, onDept }: { readonly m: Pa
 export function cellSays(m: PaneModel, p: PanePerson, c: Col): string | undefined {
   if (c.of === 'name') return p.name;
   if (c.of === 'dept') return deptPath(m, p) || undefined;
+  if (p.hidden && NUMBERS.has(c.of)) return `${p.name}: their own numbers are not yours to see`;
   if (c.of === 'day') return `${p.name}, ${c.name}: ${money(p.spend[c.day] ?? 0)}`;
   if (c.of === 'space') return `${p.name}, ${c.name}: ${p.spaces[c.ref] ? ROLE[p.spaces[c.ref]!] : 'no access'}`;
   return c.of === 'tool' ? `${p.name}, ${c.name}: ${markSays(markOf(p, c.ref), m)}` : undefined;
@@ -141,8 +146,8 @@ export function cellSays(m: PaneModel, p: PanePerson, c: Col): string | undefine
 
 /** Money no person stands for. It has no department, so that column, where it shows, says what it is. */
 export function AppCell({ m, a, c, note }: { readonly m: PaneModel; readonly a: Apart; readonly c: Col; readonly note: boolean }): ReactNode {
-  if (c.of === 'name') return <><span className="who">{a.name}</span>{note ? <span className="tag q">App</span> : null}</>;
-  if (c.of === 'dept') return <Faint>App, not a person</Faint>;
+  if (c.of === 'name') return <><span className="who">{a.name}</span>{note && !a.people ? <span className="tag q">App</span> : null}</>;
+  if (c.of === 'dept') return <Faint>{a.people ? pl(a.people, 'person', 'people') : 'App, not a person'}</Faint>;
   if (c.of === 'spent') return <Spent v={used(a)} />;
   if (c.of === 'lost') return <Edge m={m} c={c}><Lost v={untold(a)} /></Edge>;
   if (c.of === 'day') return <Day rows={[a]} day={c.day} most={FULL.one} />;
@@ -177,8 +182,12 @@ function Share({ people, c }: { readonly people: readonly PanePerson[]; readonly
 /** What a heading, or the foot, says of everybody under it. */
 export function ManyCell({ m, people, apart = [], c, onTool }: { readonly m: PaneModel; readonly people: readonly PanePerson[]; readonly apart?: readonly Apart[]; readonly c: Col; readonly onTool?: () => void }): ReactNode {
   const all = [...people, ...apart];
+  // A total some of them are left out of is not said as if it were everyone's.
+  if ((c.of === 'spent' || c.of === 'lost' || c.of === 'day') && leftOut({ people, apart })) return <Edge m={m} c={c}>{null}</Edge>;
+  if (c.of === 'failed' && people.some((p) => p.hidden)) return <Edge m={m} c={c}>{null}</Edge>;
   if (c.of === 'dept') return <span className="q">{pl(new Set(people.flatMap((p) => p.depts[0] ?? [])).size, 'department')}</span>;
-  if (c.of === 'used') return people.length ? <span title="Used AI in the last 30 days">{people.filter(usedLately).length} <span className="q">of {people.length}</span></span> : null;
+  // Of the few whose use shows, a count would read as everyone's.
+  if (c.of === 'used') return !people.length || people.some((p) => p.hidden) ? null : <span title="Used AI in the last 30 days">{people.filter(usedLately).length} <span className="q">of {people.length}</span></span>;
   if (c.of === 'spent') return money(sum(all.map(used)));
   if (c.of === 'lost') return <Edge m={m} c={c}><Lost v={sum(all.map(untold))} /></Edge>;
   if (c.of === 'failed') return <Edge m={m} c={c}><Faint on={!people.some(fails)}>{sum(people.map(fails)).toLocaleString('en-US')}</Faint></Edge>;

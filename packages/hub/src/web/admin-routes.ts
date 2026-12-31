@@ -13,7 +13,7 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AdminConnector, AdminPublication } from './admin-flows.ts';
-import { can, opensHub, overrides, requirePlatform, requireRoom, type Room } from '../roles.ts';
+import { can, overrides, requirePlatform, requireRoom, type Room } from '../roles.ts';
 import { adminArea, foldOffer, restrictedAreas } from './admin-areas.ts';
 import { openArea, openedCookie, opensAreas } from '../areas/open.ts';
 import { forbidden, notFound, unauthorized } from '../http.ts';
@@ -56,6 +56,7 @@ import { changesFilter, changesModel } from './changes.ts';
 import { edges } from './admin-edges.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { orgTeams } from './org-teams.ts';
+import { requirePane } from './admin-pane/open.ts';
 import { orgFacts } from './organization-data.ts';
 import { recordsFacts } from './records-room-data.ts';
 import { recordsRoomModel } from './records-room.ts';
@@ -90,10 +91,10 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   const disabled = (fp: Footprint): Set<string> => new Set(fp.workspaces.filter((w) => w.disabledAt).map((w) => w.id));
 
   // The Overview is the Control room now (VAN-5048); the console's search lives on Workspaces.
-  app.get('/', (c) => {
+  app.get('/', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    if (!opensHub(p)) throw forbidden('the Control room is for System readers, System admins, and Platform admins');
+    await requirePane(ctx, p);
     const q = c.req.query('q')?.trim();
     return c.redirect(q ? `/admin/workspaces?q=${encodeURIComponent(q)}` : HUB, 301);
   });
