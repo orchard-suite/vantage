@@ -6,18 +6,11 @@
  * panels) is read from the page as drawn, so a declaration says only what
  * its model knows.
  */
-import type { PageActKind, PageThing } from '../../../hub/src/sprout/contract.ts';
+import type { PageActKind, PageDecl, PageThing } from '@orchard-suite/ui/sprout';
 import type { View, ViewKind, ViewOf } from '../../../hub/src/web/views.ts';
 import { todayAsks } from '../../../hub/src/web/today-model.ts';
 import { APART, VIEWS } from '../../../hub/src/web/orchestrate-filter.ts';
 import { pageHref, TAB_WORD, type OrchestratePage } from '../../../hub/src/web/orchestrate-page-model.ts';
-
-/** A page's declaration: its things, its acts, and for a filter, each filter's words and where it goes. */
-export interface PageDecl {
-  readonly things: readonly PageThing[];
-  readonly acts: readonly PageActKind[];
-  readonly filters?: Readonly<Record<string, string>>;
-}
 
 type Declare<K extends ViewKind> = (view: ViewOf<K>, title: string) => PageDecl;
 type Declarations = { readonly [K in ViewKind]: Declare<K> };

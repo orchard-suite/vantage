@@ -12,6 +12,7 @@ import countsWhatIsMissing from './counts-what-is-missing.ts';
 import deckGoesOut from './deck-goes-out.ts';
 import deskAnswersFirst from './desk-answers-first.ts';
 import deskFilesForThem from './desk-files-for-them.ts';
+import fillsAFormBeside from './fills-a-form-beside.ts';
 import knowsTheThing from './knows-the-thing.ts';
 import offersWhatFits from './offers-what-fits.ts';
 import offersWork from './offers-work.ts';
@@ -40,6 +41,7 @@ export const CASES: Readonly<Record<string, SproutCase>> = {
   'deck-goes-out': deckGoesOut,
   'desk-answers-first': deskAnswersFirst,
   'desk-files-for-them': deskFilesForThem,
+  'fills-a-form-beside': fillsAFormBeside,
   'knows-the-thing': knowsTheThing,
   'offers-what-fits': offersWhatFits,
   'offers-work': offersWork,

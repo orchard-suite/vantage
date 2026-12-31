@@ -32,9 +32,9 @@ export function WizardHeader({ title, description, identity, children }: { reado
 
 export function WizardFooter({ children, leading }: { readonly children: ReactNode; readonly leading?: ReactNode }) {
   return (
-    <DialogFooter variant="bare" className={leading ? 'sm:justify-between' : undefined}>
+    <DialogFooter variant="bare" className={leading ? 'roomy:justify-between' : undefined}>
       {leading}
-      {leading ? <div className="flex flex-col-reverse gap-2 sm:flex-row">{children}</div> : children}
+      {leading ? <div className="flex flex-col-reverse gap-2 roomy:flex-row">{children}</div> : children}
     </DialogFooter>
   );
 }
@@ -64,7 +64,7 @@ export function WizardSteps({
             <Step
               {...(onStepChange ? { type: 'button' as const, disabled: isStepDisabled?.(index) ?? false, onClick: () => onStepChange(index) } : {})}
               className={cn(
-                'flex w-full min-w-0 items-center gap-2 rounded-m border border-transparent bg-transparent px-2.5 py-2 text-left font-sans text-ink outline-none max-sm:justify-center max-sm:px-2',
+                'flex w-full min-w-0 items-center gap-2 rounded-m border border-transparent bg-transparent px-2.5 py-2 text-left font-sans text-ink outline-none narrow:justify-center narrow:px-2',
                 onStepChange && 'cursor-pointer hover:bg-hover disabled:cursor-default disabled:hover:bg-transparent',
                 index === currentStep && 'border-line bg-raise shadow-1 hover:bg-raise',
               )}
@@ -80,7 +80,7 @@ export function WizardSteps({
               >
                 {index < currentStep ? <CheckIcon className="size-3.5 shrink-0" /> : index + 1}
               </span>
-              <span className={cn('min-w-0 truncate font-medium text-m max-sm:hidden', index === currentStep ? 'text-ink' : 'text-muted')}>
+              <span className={cn('min-w-0 truncate font-medium text-m narrow:hidden', index === currentStep ? 'text-ink' : 'text-muted')}>
                 {step}
                 {showSummaries && summary ? `: ${summary}` : null}
               </span>

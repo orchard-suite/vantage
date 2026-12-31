@@ -46,10 +46,10 @@ const COLOR_LABELS: Record<string, string> = {
 };
 
 const TOOLS: readonly { readonly tool: AnnotationTool; readonly label: string; readonly name: string; readonly Glyph: typeof PencilIcon; readonly narrow: string }[] = [
-  { tool: 'draw', label: 'Draw freehand (D)', name: 'Draw', Glyph: PencilIcon, narrow: 'max-sm:sr-only' },
+  { tool: 'draw', label: 'Draw freehand (D)', name: 'Draw', Glyph: PencilIcon, narrow: 'narrow:sr-only' },
   { tool: 'arrow', label: 'Draw an arrow (A)', name: 'Arrow', Glyph: ArrowIcon, narrow: 'max-lg:sr-only' },
   { tool: 'text', label: 'Add a text label (T)', name: 'Text', Glyph: TypeIcon, narrow: 'max-lg:sr-only' },
-  { tool: 'erase', label: 'Erase a stroke (E)', name: 'Erase', Glyph: EraserIcon, narrow: 'max-sm:sr-only' },
+  { tool: 'erase', label: 'Erase a stroke (E)', name: 'Erase', Glyph: EraserIcon, narrow: 'narrow:sr-only' },
 ];
 
 interface ActiveStroke {
@@ -361,7 +361,7 @@ export function ImageAnnotationOverlay({ target, onStatusChange, onSaved, onExit
           </div>
           <Button variant="ghost" size="sm" onClick={undo} disabled={(!labelDraft && history.length === 0) || saving} aria-label="Undo">
             <UndoIcon />
-            <span className="max-sm:sr-only">Undo</span>
+            <span className="narrow:sr-only">Undo</span>
           </Button>
           <Button ref={doneButtonRef} size="sm" onClick={() => void done()} disabled={saving}>
             Done

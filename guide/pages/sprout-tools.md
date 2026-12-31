@@ -70,6 +70,16 @@ If you do not like a change, press **Undo** on the card that shows it. This work
 
 It cannot do everything in these apps. You still add a new table, sheet, or picture yourself.
 
+## Use Sprout beside another app
+
+If another of your organization's apps has a Sprout button in its side bar, press it. The panel opens at the side of that app's page, and stays open as you move around in the app.
+
+- It has the same conversations as Vantage. Start one there, and finish it here.
+- A line above the message box says what Sprout sees, such as **Sprout sees this page: Till 7, a till**. Select words on the page to ask about them.
+- Sprout can take you to a page, mark a line, or open a form with the boxes filled in. You check the form and send it yourself.
+
+Sprout reads that app as you, so it sees only what you may see there. The first time, a small window may ask you to sign in to Vantage.
+
 ## Work with your own files {#your-files}
 
 If the file tools are on, the Library has a **Files** tab. It holds:
@@ -100,13 +110,6 @@ For example, `/go/ask?say=What waits for me today?` opens a new conversation wit
     - 'Try each one until it fails'
   why: 'If one is missing, an admin can turn it on for everyone at once.'
   part: 'See what Sprout can do for you'
-- ask: 'You press Explain on a card. What do you learn?'
-  right: 'What it is about, what you do, and what happens after'
-  wrong:
-    - 'Who wrote it, and nothing more'
-    - 'What other people answered'
-  why: 'Sprout checks the facts again before it tells you.'
-  part: 'Have a card explained'
 - ask: 'Sprout changed a cell in your Excel file, and you do not like it. What do you press?'
   right: 'Undo, on the card that shows the change'
   wrong:
@@ -114,6 +117,13 @@ For example, `/go/ask?say=What waits for me today?` opens a new conversation wit
     - 'Send'
   why: 'This works until somebody else has changed the file.'
   part: 'Use Sprout in Word, Excel, and PowerPoint'
+- ask: 'Sprout filled in a form in another app for you. What happens next?'
+  right: 'You check it and send it yourself'
+  wrong:
+    - 'Sprout sends it after a minute'
+    - 'Your chief of staff approves it'
+  why: 'Sprout fills in the boxes. It never sends the form.'
+  part: 'Use Sprout beside another app'
 - ask: 'A link opens Sprout with a question already in it. What has been sent?'
   right: 'Nothing, until you say yes'
   wrong:

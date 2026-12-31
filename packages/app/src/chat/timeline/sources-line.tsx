@@ -9,7 +9,7 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { useCopy } from '../lib/use-copy.ts';
-import { useMediaQuery } from '../lib/use-media-query.ts';
+import { usePhone } from '../../lib/window-width.ts';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
 import { ChevronRightIcon } from '../ui/icons.tsx';
@@ -20,14 +20,13 @@ import { useSourceActs } from './source-context.ts';
 import { appsOf, counted, manyWords, matchesSaid, readItems, whereOf, type ShownSource, type SourceItem } from './sources.ts';
 import { formatChatTimestampTooltip } from './timestamp-format.ts';
 
-const PHONE = '(max-width: 639px)';
 /** So many matches of a search show before the rest are asked for. */
 const MATCHES_SHOWN = 8;
 
 const atTime = (at: string): string => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(at));
 
 export function SourcesLine({ sources }: { readonly sources: readonly ShownSource[] }) {
-  const phone = useMediaQuery(PHONE);
+  const phone = usePhone();
   const [open, setOpen] = useState(false);
   const reads = sources.filter((s) => s.how === 'read');
   const line = (

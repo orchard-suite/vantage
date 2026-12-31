@@ -15,7 +15,7 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
-import { HttpError, badRequest } from '../http.ts';
+import { badRequest, framedBy, HttpError } from '../http.ts';
 import { askUndo } from '../files/changes.ts';
 import { askCopy, keepUp } from '../files/copies.ts';
 import { copiesHere } from '../files/copy-rows.ts';
@@ -150,7 +150,7 @@ export function fileRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   app.get('/files/:id/pdf', async (c) => {
     const pdf = await filePdf(ctx, principal(c), c.req.param('id'), c.req.raw.signal);
     // The file's page shows it in a frame.
-    return c.body(pdf.body, 200, { 'content-type': 'application/pdf', 'content-disposition': 'inline', 'cache-control': 'private, no-store', 'content-security-policy': "frame-ancestors 'self'" });
+    return c.body(pdf.body, 200, { 'content-type': 'application/pdf', 'content-disposition': 'inline', 'cache-control': 'private, no-store', 'content-security-policy': framedBy(ctx.config.MEMBER_ORIGINS) });
   });
 
   reg.add({ method: 'post', path: '/files/{id}/restore', summary: 'Put a version from before back as the newest, while the file still holds the version expected; the version it held stays in its history', tag, params: ['id'], body: { version: 'a version id the card lists', expected: 'the version the file holds now, as the card read it' }, responses: { '409': 'the file changed since' } });

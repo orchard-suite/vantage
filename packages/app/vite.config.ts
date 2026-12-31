@@ -31,7 +31,8 @@ function shapes(): Plugin {
  * The hub's app (VAN-5026). The hub writes the HTML itself, with the first
  * page's model inside, so the build is the entry scripts and their styles,
  * named in a manifest the hub reads (packages/hub/src/web/app-shell.ts):
- * the app's, and the Office pane's (VAN-5030).
+ * the app's, the Office pane's, and the panel's beside another app's page
+ * (VAN-5030).
  */
 export default defineConfig({
   root: import.meta.dirname,
@@ -42,6 +43,6 @@ export default defineConfig({
     emptyOutDir: true,
     manifest: true,
     sourcemap: true,
-    rollupOptions: { input: ['src/main.tsx', 'src/office/main.tsx', 'src/office/send.tsx', 'src/office/commands.ts'] },
+    rollupOptions: { input: ['src/main.tsx', 'src/office/main.tsx', 'src/office/send.tsx', 'src/office/commands.ts', 'src/beside/main.tsx'] },
   },
 });

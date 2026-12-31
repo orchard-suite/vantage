@@ -12,7 +12,7 @@ import type { Control, SproutChats } from './chats.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
 import { PICKED_AT_START } from './abilities.ts';
 import { spaceText, untoldSpace } from './space.ts';
-import { PAGE_POLICY } from './page.ts';
+import { pagePolicy } from './page.ts';
 
 const ADA = { 'x-forwarded-user': 'ada@example.com' };
 const GRACE = { 'x-forwarded-user': 'grace@example.com' };
@@ -386,7 +386,7 @@ describe("Sprout's routes", () => {
       { kind: 'tool.started', turn: 't1', call: 'r1', name: 'mcp__vantage__vantage_read', input: { html: '<p>Not a page</p>' } },
     ]);
     const read = await h.app.request(pagePath(c.id, 'h1'), { headers: { ...ADA, origin: h.origin } });
-    expect([read.status, read.headers.get('content-type'), read.headers.get('content-security-policy')]).toEqual([200, 'text/html; charset=utf-8', PAGE_POLICY]);
+    expect([read.status, read.headers.get('content-type'), read.headers.get('content-security-policy')]).toEqual([200, 'text/html; charset=utf-8', pagePolicy([])]);
     const html = await read.text();
     expect(html.startsWith('<!doctype html><head>')).toBe(true);
     expect(html.endsWith('<p>Till</p>')).toBe(true);

@@ -34,3 +34,12 @@ export const PERSON_EVENTS_PATH = '/api/me/events';
 /** Where the app says its reader has an item's card in front of them, and how often it says so again (notify/on-page.ts). */
 export const ON_PAGE_PATH = '/api/me/on-page';
 export const BEAT_MS = 30_000;
+
+/** Sprout's panel beside another Orchard app's page (VAN-5030), the last page of the window that signs its reader in, and what that app asks before it draws its button. */
+export const BESIDE_PAGE = '/beside';
+export const BESIDE_SIGNED_IN = '/beside/signed-in';
+export const BESIDE_API = '/api/sprout/beside';
+/** The id of the panel's list of the apps it may stand beside. */
+export const BESIDE_MEMBERS = 'vt-members';
+/** What the sign-in window calls out on once it is through. */
+export const SIGNED_IN_CHANNEL = 'vantage.signed-in';

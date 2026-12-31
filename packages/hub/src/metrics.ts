@@ -54,6 +54,8 @@ export interface HubMetrics {
   readonly sproutLimited: Counter;
   /** Conversations opened, by where from: a card's item, a job's run, or a new chat (VAN-5039). */
   readonly sproutOpened: Counter;
+  /** One per message a person wrote to Sprout beside another app's page, by `app`, its host; never its words (VAN-5030). */
+  readonly sproutBeside: Counter;
   /** One per step of an act held for its person's Send, by `outcome` (held, sent, cancelled, failed) and `via` (hub, gate). */
   readonly sproutActs: Counter;
   /** How long a hosted conversation's opening ask waited for a ready host, by `host` (machine, shared) and `template`. */
@@ -188,6 +190,7 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     sproutCost: meter.createCounter('vantage.sprout.cost', { unit: 'USD', description: "What Sprout's turns cost on the organization's model API, by model." }),
     sproutLimited: meter.createCounter('vantage.sprout.turns.limited', { description: 'Sprout turns a limit cut short, by the limit: steps, the cost of one turn, or what its person or the organization had left.' }),
     sproutOpened: meter.createCounter('vantage.sprout.conversations.opened', { description: 'Sprout conversations opened, by where from: item (Ask on an Inbox card), step (the Sprout button of a step), run (Ask on a job run), start (Start on an item: its run), host (a chat on a machine its person named), shared (a new chat on the shared host), prompt (Open in Sprout on a prompt in a page), or day (the conversation for the day, at its first message).' }),
+    sproutBeside: meter.createCounter('vantage.sprout.messages.beside', { description: "Messages people wrote to Sprout in the panel beside another app's page, by that app's host." }),
     sproutActs: meter.createCounter('vantage.sprout.acts', { description: "Acts Sprout made that waited for their person's Send, by result and by whose tool." }),
     sproutHostReady: meter.createHistogram('vantage.sprout.host.ready', { unit: 's', description: "How long a hosted conversation's opening ask waited for a ready host, by kind of host and template.", advice: { explicitBucketBoundaries: START_SECONDS } }),
     sproutHostFirstWord: meter.createHistogram('vantage.sprout.host.first_word', { unit: 's', description: "How long a hosted conversation's opening ask waited for the agent's first word, by kind of host and template.", advice: { explicitBucketBoundaries: START_SECONDS } }),

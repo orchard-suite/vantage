@@ -14,6 +14,9 @@ import { PAGE_ACTS, PAGE_LIMITS, SHOW_LIMITS, SHOW_TOOLS } from './contract.ts';
 
 const nameOf = (id: string): string => id.slice(id.lastIndexOf('__') + 2);
 
+/** The longest target: an address that fills in a form holds more than a heading's words. */
+const TARGET = 2000;
+
 /** Adds the show tools to Sprout's own server. */
 export function registerShowTools(server: McpServer): void {
   server.registerTool(
@@ -35,14 +38,15 @@ export function registerShowTools(server: McpServer): void {
       },
     },
     async (args) => ({ content: [{ type: 'text' as const, text: `Shown to the person as "${args.title}".` }] }),
-  );  server.registerTool(
+  );
+  server.registerTool(
     nameOf(SHOW_TOOLS.act),
     {
       description:
-        "Show the person a spot on the page they are on, beside the chat: go to a heading, mark a passage, open a panel, or set a filter. Use only an act the message's page lists, with one of its targets; mark takes the passage's exact words. It moves only what they see and changes no data. To take them to another thing, link it in your answer instead.",
+        "Show the person a spot on the page they are on, beside the chat: go to a heading, mark a passage, open a panel, or set a filter. Use only an act the message's page lists, with one of its targets; mark takes the passage's exact words. On another app's page, open takes them to another page of that app by its address, as the act says. It moves only what they see and changes no data: a form it opens filled in is theirs to send. To take them to another thing here, link it in your answer instead.",
       inputSchema: {
         act: z.enum(PAGE_ACTS).describe('One of the acts the page lists'),
-        target: z.string().min(1).max(PAGE_LIMITS.words).describe("A heading, a panel, or a filter the page lists; for mark, the passage's exact words"),
+        target: z.string().min(1).max(TARGET).describe("A heading, a panel, or a filter the page lists; for mark, the passage's exact words; for open, the address, from its first slash"),
       },
     },
     async (args) => ({ content: [{ type: 'text' as const, text: `Asked the page to ${args.act} ${JSON.stringify(args.target)}. It does when the page offers it.` }] }),

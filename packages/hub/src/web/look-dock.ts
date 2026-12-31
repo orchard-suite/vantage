@@ -3,13 +3,14 @@
  * dock is a column of the frame beside the page, 400px or as wide as the
  * person dragged it; at 1100px and below it
  * lays over the page; on a phone it is a sheet over the page, above the tab
- * bar. The pill rides the foot of the page's content. The face moves once
- * when its state changes and then is still; with less motion asked for, it
- * changes without moving. Nothing of Sprout shows while a diagram presents.
- * In a pane inside an Office app (VAN-5030) the dock is the whole pane, at
- * any width.
+ * bar. The pill rides the foot of the page's content. The face, and the
+ * light on a passage Sprout marks, are the suite's (`@orchard-suite/ui`), in
+ * this hub's colors. Nothing of Sprout shows while a diagram presents.
+ * In a pane inside an Office app, or in the panel beside another app's page
+ * (VAN-5030), the dock is the whole pane, at any width.
  */
 export const DOCK_CSS = `
+:root{--oui-sprout-muted:var(--muted);--oui-sprout-leaf:var(--leaf);--oui-sprout-ok:var(--ok-ink);--oui-sprout-bad:var(--bad-ink);--oui-sprout-mark:var(--accent-soft);--oui-sprout-mark-ink:var(--ink)}
 .shell.dock-open{grid-template-columns:var(--rail) minmax(0,1fr) auto}
 .shell.dock-open.panel-open{grid-template-columns:var(--rail) 256px minmax(0,1fr) auto}
 .sdock{position:relative;min-height:0;width:var(--dock-w,400px);display:flex;flex-direction:column;min-width:0;border-left:1px solid var(--line);background:var(--panel);z-index:36}
@@ -36,28 +37,8 @@ export const DOCK_CSS = `
 .tab-face .chief-new{top:-2px;left:auto;right:-4px}
 .sdock-chat{position:relative;display:flex;flex-direction:column;flex:1;min-height:0}
 .sdock .chat-lane{padding-inline:.75rem}
-::highlight(sprout-mark){background:var(--accent-soft);color:var(--ink)}
-.sface{display:block;color:var(--muted);overflow:visible}
-.sface .sf-plant{transform-origin:12px 22px;transition:transform var(--d-2) var(--ease)}
-.sface .sf-l{transform-origin:12px 15px;transition:transform var(--d-2) var(--ease)}
-.sface .sf-r{transform-origin:12px 12px;transition:transform var(--d-2) var(--ease)}
-.sface .sf-bud{opacity:0;transition:opacity var(--d-2) var(--ease)}
-.sface[data-state=opened],.sface[data-state=turned],.sface[data-state=working]{color:var(--leaf)}
-.sface[data-state=opened] .sf-l{transform:rotate(14deg)}
-.sface[data-state=opened] .sf-r{transform:rotate(-10deg)}
-.sface[data-state=turned] .sf-plant{transform:rotate(-14deg)}
-.sface[data-state=working] .sf-l{transform:rotate(38deg) scale(.82)}
-.sface[data-state=working] .sf-r{transform:rotate(-30deg) scale(.82)}
-.sface[data-state=working] .sf-bud{opacity:1}
-.sface[data-state=done]{color:var(--ok-ink)}
-.sface[data-state=done] .sf-l{transform:rotate(-8deg) scale(1.08)}
-.sface[data-state=done] .sf-r{transform:rotate(8deg) scale(1.08)}
-.sface[data-state=failed]{color:var(--bad-ink)}
-.sface[data-state=failed] .sf-l{transform:rotate(-42deg)}
-.sface[data-state=failed] .sf-r{transform:rotate(56deg)}
 .rb[aria-current=page] .sface,.rb[aria-pressed=true] .sface{color:inherit}
 .rb[aria-pressed=true] .ri{background:var(--press)}
-@media (prefers-reduced-motion:reduce){.sface .sf-plant,.sface .sf-l,.sface .sf-r,.sface .sf-bud{transition:none}}
 body:has(.v-present) .sdock{display:none}
 body:has(.v-present) .shell.dock-open{grid-template-columns:var(--rail) minmax(0,1fr)}
 body:has(.v-present) .shell.dock-open.panel-open{grid-template-columns:var(--rail) 256px minmax(0,1fr)}
@@ -69,13 +50,13 @@ body:has(.v-present) .shell.dock-open.panel-open{grid-template-columns:var(--rai
 @media (max-width:640px){
 .shell.dock-open,.shell.dock-open.panel-open{grid-template-columns:minmax(0,1fr)}
 .sdock{left:0;right:0;width:auto;top:auto;bottom:calc(64px + env(safe-area-inset-bottom));height:min(78dvh,calc(100dvh - 120px));border-left:0;border-top:1px solid var(--line);border-radius:var(--r-xl) var(--r-xl) 0 0;--dock-inset:0px}
-.sdock-head{gap:2px}
-.sdock-head .ib{width:40px;height:44px}
-.sdock-head .chief{width:auto;min-width:40px}
+:root:not([data-window~=sm]) .sdock-head{gap:2px}
+:root:not([data-window~=sm]) .sdock-head .ib{width:40px;height:44px}
+:root:not([data-window~=sm]) .sdock-head .chief{width:auto;min-width:40px}
 }
 .spane{height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--panel)}
 .spane .sdock{position:static;inset:auto;flex:1;width:auto;height:auto;min-height:0;border:0;border-radius:0;box-shadow:none}
 .spane-out{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem;padding:1.5rem;text-align:center;color:var(--ink)}
-.spane-out h1{margin:0;font-size:var(--fs-l)}
+.spane-out h2{margin:0;font-size:var(--fs-l)}
 .spane-out p{margin:0;color:var(--muted);font-size:var(--fs-s)}
 `;

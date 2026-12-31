@@ -49,14 +49,11 @@ export interface DockHeaderProps {
   /** The space of the page beside the dock, by its slug. */
   readonly beside?: string | undefined;
   readonly from: DockStore;
-  /** In a pane the app outside opens and closes it, and it has no page to fill. */
-  readonly inPane: boolean;
-  readonly onClose: () => void;
-  /** Goes full screen on a conversation; none is today's. */
-  readonly onFull: (conversation: string | null) => void;
+  /** Closes the dock and goes full screen on a conversation, none for today's; absent in a pane, which the app outside opens and closes, and which has no page to fill. */
+  readonly leave?: { readonly close: () => void; readonly full: (conversation: string | null) => void } | undefined;
 }
 
-export function DockHeader({ shown, forToday, chief, title, face, beside, from, inPane, onClose, onFull }: DockHeaderProps) {
+export function DockHeader({ shown, forToday, chief, title, face, beside, from, leave }: DockHeaderProps) {
   const { conversations } = useConversationList();
   const news = useChiefNews(chief);
   const newChat = useNewChat(() => from.show(NEW_CHAT));
@@ -121,7 +118,7 @@ export function DockHeader({ shown, forToday, chief, title, face, beside, from, 
               setOpen(false);
               setSnoozing(id);
             }}
-            onAll={inPane ? undefined : () => onFull(null)}
+            onAll={leave && (() => leave.full(null))}
           />
         </MenuPopup>
       </Menu>
@@ -140,16 +137,16 @@ export function DockHeader({ shown, forToday, chief, title, face, beside, from, 
         <button type="button" className="ib" aria-label="New conversation" title="New conversation" onClick={() => newChat.ask(at && !at.day ? (at.space?.slug ?? null) : beside)}>
           <Icon name="pen" size={15} />
         </button>
-        {inPane ? null : (
+        {leave ? (
           <>
-            <button type="button" className="ib" aria-label="Full screen" title="Full screen" onClick={() => onFull(forToday ? null : (shown ?? from.get().conversation))}>
+            <button type="button" className="ib" aria-label="Full screen" title="Full screen" onClick={() => leave.full(forToday ? null : (shown ?? from.get().conversation))}>
               <Icon name="expand" size={15} />
             </button>
-            <button type="button" className="ib" aria-label="Close Sprout" title="Close  Esc" onClick={onClose}>
+            <button type="button" className="ib" aria-label="Close Sprout" title="Close  Esc" onClick={leave.close}>
               <Icon name="close" size={15} />
             </button>
           </>
-        )}
+        ) : null}
       </span>
     </header>
   );

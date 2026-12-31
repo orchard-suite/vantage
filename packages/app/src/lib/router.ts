@@ -45,7 +45,7 @@ export function useHash(): string {
 }
 
 /** Paths the hub answers that are never a page of the app. */
-const NOT_PAGES = /^\/(api|mcp|auth|signin|g|embed|assets|app|oauth|\.well-known)(\/|$)|^\/(viewer|engine|editor|roadmap|telemetry)\.js$|\.(svg|png|json|yaml|pdf|pptx|zip|csv|webmanifest)$/;
+const NOT_PAGES = /^\/(api|mcp|auth|signin|g|embed|assets|app|beside|oauth|\.well-known)(\/|$)|^\/(viewer|engine|editor|roadmap|telemetry)\.js$|\.(svg|png|json|yaml|pdf|pptx|zip|csv|webmanifest)$/;
 
 /** Whether the app draws this address itself. */
 export function isPage(url: URL): boolean {

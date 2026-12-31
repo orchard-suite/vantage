@@ -701,7 +701,8 @@ Otherwise it shows the embedded copy and its publish date.
 Embeds: `GET /embed/:workspace/:set/:view` serves the viewer in read-only
 mode for iframes, with the org's allowed origins: its `frame-ancestors` is
 the hub and the origins `EMBED_ORIGINS` lists, so no other site can frame
-it. With none listed, only the hub frames it.
+it. With none listed, only the hub frames it. Sprout's panel at `/beside`
+is framed by the apps `MEMBER_ORIGINS` lists, and by nothing else.
 
 Voice walkthroughs are hub only: the standalone and self-refreshing HTML,
 embeds, and exports carry no audio and no play control.
@@ -3390,6 +3391,28 @@ export interface IndexTarget {
   one. Every call the app makes goes through one door (`lib/door.ts`),
   which reads the hub's streams with fetch where EventSource cannot send
   the header.
+- Sprout beside another app of the suite (VAN-5030, ORC-0063 point 13):
+  the app draws `/beside` in a frame at the side of its page, and that
+  page mounts the dock the hub's pages use, so its conversations are the
+  same ones. The frame, the button's states, and every message between the
+  two are one part of the shared library (`@orchard-suite/ui/sprout`), so
+  each app that takes it works the same. Only the origins `MEMBER_ORIGINS`
+  lists may frame the panel, and it hears no other. It runs on the
+  browser's own sign-in to the hub, which the browser sends because the
+  app sits under the hub's domain; with none, a small window at
+  `/beside/signed-in` passes the hub's sign-in and tells the panel. The app
+  says the page the person is on: its things, the words selected, the
+  acts Sprout may take, and the light or dark it is in. A line over the
+  message box says what Sprout sees. `show_on_page` has one more act
+  there, `open`, which goes to another page of that app, such as a form
+  with its boxes filled in; the person sends it. A link to the app's own
+  page moves the app, a link to a conversation shows in the panel, and
+  every other opens in a tab. An app asks `GET /api/sprout/beside` whether
+  its reader has Sprout, and whether their chief of staff has news, before
+  it draws its button. Ask Sprout on a thing or a run of the catalog opens
+  its person's one conversation on it (VAN-5021 point 7), read from the
+  catalog as them. `vantage.sprout.messages.beside` counts the messages
+  written there, by app.
 - One front door for acts that start outside the hub (VAN-5076):
   `/go/<act>?<inputs>`, with the acts `tell` (the person's conversation
   of the day), `ask` (a new conversation), and `file` (a new item). The
@@ -8511,6 +8534,8 @@ same anchors the page draws).
   month reset; `EMBED_ORIGINS` lists the
   organization's allowed origins: the sites that may frame an embed, and
   that a published HTML copy may fetch the live bundle from.
+  `MEMBER_ORIGINS` lists the estate's other apps that show Sprout's panel
+  beside their pages: one origin each, under the hub's own domain.
   `SPROUT_FILES_PREVIEWS` lists the origins a person's file store serves
   its previews from (`https://*.sharepoint.com` unless set): the only
   sites the app's own pages may frame.
