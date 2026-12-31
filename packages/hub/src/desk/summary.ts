@@ -1,5 +1,5 @@
 /**
- * Summarize with Sprout: one press on an item's page tells the work's
+ * Summarize: one press on an item's page tells the work's
  * story in a paragraph, says what whoever asked its open question
  * recommends, where it stands, and what is in its way, so a reader need
  * not read the page. Sprout writes it in one call, on the credential it runs on,

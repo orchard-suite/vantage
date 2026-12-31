@@ -1,4 +1,4 @@
-/** Summarize with Sprout: words are kept with the facts they were written from, so nobody reads words from facts they may not see, a kept summary is never shown once the facts moved, and no number the facts lack is ever shown. */
+/** Summarize: words are kept with the facts they were written from, so nobody reads words from facts they may not see, a kept summary is never shown once the facts moved, and no number the facts lack is ever shown. */
 import { expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { findItem } from '../tracking/access.ts';
