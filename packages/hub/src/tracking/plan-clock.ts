@@ -115,14 +115,25 @@ export function clockOf(lanes: readonly Lane[], whole: Span): Stretch[] {
 /** Whole minutes, and never none for time that passed. */
 export const minutesOf = (ms: number): number => (ms > 0 ? Math.max(1, Math.round(ms / 60_000)) : 0);
 
-/** The minutes of each part, whole, which add up to the minutes of them all: the largest remainders round up. */
+/**
+ * The minutes of each part, whole, which add up to the minutes of them all.
+ * Each part is rounded as an item's own time is, so the two never differ on
+ * one page, and the time nobody was on it takes what rounding leaves. With
+ * none of that, the last part that has minutes to give does.
+ */
 export function partsOf(clock: readonly Stretch[]): Readonly<Record<Phase, number>> & { readonly total: number } {
-  const ms = PHASES.map((p) => clock.filter((s) => s.phase === p).reduce((n, s) => n + s.to - s.from, 0));
-  const whole = ms.reduce((a, b) => a + b, 0);
-  const total = minutesOf(whole);
-  const raw = ms.map((n) => (whole ? (n / whole) * total : 0));
-  const out = raw.map(Math.floor);
-  const order = raw.map((r, i) => ({ i, r: r - Math.floor(r) })).sort((a, b) => b.r - a.r);
-  for (let k = 0, left = total - out.reduce((a, b) => a + b, 0); k < left; k++) out[order[k]!.i]!++;
-  return { built: out[0]!, you: out[1]!, other: out[2]!, idle: out[3]!, total };
+  const ms = (p: Phase): number => clock.filter((s) => s.phase === p).reduce((n, s) => n + s.to - s.from, 0);
+  const total = minutesOf(PHASES.reduce((n, p) => n + ms(p), 0));
+  const out = { built: minutesOf(ms('built')), you: minutesOf(ms('you')), other: minutesOf(ms('other')), idle: 0 };
+  let left = total - out.built - out.you - out.other;
+  if (left > 0 && ms('idle')) return { ...out, idle: left, total };
+  // A part keeps its last minute while another has one to give.
+  for (const least of [1, 0])
+    for (const p of ['other', 'you', 'built'] as const) {
+      if (!left || !out[p]) continue;
+      const to = Math.max(least, out[p] + left);
+      left -= to - out[p];
+      out[p] = to;
+    }
+  return { ...out, total };
 }
