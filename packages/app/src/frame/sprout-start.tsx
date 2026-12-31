@@ -30,10 +30,12 @@ export interface SproutStartProps {
   readonly verdict?: string;
   /** The reader's conversation already on this step (VAN-5085): the press opens it, and makes none. */
   readonly opens?: string | undefined;
+  /** Drawn as a row of a menu, which this shuts. */
+  readonly menu?: () => void;
   readonly from?: DockStore;
 }
 
-export function SproutStart({ about, label, says, small, lead, quiet, verdict, opens, from = shared }: SproutStartProps) {
+export function SproutStart({ about, label, says, small, lead, quiet, verdict, opens, menu, from = shared }: SproutStartProps) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const open = (): void => {
@@ -58,6 +60,12 @@ export function SproutStart({ about, label, says, small, lead, quiet, verdict, o
         setErr(e.message);
       });
   };
+  if (menu)
+    return (
+      <button type="button" role="menuitem" title={says} onClick={() => { menu(); open(); }}>
+        {label}
+      </button>
+    );
   return (
     <>
       {verdict !== undefined ? (

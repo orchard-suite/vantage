@@ -235,6 +235,22 @@ export interface EstimateFit {
   readonly worst: readonly { readonly key: string; readonly ratio: number }[];
 }
 
+/** A space's acronyms that no glossary reaching it defines, the most used first, each with the pages that use it. */
+export interface UndefinedWords {
+  readonly workspace: string;
+  readonly name: string;
+  readonly scope: string | null;
+  readonly words: readonly { readonly word: string; readonly pages: readonly { readonly address: string; readonly title: string }[] }[];
+}
+
+/** The pages of a space that say the same thing word for word, a group for each text. */
+export interface SameText {
+  readonly workspace: string;
+  readonly name: string;
+  readonly scope: string | null;
+  readonly groups: readonly (readonly { readonly address: string; readonly title: string }[])[];
+}
+
 /** What the detectors read, gathered once per run for one organization. */
 export interface Facts {
   readonly today: string;
@@ -268,6 +284,10 @@ export interface Facts {
   readonly aging: readonly AgingWork[];
   /** Spaces whose searches keep finding nothing (VAN-3127). */
   readonly searchMisses: readonly MissedWords[];
+  /** Spaces whose pages use acronyms nobody defined. */
+  readonly undefinedWords: readonly UndefinedWords[];
+  /** Spaces that hold the same page twice. */
+  readonly sameTexts: readonly SameText[];
   /** Pages out of date that nobody has answered, the longest first (VAN-3047). */
   readonly stalePages: readonly StalePage[];
 }

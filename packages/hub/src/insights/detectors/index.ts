@@ -23,10 +23,12 @@ import { frictionWorse } from './friction-worse.ts';
 import { sproutCorrections } from './sprout-corrections.ts';
 import { codeGap } from './code-gap.ts';
 import { agingWork } from './aging-work.ts';
+import { undefinedAcronym } from './undefined-acronym.ts';
+import { samePage } from './same-page.ts';
 import { searchMisses } from './search-misses.ts';
 import { stalePage } from './stale-page.ts';
 
-export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, standardDeparture, stewardUnresolved, staleReference, doubleKind, sizeOverrun, estimateHigh, waitOrder, waitBroken, nowUnready, seamlessRecord, unusedSetup, cardMisses, gradeLow, frictionWorse, sproutCorrections, codeGap, agingWork, stalePage, searchMisses];
+export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, standardDeparture, stewardUnresolved, staleReference, doubleKind, sizeOverrun, estimateHigh, waitOrder, waitBroken, nowUnready, seamlessRecord, unusedSetup, cardMisses, gradeLow, frictionWorse, sproutCorrections, codeGap, agingWork, stalePage, undefinedAcronym, samePage, searchMisses];
 
 /**
  * Detectors the hub no longer runs, each with why. A run ends every open

@@ -1,15 +1,17 @@
 /**
- * An item's one card (VAN-5084), at the top of its page: a word for where
- * it stands, the road it is on, one sentence, what is in its way as rows
- * with the root first, and its acts on one bar, at most one of them the
- * main button. The hub answers all of it (item-acts.ts); this draws that
- * answer and decides nothing. A form an act needs (a note, what to change,
+ * An item's one card (VAN-5084), at the top of its page: a dot and one line
+ * for where it stands, and its acts under it, the main button first. Where
+ * all it says fits beside one button, the card is one row. How many things
+ * are in its way is a press that lists them, the root first. Any other
+ * state adds its word before its sentence, and what it asks or shows under
+ * it. The hub answers all of it (item-acts.ts); this draws that answer and
+ * decides nothing. A form an act needs (a note, what to change,
  * words for the agent) opens inside the card, one at a time.
  */
 import { use, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { ItemModel, MoveModel } from '../../../hub/src/web/item-model.ts';
-import type { TrackStep } from '../../../hub/src/web/item-track.ts';
 import type { CardBtn, CardRow, Tone } from '../../../hub/src/web/item-acts.ts';
+import type { CardLine } from '../../../hub/src/web/item-card-line.ts';
 import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import type { StartPick } from '../../../hub/src/sprout/start-places.ts';
 import { send } from '../lib/api.ts';
@@ -28,6 +30,7 @@ import { WatchCtx } from '../chat/timeline/watch-context.ts';
 import { useMoveForm } from '../widgets/move-form.tsx';
 import { PinDialog } from '../widgets/pin.tsx';
 import { STEP_SAYS } from './desk-stage-ends.tsx';
+import { useChain } from './item-run.tsx';
 import { useCardStart, useStart } from './start-ask.tsx';
 import { useStarted } from '../lib/started.ts';
 import { hasMore, ItemQuestion } from './item-question.tsx';
@@ -61,6 +64,12 @@ export interface Starts {
   readonly again: () => void;
   /** Starts work in line now, past all it waits on. */
   readonly now: () => void;
+  /** Starts several in order, each after the one before it. */
+  readonly chain: (goals: readonly string[]) => void;
+  /** Starts it so it goes on by itself once what it waits on is done. */
+  readonly later: () => void;
+  /** Starts only the first thing in its way, or asks for its start. */
+  readonly first: () => void;
   readonly on: (pick: StartPick) => void;
   /** The reader's other places to run it. */
   readonly others: readonly StartPick[];
@@ -88,21 +97,34 @@ function useItemStart(m: ItemModel): Starts & { readonly error: string | null; r
   const menu = useStart(m.key, () => on(), true);
   const w = useWrite();
   const started = useStarted();
+  const all = useChain();
+  const root = [...m.card.bar, ...m.card.more].flatMap((b) => (b.kind === 'first' ? [b] : []))[0];
+  const alone = useStart(root?.key ?? m.key, () => void w.run('POST', `${root?.api ?? m.api}/start`, {}), true);
+  const chain = (goals: readonly string[]): void => void all.start(goals, m.ahead?.warnings);
   const first = m.start?.default;
   const others = (m.start?.picks ?? []).filter((x) => !(first && x.host === first.host && x.template === first.template));
-  return { press: () => void go.press(), after: () => void go.press(true), menu: () => void menu.press(), again: () => void w.run('POST', `${m.api}/start`, {}), now: () => void w.run('PUT', '/api/v1/items', { item: m.key, start: 'now' }, () => started(m.key)), on, others, busy: busy || go.busy || menu.busy || w.busy, error: error ?? go.error ?? menu.error ?? w.error, ask: menu.ask ?? go.ask };
+  return { press: () => void go.press(), after: () => void go.press(true), menu: () => void menu.press(), again: () => void w.run('POST', `${m.api}/start`, {}), now: () => void w.run('PUT', '/api/v1/items', { item: m.key, start: 'now' }, () => started(m.key)), chain, later: () => chain([m.key]), first: () => void alone.press(), on, others, busy: busy || go.busy || menu.busy || alone.busy || all.busy || w.busy, error: error ?? go.error ?? menu.error ?? alone.error ?? all.error ?? w.error, ask: menu.ask ?? alone.ask ?? go.ask };
 }
 
-/** The work type's road to done: what it passed, where it stands, what is ahead. */
-function Road({ steps }: { readonly steps: readonly TrackStep[] }) {
+/** The card's one line: where it stands, and how many more are in its way, a press that lists them. */
+function Line({ l, all, list }: { readonly l: CardLine; readonly all: boolean; readonly list: () => void }) {
+  const [, gap = '', count = ''] = /^([,\s]*)(.*)$/.exec(l.count ?? '') ?? [];
   return (
-    <ol className="nw-road" aria-label="The road it is on">
-      {steps.map((s) => (
-        <li key={s.text} className={s.at} {...(s.at === 'now' ? { 'aria-current': 'step' as const } : {})}>
-          {s.text}
-        </li>
-      ))}
-    </ol>
+    <h2 className="nw-say">
+      <i className={`nw-d ${l.dot}`} aria-hidden="true" />
+      <span className="nw-t">
+        <span dangerouslySetInnerHTML={{ __html: l.html }} />
+        {count ? (
+          <>
+            {gap}
+            <button type="button" className="nw-more" aria-expanded={all} onClick={list}>
+              {count}
+            </button>
+            {l.end}
+          </>
+        ) : null}
+      </span>
+    </h2>
   );
 }
 
@@ -209,6 +231,7 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
   });
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [more, setMore] = useState(false);
+  const [all, setAll] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const starts = useItemStart(m);
   // A press refused because the item moved on is one line at the card's foot, whichever control sent it. On a page that no longer updates it takes the bar's place: nothing there is sure to stand until it is read again.
@@ -253,6 +276,27 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
         return (
           <button key="start" type="button" className={TONES[b.tone]} disabled={starts.busy || held} title={b.own ? 'Its conversation carries on from where it stopped' : 'Start it now'} onClick={b.own ? starts.again : b.now ? starts.now : starts.press}>
             {b.bare ? null : <Icon name="play" size={14} />}
+            {b.label}
+          </button>
+        );
+      case 'chain':
+        return (
+          <button key="chain" type="button" className={TONES[b.tone]} disabled={starts.busy || held} title={`Starts ${b.goals.join(', then ')}`} onClick={() => starts.chain(b.goals)}>
+            <Icon name="play" size={14} />
+            {b.label}
+          </button>
+        );
+      case 'later':
+        return (
+          <button key="later" type="button" className={TONES[b.tone]} disabled={starts.busy || held} title="It goes on by itself once what it waits on is done" onClick={starts.later}>
+            <Icon name="play" size={14} />
+            {b.label}
+          </button>
+        );
+      case 'first':
+        return (
+          <button key="first" type="button" className={TONES[b.tone]} disabled={starts.busy || held} onClick={starts.first}>
+            <Icon name="play" size={14} />
             {b.label}
           </button>
         );
@@ -342,25 +386,38 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
   // An epic's card is a stack, with a block for each part under its sentence.
   const epic = m.split?.epic && m.split.open ? m.split : undefined;
   const say2 = inChat && c.live ? c.live.inChat : c.say2;
+  const { line } = c;
+  const marks = m.code || m.showcaseAsk?.asked;
+  const rows = line && !all ? [] : c.rows;
+  // All it says fits beside its one button.
+  const slim = !!line && line.dot === 'ready' && bar.length === 1 && !line.under.length && !c.note && !c.ends.length && !marks && !m.charting && !panel && !starts.ask && !ask.form && !own && !rows.length;
   const card = (
     <MovedFoot value={setBelow}>
-    <section className={`nw${bare ? ' bare' : ''}${epic ? ' epic' : ''}${moved && stopped ? ' behind' : ''}`} data-at={c.at} aria-label="Where it stands">
+    <section className={`nw${epic ? ' epic' : ' one'}${slim ? ' slim' : ''}${bare ? ' bare' : ''}${moved && stopped ? ' behind' : ''}`} data-at={c.at} aria-label="Where it stands">
       <div className="nw-in">
-        <div className="nw-top">
-          <span className={`nw-pill ${c.pill.look}`}>
-            <i aria-hidden="true" />
-            {c.pill.word}
-          </span>
-          {m.code ? (
-            <span className={`nw-code${m.code.gap ? ' gap' : ''}`} title={m.code.title}>
-              <Icon name="code" size={14} />
-              {m.code.text}
+        {line ? (
+          <Line l={line} all={all} list={() => setAll(!all)} />
+        ) : epic ? (
+          <>
+            <span className={`nw-pill ${c.pill.look}`}>
+              <i aria-hidden="true" />
+              {c.pill.word}
             </span>
-          ) : null}
-          {m.showcaseAsk?.asked ? <ShowcaseMark ask={m.showcaseAsk.asked} /> : null}
-          {m.track && !m.got ? <Road steps={m.track} /> : null}
-        </div>
-        <h2 className="nw-say">{c.say}</h2>
+            <h2 className="nw-say">{c.say}</h2>
+          </>
+        ) : (
+          <h2 className="nw-say">
+            <i className={`nw-d ${c.pill.look}`} aria-hidden="true" />
+            <span className="nw-t">
+              <b>{c.pill.word}</b>
+              {/* A sentence that opens with the word says it once. */}
+              {c.say.startsWith(c.pill.word) ? c.say.slice(c.pill.word.length) : ` ${c.say}`}
+            </span>
+          </h2>
+        )}
+        {line?.under.map((x) => (
+          <p key={x} className="nw-say2" dangerouslySetInnerHTML={{ __html: x }} />
+        ))}
         {epic ? <EpicBar s={epic} /> : null}
         {c.html2 ? (
           <p className="nw-say2" dangerouslySetInnerHTML={{ __html: c.html2 }} />
@@ -378,7 +435,18 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
         ))}
         <RunWaitsCards waits={m.waits} />
         {c.embed === 'proposal' && m.proposal ? <ProposalCards p={m.proposal} off={off} set={(id, on) => setOff((s) => { const n = new Set(s); if (on) n.delete(id); else n.add(id); return n; })} /> : null}
-        {c.rows.length ? <Way rows={c.rows} /> : null}
+        {rows.length ? <Way rows={rows} /> : null}
+        {marks ? (
+          <p className="nw-marks">
+            {m.code ? (
+              <span className={`nw-code${m.code.gap ? ' gap' : ''}`} title={m.code.title}>
+                <Icon name="code" size={14} />
+                {m.code.text}
+              </span>
+            ) : null}
+            {m.showcaseAsk?.asked ? <ShowcaseMark ask={m.showcaseAsk.asked} /> : null}
+          </p>
+        ) : null}
         {c.fixes ? (
           <ul className="nw-fixes" aria-label="How to fix it">
             {c.fixes.map((f) => (

@@ -5,7 +5,7 @@ import { PAGE_HEADER } from './app-paths.ts';
 import { agent } from '../mcp/testing.ts';
 import type { HubFacts } from './hub-facts.ts';
 import { hubNeeds } from './hub-parts.ts';
-import { cutOf, failing, shownOf, used } from './admin-pane/facts.ts';
+import { cutOf, paceOf, failing, shownOf, used } from './admin-pane/facts.ts';
 import type { Scope } from './admin-pane/paths.ts';
 import { linesOf, sortOf } from './admin-pane/rows.ts';
 import { ADMIN_MENU, CONTROL_ROOM } from './settings-model.ts';
@@ -105,7 +105,7 @@ describe('the Control room (VAN-5048)', () => {
     const sent: { changes: Change[]; by: string }[] = [];
     const given = new Set<string>();
     const waiting: unknown[] = [];
-    const moves = [{ serial: 7, at: '2026-12-01T00:00:00Z', person: 'plain@example.com', gained: ['cli/press'], lost: ['plugin/mail'] }];
+    const moves = [{ serial: 7, at: '2026-12-01T00:00:00Z', person: 'plain@example.com', gained: ['cli/press'], lost: ['plugin/mail'] }, { serial: 8, at: '2026-12-01T00:00:00Z', person: 'plain@old.example.com', gained: ['cli/press'], lost: null }];
     let refuse = false;
     const shed = async (url: string, init?: RequestInit): Promise<Response> => {
       const at = new URL(url);
@@ -139,6 +139,8 @@ describe('the Control room (VAN-5048)', () => {
     for (const headers of [reader, plain]) expect((await act(headers, one)).status).toBe(403);
     for (const sheet of [`person/${who.userId}`, 'tool/mail', 'part/keys']) expect([sheet, (await t.app.request(`/api/v1/admin/pane/${sheet}`, { headers: plain })).status, (await t.app.request(`/api/v1/admin/pane/${sheet}`, { headers: reader })).status]).toEqual([sheet, 403, 200]);
     expect([sent.length, await holds()]).toEqual([0, false]);
+    // A tool nobody holds can still be given; one that comes with a whole pack cannot.
+    expect([(await page()).tools.filter((x) => x.nobody).map((x) => [x.id, x.on]), (await pageModel(t, '/hub', reader, 'hub')).view.tools.some((x) => x.nobody)]).toEqual([[['press', 'computer']], false]);
     const said = (await act(admin, one)).body as { message: string };
     expect([sent.at(-1)?.by, sent.at(-1)?.changes, await holds()]).toEqual(['admin@example.com', [{ person: 'plain@example.com', name: 'plain@example.com', tool: 'plugin/mail', give: true }] as never, true]);
     // Their computer does not follow yet, so the page never says the tool is there.
@@ -162,7 +164,8 @@ describe('the Control room (VAN-5048)', () => {
     expect([(await act(admin, { who: one.who, take: ['mail'] })).status, await holds()]).toEqual([409, true]);
     expect((await acts()).sort()).toEqual(['tool.ask', 'tool.give', 'tool.give', 'tool.give', 'tool.take']);
 
-    // A move in the directory is told once, however often it is read, and is nobody's to undo.
+    // A move in the directory is told once, however often it is read and whichever of a person's addresses it names, and is nobody's to undo.
+    await t.ctx.db.query("insert into person_addresses (org_id, address, user_id, source) values ($1, 'plain@old.example.com', $2, 'admin')", [who.orgId, who.userId]);
     expect([(await readMoves(t.ctx, who.orgId)).moves, (await readMoves(t.ctx, who.orgId)).moves]).toEqual([1, 0]);
     expect((await page()).changes.filter((c) => c.who === 'The directory').map((c) => [c.what, c.person, c.undo]).sort()).toEqual([
       ['gave Press to plain', who.userId, undefined],
@@ -196,6 +199,8 @@ describe('the Control room (VAN-5048)', () => {
     expect(lines('department')).toEqual(['Technology 2', '  ben', '  Web 1', '    ann', 'No department 1', '  cat', 'An app']);
     expect(lines('department', undefined, ['tech'])).toEqual(['Technology 2', 'No department 1', '  cat', 'An app']);
     expect(lines('team')).toEqual(['A 2', '  ann', '  ben', 'B 2', '  ann', '  cat', 'An app']);
+    // A busy today never leaves the month's forecast under what it used already.
+    expect([paceOf({ runs: 4 }, [2, 2, 9]), paceOf({ runs: 4 }, [2, 2, 1]), paceOf({ runs: 3 }, [2, 2, 9])]).toEqual([15, 8, undefined]);
     const cut = cutOf(people, 'space');
     expect([cut.map((r) => [r.name, r.usd]), cut.reduce((t, r) => t + r.usd, 0)]).toEqual([[['Shop', 6], ['Not known', 6]], 12]);
 

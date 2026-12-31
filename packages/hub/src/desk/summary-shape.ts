@@ -1,5 +1,5 @@
 /**
- * What Summarize with Sprout shows on an item's page, as the hub answers it
+ * What Summarize shows on an item's page, as the hub answers it
  * and the page draws it. This file imports nothing, so the app reads it too.
  */
 

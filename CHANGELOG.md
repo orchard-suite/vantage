@@ -2,6 +2,54 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.153.4](https://github.com/orchard-suite/vantage/compare/v11.153.3...v11.153.4) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** read the hub's gauges in one process ([e4e5887](https://github.com/orchard-suite/vantage/commit/e4e588703c5354d0990a64d15d7846a01df785da))
+* **vantage:** find repeated reads by index ([ecd4e5a](https://github.com/orchard-suite/vantage/commit/ecd4e5ae53de1c9fce1af5f7b01a4f70e85541e9))
+* **vantage:** let a slow viewer build pass its test ([7876be5](https://github.com/orchard-suite/vantage/commit/7876be5aef30f4185a4f44d0da391e8fbcac9e0f))
+
+## [11.153.3](https://github.com/orchard-suite/vantage/compare/v11.153.2...v11.153.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** tell of a move and a month once, right ([8d5e3ee](https://github.com/orchard-suite/vantage/commit/8d5e3eeeb40203696d883aa3c8a333706a5e6fd1))
+* **vantage:** keep a tool nobody holds in reach ([b8fcf1c](https://github.com/orchard-suite/vantage/commit/b8fcf1c9a4c17026a8748edae58353e1d77ae7cd))
+
+## [11.153.2](https://github.com/orchard-suite/vantage/compare/v11.153.1...v11.153.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** save and find pages in fewer trips ([4a17663](https://github.com/orchard-suite/vantage/commit/4a176635b10a02f42c11539244a8f22bb5b17cf6))
+
+## [11.153.1](https://github.com/orchard-suite/vantage/compare/v11.153.0...v11.153.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** search items by index, not by row ([dba4796](https://github.com/orchard-suite/vantage/commit/dba4796e893e5f0c3b62a53a58519bacc44f0fcb))
+
+## [11.153.0](https://github.com/orchard-suite/vantage/compare/v11.152.0...v11.153.0) (2026-12-31)
+
+### Features
+
+* **vantage:** start what blocks an item with it ([c9e1a0d](https://github.com/orchard-suite/vantage/commit/c9e1a0d37821e254e0ae6b469e2b13e0e94708f4))
+
+## [11.152.0](https://github.com/orchard-suite/vantage/compare/v11.151.0...v11.152.0) (2026-12-31)
+
+### Features
+
+* **vantage:** nest, template, and edit pages ([eb73018](https://github.com/orchard-suite/vantage/commit/eb73018c0e4c08f4352930a0496cfce37b908b54))
+* **vantage:** keep pages live and known fresh ([5c70634](https://github.com/orchard-suite/vantage/commit/5c70634e3412bf2f40a62c3ac8a4c2fa22aba938))
+* **vantage:** give pages fields from their folder ([6c5acb2](https://github.com/orchard-suite/vantage/commit/6c5acb22fb2a71a838f898a043e4f7f8d1847a03))
+* **vantage:** show page details on the title row ([c153ba6](https://github.com/orchard-suite/vantage/commit/c153ba6035c76f6acc4633b46410fcaec5dcb6fa))
+
+### Bug Fixes
+
+* **vantage:** keep the tool list inside its budget ([3073bf2](https://github.com/orchard-suite/vantage/commit/3073bf28192bb144f96048eaeb1eaf544a5fe3b1))
+* **vantage:** say why page templates earn no badge ([3341413](https://github.com/orchard-suite/vantage/commit/3341413b600afad046cc301a16abc195997811b4))
+* **vantage:** keep the tool list in its budget ([26f1a13](https://github.com/orchard-suite/vantage/commit/26f1a13cf57b1912defced676c3857474c725d89))
+
 ## [11.151.0](https://github.com/orchard-suite/vantage/compare/v11.150.1...v11.151.0) (2026-12-31)
 
 ### Features

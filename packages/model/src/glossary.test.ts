@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { glossaryProblems, normalTerm, parseGlossary, stewardAddress, termKey, termKeysIn, termMatches } from './glossary.ts';
+import { acronymsIn, wordFinder } from './words.ts';
 
 const PAGE = `# Estimating words
 
@@ -97,3 +98,9 @@ test('a word matches a term by name, another name, or id, ignoring case, dashes,
   }
 });
 
+
+test('a word used with no markup is found by its exact letters as a whole word, and an acronym is not a shouted word, a numeral, or a part of a path', () => {
+  const found = wordFinder(['CP', 'Cost Plus', 'Cost', 'Ada Example'])('Cost\nPlus is CP, not cp, CPX, or a/CP. Ada Example sets the Cost.');
+  expect(found).toEqual([{ word: 'Cost Plus', at: 0 }, { word: 'CP', at: 13 }, { word: 'Ada Example', at: 39 }, { word: 'Cost', at: 60 }]);
+  expect(acronymsIn('The EAC and two RFPs. DO NOT stop: we do not. Part IV of docs/XYZ.md, A1, and EAC again.')).toEqual(['EAC', 'RFP']);
+});

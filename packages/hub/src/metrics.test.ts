@@ -8,6 +8,9 @@ import { createWorker } from './worker/loop.ts';
 import { setOrgSetting } from './org-settings.ts';
 import { observeQueue, observeSpend } from './metrics.ts';
 import { lanesOf } from './worker/lanes.ts';
+import { gaugeTurn, turnMeter } from './load/gauge-reader.ts';
+import { onlyRead } from './telemetry.ts';
+import * as sdk from '@opentelemetry/sdk-metrics';
 import type { Principal } from './auth/principal.ts';
 
 const WORK = `title: Shop work
@@ -105,5 +108,34 @@ describe('metrics', () => {
       [{ user: ada.principal.userId, span: 'day' }, 1.25],
       [{ user: ada.principal.userId, span: 'month' }, 1.25],
     ]);
+  });
+
+  test('of two processes one reads the hub gauges, and the one that gave its turn up repeats no old number', async () => {
+    let reads = 0;
+    const db = { ...t.ctx.db, query: <T extends object>(text: string, params?: readonly unknown[]) => (text.includes('gauge_reader') ? undefined : reads++, t.ctx.db.query<T>(text, params)) };
+    const process = (holder: string) => {
+      const out = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
+      const each = new PeriodicExportingMetricReader({ exporter: onlyRead(out, sdk), exportIntervalMillis: 3_600_000 });
+      const meter = new MeterProvider({ readers: [each] }).getMeter('hub');
+      const turn = gaugeTurn(db, holder);
+      observeQueue(db, lanesOf(t.ctx.config), turnMeter(meter, turn.mine));
+      meter.createObservableGauge('own').addCallback((r) => r.observe(1));
+      const told = async (): Promise<string[]> => {
+        out.reset();
+        await each.forceFlush();
+        return out.getMetrics().flatMap((r) => r.scopeMetrics.flatMap((s) => s.metrics.filter((m) => m.dataPoints.length).map((m) => m.descriptor.name))).sort();
+      };
+      return { turn, told };
+    };
+    const [web, worker] = [process('web'), process('worker')];
+    const whole = ['own', 'vantage.jobs.dead_rows', 'vantage.jobs.due', 'vantage.jobs.lane.due', 'vantage.jobs.lane.wait'];
+    expect(await web.told()).toEqual(whole);
+    const once = reads;
+    expect(await worker.told()).toEqual(['own']);
+    expect(await web.told()).toEqual(whole);
+    expect(reads).toBe(once * 2);
+    await web.turn.end();
+    expect(await worker.told()).toEqual(whole);
+    expect(await web.told()).toEqual(['own']);
   });
 });

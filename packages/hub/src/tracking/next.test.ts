@@ -198,6 +198,36 @@ describe('the one lineup', () => {
     expect(await next()).toMatch(new RegExp(`next item to hand out: \\[?${pack}.* begins with \\[?${slip}`));
   });
 
+  test('one press on blocked work starts each unstarted thing in its way first and it last, and leaves alone what is started', async () => {
+    const w = await seeded();
+    const { ctx } = w.t;
+    const waits = (on: string, target: string): Promise<unknown> => link(ctx, w.p, on, { rel: 'waits-on', target }, `${on}-${target}`);
+    const chain = async (key: string): Promise<readonly string[] | undefined> => (await startAnswer(ctx, w.p, await findItem(ctx, w.p, key))).chain;
+    const page = await w.plan('The price page shows sale days');
+    const days = await w.plan('Keep the day a price starts');
+    const list = await w.plan('One price list');
+    const rows = await w.plan('Hold one row for each product', { parent: list });
+    const more = await w.plan('Name each price once', { parent: list });
+    const tax = await w.plan('Prices show their tax');
+    await waits(page, tax);
+    await waits(page, days);
+    await waits(days, list);
+    // Work with parts is started whole, before what waits on it; a part is never named beside it.
+    await waits(days, rows);
+    await waits(more, tax);
+    expect(await chain(page)).toEqual([tax, list, days, page]);
+    expect(await chain(tax)).toBeUndefined();
+    // Started work gets no second start, deep in the way or near.
+    await startItem(ctx, w.p, list, true, 'go-list');
+    expect(await chain(page)).toEqual([tax, days, page]);
+    await startItem(ctx, w.p, days, 'after', 'go-days');
+    await startItem(ctx, w.p, page, 'after', 'go-page');
+    // It is started, so only what nobody started under it is left, and its start keeps every wait.
+    expect(await chain(page)).toEqual([tax]);
+    expect((await stateById(ctx.db, (await findItem(ctx, w.p, page)).item.id))!.go).toMatchObject({ by: w.p.userId });
+    expect((await stateById(ctx.db, (await findItem(ctx, w.p, page)).item.id))!.go!.past).toBeUndefined();
+  });
+
   test('two running streams: the board, the queue, the program read, the Inbox, and started work all name the same next item of each, and no epic holds a part back', async () => {
     const w = await seeded();
     const cache = await w.plan('Prices answer from a cache', { near: true });
