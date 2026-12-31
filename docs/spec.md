@@ -5107,7 +5107,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   keeps it on an item. Work that came from a request is in that
   request's lane, and the lane's levels are laid with the kind's and the
   space's, the strictest holding. Who may file and who may accept are
-  not a lane's to say.
+  not a lane's to say. A person's own space has one lane, their direct
+  manager's, which is not weighed and which nobody sets (VAN-3155 point
+  19).
 - **Help pages, and what answers a request.** A space's owner or a
   Platform admin names one document of the space in `settings.help`
   (VAN-3155 point 6), kept by its id. Whoever may file in the space
@@ -6968,7 +6970,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   or other kind, and every write but filing and watching is refused by
   name. The managers of a team space's owner are its stakeholders unless
   the space gives them more or is restricted, and the space opens for one
-  on its queue, then its roadmap. A request comes with its title, its body, its type, and the labels that type asks, from
+  on its queue, then its roadmap. A person's own space is a desk of one
+  (VAN-3155 point 19): its members' roster takes no filer and no
+  stakeholder, and their direct manager and an org admin alone file
+  there. The request list is made with the first request, each request is
+  private, and the manager reads it in public and nothing else of the
+  space but its goals (VAN-3108). The person accepts, declines, or
+  resolves it. A request comes with its title, its body, its type, and the labels that type asks, from
   `/request/<space>`, the verbs, or a module. The types are a list in
   the kind block (`types`: a name, a nature, the labels its form asks,
   an owner, and whether its requests are open); the shipped kind lists a
