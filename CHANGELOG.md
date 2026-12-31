@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.147.3](https://github.com/orchard-suite/vantage/compare/v11.147.2...v11.147.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** read a stack's space layers at once ([b2514f3](https://github.com/orchard-suite/vantage/commit/b2514f3d863ce6a7c137a7be61f4037557a5e593))
+
+## [11.147.2](https://github.com/orchard-suite/vantage/compare/v11.147.1...v11.147.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** open the phone's spaces sheet ([241d136](https://github.com/orchard-suite/vantage/commit/241d13671b1a240f6762bf67eac5a91e0f66a711))
+* **vantage:** take a jpeg an agent attaches ([76bd2ca](https://github.com/orchard-suite/vantage/commit/76bd2ca7ab0a0b031b5be5313f74164c694b5e34))
+
 ## [11.147.1](https://github.com/orchard-suite/vantage/compare/v11.147.0...v11.147.1) (2026-12-31)
 
 ### Bug Fixes

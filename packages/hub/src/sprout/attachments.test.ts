@@ -57,5 +57,7 @@ describe('the files a person sends Sprout', () => {
     expect(await refused(namedFile(ctx, { orgId: 'o' }, 'shop.png', `chat:${shot.id}`))).toBe(400);
     expect(await refused(namedFile(ctx, { orgId: 'o', conversation: 'c1' }, 'shop.png', 'chat:../c2/x.png'))).toBe(400);
     expect(await namedFile(ctx, { orgId: 'o', conversation: 'c1' }, 'shop.png', Buffer.from(PNG).toString('base64'))).toBeUndefined();
+    // A JPEG in base64 begins with a slash, as a path does.
+    expect(await namedFile(ctx, { orgId: 'o' }, 'shop.jpg', Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]).toString('base64'))).toBeUndefined();
   });
 });
