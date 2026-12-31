@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.180.2](https://github.com/orchard-suite/vantage/compare/v11.180.1...v11.180.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** move the page from a chat on a laptop ([1922cec](https://github.com/orchard-suite/vantage/commit/1922cec0ede7bef97c18d4766b760af742d621dd))
+
 ## [11.180.1](https://github.com/orchard-suite/vantage/compare/v11.180.0...v11.180.1) (2026-12-31)
 
 ### Bug Fixes
