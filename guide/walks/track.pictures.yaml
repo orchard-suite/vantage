@@ -32,7 +32,7 @@ pictures:
     of: css .oi-side
     pad: 14
   - name: item-notes
-    at: /w/beacon/work/BCN-128#notes
+    at: /w/beacon/work/BCN-141#notes
     size: {width: 1300, height: 1900}
     of: 'css #notes'
     pad: 14

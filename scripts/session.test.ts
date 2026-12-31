@@ -282,6 +282,31 @@ describe("a session's hooks", () => {
     expect((await called('turn', 3, from))[2]!.body).toEqual({ turn: 'agent' });
   });
 
+  test('what a tool asks opens in the hub as the tool draws it, a secret by its label and never its value, and closes there once it closes in its app', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    await helper(m);
+    const from = calls.length;
+    const questions = [{ question: 'Did the "seed" run, {all} of it?\n\nRun it: `make seed`, café', header: 'Seed', options: [{ label: 'Yes, it did', description: 'I go on' }, { label: 'No' }], multiSelect: false }];
+    const ask = { tool_name: 'AskUserQuestion', tool_use_id: 'toolu_1', tool_input: { questions } };
+    await m.hook('turn', { hook_event_name: 'PreToolUse', ...ask });
+    expect((await called('ask', 1, from))[0]!.body).toEqual({ call: 'toolu_1', kind: 'question', questions });
+    const secret = { tool_name: 'mcp__app__request_secret', tool_use_id: 'toolu_2', tool_input: { value: 'hunter2', reason: 'to deploy', label: 'The deploy key' } };
+    await m.hook('turn', { hook_event_name: 'PreToolUse', ...secret });
+    expect((await called('ask', 2, from))[1]!.body).toEqual({ call: 'toolu_2', kind: 'secret', label: 'The deploy key' });
+    await m.hook('heard', { hook_event_name: 'PostToolUse', ...ask, tool_response: { answers: {} } });
+    expect((await called('ask-end', 1, from))[0]!.body).toEqual({ call: 'toolu_1' });
+    // One turned down has no second hook of the same kind.
+    await m.hook('failed', { hook_event_name: 'PostToolUseFailure', ...secret });
+    expect((await called('ask-end', 2, from))[1]!.body).toEqual({ call: 'toolu_2' });
+    // One nothing closed is let go of as the next prompt starts a turn.
+    await m.hook('turn', { hook_event_name: 'PreToolUse', ...ask, tool_use_id: 'toolu_3' });
+    await called('ask', 3, from);
+    await m.hook('prompt', { session_id: 'session-1', prompt: 'Never mind' });
+    expect((await called('ask-end', 3, from))[2]!.body).toEqual({});
+    expect(JSON.stringify(calls.slice(from))).not.toContain('hunter2');
+  });
+
   /** A checkout with one commit from before the session, and a shell call in it, run between its two hooks. */
   function checkout() {
     const repo = mkdtempSync(join(scratch, 'repo-'));

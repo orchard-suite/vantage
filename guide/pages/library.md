@@ -111,7 +111,7 @@ A bundle is a set of spaces, documents, or single pages, made for people who do 
 | Audience | Who can read it, who can ask to, and who can join by themselves |
 | Edition | A numbered copy from one day, for when everyone must read the same words |
 | Follow | Tells you when a new edition is out |
-| Public site | Puts it on the web, for people with no account. An admin decides if this is allowed. |
+| Public site | Puts it on the web, for people with no account. An admin decides if this is allowed. AI agents can read it too: add `.md` to a page's address for its plain text, or open `/llms.txt` for a list of every page. |
 
 Ask Sprout or an agent to make one: "Make a bundle of the store handbook and the price rules, for all store managers." It then shows in the Library under **Shared knowledge**. The people who look after it can change it from its page. A document marked sensitive shows as withheld, even inside a bundle.
 

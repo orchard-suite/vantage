@@ -10,8 +10,8 @@ const INPUT: SiteInput = {
     { slug: 'empty', name: 'Empty' },
   ],
   documents: [
-    { workspace: 'shop', slug: 'guide', title: 'Guide', folder: ['Sales', 'Returns'], bundle: { title: 'Guide', views: [{ id: 'read', title: 'Read me', doc: { html: '<h1>Read</h1><p>Thirty days.</p>' } }, { id: 'part', title: 'Part', hidden: true }] } },
-    { workspace: 'shop', slug: 'map', title: 'Map', description: 'Where </script> things are.', folder: [], bundle: { title: 'Map', views: [{ id: 'context', title: 'Context', boxes: [{ name: 'Shoppers' }, { name: 'Till' }] }] } },
+    { workspace: 'shop', slug: 'guide', title: 'Guide', folder: ['Sales', 'Returns'], bundle: { title: 'Guide', views: [{ id: 'read', title: 'Read me', doc: { html: '<h1>Read</h1><p>Thirty days.</p>' } }, { id: 'part', title: 'Part', hidden: true }], words: {} } },
+    { workspace: 'shop', slug: 'map', title: 'Map', description: 'Where </script> things are.', folder: [], bundle: { title: 'Map', views: [{ id: 'context', title: 'Context', boxes: [{ name: 'Shoppers' }, { name: 'Till' }] }], words: { context: { picture: { id: 'context', title: 'Context', nodes: [{ id: 'till', name: 'Till', description: 'Reads [the guide](/w/shop/guide#read/prices) and [pay](/w/hr/pay).' }] } } } } },
     { workspace: 'gone', slug: 'stray', title: 'Stray', folder: [], bundle: { title: 'Stray', views: [] } },
   ],
   viewer: 'console.log("site")',
@@ -29,7 +29,7 @@ test('a static site has a page for every document under its workspace path, and 
   {
     const files = buildSite(INPUT);
     const paths = files.map((f) => f.path).filter((p) => !p.startsWith('_v/'));
-    expect(paths.sort()).toEqual(['404.html', '_headers', 'index.html', 'robots.txt', 'search.json', 'shop/guide.html', 'shop/index.html', 'shop/map.html', 'sitemap.xml']);
+    expect(paths.sort()).toEqual(['404.html', '_headers', 'index.html', 'llms.txt', 'robots.txt', 'search.json', 'shop/guide.html', 'shop/guide.md', 'shop/index.html', 'shop/map.html', 'shop/map.md', 'sitemap.xml']);
     expect(text(files, 'index.html')).toContain('<a href="shop/">Shop</a><span class="s-meta">2 documents</span>');
     expect(text(files, 'index.html')).not.toContain('Empty');
     expect(text(files, 'shop/index.html')).toContain('<summary>Sales</summary>');
@@ -42,7 +42,7 @@ test('a static site has a page for every document under its workspace path, and 
   {
     const files = buildSite({ ...INPUT, workspaces: [{ slug: 'shop', name: 'Shop', path: '' }, { slug: 'stock-docs', name: 'Stock', path: 'stock' }], documents: [...INPUT.documents, { workspace: 'stock-docs', slug: 'shelf', title: 'Shelf', folder: [], bundle: { title: 'Shelf', views: [{ id: 'v', title: 'V', doc: { html: '<p>Back to <a href="/w/shop/map#context">the map</a>.</p>' } }] } }] });
     const paths = files.map((f) => f.path).filter((p) => !p.startsWith('_v/'));
-    expect(paths.sort()).toEqual(['404.html', '_headers', 'guide.html', 'index.html', 'map.html', 'robots.txt', 'search.json', 'sitemap.xml', 'stock/index.html', 'stock/shelf.html']);
+    expect(paths.sort()).toEqual(['404.html', '_headers', 'guide.html', 'guide.md', 'index.html', 'llms.txt', 'map.html', 'map.md', 'robots.txt', 'search.json', 'sitemap.xml', 'stock/index.html', 'stock/shelf.html']);
     const home = text(files, 'index.html');
     expect(home).toContain('<a href="guide">Guide</a>');
     expect(home).toContain('<a href="stock/">Stock</a>');
@@ -91,3 +91,52 @@ test('a static site page carries its bundle read only, sends nothing without tel
   }
 });
 
+
+test('the text of a page says what the page shows, and its links open texts the site carries or read as words', () => {
+  const html = [
+    '<h1>Read</h1>',
+    '<p>See <a href="/w/shop/map#context/till">the till</a>, <a href="/w/shop">the shop</a>, <a href="/w/shop/ledger">the ledger</a>, <a href="#read/prices">prices</a>, and <a href="https://example.org/a_(b)">more</a>. Use <code>a|b</code> &amp; 2 * 3.</p>',
+    '<h2 data-anchor="prices">What it costs</h2>',
+    '<ul><li><p>One</p><ol><li>Deep</li></ol></li></ul>',
+    '<table><thead><tr><th>Step</th><th style="text-align:right">Cost</th></tr></thead><tbody><tr><td><code>a|b</code></td><td>4</td></tr></tbody></table>',
+    '<pre><code class="language-sh">echo "&lt;hi&gt;"\n</code></pre>',
+  ].join('');
+  const deck = { slides: [{ id: 'week', title: 'The week', paragraphs: [], bullets: [{ level: 0, text: 'Up' }, { level: 1, text: 'By ten' }], columns: [], stats: [], chart: { kind: 'bar', labels: ['Mon'], series: [{ name: 'Orders', values: [4] }] }, figure: { kind: 'view', ref: 'map>context' }, notes: 'Ask [the till](/w/shop/map).' }] };
+  const files = buildSite({
+    ...INPUT,
+    documents: [
+      { ...INPUT.documents[0]!, bundle: { title: 'Guide', views: [{ id: 'read', title: 'Read', question: 'What does it cost?', doc: { html } }], words: {} } },
+      INPUT.documents[1]!,
+      { workspace: 'shop', slug: 'review', title: 'Review', folder: [], bundle: { title: 'Review', views: [{ id: 'deck', title: 'Review', kind: 'deck' }], words: { deck } as never } },
+      // Drawn before sites carried text: it keeps its page alone.
+      { workspace: 'shop', slug: 'old', title: 'Old', folder: [], bundle: { title: 'Old', views: [{ id: 'v', title: 'V', doc: { html: '<p>Old.</p>' } }] } },
+    ],
+  });
+  expect(text(files, 'shop/guide.md')).toBe(
+    [
+      '# Read',
+      'What does it cost?',
+      'See [the till](map.md), [the shop](../llms.txt), the ledger, [prices](#prices), and [more](https://example.org/a_%28b%29). Use `a|b` & 2 \\* 3.',
+      '## What it costs {#prices}',
+      '- One\n\n  1. Deep',
+      '| Step | Cost |\n| --- | ---: |\n| `a\\|b` | 4 |',
+      '```sh\necho "<hi>"\n```\n',
+    ].join('\n\n'),
+  );
+  const map = text(files, 'shop/map.md');
+  expect(map).toContain('# Context\n\n```yaml picture\nnodes:\n  - id: till\n');
+  expect(map).toContain('Reads [the guide](guide.md#prices) and pay.');
+  expect(text(files, 'shop/review.md')).toBe('# Review\n\n## The week {#week}\n\n- Up\n   - By ten\n\n|  | Orders |\n| --- | --- |\n| Mon | 4 |\n\nPicture: [a view](map.md)\n\nNotes: Ask [the till](map.md).\n');
+  expect(text(files, 'llms.txt')).toBe(
+    [
+      '# Acme Docs',
+      '> How Acme runs.',
+      '## Shop',
+      ['- [Map](https://docs.example.com/shop/map.md) (view): Where </script> things are.', '- [Review](https://docs.example.com/shop/review.md) (deck): 1 slide: The week', '- [Guide](https://docs.example.com/shop/guide.md) (page): What does it cost?'].join('\n'),
+    ].join('\n\n') + '\n',
+  );
+  expect(text(files, 'shop/guide.html')).toContain('<link rel="alternate" type="text/markdown" href="guide.md">');
+  expect(text(files, 'shop/map.html')).not.toContain('"words"');
+  expect(text(files, 'shop/old.html')).not.toContain('text/markdown');
+  expect(files.some((f) => f.path === 'shop/old.md')).toBe(false);
+});

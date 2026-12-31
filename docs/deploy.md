@@ -1025,10 +1025,12 @@ where. Every site passes the built-in checks:
 
 - `outside`: a link to a page the site does not carry, any mention of the
   hub's own address, or a picture, frame, or script drawn from another
-  site. A link a reader follows to another site is fine.
+  site. A link a reader follows to another site is fine. The site's texts
+  for agents (each `.md` and `llms.txt`) are held to the same.
 - `secrets`: a private key, or a token in a shape its issuer gives it.
 - `render`: a document whose drawing reports an error, or that did not
-  draw.
+  draw. A page whose text is missing or empty, or that `llms.txt` does not
+  list.
 
 An estate adds its own as commands in `SITE_CHECKS`, on the workers:
 

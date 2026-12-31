@@ -53,6 +53,7 @@ import type { RunSheet } from './item-run.ts';
 import { goesOn, splitOf, type Split } from './item-epic.ts';
 import { itemTeams, type ItemTeams } from './item-teams.ts';
 import type { GoLead } from './item-go.ts';
+import type { HeldUp } from '../tracking/held-up.ts';
 import { kindSaid, sideOf, workerSays } from './item-side.ts'; import { typeOf, type RowFact } from '../tracking/row-facts.ts';
 import { agentShort, type AgentShown } from '../auth/agent-shown.ts';
 import { trackOf, type TrackStep } from './item-track.ts';
@@ -262,6 +263,7 @@ export interface ItemModel {
   readonly go?: GoLead;
   /** The plan it is in that nobody has run. */
   readonly draftPlan?: GoLead['plan'];
+  readonly heldUp?: HeldUp;
   readonly steps?: { readonly copies: number; readonly rows: readonly { readonly key: string; readonly href: string; readonly title: string; readonly words: string }[]; readonly hidden: number };
   readonly frontier?: { readonly groups: readonly { readonly title: string; readonly rows: readonly FrontRow[] }[]; readonly more?: More; readonly hidden: number };
   readonly question?: QuestionKind;
@@ -474,8 +476,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     since: dayText(c.since),
     ...(came && came.by === 'person' ? { sinceBy: came.who } : {}),
     ...(c.resume ? { resume: agentShort(c.resume.shown) } : {}), ...(c.waking && !m.incoming && !shaped.shape ? { waking: c.waking } : {}),
-    ...(m.incoming ? { incoming: true as const } : {}),
-    ...(m.approval ? { approval: m.approval } : {}),
+    ...(m.incoming ? { incoming: true as const } : {}), ...(m.approval ? { approval: m.approval } : {}),
     ...(m.weighs ? { weighs: true as const } : {}),
     ...(c.lane ? { lane: c.lane } : {}),
     ...(m.mover ? { mover: m.mover } : {}),
@@ -546,10 +547,9 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.showcaseAsk ? { showcaseAsk: m.showcaseAsk } : {}), ...(m.presses?.length ? { presses: m.presses } : {}),
     ...(m.stamp ? { stamp: { starter: m.stamp.starter, open: `/w/${encodeURIComponent(r.workspace)}/work/` } } : {}),
     ...(r.partsTotal && !r.chain.length && !c.goal ? { epic: true as const } : {}),
-    ...(m.run ? { run: m.run } : {}),
-    ...(split ? { split } : {}),
+    ...(m.run ? { run: m.run } : {}), ...(split ? { split } : {}),
     ...(m.go ? { go: m.go.move === 'run' && haltsOf(m) ? { ...m.go, says: `Its agent ${haltsOf(m)}.` } : m.go } : {}),
-    ...(m.draftPlan ? { draftPlan: m.draftPlan } : {}),
+    ...(m.draftPlan ? { draftPlan: m.draftPlan } : {}), ...(m.heldUp ? { heldUp: m.heldUp } : {}),
     ...(m.steps?.copies
       ? { steps: { copies: m.steps.copies, rows: m.steps.rows.map((s) => ({ key: s.key, href: home(s.key), title: s.title, words: s.cycle ? `${s.runs} run${s.runs === 1 ? '' : 's'}, half within ${days(s.cycle.p50)}, most within ${days(s.cycle.p85)}` : 'no finished run yet' })), hidden: m.steps.hidden } }
       : {}),

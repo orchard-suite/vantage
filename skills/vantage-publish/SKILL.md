@@ -68,7 +68,9 @@ bundle alone reads it: no page it does not hold, nothing restricted, a
 sensitive section withheld. It has a home, a home and folder tree for each
 space, a page per document in a read-only viewer, a search the browser
 runs, and a sitemap at `site.url`. A link to a document outside the bundle
-reads as text. A save to any document it holds runs an `on-save` site
+reads as text. Each page is also plain text for agents, at its own
+address with `.md` (`/shop/guide.md`), and `llms.txt` at the root lists
+them all: you add nothing for it, and the checks read it too. A save to any document it holds runs an `on-save` site
 again. Add `"telemetry": { "service": "app-insights", "connection": "<connection string>" }`
 under `site` to send page views and errors; with none, the site sends
 nothing. Each space sits under its slug; `"paths": { "acme-docs": "", "tool-docs": "tool" }`
