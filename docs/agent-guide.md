@@ -643,7 +643,8 @@ VAN-3110). Its form is read from what it holds:
   needs the same way.
 - One page, one document. A guide of ten pages is ten documents in one
   folder. Folders nest, and they are the only way to group pages: a
-  space's outline names the folder each document sits in. A page
+  space's outline lists its documents in the order people gave the tree,
+  each with the folder it sits in. A page
   links another as `[the runbook](view:runbook>runbook)`.
 - A deck is a document of its own: one talk, for one audience. It embeds
   the diagram's views with `![](view:map>seam)`.
