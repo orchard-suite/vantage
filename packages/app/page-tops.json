@@ -21,11 +21,11 @@
       "for": "the day",
       "at": ".rb-box, .td-cols",
       "wide": {
-        "above": 1,
+        "above": 2,
         "starts": "your day conversations"
       },
       "phone": {
-        "above": 2,
+        "above": 3,
         "starts": "clear these first"
       }
     },

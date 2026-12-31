@@ -69,7 +69,7 @@ export function IdleLine({ i }: { readonly i: Idle }) {
     'Nothing is building.'
   );
   return (
-    <section className="fbl day" role="note" aria-label="Free builders">
+    <section className="fbl day" aria-label="Free builders">
       {i.plan ? (
         <FreeRow head={head} says={`First in line: ${i.plan.title}, ${count(i.plan.open, 'item')}.`}>
           <a className="btn s sm" href={i.plan.href}>
