@@ -5523,8 +5523,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   request, or on the one it is a duplicate of, with the new words and
   files alone. A Message-ID is no secret, so the match lets a sender read
   nothing, and someone who may not read the request is told nothing of it. One
-  who may not file there is mailed whom to ask. A sender nobody vouched
-  for, or one the hub has not met, gets no answer. Words are swept for
+  who may not file there is mailed whom to ask. A sender the
+  hub has not met becomes a pending person when the organization's catalog
+  lists their address (`people/listed.ts`). A sender nobody vouched for, or
+  one neither knows, gets no answer. Words are swept for
   secrets first, and a file is read from Dispatch by the `file-sweep`
   job, at most 10 MB. `vantage.answers` counts each by kind, outcome, and
   reason. Dispatch reads the mailbox, drops what a machine sent, and

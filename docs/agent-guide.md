@@ -10867,8 +10867,12 @@ request form, the space's outline, and `request/<space>` show it.
   that thread, files nothing: its new words are its sender's public note
   on the request, and the request's owner hears. So never file a second
   request for it. A sender who could not read the request still cannot.
+- A sender who never signed in is let in when the organization's catalog
+  lists their address (the `people` of `scopes#catalog`), and files as
+  themselves.
 - A sender the hub knows who may not file there is mailed whom to ask. One
-  it does not know, or cannot be sure of, gets no answer.
+  neither it nor the catalog knows, or it cannot be sure of, gets no
+  answer.
 
 ### Stakeholders
 
