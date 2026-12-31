@@ -2531,6 +2531,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `SHOP`, `platform` | a registry, a space: they have an outline and no text |
 | `~` | the person's own space |
 | `scopes` | the organization's tree of owners, and each space's scope (guide#scopes-and-owners) |
+| `request` | every space that takes a request from your person, and the types each takes: where to look when they name no space (guide#help-pages) |
 | `request/<space>` | a space's front door: the types of request it takes, its help pages, and with `vantage_find` in it, what already answers a request before you file it (guide#help-pages) |
 | `goals`, `goals/<cut>` | the Goals place: your goals, a scope's on your own chain, or every goal you may see, nested, for a year (`#2027`) (guide#goals) |
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
@@ -9894,13 +9895,24 @@ The first line is the title you would give it, and the rest is its body:
   private request is never here; your person's own is.
 - **The writing notes a filing would get**, word for word. Fix your words,
   then file once.
+- **What a filing needs:** each type, and each label the types ask, with
+  what it takes. One marked `required`, or named as a type's approver, must
+  be sent. A value your person has not told you is theirs to say: ask them
+  for a needed one, and leave out the rest.
 
-`vantage_read request/<space>` lists its types, its help pages, and the
-kind to file as. Over HTTP the read is
+`vantage_read request` lists every space that takes a request from your
+person. `vantage_read request/<space>` lists one space's types and what
+they ask, its help pages, and the kind to file as. Over HTTP the read is
 `POST /api/v1/requests/<space>/answers` with `{"title", "body"}`. When you
 file a request close to one that is there, the answer to the write names
 it and its state: if it is the same, close yours as its duplicate or
 withdraw it.
+
+**Sprout is the same door in chat.** Asked for help a space gives, it makes
+this read, shows the page or the open request that answers, and files
+nothing. When nothing answers, it asks for a needed field it was not told
+and files as the person, who hears each step as for any request
+(guide#what-an-asker-hears). They join an open request when they say so.
 
 **A space names its help pages** in its settings: one document of its
 own that has pages. Its owner or a Platform admin sets it, on the space's
