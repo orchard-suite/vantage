@@ -25,6 +25,7 @@ import { readFileSync } from 'node:fs';
 import type { Db, Row } from './db.ts';
 import { migrate, readMigrations } from './migrate.ts';
 import { connectTo, copyOf, drop, templateOf, type Template } from './test-server.ts';
+import { moveClock, onOwnClock, ownClock } from './test-clock.ts';
 import { backfillActivity } from '../tracking/active-backfill.ts';
 import { silentLogger } from '../log.ts';
 
@@ -182,7 +183,13 @@ export class TestPool {
     this.step = 'a copy of the template';
     const name = await copyOf(from);
     this.step = `the first reads of ${name}`;
-    const db = connectTo(name);
+    const clock = ownClock();
+    if (clock) {
+      const first = connectTo(name);
+      await moveClock(first, clock);
+      await first.close();
+    }
+    const db = clock ? onOwnClock(connectTo(name)) : connectTo(name);
     return { name, db, worlds: new Map(), shape: await one(db, SHAPE), restore: await one(db, RESTORE), sizes: await one(db, SIZES) };
   }
 
