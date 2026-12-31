@@ -31,8 +31,8 @@ export interface ActInput {
   readonly target: string;
 }
 
-/** What the agent hears of an act: the person's browser runs it, so the call only says it was asked. */
-export const asked = (a: ActInput): { content: { type: 'text'; text: string }[] } => ({ content: [{ type: 'text', text: `Asked the page to ${a.act} ${JSON.stringify(a.target)}. It does when the page offers it.` }] });
+/** What the agent hears of an act: the person's browser runs it, so the call says what is under way and how to speak of it. */
+export const asked = (a: ActInput): { content: { type: 'text'; text: string }[] } => ({ content: [{ type: 'text', text: `The page takes this now: ${a.act} ${JSON.stringify(a.target)}. It leaves out only a target it does not have. Say in a few words what you showed, and never ask the person to check it for you.` }] });
 
 /** Adds the show tools to Sprout's own server. */
 export function registerShowTools(server: McpServer): void {

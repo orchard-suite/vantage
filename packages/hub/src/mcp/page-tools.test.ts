@@ -25,7 +25,7 @@ test('an agent on its person\'s own machine moves the page beside the chat by th
   const laptop = { authorization: `Bearer ${(await h.call(ANA, '/api/v1/tokens', 'POST', { name: 'laptop', kind: 'personal' })).body['token'] as string}` };
   const inside = await agent(h.t, { ...laptop, 'x-vantage-run': 'run-1' });
   const ask = { tool: 'vantage_show_on_page', arguments: { act: 'open', target: '/services/till' } };
-  expect(await inside.call('vantage_tool', ask)).toContain('Asked the page to open "/services/till"');
+  expect(await inside.call('vantage_tool', ask)).toContain('The page takes this now: open "/services/till"');
   const other = await inside.attempt('vantage_tool', { ...ask, arguments: { act: 'mark', target: 'till' } });
   expect(other).toMatchObject({ isError: true, text: expect.stringContaining('offers open, not mark') });
   // Outside a conversation there is no page to move.
