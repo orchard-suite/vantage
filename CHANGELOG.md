@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.177.0](https://github.com/orchard-suite/vantage/compare/v11.176.2...v11.177.0) (2026-12-31)
+
+### Features
+
+* **vantage:** read a youtrack project whole ([fb89bcb](https://github.com/orchard-suite/vantage/commit/fb89bcbe094b83c0057adf39ede40b63d384ef54))
+* **vantage:** mirror youtrack projects into a space ([6fec680](https://github.com/orchard-suite/vantage/commit/6fec680178c96ca9acb0523eafe91e80cde31e1e))
+
 ## [11.176.2](https://github.com/orchard-suite/vantage/compare/v11.176.1...v11.176.2) (2026-12-31)
 
 ### Bug Fixes
