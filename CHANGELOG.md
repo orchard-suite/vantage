@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.7](https://github.com/orchard-suite/vantage/compare/v11.184.6...v11.184.7) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** show an app once in signed in to ([6fc9ebb](https://github.com/orchard-suite/vantage/commit/6fc9ebbfcac625a3daf149ffe1676f8c9246ace4))
+
 ## [11.184.6](https://github.com/orchard-suite/vantage/compare/v11.184.5...v11.184.6) (2026-12-31)
 
 ### Bug Fixes
