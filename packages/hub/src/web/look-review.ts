@@ -42,6 +42,7 @@ ${v} .aar-c h4{flex:1 1 100%}
 ${v} .btn.s{height:44px}
 ${v} .aar-w textarea{font-size:16px}
 ${v} :is(.aar-ft,.aar-nx,.aar-ep,.aar-bw,.aar-ok,.aar-fx) .aar-k{padding:13px 0;margin:-13px 0}
+${v} .aar-nx>.aar-k{padding:7px 0 16px;margin:-7px 0 -16px;justify-self:start}
 ${v} .aar-ax{margin:0}
 ${v} .aar-lr{grid-template-columns:minmax(0,1fr) auto;padding-bottom:9px}
 ${v} .aar-lr>.aar-lw{grid-column:1/-1;grid-row:2;height:14px}
