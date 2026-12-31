@@ -3,7 +3,9 @@
  * Control room (VAN-5048) draws every mark it has: a tool held and used,
  * held and not used, one that fails, one the department has and a person does not,
  * and one whose use nobody counted. A give or a take is kept in memory, as
- * an estate's shed would keep it. PREVIEW_SHED=off leaves the Toolshed out.
+ * an estate's shed would keep it; the browser signs in with a key of its
+ * own, so giving it waits for a second yes. PREVIEW_SHED=off leaves the
+ * Toolshed out.
  */
 import { dayOf } from '../packages/hub/src/day.ts';
 import type { Db } from '../packages/hub/src/db/db.ts';
@@ -25,6 +27,8 @@ const TOOLS = [
   ['mcp_server', 'browser', '1.0.3'],
   ['cli', 'dev', '4.0.0'],
 ] as const;
+/** The tool with a key of its own: giving it waits for somebody else's yes. */
+const KEYED = 'mcp_server/browser';
 const kindOf = (name: string): string => TOOLS.find(([, n]) => n === name)![0];
 
 interface Pack {
@@ -75,8 +79,33 @@ const shed = () => ({
 
 interface Change {
   readonly person?: string;
+  readonly group?: string;
+  readonly name: string;
   readonly tool?: string;
   readonly give: boolean;
+}
+
+interface Wait {
+  readonly id: string;
+  readonly state: 'waiting';
+  readonly by: string;
+  readonly askedAt: string;
+  readonly reasons: readonly string[];
+  readonly changes: readonly Change[];
+  readonly url: string;
+}
+const waiting: Wait[] = [];
+
+/** What waits for a second yes when `by` presses this: a change that takes the tool back takes its ask back too. */
+function askFor(changes: readonly Change[], by: string): Wait | undefined {
+  const mine = changes.filter((c) => c.tool === KEYED);
+  for (const c of mine) for (const w of waiting.filter((x) => x.changes.some((y) => y.person === c.person && y.group === c.group))) waiting.splice(waiting.indexOf(w), 1);
+  const gives = mine.filter((c) => c.give);
+  if (!gives.length) return undefined;
+  const id = crypto.randomUUID();
+  const one: Wait = { id, state: 'waiting', by, askedAt: new Date().toISOString(), reasons: ['It signs in with a key of its own.'], changes: gives, url: `https://orrery.example.com/actions/runs/${id}` };
+  waiting.push(one);
+  return one;
 }
 
 /** What each person's computers used in 30 days. Hal's computer sends nothing, so what Hal used is not known. */
@@ -108,16 +137,20 @@ export function shedEndpoint(next: typeof fetch): typeof fetch {
       if (url === `${SHED}/v1/shed`) return Response.json(shed());
       if (url === `${SHED}/v1/holdings`) {
         asked = (body() as { people: string[] }).people;
-        return Response.json({ shedDigest: 'preview', changes: true, people: asked.map((person) => ({ person, ...packsOf(person) })) });
+        return Response.json({ shedDigest: 'preview', changes: true, people: asked.map((person) => ({ person, unkept: false, ...packsOf(person) })), waiting });
       }
       if (url === `${SHED}/v1/changes`) {
-        for (const c of (body() as { changes: Change[] }).changes) {
+        const press = body() as { changes: Change[]; by: string };
+        const ask = askFor(press.changes, press.by);
+        const now = press.changes.filter((c) => !ask?.changes.includes(c));
+        for (const c of now) {
           if (!c.person || !c.tool) continue;
           put(given, c.person.toLowerCase(), c.tool, c.give);
           put(taken, c.person.toLowerCase(), c.tool, !c.give);
         }
-        return Response.json({ changed: true, laptop: [] });
+        return Response.json({ changed: now.length > 0, laptop: [], ...(ask ? { asked: ask } : {}) });
       }
+      if (url.startsWith(`${SHED}/v1/moves`)) return Response.json({ items: [] });
       if (TALLY && url.startsWith(`${TALLY}/v1/agents/people/uses`)) return Response.json({ days: 30, people: uses(asked) });
       if (TALLY && url.startsWith(`${TALLY}/v1/agents/people`)) {
         const month = new URL(url).searchParams.get('month') ?? dayOf().slice(0, 7);
