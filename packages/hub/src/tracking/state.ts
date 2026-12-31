@@ -124,6 +124,7 @@ export interface ItemState {
   readonly ticks: readonly Tick[];
   /** The questions asked on it that nobody has answered yet, oldest first (VAN-3137): a fact beside its state, never a state. */
   readonly questions: readonly Question[];
+  /** When it was filed: its first event's time, or for an imported ticket the time it opened in its tracker (VAN-3038). */
   readonly createdAt: string;
   /** When the hub last wrote it: the newest event's time, whoever wrote it. */
   readonly updatedAt: string;
@@ -382,7 +383,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       footing: null,
       ticks: [],
       questions: [],
-      createdAt: e.at,
+      // Filed when its asker filed it: a ticket a tracker brought, the day it opened there.
+      createdAt: d.imported?.opened ?? e.at,
       updatedAt: e.at,
       ...broughtAt(d.imported, e.at),
     };
