@@ -4,7 +4,7 @@ import type { SetupAutomation, TrackerSetup } from '@vantage/connectors';
 import { kindNamed } from '../tracking/kinds.ts';
 import { rulePass } from '../tracking/rule-pass.ts';
 import { move, put } from '../tracking/write.ts';
-import { cutMirror } from '../workspace-mirror.ts';
+import { cutMirror, setSister } from '../workspace-mirror.ts';
 import { applyTrackerSetup } from './mirror-setup.ts';
 import { ingestBatch } from './ingest.ts';
 import { owedFillOf } from './mirror-fill.ts';
@@ -74,6 +74,7 @@ describe("a mirror's tracker rules", () => {
     await push([{ ...done, fields: { ...done.fields, Status: { type: 'choice', values: ['Done'] } } }]);
     await rulePass(t.ctx, source.org_id);
     expect([await state('SHOP-2'), await state('SHOP-1')]).toEqual(['done', 'todo']);
+    await setSister(t.ctx, ada.principal, mirror, null);
     await cutMirror(t.ctx, ada.principal, mirror);
     const parent = (await put(t.ctx, ada.principal, { kind: 'shop-jira/shop', title: 'New shelves' }, undefined)).key;
     const part = (await put(t.ctx, ada.principal, { kind: 'shop-jira/shop', title: 'Cut the wood', parent }, undefined)).key;
@@ -103,6 +104,7 @@ describe("a tracker's components", () => {
       { id: 'component-1', if: 'label: component=Payments', do: [{ owner: 'bob@example.com' }] },
       { id: 'say-hello', if: 'label: component=Payments label: "component=Web / mobile"' },
     ]);
+    await setSister(m.t.ctx, m.ada.principal, m.mirror, null);
     await cutMirror(m.t.ctx, m.ada.principal, m.mirror);
     const file = async (component?: string) => (await put(m.t.ctx, m.ada.principal, { kind: 'shop-jira/shop', title: `In ${component}`, ...(component ? { labels: { component } } : {}) }, undefined)).key;
     // One misspelled is refused with the ones there are, never kept as a word nobody finds.
