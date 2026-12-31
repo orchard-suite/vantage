@@ -1,6 +1,6 @@
 /** The viewer: the view list, the header, the stage with its inspector and story card, present mode. */
 import { alive, atEnd, dressPage } from './life.ts';
-import { drawingNote, firstStepRect, baseOf, firstView, pictureById, pickerOrder, withPicture, type Bundle, type BundleBox, type BundleView, type ViewerContext } from './bundle.ts';
+import { besideView, drawingNote, firstStepRect, baseOf, firstView, pictureById, pickerOrder, withPicture, type Bundle, type BundleBox, type BundleView, type ViewerContext } from './bundle.ts';
 import { LiveViewPane } from './live-view-pane.ts';
 import { PanZoom } from './panzoom.ts';
 import { ZOOM_STEP } from './wheel.ts';
@@ -40,7 +40,7 @@ import { Overview } from './overview.ts';
 /** Height of a container's title strip in canvas pixels; clicks there open or shut the group where it stands. */
 const CONTAINER_HEADER = 34;
 /** Room kept between the stage edge and a floating panel or card. */
-const GAP = 16;
+const GAP = 16, BOARD_TOOLS = 56;
 
 export class App {
   readonly root: HTMLElement;
@@ -69,7 +69,7 @@ export class App {
   private drawn: BundleView | undefined;
   /** The container the route zooms into. */
   private zoom: string | undefined;
-  private readonly shaper: Reshaper;
+  readonly shaper: Reshaper;
   /** Bumped by every redraw, so a picture laid out for an older request never lands. */
   private ticket = 0;
   private svg: SVGSVGElement | undefined;
@@ -238,7 +238,7 @@ export class App {
   /** Lays the view on the stage out from a newer version's kit ahead of the hub, whose own picture replaces it when drawn. */
   async drawAhead(engine: LayoutEngine): Promise<void> {
     const [base, ticket] = [this.base, this.ticket];
-    const pic = base && !this.zoom ? await engine.request(aheadRequest(base), true) : undefined;
+    const pic = base && !base.board && !this.zoom ? await engine.request(aheadRequest(base), true) : undefined;
     if (pic && base && ticket === this.ticket && this.base === base) this.mount(withPicture(base, pic), this.drawn, true);
   }
 
@@ -280,14 +280,10 @@ export class App {
     else this.stepper.goTo(p);
   }
 
-  get views(): readonly BundleView[] {
-    return this.bundle.views;
-  }
+  get views(): readonly BundleView[] { return this.bundle.views; }
 
   /** The app bar, where hub mode puts its document actions: Export, Share, Delete. */
-  get bar(): Header {
-    return this.header;
-  }
+  get bar(): Header { return this.header; }
 
   /** Lights boxes on the stage and dims the rest; undefined lights everything. */
   highlight(ids: readonly string[] | undefined): void {
@@ -371,14 +367,18 @@ export class App {
   /** Puts a picture on the stage, morphing from the previous one, and wires it. */
   private mount(drawn: BundleView, prev: BundleView | undefined, keepCamera: boolean): void {
     this.tip.hide();
-    this.svg = morph(this.stage, prev, drawn, this.svg);
+    // A board's marks sit where a hand put them, so nothing slides; its corner moves as it grows, and what is on it stays still.
+    this.svg = morph(this.stage, drawn.board ? undefined : prev, drawn, this.svg);
     this.drawn = drawn;
+    this.root.classList.toggle('v-boarding', !!drawn.board);
     this.hl.pin(undefined);
     this.hl.attach(this.svg, drawn);
     labelSvg(this.svg, drawn);
     this.wire(this.svg, drawn);
     this.panzoom.setContent(drawn.width, drawn.height, drawn.figureHeight);
+    const [was, is] = [prev?.id === drawn.id ? prev.board?.origin : undefined, drawn.board?.origin];
     if (!keepCamera) this.panzoom.open(firstStepRect(this.drawn));
+    else if (was && is && (was.x !== is.x || was.y !== is.y)) this.panzoom.shiftBy(was.x - is.x, was.y - is.y);
     this.minimap.attach(drawn);
     this.slides.show(drawn);
     this.onSeat?.();
@@ -404,8 +404,8 @@ export class App {
     const cover = Math.max(card ? card + GAP / 2 : 0, sheet);
     const bottom = beside ? Math.max(cover, bar) : cover + bar;
     const top = this.header.card.offsetHeight ? this.header.card.offsetTop + this.header.card.offsetHeight + GAP / 2 : 0;
-    const right = panel && !narrow ? this.panel.offsetWidth + GAP * 1.5 : 0;
-    this.panzoom.insets = { top, right, bottom, left: this.reader.inset };
+    const right = panel && !narrow ? this.panel.offsetWidth + GAP * 1.5 : 0, tools = this.current?.kind === 'board' && !presenting ? BOARD_TOOLS : 0; // a whiteboard's own tools stand at its left, or at its foot on a phone
+    this.panzoom.insets = { top, right, bottom: narrow ? Math.max(bottom, tools) : bottom, left: this.reader.inset + (narrow ? 0 : tools) };
     for (const [name, px] of [['--head', top], ['--foot', bottom ? bottom + GAP / 2 : 0]] as const) this.main.style.setProperty(name, `${px}px`);
   }
 
@@ -497,7 +497,7 @@ export class App {
     this.updateInsets();
   }
 
-  private select(id: string | undefined, pushHash = true, top = 0): void {
+  select(id: string | undefined, pushHash = true, top?: number): void {
     const view = this.drawn;
     this.hl.focus(id);
     this.reader.mark(id);
@@ -510,12 +510,14 @@ export class App {
     const b = view.boxes.find((x) => x.id === id);
     // The route named a box this picture does not draw: nothing is selected, so nothing dims.
     if (!b) return void (this.hl.focus(undefined), this.hidePanel());
+    // A mark on a board says all it holds on the board: no details beside it, and no moving it from under the hand that pressed it.
+    if (view.board) return void (pushHash || top !== undefined || this.panzoom.reveal(b), this.onContext?.(this.context));
     renderPanel(this.panel, this.bundle, b, view, {
       select: (n) => this.select(n),
       reshape: b.id !== this.zoom && this.shaper.canOpen(this.base, b.id) ? { toggle: () => this.toggle(b), zoom: () => this.zoomInto(b.id) } : undefined,
       close: () => this.select(undefined),
     });
-    this.panel.scrollTop = top;
+    this.panel.scrollTop = top ?? 0;
     this.sheet.shown();
     this.updateInsets();
     // Keep the box in sight beside the side sheet, or above the bottom sheet on a phone.
@@ -580,11 +582,8 @@ export class App {
       case 'ArrowUp': {
         e.preventDefault();
         if (this.presenter.active) return this.presenter.jump(e.key === 'ArrowDown' ? 1 : -1);
-        const views = pickerOrder(this.bundle.views, this.parts);
-        const i = views.findIndex((v) => v.id === this.current?.id);
-        const n = views[Math.max(0, Math.min(views.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
-        if (n) go({ view: n.id });
-        return;
+        const next = besideView(pickerOrder(this.bundle.views, this.parts), this.current?.id, e.key === 'ArrowDown' ? 1 : -1);
+        return next && go({ view: next.id });
       }
     }
   }

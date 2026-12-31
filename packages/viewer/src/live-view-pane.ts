@@ -39,7 +39,7 @@ export class LiveViewPane {
 
   /** The prefixes the bundle's roadmaps draw, for the live stream to watch. */
   static kinds(views: readonly BundleView[], hub: BundleHub | undefined): string[] {
-    return [...new Set(views.flatMap((v) => (v.roadmap ? [ofKind(v.roadmap.of, hub)] : [])))].filter(Boolean);
+    return [...new Set(views.flatMap((v) => [...(v.roadmap ? [ofKind(v.roadmap.of, hub)] : []), ...(v.board?.marks ?? []).flatMap((m) => /^([A-Z][A-Z0-9]*)-[0-9]+$/.exec(m.item ?? m.embed ?? '')?.[1] ?? [])]))].filter(Boolean);
   }
 
   /** Shows the view when the hub fills it; any other view gives the area back to the canvas. */

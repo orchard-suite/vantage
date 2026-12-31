@@ -19,7 +19,7 @@ const MOVING_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 
 
 export type StopReason = 'manual' | 'button' | 'left';
 
-export function startPresence(app: App, file: string | null, events: EventSource): void {
+export function startPresence(app: App, file: string | null, events: EventTarget): void {
   const url = `/api/presence${file ? `?file=${encodeURIComponent(file)}` : ''}`;
   const post = (beat: OutBeat, final: boolean): void => {
     const body = JSON.stringify(beat);

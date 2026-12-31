@@ -1,4 +1,5 @@
 /** The viewer's client for the hub: every call carries the session's CSRF token and the expected version. */
+import type { BoardOp, BoardState } from '@vantage/model/resolved';
 import type { RoadmapData } from '@vantage/layout/core';
 import type { BundleHub, BundleView } from './bundle.ts';
 import type { SteerAction } from './steer-actions.ts';
@@ -61,7 +62,7 @@ export type HubEmbed = { readonly address: string } & (
   | { readonly status: 'closed' | 'gone' | 'drawing' }
   | {
       readonly status: 'ok';
-      readonly kind: 'view' | 'section' | 'slide' | 'item' | 'record' | 'query' | 'line';
+      readonly kind: 'view' | 'box' | 'section' | 'slide' | 'item' | 'record' | 'query' | 'line';
       readonly key?: string;
       readonly title: string;
       readonly url?: string;
@@ -213,6 +214,19 @@ export interface StyleChoices {
   readonly scopeDefault?: string;
 }
 
+/** A whiteboard after a save: the version, the one it was laid on, and the whole board as saved. */
+export interface BoardSaved {
+  readonly status: string;
+  readonly version: { readonly id: string; readonly parent?: string | null };
+  readonly board: BoardState;
+}
+
+/** A whiteboard after notes became work or a diagram; none of the two when nothing had to change. */
+export interface BoardActed {
+  readonly version?: string;
+  readonly board?: BoardState;
+}
+
 export class HubClient {
   /** The head version the stage shows; writes name it so a stale panel gets a 409 instead of clobbering. */
   version: string;
@@ -316,6 +330,35 @@ export class HubClient {
     return (await res.json()) as { links: Record<string, KeyLink> };
   }
 
+  /** Lays acts on a whiteboard as it stands and saves one version (VAN-3056). `last` sends them as the page goes away. */
+  board(view: string, ops: readonly BoardOp[], files?: Readonly<Record<string, string>>, last = false): Promise<BoardSaved> {
+    return this.call<BoardSaved>('/board', { view, ops, ...(files && Object.keys(files).length ? { files } : {}) }, undefined, [], last);
+  }
+
+  /** Files notes of a whiteboard as items of a kind, each linked to its note. */
+  boardItems(view: string, notes: readonly string[], kind: string): Promise<BoardActed & { items: readonly { note: string; key: string; title: string }[] }> {
+    return this.call('/board/items', { view, notes, kind });
+  }
+
+  /** Makes a diagram of marks of a whiteboard, and puts it on the board. */
+  boardDiagram(view: string, marks: readonly string[], title: string): Promise<BoardActed & { address: string; url: string; mark: string }> {
+    return this.call('/board/diagram', { view, marks, ...(title ? { title } : {}) });
+  }
+
+  /** The kinds of work this reader may see, by the address a write files in each by. */
+  async kinds(): Promise<readonly { address: string; name: string }[]> {
+    const res = await fetch(`${this.api}/kinds`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
+    if (!res.ok) throw new HubError(res.status, `request failed (${res.status})`, undefined);
+    return ((await res.json()) as { kinds: { address: string; name: string }[] }).kinds;
+  }
+
+  /** What the palette finds for some words: what a person may put on a board by name. */
+  async found(q: string): Promise<Readonly<Record<'items' | 'records' | 'docs', readonly { key?: string; title: string; href: string; where?: string }[]>>> {
+    const res = await fetch(`${this.api}/palette?q=${encodeURIComponent(q)}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
+    if (!res.ok) throw new HubError(res.status, `request failed (${res.status})`, undefined);
+    return (await res.json()) as Readonly<Record<'items' | 'records' | 'docs', readonly { key?: string; title: string; href: string; where?: string }[]>>;
+  }
+
   /** The things a page embeds, each drawn for this reader (VAN-3047). */
   embeds(addresses: readonly string[]): Promise<{ embeds: HubEmbed[] }> {
     return this.call('/embeds', { addresses });
@@ -383,11 +426,11 @@ export class HubClient {
   }
 
   /** GET without a body, POST with one (or the method given); JSON both ways, errors as HubError with the server's message unless `answers` lists the status. */
-  private async call<T>(path: string, body?: Record<string, unknown>, method?: 'DELETE', answers: readonly number[] = []): Promise<T> {
+  private async call<T>(path: string, body?: Record<string, unknown>, method?: 'DELETE', answers: readonly number[] = [], keepalive = false): Promise<T> {
     const headers: Record<string, string> = { accept: 'application/json' };
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (this.csrf !== undefined) headers['x-csrf-token'] = this.csrf;
-    const res = await fetch(`${this.base}${path}`, { method: method ?? (body === undefined ? 'GET' : 'POST'), headers, credentials: 'same-origin', ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const res = await fetch(`${this.base}${path}`, { method: method ?? (body === undefined ? 'GET' : 'POST'), headers, credentials: 'same-origin', ...(keepalive ? { keepalive } : {}), ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
     const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok && !answers.includes(res.status)) throw new HubError(res.status, typeof json['error'] === 'string' ? json['error'] : `request failed (${res.status})`, json['details'] as Record<string, unknown> | undefined);
     return json as T;

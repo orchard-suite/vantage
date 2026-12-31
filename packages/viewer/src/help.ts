@@ -17,6 +17,15 @@ const ROWS: readonly [string, readonly (readonly [readonly string[], string])[]]
     [['Z'], 'Zoom into the selected group; Esc comes back'],
     [['Esc'], 'Close what is open, one thing at a time'],
   ]],
+  ['On a whiteboard', [
+    [['N', 'S', 'T', 'A'], 'Note, shape, text, arrow'],
+    [['Double click'], 'Write a note, or write in what is there'],
+    [['Shift and drag'], 'Pick all it meets; Shift and a click adds one'],
+    [['Enter'], 'Write in what is picked'],
+    [['←', '→', '↑', '↓'], 'Move what is picked; Shift moves it more'],
+    [['⌘D'], 'Copy it; ⌘Z undoes the last act'],
+    [['Delete'], 'Take it off the board'],
+  ]],
   ['Show it', [
     [['P'], 'Present full screen; ← → move through slides'],
     [['?'], 'This list'],

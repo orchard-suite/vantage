@@ -25,6 +25,9 @@ import { CommentsPanel, type ThreadsHost } from './comments.ts';
 import { HistoryPanel } from './history.ts';
 import { Picker } from './pick.ts';
 import { Hands } from './hands.ts';
+import { Board } from './board.ts';
+import { BoardHands } from './board-hands.ts';
+import type { LayoutKit } from '@vantage/render/engine';
 import type { SteerAction } from './steer-actions.ts';
 
 const POLL_MS = 800;
@@ -43,6 +46,9 @@ export class Collab {
   private readonly embeds: Embeds;
   /** The controls on the picture itself, for a reader who may edit it. */
   private readonly hands: Hands | undefined;
+  /** The whiteboards of the document, and the hand on the one shown. */
+  private readonly board: Board;
+  private readonly boardHands: BoardHands | undefined;
   private people: Promise<readonly HubPerson[]> | undefined;
   private readonly status: HTMLElement;
   private readonly bodies = new Map<string, HTMLElement>();
@@ -125,7 +131,14 @@ export class Collab {
     app.main.append(this.history.overlay);
     this.show(panels[0]![0]);
     this.hands = hub.canEdit ? new Hands(app, { send: (a) => this.send(a), cited: (of) => this.client.cited(of), picker: this.picker }) : undefined;
-    app.picker = this.hands ?? this.picker;
+    this.board = new Board(app, {
+      client: this.client,
+      own: (v) => void own.add(v),
+      say: (text, tone) => this.say(text, tone),
+      refresh: (stage) => this.readAgain(stage),
+    });
+    this.boardHands = this.hands && new BoardHands(app, this.board, { client: this.client, space: hub.workspace?.url.split('/w/')[1]?.split('/')[0], rest: this.hands, picking: () => this.picker.active });
+    app.picker = this.boardHands ?? this.picker;
     app.onContext = (ctx) => this.onContext(ctx);
     app.onPresent = () => this.client.did('presented');
     this.onContext(app.context);
@@ -180,6 +193,29 @@ export class Collab {
       this.plan.paint(stage, this.app.context.view, this.app.context.drawn);
     }
     this.hands?.redrawn();
+    this.board.dress();
+    this.boardHands?.redrawn();
+  }
+
+  /** The items a stage names and the things it embeds are read again: something moved. */
+  private readAgain(stage: HTMLElement): void {
+    for (const a of stage.querySelectorAll<HTMLElement>('a.v-work-ref[data-item]')) {
+      this.asked.delete(a.dataset['item'] ?? '');
+      delete a.dataset['linked'];
+    }
+    for (const f of stage.querySelectorAll<HTMLElement>('figure.v-embedded[data-asked]')) delete f.dataset['asked'];
+    void this.itemStates();
+    void this.embeds.draw(stage);
+  }
+
+  /** Items of a kind this document shows moved. */
+  itemsMoved(): void {
+    this.board.refresh();
+  }
+
+  /** The text of a version the hub still draws is here. */
+  kitCame(version: string, kit: LayoutKit): void {
+    this.board.kitCame(version, kit);
   }
 
   /** The items that plan changes to this document's boxes, and the state of every item its pages name. A reader the hub refuses simply sees none. */
@@ -211,7 +247,6 @@ export class Collab {
       const gone = r.items.flatMap((x) => ('card' in x ? [] : [x.key]));
       if (gone.length) for (const [k, l] of Object.entries((await this.client.links(gone)).links)) if (l.aside) this.plan.addState(k, { state: l.aside, class: 'discarded', title: l.aside, url: l.url });
       this.plan.link(this.app.root);
-    void this.itemStates();
     } catch {
       // A reader the hub refuses sees plain keys.
     }
@@ -270,6 +305,7 @@ export class Collab {
 
   /** Called after any bundle refresh; notices a head that moved and says whose save it was. */
   onBundle(bundle: Bundle): void {
+    this.board.onBundle(bundle);
     const v = bundle.hub?.version;
     if (!v || v === this.client.version) return;
     this.client.version = v;
@@ -288,6 +324,7 @@ export class Collab {
     this.fillPanel(ctx);
     this.history.render(ctx);
     this.hands?.context(ctx);
+    this.boardHands?.context(ctx);
   }
 
   private show(name: string): void {
