@@ -24,6 +24,22 @@ const text = (r: Record<string, unknown>): string => (r['content'] as { text?: s
 const hub = world(async (t) => ({ token: (await t.bearer('agent')).token }));
 
 describe('the laptop bridge', () => {
+  test("a working copy brings its space's instructions once: the hub's own tools and the copy count as one conversation", async () => {
+    const t = await hub();
+    const { call } = await agentThroughBridge(t, { url: 'http://hub.test', token: t.made.token });
+    await call(TOOL_DOOR, { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Shop', slug: 'shop' } });
+    await call(TOOL_DOOR, { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Tills', slug: 'tills' } });
+    // A write of the instructions themselves is heard as it lands, so another conversation is the one that has not.
+    await call('vantage_write', { writes: [{ address: 'shop/sample', text: SAMPLE_YAML }, { address: 'tills/sample', text: SAMPLE_YAML }, { address: 'instructions/shop', text: 'Call orders tickets.' }, { address: 'instructions/tills', text: 'Round to cents.' }] });
+    const next = await agentThroughBridge(t, { url: 'http://hub.test', token: t.made.token });
+    const dir = mkdtempSync(join(tmpdir(), 'vantage-wc-'));
+    expect(await next.call('vantage_checkout', { address: 'shop/sample', dir })).toContain('Call orders tickets.');
+    expect(await next.call('vantage_sync', { dir })).not.toContain('Call orders tickets.');
+    expect(await next.call('vantage_read', { addresses: ['shop/sample'] })).not.toContain('Call orders tickets.');
+    expect(await next.call('vantage_read', { addresses: ['tills/sample'] })).toContain('Round to cents.');
+    expect(await next.call('vantage_checkout', { address: 'tills/sample', dir })).not.toContain('Round to cents.');
+  });
+
   test('a file is written, checked out, edited on disk, and synced without its text passing through a tool call', async () => {
     const t = await hub();
     const me = t.made;

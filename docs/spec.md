@@ -2432,12 +2432,27 @@ export interface IndexTarget {
   document's id and the part's name there. A source that is deleted takes
   its links with it; a link to a thing that is deleted waits, as a
   citation that names nothing yet.
+- **What a text names.** The same index holds what a text names with no
+  link (VANW-267): an item's or a record's key, and a person by their
+  whole name. A page, a record, an item, and a journal day each write
+  theirs in the save that changes the text, and a name keeps when the text
+  first said it, which a page's freshness reads (VAN-3047). The words a text uses are kept
+  beside it (`link_words`), so a glossary word is found by its exact
+  letters without reading any page again, and a term defined today is
+  found in every page written before it. A thing filed, or a person named,
+  after a text that says its name is found by the `link-names` job, which
+  also reads the texts from before the index held names.
 - **What links to a thing.** Every thing shows what links to it: its
   outline (documents, pages, records, items) ends with its permanent
   address (`id: x/<id>`) and `linked from:` with each source the reader
   may open and how it links, and `/api/v1/things` answers the same as
   `linkedFrom`. A source in a workspace the reader cannot open is a
-  count, never a name.
+  count, never a name. A page a person reads ends with the same list, by
+  title (`GET /api/v1/documents/:id/linked`), read each time it is drawn;
+  an item, a record, and a person list the pages and passages that name
+  them, and a glossary page lists them under each term. An embed is a link
+  to what it shows: the view, the page, the item, or the record. A journal is
+  named only to the person it is of.
 - **Reorganize at any size, in one act.** A reorganization is a plan of
   many steps, each a thing by any address it had and its new place: a
   record to a number, a category, or a registry in the same scope; a
@@ -3578,42 +3593,55 @@ export interface IndexTarget {
   (a shell and files, the web, writing first, a memory of its own, meeting
   transcripts), so that asked for one it says so and offers what it can
   do. The kernel sets no tone, persona, length, or style.
-- Sprout's instructions in five layers (VAN-5042 points 14 and 15,
-  VAN-5046, `packages/hub/src/sprout/layers.ts`). Below the kernel come
-  the estate's layer, then the persona the conversation follows, then
-  the layer of each team workspace the person belongs to, then the
-  person's standing instructions (Preferences, above). Each is told to Sprout under its own tag, with the rule that a
-  lower layer narrows or adds within the ones above and never undoes
-  them: where two disagree, the upper one holds, and none gives Sprout a
-  power or a tool it lacks. The estate's layer is text at `instructions`,
-  which only an admin changes; a workspace's is at
-  `instructions/<workspace>`, which its owner or an admin changes; both
-  are read and written with the five verbs, at most 16,000 characters
-  each. Every version is kept (`sprout_layers`). Every saved version is
-  live at once, and nothing runs on a save: the next session that opens
-  reads it. `restore: <version>` in the header goes back in one act.
-  `instructions/@me` reads what a session of the caller's is told, each
-  part under the layer it came from. A session reads every layer when it
-  opens: a new conversation follows what was written since, and an open
-  one keeps what it began with. Claude Code's own memory is off in every
+- One stack of instructions for every agent (ORC-0080 point 7,
+  `packages/hub/src/sprout/stack.ts`). The hub alone works it out, from
+  three questions; a laptop, Sprout, a builder, and a job all ask it.
+  **Who** (`stack-who.ts`), the same for a whole conversation: the
+  organization's layer (`instructions`), the persona, each layer the
+  estate's shed hands out (`instructions/domain/<layer>`), broadest first,
+  and the person's own facts, cards, and standing words. **Where**
+  (`stack-where.ts`), the only part that changes: the space's layer
+  (`instructions/<space>`), then its area's; none in no space. **What
+  for**: the chief of staff's brief. The runtime's own words come before
+  all of it. Each part is told under its own tag, with the rule that a
+  later layer narrows or adds within the ones before it and never undoes
+  them, and none gives an agent a power or a tool it lacks. Only an admin
+  writes the organization's, a persona's, and a handed-out layer; a
+  space's owner writes the space's and its areas', and an area's steward
+  its own. Each is read and written with the five verbs, at most 16,000
+  characters, and every version is kept (`sprout_layers`): a saved
+  version is live at once, and `restore: <version>` in the header goes
+  back in one act. The whole stack holds at most 44,000 characters
+  (VAN-5081). Claude Code's own memory is off in every
   session (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
   `CLAUDE_CODE_DISABLE_ORG_MEMORY`): what Sprout keeps lives in the hub.
   So is its reminder to speak (`CLAUDE_CODE_SILENT_TURN_REMINDER=0`,
   ORC-0082): left on, Claude Code tells the agent to say what it is doing
   after a few quiet steps, and when Sprout speaks is the layers' to say.
   A new hub has no layer, and Sprout runs on the kernel alone.
-- One stack for every place a person works (ORC-0080 point 7,
-  `packages/hub/src/sprout/stack.ts`). The layers, lowest first: the
-  runtime's own words (Sprout's kernel, or Claude Code's with the agent
-  template's), the estate's layer, each domain's (`instructions/domain/<pack>`,
-  for those who hold the Toolshed pack of that name: the domains the
-  space's header names under `domains:`, else every one they hold;
-  `sprout/domains.ts`), the program's
-  (the space's own layer, or with no space named every team space the
-  person belongs to), and the person's (the persona they follow, their
-  cards, then their standing instructions). Each part carries its version, and the
-  whole a version that moves when any part does. `GET /api/v1/me/stack
-  [?space=]` answers it to the person alone; a space they may not read
+- One manifest hands out tools and layers (`packages/hub/src/toolshed/handed.ts`).
+  Toolshed resolves the estate's shed for a person or a builder, and
+  answers the packs and the layers from the same entries (`GET
+  /v1/people/<person>/packs`, `GET /v1/builders/<name>/packs`, `GET
+  /v1/entries`), so the two can never disagree. The hub keeps the last
+  answer (`handed_out`), so a Toolshed that is down changes nobody's
+  stack. A shed that names no layer yet answers none, and each pack's own
+  name is read as its layer.
+- Where the work is, as it moves (`mcp/where.ts`, `run_layers`). The
+  layers of a space load as a conversation opens there, else beside the
+  first hub tool answer that names something in it, else as a session
+  enters a repository the estate maps to it (`POST /api/v1/session/where`).
+  Each is said once in a conversation and again after a compaction, which
+  the start hook reports as its `source`. What a session was opened with
+  stays through one. A subagent's context is its own.
+- Builders by name (`named-builders.ts`, `start-places.ts`). The shed
+  declares each in an entry, with the agent template it runs on; its
+  stack and its tools follow from that entry. A start takes the builder a
+  person named, else the nearest default: the area's, the space's, the
+  department's, then the organization's.
+- The stack where a person works. `GET /api/v1/me/stack
+  [?space=][&who=]` answers it to the person alone, and a builder's or an
+  entry's to an admin; a space they may not read
   reads as none named. The shared host's back (`/api/v1/live`) hands a
   hosted conversation its stack and its model, which the runtime puts
   after its own instructions and records with each session. The plugin's
@@ -3622,7 +3650,7 @@ export interface IndexTarget {
   in named pieces (`packages/mcp/src/frames.ts`) and takes the session's
   run key as well as a sign-in, so a laptop with nothing installed hears
   it (VAN-3167). It splits
-  it: the answer's `shared` part (estate and person) is the whole of the
+  it: the answer's `shared` part (all of Who) is the whole of the
   user memory file the runtime loads (`~/.claude/CLAUDE.md`), under the
   machine's facts the estate generates (`VANTAGE_MACHINE_FACTS`). Before
   the first whole write, the text the person wrote in the file (every
@@ -3637,15 +3665,19 @@ export interface IndexTarget {
   writes it again, so an edit by hand is put back. A session the hub hands
   its stack itself names the hub in `VANTAGE_STACK_HANDED`, and the hook
   refuses writes to the runtime's own instruction files there too. A file another tool names (`VANTAGE_STACK_INTO`)
-  keeps the marked block until that tool sets `VANTAGE_MACHINE_FACTS`; its
-  `session` part (domains and program, for the
-  mapped space or none) is the hook's own output, so it reaches that
+  keeps the marked block until that tool sets `VANTAGE_MACHINE_FACTS`; the
+  runtime's own file must then be a link to it, and each session start
+  warns where it is neither. The
+  `session` part (Where: the mapped space's layer, or nothing) is the hook's own output, so it reaches that
   session alone, with a copy at `~/.cache/vantage/stack/<hub>/<space>.md`
   (`_.md` for none). A session part past 9,000 characters is named by its
   path instead, since the runtime moves a longer hook output to a file.
   When the hub does not answer, the copy stays and the hook says how old
   it is; when the shared part changed since the session loaded it, the
-  hook says to read it.
+  hook says to read it. `scripts/subagent.sh` hands each subagent the
+  layers of where its session works, since a hook's words reach the
+  session alone, and tells Explore and Plan, which load no user file,
+  where the rest is.
 - Sprout's personas (VAN-5046, `packages/hub/src/sprout/personas.ts`,
   `persona-follow.ts`). A persona is a named voice an admin keeps: its
   text is a layer in `sprout_layers` under its name, at
@@ -4388,7 +4420,7 @@ by hand, and published in editions (VAN-3018). The code is
   say how long ago the copy was fetched. VAN-5007. A tool call that
   reaches into a repository of another space the session did not start
   in (`scripts/repo-enter.sh`, after the call) says the same once for
-  that space, with its domains and program from the stack hook, so one
+  that space, and again after a compaction, with its instructions, so one
   conversation carries a job across repositories (VAN-0022). Where no
   estate file maps the repository, as in a sandbox, its space is the one
   that holds the registry its `vantage.yaml` names, as the session's hub
@@ -6665,11 +6697,27 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Vantage keeps no reports (ORC-0053): `GET /api/v1/analytics/tables`
   lists them (runs by week and agent, items shipped by week and scope,
   waits by week and scope, AI spend by week, space, and person, and in all by
-  week and by day), and `GET /api/v1/analytics/tables/<id>`
+  week and by day, and the top searches by week), and `GET /api/v1/analytics/tables/<id>`
   answers one as `{ columns, rows }`, typed columns and rows in their
   order, newest week first, counted over what the caller may open and
   kept under 60,000 bytes by dropping the oldest weeks, with
   `X-Vantage-Weeks` saying how many it kept.
+- **Searches and misses.** The hub counts every search it answers, by its
+  pages, `vantage_find`, the API, the plugin's bridge, and Sprout
+  (VAN-3127): the words, where they were aimed (a workspace, a document, a
+  registry, or the whole hub), the door, a person or an agent, the day, and
+  whether it found anything. It keeps no name, address, or agent. Case and
+  order fold; a pattern stands as written. `analytics/<zoom>` lists both
+  the searches and the misses, each place's words to whoever may open it,
+  the whole hub's at `estate` alone, and a personal workspace's to its
+  owner alone. Words that miss as often as the workspace's `searchMisses`
+  (5 unless it says; 0 for never) raise an insight for its scope's steward,
+  which ends once they find something. The Health room lists the top
+  searches, and `vantage_searches_weekly` hands them to Orrery, with no
+  personal or restricted workspace's words in either. The telemetry counts
+  searches by door, and no words leave the hub in it. A search is kept for
+  the workspace's `searchDays`, or `HISTORY_DAYS`. A static site sends a
+  miss to the telemetry its publication names, never to the hub.
 - **Time and utilization.** A time system connector reads whole periods,
   read only: hours and planned hours by person, charge line, and day,
   each project's labor cost by month as the time system computes it, and
@@ -7526,7 +7574,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   milestones, work under way, refused standard editions, what each
   size of a kind took in run records, work under way older than the 85th
   percentile of its scope's finished cycle time for its kind (VAN-3055),
-  and roadmap health: each kind with a
+  the acronyms a space's pages use that no
+  glossary defines, the pages of a space that say the same thing word for
+  word (VANW-267), and roadmap health: each kind with a
   horizon and its open items, the records that owe work, and the records
   on no seam of the spine) with fixture tests. Roadmap health (VAN-3067)
   is nine detectors, each ending its own card once the roadmap no longer
@@ -8122,6 +8172,12 @@ same anchors the page draws).
   or a record, and a box's `terms:`, resolve through `linksFor` as the key
   `term:<words>`, from the workspace the text sits in (`/links?at=` or
   `document=`), to the term's heading, its definition the title.
+- **Words with no markup.** A page links the first use of each term that
+  reaches its space, by its name or another name, when the letters match
+  exactly, capitals too. A word in code, a link, or a heading is left
+  alone, and a term the page already names by markup is not linked again.
+  The reader does it as the page is drawn, from the words the hub answers
+  for that reader, so the page's text never changes.
 - **Text.** `glossary`, `glossary/<workspace>`, and `#<word>` are read
   only; a term is written on its page.
 - **Catalog.** Each term is a `vantage_term` in the inventory, with its

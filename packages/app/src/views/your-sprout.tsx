@@ -4,6 +4,7 @@
  * reads; that text whole, as Sprout reads it; and the two cards that are
  * not forms, the person's own words and the engine and its tools.
  */
+import type { StackPick } from '../../../hub/src/sprout/stack-see.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ReadsMeter, SproutCard, SproutReadsModel, Whose } from '../../../hub/src/web/your-sprout.ts';
 import { dock, NEW_CHAT } from '../frame/dock-store.ts';
@@ -12,6 +13,7 @@ import { SproutFace } from '../frame/sprout-face.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { PageHeader } from '../kit/marks.tsx';
 import { Row, Sec } from '../kit/settings.tsx';
+import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 import { DeskReadRow, HostRow, PersonaRow } from './prefs-desk-read.tsx';
 import { Chat } from './prefs-chat.tsx';
@@ -49,7 +51,7 @@ function Card({ c }: { readonly c: SproutCard }) {
   );
 }
 
-const WHOSE: Readonly<Record<Whose, string>> = { organization: 'Your organization', domains: 'your domains', style: 'your style', you: 'you' };
+const WHOSE: Readonly<Record<Whose, string>> = { organization: 'Your organization', space: 'the space you are in', domains: 'handed out with your tools', style: 'your style', you: 'you' };
 
 function Meter({ m }: { readonly m: ReadsMeter }) {
   return (
@@ -87,9 +89,35 @@ export function YourSproutView({ view: m }: { readonly view: ViewOf<'your-sprout
         </b>
         <Meter m={m.reads} />
         <p className="when">
-          Your organization, your domains, your style, <strong>you</strong>. Press to read it all as Sprout does.
+          Your organization, your style, the layers that come with your tools, <strong>you</strong>. Press to read it all as Sprout does, in any space.
         </p>
       </a>
+    </div>
+  );
+}
+
+/** Whose stack the page shows, and where: a press on either opens that one. */
+function Ask({ ask }: { readonly ask: NonNullable<SproutReadsModel['ask']> }) {
+  const go = (to: { readonly who?: string; readonly at?: string }): void => {
+    const asked = new URLSearchParams(Object.entries({ who: ask.who, at: ask.at, ...to }).filter(([, v]) => v));
+    navigate(`/settings/sprout/reads${asked.size ? `?${asked}` : ''}`);
+  };
+  const pick = (name: 'who' | 'at', label: string, value: string, options: readonly StackPick[]) => (
+    <label className="ys-pick">
+      {label}
+      <select className="field" name={name} value={value} onChange={(e) => go({ [name]: e.currentTarget.value })}>
+        {options.filter((o) => !o.group).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        {(['Builders', 'Roles'] as const).map((g) => {
+          const under = options.filter((o) => o.group === g);
+          return under.length ? <optgroup key={g} label={g}>{under.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</optgroup> : null;
+        })}
+      </select>
+    </label>
+  );
+  return (
+    <div className="ys-ask">
+      {pick('who', 'Who', ask.who, ask.picks.who)}
+      {pick('at', 'Where', ask.at, ask.picks.at)}
     </div>
   );
 }
@@ -104,10 +132,11 @@ export function SproutReadsView({ view: m }: { readonly view: ViewOf<'sprout-rea
   );
 }
 
-/** The words themselves, each part folded with its size; the person's own open. */
+/** The words themselves, each layer folded with who sets it, its version, and its size; the person's own open. */
 export function ReadsBody({ m }: { readonly m: SproutReadsModel }) {
   return (
     <>
+      {m.ask ? <Ask ask={m.ask} /> : null}
       <div className="ys-card ys-reads">
         <b>
           In all
@@ -121,10 +150,13 @@ export function ReadsBody({ m }: { readonly m: SproutReadsModel }) {
         <details key={`${i}:${x.title}`} className="ys-part" open={x.whose === 'you'}>
           <summary>
             <i className={x.whose} aria-hidden="true" />
-            <b>{x.title}</b>
-            <span className="ys-count">{n(x.text.length)} characters</span>
+            <b>
+              {x.title}
+              <small>{x.by}</small>
+            </b>
+            {x.text ? <span className="ys-count">{n(x.text.length)} characters</span> : <span className="ys-pill w">No words yet</span>}
           </summary>
-          <pre>{x.text}</pre>
+          <pre>{x.text || 'Its admins have written nothing here, so nobody who is handed it reads anything from it.'}</pre>
         </details>
       ))}
     </>

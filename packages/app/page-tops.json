@@ -382,7 +382,7 @@
       }
     },
     {
-      "path": "/w/beacon?tab=work",
+      "path": "/w/beacon?tab=work&view=list",
       "view": "work",
       "for": "the work list",
       "at": ".wl-scroll",
@@ -1185,11 +1185,11 @@
       "for": "what it reads",
       "at": ".ys-reads",
       "wide": {
-        "above": 2,
+        "above": 3,
         "starts": "in all of"
       },
       "phone": {
-        "above": 1,
+        "above": 2,
         "starts": "in all of"
       }
     },
@@ -1544,7 +1544,7 @@
       }
     },
     {
-      "path": "/w/beacon?tab=work&kind=beacon-roadmap-kind",
+      "path": "/w/beacon?tab=work&kind=beacon-roadmap-kind&view=list",
       "view": "space-work",
       "for": "the work list",
       "at": ".wl-scroll",

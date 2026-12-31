@@ -601,7 +601,11 @@ and `![The seam](view:map>seam)` to embed its picture. A reference with no
 - A page that names another document draws again when that document
   changes what it reads: a box's name, a view's picture.
 - The outline of a document says what it `links to` and what it is
-  `linked from`.
+  `linked from`, each with its title. A person reads the same list at the
+  end of the page. Write a key or a person's whole name in a page and the
+  hub indexes it: the item, the record, or the person then lists the page
+  under Named in, with no link to add. An embed counts as a link to what it
+  shows.
 - `beside` takes the same form (VAN-3110): `beside: map>requests` keeps
   the view `requests` of the document `map` beside the page. Name that
   document's boxes as `[[map>orders-api]]`; they light up on the picture
@@ -934,6 +938,11 @@ Known so far: it covers benefits and payroll tax.
   sits in, with the definition on hover. A link names a term by its
   words, so a term you rename keeps its old name under `Other names`
   while links still use it.
+- **With no markup.** The first use of a term on a page links itself, by
+  its name or another name, when the letters match exactly, capitals too.
+  Never in code, a link, or a heading. Mark a term only when the page says
+  it another way. Reading one word (`glossary/<workspace>#<word>`) ends
+  with `Named in`: each page and journal passage that names it.
 - **An existing page** shaped this way (one term per heading, with its
   definition, other names, steward, and source) becomes a glossary with
   one line: `glossary: true` on its doc view.
@@ -8019,6 +8028,20 @@ same rows, so a chart and an insight never disagree.
   gateway, `unreported` is what it counted for a person and no agent
   reported, and work on a subscription is left out. Dollars are the ones
   the limits count.
+- **Searches and misses** (VAN-3127) are the last two sections: the words
+  searched for in the week, and the ones that found nothing, each with how
+  many times, on how many days, and the last. A miss is what is missing
+  there, or goes by another name. The hub counts each search of its pages,
+  of `vantage_find`, of the API, and of Sprout, and keeps the words, the
+  place they were aimed at, the door, whether a person or an agent asked,
+  and the day. It never keeps who asked, so `#mine` holds none. Case and
+  word order fold (`Refund policy` and `policy refund` are one line); a
+  pattern stands as written, and the same words twice in a row on a page
+  are one search. A search aimed at a space, a document, or a registry
+  shows to whoever may open that place. A search of the whole hub shows at
+  `estate` alone. A personal space's words, and what you look for in your
+  own work, day, and files, are yours alone. An agent never reads a
+  restricted area's words here.
 - Counts cover only spaces you may open, at every zoom. A program
   whose spaces you cannot all open counts the ones you can.
 - **Commits are counted, not measured** (VAN-3098). Every commit a `git`
@@ -8059,8 +8082,8 @@ same rows, so a chart and an insight never disagree.
 
 - Name the lens after `#`, comma separated: `mine` keeps the facts of
   your own runs and agents, `week:2026-11-23` names the seven days from
-  that day, and `agents`, `people`, `scopes`, `workspaces`, or `load`
-  reads that breakdown whole, up to a hundred rows. The answer names the weeks
+  that day, and `agents`, `people`, `scopes`, `workspaces`, `load`,
+  `searches`, or `misses` reads that part whole, up to a hundred rows. The answer names the weeks
   before and after, the switch between yours and everyone's, and the
   read for each breakdown it cut.
 - Over HTTP the same answer is `GET /api/v1/analytics/<zoom>?p=mine,week:2026-11-23`,
@@ -8094,7 +8117,12 @@ same rows, so a chart and an insight never disagree.
     `talking_part`, the percent of it that was talking, and `unreported`;
   - `vantage_spend_daily`: a row a day: `building`, `talking`, `usd`, and
     `unreported`. In all three `usd` holds `unreported` too, and beside a
-    gateway work on a subscription is left out.
+    gateway work on a subscription is left out;
+  - `vantage_searches_weekly`: a row a week and set of words, the hundred
+    searched most: `words`, `searches`, `missed` (how many found nothing),
+    `days`, and `last`. It never says who asked, and it holds no personal
+    or restricted space's words. Searches of the whole hub are in it only
+    for a reader of the whole estate.
 - `GET /api/v1/analytics/tables/<id>?weeks=12` answers one as
   `{ columns, rows }`, each column with its type (`string`, `number`,
   `datetime`) and each row its cells in the columns' order, the newest
@@ -8149,11 +8177,22 @@ what it is told, and the skills it may load.
 
 #### Its instructions
 
-Sprout is told its instructions in five
-layers, each set by someone else (VAN-5042 points 14 and 15, VAN-5046).
-The kernel is the hub's own and says only how to work the hub. Below it:
+An agent's instructions come in layers, each set by someone else. The hub
+alone works out which layers an agent reads, for a laptop, Sprout, a
+builder, and a job alike, from three questions:
 
-- `instructions`: the estate's layer. Anyone reads it; only an admin
+1. **Who.** The organization, the persona, each layer the estate hands
+   out with its tools (broadest first), and the person's own words last.
+   It is the same for a whole conversation.
+2. **Where.** The space the work is in, then the area in it. It is the
+   only part that changes as the work moves. In no space there is none.
+3. **What for.** The chief of staff's brief, in the conversation that is
+   one.
+
+The runtime's own words come first and are its own: Sprout's kernel, or
+Claude Code's. Each layer is text at an address:
+
+- `instructions`: the organization's layer. Anyone reads it; only an admin
   writes it. A saved text is live at once: the next conversation that
   opens follows it, and nothing runs first. Its header also lists every
   persona.
@@ -8170,21 +8209,22 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   a comment stay the same. A hub starts with one empty
   persona, `default`; `persona:` at `sprout` names the organization's
   default. A conversation follows the persona picked in it, else the
-  person's own default (their `sprout.persona` preference) when it is on
-  and open to them, else the organization's. It keeps that persona; when
+  person's own default (their `sprout.persona` preference), else the one
+  their entry of the shed names, else the organization's, each when it is
+  on and open to them. It keeps that persona; when
   it is turned off or closed to the person, the next turn falls back and
   the conversation says so.
-- `instructions/domain/<pack>`: a domain's layer (ORC-0080 point 7),
-  named as the Toolshed pack that holds the domain's tools. It reaches
-  everyone who holds that pack, as Toolshed's rings say; the hub keeps no
-  member list of its own. Anyone reads it; only an admin writes it, and
-  writing a new name makes one. The estate's header lists every domain.
-- `instructions/<workspace>`: a team space's layer, for the people
-  in it. Its owner or an admin writes it, and it is live as it is saved.
-  Its header's `domains:` names the domains work in the space reads, by
-  pack name (`domains: [engineering]`; `[]` for none), and changes no
-  text. A space that names none, and a session in no space, read every
-  domain the person holds; `domains: null` clears the list.
+- `instructions/domain/<layer>`: the text of a layer the estate hands
+  out: a division's, a department's, a team's, or a role's. The estate's
+  shed says who gets it and what it sits under (below); the text lives
+  here, live as an admin saves it. Anyone reads it; only an admin writes
+  it, and writing a new name makes one. The organization's header lists
+  every one. Each is whole and its own: none includes another's text.
+- `instructions/<space>`, `instructions/<space>/<area>`: the layer of a
+  team space, and of an area in it. The space's owner or an admin writes
+  either, and an area's steward writes the area's. It is live as it is
+  saved. Its header's `builder:` and `builders:` name the builders a
+  start there takes (below) and change no text.
 - The person's own: their cards (below), and their `sprout.instructions`
   preference, "In my own words", which only they set, signed in, on Your
   Sprout in their preferences. Beside it, their facts
@@ -8194,8 +8234,8 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   their agents to work. Both keep every version: the page lists them,
   shows any one, and restores one in one act (VAN-5081). A save holds at
   most 40,000 characters, and never more than the person's whole stack
-  leaves: every layer's text together, the estate's through their own,
-  holds at most 44,000 characters (VAN-0027), so a long layer above
+  leaves: every layer's text together, the organization's through their
+  own, holds at most 44,000 characters (VAN-5081), so a long layer above
   takes room from theirs. When one grows past their room, they may still
   save a text no longer than the one they hold. Only the first import from a laptop holds
   more, and the person trims it below that before any save. A version over the
@@ -8207,8 +8247,8 @@ The kernel is the hub's own and says only how to work the hub. Below it:
 - `instructions/@me/cards`: the person's cards, the short forms on their
   Your Sprout page (VAN-5096). See below.
 
-A lower layer narrows or adds within the ones above and never undoes
-them: where two disagree, the upper one holds. A write takes the text,
+A later layer narrows or adds within the ones before it and never undoes
+them: where two disagree, the earlier one holds. A write takes the text,
 with or without the header a read gives (at most 16,000 characters,
 whichever layer it is); a
 patch swaps a line like any text. To go back, write only a header with
@@ -8221,6 +8261,94 @@ what it began with.
 restore: 3
 ---
 ```
+
+#### Who gets which layer: the shed {#the-shed-hands-out-layers}
+
+One file hands out tools and layers together: the estate's shed, the
+manifest Toolshed serves. Each entry of it (a pack) names what its people
+get: tools, a layer, a persona, and builders, each said out loud. An entry
+may hand out tools and no layer, a layer and no tools, or both. It holds
+no text: a layer's words stay on the hub.
+
+```yaml
+chart: chart.yaml            # the org chart, where an entry follows it
+packs:
+  - name: technology
+    under: organization      # by hand: not where the org chart has it
+    layer: technology        # its text: instructions/domain/technology
+    persona: engineer
+  - name: platform
+    under: chart             # as the org chart has it: under technology
+    layer: platform
+    tools: [deploy]
+    builders:
+      - {name: platform-builder, template: builder}
+    rings: [{name: platform, groups: [platform-people]}]
+```
+
+- `under` is another entry, `organization`, or `chart`. A person's layers
+  are those of their entries and of everything those sit under, broadest
+  first, each once. The org chart is a source an entry may point to,
+  never a rule: an entry put under the organization by hand gets no layer
+  of the division the chart has over it.
+- Needing one tool of another department's never brings its rules: that
+  tool goes in your own entry.
+- A role, such as leaders, is an entry like any other: a group, its
+  layer, and the entry it sits under.
+- `toolshed shed check <file> --hub <hub>` refuses a loop, an entry under
+  one that does not exist, a layer with no text here, and a persona, a
+  template, or a unit this hub does not know. `GET /api/v1/stack/words`
+  answers it those names.
+
+A shed that names no `layer:` yet reads each pack's own name as its
+layer, so nothing is lost while an estate moves over.
+
+#### Where the work is {#where-the-work-is}
+
+A space's layer, then its area's, load when a conversation opens there,
+or in a repository the estate maps there. Else they load the first time
+the work goes there: with the answer of the hub tool that read or wrote
+something in it, or as a session enters one of its repositories. They
+come before your next step, once in a conversation, and again after a
+compaction. A search of the whole hub, or an outline of every space,
+brings none. Entering another department's space brings that space's
+layer, never that department's own. A subagent is a context of its own,
+and hears each for itself.
+
+#### Builders by name {#builders-by-name}
+
+A builder is declared in its department's or team's entry: a `name`, the
+agent `template` it runs on, and a `persona` where it differs from the
+entry's. Its layers and its tools follow from that entry and what it sits
+under, and are never listed again. It reads those and the layers of where
+its item is. It reads no person's cards, facts, or standing words, and
+its tools still act with the access of the person who started it.
+
+The builder of an item is the one a person named, else the nearest
+default: its area's, its space's, its department's, then the
+organization's (the template the item's type names, else the hub's own).
+A space or an area names its default, and the others a start there may
+pick, in its settings, or in its layer's header:
+
+```markdown
+---
+builder: payables-builder
+builders: [docs-builder]
+---
+```
+
+A job reads what its space's default builder reads. One installed in a
+person's own space reads the layers that person is handed. Neither reads
+the person's own words.
+
+#### See the stack {#see-the-stack}
+
+Preferences, Your Sprout, What Sprout reads (`/settings/sprout/reads`)
+shows the stack as it would load, for any space or area you may open, or
+a builder a start there may take: each layer, its version, its size, and
+who sets it. An admin sees it for any builder and any entry of the shed.
+`GET /api/v1/me/stack` answers the same, with `?space=<slug>` and
+`?who=chief`, `?who=builder:<name>`, or `?who=role:<entry>`.
 
 #### Your Sprout: a person's cards {#your-sprout}
 
@@ -8286,38 +8414,40 @@ space's owners'; the organization's is an admin's.
 
 The same layers reach every place a person works (ORC-0080): Sprout,
 every conversation the shared host opens for them, and the agent on
-their laptop. Lowest first: the runtime's own words (Sprout's kernel, or
-Claude Code's with its template's), the estate (`instructions`), each
-domain whose pack the person holds (those the space names, else every
-one), the program (`instructions/<workspace>`), and the person (their
-persona, then their standing instructions). Each part carries its
-version, so a session can say which it ran.
+their laptop. Each part carries its version, so a session can say which
+it ran.
 
-On a laptop, the plugin's session-start hook reads your stack from the
-hub your sessions reach, in two parts. It needs only a shell and `curl`:
-it signs in as your session's own connection does, so a laptop with
-nothing installed hears its instructions. The estate's layer and yours are
-alike for every session: they are the whole of your user memory file
-(`~/.claude/CLAUDE.md`), with the machine's facts the estate generates on
-top (the file `VANTAGE_MACHINE_FACTS` names). Nothing in it is written by
+On a laptop, all of who you are is your user memory file
+(`~/.claude/CLAUDE.md`), which Claude Code loads whole in every folder
+and hands to its subagents: the machine's facts the estate generates on
+top (the file `VANTAGE_MACHINE_FACTS` names), then the organization's
+layer, the persona, the layers handed out with your tools, and your own
+words. The plugin writes it at each session start with only a shell and
+`curl`: it signs in as your session's own connection does, so a laptop
+with nothing installed hears its instructions. Nothing in it is written by
 hand (VAN-5081): the first time, what you had written there goes to the
 hub as your standing instructions, or, when you already saved your own,
 as your original to read and copy from, and from then an edit to the
 file is replaced. The file is read-only, and an agent that tries to
 write it is refused and told where to go. Edit your instructions on your
-settings page, Preferences, For you. A file
+settings page, Preferences, Your Sprout. A file
 another tool names (`VANTAGE_STACK_INTO`) gets only a block between two
-marker lines until that tool hands the machine's facts over. The domains and the program
-follow where a session works: in a repository its estate maps to a
-space, that space's; elsewhere, every domain you hold and each team
-space's. The hook hands them to that session alone, as its own words, so
-two sessions in two programs never read each other's, and keeps a copy
-at `~/.cache/vantage/stack/<hub>/<space>.md` (`_.md` for no space). A
-part too long for a hook to hand over (9,000 characters) is named by its
-path, to read whole. Then one line: the version, or how old the copy is
-when the hub does not answer. When it says your memory's part changed
-since the session loaded it, read that file: it replaces what was
-loaded.
+marker lines until that tool hands the machine's facts over, and
+`~/.claude/CLAUDE.md` must then be a link to it: a session where it is
+neither says so as it starts.
+
+A hook says only where the session works: the space its estate maps the
+repository to, and nothing in no space. So two sessions in two spaces
+never read each other's. Claude Code cuts one hook's words at 10,000
+characters, so a longer layer is a file the session is told to read
+whole, kept at `~/.cache/vantage/stack/<hub>/<space>.md`. Then one line:
+the version, or how old the copy is when the hub does not answer. When it
+says your instructions changed since the session loaded them, read that
+file: it replaces what was loaded. A subagent is handed the layers of
+where its session works, and Explore and Plan, which load no user file,
+are told where the rest is. A session that was handed its whole stack as
+it opened, as a builder's is, carries `VANTAGE_STACK_HANDED`: the plugin
+then says and writes nothing.
 
 #### Its model
 
@@ -9419,11 +9549,14 @@ presses Start on its page, or calls `POST /api/v1/items/<key>/start` with
 `{"template": "<name>"}` or `{"host": "<machine>"}`. Every template the
 owner may use may run any item, on the shared host; Start
 also offers each machine the owner named as a host. The shared host runs
-only a template its person may use (ORC-0077 point 13). A
+only a template its person may use (ORC-0077 point 13). Where the estate
+declares builders (guide#builders-by-name), a start picks among those of
+the item's space, `{"builder": "<name>"}`. A
 person holds five conversations open there at once, unless the hub sets
 another number; a quiet one counts for nothing. Past that the next waits
 until one goes quiet, and says so: a person's own machine runs more. With no pick, the run
-takes the template the item's type names:
+takes the default builder of the item's area, its space, or its
+department, else the template the item's type names:
 
 ```yaml
 kind: { prefix: CR, name: Customer request, base: work-item, template: brief-writer }
@@ -9453,7 +9586,7 @@ again only when they speak there or start the item.
 - `vantage_read SW-12#templates` lists, for its owner, every template and
   machine a run of it may go to, one line each, marks the default, and
   names the action that starts one: `{"item": "SW-12", "delegate":
-  "brief-writer"}`. Its owner or an agent acting as them takes it.
+  "brief-writer"}`, a builder's name or a template's. Its owner or an agent acting as them takes it.
 - `GET /api/v1/items/<key>/templates` answers the same: `picks`, the
   `default`, and `says`, why there is none.
 
@@ -13248,6 +13381,12 @@ views: []
     held against finished items with parts; one that waits only on its
     proof is left out. Its act is to finish, split, unblock, or drop each.
     It ends on its own once none is past the line;
+  - `undefined-acronym`: pages of a space use acronyms no glossary that
+    reaches it defines. One card a space names each with a page that uses
+    it. Its act is to define them on a glossary page; it ends on its own
+    once each is defined or gone;
+  - `same-page`: pages of one space say the same thing word for word. Its
+    act is to keep one of each and link to it;
   - `spend-rise`: the week under way's run cost on a scope is more than
     half again the mean of the four weeks before, and more than any of
     them;
@@ -13276,6 +13415,14 @@ views: []
     twice or more in 30 days (guide#what-people-correct-sprout-on). One
     card at a time, for the heaviest reason nobody works on. Its act is to find what
     lets it happen and fix it there;
+  - `search-misses`: the same words found nothing in a space as often as
+    its setting `searchMisses` says, 5 when it says nothing and 0 for
+    never (guide#analytics). One card a space, for its scope's steward. It
+    names the words where the card's readers may open the space, and
+    counts them where they may not; a personal or a restricted space
+    raises none. Its act is to write what they look for, or put their
+    words on the page that has it. It ends by itself once the words find
+    something;
   - `milestone-late`: a milestone's forecast passes its date (see
     Forecasts);
   - `standard-departure`: a line departs from another with no exception,

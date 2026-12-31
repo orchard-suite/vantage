@@ -33,6 +33,8 @@ export interface GoGiven {
   readonly plan?: string;
   /** The agent template the item runs on; none runs it on its person's own agents and machine. */
   readonly seat?: string;
+  /** The builder it is there, by the name the estate's shed declares; none is the item's own default where it starts. */
+  readonly builder?: string;
   /** A session's own claim outside a plan (VAN-3172): its session works it, and the check never starts it. */
   readonly walkIn?: true;
   /** Started past what it waits on: it starts while it waits. */

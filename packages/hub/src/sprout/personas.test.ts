@@ -4,10 +4,12 @@ import type { Principal } from '../auth/principal.ts';
 import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { writePrefs } from '../prefs/repo.ts';
-import { sessionLayers } from './layers-text.ts';
-import { NO_LAYERS, sproutKernel } from './instructions.ts';
+import { sproutKernel } from './instructions.ts';
 import { openPersonas } from './persona-follow.ts';
 import { personStack } from './stack.ts';
+
+/** The persona a conversation of theirs follows. */
+const follows = async (t: TestApp, p: Principal, persona?: string): Promise<string | undefined> => (await personStack(t.ctx, p, persona ? { persona } : {})).parts.find((x) => x.layer === 'persona')?.name;
 
 describe("Sprout's personas", () => {
   let t: TestApp;
@@ -45,7 +47,7 @@ describe("Sprout's personas", () => {
   test("a persona's name is a version like its text: a plain text write keeps it, going back brings both, and Sprout is told it alone", async () => {
     const at = 'instructions/persona/greeter';
     const write = (text: string): Promise<string> => admin.call('vantage_write', { writes: [{ address: at, text }] });
-    const kernel = async (): Promise<string> => sproutKernel({ name: 'Eve', email: undefined, admin: false, standing: '', layers: NO_LAYERS, called: (await personStack(t.ctx, eveP, { persona: 'greeter' })).called });
+    const kernel = async (): Promise<string> => sproutKernel({ name: 'Eve', email: undefined, admin: false, called: (await personStack(t.ctx, eveP, { persona: 'greeter' })).called });
     await write('Greet people.');
     expect(await kernel()).toStartWith('You are Sprout, ');
     expect(await write('---\ncalled: Juniper\n---\nGreet people.')).toContain('as version 2');
@@ -75,16 +77,17 @@ describe("Sprout's personas", () => {
 
   test('a new estate text is live at once beside the personas that are on', async () => {
     await admin.call('vantage_write', { writes: [{ address: 'instructions', text: 'Be kind.' }] });
-    expect((await sessionLayers(t.ctx, eveP)).estate).toBe('Be kind.');
+    expect((await personStack(t.ctx, eveP)).parts[0]).toMatchObject({ layer: 'estate', text: 'Be kind.' });
   });
 
   test("a turn follows the conversation's persona, else the person's default when open to them, else the organization's", async () => {
+    await admin.call('vantage_write', { writes: [{ address: 'instructions/persona/default', text: 'Speak plainly.' }] });
     // Engineer is open to lab alone: eve is not in it, so her default does not count.
     await writePrefs(t.ctx.db, eveId, { 'sprout.persona': 'engineer' });
-    expect((await sessionLayers(t.ctx, eveP)).persona?.name).toBe('default');
+    expect(await follows(t, eveP)).toBe('default');
     await bob.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'members', slug: 'lab', members: [{ who: 'eve@example.com', role: 'viewer' }] } });
-    expect((await sessionLayers(t.ctx, eveP)).persona).toEqual({ name: 'engineer', version: 3, text: 'Speak as to an engineer.' });
-    expect((await sessionLayers(t.ctx, eveP, 'default')).persona?.name).toBe('default');
+    expect((await personStack(t.ctx, eveP)).parts.find((x) => x.layer === 'persona')).toMatchObject({ name: 'engineer', version: '3', text: 'Speak as to an engineer.' });
+    expect(await follows(t, eveP, 'default')).toBe('default');
     // The organization's default is named in Sprout's settings.
     const settings = await admin.call('vantage_read', { addresses: ['sprout'] });
     expect(settings).toContain('persona: default');
@@ -93,10 +96,9 @@ describe("Sprout's personas", () => {
 
   test('a persona turned off falls back to the next one, and says so', async () => {
     await admin.call('vantage_write', { writes: [{ address: 'instructions/persona/engineer', text: '---\non: false\nteams: [lab]\n---\nSpeak as to an engineer.\n' }] });
-    const layers = await sessionLayers(t.ctx, eveP, 'engineer');
-    expect(layers.persona?.name).toBe('default');
-    expect(layers.fell).toEqual({ from: 'engineer', why: 'off' });
-    expect((await sessionLayers(t.ctx, eveP, 'gone')).fell).toEqual({ from: 'gone', why: 'gone' });
+    expect(await follows(t, eveP, 'engineer')).toBe('default');
+    expect((await personStack(t.ctx, eveP, { persona: 'engineer' })).fell).toEqual({ from: 'engineer', why: 'off' });
+    expect((await personStack(t.ctx, eveP, { persona: 'gone' })).fell).toEqual({ from: 'gone', why: 'gone' });
     expect((await openPersonas(t.ctx, eveP)).names).toEqual(['default']);
     await admin.call('vantage_write', { writes: [{ address: 'instructions/persona/engineer', text: '---\non: true\nteams: [lab]\n---\nSpeak as to an engineer.\n' }] });
   });
@@ -104,6 +106,6 @@ describe("Sprout's personas", () => {
   test("a person's read of their own instructions shows the persona as its own part, under the estate's", async () => {
     const mine = await (await agent(t, (await t.bearer('eve')).headers)).call('vantage_read', { addresses: ['instructions/@me'] });
     expect(mine).toContain('A new conversation of yours follows the engineer persona');
-    expect(mine.indexOf('## Persona engineer: set by its admins, at instructions/persona/engineer\n\nSpeak as to an engineer.')).toBeGreaterThan(mine.indexOf('## Estate'));
+    expect(mine.indexOf('## Persona engineer: set by its admins, at instructions/persona/engineer\n\nSpeak as to an engineer.')).toBeGreaterThan(mine.indexOf('## Organization'));
   });
 });

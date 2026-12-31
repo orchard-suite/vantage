@@ -12,11 +12,12 @@ import { pricesOf } from '../revise/prices.ts';
 import { allowance, refusal } from '../revise/limits.ts';
 import type { ReadAsk } from '../sprout/desk-read.ts';
 import { sdkAsk } from '../sprout/desk-read-run.ts';
+import type { StackLayer } from '../sprout/stack-text.ts';
 import { readModel } from '../sprout/read-model.ts';
 
 /** One layer above the person's own, as the navigator shows it. */
 export interface Above {
-  readonly layer: 'estate' | 'domain' | 'persona' | 'workspace';
+  readonly layer: Exclude<StackLayer, 'person'>;
   readonly name: string;
   readonly text: string;
 }

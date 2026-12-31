@@ -14,12 +14,10 @@ import type { DocumentForm } from '../documents/form.ts';
 /** How long a person's read of a page holds where nobody set another window, in days. */
 export const WINDOW_DAYS = 180;
 
-/** What a save reads of a document's pages: the things they embed, the items their words name, and the code they rest on. */
+/** What a save reads of a document's pages: the things they embed, and the code they rest on. */
 export interface PageFacts {
   /** Each thing a page embeds, by the doc view that shows it and the address as written. */
   readonly embeds: readonly { readonly view: string; readonly address: string }[];
-  /** Each key of an item or a record a page's words hold. */
-  readonly names: readonly { readonly view: string; readonly key: string }[];
   readonly repository?: string;
   readonly ties: readonly EvidenceTie[];
 }

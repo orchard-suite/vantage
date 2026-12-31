@@ -160,7 +160,8 @@ json_text() {
 # folder, its repository, and the workspace its pointer names on this hub.
 places() {
   h_hub="$(cat "$dir/hub" 2>/dev/null)"
-  [ -n "$h_hub" ] || h_hub="$(vantage_field url < "${XDG_CONFIG_HOME:-$HOME/.config}/vantage/hub.json" 2>/dev/null)"
+  h_link="${XDG_CONFIG_HOME:-$HOME/.config}/vantage/hub.json"
+  [ -n "$h_hub" ] || [ ! -f "$h_link" ] || h_hub="$(vantage_field url < "$h_link")"
   touch "$dir/places"
   awk -F'\t' 'FILENAME == ARGV[1] { known[$1] = 1; next } $0 != "" && !($0 in known) { known[$0] = 1; print $0 }' "$dir/places" - | while IFS= read -r h_at; do
     h_points="$([ -d "$h_at" ] && sh "$here/pointer.sh" "$h_at")"

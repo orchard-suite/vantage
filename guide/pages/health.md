@@ -67,6 +67,12 @@ On **Health**, **Where the time goes** has a bar for each hour. Press a bar to s
 
 **Every check** has all the numbers with their limits. **How a check is judged** explains the colors.
 
+## See what people search for {#searches}
+
+On **Health**, **Top searches** lists the words the whole organization looked for most, how often, and how many of those searches found nothing. It never says who searched. Words from personal and restricted spaces are left out.
+
+Words that never find anything are a good hint of what to write next.
+
 ## See the changes of one space
 
 If you own a space, you do not have to be an admin. Open its **Settings** and go to **Activity**.
