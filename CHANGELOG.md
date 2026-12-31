@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.182.1](https://github.com/orchard-suite/vantage/compare/v11.182.0...v11.182.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** name the same wait on a row each time ([238e07b](https://github.com/orchard-suite/vantage/commit/238e07bcd7f10a141c8b9ab20be6e1f0c1d898ec))
+* **vantage:** keep a film whose waits ran longer ([12d9446](https://github.com/orchard-suite/vantage/commit/12d944680ac98f2c7a906751e124f31ced9c41d5))
+* **vantage:** keep a guide picture that only wobbles ([37ec461](https://github.com/orchard-suite/vantage/commit/37ec461cdbddf57242dc7a6472d3d8cb06ae0936))
+
 ## [11.182.0](https://github.com/orchard-suite/vantage/compare/v11.181.5...v11.182.0) (2026-12-31)
 
 ### Features
