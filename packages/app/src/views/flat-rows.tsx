@@ -5,11 +5,11 @@
  */
 import type { FlatRow } from '../../../hub/src/web/item-row.ts';
 import { Ring } from '../kit/marks.tsx';
-import { nameOf } from '../lib/people.ts';
+import { agentWords, nameOf } from '../lib/people.ts';
 import { Time } from '../kit/time.tsx';
 
 function Row({ r }: { readonly r: FlatRow }) {
-  const why = [r.workspace, r.owner ? `owner ${nameOf(r.owner)}` : 'no owner', ...(r.agent ? [`${r.agent.name} is working on it${r.agent.now ? ' now' : ''}`] : [])].join(' · ');
+  const why = [r.workspace, r.owner ? `owner ${nameOf(r.owner)}` : 'no owner', ...(r.agent ? [`${agentWords(r.agent.shown)}, is working on it${r.agent.now ? ' now' : ''}`] : [])].join(' · ');
   return (
     <a className="ib-row" href={r.url}>
       <Ring cls={r.cls} look={r.look} />

@@ -12,7 +12,9 @@
  */
 import type { AppContext } from '../context.ts';
 import { spentByRun } from '../tracking/spend.ts';
-import { hubNamed, type Principal } from '../auth/principal.ts';
+import type { AgentShown } from '../auth/agent-shown.ts';
+import { agentsShown } from '../auth/agents-shown.ts';
+import { hubNamed, hubNamedSql, type Principal } from '../auth/principal.ts';
 import { dayOf, instantOf } from '../day.ts';
 import { blended, reachOf, visibleWhere } from '../tracking/access.ts';
 import { scopeArgs, scopeSql, scopeTree, type ScopeTree } from '../tracking/owner.ts';
@@ -60,7 +62,7 @@ export interface FloorStop {
 export interface FloorRun {
   readonly id: string;
   readonly name: string;
-  readonly agent: { readonly id: string; readonly name: string; readonly host: string | null; readonly client: string };
+  readonly agent: { readonly id: string; readonly name: string; readonly host: string | null; readonly client: string; /** How a page draws it. */ readonly shown: AgentShown };
   readonly person: { readonly id: string | null; readonly name: string };
   readonly state: FloorState;
   /** It beats now: a bridged session that is alive. */
@@ -171,7 +173,8 @@ function runMatch(f: FloorFilter, reach: Awaited<ReturnType<typeof floorReach>>,
   const acted = (more = ''): string => `exists (select 1 from ${keyed('$1', workKeys('r.id'), true)} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${where}${more})`;
   // A session is a run on a list once it claimed an item there, or the hub claimed one for it; a job no person started is listed where it acted.
   const listed = f.conversations ? `(${acted()}${f.scope || f.workspace || f.item ? '' : ` or r.user_id = ${at(reader)}`})` : acted(" and (r.background is not null or e.type = 'claimed')");
-  return `r.org_id = $1 and r.agent_id is not null
+  // A connection that opened and did nothing is no run of anyone's yet.
+  return `r.org_id = $1 and r.agent_id is not null and not (r.events = 0 and ${hubNamedSql('r')})
         and ${listed}
         ${f.person ? `and r.user_id = ${at(f.person)}` : ''} ${f.agent ? `and r.agent_id = ${at(f.agent)}` : ''} ${f.before ? `and r.started_at < ${at(f.before)}` : ''} ${f.runs ? `and r.id = any(${at(f.runs)}::text[])` : ''}`;
 }
@@ -274,7 +277,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
   const name = new Map(people.map((x) => [x.id, x.name]));
   const agent = new Map(agents.map((x) => [x.id, x]));
   // A run that reports its spend (VAN-3065) says it in one shape for every runtime; its finishes' costs stand for one that never reported.
-  const reported = await spentByRun(ctx.dbRead, p.orgId, ids);
+  const [reported, shown] = await Promise.all([spentByRun(ctx.dbRead, p.orgId, ids), agentsShown(ctx.dbRead, p.orgId, runs.map((r) => ({ run: r.id, agent: r.agent_id, user: r.user_id })))]);
   return runs.map((r): FloorRun => {
     const a = agent.get(r.agent_id) ?? { id: r.agent_id, name: 'an agent', host: null, client: 'unknown' };
     const claim = claims.find((c) => c.run === r.id);
@@ -304,7 +307,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
       id: r.id,
       // What a person first asked of a session names it for them alone; a job is named for its routine, else for its agent.
       name: r.background ? (routine.get(r.background) ?? a.name) : runName(r.id, r.handout, a.name, r.user_id === p.userId ? r.title : null),
-      agent: { id: a.id, name: a.name, host: a.host, client: a.client },
+      agent: { id: a.id, name: a.name, host: a.host, client: a.client, shown: shown({ run: r.id, agent: r.agent_id, user: r.user_id }) },
       person: { id: r.user_id, name: (r.user_id && name.get(r.user_id)) || 'a person' },
       state,
       live,

@@ -9,7 +9,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { agentLabels } from '../auth/agents.ts';
+import { saysAgent } from '../auth/agents-shown.ts';
 import { actOn, type Approval } from '../catalog/ask.ts';
 import { actedOn, waitingElsewhere } from '../catalog/waits.ts';
 import { HttpError, badRequest } from '../http.ts';
@@ -49,11 +49,11 @@ function leadOf(body: string): string {
 
 /** Who sent the item where it stands, as its history names them. */
 async function senderOf(ctx: AppContext, f: Found): Promise<string | undefined> {
-  const [row] = await ctx.dbRead.query<{ actor_id: string | null; agent_id: string | null }>(`select actor_id, agent_id from item_events where item_id = $1 and type in ('moved', 'created') order by position desc limit 1`, [f.item.id]);
+  const [row] = await ctx.dbRead.query<{ actor_id: string | null; agent_id: string | null; run: string | null }>(`select actor_id, agent_id, run from item_events where item_id = $1 and type in ('moved', 'created') order by position desc limit 1`, [f.item.id]);
   if (!row?.actor_id || row.actor_id === f.caller.userId) return undefined;
   const person = (await people(ctx, [row.actor_id])).get(row.actor_id);
   if (!row.agent_id) return person;
-  return `${(await agentLabels(ctx.dbRead, [row.agent_id])).get(row.agent_id) ?? 'An agent'}${person ? ` for ${person}` : ''}`;
+  return saysAgent(ctx.dbRead, f.item.orgId, { agent: row.agent_id, run: row.run, user: row.actor_id }, f.caller.userId);
 }
 
 /** The moves that are the reader's yes, with the move that sends the work back. */

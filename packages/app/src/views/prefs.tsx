@@ -15,7 +15,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ReaderTheme } from '../../../hub/src/theme.ts';
 import { dayOf, formText, type DateForm } from '../../../hub/src/day.ts';
 import { Icon } from '../kit/icon.tsx';
-import { AgentFace, KeyChip, PageHeader, PersonLine, Ring } from '../kit/marks.tsx';
+import { AgentLine, KeyChip, PageHeader, PersonLine, Ring } from '../kit/marks.tsx';
 import { MenuButton, Segmented, Switch, WriteError } from '../kit/controls.tsx';
 import { cols } from '../kit/admin.tsx';
 import { Note, Revoke, Row, Sec } from '../kit/settings.tsx';
@@ -109,10 +109,7 @@ function Sample({ m }: { readonly m: Prefs }) {
           <span>{r.title}</span>
           <span>
             {r.agent ? (
-              <span className="who-line">
-                <AgentFace label={r.agent.label} live={r.agent.live} size="sm" />
-                <span>{r.agent.label}</span>
-              </span>
+              <AgentLine a={r.agent.shown} live={r.agent.live} short />
             ) : r.owner ? (
               <PersonLine who={toWho(r.owner)} />
             ) : null}

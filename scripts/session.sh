@@ -68,7 +68,7 @@ header = \"x-vantage-run-key: $p_key\""
     [ -n "$p_key" ] && [ -s "$dir/hub" ] || return 1
     p_secret="header = \"authorization: Bearer vrk_$p_key\""
   fi
-  printf '%s\n' "$p_secret" | curl -sS -f -m "${3:-5}" -K - -X POST -H 'content-type: application/json' -H "x-vantage-run: $p_run" --data "$2" "${p_hub%/}/api/v1/session/$1" 2>/dev/null
+  printf '%s\n' "$p_secret" | curl -sS -f -m "${3:-5}" -K - -X POST -H 'content-type: application/json' -H "x-vantage-run: $p_run" -H 'x-vantage-agent: claude-code' --data "$2" "${p_hub%/}/api/v1/session/$1" 2>/dev/null
 }
 
 # Sends whose turn it is, once per change; a send that fails is sent again.

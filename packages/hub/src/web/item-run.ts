@@ -7,6 +7,9 @@
  * groups are item-epic.ts. It reads the same plan
  * the schedule draws, so the order of parts is the one Orchestrate shows.
  */
+import type { Db } from '../db/db.ts';
+import { agentsShown } from '../auth/agents-shown.ts';
+import type { AgentShown } from '../auth/agent-shown.ts';
 import { minutesText, partsOf, runOf, standingOf, waitedBy, waitsOutside, workLeft, startPlan, type ScheduleData, type StartAsk, type Standing } from '@vantage/layout';
 import { dayOf, shortDay } from '../day.ts';
 
@@ -39,7 +42,7 @@ export interface RunSheet {
   readonly total: number;
   /** The agent time it likely still takes, in words. */
   readonly left: string;
-  readonly live?: RunRef & { readonly builder?: string };
+  readonly live?: RunRef & { readonly builder?: string; /** The builder's run, by which a page draws it. */ readonly run?: string; readonly shown?: AgentShown };
   /** Its newest shipped parts, newest first, each with its day. */
   readonly shipped: readonly (RunRef & { readonly at: string; readonly day: string })[];
   readonly earlier: number;
@@ -69,7 +72,7 @@ export function runSheet(d: ScheduleData, key: string, holder?: string): RunShee
   const parts = partsOf(s, run);
   const left = workLeft(run);
   const at = run.find((c) => c.live);
-  const builder = at ? p.lanes.find((l) => l.cards.includes(at.key))?.builder?.name : undefined;
+  const builder = at ? p.lanes.find((l) => l.cards.includes(at.key))?.builder : undefined;
   const plan = startPlan(d, p, key);
   const first = run.findIndex((c) => !c.live);
   const name = (k: string): string => run.find((c) => c.key === k)?.short ?? run.find((c) => c.key === k)?.title ?? k;
@@ -83,7 +86,7 @@ export function runSheet(d: ScheduleData, key: string, holder?: string): RunShee
     done: parts.done,
     total: parts.total,
     left: run.length ? `Likely ${minutesText(left.likely)} of agent time, ${minutesText(left.late)} at the latest` : s.open ? `${s.open} part${s.open === 1 ? '' : 's'} left` : 'Nothing left to run',
-    ...(at ? { live: { ...ref(at), ...(builder ? { builder } : {}) } } : s.held && holder ? { live: { ...ref(s), builder: holder } } : {}),
+    ...(at ? { live: { ...ref(at), ...(builder ? { builder: builder.name, run: builder.run } : {}) } } : s.held && holder ? { live: { ...ref(s), builder: holder } } : {}),
     shipped: s.recent.map((r) => ({ ...ref(r), at: r.at, day: shortDay(dayOf(r.at)) })),
     earlier: Math.max(0, s.shipped - s.recent.length),
     next,
@@ -95,4 +98,11 @@ export function runSheet(d: ScheduleData, key: string, holder?: string): RunShee
     ...(s.startedBy ? { carried: ref(s.startedBy) } : {}),
     ...(plan?.why && !s.startedBy ? { why: plan.why } : {}),
   };
+}
+
+/** The sheet with the builder at work on its live part as a page draws it. */
+export async function shownSheet(db: Db, orgId: string, s: RunSheet | undefined): Promise<RunSheet | undefined> {
+  if (!s?.live?.run) return s;
+  const ref = { run: s.live.run };
+  return { ...s, live: { ...s.live, shown: (await agentsShown(db, orgId, [ref]))(ref) } };
 }

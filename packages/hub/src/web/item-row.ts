@@ -4,6 +4,7 @@
  * due pill and day. Styles are look-rows.ts.
  */
 import type { Row } from '../tracking/read.ts';
+import type { AgentShown } from '../auth/agent-shown.ts';
 import { calendarDay } from '../day.ts';
 import { itemUrl } from './work-views.ts';
 import { lookOf, type Look } from '../tracking/look.ts';
@@ -18,7 +19,7 @@ export interface FlatRow {
   /** Its owner's address, when it has one. */
   readonly owner?: string;
   /** The agent working on it, and whether it beats now. */
-  readonly agent?: { readonly name: string; readonly now: boolean };
+  readonly agent?: { readonly shown: AgentShown; readonly now: boolean };
   readonly due?: { readonly tone: 'bad' | 'warn'; readonly text: string; readonly date: string };
   readonly updated: { readonly at: string; readonly day: string };
 }
@@ -33,7 +34,7 @@ export function flatRowOf(r: Row): FlatRow {
     look: lookOf({ class: r.class, grade: r.grade, live: !!r.run || r.holders.length > 0 }),
     workspace: r.workspace,
     ...(r.owner ? { owner: r.owner } : {}),
-    ...(r.run ? { agent: { name: r.agent ?? 'an agent', now: r.beats === true } } : {}),
+    ...(r.run ? { agent: { shown: r.agentShown ?? { label: 'an agent' }, now: r.beats === true } } : {}),
     ...(due ? { due } : {}),
     updated: { at: r.updated, day: calendarDay(r.updated) },
   };

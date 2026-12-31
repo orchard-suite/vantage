@@ -27,6 +27,8 @@ import { runOnFloor } from '../floor/agents.ts';
 import { reportSpend, SpendSchema, restateSpend, RestateSchema } from '../tracking/spend.ts';
 import { JoinBody, joinSessions, piecesOf } from '../tracking/run-parts.ts';
 import { badRequest } from '../http.ts';
+import { AGENT_HEADER } from '@vantage/mcp';
+import { aiOf } from '../auth/agent-shown.ts';
 import { nameStanding } from '../tracking/standing-run.ts';
 
 const TurnBody = z.object({ turn: z.enum(['agent', 'person']) }).strict();
@@ -68,10 +70,10 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   });
   reg.add({ method: 'get', path: '/runs/:id/left', summary: "What is left of a run's order (VAN-3131), for its own person: the open pieces whose turn is the run's (next), those that wait on other pieces of it (after), and those whose turn is a person's or another run's (person), each with why. A parent brings its open parts and an item the open items it waits on, unless they answer to another owner. A run with no order answers empty lists", tag: 'items', params: ['id'], auth: 'user', responses: { '200': '{ handout?, next, after, person, more }' } });
   app.get('/runs/:id/left', async (c) => c.json(await leftOf(ctx, principal(c), c.req.param('id'))));
-  reg.add({ method: 'post', path: '/runs/beat', summary: "A bridged run's beat (VAN-3080): the run the run header names is alive, with where its session stands in git. It renews the run's half-spent claims, and when the run was lost it takes back each claim nobody took. Answers the items taken back and those another run took, and what people said and did to the run since its beat before: notes on the items it claims (heard), steps a person finished that an item it claims waits on (done, VAN-3139), stops (stopped), and a resume (resumed)", tag: 'items', auth: 'user', responses: { '200': '{ back, taken, heard?, done?, stopped?, resumed? }' } });
+  reg.add({ method: 'post', path: '/runs/beat', summary: "A bridged run's beat (VAN-3080): the run the run header names is alive, with where its session stands in git; the x-vantage-agent header says which agent it runs. It renews the run's half-spent claims, and when the run was lost it takes back each claim nobody took. Answers the items taken back and those another run took, and what people said and did to the run since its beat before: notes on the items it claims (heard), steps a person finished that an item it claims waits on (done, VAN-3139), stops (stopped), and a resume (resumed)", tag: 'items', auth: 'user', responses: { '200': '{ back, taken, heard?, done?, stopped?, resumed? }' } });
   app.post('/runs/beat', async (c) => {
     const b = await body(c, BeatBody);
-    return c.json(await beat(ctx, principal(c), b.facts, b.seat));
+    return c.json(await beat(ctx, principal(c), b.facts, b.seat, aiOf(c.req.header(AGENT_HEADER))));
   });
   reg.add({ method: 'post', path: '/runs/:id/turn', summary: "Whose turn one of your own sessions is on (VANW-1354): agent while it works a turn, person once its turn ended and it waits for you. The plugin's hooks send it as each turn starts and ends, so the Agents page tells an agent at work from one waiting on you", tag: 'floor', params: ['id'], auth: 'user', responses: { '200': '{ turn }' } });
   app.post('/runs/:id/turn', async (c) => c.json(await setTurn(ctx, principal(c), c.req.param('id'), (await body(c, TurnBody)).turn)));

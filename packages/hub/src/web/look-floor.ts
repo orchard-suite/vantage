@@ -2,9 +2,9 @@
 export const FLOOR_CARD_CSS = `
 .fcards{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 .fcard{border:1px solid var(--line);border-radius:var(--r-l);padding:12px;background:var(--panel);display:flex;flex-direction:column;gap:8px;min-width:0}
-.fcard .who{display:flex;gap:8px;align-items:center;min-width:0}
-.fcard .who b{font-weight:var(--w-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.fcard .who .st{margin-left:auto;font-size:var(--fs-xs);font-weight:var(--w-medium);white-space:nowrap;color:var(--ok-ink)}
+.fcard .who{display:flex;gap:8px;align-items:flex-start;min-width:0}
+.fcard .ag-who>:first-child{font-weight:var(--w-medium)}
+.fcard .who .st{margin-left:auto;line-height:24px;font-size:var(--fs-xs);font-weight:var(--w-medium);white-space:nowrap;color:var(--ok-ink)}
 .fcard .who .st.wait{color:var(--warn-ink)}
 .fcard .who .st.quiet{color:var(--muted)}
 .fcard .on{font-size:var(--fs-s);line-height:1.4;color:var(--ink);overflow-wrap:anywhere}

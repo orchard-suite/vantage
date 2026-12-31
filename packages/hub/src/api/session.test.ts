@@ -3,6 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
+import { agentsShown } from '../auth/agents-shown.ts';
+import { reportSpend } from '../tracking/spend.ts';
 import { showcase } from '../tracking/showcase.ts';
 import { attach, note, put } from '../tracking/write.ts';
 import { claim } from '../tracking/work.ts';
@@ -309,6 +311,26 @@ describe('a session reports its own run', () => {
     expect((await connect('session-9', KEY, { authorization: `Bearer ${own}` })).status).toBe(200);
     expect((await row('session-9'))?.key_hash).toMatch(/^[0-9a-f]{64}$/);
     expect((await hook('beat', 'session-9', KEY)).status).toBe(200);
+  });
+
+  test("an agent signed in under a name that says no AI reads as the AI its session says at its start, else the first model it reports, and a job never reads as its person's agent", async () => {
+    const { t, run } = await seeded();
+    const { orgId, userId } = t.made.principal;
+    const plain = await createAgent(t.ctx.db, { orgId, userId, name: 'shop-tools', client: 'shop-tools', host: 'laptop-1' });
+    const { plaintext } = await createToken(t.ctx.db, { orgId, userId, kind: 'personal', name: 'shop-tools', agentId: plain.id });
+    const beat = (id: string, more: Record<string, string> = {}) =>
+      t.json('/api/v1/session/beat', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${plaintext}`, 'x-vantage-run': id, ...more }, body: JSON.stringify({ seat: { machine: 'laptop-1', app: 't3', session: id } }) });
+    const shown = async (id: string) => (await agentsShown(t.ctx.db, orgId, [{ run: id }]))({ run: id });
+    await beat('says', { 'x-vantage-agent': 'codex' });
+    expect(await shown('says')).toMatchObject({ ai: 'openai', person: { id: userId }, place: { on: 'computer', text: 'laptop-1, in T3 Code' } });
+    await beat('silent');
+    expect((await shown('silent')).ai).toBeUndefined();
+    const p: Principal = { ...run('silent'), agent: { id: plain.id, label: 'shop-tools on laptop-1' } };
+    await reportSpend(t.ctx, p, 'silent', { usage: [{ model: 'claude-opus', input: 10, output: 5, cacheRead: 0, cacheWrite: 0 }] });
+    expect((await shown('silent')).ai).toBe('claude');
+    await beat('nightly', { 'x-vantage-run-kind': 'routine:1' });
+    const job = await shown('nightly');
+    expect([job.job, job.person]).toEqual(['Shop tools', undefined]);
   });
 
   test('an agent token with the run header speaks on the same routes, as the bridged edition does', async () => {

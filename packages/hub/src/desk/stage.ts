@@ -35,7 +35,7 @@ import { proposalView } from '../tracking/proposal.ts';
 import type { ChangeCard } from '../tracking/proposal-card.ts';
 
 export type { ChangeCard };
-import { agentLabels } from '../auth/agents.ts';
+import { agentsShown } from '../auth/agents-shown.ts';
 import { readDecision } from '../decisions/read.ts';
 import { splitDecision } from '../decisions/lead.ts';
 import { recordAsk, recordCase, type RecordCase, type Rest } from './record-case.ts';
@@ -219,9 +219,10 @@ const moveAct = (api: string, m: MoveOption, act: Pick<Act, 'label' | 'key' | 'i
 export async function questionOf(ctx: AppContext, who: Principal | { readonly userId: string; readonly teamIds: readonly string[] }, f: Found): Promise<{ card: QuestionCard; by: Asker; at: string }> {
   const q = questionFor(f.item, who);
   if (!q) return { card: cardOf({ id: '', text: 'It waits on your answer.' }), by: { kind: 'hub' }, at: f.item.updatedAt };
-  const agent = q.agent ? (await agentLabels(ctx.dbRead, [q.agent])).get(q.agent) : undefined;
+  const ref = { agent: q.agent, run: q.run };
+  const agent = q.agent ? (await agentsShown(ctx.dbRead, f.item.orgId, [ref]))(ref) : undefined;
   const person = q.by ? (await people(ctx, [q.by])).get(q.by) : undefined;
-  const by: Asker = agent ? { kind: 'agent', name: agent, live: !!f.item.claim } : person ? { kind: 'person', name: person } : { kind: 'hub' };
+  const by: Asker = agent ? { kind: 'agent', name: agent.label, shown: agent, live: !!f.item.claim } : person ? { kind: 'person', name: person } : { kind: 'hub' };
   // The hub writes what led here, what each answer starts, and what stays stuck (VAN-0014 point 2).
   // Every open step on the item that asks the reader is one card, a button for each (VAN-3188).
   const looks = q.step ? await stepLooks(ctx, f.item) : undefined;

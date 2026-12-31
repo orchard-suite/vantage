@@ -8,7 +8,7 @@
  * knew why it asked.
  */
 import type { AppContext } from '../context.ts';
-import { agentLabels } from '../auth/agents.ts';
+import { saysAgent } from '../auth/agents-shown.ts';
 import { dayOf, dayText } from '../day.ts';
 import type { Found } from '../tracking/access.ts';
 import { stateOf } from '../tracking/kinds.ts';
@@ -138,7 +138,7 @@ export async function noAnswer(ctx: AppContext, f: Found, q: Partial<Pick<Questi
   const s = f.item;
   const at = stateOf(f.kind.definition, s.state)?.text ?? s.state;
   const held = !!q.run && s.waiter?.run === q.run;
-  const agent = held && q.agent ? ((await agentLabels(ctx.dbRead, [q.agent])).get(q.agent) ?? 'the agent that asked') : undefined;
+  const agent = held && q.agent ? await saysAgent(ctx.dbRead, s.orgId, { agent: q.agent, run: q.run }, f.caller.userId) : undefined;
   // One is named with its title and the rest are counted, so the line stays short on a phone.
   const after = await behind(ctx, s.id);
   const one = after[0];

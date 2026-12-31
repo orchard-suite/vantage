@@ -17,6 +17,7 @@ import { approvalCards } from '../desk/approval-card.ts';
 import { questionsOf } from '../desk/stage.ts';
 import { ACT_WORDS, POLICY_ACTS, covering } from '../tracking/standing.ts';
 import { agentLabels } from '../auth/agents.ts';
+import { agentSays } from '../auth/agent-shown.ts';
 import { people } from '../tracking/read.ts';
 import type { LiveRun } from '../tracking/state.ts';
 
@@ -79,7 +80,7 @@ export async function itemAgents(ctx: AppContext, p: Principal, f: Found, author
     delegationOf(ctx, f),
   ]);
   const working = floor.find((r) => r.state === 'working' && r.item?.key === f.item.key) ?? floor.find((r) => r.state === 'stopped' && r.item?.key === f.item.key);
-  const lane = await laneOf(ctx, floor);
+  const lane = await laneOf(ctx, p, floor);
   return {
     runs: { api: `/api/v1/items/${encodeURIComponent(f.item.key)}`, rounds: rounds.rounds, total: rounds.total, live: f.item.live, author, ...(question ? { question } : {}), ...(more.length ? { more } : {}), ...(approvals.cards.length ? { approvals: approvals.cards, decides: approvals.decides } : {}), ...(lane ? { lane } : {}) },
     ...(working ? { floor: working } : {}),
@@ -87,10 +88,13 @@ export async function itemAgents(ctx: AppContext, p: Principal, f: Found, author
   };
 }
 
-/** The runs on the one lane, from the first to start to now. */
-async function laneOf(ctx: AppContext, floor: readonly FloorRun[], now: number = Date.now()): Promise<RunsPanel['lane']> {
+/** The runs on the one lane, from the first to start to now, each by its agent and whose it is. */
+async function laneOf(ctx: AppContext, p: Principal, floor: readonly FloorRun[], now: number = Date.now()): Promise<RunsPanel['lane']> {
   if (!floor.length) return undefined;
   const start = Math.min(...floor.map((r) => Date.parse(r.started)));
-  const runs = floor.flatMap((r) => laneRunOf(r, { start, end: now }, now) ?? []);
+  const runs = floor.flatMap((r) => {
+    const lane = laneRunOf(r, { start, end: now }, now);
+    return lane ? [{ ...lane, title: agentSays(r.agent.shown, r.person.id === p.userId) }] : [];
+  });
   return runs.length ? { runs: await withBusy(ctx.dbRead, floor.map((r) => r.person.id), runs, { start, end: now }), from: new Date(start).toISOString(), to: new Date(now).toISOString() } : undefined;
 }

@@ -193,7 +193,7 @@ button.dy-name{width:100%;border:0;border-right:1px solid var(--line);font:inher
 .dg-main{display:flex;flex-direction:column;gap:22px;min-width:0}
 .dg-sec{display:flex;flex-direction:column;gap:10px;min-width:0}
 .dg-agent{display:flex;align-items:center;gap:10px}
-.dg-agent>span:not(.ag-face){display:flex;flex-direction:column}
+.dg-agent>span:not(.ag-tile){display:flex;flex-direction:column}
 .dg-agent small{color:var(--muted);font-size:var(--fs-xs)}
 .dg-fixed{margin:0}
 .dg-reaches{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);margin:0;padding:6px;display:flex;flex-direction:column;max-height:380px;overflow-y:auto}

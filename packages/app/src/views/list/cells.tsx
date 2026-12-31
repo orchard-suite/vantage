@@ -6,7 +6,7 @@
 import type { Display } from '../../../../hub/src/web/list/display.ts';
 import type { Cell, ListRow, Mark, RowSub } from '../../../../hub/src/web/list/model.ts';
 import { Icon } from '../../kit/icon.tsx';
-import { AgentFace, KeyChip, Nobody, NobodyFace, PersonFace, PersonName, Ring } from '../../kit/marks.tsx';
+import { AgentLine, AgentMark, KeyChip, Nobody, NobodyFace, PersonFace, PersonName, Ring } from '../../kit/marks.tsx';
 import { nameOf } from '../../lib/people.ts';
 import { ProgressBar } from '../item-goal.tsx';
 import { toWho } from '../../../../hub/src/auth/address.ts';
@@ -17,11 +17,11 @@ export function MarkView({ m }: { readonly m: Mark }) {
     case 'ring':
       return <Ring cls={m.cls} />;
     case 'person':
-      return <PersonFace who={toWho(m.who)} size="sm" />;
+      return <PersonFace who={toWho(m.who)} size="row" />;
     case 'agent':
-      return <AgentFace label={m.who} live={m.live} size="sm" />;
+      return <AgentMark a={m.shown} live={m.live} />;
     case 'nobody':
-      return <NobodyFace size="sm" />;
+      return <NobodyFace size="row" />;
   }
 }
 
@@ -30,7 +30,7 @@ function PersonCell({ who, href, you }: { readonly who: string; readonly href?: 
   const name = you ? 'You' : nameOf(who);
   return (
     <span className="who-line">
-      <PersonFace who={toWho(who)} size="sm" />
+      <PersonFace who={toWho(who)} size="row" />
       {href ? (
         <a className="who-a" href={href}>
           {name}
@@ -56,10 +56,7 @@ export function CellView({ c }: { readonly c: Cell }) {
       return <PersonCell who={c.who} href={c.href} you={c.you} />;
     case 'agent':
       return (
-        <span className="who-line">
-          <AgentFace label={c.who} live={c.live} size="sm" />
-          <span>{c.who}</span>
-        </span>
+        <AgentLine a={c.shown} live={c.live} short />
       );
     case 'nobody':
       return <Nobody />;

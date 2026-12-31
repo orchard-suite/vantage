@@ -16,7 +16,7 @@ import type { Row } from '../tracking/read.ts';
 import { find, FIND_LIMIT } from '../tracking/read.ts';
 import { listDecisions, listDecisionsIn } from '../decisions/read.ts';
 import { dayOf, dayStart } from '../day.ts';
-import { agentLabel } from '../auth/agents.ts';
+import type { AgentShown } from '../auth/agent-shown.ts';
 import { floorRuns, type FloorRun } from '../floor/read.ts';
 import { goalsView, type GoalsView } from '../tracking/goals-view.ts';
 import { REVIEW } from './orchestrate-work-model.ts';
@@ -43,8 +43,7 @@ export interface RoomReview {
 /** One agent run on the space's work since last night. */
 export interface RoomRun {
   readonly id: string;
-  readonly agent: string;
-  readonly for: string;
+  readonly agent: AgentShown;
   readonly state: FloorRun['state'];
   readonly live: boolean;
   readonly item?: { readonly key: string; readonly title: string; readonly workspace: string };
@@ -124,7 +123,7 @@ export function movingOf(rows: readonly Row[]): RoomState[] {
 
 /** A Floor run as the Overview lists it. */
 export function roomRun(r: FloorRun): RoomRun {
-  return { id: r.id, agent: agentLabel(r.agent), for: r.person.name, state: r.state, live: r.live, ...(r.item ? { item: { key: r.item.key, title: r.item.title, workspace: r.item.workspace } } : {}), at: r.heard, ...(r.state === 'finished' && r.summary ? { summary: r.summary } : {}) };
+  return { id: r.id, agent: r.agent.shown, state: r.state, live: r.live, ...(r.item ? { item: { key: r.item.key, title: r.item.title, workspace: r.item.workspace } } : {}), at: r.heard, ...(r.state === 'finished' && r.summary ? { summary: r.summary } : {}) };
 }
 
 export async function roomModel(ctx: AppContext, p: Principal, ws: { readonly id: string; readonly slug: string }, kinds: readonly KindRow[], registries: readonly Registry[]): Promise<RoomModel> {

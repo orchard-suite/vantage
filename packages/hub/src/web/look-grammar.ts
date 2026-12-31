@@ -67,18 +67,36 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .avatar.face{width:20px;height:20px;font-size:11px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--f-stroke,var(--line2)) 35%,transparent);letter-spacing:-.03em}
 .avatar.face.sm{width:16px;height:16px;font-size:8px;letter-spacing:-.04em}
 .avatar.face.lg{width:28px;height:28px}
-.ag-face{position:relative;width:20px;height:20px;border-radius:var(--r-s);display:inline-grid;place-items:center;flex:none;background:var(--f-fill,var(--hover));color:var(--f-text,var(--muted));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--f-stroke,var(--line2)) 35%,transparent);font:600 11px/1 var(--mono);letter-spacing:-.04em}
-.ag-face.sm{width:16px;height:16px;border-radius:var(--r-xs)}
-.ag-face.lg{width:28px;height:28px;border-radius:var(--r-m)}
-.ag-face.mark{background:none;box-shadow:none;border-radius:0}.ag-face.mark img{display:block;width:100%;height:100%}
-.ag-face.live::after{content:"";position:absolute;right:-2px;bottom:-2px;width:7px;height:7px;border-radius:var(--r-pill);background:var(--path-emerald);box-shadow:0 0 0 2px var(--panel)}
+.avatar.face.row{width:24px;height:24px}
+.ag-mark{position:relative;width:20px;height:20px;display:inline-grid;place-items:center;flex:none}
+.ag-mark.sm{width:16px;height:16px}.ag-mark.row{width:24px;height:24px}.ag-mark.lg{width:28px;height:28px}
+.ag-mark>.avatar.face{width:100%;height:100%}
+.ag-bee{display:block;width:100%;height:100%}
+.ag-badge,.ag-alone{display:grid;place-items:center;border-radius:var(--r-pill);background:var(--sunken);color:var(--ink)}
+.ag-badge{position:absolute;right:-24%;bottom:-16%;width:60%;height:60%;box-shadow:0 0 0 2px var(--panel)}
+.ag-alone{width:100%;height:100%;color:var(--ink2)}
+.ag-badge>*{width:76%;height:76%}.ag-alone>*{width:62%;height:62%}
+.ai-logo{display:block;background:currentColor;mask:var(--ai) center/contain no-repeat}
+.ai-openai{--ai:url(/assets/brand/ai-openai.svg)}.ai-grok{--ai:url(/assets/brand/ai-grok.svg)}.ai-cursor{--ai:url(/assets/brand/ai-cursor.svg)}.ai-copilot{--ai:url(/assets/brand/ai-copilot.svg)}
+.ai-claude{background:url(/assets/brand/ai-claude.svg) center/contain no-repeat;mask:none}.ai-gemini{background:url(/assets/brand/ai-gemini.svg) center/contain no-repeat;mask:none}
+.ag-tile{position:relative;width:20px;height:20px;border-radius:var(--r-s);display:inline-grid;place-items:center;flex:none;background:var(--sunken);color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}
+.ag-tile.lg{width:28px;height:28px;border-radius:var(--r-m)}.ag-tile.bee{background:none;box-shadow:none}
+.ag-tile>:not(.ag-bee){width:62%;height:62%}
+:is(.ag-mark,.ag-tile).live::after{content:"";position:absolute;right:-3px;top:-2px;width:7px;height:7px;border-radius:var(--r-pill);background:var(--path-emerald);box-shadow:0 0 0 2px var(--panel)}
+.ag-line{display:inline-flex;align-items:flex-start;gap:12px;min-width:0;text-align:left}
+.ag-who{display:flex;flex-direction:column;min-width:0;line-height:24px}
+.ag-place{display:inline-flex;align-items:flex-start;gap:6px;color:var(--muted);font-size:var(--fs-s);line-height:20px;font-weight:400}
+.ag-place>svg{flex:none;margin-top:3px}
+.ag-note{color:var(--muted);font-size:var(--fs-s);line-height:20px}
 .sysface{width:20px;height:20px;border-radius:var(--r-s);display:inline-grid;place-items:center;flex:none;font:600 11px/1 var(--mono);letter-spacing:-.04em;color:var(--ink2);border:1.5px solid var(--faint);background:transparent}
 .sysface.sm{width:18px;height:18px;border-radius:var(--r-xs)}
 .sysface.lg{width:28px;height:28px;border-radius:var(--r-m)}
 .face-none{width:20px;height:20px;border-radius:var(--r-pill);border:1.5px dashed var(--line2);display:inline-block;flex:none}
-.face-none.sm{width:16px;height:16px}.face-none.lg{width:28px;height:28px}
+.face-none.sm{width:16px;height:16px}.face-none.row{width:24px;height:24px}.face-none.lg{width:28px;height:28px}
 .nobody{color:var(--muted)}
 .who-line{display:inline-flex;align-items:center;gap:6px}
+/* A face of the size an agent's mark has leaves room for its badge, so every name beside one starts at one place. */
+.who-line:has(>:is(.avatar,.face-none,.ag-mark).row){gap:12px}
 .spacetile{width:20px;height:20px;border-radius:var(--r-xs);display:inline-grid;place-items:center;flex:none;font:600 11px/1 var(--font);background:var(--f-fill,var(--hover));color:var(--f-text,var(--muted));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--f-stroke,var(--line2)) 35%,transparent)}
 .spacetile.sm{width:18px;height:18px}.spacetile.none{background:var(--press);color:var(--muted);box-shadow:none}.spacetile.chief{background:var(--leaf);color:var(--panel);box-shadow:none}
 /* The emoji of a chat's kind: a pale one keeps an edge on a light page. */
@@ -138,8 +156,8 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .vt-seg{display:flex;width:100%}.vt-seg>button,.vt-seg>a{flex:1 1 0;min-height:44px}
 .selbtn{height:44px}
 .select .menu [role^=menuitem]{min-height:44px}
-.avatar.face,.ag-face,.sysface,.spacetile{font-size:12px}
-.avatar.face.sm,.ag-face.sm,.sysface.sm,.face-none.sm{width:20px;height:20px}
+.avatar.face,.sysface,.spacetile{font-size:12px}
+.avatar.face.sm,.ag-mark.sm,.sysface.sm,.face-none.sm{width:20px;height:20px}
 .work-split.peek-on .peek{left:0;width:auto;bottom:calc(64px + env(safe-area-inset-bottom));z-index:45}
 .wrap a.key,.wrap .ref>a,.wrap td>a,.wrap a.link{display:inline-flex;align-items:center;min-height:24px}
 .wrap label>input[type=checkbox],.wrap label>input[type=radio]{min-width:24px;min-height:24px}

@@ -21,6 +21,7 @@ import { channelName, maybe } from '../db/db.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { backgroundOf, HOSTED_RUN, runOf, type Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
+import type { Ai } from '../auth/agent-shown.ts';
 import { inService } from '../in-service.ts';
 import { clockOf } from '../day.ts';
 import { append, beatClaims, HUB, PERSON_CHANNEL_PREFIX, stateById, type Actor } from './store.ts';
@@ -160,22 +161,22 @@ export interface BeatAnswer extends Partial<RunNews> {
  * claim already lasts while it beats; a run is listed only once it acts on
  * an item. A run id another person's run holds is left as it is.
  */
-export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | undefined, seat?: Seat): Promise<BeatAnswer> {
+export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | undefined, seat?: Seat, ai?: Ai): Promise<BeatAnswer> {
   if (!p.agent) throw new HttpError(403, 'only an agent beats; its run is the session its bridge keeps');
   const run = runOf(p);
   // One statement (VANW-6389): the run's row, whether it had ended, its kept news handed back and deleted, and whether a claim of its own is past half its time.
   const row = await maybe<{ was: string | null; sat: string | null; kept: number; renew: boolean; news: ToldRow[] }>(
     ctx.db,
     `with old as (select ended, coalesce(seat ->> 'thread', seat ->> 'session') as sat from runs where org_id = $1 and id = $2),
-          kept as (insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, seen_at, told_at, beats, facts, seat, background) values ($1, $2, $3, $5, now(), now(), 0, now(), now(), true, $4::jsonb, $6::jsonb, $7)
+          kept as (insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, seen_at, told_at, beats, facts, seat, background, ai) values ($1, $2, $3, $5, now(), now(), 0, now(), now(), true, $4::jsonb, $6::jsonb, $7, $9)
                      on conflict (org_id, id) do update set seen_at = now(), told_at = now(), beats = true, facts = coalesce(excluded.facts, runs.facts), seat = coalesce(excluded.seat, runs.seat), agent_id = coalesce(runs.agent_id, excluded.agent_id),
-                       background = coalesce(runs.background, excluded.background), ended = null, ended_at = null
+                       background = coalesce(runs.background, excluded.background), ai = coalesce(excluded.ai, runs.ai), ended = null, ended_at = null
                      where runs.user_id is not distinct from excluded.user_id returning 1),
           told as (delete from run_news where org_id = $1 and run = $2 and exists (select 1 from kept) returning *)
      select (select ended from old) as was, (select sat from old) as sat, (select count(*)::int from kept) as kept,
             exists (select 1 from item_rows where org_id = $1 and claim_run = $2 and discarded is null and claim_user = $3 and claim_until > now() and claim_until < now() + make_interval(mins => $8)) as renew,
             ${TOLD_SQL('told')} as news`,
-    [p.orgId, run, p.userId, facts ? JSON.stringify(facts) : null, p.agent.id, seat ? JSON.stringify(seat) : null, backgroundOf(p), CLAIM_MINUTES / 2],
+    [p.orgId, run, p.userId, facts ? JSON.stringify(facts) : null, p.agent.id, seat ? JSON.stringify(seat) : null, backgroundOf(p), CLAIM_MINUTES / 2, ai ?? null],
   );
   if (!row?.kept) return { back: [], taken: [] };
   const back: string[] = [];

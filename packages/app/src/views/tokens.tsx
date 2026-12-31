@@ -11,7 +11,7 @@ import { WriteError } from '../kit/controls.tsx';
 import { useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Icon } from '../kit/icon.tsx';
-import { AgentFace, PageHeader, PersonLine, SystemFace } from '../kit/marks.tsx';
+import { PageHeader, PersonLine, SystemFace } from '../kit/marks.tsx';
 import { CopyButton, Segmented } from '../kit/controls.tsx';
 import { Note, Revoke, Sec } from '../kit/settings.tsx';
 import { AgentBox } from '../frame/agent-box.tsx';

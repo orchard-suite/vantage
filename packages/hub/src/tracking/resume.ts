@@ -8,6 +8,8 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { agentLabels } from '../auth/agents.ts';
+import { agentsShown } from '../auth/agents-shown.ts';
+import type { AgentShown } from '../auth/agent-shown.ts';
 import { clockOf } from '../day.ts';
 import { UNFINISHED, type EventData, type ItemState, type ReleaseHow } from './state.ts';
 import type { GitFacts } from './liveness.ts';
@@ -56,8 +58,10 @@ export async function resumeCard(db: Db, itemId: string, run: string): Promise<s
 }
 
 /** Who an item is held for after a run ended unfinished, while the hold lasts. */
-export async function resumeOf(ctx: AppContext, item: ItemState): Promise<{ resume: { agent: string; until: string } } | Record<string, never>> {
+export async function resumeOf(ctx: AppContext, item: ItemState): Promise<{ resume: { agent: string; shown: AgentShown; until: string } } | Record<string, never>> {
   const r = item.resume;
   if (!r || Date.parse(r.until) <= Date.now() || item.claim) return {};
-  return { resume: { agent: (await agentLabels(ctx.dbRead, [r.agentId])).get(r.agentId) ?? 'its agent', until: r.until } };
+  const ref = { agent: r.agentId, run: r.run };
+  const shown = (await agentsShown(ctx.dbRead, item.orgId, [ref]))(ref);
+  return { resume: { agent: shown.label, shown, until: r.until } };
 }

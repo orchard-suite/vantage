@@ -10,7 +10,7 @@ import type { Cell } from '../../../../hub/src/web/list/model.ts';
 import { toWho } from '../../../../hub/src/auth/address.ts';
 import { Icon } from '../../kit/icon.tsx';
 import { WriteError } from '../../kit/controls.tsx';
-import { AgentFace, NobodyFace, PersonFace, PersonName } from '../../kit/marks.tsx';
+import { AgentLine, NobodyFace, PersonFace, PersonName } from '../../kit/marks.tsx';
 import { nameOf } from '../../lib/people.ts';
 import { useWrite } from '../../lib/write.ts';
 import { useStart } from '../start-ask.tsx';
@@ -38,19 +38,16 @@ function RowStart({ s }: { readonly s: NonNullable<Next['start']> }) {
 function On({ m }: { readonly m: NonNullable<Next['on']> }) {
   if (m.kind === 'agent')
     return (
-      <span className="who-line">
-        <AgentFace label={m.who} live={m.live} size="sm" />
-        <span>{m.who}</span>
-      </span>
+      <AgentLine a={m.shown} live={m.live} short />
     );
   if (m.kind === 'person')
     return (
       <span className="who-line">
-        <PersonFace who={toWho(m.who)} size="sm" />
+        <PersonFace who={toWho(m.who)} size="row" />
         <PersonName who={m.who} />
       </span>
     );
-  return <NobodyFace size="sm" />;
+  return <NobodyFace size="row" />;
 }
 
 export function NextCell({ c }: { readonly c: Next }) {
