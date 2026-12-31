@@ -13,7 +13,7 @@ export const INBOX_CSS = `
 .inbox>.phead{flex:none;padding:16px clamp(16px,3vw,28px) 14px}
 .ib-head{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap}
 .ib-all{display:inline-flex;align-items:center;gap:6px;min-height:24px;color:var(--ink2);font-size:13.5px;text-decoration:none;white-space:nowrap}.ib-all b{color:var(--ink);font-weight:var(--w-strong);font-variant-numeric:tabular-nums}.ib-all:hover{color:var(--accent-ink)}
-.ib-adl{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 12px 2px;padding:9px 12px;border-radius:var(--r-m);background:var(--warn-bg);color:var(--warn-ink);font-size:var(--fs-m);line-height:1.4;text-decoration:none}.ib-adl.bad{background:var(--bad-bg);color:var(--bad-ink)}.ib-adl b{font-weight:var(--w-strong)}
+.ib-adl{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 12px 2px;padding:7px 12px;border-radius:var(--r-m);background:var(--warn-bg);color:var(--warn-ink);font-size:var(--fs-m);line-height:1.4;text-decoration:none}.ib-adl>:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ib-adl.bad{background:var(--bad-bg);color:var(--bad-ink)}.ib-adl b{font-weight:var(--w-strong)}
 .ib-go{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 /* The list's column is as wide as its tabs need, from 420px up to a share of the page that leaves the card its room. */
 .ib-split{flex:1 1 0;min-height:0;display:grid;grid-template-columns:fit-content(clamp(420px,52cqw,600px)) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"tabs pane" "list pane"}
@@ -24,6 +24,8 @@ export const INBOX_CSS = `
 .ib-tabs a:hover{color:var(--ink)}
 .ib-tabs a[aria-current]{color:var(--ink);border-color:var(--accent)}
 .ib-tabs span{margin-left:5px;font:400 var(--fs-xs)/1 var(--mono);color:var(--faint)}
+.ib-tabs .ib-all{margin-left:auto;gap:5px}
+.ib-tabs .ib-all :is(span,b){margin:0;font:inherit;color:inherit}
 .ib-list{grid-area:list;min-width:0;contain:inline-size;overflow:auto;border-right:1px solid var(--line);padding-bottom:28px}
 .ib-pane{grid-area:pane;min-width:0;overflow:auto;padding:26px clamp(20px,3vw,40px) 48px}
 .ib-pane>*{max-width:780px;margin-left:auto;margin-right:auto}

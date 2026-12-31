@@ -84,7 +84,7 @@ function Opened({ o }: { readonly o: OpenConnector }) {
 function Connectors({ m }: { readonly m: NonNullable<ConnectorsModel['connectors']> }) {
   return (
     <>
-      <AdmSec title="Every connector" note="One square each, colored by its last read. Open one to see its reads.">
+      <AdmSec title="Every connector" about="One square each, colored by its last read. Open one to see its reads.">
         {m.groups.length ? (
           <div className="cn-wall">
             {m.groups.map((g) => (
@@ -164,8 +164,7 @@ function Drift({ m }: { readonly m: NonNullable<ConnectorsModel['drift']> }) {
 export function AdminConnectors({ view: m }: { readonly view: ViewOf<'admin-connectors'> }) {
   return (
     <div className="adm cn">
-      <PageHeader tile={{ form: 'icon', icon: 'updown' }} title="Connectors and drift" sub={[m.sum]} />
-      <ViewTabs label="Connectors and drift" tabs={m.tabs} />
+      <PageHeader tile={{ form: 'icon', icon: 'updown' }} title="Connectors and drift" sub={[m.sum]} actions={<ViewTabs label="Connectors and drift" tabs={m.tabs} />} />
       {m.connectors ? <Connectors m={m.connectors} /> : null}
       {m.drift ? <Drift m={m.drift} /> : null}
       {m.publications ? (

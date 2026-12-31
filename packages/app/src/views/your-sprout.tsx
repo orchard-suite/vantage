@@ -7,6 +7,7 @@
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ReadsMeter, SproutCard, SproutReadsModel, Whose } from '../../../hub/src/web/your-sprout.ts';
 import { dock, NEW_CHAT } from '../frame/dock-store.ts';
+import { usePhone } from '../frame/page-bar.ts';
 import { SproutFace } from '../frame/sprout-face.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { PageHeader } from '../kit/marks.tsx';
@@ -59,10 +60,11 @@ function Meter({ m }: { readonly m: ReadsMeter }) {
 }
 
 export function YourSproutView({ view: m }: { readonly view: ViewOf<'your-sprout'> }) {
+  const phone = usePhone();
   return (
     <div className="ys ys-home">
       <PageHeader
-        lead={<Leaf size={38} />}
+        {...(phone ? {} : { lead: <Leaf size={38} /> })}
         title="Your Sprout"
         sub={['What it knows, how it talks to you, how it writes as you.']}
         actions={

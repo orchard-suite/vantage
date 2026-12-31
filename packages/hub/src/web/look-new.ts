@@ -82,18 +82,21 @@ export const NEW_CSS = `
 .del-ask p{margin:0 0 10px}
 .del-acts{display:flex;justify-content:flex-end;gap:6px}
 .rows>.lrow.head{padding-right:54px}
-.folders{display:flex;flex-direction:column;gap:10px;margin-bottom:-12px}
-.folder-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pop.folders{display:grid;gap:10px;left:0;right:auto;width:340px;max-height:60vh;overflow:auto;padding:10px}
+.folder-chips{display:grid;gap:2px}
+.folder-chips .chip{display:flex;width:100%;justify-content:flex-start;border-color:transparent;box-shadow:none;background:none}
+.folder-chips .chip.on{background:var(--accent-soft)}
+.folder-chips .chip .n{margin-left:auto}
 .folder-chips .chip{text-decoration:none}
 .folder-drop[data-drop=over]>.chip{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
 .folder-chips .chip .n{font:510 var(--fs-xs) var(--mono);color:var(--muted)}
 .new-folder{position:relative}
 .new-folder>summary{list-style:none;border-style:dashed}
 .new-folder>summary::-webkit-details-marker{display:none}
-.new-folder .inline-form{position:absolute;left:0;top:34px;z-index:5;padding:10px;border-radius:var(--r-l);background:var(--raise);box-shadow:var(--shadow3);width:300px}
+.new-folder .inline-form{padding:8px 4px 4px}
 .inline-form{display:flex;gap:8px;align-items:center}
 .inline-form .field{height:30px}
-.folder-manage{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.folder-manage{display:grid;gap:8px;justify-items:start;padding-top:10px;border-top:1px solid var(--line)}
 .folder-manage .inline-form .field{width:220px}
 .invite{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .invite input.field{flex:1 1 260px;max-width:380px}

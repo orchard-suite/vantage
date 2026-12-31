@@ -473,7 +473,7 @@ function Lock({ l }: { readonly l: NonNullable<Space['lock']> }) {
 export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
   return (
     <>
-      <PageHeader tile={{ form: 'space', name: m.name, slug: m.slug }} title={m.name} sub={[m.sub]} />
+      <PageHeader tile={{ form: 'space', name: m.name, slug: m.slug }} title={m.name} about={m.sub} />
       {m.lock ? <Lock l={m.lock} /> : null}
       {m.builders?.full ? <LimitReached b={m.builders} /> : null}
       <General m={m} />

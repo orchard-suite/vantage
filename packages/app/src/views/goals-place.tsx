@@ -1,9 +1,9 @@
 /**
  * The Goals place (VAN-5054), as goals-place-model.ts lays it out: its
- * head with the view tabs and Display at its right; the scope switch
- * (Mine, each scope on the reader's chain by its own name, up to
- * everyone) and the year; the views down the left; the filter bar and
- * Save view; then the cut's goals: as one picture, the place's first
+ * head with the scope switch (Mine, each scope on the reader's chain by its
+ * own name, up to everyone), the year, and Display at its right; one line
+ * of the view tabs, the filter bar, and Save view, which a phone folds into
+ * the head's one line; the views down the left; then the cut's goals: as one picture, the place's first
  * lens, as a heat map of scopes by month, or in the list engine, nested under the goals they are part of,
  * a goal that is part of nothing in a group of its own.
  */
@@ -11,31 +11,37 @@ import { Alert } from '../kit/alert.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { useCallback, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { ControlLine, PageHeader } from '../kit/marks.tsx';
+import { usePhone } from '../frame/page-bar.ts';
+import { MenuButton } from '../kit/controls.tsx';
+import { PageHeader } from '../kit/marks.tsx';
 import { ViewMenu, ViewTabs } from '../kit/view-tabs.tsx';
-import { FilterBarView, SaveView, ViewsAside, ViewsStrip } from './work-bars.tsx';
+import { FilterBarView, FilterPop, SaveView, ViewsAside, ViewsStrip } from './work-bars.tsx';
 import { DisplayPopover, useRememberView } from './list/display.tsx';
 import { ListEngine } from './list/engine.tsx';
 import type { GoalsReview } from '../../../hub/src/web/goals-review.ts';
-import { GoalsPicture } from './goals-picture.tsx';
+import { GoalsPicture, PictureOut } from './goals-picture.tsx';
 import { GoalsHeat } from './goals-heat.tsx';
 import { Picker } from '../kit/picker.tsx';
 
 type Place = ViewOf<'goals-place'>;
 
-/** Whose goals, as a picker (the scopes are data), and the year, each one in force marked. */
-function Cuts({ m }: { readonly m: Place }) {
+/** Whose goals, as a picker (the scopes are data), and the year, each one in force marked; on a phone the year is a menu too. */
+function Cuts({ m, phone }: { readonly m: Place; readonly phone: boolean }) {
   return (
-    <div className="gpl-bar">
+    <>
       <Picker label="Whose goals" options={m.cuts.map((c) => ({ label: c.text, href: c.href, pressed: c.on }))} />
-      <div className="seg" role="group" aria-label="Year">
-        {m.years.map((y) => (
-          <a key={y.year} href={y.href} {...(y.on ? { 'aria-current': 'page' as const } : {})}>
-            {y.year}
-          </a>
-        ))}
-      </div>
-    </div>
+      {phone ? (
+        <MenuButton label="Year" ariaLabel="Year" align="left" items={m.years.map((y) => ({ label: String(y.year), href: y.href, checked: y.on }))} />
+      ) : (
+        <div className="seg" role="group" aria-label="Year">
+          {m.years.map((y) => (
+            <a key={y.year} href={y.href} {...(y.on ? { 'aria-current': 'page' as const } : {})}>
+              {y.year}
+            </a>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -62,6 +68,8 @@ function GoalsPlace({ m }: { readonly m: Place }) {
   const [said, setSaid] = useState<string | null>(null);
   const none = useCallback(() => undefined, []);
   useRememberView(m.pop, m.remember);
+  const phone = usePhone();
+  const save = m.views.save ? <SaveView key={m.views.save.query} s={m.views.save} /> : null;
   if (m.fresh)
     return (
       <div className="work-page gpl">
@@ -77,32 +85,37 @@ function GoalsPlace({ m }: { readonly m: Place }) {
         sub={[m.words]}
         actions={
           <>
-            <Cuts m={m} />
-            <ViewMenu label={m.tabs.label} tabs={m.tabs.tabs} />
-            {m.picture || m.heat ? null : <DisplayPopover o={m.list.source.options} pop={m.pop} />}
+            <Cuts m={m} phone={phone} />
+            {phone ? (
+              <>
+                <ViewsStrip v={m.views} />
+                <FilterPop f={m.filter} bare>
+                  {save}
+                </FilterPop>
+                <ViewMenu label={m.tabs.label} tabs={m.tabs.tabs} />
+              </>
+            ) : null}
+            {m.picture ? phone ? null : <PictureOut p={m.picture} say={setSaid} /> : m.heat ? null : <DisplayPopover o={m.list.source.options} pop={m.pop} />}
           </>
         }
       />
-      <ViewTabs label={m.tabs.label} tabs={m.tabs.tabs} menuApart />
+      {phone ? null : (
+        <div className="pline gpl-line">
+          <ViewTabs label={m.tabs.label} tabs={m.tabs.tabs} menuApart />
+          <FilterBarView key={m.filter.query} f={m.filter} {...(save ? { after: save } : {})} />
+        </div>
+      )}
       <div className="wk">
         <ViewsAside v={m.views} />
         <div className="wk-main">
-          <ControlLine>
-            {/* A phone picks the view from a menu on the control line, in place of the views down the side. */}
-            <span className="gpl-views-ph">
-              <ViewsStrip v={m.views} />
-            </span>
-            <FilterBarView key={m.filter.query} f={m.filter} />
-          </ControlLine>
-          {m.views.save ? (
-            <div className="wk-meta">
-              <span className="sp" />
-              <SaveView key={m.views.save.query} s={m.views.save} />
-            </div>
-          ) : null}
           {m.tally ? <TallyLine t={m.tally} /> : null}
           {said ? <Alert live>{said}</Alert> : null}
-          {m.picture ? <GoalsPicture p={m.picture} none={m.list.source.empty.html} say={setSaid} /> : m.heat ? <GoalsHeat h={m.heat} none={m.list.source.empty.html} /> : <ListEngine src={m.list.source} d={m.list.display} picked={NONE} pick={none} clear={none} say={setSaid} />}
+          {m.picture ? (
+            <>
+              <GoalsPicture p={m.picture} none={m.list.source.empty.html} say={setSaid} />
+              {phone ? <PictureOut p={m.picture} say={setSaid} /> : null}
+            </>
+          ) : m.heat ? <GoalsHeat h={m.heat} none={m.list.source.empty.html} /> : <ListEngine src={m.list.source} d={m.list.display} picked={NONE} pick={none} clear={none} say={setSaid} />}
           {m.review ? <Review r={m.review} /> : null}
         </div>
       </div>

@@ -4,7 +4,7 @@
  * are one row with how many they are. Each lane is a group with its count
  * of asks, so a stack of five counts five.
  */
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
 import { lineId, linesOf, lineSize, stackCount, stackLine, type Line } from '../../../hub/src/desk/stack.ts';
 import { LANE_WORD, type Lane } from '../../../hub/src/desk/words.ts';
@@ -100,7 +100,7 @@ export function LineRow({ l, here, open }: { readonly l: Line; readonly here: He
 }
 
 /** One lane: its diamond, its name and count, its order, its rows, and its tail folded. */
-export function LaneGroup({ lane, rows, here, open, name }: { readonly lane: Lane; readonly rows: readonly DeskRow[]; readonly here: Here; readonly open: string | undefined; readonly name?: string }) {
+export function LaneGroup({ lane, rows, here, open, name, back }: { readonly lane: Lane; readonly rows: readonly DeskRow[]; readonly here: Here; readonly open: string | undefined; readonly name?: string; /** The way back to every lane, in place of the lane's order. */ readonly back?: ReactNode }) {
   if (!rows.length) return null;
   const at = foldAt(rows, lane);
   const [lines, rest] = [linesOf(rows.slice(0, at)), linesOf(rows.slice(at))];
@@ -110,7 +110,7 @@ export function LaneGroup({ lane, rows, here, open, name }: { readonly lane: Lan
         <i className="dq-gd" />
         {lane === 'check' || here.lane ? <span className="dq-gn">{name ?? LANE_WORD[lane]}</span> : <a className="dq-gn" href={hrefOf({ ...here, lane })}>{LANE_WORD[lane]}</a>}
         <span className="dq-gc">{[...lines, ...rest].reduce((n, l) => n + lineSize(l), 0)}</span>
-        {HINT[lane] ? <span className="dq-gs">{HINT[lane]}</span> : null}
+        {back ? <span className="dq-gs">{back}</span> : HINT[lane] ? <span className="dq-gs">{HINT[lane]}</span> : null}
       </h2>
       <ol className="dq-list">
         {lines.map((l) => (

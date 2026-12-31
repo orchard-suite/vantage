@@ -142,7 +142,10 @@ export type Block =
 
 export interface ConsolePage {
   readonly title: string;
+  /** What the page is for, in a line. */
   readonly says: string;
+  /** What it counted, in place of what it is for: a line to read each time, never folded behind an i. */
+  readonly facts?: string;
   /** The section's own first page, which wears the leaf. */
   readonly leaf?: true;
   /** It shows this minute: an open one is read again after this many seconds. */

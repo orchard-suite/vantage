@@ -13,7 +13,8 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { PackFieldModel, PackGoalModel } from '../../../hub/src/web/goal-pack-view.ts';
 import { CopyButton, WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
-import { useWrite } from '../lib/write.ts';
+import { useWrite, type Write } from '../lib/write.ts';
+import { usePhone } from '../frame/page-bar.ts';
 import { ConfidenceForm } from './item-goal-confidence.tsx';
 
 type Pack = ViewOf<'goal-pack'>;
@@ -125,41 +126,45 @@ function Goal({ g, m }: { readonly g: PackGoalModel; readonly m: Pack }) {
   );
 }
 
-/** Where the round stands, and for its person the one button that sends it on. */
-function Round({ m }: { readonly m: Pack }) {
-  const w = useWrite();
+/** The one button that sends the round on, for its person. */
+function Send({ m, w }: { readonly m: Pack; readonly w: Write }) {
+  const ask = m.ask;
+  if (!ask?.to) return null;
+  return (
+    <button type="button" className="btn" disabled={w.busy} onClick={() => void w.run('POST', `${itemApi(ask.key)}/move`, { to: ask.to })}>
+      {m.weekly ? 'Mark it done' : 'Mark it sent'}
+    </button>
+  );
+}
+
+/** Where the round stands: when it is due, or that it is done, and what to do in it. */
+function RoundWords({ m }: { readonly m: Pack }) {
   const where = m.system ?? 'your review system';
   const ask = m.ask;
   const lead = m.readOnly ? 'You read this as their manager; only they change it.' : m.weekly ? 'Say how sure you are of each goal, and measure a number that is out of date.' : `Copy each field into ${where}, then mark it sent.`;
   return (
-    <div className={ask?.done ? 'gp-round done' : 'gp-round'}>
-      <div className="gp-round-text">
-        <b>{ask?.done ? (m.weekly ? 'Done for this week.' : `Sent. ${m.sent} of ${m.goals.length} goals are kept as sent.`) : `Due ${m.due}.`}</b> <span>{ask?.done ? 'The pack keeps every field as it stood.' : lead}</span>
-        {ask ? (
-          <span className="gp-ask">
-            Asked by{' '}
-            <a className="link" href={ask.url}>
-              {ask.key}
-            </a>
-            .
-          </span>
-        ) : null}
-        <WriteError text={w.error} />
-      </div>
-      {ask?.to ? (
-        <button type="button" className="btn" disabled={w.busy} onClick={() => void w.run('POST', `${itemApi(ask.key)}/move`, { to: ask.to })}>
-          {m.weekly ? 'Mark it done' : 'Mark it sent'}
-        </button>
+    <>
+      <b>{ask?.done ? (m.weekly ? 'Done for this week.' : `Sent. ${m.sent} of ${m.goals.length} goals are kept as sent.`) : `Due ${m.due}.`}</b> <span>{ask?.done ? 'The pack keeps every field as it stood.' : lead}</span>
+      {ask ? (
+        <span className="gp-ask">
+          Asked by{' '}
+          <a className="link" href={ask.url}>
+            {ask.key}
+          </a>
+          .
+        </span>
       ) : null}
-    </div>
+    </>
   );
 }
 
 export function GoalPackView({ view: m }: { readonly view: Pack }) {
+  const w = useWrite();
+  const phone = usePhone();
   return (
     <div className="dec-page gp">
       <PageHeader
-        tile={{ form: 'icon', icon: 'target' }}
+        {...(phone ? { sub: [<RoundWords key="r" m={m} />] } : { tile: { form: 'icon', icon: 'target' } as const })}
         above={
           <>
             <span className="ref">{m.name} · goals</span>
@@ -169,13 +174,29 @@ export function GoalPackView({ view: m }: { readonly view: Pack }) {
           </>
         }
         title={m.title}
-        actions={m.rounds.map((r) => (
-          <a key={r.href} className={r.current ? 'btn sm' : 'btn ghost sm'} href={r.href} aria-current={r.current ? 'page' : undefined}>
-            {r.name}
-          </a>
-        ))}
+        bar={m.title}
+        actions={
+          <>
+            {m.rounds.map((r) => (
+              <a key={r.href} className={r.current ? 'btn sm' : 'btn ghost sm'} href={r.href} aria-current={r.current ? 'page' : undefined}>
+                {r.name}
+              </a>
+            ))}
+            {phone ? <Send m={m} w={w} /> : null}
+          </>
+        }
       />
-      <Round m={m} />
+      {phone ? (
+        <WriteError text={w.error} />
+      ) : (
+        <div className={m.ask?.done ? 'gp-round done' : 'gp-round'}>
+          <div className="gp-round-text">
+            <RoundWords m={m} />
+            <WriteError text={w.error} />
+          </div>
+          <Send m={m} w={w} />
+        </div>
+      )}
       {m.goals.map((g) => (
         <Goal key={g.key} g={g} m={m} />
       ))}

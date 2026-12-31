@@ -123,7 +123,7 @@ export function AdminHealth({ view: m }: { readonly view: Load }) {
       <PageHeader
         tile={{ form: 'icon', icon: 'monitor' }}
         title="Health"
-        sub={[`Is everything the hub does normal, and if not, what is hurting. Counted each minute, last at ${m.at}.`]}
+        about={`Is everything the hub does normal, and if not, what is hurting. Counted each minute, last at ${m.at}.`}
         actions={<Segmented label="Window" options={m.windows.map((w) => ({ label: w.label, href: `?hours=${w.hours}`, pressed: m.hours === w.hours }))} />}
       />
       <div className="ld-room">

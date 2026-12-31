@@ -46,8 +46,7 @@ td .fr-latest{margin:0}
 .an-hb .t i{position:absolute;left:0;top:0;bottom:0;border-radius:var(--r-xs);background:var(--art-blue)}
 .an-table td.n,.an-table th.n{text-align:right;font-variant-numeric:tabular-nums}
 .an-table tr.an-over td{color:var(--warn-ink)}
-.runs-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
-.runs-bar .sp{flex:1}
+.runs-bar{margin:0 0 12px}
 .runs-bar .when{font-weight:590}
 .runs-box{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);padding:14px 16px;margin:0 0 14px}
 .runs-box h2{margin:0 0 10px;font-size:var(--fs-s);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}

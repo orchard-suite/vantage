@@ -7,6 +7,7 @@
  * three; what is in view lives in the address. A person who leads no
  * program and has no agent reads their own work alone.
  */
+import { usePhone } from '../frame/page-bar.ts';
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { TAB_WORD, TABS, type OrchestratePage } from '../../../hub/src/web/orchestrate-page-model.ts';
@@ -52,13 +53,7 @@ export function MapView({ view }: { readonly view: ViewOf<'map'> }) {
           <div className="oz">
             <Top m={view} />
           </div>
-          <WorkList
-            above={
-              <div className="oz">
-                <StartHere />
-              </div>
-            }
-          />
+          <WorkList start={<StartHere />} />
           {toast}
         </div>
       ) : (
@@ -75,12 +70,14 @@ export function MapView({ view }: { readonly view: ViewOf<'map'> }) {
 /** The one bar: the tabs, whose work, which programs, a search, and New plan. */
 function Top({ m }: { readonly m: ViewOf<'map'> }) {
   const { p } = useOz();
+  const phone = usePhone();
   const lane = p.lanes.find((l) => l.id === p.program);
   const mode = m.modes.find((x) => x.id === p.mode);
   const stay = p.tab === 'plans' && p.at ? { at: p.at } : {};
   return (
     <header className="top">
       <BarTitle title={m.title} space={m.space ?? undefined} />
+      {phone ? <GuideButton /> : null}
       {p.yours ? null : (
         <nav className="otabs" aria-label="Orchestrate">
           {TABS.map((t) => (
@@ -109,7 +106,7 @@ function Top({ m }: { readonly m: ViewOf<'map'> }) {
         </>
       )}
       <Search />
-      <GuideButton />
+      {phone ? null : <GuideButton />}
       {p.newPlan && !p.yours ? <New /> : null}
     </header>
   );
@@ -150,9 +147,9 @@ function New() {
   useDismiss(open, () => setOpen(false), at);
   return (
     <span className="oz-new" ref={at}>
-      <button type="button" className="btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="btn" aria-label="New plan" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="plus" size={14} />
-        New plan
+        <span className="act-w">New plan</span>
       </button>
       {open ? <NewPlan close={() => setOpen(false)} /> : null}
     </span>
