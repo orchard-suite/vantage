@@ -56,11 +56,11 @@ test('a site wears its app, then the icon kept for it, and none is told to a str
   for (const host of ['catalog.shop.internal', 'pages.shop.internal']) expect((await icon(t, host, headers)).headers.get('location')).toBe('/assets/brand/orrery-mark.svg');
   expect((await icon(t, 'shop-my.sharepoint.com', headers)).headers.get('location')).toContain('onedrive');
   expect((await icon(t, 'notsharepoint.com', headers)).headers.get('location')).toBeNull();
-  // An app's logo is asked for once by the first page that shows it; no other site is asked because somebody read it.
+  // An app's logo is asked for once, however many pages wait for it; no other site is asked because somebody read it.
   await t.ctx.db.query("delete from jobs where kind = 'site-icons'");
-  const asked = icon(t, 'dev.azure.com', headers);
+  const asked = Promise.all([icon(t, 'dev.azure.com', headers), icon(t, 'dev.azure.com', headers)]);
   await icon(t, 'unheard.invalid', headers);
   const jobs = await t.ctx.db.query<{ sites: string[] }>("select payload -> 'sites' as sites from jobs where kind = 'site-icons'");
   await t.ctx.db.query("insert into sprout_site_icons (host, type, bytes) values ('dev.azure.com', 'image/png', $1)", [png]);
-  expect([jobs.map((j) => j.sites), (await asked).headers.get('content-type')]).toEqual([[['dev.azure.com']], 'image/png']);
+  expect([jobs.map((j) => j.sites), (await asked)[1].headers.get('content-type')]).toEqual([[['dev.azure.com']], 'image/png']);
 });

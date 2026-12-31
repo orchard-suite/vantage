@@ -5,7 +5,7 @@
  * that somebody read a link to it.
  */
 import type { AppContext } from '../context.ts';
-import type { Db } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import { HOST } from '../guard/outbound.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { fetchSiteIcon } from './icons.ts';
@@ -26,6 +26,12 @@ export async function askSites(db: Db, orgId: string, sites: readonly string[]):
   const kept = new Set((await db.query<{ host: string }>(`select host from sprout_site_icons where host = any($1::text[]) and ${FRESH}`, [sites])).map((r) => r.host));
   const left = sites.filter((s) => !kept.has(s));
   for (let i = 0; i < left.length; i += A_JOB) await enqueue(db, { orgId, kind: 'site-icons', payload: { sites: left.slice(i, i + A_JOB) } });
+}
+
+/** Asks for one app's logo as a page that shows it is read: one job waits for it, however many read that page. Never in a save's transaction, where two of them would wait on each other. */
+export async function askSite(db: Db, orgId: string, host: string): Promise<void> {
+  if (await maybe(db, `select 1 from sprout_site_icons where host = $1 and ${FRESH}`, [host])) return;
+  await enqueue(db, { orgId, kind: 'site-icons', payload: { sites: [host] }, dedupeKey: `site-icon:${host}` });
 }
 
 /** Fetches and keeps the icon of each site with none new by now; a site with none is kept as one with none. */
