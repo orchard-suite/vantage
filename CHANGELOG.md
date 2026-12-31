@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.159.0](https://github.com/orchard-suite/vantage/compare/v11.158.0...v11.159.0) (2026-12-31)
+
+### Features
+
+* **vantage:** open a space's activity from its menu ([edace24](https://github.com/orchard-suite/vantage/commit/edace24afec72bdbe94af9aa56ded8c5d98009c7))
+
+## [11.158.0](https://github.com/orchard-suite/vantage/compare/v11.157.0...v11.158.0) (2026-12-31)
+
+### Features
+
+* **vantage:** show an item's files as pictures ([3bc860f](https://github.com/orchard-suite/vantage/commit/3bc860f7d1db3c64da9a10e855140c952ada6bae))
+
 ## [11.157.0](https://github.com/orchard-suite/vantage/compare/v11.156.1...v11.157.0) (2026-12-31)
 
 ### Features

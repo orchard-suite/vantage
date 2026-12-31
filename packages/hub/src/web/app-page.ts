@@ -31,7 +31,7 @@ export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' 
  * records (or one registry's), its docs, or another of its parts by tab.
  * A page in a space that names none lights the space's own row.
  */
-export type FrameNode = 'room' | 'work' | 'goals' | 'map' | `work:${string}` | 'records' | `records:${string}` | 'standard' | 'people' | 'docs' | 'jobs' | `part:${string}`;
+export type FrameNode = 'room' | 'work' | 'goals' | 'map' | `work:${string}` | 'records' | `records:${string}` | 'standard' | 'people' | 'docs' | 'activity' | 'jobs' | `part:${string}`;
 
 /** One step of the breadcrumb; the last one is the page itself. A label shaped like a key draws as a key chip. */
 export interface Crumb {

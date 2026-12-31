@@ -1983,10 +1983,12 @@ export interface IndexTarget {
     connect an agent, and the sign-in ID. `/account` redirects here.
   - A space's settings (`/settings/spaces/:slug`): its name, scope,
     program, and level, its members and invites (authors), its kinds of
-    work, connectors, publications, journal, Authority, source and
-    access, and activity. The workspace page's old tabs
-    (`?tab=members|connectors|publications|settings|activity`) redirect
-    to their section.
+    work, connectors, publications, journal, Authority, and source and
+    access. The workspace page's old tabs
+    (`?tab=members|connectors|publications|settings`) redirect
+    to their section. What happened in a space is a section of the space,
+    Activity (`/w/:slug/activity`), one line in the Spaces panel; its old
+    links (`?tab=activity`, and `#sp-activity` in the settings) open it.
   - First run: a person meets Today, as everyone does (VAN-5066); a
     space that holds nothing yet opens on what it can hold, each with its
     next move.
