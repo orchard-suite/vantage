@@ -10,7 +10,7 @@ import type { RoomBox } from '@vantage/host/contract';
 import { accessibleWorkspaces } from '../../authz.ts';
 import { dayOf, dayStart, minuteText, atText } from '../../day.ts';
 import { computersNow, type OwnComputer } from '../../sprout/room/computers.ts';
-import { freeOn, fits, leaner } from '../../sprout/room/fit.ts';
+import { freeOn, fits, leaner, typical } from '../../sprout/room/fit.ts';
 import { roomNow, sawNodes, slotsSince, waiting, type KeptRoom, type Slot } from '../../sprout/room/keep.ts';
 import { ownersOf, shapeKinds, type BoxOwner } from '../../sprout/room/who.ts';
 import { itemHref } from '../item-href.ts';
@@ -102,8 +102,8 @@ function needs(f: Facts, kept: KeptRoom, today: readonly Slot[], state: State, o
   });
   const looks = sum(today, (s) => s.looks);
   const used = looks >= LOOKS ? sum(today, (s) => s.used) / looks : undefined;
-  const typical = f.room.nodes.find((n) => n.ready && n.otherCpu !== undefined);
-  const lean = used !== undefined && f.builder && typical ? leaner(typical, f.builder, used) : undefined;
+  const node = typical(f.room);
+  const lean = used !== undefined && f.builder && node?.otherCpu !== undefined ? leaner(node, f.builder, used) : undefined;
   const kills = [...kept.kills].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).flatMap((k) => {
     const o = f.owners.get(k.conversation);
     if (!o) return [];
