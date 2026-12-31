@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.169.3](https://github.com/orchard-suite/vantage/compare/v11.169.2...v11.169.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** count an estate once all is read ([6ecbcdc](https://github.com/orchard-suite/vantage/commit/6ecbcdc371d765d914ab3cb0f478f457b14a9055))
+
 ## [11.169.2](https://github.com/orchard-suite/vantage/compare/v11.169.1...v11.169.2) (2026-12-31)
 
 ### Bug Fixes
