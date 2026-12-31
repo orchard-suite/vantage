@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { anchorLabel, type BoxAnchor, type LineAnchor, type SlideAnchor } from '../../../../hub/src/page-comments/contract.ts';
+import { anchorLabel, onReview, type BoxAnchor, type LineAnchor, type SlideAnchor } from '../../../../hub/src/page-comments/contract.ts';
 import type { CiteHost, CiteMark, SlidePick } from '../../../../viewer/src/cite.ts';
 import { Button } from '../../chat/ui/button.tsx';
 import { cn } from '../../chat/ui/cn.ts';
@@ -66,7 +66,7 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
     ],
     [layer],
   );
-  const marks = useMemo<readonly CiteMark[]>(() => placed.flatMap((p) => (p.comment.anchor.kind === 'passage' || p.comment.anchor.kind === 'picture' || p.comment.anchor.kind === 'epic' ? [] : [{ key: p.key, n: p.n, anchor: p.comment.anchor, result: p.batch && 'result' in p.comment ? p.comment.result : undefined }])), [placed]);
+  const marks = useMemo<readonly CiteMark[]>(() => placed.flatMap((p) => (p.comment.anchor.kind === 'passage' || onReview(p.comment.anchor) ? [] : [{ key: p.key, n: p.n, anchor: p.comment.anchor, result: p.batch && 'result' in p.comment ? p.comment.result : undefined }])), [placed]);
 
   const on = useLit();
   const litHere = on?.page === page ? on.key : undefined;

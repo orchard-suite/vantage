@@ -26,18 +26,16 @@ import { sproutConfigured } from '../sprout/credential.ts';
 import type { AskImage, ReadAsk } from '../sprout/desk-read.ts';
 import { sdkAsk } from '../sprout/desk-read-run.ts';
 import { readModel } from '../sprout/read-model.ts';
-import { bindingOf } from '../standards/inherit.ts';
-import { bindingName, scopeName, splitBinding } from '../standards/model.ts';
+import { boundBy } from '../standards/inherit.ts';
 import { editionOf } from '../standards/repo.ts';
 import type { KeptFinding } from './read.ts';
+import { SCREENS_MAX } from './screens.ts';
 
 /** How often a copy looks for screens to hold against what was approved. */
 const EVERY_MS = 5_000;
 /** A screen a copy took and never finished is taken again after this long. */
 const RETAKE_SECONDS = 180;
 const TRIES = 3;
-/** The most screens of one review it looks at, in the order of the work. */
-export const SCREENS_MAX = 40;
 /** The newest drawings of a piece of work and its epic that one screen is held against. */
 const DRAWINGS_MAX = 3;
 const FINDINGS_MAX = 3;
@@ -109,11 +107,9 @@ async function picturesFor(ctx: AppContext, t: Taken): Promise<{ readonly shippe
 async function standardFor(ctx: AppContext, t: Taken): Promise<{ readonly lines: ReadonlyMap<string, string>; readonly program: string }> {
   const [row] = await ctx.db.query<{ workspace_id: string }>('select workspace_id from items where id = $1', [t.item_id]);
   if (!row) return { lines: new Map(), program: '' };
-  const key = await bindingOf(ctx.db, t.org_id, row.workspace_id);
+  const { key, name } = await boundBy(ctx.db, t.org_id, row.workspace_id);
   const edition = await editionOf(ctx.db, t.org_id, key);
-  const scope = splitBinding(key)?.program ?? key;
-  const [named] = scope ? await ctx.db.query<{ name: string }>('select name from scopes where org_id = $1 and id = $2', [t.org_id, scope]) : [];
-  return { lines: new Map((edition?.body.lines ?? []).filter((l) => l.held === undefined).map((l) => [l.ref, l.position.line])), program: named?.name ?? (scope ? scopeName(scope) : bindingName(null, null)) };
+  return { lines: new Map((edition?.body.lines ?? []).filter((l) => l.held === undefined).map((l) => [l.ref, l.position.line])), program: name };
 }
 
 /** What the model said, kept only where it names a drawing or a line it was shown. */
@@ -178,6 +174,12 @@ export async function checkPass(ctx: AppContext, o: CheckRun): Promise<number> {
       return n;
     }
   }
+}
+
+/** Looks again at the screens of a plan it could not hold against anything: a fault that passed is no reason to leave them unchecked. Answers how many. */
+export async function checkAgain(ctx: AppContext, planId: string): Promise<number> {
+  const rows = await ctx.db.query("update review_checks set ended_at = null, outcome = null, taken_at = null, attempts = 0 where plan_id = $1 and outcome = 'failed' and n <= $2 returning id", [planId, SCREENS_MAX]);
+  return rows.length;
 }
 
 export interface ReviewChecks {

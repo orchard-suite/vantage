@@ -17,7 +17,7 @@ import { HttpError } from '../http.ts';
 import { ATTACHMENT_MAX_BYTES } from '../sprout/contract.ts';
 import { checkedFile, servedAs } from '../sprout/attachments.ts';
 import { QUOTE_CONTEXT_LENGTH, QUOTE_MAX_TEXT_LENGTH } from '../sprout/quotes.ts';
-import { COMMENT_ID, COMMENT_MAX_LENGTH, PARTS_PER_COMMENT, PICTURES_PER_COMMENT, type CommentPicture, type PartAnchor } from './contract.ts';
+import { COMMENT_ID, COMMENT_MAX_LENGTH, PARTS_PER_COMMENT, PICTURES_PER_COMMENT, onReview, type CommentPicture, type PartAnchor } from './contract.ts';
 import { Picture } from './picture.ts';
 import { batchOf, commentById, draftPages, draftsOn, dropDraft, pictureHeld, pictureKey, saveDraft, sentOn } from './store.ts';
 import { answerOffer, withWork } from './work.ts';
@@ -36,11 +36,14 @@ const Anchor = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('slide'), view: z.string().min(1).max(200), slide: z.number().int().min(0).max(999), id: Words.min(1).optional(), beside: z.object({ before: Words.optional(), after: Words.optional() }).strict().optional(), whole: z.literal(true).optional(), region: Region, words: z.string().max(500), title: Words.optional(), parts: z.array(z.object({ name: Words.min(1), region: Region }).strict()).max(PARTS_PER_COMMENT).optional() }).strict(),
   z.object({ kind: z.literal('picture'), item: z.string().min(1).max(100), file: z.string().min(1).max(100), screen: Words.min(1), region: Region.optional(), finding: z.string().min(1).max(200).optional() }).strict(),
   z.object({ kind: z.literal('epic'), key: z.string().min(1).max(100), title: Words, alone: z.literal(true).optional() }).strict(),
+  z.object({ kind: z.literal('work'), key: z.string().min(1).max(100), title: Words }).strict(),
+  z.object({ kind: z.literal('sprint'), key: z.string().min(1).max(100), title: Words }).strict(),
 ]) satisfies z.ZodType<PartAnchor>;
 const Draft = z
-  .object({ page: Page, title: z.string().max(300), address: z.string().min(1).max(512).optional(), anchor: Anchor, body: z.string().max(COMMENT_MAX_LENGTH), pictures: z.array(Picture).max(PICTURES_PER_COMMENT) })
+  .object({ page: Page, title: z.string().max(300), address: z.string().min(1).max(512).optional(), anchor: Anchor, body: z.string().max(COMMENT_MAX_LENGTH), pictures: z.array(Picture).max(PICTURES_PER_COMMENT), rule: z.literal(true).optional() })
   .strict()
-  .refine((d) => d.body.trim() || d.pictures.length, 'a comment says something or shows a picture');
+  .refine((d) => d.body.trim() || d.pictures.length, 'a comment says something or shows a picture')
+  .refine((d) => !d.rule || (onReview(d.anchor) && d.body.trim()), "a rule is words said on a sprint's review");
 
 export function pageCommentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -77,7 +80,7 @@ export function pageCommentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
   reg.add({ method: 'get', path: `${PREFIX}/pages`, summary: "Every page where the caller holds comments not sent, latest first, with how many", tag: 'comments', auth: 'user', responses: { '200': '{ pages: [{ page, title, count, updatedAt }] }' } });
   app.get(`${PREFIX}/pages`, async (c) => c.json({ pages: await draftPages(ctx.db, who(c).userId) }));
 
-  reg.add({ method: 'put', path: `${PREFIX}/:id`, params: ['id'], summary: 'Save one comment not sent, made or changed: the page, the part it points at, what it says, and its pictures', tag: 'comments', auth: 'user', body: { page: '/w/...', title: 'the page title', address: 'optional: its thing', anchor: '{ kind: passage | box | line | slide | picture | epic, ... }', body: 'the comment', pictures: '[picture]' }, responses: { '200': 'the comment', '409': 'it is already sent, or the page holds the most a batch takes' } });
+  reg.add({ method: 'put', path: `${PREFIX}/:id`, params: ['id'], summary: 'Save one comment not sent, made or changed: the page, the part it points at, what it says, and its pictures', tag: 'comments', auth: 'user', body: { page: '/w/...', title: 'the page title', address: 'optional: its thing', anchor: '{ kind: passage | box | line | slide | picture | epic | work | sprint, ... }', body: 'the comment', pictures: '[picture]', rule: "optional: true keeps it as a rule of the program's standard, on a sprint's review" }, responses: { '200': 'the comment', '409': 'it is already sent, or the page holds the most a batch takes' } });
   app.put(`${PREFIX}/:id`, async (c) => {
     const id = commentId(c.req.param('id'));
     const d = await body(c, Draft);

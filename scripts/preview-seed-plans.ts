@@ -7,6 +7,7 @@
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { goPass } from '../packages/hub/src/tracking/go-check.ts';
+import { proveItems } from '../packages/hub/src/tracking/commits.ts';
 import { endPlans } from '../packages/hub/src/tracking/plan-run.ts';
 import { seedReviewWork } from './preview-seed-review.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
@@ -15,8 +16,15 @@ type Call = (headers: Record<string, string>, method: string, path: string, body
 
 const day = (n: number): string => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
-/** Spreads a sprint's history over its two weeks, so its burndown falls day by day: what it held at the start, what joined on its third day, and a ship every day and a half. */
-async function backdate(t: TestApp, plan: string, done: readonly string[], joins: readonly string[]): Promise<void> {
+/** How many hours each piece of the finished sprint was built for, in the order they shipped. */
+const BUILT_HOURS = [22, 9, 27, 20, 31, 14, 7] as const;
+
+/**
+ * Spreads a sprint's history over its two weeks, so its burndown falls day by day and its clock shows where the time
+ * went: what it held at the start, what joined on its third day, a ship every day and a half, each built in the hours
+ * before it, and a question that waited until its work could begin.
+ */
+async function backdate(t: TestApp, plan: string, done: readonly string[], joins: readonly string[], asked: string): Promise<void> {
   const at = (n: number): string => new Date(Date.now() + n * 86_400_000).toISOString();
   const set = (keys: readonly string[], when: string, which: string): Promise<unknown> => t.ctx.db.query(`update item_events e set at = $2 from items i where i.id = e.item_id and i.org_id = $3 and i.key = any($1::text[]) and ${which}`, [[...keys], when, DEFAULT_ORG]);
   await t.ctx.db.query("select item_event_months(now() - interval '1 month', now())");
@@ -24,7 +32,18 @@ async function backdate(t: TestApp, plan: string, done: readonly string[], joins
   await set(done, at(-14.1), "e.type = 'planned'");
   await set(joins, at(-12), "e.type = 'planned'");
   await set([plan], at(-14), "e.type = 'moved'");
-  for (const [i, key] of done.entries()) await set([key], at(-11.5 + i * 1.5), "e.type = 'moved'");
+  for (const [i, key] of done.entries()) {
+    const shipped = -11.5 + i * 1.5;
+    const began = shipped - BUILT_HOURS[i % BUILT_HOURS.length]! / 24;
+    await set([key], at(began), "e.type = 'claimed'");
+    await t.ctx.db.query("update item_events e set data = e.data - 'began' from items i where i.id = e.item_id and i.org_id = $1 and i.key = $2 and e.type = 'claimed'", [DEFAULT_ORG, key]);
+    await set([key], at(shipped), "e.type in ('ran', 'released', 'moved', 'linked')");
+    if (key !== asked) continue;
+    await set([key], at(began - 0.7), "e.type = 'asked'");
+    await set([key], at(began - 0.05), "e.type = 'answered'");
+    // The ask moved it to wait, and the answer moved it back.
+    await set([key], at(began - 0.7), "e.type = 'moved' and e.data ->> 'class' = 'waiting'");
+  }
 }
 
 export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers: Record<string, string>; readonly email: string }, sam: { readonly headers: Record<string, string>; readonly email: string }, agent: Record<string, string>, space: string): Promise<void> {
@@ -58,13 +77,20 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
   await fill(two, [...review.start, twoLeft[0]!]);
   await call(ada.headers, 'POST', `/items/${two}/move`, { to: 'running' });
   await fill(two, review.joins);
+  await call(agent, 'POST', `/items/${review.asks.item}/move`, review.asks.ask);
+  await call(ada.headers, 'POST', `/items/${review.asks.item}/answer`, { option: review.asks.answer });
   // Each shipped item reports its builder's time, so the review splits where the time went.
   for (const [i, k] of twoDone.entries()) {
     await call(agent, 'POST', `/items/${k}/hold`, { claim: 60 });
     await call(agent, 'POST', `/items/${k}/release`, { run: { summary: 'Built it.', proof: [], seconds: (90 + i * 40) * 60 } });
+    await review.meet(k);
     await call(ada.headers, 'POST', `/items/${k}/move`, { to: 'done', note: 'Shipped.' }).catch(() => undefined);
+    // Its commit and the release that carried it, as a git connector reports them.
+    const at = new Date(Date.now() + (-11.5 + i * 1.5) * 86_400_000).toISOString();
+    const id = (await t.ctx.db.query<{ id: string }>('select id from items where org_id = $1 and key = $2', [DEFAULT_ORG, k]))[0]!.id;
+    await proveItems(t.ctx, DEFAULT_ORG, new Map([[id, [{ repository: 'git.example.com/beacon/app', sha: String(i + 1).repeat(40), at, release: { tag: `v2.${14 + i}.0`, at } }]]]));
   }
-  await backdate(t, two, twoDone, review.joins);
+  await backdate(t, two, twoDone, review.joins, review.asks.item);
   // Its end day passed, so its cadence finishes it, makes Sprint 3, and carries what is left there.
   await endPlans(t.ctx, DEFAULT_ORG, day(0));
   await goPass(t.ctx, DEFAULT_ORG);

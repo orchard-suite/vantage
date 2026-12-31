@@ -1,29 +1,42 @@
 /**
- * The review page of a finished sprint (VAN-3211), read fresh from what the
- * hub holds: nothing of it is kept apart. What does not match comes first
- * (check.ts finds it), then what its owner said last time beside what was
- * done about it, then each finished epic with its screens, then what
- * changed with no picture to show it.
+ * The page of a finished sprint (VAN-3211), read fresh from what the hub
+ * holds: nothing of it is kept apart. Its counts and its clock are the
+ * plan's own history (plan-review.ts), each piece of work is told in its
+ * item's words (pieces.ts), and what does not match was found by check.ts.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
-import { dayOf, nearDay, calendarDay } from '../day.ts';
+import { accessibleWorkspaces } from '../authz.ts';
+import { calendarDay, dayOf, minuteText } from '../day.ts';
+import { recordUrl } from '../decisions/read.ts';
+import { refOf } from '../decisions/repo.ts';
 import { excerptOf } from '../desk/stage.ts';
+import { showcasesMade } from '../jobs/showcase-queue.ts';
 import { sproutConfigured } from '../sprout/credential.ts';
+import { boundBy } from '../standards/inherit.ts';
 import { anchorLabel, type PartAnchor } from '../page-comments/contract.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { people } from '../tracking/item-turn.ts';
 import { isOwner } from '../tracking/owner.ts';
+import { planReview, type ReviewWork } from '../tracking/plan-review.ts';
+import { carriedCounts, carriedText } from '../tracking/plans.ts';
 import { showcasePath } from '../tracking/showcase-rules.ts';
 import type { Showcase } from '../tracking/showcase-shape.ts';
+import { stepPartSql } from '../tracking/sql-rules.ts';
 import type { ItemState } from '../tracking/state.ts';
 import { itemHref } from '../web/item-href.ts';
-import type { Against, Region, ReviewCard, ReviewEpic, ReviewFinding, ReviewMade, ReviewPage, ReviewPicture, ReviewSaid } from './contract.ts';
-import { fileSrc, PLAN_ORDER, refTo, screensOf, SHIPPED_SQL, unseenOf, type ShippedItem } from './screens.ts';
+import { builtIn, clockPage, laneBars } from './clock.ts';
+import type { Against, Region, ReviewCard, ReviewEpic, ReviewFinding, ReviewLeft, ReviewMade, ReviewPage, ReviewPicture, ReviewSaid } from './contract.ts';
+import { piecesOf, whoAsked, type PieceItem } from './pieces.ts';
+import { ruleHome } from './rule.ts';
+import { fileSrc, PLAN_ORDER, refTo, SCREENS_MAX, screensOf, SHIPPED_SQL, type ShippedItem } from './screens.ts';
 
 /** The page whose layer holds a review's comments: the plan's own, at its review, so they never mix with comments on the page itself. */
 export const reviewLayer = (slug: string, key: string): string => `${itemHref(slug, key)}#review`;
+
+/** Work still to do, as its Start reads it. */
+const leftTo = (i: ShippedItem & { readonly class: string }): ReviewLeft => ({ ...refTo(i), ...(i.class === 'in-progress' ? { going: true as const } : {}) });
 
 /** What the check wrote of one picture (check.ts). */
 export interface KeptFinding {
@@ -38,10 +51,11 @@ interface CheckRow {
   readonly screen: string;
   readonly ended: boolean;
   readonly outcome: string | null;
+  readonly n: number;
   readonly findings: readonly KeptFinding[];
 }
 
-const checksOf = (db: Db, planId: string): Promise<CheckRow[]> => db.query<CheckRow>('select item_id, file_id, screen, ended_at is not null as ended, outcome, findings from review_checks where plan_id = $1 order by n, id', [planId]);
+const checksOf = (db: Db, planId: string): Promise<CheckRow[]> => db.query<CheckRow>('select item_id, file_id, screen, ended_at is not null as ended, outcome, n, findings from review_checks where plan_id = $1 order by n, id', [planId]);
 
 /** The findings on work the reader sees, in the order of the work. */
 function findingsOf(rows: readonly CheckRow[], byId: ReadonlyMap<string, ShippedItem>): ReviewFinding[] {
@@ -56,28 +70,29 @@ function findingsOf(rows: readonly CheckRow[], byId: ReadonlyMap<string, Shipped
 }
 
 /** What a review comment sat on, as a page draws it again. */
-export function placeOf(a: PartAnchor): { readonly place: string; readonly epic?: string; readonly on?: { readonly picture: ReviewPicture; readonly region?: Region } } {
+export function placeOf(a: PartAnchor): { readonly place: string; readonly on?: { readonly picture: ReviewPicture; readonly region?: Region } } {
   if (a.kind === 'picture') return { place: a.screen, on: { picture: { item: a.item, file: a.file, src: fileSrc(a.item, a.file), screen: a.screen }, ...(a.region ? { region: a.region } : {}) } };
-  if (a.kind === 'epic') return { place: anchorLabel(a), epic: a.key };
-  return { place: '' };
+  return { place: a.kind === 'epic' ? a.title : anchorLabel(a) };
 }
 
-interface MadeRow extends ShippedItem {
+interface Visible {
+  readonly sql: string;
+  readonly params: readonly unknown[];
+}
+
+interface SaidRow extends ShippedItem {
   readonly comment: string;
   readonly anchor: PartAnchor;
   readonly body: string;
-  readonly plan: string | null;
-  readonly plan_class: string | null;
 }
 
-const MADE_SQL = `select c.id as comment, c.anchor, c.body, i.id, i.key, i.title, w.slug as workspace, i.parent_id, i.ticks, pl.title as plan, pl.class as plan_class
-  from page_comments c join items i on i.id = c.item_id join workspaces w on w.id = i.workspace_id left join items pl on pl.id = i.plan_id`;
-
 /** What the owner said in earlier reviews that this sprint did something about: work of theirs that shipped in it, or outside any plan while it ran. */
-async function saidBefore(ctx: AppContext, plan: ItemState, vis: { readonly sql: string; readonly params: readonly unknown[] }): Promise<ReviewSaid[]> {
+async function saidBefore(ctx: AppContext, plan: ItemState, vis: Visible): Promise<ReviewSaid[]> {
   if (plan.owner?.kind !== 'user') return [];
-  const rows = await ctx.dbRead.query<MadeRow>(
-    `${MADE_SQL} where c.user_id = $1 and i.org_id = $2 and i.class = 'done' and (i.plan_id = $3 or (i.plan_id is null and i.state_since between $4 and $5)) and ${vis.sql} order by c.created_at, c.id`,
+  const rows = await ctx.dbRead.query<SaidRow>(
+    `select c.id as comment, c.anchor, c.body, i.id, i.key, i.title, w.slug as workspace, i.parent_id, i.ticks
+       from page_comments c join items i on i.id = c.item_id join workspaces w on w.id = i.workspace_id
+      where c.user_id = $1 and i.org_id = $2 and i.class = 'done' and (i.plan_id = $3 or (i.plan_id is null and i.state_since between $4 and $5)) and ${vis.sql} order by c.created_at, c.id`,
     [plan.owner.id, plan.orgId, plan.id, plan.began ?? plan.createdAt, plan.stateSince, ...vis.params],
   );
   const screens = [...(await screensOf(ctx.dbRead, rows)).values()].flat();
@@ -89,16 +104,43 @@ async function saidBefore(ctx: AppContext, plan: ItemState, vis: { readonly sql:
   });
 }
 
-/** The comments of this review with the work each became, and where that work waits now. */
-async function madeOf(ctx: AppContext, plan: ItemState, vis: { readonly sql: string; readonly params: readonly unknown[] }): Promise<ReviewPage['made']> {
-  const ids = plan.review?.ended?.made ?? [];
-  if (!ids.length) return undefined;
-  const rows = await ctx.dbRead.query<MadeRow>(`${MADE_SQL} where c.item_id = any($1::text[]) and i.org_id = $2 and ${vis.sql} order by c.n, c.id`, [[...ids], plan.orgId, ...vis.params]);
-  if (!rows.length) return undefined;
-  const plans = [...new Set(rows.map((r) => r.plan))];
-  const [one] = plans;
-  const where = plans.length > 1 || !one ? 'In the backlog. Nothing starts until you start it.' : rows[0]!.plan_class === 'not-started' ? `In ${one}, which has not started. Nothing starts until you start it.` : `In ${one}.`;
-  return { rows: rows.map((r): ReviewMade => ({ id: r.comment, words: r.body, ...placeOf(r.anchor), item: refTo(r) })), where };
+interface MadeRow {
+  readonly comment: string;
+  readonly anchor: PartAnchor;
+  readonly body: string;
+  readonly key: string | null;
+  readonly title: string | null;
+  readonly workspace: string | null;
+  readonly class: string | null;
+  readonly plan: string | null;
+  readonly prefix: string | null;
+  readonly number: number | null;
+  readonly home: string | null;
+}
+
+/** The comments of this review with what each became: its work, as the reader may see it and where it waits now, and the rule that keeps it. */
+async function madeOf(ctx: AppContext, p: Principal, plan: ItemState, vis: Visible): Promise<ReviewMade[]> {
+  const { made = [], kept = [] } = plan.review?.ended ?? {};
+  if (!made.length && !kept.length) return [];
+  const [rows, open] = await Promise.all([
+    ctx.dbRead.query<MadeRow>(
+      `select c.id as comment, c.anchor, c.body, i.key, i.title, w.slug as workspace, i.class, pl.title as plan, r.prefix, d.number, r.workspace_id as home
+         from page_comments c left join items i on i.id = c.item_id and i.org_id = $3 and ${vis.sql} left join workspaces w on w.id = i.workspace_id left join items pl on pl.id = i.plan_id
+         left join decisions d on d.id = c.record_id left join decision_registries r on r.id = d.registry_id and r.org_id = $3
+        where c.item_id = any($1::text[]) or c.record_id = any($2::text[]) order by c.n, c.id`,
+      [[...made], [...kept], plan.orgId, ...vis.params],
+    ),
+    accessibleWorkspaces(ctx.dbRead, p),
+  ]);
+  const slugs = new Map(open.map((w) => [w.id, w.slug]));
+  const homes = [...new Set(rows.flatMap((r) => (r.home && slugs.has(r.home) ? [r.home] : [])))];
+  const bound = new Map(await Promise.all(homes.map(async (id): Promise<[string, string]> => [id, (await boundBy(ctx.dbRead, plan.orgId, id)).name])));
+  return rows.flatMap((r): ReviewMade[] => {
+    const work = r.key && r.title && r.workspace ? { ...refTo({ key: r.key, title: r.title, workspace: r.workspace }), ...(r.class === 'done' ? { done: true as const } : {}), ...(r.plan ? { plan: r.plan } : {}) } : undefined;
+    const standard = r.home ? bound.get(r.home) : undefined;
+    const rule = standard && r.prefix && r.number !== null ? { url: recordUrl(slugs.get(r.home!)!, refOf({ prefix: r.prefix, number: r.number })), standard } : undefined;
+    return work || rule ? [{ id: r.comment, words: r.body, place: placeOf(r.anchor).place, ...(work ? { work } : {}), ...(rule ? { rule } : {}) }] : [];
+  });
 }
 
 /** The owner's next draft plan, which a comment's work joins: the one that starts first, else the newest. */
@@ -112,65 +154,146 @@ export async function nextDraft(db: Db, orgId: string, ownerId: string): Promise
   return rows[0];
 }
 
-interface EpicRow {
-  readonly id: string;
-  readonly key: string;
-  readonly title: string;
-  readonly workspace: string;
+/** What a piece of work says it did, in a sentence: its showcase's own, else the first of its body. */
+export const saysOf = (r: { readonly showcase: Showcase | null; readonly body: string | null }): string | undefined => (r.showcase?.verdict === 'made' ? r.showcase.sentence : excerptOf(r.body ?? '') || undefined);
+
+/** Work the plan held, with what the page reads from it. */
+interface HeldRow extends PieceItem {
+  readonly class: string;
   readonly showcase: Showcase | null;
-  readonly body: string | null;
 }
 
-/** What a piece of work says it did, in a sentence: its showcase's own, else the first of its body. */
-export const saysOf = (r: Pick<EpicRow, 'showcase' | 'body'>): string | undefined => (r.showcase?.verdict === 'made' ? r.showcase.sentence : excerptOf(r.body ?? '') || undefined);
+const heldSql = (vis: Visible): string =>
+  `select i.id, i.key, i.title, w.slug as workspace, i.parent_id, i.ticks, i.class, i.showcase, i.labels ->> 'type' as type, b.text as body
+     from items i join workspaces w on w.id = i.workspace_id left join item_bodies b on b.id = i.body_id where i.org_id = $1 and i.id = any($2::text[]) and ${vis.sql} ${PLAN_ORDER}`;
 
-/** The review of a finished plan as the reader may see it; none for a plan that asks for none. */
-export async function reviewPageOf(ctx: AppContext, p: Principal, plan: ItemState, slug: string, today: string = dayOf()): Promise<ReviewPage | undefined> {
-  if (!plan.review) return undefined;
-  const reach = await reachOf(ctx, p);
-  const vis = visibleWhere(reach, 3);
-  const items = await ctx.dbRead.query<ShippedItem>(`${SHIPPED_SQL} and ${vis.sql} ${PLAN_ORDER}`, [plan.orgId, plan.id, ...vis.params]);
-  const groups = [...new Set(items.map((i) => i.parent_id ?? i.id))];
-  const yours = isOwner(plan.owner, p) && !p.module && !p.viewAs;
-  const seen = visibleWhere(reach, 2);
-  const [screens, unseen, checks, epics, said, made, next, names] = await Promise.all([
-    screensOf(ctx.dbRead, items),
-    unseenOf(ctx.dbRead, plan.orgId, items),
-    checksOf(ctx.dbRead, plan.id),
-    ctx.dbRead.query<EpicRow>(`select i.id, i.key, i.title, w.slug as workspace, i.showcase, b.text as body from items i join workspaces w on w.id = i.workspace_id left join item_bodies b on b.id = i.body_id where i.id = any($1::text[]) and ${seen.sql}`, [groups, ...seen.params]),
-    saidBefore(ctx, plan, visibleWhere(reach, 6)),
-    madeOf(ctx, plan, visibleWhere(reach, 3)),
-    plan.owner?.kind === 'user' && !plan.review.ended ? nextDraft(ctx.dbRead, plan.orgId, plan.owner.id) : undefined,
-    people(ctx, [plan.owner?.kind === 'user' ? plan.owner.id : null, plan.review.ended?.by ?? null]),
+interface PartRow {
+  readonly parent_id: string;
+  readonly done: number;
+  readonly of: number;
+}
+
+/** How far each epic is: its parts that are done, and the open ones the reader may see. */
+async function partsOf(db: Db, orgId: string, epics: readonly string[], vis: Visible): Promise<Map<string, NonNullable<ReviewEpic['parts']>>> {
+  if (!epics.length) return new Map();
+  const [counts, left] = await Promise.all([
+    db.query<PartRow>(`select c.parent_id, (count(*) filter (where c.class = 'done'))::int as done, count(*)::int as of from items c where c.parent_id = any($1::text[]) and c.class <> 'parked' and not ${stepPartSql('c.parent_id')} group by 1`, [epics]),
+    db.query<ShippedItem & { readonly class: string }>(
+      `select i.id, i.key, i.title, w.slug as workspace, i.parent_id, i.ticks, i.class from items i join workspaces w on w.id = i.workspace_id join item_kinds k on k.id = i.kind_id
+        where i.org_id = $1 and i.parent_id = any($2::text[]) and i.class not in ('done', 'parked') and coalesce(k.root, '') <> 'task' and ${vis.sql} order by i.rank collate "C" nulls last, i.key`,
+      [orgId, epics, ...vis.params],
+    ),
   ]);
-  const byId = new Map(items.map((i) => [i.id, i]));
-  const epicOf = new Map(epics.map((e) => [e.id, e]));
-  const drawn = groups.flatMap((g): ReviewEpic[] => {
-    const e = epicOf.get(g);
-    const own = screens.get(g) ?? [];
-    // Work in no epic shows when it changed a screen; the rest of it is in how the sprint went.
-    if (!e || (byId.has(g) && !own.length)) return [];
-    const says = saysOf(e);
-    return [{ ...refTo(e), ...(says ? { says } : {}), ...(e.showcase?.verdict === 'made' ? { page: showcasePath(e.workspace, e.key) } : {}), ...(byId.has(g) ? { alone: true as const } : {}), screens: own }];
-  });
-  const { ended } = plan.review;
-  const owner = plan.owner?.kind === 'user' ? names.get(plan.owner.id) : undefined;
+  return new Map(counts.map((c) => [c.parent_id, { done: c.done, of: c.of, left: left.filter((l) => l.parent_id === c.parent_id).map(leftTo) }]));
+}
+
+/** The item a showcase of the sprint is asked of: its one epic or its one piece of work, once that is done, else the sprint itself: a page waits for its item to be done. None where no job `made` one. */
+function showcaseOf(made: boolean, plan: ItemState, slug: string, solo: HeldRow | undefined): { readonly showcase?: ReviewPage['showcase']; readonly says?: string } {
+  const of = solo?.class === 'done' ? solo : { key: plan.key, workspace: slug, showcase: plan.showcase, class: plan.class };
+  const s = of.showcase;
+  const page = s?.verdict === 'made' ? showcasePath(of.workspace, of.key) : undefined;
+  const pending = s && s.verdict !== 'none' && s.ask && (s.verdict === 'asked' || s.ask.at > s.at);
   return {
+    ...(of.class === 'done' && (made || page) ? { showcase: { item: of.key, ...(made ? { makes: true as const } : {}), ...(page ? { page } : {}), ...(pending ? { asked: s.ask!.audience ? { for: s.ask!.audience } : {} } : {}) } } : {}),
+    ...(s?.verdict === 'made' ? { says: s.sentence } : {}),
+  };
+}
+
+/** The work of a finished plan by epic: each piece under the epic that holds it, an epic the plan held itself before its parts, and last the work that is part of none. */
+function groupsOf(shipped: readonly HeldRow[], epics: ReadonlyMap<string, HeldRow>): { readonly epic?: HeldRow; readonly items: readonly HeldRow[] }[] {
+  const by = new Map<string, HeldRow[]>();
+  const parents = new Set(shipped.map((i) => i.parent_id));
+  for (const i of shipped) {
+    const at = parents.has(i.id) ? i.id : i.parent_id && epics.has(i.parent_id) ? i.parent_id : '';
+    by.set(at, at === i.id ? [i, ...(by.get(at) ?? [])] : [...(by.get(at) ?? []), i]);
+  }
+  return [...by].sort(([a], [b]) => (a ? 0 : 1) - (b ? 0 : 1)).map(([id, items]) => ({ ...(id ? { epic: epics.get(id)! } : {}), items }));
+}
+
+/** When a review ended, as a sentence reads it: at 2:14 PM today, on Dec 28 before. */
+const endedWhen = (at: string, today: string): string => (dayOf(at) === today ? `at ${minuteText(at)}` : `on ${calendarDay(dayOf(at), today)}`);
+
+/** A closed plan as its page reads it, for whoever may see it: open for its owner to review, over, or from before a plan asked for a review. None for one that is not closed. */
+export async function reviewPageOf(ctx: AppContext, p: Principal, plan: ItemState, slug: string, today: string = dayOf()): Promise<ReviewPage | undefined> {
+  if (plan.class !== 'done' && plan.class !== 'parked') return undefined;
+  const db = ctx.dbRead;
+  const [facts, reach] = await Promise.all([planReview(db, plan.id), reachOf(ctx, p)]);
+  if (!facts) return undefined;
+  const vis = visibleWhere(reach, 3);
+  const ids = facts.work.map((w) => w.id);
+  const rows = await db.query<HeldRow>(heldSql(vis), [plan.orgId, ids, ...vis.params]);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const work = facts.work.flatMap((w) => (byId.has(w.id) ? [{ ...w, item: byId.get(w.id)! }] : []));
+  const outcome = new Map(work.map((w) => [w.id, w]));
+  const shipped = facts.never ? [] : rows.filter((r) => outcome.get(r.id)!.outcome === 'shipped');
+  const { ended } = plan.review ?? {};
+  const state = plan.review ? (ended ? 'over' : 'open') : 'past';
+  const yours = isOwner(plan.owner, p) && !p.module && !p.viewAs;
+  const parents = [...new Set(shipped.flatMap((i) => i.parent_id ?? []))];
+  const [screens, checks, above, parts, said, made, next, home, asks, carries, writes] = await Promise.all([
+    screensOf(db, shipped),
+    checksOf(db, plan.id),
+    parents.length ? db.query<HeldRow>(heldSql(vis), [plan.orgId, parents, ...vis.params]) : [],
+    partsOf(db, plan.orgId, parents, vis),
+    state === 'open' ? saidBefore(ctx, plan, visibleWhere(reach, 6)) : [],
+    madeOf(ctx, p, plan, visibleWhere(reach, 4)),
+    state === 'open' && plan.owner?.kind === 'user' ? nextDraft(db, plan.orgId, plan.owner.id) : undefined,
+    yours && !facts.never ? ruleHome(ctx, p, plan) : undefined,
+    db.query<{ item_id: string; at: string; to: unknown }>("select item_id, to_json(at) #>> '{}' as at, data -> 'to' as to from item_events where item_id = any($1::text[]) and type = 'asked' order by position", [rows.map((r) => r.id)]),
+    carriedCounts(db, work.filter((w) => w.outcome === 'moved').map((w) => w.id)),
+    showcasesMade(db, plan.orgId),
+  ]);
+  const askedIds = asks.flatMap((a) => (Array.isArray(a.to) ? (a.to as readonly { readonly kind: string; readonly id: string }[]).flatMap((o) => (o.kind === 'user' ? [o.id] : [])) : []));
+  const names = await people(ctx, [...new Set([...(plan.owner?.kind === 'user' ? [plan.owner.id] : []), ...(ended ? [ended.by] : []), ...askedIds])]);
+  const who = whoAsked(p.userId, names);
+  const epicsById = new Map([...above, ...shipped].map((e) => [e.id, e]));
+  const groups = groupsOf(shipped, epicsById);
+  const all = [...screens.values()].flat();
+  const pieces = await piecesOf(db, plan.orgId, shipped, all, new Map(work.map((w) => [w.id, { added: w.added === true, built: w.lane ? builtIn(w.lane) : 0 }])), facts.clock, who);
+  const solo = groups.length === 1 ? (groups[0]!.epic ?? (shipped.length === 1 ? shipped[0] : undefined)) : undefined;
+  const { showcase, says } = showcaseOf(writes, plan, slug, solo);
+  const owner = plan.owner?.kind === 'user' ? names.get(plan.owner.id) : undefined;
+  const waited = work.filter((w) => w.lane?.you.length);
+  const waitedOn = [...new Set(asks.filter((a) => waited.some((w) => w.id === a.item_id) && facts.clock && Date.parse(a.at) < facts.clock.to).map((a) => who(a.to)))];
+  const lanes = work.length > 1 || work.some((w) => w.outcome !== 'shipped') ? [...shipped.map((r) => outcome.get(r.id)!), ...work.filter((w) => w.outcome !== 'shipped')] : [];
+  const { clock } = facts;
+  const missed = checks.filter((c) => c.outcome === 'failed');
+  const count = (o: ReviewWork['outcome']): number => facts.work.filter((w) => w.outcome === o).length;
+  return {
+    state,
     layer: reviewLayer(slug, plan.key),
-    ...(ended ? { ended: { how: ended.how, by: ended.by === p.userId ? 'You' : (names.get(ended.by) ?? 'Someone'), when: nearDay(dayOf(ended.at), today) } } : {}),
+    ...(ended ? { ended: { how: ended.how, by: ended.by === p.userId ? 'You' : (names.get(ended.by) ?? 'Someone'), when: endedWhen(ended.at, today) } } : {}),
     ...(yours ? { yours: true as const } : {}),
     ...(owner && !yours ? { owner } : {}),
-    finished: calendarDay(dayOf(plan.stateSince), today),
-    shipped: items.length,
-    screens: [...screens.values()].flat().length,
+    ...(says ? { says } : {}),
+    counts: { held: facts.promised, added: facts.added, shipped: facts.shipped, moved: facts.moved, removed: facts.removed, dropped: count('dropped'), open: count('open'), ...(facts.next ? { next: facts.next } : {}) },
+    ...(clock
+      ? {
+          clock: {
+            ...clockPage(clock, today),
+            ...(waited.length ? { asked: { pieces: waited.length, who: waitedOn.length === 1 ? waitedOn[0]! : 'people' } } : {}),
+            lanes: lanes.map((w) => {
+              const built = w.lane ? builtIn(w.lane) : 0;
+              const times = carries.get(w.id) ?? 0;
+              return { ...refTo(w.item), outcome: w.outcome, bars: w.lane ? laneBars(w.lane, clock) : [], ...(built ? { built } : {}), ...(w.outcome === 'moved' && times >= 2 ? { carried: carriedText(times) } : {}) };
+            }),
+          },
+        }
+      : {}),
+    ...(facts.never ? { never: { todo: work.filter((w) => w.item.class !== 'done' && w.item.class !== 'parked').map((w) => leftTo(w.item)), shipped: work.filter((w) => w.item.class === 'done').map((w) => refTo(w.item)) } } : {}),
     ...(sproutConfigured(ctx.config) && checks.some((c) => !c.ended) ? { checking: true as const } : {}),
-    ...(checks.some((c) => c.outcome === 'failed') ? { unchecked: checks.filter((c) => c.outcome === 'failed').length } : {}),
+    ...(missed.length ? { unchecked: { n: missed.length, ...(state === 'open' && yours && sproutConfigured(ctx.config) && missed.some((c) => c.n <= SCREENS_MAX) ? { again: true as const } : {}) } } : {}),
     findings: findingsOf(checks, byId),
     said,
-    epics: drawn,
-    unseen,
+    epics: groups.map(({ epic, items }): ReviewEpic => {
+      const page = epic?.showcase?.verdict === 'made' ? { page: showcasePath(epic.workspace, epic.key) } : {};
+      const sentence = epic && epic !== solo && epic.showcase?.verdict === 'made' ? { says: epic.showcase.sentence } : {};
+      return { ...(epic ? { epic: refTo(epic) } : {}), ...sentence, ...page, ...(epic && parts.has(epic.id) ? { parts: parts.get(epic.id)! } : {}), pieces: items.map((i) => pieces.get(i.id)!) };
+    }),
     ...(next ? { goes: next.title } : {}),
-    ...(made ? { made } : {}),
+    ...(home ? { rules: { of: home.of, url: home.url } } : {}),
+    ...(showcase && !facts.never ? { showcase } : {}),
+    ...(made.length ? { made } : {}),
   };
 }
 

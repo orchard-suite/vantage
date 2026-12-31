@@ -691,6 +691,8 @@ features:
     - GET /api/v1/documents/:id/plan
     - POST /api/v1/plans/:key/refresh
     - POST /api/v1/plans/:key/review
+    - POST /api/v1/plans/:key/review/check
+    - POST /api/v1/plans/:key/rules
     - POST /api/v1/projects
     pages: [/w/:workspace/work/:key/plan]
     jobs: [forecast]

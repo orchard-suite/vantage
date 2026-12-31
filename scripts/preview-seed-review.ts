@@ -75,6 +75,10 @@ export interface ReviewSeed {
   /** The work to put in the sprint: what it held from the start, and what joined it while it ran. */
   readonly start: readonly string[];
   readonly joins: readonly string[];
+  /** Ticks every line a piece of work had to meet. */
+  readonly meet: (key: string) => Promise<void>;
+  /** One of them asked its owner a question before it was built, and what the owner picked. */
+  readonly asks: { readonly item: string; readonly ask: Record<string, unknown>; readonly answer: string };
   /** Adds what only a finished sprint has: where it does not match, and what was said last time. */
   readonly after: (plan: string, earlier: string) => Promise<void>;
 }
@@ -97,26 +101,34 @@ export async function seedReviewWork(t: TestApp, call: Call, ada: Person, sam: P
     const r = await t.app.request(`/api/v1/items/${key}/files?${q}`, { method: 'POST', headers: { ...ada.headers, 'content-type': type, 'idempotency-key': crypto.randomUUID() }, body });
     if (r.status >= 300) throw new Error(`${name} did not attach to ${key}: ${r.status} ${await r.text()}`);
   };
+  /** A piece of work as its item tells it: how it is now, the problem it solved, and the lines it has to meet. */
+  const lines = new Map<string, number>();
+  const piece = async (title: string, now: string, why: string, checks: readonly string[], more: Record<string, unknown> = {}): Promise<string> => {
+    const key = await put({ kind: 'BCN', title, body: `${now}\n\n## Why\n\n${why}\n\n## Done when\n\n${checks.map((l) => `- [ ] ${l}`).join('\n')}`, ...more });
+    lines.set(key, checks.length);
+    return key;
+  };
   const shot = async (key: string, name: PictureName, screen: string, when: 'before' | 'after'): Promise<void> => attach(key, `${name}.png`, 'image/png', await picture(name), { screen, when });
 
   const inbox = await epic('The Inbox shows each ask once', 'A person now sees every ask one time, and the count beside it is right.');
   await attach(inbox, 'inbox-drawn.png', 'image/png', await picture('inbox-drawn'));
-  const once = await put({ kind: 'BCD', title: 'Asks no longer repeat', parent: inbox });
+  const once = await piece('Asks no longer repeat', 'A person sees each ask once, however many agents raised it, and the count beside the Inbox is the number of rows in it.', 'Two agents that needed the same answer each filed a card. A person answered one, and the other stayed, so the Inbox never reached zero.', ['Two asks with one answer show as one row.', 'An answer clears every copy of its ask.', 'The count is the number of rows.'], { kind: 'BCD', parent: inbox });
+  await call(ada.headers, 'POST', `/items/${once}/notes`, { text: 'Measured on an Inbox of 400 asks:\n\n- The list opens in 90 milliseconds. It took 640 before.\n- An answer clears its copies in one write.' });
   await shot(once, 'inbox-before', 'Inbox', 'before');
   await shot(once, 'inbox-after', 'Inbox', 'after');
   await shot(once, 'inboxm-after', 'Inbox on a phone', 'after');
   const plans = await epic('Plans read at a glance', 'The whole program fits on one screen, and each row says what kind of work it is.');
-  const types = await put({ kind: 'BCD', title: 'Each row shows its type and size', body: 'Each row of the Work table now shows its type and its size.', parent: plans });
+  const types = await piece('Each row shows its type and size', 'Each row of the Work table now shows its type and its size.', 'A person opened each row to learn whether it was a bug, and how big it was.', ['Each row shows its type.', 'Each row shows its size.'], { kind: 'BCD', parent: plans });
   await shot(types, 'work-before', 'Work table', 'before');
   await shot(types, 'work-after', 'Work table', 'after');
-  const map = await put({ kind: 'BCD', title: 'The whole program fits on one map', parent: plans });
+  const map = await piece('The whole program fits on one map', 'One picture holds every big piece of work and says where each one stands.', 'No page answered the large question, where does all the work stand, so a person put it together from five lists.', ['Every epic of the program is on the map.', 'A color says where each one stands.', 'The map reads on a phone.'], { kind: 'BCD', parent: plans });
   await shot(map, 'map-after', 'Map', 'after');
-  const goals = await put({ kind: 'BCN', title: 'Goals open on a phone', body: 'A person reads the whole goal tree on a phone.' });
+  const goals = await piece('Goals open on a phone', 'A person reads the whole goal tree on a phone.', 'The goal tree was as wide as a desk, so on a phone it ran off the screen.', ['The tree folds to one column.', 'Each goal opens with one press.']);
   await shot(goals, 'goalsm-after', 'Goals on a phone', 'after');
-  const badge = await put({ kind: 'BCN', title: 'A read clears its badge' });
+  const badge = await piece('A read clears its badge', 'A badge clears the moment its thing is read, on every device.', 'A person read a page on the phone, and the desk still said it was new.', ['A read on one device clears the badge on the others.'], { labels: { type: 'bug' } });
   await call(ada.headers, 'POST', `/items/${badge}/notes`, { text: 'No picture: The badge draws the same. Only when it clears changed.' });
-  const library = await put({ kind: 'BCN', title: 'The library opens on Recent' });
-  const spend = await put({ kind: 'BCN', title: 'The digest says who wrote each line' });
+  const library = await piece('The library opens on Recent', 'The library opens on what a person read last.', 'It opened on the full list of 900 documents, and most visits go back to one read this week.', ['It opens on Recent.', 'It remembers another tab once one is picked.']);
+  const spend = await piece('The digest says who wrote each line', 'Each line of the morning digest names who wrote it.', 'A reader could not tell a line a person wrote from one an agent wrote.', ['Each line names its writer.']);
 
   // A person asked for one of them, and it names their request.
   await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Beacon requests', yaml: BEACON_REQUESTS });
@@ -131,6 +143,10 @@ export async function seedReviewWork(t: TestApp, call: Call, ada: Person, sam: P
   return {
     start: [once, badge],
     joins: [types, map, goals, library, spend],
+    meet: async (key) => {
+      for (let n = 1; n <= (lines.get(key) ?? 0); n++) await call(ada.headers, 'POST', `/items/${key}/ticks`, { criterion: n, note: 'Seen on the preview hub.' });
+    },
+    asks: { item: map, ask: { ask: '**Should the map open on one program or on all of them?**', header: 'What the map opens on', why: 'The first view decides what the map draws, so nothing goes on without it.', asks: 'choice', choices: [{ label: 'All of them', line: 'A person sees the whole estate at once.', pick: true, because: 'It is the question the map is for.' }, { label: 'One program', line: 'It opens on the program a person last read.' }] }, answer: 'All of them' },
     after: async (plan, earlier) => {
       for (const tell of pages) await tell();
       // A builder's commit changed the library's screen, and nobody said why there is no picture.

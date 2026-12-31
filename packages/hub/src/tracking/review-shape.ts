@@ -7,11 +7,12 @@
  */
 export type ReviewAct = 'open' | 'finish' | 'skip';
 
-/** What a `review` event says: the act, who took it, and the items their comments became, by id. */
+/** What a `review` event says: the act, who took it, the items their comments became, and the records that keep the ones they made rules, by id. */
 export interface ReviewEvent {
   readonly act: ReviewAct;
   readonly by?: string;
   readonly made?: readonly string[];
+  readonly kept?: readonly string[];
   /** What its owner said with it, for the history. */
   readonly note?: string;
 }
@@ -20,7 +21,7 @@ export interface ReviewEvent {
 export interface Review {
   /** When it opened: the hub's pass after the finish. */
   readonly at: string;
-  readonly ended?: { readonly at: string; readonly by: string; readonly how: 'finished' | 'skipped'; readonly made?: readonly string[] };
+  readonly ended?: { readonly at: string; readonly by: string; readonly how: 'finished' | 'skipped'; readonly made?: readonly string[]; readonly kept?: readonly string[] };
 }
 
 /** Whether a review still waits on its owner. */
@@ -30,5 +31,5 @@ export const reviewOpen = (r: Review | null): boolean => r !== null && !r.ended;
 export function reviewAfter(before: Review | null, d: ReviewEvent, at: string): Review | null {
   if (d.act === 'open') return { at };
   if (!before || !d.by || (before.ended && !(d.act === 'finish' && before.ended.how === 'skipped'))) return before;
-  return { ...before, ended: { at, by: d.by, how: d.act === 'finish' ? 'finished' : 'skipped', ...(d.made?.length ? { made: d.made } : {}) } };
+  return { ...before, ended: { at, by: d.by, how: d.act === 'finish' ? 'finished' : 'skipped', ...(d.made?.length ? { made: d.made } : {}), ...(d.kept?.length ? { kept: d.kept } : {}) } };
 }

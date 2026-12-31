@@ -146,10 +146,13 @@ type BareStage =
 const itemApi = (key: string, verb: string): string => `/api/v1/items/${encodeURIComponent(key)}/${verb}`;
 const EXCERPT = 200;
 
+/** The first paragraph of some Markdown, as plain words. */
+export const firstPara = (text: string): string =>
+  text.replace(/```[\s\S]*?```/g, '').split(/\n\s*\n/).map((x) => plainText(x).replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim()).find((x) => x) ?? '';
+
 /** The first paragraph of a body, above its first section, as plain words cut to the excerpt's length. */
 export function excerptOf(body: string): string {
-  const top = body.split(/^## /m)[0] ?? '';
-  const para = top.replace(/```[\s\S]*?```/g, '').split(/\n\s*\n/).map((x) => plainText(x).replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim()).find((x) => x) ?? '';
+  const para = firstPara(body.split(/^## /m)[0] ?? '');
   return para.length > EXCERPT ? `${para.slice(0, EXCERPT - 3).trimEnd()}...` : para;
 }
 

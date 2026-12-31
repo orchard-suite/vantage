@@ -3,7 +3,7 @@
  * is for, how much of it can start and how long it takes, then its work in
  * the order it runs. A draft is filled, reordered, and started here; a
  * running plan shows what is building and what needs its reader; a finished
- * one shows how it went. Orchestrate's Plans tab and a plan's own page draw
+ * one is its review (plan-review.tsx). Orchestrate's Plans tab and a plan's own page draw
  * this one part.
  */
 import { Fragment, useState, type DragEvent, type ReactNode } from 'react';
@@ -13,7 +13,6 @@ import type { SprintRow } from '../../../hub/src/web/sprint-page.ts';
 import type { StartAnswer } from '../../../hub/src/tracking/start.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { startedWords, startWords } from '../../../hub/src/web/start-words.ts';
-import { send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { readStart, useStarted } from '../lib/started.ts';
 import { useWrite } from '../lib/write.ts';
@@ -21,48 +20,22 @@ import { mentionSource } from '../chat/composer/menu-items.ts';
 import { AskChief } from '../frame/ask-chief.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { count, hours, typeWord } from './orchestrate-model.ts';
-import { Dot, Drop, item, Line, put, Toast, useRuns, type Oz } from './orchestrate-kit.tsx';
+import { Dot, Drop, put, Toast, useRuns } from './orchestrate-kit.tsx';
 import { Checking, Refresh } from './orchestrate-refresh.tsx';
 import { readAgain, stopCheck } from './plan-check.ts';
 import { asksFirst, runFix, StartAsk } from './start-ask.tsx';
 import { ChartsFold } from './sprint-charts.tsx';
-import { SprintReview } from './sprint-review.tsx';
-import { PlanReview, ReviewActs, ReviewFacts } from './plan-review.tsx';
-import { ReviewProvider, useEndReview, useReview } from './plan-review-comments.tsx';
+import { bringBack, More, moveTo, stopPlan, type PlanProps } from './plan-more.tsx';
+import { PlanReview } from './plan-review.tsx';
 import { About, AddWork, Rename } from './plan-edit.tsx';
 import { Waits } from './plan-waits.tsx';
 import { GuideMark } from '../frame/guide-dock.tsx';
 
 const TEXT = 'text/x-item';
 
-/** The moves of a plan, by the state each goes to. */
-const moveTo = (key: string, to: string, note?: string): Promise<unknown> => send('POST', `${item(key)}/move`, { to, ...(note ? { note } : {}) });
-
-/** Stops a running plan: its builders first, then the plan goes back to ready. */
-async function stopPlan(m: Pick<PlanPageModel, 'key'>): Promise<void> {
-  await send('POST', `${item(m.key)}/abort`, { note: 'Stopped from Orchestrate.' });
-  await moveTo(m.key, 'draft', 'Stopped from Orchestrate.');
-}
-
-export interface PlanProps {
-  readonly m: PlanPageModel;
-  readonly run: Oz['run'];
-  readonly busy: string | undefined;
-  /** The most builders the house lets run at once. */
-  readonly limit?: number | undefined;
-  /** Opens a plan in place of this one, or the list of them. */
-  readonly open: (key?: string) => void;
-}
-
-/** A finished sprint draws its review, and the comments its owner leaves are shared by the whole page. */
+/** A plan that closed draws its review, whole: what it did, and what to do next. */
 export function PlanCentre(o: PlanProps) {
-  return o.m.review ? (
-    <ReviewProvider m={o.m}>
-      <Centre {...o} />
-    </ReviewProvider>
-  ) : (
-    <Centre {...o} />
-  );
+  return o.m.review ? <PlanReview {...o} r={o.m.review} /> : <Centre {...o} />;
 }
 
 function Centre(o: PlanProps) {
@@ -70,20 +43,14 @@ function Centre(o: PlanProps) {
   const [adding, setAdding] = useState(false);
   const rows = m.sprint.rows;
   const open = rows.filter((r) => r.group !== 'shipped');
-  const empty = !open.length && m.state !== 'closed' && m.state !== 'running';
+  const empty = !open.length && m.state !== 'running';
   const fills = m.fills && !m.locked;
   return (
     <>
       <Head {...o} total={open.length} adding={adding} setAdding={setAdding} />
       {m.locked && m.refresh?.state !== 'reading' ? <Checking m={m} run={o.run} busy={o.busy} head={m.locked} says="Nothing here can start or change until it ends. You can leave this page." /> : <Refresh m={m} run={o.run} busy={o.busy} />}
       {fills && (adding || empty) ? <AddWork m={m} run={o.run} close={() => setAdding(false)} /> : null}
-      {m.review ? (
-        <PlanReview m={m} />
-      ) : m.state === 'closed' ? (
-        <div className="oz-review">
-          <SprintReview m={m} />
-        </div>
-      ) : empty ? (
+      {empty ? (
         <p className="oz-empty">{rows.length ? 'Everything in it has shipped.' : 'Nothing is in it yet. Pick work on the Work tab, or type a title or a key above.'}</p>
       ) : (
         <>
@@ -120,13 +87,10 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
       {partly && !none ? startWords(m.starting) : leads ? `Start ${none ? 0 : total}` : 'Start anyway'}
     </button>
   );
-  const back = (): void => void run('Bringing it back', async () => { await moveTo(m.key, 'draft'); return { text: `${m.title} is back, ready to start.` }; });
   return (
     <div className="ph">
-      <div className={m.review ? 'r rqh' : 'r'}>
+      <div className="r">
         {edit === 'name' ? <Rename m={m} run={run} close={() => setEdit(undefined)} /> : <h2>{m.title}</h2>}
-        {m.review && !m.review.ended ? <span className="rq-tag">In review</span> : null}
-        {m.review ? <span className="sp" /> : null}
         <AskChief className="btn" ask={`About the plan ${mentionSource(m.key)}:`} says="Say what to change in this plan, and your chief of staff changes it." />
         {m.fills ? (
           <button type="button" className="btn" aria-expanded={adding && !m.locked} disabled={m.locked !== undefined} onClick={() => setAdding(!adding)}>
@@ -156,17 +120,16 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
           </button>
         ) : null}
         {live && !s.head.stopped && may('stop') ? <Stop m={m} run={run} busy={busy} /> : null}
-        {m.review ? <ReviewActs m={m} run={run} busy={busy} /> : null}
-        {((m.state === 'closed' && (!m.review || m.review.ended)) || m.state === 'aside') && may('back') ? (
-          <button type="button" className={`btn${m.state === 'aside' ? ' p' : ''}`} disabled={busy !== undefined} onClick={back}>
+        {m.state === 'aside' && may('back') ? (
+          <button type="button" className="btn p" disabled={busy !== undefined} onClick={() => bringBack(m, run)}>
             Bring it back
           </button>
         ) : null}
-        <More m={m} run={run} open={open} edit={setEdit} total={total} {...(m.review && !m.review.ended ? { review: <InReview m={m} run={run} back={may('back') ? back : undefined} /> } : {})} />
+        <More m={m} run={run} open={open} edit={setEdit} total={total} />
       </div>
       {edit === 'about' ? (
         <About m={m} run={run} close={() => setEdit(undefined)} />
-      ) : !m.review && (m.goal || m.from?.name || m.cadence) ? (
+      ) : m.goal || m.from?.name || m.cadence ? (
         <p>
           {m.goal ? `${m.goal.replace(/\.$/, '')}. ` : ''}
           {m.from?.name && !live ? (
@@ -211,8 +174,6 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
             <i style={{ width: share(c.you), background: 'var(--group-you)' }} />
           </span>
         </>
-      ) : m.state === 'closed' ? (
-        m.review ? <ReviewFacts m={m} /> : <Ended m={m} />
       ) : m.locked ? (
         <div className="facts">
           <span>
@@ -271,28 +232,6 @@ function NotMine({ s }: { readonly s: PlanPageModel['starting'] }) {
   );
 }
 
-/** How a finished plan went, in its numbers. */
-function Ended({ m }: { readonly m: PlanPageModel }) {
-  const r = m.sprint.review;
-  if (!r) return null;
-  const facts: readonly (readonly [number, string])[] = r.never
-    ? [[r.shipped, 'shipped while it was a draft'], [r.work.length - r.shipped, 'still open, in no plan']]
-    : [[r.promised, 'at the start'], [r.added, 'added'], [r.removed, 'taken out'], [r.shipped, 'shipped'], [r.moved, r.next ? `moved to ${r.next}` : 'moved on']];
-  return (
-    <div className="facts">
-      <span>
-        Finished <b>{r.closed}</b>
-        {r.byHub ? ' by the hub' : r.byYou ? ' by you' : ''}
-      </span>
-      {facts.map(([n, w]) => (
-        <span key={w}>
-          <b>{n}</b> {w}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 /** Stop asks first: it says what stops and what stays, in a box under its button. */
 function Stop({ m, run, busy }: Pick<PlanProps, 'm' | 'run' | 'busy'>) {
   const s = m.sprint.stop;
@@ -319,93 +258,6 @@ function Stop({ m, run, busy }: Pick<PlanProps, 'm' | 'run' | 'busy'>) {
           </button>
         </div>
       )}
-    </Drop>
-  );
-}
-
-/** What an open review keeps out of its header line: skipping it once there are comments to send, and the way back into work. */
-function InReview({ m, run, back }: Pick<PlanProps, 'm' | 'run'> & { readonly back: (() => void) | undefined }) {
-  const { may, drafts } = useReview();
-  const end = useEndReview(m);
-  return (
-    <>
-      {may && drafts.length ? <Line text="Skip it" small="Your comments stay here, unsent" onPick={() => void run('Skipping the review', () => end('skip'))} /> : null}
-      {back ? <Line text="Bring it back" small="Its open work can start again" onPick={back} /> : null}
-    </>
-  );
-}
-
-/** What a plan takes besides its main acts. */
-function More({ m, run, open, edit, total, review }: Pick<PlanProps, 'm' | 'run' | 'open'> & { readonly review?: ReactNode; readonly edit: (what: 'name' | 'about') => void; readonly total: number }) {
-  const may = (x: PlanPageModel['moves'][number]): boolean => m.moves.includes(x);
-  const away = !m.locked && (may('away') || (m.state === 'running' && may('stop')));
-  const { like } = m.sprint;
-  return (
-    <Drop label={<Icon name="more" size={16} />} className="btn g" title="More" chevron={false} right>
-      {(close) => {
-        const act = (fn: () => void) => (): void => {
-          close();
-          fn();
-        };
-        return (
-          <>
-            {review ? <div onClick={close}>{review}</div> : null}
-            {!m.locked && (m.fills || m.moves.length) ? (
-              <>
-                <Line text="Rename" onPick={act(() => edit('name'))} />
-                <Line text="Change its goal or dates" onPick={act(() => edit('about'))} />
-              </>
-            ) : null}
-            {!m.locked && m.state === 'draft' && may('run')
-              ? m.running.map((r) => (
-                  <Line
-                    key={r.key}
-                    text={m.running.length === 1 ? 'Stop another plan and start this one' : `Stop ${r.title} and start this one`}
-                    small={m.running.length === 1 ? r.title : undefined}
-                    onPick={act(
-                      () =>
-                        void run(`Stopping ${r.title}`, async () => {
-                          await stopPlan(r);
-                          await moveTo(m.key, 'running');
-                          return `${r.title} stopped, and ${m.title} is running.`;
-                        }),
-                    )}
-                  />
-                ))
-              : null}
-            <Line
-              text="Copy it"
-              small="Its goal and where it was filled from, with nothing in it"
-              onPick={act(
-                () =>
-                  void run('Copying it', async () => {
-                    const { key } = await put({ kind: like.kind, title: like.title, labels: like.labels, owner: 'me' });
-                    open(key);
-                    return `${like.title} is ready to fill.`;
-                  }),
-              )}
-            />
-            <Line text="Its history and fields" href={m.edit} />
-            {away ? (
-              <>
-                <hr />
-                <Line
-                  text="Put it away"
-                  small={`${total ? `Its ${count(total, 'item')} stay${total === 1 ? 's' : ''} in it. ` : ''}Bring it back any time.`}
-                  onPick={act(
-                    () =>
-                      void run('Putting it away', async () => {
-                        if (m.state === 'running') await stopPlan(m);
-                        await moveTo(m.key, 'aside');
-                        return { text: `${m.title} is put away with its ${count(total, 'item')}.`, undo: async () => void (await moveTo(m.key, 'draft')) };
-                      }),
-                  )}
-                />
-              </>
-            ) : null}
-          </>
-        );
-      }}
     </Drop>
   );
 }
