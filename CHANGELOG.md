@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.129.0](https://github.com/orchard-suite/vantage/compare/v11.128.1...v11.129.0) (2026-12-31)
+
+### Features
+
+* **vantage:** tell askers each step of their request ([da80d8e](https://github.com/orchard-suite/vantage/commit/da80d8e40aa4a67bc0ed859df3f42476db10fa8f))
+* **vantage:** let an asker stop watching their request ([8ceb187](https://github.com/orchard-suite/vantage/commit/8ceb1875ad676e717e4cf4ee34ba762ff6afdb97))
+
 ## [11.128.1](https://github.com/orchard-suite/vantage/compare/v11.128.0...v11.128.1) (2026-12-31)
 
 ### Bug Fixes
