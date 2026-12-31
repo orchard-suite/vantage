@@ -9,7 +9,7 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 
 const root = join(import.meta.dir, '../../..');
-const PAGETOPS = 'github.com/orchard-suite/platformkit/v3/cmd/pagetops@v3.19.3';
+const PAGETOPS = 'github.com/orchard-suite/platformkit/v3/cmd/pagetops@v3.19.4';
 /** The views the app has, one to a line of its table. */
 const VIEWS = String.raw`packages/app/src/views/index.tsx=(?m)^  '?([\w-]+)'?: [A-Z]\w+,$`;
 

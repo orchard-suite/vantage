@@ -7,11 +7,11 @@
       "at": ".rb-box, .td-cols",
       "wide": {
         "above": 6,
-        "starts": "your day conversations  in  sent"
+        "starts": "your day conversations"
       },
       "phone": {
         "above": 11,
-        "starts": "clear these first all in"
+        "starts": "clear these first"
       },
       "owed": "ORCW-404"
     },
@@ -22,12 +22,12 @@
       "at": ".ib-list .dq-list, .ib-list ul",
       "wide": {
         "above": 4,
-        "starts": "people in the beta group"
+        "starts": "people in the"
       },
       "phone": {
         "at": "article.stage",
         "above": 3,
-        "starts": "roadmap change bcn snooze of"
+        "starts": "roadmap change bcn"
       },
       "owed": "VANW-6612"
     },
@@ -38,12 +38,12 @@
       "at": ".ib-list .dq-list",
       "wide": {
         "above": 4,
-        "starts": "people in the beta group"
+        "starts": "people in the"
       },
       "phone": {
         "at": "article.stage",
         "above": 3,
-        "starts": "roadmap change bcn snooze of"
+        "starts": "roadmap change bcn"
       },
       "owed": "VANW-6612"
     },
@@ -54,11 +54,11 @@
       "at": ".yourreqs ul",
       "wide": {
         "above": 3,
-        "starts": "the page on weekly status"
+        "starts": "the page on"
       },
       "phone": {
         "above": 4,
-        "starts": "the page on weekly status"
+        "starts": "the page on"
       },
       "owed": "VANW-6612"
     },
@@ -69,12 +69,12 @@
       "at": ".ib-batches",
       "wide": {
         "above": 3,
-        "starts": "agent stopped before it finished"
+        "starts": "agent stopped before"
       },
       "phone": {
         "at": "article.stage",
         "above": 3,
-        "starts": "noticed bcn snooze of vantage"
+        "starts": "noticed bcn snooze"
       }
     },
     {
@@ -84,11 +84,11 @@
       "at": ".oz section",
       "wide": {
         "above": 2,
-        "starts": "running sprint of at work"
+        "starts": "running sprint of"
       },
       "phone": {
         "above": 3,
-        "starts": "plan is ready first in"
+        "starts": "plan is ready"
       }
     },
     {
@@ -112,11 +112,11 @@
       "at": ".wl-scroll",
       "wide": {
         "above": 11,
-        "starts": "key type title can start"
+        "starts": "key type title"
       },
       "phone": {
         "above": 12,
-        "starts": "can start now tgl prices"
+        "starts": "can start now"
       },
       "owed": "ORCW-404"
     },
@@ -141,11 +141,11 @@
       "at": ".wk-main .tb",
       "wide": {
         "above": 4,
-        "starts": "key title team owner progress"
+        "starts": "key title team"
       },
       "phone": {
         "above": 4,
-        "starts": "key title team owner progress"
+        "starts": "key title team"
       },
       "owed": "VANW-6612"
     },
@@ -156,11 +156,11 @@
       "at": ".lib-main > section, .lib-main > *",
       "wide": {
         "above": 4,
-        "starts": "starred one star for any"
+        "starts": "starred one star"
       },
       "phone": {
         "above": 4,
-        "starts": "starred one star for any"
+        "starts": "starred one star"
       },
       "owed": "VANW-6612"
     },
@@ -171,11 +171,11 @@
       "at": ".srs",
       "wide": {
         "above": 4,
-        "starts": "cmr prices answer in under"
+        "starts": "cmr prices answer"
       },
       "phone": {
         "above": 5,
-        "starts": "cmr prices answer in under"
+        "starts": "cmr prices answer"
       },
       "owed": "ORCW-404"
     },
@@ -186,11 +186,11 @@
       "at": ".rn-box",
       "wide": {
         "above": 3,
-        "starts": "how it ended its session"
+        "starts": "how it ended"
       },
       "phone": {
         "above": 3,
-        "starts": "how it ended its session"
+        "starts": "how it ended"
       }
     },
     {
@@ -200,11 +200,11 @@
       "at": ".rn-steps",
       "wide": {
         "above": 4,
-        "starts": "bcn started working on it"
+        "starts": "bcn started working"
       },
       "phone": {
         "above": 4,
-        "starts": "bcn started working on it"
+        "starts": "bcn started working"
       },
       "owed": "ORCW-404"
     },
@@ -215,11 +215,11 @@
       "at": ".al-group ul",
       "wide": {
         "above": 5,
-        "starts": "the runtime sprout since idle"
+        "starts": "the runtime sprout"
       },
       "phone": {
         "above": 7,
-        "starts": "the runtime sprout since idle"
+        "starts": "the runtime sprout"
       },
       "owed": "ORCW-404"
     },
@@ -230,11 +230,11 @@
       "at": ".fr-tiles",
       "wide": {
         "above": 1,
-        "starts": "cards truly need you of"
+        "starts": "cards truly need"
       },
       "phone": {
         "above": 1,
-        "starts": "cards truly need you of"
+        "starts": "cards truly need"
       }
     },
     {
@@ -244,11 +244,11 @@
       "at": ".op table, .op [role=grid], .op .grid",
       "wide": {
         "above": 3,
-        "starts": "person department used ai spent"
+        "starts": "person department used"
       },
       "phone": {
         "above": 8,
-        "starts": "person department used ai spent"
+        "starts": "person department used"
       },
       "owed": "ORCW-404"
     },
@@ -259,11 +259,11 @@
       "at": ".gh-next",
       "wide": {
         "above": 3,
-        "starts": "pages in order start with"
+        "starts": "pages in order"
       },
       "phone": {
         "above": 4,
-        "starts": "pages in order start with"
+        "starts": "pages in order"
       },
       "owed": "ORCW-404"
     },
@@ -274,11 +274,11 @@
       "at": "form.work-note",
       "wide": {
         "above": 2,
-        "starts": "what you need why and"
+        "starts": "what you need"
       },
       "phone": {
         "above": 2,
-        "starts": "what you need why and"
+        "starts": "what you need"
       }
     },
     {
@@ -288,11 +288,11 @@
       "at": "form.work-note",
       "wide": {
         "above": 2,
-        "starts": "what are you asking for"
+        "starts": "what are you"
       },
       "phone": {
         "above": 2,
-        "starts": "what are you asking for"
+        "starts": "what are you"
       }
     },
     {
@@ -302,11 +302,11 @@
       "at": ".new-grid",
       "wide": {
         "above": 2,
-        "starts": "name leave it empty to"
+        "starts": "name leave it"
       },
       "phone": {
         "above": 3,
-        "starts": "name leave it empty to"
+        "starts": "name leave it"
       }
     },
     {
@@ -316,11 +316,11 @@
       "at": ".imp-drop",
       "wide": {
         "above": 2,
-        "starts": "drop file here or choose"
+        "starts": "drop file here"
       },
       "phone": {
         "above": 2,
-        "starts": "drop file here or choose"
+        "starts": "drop file here"
       }
     },
     {
@@ -330,11 +330,11 @@
       "at": ".api-body, .api-main, .api-list",
       "wide": {
         "above": 6,
-        "starts": "you workspaces diagrams versions"
+        "starts": "you workspaces diagrams"
       },
       "phone": {
         "above": 12,
-        "starts": "you who the caller is"
+        "starts": "you who the"
       },
       "owed": "ORCW-404"
     },
@@ -345,11 +345,11 @@
       "at": ".cf-sec",
       "wide": {
         "above": 3,
-        "starts": "the better way bea changes"
+        "starts": "the better way"
       },
       "phone": {
         "above": 3,
-        "starts": "the better way bea changes"
+        "starts": "the better way"
       }
     },
     {
@@ -359,11 +359,11 @@
       "at": ".db-grid, .db-cols",
       "wide": {
         "above": 1,
-        "starts": "program cost against budget now"
+        "starts": "program cost against"
       },
       "phone": {
         "above": 2,
-        "starts": "program cost against budget now"
+        "starts": "program cost against"
       }
     },
     {
@@ -373,11 +373,11 @@
       "at": ".dec-meta",
       "wide": {
         "above": 2,
-        "starts": "program beacon name beacon kind"
+        "starts": "program beacon name"
       },
       "phone": {
         "above": 2,
-        "starts": "program beacon name beacon kind"
+        "starts": "program beacon name"
       }
     },
     {
@@ -387,11 +387,11 @@
       "at": ".db-cols, .db-grid",
       "wide": {
         "above": 6,
-        "starts": "do this first · it"
+        "starts": "do this first"
       },
       "phone": {
         "above": 11,
-        "starts": "do this first · it"
+        "starts": "do this first"
       },
       "owed": "ORCW-404"
     },
@@ -402,11 +402,11 @@
       "at": ".wl-scroll",
       "wide": {
         "above": 3,
-        "starts": "key type title can start"
+        "starts": "key type title"
       },
       "phone": {
         "above": 3,
-        "starts": "can start now bcn task"
+        "starts": "can start now"
       }
     },
     {
@@ -416,11 +416,11 @@
       "at": ".bd",
       "wide": {
         "above": 6,
-        "starts": "not started bcn the inbox"
+        "starts": "not started bcn"
       },
       "phone": {
         "above": 5,
-        "starts": "not started bcn the inbox"
+        "starts": "not started bcn"
       },
       "owed": "ORCW-404"
     },
@@ -431,11 +431,11 @@
       "at": ".an-tiles, .an-grid, .runs-tiles",
       "wide": {
         "above": 3,
-        "starts": "runs items shipped on the"
+        "starts": "runs items shipped"
       },
       "phone": {
         "above": 4,
-        "starts": "runs items shipped on the"
+        "starts": "runs items shipped"
       },
       "owed": "ORCW-404"
     },
@@ -446,11 +446,11 @@
       "at": ".g-sum",
       "wide": {
         "above": 1,
-        "starts": "features people use have page"
+        "starts": "features people use"
       },
       "phone": {
         "above": 2,
-        "starts": "features people use have page"
+        "starts": "features people use"
       }
     },
     {
@@ -460,11 +460,11 @@
       "at": ".prof section",
       "wide": {
         "above": 3,
-        "starts": "try next say the word"
+        "starts": "try next say"
       },
       "phone": {
         "above": 3,
-        "starts": "try next say the word"
+        "starts": "try next say"
       }
     },
     {
@@ -474,11 +474,11 @@
       "at": ".lib-main .lgrp",
       "wide": {
         "above": 5,
-        "starts": "changed briefing your space"
+        "starts": "changed briefing your"
       },
       "phone": {
         "above": 5,
-        "starts": "changed briefing your space"
+        "starts": "changed briefing your"
       },
       "owed": "ORCW-404"
     },
@@ -489,11 +489,11 @@
       "at": ".jr-day, .jr-body",
       "wide": {
         "above": 8,
-        "starts": "subjects history briefing · page"
+        "starts": "subjects history briefing"
       },
       "phone": {
         "above": 8,
-        "starts": "subjects history briefing delivered"
+        "starts": "subjects history briefing"
       },
       "owed": "ORCW-404"
     },
@@ -504,11 +504,11 @@
       "at": ".gp-goal",
       "wide": {
         "above": 3,
-        "starts": "bcn ten stores try the"
+        "starts": "bcn ten stores"
       },
       "phone": {
         "above": 5,
-        "starts": "bcn ten stores try the"
+        "starts": "bcn ten stores"
       },
       "owed": "ORCW-404"
     },
@@ -519,11 +519,11 @@
       "at": ".nw",
       "wide": {
         "above": 3,
-        "starts": "backlog with the triage agent"
+        "starts": "backlog with the"
       },
       "phone": {
         "above": 5,
-        "starts": "backlog with the triage agent"
+        "starts": "backlog with the"
       },
       "owed": "ORCW-404"
     },
@@ -534,11 +534,11 @@
       "at": ".nw",
       "wide": {
         "above": 4,
-        "starts": "waiting incoming with the triage"
+        "starts": "waiting incoming with"
       },
       "phone": {
         "above": 6,
-        "starts": "waiting incoming with the triage"
+        "starts": "waiting incoming with"
       },
       "owed": "ORCW-404"
     },
@@ -549,11 +549,11 @@
       "at": ".nw",
       "wide": {
         "above": 4,
-        "starts": "under way with the triage"
+        "starts": "under way with"
       },
       "phone": {
         "above": 6,
-        "starts": "under way with the triage"
+        "starts": "under way with"
       },
       "owed": "ORCW-404"
     },
@@ -564,11 +564,11 @@
       "at": ".fl-rail",
       "wide": {
         "above": 6,
-        "starts": "new here with the triage"
+        "starts": "new here with"
       },
       "phone": {
         "above": 6,
-        "starts": "new here with the triage"
+        "starts": "new here with"
       },
       "owed": "ORCW-404"
     },
@@ -579,11 +579,11 @@
       "at": ".v-ov-head ~ *",
       "wide": {
         "above": 1,
-        "starts": "views in this document"
+        "starts": "views in this"
       },
       "phone": {
         "above": 1,
-        "starts": "views in this document"
+        "starts": "views in this"
       }
     },
     {
@@ -593,11 +593,11 @@
       "at": ".sd-compare ol",
       "wide": {
         "above": 3,
-        "starts": "added must tests run where"
+        "starts": "added must tests"
       },
       "phone": {
         "above": 6,
-        "starts": "added must tests run where"
+        "starts": "added must tests"
       },
       "owed": "ORCW-404"
     },
@@ -608,11 +608,11 @@
       "at": ".st-mi",
       "wide": {
         "above": 1,
-        "starts": "your sprout what it knows"
+        "starts": "your sprout what"
       },
       "phone": {
         "above": 1,
-        "starts": "your sprout what it knows"
+        "starts": "your sprout what"
       }
     },
     {
@@ -622,11 +622,11 @@
       "at": ".st-tbl",
       "wide": {
         "above": 3,
-        "starts": "classifier works for you in"
+        "starts": "classifier works for"
       },
       "phone": {
         "above": 3,
-        "starts": "classifier works for you in"
+        "starts": "classifier works for"
       }
     },
     {
@@ -636,11 +636,11 @@
       "at": ".st-row",
       "wide": {
         "above": 3,
-        "starts": "something failed to publish inbox"
+        "starts": "something failed to"
       },
       "phone": {
         "above": 3,
-        "starts": "something failed to publish inbox"
+        "starts": "something failed to"
       }
     },
     {
@@ -665,11 +665,11 @@
       "at": ".adm-sec",
       "wide": {
         "above": 1,
-        "starts": "badges on everyone sees the"
+        "starts": "badges on everyone"
       },
       "phone": {
         "above": 2,
-        "starts": "badges on everyone sees the"
+        "starts": "badges on everyone"
       }
     },
     {
@@ -679,11 +679,11 @@
       "at": ".cg-list, .adm.cg ol, .adm.cg table, .adm.cg ul",
       "wide": {
         "above": 6,
-        "starts": "ada example workspace mirror start"
+        "starts": "ada example workspace"
       },
       "phone": {
         "above": 7,
-        "starts": "ada example workspace mirror start"
+        "starts": "ada example workspace"
       },
       "owed": "ORCW-404"
     },
@@ -694,11 +694,11 @@
       "at": ".cn-wall",
       "wide": {
         "above": 5,
-        "starts": "github azure jira kubernetes cloudflare"
+        "starts": "github azure jira"
       },
       "phone": {
         "above": 6,
-        "starts": "github azure jira kubernetes cloudflare"
+        "starts": "github azure jira"
       },
       "owed": "ORCW-404"
     },
@@ -709,11 +709,11 @@
       "at": ".lc-keeps",
       "wide": {
         "above": 4,
-        "starts": "versions of document the newest"
+        "starts": "versions of document"
       },
       "phone": {
         "above": 5,
-        "starts": "versions of document the newest"
+        "starts": "versions of document"
       },
       "owed": "ORCW-404"
     },
@@ -724,11 +724,11 @@
       "at": ".fr-tiles",
       "wide": {
         "above": 2,
-        "starts": "cards that are not person’s"
+        "starts": "cards that are"
       },
       "phone": {
         "above": 4,
-        "starts": "cards that are not person’s"
+        "starts": "cards that are"
       },
       "owed": "ORCW-404"
     },
@@ -739,11 +739,11 @@
       "at": ".gov-find",
       "wide": {
         "above": 4,
-        "starts": "low one person rules beacon"
+        "starts": "low one person"
       },
       "phone": {
         "above": 5,
-        "starts": "low one person rules beacon"
+        "starts": "low one person"
       },
       "owed": "ORCW-404"
     },
@@ -754,11 +754,11 @@
       "at": ".ld-verdict",
       "wide": {
         "above": 2,
-        "starts": "of normal outside its normal"
+        "starts": "of normal outside"
       },
       "phone": {
         "above": 4,
-        "starts": "of normal outside its normal"
+        "starts": "of normal outside"
       },
       "owed": "ORCW-404"
     },
@@ -769,11 +769,11 @@
       "at": ".ky-policy",
       "wide": {
         "above": 5,
-        "starts": "new token never ends unless"
+        "starts": "new token never"
       },
       "phone": {
         "above": 6,
-        "starts": "new token never ends unless"
+        "starts": "new token never"
       },
       "owed": "ORCW-404"
     },
@@ -784,11 +784,11 @@
       "at": ".mn-limits",
       "wide": {
         "above": 1,
-        "starts": "agent spend whole company month"
+        "starts": "agent spend whole"
       },
       "phone": {
         "above": 3,
-        "starts": "agent spend whole company month"
+        "starts": "agent spend whole"
       }
     },
     {
@@ -798,11 +798,11 @@
       "at": ".org-split",
       "wide": {
         "above": 2,
-        "starts": "all needs look programs with"
+        "starts": "all needs look"
       },
       "phone": {
         "above": 3,
-        "starts": "all needs look programs with"
+        "starts": "all needs look"
       },
       "owed": "ORCW-404"
     },
@@ -813,11 +813,11 @@
       "at": ".go-sum",
       "wide": {
         "above": 2,
-        "starts": "agents and tools people have"
+        "starts": "agents and tools"
       },
       "phone": {
         "above": 3,
-        "starts": "agents and tools people have"
+        "starts": "agents and tools"
       }
     },
     {
@@ -827,11 +827,11 @@
       "at": ".st-row",
       "wide": {
         "above": 4,
-        "starts": "connectors wait for an admin"
+        "starts": "connectors wait for"
       },
       "phone": {
         "above": 5,
-        "starts": "connectors wait for an admin"
+        "starts": "connectors wait for"
       },
       "owed": "ORCW-404"
     },
@@ -842,11 +842,11 @@
       "at": ".st-tbl",
       "wide": {
         "above": 3,
-        "starts": "brief writer new at version"
+        "starts": "brief writer new"
       },
       "phone": {
         "above": 5,
-        "starts": "brief writer new at version"
+        "starts": "brief writer new"
       },
       "owed": "ORCW-404"
     },
@@ -857,11 +857,11 @@
       "at": ".scn-stats",
       "wide": {
         "above": 2,
-        "starts": "thumbs up of ratings asked"
+        "starts": "thumbs up of"
       },
       "phone": {
         "above": 4,
-        "starts": "thumbs up of ratings asked"
+        "starts": "thumbs up of"
       },
       "owed": "ORCW-404"
     },
@@ -872,11 +872,11 @@
       "at": "table",
       "wide": {
         "above": 3,
-        "starts": "app sprout for failed the"
+        "starts": "app sprout for"
       },
       "phone": {
         "above": 5,
-        "starts": "app sprout for failed the"
+        "starts": "app sprout for"
       },
       "owed": "ORCW-404"
     },
@@ -887,11 +887,11 @@
       "at": ".scn-stats",
       "wide": {
         "above": 2,
-        "starts": "sprout got past it it"
+        "starts": "sprout got past"
       },
       "phone": {
         "above": 4,
-        "starts": "sprout got past it it"
+        "starts": "sprout got past"
       },
       "owed": "ORCW-404"
     },
@@ -902,11 +902,11 @@
       "at": ".scn-row",
       "wide": {
         "above": 3,
-        "starts": "web reader reached limit and"
+        "starts": "web reader reached"
       },
       "phone": {
         "above": 4,
-        "starts": "web reader reached limit and"
+        "starts": "web reader reached"
       },
       "owed": "ORCW-404"
     },
@@ -917,11 +917,11 @@
       "at": ".scn-row",
       "wide": {
         "above": 4,
-        "starts": "every chat starts on opus"
+        "starts": "every chat starts"
       },
       "phone": {
         "above": 6,
-        "starts": "every chat starts on opus"
+        "starts": "every chat starts"
       },
       "owed": "ORCW-404"
     },
@@ -932,11 +932,11 @@
       "at": ".scn-row",
       "wide": {
         "above": 3,
-        "starts": "pilot people live since gets"
+        "starts": "pilot people live"
       },
       "phone": {
         "above": 5,
-        "starts": "pilot people live since gets"
+        "starts": "pilot people live"
       },
       "owed": "ORCW-404"
     },
@@ -947,11 +947,11 @@
       "at": ".scn-stats",
       "wide": {
         "above": 2,
-        "starts": "waited for yes this week"
+        "starts": "waited for yes"
       },
       "phone": {
         "above": 3,
-        "starts": "waited for yes this week"
+        "starts": "waited for yes"
       }
     },
     {
@@ -961,11 +961,11 @@
       "at": ".scn-stats",
       "wide": {
         "above": 2,
-        "starts": "answers that finish goal is"
+        "starts": "answers that finish"
       },
       "phone": {
         "above": 4,
-        "starts": "answers that finish goal is"
+        "starts": "answers that finish"
       },
       "owed": "ORCW-404"
     },
@@ -976,11 +976,11 @@
       "at": ".scn-row",
       "wide": {
         "above": 3,
-        "starts": "new model sonnet on the"
+        "starts": "new model sonnet"
       },
       "phone": {
         "above": 4,
-        "starts": "new model sonnet on the"
+        "starts": "new model sonnet"
       },
       "owed": "ORCW-404"
     },
@@ -991,11 +991,11 @@
       "at": ".ys-card",
       "wide": {
         "above": 3,
-        "starts": "who we are makes and"
+        "starts": "who we are"
       },
       "phone": {
         "above": 6,
-        "starts": "who we are makes and"
+        "starts": "who we are"
       },
       "owed": "ORCW-404"
     },
@@ -1006,11 +1006,11 @@
       "at": ".st-row",
       "wide": {
         "above": 5,
-        "starts": "tell writers what reads hard"
+        "starts": "tell writers what"
       },
       "phone": {
         "above": 6,
-        "starts": "tell writers what reads hard"
+        "starts": "tell writers what"
       },
       "owed": "ORCW-404"
     },
@@ -1021,11 +1021,11 @@
       "at": ".sd-area",
       "wide": {
         "above": 2,
-        "starts": "data rule must tests run"
+        "starts": "data rule must"
       },
       "phone": {
         "above": 5,
-        "starts": "data rule must tests run"
+        "starts": "data rule must"
       },
       "owed": "ORCW-404"
     },
@@ -1036,11 +1036,11 @@
       "at": ".gov-tree",
       "wide": {
         "above": 4,
-        "starts": "the whole estate estate lines"
+        "starts": "the whole estate"
       },
       "phone": {
         "above": 4,
-        "starts": "the whole estate estate lines"
+        "starts": "the whole estate"
       },
       "owed": "ORCW-404"
     },
@@ -1051,11 +1051,11 @@
       "at": ".sd-area",
       "wide": {
         "above": 2,
-        "starts": "domain platform handed out by"
+        "starts": "domain platform handed"
       },
       "phone": {
         "above": 2,
-        "starts": "domain platform handed out by"
+        "starts": "domain platform handed"
       }
     },
     {
@@ -1065,11 +1065,11 @@
       "at": ".fl-picks",
       "wide": {
         "above": 1,
-        "starts": "expedited building in delivery shipped"
+        "starts": "expedited building in"
       },
       "phone": {
         "above": 1,
-        "starts": "expedited building in delivery shipped"
+        "starts": "expedited building in"
       }
     },
     {
@@ -1079,11 +1079,11 @@
       "at": ".ff-rows, .lempty",
       "wide": {
         "above": 3,
-        "starts": "files you work on here"
+        "starts": "files you work"
       },
       "phone": {
         "above": 3,
-        "starts": "files you work on here"
+        "starts": "files you work"
       }
     },
     {
@@ -1093,11 +1093,11 @@
       "at": ".k-grid",
       "wide": {
         "above": 3,
-        "starts": "buttons one primary per surface"
+        "starts": "buttons one primary"
       },
       "phone": {
         "above": 3,
-        "starts": "buttons one primary per surface"
+        "starts": "buttons one primary"
       },
       "owed": "ORCW-404"
     },
@@ -1123,11 +1123,11 @@
       "at": ".ppl-rows",
       "wide": {
         "above": 2,
-        "starts": "ae ada example head of"
+        "starts": "ae ada example"
       },
       "phone": {
         "above": 3,
-        "starts": "ae ada example head of"
+        "starts": "ae ada example"
       }
     },
     {
@@ -1137,11 +1137,11 @@
       "at": ".st-sec",
       "wide": {
         "above": 2,
-        "starts": "jobs for this space each"
+        "starts": "jobs for this"
       },
       "phone": {
         "above": 2,
-        "starts": "jobs for this space each"
+        "starts": "jobs for this"
       }
     },
     {
@@ -1151,11 +1151,11 @@
       "at": ".st-sec",
       "wide": {
         "above": 3,
-        "starts": "where you start the page"
+        "starts": "where you start"
       },
       "phone": {
         "above": 5,
-        "starts": "where you start the page"
+        "starts": "where you start"
       },
       "owed": "ORCW-404"
     },
@@ -1166,11 +1166,11 @@
       "at": ".ys-cards",
       "wide": {
         "above": 2,
-        "starts": "about me leads the platform"
+        "starts": "about me leads"
       },
       "phone": {
         "above": 1,
-        "starts": "about me › how to"
+        "starts": "about me ›"
       }
     },
     {
@@ -1180,11 +1180,11 @@
       "at": ".ys-ab",
       "wide": {
         "above": 2,
-        "starts": "the backup failed last night"
+        "starts": "the backup failed"
       },
       "phone": {
         "above": 3,
-        "starts": "the backup failed last night"
+        "starts": "the backup failed"
       }
     },
     {
@@ -1194,11 +1194,11 @@
       "at": ".st-sec",
       "wide": {
         "above": 3,
-        "starts": "suggestions greetings true in every"
+        "starts": "suggestions greetings true"
       },
       "phone": {
         "above": 4,
-        "starts": "suggestions greetings true in every"
+        "starts": "suggestions greetings true"
       },
       "owed": "ORCW-404"
     },
@@ -1209,11 +1209,11 @@
       "at": ".st-sec",
       "wide": {
         "above": 2,
-        "starts": "your words standing instructions your"
+        "starts": "your words standing"
       },
       "phone": {
         "above": 2,
-        "starts": "your words standing instructions your"
+        "starts": "your words standing"
       }
     },
     {
@@ -1223,11 +1223,11 @@
       "at": ".st-sec",
       "wide": {
         "above": 2,
-        "starts": "model and computer default model"
+        "starts": "model and computer"
       },
       "phone": {
         "above": 2,
-        "starts": "model and computer default model"
+        "starts": "model and computer"
       }
     },
     {
@@ -1237,11 +1237,11 @@
       "at": ".ys-reads",
       "wide": {
         "above": 2,
-        "starts": "in all of characters"
+        "starts": "in all of"
       },
       "phone": {
         "above": 2,
-        "starts": "in all of characters"
+        "starts": "in all of"
       }
     },
     {
@@ -1251,11 +1251,11 @@
       "at": ".ys-grid",
       "wide": {
         "above": 2,
-        "starts": "how we sound plain and"
+        "starts": "how we sound"
       },
       "phone": {
         "above": 3,
-        "starts": "how we sound plain and"
+        "starts": "how we sound"
       }
     },
     {
@@ -1279,11 +1279,11 @@
       "at": ".adm-disk",
       "wide": {
         "above": 4,
-        "starts": "rendered pictures kb versions kb"
+        "starts": "rendered pictures kb"
       },
       "phone": {
         "above": 6,
-        "starts": "rendered pictures kb versions kb"
+        "starts": "rendered pictures kb"
       },
       "owed": "ORCW-404"
     },
@@ -1294,11 +1294,11 @@
       "at": ".adm-sec",
       "wide": {
         "above": 3,
-        "starts": "findings low one person rules"
+        "starts": "findings low one"
       },
       "phone": {
         "above": 4,
-        "starts": "findings low one person rules"
+        "starts": "findings low one"
       },
       "owed": "ORCW-404"
     },
@@ -1309,11 +1309,11 @@
       "at": ".a-map",
       "wide": {
         "above": 5,
-        "starts": "beacon kb · diagrams ada"
+        "starts": "beacon kb ·"
       },
       "phone": {
         "above": 9,
-        "starts": "beacon kb · diagrams ada"
+        "starts": "beacon kb ·"
       },
       "owed": "ORCW-404"
     },
@@ -1324,11 +1324,11 @@
       "at": ".st-tbl",
       "wide": {
         "above": 5,
-        "starts": "classifier works for you in"
+        "starts": "classifier works for"
       },
       "phone": {
         "above": 6,
-        "starts": "classifier works for you in"
+        "starts": "classifier works for"
       },
       "owed": "ORCW-404"
     },
@@ -1339,11 +1339,11 @@
       "at": ".mn-hero",
       "wide": {
         "above": 1,
-        "starts": "spent by jobs so far"
+        "starts": "spent by jobs"
       },
       "phone": {
         "above": 3,
-        "starts": "spent by jobs so far"
+        "starts": "spent by jobs"
       }
     },
     {
@@ -1353,11 +1353,11 @@
       "at": ".adm-sec",
       "wide": {
         "above": 2,
-        "starts": "settings saved into the text"
+        "starts": "settings saved into"
       },
       "phone": {
         "above": 3,
-        "starts": "settings saved into the text"
+        "starts": "settings saved into"
       }
     },
     {
@@ -1367,11 +1367,11 @@
       "at": ".rc-list",
       "wide": {
         "above": 3,
-        "starts": "needs your approval you approve"
+        "starts": "needs your approval"
       },
       "phone": {
         "above": 7,
-        "starts": "needs your approval you approve"
+        "starts": "needs your approval"
       },
       "owed": "ORCW-404"
     },
@@ -1382,11 +1382,11 @@
       "at": ".ex-main section",
       "wide": {
         "above": 2,
-        "starts": "exception to must tests run"
+        "starts": "exception to must"
       },
       "phone": {
         "above": 4,
-        "starts": "exception to must tests run"
+        "starts": "exception to must"
       },
       "owed": "ORCW-404"
     },
@@ -1412,11 +1412,11 @@
       "at": ".oz-work .orows section",
       "wide": {
         "above": 2,
-        "starts": "building bcn show spend against"
+        "starts": "building bcn show"
       },
       "phone": {
         "above": 4,
-        "starts": "building bcn show spend against"
+        "starts": "building bcn show"
       },
       "owed": "ORCW-404"
     },
@@ -1427,11 +1427,11 @@
       "at": ".sc-list",
       "wide": {
         "above": 3,
-        "starts": "the store floor opens on"
+        "starts": "the store floor"
       },
       "phone": {
         "above": 3,
-        "starts": "the store floor opens on"
+        "starts": "the store floor"
       }
     },
     {
@@ -1456,11 +1456,11 @@
       "at": ".iq",
       "wide": {
         "above": 3,
-        "starts": "run spends money and no"
+        "starts": "run spends money"
       },
       "phone": {
         "above": 4,
-        "starts": "run spends money and no"
+        "starts": "run spends money"
       },
       "owed": "ORCW-404"
     },
@@ -1471,11 +1471,11 @@
       "at": ".db-grid",
       "wide": {
         "above": 1,
-        "starts": "open alerts by service now"
+        "starts": "open alerts by"
       },
       "phone": {
         "above": 3,
-        "starts": "open alerts by service now"
+        "starts": "open alerts by"
       }
     },
     {
@@ -1485,11 +1485,11 @@
       "at": ".v-prose",
       "wide": {
         "above": 1,
-        "starts": "what beacon is beacon shows"
+        "starts": "what beacon is"
       },
       "phone": {
         "above": 2,
-        "starts": "what beacon is beacon shows"
+        "starts": "what beacon is"
       }
     },
     {
@@ -1513,11 +1513,11 @@
       "at": ".g-words",
       "wide": {
         "above": 3,
-        "starts": "find your way around an"
+        "starts": "find your way"
       },
       "phone": {
         "above": 5,
-        "starts": "find your way around an"
+        "starts": "find your way"
       },
       "owed": "ORCW-404"
     },
@@ -1528,11 +1528,11 @@
       "at": ".pf-shelf",
       "wide": {
         "above": 5,
-        "starts": "showcase in all plan and"
+        "starts": "showcase in all"
       },
       "phone": {
         "above": 8,
-        "starts": "showcase in all plan and"
+        "starts": "showcase in all"
       },
       "owed": "ORCW-404"
     },
@@ -1543,11 +1543,11 @@
       "at": ".st-sec",
       "wide": {
         "above": 2,
-        "starts": "what do leads the platform"
+        "starts": "what do leads"
       },
       "phone": {
         "above": 2,
-        "starts": "what do leads the platform"
+        "starts": "what do leads"
       }
     },
     {
@@ -1557,11 +1557,11 @@
       "at": ".fr-tiles",
       "wide": {
         "above": 1,
-        "starts": "cards truly need you of"
+        "starts": "cards truly need"
       },
       "phone": {
         "above": 2,
-        "starts": "cards truly need you of"
+        "starts": "cards truly need"
       }
     },
     {
@@ -1571,11 +1571,11 @@
       "at": ".ag-main section",
       "wide": {
         "above": 2,
-        "starts": "holds now items working bcn"
+        "starts": "holds now items"
       },
       "phone": {
         "above": 4,
-        "starts": "holds now items working bcn"
+        "starts": "holds now items"
       },
       "owed": "ORCW-404"
     },
@@ -1586,11 +1586,11 @@
       "at": "main .phead ~ *",
       "wide": {
         "above": 2,
-        "starts": "agent who act beacon ·"
+        "starts": "agent who act"
       },
       "phone": {
         "above": 2,
-        "starts": "agent who act beacon ·"
+        "starts": "agent who act"
       }
     },
     {
@@ -1600,11 +1600,11 @@
       "at": ".sb-form",
       "wide": {
         "above": 2,
-        "starts": "colors ink and muted must"
+        "starts": "colors ink and"
       },
       "phone": {
         "above": 3,
-        "starts": "colors ink and muted must"
+        "starts": "colors ink and"
       }
     },
     {
@@ -1614,11 +1614,11 @@
       "at": ".wl-scroll",
       "wide": {
         "above": 3,
-        "starts": "key type title can start"
+        "starts": "key type title"
       },
       "phone": {
         "above": 4,
-        "starts": "can start now bcn task"
+        "starts": "can start now"
       },
       "owed": "ORCW-404"
     },
@@ -1630,11 +1630,11 @@
       "at": ".ib-list-flat",
       "wide": {
         "above": 2,
-        "starts": "bell at the back door"
+        "starts": "bell at the"
       },
       "phone": {
         "above": 3,
-        "starts": "bell at the back door"
+        "starts": "bell at the"
       }
     },
     {
@@ -1645,11 +1645,11 @@
       "at": ".stakepage section",
       "wide": {
         "above": 2,
-        "starts": "your requests you have asked"
+        "starts": "your requests you"
       },
       "phone": {
         "above": 3,
-        "starts": "your requests you have asked"
+        "starts": "your requests you"
       }
     },
     {
@@ -1660,11 +1660,11 @@
       "at": "main .phead ~ *",
       "wide": {
         "above": 2,
-        "starts": "under way it became this"
+        "starts": "under way it"
       },
       "phone": {
         "above": 2,
-        "starts": "under way it became this"
+        "starts": "under way it"
       }
     }
   ],
