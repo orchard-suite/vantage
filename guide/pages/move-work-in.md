@@ -59,7 +59,7 @@ If YouTrack does not say who can read a comment, it becomes a note for the team.
 
 Nobody gets a message about the move. The person who asked follows each request that is still open, so they hear about the next answer. Each request links back to its ticket.
 
-New tickets in YouTrack do not come along later. Tell people to ask here from now on.
+New tickets in YouTrack do not come along later. Tell people to ask here from now on. If your team still works in YouTrack for a while, ask for [a copy that follows it](#youtrack-copy) instead.
 
 ## Run it more than once
 
@@ -90,6 +90,28 @@ To get one, an admin connects Jira first. See [Connect your systems](view:connec
 - The project's automation rules come along as [rules](view:kinds#let-a-rule-do-the-next-step). Jira runs them until you end the mirror, and Vantage runs them after. The connection to Jira must belong to a Jira administrator.
 - A rule that sends an email, posts to a chat, or calls another system cannot do that part here. The settings list it, so an admin can build it.
 - To start new work here while the old work stays in Jira, make a second space beside the mirror. Link new items to the old tickets.
+
+## A copy that follows YouTrack {#youtrack-copy}
+
+A YouTrack project can have a copy too. It works like a copy of Jira: nobody can change it here, and a change in YouTrack shows here a few minutes later.
+
+An admin connects YouTrack first, with a permanent token. Then ask your agent: "Mirror the YouTrack project HELP into its own space, as requests." For a project that is not a help desk, leave out "as requests".
+
+| In YouTrack | In the copy |
+|---|---|
+| An issue or a ticket, with its number | An item with the same number |
+| The history of who changed what | The history of the item |
+| A comment everyone on the ticket can read | A public note |
+| A comment only some people can read | A note for the team |
+| A comment someone changed later | The new words. The history keeps the old ones. |
+| A file, or a picture inside a mail | A file of the item |
+| People copied on a help desk ticket | People who asked too. They can read the request. |
+| People who follow any other issue | People who follow the item |
+| A board | A view of the space's board |
+
+- Tell your agent when a person's email in YouTrack is not the one they use here. Then their tickets find them.
+- A rule that YouTrack runs, such as a reminder or a ticket that closes by itself, does not come along. The move report names each one, so you can plan for it.
+- When your team is ready, [switch over](#stop-using-jira-later) the same way as from Jira.
 
 ## See what comes across before you switch
 

@@ -23,6 +23,7 @@ import { componentValue, type SetupDashboards, type TrackerSetup } from '@vantag
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { dayOf } from '../day.ts';
+import { isWiki } from '../tracking/mirrored.ts';
 import { boardViewsAt, keepBoardViews } from '../prefs/board-views.ts';
 import { placeOf } from '../prefs/display.ts';
 import { isShipped, kindById, kindNamed, shippedDef, type KindDef, type KindRow } from '../tracking/kinds.ts';
@@ -126,7 +127,7 @@ function mustOf(kind: KindRow, wrote: readonly string[], now: readonly string[] 
 
 export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow, 'id' | 'org_id'>, setup: TrackerSetup): Promise<SetupResult | undefined> {
   const m = await liveMirrorBySource(ctx.db, source.id);
-  if (!m?.kind_id || m.tracker !== 'jira') return undefined;
+  if (!m?.kind_id || isWiki(m.tracker)) return undefined;
   const home = await kindById(ctx.db, m.kind_id);
   if (!home || !setup.statuses.length) return undefined;
   const p = writerOf(source, m);

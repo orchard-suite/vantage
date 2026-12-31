@@ -235,7 +235,7 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     };
     // Before the other mirror has read its workflow, the board says its cards are missing, and why.
     await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, boards });
-    expect((await open('delivery')).note).toBe('The Jira board also shows 1 of the 2 people it names, whom the mirror does not map; BCN, whose workflow its mirror has not read yet; GAM, which no space here mirrors.');
+    expect((await open('delivery')).note).toBe("The tracker's board also shows 1 of the 2 people it names, whom the mirror does not map; BCN, whose workflow its mirror has not read yet; GAM, which no space here mirrors.");
     await applyTrackerSetup(m.t.ctx, second, theirs);
     await mirrorTickets(m.t.ctx, second, [at('BCN-1', 'In Progress', 'acct-ada'), at('BCN-2', 'Rollout', 'acct-cy', 'BCN-1'), at('BCN-3', 'To Do', 'acct-bob'), at('BCN-4', 'Canceled', 'acct-ada')]);
     await m.push([at('SHOP-1', 'To Do', 'acct-ada'), at('SHOP-2', 'QA', 'acct-ada', 'BCN-1'), at('SHOP-3', 'To Do', 'acct-bob')]);
@@ -244,12 +244,12 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     expect(delivery.error).toBeUndefined();
     // Cy is no one the mapping names: the ticket that named them made them a person here.
     expect(delivery.cards).toEqual({ 'To Do': ['SHOP-1'], Doing: ['BCN-1', 'SHOP-2'], Rollout: ['BCN-2'], Done: [], 'Not on the board': [] });
-    expect([delivery.total, delivery.note]).toEqual([4, 'The Jira board also shows GAM, which no space here mirrors.']);
+    expect([delivery.total, delivery.note]).toEqual([4, "The tracker's board also shows GAM, which no space here mirrors."]);
     expect(delivery.cols.find((c) => c.text === 'Doing')).toMatchObject({ limit: { most: 2, now: 2 }, drop: [{ move: 'in-progress', kind: `${m.mirror}/shop` }, { move: 'in-progress', kind: `${beacon}/shop` }] });
     expect(await open('under-the-epic')).toMatchObject({ note: undefined, cards: { 'To Do': [], Doing: ['SHOP-2'], Rollout: ['BCN-2'] } });
     // A filter that does not translate shows this project's every item, never the others', and says why.
     const clients = await open('clients');
-    expect([clients.total, clients.note]).toEqual([3, "This view shows every item, as the board's Jira filter did not come across: it filters on labels, which the mirror does not map (labels = client)."]);
+    expect([clients.total, clients.note]).toEqual([3, "This view shows every item, as the board's own filter did not come across: it filters on labels, which the mirror does not map (labels = client)."]);
     // The reader's own query narrows the whole board, and one that does not run never widens it.
     const narrowed = await workPage(m.t, `/w/${m.mirror}?tab=work&view=board&bv=delivery&query=${encodeURIComponent(`kind: ${m.mirror}/shop state: qa`)}`, m.ada.headers);
     expect(narrowed.list!.source.rows.map((r) => r.key)).toEqual(['SHOP-2']);

@@ -14838,7 +14838,8 @@ schedule is only a bridge while a team waits to move.
 
 ### Mirroring a Jira project into a space {#mirroring-a-jira-project-into-a-workspace}
 
-While a team still works in Jira, its project can be mirrored into a
+While a team still works in Jira, or in YouTrack
+(guide#mirroring-a-youtrack-project-into-a-space), its project can be mirrored into a
 space of its own (VAN-3076), so people and agents read the work in
 Vantage. A mirror is locked: no person or agent changes its documents,
 pages, records, types, or items, and every caller acts there as a viewer.
@@ -15274,6 +15275,63 @@ to that link.
   `"once": "archive"`, its connector switched on, and run: it archives
   itself again when done. A Jira copy with a sister ends inside it: once it
   is whole, it moves as a cutover does.
+
+### Mirroring a YouTrack project into a space
+
+A YouTrack project is mirrored the same way as a Jira one, by a
+`youtrack-mirror` connector. What the Jira section says of the lock, the
+mapping, labels, the tree, secrets, a new mapping, cutover, a sister, and a
+copy run once holds here too. What differs:
+
+- **Set one up.** Make the space, and a type in it: base `work-item` for a
+  project, base `request` for a help desk. The connector's settings are
+  `url` (the site), `project` (its short name), and `token`, a permanent
+  token as a Key Vault secret URL. The token reads what its account may
+  read, so give the account the project and its team's own comments, and
+  Low-level Admin Read for the workflow rules in the move report. Then:
+
+  ```json
+  {"action": "mirror", "slug": "shop-help", "connector": "youtrack", "kind": "ticket", "sister": "shop", "mapping": "<the YAML below>"}
+  ```
+
+  ```yaml
+  type: Issue Type
+  state: State
+  states: { ticket: { New: new, Open: triaged, Solved: resolved } }
+  owner: Assignee
+  people: { ada1: ada@example.com, helpdesk: ~ }
+  labels:
+    Priority: { label: priority }
+    Channel: { label: channel }
+  ```
+
+  YouTrack's Type field is named `Issue Type` here, as in Jira, so every
+  mirror carries it as its `type`. A project with no Type field has one
+  type, `Issue`.
+- **What a run reads.** The project's own activity says which tickets
+  changed, so a run after the first reads those alone, a new comment or tag
+  too. It asks on its interval (`every`): YouTrack tells the hub nothing by
+  itself.
+- **People.** Name a login whose email is not the one its person signs in
+  with here, and each second account of one person, under `people`. Do it
+  before the first run, so each ticket finds its asker. One nobody holds is
+  kept a place, by name.
+- **Comments.** Each comes across whole, up to 100,000 characters. One
+  limited to some people is a team note, and any other is public. One
+  reworded in YouTrack is reworded here, and the history keeps both. Mail
+  reads as Markdown, and a picture inside it is a file of the item.
+- **Followers.** On a request, whoever is copied on the ticket asks for it
+  too: they may read it, and hear of it while it is open. On any other item
+  they watch it. The help desk's own mailbox is nobody.
+- **Workflow and boards.** The states come across in YouTrack's order, and
+  any state may follow any other, as there. Each board becomes a view with
+  its columns, its limits, and its query. "This week" in a query reads as
+  the last seven days here. Swimlanes by a field stay behind: group the
+  view by that label.
+- **The move report** names each field with how many tickets hold it, each
+  saved search, each board's sprints, and each workflow with its rules.
+  Read it before a cutover: a workflow is code in YouTrack and never comes
+  across by itself.
 
 ### Mirroring a Confluence space into a space
 
