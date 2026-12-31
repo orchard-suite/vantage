@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.1](https://github.com/orchard-suite/vantage/compare/v11.184.0...v11.184.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** leave lines a person's step blocks ([eb8f3d2](https://github.com/orchard-suite/vantage/commit/eb8f3d294e4d16a78468d21d462139a664d37ea6))
+
 ## [11.184.0](https://github.com/orchard-suite/vantage/compare/v11.183.2...v11.184.0) (2026-12-31)
 
 ### Features
