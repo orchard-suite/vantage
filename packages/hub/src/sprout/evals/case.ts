@@ -67,6 +67,8 @@ export interface SproutCase {
   readonly admin?: boolean;
   /** Fills the file store its person signs in to, with the file tools switched on; a case with none has no file tools. */
   readonly files?: (store: FakeStore) => void;
+  /** What the estate's catalog answers ada and bob, by path; it shows nobody else a thing. A case with none reads no catalog. */
+  readonly catalog?: Readonly<Record<string, unknown>>;
   /** What the hub holds before Sprout starts. */
   seed(hub: CaseHub, ada: Caller): Promise<void>;
   /** What the person writes, one message a turn. None: the seed opened the conversation through the hub, its first message waiting, and the run takes that one turn. */

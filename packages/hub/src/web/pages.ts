@@ -52,6 +52,7 @@ import { docRoutes } from './doc-page.ts';
 import { guideRoutes } from './guide-routes.ts';
 import { profileRoutes } from './profile-page.ts';
 import { stakeholderRoutes } from './stakeholder-page.ts';
+import { thingRoutes } from './thing-page.ts';
 import { kindAmong, kindNamed, kindsIn } from '../tracking/kinds.ts';
 import { workRoutes } from './work-routes.ts';
 import { workTabModel } from './work-model.ts';
@@ -206,6 +207,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', profileRoutes(ctx));
   // A space opens for its stakeholder on its queue and its roadmap (VAN-3155).
   app.route('/', stakeholderRoutes(ctx));
+  app.route('/', thingRoutes(ctx));
 
   app.get('/w/:workspace', async (c) => {
     const p = c.get('principal');

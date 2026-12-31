@@ -11,6 +11,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { addressesIn } from '../auth/people.ts';
 import { once } from '../load/loader.ts';
+import { catalogAsk } from '../catalog/setting.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { GOAL_ROOT } from '../tracking/my-goals.ts';
 import { listScopes } from '../scopes/repo.ts';
@@ -25,7 +26,7 @@ export async function factsOf(ctx: AppContext, p: Principal, year = new Date().g
     const scopes = await listScopes(ctx.dbRead, p.orgId, (await scopeSetting(ctx.dbRead, p.orgId)).source);
     const stewards = addressesIn(scopes.filter((s) => s.kind === 'program' && s.steward).flatMap((s) => [s.steward!, ...(s.stewardAddresses ?? [])]));
     const vis = visibleWhere(await reachOf(ctx, p), 7);
-    const [row] = await ctx.dbRead.query<Omit<Facts, 'asker'> & { readonly asker: boolean }>(
+    const [row] = await ctx.dbRead.query<Omit<Facts, 'asker' | 'catalog'> & { readonly asker: boolean }>(
       `select exists (select 1 from agents where org_id = $1 and user_id = $2) as agents,
          exists (select 1 from item_rows where org_id = $1 and ((owner_kind = 'user' and owner_id = $2) or claim_user = $2)) as work,
          exists (select 1 from person_addresses where org_id = $1 and user_id = $2 and address = any($3::text[])) as programs,
@@ -38,6 +39,6 @@ export async function factsOf(ctx: AppContext, p: Principal, year = new Date().g
              or exists (select 1 from workspaces pw where pw.org_id = $1 and pw.kind = 'personal' and ${liveWorkspace('pw')} and ${filesSql('pw.id', '$2::text')})) as asker`,
       [p.orgId, p.userId, stewards, String(year), `${year}-01-01`, `${year}-12-31`, ...vis.params],
     );
-    return { agents: row?.agents === true, work: row?.work === true, programs: row?.programs === true, goals: row?.goals === true, ...(row?.asker ? { asker: true as const } : {}) };
+    return { agents: row?.agents === true, work: row?.work === true, programs: row?.programs === true, goals: row?.goals === true, ...(row?.asker ? { asker: true as const } : {}), ...(catalogAsk(ctx.config) ? { catalog: true as const } : {}) };
   });
 }

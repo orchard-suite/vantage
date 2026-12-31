@@ -226,6 +226,29 @@ Press **More details** under the facts to see the rest, such as who filed it and
 | Follows the decision | A [decision](view:decisions) says how this must be done |
 | Duplicates | Someone already asked for the same thing |
 | Relates to | It helps to know about, and nothing more |
+| Is about | The work is about one thing your organization keeps track of, such as a customer or a laptop. See [below](#one-thing) |
+
+## See everything about one customer, laptop, or service {#one-thing}
+
+Your organization keeps a list of the things it looks after, in Orrery. Each one has a page in Vantage. The page shows every request and every piece of work about that thing, with the open ones first. Beside them are its facts, and under them its history.
+
+![The page of one service, with the work about it, its facts, and its history](pictures/thing-page.webp)
+
+To say what an item is about:
+
+1. Press **+ Add a link** under the facts of the item.
+2. Pick **Is about**, and type the name of the thing.
+3. Press it in the list.
+
+The item now shows it under **About**. Press the name to open its page.
+
+To ask for something, start on the page of the thing. Press **New request** to ask a team, or **New task** to do it yourself. What you make is about that thing from the start.
+
+You can also open [Sprout](view:sprout) on the page and ask, such as "What is still open here?" It reads the same page as you.
+
+You see the facts that Orrery lets you see, as they are right now. Vantage keeps no copy of them. If Orrery does not show you a thing, it has no page for you. The list holds only items you can open, so someone else may see more, or fewer.
+
+**Is about** is not in the list? Then your Vantage is not connected to Orrery. [Ask who runs it](view:connectors).
 
 ## See which pages name it {#named-in}
 
