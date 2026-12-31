@@ -90,6 +90,14 @@ describe('one link index for every link between things (VAN-3045)', () => {
 
     // The link goes, and the guide's list with it, with no edit to the guide.
     await a.call('vantage_patch', { edits: [{ address: `${home}/runbook/pages/runbook.md`, old: `[the guide](${t.ctx.config.PUBLIC_URL}/w/${home}/guide#guide)`, new: 'the guide' }] });
+    const said = () => t.ctx.db.query<{ since: Date }>("select since from links where rel = 'names' and target_ref = 'ADA-1' and source_kind = 'document'");
+    const first = await said();
     expect(titles((await linked('guide')).from)).toEqual([]);
+    // A page that shows the guide, or the item, links to it. What a page named before is as old as it was, so it still goes out of date.
+    await a.call('vantage_write', { writes: page('board', 'Board', `![](embed:${home}/guide#guide)\n\n![](embed:ADA-1)\n`) });
+    expect(titles((await linked('guide')).from)).toEqual(['Board']);
+    expect(await a.call('vantage_outline', { address: 'ADA-1' })).toContain('board (Board): page board embeds');
+    await a.call('vantage_patch', { edits: [{ address: `${home}/runbook/pages/runbook.md`, old: '## Night', new: '## Late' }] });
+    expect(await said()).toEqual(first);
   });
 });

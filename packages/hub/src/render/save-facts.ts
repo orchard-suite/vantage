@@ -13,6 +13,8 @@ import { wordsInViews, type ViewWords } from './view-words.ts';
 import { sitesIn } from '../sites/named.ts';
 import { boxHash, pageHash, type Part } from '../identity/things.ts';
 import { pageNames, type PlaceNames } from '../identity/names-in.ts';
+import type { PageFacts } from '../pages/kept.ts';
+import { asideOf, type AsideFacts } from '../pages/aside-model.ts';
 
 export interface SaveFacts {
   readonly title: string | undefined;
@@ -44,6 +46,10 @@ export interface SaveFacts {
   readonly glossaries: readonly GlossaryFacts[];
   /** What each of its pages names, for the link index (VANW-267). */
   readonly names: readonly PlaceNames[];
+  /** Whether it is archived, replaced, or for agents (VAN-3046). */
+  readonly aside: AsideFacts;
+  /** What its pages embed and rest on, which says when they go out of date (VAN-3047); absent when it holds no page. */
+  readonly page?: PageFacts;
   /** The words of the views that hold comments on parts of them, so the comments follow the save (VAN-3048). */
   readonly words: ViewWords;
 }
@@ -112,11 +118,26 @@ function holdings(model: Model, assets: AssetSource): string[] {
 /** What each page of a document names. */
 export const namesOf = (model: Model, assets: AssetSource): PlaceNames[] => [...docPages(model, assets)].map(([view, page]) => pageNames(view, page));
 
-/** The parts a version holds: every view and box, each page file, and each page's headings. */
+/** What a document's pages embed, and the evidence they rest on; undefined when it holds no page. */
+export function pageFactsOf(model: Model, document: Document | undefined, assets: AssetSource): PageFacts | undefined {
+  const embeds: { view: string; address: string }[] = [];
+  const pages = docPages(model, assets);
+  if (!pages.size) return undefined;
+  for (const [view, page] of pages) {
+    for (const address of page.embeds) embeds.push({ view, address });
+  }
+  const repository = document?.docs?.repository;
+  return { embeds, ...(repository !== undefined ? { repository } : {}), ties: document?.evidence ?? [] };
+}
+
+/** The parts a version holds: every view and box, each page file, each page's headings, and each deck's slides. */
 export function partsOf(model: Model, assets: AssetSource): Part[] {
   const out: Part[] = [...[...model.nodes.values()].map((n): Part => ({ kind: 'box', name: n.id, hash: boxHash(n) }))];
   const files = new Map<string, string>();
   for (const v of model.views) {
+    // A slide sits in its deck's view as a heading sits in its page, so an embed of one finds it after a rename.
+    const deck = v.kind === 'deck' ? docText(v, assets) : undefined;
+    if (deck !== undefined) for (const s of parseDeck(deck, () => undefined).slides) out.push({ kind: 'section', name: s.id, in: { view: v.id } });
     const file = v.kind === 'doc' && v.text === undefined ? v.file : undefined;
     if (file !== undefined) files.set(v.id, file);
     const text = v.kind === 'doc' ? docText(v, assets) : undefined;
@@ -136,6 +157,7 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
   const model = loaded.model;
   const assets = new MapAssetSource({ ...files });
   const form = documentForm(model, loaded.document);
+  const page = model ? pageFactsOf(model, loaded.document, assets) : undefined;
   const pages = Object.fromEntries(Object.entries(files).filter(([path]) => /\.md$/i.test(path)));
   return {
     title: model?.title,
@@ -152,8 +174,10 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
     form,
     parts: documentParts(model, form, assets),
     things: model ? partsOf(model, assets) : [],
+    aside: asideOf(loaded.document),
     glossaries: model ? glossariesOf(model, assets) : [],
     names: model ? namesOf(model, assets) : [],
+    ...(page ? { page } : {}),
     words: model && commented.length ? wordsInViews(model, assets, commented) : {},
   };
 }

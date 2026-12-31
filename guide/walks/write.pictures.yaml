@@ -51,10 +51,45 @@ pictures:
     at: '/library?space=beacon'
     of: css main
     crop: {height: 420}
+  - name: library-template
+    at: '/library?space=beacon'
+    size: {width: 1300, height: 900}
+    steps: [{press: 'css button[aria-label="Folder: Every folder"]'}, {press: 'css .folder-chips a:has-text("Meetings")'}, {press: 'css button[aria-label="Folder: Meetings"]'}, {see: css .folder-manage}]
+    of: css main
+  - name: page-fields
+    at: /w/beacon/price-labels-week-12
+    size: {width: 1300, height: 560}
+    of: css main
+  - name: page-details
+    at: /w/beacon/price-labels-week-12
+    size: {width: 1300, height: 760}
+    steps: [{press: 'button "Details"'}]
+    of: css main
+  - name: page-archived
+    at: /w/beacon/printing-paper-labels
+    size: {width: 1300, height: 480}
+    of: css main
+    crop: {height: 380}
   - name: page-new
     at: /w/beacon/beacon-handbook
     steps: [{key: c}, {press: 'text "Page" in css dialog[open]'}, {type: Opening a store, into: 'css dialog[open] textarea >> nth=0'}, {type: Who does what in the first week., into: 'css dialog[open] textarea >> nth=1'}]
     of: 'css dialog[open]'
+  - name: page-start-from
+    at: /w/beacon/beacon-handbook
+    size: {width: 1100, height: 760}
+    steps: [{key: c}, {press: 'text "Page" in css dialog[open]'}, {press: 'css dialog[open] [aria-label="Start from"]'}]
+    of: css body
+    crop: {x: 180, y: 90, width: 760, height: 500}
+  - name: page-edit
+    at: /w/beacon/beacon-handbook
+    size: {width: 1300, height: 760}
+    steps: [{press: css .v-page-edit-btn}, {see: css .ProseMirror}]
+    of: css main
+  - name: page-template
+    at: /w/platform/release-note
+    size: {width: 1300, height: 560}
+    of: css main
+    box: ['button "Publish it"']
   - name: page-read
     at: /w/beacon/beacon-handbook
     size: {width: 1300, height: 560}
@@ -76,6 +111,15 @@ pictures:
     at: /w/beacon/beacon-words
     size: {width: 1100, height: 760}
     steps: [{press: 'css .v-named summary >> nth=0'}]
+    of: css main
+  - name: page-live
+    at: /w/beacon/prices-in-stores
+    size: {width: 1100, height: 900}
+    of: css main
+  - name: page-keeping
+    at: /w/beacon/prices-in-stores
+    size: {width: 1100, height: 640}
+    steps: [{press: css .fc-line}]
     of: css main
   - name: deck-read
     at: /w/beacon/how-a-price-change-reaches-a-shelf

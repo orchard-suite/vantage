@@ -224,6 +224,60 @@ and they are the only way to group documents. The folder keeps the
 document's slug, so its old address opens the folder and an old link to
 a page opens the page.
 
+A space is one tree (VAN-3046): folders and documents nest to any depth,
+and what sits side by side keeps the order people give it, folders and
+documents in one order. A thing nobody placed sorts after the placed ones,
+by name. Moving a thing in the tree changes no address. A page put into a
+page nests under it: a folder takes the page's name and place and holds
+the page first.
+
+A page template says which sections a page of its kind holds (VAN-3046).
+Vantage ships eight (meeting notes, a how-to, a runbook, a postmortem, a
+system overview, an onboarding guide, a dashboard, a person's page), and a
+space publishes its own, in
+editions, to its scope and everything under it. A page keeps the name of
+its template (`template: runbook`), and the check warns on a section the
+template requires and the page lacks. A new page starts from a template in
+the Create box, or an agent fills one from a box, a repository, an item,
+or notes.
+
+A template defines fields too (VAN-3046): what its pages say about
+themselves beside their words. A field is text, a day, a choice, people,
+links, or who keeps the page. A folder names a template: a new page made in
+it starts from that template, and every page in it, or in a folder inside
+that names none, carries the template's fields after its own template's.
+A page holds its values in its own text (`fields:`), every field may stay
+empty, and the check warns on a value that does not fit
+(`template-field-value`) and on one no template defines
+(`template-field-unknown`). A person is named by their email, and the page
+shows who that is in the directory: a link to them, their role, and their
+manager, read as they are now and never copied into the page. When a page
+was last updated, and by whom, is read from its versions: the last one that
+changed that page. Putting it in a folder, archiving it, or saving its
+document with that page unchanged does not count.
+`GET` and `PATCH /pages/fields` read and change what a page says about
+itself, and a person does it under the page's title.
+
+A document that is no longer in use is archived (`archived: true`), or
+names the one that took its place (`replaced_by: shop/prices`). One written
+for agents says so (`for: agents`). Each leaves its space's main list: the
+tree, the Library's list, and a folder's count. `GET .../tree` answers them
+apart, as `archived` and `agents`, and the Library lists each on ask. Each
+still opens by its address, and search and an outline mark it. An archived
+page is never out of date, files no item, and leaves every reading list.
+
+A person edits a page where they read it, as rich text (VAN-3046), and it
+writes the page's one text, the Markdown an agent patches. A block nobody
+touched goes back byte for byte. A changed one is written as plain
+Markdown and read back before the save: a block that would not read the
+same is never written, and the person is told which. A table, a figure, a
+chart, or a prompt is drawn as readers see it and edited as its own
+Markdown. `GET` and `PUT /documents/:id/page/:view` read and save one page
+with the version it was read from. A save over a newer version is merged
+line by line, and lines both sides changed come back as both, to pick
+from. A page with a part restricted from its reader is not edited this way
+(VAN-2012).
+
 A page or a deck names a box, links a view or a heading, or embeds a view
 of any document of its own workspace, never another, with that document's
 slug and `>` in front (`[[map>catalog]]`, `view:map>seam`) (VAN-3040). A
@@ -239,6 +293,30 @@ its target still exist. It queues a draw of every
 document that names it, and each view's digest reads what it takes from
 the other document, so only the pages and slides that changed draw again.
 A document's outline lists what it links to and what it is linked from.
+
+A page embeds any thing of the hub by its address (`embed:SW-12`,
+`embed:shop/map#requests`) (VAN-3047): a view, a slide, a section of
+another page, an item, a record, a saved query or a set of items, or a
+line of a standard. The page keeps the thing's own id in the link index,
+so a rename never breaks it. The browser asks for the embeds after the
+page has drawn (`POST /documents/:id/embeds`), and the hub draws each for
+the reader who asks: one they may not open says only that.
+
+Every document that holds a page has a row in `page_keep`: its owner,
+whether that owner's agents may propose its changes, how many days a
+confirmation holds, and each reason it is out of date. The reasons are
+worked out when something changed (a save of the page, a confirmation, a
+run of the detectors), never on a read: code under its evidence changed,
+a record it cites was superseded, an item its words name ended, a thing
+it embeds is gone. A window that ran out is read from its day. A person's
+confirmation is an event in `page_events`; an agent makes none. The
+detector `stale-page` files one insight for each page out of date, owned
+by its keeper, in the page's own space, and hands it to their agents when
+they said so. A proposal's `do: page` change carries the exact words, and
+accepting it changes the page as its owner, confirms it, and ends the
+item. Search marks a page out of date with why, and `reading/<address>`
+is one bounded list for a box, a repository, or an item: positions, then
+records, then pages, the freshest first.
 
 Required additions:
 
@@ -2357,7 +2435,8 @@ export interface IndexTarget {
 - **What a text names.** The same index holds what a text names with no
   link (VANW-267): an item's or a record's key, and a person by their
   whole name. A page, a record, an item, and a journal day each write
-  theirs in the save that changes the text. The words a text uses are kept
+  theirs in the save that changes the text, and a name keeps when the text
+  first said it, which a page's freshness reads (VAN-3047). The words a text uses are kept
   beside it (`link_words`), so a glossary word is found by its exact
   letters without reading any page again, and a term defined today is
   found in every page written before it. A thing filed, or a person named,
@@ -2371,7 +2450,8 @@ export interface IndexTarget {
   count, never a name. A page a person reads ends with the same list, by
   title (`GET /api/v1/documents/:id/linked`), read each time it is drawn;
   an item, a record, and a person list the pages and passages that name
-  them, and a glossary page lists them under each term. A journal is
+  them, and a glossary page lists them under each term. An embed is a link
+  to what it shows: the view, the page, the item, or the record. A journal is
   named only to the person it is of.
 - **Reorganize at any size, in one act.** A reorganization is a plan of
   many steps, each a thing by any address it had and its new place: a

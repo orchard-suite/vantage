@@ -41,6 +41,10 @@ import { rebuildFor } from '../standards/publish.ts';
 import { checkDocument, refuseErrors, spareEarlierBreaks } from './check.ts';
 import type { Finding } from '../render/tasks.ts';
 import { addressHeld, syncParts } from '../identity/things.ts';
+import { keepPage } from '../pages/links.ts';
+import { refreshAfterSave } from '../pages/refresh.ts';
+import { replacementId } from '../pages/aside.ts';
+import { keepUpdated } from '../pages/updated.ts';
 import { checkStewards, indexGlossary } from '../glossary/store.ts';
 import { recordAct } from '../desk/acts.ts';
 import { noteMade } from '../sprout/made.ts';
@@ -108,7 +112,7 @@ export interface SaveInput {
 }
 
 export type SaveResult =
-  | { status: 'saved'; document: DocumentRow; version: VersionRow; merged: boolean; /** Decision citations that name a record by a number it held before it moved. */ moved: readonly MovedCitation[]; /** Pages in other documents that name what this save took away (VAN-3040). */ broken: readonly BrokenLink[]; /** Tracked items still linked to a box or view this save took away. */ stranded: readonly StrandedLink[]; /** Links its pages had broken before this save, which it kept (VANW-910). */ unmended?: readonly Finding[]; /** The gates of its own a kind draws that no space setting reaches, in a space that checks by proof (VAN-3152). */ gates?: readonly string[] }
+  | { status: 'saved'; document: DocumentRow; version: VersionRow; merged: boolean; /** It holds pages, which are kept fresh (VAN-3047). */ kept: boolean; /** Decision citations that name a record by a number it held before it moved. */ moved: readonly MovedCitation[]; /** Pages in other documents that name what this save took away (VAN-3040). */ broken: readonly BrokenLink[]; /** Tracked items still linked to a box or view this save took away. */ stranded: readonly StrandedLink[]; /** Links its pages had broken before this save, which it kept (VANW-910). */ unmended?: readonly Finding[]; /** The gates of its own a kind draws that no space setting reaches, in a space that checks by proof (VAN-3152). */ gates?: readonly string[]; /** What its pages owe the templates they were made from (VAN-3046). */ owed?: readonly Finding[] }
   | { status: 'unchanged'; document: DocumentRow; version: VersionRow; moved: readonly MovedCitation[]; broken: readonly BrokenLink[]; stranded: readonly StrandedLink[] }
   | { status: 'conflict'; document: DocumentRow; head: VersionRow; diff: string; preview: string; conflicts: number; /** The page in conflict; absent when it is the YAML. */ path?: string };
 
@@ -143,6 +147,7 @@ export async function saveDocument(ctx: AppContext, input: SaveInput): Promise<S
     });
     phases.lap('commit');
     status = result.status;
+    if (result.status === 'saved' && result.kept) await refreshAfterSave(ctx, input.orgId, result.document.id);
     log.info('save.end', { status: result.status, documentId: result.document.id });
     return result;
   } finally {
@@ -245,7 +250,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     const id = randomId();
     // A document a job's run makes or writes shows in its delivery on its person's Desk, once per run (VAN-5022, VAN-5040).
     if (input.writer) await recordAct(ctx, tx, input.writer, { kind: 'made', title: doc.name, thing: `document:${doc.id}`, workspaceId: doc.workspace_id });
-    await tx.query('insert into versions (id, org_id, document_id, hash, yaml, imports, pins, attachments, author_user_id, surface, message, parent_id, conversation_id, credit_user_id, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, greatest(least(coalesce($15::timestamptz, now()), now()), $16::timestamptz))', [
+    const [made] = await tx.query<{ created_at: Date }>('insert into versions (id, org_id, document_id, hash, yaml, imports, pins, attachments, author_user_id, surface, message, parent_id, conversation_id, credit_user_id, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, greatest(least(coalesce($15::timestamptz, now()), now()), $16::timestamptz)) returning created_at', [
       id,
       input.orgId,
       doc.id,
@@ -269,9 +274,11 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       await noteMade(tx, input.writer, { verb: 'saved', address: `${space}/${doc.slug}`, version: id, link: documentLink(ctx, space, doc.slug) });
     }
     phases.lap('version');
+    // The document that took its place is kept by its id (VAN-3046).
+    const replacedBy = await replacementId(ctx, tx, doc, facts.aside, facts.aside.replacedBy !== undefined && head ? loadStored(head.yaml, head.imports).document?.replaced_by : undefined, input.writer);
     const name = input.name && input.documentId === undefined ? input.name : facts.title ?? doc.name;
     const binds = facts.binds;
-    await tx.query("update documents set head_version_id = $2, name = $3, search = to_tsvector('english', $4), search_text = $4, bind_sources = $5, bind_detail = $8, form = $6, parts = $7, updated_at = now() where id = $1", [doc.id, id, name, `${name}${facts.searchAfterName}`, JSON.stringify(binds), facts.form, facts.parts ?? null, JSON.stringify(facts.bindDetail)]);
+    await tx.query("update documents set head_version_id = $2, name = $3, search = to_tsvector('english', $4), search_text = $4, bind_sources = $5, bind_detail = $8, form = $6, parts = $7, archived = $9, for_agents = $10, replaced_by_id = $11, updated_at = now() where id = $1", [doc.id, id, name, `${name}${facts.searchAfterName}`, JSON.stringify(binds), facts.form, facts.parts ?? null, JSON.stringify(facts.bindDetail), facts.aside.archived, facts.aside.agents, replacedBy]);
     // Every view, box, page, and section keeps its id across saves (VAN-3045).
     await syncParts(tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id }, id, facts.things);
     // Each comment on a part of it finds its words again, or says they changed (VAN-3048).
@@ -292,15 +299,20 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     // A gate of its own that no setting reaches is said out loud where the space checks by proof (VAN-3152).
     const gates = kind && facts.kindDocument ? await gatesAtProof(tx, kind) : [];
     phases.lap('kind');
+    const owed = checked.warnings.filter((w) => w.code.startsWith('template-'));
     // What its pages name elsewhere in the workspace, and the pages elsewhere that name what it took away (VAN-3040).
     await indexLinks(tx, input.orgId, input.workspaceId, doc.id, facts.away);
+    // What its pages embed, name, and rest on, which says when they go out of date (VAN-3047).
+    const kept = await keepPage(ctx, tx, { orgId: input.orgId, id: doc.id, workspaceId: input.workspaceId, versionId: id, form: facts.form }, facts.page, input.writer, new Set(Object.keys(input.together ?? {})));
     await askSites(tx, input.orgId, facts.sites);
     holdContracts(ctx, holders, held, await contractFailures(txCtx, holders));
     const terms = await indexGlossary(tx, input.orgId, doc.id, facts.glossaries);
     if (terms) log.info('save.glossary', { documentId: doc.id, terms });
     // Everything its pages name, its own new terms among them (VANW-267).
     const names = indexNames(tx, input.orgId, { kind: 'document', id: doc.id, version: id }, facts.names);
-    const [broken, stranded] = await Promise.all([brokenLinks(tx, doc.id, facts.holds), strandedItems(tx, doc.id, facts.holds), names]);
+    // Which version last changed each page, and who made it (VAN-3046).
+    const updated = keepUpdated(tx, doc.id, { id, yaml, attachments, at: made!.created_at, userId: creditOf(input, head) }, input.credit === 'carry' && head !== undefined);
+    const [broken, stranded] = await Promise.all([brokenLinks(tx, doc.id, facts.holds), strandedItems(tx, doc.id, facts.holds), names, updated]);
     if (broken.length) log.info('save.links.broken', { documentId: doc.id, broken: broken.length });
     if (stranded.length) log.info('save.links.stranded', { documentId: doc.id, stranded: stranded.length });
     phases.lap('links');
@@ -309,17 +321,18 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     await queueStalePass(tx, input.orgId);
     // A step whose check reads this hub is looked at again (VAN-3188).
     await wantPass(tx, input.orgId, 'saved');
+    const [linking, linked] = await Promise.all([linkingDocuments(tx, doc.id), linkedDocuments(tx, doc.id)]);
     // A page elsewhere that reads this document draws again; a view whose digest stays the same is taken as it was.
-    await enqueueDraws(tx, { orgId: input.orgId, kind: 'overlay', documentIds: await linkingDocuments(tx, doc.id), payload: { reason: 'a document it names changed' } });
+    await enqueueDraws(tx, { orgId: input.orgId, kind: 'overlay', documentIds: linking, payload: { reason: 'a document it names changed' } });
     // A diagram this one's pages name reads them for its docs contract, so its notes are worked out again.
-    await enqueueDraws(tx, { orgId: input.orgId, kind: 'overlay', documentIds: await linkedDocuments(tx, doc.id), payload: { reason: 'a page that names it changed' } });
+    await enqueueDraws(tx, { orgId: input.orgId, kind: 'overlay', documentIds: linked, payload: { reason: 'a page that names it changed' } });
     // Open viewers hear of the save as it commits, and lay the new version out themselves while the hub draws it.
     await tx.notify(channelName(DOC_CHANNEL_PREFIX, doc.id), JSON.stringify({ versionId: id, saved: true }));
     await audit(tx, log, { orgId: input.orgId, who: input.who, what: 'document.save', surface: input.surface, target: `document:${doc.id}`, details: { versionId: id, merged, message: input.message ?? '', diagnostics: facts.diagnostics } });
     phases.lap('draw');
     const version = (await versionById(tx, id))!;
     log.info('save.version.created', { documentId: doc.id, versionId: id, parent: head?.id ?? null, merged, renderJob: jobId, binds, files: attachments.length, });
-    return { status: 'saved', document: { ...doc, head_version_id: id, name }, version, merged, moved, broken, stranded, ...(unmended.length ? { unmended } : {}), ...(gates.length ? { gates } : {}) } satisfies SaveResult;
+    return { status: 'saved', document: { ...doc, head_version_id: id, name }, version, merged, moved, broken, stranded, kept, ...(owed.length ? { owed } : {}), ...(unmended.length ? { unmended } : {}), ...(gates.length ? { gates } : {}) } satisfies SaveResult;
   });
 }
 

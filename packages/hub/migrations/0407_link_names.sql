@@ -4,7 +4,7 @@
 --   source   a page of a document, a record, an item's body, and now a day
 --            of a journal (`<workspace id>/<day>`), by the passage that names it
 --   rel      page    a view of this document or, by its web address, of another
---            key     an item or a record, by its key; it waits with no target until one takes the key
+--            names   an item or a record, by its key; it waits with no target until one takes the key
 --            person  a person, by address, page, or full name
 --            term    a glossary term, marked up as [[term:...]]
 --            word    a term's name, or an acronym, that the text uses with no markup
@@ -23,7 +23,9 @@ alter table links add constraint links_source_kind_check check (source_kind in (
 alter table links drop constraint links_place_kind_check;
 alter table links add constraint links_place_kind_check check (place_kind in ('box', 'page', 'view', 'related', 'body', 'passage'));
 alter table links drop constraint links_rel_check;
-alter table links add constraint links_rel_check check (rel in ('cites', 'box', 'link', 'figure', 'beside', 'page', 'key', 'person', 'term', 'word'));
+alter table links add constraint links_rel_check check (rel in ('cites', 'box', 'link', 'figure', 'beside', 'embed', 'names', 'page', 'person', 'term', 'word'));
+-- What a page embeds or names is in the page.
+update links set place_kind = 'page' where rel in ('embed', 'names') and place_kind = 'view';
 
 create table link_words (
   org_id text not null references orgs(id) on delete cascade,
@@ -65,7 +67,7 @@ create trigger link_names_people after insert or update of display_name on users
 -- A key written before its item was filed finds it once the item takes the key.
 create function links_key_held() returns trigger language plpgsql as $$
 begin
-  update links set target_id = new.item_id where org_id = new.org_id and target_id is null and rel = 'key' and target_ref = new.key;
+  update links set target_id = new.item_id where org_id = new.org_id and target_id is null and rel = 'names' and target_ref = new.key;
   return null;
 end;
 $$;

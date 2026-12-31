@@ -1,6 +1,6 @@
 /**
  * What a page may ask of the app around it: an act by name (the top bar's
- * `create:<form>[:<space>]`), a short word in the toast, and a fresh read of
+ * `create:<form>[:<space>[:<folder id>]]`), a short word in the toast, and a fresh read of
  * the page and the frame after a change. The App provides it; a test draws
  * a page with its own.
  */

@@ -36,6 +36,7 @@ import { againstOf, changedIds, closingBar, closingGate, madeName, movedSince, p
 import { arrangeEvents, checkedEvent } from './plan-refresh.ts';
 import { requireWrites, reshapeEvents } from './reshape.ts';
 import { applySetup, isSetup } from './setup-change.ts';
+import { applyPageChange } from '../pages/change.ts';
 import { against, commit, placedEvents, saveBody, type Pending, type WriteAnswer } from './write.ts';
 
 /** The state a proposal is accepted to: the move out of where it stands to a done state. */
@@ -113,6 +114,7 @@ export async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record
     case 'board':
     case 'query':
     case 'dashboard':
+    case 'page':
       return [];
   }
 }
@@ -207,13 +209,14 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
   for (const r of resolved) if (r.kind) defaults.set(r.change.id, await defaultsFor(ctx.db, p.orgId, r.kind.workspace_id, null, p.userId));
   const ground = await groundOf(ctx, f.item);
   const checked = await checkedEvent(ctx, p, block, f.item.id);
-  // A change of setup lands as the accepting lead's own save, once the gate lets them accept; a refused one moves nothing (VAN-3179).
+  // A change of setup or of a page lands as the accepting person's own save, once the gate lets them accept; a refused one moves nothing (VAN-3179).
   const landed: string[] = [];
-  const setups = resolved.filter((r) => r.setup);
+  const setups = resolved.filter((r) => r.setup || r.page);
   if (setups.length) {
     const pre = checkMove(def, f.item, to, f.caller, members.get(def.name)!, { note: input.note, ground });
     if (!pre.ok) throw new HttpError(409, `${f.item.key} was not accepted: ${pre.why}`, { open: pre.open, say: pre.say });
     for (const r of setups) if (isSetup(r.change)) landed.push(await applySetup(ctx, p, r.change, r.setup!.space, f.item.key));
+      else if (r.page) landed.push(await applyPageChange(ctx, p, r.change.id, r.page, f.item.key));
   }
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
@@ -231,8 +234,8 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
     const madeBy = new Map<string, { id: string; key: string }>();
     const tail = new Map<string, string>();
     for (const r of resolved) {
-      // A change of setup landed before this transaction, as the lead's own save.
-      if (r.setup || r.change.do === 'arrange') continue;
+      // A change of setup or of a page landed before this transaction, as the person's own save.
+      if (r.setup || r.page || r.change.do === 'arrange') continue;
       if (r.reshape) {
         const x = await reshapeEvents(tx, p, r.reshape, (await stateById(tx, r.target!.item.id, true))!, s.id);
         events.push(...x.events);

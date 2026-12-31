@@ -15,6 +15,7 @@ import { maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { dayOf } from '../day.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
+import { registerBuiltin } from '../tracking/register.ts';
 import { kindById, startState, type KindRow } from '../tracking/kinds.ts';
 import { append, stateById } from '../tracking/store.ts';
 import { HUB } from '../tracking/store.ts';
@@ -22,7 +23,7 @@ import { defaultsFor } from '../tracking/owner.ts';
 import { saveBody } from '../tracking/write.ts';
 import { noticeWrite, type Appended } from '../tracking/notify-items.ts';
 import { clip } from '../tracking/notices.ts';
-import { TITLE_MAX, type EventData } from '../tracking/state.ts';
+import { TITLE_MAX, type EventData, type ItemState } from '../tracking/state.ts';
 import { fingerprint, HUB_SETTLES, type Detector, type Finding } from './detector.ts';
 import { itemTransaction, holdSubject } from '../tracking/feed.ts';
 import { hubReword } from '../decisions/hub-wording.ts';
@@ -33,15 +34,23 @@ import { namedTitle } from './named.ts';
 
 const ROOT = "k.root";
 
-/** The insight kind a finding is filed in: the one whose workspace serves the finding's scope or the nearest scope above it, else the first in the organization. */
-export async function insightKindFor(db: Db, orgId: string, scope: string | null): Promise<KindRow | undefined> {
+/** The insight kind a finding is filed in: its own space's where that keeps one, then the one whose workspace serves the finding's scope or the nearest scope above it, else the first in the organization. One kept apart is filed in its own space alone. */
+export async function insightKindFor(db: Db, orgId: string, scope: string | null, home?: Finding['home']): Promise<KindRow | undefined> {
   return maybe<KindRow>(
     db,
     `with recursive up(id, parent, depth) as (select id, parent, 0 from scopes where org_id = $1 and id = $2 union all select s.id, s.parent, u.depth + 1 from scopes s join up u on s.id = u.parent where s.org_id = $1 and u.depth < 50)
-     select k.* from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and w.disabled_at is null and ${ROOT} = 'insight'
-      order by coalesce((select min(depth) from up where up.id = w.scope), 1000), k.address limit 1`,
-    [orgId, scope],
+     select k.* from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and w.disabled_at is null and ${ROOT} = 'insight' and (not $4::boolean or k.workspace_id = $3)
+      order by (k.workspace_id = $3) desc nulls last, coalesce((select min(depth) from up where up.id = w.scope), 1000), k.address limit 1`,
+    [orgId, scope, home?.workspaceId ?? null, home?.apart ?? false],
   );
+}
+
+/** The list a space keeps its insights in, made when its first one comes and no other list may hold it. */
+async function insightListIn(db: Db, orgId: string, workspaceId: string): Promise<KindRow | undefined> {
+  return db.transaction(async (tx) => {
+    const ws = await maybe<{ id: string; org_id: string; slug: string }>(tx, 'select id, org_id, slug from workspaces where id = $1 and org_id = $2 and disabled_at is null for update', [workspaceId, orgId]);
+    return ws && ((await insightKindFor(tx, orgId, null, { workspaceId, apart: true })) ?? (await registerBuiltin(tx, ws, 'insight', 'insights', 'Insights')));
+  });
 }
 
 /** One insight a detector raised before: its class, its facts' fingerprint, and whether the hub dismissed it because its finding was gone. */
@@ -103,6 +112,7 @@ export function findingBody(detector: Detector, f: Finding, by: 'event' | 'net',
           '',
         ]
       : []),
+    ...(f.acts ? ['## Acts', '', ...f.acts.map((a) => `- ${a}`), ''] : []),
     `Found by \`${detector.id}\` on ${today}, ${by === 'net' ? 'by the nightly net' : 'after an event'}. It ends when an item, a risk, or a proposal links \`came-from\` it, or it links \`became\` to what it turned into, a decision record too; or its owner dismisses it with a reason.${detector.endsWhenGone === 'reason' ? ' Once it no longer holds, the hub ends it itself.' : ''}`,
   ].join('\n');
 }
@@ -195,7 +205,7 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
       read = await reading(ctx, orgId, f, ask);
       if (!read) continue;
     }
-    const kind = await insightKindFor(ctx.db, orgId, f.scope);
+    const kind = (await insightKindFor(ctx.db, orgId, f.scope, f.home)) ?? (f.home && (await insightListIn(ctx.db, orgId, f.home.workspaceId)));
     if (!kind) {
       ctx.log.warn('insights.unfiled', { orgId, detector: detector.id, subject: f.subject, why: 'no kind built on base insight' });
       continue;
@@ -216,8 +226,11 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
       if (!wanted((await priorsOf(tx, orgId, detector.id, subject)).get(subject) ?? [], fp)) return undefined;
       const { series, number, key } = await mint(tx, kind);
       const bodyId = await saveBody(tx, orgId, id, findingBody(detector, g, by, today, key));
-      const data: EventData = { type: 'created', key, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: null, labels: { detector: detector.id, subject, severity: f.severity, fingerprint: fp }, revision: null, bodyId, owner: at.owner, scope: at.scope };
-      return { data, s: await append(tx, { orgId, itemId: id, before: undefined, data, actor: HUB, key: undefined, answer: `raised ${key}: ${title}`, named: (x) => namedBy(def, x, members) }) };
+      const data: EventData = { type: 'created', key, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: null, labels: { detector: detector.id, subject, severity: f.severity, fingerprint: fp }, revision: null, bodyId, owner: f.owner ? { kind: 'user', id: f.owner } : at.owner, scope: at.scope };
+      const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(def, x, members);
+      const s = await append(tx, { orgId, itemId: id, before: undefined, data, actor: HUB, key: undefined, answer: `raised ${key}: ${title}`, named });
+      if (!f.owner || !f.agents) return { data, s };
+      return { data, s: await append(tx, { orgId, itemId: id, before: s, data: { type: 'delegated', to: { agentId: null, userId: null, by: f.owner } }, actor: HUB, key: undefined, answer: `${key} went to its owner's agents`, named }) };
     });
     if (!made) continue;
     raised.push(made.s.key);

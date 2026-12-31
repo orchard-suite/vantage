@@ -53,7 +53,7 @@ async function documents(ctx: AppContext, orgId: string, after: string, wanted: 
       const now = await tx.query('select 1 as x from documents where id = $1 and head_version_id = $2 for update', [id, head.id]);
       if (!now.length) return;
       await syncParts(tx, doc, head.id, partsOf(model, assets));
-      await indexNames(tx, orgId, { kind: 'document', id, version: head.id }, namesOf(model, assets));
+      await indexNames(tx, orgId, { kind: 'document', id, version: head.id, since: head.created_at }, namesOf(model, assets));
     });
   });
   return rest(rows, FILES);

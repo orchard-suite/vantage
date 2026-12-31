@@ -34,7 +34,7 @@ export interface LinkedFrom {
 const ROWS_MAX = 5_000;
 const ROW = 'source_kind, source_id, place_kind, place_id, rel, written_as';
 /** A web address names this hub's page only when it is this hub's address: another hub may hold the same path. `$base` is a parameter. */
-const HERE = (base: string): string => `(rel not in ('page', 'key', 'person') or written_as not like 'http%' or starts_with(lower(written_as), lower(${base})))`;
+const HERE = (base: string): string => `(rel not in ('page', 'names', 'person') or written_as not like 'http%' or starts_with(lower(written_as), lower(${base})))`;
 const BY = 'order by source_kind, source_id, place_kind, place_id';
 const baseOf = (ctx: AppContext): string => `${ctx.config.PUBLIC_URL}/`;
 
@@ -42,20 +42,31 @@ const baseOf = (ctx: AppContext): string => `${ctx.config.PUBLIC_URL}/`;
 export interface PartRefs {
   readonly doc: string;
   readonly refs: readonly string[];
+  /** The views it is shown by, and its own id: an embed holds the id of the view, the page's file, or the heading it shows (VAN-3047). */
+  readonly views?: readonly string[];
+  readonly id?: string;
 }
+
+/** The embeds of parts of a document: its views, the files they show, the headings and slides in both, and one part by its id. Each name is a parameter. */
+const EMBEDS = (doc: string, views: string, id: string): string => `(rel = 'embed' and target_id = any(array(
+  with own as (select id from things where home_id = ${doc} and deleted_at is null and ((kind = 'view' and name = any(${views}::text[]))
+    or (kind = 'page' and name in (select path from things where home_id = ${doc} and kind = 'view' and deleted_at is null and name = any(${views}::text[])))))
+  select id from own union select id from things where kind = 'section' and home_id in (select id from own) union select ${id}::text)))`;
 
 /** The names a link into a document gives a part of it: a box or view by its id, a heading as view#heading. */
 async function partRefs(ctx: Pick<AppContext, 'db'>, t: Thing): Promise<PartRefs | undefined> {
-  if (t.kind === 'box' || t.kind === 'view') return { doc: t.home_id, refs: [t.name] };
+  if (t.kind === 'box') return { doc: t.home_id, refs: [t.name] };
+  if (t.kind === 'view') return { doc: t.home_id, refs: [t.name], views: [t.name], id: t.id };
   if (t.kind === 'page') {
     const views = await ctx.db.query<{ name: string }>("select name from things where home_id = $1 and kind = 'view' and path = $2 and deleted_at is null", [t.home_id, t.name]);
-    return { doc: t.home_id, refs: views.map((v) => v.name) };
+    const names = views.map((v) => v.name);
+    return { doc: t.home_id, refs: names, views: names, id: t.id };
   }
   if (t.kind === 'section') {
     const [home] = await thingsById(ctx.db, t.org_id, [t.home_id]);
     if (!home) return undefined;
     const views = home.kind === 'view' ? [home.name] : (await ctx.db.query<{ name: string }>("select name from things where home_id = $1 and kind = 'view' and path = $2 and deleted_at is null", [home.home_id, home.name])).map((v) => v.name);
-    return { doc: home.home_id, refs: views.map((v) => `${v}#${t.name}`) };
+    return { doc: home.home_id, refs: views.map((v) => `${v}#${t.name}`), id: t.id };
   }
   return undefined;
 }
@@ -64,14 +75,16 @@ async function partRefs(ctx: Pick<AppContext, 'db'>, t: Thing): Promise<PartRefs
 async function rowsTo(ctx: AppContext, thing: Thing): Promise<LinkRow[]> {
   const part = await partRefs(ctx, thing);
   if (part) return rowsToPart(ctx, part);
-  return ctx.db.query<LinkRow>(`select ${ROW} from link_index where target_id = $1 and source_id <> $1 and ${HERE('$2')} ${BY} limit ${ROWS_MAX}`, [thing.id, baseOf(ctx)]);
+  // Whoever embeds a view of a document shows a part of it.
+  const shown = thing.kind === 'document' ? " or (rel = 'embed' and target_id = any(array(select id from things where home_id = $1 union select id from things where kind = 'section' and home_id in (select id from things where home_id = $1))))" : '';
+  return ctx.db.query<LinkRow>(`select ${ROW} from link_index where (target_id = $1${shown}) and source_id <> $1 and ${HERE('$2')} ${BY} limit ${ROWS_MAX}`, [thing.id, baseOf(ctx)]);
 }
 
 const rowsToPart = (ctx: AppContext, part: PartRefs): Promise<LinkRow[]> =>
   ctx.db.query<LinkRow>(
-    `select ${ROW} from link_index where target_id = $1 and (target_ref = any($2::text[]) or split_part(target_ref, '/', 1) = any($2::text[]) or split_part(target_ref, '/', 2) = any($2::text[]))
-       and (source_id <> $1 or (rel = 'page' and place_id <> all($2::text[]))) and ${HERE('$3')} ${BY} limit ${ROWS_MAX}`,
-    [part.doc, part.refs, baseOf(ctx)],
+    `select ${ROW} from link_index where ((target_id = $1 and rel <> 'embed' and (target_ref = any($2::text[]) or split_part(target_ref, '/', 1) = any($2::text[]) or split_part(target_ref, '/', 2) = any($2::text[]))) or ${EMBEDS('$1', '$4', '$5')})
+       and (source_id <> $1 or (rel in ('page', 'embed') and place_id <> all($2::text[]))) and ${HERE('$3')} ${BY} limit ${ROWS_MAX}`,
+    [part.doc, part.refs, baseOf(ctx), part.views ?? [], part.id ?? null],
   );
 
 /** What links from elsewhere to parts of one document, by the names a link gives them. */
@@ -80,7 +93,7 @@ export async function linkedToPart(ctx: AppContext, p: Principal, part: PartRefs
 }
 
 /** How a link reads in a line an agent reads; every other rel is its own word. */
-const SAID: Readonly<Record<string, string>> = { page: 'links', key: 'names', person: 'names', term: 'names', word: 'names' };
+const SAID: Readonly<Record<string, string>> = { page: 'links', embed: 'embeds', person: 'names', term: 'names', word: 'names' };
 
 const placeOf = (r: LinkRow): string => {
   const rel = SAID[r.rel] ?? r.rel;
@@ -128,7 +141,7 @@ export async function namedList(ctx: AppContext, p: Principal, sources: readonly
 export async function linkedToPage(ctx: AppContext, p: Principal, documentId: string, view: string, opens: boolean): Promise<readonly OpenSource[]> {
   const refs = [view, ...(opens ? [''] : [])];
   const rows = await ctx.db.query<LinkRow>(
-    `select ${ROW} from link_index where target_id = $1 and (target_ref = any($2::text[]) or split_part(split_part(target_ref, '#', 1), '/', 1) = $3) and not (source_id = $1 and (rel <> 'page' or place_id = $3)) and ${HERE('$4')} ${BY} limit ${ROWS_MAX}`,
+    `select ${ROW} from link_index where ((target_id = $1 and rel <> 'embed' and (target_ref = any($2::text[]) or split_part(split_part(target_ref, '#', 1), '/', 1) = $3)) or ${EMBEDS('$1', 'array[$3::text]', 'null')}) and not (source_id = $1 and (rel not in ('page', 'embed') or place_id = $3)) and ${HERE('$4')} ${BY} limit ${ROWS_MAX}`,
     [documentId, refs, view, baseOf(ctx)],
   );
   return (await openSources(ctx, p, rows)).sources;
@@ -137,7 +150,7 @@ export async function linkedToPage(ctx: AppContext, p: Principal, documentId: st
 /** The pages, records, items, and journal passages whose words name an item, a record, or a person. An item's typed links are its relations and a record's citations are its Cited by, each listed on its own. */
 export async function namedIn(ctx: AppContext, p: Principal, orgId: string, id: string): Promise<OpenSources> {
   const rows = await ctx.db.query<LinkRow>(
-    `select ${ROW} from links l where org_id = $1 and target_id = $2 and source_id <> $2 and rel in ('key', 'person') and ${HERE('$3')}
+    `select ${ROW} from links l where org_id = $1 and target_id = $2 and source_id <> $2 and rel in ('names', 'embed', 'person') and ${HERE('$3')}
        and not exists (select 1 from links c where c.source_id = l.source_id and c.target_id = $2 and c.rel = 'cites') ${BY} limit ${ROWS_MAX}`,
     [orgId, id, baseOf(ctx)],
   );

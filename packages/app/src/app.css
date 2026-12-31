@@ -25,6 +25,7 @@
 @import './chat/timeline/tool-card.css';
 @import './chat/timeline/tool-card-grid.css';
 @import './chat/composer/composer.css';
+@import './page-edit/page-edit.css';
 
 @theme inline {
   --color-*: initial;

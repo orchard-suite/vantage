@@ -103,7 +103,7 @@ type Source = { documentId: string; versionId: string } | { decisionId: string }
 const sourceOf = (s: Source): { kind: string; id: string; version: string | null } =>
   'documentId' in s ? { kind: 'document', id: s.documentId, version: s.versionId } : 'itemId' in s ? { kind: 'item', id: s.itemId, version: s.bodyId } : { kind: 'record', id: s.decisionId, version: null };
 
-async function insertRows(db: Db, orgId: string, source: Source, rows: readonly Row[]): Promise<void> {
+async function insertRows(db: Db, orgId: string, source: Source, rows: readonly Row[], since: ReadonlyMap<string, Date> = new Map()): Promise<void> {
   const seen = new Set<string>();
   const unique = rows.filter((r) => {
     const key = `${r.cite.kind}|${r.cite.id}|${r.cite.text}`;
@@ -112,9 +112,9 @@ async function insertRows(db: Db, orgId: string, source: Source, rows: readonly 
   if (!unique.length) return;
   // Every row in one statement: a document that cites a record from fifty boxes is one round trip.
   await db.query(
-    `insert into links (org_id, source_kind, source_id, version_id, rel, target_id, target_ref, written_as, place_kind, place_id)
-       select $1, $2, $3, $4, 'cites', t.target_id, t.target_ref, t.written_as, t.place_kind, t.place_id
-       from unnest($5::text[], $6::text[], $7::text[], $8::text[], $9::text[]) as t(target_id, target_ref, written_as, place_kind, place_id)`,
+    `insert into links (org_id, source_kind, source_id, version_id, rel, target_id, target_ref, written_as, place_kind, place_id, since)
+       select $1, $2, $3, $4, 'cites', t.target_id, t.target_ref, t.written_as, t.place_kind, t.place_id, coalesce(t.since, now())
+       from unnest($5::text[], $6::text[], $7::text[], $8::text[], $9::text[], $10::timestamptz[]) as t(target_id, target_ref, written_as, place_kind, place_id, since)`,
     [
       orgId,
       sourceOf(source).kind,
@@ -125,6 +125,7 @@ async function insertRows(db: Db, orgId: string, source: Source, rows: readonly 
       unique.map((r) => r.cite.text),
       unique.map((r) => r.cite.kind),
       unique.map((r) => r.cite.id),
+      unique.map((r) => since.get(r.target?.id ?? r.ref)?.toISOString() ?? null),
     ],
   );
 }
@@ -144,8 +145,11 @@ export interface IndexedDocument {
 /** Indexes a document's head version in place of what it held before. */
 export async function indexDocument(db: Db, orgId: string, documentId: string, versionId: string, cites: readonly Cite[]): Promise<IndexedDocument> {
   const rows = await resolveAll(db, orgId, cites);
-  const before = await db.query<{ target_id: string | null; place_kind: string }>("delete from links where source_id = $1 and rel = 'cites' returning target_id, place_kind", [documentId]);
-  await insertRows(db, orgId, { documentId, versionId }, rows);
+  const before = await db.query<{ target_id: string | null; target_ref: string; place_kind: string; since: Date }>("delete from links where source_id = $1 and rel = 'cites' returning target_id, target_ref, place_kind, since", [documentId]);
+  // A record the document cited before is as old there as it was.
+  const since = new Map<string, Date>();
+  for (const r of before) for (const at of [r.target_id, r.target_ref]) if (at !== null && !(since.get(at)! <= r.since)) since.set(at, r.since);
+  await insertRows(db, orgId, { documentId, versionId }, rows, since);
   await db.query('update documents set cites_version_id = $2 where id = $1', [documentId, versionId]);
   const pageCited = new Set<string>();
   for (const r of before) if (r.place_kind === 'page' && r.target_id) pageCited.add(r.target_id);
@@ -204,7 +208,7 @@ export async function indexItem(db: Db, orgId: string, itemId: string, bodyId: s
 
 /** Points the citations that waited for a record's number at the record, now that it holds it. */
 export async function resolvePending(db: Db, orgId: string, ref: string, decisionId: string): Promise<void> {
-  await db.query("update links set target_id = $3 where org_id = $1 and target_id is null and rel in ('cites', 'key') and target_ref = $2", [orgId, ref, decisionId]);
+  await db.query("update links set target_id = $3 where org_id = $1 and target_id is null and rel in ('cites', 'names') and target_ref = $2", [orgId, ref, decisionId]);
 }
 
 /** The citations a document's index names a moved record by, with what the record is cited as now. */

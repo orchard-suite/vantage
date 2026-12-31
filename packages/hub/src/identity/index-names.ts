@@ -16,13 +16,15 @@ import { resolveRecords } from './records.ts';
 import { resolve } from './resolve.ts';
 
 /** The rels this file alone writes. */
-export const NAMED = ['page', 'key', 'person', 'term', 'word'] as const;
+export const NAMED = ['page', 'names', 'person', 'term', 'word'] as const;
 type Rel = (typeof NAMED)[number];
 
 export interface NameSource {
   readonly kind: 'document' | 'record' | 'item' | 'day';
   readonly id: string;
   readonly version?: string;
+  /** When it first said a name the index does not hold yet, where that is not now: the time of the version read. */
+  readonly since?: Date;
 }
 
 interface Row {
@@ -84,7 +86,7 @@ async function dictionary(db: Db, orgId: string): Promise<{ readonly find: Retur
   return { find: wordFinder([...terms.map((t) => t.word), ...named.keys()]), people: named };
 }
 
-/** Writes what a source names now, in place of what it named before. */
+/** Writes what a source names now, in place of what it named before. A name it held keeps when the source first said it, which says whether a page is out of date (VAN-3047). */
 export async function indexNames(db: Db, orgId: string, source: NameSource, places: readonly PlaceNames[]): Promise<void> {
   const rows: Row[] = [];
   const keys: { p: PlaceNames; key: string }[] = [];
@@ -116,7 +118,7 @@ export async function indexNames(db: Db, orgId: string, source: NameSource, plac
   const items = await itemsByKey(db, orgId, asked);
   const left = asked.filter((k) => !items.has(k));
   const records = left.length ? await resolveRecords(db, orgId, left) : new Map<string, never>();
-  for (const { p, key } of keys) rows.push({ kind: p.kind, place: p.id, rel: 'key', target: items.get(key) ?? records.get(key)?.row.id ?? null, ref: keyRef(key), written: key });
+  for (const { p, key } of keys) rows.push({ kind: p.kind, place: p.id, rel: 'names', target: items.get(key) ?? records.get(key)?.row.id ?? null, ref: keyRef(key), written: key });
   const byMail = await addressed(db, orgId, [...mail.map((m) => m.address), ...urls.flatMap((u) => ('person' in u.at ? [u.at.person] : []))]);
   for (const m of mail) {
     const id = byMail(m.address);
@@ -130,16 +132,16 @@ export async function indexNames(db: Db, orgId: string, source: NameSource, plac
     }
     const to = await documentPart(db, orgId, u.at.address);
     if (!to) continue;
-    if ('thing' in to) rows.push({ kind: u.p.kind, place: u.p.id, rel: 'key', target: to.thing, ref: u.at.address, written: u.url });
+    if ('thing' in to) rows.push({ kind: u.p.kind, place: u.p.id, rel: 'names', target: to.thing, ref: u.at.address, written: u.url });
     else rows.push({ kind: u.p.kind, place: u.p.id, rel: 'page', target: to.id, ref: to.ref, written: u.url });
   }
   // A thing never lists itself; a page of a document lists the document's other pages.
   const kept = rows.filter((r) => r.rel === 'page' || r.target !== source.id);
   await db.query(
-    `with gone as (delete from links where source_id = $3 and rel = any($6::text[]))
-     insert into links (org_id, source_kind, source_id, version_id, place_kind, place_id, rel, target_id, target_ref, written_as)
-       select distinct $1, $2, $3, $4, r.kind, r.place, r.rel, r.target, r.ref, r.written from jsonb_to_recordset($5::jsonb) as r(kind text, place text, rel text, target text, ref text, written text)`,
-    [orgId, source.kind, source.id, source.version ?? null, JSON.stringify(kept), [...NAMED]],
+    `with gone as (delete from links where source_id = $3 and rel = any($6::text[]) returning rel, target_ref, since)
+     insert into links (org_id, source_kind, source_id, version_id, place_kind, place_id, rel, target_id, target_ref, written_as, since)
+       select distinct $1, $2, $3, $4, r.kind, r.place, r.rel, r.target, r.ref, r.written, coalesce((select min(g.since) from gone g where g.rel = r.rel and g.target_ref = r.ref), $7::timestamptz, now()) from jsonb_to_recordset($5::jsonb) as r(kind text, place text, rel text, target text, ref text, written text)`,
+    [orgId, source.kind, source.id, source.version ?? null, JSON.stringify(kept), [...NAMED], source.since?.toISOString() ?? null],
   );
 }
 
