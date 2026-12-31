@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.147.3](https://github.com/orchard-suite/vantage/compare/v11.147.2...v11.147.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** read a stack's space layers at once ([b2514f3](https://github.com/orchard-suite/vantage/commit/b2514f3d863ce6a7c137a7be61f4037557a5e593))
+
 ## [11.147.2](https://github.com/orchard-suite/vantage/compare/v11.147.1...v11.147.2) (2026-12-31)
 
 ### Bug Fixes
