@@ -26,6 +26,7 @@ const JobSchema = z
     name: z.string().regex(/^[a-z][a-z0-9-]*$/),
     version: z.number().int().positive(),
     does: z.string().min(10).max(80),
+    asks: z.string().min(10).max(300),
     runs: z.enum(['workspace', 'personal']),
     trigger: z.record(z.string(), z.unknown()).refine((t) => typeof t['on'] === 'string', 'a trigger names what it is on'),
     tools: z.record(z.string(), z.string()),
@@ -40,6 +41,8 @@ export interface ShippedJob {
   readonly version: number;
   /** What it does, in the few words the Agents page says of its agent. */
   readonly does: string;
+  /** The ways people ask for it, so a request that means it finds it (VAN-3155 point 20); nobody reads them. */
+  readonly asks: string;
   readonly runs: 'workspace' | 'personal';
   /** What an install fires it on when its installer names nothing else. */
   readonly trigger: Readonly<Record<string, unknown>>;
@@ -51,7 +54,7 @@ export interface ShippedJob {
   readonly works: boolean;
   readonly instructions: string;
   readonly rubric: Rubric;
-  /** The template as the runtime takes it: every field but the trigger and what it does, with its instructions. */
+  /** The template as the runtime takes it: every field but the trigger, what it does, and how people ask for it, with its instructions. */
   readonly template: string;
 }
 
@@ -82,9 +85,9 @@ function readJob(name: string): ShippedJob {
   if (fields.name !== name) throw new Error(`shipped job ${name}: its job.yaml names ${fields.name}`);
   const rubric = RubricSchema.parse(parse(readFileSync(join(dir, 'rubric.yaml'), 'utf8')));
   const instructions = readFileSync(join(dir, 'instructions.md'), 'utf8').trim();
-  const { trigger, does, ...rest } = fields;
+  const { trigger, does, asks, ...rest } = fields;
   const template = stringify({ ...rest, instructions: `${instructions}\n\n${transport(fields.tools)}\n` }, { lineWidth: 0 });
-  return { name, version: fields.version, does, runs: fields.runs, trigger, private: fields.risks.private, judge: fields.judge === true, works: fields.tools['hub'] === 'plan' || fields.tools['hub'] === 'work', instructions, rubric, template };
+  return { name, version: fields.version, does, asks, runs: fields.runs, trigger, private: fields.risks.private, judge: fields.judge === true, works: fields.tools['hub'] === 'plan' || fields.tools['hub'] === 'work', instructions, rubric, template };
 }
 
 let jobs: ReadonlyMap<string, ShippedJob> | undefined;

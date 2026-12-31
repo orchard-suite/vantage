@@ -1,6 +1,7 @@
 name: briefing
 version: 1
 does: Writes your short briefing
+asks: "Send me a morning summary or daily digest of my day and my calendar; a brief of what needs me"
 runs: personal
 fits: [personal]
 work: each

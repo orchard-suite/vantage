@@ -1,6 +1,7 @@
 name: planner
 version: 1
 does: Finds what must be built first
+asks: "Work out the order of a plan, its dependencies, and what blocks what"
 runs: workspace
 trigger: { on: plan }
 budget: { run: 2, window: 20, per: 7d }

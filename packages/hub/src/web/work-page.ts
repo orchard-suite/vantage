@@ -220,13 +220,16 @@ export const WORK_CSS = `
 .rq-near{width:100%;max-width:640px;display:flex;flex-direction:column;gap:16px;margin:4px 0 6px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--panel)}
 .rq-near.none{position:absolute;width:0;margin:0;padding:0;border:0}
 .rq-near h2{margin:0 0 8px;font:var(--w-strong) var(--fs-s) var(--font);color:var(--ink2)}
-.rq-near ul,.rp-help ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.rq-near ul,.rp-help ul,.rj ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
 .rq-near li{display:flex;gap:10px;align-items:flex-start}
 .rq-near li>svg{flex:none;margin-top:2px;color:var(--muted)}
 .rq-near li>div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 .rq-near li a{font-weight:var(--w-medium);overflow-wrap:anywhere}
 .rq-near li span{color:var(--muted);font-size:var(--fs-s);line-height:1.45}
 .rq-near li .btn{margin-top:6px}
+.rq-near li b{font-weight:var(--w-medium);overflow-wrap:anywhere}
+.rq-near .rq-turn{display:flex;align-items:center;gap:8px;margin-top:6px}
+.rq-near .rq-turn>span{color:var(--ink)}
 @container main (min-width:940px){.rq-near:not(.none){position:absolute;left:664px;top:0;width:calc(100% - 664px);max-width:380px;margin:0}}
 .rq-types{width:100%;max-width:960px;margin:0 0 6px;padding:0;border:0}
 .rq-types legend{padding:0;margin:0 0 8px}

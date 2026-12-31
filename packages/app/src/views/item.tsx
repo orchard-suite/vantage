@@ -35,6 +35,7 @@ import { Alignment, Frontier, Insight, Standing, Steps } from './item-sections.t
 import { Files } from './item-files.tsx';
 import { OwnRequestActs } from './item-own.tsx';
 import { GoalSection } from './item-goal.tsx';
+import { JobsThatDoIt } from './item-jobs.tsx';
 import { SendHelp } from './item-help.tsx';
 import { Timeline } from './item-timeline.tsx';
 import { ParentLine } from './item-lead.tsx';
@@ -164,6 +165,7 @@ export function ItemCase({ m, ask }: { readonly m: ItemModel; readonly ask?: Req
             <LockNote m={m} />
             <ItemSummary m={m} />
             <ItemCard m={m} title={title} />
+            {ask?.jobs ? <JobsThatDoIt jobs={ask.jobs} /> : null}
             {m.from ? <CameFrom f={m.from} /> : null}
             {/* A request that shipped says its words on its card, beside what they got. */}
             {m.got || epic ? null : <Lead m={m} />}

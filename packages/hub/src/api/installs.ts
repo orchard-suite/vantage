@@ -11,12 +11,13 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
-import { HttpError } from '../http.ts';
+import { badRequest, HttpError } from '../http.ts';
 import { requireWorkspace } from '../authz.ts';
 import { requireRoom } from '../roles.ts';
 import { installEvents, jobSettings } from '../jobs/install.ts';
 import { changeInstall, holdWorkspace, installJob, InstallSchema, JobSettingsSchema, putJobSettings, removeInstall, setValues, SettingsSchema, switchInstall } from '../jobs/install-write.ts';
 import { changeRule, liveRules, makeRule, removeRule, RuleChangeSchema, RuleSchema } from '../jobs/rules.ts';
+import { installFor, switchFor } from '../jobs/turn-on.ts';
 import { runNow } from '../jobs/run-now.ts';
 import { keepReport, ReportSchema } from '../jobs/report.ts';
 import { jobTemplates } from '../jobs/templates.ts';
@@ -25,7 +26,7 @@ import { HUB_VERSION } from '../version.ts';
 import { addressesOf, metered, meterJson, readBack, visibleInstall, visibleInstalls, viewsOf } from '../jobs/view.ts';
 
 const ChangeBody = SettingsSchema.extend({ people: z.array(z.string().min(3)).max(500).optional() }).strict();
-const SwitchBody = z.object({ on: z.boolean(), person: z.string().min(3).optional() }).strict();
+const SwitchBody = z.object({ on: z.boolean(), person: z.string().min(3).optional(), request: z.string().min(1).optional() }).strict();
 const RunBody = z.object({ person: z.string().min(3).optional(), ask: z.string().min(1).max(1000).optional(), item: z.string().min(3).max(40).optional() }).strict();
 const HoldBody = z.object({ stopped: z.boolean() }).strict();
 const ValuesBody = z.object({ values: z.record(z.string(), z.array(z.string().min(1).max(60)).max(20)), person: z.string().min(3).optional() }).strict();
@@ -68,9 +69,10 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ installs: read.installs.map((i) => ({ ...i, meter: meterJson(i.meter) })), catalog: read.catalog, ...(read.error ? { error: read.error } : {}) });
   });
 
-  reg.add({ method: 'post', path: '/installs', summary: "Install a job template into one space, off (admin; VAN-3106). A personal job names the people it serves, each of whom turns it on; with request, the request item is resolved in the same act. A space live template installs the same way and is no job (ORC-0067): it takes only space and template, its space's owner turns it on, and it gives Sprout its tools for each person who belongs there", tag: 'jobs', body: { workspace: 'slug', template: 'template name', people: 'addresses (personal)', acts: 'suggest|do', model: 'an allowed model, or null for the template\'s', budget: '{amount: US dollars, per: 7d | 36h}: what its runs may spend over a rolling window (VAN-3119)', guidance: 'text', trigger: '{on: journal} | {on: item, events, kinds} | {on: schedule, cron}', request: 'request item key' }, responses: { '201': 'installed' } });
+  reg.add({ method: 'post', path: '/installs', summary: "Install a job template into one space, off (admin; VAN-3106). A personal job names the people it serves, each of whom turns it on; with request, the request item is resolved in the same act, and with on: true beside it the job is turned on for whoever asked, named as its people where none are (VAN-3155). A space live template installs the same way and is no job (ORC-0067): it takes only space and template, its space's owner turns it on, and it gives Sprout its tools for each person who belongs there", tag: 'jobs', body: { workspace: 'slug', template: 'template name', people: 'addresses (personal)', acts: 'suggest|do', model: 'an allowed model, or null for the template\'s', budget: '{amount: US dollars, per: 7d | 36h}: what its runs may spend over a rolling window (VAN-3119)', guidance: 'text', trigger: '{on: journal} | {on: item, events, kinds} | {on: schedule, cron}', request: 'request item key', on: 'true, with request: turn it on for whoever asked' }, responses: { '201': 'installed' } });
   app.post('/installs', async (c) => {
-    const i = await installJob(ctx, principal(c), await body(c, InstallSchema));
+    const input = await body(c, InstallSchema);
+    const i = await (input.on ? installFor : installJob)(ctx, principal(c), input);
     return c.json((await viewsOf(ctx, [i]))[0], 201);
   });
 
@@ -92,10 +94,12 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json((await viewsOf(ctx, [i]))[0]);
   });
 
-  reg.add({ method: 'post', path: '/installs/{id}/switch', summary: "Turn a job on or off. A space job is its owner's switch or an admin's; a personal job is each named person's own, or an admin's for any of them (person). It asks no one anything: a personal job whose person the runtime holds no grant for waits for that person's next visit to the hub (people[].waits)", tag: 'jobs', body: { on: 'true|false', person: 'address (admin, personal)' } });
+  reg.add({ method: 'post', path: '/installs/{id}/switch', summary: "Turn a job on or off. A space job is its owner's switch or an admin's; a personal job is each named person's own, or an admin's for any of them (person). It asks no one anything: a personal job whose person the runtime holds no grant for waits for that person's next visit to the hub (people[].waits). With request, it turns the job on for whoever asked, naming them first where a personal job does not (admin), and resolves the request in the same act with a public note that says what is on and where to find it (VAN-3155)", tag: 'jobs', body: { on: 'true|false', person: 'address (admin, personal)', request: 'request item key, with on: true' } });
   app.post('/installs/:id/switch', async (c) => {
     const input = await body(c, SwitchBody);
-    return c.json((await viewsOf(ctx, [await switchInstall(ctx, principal(c), c.req.param('id'), input.on, input.person)]))[0]);
+    const [p, id] = [principal(c), c.req.param('id')];
+    if (input.request && (!input.on || input.person)) throw badRequest('request turns the job on for whoever asked, so it takes on: true and no person');
+    return c.json((await viewsOf(ctx, [input.request ? await switchFor(ctx, p, id, input.request) : await switchInstall(ctx, p, id, input.on, input.person)]))[0]);
   });
 
   reg.add({ method: 'post', path: '/installs/{id}/run', summary: "Run a job once, now, by hand: a personal job's person for themselves, or an admin for a person it serves (person); a space job's owner or an admin. The job must be on, and a budget still holds it back (held). With ask, the run is told what to do this once. With item, a job that finished work starts runs for that one done item in its space, and reads its pieces as a run the hub starts does", tag: 'jobs', body: { person: 'address (admin, personal)', ask: 'what to do this once, up to 1000 characters', item: "a done item's key (a job that finished work starts)" } });

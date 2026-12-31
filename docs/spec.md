@@ -5111,8 +5111,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `access_view` holds for them, beside what a bundle holds, so every
   read, list, and search follows it, and it closes with the setting or
   the right to file. One read says what answers a request before it is
-  filed (`tracking/request-answers.ts`): the help pages that fit, and the
-  requests of the space like it, open or closed, each with its state and
+  filed (`tracking/request-answers.ts`): the help pages that fit, the jobs
+  that do it already, and the requests of the space like it, open or closed, each with its state and
   whether the reader may join it. A request someone else keeps private is
   never in it, not even for the space's team, and only the words of its
   public view are matched. The same read gives the writing notes a filing
@@ -5121,6 +5121,22 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   in `request/<space>`; the answer to an agent's filing names what is
   close to it; and the request's own page offers its team the help pages,
   each sent to the asker as a public note in one press.
+- **A job that does what was asked** (VAN-3155 point 20). The jobs are a
+  source of that same read (`jobs/answers.ts`): the installs in the spaces
+  the asker opens, the ones that name them, and the templates that fit
+  those spaces, held against the words by the rule the help pages use. A
+  template is known by what it does (`does`), and one that says nothing of
+  it is never found. A match says where the job stands for that one
+  person: on, theirs to turn on, someone else's, or offered and not
+  installed. It holds no setting, spend, or run, and nobody else. The
+  asker's own switch is on the door, and turning it files nothing. A
+  filed request shows its matches as they stand for its first asker,
+  worked out on each read and kept nowhere, to those who read it whole.
+  One act there turns the job on for the asker, or installs it on
+  (`jobs/turn-on.ts`), and resolves the request with a public note; a
+  request that cannot be resolved leaves the job as it was. The act asks
+  the powers the switch and the install ask anyway, and no agent is
+  offered it.
 - **Targets.** A lane may name a first answer and a resolve, in working
   hours (`targets: {answer, resolve}`, VAN-3155 point 16). Working time
   is the day `time` names (`workday`), on each weekday that expects

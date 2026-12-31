@@ -20,6 +20,8 @@ const said = z.string().default('').transform((s) => s.trim());
 /** What the runtime says of a template beside its version: what the hub shows, and what it installs and runs it by. */
 export const FactsSchema = z.object({
   title: said,
+  /** What it does, in a few plain words a person reads. */
+  does: said,
   owner: said,
   /** The model it runs on; `strongest` is the one the estate names. */
   model: said,

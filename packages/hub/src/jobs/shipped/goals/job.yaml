@@ -1,6 +1,7 @@
 name: goals
 version: 1
 does: Keeps your goals current
+asks: "Update my goals and their progress from my journal; draft my goal check-in"
 runs: personal
 trigger: { on: nightly, at: "21:00" }
 budget: { run: 1, window: 20, per: 7d }

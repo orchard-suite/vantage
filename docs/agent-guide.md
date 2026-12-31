@@ -2531,7 +2531,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `SHOP`, `platform` | a registry, a space: they have an outline and no text |
 | `~` | the person's own space |
 | `scopes` | the organization's tree of owners, and each space's scope (guide#scopes-and-owners) |
-| `request/<space>` | a space's front door: the types of request it takes, its help pages, and with `vantage_find` in it, what already answers a request before you file it (guide#help-pages) |
+| `request/<space>` | a space's front door: the types of request it takes, its help pages, and with `vantage_find` in it, what already answers a request before you file it, a job that does it among them (guide#help-pages) |
 | `goals`, `goals/<cut>` | the Goals place: your goals, a scope's on your own chain, or every goal you may see, nested, for a year (`#2027`) (guide#goals) |
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the spaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` spaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
@@ -9204,9 +9204,10 @@ Read them as text:
   there that serve the reader. Your jobs (`/settings/jobs`) rolls up
   every switch a person holds across spaces, and Admin, Jobs
   (`/admin/jobs`) is the admin's. `POST /api/v1/installs` takes
-  `{workspace, template, people, trigger, acts, model, budget, guidance, outside, request}`,
-  with the space's slug as `workspace`; naming a request item accepts
-  it with a note. `POST /api/v1/installs/<id>/switch` with
+  `{workspace, template, people, trigger, acts, model, budget, guidance, outside, request, on}`,
+  with the space's slug as `workspace`; naming a request item resolves
+  it with a note, and `on: true` beside it turns the job on for whoever
+  asked (guide#help-pages). `POST /api/v1/installs/<id>/switch` with
   `{"on": true}` turns it on.
 - A live template is no job (ORC-0067): it names tools Sprout calls for
   a person who is there, at the runtime's gate, as that person. One that
@@ -9888,12 +9889,39 @@ The first line is the title you would give it, and the rest is its body:
 - **The space's help pages that fit**, each with its link and the address
   you read it at. When one answers your person, give them its link and
   file nothing.
+- **The jobs that do it already**, each with what it does and where it
+  stands for the person you act for (VAN-3155 point 20): on, theirs to
+  turn on, someone else's to turn on, or offered and not installed. Theirs
+  to turn on: offer them the switch, in Your jobs (`/settings/jobs`) or on
+  the space's Jobs page, and file nothing. Someone else's: file it, and
+  the request carries the job to its team. These are the jobs in the
+  spaces your person opens and the templates that fit those spaces. A
+  match never holds a setting, spend, a run, or who else has the job.
 - **Requests like it**, each with its state and how many asked. Join an
   open one in place of filing (guide#who-asks-for-a-request). A closed one
   says what was decided: read it before you ask again. Someone else's
   private request is never here; your person's own is.
 - **The writing notes a filing would get**, word for word. Fix your words,
   then file once.
+
+A job is found by the words that say what it does: its template's `does`,
+its title, and, for a job Vantage ships, the ways people ask for it. A
+template that says nothing of what it does is never found: a runtime that
+tells the hub of its templates sends `does` with each one to be found.
+
+**A filed request shows the same jobs to its team**, as each stands for
+its first asker: `jobs that do it` in its text, and on its page and its
+Inbox card, until it closes. Read that line before you suggest a decline:
+a request a job answers is resolved with the job, never declined and
+never built again. A person who may turn the job on sees one button,
+**Turn it on for them**. It is `POST /api/v1/installs/<id>/switch`
+`{"on": true, "request": "REQ-12"}`, or for a job not installed
+`POST /api/v1/installs` `{"workspace", "template", "request": "REQ-12",
+"on": true}`. Either turns the job on for whoever asked, names them on a
+personal job first, and resolves the request with a public note that says
+what is on and where to find it. A request that cannot be resolved leaves
+the job as it was. An agent sees no such act: it suggests `resolve`, and
+says which job.
 
 `vantage_read request/<space>` lists its types, its help pages, and the
 kind to file as. Over HTTP the read is
