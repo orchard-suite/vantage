@@ -187,10 +187,11 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const kind = (await kindNamed(ctx.db, p.orgId, named)) ?? (await jobKindOf(ctx.db, p.orgId, { slug: named }, 'request'));
     if (!kind || !isRequest(kind.definition)) throw new HttpError(404, `no space or kind of request ${named}`);
     // Its members and the filers it names file here (VAN-2027); anyone else is told whom to ask.
-    if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.id === kind.workspace_id)) await requireFiles(ctx.db, p, kind.workspace_id);
+    const mine = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id);
+    if (!mine) await requireFiles(ctx.db, p, kind.workspace_id);
     const at = await maybe<{ slug: string; scope: string | null }>(ctx.db, 'select slug, scope from workspaces where id = $1', [kind.workspace_id]);
     const scope = at?.scope ? ((await scopeNamed(ctx.db, p.orgId, at.scope))?.name ?? at.scope) : null;
-    return sendPage(ctx, c, { title: kind.name, place: { kind: 'work' }, crumbs: [{ label: kind.name }], view: { kind: 'request', asks: { address: kind.address, name: kind.name }, workspace: at?.slug ?? '', scope, types: askedTypes(kind.definition) } });
+    return sendPage(ctx, c, { title: kind.name, place: { kind: 'work' }, crumbs: [{ label: kind.name }], view: { kind: 'request', asks: { address: kind.address, name: kind.name }, workspace: at?.slug ?? '', scope, types: askedTypes(kind.definition), ...(mine?.role === 'author' ? { team: true as const } : {}) } });
   });
 
   // A scope's status update (VAN-3031), as the text space answers it.

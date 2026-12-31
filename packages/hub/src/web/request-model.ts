@@ -47,6 +47,8 @@ export interface RequestModel {
   readonly scope: string | null;
   /** The types of request the space takes, in its kind's order; none when its kind has no list. */
   readonly types: readonly AskedType[];
+  /** The reader is on the space's team, so they may file for another person. */
+  readonly team?: true;
 }
 
 /** A kind's label as a field someone who asks fills in. */

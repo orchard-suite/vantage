@@ -8,6 +8,7 @@ import { stringify } from 'yaml';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { headingOutline } from '@vantage/mcp';
+import { askedText } from '../tracking/asker-shape.ts';
 import type { Found } from '../tracking/access.ts';
 import { moveText } from '../tracking/gate.ts';
 import type { KindRow } from '../tracking/kinds.ts';
@@ -26,6 +27,9 @@ export function workLine(ctx: Pick<AppContext, 'config'>, w: BecameWork): string
 
 const askLine = (q: PublicQuestion): string => `${q.id}: ${q.text}${q.choices.length ? ` (${q.choices.map((c) => c.label).join(' | ')})` : ''}${q.yours ? ' (asked of you)' : ''}`;
 
+/** How many asked, whether the reader is one, and how they become one. */
+const askLineOf = (v: PublicView): string => `${askedText(v.askers)}${v.asks ? (v.askers === 1 ? ', you' : ', and you are one of them') : v.open && v.class !== 'done' && v.class !== 'parked' ? `; need it too? vantage_item {"actions":[{"item":"${v.key}","join":true}]}` : ''}`;
+
 const urlOf = (ctx: AppContext, v: PublicView): string => itemLink(ctx, v.workspace, v.key);
 
 /** The view as text: a header of its fields, then the asker's words. */
@@ -33,11 +37,13 @@ export function publicText(ctx: AppContext, v: PublicView): string {
   const header = {
     item: v.key,
     url: urlOf(ctx, v),
-    view: `public: the words between ${v.yours ? 'you' : 'its asker'} and the team; the team's own notes are not shown (guide#who-reads-a-request)`,
+    view: `public: the words between ${v.asks ? 'you' : 'its askers'} and the team; the team's own notes are not shown (guide#who-reads-a-request)`,
     kind: `${v.kind} ${v.kindName}`,
     title: v.title,
     state: `${v.state} (${v.stateText}, ${v.class.replace('-', ' ')}, since ${v.since})`,
     private: !v.open,
+    asked: askLineOf(v),
+    ...(v.filedBy ? { 'filed by': `${v.filedBy}, for you` } : {}),
     owner: v.owner ?? 'none',
     holders: [...v.holders],
     ...(v.type || v.labels.length ? { labels: { ...(v.type ? { type: v.type.name } : {}), ...Object.fromEntries(v.labels.map((l) => [l.name, l.value])) } } : {}),
@@ -63,7 +69,7 @@ export async function publicOutline(ctx: AppContext, p: Principal, f: Found): Pr
   const v = await publicView(ctx, p, f);
   return [
     `${v.key}: ${v.title}  version ${v.version}  ${v.kind} ${v.kindName}, its public view`,
-    `${v.state} (${v.stateText}) since ${v.since}; ${v.open ? 'open' : 'private'}; owner ${v.owner ?? 'none'}; worked by ${v.holders.join(', ') || 'nobody'}`,
+    `${v.state} (${v.stateText}) since ${v.since}; ${v.open ? 'open' : 'private'}; ${askedText(v.askers)}; owner ${v.owner ?? 'none'}; worked by ${v.holders.join(', ') || 'nobody'}`,
     ...(v.approval ? [v.approval.says] : []),
     `moves open to you: ${v.moves.map(moveText).join('; ') || 'none'}`,
     `link: ${titledLink(v.key, v.title, urlOf(ctx, v))}`,

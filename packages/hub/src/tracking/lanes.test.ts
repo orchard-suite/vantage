@@ -2,6 +2,8 @@
 import { describe, expect, test } from 'bun:test';
 import { itemPage, spaceSettings, TEST_MODULE_ROLE, world } from '../testing.ts';
 import { itemOutline } from '../text/items.ts';
+import { askedCounts } from './asker-read.ts';
+import { runQuery } from './query-read.ts';
 import { askedOutside } from './align-read.ts';
 import { findItem } from './access.ts';
 import { cardOf } from './read.ts';
@@ -90,6 +92,25 @@ describe("a space's lanes", () => {
     const other = await s.work(await s.file('cy', 'Faster search'));
     expect(await levels(other)).toEqual({ check: 'person' });
     expect(await levels(own)).toEqual({ check: 'person' });
+  });
+
+  test('work hides how many asked for it and in which lane, counts one person twice, or a list of it does not sort by them', async () => {
+    const s = await seeded();
+    expect((await s.set('ada', LANES)).status).toBe(200);
+    const [cash, card, gifts] = [await s.file('cy', 'Pay in cash', 'ASK', { type: 'change' }), await s.file('dan', 'Pay by card', 'ASK', { type: 'change' }), await s.file('cy', 'Gift cards', 'ASK', { type: 'change' })];
+    for (const who of ['dan', 'eve'] as const) expect((await s.as(who)('POST', `/items/${cash}/askers`, {})).status).toBe(200);
+    // The request stays in its first asker's lane, whoever joins it.
+    expect(await s.lane(cash)).toBe('Everyone');
+    const small = await s.work(gifts);
+    const big = await s.work(cash);
+    expect((await s.as('bob')('POST', `/items/${big}/links`, { rel: 'came-from', target: card })).status).toBe(200);
+    expect((await s.card(big)).askedBy).toEqual({ who: ['cy@example.com', 'dan@example.com', 'eve@example.com'], lanes: [{ name: 'Managers', count: 2 }, { name: 'Everyone', count: 1 }], more: 0 });
+    const alone = await s.file('bob', 'Tidy the till', 'SW');
+    const asked = await runQuery(s.ctx, s.made.ada.principal, 'kind: SW sort: asked columns: asked');
+    expect(asked.rows.map((r) => [r.key, r.columns?.['asked']])).toEqual([[big, '3'], [small, '1'], [alone, 'none']]);
+    expect((await runQuery(s.ctx, s.made.ada.principal, 'kind: SW sort: -asked')).rows.map((r) => r.key))).toEqual([alone, small, big]);
+    const counts = await askedCounts(s.ctx.db, s.made.org, [s.made.wsId]);
+    expect((await findItem(s.ctx, s.made.ada.principal, big)).item.id).toSatisfy((id) => counts.get(id) === 3);
   });
 
   test('an asker enters the highest lane that names them, and only the owner or a Platform admin sets the list', async () => {
