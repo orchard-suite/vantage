@@ -205,9 +205,10 @@ export function fieldLabels(m: Mapping, fields: Readonly<Record<string, TicketVa
  * Places one ticket by the mapping, counting each value it cannot place in
  * `u`, and in `resolved` each unplaced state a closed ticket holds, so a
  * starter can suggest ~ for it. A ticket left out by its state is placed
- * no further.
+ * no further. `closed` says where a closed ticket the mapping brings in
+ * lands on its kind, given the state it maps to.
  */
-export function placeTicket(m: Mapping, t: Ticket, kind: string, u: Unmapped, resolved: Unmapped = {}): Placed {
+export function placeTicket(m: Mapping, t: Ticket, kind: string, u: Unmapped, resolved: Unmapped = {}, closed: (kind: string, state: string | undefined) => string | undefined = (_, state) => state): Placed {
   const type = m.type ? first(t.fields[m.type]) : undefined;
   const k = type !== undefined && m.kinds[type] !== undefined ? m.kinds[type]! : kind;
   // A type kept as a label is lost nowhere, so it is no gap in the mapping.
@@ -215,12 +216,12 @@ export function placeTicket(m: Mapping, t: Ticket, kind: string, u: Unmapped, re
   const from = first(t.fields[m.state]);
   const mapped = from !== undefined ? m.states[k]?.[from] : undefined;
   // A starter leaves "" where a state is still to choose: it places nothing yet.
-  const state = mapped === '' ? undefined : mapped;
+  const chosen = mapped === '' ? undefined : mapped;
+  const state = chosen !== null && t.resolved ? closed(k, chosen) : chosen;
   if (state === null) return { kind: k, from, state, owner: undefined, holders: [], labels: {}, scope: undefined, sections: [] };
-  if (from === undefined) addUnmapped(u, `state ${k}`, '(no value)');
-  else if (state === undefined) {
-    addUnmapped(u, `state ${k}`, from);
-    if (t.resolved) addUnmapped(resolved, k, from);
+  if (state === undefined) {
+    addUnmapped(u, `state ${k}`, from ?? '(no value)');
+    if (t.resolved && from !== undefined) addUnmapped(resolved, k, from);
   }
   const people = (field: string | undefined): TicketPerson[] => {
     const v = field ? t.fields[field] : undefined;

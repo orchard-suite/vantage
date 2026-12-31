@@ -37,6 +37,30 @@ For the first, ask: "Move the tickets of project SHOP into Beacon, with their co
 
 If a person does not have an account here, their name is kept in the text.
 
+## Bring in a help desk from YouTrack
+
+A help desk project in YouTrack becomes the [requests](view:requests) of a space. The people who asked keep their place, and your team keeps its private notes private.
+
+1. Pick the space that takes requests. If it has none yet, see [Requests](view:requests).
+2. Ask your agent: "Bring the YouTrack help desk project HELP into Beacon as requests. Show me the count first." The agent reads YouTrack with a token from your computer.
+3. Read the count. It says how many tickets come in, in which stage, and how many comments the asker can read.
+4. Say which stage each open ticket goes to. When it looks right, say "Go ahead".
+
+| In YouTrack | In Vantage |
+|---|---|
+| The reporter | The person who asked |
+| A comment everyone on the ticket can read | A public note. The person who asked reads it too. |
+| A comment only some people can read | A note for the team |
+| A file | A file for the team |
+| A closed ticket | A request that is **Resolved** |
+| An open ticket | A request in the stage you chose |
+
+If YouTrack does not say who can read a comment, it becomes a note for the team. The count tells you how many there are.
+
+Nobody gets a message about the move. The person who asked follows each request that is still open, so they hear about the next answer. Each request links back to its ticket.
+
+New tickets in YouTrack do not come along later. Tell people to ask here from now on.
+
 ## Run it more than once
 
 You can bring in the same project again. Tickets that are already here are not made twice. This helps when you try ten first and take the rest later.
