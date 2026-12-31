@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.162.0](https://github.com/orchard-suite/vantage/compare/v11.161.0...v11.162.0) (2026-12-31)
+
+### Features
+
+* **vantage:** follow started work to what holds it ([07a746e](https://github.com/orchard-suite/vantage/commit/07a746e9d715b9d0625278e294fcaf67320ea612))
+* **vantage:** answer an app's question from the hub ([2e6c928](https://github.com/orchard-suite/vantage/commit/2e6c92870997d2546600bd634a48173b1ae6dbd5))
+
+### Bug Fixes
+
+* **vantage:** name the guide's demo items by their keys ([674ad7b](https://github.com/orchard-suite/vantage/commit/674ad7b81df7df5246974874066e456f8c291317))
+* **vantage:** count only a plan's own work as shipped ([e52e12d](https://github.com/orchard-suite/vantage/commit/e52e12d3a06597ccdd9b1fd718b4a7cfad21ef9e))
+* **vantage:** draw the plan's note as the one alert ([c4c21b1](https://github.com/orchard-suite/vantage/commit/c4c21b169d98a145a5b7c9b85986a53abae5ebcf))
+* **vantage:** keep the plan's note to one line ([fc84396](https://github.com/orchard-suite/vantage/commit/fc843966f2d7cd4005c67a4c68e77eb17574461d))
+* **vantage:** show an agent's ask on its plan's page ([0d74727](https://github.com/orchard-suite/vantage/commit/0d7472769b83a0de2b5dfdcc3acab6aabcc05852))
+
 ## [11.161.0](https://github.com/orchard-suite/vantage/compare/v11.160.2...v11.161.0) (2026-12-31)
 
 ### Features
