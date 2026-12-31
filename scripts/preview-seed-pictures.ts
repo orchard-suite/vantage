@@ -6,7 +6,8 @@
  * first of them weighed, a style, and a story to talk over. A finished item
  * carries a note and a script, to open and copy. A request Bob sent to a
  * space he does not open shows what its asker reads; as a stakeholder of
- * it, he opens it on its queue and its roadmap.
+ * it, he opens it on its queue and its roadmap. Stores keeps an Everyone
+ * area, which people outside it read.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
@@ -196,4 +197,16 @@ export async function seedRequestList(call: Call, sam: Person, bob: Person, eve:
   await call(bob.headers, 'POST', '/items/STO-4/askers', {});
   const mine = (await call(eve.headers, 'PUT', '/items', { kind: 'STO', title: 'A bell at the back door', labels: { type: 'change' }, body: 'Drivers wait in the rain.' })) as { key: string };
   await call(sam.headers, 'POST', `/items/${mine.key}/notes`, { text: 'We fit it with the new lock next week.', audience: 'public' });
+}
+
+/** The Everyone area of the stores team (VAN-2033 point 11): Sam opens it and moves two documents in, so Eve, who is not in Stores, reads them and nothing else of it. */
+export async function seedEveryone(call: Call, sam: Person): Promise<void> {
+  await call(sam.headers, 'PUT', '/workspaces/stores/areas/Everyone', {});
+  for (const [name, page, why] of [
+    ['Opening hours', '# Opening hours\n\nEvery store opens at eight and closes at nine. On a holiday it opens at ten.\n', 'Every team plans around the hours'],
+    ['How to reach a store', '# How to reach a store\n\nCall the number on the store list. At night, write to the store desk.\n', 'Every team calls the stores'],
+  ] as const) {
+    const { document } = (await call(sam.headers, 'POST', '/workspaces/stores/documents', { name, yaml: `title: ${name}\nviews:\n  - { id: main, title: ${name}, kind: doc, file: pages/main.md }\n`, pages: { 'pages/main.md': page } })) as { document: { id: string } };
+    await call(sam.headers, 'POST', `/documents/${document.id}/move`, { workspace: 'stores-everyone', why });
+  }
 }

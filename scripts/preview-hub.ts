@@ -39,7 +39,7 @@ import { seedShowcases } from './preview-seed-showcases.ts';
 import { SPROUT_ENV, startSprout } from './preview-seed-summary.ts';
 import { seedStarted } from './preview-seed-started.ts';
 import { seedStops } from './preview-seed-stops.ts';
-import { seedOwnDesk, seedRequestList, seedPictures, seedStakeholder } from './preview-seed-pictures.ts';
+import { seedOwnDesk, seedEveryone, seedRequestList, seedPictures, seedStakeholder } from './preview-seed-pictures.ts';
 import { DEPARTMENT_TEAMS, seedDepartment } from './preview-seed-department.ts';
 import { seedPlans } from './preview-seed-plans.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
@@ -492,6 +492,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await call(t, ada.headers, 'POST', `/items/${keys[17]!}/rule`, { rule: 'second-look' });
   await seedStakeholder((h, m, path, b) => call(t, h, m, path, b), sam, bob, [cy, dee]);
   await seedRequestList((h, m, path, b) => call(t, h, m, path, b), sam, bob, eve);
+  await seedEveryone((h, m, path, b) => call(t, h, m, path, b), sam);
   const [own] = await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [cy.id]);
   await seedOwnDesk((h, m, path, b) => call(t, h, m, path, b), own!.slug, cy, dee);
   await seedPages(t, (m, path, b) => call(t, ada.headers, m, path, b), beacon.slug);
