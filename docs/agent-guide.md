@@ -14975,7 +14975,8 @@ to that link.
   holds across types, and across projects of one site that are each
   mirrored. An item whose parent is mirrored later joins it on a later
   run, and items mirrored before the hub kept parents gain them on the
-  next runs, with no full read. So `under: SHOP-1` finds the whole
+  next runs, with no full read. A ticket's other links (waits on,
+  relates, duplicates) cross projects the same way. So `under: SHOP-1` finds the whole
   tree, a board's cards name the type and the parent, and
   `SHOP-1/parts` draws the tree as a roadmap.
 - **Secrets never come across.** Every text a connector brings in (a

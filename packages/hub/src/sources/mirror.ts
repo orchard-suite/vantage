@@ -39,7 +39,7 @@ import { connectorFileKey } from '../api/push.ts';
 import type { SourceRow } from './repo.ts';
 import { declareMissingLabels, STANDARD_LABELS, staleLeftOut, withStandardLabels } from './mirror-kind.ts';
 import type { MirrorSetup } from './mirror-setup.ts';
-import { keepLinks, reconcileLinks, settleParents } from './mirror-links.ts';
+import { keepLinks, reconcileLinks, settleLinks } from './mirror-links.ts';
 import { missedChanges, readHeard } from './mirror-heard.ts';
 import { maskMirror } from './mirror-mask.ts';
 import { contactFields, contactMapping, seenContacts, splitContacts } from './mirror-contacts.ts';
@@ -400,9 +400,9 @@ export async function mirrorFields(db: Db, sourceId: string): Promise<string[]> 
 /**
  * Brings a mirror's kinds and items up to what the hub carries now,
  * for a run that brought no ticket: a label new to the mirror reaches its
- * kinds, its kinds take each other's items as parts, and an item whose
- * tracker's parent it is not yet part of becomes its part, however quiet the
- * project. Answers what it declared and how many items gained their parent.
+ * kinds, its kinds take each other's items as parts, and an item gains the
+ * parent and the links to other projects its tracker gives it, however quiet
+ * the project. Answers what it declared and how many links it made.
  */
 export async function keepMirror(ctx: AppContext, source: SourceRow): Promise<{ readonly declared: readonly string[]; readonly linked: number }> {
   const m = await liveMirrorBySource(ctx.db, source.id);
@@ -411,7 +411,7 @@ export async function keepMirror(ctx: AppContext, source: SourceRow): Promise<{ 
   const p = writerOf(source, m);
   const { mapping } = await inKindTerms(ctx.db, m.org_id, mirrorMapping(m), home.address.split('/')[0]);
   const declared = await declareMissingLabels(ctx, p, m.workspace_id, home, mapping, []);
-  return { declared, linked: await settleParents({ ctx, p, m }) };
+  return { declared, linked: await settleLinks({ ctx, p, m }) };
 }
 
 /**
@@ -468,7 +468,7 @@ export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets:
     ctx.log.warn('mirror.events.missed', { workspaceId: m.workspace_id, sourceId: source.id, missed: missed.length, keys: missed.slice(0, 20) });
   }
   await keepLinks(ctx.db, m.workspace_id, tickets);
-  const linked = (await reconcileLinks(r, tickets.map((t) => t.key))) + (await settleParents(r));
+  const linked = (await reconcileLinks(r, tickets.map((t) => t.key))) + (await settleLinks(r));
   // What the mapping could not place stays said until the mapping changes: each value with the count from the last run that met it.
   if (!rule) await ctx.db.query("update workspace_mirrors set unmapped = $2 where workspace_id = $1", [m.workspace_id, JSON.stringify(keptUnmapped(m.unmapped, r.u))]);
   ctx.log.info('mirror.written', { workspaceId: m.workspace_id, sourceId: source.id, tickets: tickets.length, ...out, linked, unmapped: Object.keys(r.u).length, failed: warnings.length });

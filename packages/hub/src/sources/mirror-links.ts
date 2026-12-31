@@ -3,12 +3,12 @@
  * ticket's links are kept as the tracker last said them, so a link to a
  * ticket that arrives in a later batch is made when it arrives. A ticket's
  * parent makes its item `part-of` the parent's, at any depth, whatever kind
- * either is: the tracker says what sits under what. A parent in another
- * project is the item another mirror of the same site holds. A parent is
- * also settled from what is kept (`settleParents`): every run finds the
- * items that are not part of their ticket's parent yet, so an item mirrored
- * before the hub made parts, or before its parent's project was mirrored,
- * gains its place with no ticket read again.
+ * either is: the tracker says what sits under what. A ticket of another
+ * project, a parent or any other, is the item another mirror of the same
+ * site holds. A link is also settled from what is kept (`settleLinks`):
+ * every run finds the items not yet part of their ticket's parent, or not
+ * yet linked to another project's, so an item mirrored before the other
+ * project was gains its links with no ticket read again.
  */
 import type { Ticket } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
@@ -22,7 +22,7 @@ import type { EventData, LinkRel } from '../tracking/state.ts';
 import { isVersionRef, versionRef } from '../tracking/version-ref.ts';
 import type { MirrorRow } from './mirror.ts';
 
-/** The most items one run gives their parents from what is kept; the next run goes on. */
+/** The most items one run links from what is kept; the next run goes on. */
 const SETTLE_MOST = 5_000;
 
 /** The links a mirror keeps between items, read from the tracker's side of each ticket. */
@@ -68,8 +68,8 @@ async function linkRefs({ ctx, p, m }: Linking, refs: readonly string[]): Promis
   const items = await ctx.db.query<{ id: string; ref: string }>('select id, ref from item_rows where workspace_id = $1 and ref is not null', [ws]);
   const byRef = new Map(items.map((i) => [i.ref, i.id]));
   const mine = new Set(items.map((i) => i.id));
-  // A parent this space does not hold may be an item of another mirror of the site.
-  const away = [...new Set(rows.filter((l) => l.type === 'subtask-of' && !byRef.has(l.to_ref)).map((l) => l.to_ref))];
+  // A ticket this space does not hold may be an item of another mirror of the site.
+  const away = [...new Set(rows.filter((l) => !isVersionRef(l.to_ref) && !byRef.has(l.to_ref)).map((l) => l.to_ref))];
   const abroad = new Map((away.length ? await ctx.db.query<{ id: string; ref: string }>(`select id, ref from ${SITE_ITEMS} s where ref = any($4::text[]) order by workspace_id desc`, [...siteOf(m), away]) : []).map((i) => [i.ref, i.id]));
   const linksOf = new Map<string, typeof rows>();
   for (const l of rows) linksOf.set(l.from_ref, [...(linksOf.get(l.from_ref) ?? []), l]);
@@ -82,7 +82,7 @@ async function linkRefs({ ctx, p, m }: Linking, refs: readonly string[]): Promis
     const parent = s.links.find((l) => l.rel === 'part-of')?.target;
     const want: { rel: LinkRel; target: string }[] = [];
     for (const l of linksOf.get(ref) ?? []) {
-      const target = byRef.get(l.to_ref) ?? (l.type === 'subtask-of' ? abroad.get(l.to_ref) : undefined);
+      const target = byRef.get(l.to_ref) ?? abroad.get(l.to_ref);
       if (!target || target === s.id) continue;
       if (l.type === 'subtask-of') {
         if (target !== parent && (await sitsUnder(ctx.db, target, s.id))) ctx.log.info('mirror.parent.waits', { workspaceId: ws, item: s.key, parent: l.to_ref });
@@ -92,7 +92,9 @@ async function linkRefs({ ctx, p, m }: Linking, refs: readonly string[]): Promis
       else if (l.type === 'toward') want.push({ rel: 'toward', target });
       else if (l.type === 'relates' && (isVersionRef(l.to_ref) || ref < l.to_ref)) want.push({ rel: 'relates', target });
     }
-    const have = s.links.filter((l) => MIRRORED.includes(l.rel) && mine.has(l.target));
+    const out = s.links.filter((l) => MIRRORED.includes(l.rel) && l.rel !== 'part-of' && !mine.has(l.target)).map((l) => l.target);
+    const sited = new Set((out.length ? await ctx.db.query<{ id: string }>(`select id from ${SITE_ITEMS} s where id = any($4::text[])`, [...siteOf(m), out]) : []).map((x) => x.id));
+    const have = s.links.filter((l) => MIRRORED.includes(l.rel) && (mine.has(l.target) || (l.rel !== 'part-of' && sited.has(l.target))));
     // An item is part of one parent: a part-of another space holds goes when the tracker names a parent, or when it was the tracker's and is no more.
     const old = parent !== undefined && !mine.has(parent) ? parent : undefined;
     const theirs = old !== undefined && (want.some((x) => x.rel === 'part-of') || (await ctx.db.query(`select 1 from ${SITE_ITEMS} s where id = $4`, [...siteOf(m), old])).length > 0);
@@ -115,8 +117,8 @@ export async function reconcileLinks(r: Linking, keys: readonly string[]): Promi
   return linkRefs(r, [...new Set([...keys, ...named.map((x) => x.from_ref)])]);
 }
 
-/** Gives each item that is not part of its ticket's parent its place under it, where the hub holds the parent; answers how many links it made. */
-export async function settleParents(r: Linking): Promise<number> {
+/** Gives each item its place under its ticket's parent and its links to other projects' tickets, where the hub holds the other item and the link is not made; answers how many it made. */
+export async function settleLinks(r: Linking): Promise<number> {
   const owed = await r.ctx.db.query<{ ref: string }>(
     `select l.from_ref as ref
        from workspace_mirror_links l join items c on c.workspace_id = l.workspace_id and c.ref = l.from_ref
@@ -124,7 +126,14 @@ export async function settleParents(r: Linking): Promise<number> {
       where l.workspace_id = $4 and l.type = 'subtask-of'
       group by l.from_ref
      having not bool_or(s.id is not distinct from c.parent_id)
-      order by l.from_ref limit ${SETTLE_MOST}`,
+      union
+     select l.from_ref
+       from workspace_mirror_links l join items c on c.workspace_id = l.workspace_id and c.ref = l.from_ref
+       join ${SITE_ITEMS} s on s.ref = l.to_ref and s.workspace_id <> l.workspace_id
+      where l.workspace_id = $4 and (l.type in ('depends-on', 'duplicates') or (l.type = 'relates' and l.from_ref collate "C" < l.to_ref collate "C"))
+      group by l.from_ref, l.type, l.to_ref
+     having not bool_or(exists (select 1 from item_links k where k.item_id = c.id and k.target = s.id and k.rel = case l.type when 'depends-on' then 'waits-on' else l.type end))
+      order by ref limit ${SETTLE_MOST}`,
     [...siteOf(r.m), r.m.workspace_id],
   );
   return owed.length ? linkRefs(r, owed.map((x) => x.ref)) : 0;
