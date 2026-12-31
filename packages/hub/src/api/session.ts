@@ -19,6 +19,7 @@ import type { Principal } from '../auth/principal.ts';
 import { aiOf } from '../auth/agent-shown.ts';
 import { runKeyOf, runKeyPrincipal, tieRunKey } from '../tracking/run-key.ts';
 import { beat, COMMITS_MAX, endRun, nameRun, openRun, reportCommits, sendsBack, tellPerson } from '../tracking/liveness.ts';
+import { claimMade } from '../tracking/commit-claim.ts';
 import { pauseTurn, setTurn } from '../tracking/rest.ts';
 import { leftOf } from '../tracking/left.ts';
 import { AskBody, AskEndBody, closeAsks, openAsk } from '../tracking/run-asks.ts';
@@ -98,11 +99,13 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const p = await session(c);
     return c.json(await nameRun(ctx, p, p.run, (await body(c, NameBody)).title));
   });
-  reg.add({ method: 'post', path: '/session/commits', summary: `The commits the session made, as its checkout's own log tells them (VANW-1426). A commit that names an item nobody holds claims it for this run, and for no other run in the same checkout. made tells each whole: of it the hub keeps the items it names and the files that draw a screen, so the session's stop can ask for a picture the item is owed (VAN-3135). ${who}`, tag: 'floor', auth: 'none', body: { shas: `[sha], 7 to 40 hex characters, at most ${COMMITS_MAX}`, made: '[{ sha, message, files, repository?, workspace? }]' }, responses: { '200': '{ kept }' } });
+  reg.add({ method: 'post', path: '/session/commits', summary: `The commits the session made, as its checkout's own log tells them (VANW-1426). A commit that names an item nobody holds claims it for this run at once, and for no other run in the same checkout. made tells each whole: of it the hub keeps the items it names and the files that draw a screen, so the session's stop can ask for a picture the item is owed (VAN-3135). ${who}`, tag: 'floor', auth: 'none', body: { shas: `[sha], 7 to 40 hex characters, at most ${COMMITS_MAX}`, made: '[{ sha, message, files, repository?, workspace? }]' }, responses: { '200': '{ kept }' } });
   app.post('/session/commits', async (c) => {
     const p = await session(c);
     const b = await body(c, CommitsBody);
-    return c.json(await reportCommits(ctx, p, b.shas, b.made));
+    const kept = await reportCommits(ctx, p, b.shas, b.made);
+    await claimMade(ctx, p, b.made ?? []);
+    return c.json(kept);
   });
   reg.add({ method: 'post', path: '/session/opened', summary: `When the session opened, as its transcript tells it (VAN-3169): a session resumed in a new process, or one the hub could not hear at first, was open before the hub's first word of it. The run's start moves back to it, never forward. ${who}`, tag: 'floor', auth: 'none', body: { at: 'the instant the session opened' }, responses: { '200': '{ started }', '400': 'an instant after now' } });
   app.post('/session/opened', async (c) => {

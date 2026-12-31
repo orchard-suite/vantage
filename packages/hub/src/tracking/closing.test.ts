@@ -5,8 +5,10 @@ import { createAgent } from '../auth/agents.ts';
 import { createWorker } from '../worker/loop.ts';
 import type { HttpError } from '../http.ts';
 import { findItem } from './access.ts';
+import { claimMade } from './commit-claim.ts';
 import { linkCommits } from './commits.ts';
 import { criteriaOf } from './criteria.ts';
+import { buildersAtWork } from './fuse.ts';
 import { beat, reportCommits } from './liveness.ts';
 import { bodyOf } from './read.ts';
 import { tick } from './tick.ts';
@@ -186,6 +188,25 @@ describe('a commit claims for its session', () => {
     const claimed = (await findItem(t.ctx, p, 'AUTH-1')).item;
     expect(claimed.claim?.run).toBe('run-a');
     expect(claimed.claim?.agentId).toBe(agent.agent.id);
+    // The claim gives the item a go, so its builder is counted at work.
+    expect((await buildersAtWork(t.ctx.db, p.orgId)).map((b) => b.key)).toContain('AUTH-1');
+  });
+
+  test('a commit claims its item the moment it is made, long before it lands; an item another holds or one its session cannot open stays as it is', async () => {
+    const { t, p, checker, agent } = await seeded();
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: BODY }, 'r1');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices empty on a change', body: BODY }, 'r2');
+    await claim(t.ctx, checker, 'AUTH-2', undefined, 'c1');
+    const made = (key: string) => [{ sha: sha('a').slice(0, 9), message: `feat(shop): cache\n\nWork: ${key}\nWork: AUTH-2`, files: [], repository: REPO }];
+    const stranger = (await t.bearer('stranger')).principal;
+    expect(await claimMade(t.ctx, { ...stranger, agent: agent.agent, run: 'run-x' }, made('AUTH-1'))).toEqual([]);
+    const session = { ...agent, run: 'run-a' };
+    await beat(t.ctx, session, { repository: REPO, branch: 'main', commit: sha('e') });
+    expect(await claimMade(t.ctx, session, made('AUTH-1'))).toEqual(['AUTH-1']);
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item).toMatchObject({ class: 'in-progress', claim: { run: 'run-a' } });
+    expect((await buildersAtWork(t.ctx.db, p.orgId)).map((b) => b.key)).toEqual(['AUTH-1']);
+    // Its next commit claims nothing more.
+    expect(await claimMade(t.ctx, session, made('AUTH-1'))).toEqual([]);
   });
 
   test('a commit no live run said it made claims nothing, though a run stands on it', async () => {

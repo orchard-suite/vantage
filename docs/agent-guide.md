@@ -7457,11 +7457,11 @@ also says who reads it (guide#who-reads-a-request).
   end, and every time in an item's history and notes, is given in the
   hub's time zone with its short name (`2026-11-27 19:20 CST`).
 - A commit claims for its session (VAN-5035). The plugin reports each
-  commit git prints for your shell calls, in any folder, and when the
-  `git` connector reads one that names an item nobody holds, the hub
-  claims it for your run. A commit made quietly (`git commit -q`) is not
-  reported and claims nothing. Claim before you build all the same: a
-  claim the hub makes comes after the work.
+  commit your shell calls make, in any folder, and one that names an item
+  nobody holds claims it for your run at once, before it lands. The item
+  shows as building, and you count as a builder at work, from your first
+  commit that names it. An item you take from the queue is claimed before
+  you build all the same.
 - A Start claims for the session it opens (VAN-5085). When a person
   starts an item on their machine, the hub claims it for the run of the
   session the machine opened for it, as soon as that session first
