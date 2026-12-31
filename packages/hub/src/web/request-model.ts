@@ -5,9 +5,9 @@
  * the labels that type asks (VAN-3155). It is a put of the kind, through
  * the same verb every door calls; triage sets the rest.
  */
-import type { KindLabel } from '@vantage/model';
+import { APPROVER_LABEL, type KindLabel } from '@vantage/model';
 import type { KindDef } from '../tracking/kinds.ts';
-import { typeTitle } from '../tracking/request-types.ts';
+import { approverLabels, typeTitle, type RequestType } from '../tracking/request-types.ts';
 import { LABEL_TEXT_MAX } from '../tracking/state.ts';
 
 /** One label a type asks, as a field. */
@@ -22,6 +22,8 @@ export interface AskedField {
   /** The most characters a text takes. */
   readonly length?: number;
   readonly required?: true;
+  /** It names a person who approves the request, by email. */
+  readonly person?: true;
 }
 
 /** One type in the space's catalog. */
@@ -30,6 +32,8 @@ export interface AskedType {
   readonly title: string;
   readonly hint?: string;
   readonly asks: readonly AskedField[];
+  /** Who approves one before the team takes it on, beside anyone its asker names: emails and `team:<slug>`. */
+  readonly approvers?: readonly string[];
   /** Everyone who may file in the space reads one, unless its asker files it private (VAN-3155). */
   readonly open?: true;
 }
@@ -46,7 +50,7 @@ export interface RequestModel {
 }
 
 /** A kind's label as a field someone who asks fills in. */
-function fieldOf(l: KindLabel): AskedField {
+function fieldOf(l: KindLabel, person = false): AskedField {
   const words = l.name.replace(/_/g, ' ');
   return {
     name: l.name,
@@ -57,10 +61,17 @@ function fieldOf(l: KindLabel): AskedField {
     ...(l.min !== undefined ? { min: l.min } : {}),
     ...(l.max !== undefined ? { max: l.max } : {}),
     ...(l.type === 'text' ? { length: LABEL_TEXT_MAX } : {}),
-    ...(l.required ? { required: true as const } : {}),
+    ...(l.required || person ? { required: true as const } : {}),
+    ...(person ? { person: true as const } : {}),
   };
 }
 
+/** The approvers a type names itself, without the ones its asker names in a label. */
+const approvedBy = (t: Pick<RequestType, 'approvers'>): Pick<AskedType, 'approvers'> => {
+  const approvers = (t.approvers ?? []).filter((a) => !a.startsWith(APPROVER_LABEL));
+  return approvers.length ? { approvers } : {};
+};
+
 /** The catalog a request kind's page shows: each type, and the fields it asks. */
 export const askedTypes = (def: Pick<KindDef, 'types' | 'labels'>): AskedType[] =>
-  (def.types ?? []).map((t) => ({ name: t.name, title: typeTitle(t), ...(t.hint ? { hint: t.hint } : {}), ...(t.open ? { open: true as const } : {}), asks: t.asks.flatMap((n) => def.labels.filter((l) => l.name === n).map(fieldOf)) }));
+  (def.types ?? []).map((t) => ({ name: t.name, title: typeTitle(t), ...(t.hint ? { hint: t.hint } : {}), ...(t.open ? { open: true as const } : {}), asks: t.asks.flatMap((n) => def.labels.filter((l) => l.name === n).map((l) => fieldOf(l, approverLabels(t).includes(n)))), ...approvedBy(t) }));

@@ -266,7 +266,7 @@ async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'id' | 'defin
   if (canonical(def) === canonical(d.definition)) return false;
   await tx.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [d.id, JSON.stringify(def)]);
   if (namesDiffer(d.definition, def)) await renameKinds(tx, orgId, [d.id]);
-  if (proofChanged(d.definition, def) || JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await reworkLater(tx, orgId, d.id);
+  if (worksAgain(d.definition, def)) await reworkLater(tx, orgId, d.id);
   // The kinds on this one move by what moved it, as well as by its own word.
   await relayDependents(tx, orgId, { id: d.id, definition: { ...def, restate } }, problems, actor, versionId, depth + 1);
   return true;
@@ -370,7 +370,7 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
     await tx.query('update item_kinds set address = $2, name = $3, definition = $4, version_id = $5, workspace_id = $6, updated_at = now() where id = $1', [existing.id, address, def.name, JSON.stringify(def), input.versionId, input.workspaceId]);
     // A changed roster, lifecycle, or open type names the kind's items again, so who sees them follows the file.
     if (items && namesDiffer(existing.definition, def)) await renameKinds(tx, input.orgId, [existing.id]);
-    if (items && (proofChanged(existing.definition, def) || JSON.stringify(existing.definition.moves) !== JSON.stringify(def.moves))) await reworkLater(tx, input.orgId, existing.id);
+    if (items && worksAgain(existing.definition, def)) await reworkLater(tx, input.orgId, existing.id);
     await restateItems(tx, input.orgId, existing, def, def.restate ?? {}, actor, input.versionId);
     await relabelItems(tx, input.orgId, existing, def, def.relabel ?? {}, actor, input.versionId);
     const problems: string[] = [];
@@ -413,6 +413,9 @@ export async function chooseProof(tx: Db, kind: Pick<KindRow, 'id'>, act: ProofA
   await relayDependents(tx, was.org_id, { id: was.id, definition: def }, [], actor, was.version_id);
   return true;
 }
+
+/** Whether a change to a kind may move its open items, or ask someone about them: how proof is read, the moves it draws, and who approves its types of request. */
+const worksAgain = (was: KindDef, now: KindDef): boolean => proofChanged(was, now) || JSON.stringify([was.moves, was.types?.map((t) => [t.name, t.asks, t.approvers])]) !== JSON.stringify([now.moves, now.types?.map((t) => [t.name, t.asks, t.approvers])]);
 
 /** Queues the kind's open items to be worked out again once the save commits: moves it draws now may put them elsewhere (VAN-3136). */
 async function reworkLater(tx: Db, orgId: string, kindId: string): Promise<void> {

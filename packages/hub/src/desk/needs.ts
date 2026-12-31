@@ -11,6 +11,7 @@
 import type { AppContext } from '../context.ts';
 import type { Found } from '../tracking/access.ts';
 import type { LabelType } from '../../../model/src/schema-labels.ts';
+import { approversLeft } from '../tracking/approval-read.ts';
 import type { Ground } from '../tracking/ground.ts';
 import { moveNeeds, unmetNeeds, type Members } from '../tracking/gate.ts';
 import { asked, setsWords } from '../tracking/move-form.ts';
@@ -39,7 +40,7 @@ export type NeedInput = (
 };
 
 /** The needs only the item's own page meets. Each names its fix, so a card never shows one without the step that meets it. */
-export type PageNeedName = 'ticked' | 'answered' | 'revision' | 'aligned' | 'cited';
+export type PageNeedName = 'ticked' | 'answered' | 'revision' | 'aligned' | 'approved' | 'cited';
 
 /** A need only the item's page meets: what it is, in a line and in a few words, and the step that meets it. */
 export interface PageNeed {
@@ -84,6 +85,7 @@ const PAGE: Readonly<Record<PageNeedName, Omit<PageNeed, 'need'>>> = {
   answered: { words: 'everything it waits on answered, done, or dropped', short: 'what it waits on answered', fix: 'Answer what it waits on', section: 'frontier' },
   revision: { words: 'the version of the content it is about', short: 'its version', fix: 'Name the version' },
   aligned: { words: 'an alignment: it is weighed against what the program wrote down first', short: 'an alignment', fix: 'Weigh it against the program', section: 'alignment' },
+  approved: { words: 'a yes from everyone who approves it', short: 'its approvers said yes', fix: 'See who it waits for' },
   cited: { words: 'the line it goes against, quoted', short: 'the line quoted', fix: 'Quote the line it goes against', section: 'alignment' },
 };
 
@@ -134,7 +136,7 @@ async function workKinds(ctx: AppContext, f: Found): Promise<Option[]> {
 }
 
 /** One need as the card meets it, or the words for one it cannot. */
-async function inputOf(ctx: AppContext, f: Found, need: string): Promise<NeedInput | PageNeed | 'note'> {
+async function inputOf(ctx: AppContext, f: Found, need: string, ground: Ground): Promise<NeedInput | PageNeed | 'note'> {
   const alts = need.split('|');
   if (alts.includes('note')) return 'note';
   const n = alts.find((a) => a === 'owner' || a === 'scope' || a.startsWith('label:') || a.startsWith('link:')) ?? alts[0]!;
@@ -152,7 +154,8 @@ async function inputOf(ctx: AppContext, f: Found, need: string): Promise<NeedInp
     const said = doneWhenSaid(base);
     return { need: 'criteria', kind: 'criteria', title: DONE_WHEN, base, ...(said ? { suggested: { value: said, why: 'From its description. Put each line on its own row.' } } : {}) };
   }
-  return pageNeed(n);
+  const left = n === 'approved' && ground.approval ? approversLeft(ground.approval) : '';
+  return left ? { ...pageNeed(n), words: `a yes from ${left}` } : pageNeed(n);
 }
 
 /** A need in a few words, for the list of what a move has. */
@@ -215,7 +218,7 @@ export async function needsOf(ctx: AppContext, f: Found, to: string, members: Me
   const all = [...unmet, ...shown.filter((x) => x !== 'note')].sort((a, b) => at(a) - at(b));
   for (const n of all) {
     const need = unmet.includes(n);
-    const got = await inputOf(ctx, f, n);
+    const got = await inputOf(ctx, f, n, ground);
     const i = typeof got === 'object' && 'kind' in got ? { ...(await withHeld(ctx, f, got)), ...(need || must.includes(n) || kept(n) ? {} : { optional: true as const }) } : got;
     const v = mine && typeof i === 'object' ? mine.values[i.need] : undefined;
     if (i === 'note') note = true;

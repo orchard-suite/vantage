@@ -26,6 +26,7 @@ Open the request to see where it stands. You are also told when it moves.
 | **Incoming** | Nobody has looked at it yet |
 | **With the triage agent** | An agent is reading it |
 | **Triaged** | It has been looked at. A person decides next |
+| **It waits for** a name **to approve it** | Someone must say yes before the team can. See [requests that need a yes first](#approvers) |
 | **Under way** | The team said yes. The page shows the work and how far it is |
 | **Resolved** | You have what you asked for |
 | **Declined** | The team said no. The reason is on the page |
@@ -63,7 +64,7 @@ When your request is done, the page shows your words beside what was made. If it
 
 | Your answer | How to give it |
 |---|---|
-| Yes | Press the three dots, then **Accept by hand**. Make an item for the work, or name the item that already covers it |
+| Yes | Press the three dots, then **Accept by hand**. Make an item for the work, or name the item that already covers it. If the request still waits for a person to approve it, Vantage says who |
 | It is a duplicate | Press **It is a duplicate** and name the first one. Now you can see how many people want it |
 | No | Press the three dots, then **Decline**, and say why |
 
@@ -105,7 +106,7 @@ The team reads all of it. So do the person who owns it and the people who work o
 
 | Who | What they read |
 |---|---|
-| The person who asked, and people the team asked a question | The shorter page |
+| The person who asked, people the team asked a question, and people who must approve it | The shorter page |
 | Others who can ask this team for things | The shorter page, if the request is open. If it is private, they do not find it at all |
 | Everyone else | Nothing |
 
@@ -200,9 +201,35 @@ Ask your agent to do it. Tell it these things about each type:
 | If it is a question, a problem, or a change | Only a change is checked against your program's decisions |
 | What the form should ask | Those boxes show when someone picks it, and no others |
 | Who owns it | New requests of this type go to that person or team |
+| Who must approve it | The team cannot accept one until they all say yes. See [requests that need a yes first](#approvers) |
 | If it is open or private | Everyone who can ask here can read an open one. If you do not say, it is private. See [who can read a request](#who-reads) |
 
 Name every type you want. Your list takes the place of the first three.
+
+## Requests that need a yes first {#approvers}
+
+Some requests are not for the team alone to decide, such as a key to a store or money to spend. Their type can name who approves them. Tell your agent who that is:
+
+| You can name | Who then answers |
+|---|---|
+| A person | That person |
+| A team | Anyone in the team. One yes is enough |
+| Someone the asker picks | The form asks for a person, such as "Your manager". Whoever is named there |
+
+**If you must approve one:** a question comes to your [Inbox](view:inbox).
+
+1. Read the request. You see the shorter page, and nothing else in the team's space.
+2. Pick **Approve** or **Decline**.
+3. If you decline, say why. The person who asked reads your reason.
+4. Press **Send**.
+
+![The page of a request, as the person who must approve it sees it](pictures/request-approve.webp)
+
+When everyone has said yes, the team can accept the request. One **Decline** ends it. The person who asked can answer back, and then you are asked again.
+
+If the request changes after you said yes, you are asked again, so your yes is always for what you read.
+
+**If you asked:** your page names who it still waits for. You cannot approve your own request, even if you are on the list. If you are the only one on it, ask the team to name someone else.
 
 ## Sort the people who ask into groups {#who-asks}
 

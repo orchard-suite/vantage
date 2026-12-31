@@ -42,6 +42,7 @@ export function publicText(ctx: AppContext, v: PublicView): string {
     holders: [...v.holders],
     ...(v.type || v.labels.length ? { labels: { ...(v.type ? { type: v.type.name } : {}), ...Object.fromEntries(v.labels.map((l) => [l.name, l.value])) } } : {}),
     ...(v.line ? { 'declined against': `${v.line.ref}: ${v.line.quote}` } : {}),
+    ...(v.approval ? { 'waits on approval': v.approval.says } : {}),
     ...(v.became.length ? { became: v.became.map((w) => workLine(ctx, w)) } : {}),
     ...(v.repeats ? { repeats: workLine(ctx, v.repeats) } : {}),
     ...(v.questions.length ? { asks: v.questions.map(askLine) } : {}),
@@ -63,6 +64,7 @@ export async function publicOutline(ctx: AppContext, p: Principal, f: Found): Pr
   return [
     `${v.key}: ${v.title}  version ${v.version}  ${v.kind} ${v.kindName}, its public view`,
     `${v.state} (${v.stateText}) since ${v.since}; ${v.open ? 'open' : 'private'}; owner ${v.owner ?? 'none'}; worked by ${v.holders.join(', ') || 'nobody'}`,
+    ...(v.approval ? [v.approval.says] : []),
     `moves open to you: ${v.moves.map(moveText).join('; ') || 'none'}`,
     `link: ${titledLink(v.key, v.title, urlOf(ctx, v))}`,
     ...(v.body ? [`body: ${v.body.length.toLocaleString('en-US')} chars`, ...headingOutline(v.body)] : []),
@@ -82,7 +84,7 @@ export async function publicLinks(ctx: AppContext, p: Principal, f: Found): Prom
 
 export async function publicStage(ctx: AppContext, p: Principal, f: Found): Promise<string> {
   const v = await publicView(ctx, p, f);
-  return `${titledLink(v.key, v.title, urlOf(ctx, v))} · Request${v.type ? `, ${v.type.title}` : ''} · ${v.stateText}`;
+  return `${titledLink(v.key, v.title, urlOf(ctx, v))} · Request${v.type ? `, ${v.type.title}` : ''} · ${v.stateText}${v.approval ? `. ${v.approval.says}` : ''}`;
 }
 
 /** A kind's outline for a person outside its space: how a request is filed there, and the requests they may read. What the team counts and orders is its own. */

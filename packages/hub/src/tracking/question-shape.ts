@@ -90,7 +90,19 @@ export interface QuestionShape {
   readonly start?: StartAsk;
   /** It asks for the yes a start waits on (VAN-2045): only someone who may start builders in the space answers it. */
   readonly gate?: StartGate;
+  /** It asks an approver for their yes on a request (VAN-3155 point 8): only the people it asks answer it. */
+  readonly approval?: ApprovalAsk;
 }
+
+/** An approver's yes: which approver of the request's type it is for, and a digest of the words it is given to. */
+export interface ApprovalAsk {
+  readonly who: string;
+  readonly of: string;
+}
+
+/** The two answers an approver gives. */
+export const APPROVE = 'Approve';
+export const DECLINE = 'Decline';
 
 /** The starts one question asks a yes for: every item it covers, by id, all in one space, and the person who asked for them. */
 export interface StartGate {
@@ -162,6 +174,7 @@ export interface HubShape {
   readonly choices?: readonly HubChoice[];
   readonly words?: true;
   readonly gate?: StartGate;
+  readonly approval?: ApprovalAsk;
 }
 
 /** A question the hub writes: its words and its shape. */
@@ -171,7 +184,7 @@ export interface HubQuestion {
 }
 
 /** The shape's fields an event carries, with none it leaves out. */
-export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.check ? { check: d.check } : {}), ...(d.unseen ? { unseen: d.unseen } : {}), ...(d.verify ? { verify: d.verify } : {}), ...(d.watch?.length ? { watch: d.watch } : {}), ...(d.because ? { because: d.because } : {}), ...(d.blocks ? { blocks: d.blocks } : {}), ...(d.fields?.length ? { fields: d.fields } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}), ...(d.start ? { start: d.start } : {}), ...(d.gate ? { gate: d.gate } : {}) });
+export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.check ? { check: d.check } : {}), ...(d.unseen ? { unseen: d.unseen } : {}), ...(d.verify ? { verify: d.verify } : {}), ...(d.watch?.length ? { watch: d.watch } : {}), ...(d.because ? { because: d.because } : {}), ...(d.blocks ? { blocks: d.blocks } : {}), ...(d.fields?.length ? { fields: d.fields } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}), ...(d.start ? { start: d.start } : {}), ...(d.gate ? { gate: d.gate } : {}), ...(d.approval ? { approval: d.approval } : {}) });
 
 /** A question in one line, for a list: what it asks, its choices, and the asker's pick with its reason. */
 /** A question in a few words, for a line that points at its card: its first sentence, its choices, and the asker's pick. */

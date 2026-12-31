@@ -9663,16 +9663,16 @@ search, in a notice, and through Sprout.
 
 - **Whole:** the people who open its space, its owner, and its holders.
   Each note is marked `public` or `team`.
-- **In public:** its asker, a person a question on it was put to, a
-  watcher, and, while the request is open, everyone who may file in its
+- **In public:** its asker, a person a question on it was put to, an
+  approver (guide#approvers-of-a-request), a watcher, and, while the request is open, everyone who may file in its
   space.
 - **Not at all:** everyone else. No list or search holds it, and its key
   answers as one that does not exist.
 
 The public view is its title, its body, the plain state, the type and
 the labels that type asks, its owner, who works it, the public notes and
-their files, what was asked of its asker, the line it was declined
-against, and the work it became. Work in a restricted space, or in a
+their files, what was asked of its asker, who must still approve it,
+the line it was declined against, and the work it became. Work in a restricted space, or in a
 person's own, shows its state alone. Its text says `view: public`, and
 the parts it has are `#notes`, `#history`, `#links`, `#files`, and
 `#stage`. The alignment, the runs, the triage agent's analysis, the
@@ -9752,6 +9752,8 @@ views: []
   `team:<slug>`. An owner named in the write wins. With neither, the
   scope's steward owns it, as any item. A name nobody here has is
   refused as the file is saved.
+- `approvers` names who must say yes before the team may accept a request
+  of the type (guide#approvers-of-a-request).
 - `open: true` lets everyone who may file in the space read its
   requests' public view (guide#who-reads-a-request). A type that does not
   say is private. The shipped `change` is open; `question` and `problem`
@@ -9766,6 +9768,49 @@ views: []
   `labels: { type: access, store: north }`. Sent by someone who only
   files, any other field is refused, and the refusal names what the type
   asks. A request with no type is filed, and weighed as a change is.
+
+### Approvers of a request
+
+A type may name who approves its requests before the team takes one on,
+such as access to a system or money to spend (VAN-3155 point 8):
+
+```yaml
+labels:
+  - { name: manager, type: text, title: Your manager }
+  - { name: cost, type: number, title: What it costs }
+types:
+  - name: spend
+    title: Something to buy
+    nature: change
+    asks: [manager, cost]
+    approvers: [cy@example.com, team:legal, "label:manager"]
+```
+
+- An approver is a person by email, a team as `team:<slug>`, whose one
+  yes from any member is enough, or `label:<name>`: the person the asker
+  names on the form. That label is one the type asks, of type `text`. The
+  form then asks for a person, and takes the email of one who is here.
+- When a request of the type arrives, the hub asks each approver one
+  question, Approve or Decline. One person who is two of the approvers
+  answers once. They read the request's public view and nothing else in
+  the space (guide#who-reads-a-request).
+- The accept needs every yes. Until then it is refused, and the refusal
+  names who is still to answer. The asker's page and the text say the
+  same: `It waits for cy@example.com and team:legal to approve it.`
+- A decline needs a reason. It declines the request at once, and the
+  reason is the public note its asker reads. The asker may answer back,
+  which opens it again: whoever declined is asked again, and a yes
+  already given stands.
+- A yes holds for the words its approver read. Change the title, the
+  public words, or a label the form asked, and everyone is asked again.
+  Text from `## For the agent` on changes nothing for them.
+- Nobody approves their own request. A team the asker is in is asked
+  through its other members. Where the asker is the only approver, the
+  request waits until its type is given another one.
+- Only the person asked answers, on their own page. An agent never
+  answers for them, and the team cannot take the question back. A change
+  to the type's `approvers` reaches the requests that are open.
+- There is one round. A second round is not something a type can say.
 
 ### Unknowns
 
