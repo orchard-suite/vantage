@@ -34,14 +34,14 @@ async function recount(tx: Db, ids: readonly string[]): Promise<void> {
 
 /**
  * The events that change none of what a frame shows of an item (tracking/state.ts):
- * its notes, checks, questions, files, runs, rank, plan, tags, scope, and a
+ * its notes, checks, questions, files, runs, rank, plan, tags, shares, scope, and a
  * claim's renewal. A link can snooze the work that waits (desk/snooze.ts), so
  * it moves the number. Any other event, a new type too, moves the number.
  */
 export const UNSHOWN: readonly string[] = [
   'ticked', 'unticked', 'rechecked', 'graded', 'reached', 'watched', 'unwatched', 'renewed', 'ran', 'noted', 'asked', 'reworded', 'answered', 'withdrawn', 'stood',
   'explain-asked', 'explained', 'heard', 'note-edited', 'waited', 'told', 'unasked', 'suggested', 'aligned', 'note-retracted', 'measured', 'attested',
-  'confidence', 'attached', 'detached', 'showcased', 'placed', 'planned', 'tagged', 'woke', 'split', 'merged', 'run-started',
+  'confidence', 'attached', 'detached', 'showcased', 'placed', 'planned', 'tagged', 'allocated', 'woke', 'split', 'merged', 'run-started',
   'run-stepped', 'run-ended', 'run-acted', 'scoped', 'checked', 'against', 'switched', 'tracked', 'timed', 'checkpoint', 'masked', 'withheld',
 ];
 

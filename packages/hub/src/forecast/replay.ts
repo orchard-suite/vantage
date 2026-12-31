@@ -24,12 +24,13 @@ import { firstAt } from '../models/event-tallies.ts';
 import { FLOW_WINDOW_DAYS, measureFlow, sizeWeight, type Flow, type ItemLog } from './flow.ts';
 import { HOLD_DAYS } from './holds.ts';
 import { NOT_WORK } from './not-work.ts';
-import { flowLogs, OUTSIDE, statedCapacity } from './plan.ts';
+import { flowLogs, OUTSIDE, scopeOf, statedCapacity, statedHours } from './plan.ts';
+import { ownersOf, type Owners } from '../scopes/owning.ts';
 import { simulate, type Plan, type PlanItem, type PlanMilestone } from './simulate.ts';
 import { linesOf, stepRuns, stepTimesAt, type StepRun } from './steps.ts';
 
 /** How forecasts are played now. Raise it when the simulation or this file changes what a forecast says: every kept one is played again. */
-export const REPLAY_HOW = 1;
+export const REPLAY_HOW = 2;
 /** How far back work may have begun and still be played: a long piece of work whose line falls in the window began well before it. */
 export const REPLAY_DAYS = HOLD_DAYS * 2;
 /** How many forecasts one run plays; the rest wait for the next run, which it asks for. */
@@ -66,6 +67,8 @@ interface Past {
   readonly lines: ReadonlyMap<string, string>;
   readonly runs: readonly StepRun[];
   readonly capacity: ReadonlyMap<string, number>;
+  /** Which scope owns each piece of work, by the tree as it is now. */
+  readonly owners: Owners;
   readonly kinds: ReadonlyMap<string, { readonly address: string; readonly definition: KindDef; readonly root: string }>;
 }
 
@@ -78,7 +81,7 @@ function flowAt(past: Past, at: Date): Flow {
 }
 
 /** What the replay folds of an item: what makes, moves, links, orders, owns, and labels it. */
-const FOLDED = ['created', 'moved', 'mirrored', 'changed', 'linked', 'unlinked', 'assigned', 'placed', 'planned', 'rekinded', 'restated', 'relabeled', 'relocated', 'split', 'merged', 'discarded', 'restored'];
+const FOLDED = ['created', 'moved', 'mirrored', 'changed', 'linked', 'unlinked', 'assigned', 'scoped', 'placed', 'planned', 'rekinded', 'restated', 'relabeled', 'relocated', 'split', 'merged', 'discarded', 'restored'];
 
 /** The events of these items up to a moment, in the order they happened. */
 async function eventsOf(db: Db, ids: readonly string[], until: Date): Promise<ItemEvent[]> {
@@ -137,6 +140,7 @@ function planAt(past: Past, stand: Standing, today: string): Plan {
       key: s.key,
       kind: k.address,
       owner: s.owner ? `${s.owner.kind}:${s.owner.id}` : null,
+      ...scopeOf(past.owners, { scope: s.scope, workspace_id: s.workspaceId, owner_kind: s.owner?.kind ?? null, owner_id: s.owner?.id ?? null }),
       class: s.class as PlanItem['class'],
       ...(s.class === 'in-progress' && stand.began.has(s.id) ? { started: stand.began.get(s.id)! } : {}),
       waits: s.links.filter((l) => l.rel === 'waits-on' && !OUTSIDE.test(l.target)).map((l) => l.target),
@@ -185,6 +189,7 @@ export async function playForecasts(db: Db, orgId: string, now = new Date()): Pr
     lines,
     runs: await stepRuns(db, lines),
     capacity: await statedCapacity(db, orgId),
+    owners: await ownersOf(db, orgId),
     kinds: new Map((await db.query<{ id: string; address: string; definition: KindDef; root: string | null }>('select id, address, definition, root from item_kinds where org_id = $1', [orgId])).map((k) => [k.id, { address: k.address, definition: k.definition, root: k.root ?? '' }])),
   };
   // Work with no wait and nothing under it by then reads its own events alone; the rest reads everything that was open.
@@ -216,7 +221,7 @@ export async function playForecasts(db: Db, orgId: string, now = new Date()): Pr
     }
     const plan = planAt(past, stand, dayOf(d.at));
     const steps = new Map([...stepTimesAt(past.runs, d.at)].map(([id, samples]) => [id, { key: id, samples }]));
-    const fc = simulate(plan, flowAt(past, d.at), { capacity: past.capacity, steps });
+    const fc = simulate(plan, flowAt(past, d.at), { capacity: past.capacity, ...(await statedHours(db, orgId, d.at)), steps });
     const p85 = (fc.items[d.id] ?? fc.milestones[d.id])?.p85 ?? null;
     const waits = Object.fromEntries([...waitedOn(plan, d.id)].flatMap((w) => (fc.items[w] ? [[w, fc.items[w]!.p85]] : [])));
     came ||= p85 !== null && p85 < today;

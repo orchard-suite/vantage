@@ -66,7 +66,7 @@ export async function liveFor(ctx: AppContext, yaml: string, reader: Principal |
       goals[v.id] = (await goalTreeFor(ctx, reader, { cut: v.cut, year: v.year })).data;
       continue;
     }
-    roadmaps[v.id] = v.of ? await roadmapOf(ctx, reader, v.of, { ...(v.toward ? { toward: v.toward } : {}), ...(v.query ? { query: v.query } : {}) }) : await queryRoadmap(ctx, reader, v.query ?? '', { toward: v.toward, title: v.title });
+    roadmaps[v.id] = v.of ? await roadmapOf(ctx, reader, v.of, { ...(v.toward ? { toward: v.toward } : {}), ...(v.query ? { query: v.query } : {}), ...(v.lanes ? { lanes: v.lanes } : {}) }) : await queryRoadmap(ctx, reader, v.query ?? '', { toward: v.toward, title: v.title, lanes: v.lanes });
     // The Schedule and Ranked draw the builders of the kind's program (VAN-3166); a view of a query across kinds draws its timeline.
     const kind = v.of && (v.look === 'schedule' || v.look === 'ranked') ? await kindNamed(ctx.dbRead, reader.orgId, v.of) : undefined;
     if (kind) schedules[v.id] = await scheduleOf(ctx, reader, [await kindPlace(ctx, reader, kind)], { person: false });

@@ -78,3 +78,15 @@ export function renderPath(host: PathHost): HTMLElement {
   });
   return wrap;
 }
+
+/** The line over an opened place's initiatives: its name, and the way back to every place. */
+export function placeBar(name: string, back: () => void): HTMLElement {
+  const bar = h('div', 'rm-path-head rm-place');
+  const button = h('button', 'rm-back', '← Whole map');
+  button.type = 'button';
+  button.addEventListener('click', back);
+  const title = h('div', 'rm-path-title');
+  title.appendChild(h('b', undefined, name));
+  bar.append(button, title);
+  return bar;
+}

@@ -45,6 +45,23 @@ It is quicker to ask Sprout: "Split this into parts, and show me before you make
 
 Press the three dots beside the part, then **Detach**. The part stays as an item. It only stops being counted here.
 
+## Split it between teams {#teams}
+
+An epic that several teams work on can say how much of it each team should take.
+
+1. Open the epic and find **Teams**, under its parts.
+2. Press **Set shares**. If only one team works on it, press **+ Split it between teams**.
+3. Type a percent for each team. Together they can be 100 at most.
+4. Press **Save shares**.
+
+![The teams on an epic, with what each was given and what it spent](pictures/epic-teams.webp)
+
+The bar shows how much of the agents' time went to that team so far. The mark on it is the share you planned. The bar turns red when the team has spent more than its share.
+
+Shares are only a plan. They do not stop anyone, and they do not start anything. When an item moves to another team, the hours already spent stay with the team that spent them.
+
+Under each bar, the page says how many parts that team still has, and what their [forecast](view:forecasts) is based on.
+
 ## When every part was dropped
 
 An epic whose parts were all dropped is not finished, because nothing came of it. It stays open, and its owner gets a question in the Inbox: drop it, keep it open, or say it is done. If you want to keep it, add the parts it still needs.

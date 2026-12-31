@@ -2,9 +2,9 @@
  * Flow, measured from item events (VAN-3030). An item's cycle time runs
  * from the first time it entered an in-progress state to the move that
  * left it done; throughput is how many items finished in each week of the
- * window. Both are measured per kind, per owner, and per agent (an item
- * counts for every agent that claimed it), with the 50th and 85th
- * percentiles. Each cycle time keeps the size of the item that took it,
+ * window. Both are measured per kind, per owner, per team (the scope that
+ * owns the item, VAN-3050), and per agent (an item counts for every agent
+ * that claimed it), with the 50th and 85th percentiles. Each cycle time keeps the size of the item that took it,
  * so a forecast can weigh size (VAN-3058). Pure: the hub reads the events,
  * this counts them.
  */
@@ -33,6 +33,8 @@ export interface ItemLog {
   readonly kind: string;
   /** Who answers for it, as `user:<id>` or `team:<id>`; null for nobody. */
   readonly owner: string | null;
+  /** The scope that owns it, by id (scopes/owning.ts); absent when no scope does. */
+  readonly scope?: string | undefined;
   /** Its size label and that size's weight, when its kind sizes items. */
   readonly size?: string | undefined;
   readonly weight?: number | undefined;
@@ -92,6 +94,8 @@ export interface Flow {
   readonly all: Group;
   readonly kind: ReadonlyMap<string, Group>;
   readonly owner: ReadonlyMap<string, Group>;
+  /** By the scope that owns the work: a team's own history. */
+  readonly scope: ReadonlyMap<string, Group>;
   readonly agent: ReadonlyMap<string, Group>;
 }
 
@@ -135,7 +139,7 @@ export function measureFlow(logs: readonly ItemLog[], today: string, days = FLOW
   const to = Date.parse(today);
   const from = to - days * DAY;
   const weeks = Math.max(1, Math.floor(days / 7));
-  const tallies = { all: new Map<string, Tally>(), kind: new Map<string, Tally>(), owner: new Map<string, Tally>(), agent: new Map<string, Tally>() };
+  const tallies = { all: new Map<string, Tally>(), kind: new Map<string, Tally>(), owner: new Map<string, Tally>(), scope: new Map<string, Tally>(), agent: new Map<string, Tally>() };
   const tally = (m: Map<string, Tally>, key: string): Tally => {
     let t = m.get(key);
     if (!t) m.set(key, (t = { done: 0, cycles: [], weeks: Array.from({ length: weeks }, () => 0) }));
@@ -149,7 +153,7 @@ export function measureFlow(logs: readonly ItemLog[], today: string, days = FLOW
     const week = Math.min(weeks - 1, Math.floor((to - end) / WEEK));
     const cycle = c.start !== undefined ? round1((end - Date.parse(c.start)) / DAY) : undefined;
     const agents = [...new Set(log.events.flatMap((e) => (e.type === 'claimed' && e.agent ? [e.agent] : [])))];
-    const groups = [tally(tallies.all, ''), tally(tallies.kind, log.kind), ...(log.owner ? [tally(tallies.owner, log.owner)] : []), ...agents.map((a) => tally(tallies.agent, a))];
+    const groups = [tally(tallies.all, ''), tally(tallies.kind, log.kind), ...(log.owner ? [tally(tallies.owner, log.owner)] : []), ...(log.scope ? [tally(tallies.scope, log.scope)] : []), ...agents.map((a) => tally(tallies.agent, a))];
     for (const t of groups) {
       t.done += 1;
       t.weeks[week]! += 1;
@@ -162,7 +166,7 @@ export function measureFlow(logs: readonly ItemLog[], today: string, days = FLOW
     return { done: t?.done ?? 0, cycle: samples.length ? spreadOf(samples) : null, throughput: spreadOf(t?.weeks ?? Array.from({ length: weeks }, () => 0)), samples, sized };
   };
   const groups = (m: Map<string, Tally>): Map<string, Group> => new Map([...m].map(([k, t]) => [k, group(t)]));
-  return { from: new Date(from).toISOString(), to: new Date(to).toISOString(), days, weeks, all: group(tallies.all.get('')), kind: groups(tallies.kind), owner: groups(tallies.owner), agent: groups(tallies.agent) };
+  return { from: new Date(from).toISOString(), to: new Date(to).toISOString(), days, weeks, all: group(tallies.all.get('')), kind: groups(tallies.kind), owner: groups(tallies.owner), scope: groups(tallies.scope), agent: groups(tallies.agent) };
 }
 
 /** A group's flow in one line: `12 done; cycle 50% 3.5 days, 85% 9 days; 1 to 3 a week`. */

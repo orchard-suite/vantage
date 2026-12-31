@@ -22,6 +22,7 @@ import { reachOf, visibleWhere } from './access.ts';
 import { kindNamed, type KindDef, type KindRow, linesUp } from './kinds.ts';
 import { itemWhere, type FindQuery } from './where.ts';
 import { compileQuery } from './query-compile.ts';
+import { laneFieldNamed, laneFieldsOf, lanedBy } from './roadmap-lanes.ts';
 import { levelWhere, type Narrow } from './roadmap-levels.ts';
 import { ownerLabels } from './owner.ts';
 import { dueOf } from './due.ts';
@@ -111,6 +112,8 @@ export interface RoadmapPlace {
   readonly level?: string | undefined;
   /** `newest`, or the `next` of the page before. */
   readonly past?: string | undefined;
+  /** A field its lanes are read by (VAN-3050): `scope` for the team that owns the work, or any other. */
+  readonly lanes?: string | undefined;
 }
 
 type ReachOf = Awaited<ReturnType<typeof reachOf>>;
@@ -120,11 +123,11 @@ export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, o
   const kind = await kindNamed(ctx.dbRead, p.orgId, prefix);
   const reach = await reachOf(ctx, p);
   if (!kind) throw notFound(`kind ${prefix}`);
-  const { toward, query, level, past, ...filters } = opts;
+  const { toward, query, level, past, lanes, ...filters } = opts;
   const narrowed = query ? (await compileQuery(ctx, p, reach, query)).find : undefined;
   const find: FindQuery = { ...filters, kinds: [kind.address], ...(narrowed ? { not: [{ not: [narrowed] }] } : {}) };
   const at = level ? await levelWhere(ctx, p, reach, await itemWhere(ctx, p, find, reach), level) : undefined;
-  const out = await drawRoadmap(ctx, p, reach, at ? await kindsIn(ctx, at) : [kind], find, toward, { prefix: kind.address, name: kind.name }, { at, past: cursorOf(past) });
+  const out = await drawRoadmap(ctx, p, reach, at ? await kindsIn(ctx, at) : [kind], find, toward, { prefix: kind.address, name: kind.name }, { at, past: cursorOf(past), lanes });
   if (!out.items.length && !reach.roles.has(kind.workspace_id)) throw notFound(`kind ${prefix}`);
   return out;
 }
@@ -143,7 +146,7 @@ export async function queryRoadmap(ctx: AppContext, p: Principal, query: string,
   const { find } = await compileQuery(ctx, p, reach, query);
   const drawn = await itemWhere(ctx, p, find, reach);
   const at = opts.level ? await levelWhere(ctx, p, reach, drawn, opts.level) : drawn;
-  return drawRoadmap(ctx, p, reach, await kindsIn(ctx, at), find, opts.toward, { prefix: '', name: opts.title ?? 'Roadmap' }, { at, past: cursorOf(opts.past) });
+  return drawRoadmap(ctx, p, reach, await kindsIn(ctx, at), find, opts.toward, { prefix: '', name: opts.title ?? 'Roadmap' }, { at, past: cursorOf(opts.past), lanes: opts.lanes });
 }
 
 /** The kinds of the items a condition holds. */
@@ -163,7 +166,8 @@ function cursorOf(text: string | undefined): PastCursor | undefined {
 /** When an item closed, as its card says it (VAN-3079): the start of the day a person attested, else the moment it got there. `$n` is the estate's time zone. */
 const closedSql = (n: number): string => `case when i.class = 'done' then coalesce(i.attested::timestamp at time zone $${n}::text, i.state_since) end`;
 
-export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf, kinds: readonly KindRow[], find: FindQuery, toward: string | undefined, title: RoadmapData['kind'], read: { /** The condition that holds its items, when it is not the query's own. */ readonly at?: Narrow | undefined; readonly past?: PastCursor | undefined } = {}): Promise<RoadmapData & { more: number }> {
+export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf, kinds: readonly KindRow[], find: FindQuery, toward: string | undefined, title: RoadmapData['kind'], read: { /** The condition that holds its items, when it is not the query's own. */ readonly at?: Narrow | undefined; readonly past?: PastCursor | undefined; readonly lanes?: string | undefined } = {}): Promise<RoadmapData & { more: number }> {
+  const by = read.lanes ? laneFieldNamed(kinds, read.lanes) : undefined;
   const defs = new Map(kinds.map((k) => [k.id, k.definition]));
   const lists = kinds.map((k) => horizonOf(k.definition));
   // Lanes by horizon only when every kind drawn has one: an item with none would have no lane.
@@ -245,7 +249,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
       ...(r.proof_at ? { proofAt: dayOf(r.proof_at) } : {}),
       ...(r.began ? { began: dayOf(r.began) } : {}),
       ...endedOf(r),
-      ...(f ? { forecast: { p50: f.p50, p85: f.p85, ...(held ? { held } : {}) } } : {}),
+      ...(f ? { forecast: { p50: f.p50, p85: f.p85, ...(by && f.start ? { start: f.start } : {}), ...(held ? { held } : {}) } } : {}),
       ...(start || end ? { planned: { ...(start ? { start } : {}), ...(end ? { end } : {}) } } : {}),
       ...(typeof promised === 'string' ? { promised } : {}),
       ...(r.claim_agent && agents.get(r.claim_agent) ? { run: agents.get(r.claim_agent)! } : {}),
@@ -258,7 +262,10 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
   });
   const lanes = { byHorizon: horizons !== undefined, lanes: horizons ? horizons.map((h) => ({ id: h, text: capital(h) })) : CLASS_LANES };
   // A page of the past is items alone: the plan around them came with the first read.
-  if (read.past) return { kind: title, ...lanes, items, today, ...(past ? { past } : {}), more: 0 };
+  if (read.past) {
+    const page: RoadmapData = { kind: title, ...lanes, items, today, ...(past ? { past } : {}) };
+    return { ...(by ? await lanedBy(ctx, p, reach, kinds, page, by) : page), more: 0 };
+  }
   const milestones = await milestonesOf(ctx, reach, p.orgId, kinds.map((k) => k.id), keyOf, toward);
   const milestone = milestones[0];
   // Started work comes first, by stream, where a kind drawn counts it (VAN-3164).
@@ -274,12 +281,13 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
     ...(g.next ? { item: { key: g.next.key, title: g.next.title, url: link(g.next) } } : {}),
     skipped: g.skipped.map((x) => ({ key: x.key, title: x.title, why: x.why, url: link(x) })),
   }));
-  return {
+  const data: RoadmapData = {
     kind: title,
     author: lineup ? await maySteer(ctx, p, lineup) : kinds.length > 0 && kinds.every((k) => reach.roles.get(k.workspace_id) === 'author'),
     ...(lineup ? { lineup } : {}),
     ...lanes,
     items,
+    laneFields: laneFieldsOf(kinds),
     today,
     ...(milestone ? { milestone } : {}),
     ...(milestones.length > 1 ? { milestones } : {}),
@@ -288,8 +296,8 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
     ...(pulse ? { pulse: { ...pulse, words: pulseWords(pulse) } } : {}),
     ...(capacity.length ? { capacity } : {}),
     ...(past ? { past } : {}),
-    more: Math.max(0, rows.length - ROADMAP_MAX),
   };
+  return { ...(by ? await lanedBy(ctx, p, reach, kinds, data, by) : data), more: Math.max(0, rows.length - ROADMAP_MAX) };
 }
 
 /** The rows a read keeps of one more than it may, in the order they came, and where its finished work stops when some is left. */

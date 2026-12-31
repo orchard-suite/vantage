@@ -80,6 +80,8 @@ function clash(mine: EventData, theirs: EventData): string | undefined {
       return theirs.type === 'changed' || theirs.type === 'relabeled' ? sameField(mine, theirs) : undefined;
     case 'tagged':
       return theirs.type === 'tagged' ? 'The tags' : undefined;
+    case 'allocated':
+      return theirs.type === 'allocated' ? "The teams' shares" : undefined;
     case 'assigned':
       return theirs.type === 'assigned' ? 'The owner' : undefined;
     case 'delegated':

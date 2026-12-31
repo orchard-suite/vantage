@@ -24,10 +24,10 @@ import type { Db } from '../db/db.ts';
 import { dayOf } from '../day.ts';
 import { openToNamed } from '../in-service.ts';
 import { visibleWhere } from '../tracking/access.ts';
-import { reached, keptSql, positionOf, type Model } from '../models/model.ts';
+import { reached, keptSql, type Model } from '../models/model.ts';
 import { ownWrite } from '../desk/held.ts';
 import { scopeRows } from '../scopes/repo.ts';
-import { FACTS_MODEL } from '../tracking/item-facts.ts';
+import { horizonSql, itemFacts } from '../tracking/item-facts.ts';
 import { CLOSING_DAYS, FILED_DAYS, PULSE_DAYS } from '../tracking/item-parts.ts';
 import { LINES_UP } from '../tracking/kinds.ts';
 import { RISKS, REQUESTS, type RequestRow, type RiskRow } from '../tracking/risk.ts';
@@ -37,7 +37,6 @@ import { LINEUP_KINDS, workLineups } from './lineups.ts';
 import { LEAD_DAYS } from '../web/room-words.ts';
 import { AGING, ASKS, BASIC, line, OPEN, ORPHANS, OVERDUE, OVERRUNS, PROPOSALS, ROADMAP_ORDER, ROOT, STRAY, UNPROVEN, WAITS, WORK } from './parts.ts';
 import type { ClosingLag, ProgramFacts, RoadmapHorizon } from './facts.ts';
-import { horizonSql } from '../tracking/item-facts.ts';
 
 export const CELLS_MODEL = 'program-cells';
 /** The shape of the kept rows; a change works every space out again. */
@@ -165,9 +164,9 @@ async function workMarked(tx: Db, today: string, all: boolean): Promise<{ readon
 export const programCells: Model = {
   name: CELLS_MODEL,
   version: CELLS_VERSION,
-  async fold(tx, _from, to) {
-    // The item facts mark the spaces a stretch touched; until they reach it, the stretch waits.
-    if ((await positionOf(tx, FACTS_MODEL)) < to) throw new Error(`the item facts have not reached ${to}`);
+  // The item facts mark the spaces a stretch touched.
+  after: itemFacts,
+  async fold(tx) {
     await workMarked(tx, dayOf(), true);
   },
   async rebuild(tx) {

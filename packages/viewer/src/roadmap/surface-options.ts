@@ -25,6 +25,10 @@ export interface SurfaceOptions {
   readonly level?: string;
   /** Told when the reader picks a level, or goes back to every level, so a page can keep it in its address. */
   readonly onLevel?: (level: string | undefined) => void;
+  /** The field its lanes open on (VAN-3050); none for a lane per epic. */
+  readonly lanes?: string;
+  /** Told when the reader reads the lanes by another field, or by epic again. */
+  readonly onLanes?: (field: string | undefined) => void;
   /** On a map, the place opened to its initiatives (VAN-3126). */
   readonly place?: string;
   /** Told when the reader opens a place or goes back to every place. */

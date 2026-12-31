@@ -15,6 +15,10 @@ export interface Model {
   readonly name: string;
   /** The shape of its rows: a model whose version moved is built again. */
   readonly version: number;
+  /** The most events one fold takes, when one of them costs more than most; `STRETCH` without it. */
+  readonly stretch?: number;
+  /** A model whose rows this one's fold reads: it folds only as far as that one has. */
+  readonly after?: Pick<Model, 'name' | 'version'>;
   /** Folds the events after `from`, up to and with `to`, into its rows, in the transaction that moves its bookmark. */
   fold(tx: Db, from: number, to: number, log?: Logger): Promise<void>;
   /** Throws its rows away and builds them again; the bookmark then stands at `at`, so the next fold starts after it. */
@@ -53,13 +57,19 @@ interface Seen {
   readonly bound: number;
 }
 
+/** How far a model has folded, 0 while its rows are of another shape. */
+async function reachOf(db: Db, model: Pick<Model, 'name' | 'version'>): Promise<number> {
+  return Number((await db.query<{ position: string }>('select position from feed_bookmarks where name = $1 and version = $2', [model.name, model.version]))[0]?.position ?? 0);
+}
+
 /** One pass of one model: answers how many positions it folded, 0 when another worker folded that stretch or none was new. */
 export async function follow(db: Db, model: Model, log?: Logger, seen?: Seen): Promise<number> {
   const mark = seen ? seen.mark : (await db.query<Mark>('select position, version from feed_bookmarks where name = $1', [model.name]))[0];
   if (await rebuildIfMoved(db, model, mark, log)) return 0;
-  const bound = seen?.bound ?? (await feedBound(db));
+  const drawn = seen?.bound ?? (await feedBound(db));
+  const bound = model.after ? Math.min(drawn, await reachOf(db, model.after)) : drawn;
   const from = Number(mark!.position);
-  const to = Math.min(bound, from + STRETCH);
+  const to = Math.min(bound, from + (model.stretch ?? STRETCH));
   if (to <= from) return 0;
   return db.transaction(async (tx) => {
     // Only the worker that moves the bookmark from where it read it folds this stretch.

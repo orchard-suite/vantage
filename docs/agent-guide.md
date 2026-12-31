@@ -1832,6 +1832,21 @@ document's view. The bar is for people: an agent reads the tree as
   the whole range, shaded by how much work stands in each week: press or
   drag on it to move, and its buttons zoom between the scales. An export
   draws the same, with the undated work named under the lanes.
+  The Lanes menu reads its lanes by another field (VAN-3050): `lanes:
+  scope` is a lane per team, or any field or label of the items (`owner`,
+  `plan`, `state`, `kind`, `workspace`, `size`). A team here is the scope
+  that owns the work: the team that owns the item, else the nearest team
+  at or above its scope or its space's, else the nearest program. Only
+  the work itself is drawn, never a parent beside its parts, and a wait
+  on a parent is drawn to its parts, so a line crosses from one team's
+  lane to another's. Under each team's bars stands its load: the hours
+  its open items need in each week from today, spread over the days
+  their forecasts give them, against the hours a week it states
+  (`hours`, guide#steering-a-department) as a line, red over it. Its head says in how
+  many weeks it is over. A team that states no hours says so. Items with
+  no size, or a size too seldom timed, are counted apart, never guessed.
+  Read the same as data at `GET /roadmap?query=under:SW-12&lanes=scope`
+  (`lanes`, and `load` by week).
 - `path`: one epic as a line of stops, its parts in the order they
   land: done ones first, then the open ones by their 85% day. The line is
   travelled up to the first stop not done, marked You are here, and ends
@@ -1860,6 +1875,7 @@ cache"). Fill it when you write the item.
     title: Platform plan
     of: PLAN          # the kind; by default the one this document defines; leave it out with a query to draw across kinds
     look: schedule    # where it opens: schedule (default), initiatives, ranked, timeline, path, or flow
+    lanes: scope      # the timeline's lanes by a field: scope for a lane per team with its load, or owner, plan, state, size, any label; opens the timeline
     toward: PLAN-30   # with look: path, the epic to follow; else the first one with parts
     query: "label: team=north state: open"   # optional: the item query that narrows it (guide#queries)
 ```
@@ -5698,6 +5714,16 @@ the item that replaced it.
   - A price change shows within a minute.
   ```
 
+- A parent several teams work on may hold a share for each (VAN-3050):
+  `shares: { orders: 60, payments: 40 }` in its text, whole percents by
+  scope id that add up to at most 100. A share is a plan and never a
+  state: it moves nothing and holds nothing back. The text's `spent:`
+  lines, which nobody writes, and the page's Teams section show it
+  against the agent time each team's runs took on the item and all below
+  it. A run counts for the team that owned the work when it ended, so
+  work that changes hands keeps its past hours where they were spent. An
+  item whose type takes no parts refuses shares. Over HTTP, `PUT /items`
+  with `shares` sets the whole set, and `{}` clears it.
 - Name a `parent` only when the new item is a piece of that parent's
   change, so finishing it moves the parent toward done. A concern that
   cuts across work (performance, security, cost) is a tag, never a
@@ -12373,13 +12399,16 @@ anyone for an estimate.
   lane finishes; flow and forecasts leave them out.
 - **An item's forecast.** Every open work item gets a range, `50% by
   2026-12-04, 85% by 2026-12-18`, from a Monte Carlo over the cycle times
-  of work like it: its owner's when they have five or more, else its
-  type's, else all work. It starts once everything it `waits-on` has
+  of work like it: its team's when that team has five or more, else the
+  hours a week the team states against what work of its size measures,
+  else its owner's, its type's, or all work, and the basis says the team
+  has no history yet (VAN-3050). It starts once everything it `waits-on` has
   finished and a slot in its lane is free. An item in a line of the
   lineup (guide#the-one-order) takes its place in the lineup's order,
   and holds nothing back (VAN-3211). A line nobody has handed out yet
   counts as if it were handed out today, and the forecast says so. All
-  work queues in its owner's lane in its kind, which works as many items at
+  work queues in its team's lane in its kind, or its owner's where the
+  team has no history, which works as many items at
   once as the estate states, or as its flow measures (finished per day
   times the mean cycle time, at least one). A measured lane never
   finishes work faster than it did: each item holds its slot for at
@@ -12387,7 +12416,8 @@ anyone for an estimate.
   waits finishes later at each link even when cycle times measure near
   zero. An item under way
   draws only from the cycle times longer than its age. A parent finishes
-  with its last part. An open outside ticket it waits on has no known
+  with its last part, each part at its own team's pace, and its
+  `#forecast` lists the teams with what each one's rests on. An open outside ticket it waits on has no known
   finish, so it is counted from today and named. The card's `forecast`
   line says the range and where it came from; `vantage_read SW-12#forecast`
   says its lane and what it waits on. Every step before it, across

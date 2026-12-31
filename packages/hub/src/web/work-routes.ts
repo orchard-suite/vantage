@@ -4,6 +4,7 @@
  * person named on an item sees the same item an agent or a module would,
  * and a person who may not see it is answered as if it did not exist.
  */
+import { ownersOf, sharersOf } from '../scopes/owning.ts';
 import { askedTypes } from './request-model.ts';
 import { spaceTags } from '../tracking/tags.ts';
 import { askedGot } from '../review/asked.ts';
@@ -348,6 +349,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       // A goal takes a goal of any kind as a part (VAN-3085); its own kind is the one to offer.
       placed: def.labels.some((l) => l.name === 'feature') ? { edit: f.caller.role === 'author' && !card.mirrored } : undefined,
       choices: f.caller.role === 'author' && !card.mirrored ? def.labels.flatMap((l) => (l.type === 'choice' && l.choices?.length ? [{ name: l.name, title: l.title ?? l.name, choices: l.choices, ...(l.hints ? { hints: l.hints } : {}) }] : [])) : undefined,
+      sharers: f.caller.role === 'author' && !card.mirrored && !f.locked && !card.goal && (card.related.partsTotal || Object.keys(card.shares).length) ? sharersOf(await ownersOf(ctx.dbRead, p.orgId)) : undefined,
       tags: await spaceTags(ctx.db, f.item.workspaceId),
       partKinds: card.goal ? [f.kind.address, ...f.kind.definition.parts] : f.kind.definition.parts,
       // An outcome being charted waits on its unknowns before it has parts; its frontier starts with them.

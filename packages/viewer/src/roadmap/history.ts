@@ -9,6 +9,8 @@ import type { Narrowed, RoadmapSource } from './source.ts';
 
 export class History {
   private readonly older = new Map<string, RoadmapItem>();
+  /** In lanes by a field, the lanes only older work sits in. */
+  private readonly lanes = new Map<string, RoadmapData['lanes'][number]>();
   private base: RoadmapData | undefined;
   /** Where the pages read so far stop; none when every finished item is here. */
   private past: RoadmapPast | undefined;
@@ -27,6 +29,7 @@ export class History {
     this.set++;
     this.filled.clear();
     this.older.clear();
+    this.lanes.clear();
     this.base = undefined;
     this.past = undefined;
   }
@@ -82,12 +85,14 @@ export class History {
 
   private add(page: RoadmapData): RoadmapData {
     const here = new Set(this.base?.items.map((i) => i.key));
+    if (page.lanesBy) for (const l of page.lanes) this.lanes.set(l.id, l);
     for (const i of page.items) if (!isOpen(i) && !here.has(i.key)) this.older.set(i.key, i);
     return this.merged();
   }
 
   private merged(): RoadmapData {
     const { past: _, ...base } = this.base!;
-    return { ...base, items: [...base.items, ...this.older.values()], ...(this.past ? { past: this.past } : {}) };
+    const apart = [...this.lanes.values()].filter((l) => !base.lanes.some((x) => x.id === l.id));
+    return { ...base, ...(apart.length ? { lanes: [...base.lanes, ...apart] } : {}), items: [...base.items, ...this.older.values()], ...(this.past ? { past: this.past } : {}) };
   }
 }

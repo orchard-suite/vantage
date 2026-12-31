@@ -360,7 +360,7 @@ export function resolveViews(
         }
         // A view that still names lanes opens on the schedule: lanes order a lineup, and a roadmap opens on its builders (VAN-3166).
         if (view.look === 'lanes') bag.warn('roadmap-lanes', `roadmap ${view.id} names look: lanes, which opens on the schedule now`, { path, hint: 'Write look: schedule, or leave look out' });
-        out.push({ ...view, of, look: view.look === undefined || view.look === 'lanes' ? 'schedule' : view.look, tags: view.tags ?? [] });
+        out.push({ ...view, of, look: view.look === undefined || view.look === 'lanes' ? (view.lanes ? 'timeline' : 'schedule') : view.look, tags: view.tags ?? [] });
         break;
       }
       case 'goals':

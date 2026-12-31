@@ -308,7 +308,7 @@ export async function headVersionOf(t: Pick<TestApp, 'ctx'>, workspace: string, 
 export async function settleModels(ctx: AppContext): Promise<void> {
   for (let pass = 0; pass < 50; pass++) {
     let moved = 0;
-    for (const m of MODELS) moved += await follow(ctx.db, m);
+    for (const m of MODELS) for (let n = 1; n; moved += n) n = await follow(ctx.db, m);
     moved += (await factsPass(ctx.db)).rows;
     moved += (await cellsPass(ctx.db)).spaces;
     await markMoved(ctx.db);

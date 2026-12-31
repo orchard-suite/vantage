@@ -172,6 +172,18 @@ describe('kept item facts', () => {
     await factsPass(t.ctx.db);
     expect((await row()).ready).toBe('blocked');
     expect(await t.ctx.db.query('select 1 from item_fact_marks')).toEqual([]);
+    // A mark that reaches more rows than one pass takes leaves the rest to the next, and loses none.
+    const more = [];
+    for (const n of ['b', 'c', 'd']) more.push((await put(t.ctx, ada, { kind: 'SW', title: `Sweep ${n}`, owner: 'me' }, n)).key);
+    await settleModels(t.ctx);
+    await t.ctx.db.query("update item_facts set ready = 'stale'");
+    await t.ctx.db.query("update item_kinds set definition = definition || jsonb_build_object('touched', 2) where id = (select kind_id from items where key = $1)", [later]);
+    const first = await factsPass(t.ctx.db, 1);
+    expect(first).toMatchObject({ rows: 1, more: true });
+    let passes = 1;
+    while ((await factsPass(t.ctx.db, 1)).more) passes++;
+    expect(passes).toBeGreaterThanOrEqual(more.length);
+    expect(await t.ctx.db.query("select f.item_id from item_facts f join items i on i.id = f.item_id where f.ready = 'stale' and i.kind_id = (select kind_id from items where key = $1)", [later])).toEqual([]);
     // An item's row deleted takes its facts with it, with no key to cascade.
     await t.ctx.db.transaction(async (tx) => {
       const [{ id }] = (await tx.query<{ id: string }>('select id from item_rows where key = $1', [later])) as [{ id: string }];

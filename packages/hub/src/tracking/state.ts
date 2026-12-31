@@ -100,6 +100,7 @@ export interface ItemState {
   readonly review: Review | null;
   /** Its tags (VAN-3219): plain words from its space's list, in the order the write gave them. */ readonly tags: readonly string[];
   /** Its asker filed it open, or opened it (VAN-3155): everyone who may file in its space reads its public view while its type is open too (`isOpen`). */ readonly open: boolean;
+  /** The share of it each team was given, in percent by scope (VAN-3050): a plan, never a state. */ readonly shares: Readonly<Record<string, number>>;
   readonly position: number;
   readonly events: number;
   readonly notes: number;
@@ -243,6 +244,7 @@ export type EventData =
   | { readonly type: 'placed'; readonly rank: string | null }
   /** Its tags changed (VAN-3219): the whole set it holds now, and what was added and taken off. */
   | { readonly type: 'tagged'; readonly tags: readonly string[]; readonly added?: readonly string[]; readonly removed?: readonly string[] }
+  | { /** Each team's share of it now, the whole set (shares.ts). */ readonly type: 'allocated'; readonly shares: Readonly<Record<string, number>> }
   | { readonly type: 'planned'; readonly plan: InPlan | null; /** The plan joined, or the one left, by key and title as it stood. */ readonly named: string; /** The plan it left for this one. */ readonly was?: string; /** It only moved within the plan. */ readonly moved?: true; /** It joined at a place its writer named, which the hub's own ordering leaves alone (VAN-3211). */ readonly placed?: true }
   /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. `why` is one line on a wait the hub or a planner worked out (VAN-3211). */
   | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number; readonly by?: WaitBy; readonly why?: string; /** The commit it links says the item is done (VAN-3170). */ readonly closes?: true }
@@ -363,7 +365,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       plan: null,
       go: null,
       review: null,
-      tags: [], open: d.open === true,
+      tags: [], open: d.open === true, shares: {},
       labels: d.labels,
       revision: d.revision,
       bodyId: d.bodyId,
@@ -474,7 +476,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'restored':
       return { ...s, discarded: null };
     case 'erased':
-      return { ...s, title: ERASED, labels: {}, tags: [], ref: null, revision: null, bodyId: null };
+      return { ...s, title: ERASED, labels: {}, tags: [], shares: {}, ref: null, revision: null, bodyId: null };
     case 'noted':
       return { ...s, notes: before.notes + 1 };
     case 'asked':
@@ -538,6 +540,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, review: reviewAfter(before.review, d, e.at) };
     case 'tagged':
       return { ...s, tags: d.tags };
+    case 'allocated': return { ...s, shares: d.shares };
     case 'opened':
       return { ...s, open: d.open };
     case 'linked': {

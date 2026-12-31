@@ -375,6 +375,7 @@ export const RoadmapViewSchema = viewBase
     look: z.enum(ROADMAP_LOOKS).optional().describe("What it opens on (VAN-3166, VAN-3180): schedule, shown as Builders, each program's builders as lanes of the cards they run next in agent time (the default); initiatives, shown as Epics, each epic one line of its parts in the order they run, drawn live on a page and as the timeline in an export; ranked, each program's open work as one list in its order; timeline, each outcome a lane of its parts on one calendar; path, the timeline opened on the outcome toward names; or flow, each outcome a lane with every item after the work it waits on. lanes is read as schedule"),
     toward: z.string().regex(/^[A-Z][A-Z0-9]{1,11}-[0-9]+$/, 'an item key').optional().describe('An item, by key: the epic a path follows, or a milestone the timeline marks'),
     query: z.string().max(2000).optional().describe('The item query that narrows what it draws (VAN-3042): label: area=api state: open, or a saved query as saved: <slug>. Each reader sees the items of it they may see'),
+    lanes: z.string().regex(/^[a-z][a-z0-9_-]*$/, 'scope, or another field or label of an item').optional().describe("What the timeline's lanes are (VAN-3050): scope, a lane per team that owns the work, with each team's load over time against the hours a week it states; or any other field or label of the items, such as owner, plan, state, or size. By default a lane per epic. A view that names it opens on the timeline"),
   })
   .strict();
 
