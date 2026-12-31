@@ -121,11 +121,12 @@ export const CONTROL_CSS = `
 .ad .nums{display:flex;flex-wrap:wrap;gap:12px 30px;margin:12px 0 10px}
 .ad .nums b{display:block;font:400 28px/1 var(--display)}
 .ad .nums small{font-size:12px;color:var(--muted)}
-.ad .tt .tr{display:grid;grid-template-columns:minmax(110px,1.1fr) minmax(0,1.5fr) 92px 50px 104px 104px;gap:4px 12px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+.ad .tt .tr{display:grid;grid-template-columns:minmax(142px,1fr) minmax(0,1.6fr) 88px 44px 100px 78px;gap:4px 12px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
 .ad .tt .hdx{border-top:0;font:510 12px/1.2 var(--font);color:var(--muted)}
 .ad .tt .e{text-align:right;font-variant-numeric:tabular-nums}
 .ad .tt small{display:block;font-size:12px;color:var(--muted)}
 .ad .tt .tl small{display:inline}
+.ad .tt .tr .tl{max-width:100%;overflow:hidden}
 .ad .tt .no{grid-template-columns:auto 1fr auto}
 .ad .tt .w2{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 /* the words themselves */
@@ -151,7 +152,7 @@ export const CONTROL_CSS = `
 @container slot (min-width:1000px){.ad .srl .sr{grid-template-columns:10px minmax(180px,1fr) 70px minmax(0,2fr) 12px}}
 @container slot (max-width:840px){.ad .two{grid-template-columns:minmax(0,1fr)}}
 @container slot (max-width:670px){.ad>.one{display:block}.ad .ppl{display:none}.ad .back{display:inline-flex;gap:4px;align-items:center;color:var(--accent-ink);text-decoration:none;font-weight:510;min-height:32px}}
-@container det (max-width:600px){.ad .tt .tr:not(.no){grid-template-columns:104px minmax(0,1fr) 88px 44px 112px}.ad .tt .tr:not(.no)>:nth-child(5){display:none}}
+@container det (max-width:640px){.ad .tt .tr:not(.no){grid-template-columns:minmax(0,142px) minmax(0,1fr) 88px 44px 84px}.ad .tt .tr:not(.no)>:nth-child(5){display:none}}
 @media (min-width:1700px){.ad>.one{grid-template-columns:196px minmax(0,1fr)}.ad .ppl{padding-right:16px}}
 @media (max-width:760px){
 .ad .scope{flex-wrap:wrap;overflow:visible}
