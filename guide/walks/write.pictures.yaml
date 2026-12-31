@@ -11,7 +11,11 @@ pictures:
     size: {width: 1300, height: 900}
     steps: [{press: 'text "More" in css .spaces'}]
     of: css .spaces
-    crop: {y: 300, height: 480}
+    crop: {y: 300, height: 510}
+  - name: space-activity
+    at: /w/beacon/activity
+    of: css main
+    crop: {height: 480}
   - name: space-new
     at: /w/beacon
     size: {width: 1300, height: 900}

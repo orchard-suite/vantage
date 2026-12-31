@@ -143,8 +143,8 @@ describe("an admin's look at a person (VAN-2036 point 6)", () => {
 
     const space = (await t.json(`/api/v1/audit?workspace=${area}`, { headers: reader })).body['audit'] as { what: string }[];
     expect(space.map((a) => a.what)).not.toContain('restricted.read');
-    const settings = (await pageModel(t, `/settings/spaces/${area}`, reader, 'space-settings')).view;
-    expect(settings.activity.map((a) => a.verb)).not.toContain('restricted read');
+    const { lines } = (await pageModel(t, `/w/${area}/activity`, reader, 'space-activity')).view;
+    expect(lines.map((a) => a.verb)).not.toContain('restricted read');
 
     const changes = await t.app.request('/admin/changes', { headers: reader });
     expect(changes.status).toBe(200);

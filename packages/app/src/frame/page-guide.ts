@@ -25,6 +25,7 @@ export const GUIDE_PAGES: Names = {
   person: 'badges',
   badges: 'badges',
   'space-empty': 'spaces',
+  'space-activity': 'spaces#see-what-changed',
   guide: 'guides',
   'guide-cover': 'guides',
   journal: 'journal',

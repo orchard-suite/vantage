@@ -2,14 +2,15 @@
  * A space's settings (VAN-5017): its name, owner, and where it sits, how
  * it keeps diagrams, its members, kinds of work, connectors, and
  * publications, where its notices go, its journal, who rules its records,
- * its source and access, and what happened in it. The hub's model says
- * which parts the reader sees and which they may change; a restricted area
- * keeps only its name and place, its journal, and its activity (VAN-2025).
+ * and its source and access. The hub's model says which parts the reader
+ * sees and which they may change; a restricted area keeps only its name and
+ * place, and its journal (VAN-2025).
  */
 import { Alert } from '../kit/alert.tsx';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { spaceApi } from '../../../hub/src/web/space-words.ts';
+import { spaceActivityHref, spaceApi } from '../../../hub/src/web/space-words.ts';
+import { navigate, useHash } from '../lib/router.ts';
 import { Icon } from '../kit/icon.tsx';
 import { PageHeader, PersonLine } from '../kit/marks.tsx';
 import { Segmented } from '../kit/controls.tsx';
@@ -22,7 +23,7 @@ import { HelpSec } from './space-help.tsx';
 import { MailSec } from './space-mail.tsx';
 import { LanesSec } from './space-lanes.tsx';
 import { SpaceSproutSec } from './space-sprout.tsx';
-import { ACTIVITY_COLS, AuthoritySec, ConnectorsSec, KindsSec, MembersSec, PublicationsSec } from './space-settings-parts.tsx';
+import { AuthoritySec, ConnectorsSec, KindsSec, MembersSec, PublicationsSec } from './space-settings-parts.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
 type Space = ViewOf<'space-settings'>;
@@ -415,40 +416,6 @@ function AccessSec({ a }: { readonly a: NonNullable<Space['access']> }) {
   );
 }
 
-function ActivitySec({ list }: { readonly list: Space['activity'] }) {
-  return (
-    <Sec id="sp-activity" title="Activity" lead="Saves, comments, publications, and access changes, newest first.">
-      {list.length ? (
-        <div className="st-tbl" style={ACTIVITY_COLS}>
-          {list.map((a, i) => (
-            <div key={i} className="st-tr">
-              <div className="st-td">
-                <span>
-                  <b>
-                    <PersonLine who={toWho(a.who)} />
-                  </b>{' '}
-                  {a.verb}
-                  {a.subject ? (
-                    <>
-                      {' '}
-                      <b>{a.subject}</b>
-                    </>
-                  ) : null}
-                </span>
-              </div>
-              <div className="st-td end">
-                <Time at={a.at}>{a.when}</Time>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <Note>Nothing has happened here yet.</Note>
-      )}
-    </Sec>
-  );
-}
-
 /** Why a locked space takes no change: a live copy from a tracker, or read-only. */
 function Lock({ l }: { readonly l: NonNullable<Space['lock']> }) {
   return (
@@ -471,6 +438,11 @@ function Lock({ l }: { readonly l: NonNullable<Space['lock']> }) {
 }
 
 export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
+  // Activity was a section here. The hub never sees a link's #, so an old one is sent on from here.
+  const old = useHash() === '#sp-activity';
+  useEffect(() => {
+    if (old) navigate(spaceActivityHref(m.slug), { replace: true });
+  }, [old, m.slug]);
   return (
     <>
       <PageHeader tile={{ form: 'space', name: m.name, slug: m.slug }} title={m.name} about={m.sub} />
@@ -501,7 +473,6 @@ export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
       {m.authority ? <AuthoritySec a={m.authority} /> : null}
       {m.access ? <AccessSec a={m.access} /> : null}
       {m.move ? <MoveReportSec m={m.move} /> : null}
-      <ActivitySec list={m.activity} />
     </>
   );
 }
