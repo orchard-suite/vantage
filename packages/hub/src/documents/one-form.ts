@@ -22,6 +22,7 @@ import { awaySlugs, type AwayData } from './away.ts';
 import { checkDocument } from './check.ts';
 import { editDocument, type EditOperation } from './edit.ts';
 import { fileDocument, folderAt, folderIn } from './folders.ts';
+import { indexNames } from '../identity/index-names.ts';
 import { indexLinks, linkingDocuments } from './links.ts';
 import { documentsOf } from './model.ts';
 import type { MoveActor } from './move.ts';
@@ -158,6 +159,7 @@ async function relink(ctx: AppContext, document: DocumentRow): Promise<void> {
   const checked = await checkDocument(ctx, { orgId: document.org_id, workspaceId: document.workspace_id, attachments: head.attachments, self: document.slug }, { yaml: head.yaml, imports: head.imports, save: true });
   if (checked.errors.length) throw new Error(`${document.slug}: ${checked.errors.map((e) => e.message).join('; ')}`);
   await indexLinks(ctx.db, document.org_id, document.workspace_id, document.id, checked.save!.away);
+  await indexNames(ctx.db, document.org_id, { kind: 'document', id: document.id, version: head.id }, checked.save!.names);
 }
 
 /** Pages of other documents that named a moved page by `view:diagram>page` name the document that holds it now. */

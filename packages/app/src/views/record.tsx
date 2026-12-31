@@ -20,6 +20,7 @@ import { Icon } from '../kit/icon.tsx';
 import { KeyChip, PageHeader, PersonLine, PersonName, Ring, Seal } from '../kit/marks.tsx';
 import { CopyButton } from '../kit/controls.tsx';
 import { Notes, sceneOf, useSince, type SceneAround } from '../kit/notes.tsx';
+import { NamedIn } from '../kit/named-in.tsx';
 import { Time } from '../kit/time.tsx';
 import { Diff, Ruling } from '../kit/record.tsx';
 import { lit } from '../frame/comments/lit.ts';
@@ -376,6 +377,12 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
               <h2>Cited by</h2>
               {cited ? <Rail l={cited} bare /> : <p className="rl-none">Nothing cites it yet.</p>}
             </section>
+            {m.named ? (
+              <section id="rc-named">
+                <h2>Named in</h2>
+                <NamedIn list={m.named} />
+              </section>
+            ) : null}
             <section id="rc-history" className="rec-around">
               <h2>History</h2>
               {m.history.length ? (

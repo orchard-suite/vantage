@@ -98,7 +98,7 @@ export class App {
   /** Shows a roadmap view as its own page in place of the canvas (VAN-3036). */
   readonly live: LiveViewPane;
 
-  constructor(private bundle: Bundle, mount: HTMLElement, engine: EngineSource | undefined) {
+  constructor(public bundle: Bundle, mount: HTMLElement, engine: EngineSource | undefined) {
     this.shaper = new Reshaper(bundle, engine);
     dressPage(initialTheme(bundle), (mount.hasAttribute('data-frame') ? FRAMED_STYLES : STYLES) + (bundle.fontCss ?? ''), bundle.title);
     this.root = h('div', 'v-app');

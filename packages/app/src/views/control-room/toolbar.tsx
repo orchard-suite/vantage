@@ -121,7 +121,7 @@ export function Toolbar({ month, x, go, hidden, onHide }: { /** The month's menu
   const { m, s } = x;
   const tool = nameOf(m, 'tool', s.tool);
   const across = s.across ?? 'tools';
-  const all = across === 'tools' ? m.tools.map((t) => ({ id: `${TOOL}${t.id}`, name: t.name })) : across === 'spaces' ? m.spaces.map((w) => ({ id: `${SPACE}${w.id}`, name: w.name })) : [];
+  const all = across === 'tools' ? m.tools.filter((t) => !t.nobody).map((t) => ({ id: `${TOOL}${t.id}`, name: t.name })) : across === 'spaces' ? m.spaces.map((w) => ({ id: `${SPACE}${w.id}`, name: w.name })) : [];
   return (
     <div className="scope pline">
       {month}

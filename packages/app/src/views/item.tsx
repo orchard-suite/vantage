@@ -23,6 +23,8 @@ import { ItemCard } from './item-card.tsx';
 import { LockNote } from './item-lock.tsx';
 import { useSummary } from './item-summary.tsx';
 import { Fold } from './item-fold.tsx';
+import { NamedIn } from '../kit/named-in.tsx';
+import type { NamedList } from '../../../hub/src/identity/linked.ts';
 import { DoneWhen } from './item-done-when.tsx';
 import { Parts } from './item-parts.tsx';
 import { ItemTeams } from './item-teams.tsx';
@@ -65,7 +67,7 @@ function Lead({ m }: { readonly m: ItemModel }) {
 const anchorOf = (id: string): string => id.replace(':', '-');
 
 /** The page of one item; a peek draws it too. */
-export function ItemCase({ m, ask }: { readonly m: ItemModel; readonly ask?: RequestSide | undefined }) {
+export function ItemCase({ m, ask, named }: { readonly m: ItemModel; readonly ask?: RequestSide | undefined; readonly named?: NamedList | undefined }) {
   const title = useTitle(m);
   const summary = useSummary(m);
   const { onClick, viewer } = useFileViewer(m.files.flatMap((f) => (f.preview ? [{ name: f.name, href: f.href, preview: f.preview }] : [])));
@@ -145,6 +147,11 @@ export function ItemCase({ m, ask }: { readonly m: ItemModel; readonly ask?: Req
                   <Steps s={m.steps} />
                 </Fold>
               ) : null}
+              {named ? (
+                <Fold id="named" title="Named in" n={named.in.length + named.more} right={named.in[0]?.title}>
+                  <NamedIn list={named} />
+                </Fold>
+              ) : null}
               <ItemNotes m={m} ask={ask} />
             </div>
           </div>
@@ -157,5 +164,5 @@ export function ItemCase({ m, ask }: { readonly m: ItemModel; readonly ask?: Req
 }
 
 export function ItemView({ view: v }: { readonly view: ViewOf<'item'> }) {
-  return <ItemCase m={v.item} ask={v.ask} />;
+  return <ItemCase m={v.item} ask={v.ask} named={v.named} />;
 }

@@ -65,6 +65,7 @@ describe('db', () => {
     const jobs = await db.query<{ kind: string; payload: Record<string, unknown> }>('select kind, payload from jobs order by kind');
     expect(jobs).toEqual([
       { kind: 'drop-files', payload: { keys: ['h/r/main.variants.json.gz'] } },
+      { kind: 'link-names', payload: { all: true } },
       { kind: 'overlay', payload: { documentId: 'd1', reason: 'viewer lays out in the browser' } },
       { kind: 'site-icons', payload: { saved: {} } },
     ]);

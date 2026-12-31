@@ -43,10 +43,9 @@ export interface UpdatedVersion {
 /** Keeps which version last changed each page, as a save leaves them. `carried` is housekeeping: a page it touches keeps its day and its person. */
 export async function keepUpdated(tx: Db, documentId: string, v: UpdatedVersion, carried: boolean): Promise<void> {
   const rows = [...pageDigests(v.yaml, v.attachments)].map(([view, digest]) => ({ view, digest }));
-  await tx.query('delete from page_updates where document_id = $1 and not (view_id = any($2::text[]))', [documentId, rows.map((r) => r.view)]);
-  if (!rows.length) return;
   await tx.query(
-    `insert into page_updates as u (document_id, view_id, digest, version_id, at, user_id)
+    `with gone as (delete from page_updates where document_id = $1 and not (view_id in (select r.view from jsonb_to_recordset($2::jsonb) as r(view text))))
+     insert into page_updates as u (document_id, view_id, digest, version_id, at, user_id)
        select $1, r.view, r.digest, $3, $4, $5 from jsonb_to_recordset($2::jsonb) as r(view text, digest text)
      on conflict (document_id, view_id) do update set digest = excluded.digest,
        version_id = case when $6 then u.version_id else excluded.version_id end, at = case when $6 then u.at else excluded.at end, user_id = case when $6 then u.user_id else excluded.user_id end
