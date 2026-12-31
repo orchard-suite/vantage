@@ -27,8 +27,9 @@ import { undefinedAcronym } from './undefined-acronym.ts';
 import { samePage } from './same-page.ts';
 import { searchMisses } from './search-misses.ts';
 import { stalePage } from './stale-page.ts';
+import { darkSpot } from './dark-spot.ts';
 
-export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, standardDeparture, stewardUnresolved, staleReference, doubleKind, sizeOverrun, estimateHigh, waitOrder, waitBroken, nowUnready, seamlessRecord, unusedSetup, cardMisses, gradeLow, frictionWorse, sproutCorrections, codeGap, agingWork, stalePage, undefinedAcronym, samePage, searchMisses];
+export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, standardDeparture, stewardUnresolved, staleReference, doubleKind, sizeOverrun, estimateHigh, waitOrder, waitBroken, nowUnready, seamlessRecord, unusedSetup, cardMisses, gradeLow, frictionWorse, sproutCorrections, codeGap, agingWork, stalePage, darkSpot, undefinedAcronym, samePage, searchMisses];
 
 /**
  * Detectors the hub no longer runs, each with why. A run ends every open

@@ -47,7 +47,7 @@ import { HttpError, badRequest } from '../http.ts';
 import { HELP, helpOutline } from '../guide/text.ts';
 import { helpFor, OWN, ownOutline } from '../guide/own-text.ts';
 import { BUDGET, countLines, guideOutline, headingOutline, headings, schemaOutline } from '@vantage/mcp';
-import { DOCUMENTS_PART, HUB_SETTINGS, LOAD_BUDGETS, RULES_PART, UNUSED_PART, listAddress, loadAddress, thingAddress, type Address } from './address.ts';
+import { DOCUMENTS_PART, HUB_SETTINGS, LOAD_BUDGETS, COVERAGE_PART, RULES_PART, UNUSED_PART, listAddress, loadAddress, thingAddress, type Address } from './address.ts';
 import { pagePaths, readThing, recordAt, requireDocumentAt } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { yamlOutline } from './yaml-outline.ts';
@@ -100,6 +100,8 @@ import { showcasesText } from '../tracking/showcases.ts';
 import { workspaceGoalsText } from './goal-text.ts';
 import { workspaceRules } from '../tracking/rule-view.ts';
 import { UNUSED_DAYS, workspaceUnused } from '../setup/unused.ts';
+import { coverageText, shares } from '../estate/text.ts';
+import { coverageOf } from '../estate/measure.ts';
 import { dayAddress, yourDayOutline } from '../day/text.ts';
 import { dashboardOutline, dashboardsText } from '../dashboards/text.ts';
 
@@ -198,6 +200,8 @@ async function workspace(ctx: AppContext, p: Principal, slug: string, from?: num
   if (kinds.some((k) => isGoal(k.definition))) tail.push(`  ${ws.slug}#goals:${dayOf().slice(0, 4)}  its goals for a year, nested, with progress`);
   if (kinds.some((k) => k.definition.rules?.length)) tail.push(`  ${ws.slug}#rules  what its kinds' rules do by themselves, and how each stands`);
   if (kinds.length) tail.push(`  ${ws.slug}#unused  its stages, rules, board views, and shared saved queries nobody used in ${UNUSED_DAYS} days`);
+  const coverage = await coverageOf(ctx.db, ws.id);
+  if (coverage?.parts) tail.push(`  ${ws.slug}#coverage  ${shares(coverage)}`);
   // Its documents fill the room the rest leaves, and a page that stops names the call for the next.
   const room = BUDGET.outlineChars - [...lines, ...tail].join('\n').length - 200;
   return fit([...lines, ...pageOf(docs.map(docLine), 1, Math.max(1000, room), ws.slug), ...tail], `vantage_find with in: ${ws.slug}`);
@@ -497,6 +501,7 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
     case 'workspace':
       if (a.part && DOCUMENTS_PART.test(a.part)) return workspace(ctx, p, a.workspace, Number(DOCUMENTS_PART.exec(a.part)![1] ?? 1));
       if (a.part && UNUSED_PART.test(a.part)) return fit((await workspaceUnused(ctx, p, a.workspace, a.part)).split('\n'), `vantage_read ${a.workspace}#unused`);
+      if (a.part && COVERAGE_PART.test(a.part)) return fit((await coverageText(ctx, p, a.workspace)).split('\n'), `vantage_read ${a.workspace}#coverage`);
       if (a.part && RULES_PART.test(a.part)) return fit((await workspaceRules(ctx, p, a.workspace)).split('\n'), `vantage_read ${a.workspace}#rules`);
       return a.part ? fit((await workspaceGoalsText(ctx, p, a.workspace, a.part)).split('\n'), `vantage_outline "?workspace: ${a.workspace} base: goal"`) : workspace(ctx, p, a.workspace);
     case 'document':

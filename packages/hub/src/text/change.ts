@@ -49,6 +49,7 @@ import { commitDashboard } from '../dashboards/text.ts';
 import { describeBroken, describeStranded } from '../documents/links.ts';
 import { describeMissing } from '../documents/page-links.ts';
 import { isKeepEdit, patchKeeping } from '../pages/text.ts';
+import { isOwnerEdit, patchOwners } from '../estate/text.ts';
 import { baseOf, rememberWrites, withLeases } from './rewrite.ts';
 import { withoutReadNotes } from './read-lines.ts';
 import { journalDayForPatch, writeJournalDay } from '../journal/text.ts';
@@ -365,6 +366,9 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
   // Who keeps a page, and how, is set at its stale address and is no text of the page (VAN-3047).
   const keeping = edits.filter(isKeepEdit);
   if (keeping.length) return [...(await patchKeeping(ctx, p, keeping, opts.surface)), ...(keeping.length < edits.length ? await patch(ctx, p, edits.filter((e) => !isKeepEdit(e)), opts) : [])];
+  // Who answers for a diagram or a repository is set at its space's coverage (VAN-0004).
+  const owners = edits.filter(isOwnerEdit);
+  if (owners.length) return [...(await patchOwners(ctx, p, owners, opts.surface)), ...(owners.length < edits.length ? await patch(ctx, p, edits.filter((e) => !isOwnerEdit(e)), opts) : [])];
   const open = new Map<string, Open>();
   const order: string[] = [];
   const thing = async (a: Address): Promise<Open> => {

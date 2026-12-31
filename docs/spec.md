@@ -318,6 +318,19 @@ item. Search marks a page out of date with why, and `reading/<address>`
 is one bounded list for a box, a repository, or an item: positions, then
 records, then pages, the freshest first.
 
+A space shows how much of its estate is documented, fresh, and owned
+(VAN-0004). A save of a document keeps which boxes it holds, which a page
+names, and which files each is tied to (`document_things`); commits keep
+who changed each repository and each box (`repository_authors`, and the
+document's own row); a person named as owner is in `thing_owners`. The
+run of the detectors works the shares out from these into
+`space_coverage`, and a page and `<space>#coverage` only read that row.
+The detector `dark-spot` files one insight for each diagram, repository,
+or area that lacks a page, evidence, an owner, or a second person who
+ever changed it, five to an owner, and ends it once nothing is missing.
+Its acts are a drafted page, a named owner
+(`POST /insights/:item/settle` with `owner`), or why not.
+
 Required additions:
 
 - **Provenance.** Every node, relation, and fact may carry `source`,
