@@ -1,7 +1,7 @@
 /**
  * A document in a list (VAN-5017, VAN-5044): its row, its state pill, its
  * star, and its menu (an open copy out of a restricted area, a move to a
- * folder, and a delete that asks once more). Every change goes through the
+ * folder, the archive, and a delete that asks once more). Every change goes through the
  * API and then reads the page again.
  */
 import { useRef, useState } from 'react';
@@ -141,6 +141,11 @@ export function MoreMenu({ d, folders, restricted }: { readonly d: LibraryDoc; r
                   </button>
                 </>
               ) : null}
+              <div role="separator" />
+              <button type="button" role="menuitem" disabled={busy} title={d.aside === 'archived' ? undefined : 'Out of the list; it still opens by its address'} onClick={() => doing(send('PATCH', '/api/v1/pages/fields', { document: `${d.space}/${d.slug}`, archived: d.aside !== 'archived' }))}>
+                <Icon name="inbox" size={14} />
+                <span>{d.aside === 'archived' ? 'Put it back in use' : 'Archive'}</span>
+              </button>
             </>
           ) : null}
           {d.deletable ? (

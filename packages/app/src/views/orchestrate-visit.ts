@@ -83,36 +83,3 @@ export const useViewChange = (): string | undefined =>
   );
 
 export const usePicks = (): ReadonlySet<string> => useSyncExternalStore(subscribe, current, current);
-
-const FOLD = 'orchestrate.start.folded';
-let folded: boolean | undefined;
-const folds = new Set<() => void>();
-const readFold = (): boolean => {
-  try {
-    return localStorage.getItem(FOLD) === '1';
-  } catch {
-    return false;
-  }
-};
-/** Whether the reader folded the strip that says where to start: it stays folded on this browser until they open it. */
-export const startFold = {
-  set(next: boolean): void {
-    folded = next;
-    try {
-      if (next) localStorage.setItem(FOLD, '1');
-      else localStorage.removeItem(FOLD);
-    } catch {
-      // A browser that keeps nothing folds it for this visit.
-    }
-    for (const l of folds) l();
-  },
-};
-export const useStartFold = (): boolean =>
-  useSyncExternalStore(
-    (l) => {
-      folds.add(l);
-      return () => void folds.delete(l);
-    },
-    () => (folded ??= readFold()),
-    () => false,
-  );

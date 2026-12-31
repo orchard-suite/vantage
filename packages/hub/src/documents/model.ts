@@ -3,7 +3,7 @@
  * a map from the path the document names to that file's text, so the hub
  * never touches a filesystem to resolve them.
  */
-import { parseDocumentText, resolveModel, type Diagnostic, type Document, type ImportedDocument, type Model, type NodeOutput } from '@vantage/model';
+import { parseDocumentText, resolveModel, valuesOf, type Diagnostic, type Document, type ImportedDocument, type Model, type NodeOutput } from '@vantage/model';
 import { buildBundle, type BundleOptions, type Resources } from '@vantage/render';
 import { emptyObserved, expandObserved, overlayObserved, type ItemFreshness, type ObservedModel } from '@vantage/connectors';
 import { sanitizeBundle } from '../sanitize.ts';
@@ -213,6 +213,8 @@ export function searchText(model: Model | undefined, name: string): string {
     parts.push(v.title);
     if (v.question) parts.push(v.question);
     if (v.notes) parts.push(v.notes);
+    // What a page says about itself: who was there, its status, its series (VAN-3046).
+    if (v.kind === 'doc') for (const value of Object.values(v.fields ?? {})) parts.push(...valuesOf(value));
   }
   return parts.join('\n');
 }

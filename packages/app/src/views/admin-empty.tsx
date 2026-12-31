@@ -33,6 +33,9 @@ function changesOf(base: EmptyWords, now: EmptyWords): Partial<EmptyWords> | und
   return Object.keys(out).length ? out : undefined;
 }
 
+/** What the words are for, beside the page's title. */
+export const emptyAbout = (changes: object): string => `What each spot says while it holds nothing: what would be there, how it fills, and one act. A new person reads these first. ${Object.keys(changes).length ? 'Changed from the hub’s words.' : 'The hub’s words.'}`;
+
 export function EmptyForm({ changes }: { readonly changes: EmptyChanges }) {
   const base = emptyWords({});
   const [words, setWords] = useState(() => emptyWords(changes));
@@ -71,10 +74,11 @@ export function EmptyForm({ changes }: { readonly changes: EmptyChanges }) {
   );
   return (
     <>
-      <div className="hs-state">
-        <p>What each spot says while it holds nothing: what would be there, how it fills, and one act. A new person reads these first. {custom ? 'Changed from the hub’s words.' : 'The hub’s words.'}</p>
-        {custom ? <CallButton label="Use the hub’s words" method="PUT" url="/api/v1/admin/empty" body={{}} confirm="Go back to the hub's words? Your changes here are lost." /> : null}
-      </div>
+      {custom ? (
+        <div className="hs-state">
+          <CallButton label="Use the hub’s words" method="PUT" url="/api/v1/admin/empty" body={{}} confirm="Go back to the hub's words? Your changes here are lost." />
+        </div>
+      ) : null}
       {part('Home pages', EMPTY_SPOTS.filter(isHome))}
       {part('Widgets', EMPTY_SPOTS.filter((s) => !isHome(s)))}
       <div className="wr-save">

@@ -16,6 +16,7 @@ import { Icon } from '../kit/icon.tsx';
 import { get } from '../lib/api.ts';
 import { dock } from './dock-store.ts';
 import { guide, useGuideOpen } from './guide-store.ts';
+import { useBar } from './page-bar.ts';
 import { guidePageOf } from './page-guide.ts';
 import { SproutFace } from './sprout-face.tsx';
 
@@ -35,9 +36,11 @@ export function GuideButton() {
 const Words = ({ html }: { readonly html: string }) => <div className="g-words" dangerouslySetInnerHTML={{ __html: html }} />;
 
 function Panel({ help: h }: { readonly help: GuideHelp }) {
+  const about = useBar('about');
   return (
     <>
       <div className="g-p">
+        {about ? <div className="g-about">{about}</div> : null}
         <h2>{h.title}</h2>
         <p>{h.line}</p>
         {h.film ? (

@@ -185,7 +185,6 @@ export const DASHBOARD_CSS = `
 .db-side{margin-top:24px;padding-top:12px;border-top:1px solid var(--line)}
 .db-cell.s3,.db-cell.s4,.db-cell.s6,.db-cell.s8,.db-cell.s9,.db-cell.s12{grid-column:auto}
 .db-page .pacts .btn{min-height:40px}
-@media (max-width:640px){.db-page .pacts{flex-wrap:wrap;overflow-x:visible;white-space:normal}.db-page .pacts::after{content:none}}
 .wg-mv .btn{min-height:44px;min-width:44px}
 .wgal-h .btn.sm,.pin-sheet>header .btn.sm{min-width:44px}
 .pin-new .btn,.pin-new .field{height:44px}

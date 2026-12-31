@@ -152,12 +152,13 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
   const h = m.handout;
   return (
     <div className="fl-page ag-page">
-      <PageHeader tile={{ form: 'agent', agent: m.agent.shown, live: m.agent.live }} title={m.title} sub={[sub]} />
-      <div className="rn-chips">
+      <PageHeader tile={{ form: 'agent', agent: m.agent.shown, live: m.agent.live }} title={m.title} />
+      <div className="rn-chips pline">
         <span className={`pill${TONE[m.status.tone] ? ` ${TONE[m.status.tone]}` : ''}`}>{m.status.text}</span>
         {m.took ? <span className="pill">{m.took}</span> : null}
         <span className="pill">{`${m.total} step${m.total === 1 ? '' : 's'}`}</span>
         {m.spend ? <span className="pill">{m.spend}</span> : null}
+        <span className="rn-sub">{sub}</span>
       </div>
       <div className="ag-cols">
         <div className="ag-main">

@@ -149,7 +149,7 @@ export async function spaceBasics(ctx: AppContext, p: Principal, ws: AccessibleW
 
 export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, visiting: boolean, b: SpaceBasics): Promise<SpaceFacts> {
   const { kinds, registries, scope, program } = b;
-  const docs = b.documents.filter((d) => d.form !== 'kind');
+  const docs = b.documents.filter((d) => d.form !== 'kind' && !d.aside);
   // Goals are not work (VAN-3085): the space counts only work, and shows the year's goals on their own; a personal one shows its owner's goals from every workspace (VAN-3108).
   const work = kinds.filter((k) => !isGoal(k.definition));
   const keepsGoals = spaceHolds(ws, kinds).goals;

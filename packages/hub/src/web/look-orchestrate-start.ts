@@ -1,29 +1,24 @@
 /**
- * Where to start, on Orchestrate (VAN-3180): the strip over Work, the
- * sheet that says what an epic still needs, and the line for builders with
+ * Where to start, on Orchestrate (VAN-3180): the button in
+ * Work's line of controls and what it opens, the sheet that says what an epic still needs, and the line for builders with
  * nothing to do, which Today draws too. The narrow rules come last.
  */
 export const ORCHESTRATE_START_CSS = `
 .dia{display:inline-block;flex:none;width:8px;height:8px;margin:0 2px;background:var(--ok-ink);transform:rotate(45deg)}
-.oz .wkb:has(>.strip){grid-template-rows:auto auto minmax(0,1fr) auto}
-.oz .strip{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:12px 18px 0;padding:12px 14px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--raise)}
-.oz .strip.thin{padding:8px 14px}
-.oz .strip .x{flex:1;min-width:0}
+.wl-b.st-b{border-color:color-mix(in srgb,var(--ok-ink) 45%,transparent);background:none;color:var(--ok-ink)}
+.wl-b.st-b:is(:hover,[aria-expanded=true]){background:var(--raise);color:var(--ok-ink)}
+.st-b .n{min-width:18px;padding:3px 5px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--ok-ink) 14%,transparent);font-size:var(--fs-xs);text-align:center;font-variant-numeric:tabular-nums}
+.st-here .oz-pop.wide{width:min(440px,calc(100cqw - 32px))}
+.st-here .strip{padding:14px;white-space:normal}
+.st-here .strip :is(.oz-pop,.oz-pop.right){position:static;margin-top:8px;box-shadow:none;width:100%;max-width:none}
 .oz .strip .k{color:var(--ink2)}
 .oz .strip a:hover{text-decoration:underline;text-underline-offset:3px}
-.oz .st-k{color:var(--muted);font-size:var(--fs-s)}
 .oz .st-t{display:block;font:400 18px/1.25 var(--display);margin:1px 0 3px;overflow-wrap:anywhere}
 .oz .strip p{margin:0}
 .oz .strip ul{list-style:none;margin:8px 0 0;padding:0}
 .oz .strip li{padding:7px 0;border-bottom:1px solid var(--line)}
 .oz .strip li>*{display:block}
-.oz .st-acts{display:flex;gap:8px;margin-top:12px}
-.oz .st-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}
-.oz .btn.st-fold[aria-expanded=true]:not(:hover){background:none}
-.oz .st-fold[aria-expanded=true] svg{transform:rotate(180deg)}
-.oz .strip:has(li)>:is(.dia,.st-fold){align-self:flex-start}
-.oz .strip:has(li)>.dia{margin-top:6px}
-.oz .st-ask{order:9;flex:1 1 100%}
+.oz .st-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .need{display:grid;gap:10px;padding:14px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--raise)}
 .need h4{margin:0;font:400 20px/1.2 var(--display);color:var(--ink);overflow-wrap:anywhere}
 .need ul{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 12px;margin:0;padding:0;list-style:none;color:var(--ink2)}
@@ -58,14 +53,5 @@ export const ORCHESTRATE_START_CSS = `
 .oz .side .fbl{display:none;margin:8px 0 0}
 @container main (max-width:700px){
 .oz .side .fbl{display:grid}
-.oz .strip{margin:12px 12px 0;gap:8px 12px}
-.oz .strip:not(.thin){display:grid;grid-template-columns:auto minmax(0,1fr) auto}
-.oz .strip:not(.thin)>.x{grid-area:1/1/2/4}
-.oz .strip:not(.thin)>.dia{grid-area:1/1;align-self:start;margin-top:6px;z-index:1}
-.oz .strip:not(.thin)>.st-fold{grid-area:1/3;align-self:start;margin:-12px -10px 0 0;z-index:1}
-.oz .strip:not(.thin)>.btn.p{grid-area:2/1/3/4;justify-self:start}
-.oz .strip:not(.thin)>.st-ask{grid-column:1/-1}
-.oz .strip:not(.thin) .st-k{padding-left:20px;color:var(--ok-ink);font-weight:var(--w-medium)}
-.oz .strip:not(.thin) .st-t{font-size:19px;margin:7px 0 5px}
 }
 `;

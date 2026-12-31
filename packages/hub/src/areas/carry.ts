@@ -12,7 +12,7 @@ import type { Surface } from '../audit.ts';
 import type { WorkspaceRow } from '../authz.ts';
 import { audit } from '../audit.ts';
 import { documentById } from '../documents/repo.ts';
-import { folderIn, folderPaths, foldersOf } from '../documents/folders.ts';
+import { fileDocument, folderIn, folderPaths, foldersOf } from '../documents/folders.ts';
 import { moveDocument } from '../documents/move.ts';
 import { rebuildStandards } from '../standards/publish.ts';
 
@@ -35,7 +35,7 @@ export async function carryDocument(ctx: AppContext, by: Carrier, documentId: st
   await ctx.db.transaction(async (tx) => {
     let at: string | null = null;
     for (const name of path) at = await folderIn(tx, ctx.log, by, area.id, at, name);
-    await tx.query('update documents set folder_id = $2 where id = $1', [doc.id, at]);
+    await fileDocument(tx, doc.id, at);
   });
 }
 

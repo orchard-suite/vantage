@@ -9,7 +9,6 @@
  * which sends one call per row through the same gate as a single move and
  * says which landed and which were refused.
  */
-import { Alert } from '../kit/alert.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { BulkBar, FilterBar } from '../../../hub/src/web/work-bulk.ts';
@@ -229,6 +228,21 @@ export function FilterBarView({ f, count, after, focus }: { readonly f: FilterBa
   );
 }
 
+/** The filter behind one button, for a line of controls with no room for the bar: the bar, and what else narrows the list, open under it. The button says how many filters are on; `bare` leaves it its icon. */
+export function FilterPop({ f, bare, count, children }: { readonly f: FilterBar; readonly bare?: true; readonly count?: string; readonly children?: ReactNode }) {
+  const n = f.tokens.length;
+  return (
+    <div className={`fpop${bare ? ' bare' : ''}`}>
+      <DisplayPop label={n ? `Filter, ${n} on` : 'Filter'} icon="filter">
+        <div className="fpop-in">
+          <FilterBarView key={f.query} f={f} {...(count ? { count } : {})} />
+          {children}
+        </div>
+      </DisplayPop>
+    </div>
+  );
+}
+
 /** Opens the board on a view by its id: `all` for the whole board. */
 function goView(id: string): void {
   const u = new URL(here(), location.origin);
@@ -258,11 +272,9 @@ export function BoardBarView({ b, say }: { readonly b: BoardBar; readonly say: (
       .catch((e: unknown) => say(e instanceof Error ? e.message : 'That view was not removed.'));
   };
   return (
-    <>
       <div className="bv-bar" role="group" aria-label="Board views">
         <MenuButton label={b.label} ariaLabel="Shared views of this board" align="left" items={b.views} />
         {b.said ? <span className="bv-said">{b.said}</span> : null}
-        <span className="sp" />
         {b.save ? (
           <button type="button" className="btn sm" onClick={save}>
             Save as a view
@@ -274,12 +286,6 @@ export function BoardBarView({ b, say }: { readonly b: BoardBar; readonly say: (
           </button>
         ) : null}
       </div>
-      {b.note ? (
-        <Alert tone="warn" closable={false}>
-          {b.note}
-        </Alert>
-      ) : null}
-    </>
   );
 }
 

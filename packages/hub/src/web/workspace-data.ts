@@ -14,6 +14,7 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import type { AppContext } from '../context.ts';
 import { agentLabel } from '../auth/agents.ts';
 import { workspaceConnectors, type SourceRow } from '../sources/repo.ts';
+import { IN_USE } from '../pages/aside.ts';
 import { nextRunAt, pendingRuns, runRefusal } from '../sources/runs.ts';
 import { deploymentsBySource, type ReadDeployments } from './admin-work.ts';
 import { listPublications, SOURCE_NAME, type PublicationRow } from '../publishing/repo.ts';
@@ -168,10 +169,12 @@ export interface WorkspaceFolder {
   readonly leaf: string;
   /** The folder it sits in, by id; null at the top. */
   readonly parent: string | null;
-  /** The documents it holds, the folders inside it included. */
+  /** The documents its list shows, the folders inside it included. */
   readonly count: number;
   /** Itself and every folder inside it, by id. */
   readonly tree: readonly string[];
+  /** The page template it names itself. */
+  readonly template: string | null;
 }
 
 /** The folders of a workspace a reader may see: one restricted away from them, and what is inside it, is not there (VAN-2012). */
@@ -179,11 +182,11 @@ export async function workspaceFolders(db: Db, ws: AccessibleWorkspace, p: Reade
   const all = await foldersOf(db, ws.id);
   const hidden = await hiddenFolders(db, p, ws.id, all);
   const folders = all.filter((f) => !hidden.has(f.id));
-  const held = new Map((await db.query<{ id: string; n: string }>('select folder_id as id, count(*)::text as n from documents where workspace_id = $1 and folder_id is not null group by folder_id', [ws.id])).map((r) => [r.id, Number(r.n)]));
+  const held = new Map((await db.query<{ id: string; n: string }>(`select folder_id as id, count(*)::text as n from documents d where workspace_id = $1 and folder_id is not null and ${IN_USE} group by folder_id`, [ws.id])).map((r) => [r.id, Number(r.n)]));
   const paths = folderPaths(folders);
   const out = folders.map((f) => {
     const tree = [...folderTree(folders, f.id)];
-    return { id: f.id, name: paths.get(f.id)!.join(FOLDER_SEP), leaf: f.name, parent: f.parent_id, count: tree.reduce((n, id) => n + (held.get(id) ?? 0), 0), tree };
+    return { id: f.id, name: paths.get(f.id)!.join(FOLDER_SEP), leaf: f.name, parent: f.parent_id, count: tree.reduce((n, id) => n + (held.get(id) ?? 0), 0), tree, template: f.template };
   });
   return out.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 }

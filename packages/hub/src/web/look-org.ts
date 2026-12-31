@@ -1,6 +1,5 @@
 /** The Organization room's own parts: the scope tree beside the scope it opens, the access grid, jobs and spend, and moving things. */
 export const ORG_CSS = `
-.org .vtabs-at{margin:4px 0 14px}
 .org-split{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:20px;align-items:start}
 .org-tree{position:sticky;top:calc(var(--topbar) + 12px);border-radius:var(--r-l);background:var(--panel);box-shadow:var(--shadow);padding:12px 0 6px;max-height:calc(100vh - 120px - var(--topbar));overflow:auto}
 .org-filters{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 10px}

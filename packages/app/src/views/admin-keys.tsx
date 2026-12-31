@@ -149,7 +149,7 @@ function SetEnd({ t }: { readonly t: TokenLine }) {
 function Tokens({ m }: { readonly m: NonNullable<KeysModel['tokens']> }) {
   return (
     <>
-      <AdmSec title="When tokens end" note="A token's maker hears of an end date an admin sets.">
+      <AdmSec title="When tokens end" about="A token's maker hears of an end date an admin sets.">
         <Policy m={m} />
       </AdmSec>
       <AdmSec title="Tokens" count={m.rows.length} note="Every token that can call the hub now, the ones with no end first. An app's own sign-in renews itself and is not listed.">
@@ -304,8 +304,7 @@ function Rekey({ m }: { readonly m: NonNullable<KeysModel['rekey']> }) {
 export function AdminKeys({ view: m }: { readonly view: ViewOf<'admin-keys'> }) {
   return (
     <div className="adm ky">
-      <PageHeader tile={{ form: 'icon', icon: 'key' }} title="Keys and secrets" sub={[m.sum]} />
-      <ViewTabs label="Keys and secrets" tabs={m.tabs} />
+      <PageHeader tile={{ form: 'icon', icon: 'key' }} title="Keys and secrets" sub={[m.sum]} actions={<ViewTabs label="Keys and secrets" tabs={m.tabs} most={3} />} />
       {m.tokens ? <Tokens m={m.tokens} /> : null}
       {m.secrets ? <Secrets m={m.secrets} /> : null}
       {m.links ? <Links m={m.links} /> : null}

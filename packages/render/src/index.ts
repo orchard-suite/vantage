@@ -20,6 +20,7 @@ export { familyFor, kitCss, markSvg } from './kit.ts';
 export { brandAsset } from './brand.ts';
 export { renderDoc, renderLine, cutSections, sectionText, anchorSlug, type AwayMention, type DocAway, type DocPage, type DocHeading, type DocLink, type DocSection } from './doc.ts';
 export { ansiHtml, hasAnsi, stripAnsi } from './ansi.ts';
+export { missingSections, templateFrom, templateSections, unwrittenSections, type TemplateSection, type TemplateSource } from './doc-template.ts';
 export { docCoverage, COVERAGE_CHECKS, type CoverageCheck } from './doc-coverage.ts';
 export { PROMPT_CSS, promptFence, visibleText, type DocPrompt } from './doc-prompt.ts';
 export { hasRestricted, RESTRICTED_CSS, withoutRestricted } from './doc-restricted.ts';
