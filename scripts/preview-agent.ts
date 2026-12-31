@@ -12,6 +12,7 @@ import { setResults } from '../packages/hub/src/page-comments/store.ts';
 import { holdShared, shareHost } from '../packages/hub/src/sprout/shared-runtime.ts';
 import { openKeys } from '../packages/hub/src/tracking/plan-refresh.ts';
 import type { TestApp } from '../packages/hub/src/testing.ts';
+import { HANDBOOK } from './preview-seed-docs.ts';
 import { RELEASE_PAGE, RELEASE_SLIDES, SLIDE_CSS, slidePage } from './preview-seed-comments.ts';
 
 type Call = (method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
@@ -59,7 +60,7 @@ async function* explain(s: Stage): AsyncGenerator<Act> {
   yield { say: `I made three slides for the store managers: [${RELEASE_DECK}](${at}).\n\nThey say what a release does, what waits for a yes, and what is still to come. See something off? Press **Comment** under a slide and point at it.` };
 }
 
-/** Answers the comments sent on the price deck: the box with the long sentence says it short. */
+/** Answers the comments sent on a thing of the guide: the price deck's long box says it short, and the handbook names its channel. */
 async function* comments(s: Stage, words: string): AsyncGenerator<Act> {
   const batch = /comments\/(cmb_\w+|[\w-]+)`/.exec(words)?.[1];
   const slug = /\]\((\/w\/[^/]+\/([^/)?#]+))/.exec(words)?.[2];
@@ -68,10 +69,14 @@ async function* comments(s: Stage, words: string): AsyncGenerator<Act> {
   const path = `/workspaces/${s.decks}/documents/${slug}`;
   const head = (await s.call('GET', path)) as { document?: { headVersionId?: string }; version?: { id: string } };
   const expectedVersion = head.version?.id ?? head.document?.headVersionId;
-  await s.call('PUT', `${path}/pages`, { pages: { 'pages/tour.md': PRICE_PAGE }, assets: { 'slides/check.html': b64(checkSlide(SHORT)) }, message: 'Say the check in one line', ...(expectedVersion ? { expectedVersion } : {}) });
-  yield { tool: 'mcp__vantage__vantage_patch', input: { address: `${s.decks}/${slug}/slides/check.html` }, output: 'Saved.' };
-  await setResults(s.t.ctx.db, s.admin.userId, batch, [{ n: 1, result: 'changed', answer: `It now says: ${SHORT}` }]);
-  yield { say: `[1](comments/${batch}#1) is one short line now.` };
+  const page = slug === HANDBOOK.slug;
+  const change = page
+    ? { pages: { [HANDBOOK.path]: HANDBOOK.text(HANDBOOK.names) }, message: 'Name the channel' }
+    : { pages: { 'pages/tour.md': PRICE_PAGE }, assets: { 'slides/check.html': b64(checkSlide(SHORT)) }, message: 'Say the check in one line' };
+  await s.call('PUT', `${path}/pages`, { ...change, ...(expectedVersion ? { expectedVersion } : {}) });
+  yield { tool: 'mcp__vantage__vantage_patch', input: { address: `${s.decks}/${slug}/${page ? HANDBOOK.path : 'slides/check.html'}` }, output: 'Saved.' };
+  await setResults(s.t.ctx.db, s.admin.userId, batch, [{ n: 1, result: 'changed', answer: `It now says: ${page ? HANDBOOK.names : SHORT}` }]);
+  yield { say: page ? `[1](comments/${batch}#1) names the channel now.` : `[1](comments/${batch}#1) is one short line now.` };
 }
 
 /** Reads a plan again, and proposes the order its work goes in. */

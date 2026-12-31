@@ -12,6 +12,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { film } from '../packages/film/src/index.ts';
+import { PART_STOPPED } from '../packages/host/src/index.ts';
 import { filmed } from '../packages/cli/src/film.ts';
 import { findChrome } from '../packages/renderer/src/index.ts';
 import { serve as serveRenderer } from '../packages/renderer/src/server.ts';
@@ -50,7 +51,7 @@ try {
     if (Date.now() > until) throw new Error(`the preview hub did not start in three minutes. The end of out/films-hub.log:\n${said()}`);
     await Bun.sleep(300);
   }
-  const made = await film({ guide: join(root, 'guide'), base, only: process.argv.slice(2), clock: { at: STANDS.at + AHEAD, from: Date.now(), slow: STANDS.slow } });
+  const made = await film({ guide: join(root, 'guide'), base, only: process.argv.slice(2), faults: [PART_STOPPED], clock: { at: STANDS.at + AHEAD, from: Date.now(), slow: STANDS.slow } });
   console.log(filmed(made));
   if (made.some((f) => f.broke)) process.exitCode = 1;
 } finally {

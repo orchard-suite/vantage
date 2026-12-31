@@ -13,6 +13,17 @@ interface Who {
   readonly headers: Headers;
 }
 
+const FIRST = '# Beacon handbook\n\n## What Beacon is\n\nBeacon shows a reader what waits on them.\n';
+/** The page a practice comments on: its one line that says too little, and what an agent makes of it. */
+export const HANDBOOK = {
+  slug: 'beacon-handbook',
+  path: 'pages/handbook.md',
+  first: FIRST,
+  asks: 'Ask in its channel first.',
+  names: 'Ask in the channel beacon-help first.',
+  text: (ask: string): string => `${FIRST}\n## Who to ask\n\nThe Platform team owns Beacon. ${ask}\n\n## How a release goes\n\nEvery release carries a signed landing proof.\n`,
+} as const;
+
 /** A large system: groups of services, each a box with a store, wired across groups, with a view per group and one of everything. */
 export function largeDiagram(groups = 8, each = 14): string {
   const words = ['Edge', 'Identity', 'Orders', 'Billing', 'Catalog', 'Search', 'Shipping', 'Insight', 'Notify', 'Ledger'];
@@ -62,10 +73,10 @@ export async function seedDocuments(call: Call, people: { ada: Who; sam: Who; bo
   const deck = await make(sam, spaces.beacon, 'Beacon release deck', docYaml('Beacon release deck', 'release', 'deck', 'pages/release.md'), { 'pages/release.md': deckPages('Beacon release', 12) });
   // A page three people wrote in turn: its history has a timeline.
   const handbookYaml = docYaml('Beacon handbook', 'handbook', 'doc', 'pages/handbook.md', 'What is Beacon, who runs it, and what does a person do when it needs a change?');
-  const first = '# Beacon handbook\n\n## What Beacon is\n\nBeacon shows a reader what waits on them.\n';
+  const first = HANDBOOK.first;
   const handbook = await make(ada, spaces.beacon, 'Beacon handbook', handbookYaml, { 'pages/handbook.md': first });
   const second = await save(sam, spaces.beacon, handbook, handbook.version, handbookYaml, { 'pages/handbook.md': `${first}\n## Who to ask\n\nThe Platform team owns Beacon.\n` }, 'Add who to ask');
-  await save(bob, spaces.beacon, handbook, second, handbookYaml, { 'pages/handbook.md': `${first}\n## Who to ask\n\nThe Platform team owns Beacon. Ask in its channel first.\n\n## How a release goes\n\nEvery release carries a signed landing proof.\n` }, 'Add how a release goes');
+  await save(bob, spaces.beacon, handbook, second, handbookYaml, { [HANDBOOK.path]: HANDBOOK.text(HANDBOOK.asks) }, 'Add how a release goes');
   await make(cy, spaces.comet, 'Comet services', smallDiagram('Comet services', 'Comet readers', 'Comet API', 'Comet store'));
   // A page that walks the picture of another document: the picture's Story (VAN-3110).
   const walk = '# How Comet answers\n\n## A reader asks\n\nThe [[comet-services>comet-readers]] open the app and ask the [[comet-services>comet-api]] for what is theirs. The API answers from what it holds, and nothing a reader sees is made up on the way.\n\n## The API keeps what it learns\n\nEvery answer the [[comet-services>comet-api]] gives comes from the [[comet-services>comet-store]]. A write lands there first, so a reader who asks again gets the same answer.\n\n## When the store is slow\n\nLook at the [[comet-services>comet-store]] first. The API waits on it, and the readers wait on the API.\n';

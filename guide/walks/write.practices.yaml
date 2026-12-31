@@ -40,6 +40,8 @@ practices:
       - {key: Enter}
       - {press: 'button "1 comment not sent"', say: 'Press the count at the top.'}
       - {press: 'button "Send the comment to Sprout"', say: 'Press Send.'}
+      - {see: 'text "1 names the channel now."', within: 30}
+      - {see: 'text "It now says: Ask in the channel beacon-help first."', within: 30}
   - name: present-a-deck
     title: Present a deck
     at: /w/beacon/how-a-price-change-reaches-a-shelf
