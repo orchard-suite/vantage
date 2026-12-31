@@ -32,6 +32,10 @@ export interface HeldFile extends Record<string, unknown> {
   readonly file: string;
   readonly name: string;
   readonly client: string;
+  /** The person who sent it back by mail or in chat, so it goes on the item as theirs; none for one an app sent for them. */
+  readonly user?: string;
+  /** Where Dispatch holds the bytes, and what they hash to: the sweep reads them from there. */
+  readonly from?: { readonly path: string; readonly sha256: string };
 }
 
 /** Every file held for a sweep is under this, by organization and item. */
@@ -52,13 +56,23 @@ export function sentFiles(files: z.infer<typeof SentFilesSchema>): SentFile[] {
 }
 
 /** Holds each file apart and queues its sweep, once for an event however often it is sent. */
-export async function holdFiles(ctx: AppContext, orgId: string, client: string, item: string, event: string, files: readonly SentFile[]): Promise<void> {
+export async function holdFiles(ctx: AppContext, orgId: string, client: string, item: string, event: string, files: readonly SentFile[], user?: string): Promise<void> {
   for (const [i, f] of files.entries()) {
-    const file = (await sha256(`${event}\n${i}`)).slice(0, 32);
-    const scheduleKey = `file-sweep:${orgId}:${file}`;
-    if (await maybe(ctx.db, 'select 1 from job_schedule_keys where key = $1', [scheduleKey])) continue;
-    await ctx.blob.put(heldKey(orgId, item, file), f.bytes, 'application/octet-stream');
-    const payload: HeldFile = { item, file, name: f.name, client };
-    await enqueue(ctx.db, { orgId, kind: 'file-sweep', payload, scheduleKey });
+    await hold(ctx, orgId, `${event}\n${i}`, { item, name: f.name, client, ...(user ? { user } : {}) }, (file) => ctx.blob.put(heldKey(orgId, item, file), f.bytes, 'application/octet-stream'));
   }
+}
+
+/** Queues the sweep of each file that came with a person's answer: Dispatch keeps the bytes until the sweep reads them. */
+export async function holdAnswered(ctx: AppContext, orgId: string, client: string, item: string, event: string, files: readonly { readonly name: string; readonly path: string; readonly sha256: string }[], user: string): Promise<void> {
+  for (const f of files) await hold(ctx, orgId, `${event}\n${f.path}`, { item, name: maskSecrets(f.name, { outside: true }).text || 'file', client, user, from: { path: f.path, sha256: f.sha256.toLowerCase() } });
+}
+
+/** One sweep for one file of one event, however often the event is sent. */
+async function hold(ctx: AppContext, orgId: string, which: string, held: Omit<HeldFile, 'file'>, keep?: (file: string) => Promise<unknown>): Promise<void> {
+  const file = (await sha256(which)).slice(0, 32);
+  const scheduleKey = `file-sweep:${orgId}:${file}`;
+  if (await maybe(ctx.db, 'select 1 from job_schedule_keys where key = $1', [scheduleKey])) return;
+  await keep?.(file);
+  const payload = { ...held, file } as HeldFile;
+  await enqueue(ctx.db, { orgId, kind: 'file-sweep', payload, scheduleKey });
 }

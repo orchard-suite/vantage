@@ -9825,6 +9825,11 @@ triage says nothing. So:
 - One request alone stops with `{"item": "REQ-4", "watch": false}`,
   **Stop watching** on its page, or the stop link in each email, which
   needs no sign-in.
+- They may reply to the notice, by mail or in chat. The reply is their
+  public note, or their answer when the notice asked a question, with its
+  files. It moves nothing, so read what it says before you act: "please
+  close it" in a reply closes nothing. An approval is never given by a
+  reply. A notice takes no answer once its person stopped watching.
 - What the asker writes, answers, takes back, or answers back tells the
   request's owner and whoever holds it. You need not pass it on.
 
@@ -10054,6 +10059,21 @@ settings page or with
 - The team sends a page to an asker from the request's page in one press,
   as a public note with its link. You do it with a note whose `audience`
   is `public`.
+
+### Requests by mail
+
+A team space takes requests at a mail address when its owner names one, on
+the space's settings page or with `PATCH /api/v1/workspaces/<space>`
+`{"settings": {"mail": "desk+shop@example.com"}}`; `null` takes it away.
+The address must reach the mailbox the hub's mail is read from, and one
+space holds it. Dispatch's own reason comes back when it refuses one. The
+request form, the space's outline, and `request/<space>` show it.
+
+- A mail there is filed for whoever sent it, with the subject as its title
+  and its files, each read for secrets first. It says it came by mail. It
+  names no type, so set the type in triage.
+- A sender the hub knows who may not file there is mailed whom to ask. One
+  it does not know, or cannot be sure of, gets no answer.
 
 ### Stakeholders
 
