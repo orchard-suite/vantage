@@ -42,18 +42,18 @@ export interface SproutCard {
 }
 
 /** Whose words a part of the stack is, as the meter colors it. */
-export type Whose = 'organization' | 'domains' | 'style' | 'you';
+export type Whose = 'organization' | 'style' | 'domains' | 'space' | 'you';
 export interface ReadsMeter {
   readonly size: number;
   readonly budget: number;
   readonly parts: readonly { readonly whose: Whose; readonly size: number }[];
 }
 
-export const whoseOf = (x: StackPart): Whose => (x.layer === 'estate' ? 'organization' : x.layer !== 'person' ? 'domains' : x.name.startsWith('persona ') ? 'style' : 'you');
+export const whoseOf = (x: StackPart): Whose => ({ estate: 'organization', persona: 'style', domain: 'domains', space: 'space', area: 'space', person: 'you', role: 'organization' } as const)[x.layer];
 
 /** How much of its room the stack takes, by whose words they are. */
 export function readsMeter(stack: Stack, budget: number): ReadsMeter {
-  const by = new Map<Whose, number>([['organization', 0], ['domains', 0], ['style', 0], ['you', 0]]);
+  const by = new Map<Whose, number>([['organization', 0], ['style', 0], ['domains', 0], ['space', 0], ['you', 0]]);
   for (const x of stack.parts) by.set(whoseOf(x), by.get(whoseOf(x))! + x.text.length);
   const parts = [...by].map(([whose, size]) => ({ whose, size }));
   return { parts, budget, size: parts.reduce((n, x) => n + x.size, 0) };
@@ -109,7 +109,7 @@ export interface SproutReadsModel {
 
 const PART: Readonly<Record<string, string>> = { facts: 'Facts about you', cards: 'Your cards', standing: 'Your own words' };
 export function sproutReadsModel(stack: Stack, reads: ReadsMeter): SproutReadsModel {
-  const title = (x: StackPart): string => (x.layer === 'estate' ? 'Your organization' : x.layer === 'domain' ? `Domain: ${x.name}` : x.layer === 'program' ? `Space: ${x.name}` : x.name.startsWith('persona ') ? `Style: ${x.name.slice(8)}` : (PART[x.name] ?? x.name));
+  const title = (x: StackPart): string => ({ estate: 'Your organization', persona: `Style: ${x.name}`, domain: x.name, space: `Space: ${x.name}`, area: `Area: ${x.name}`, person: PART[x.name] ?? x.name, role: 'Chief of staff' })[x.layer];
   return { reads, parts: stack.parts.map((x) => ({ whose: whoseOf(x), title: title(x), text: x.text })) };
 }
 

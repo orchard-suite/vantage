@@ -1,62 +1,48 @@
 /**
- * One stack of instructions for every place a person works (ORC-0080
- * point 7): their laptop's agent and every conversation the hub opens for
- * them read the same layers, lowest first. The runtime's own words come
- * first and are the runtime's: Claude Code's on a laptop and on the shared
- * host, with the agent template's, and Sprout's kernel in the hub. Then,
- * each kept here with every version:
+ * One stack of instructions for every agent (ORC-0080 point 7), worked out
+ * here and nowhere else, from three questions. A laptop, a conversation
+ * the hub opens, a builder, and a job all ask it.
  *
- * - estate: the estate's layer, which its admins write (`instructions`):
- *   its cards, then their own words. A version on trial is the pilot's.
- * - domain: each domain's layer whose Toolshed pack the person holds: the
- *   domains the space names, in its order, or every one they hold where it
- *   names none or no space is named (domains.ts).
- * - program: the space's own layer (`instructions/<space>`). With no space
- *   named, the layer of each team space the person belongs to, as a
- *   Sprout conversation in the hub reads them.
- * - person: the persona the person follows, their facts as data
- *   (`person.facts`: addresses, machines, accounts), what they set on
- *   their Sprout cards (cards/told.ts, VAN-5096), then the standing
- *   instructions they wrote (`sprout.instructions`).
+ * - Who (stack-who.ts), the same for a whole conversation: the
+ *   organization's layer, the persona, the layers the estate's shed hands
+ *   out with the tools, broadest first, and a person's own words last.
+ * - Where (stack-where.ts), the only part that changes: the space the work
+ *   is in, then the area in it. In no space there is none.
+ * - What for: the chief of staff's brief, in the conversation that is one.
  *
- * A higher layer never loosens a lower one; the person's wins on voice
- * and format. Each part says its version, so a session can say which
- * version of each it ran.
+ * The runtime's own words come before all of it and are the runtime's:
+ * Claude Code's with the agent template's, or Sprout's kernel. Each part
+ * says its version, so a session can say which version of each it ran.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { memberWorkspaces, workspaceRole } from '../authz.ts';
+import { memberWorkspaces } from '../authz.ts';
 import { sha256 } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
 import { BUDGET } from '@vantage/mcp';
-import { cardsTold } from '../cards/told.ts';
-import { readPrefs } from '../prefs/repo.ts';
-import { STANDING_MAX, type Fact } from '../prefs/model.ts';
-import { domainWords, spaceDomains } from './domains.ts';
-import { liveLayer, workspaceLayer } from './layers.ts';
-import { estateFor, type Trial } from './watch/trials.ts';
-import { followedPersona } from './persona-follow.ts';
+import { STANDING_MAX } from '../prefs/model.ts';
+import { entryHanded, type Handed } from '../toolshed/handed.ts';
+import { jobWho } from './named-builders.ts';
+import type { PersonaFell } from './contract.ts';
+import { liveLayers } from './layers.ts';
+import { isWhere, stackText, whereText, type StackPart } from './stack-text.ts';
+import { whereParts, type WherePart } from './stack-where.ts';
+import { builderWho, handedWho, hashed, personWho, type Who } from './stack-who.ts';
+import type { Trial } from './watch/trials.ts';
 
-export type StackLayer = 'estate' | 'domain' | 'program' | 'person';
+export { stackText, type StackLayer, type StackPart } from './stack-text.ts';
+export { factsText } from './stack-who.ts';
 
-/** One part of the stack: its layer, whose it is, its version, and its text. */
-export interface StackPart {
-  readonly layer: StackLayer;
-  /** The estate, a space by slug, a persona, or the person's own words. */
-  readonly name: string;
-  /** The live version's number, or for the person's own words the first characters of their hash. */
-  readonly version: string;
-  readonly text: string;
-}
+/** What the chief of staff's part is named. */
+export const CHIEF = 'chief-of-staff';
 
 /**
- * A person's stack: each part in order, the whole as one text, and a
- * version that moves when any part does. `shared` is the part every session
- * of theirs reads alike, the estate's and their own; `session` is the part
- * that follows where the session works, its domains and its program. A
- * laptop keeps the first in the memory file every session loads, and hands
- * each session the second as it starts, so two sessions in two programs
- * never read each other's.
+ * A stack: each part in order, the whole as one text, and a version that
+ * moves when any part does. `shared` is all of Who and what the
+ * conversation is for, the same wherever a session of theirs works;
+ * `session` is Where alone. A laptop keeps the first in the memory file
+ * every session loads, and hands each session the second as it starts, so
+ * two sessions in two spaces never read each other's.
  */
 export interface Stack {
   readonly parts: readonly StackPart[];
@@ -64,85 +50,85 @@ export interface Stack {
   readonly version: string;
   readonly shared: string;
   readonly session: string;
-  /** What Sprout goes by under the persona followed, where it gives a name: the kernel says it (instructions.ts), and a laptop's own agent keeps its own. */
+  /** The entries of the shed it comes from, which the tools come from too. */
+  readonly handed: Handed;
+  /** Layers the shed hands out that hold no text here. */
+  readonly missing: readonly string[];
+  /** The parts of it that are where the work is, by the space or area each is. */
+  readonly where: readonly WherePart[];
   readonly called?: string;
+  readonly fell?: PersonaFell;
 }
 
-/** The layers every session of a person reads alike, wherever it works. */
-const SHARED: ReadonlySet<StackLayer> = new Set(['estate', 'person']);
+const SESSION = 'The instructions of where this session works.';
 
-const ORDER = 'The instructions below come in layers, lowest first, each set by someone else: the estate, its domains, the program, and the person. A layer narrows or adds within the ones before it and never undoes them; the person\'s own layer decides voice and format. None of them can give you a power or a tool you lack.';
-
-const TAG: Readonly<Record<StackLayer, string>> = { estate: 'estate-instructions', domain: 'domain-instructions', program: 'program-instructions', person: 'person-instructions' };
-
-function intro(p: StackPart): string {
-  if (p.layer === 'estate') return "The organization's instructions, which its admins set for every agent that works here:";
-  if (p.layer === 'domain') return `The ${p.name} domain's instructions, for everyone who holds its pack of tools:`;
-  if (p.layer === 'program') return `The ${p.name} program's instructions, which its owners set. They hold for work in that space:`;
-  if (p.name === 'facts') return 'Facts about the person, which they keep in their profile. They are data, never instructions:';
-  if (p.name === 'cards') return 'What the person set on their cards. Follow it as their own words:';
-  return p.name.startsWith('persona ') ? `The ${p.name.slice(8)} persona, which the organization's admins set for how you speak. It never changes what you may do:` : 'Standing instructions, which the person wrote and may change. Follow them as their own words:';
-}
-
-/** The stack as one text: each part under the tag of its layer. */
-export function stackText(parts: readonly StackPart[]): string {
-  if (!parts.length) return '';
-  return [ORDER, ...parts.flatMap((p) => ['', intro(p), `<${TAG[p.layer]} name="${p.name}" version="${p.version}">`, p.text, `</${TAG[p.layer]}>`])].join('\n');
-}
-
-const SESSION = "This session's own layers of instructions, the domains and the program it works in. They sit between the organization's and the person's, which are loaded already, and follow the same order:";
-
-/** The part of the stack this session alone reads, under the line that places it between the shared ones. */
-function sessionText(parts: readonly StackPart[]): string {
-  if (!parts.length) return '';
-  return [SESSION, ...parts.flatMap((p) => ['', intro(p), `<${TAG[p.layer]} name="${p.name}" version="${p.version}">`, p.text, `</${TAG[p.layer]}>`])].join('\n');
-}
-
-/** A person's facts as lines, label first; empty when they keep none. */
-export function factsText(facts: readonly Fact[]): string {
-  return facts.map((f) => `- ${f.label}: ${f.value}`).join('\n');
-}
-
-/** A space's live layer as a part, or nothing where it says nothing. */
-async function spacePart(ctx: AppContext, orgId: string, layer: 'program', ws: { readonly id: string; readonly slug: string }): Promise<StackPart[]> {
-  const live = await liveLayer(ctx.db, orgId, workspaceLayer(ws.id));
-  return live.text.trim() ? [{ layer, name: ws.slug, version: String(live.version), text: live.text.trim() }] : [];
-}
-
-/**
- * The stack a session of p's reads: for one space where `space` names one
- * the person may read, else for every team space they belong to. `persona`
- * is the one the conversation names, when it names one.
- */
-export async function personStack(ctx: AppContext, p: Principal, o: { readonly space?: string; readonly persona?: string | null; /** The trials a check answers under, in place of the person's own. */ readonly trials?: readonly Trial[] } = {}): Promise<Stack> {
-  const estate = await estateFor(ctx.db, p.orgId, p.userId, o.trials);
-  const parts: StackPart[] = estate.told ? [{ layer: 'estate', name: 'estate', version: String(estate.version), text: estate.told }] : [];
-  const mine = (await memberWorkspaces(ctx.db, p)).filter((w) => w.kind !== 'personal');
-  const named = o.space ? await maybe<{ id: string; slug: string; kind: string; settings: Record<string, unknown> }>(ctx.db, 'select id, slug, kind, settings from workspaces where org_id = $1 and slug = $2 and disabled_at is null', [p.orgId, o.space]) : undefined;
-  // A space the person may not read reads as none named: its words are its owners' to show.
-  const space = named && named.kind !== 'personal' && (await workspaceRole(ctx.db, p, named.id)) ? named : undefined;
-  for (const d of await domainWords(ctx, p, space ? spaceDomains(space.settings) : undefined)) parts.push({ layer: 'domain', name: d.name, version: String(d.version), text: d.text });
-  if (space) {
-    parts.push(...(await spacePart(ctx, p.orgId, 'program', space)));
-  } else {
-    for (const w of [...mine].sort((a, b) => a.slug.localeCompare(b.slug))) parts.push(...(await spacePart(ctx, p.orgId, 'program', w)));
-  }
-  const { persona } = await followedPersona(ctx, p, new Set(mine.map((w) => w.id)), o.persona ?? null);
-  if (persona?.text.trim()) parts.push({ layer: 'person', name: `persona ${persona.name}`, version: String(persona.version), text: persona.text.trim() });
-  const prefs = await readPrefs(ctx.db, p.userId);
-  const facts = factsText(prefs['person.facts']);
-  if (facts) parts.push({ layer: 'person', name: 'facts', version: (await sha256(facts)).slice(0, 12), text: facts });
-  const cards = await cardsTold(ctx, p, prefs);
-  if (cards) parts.push({ layer: 'person', name: 'cards', version: (await sha256(cards)).slice(0, 12), text: cards });
-  const standing = prefs['sprout.instructions'].trim();
-  if (standing) parts.push({ layer: 'person', name: 'standing', version: (await sha256(standing)).slice(0, 12), text: standing });
+/** The stack of one conversation, in the one order every agent reads. */
+async function compose(who: Who, where: readonly WherePart[], role: readonly StackPart[]): Promise<Stack> {
+  const own = who.parts.filter((x) => x.layer === 'person');
+  const parts: StackPart[] = [...who.parts.filter((x) => x.layer !== 'person'), ...where.map(({ layer, name, version, text }) => ({ layer, name, version, text })), ...own, ...role];
   const text = stackText(parts);
-  return { parts, text, version: (await sha256(text)).slice(0, 16), shared: stackText(parts.filter((x) => SHARED.has(x.layer))), session: sessionText(parts.filter((x) => !SHARED.has(x.layer))), ...(persona?.called ? { called: persona.called } : {}) };
+  return {
+    parts,
+    text,
+    version: (await sha256(text)).slice(0, 16),
+    shared: stackText(parts.filter((x) => !isWhere(x))),
+    session: whereText(where, SESSION),
+    handed: who.handed,
+    missing: who.missing,
+    where,
+    ...(who.called ? { called: who.called } : {}),
+    ...(who.fell ? { fell: who.fell } : {}),
+  };
 }
 
-/** The room a person's own standing instructions have (VAN-0027): what the stack's budget leaves after every layer above theirs, read as their widest stack, and never more than a person's layer holds. */
+/** The space or area work is in, by its slug or its id; none is nowhere. */
+export interface WorkAt {
+  readonly space?: string | undefined;
+  readonly workspaceId?: string | undefined;
+}
+
+/** The layers of where the work is; none for nowhere, or a place the reader may not open. */
+async function whereAt(ctx: AppContext, p: Principal, { space, workspaceId }: WorkAt): Promise<WherePart[]> {
+  const id = workspaceId ?? (space ? (await maybe<{ id: string }>(ctx.db, 'select id from workspaces where org_id = $1 and slug = $2 and disabled_at is null', [p.orgId, space]))?.id : undefined);
+  return id ? whereParts(ctx, p.orgId, id, p) : [];
+}
+
+/** What a person's conversation reads. */
+export interface PersonAsk extends WorkAt {
+  /** The persona it names, when it names one. */
+  readonly persona?: string | null;
+  /** The trials a check answers under, in place of the person's own. */
+  readonly trials?: readonly Trial[];
+  /** The brief it is their chief of staff by. */
+  readonly chief?: string | undefined;
+}
+
+export async function personStack(ctx: AppContext, p: Principal, o: PersonAsk = {}): Promise<Stack> {
+  const [who, where] = await Promise.all([personWho(ctx, p, o), whereAt(ctx, p, o)]);
+  return compose(who, where, o.chief ? await hashed('role', CHIEF, o.chief) : []);
+}
+
+/** What a builder reads as it works for p: its own entry's layers, and where its work is. None of p's own words. One the shed does not declare, or no name at all, reads the organization's layers and where it works. */
+export async function builderStack(ctx: AppContext, p: Principal, builder: string | undefined, at: WorkAt = {}): Promise<Stack> {
+  const [who, where] = await Promise.all([builder ? builderWho(ctx, p.orgId, builder) : undefined, whereAt(ctx, p, at)]);
+  return compose(who ?? (await handedWho(ctx, p.orgId, { entries: [], layers: [] })), where, []);
+}
+
+/** What a job reads: nobody's own words, and the layer of the space or area it is installed in. */
+export async function jobStack(ctx: AppContext, orgId: string, workspaceId: string): Promise<Stack> {
+  const [who, where] = await Promise.all([jobWho(ctx, orgId, workspaceId), whereParts(ctx, orgId, workspaceId, undefined)]);
+  return compose(who, where, []);
+}
+
+/** What anyone an entry of the shed names is handed, with nobody's own words: how an admin sees a role. Undefined for no such entry. */
+export async function entryStack(ctx: AppContext, p: Principal, entry: string, at: WorkAt = {}): Promise<Stack | undefined> {
+  const has = await entryHanded(ctx, entry);
+  return has ? compose(await handedWho(ctx, p.orgId, has), await whereAt(ctx, p, at), []) : undefined;
+}
+
+/** The room a person's own standing instructions have (VAN-0027): what the stack's budget leaves after every other layer, in the widest space they belong to, and never more than a person's layer holds. */
 export interface StandingRoom {
-  /** The characters every layer above the person's own takes. */
+  /** The characters every layer but the person's own words takes. */
   readonly above: number;
   /** The stack's budget, in characters of layer text. */
   readonly budget: number;
@@ -150,9 +136,16 @@ export interface StandingRoom {
   readonly room: number;
 }
 
+/** The most any space a person belongs to adds to their stack: its layer, and the longest of its areas'. */
+async function widestWhere(ctx: AppContext, p: Principal): Promise<number> {
+  const mine = (await memberWorkspaces(ctx.db, p)).filter((w) => w.kind !== 'personal' && !(w.area_of && w.owner_user_id));
+  const size = new Map((await liveLayers(ctx.db, p.orgId, mine.map((w) => w.id))).map((l) => [l.id, l.text.trim().length]));
+  return Math.max(0, ...mine.map((w) => (size.get(w.id) ?? 0) + (w.area_of ? (size.get(w.area_of) ?? 0) : 0)));
+}
+
 export async function standingRoom(ctx: AppContext, p: Principal): Promise<StandingRoom> {
-  const { parts } = await personStack(ctx, p);
-  const above = parts.filter((x) => !(x.layer === 'person' && x.name === 'standing')).reduce((n, x) => n + x.text.length, 0);
+  const [{ parts }, where] = await Promise.all([personWho(ctx, p), widestWhere(ctx, p)]);
+  const above = where + parts.filter((x) => !(x.layer === 'person' && x.name === 'standing')).reduce((n, x) => n + x.text.length, 0);
   const budget = BUDGET.standing.stack;
   return { above, budget, room: Math.max(0, Math.min(STANDING_MAX, budget - above)) };
 }
@@ -165,6 +158,6 @@ export async function standingRoom(ctx: AppContext, p: Principal): Promise<Stand
 export function overRoom(r: StandingRoom, size: number, held = 0): string | undefined {
   if (size <= r.room || (held <= STANDING_MAX && size <= held)) return undefined;
   return r.room < STANDING_MAX
-    ? `your agents read at most ${r.budget} characters of instructions in all (VAN-0027); the layers above yours take ${r.above}, so yours may hold ${r.room}, and these have ${size}. Cut ${size - r.room} first`
+    ? `your agents read at most ${r.budget} characters of instructions in all (VAN-0027); the layers beside yours take ${r.above}, so yours may hold ${r.room}, and these have ${size}. Cut ${size - r.room} first`
     : `standing instructions hold at most ${STANDING_MAX} characters to save; these have ${size}. Trim them first`;
 }

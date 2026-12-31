@@ -9,13 +9,12 @@
  *   name Sprout goes by under it (`called`), kept with each version of the
  *   text, and says whether it is on and which teams it is open to, which
  *   change no text.
- * - `instructions/domain/<name>`: a domain's layer (ORC-0080 point 7), for
- *   everyone who holds the Toolshed pack of that name. Anyone reads it; an
- *   admin writes it, live at once.
- * - `instructions/<workspace>`: a workspace's layer. Its readers read it;
- *   its owner and admins write it, and it is live as it is saved. Its
- *   header's `domains:` names the domains its work reads, which changes no
- *   text.
+ * - `instructions/domain/<name>`: a layer the estate's shed hands out with
+ *   tools (ORC-0080 point 7): a division's, a department's, a team's, or a
+ *   role's. An entry of the shed names it, and says who holds it and what
+ *   it sits under. Anyone reads the text; an admin writes it, live at once.
+ * - `instructions/<workspace>`: a space's or an area's layer. Its readers
+ *   read it; its owner and admins write it, and it is live as it is saved.
  * - `instructions/@me`: what a session of the caller's is told, each part
  *   under the layer it came from. Read only: the person's own layer is
  *   their `sprout.instructions` preference, set on their settings page.
@@ -32,27 +31,27 @@
 import { parse, stringify } from 'yaml';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { isWorkspaceOwner, memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
+import { isWorkspaceOwner, type AccessibleWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
 import { sha256 } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
 import { ORG_CARDS_AT, orgCardsThing, saveEstate, writeOrgCards } from '../cards/org-save.ts';
 import { cardsThing, writeCards } from '../cards/text.ts';
-import { cardsTold } from '../cards/told.ts';
-import { readPrefs } from '../prefs/repo.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import type { ChangeResult } from '../text/change.ts';
-import { sproutLayers, type Layers } from './instructions.ts';
-import { DOMAIN_NAME, domainWords, spaceDomains } from './domains.ts';
-import { domainLayer, ESTATE, layerVersion, layerVersions, liveDomains, liveLayers, livePersonas, overLayer, personaLayer, saveLayer, workspaceLayer, type LayerKey, type LayerRow } from './layers.ts';
+import { BUILDER_NAME, buildersHere, declaredBuilders, namedBuilders } from './named-builders.ts';
+import { sproutKernel } from './instructions.ts';
+import { domainLayer, ESTATE, layerVersion, layerVersions, liveDomains, livePersonas, overLayer, personaLayer, saveLayer, workspaceLayer, type LayerKey, type LayerRow } from './layers.ts';
 import { PERSONA_CALLED, SPROUT_NAME } from './contract.ts';
-import { followedPersona } from './persona-follow.ts';
-import { factsText } from './stack.ts';
-import { estateFor } from './watch/trials.ts';
+import { personStack, type StackPart } from './stack.ts';
 import { keepPersona, persona as personaRow, personas, PERSONA_NAME, type PersonaRow } from './personas.ts';
 import { sproutSettings } from './settings.ts';
 import { can, overrides } from '../roles.ts';
+
+/** A handed layer's name: lowercase words joined by hyphens, as a pack's name is. */
+const DOMAIN_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** The address of the estate's layer; a workspace's is under it. */
 export const INSTRUCTIONS = 'instructions';
@@ -84,27 +83,10 @@ function targetOf(rest: string | undefined): Target {
   }
   if (rest.startsWith(`${DOMAIN}/`)) {
     const name = rest.slice(DOMAIN.length + 1);
-    if (!DOMAIN_NAME.test(name)) throw badRequest(`${domainAddress(name)}: a domain is named as its Toolshed pack is, lowercase words joined by hyphens, such as engineering`);
+    if (!DOMAIN_NAME.test(name)) throw badRequest(`${domainAddress(name)}: a domain's name is lowercase words joined by hyphens, as an entry of the shed names its layer, such as engineering`);
     return { kind: 'domain', name };
   }
   return { kind: 'workspace', slug: rest };
-}
-
-/** The team workspaces a person belongs to. */
-async function teamsOf(ctx: AppContext, p: Principal): Promise<AccessibleWorkspace[]> {
-  return (await memberWorkspaces(ctx.db, p)).filter((w) => w.kind !== 'personal');
-}
-
-/**
- * The layers of the estate, the persona, and the team workspaces a person
- * belongs to, as a session of theirs opens. `pick` is the persona the
- * conversation follows, when it names one.
- */
-export async function sessionLayers(ctx: AppContext, p: Principal, pick?: string | null): Promise<Layers> {
-  const teams = await teamsOf(ctx, p);
-  const [{ told: estate }, workspaces, { persona, fell }, domains, prefs] = await Promise.all([estateFor(ctx.db, p.orgId, p.userId), liveLayers(ctx.db, p.orgId, teams.map((w) => w.id)), followedPersona(ctx, p, new Set(teams.map((w) => w.id)), pick ?? null), domainWords(ctx, p), readPrefs(ctx.db, p.userId)]);
-  const cards = await cardsTold(ctx, p, prefs);
-  return { estate, domains: domains.map(({ name, text }) => ({ name, text })), facts: factsText(prefs['person.facts']), ...(cards ? { cards } : {}), ...(persona ? { persona } : {}), ...(fell ? { fell } : {}), workspaces: workspaces.map(({ slug, name, text }) => ({ slug, name, text })) };
 }
 
 const when = (d: Date | null): string => (d ? d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '');
@@ -165,16 +147,16 @@ async function layerThing(ctx: AppContext, p: Principal, t: LayerTarget): Promis
   const all = t.kind === 'estate' ? await personas(ctx.db, p.orgId) : [];
   const lives = t.kind === 'estate' ? await livePersonas(ctx.db, p.orgId) : new Map<string, { version: number; called: string }>();
   const domains = t.kind === 'estate' ? await liveDomains(ctx.db, p.orgId) : new Map<string, { version: number }>();
-  const named = ws ? spaceDomains(ws.settings) : undefined;
+  const here = ws ? namedBuilders(ws.settings) : undefined;
+  const at = ws ? await buildersHere(ctx, ws.id) : undefined;
   const header = {
     layer: ws ? `space ${ws.slug}` : row ? `persona ${row.name}` : t.kind === 'domain' ? `domain ${t.name}` : 'estate',
     ...persona,
-    ...(t.kind === 'domain' ? { reaches: `everyone who holds the Toolshed pack ${t.name}, in a space that names it or names no domains` } : {}),
-    ...(named ? { domains: named } : {}),
-    ...(ws ? { 'domains read': named ? 'the ones named under domains, by those who hold their pack' : 'none named: every domain a person holds the pack of; name some with domains: [<pack>], or domains: [] for none' } : {}),
+    ...(t.kind === 'domain' ? { reaches: 'everyone the estate\'s shed hands it to, with the tools of the entry that names it (layer), and of every entry under that one' } : {}),
+    ...(ws ? { builder: here?.builder ?? null, builders: here?.builders ?? [], ...(at?.default ? { 'a start takes': `${at.default.name}, ${at.from === ws.slug ? 'named here' : `from ${at.from}`}` } : {}) } : {}),
     live: live ? `version ${live.version}` : row || t.kind === 'domain' ? 'none; it says nothing, and the layers above hold alone' : 'none, the kernel alone',
     writes: ws
-      ? "this space's owner, or an admin; live as it is saved. domains (by pack name; [] is none, null is every one held) changes no text"
+      ? "this space's owner, or an admin; live as it is saved. builder (the one a start here takes; null is the nearest above it) and builders (the others it may pick), by the names the estate's shed declares, change no text"
       : row
         ? "an admin; live as it is saved. called is the name Sprout goes by in a conversation on it, kept with each version of the text (Sprout is no other name). on and teams (team spaces by slug; none is everyone) change no text"
         : "an admin; live as it is saved",
@@ -185,7 +167,7 @@ async function layerThing(ctx: AppContext, p: Principal, t: LayerTarget): Promis
           personas: all.map((r) => personaLine(r, slugs, lives.get(r.name), settings!.persona)),
           'a persona': `read and write ${personaAddress('<name>')}; writing a new name makes it`,
           'domain layers': [...domains].map(([name, d]) => `${name}: live version ${d.version}`),
-          'a domain': `read and write ${domainAddress('<pack>')}, named as its Toolshed pack; writing a new name makes it`,
+          'a domain': `read and write ${domainAddress('<name>')}, by the name an entry of the estate's shed gives it (layer); writing a new name makes it`,
         }
       : {}),
     ...(rows.length ? { versions: rows.map(versionLine) } : {}),
@@ -194,30 +176,34 @@ async function layerThing(ctx: AppContext, p: Principal, t: LayerTarget): Promis
   return { address, version: (await sha256(text)).slice(0, 16), text };
 }
 
-/** What a session of the caller's is told, each part under the layer it came from. */
+/** Where a part of the caller's own stack is set, as its heading says. */
+function partTitle({ layer, name }: StackPart): string {
+  switch (layer) {
+    case 'estate':
+      return `Organization: set by its admins, at ${INSTRUCTIONS}`;
+    case 'persona':
+      return `Persona ${name}: set by its admins, at ${personaAddress(name)}`;
+    case 'domain':
+      return `${name}: handed to you with your tools, at ${domainAddress(name)}`;
+    case 'space':
+    case 'area':
+      return `${layer === 'area' ? 'Area' : 'Space'} ${name}: set by its owners, at ${instructionsAddress(name)}`;
+    case 'role':
+      return 'What the conversation is for';
+    case 'person':
+      return name === 'facts' ? 'Your facts: the person.facts preference, on the About me card' : name === 'cards' ? `You: your Sprout cards, at ${instructionsAddress(MINE)}/cards` : 'You: your own, the sprout.instructions preference on your settings page';
+  }
+}
+
+/** What a session of the caller's is told in no space, each part under the layer it came from. */
 async function mineThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
-  const who = await maybe<{ name: string; email: string | null }>(ctx.db, 'select coalesce(display_name, subject) as name, email from users where id = $1', [p.userId]);
-  const prefs = await readPrefs(ctx.db, p.userId);
-  const layers = await sessionLayers(ctx, p);
-  const parts = sproutLayers({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: overrides(p), standing: prefs['sprout.instructions'], layers, called: layers.persona?.called });
-  const title = (l: (typeof parts)[number]): string =>
-    l.layer === 'kernel'
-      ? "Kernel: Vantage's own, in its code"
-      : l.layer === 'estate'
-        ? `Estate: set by its admins, at ${INSTRUCTIONS}`
-        : l.layer === 'persona'
-          ? `Persona ${l.persona}: set by its admins, at ${personaAddress(l.persona)}`
-          : l.layer === 'facts'
-            ? 'Your facts: the person.facts preference, on the About me card'
-            : l.layer === 'cards'
-            ? 'You: your Sprout cards, at instructions/@me/cards'
-            : l.layer === 'domain'
-            ? `Domain ${l.domain}: for those who hold its pack, at ${domainAddress(l.domain)}`
-            : l.layer === 'workspace'
-            ? `Space ${l.workspace}: set by its owners, at ${instructionsAddress(l.workspace)}`
-            : 'You: your own, the sprout.instructions preference on your settings page';
-  const follows = layers.persona ? `A new conversation of yours follows the ${layers.persona.name} persona${layers.persona.called ? `, and Sprout goes by ${layers.persona.called} in it` : ''}; pick another in a conversation, or set your default (the sprout.persona preference) on your settings page.` : 'No persona is open to you, so the layers above yours hold alone.';
-  const text = [`# What Sprout is told when a conversation of yours opens`, '', 'Each part names the layer it came from. A lower layer narrows or adds within the ones above it and never undoes them.', '', follows, '', ...parts.flatMap((l) => [`## ${title(l)}`, '', l.text, ''])].join('\n');
+  const [who, stack] = await Promise.all([maybe<{ name: string; email: string | null }>(ctx.db, 'select coalesce(display_name, subject) as name, email from users where id = $1', [p.userId]), personStack(ctx, p)]);
+  const kernel = sproutKernel({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: overrides(p), called: stack.called });
+  const persona = stack.parts.find((x) => x.layer === 'persona')?.name;
+  const follows = persona ? `A new conversation of yours follows the ${persona} persona${stack.called ? `, and Sprout goes by ${stack.called} in it` : ''}; pick another in a conversation, or set your default (the sprout.persona preference) on your settings page.` : 'No persona says anything to you, so the other layers hold alone.';
+  const missing = stack.missing.length ? [`The shed hands you ${stack.missing.join(', ')}, which ${stack.missing.length === 1 ? 'says' : 'say'} nothing yet: an admin writes ${stack.missing.map(domainAddress).join(', ')}.`, ''] : [];
+  const parts = [{ title: "Kernel: Vantage's own, in its code", text: kernel }, ...stack.parts.map((x) => ({ title: partTitle(x), text: x.text }))];
+  const text = ['# What Sprout is told when a conversation of yours opens', '', "Each part names the layer it came from, broadest first. Each narrows or adds within the ones before it and never undoes them. Work in a space also reads that space's own layer, then its area's, after the ones handed to you and before your own.", '', follows, '', ...missing, ...parts.flatMap((x) => [`## ${x.title}`, '', x.text, ''])].join('\n');
   return { address: instructionsAddress(MINE), version: (await sha256(text)).slice(0, 16), text };
 }
 
@@ -226,14 +212,17 @@ export async function instructionsThing(ctx: AppContext, p: Principal, rest: str
   return t.kind === 'mine' ? mineThing(ctx, p) : t.kind === 'cards' ? cardsThing(ctx, p, t.card) : t.kind === 'org-cards' ? orgCardsThing(ctx, p, t.card) : layerThing(ctx, p, t);
 }
 
-/** What a write gives: its body, the version its header asks to go back to, the name a persona gives Sprout (empty is Sprout's own), a persona's state its header sets, and the domains a space's header names (null clears them). */
+/** What a write gives: its body, the version its header asks to go back to, the name a persona gives Sprout (empty is Sprout's own), and a persona's state its header sets. */
 export interface LayerWrite {
   readonly body: string;
   readonly restore?: number;
   readonly called?: string;
   readonly on?: boolean;
   readonly teams?: readonly string[];
-  readonly domains?: readonly string[] | null;
+  /** The builder a start in the space takes with no pick; null is the nearest one above it. */
+  readonly builder?: string | null;
+  /** The others a start there may pick. */
+  readonly builders?: readonly string[];
 }
 
 /** The name a header gives Sprout, held to what a name may be; Sprout's own, or none, is kept as empty. */
@@ -261,15 +250,19 @@ export function layerBody(text: string): LayerWrite {
   const teams = 'teams' in h ? (h.teams ?? []) : undefined;
   if (teams !== undefined && !(Array.isArray(teams) && teams.every((x) => typeof x === 'string'))) throw badRequest('teams lists team spaces by slug: teams: [shop]');
   const called = 'called' in h ? calledOf(h.called) : undefined;
-  const domains = 'domains' in h ? h.domains : undefined;
-  if (domains !== undefined && domains !== null && !(Array.isArray(domains) && domains.every((x) => typeof x === 'string' && DOMAIN_NAME.test(x)))) throw badRequest('domains lists domains by their Toolshed pack name: domains: [engineering]; [] for none, null for every one a person holds');
+  if ('domains' in h) throw badRequest("a space names no domains: the estate's shed says who reads each layer, the same in every space. Take domains: out");
+  const builder = 'builder' in h ? (h.builder ?? null) : undefined;
+  if (typeof builder === 'string' ? !BUILDER_NAME.test(builder) : builder !== undefined && builder !== null) throw badRequest('builder is the name of one the estate\'s shed declares: builder: platform-builder; null for the nearest one above the space');
+  const builders = 'builders' in h ? (h.builders ?? []) : undefined;
+  if (builders !== undefined && !(Array.isArray(builders) && builders.every((x) => typeof x === 'string' && BUILDER_NAME.test(x)))) throw badRequest('builders lists the others a start here may pick, by name: builders: [docs-builder]');
   return {
     body: text.slice(m[0].length).trim(),
     ...(restore !== undefined ? { restore } : {}),
     ...(called !== undefined ? { called } : {}),
     ...(typeof h.on === 'boolean' ? { on: h.on } : {}),
     ...(teams !== undefined ? { teams: teams as string[] } : {}),
-    ...(domains !== undefined ? { domains: domains === null ? null : [...new Set(domains as string[])] } : {}),
+    ...(builder !== undefined ? { builder: builder as string | null } : {}),
+    ...(builders !== undefined ? { builders: [...new Set(builders as string[])] } : {}),
   };
 }
 
@@ -293,13 +286,26 @@ async function writePersonaState(ctx: AppContext, p: Principal, name: string, w:
   return `${name} is ${next.active ? 'on' : 'off'} and open to ${next.teams.length ? `${next.teams.length} team${next.teams.length === 1 ? '' : 's'}` : 'everyone'}`;
 }
 
-/** Sets the domains a space's work reads, or clears them so it reads every domain a person holds; answers what changed, for the message. */
-async function writeSpaceDomains(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, domains: readonly string[] | null): Promise<string | undefined> {
-  const was = spaceDomains(ws.settings) ?? null;
-  if (JSON.stringify(was) === JSON.stringify(domains)) return undefined;
-  await ctx.db.query(domains === null ? "update workspaces set settings = settings - 'domains' where id = $1" : "update workspaces set settings = jsonb_set(settings, '{domains}', $2::jsonb) where id = $1", domains === null ? [ws.id] : [ws.id, JSON.stringify(domains)]);
-  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.domains.set', surface: p.surface, target: `workspace:${ws.id}`, details: { before: was, after: domains } });
-  return domains === null ? `${ws.slug} reads every domain a person holds` : domains.length ? `${ws.slug} reads the domains ${domains.join(', ')}` : `${ws.slug} reads no domain`;
+/** Whether they change the instructions and the builders of a place they may write in: a space's owner, and for an area of one, its steward and its space's owner. */
+export async function setsLayer(ctx: Pick<AppContext, 'db'>, p: Principal, ws: AccessibleWorkspace): Promise<boolean> {
+  if (isWorkspaceOwner(p, ws) || (ws.area_of !== null && ws.steward_user_id === p.userId)) return true;
+  const space = ws.area_of ? await workspaceById(ctx.db, ws.area_of) : undefined;
+  return space !== undefined && isWorkspaceOwner(p, space);
+}
+
+/** Sets the builder a start in a space takes, and the others it may pick; answers what changed, for the message. Each is one the shed declares, or one the space names already. */
+async function writeSpaceBuilders(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, w: LayerWrite): Promise<string | undefined> {
+  if (w.builder === undefined && w.builders === undefined) return undefined;
+  const was = namedBuilders(ws.settings);
+  const builder = w.builder === undefined ? was.builder : (w.builder ?? undefined);
+  const builders = [...(w.builders ?? was.builders)];
+  if (builder === was.builder && builders.join() === was.builders.join()) return undefined;
+  const declared = new Set((await declaredBuilders(ctx)).map((b) => b.name));
+  const unknown = [builder, ...builders].filter((n): n is string => n !== undefined && !declared.has(n) && n !== was.builder && !was.builders.includes(n));
+  if (unknown.length) throw badRequest(`${unknown.join(', ')}: no builder of that name in the estate's shed; it declares ${[...declared].join(', ') || 'none'}`);
+  await ctx.db.query("update workspaces set settings = jsonb_strip_nulls((settings - 'builder' - 'builders') || $2::jsonb) where id = $1", [ws.id, JSON.stringify({ builder: builder ?? null, builders: builders.length ? builders : null })]);
+  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.builders.set', surface: p.surface, target: `workspace:${ws.id}`, details: { before: was, after: { ...(builder ? { builder } : {}), builders } } });
+  return `work in ${ws.slug} is built by ${builder ?? 'the nearest builder above it'}${builders.length ? `, or ${builders.join(', ')} where a start picks it` : ''}`;
 }
 
 /** Saves a new version of a layer, or goes back to an old one; a persona's header also sets whether it is on and its teams. */
@@ -309,14 +315,14 @@ export async function writeInstructions(ctx: AppContext, p: Principal, rest: str
   if (t.kind === 'org-cards') return writeOrgCards(ctx, p, t.card, text);
   if (t.kind === 'mine') throw badRequest(`${instructionsAddress(MINE)} is read only; your own layer is your sprout.instructions preference, which only you set, signed in, on your settings page`);
   const ws = t.kind === 'workspace' ? await layerOf(ctx, p, t.slug, 'author') : undefined;
-  if (ws ? !isWorkspaceOwner(p, ws) : !can(p, 'sprout', 'act')) throw forbidden(ws ? `only ${ws.slug}'s owner or an admin changes its instructions` : t.kind === 'persona' ? "only an admin changes Sprout's personas" : t.kind === 'domain' ? "only an admin changes a domain's instructions" : "only an admin changes the estate's instructions");
+  if (ws ? !(await setsLayer(ctx, p, ws)) : !can(p, 'sprout', 'act')) throw forbidden(ws ? `only ${ws.area_of ? `${ws.slug}'s steward, its space's owner,` : `${ws.slug}'s owner`} or an admin changes its instructions` : t.kind === 'persona' ? "only an admin changes Sprout's personas" : t.kind === 'domain' ? "only an admin changes a domain's instructions" : "only an admin changes the estate's instructions");
   const address = addressFor(t, ws);
   const key = keyFor(t, ws);
   const w = layerBody(text);
   const { restore } = w;
-  if (w.domains !== undefined && !ws) throw badRequest(`${address}: only a space's layer names domains`);
+  if ((w.builder !== undefined || w.builders !== undefined) && !ws) throw badRequest(`${address}: only a space or an area names its builders`);
   if (w.called !== undefined && t.kind !== 'persona') throw badRequest(`${address}: only a persona gives Sprout a name (called)`);
-  const state = t.kind === 'persona' ? await writePersonaState(ctx, p, t.name, w) : ws && w.domains !== undefined ? await writeSpaceDomains(ctx, p, ws, w.domains) : undefined;
+  const state = t.kind === 'persona' ? await writePersonaState(ctx, p, t.name, w) : ws ? await writeSpaceBuilders(ctx, p, ws, w) : undefined;
   let next = w.body;
   let old: LayerRow | undefined;
   let called = w.called;

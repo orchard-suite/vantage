@@ -16,7 +16,7 @@ import { hubTools, sproutDoor } from '../mcp/index.ts';
 import { waitsAlone } from '../live/hub-tools.ts';
 import { bare } from '../testing.ts';
 import { WEB_TOOLS } from './web.ts';
-import { CHIEF_OF_STAFF, NO_LAYERS, sproutKernel } from './instructions.ts';
+import { CHIEF_OF_STAFF, sproutKernel } from './instructions.ts';
 import { sproutServer } from './tool-asks.ts';
 
 const PIN = join(import.meta.dir, 'evals', 'surface.json');
@@ -32,15 +32,15 @@ async function surface(): Promise<Record<string, unknown>> {
   const front = inProcess(door.server);
   const hub = inProcess(hubTools(t.ctx, me.principal));
   const own = inProcess(sproutServer(true, { makers: [{ name: 'deck-builder', title: 'Build a deck' }], offer: async () => '', gap: async () => '' }));
-  const person = { name: 'Ada', email: 'ada@example.com', admin: false, standing: '', layers: NO_LAYERS };
+  const person = { name: 'Ada', email: 'ada@example.com', admin: false };
   const out = {
-    // The kernel the runtime reads back as each conversation's `chat` (shared-back.ts), for a member, an admin, the web, and the day's conversation with the chief of staff skill that ships with Vantage (VAN-5042 point 17).
+    // The kernel the runtime reads back as each conversation's `chat` (shared-back.ts), for a member, an admin, the web, and a persona's own name; then the brief the day's conversation is the chief of staff by, the skill that ships with Vantage (VAN-5042 point 17).
     kernel: {
       member: hash(sproutKernel(person)),
       admin: hash(sproutKernel({ ...person, admin: true })),
       web: hash(sproutKernel({ ...person, web: true })),
       named: hash(sproutKernel({ ...person, called: 'Juniper' })),
-      chief: hash(sproutKernel({ ...person, chief: CHIEF_OF_STAFF })),
+      chief: hash(CHIEF_OF_STAFF),
     },
     // The web, where an estate turns it on (VAN-5042 point 18).
     web: [...WEB_TOOLS],

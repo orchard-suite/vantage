@@ -48,7 +48,7 @@ function Card({ c }: { readonly c: SproutCard }) {
   );
 }
 
-const WHOSE: Readonly<Record<Whose, string>> = { organization: 'Your organization', domains: 'your domains', style: 'your style', you: 'you' };
+const WHOSE: Readonly<Record<Whose, string>> = { organization: 'Your organization', space: 'the space you are in', domains: 'your domains', style: 'your style', you: 'you' };
 
 function Meter({ m }: { readonly m: ReadsMeter }) {
   return (

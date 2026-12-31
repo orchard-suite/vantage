@@ -7,20 +7,24 @@
  */
 import type { Principal } from '../../auth/principal.ts';
 import type { AppContext } from '../../context.ts';
+import { CHIEF_FACTS } from '../chat-facts.ts';
 import { CHIEF_OF_STAFF, skillBody } from '../instructions.ts';
 import { sproutSettings } from '../settings.ts';
 import { calledName, ESTATE } from './names.ts';
 import { liveSkill, type SkillRow } from './store.ts';
 import { writeSkill } from './text.ts';
 
-/** The brief for a day's conversation, from the skills it began with. */
+/** What only that conversation shows, then the words that fill the slot. */
+const brief = (words: string): string => `${CHIEF_FACTS}\n\n${words}`;
+
+/** The brief for a day's conversation, from the skills it began with: the last part of its stack (stack.ts). */
 export async function chiefOfStaff(ctx: AppContext, orgId: string, conversationId: string, skills: readonly SkillRow[]): Promise<string> {
   const { chief } = await sproutSettings(ctx.db, orgId);
-  if (!chief) return CHIEF_OF_STAFF;
+  if (!chief) return brief(CHIEF_OF_STAFF);
   const skill = skills.find((s) => s.origin === 'estate' && calledName(s) === chief);
   const text = skill ? skillBody(skill.files['SKILL.md'] ?? '') : '';
   if (!text) ctx.log.warn('sprout.chief.default', { conversationId, chief, reason: skill ? 'empty' : 'not loaded' });
-  return text || CHIEF_OF_STAFF;
+  return brief(text || CHIEF_OF_STAFF);
 }
 
 /** The estate's own chief of staff, where it has written none by another name. */

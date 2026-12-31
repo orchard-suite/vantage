@@ -4,15 +4,16 @@
  * conversation the hub opens for them reads. The plugin's session-start
  * hook (scripts/stack-check.sh) refreshes it in two parts with a shell and
  * curl alone, so a laptop with no runtime installed gets it (VAN-3167).
- * The part every session reads alike, the estate's and the person's, is
- * the whole of the user memory file the runtime loads
- * (`~/.claude/CLAUDE.md`, or the file `VANTAGE_STACK_INTO` names), with
+ * All of who the person is (the organization's layer, the persona, the
+ * layers handed out with their tools, and their own words), which is the
+ * same wherever they work, is the whole of the user memory file the
+ * runtime loads (`~/.claude/CLAUDE.md`, or the file `VANTAGE_STACK_INTO` names), with
  * the machine's facts the estate generates on top
  * (`VANTAGE_MACHINE_FACTS`). Nothing in it is written by hand: the first
  * time, what the person had written there goes to the hub as their own
- * instructions, and from then the hub is the source. The part that follows
- * where a session works, its domains and its program, is handed to that
- * session alone as the hook's own words, so two sessions in two programs
+ * instructions, and from then the hub is the source. The instructions of
+ * where a session works, its space and the area in it, are handed to that
+ * session alone as the hook's own words, so two sessions in two spaces
  * never read each other's. The hub works out what the hook says
  * (`POST /session/stack`); this file holds the words both sides share.
  */
@@ -39,12 +40,12 @@ export interface StackPartLine {
   readonly version: string;
 }
 
-/** The parts a stack lists, as one short phrase: "estate 3, program shop 2, person standing 1a2b". */
+/** The parts a stack lists, as one short phrase: "estate 3, space shop 2, person standing 1a2b". */
 const partsLine = (parts: readonly StackPartLine[]): string => parts.map((p) => `${p.layer}${p.name === p.layer ? '' : ` ${p.name}`} ${p.version}`).join(', ');
 
 /** The line a session starts with: the stack's version and parts, and where the shared part is. */
-export function stackLine(hub: string, a: { readonly version: string; readonly parts: readonly StackPartLine[]; readonly space?: string | undefined; readonly into?: string | undefined }): string {
+export function stackLine(hub: string, a: { readonly version: string; readonly parts: readonly StackPartLine[]; readonly space?: string | undefined; readonly into?: string | undefined; /** Whether the words after this line hold the space's own. */ readonly here?: boolean }): string {
   const what = a.parts.length ? `version ${a.version} (${partsLine(a.parts)})` : 'no layers yet';
-  const where = a.into ? `; the estate's and yours are in ${a.into}, and this session's own are below` : '';
+  const where = a.into ? `; they are in ${a.into}${a.here ? ', and those of where you work are below' : ''}` : '';
   return `Your instructions from ${hub} ${a.space ? `for work in ${a.space}` : 'for work in no space'}: ${what}${where}.`;
 }
