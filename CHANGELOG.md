@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.181.1](https://github.com/orchard-suite/vantage/compare/v11.181.0...v11.181.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** stop alarms on a connector's checks ([e36d08b](https://github.com/orchard-suite/vantage/commit/e36d08ba7ca6eb6bae75f99a57d03083b7920b3e))
+
 ## [11.181.0](https://github.com/orchard-suite/vantage/compare/v11.180.4...v11.181.0) (2026-12-31)
 
 ### Features
