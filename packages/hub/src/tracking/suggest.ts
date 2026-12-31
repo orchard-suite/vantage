@@ -32,6 +32,7 @@ import { checkLabels } from './label-check.ts';
 import { suggestionText } from './event-text.ts';
 import { othersIn, setFrom, type SetInput } from './request-set.ts';
 import type { RequestSet } from './request-set-shape.ts';
+import { keepTitles } from '../writing/title.ts';
 
 /** One line of why, for each value. */
 export const WHY_MAX = 300;
@@ -134,7 +135,10 @@ export async function suggest(ctx: AppContext, p: Principal, ref: string, input:
     if (w.length > WHY_MAX) throw badRequest(tooLong('why', w.length, `why.${need} is one line, at most ${WHY_MAX} characters`));
     why[need] = w;
   }
-  const set = input.set ? await setFrom(ctx.db, s, input.set, async (v) => String(await valueOf(ctx, p, def, s.workspaceId, 'work', v))) : undefined;
+  // New work a set becomes is filed under this title, so it is read as any title an agent writes is.
+  const fresh = input.set?.new;
+  const asSet = fresh ? { ...input.set, new: { ...fresh, title: (await keepTitles(ctx, p, [fresh.title], 'change', input.set?.need)).titles[0] ?? fresh.title } } : input.set;
+  const set = asSet ? await setFrom(ctx.db, s, asSet, async (v) => String(await valueOf(ctx, p, def, s.workspaceId, 'work', v))) : undefined;
   if (set && needs.includes('work')) {
     // One need, one piece of work: a pick that becomes work takes the set's.
     if (!set.work) throw badRequest(`${move.label ?? move.to} takes the work the set shares: name it once on the set, with work (an item that exists) or new (its title and kind)`);

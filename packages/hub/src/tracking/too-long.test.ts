@@ -51,36 +51,36 @@ const base = world(async (t) => {
 async function seeded() {
   const t = await base();
   const { me, p } = t.made;
-  return { t, p, headers: me.headers };
+  return { t, p, agent: { ...p, surface: 'mcp' as const }, headers: me.headers };
 }
 
 describe('a too-long title says its length', () => {
-  test('a written title, and a copied one past the stored limit', async () => {
-    const { t, p } = await seeded();
-    const written = await refusal(put(t.ctx, p, { kind: 'SW', title: said(WRITTEN_TITLE_MAX + 15) }, 'w1'));
-    expect(written.message).toStartWith(`this title is ${WRITTEN_TITLE_MAX + 15} characters; a title is 1 to ${WRITTEN_TITLE_MAX} characters`);
-    expect(written.message).toContain('guide#writing-for-a-person');
+  test('a title past the stored limit, written or copied; a merely long one an agent writes is saved with a word that it runs long', async () => {
+    const { t, p, agent } = await seeded();
+    expect((await put(t.ctx, agent, { kind: 'SW', title: said(WRITTEN_TITLE_MAX + 15) }, 'w0')).line).toContain(`it is ${WRITTEN_TITLE_MAX + 15} characters; a title is at most ${WRITTEN_TITLE_MAX}`);
+    const written = await refusal(put(t.ctx, agent, { kind: 'SW', title: said(TITLE_MAX + 1) }, 'w1'));
+    expect(written.message).toStartWith(`this title is ${TITLE_MAX + 1} characters; a title is 1 to ${WRITTEN_TITLE_MAX} characters`);
     const copied = await refusal(put(t.ctx, p, { kind: 'SW', title: said(TITLE_MAX + 1), copied: true }, 'w2'));
     expect(copied.message).toBe(`this title is ${TITLE_MAX + 1} characters; a title is 1 to ${TITLE_MAX} characters`);
     expect((await refusal(put(t.ctx, p, { kind: 'SW', title: '  ' }, 'w3'))).message).toStartWith('a title is 1 to');
   });
 
-  test('a new plan started like one', async () => {
-    const { t, p } = await seeded();
-    expect((await refusal(stamp(t.ctx, p, 'AUTH-1', { title: said(WRITTEN_TITLE_MAX + 1) }, 's1'))).message).toStartWith(`this title is ${WRITTEN_TITLE_MAX + 1} characters; a title is 1 to ${WRITTEN_TITLE_MAX}`);
+  test('a new plan an agent starts like one', async () => {
+    const { t, agent } = await seeded();
+    expect((await refusal(stamp(t.ctx, agent, 'AUTH-1', { title: said(TITLE_MAX + 1) }, 's1'))).message).toContain(`this title is ${TITLE_MAX + 1} characters; a title is 1 to ${WRITTEN_TITLE_MAX}`);
   });
 
   test('a change a proposal makes', () => {
     const block = (title: string) => `\`\`\`proposal\nreason: Two pieces of work.\nchanges:\n  - { id: c1, do: create, kind: SW, title: ${title} }\n\`\`\``;
-    expect(thrown(() => parseProposal(block(said(WRITTEN_TITLE_MAX + 4))))).toContain(`changes.0.title this title is ${WRITTEN_TITLE_MAX + 4} characters; a title is 1 to ${WRITTEN_TITLE_MAX}`);
+    expect(thrown(() => parseProposal(block(said(TITLE_MAX + 4))))).toContain(`changes.0.title this title is ${TITLE_MAX + 4} characters; a title is 1 to ${WRITTEN_TITLE_MAX}`);
     const note = `\`\`\`proposal\nreason: Gone.\nchanges:\n  - { id: c1, do: drop, item: AUTH-1, note: ${said(4_001)} }\n\`\`\``;
     expect(thrown(() => parseProposal(note))).toContain('changes.0.note this note is 4001 characters; a note is at most 4000');
   });
 
-  test('a piece of a split', async () => {
-    const { t, p } = await seeded();
-    const e = await refusal(reshape(t.ctx, p, 'AUTH-1', { do: 'split', into: [{ title: 'Cache the list prices' }, { title: said(WRITTEN_TITLE_MAX + 2) }] }, 'r1'));
-    expect(e.message).toStartWith(`this title is ${WRITTEN_TITLE_MAX + 2} characters; each piece has a title`);
+  test('a piece of a split an agent makes', async () => {
+    const { t, agent } = await seeded();
+    const e = await refusal(reshape(t.ctx, agent, 'AUTH-1', { do: 'split', into: [{ title: 'Cache the list prices' }, { title: said(TITLE_MAX + 2) }] }, 'r1'));
+    expect(e.message).toStartWith(`this title is ${TITLE_MAX + 2} characters; each piece has a title`);
   });
 });
 

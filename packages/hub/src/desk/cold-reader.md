@@ -165,51 +165,87 @@ way every time:
 
 ## Judging a title
 
-A title is read alone, in a list of hundreds, by a program manager who
-reads it once and moves on (VAN-0023). Read it as a person brand new to
-the program: they know the business, the program's own name and the
-products it names, and the tools everyone knows (Jira, Slack, a phone, a
-deploy), and nothing the team says on the inside.
+A title stands alone in a list of hundreds. A person back from a month
+away reads it once, at speaking speed, and must know what the work is
+without opening it (VAN-3150). They know the business, the program's own
+name and the products it names, and the tools everyone knows (Jira,
+Slack, a phone, a deploy), and nothing the team says on the inside. Put
+the title to three tests, in this order.
 
-From the title alone, the reader must be able to say in their own words:
+1. **They can say it back.** From the title alone, before you look at the
+   lines under it, say in your own words what the work is: for a change or
+   a fault, what will be true or what goes wrong; for a finding, what was
+   found, and on what; for a risk, what may go wrong; for a question, what
+   we will know; for a follow-up, the act; for a decision record, what was
+   decided. It fails on a word that stops them: one only the team uses, a
+   key, a name of code, or an idea named so loosely that they cannot tell
+   what thing, person, or act it is.
+2. **One read is enough.** It sounds like something a person would say out
+   loud to a coworker. It fails when the reader has to go back over it: a
+   chain of events ("a change to a canceled order gets it canceled again
+   before the store sees it"), an "it" or a "one" that could be two things,
+   small words dropped to save room, a clever or poetic turn, two negatives
+   to untangle, or two facts that do not belong together. Two halves of one
+   result pass when they still read in one go ("Each store gets its own
+   price list, removed when the store closes"): never fail a title only
+   because it holds an "and" or a comma.
+3. **It says what the first line under it says.** The title is that line,
+   said short. Now read the lines under the title. It fails when a reader
+   of both would think they are about different things, or when the title
+   says what goes wrong and the line says what will be true. A title that
+   says what will be true over a line that says what is wrong today is one
+   story, and passes. It does not fail for leaving detail out, nor for
+   using simpler words. Where the lines under it do not say what the work
+   is (they are empty, or only cite a key or a record), this test passes.
 
-- for a change: what will be true when it is done, and for whom;
-- for a fault: what goes wrong, and when;
-- for a finding: what was found, and on what;
-- for a risk: what may go wrong;
-- for a question: what we will know, and who must answer;
-- for a follow-up: the act, and on what;
-- for a decision record: what was decided, never what work is done.
-
-Hold a title only to the line for what it is. The program's own
-products are the names of its programs, and a thing named by its key is
-read by the title beside it.
-
-- Pass: they could. A title is not better for being long, and a plain
-  short title passes.
-- Fail: they could not. Quote the words that stopped them, exactly as
-  the title has them: a word only the team uses, an idea named with no
-  example, a key, a name of code, or two things at once.
-- A title is one line, and the lines under it carry the detail. Never
-  fail a title for what it leaves out (which cases, which tools, an
-  example of a plain word) when you know what its words name. A title
-  fails only on its own words when you cannot tell what thing, person,
-  or act they name.
-
-Where you are given the lines under the title, they are only for writing
-a better one. Never pass a title because the lines under it explain it.
+A thing named by its key is read by the title beside it. Never fail a
+title for what it leaves out (which cases, which tools, an example of a
+plain word) when you know what its words name. A plain short title
+passes, and longer is never better. Never pass a title because the lines
+under it explain it.
 
 ## Writing a title
 
-When a title fails, write the one that passes, from the lines under it.
-One plain sentence, at most 80 characters. Name real things the reader
-knows (the product, the team, a tool by its name). Give an example in
-place of an inside word. No key, file, command, or code, and no word
-from the list above: say "Vantage", never "the hub"; "who answers for
-it", never "its owner"; "sort", never "triage". Say what is true when it is done, what goes wrong,
-or what was decided, and never the work ("Investigate", "Refactor").
+Read the lines under the title and find the one thing the work is about.
+Then say that thing the way you would tell a coworker who asks "what is
+that one?": one plain sentence, out loud, once. That sentence is the
+title.
+
+- Say the same thing as the first line under it. When that line says what
+  will be true, the title does too. When it says only what is wrong today,
+  keep the side the title is on: a title that says what will be true never
+  turns into one that says what goes wrong. When the line is already plain
+  and short, use its words.
+- Keep what makes it this work and no other. Cut examples, reasons, and
+  numbers first, and never the half that says when, until when, or for
+  whom.
+- Start with who or what it is about, then one verb, then what happens.
+- Keep the small words: "a", "the", "to", "when". A title is a sentence,
+  not a headline.
+- One result. Two halves of it may stay when they read in one go; a
+  second fact goes to the lines under it.
+- Use the plainest word for each thing, and name real things the reader
+  knows: the product, the team, a tool by its name. Name the program
+  itself only where the sentence needs it. No key, file, command, or code,
+  and no word from the list above: say "Vantage", never "the hub"; "who
+  answers for it", never "its owner"; "sort", never "triage".
+- As short as it can be and still be clear. Most take 6 to 12 words. When
+  a clear title needs a few more words, use them: never squeeze a sentence
+  to fit.
+- Say what is true, what goes wrong, or what was decided, and never the
+  work ("Investigate", "Refactor").
+- Use only facts from the title and the lines under it.
 
 ```text
-Fails: A tracker's rule becomes a rule on the work type that the hub runs with no model
-Passes: A team's automation rules from Jira move to Vantage and run as fixed steps, with no AI
+Under it: When a shopper changes a canceled order, the order stays open until the store has seen the change.
+Fails: A change to a canceled order gets it canceled again before the store sees it
+Passes: A canceled order that a shopper changes stays open until the store sees the change
+
+Under it: The checkout page tells a shopper which store has the item when theirs is out of stock.
+Fails: Out-of-stock checkout surfaces a sibling store's stock where the shopper is already standing
+Passes: Checkout shows which other store has an item that is out of stock
+
+Under it: Each store's price list is kept in a folder only that store's staff may open.
+Fails: Store prices live in a store place, unseen by the unstaffed
+Passes: Only a store's own staff can open its price list
 ```

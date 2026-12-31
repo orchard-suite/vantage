@@ -46,7 +46,7 @@ export const waitOrder: Detector = {
           subject: `${w.key} holds work up`,
           scope: r.scope,
           // The title names only the item to move, so its own title fits whole; the lead and the evidence name what waits.
-          title: one ? `${w.key} is planned after an item that waits on it` : `${w.key} is planned after ${waiters.length} items that wait on it`,
+          title: one ? `${w.key} is planned too late for the item that waits on it` : `${w.key} is planned too late for the ${waiters.length} items that wait on it`,
           lead: waiters.some((x) => x.later) ? `${cannot} ${first === 'now' ? `Add ${w.key} to the running plan ${them === 'them' ? 'they are' : 'it is'} in` : `Put ${w.key} in the draft plan ${them === 'them' ? 'they are' : 'it is'} in`}, or take ${them} out of ${one ? 'its' : 'their'} plan.` : `${cannot} Place ${w.key} before ${them}.`,
           severity: 'medium',
           evidence: [

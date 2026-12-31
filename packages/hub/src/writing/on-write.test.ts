@@ -41,7 +41,7 @@ describe('the writing rules on a write (VAN-3150)', () => {
     expect(edited.line).toContain('SHOP-2001 is named by key alone');
   });
 
-  test("an agent's title with a fault, on a hub with no judge to mend it, is refused with its fix; a person's is never judged (VAN-0023)", async () => {
+  test("an agent's title with a fault, on a hub with no judge to mend it, is refused with its fix; a person's is never judged (VAN-3150)", async () => {
     const { t, p } = await world();
     const agent = { ...p, surface: 'mcp' as const };
     const bad = 'A rule on the work type that the hub runs with no model';
@@ -56,7 +56,7 @@ describe('the writing rules on a write (VAN-3150)', () => {
     expect(person.line).not.toContain('would stop');
   });
 
-  test("the hub rewords an agent's title the judge reads as unclear or that runs too long, and keeps the write; one it cannot mend is refused with what it took it to mean; a person's, and a judge that is down, hold nothing (VAN-0023)", async () => {
+  test("the hub rewords an agent's title the judge reads as unclear or that runs too long, and keeps the write; one it cannot mend is kept with what stumbles, or refused with its closest try when it is too long; a person's, and a judge that is down, hold nothing (VAN-3150)", async () => {
     const { t, p } = await world();
     const agent = { ...p, surface: 'mcp' as const };
     const MENDED = 'Shoppers see prices load at once';
@@ -76,7 +76,7 @@ describe('the writing rules on a write (VAN-3150)', () => {
         judged++;
         prompt = r.prompt;
         const ok = pass || r.prompt.includes(MENDED);
-        return { input: { verdicts: [{ n: 1, means: ok ? 'Shoppers see prices at once' : 'Something about how prices move through a cache', pass: ok, unclear: ok ? [] : unclear }] }, usage };
+        return { input: { verdicts: [{ n: 1, means: ok ? 'Shoppers see prices at once' : 'Something about how prices move through a cache', unclear: ok ? [] : unclear, once: true, same: true }] }, usage };
       },
     };
     const ctx = { ...t.ctx, ai };
@@ -85,15 +85,20 @@ describe('the writing rules on a write (VAN-3150)', () => {
     expect(judged).toBe(0);
     await writeTitleJudge(ctx, p, { on: true }, 'api');
     const mended = await put(ctx, agent, { kind: 'SW', title: 'Prices ride the cache path' }, 'j1');
-    expect(mended.line).toContain(`Its title is "${MENDED}": the hub reworded "Prices ride the cache path" (a newcomer read it as "Something about how prices move through a cache")`);
+    expect(mended.line).toContain(`Its title is "${MENDED}": the hub reworded "Prices ride the cache path" (a person new to the program reads this title as "Something about how prices move through a cache", and would not know "cache path")`);
     expect((await read(ctx, p, [mended.key])).text).toContain(`title: ${MENDED}`);
     // A title is read by the line for what it is: a work item's as a change, never a record's.
     expect(prompt).toContain('is="a change or a fault"');
-    const long = await put(ctx, agent, { kind: 'SW', title: 'Shoppers see the price of every item in the cart at once when they open the checkout page' }, 'j1b');
+    const long = await put(ctx, agent, { kind: 'SW', title: 'Shoppers see the price of every item in the cart at once when they open the checkout page on a phone or a laptop' }, 'j1b');
     expect(long.line).toContain(`Its title is "${MENDED}"`);
-    // A title the writer cannot mend is refused with what the judge took it to mean.
+    // A title only the judge fails, or one only long, is kept when the writer cannot mend it, and the answer says what to mend; one with a sure fault is refused with the writer's closest try.
     rewrite = undefined;
-    await expect(put(ctx, agent, { kind: 'SW', title: 'Prices ride the cache path' }, 'j1c')).rejects.toThrow('a person new to the program reads this title as "Something about how prices move through a cache", and would not know "cache path"');
+    expect((await put(ctx, agent, { kind: 'SW', title: 'Prices ride the cache path' }, 'j1c')).line).toContain('Its title is kept as you wrote it, and reads hard: a person new to the program reads this title as "Something about how prices move through a cache", and would not know "cache path"');
+    rewrite = 'Prices move on a cache path';
+    expect((await put(ctx, agent, { kind: 'SW', title: 'Shoppers see prices '.repeat(6) }, 'j1d0')).line).toContain('Its title is kept as you wrote it, and reads hard: it is 119 characters; a title is at most 100');
+    await expect(put(ctx, agent, { kind: 'SW', title: 'Investigate SHOP-12' }, 'j1d')).rejects.toThrow(/it names SHOP-12 by key.*The hub's closest try: "Prices move on a cache path"/);
+    // A person's long title is saved, with a word that it runs long.
+    expect((await put(ctx, p, { kind: 'SW', title: 'Shoppers see prices '.repeat(6).trim() }, 'j1e')).line).toContain('the title is 119 characters; keep it to 80');
     const before = judged;
     expect((await put(ctx, p, { kind: 'SW', title: 'Prices ride the cache path' }, 'j2')).status).toBe('done');
     expect(judged).toBe(before);
@@ -164,6 +169,6 @@ describe('the writing rules on a write (VAN-3150)', () => {
     expect((await put(t.ctx, p, { kind: 'SW', title: 'Prices show at once for every shopper', body: HARD }, 'k5')).line).not.toContain('reads hard');
     expect((await t.json('/api/v1/admin/writing', { method: 'PUT', headers: admin, body: JSON.stringify({ ...writing, sections: { why: 'Done when', out: 'Out', agent: 'Details' } }) })).status).toBe(400);
     expect((await t.json('/api/v1/admin/writing', { method: 'PUT', headers: admin, body: JSON.stringify({ reset: true }) })).body['status']).toBe('saved');
-    expect((await read(t.ctx, p, ['guide#writing-an-item'])).text).toContain('- A title is at most 65 characters,');
+    expect((await read(t.ctx, p, ['guide#writing-an-item'])).text).toContain('- A title is at most 80 characters,');
   });
 });
