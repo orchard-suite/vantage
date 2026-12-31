@@ -24,9 +24,12 @@ Ask for the finished thing. "Make me two slides about this" works better than "h
 | Make something | Turn this page into five slides for the store managers |
 | Find something | Which bugs about labels are still open? |
 | Change something | Move every bug without an owner to Bob |
+| Get help from a team | The card reader in my store says offline. Can someone fix it? |
 | Learn Vantage | How do I share this with someone outside? |
 
-For the last kind, Sprout reads this guide first. Its answer fits the version of Vantage that you have.
+To learn Vantage, Sprout reads this guide first. Its answer fits the version of Vantage that you have.
+
+When you need help from a team, Sprout looks for an answer first. If there is none, it sends the request for you. See [Ask in a conversation instead](view:requests#ask-in-chat).
 
 ## Read the answer
 
