@@ -9,13 +9,14 @@
  * page that sticks as it scrolls, or a link to a heading, lands below them.
  */
 import { Alert } from '../kit/alert.tsx';
-import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Crumb, PageAction, PageModel } from '../../../hub/src/web/app-page.ts';
 import type { Viewing } from '../../../hub/src/web/view-as-banner.ts';
 import { VIEW_AS_EXIT_PATH, VIEW_AS_PATH } from '../../../hub/src/auth/view-as-paths.ts';
 import { Icon, isIcon } from '../kit/icon.tsx';
 import { CopyButton } from '../kit/controls.tsx';
 import type { FrameModel } from '../lib/frame.ts';
+import { setActs, setLead, setTail, useBarStep, useBar } from './page-bar.ts';
 import { setTopSlot } from './top-slot.ts';
 
 const KEY = /^[A-Z][A-Z0-9]*-[0-9A-Za-z]+$/;
@@ -141,6 +142,34 @@ function useTopbarHeight() {
   return bar;
 }
 
+/** The page's name where the bar has no room for the whole path, with a way back to the page it sits under. A name the bar cuts opens whole on a press. */
+function PageName({ parent, last }: { readonly parent: Crumb | undefined; readonly last: Crumb | undefined }) {
+  const name = useBar('name');
+  const [whole, setWhole] = useState(false);
+  useBarStep(last?.label);
+  useLayoutEffect(() => setWhole(false), [last?.label, name]);
+  return (
+    <div className={`crumb-ph${whole ? ' whole' : ''}`}>
+      {parent?.href ? (
+        <a href={parent.href} aria-label={`Back to ${parent.label}`} title={`Back to ${parent.label}`}>
+          <Icon name="left" size={16} />
+        </a>
+      ) : null}
+      <span className="tb-lead" ref={setLead} />
+      <span
+        className="tb-name"
+        onClick={(e) => {
+          const b = e.currentTarget.querySelector('b');
+          setWhole(!whole && b !== null && b.scrollWidth > b.clientWidth);
+        }}
+      >
+        {name ? <b aria-current="page">{name}</b> : last ? <Step c={last} last /> : null}
+      </span>
+      <span className="tb-tail" ref={setTail} />
+    </div>
+  );
+}
+
 export function TopBar({ notices, list, close, actions, comments, guide, creates, settings, onPalette, onCreate, onAct }: { readonly notices?: ReactNode; readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly comments?: ReactNode; readonly guide?: ReactNode; readonly creates: boolean; readonly settings: boolean; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
   // A page's own primary act takes New's place: what this page makes.
   const own = actions.find((a) => a.primary);
@@ -160,14 +189,7 @@ export function TopBar({ notices, list, close, actions, comments, guide, creates
             </Fragment>
           ))}
         </nav>
-        <div className="crumb-ph">
-          {parent?.href ? (
-            <a href={parent.href} aria-label={`Back to ${parent.label}`} title={`Back to ${parent.label}`}>
-              <Icon name="left" size={16} />
-            </a>
-          ) : null}
-          {last ? <Step c={last} last /> : null}
-        </div>
+        <PageName parent={parent} last={last} />
         <div className="tb-page" ref={setTopSlot} />
         <span className="sp" />
         {comments}
@@ -178,6 +200,7 @@ export function TopBar({ notices, list, close, actions, comments, guide, creates
             ))}
           </div>
         ) : null}
+        <span className="tb-acts" ref={setActs} />
         {guide}
         <button type="button" className="kbtn" aria-haspopup="dialog" aria-label="Search, filter, or ask" onClick={onPalette}>
           <Icon name="search" size={14} />

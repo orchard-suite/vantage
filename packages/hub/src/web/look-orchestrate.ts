@@ -68,6 +68,7 @@ export const ORCHESTRATE_CSS = `
 .oz .ph{padding:18px var(--gap) 14px;display:grid;gap:8px}
 .oz .ph .r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .oz .ph h2{font:400 30px/1.1 var(--display);letter-spacing:0;margin:0;flex:1 1 300px;overflow-wrap:anywhere}
+.oz .ph .pl-acts{display:contents}
 .oz .ph p{margin:0;color:var(--ink2);max-width:78ch}
 .oz .ph p a,.oz .olink{color:var(--accent-ink)}
 .oz .ph p a:hover,.oz .olink:hover{text-decoration:underline;text-underline-offset:3px}
@@ -198,10 +199,10 @@ export const ORCHESTRATE_CSS = `
 @container main (max-width:700px){
 .oz{--gap:16px}
 .oz .btn,.oz .btn.s{height:44px;min-width:44px;justify-content:center;padding:0 13px}
-.oz .top{height:auto;flex-wrap:wrap;gap:6px 10px;padding:10px 14px 0}
+.oz .top{height:auto;flex-wrap:nowrap;gap:6px;padding:0 14px}
 .oz .top .oz-drop:has(>.hide){display:none}
-.oz .otabs{order:9;width:100%;height:44px}
-.oz .otabs a{min-width:64px;justify-content:center}
+.oz .otabs{height:52px;margin-left:auto}
+.oz .otabs a{min-width:44px;padding-inline:6px;justify-content:center}
 .oz .fchip{height:36px}
 .oz .fchip button{width:28px;height:34px}
 .oz-body{display:block;overflow:auto}
@@ -210,8 +211,12 @@ export const ORCHESTRATE_CSS = `
 .oz-two:not(.in) .side{display:flex}
 .oz-two:not(.in) .oz-work{display:none}
 .oz .oz-work{position:static;overflow:visible}
-.oz .ph{padding:14px 16px}
+.oz .ph{padding:14px 16px;grid-template-columns:minmax(0,1fr)}
 .oz .ph h2,.oz-title{flex-basis:100%;font-size:26px}
+.oz .ph .r>.pl-acts{display:flex;flex:1 1 100%;gap:8px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.oz .pl-acts>*{flex:none}
+.oz .top .act-w{display:none}
+.oz .top :has(>.act-w){border:0;background:none;padding:0;width:44px}
 .oz-title input{font-size:26px}
 .oz .row{grid-template-columns:22px minmax(0,1fr) 26px;padding:9px 16px}
 .oz .row .n{grid-area:1/1}

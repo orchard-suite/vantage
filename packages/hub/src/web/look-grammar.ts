@@ -40,12 +40,46 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .help-b:hover,.help-b[aria-expanded=true]{color:var(--ink2)}
 .help-at>.help-pop{left:0;right:auto;width:360px;padding:12px 14px;color:var(--ink2);line-height:1.5;text-wrap:pretty}
 .help-pop p{margin:0}.help-pop p+p{margin-top:8px}
+/* Facts too long to stand beside the controls take the whole width under both. */
+.phead.long>.pmain{display:contents}
+.phead.long>.pmain>.ptitle{grid-column:2;grid-row:1}
+.phead.long>.pmain>.psub{grid-column:2/-1;grid-row:2}
+.phead.long>.pacts{flex-wrap:nowrap}
+/* A page's views on its title line: they keep one line, and the title keeps its own. */
+.phead:has(>.pacts>.vtabs-at)>.pacts{flex-wrap:nowrap}
+.phead:has(>.pacts>.vtabs-at) h1{white-space:nowrap}
+.pacts>.vtabs-at{margin:0;min-width:0}
+/* One line of a page's controls that is not on its title line. On a phone it scrolls sideways, and its find is an icon until it is used. */
+.pline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.pline .pop p{margin:0;line-height:1.5}
+.pacts>.vtabs-at .vtabs{flex-wrap:nowrap;gap:0;margin:0;padding:0;border:0}
+.pacts>.vtabs-at .vtab{padding-inline:7px;white-space:nowrap}
 /* A line of controls that scrolls sideways fades at its right edge while more of it is off screen. The fade takes no room: it lies over the line's end and shows only while the line can still scroll, which the scroll itself tells it. A mask would hide the menus the line opens, so the fade is a part of its own. A line turns it on by giving it content. */
 .ctl::after,.pacts::after{position:sticky;right:0;flex:none;align-self:stretch;width:24px;margin-left:-32px;background:linear-gradient(to right,transparent,var(--panel));pointer-events:none;opacity:0}
 @keyframes more-off-screen{from,99%{opacity:1}to{opacity:0}}
 @supports (animation-timeline:scroll()){.ctl::after,.pacts::after{animation:more-off-screen linear both;animation-timeline:scroll(inline nearest)}}
-/* On a phone the facts wrap, so no word of them hides. The line above the title and the controls keep to one line each, which scroll sideways; a menu opened from the controls rises from the foot (VAN-5067). */
-@media (max-width:640px){.pabove,.pacts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap}.pabove>*,.pacts>*{flex:none}.pacts::after{content:""}.pacts :is(.menu,.pop){position:fixed;left:8px;right:8px;top:auto;bottom:calc(72px + env(safe-area-inset-bottom));width:auto;max-height:60vh;transform:none}.phead{grid-template-columns:28px minmax(0,1fr)}.pacts{grid-column:1/-1;grid-row:auto;justify-content:flex-start}.phead.above>.pacts{grid-row:auto}.ptitle{position:relative}.ptitle>.help-at{position:static}.help-at>.help-pop{left:-40px;top:calc(100% + 6px);width:calc(100vw - 32px)}}
+/* On a phone the facts are one line that opens whole on a press. The line above the title and the controls keep to one line each, which scroll sideways; a menu opened from the controls rises from the foot (VAN-5067). */
+@media (max-width:640px){:is(.pabove,.pacts,.pline){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap}:is(.pabove,.pacts,.pline)>*{flex:none;margin-inline:0}.pacts::after{content:""}:is(.pacts,.pline) .vt-seg{flex-wrap:nowrap;width:auto}:is(.pacts,.pline) .vt-seg>:is(button,a){flex:none}.pline .sp{display:none}.phead{grid-template-columns:28px minmax(0,1fr);gap:4px 12px;padding:0;border:0}.pacts{grid-column:1/-1;grid-row:auto;justify-content:flex-start}.phead.above>.pacts{grid-row:auto}.ptitle{position:relative}.ptitle>.help-at{position:static}.help-at>.help-pop{left:-40px;top:calc(100% + 6px);width:calc(100vw - 32px)}
+.psub{font-size:var(--fs-m)}.psub:not(.whole){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.psub:not(.whole)>span{display:inline}.psub>span+span::before{content:"·";margin:0 5px}
+.phead.long>.pmain{display:block}
+.phead.said{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+.phead.said :is(h1,.pabove){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.phead.said :is(.ptitle>.help-at,.pmain:not(:has(.psub,.ov-line,.pwait,.pmode,.ptitle>form))){display:none}
+.phead.said>.pacts{min-height:44px;justify-content:flex-start}
+.phead.said>.pacts:empty{display:none}
+.pline .find-ic:not(:focus-within,:has(input:not(:placeholder-shown))){width:44px;min-width:44px;height:44px;padding:0;flex:none;justify-content:center;position:relative}
+.pline .find-ic:not(:focus-within,:has(input:not(:placeholder-shown))) input{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.phead.said:not(:has(.psub,.ov-line,.pwait,.pmode,.pacts:not(:empty),.plead)){display:none}}
+/* A line's views and filter bar keep the line's own height and rule nothing off; the filter a button opens is as wide as what it holds. */
+.pline>.wv-at{flex:0 1 auto;border-bottom:0}
+.pline>.wv-at .wv a{padding-block:7px 8px;margin-bottom:0}
+.pline>:is(.work-bar,.wf){flex:1 1 320px;min-width:0;margin:0;padding:0;border:0}
+.pline>.bv-bar{margin:0;padding:0;border:0}
+.fpop{display:inline-flex}
+.fpop .pop{width:min(520px,calc(100cqw - 48px));padding:12px;left:0;right:auto}
+.fpop-in{display:grid;gap:10px;min-width:0}
+.fpop-in .wk-facets{flex-wrap:wrap;overflow:visible;mask-image:none}
+@media (max-width:640px){:is(.pline,.pacts)>.wv-at{flex:none}:is(.pline,.pacts)>.wv-at .wv-ph{padding:0}:is(.pline,.pacts)>.wv-at :is(.select,.selbtn){width:auto}.pline :is(.selbtn,.btn){min-height:44px}.pline .fpop .pop{width:auto}.fpop.bare .pop-at>button{width:44px;padding:0;justify-content:center;font-size:0;gap:0}.fpop-in .wk-facets>.select:has(b){order:0}}
 /* A page's controls (ControlLine): their own rows on a wide screen, one line that scrolls sideways on a phone (VAN-5067). */
 .ctl{display:contents}
 @container main (max-width:640px){
@@ -114,6 +148,8 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .select .menu [role^=menuitem]:hover,.select .menu [role^=menuitem]:focus-visible{background:var(--hover);color:var(--ink)}
 .select .menu [aria-checked=true]{color:var(--ink);font-weight:var(--w-medium)}
 .select .menu [aria-checked=true]::after{content:"";margin-left:auto;width:8px;height:4px;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(-45deg) translateY(-2px)}
+/* On a phone a menu of a line of controls rises from the foot: the line scrolls sideways and would cut it off. */
+@media (max-width:640px){:is(.pacts,.pline) :is(.select .menu,.pop-at .pop){position:fixed;white-space:normal;left:8px;right:8px;top:auto;bottom:calc(72px + env(safe-area-inset-bottom));width:auto;max-height:60vh;overflow-y:auto;transform:none}}
 .pk .selbtn{max-width:min(320px,100%)}
 .pk-l{color:var(--muted);font-weight:400}
 .pk .lbl{min-width:0;overflow:hidden;text-overflow:ellipsis}

@@ -14,13 +14,12 @@ import { toWho } from '../../../hub/src/auth/address.ts';
 export function StandardsView({ view: m }: { readonly view: ViewOf<'standards'> }) {
   return (
     <div className="standard library">
-      <PageHeader tile={{ form: 'standard' }} title={m.title} sub={[m.sub]} />
+      <PageHeader tile={{ form: 'standard' }} title={m.title} about={[m.sub, m.lead].filter(Boolean).join(' ')} />
       {m.withheld ? (
         <Alert tone="warn">{m.withheld}</Alert>
       ) : null}
-      <div className="sd-body">
+      <div className={`sd-body${m.none || m.areas.length ? '' : ' alone'}`}>
         <div className="sd-main">
-          {m.lead ? <p className="sec-note">{m.lead}</p> : null}
           {m.none ? <p className="none-line">{m.none}</p> : null}
           {m.areas.map((a) => (
             <Area key={a.title} a={a} />
