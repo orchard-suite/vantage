@@ -644,9 +644,10 @@ features:
     api:
     - DELETE /api/v1/workspaces/:workspace/mirror
     - GET /api/v1/workspaces/:workspace/mirror
+    - GET /api/v1/workspaces/:workspace/mirror/cutover
     - PUT /api/v1/workspaces/:workspace/mirror
     - PUT /api/v1/workspaces/:workspace/sister
-    jobs: [mirror-once]
+    jobs: [mirror-fold, mirror-once]
 - id: proving
   title: Proving spaces
   domain: work

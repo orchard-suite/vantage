@@ -186,6 +186,12 @@ pictures:
     size: {width: 1100, height: 2400}
     of: 'css #sp-help'
     pad: 8
+  - name: move-plan
+    at: /settings/spaces/tills-from-jira
+    size: {width: 1100, height: 2400}
+    of: 'css #sp-access'
+    pad: 8
+    steps: [{press: 'button "Switch over"'}, {see: css .fold-plan}, {press: 'css .fold-plan .mv-part:has(b:text-is("Work")) > summary'}]
   - name: writing-limits
     at: /admin/writing
     size: {width: 1300, height: 1300}

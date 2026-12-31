@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import type { SetupVersion, TrackerSetup } from '@vantage/connectors';
 import { rekeySpace } from '../tracking/rekey.ts';
-import { cutMirror } from '../workspace-mirror.ts';
+import { cutMirror, setSister } from '../workspace-mirror.ts';
 import { f, seeded, ticket } from './mirror-kit.ts';
 import { mirrorOfWorkspace } from './mirror.ts';
 import { applyTrackerSetup } from './mirror-setup.ts';
@@ -98,6 +98,7 @@ test("after the cutover the milestones take the space's own code and keep their 
   const m = await shop();
   await m.setup([V2]);
   await m.push([at('SHOP-7', 'To Do', { fixes: ['10201'] })]);
+  await setSister(m.t.ctx, m.ada.principal, m.mirror, null);
   await cutMirror(m.t.ctx, m.ada.principal, m.mirror);
   await rekeySpace(m.t.ctx, m.workspaceId);
   expect((await m.rows()).map((r) => r.key)).toEqual(['SHOP-8']);

@@ -89,7 +89,7 @@ export function placeAt(project: string, k: KeptPlace, people: JqlPlace['people'
 export async function siblingsOf(db: Db, m: MirrorRow, named: Named): Promise<Sibling[]> {
   const rows = await db.query<Pick<MirrorRow, 'project' | 'mapping' | 'setup'>>(
     `select s.project, s.mapping, s.setup from workspace_mirrors s join workspaces w on w.id = s.workspace_id
-      where s.org_id = $1 and s.tracker = $2 and s.site = $3 and s.workspace_id <> $4 and lower(s.project) <> lower($5) and s.kind_id is not null and w.disabled_at is null
+      where s.org_id = $1 and s.tracker = $2 and s.site = $3 and s.workspace_id <> $4 and lower(s.project) <> lower($5) and s.kind_id is not null and (w.disabled_at is null or w.folded_into is not null)
       order by s.live desc, s.project, s.workspace_id`,
     [...siteOf(m), m.workspace_id, m.project],
   );

@@ -394,7 +394,7 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
   await tx.query('insert into item_kinds (id, org_id, workspace_id, document_id, address, name, definition, version_id) values ($1, $2, $3, $4, $5, $6, $7, $8)', [id, input.orgId, input.workspaceId, input.documentId, address, def.name, JSON.stringify(def), input.versionId]);
   if (block?.prefix) await legacyCode(tx, input.orgId, input.workspaceId, id, block.prefix);
   await resolveWaiting(tx, input.orgId);
-  return { id, org_id: input.orgId, workspace_id: input.workspaceId, document_id: input.documentId, address, name: def.name, definition: def, version_id: input.versionId, series_id: null, builtin: null };
+  return { id, org_id: input.orgId, workspace_id: input.workspaceId, document_id: input.documentId, address, name: def.name, definition: def, version_id: input.versionId, series_id: null, builtin: null, was: [] };
 }
 
 /**
@@ -408,7 +408,7 @@ export async function registerBuiltin(tx: Db, ws: { readonly id: string; readonl
   const id = randomId();
   const def = builtinDef(base, name, id);
   await tx.query("insert into item_kinds (id, org_id, workspace_id, builtin, address, name, definition, version_id) values ($1, $2, $3, $4, $5, $6, $7, '')", [id, ws.org_id, ws.id, base, address, name, JSON.stringify(def)]);
-  return { id, org_id: ws.org_id, workspace_id: ws.id, document_id: null, address, name, definition: def, version_id: '', series_id: null, builtin: base };
+  return { id, org_id: ws.org_id, workspace_id: ws.id, document_id: null, address, name, definition: def, version_id: '', series_id: null, builtin: base, was: [] };
 }
 
 /** Sets what proof does on a list the hub ships (VAN-3170 point 6), which has no file to say it. Answers whether it changed. */
@@ -440,10 +440,11 @@ async function reworkLater(tx: Db, orgId: string, kindId: string): Promise<void>
  * stops once another release lays the kinds.
  */
 export async function relayKinds(db: Db, log: Logger): Promise<number> {
-  type Row = { id: string; org_id: string; address: string; name: string; builtin: BaseKindName | null; definition: KindDef; yaml: string | null; version_id: string };
-  const rows = await db.query<Row>('select k.id, k.org_id, k.address, k.name, k.builtin, k.definition, k.version_id, v.yaml from item_kinds k left join documents d on d.id = k.document_id left join versions v on v.id = d.head_version_id');
+  type Row = { id: string; org_id: string; address: string; name: string; builtin: BaseKindName | null; definition: KindDef; yaml: string | null; version_id: string; was: readonly string[] };
+  const rows = await db.query<Row>('select k.id, k.org_id, k.address, k.name, k.builtin, k.definition, k.version_id, k.was, v.yaml from item_kinds k left join documents d on d.id = k.document_id left join versions v on v.id = d.head_version_id');
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const named = new Map(rows.map((r) => [`${r.org_id}/${r.address}`, r]));
+  // An address a kind had before still names it, where no kind has it now.
+  const named = new Map([...rows.flatMap((r) => r.was.map((w) => [`${r.org_id}/${w}`, r] as const)), ...rows.map((r) => [`${r.org_id}/${r.address}`, r] as const)]);
   // A code that was once a kind's prefix still names it as a base.
   for (const c of await db.query<{ org_id: string; code: string; kind_id: string }>('select org_id, code, kind_id from key_codes where kind_id is not null')) {
     const r = byId.get(c.kind_id);

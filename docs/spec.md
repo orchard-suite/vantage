@@ -4400,7 +4400,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   owner and org admins still switch that connector on or off, set its
   schedule, and run it now; nothing else of it changes while it mirrors. A mirror
   nests under its sister workspace, and its owner cuts it over in one
-  switch, keeping every item's provenance (VAN-3076). A cut-over workspace
+  switch, keeping every item's provenance (VAN-3076). A Jira mirror with a
+  sister then moves whole into it, as one job that goes on after a stop: its
+  items, notes, files, history, types, boards, dashboards, saved queries, and
+  decisions, with the empty mirror archived and every old address still
+  resolving (VAN-3209). The plan of that move is read first and writes
+  nothing. A mirror with no sister opens where it stands. A cut-over workspace
   mirrors again only while no item there was ever written by anyone but
   its mirror's connector; armed again, it owes a full read: it reads every ticket, meets its
   items by ticket key, and sends every file still owed (VAN-3078). Turning a mirror
@@ -4503,7 +4508,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the one item gate refuses every write aimed at it, before any other rule,
   with a message that names the item and gives that link. A copy is a mirror
   run once: once every ticket is pushed and written and no file is owed,
-  the hub cuts it over and, when asked, archives it; a file a run could
+  the hub cuts it over, into its sister when it has one, and, when asked,
+  archives it; a file a run could
   not send is kept and its ticket read again by the next run, with the
   ticket's search when it changed, else a hundred at a time by Jira's bulk
   read; a run that fails partway keeps the files it sent and still owes,

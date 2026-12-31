@@ -5,7 +5,7 @@ import type { DashboardWidget } from '../dashboards/model.ts';
 import { memo } from '../widgets/read.ts';
 import { readPanel } from '../widgets/panel/read.ts';
 import { writeSaved } from '../tracking/saved-query.ts';
-import { cutMirror } from '../workspace-mirror.ts';
+import { cutMirror, setSister } from '../workspace-mirror.ts';
 import { f, seeded, ticket, who } from './mirror-kit.ts';
 import { PRIVATE_LINE } from './mirror-dashboards.ts';
 import { applyTrackerSetup } from './mirror-setup.ts';
@@ -122,6 +122,7 @@ test("a filter's saved query never holds back a workflow that drops its state, a
   expect((await m.queries())[0]!.text).toContain('state: testing');
   const mine = () => writeSaved(m.t.ctx, m.ada.principal, 'shop-jira-under-way', 'kind: shop-jira/shop state: open');
   await expect(mine()).rejects.toThrow('follows a filter in Jira until shop-jira cuts over');
+  await setSister(m.t.ctx, m.ada.principal, m.mirror, null);
   await cutMirror(m.t.ctx, m.ada.principal, m.mirror);
   expect((await mine()).status).toBe('saved');
   expect((await m.rows()).map((d) => d.slug)).toEqual(['shop-week']);

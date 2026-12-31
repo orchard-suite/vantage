@@ -83,6 +83,13 @@ export interface MirrorRow {
   /** Of the things its team uses in the tracker, how many come across, and how many there are (move-report.ts); null until a report is kept. */
   readonly uses_across: number | null;
   readonly uses_total: number | null;
+  /** When its things began to move into its team's space, and who asked (VAN-3209); null for a mirror that stays. */
+  readonly folding_at: Date | null;
+  readonly folding_by: string | null;
+  /** Its things are moving: its connector writes nothing more. */
+  readonly fold_moving: boolean;
+  /** What stopped the move, for its owner to settle. */
+  readonly fold_error: string | null;
 }
 
 export const mirrorOfWorkspace = (db: Db, workspaceId: string): Promise<MirrorRow | undefined> => once(`mirror\n${workspaceId}`, ['workspace_mirrors'], () => maybe<MirrorRow>(db, 'select * from workspace_mirrors where workspace_id = $1', [workspaceId]));
@@ -325,8 +332,8 @@ export function keptUnmapped(before: Unmapped, run: Unmapped): Unmapped {
   return out;
 }
 
-/** The live mirror a source writes, if it is one. */
-export const liveMirrorBySource = (db: Db, sourceId: string): Promise<MirrorRow | undefined> => maybe<MirrorRow>(db, 'select * from workspace_mirrors where source_id = $1 and live', [sourceId]);
+/** The live mirror a source writes, if it is one; none once its things began to move into its team's space (mirror-fold.ts). */
+export const liveMirrorBySource = (db: Db, sourceId: string): Promise<MirrorRow | undefined> => maybe<MirrorRow>(db, 'select * from workspace_mirrors where source_id = $1 and live and not fold_moving', [sourceId]);
 
 /** The mapping a mirror writes its tickets by: its own, and for a Jira mirror the standard labels it leaves out, with every contact field taken from its labels. */
 export function mirrorMapping(m: Pick<MirrorRow, 'tracker' | 'mapping' | 'standard' | 'setup'>, desk = m.setup?.desk): Mapping {

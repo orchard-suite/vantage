@@ -18,6 +18,8 @@ import { documentHidden } from '../access/narrowing.ts';
 export async function documentFollowing(db: Db, p: Principal, workspace: AccessibleWorkspace, slug: string, role: Role): Promise<{ readonly workspace: AccessibleWorkspace; readonly document: DocumentRow }> {
   // A document restricted away from the reader answers exactly as one that never was (VAN-2012).
   const here = await documentBySlug(db, workspace.id, slug);
+  // What stayed in an archived mirror is a list that joined another, and its space says where that is (VAN-3209).
+  if (here && workspace.disabled_at) await requireWorkspace(db, p, workspace.slug, role);
   if (here) {
     if (await documentHidden(db, p, here.id)) throw notFound(`document ${workspace.slug}/${slug}`);
     return { workspace, document: await asReadThrough(db, workspace, here) };

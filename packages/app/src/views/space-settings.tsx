@@ -16,6 +16,7 @@ import { Segmented } from '../kit/controls.tsx';
 import { Time } from '../kit/time.tsx';
 import { CallButton, CallForm, Note, Row, Sec, useCall, type Again } from '../kit/settings.tsx';
 import { BuildersSec, LimitReached } from './space-builders.tsx';
+import { FoldInto, foldLine } from './space-fold.tsx';
 import { MoveReportSec } from './move-report.tsx';
 import { HelpSec } from './space-help.tsx';
 import { LanesSec } from './space-lanes.tsx';
@@ -346,6 +347,7 @@ function AccessSec({ a }: { readonly a: NonNullable<Space['access']> }) {
           small={
             <>
               {s.line}
+              {s.fold && foldLine(s.fold) ? <span className="block">{foldLine(s.fold)}</span> : null}
               {s.notCopied ? <span className="block">{s.notCopied}</span> : null}
               {s.notCarried.length ? (
                 <details className="ws-setup">
@@ -365,6 +367,7 @@ function AccessSec({ a }: { readonly a: NonNullable<Space['access']> }) {
           {s.switchOver ? <CallButton label="Switch over" method="DELETE" url={`${a.api}/mirror`} confirm={s.switchOver} primary /> : null}
         </Row>
       ) : null}
+      {s?.fold && (!s.fold.moving || s.fold.error) ? <FoldInto api={a.api} f={s.fold} /> : null}
       {a.sister ? (
         <FormRow label="Sits under" small={`${a.sister.current?.name ?? 'No space'}. The space where this copy's team works now.`} method="PUT" url={`${a.api}/sister`} body={(f) => ({ sister: orNull(f.get('sister')) })}>
           <label className="sr-only" htmlFor="sp-sister">

@@ -143,7 +143,31 @@ Vantage knows such a field by its name or by what is in it. If it takes the wron
 
 ## Stop using Jira later
 
-When the team is ready, read the move report, then open the settings of the mirrored space and end the mirror. The space becomes an ordinary one, and you can change everything in it. This cannot be taken back, so tell the team first.
+When the team is ready, everything in the copy moves into the space where the team works. This cannot be taken back, so tell the team first.
+
+1. Read the move report.
+2. Open the settings of the copy, then **Source and access**. Check that **Sits under** names your team's space.
+3. Press **Switch over**. Nothing moves yet. You see the plan: each item with its new key, and all that moves with it.
+
+   ![The plan of a move, with each old key and the new key it gets](pictures/move-plan.webp)
+
+4. Read the plan. If it has a part named **Settle these first**, do what it says there, then press **Switch over** again.
+5. Press **Move everything into** your team's space.
+
+The settings show how many items are left to move. You can close the page. If the move stops, the settings say why, and it goes on from the same place.
+
+| What | After the move |
+|---|---|
+| An item | It has a new key in your team's space. Its Jira key, link, notes, files, and history come along. |
+| An old key or an old link | It still opens the same item or page. |
+| The types of work | They come along with their stages, rules, and boards. |
+| Requests | A space has one list of requests. If your team has one already, the two join, and the plan shows which stage becomes which. |
+| Dashboards, documents, and decisions | They are in your team's space. |
+| The copy | It is empty and archived. |
+
+The plan also names people who can read the copy but cannot open your team's space. The move does not let them in. If they still need the work, [add them](view:who-can-open) first.
+
+If the copy sits under no space, it stays where it is. It becomes an ordinary space, and you can change everything in it. A copy of Confluence pages always does this.
 
 The cards stay where your people put them, also when their code ships. To let code move them, [choose it for the kind](view:kinds).
 

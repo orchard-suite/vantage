@@ -72,6 +72,7 @@ describe('a mirrored item says it is mirrored (VAN-3076)', () => {
 
   test('after cutover it says where it came from, and takes writes', async () => {
     const s = await mirrored();
+    await s.t.json(`/api/v1/workspaces/${s.mirror}/sister`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ sister: null }) });
     expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'DELETE', headers: s.ada.headers })).status).toBe(200);
     expect(((await s.t.json('/api/v1/items/SHOP-1', { headers: s.ada.headers })).body['card'] as Record<string, unknown>)['mirrored']).toBeUndefined();
     const text = await (await agent(s.t, s.ada.headers)).call('vantage_read', { addresses: ['SHOP-1'] });

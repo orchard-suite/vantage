@@ -242,7 +242,7 @@ export async function ownDesk(db: Db, orgId: string, name: string): Promise<Kind
   if (!ws) return undefined;
   const kept = await jobKindOf(db, orgId, { id: ws.id }, 'request');
   if (kept) return kept;
-  return { id: '', org_id: orgId, workspace_id: ws.id, document_id: null, address: `${ws.slug}/${await freeSlug(db, ws.id, REQUEST_LIST)}`, name: REQUEST_LIST, definition: builtinDef('request', REQUEST_LIST), version_id: '', series_id: null, builtin: 'request' };
+  return { id: '', org_id: orgId, workspace_id: ws.id, document_id: null, address: `${ws.slug}/${await freeSlug(db, ws.id, REQUEST_LIST)}`, name: REQUEST_LIST, definition: builtinDef('request', REQUEST_LIST), version_id: '', series_id: null, was: [], builtin: 'request' };
 }
 
 /** The request list of a person's own space, made now for whoever may file there, or for the asker of a request sent on to it. */

@@ -66,7 +66,7 @@ Items have a key like an issue does, such as `BCN-10`. Press the **/** key on an
 
 ## Bring your work over
 
-You can keep a live, read-only copy of a Jira project in Vantage, or move the work in for good. [Bring work from another tool](view:move-work-in) has the steps for both. An admin connects Jira first.
+You can keep a live, read-only copy of a Jira project in Vantage, or move the work in for good. [Bring work from another tool](view:move-work-in) has the steps for both. When you stop using Jira, the copy [moves into your team's space](view:move-work-in#stop-using-jira-later), and the old Jira keys still find each item. An admin connects Jira first.
 
 ```quiz
 - word: sprint
