@@ -19,9 +19,10 @@ export function publicCard(p: Pick<Principal, 'userId' | 'teamIds'>, f: Found, k
   const mine = f.item.questions.filter((q) => asks(q, p));
   const q = questionFor({ questions: mine }, p);
   if (!q) return undefined;
-  const { before: _before, silent: _silent, start: _start, ...said } = cardOf(q);
+  // What the hub writes for the team stays with the team; an approver's question is written for them, whole.
+  const { before, silent, start: _start, ...said } = cardOf(q);
   const steps = q.step ? stepsFor({ questions: mine }, p) : [];
-  return { ...said, id: q.id, ...(steps.length ? { steps } : {}), api: `/api/v1/items/${encodeURIComponent(key)}/answer`, pictures: true };
+  return { ...said, id: q.id, ...(steps.length ? { steps } : {}), api: `/api/v1/items/${encodeURIComponent(key)}/answer`, ...(q.approval ? { ...(before ? { before } : {}), ...(silent ? { silent } : {}) } : { pictures: true as const }) };
 }
 
 const factsOf = (v: PublicView, href: string): ItemFacts => ({ key: v.key, title: v.title, state: v.stateText, href, owner: v.owner, holders: v.holders, excerpt: v.body.split(/\n\s*\n/)[0]?.trim() ?? '', done: [], history: null });

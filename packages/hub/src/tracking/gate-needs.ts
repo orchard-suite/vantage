@@ -2,6 +2,7 @@
  * What a move needs of its item and its mover: whether each need is met,
  * and how a refusal says one that is not. The gate (gate.ts) asks them.
  */
+import { approvalSays } from './approval-read.ts';
 import type { Ground } from './ground.ts';
 import type { ItemState } from './state.ts';
 
@@ -25,6 +26,7 @@ export function needWords(n: string, ground: Ground): { readonly why: string; re
   if (n.startsWith('link:')) return { why: `a ${n.slice(5)} link first`, say: 'Add the link it needs first.' };
   if (n === 'answered') return { why: `everything it waits on approved, answered, done, or dropped first (${ground.unknowns.join(', ')})`, say: 'Answer what it waits on first.' };
   if (n === 'aligned' && ground.alignment) return { why: "its alignment to change first: it was weighed against its program's lines and goes against one (VAN-3151, read <key>#alignment), so its owner rules, then it is weighed again as it then reads", say: 'It goes against a line. Its owner rules first.' };
+  if (n === 'approved') return { why: `its approval first (VAN-3155). ${(approvalSays(ground.approval) ?? '').replace(/\.$/, '')}`, say: approvalSays(ground.approval) ?? 'Its approvers answer first.' };
   const words: Readonly<Record<string, { why: string; say: string }>> = {
     note: { why: 'a note', say: 'Add a note first.' },
     revision: { why: 'the content revision it is about', say: 'Add the version first.' },
@@ -58,6 +60,8 @@ export function met(n: string, was: ItemState, given: Given): boolean {
   if (n === 'answered') return given.ground.unknowns.length === 0;
   // Weighed and it fits; unweighed, only an ask from inside the team passes (VAN-3148).
   if (n === 'aligned') return given.ground.alignment ? given.ground.alignment.verdict === 'fits' : !given.ground.outside;
+  // Every approver its type names said yes to it as it reads now (VAN-3155 point 8).
+  if (n === 'approved') return given.ground.approval?.waits.length === 0;
   // The work a request became (VAN-3155): an item that came from it, or what it names as proof.
   if (n === 'work') return given.ground.became > 0 || item.links.some((l) => l.rel === 'proof');
   if (n === 'cited') return given.ground.alignment?.verdict === 'against' && given.ground.alignment.cited;

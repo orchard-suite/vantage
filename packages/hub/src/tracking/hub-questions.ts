@@ -7,8 +7,8 @@
  */
 import type { Ended, NextWork } from '@vantage/connectors';
 import { calendarDay } from '../day.ts';
-import { NOT_NOW, type HubQuestion } from './question-shape.ts';
-import type { ItemState, Owner } from './state.ts';
+import { APPROVE, DECLINE, NOT_NOW, type HubQuestion } from './question-shape.ts';
+import type { ItemState, LabelValue, Owner } from './state.ts';
 
 /** A person the hub may offer as an owner: who they are, and the name a reader knows them by. */
 export interface Candidate {
@@ -236,6 +236,35 @@ export function mayStartQuestion(who: string, space: string, items: readonly str
       choices: [
         { label: one ? 'Yes, start it' : 'Yes, start them', line: `${They} ${one ? 'starts' : 'start'} in your name, on your machine and your spend.`, then: `A builder starts on ${one ? 'it' : 'each'} as soon as one is free and nothing ${they} ${one ? 'waits' : 'wait'} on is open.` },
         { label: NOT_NOW, line: `Nothing starts. ${They} ${one ? 'stays' : 'stay'} open.`, then: `${who} sees that nothing started, and may ask again later.` },
+      ],
+    },
+  };
+}
+
+/** The header the hub asks a request's approver with. */
+export const APPROVE_HEAD = 'Do you approve this?';
+
+/** The most of a request's own words an approver's question quotes. */
+const WORDS_MAX = 400;
+
+/**
+ * Whether an approver says yes to a request (VAN-3155 point 8). It goes to a
+ * person who may read nothing else of the space, so it holds the request's
+ * own public words: `type` is its type as people read it, `asked` what its
+ * form was filled in with, and `words` what the asker wrote.
+ */
+export function approveQuestion(key: string, title: string, type: string, asked: readonly { readonly title: string; readonly value: LabelValue }[], words = ''): HubQuestion {
+  const filled = asked.map((a) => `- ${a.title}: ${oneLine(Array.isArray(a.value) ? a.value.join(', ') : String(a.value), 200)}`);
+  return {
+    text: [`**Do you approve ${key}: ${oneLine(title, 200)}?** It is a request of the type "${type}".`, ...(words ? [`They wrote: "${oneLine(words, WORDS_MAX)}"`] : []), ...(filled.length ? [`They filled in:\n${filled.join('\n')}`] : [])].join('\n\n'),
+    shape: {
+      header: APPROVE_HEAD,
+      why: 'The team may not take this on until every approver says yes, and you are one of them.',
+      before: `Someone asked the team for this. A request of the type "${type}" waits for its approvers before the team may accept it.`,
+      silent: `With no answer, ${key} keeps waiting, and whoever asked for it reads that it waits for you.`,
+      choices: [
+        { label: APPROVE, line: 'You are fine with it. The team decides when to do it.', then: 'Once every approver has said yes, the team can accept it.' },
+        { label: DECLINE, line: 'It is turned down. Say why in the box.', then: 'The request is declined at once. Whoever asked reads your reason, and may answer back.' },
       ],
     },
   };

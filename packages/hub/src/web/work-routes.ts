@@ -102,6 +102,7 @@ import { frontierOf } from '../tracking/frontier.ts';
 import { stepsOf } from '../forecast/steps.ts';
 import { itemPlan } from '../tracking/schedule.ts';
 import { runSheet } from './item-run.ts';
+import { approvalOn, approvalSays } from '../tracking/approval-read.ts';
 import { askedOutside } from '../tracking/align-read.ts';
 import { levelOf, shownStates } from '../tracking/steps.ts';
 import type { KindSetup } from './space-settings-parts.ts';
@@ -327,6 +328,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       // A state the space's check hides (In review at proof, VAN-3154) is left off the path, unless the item stands in it.
       lifecycle: { states: def.states.filter((s) => shown.has(s.id) || s.id === f.item.state).map((s) => ({ id: s.id, text: s.text ?? s.id, class: s.class, ...(s.rest || s.aside ? { side: true as const } : {}), ...(isInbox(def, s.id) ? { inbox: true as const } : {}) })), at: f.item.state },
       incoming: incoming || undefined,
+      approval: approvalSays(await approvalOn(ctx.dbRead, f.item)),
       weighs: (incoming && (await askedOutside(ctx.dbRead, f.item.id))) || undefined,
       mover: card.moving?.kind === 'person' && card.moving.who !== p.userId ? { name: (await people(ctx, [card.moving.who])).get(card.moving.who) ?? 'Someone else', checks: def.moves.some((x) => x.from === f.item.state && x.step === 'check') } : undefined,
       timeline: tl.entries,

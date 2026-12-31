@@ -11,6 +11,7 @@ import { useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { PublicItemModel, PublicMove, PublicWork } from '../../../hub/src/web/public-item.ts';
 import { toWho } from '../../../hub/src/auth/address.ts';
+import { named } from '../lib/people.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { useFileViewer } from '../kit/file-viewer.tsx';
@@ -41,6 +42,7 @@ function stands(m: PublicItemModel): string {
   if (m.plan) return planned(m);
   if (m.repeats) return 'It asks for the same thing as another request.';
   if (m.line) return 'It was declined.';
+  if (m.approval) return m.approval.waits.length ? 'It waits for approval.' : 'It cannot be approved yet.';
   if (m.cls === 'done') return m.yours ? 'Your request is answered.' : 'This request is answered.';
   if (m.cls === 'parked') return 'It is closed.';
   if (m.became.length) return m.became.length === 1 ? 'It became this work.' : 'It became these pieces of work.';
@@ -104,6 +106,7 @@ function Card({ m }: { readonly m: PublicItemModel }) {
             {m.line.ref}: “{m.line.quote}”
           </p>
         ) : null}
+        {m.approval && !m.card ? <p className="nw-say2">{named(m.approval.says)}</p> : null}
         {m.card ? <ItemQuestion key={m.card.id ?? 'question'} card={m.card} /> : null}
         {rows.length ? (
           <ul className="nw-way" aria-label={m.repeats ? 'The request it repeats' : 'The work it became'}>
@@ -157,6 +160,14 @@ export function AskedCase({ m }: { readonly m: PublicItemModel }) {
               <Fact label="Owner">{m.owner ? <PersonLine who={toWho(m.owner)} /> : none}</Fact>
               <Fact label="Working on it">{m.holders.length ? m.holders.map((h) => <PersonLine key={h} who={toWho(h)} />) : none}</Fact>
               {m.plan ? <Fact label="Asked for by">{m.plan.asked === 1 ? '1 person' : m.plan.asked ? `${m.plan.asked} people` : none}</Fact> : null}
+              {m.approval ? <Fact label="Waits for approval by">{m.approval.waits.length ? m.approval.waits.map((a) => <PersonLine key={a} who={toWho(a)} />) : none}</Fact> : null}
+              {m.approval?.approved.length ? (
+                <Fact label="Approved by">
+                  {m.approval.approved.map((a) => (
+                    <PersonLine key={a} who={toWho(a)} />
+                  ))}
+                </Fact>
+              ) : null}
               {m.type ? <Fact label="Type">{m.type}</Fact> : null}
               {m.labels.map((l) => (
                 <Fact key={l.title} label={l.title}>

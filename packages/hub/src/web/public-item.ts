@@ -83,6 +83,8 @@ export interface PublicItemModel {
   readonly watching: boolean;
   readonly body: Prose | null;
   readonly line?: { readonly ref: string; readonly quote: string };
+  /** Whom it waits on for approval, in a sentence, and by name. */
+  readonly approval?: { readonly says: string; readonly waits: readonly string[]; readonly approved: readonly string[] };
   readonly became: readonly PublicWork[];
   readonly repeats?: PublicWork;
   /** On a roadmap item: how many people asked for it, and when its team means to do it. */
@@ -161,6 +163,7 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
     watching: v.watching,
     body: v.body ? { html: bodyHtml(v.asked === undefined ? 'request' : 'item', v.body, keys) } : null,
     ...(v.line ? { line: v.line } : {}),
+    ...(v.approval ? { approval: v.approval } : {}),
     became: v.became.map(workOf),
     ...(v.repeats ? { repeats: workOf(v.repeats) } : {}),
     ...(v.asked !== undefined ? { plan: { asked: v.asked, ...(v.horizon ? { horizon: v.horizon } : {}) } } : {}),

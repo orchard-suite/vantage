@@ -7,9 +7,10 @@
 import { PageHeader } from '../kit/marks.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { useState, type FormEvent } from 'react';
-import type { AskedField } from '../../../hub/src/web/request-model.ts';
+import type { AskedField, AskedType } from '../../../hub/src/web/request-model.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Icon } from '../kit/icon.tsx';
+import { everyone, nameOf } from '../lib/people.ts';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 
@@ -33,6 +34,15 @@ function Asked({ field: f }: { readonly field: AskedField }) {
         </select>
       ) : f.type === 'number' || f.type === 'money' ? (
         <input {...same} type="number" step="any" min={f.min} max={f.max} />
+      ) : f.person ? (
+        <>
+          <input {...same} type="email" list={`${id}-people`} placeholder="Their email" autoComplete="off" maxLength={f.length} />
+          <datalist id={`${id}-people`}>
+            {everyone().map((p) => (
+              <option key={p.address} value={p.address} label={p.name} />
+            ))}
+          </datalist>
+        </>
       ) : (
         <input {...same} type={f.type === 'date' ? 'date' : 'text'} maxLength={f.length} />
       )}
@@ -43,6 +53,14 @@ function Asked({ field: f }: { readonly field: AskedField }) {
       ) : null}
     </>
   );
+}
+
+/** Who has to say yes before the team takes it on, said before it is filed; nothing for a type nobody approves. */
+function Approvers({ type }: { readonly type: AskedType }) {
+  const named = [...(type.approvers ?? []).map((a) => nameOf(a)), ...(type.asks.some((a) => a.person) ? ['the person you name'] : [])];
+  if (!named.length) return null;
+  const list = named.length === 1 ? named[0] : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`;
+  return <span className="f-hint">{`Before the team can take it on, ${list} ${named.length === 1 ? 'has' : 'each have'} to approve it. The hub asks for you.`}</span>;
 }
 
 export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
@@ -93,6 +111,7 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
         <label htmlFor="rq-body">Why, and anything else they should know</label>
         <textarea className="field" id="rq-body" name="body" rows={6} maxLength={20000} />
         {type?.asks.map((a) => <Asked key={a.name} field={a} />)}
+        {type ? <Approvers type={type} /> : null}
         {type ? (
           type.open ? (
             <div className="rp-who">

@@ -16,6 +16,8 @@ import { findReadable } from '../tracking/access.ts';
 import { publicThing } from '../text/public-text.ts';
 import { answerLines } from '../tracking/answer-words.ts';
 import { bodyOf, people } from '../tracking/read.ts';
+import { approvalOn, approvalSays } from '../tracking/approval-read.ts';
+import { asks } from '../tracking/questions.ts';
 import { stateOf, type KindDef } from '../tracking/kinds.ts';
 import { membersOf, openMoves, type Caller, type Members } from '../tracking/gate.ts';
 import type { ItemState } from '../tracking/state.ts';
@@ -106,7 +108,9 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
   const s = f.item;
   const href = `/w/${encodeURIComponent(await workspaceSlug(ctx, s.workspaceId))}/work/${encodeURIComponent(s.key)}`;
   const def = f.kind.definition;
-  const waits = s.questions.length > 0;
+  // A question put to a request's approver is that person's alone; anyone else reads whom it waits for.
+  const waits = s.questions.some((x) => !x.approval || asks(x, p));
+  const approval = approvalSays(await approvalOn(ctx.dbRead, s));
   const q = waits ? await questionOf(ctx, p, f) : null;
   const end = await otherEndOf(ctx, f, q?.by ?? null, (ids) => people(ctx, ids));
   const note = await lastNoteOf(ctx, f);
@@ -127,6 +131,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
     `Link: ${href}`,
     `State: ${stateOf(def, s.state)?.text ?? s.state}.`,
     `Who is on the other end: ${end.line}`,
+    ...(approval ? [approval] : []),
     ...(q ? ['', `## The question it asks: ${q.card.header}${q.card.multi ? ', several picks' : ''}`, ...(q.card.before ? [`What led here: ${q.card.before}`] : []), ...(q.card.why ? [`Why now: ${q.card.why}`] : []), q.card.text, ...q.card.choices.map((c, i) => `${i + 1}. ${c.label}${c.pick ? ` (the asker's pick${c.because ? `, because ${c.because}` : ''})` : ''}${c.line ? `: ${c.line}` : ''}${c.then ? ` Picking it: ${c.then}` : ''}`), ...(q.card.silent ? [q.card.silent] : [])] : []),
     ...(answers.length ? ['', '## What was answered', 'The agent before you waited for this, and you go on from it.', ...answers.map((a) => `- ${a}`)] : []),
     ...(note ? ['', `## Its last note (${note.at})`, note.text] : []),

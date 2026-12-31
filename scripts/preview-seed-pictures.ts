@@ -112,10 +112,18 @@ export async function seedPictures(t: TestApp, call: Call, people: { readonly ad
   await seedAsked(call, bob, sam);
 }
 
+/** What the stores team is asked for: something to buy waits for Cy, and for the manager its asker names. */
+const STORE_TYPES = `  labels: [{ name: manager, type: text, title: Your manager }, { name: cost, type: number, title: What it costs }]
+  types:
+    - { name: question, title: Question, nature: question, hint: You want an answer. }
+    - { name: change, title: Change, nature: change, open: true, hint: "You want something new, or something that works another way." }
+    - { name: buy, title: Something to buy, nature: change, hint: "You need a thing for your store that costs money.", asks: [manager, cost], approvers: [cy@example.com, "label:manager"] }
+`;
+
 /** Bob asks the stores team for something. He only files there, so his page is the request's public view, and Sam's is the whole of it. */
 async function seedAsked(call: Call, bob: Person, sam: Person): Promise<void> {
   const { slug } = (await call(sam.headers, 'POST', '/workspaces', { name: 'Stores' })) as { slug: string };
-  for (const [name, base, prefix] of [['Stores requests', 'request', 'STO'], ['Stores work', 'work-item', 'STW']] as const) await call(sam.headers, 'POST', `/workspaces/${slug}/documents`, { name, yaml: `title: ${name}\nkind: { prefix: ${prefix}, name: ${name}, base: ${base} }\nviews: []\n` });
+  for (const [name, base, prefix] of [['Stores requests', 'request', 'STO'], ['Stores work', 'work-item', 'STW']] as const) await call(sam.headers, 'POST', `/workspaces/${slug}/documents`, { name, yaml: `title: ${name}\nkind:\n  prefix: ${prefix}\n  name: ${name}\n  base: ${base}\n${base === 'request' ? STORE_TYPES : ''}views: []\n` });
   const { key } = (await call(bob.headers, 'PUT', '/items', { kind: 'STO', title: 'Shelf labels in a larger print', labels: { type: 'change' }, body: 'Shoppers over sixty ask our clerks to read the price for them. It happens many times a day, most of all in the evening.' })) as { key: string };
   await call(sam.headers, 'POST', `/items/${key}/notes`, { text: 'The old printers cannot do this. Check how many stores still have one.', audience: 'team' });
   await call(sam.headers, 'POST', `/items/${key}/notes`, { text: 'We can do this. Do you need it on every shelf, or only on food?', audience: 'public' });
@@ -124,6 +132,7 @@ async function seedAsked(call: Call, bob: Person, sam: Person): Promise<void> {
   await call(sam.headers, 'POST', `/items/${key}/links`, { rel: 'proof', target: work.key });
   await call(sam.headers, 'POST', `/items/${key}/align`, { verdict: 'fits', brief: 'Clerks in two other stores say the same.' });
   await call(sam.headers, 'POST', `/items/${key}/move`, { to: 'accepted' });
+  await call(bob.headers, 'PUT', '/items', { kind: 'STO', title: 'A second card reader for the till', labels: { type: 'buy', manager: 'dee@example.com', cost: 240 }, body: 'On Saturdays the line at the till reaches the door. One reader is not enough.' });
 }
 
 /** What the stores team is asked for and what it plans, as Bob opens it: a stakeholder reads both and changes neither (VAN-3155). */
