@@ -85,7 +85,7 @@ export function gateActs(g: Gate): Act[] {
   const read = { version: g.version, mark: g.mark };
   const name = encodeURIComponent(g.name);
   const pilot: Act = { label: 'Try on the pilot', icon: 'enter', method: 'POST', api: '/api/v1/admin/sprout/trials', body: { kind: g.kind, name: g.name, ...read }, result: 'only the pilot gets it' };
-  // Everyone's tools go to the pilot first where there is one, as on Apps and tools.
+  // Everyone's tools go to the pilot first where there is one, as on Tools.
   if (g.kind === 'tools') return g.pilot ? [{ ...pilot, key: 'a', primary: true }] : [{ label: 'Give it to everyone', key: 'a', icon: 'check', method: 'PUT', api: `/api/v1/switches/${name}`, body: { on: true, version: g.version }, primary: true, result: 'everyone gets it' }];
   return [{ label: 'Approve', key: 'a', icon: 'check', method: 'POST', api: `/api/v1/admin/sprout/agents/${name}/give`, body: read, primary: true, result: 'everyone who may use it gets it' }, ...(g.pilot ? [pilot] : [])];
 }

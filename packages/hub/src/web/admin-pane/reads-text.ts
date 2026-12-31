@@ -39,7 +39,7 @@ const thing = async (address: string, lines: readonly string[]): Promise<{ addre
 function sourceLine(m: PaneModel, s: PaneSource): string {
   const wrote = s.version ? `, version ${s.version}${s.by ? ` by ${s.by}` : ''}${s.on ? ` on ${s.on}` : ''}` : '';
   const miss = s.miss.map((id) => nameOf(m, 'person', id) ?? id);
-  return `- ${s.name} (${s.id}): ${s.whom}. ${s.silent ? 'Nobody wrote it yet' : `${s.kind === 'org' || s.kind === 'domain' ? '' : 'Up to '}${n(s.chars)} characters${wrote}`}. ${pl(s.has, 'person has', 'people have')} it${miss.length ? `, and ${miss.join(', ')} should and ${miss.length === 1 ? 'does' : 'do'} not` : ''}.${s.tools.length ? ` Tools: ${s.tools.map((t) => toolName(m, t)).join(', ')}.` : ''}${s.skills.length ? ` Skills: ${s.skills.join(', ')}.` : ''}`;
+  return `- ${s.name} (${s.id}): ${s.whom}. ${s.silent ? 'Nobody wrote it yet' : s.bare ? 'It hands out tools or skills, and no instructions' : `${s.kind === 'org' || s.kind === 'domain' ? '' : 'Up to '}${n(s.chars)} characters${wrote}`}. ${pl(s.has, 'person has', 'people have')} it${miss.length ? `, and ${miss.join(', ')} should and ${miss.length === 1 ? 'does' : 'do'} not` : ''}.${s.tools.length ? ` Tools: ${s.tools.map((t) => toolName(m, t)).join(', ')}.` : ''}${s.skills.length ? ` Skills: ${s.skills.join(', ')}.` : ''}`;
 }
 function readerLine(m: PaneModel, p: PanePerson): string {
   const r = readsOf(m, p)!;
@@ -68,7 +68,7 @@ const pillText = (t: Pill): string => `${t.name}${t.mark === 'taken' ? ' (taken 
 const lineText = (l: PersonLine): string => `- ${l.k}: ${l.v}${l.sub ? `. ${l.sub}` : ''}`;
 const pieceText = (x: StackPiece): readonly string[] => ['', `### ${x.name}, ${n(x.chars)} characters`, '', x.layer === 'person' ? 'Their own words are never here: a System or Platform admin opens them at the address below, and each opening is in Changes.' : x.shut ? 'You may not open this space, so its words stay there.' : (x.text ?? '')];
 
-/** One person by their id, or by the start of it, their address, or their name where it is one person's alone. */
+/** One person by their id, or by their name where it is one person's alone. */
 function personOf(m: PaneModel, who: string): PanePerson {
   const said = who.toLowerCase();
   const byId = m.people.find((p) => p.id.toLowerCase() === said);

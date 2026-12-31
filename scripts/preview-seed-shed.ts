@@ -7,9 +7,11 @@
  * own, so giving it waits for a second yes. PREVIEW_SHED=off leaves the
  * Toolshed out.
  */
+import type { AppContext } from '../packages/hub/src/context.ts';
 import { dayOf } from '../packages/hub/src/day.ts';
 import type { Db } from '../packages/hub/src/db/db.ts';
 import { replacePlaces } from '../packages/hub/src/people/managers.ts';
+import { countOwnWords } from '../packages/hub/src/sprout/own-words.ts';
 import { shedEntries } from '../packages/hub/src/toolshed/handed.ts';
 import { shedAnswers, type FakeEntry } from '../packages/hub/src/toolshed/testing.ts';
 import { MONEY_ENV } from './preview-seed-money.ts';
@@ -40,22 +42,34 @@ interface Pack {
   readonly to?: readonly string[];
   readonly laptop: boolean;
 }
+const PLATFORM = ['ada@', 'cy@', 'web-team-'], PAYMENTS = ['sam@', 'dee@', 'payments-team-'];
 const PACKS: readonly Pack[] = [
   { name: 'everyone', tools: ['vantage'], laptop: true },
-  { name: 'builders', tools: ['code-search', 'tickets', 'catalog', 'browser', 'dev'], to: ['ada@', 'sam@', 'cy@', 'eve@', 'gus@', 'web-team-'], laptop: true },
-  { name: 'shop', tools: ['orders', 'reports'], to: ['dee@', 'payments-team-', 'warehouse', 'fay@'], laptop: false },
+  { name: 'technology', tools: ['code-search', 'dev'], to: [...PLATFORM, ...PAYMENTS, 'bob@', 'eve@', 'gus@'], laptop: true },
+  { name: 'platform', tools: ['tickets', 'catalog', 'browser'], to: PLATFORM, laptop: true },
+  { name: 'payments', tools: ['orders', 'reports'], to: PAYMENTS, laptop: false },
+  { name: 'leaders', tools: [], to: ['ada@'], laptop: false },
 ];
 
-/** Who sits under what: the layers and the builders each entry hands out beside its tools. */
+/** What each entry hands out beside its tools: its layer, and its builders. */
 const ENTRIES: readonly FakeEntry[] = [
-  { name: 'everyone', people: ['ada@example.com', 'bob@example.com', 'cy@example.com', 'sam@example.com', 'dee@example.com'], builders: [{ name: 'docs-builder', template: 'docs-writer' }] },
+  { name: 'everyone', unit: 'Acme', builders: [{ name: 'docs-builder', template: 'docs-writer' }] },
   { name: 'technology', unit: 'Technology', layer: 'technology', persona: 'engineer' },
-  { name: 'leaders', under: 'technology', layer: 'leaders', people: ['ada@example.com'] },
-  { name: 'platform', under: 'technology', unit: 'Platform', layer: 'platform', people: ['ada@example.com', 'bob@example.com', 'cy@example.com'], builders: [{ name: 'platform-builder', template: 'code-builder' }] },
-  { name: 'payments', under: 'technology', unit: 'Payments', layer: 'payments', people: ['sam@example.com', 'dee@example.com'], builders: [{ name: 'payments-builder', template: 'code-builder' }] },
+  { name: 'leaders', under: 'technology', layer: 'leaders' },
+  { name: 'platform', under: 'technology', unit: 'Platform', layer: 'platform', builders: [{ name: 'platform-builder', template: 'code-builder' }] },
+  { name: 'payments', under: 'technology', unit: 'Payments', layer: 'payments', builders: [{ name: 'payments-builder', template: 'code-builder' }] },
 ];
-const whole = shedAnswers(ENTRIES);
-const early = shedAnswers(ENTRIES.map(({ builders: _, ...e }) => e));
+const holds = (p: Pack, person: string): boolean => !p.to || p.to.some((x) => person.startsWith(x));
+/** The shed's own answers: a person's entries are the packs they hold, so their layers and their tools always agree. */
+const answersOf = (entries: readonly FakeEntry[]): ((path: string) => Response) => {
+  return (path) => {
+    const [, , what, name] = path.split('/').map(decodeURIComponent);
+    const who = what === 'people' && name ? name.toLowerCase() : undefined;
+    return shedAnswers(who ? entries.map((e) => ({ ...e, people: PACKS.some((p) => p.name === e.name && holds(p, who)) ? [who] : [] })) : entries)(who ? path.toLowerCase() : path);
+  };
+};
+const whole = answersOf(ENTRIES);
+const early = answersOf(ENTRIES.map(({ builders: _, ...e }) => e));
 let answers = early;
 
 /**
@@ -79,6 +93,8 @@ export async function seedLayers(call: (method: string, path: string, body?: unk
     'domain/payments': 'Round to cents. Never log a card number.',
   };
   await call('POST', '/text/write', { writes: Object.entries(texts).map(([at, text]) => ({ address: `instructions/${at}`, text })) });
+  // A second version, so a computer can still hold the first.
+  await call('POST', '/text/write', { writes: [{ address: 'instructions/domain/platform', text: `${texts['domain/platform']} Name what you changed.` }] });
   await call('POST', '/text/write', { writes: [{ address: 'instructions/platform', text: 'A change to a cluster names its rollback. Call the shared cluster the harbor.' }] });
 }
 
@@ -95,8 +111,9 @@ const put = (at: Map<string, Set<string>>, who: string, tool: string, on: boolea
   at.set(who, mine);
 };
 
-function packsOf(person: string): { laptop: object[]; session: object[]; taken: object } {
-  const mine = PACKS.filter((p) => !p.to || p.to.some((x) => person.startsWith(x)));
+const pressOf = (tool: string, give: boolean) => ({ tool, give, by: 'ada@example.com', at: new Date(Date.now() - 9 * 86_400_000).toISOString() });
+function packsOf(person: string): { laptop: object[]; session: object[]; taken: object; presses: object[] } {
+  const mine = PACKS.filter((p) => holds(p, person));
   const own = [...(given.get(person) ?? [])].map((t) => ({ pack: `only-${t.split('/')[1]}`, ring: 'own' }));
   // One builder in nine was never given the ticket desk, so the page has somebody to give it to.
   const less = person.startsWith('web-team-') && roll(`less:${person}`) > 0.88 && !given.get(person)?.has(partOf('tickets')) ? [partOf('tickets')] : [];
@@ -104,6 +121,7 @@ function packsOf(person: string): { laptop: object[]; session: object[]; taken: 
     laptop: mine.filter((p) => p.laptop && !less.length).map((p) => ({ pack: p.name, ring: 'all' })),
     session: [...mine.map((p) => ({ pack: p.name, ring: 'all' })), ...own],
     taken: { tools: [...(taken.get(person) ?? []), ...less], shelf: [] },
+    presses: [...[...(given.get(person) ?? [])].map((tool) => pressOf(tool, true)), ...[...(taken.get(person) ?? []), ...less].map((tool) => pressOf(tool, false))],
   };
 }
 
@@ -111,7 +129,7 @@ const shed = () => ({
   tools: TOOLS.map(([kind, name, version]) => ({ kind, name, version })),
   packs: [
     ...PACKS.map((p) => ({ name: p.name, tools: p.tools.map(partOf), rings: [{ name: 'all', ...(p.to ? { groups: [p.name] } : {}) }] })),
-    ...TOOLS.map(([kind, name]) => ({ name: `only-${name}`, tools: [`${kind}/${name}`], rings: [{ name: 'own', people: ['named@example.com'] }] })),
+    ...TOOLS.map(([kind, name]) => ({ name: `only-${name}`, given: true, tools: [`${kind}/${name}`], rings: [{ name: 'own', people: ['named@example.com'] }] })),
   ],
 });
 
@@ -150,7 +168,7 @@ function askFor(changes: readonly Change[], by: string): Wait | undefined {
 const uses = (people: readonly string[]) =>
   people.flatMap((person) => {
     if (person.startsWith('hal@')) return [];
-    const mine = PACKS.filter((p) => p.laptop && (!p.to || p.to.some((x) => person.startsWith(x)))).flatMap((p) => p.tools);
+    const mine = PACKS.filter((p) => p.laptop && holds(p, person)).flatMap((p) => p.tools);
     const did = mine.flatMap((name) => (roll(`${person}:${name}`) > 0.4 ? [{ kind: kindOf(name), name, count: 1 + Math.round(roll(`${name}:${person}`) * 60), last: dayOf() }] : []));
     return did.length ? [{ person, uses: did }] : [];
   });
@@ -224,4 +242,22 @@ export async function seedToolUses(db: Db, orgId: string): Promise<void> {
      on conflict (org_id, day, user_id, what, key) do update set n = excluded.n, total = excluded.total`,
     [orgId],
   );
+}
+
+/** How long some people's own instructions are, one near what an agent may start with, and a computer that still holds an older copy of a layer. */
+export async function seedReads(ctx: AppContext, orgId: string): Promise<void> {
+  const { db } = ctx;
+  const lines = ['Answer first, then the reason.', 'Keep a list to five lines.', 'Say which file a number came from.', 'Use the names our stores use.', 'Ask before you change a shared page.'];
+  const words = (chars: number): string => Array.from({ length: Math.ceil(chars / 24) }, (_, i) => lines[i % lines.length]).join('\n').slice(0, chars);
+  const people = await db.query<{ id: string; address: string }>('select id, lower(email) as address from users where org_id = $1 and email is not null order by email', [orgId]);
+  const id = (starts: string): string | undefined => people.find((p) => p.address.startsWith(starts))?.id;
+  for (const { id: who, address } of people) {
+    const some = roll(`words:${address}`);
+    const chars = address.startsWith('sam@') ? 39_400 : /^(web-team-|payments-team-|cy@|dee@)/.test(address) && some > 0.35 ? Math.round(some * 5200) : 0;
+    if (chars) await db.query("insert into person_prefs (user_id, name, value) values ($1, 'sprout.instructions', to_jsonb($2::text)) on conflict (user_id, name) do nothing", [who, words(chars)]);
+  }
+  const cy = id('cy@');
+  if (cy) await db.query("insert into computer_reads (org_id, user_id, machine, layers, read_at) values ($1, $2, 'cy-laptop', '{\"domain:platform\": 1}'::jsonb, now()) on conflict do nothing", [orgId, cy]);
+  // Everyone's are counted once here, as the day's own count would.
+  await countOwnWords(ctx, orgId, {});
 }

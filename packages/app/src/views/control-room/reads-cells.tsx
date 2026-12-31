@@ -15,6 +15,8 @@ const HEAD = 6.2;
 const NAME = [134, 214] as const;
 const DEPT = [98, 176] as const;
 const LEAST = 48;
+/** Room for the words under the name of a source that says nothing yet. */
+const QUIET = 62;
 const wide = (names: readonly string[], [least, most]: readonly [number, number], pad: number): number => Math.round(Math.min(most, Math.max(least, ...names.map((x) => x.length * LETTER + pad))));
 
 export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -27,9 +29,9 @@ export function readsColumns({ m, people }: Shown, reads: PaneReads, o: { readon
   const all = [
     { ...col('name', 'Person', o.narrow ? 134 : wide(people.map((p) => p.name), NAME, 18) + (o.grouped ? 36 : 0)), pinned: true },
     ...(m.departments.length && !o.grouped ? [col('dept', 'Department', wide(people.map((p) => nameOf(m, 'dept', p.depts[0]) ?? ''), DEPT, 34))] : []),
-    col('wrong', 'What is wrong', 142),
+    col('wrong', 'What is wrong', Math.max(142, ...people.map((p) => wrongOf(m, p)).map(([first, ...more]) => (first ? Math.round(first.says.length * LETTER) + (more.length ? 78 : 16) : 0)))),
     col('total', 'Reads in all', 101, true),
-    ...columnSources(reads).map((s) => col('source', s.name, Math.max(LEAST, Math.round(s.name.length * HEAD) + 14), true, s.id)),
+    ...columnSources(reads).map((s) => col('source', s.name, Math.max(s.silent ? QUIET : LEAST, Math.round(s.name.length * HEAD) + 14), true, s.id)),
     col('own', 'Own words', 58, true),
     col('persona', 'Persona', 86),
   ];

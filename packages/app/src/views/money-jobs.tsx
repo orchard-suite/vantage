@@ -5,7 +5,7 @@
  */
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { Bit, JobRowModel, JobsChart, MoveModel, Spark } from '../../../hub/src/web/money-jobs.ts';
-import { Bad, JobsHeader } from './admin-money.tsx';
+import { Bad, JobsHeader, MonthTools } from './admin-money.tsx';
 
 const LETTER = { version: 'V', runs: 'R', costlier: 'C' } as const;
 const CAUSE_WORDS = { version: 'a new version', runs: 'more runs', costlier: 'costlier runs' } as const;
@@ -56,7 +56,7 @@ function StackChart({ c }: { readonly c: JobsChart }) {
       <div className="mn-axis mj-axis">
         <span>{c.start}</span>
         {c.today !== undefined ? (
-          <span className="mn-ax-today mj-today" style={{ left: `${c.today}%` }}>
+          <span className={`mn-ax-today mj-today${c.today > 88 ? ' end' : ''}`} style={{ left: `${c.today}%` }}>
             Today
           </span>
         ) : null}
@@ -201,13 +201,16 @@ export function AdminMoneyJobs({ view: v }: { readonly view: ViewOf<'admin-money
   const j = v.jobs;
   return (
     <div className="adm mn">
-      <JobsHeader m={v.money} tabs={v.tabs} />
+      <JobsHeader tabs={v.tabs} />
       {j.notice ? <Bad n={j.notice} /> : null}
-      <section className="mn-hero">
-        <p className="mn-big">{j.hero.big}</p>
-        <p className="mn-lede">{j.hero.lede}</p>
-        <p className="mn-lede2">{j.hero.lede2}</p>
-      </section>
+      <div className="mj-top">
+        <section className="mn-hero">
+          <p className="mn-big">{j.hero.big}</p>
+          <p className="mn-lede">{j.hero.lede}</p>
+          <p className="mn-lede2">{j.hero.lede2}</p>
+        </section>
+        <MonthTools m={v.money} />
+      </div>
       <StackChart c={j.chart} />
       {j.moves.length ? (
         <section className="mn-sec" aria-labelledby="mj-h-moves">

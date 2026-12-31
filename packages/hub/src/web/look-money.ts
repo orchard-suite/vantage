@@ -82,6 +82,8 @@ export const MONEY_CSS = `
 .mj-grid{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
 .mj-axis{margin-left:38px}
 .mj-today{top:0}
+.mj-today.end{transform:translateX(-100%)}
+.mj-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:20px}
 .mj-moves{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .mj-mv{display:grid;grid-template-columns:72px minmax(0,1fr) 170px;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .mj-d{color:var(--muted);font-size:var(--fs-m);font-variant-numeric:tabular-nums}

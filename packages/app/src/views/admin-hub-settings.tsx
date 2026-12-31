@@ -64,7 +64,7 @@ function PolicyForm({ m }: { readonly m: Model }) {
   };
   return (
     <>
-      <Sec id="approvals" title="Approvals" about="While one is on, a new or changed connector or publication sends nothing until an admin approves it in Connectors and drift. One that carries a key, or that Vantage runs itself, always waits.">
+      <Sec id="approvals" title="Approvals" about="While one is on, a new or changed connector or publication sends nothing until an admin approves it in Connectors. One that carries a key, or that Vantage runs itself, always waits.">
         <Row label="Connectors wait for an admin" small={<Was now={s.approvals.connectors} deployment={d.approvals.connectors} />}>
           <Switch on={s.approvals.connectors} label="Connectors wait for an admin" onFlip={(on) => edit((x) => ({ ...x, approvals: { ...x.approvals, connectors: on } }))} />
         </Row>
@@ -72,7 +72,7 @@ function PolicyForm({ m }: { readonly m: Model }) {
           <Switch on={s.approvals.publications} label="Publications wait for an admin" onFlip={(on) => edit((x) => ({ ...x, approvals: { ...x.approvals, publications: on } }))} />
         </Row>
       </Sec>
-      <Sec id="keeping" title="Keeping" lead="What the nightly cleanup and purge keep. Data lifecycle shows what they let go of.">
+      <Sec id="keeping" title="Keeping" lead="What the nightly cleanup and purge keep. What is kept, in the menu, shows what they let go of.">
         <NumberRow f={{ label: 'Versions each document keeps', unit: 'versions', min: 1, max: 1000, step: 1 }} value={s.keeping.versions} deployment={d.keeping.versions} set={(n) => edit((x) => ({ ...x, keeping: { ...x.keeping, versions: n } }))} />
         <NumberRow f={{ label: 'Days a deleted space waits for its purge', unit: 'days', min: 0, max: 365, step: 1 }} value={s.keeping.purge_grace_days} deployment={d.keeping.purge_grace_days} set={(n) => edit((x) => ({ ...x, keeping: { ...x.keeping, purge_grace_days: n } }))} />
       </Sec>

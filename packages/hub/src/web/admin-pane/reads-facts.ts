@@ -67,7 +67,7 @@ export function piecesOf(reads: PaneReads, r: PersonReads): readonly Piece[] {
 export const piecesSay = (all: readonly Piece[]): string => all.map((x) => `${x.name}: ${x.chars.toLocaleString('en-US')} characters`).join('. ');
 
 /** The layers a grid gives a column each: what everybody or a department reads. */
-export const columnSources = (reads: PaneReads): readonly PaneSource[] => reads.sources.filter((s) => s.kind === 'org' || s.kind === 'domain');
+export const columnSources = (reads: PaneReads): readonly PaneSource[] => reads.sources.filter((s) => s.kind === 'org' || (s.kind === 'domain' && !s.bare));
 
 /** What a source is to one person: read, held on a computer as an old version, missed, or not for them. */
 export function readMark(r: PersonReads, s: PaneSource, id: string): 'reads' | 'misses' | { readonly old: number } | undefined {

@@ -21,7 +21,7 @@
     "height": 188
   },
   "pictures/admin-menu.webp": {
-    "look": "c0c3c0c2c1c0c0c1",
+    "look": "c2c0c3c2c0c10101",
     "width": 218,
     "height": 912
   },
@@ -91,7 +91,7 @@
     "height": 284
   },
   "pictures/badge-admin.webp": {
-    "look": "000040404000404c",
+    "look": "340040446040004c",
     "width": 1032,
     "height": 640
   },
@@ -186,7 +186,7 @@
     "height": 300
   },
   "pictures/changes-list.webp": {
-    "look": "92a8ccccccccc4c0",
+    "look": "92a8ccccccccccc0",
     "width": 758,
     "height": 620
   },
@@ -506,9 +506,14 @@
     "height": 267
   },
   "pictures/every-limit.webp": {
-    "look": "8386848696868000",
+    "look": "c086848686828000",
     "width": 758,
     "height": 560
+  },
+  "pictures/every-stack.webp": {
+    "look": "c061435353530230",
+    "width": 938,
+    "height": 1000
   },
   "pictures/exception-page.webp": {
     "look": "88a4050604040400",
@@ -526,9 +531,9 @@
     "height": 500
   },
   "pictures/friction-corrections.webp": {
-    "look": "80280c8421908480",
+    "look": "80020c8441918480",
     "width": 702,
-    "height": 355
+    "height": 366
   },
   "pictures/friction-kinds.webp": {
     "look": "584e4e4e4e4e4e4e",
@@ -641,27 +646,27 @@
     "height": 560
   },
   "pictures/hub-defaults.webp": {
-    "look": "98908c8c8c8c8c8c",
+    "look": "908c8c8c8c8c8c8c",
     "width": 758,
     "height": 480
   },
   "pictures/hub-empty.webp": {
-    "look": "868024e470a280a4",
+    "look": "8020e470a280b460",
     "width": 758,
     "height": 440
   },
   "pictures/hub-limits.webp": {
-    "look": "80808181888c808b",
+    "look": "808381808c8c8202",
     "width": 758,
     "height": 700
   },
   "pictures/hub-notices.webp": {
-    "look": "a4a08080c1c30300",
+    "look": "009081e303000000",
     "width": 758,
     "height": 260
   },
   "pictures/hub-pins.webp": {
-    "look": "c4c880808081d090",
+    "look": "808a908010f00000",
     "width": 758,
     "height": 270
   },
@@ -1025,7 +1030,7 @@
     "height": 515
   },
   "pictures/jobs-add.webp": {
-    "look": "8c80ac84a19c8082",
+    "look": "9880ac84a19c8082",
     "width": 820,
     "height": 560
   },
@@ -1295,12 +1300,12 @@
     "height": 620
   },
   "pictures/one-department.webp": {
-    "look": "84c654444e4a4844",
+    "look": "86d254444e4a4a44",
     "width": 1138,
     "height": 900
   },
   "pictures/one-grouped.webp": {
-    "look": "6268084808080850",
+    "look": "6068084808080850",
     "width": 1130,
     "height": 874
   },
@@ -1315,27 +1320,32 @@
     "height": 674
   },
   "pictures/one-page.webp": {
-    "look": "a35050446c4c4c54",
+    "look": "b15450446c4c4c74",
     "width": 1138,
     "height": 1150
   },
   "pictures/one-person.webp": {
-    "look": "44a0b62a02068687",
-    "width": 520,
-    "height": 820
+    "look": "504362484848686c",
+    "width": 938,
+    "height": 1060
   },
   "pictures/one-runs.webp": {
-    "look": "0619111919311990",
+    "look": "06191119193119a0",
     "width": 730,
     "height": 353
   },
+  "pictures/one-source.webp": {
+    "look": "8ac2968a83838300",
+    "width": 520,
+    "height": 900
+  },
   "pictures/one-team.webp": {
-    "look": "4361022626242424",
+    "look": "4321022626242424",
     "width": 1700,
     "height": 1010
   },
   "pictures/one-tool.webp": {
-    "look": "8180838383838282",
+    "look": "8180838383818282",
     "width": 520,
     "height": 760
   },
@@ -1345,7 +1355,7 @@
     "height": 292
   },
   "pictures/one-who.webp": {
-    "look": "50506044444a4674",
+    "look": "5050604444484674",
     "width": 1130,
     "height": 874
   },
@@ -1463,6 +1473,16 @@
     "look": "9a00b89b99989898",
     "width": 758,
     "height": 480
+  },
+  "pictures/person-tools.webp": {
+    "look": "85105d4c4c555545",
+    "width": 750,
+    "height": 686
+  },
+  "pictures/person-words.webp": {
+    "look": "868130301010b010",
+    "width": 750,
+    "height": 529
   },
   "pictures/plan-add.webp": {
     "look": "191c2884888043c6",
@@ -1617,7 +1637,7 @@
     "look": "0c04242426202020"
   },
   "pictures/practices/give-a-tool.json": {
-    "look": "156208080b4a0a0a"
+    "look": "1572080b0b0a0a6e"
   },
   "pictures/practices/hide-a-panel.json": {
     "look": "035a5373410b480b"
@@ -1686,7 +1706,7 @@
     "look": "8c00202420606070"
   },
   "pictures/practices/see-as-someone.json": {
-    "look": "2c180828084b0a0a"
+    "look": "2c180828080b4a0a"
   },
   "pictures/practices/see-goals-as-a-table.json": {
     "look": "0e44306000000000"
@@ -2166,7 +2186,7 @@
     "height": 560
   },
   "pictures/rule-policy.webp": {
-    "look": "2c40303030302022",
+    "look": "2c00303030302022",
     "width": 1032,
     "height": 640
   },
@@ -2246,7 +2266,7 @@
     "height": 880
   },
   "pictures/sa-answers.webp": {
-    "look": "02628cc1cc868682",
+    "look": "82628cc1cc868686",
     "width": 758,
     "height": 760
   },
@@ -2256,7 +2276,7 @@
     "height": 700
   },
   "pictures/sa-failures.webp": {
-    "look": "0204809290949492",
+    "look": "8288449290949096",
     "width": 758,
     "height": 700
   },
@@ -2264,11 +2284,6 @@
     "look": "c082838383838380",
     "width": 758,
     "height": 760
-  },
-  "pictures/sa-help.webp": {
-    "look": "8086810303818382",
-    "width": 758,
-    "height": 800
   },
   "pictures/sa-levels.webp": {
     "look": "8098010101014181",
@@ -2281,12 +2296,12 @@
     "height": 640
   },
   "pictures/sa-own-limit.webp": {
-    "look": "8303010000020203",
+    "look": "8303410000020283",
     "width": 694,
-    "height": 363
+    "height": 364
   },
   "pictures/sa-people.webp": {
-    "look": "8284848298da80e1",
+    "look": "8284848298fa80e1",
     "width": 758,
     "height": 760
   },
@@ -2296,7 +2311,7 @@
     "height": 460
   },
   "pictures/sa-plan.webp": {
-    "look": "92d090808eb09235",
+    "look": "c2d09080aeb09235",
     "width": 758,
     "height": 1000
   },
@@ -2321,7 +2336,7 @@
     "height": 700
   },
   "pictures/sa-service.webp": {
-    "look": "0198c1ed6dc992c9",
+    "look": "c198c1ed6dc992c9",
     "width": 758,
     "height": 700
   },
@@ -2341,12 +2356,12 @@
     "height": 440
   },
   "pictures/sa-versions.webp": {
-    "look": "008c8b8b82828181",
+    "look": "808c8b8b83028181",
     "width": 758,
     "height": 760
   },
   "pictures/sa-voice.webp": {
-    "look": "b198989898992186",
+    "look": "8198889898992186",
     "width": 758,
     "height": 760
   },

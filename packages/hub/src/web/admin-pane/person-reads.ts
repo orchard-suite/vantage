@@ -11,7 +11,7 @@ import type { AppContext } from '../../context.ts';
 import type { Principal } from '../../auth/principal.ts';
 import { accessibleWorkspaces } from '../../authz.ts';
 import { cardsOf, cardText } from '../../cards/fields.ts';
-import { sproutForm } from '../../cards/form.ts';
+import { pointersTold } from '../../cards/told.ts';
 import { audit } from '../../audit.ts';
 import { forbidden, notFound } from '../../http.ts';
 import { personPrincipal } from '../../models/desk.ts';
@@ -113,7 +113,8 @@ export async function openWords(ctx: AppContext, reader: Principal, id: string, 
   const as = await personPrincipal(ctx.db, id);
   if (!as || as.orgId !== reader.orgId) throw notFound('that person');
   await audit(ctx.db, ctx.log, { orgId: reader.orgId, who: reader.userId, what: 'words.read_as', surface: reader.surface, target: `user:${id}`, details: { about: id } });
-  const [prefs, form] = await Promise.all([readPrefs(ctx.db, id), sproutForm(ctx.db, reader.orgId)]);
+  const prefs = await readPrefs(ctx.db, id);
+  const { form, lines } = await pointersTold(ctx, as, prefs);
   const facts = factsText(prefs['person.facts']);
   await countOwn(ctx, id);
   return {
@@ -126,6 +127,7 @@ export async function openWords(ctx: AppContext, reader: Principal, id: string, 
         return text ? [{ title, text }] : [];
       }),
       ...(prefs['sprout.instructions'].trim() ? [{ title: 'Note', text: prefs['sprout.instructions'].trim() }] : []),
+      ...(lines.length ? [{ title: 'What Vantage adds', text: lines.join('\n') }] : []),
     ],
   };
 }

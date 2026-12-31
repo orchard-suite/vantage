@@ -69,7 +69,7 @@ export async function setAccess(ctx: AppContext, p: Principal, name: string, inp
   const remove = [...new Set(input.remove ?? [])];
   if (!add.length && !remove.length) throw badRequest(`name who may use it (add), or who no longer may (remove): ${EVERYONE}, a person by email, or team:<slug>`);
   const t = await templateNamed(ctx.db, p.orgId, name);
-  if (add.length && t.now?.facts.runs) throw badRequest(`${t.title} is no agent a person talks to: ${t.now.facts.runs === 'live' ? 'its tools are turned on at Admin, Sprout, Apps and tools' : 'it is a job, installed at Admin, Jobs'}`);
+  if (add.length && t.now?.facts.runs) throw badRequest(`${t.title} is no agent a person talks to: ${t.now.facts.runs === 'live' ? 'its tools are turned on at Admin, Tools' : 'it is a job, installed at Admin, Jobs'}`);
   if (add.length && !t.approved) {
     if (p.agent) throw conflict(`no version of ${t.title} is approved yet, and an agent never approves one; its person does, at ${ctx.config.PUBLIC_URL}/admin/sprout/agents`);
     await approveFirst(ctx, p, name);

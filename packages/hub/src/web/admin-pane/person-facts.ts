@@ -135,6 +135,9 @@ export function toolFrom(m: PaneModel, p: PanePerson): ReadonlyMap<string, strin
   return out;
 }
 
+/** What a source hands a builder: not what the hub turns on for a person's own chats. */
+const builderTools = (s: PaneSource | undefined): readonly string[] => (s?.tools ?? []).filter((t) => !s!.live?.includes(t));
+
 /** What the sources bring as a skill, and none of them as a tool. */
 const skillsOnly = (m: PaneModel): ReadonlySet<string> => new Set((m.reads?.sources ?? []).flatMap((s) => s.skills).filter((x) => !m.reads!.sources.some((s) => s.tools.includes(x))));
 
@@ -152,7 +155,7 @@ export function sourceRows(m: PaneModel, p: PanePerson, stack: PersonStack, page
   const placed = new Set<string>();
   const toolsOf = (id: string): readonly Pill[] => {
     const s = of(id);
-    if (builder) return (s?.tools ?? []).filter((t) => !placed.has(t) && (placed.add(t), true)).map((t) => ({ id: t, name: toolName(m, t), mark: 'held' as const }));
+    if (builder) return builderTools(s).filter((t) => !placed.has(t) && (placed.add(t), true)).map((t) => ({ id: t, name: toolName(m, t), mark: 'held' as const }));
     // A tool the hub was not told the source of stands with the organization's.
     const held = Object.keys(p.hold).filter((t) => !skill.has(t) && (from.get(t) ?? ORG) === id);
     const taken = r.taken.filter((x) => s?.tools.includes(x.tool) && !placed.has(x.tool) && (placed.add(x.tool), true));
@@ -217,7 +220,7 @@ export function toolRows(m: PaneModel, p: PanePerson, page: PersonPage | undefin
   const gives = (id: string): boolean => m.gives && !p.left && !!m.tools.find((t) => t.id === id)?.gives;
   if (isBuilder(agent)) {
     const seen = new Set<string>();
-    return (stack?.from ?? []).flatMap((id) => (m.reads?.sources.find((s) => s.id === id)?.tools ?? []).flatMap((t): ToolRow[] => (seen.has(t) ? [] : (seen.add(t), [{ id: t, name: toolName(m, t), from: named(id), mark: 'held', where: 'Where the builder runs' }]))));
+    return (stack?.from ?? []).flatMap((id) => builderTools(m.reads?.sources.find((s) => s.id === id)).flatMap((t): ToolRow[] => (seen.has(t) ? [] : (seen.add(t), [{ id: t, name: toolName(m, t), from: named(id), mark: 'held', where: 'Where the builder runs' }]))));
   }
   const from = toolFrom(m, p);
   const given = new Map((r?.given ?? []).map((x) => [x.tool, x]));
@@ -232,7 +235,7 @@ export function toolRows(m: PaneModel, p: PanePerson, page: PersonPage | undefin
       const pill = pillOf(m, p, t.id);
       const [uses, failed] = p.hold[t.id]!;
       const hand = given.get(t.id);
-      return { id: t.id, name: t.name, from: named(from.get(t.id)), ...(hand ? { sub: `Given${press(hand)}` } : skills.has(t.id) ? { sub: 'A skill' } : {}), mark: pill.mark, ...(uses === null ? {} : { uses, failed }), where: on(t.id), ...(page?.why[t.id.toLowerCase()] && page.fixes.signin ? { act: { signin: true as const } } : gives(t.id) ? { act: { take: t.id } } : {}) };
+      return { id: t.id, name: t.name, from: named(from.get(t.id)), ...(hand ? { sub: `Given${press(hand)}` } : skills.has(t.id) ? { sub: 'A skill' } : m.reads?.sources.some((s) => s.live?.includes(t.id)) ? { sub: 'Turned on for chats, at Tools' } : {}), mark: pill.mark, ...(uses === null ? {} : { uses, failed }), where: on(t.id), ...(page?.why[t.id.toLowerCase()] && page.fixes.signin ? { act: { signin: true as const } } : gives(t.id) ? { act: { take: t.id } } : {}) };
     }),
     ...(r?.taken ?? []).map((x): ToolRow => ({ id: x.tool, name: toolName(m, x.tool), from: named(m.reads?.sources.find((s) => s.tools.includes(x.tool) && (r!.from.includes(s.id) || s.kind === 'domain'))?.id), sub: `Taken away${press(x)}`, mark: 'taken', where: on(x.tool), ...(gives(x.tool) ? { act: { give: x.tool } } : {}) })),
   ].sort((a, b) => rank(a.mark) - rank(b.mark) || at(a.id)[0] - at(b.id)[0] || at(a.id)[1] - at(b.id)[1] || a.name.localeCompare(b.name));

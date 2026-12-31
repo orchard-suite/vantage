@@ -68,7 +68,7 @@ Ask Sprout: "Set the target for steps asked of me to 2 a day." The table then sh
 
 ## For admins
 
-**Admin**, then **Friction**, shows the numbers of everyone together, or of one team. It never shows one person's numbers. Only that person sees those.
+**Admin**, then **Quality**, then **Friction**, shows the numbers of everyone together, or of one team. It never shows one person's numbers. Only that person sees those.
 
 - **Tune these first** lists what is worth changing now.
 - Next to each kind of card is a link to the setting that makes it.

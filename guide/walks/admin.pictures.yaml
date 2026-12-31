@@ -5,11 +5,13 @@ hide: ['.rail-recent']
 pictures:
   # People
   - {name: one-who, at: /hub, size: {width: 1700, height: 1100}, of: 'css .gridbox', pad: 10}
-  - {name: one-person, at: /hub, size: {width: 1400, height: 1000}, of: 'css .osheet', crop: {height: 820}, steps: [{type: Cy, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {see: 'button "Change role"'}]}
+  - {name: one-person, at: /hub, size: {width: 1500, height: 1500}, of: 'css .op', pad: 14, crop: {height: 1060}, steps: [{type: Bob, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {see: 'button "Change role"'}, {see: 'text "Technology"'}]}
+  - {name: person-tools, at: /hub, size: {width: 1500, height: 1500}, of: 'css .op .st1', pad: 12, steps: [{type: Cy, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {press: 'css .st1 .seg a:has-text("Tools")'}, {see: 'text "Browser"'}]}
+  - {name: person-words, at: /hub, size: {width: 1500, height: 1500}, of: 'css .op .st1', pad: 12, steps: [{type: Sam, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {see: 'text "Read them"'}]}
   - {name: one-tool, at: '/hub?sheet=tool%3Atickets', size: {width: 1400, height: 1000}, of: 'css .osheet', crop: {height: 760}, steps: [{see: 'button "Give it to a team or person"'}]}
   - {name: people-teams, at: '/admin/organization?tab=teams', crop: {x: 218, height: 480}}
   - {name: one-agents, at: '/hub?sheet=part%3Aagents', size: {width: 1400, height: 1000}, of: 'css .osheet', crop: {height: 620}, steps: [{see: 'css .osheet h3:has-text("Every agent")'}]}
-  - {name: people-as, at: /hub, of: css body, crop: {x: 0, y: 0, height: 420}, steps: [{type: Cy, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {press: 'button "See Vantage as them"'}, {see: css .view-as}, {open: /w/beacon}, {see: 'css .view-as'}]}
+  - {name: people-as, at: /hub, of: css body, crop: {x: 0, y: 0, height: 420}, steps: [{type: Cy, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {press: 'button "See Vantage as Cy"'}, {see: css .view-as}, {open: /w/beacon}, {see: 'css .view-as'}]}
   # Organization
   - {name: org-tree, at: /admin/organization, crop: {x: 218, y: 140, width: 404, height: 420}}
   - {name: org-open, at: '/admin/organization?scope=technology', size: {width: 1600, height: 1000}, crop: {x: 645, y: 140, height: 490}}
@@ -19,11 +21,13 @@ pictures:
   - {name: org-guide-admin, at: /admin/organization/guide, crop: {x: 218, y: 60, height: 560}}
   # The hub
   - {name: one-page, at: /hub, size: {width: 1700, height: 1240}, of: 'css .op', pad: 14, crop: {height: 1150}}
+  - {name: every-stack, at: '/hub?across=reads', size: {width: 1500, height: 1240}, of: 'css .op', pad: 14, crop: {height: 1000}}
+  - {name: one-source, at: '/hub?across=reads&sheet=source%3Afrom%3Aplatform', size: {width: 1400, height: 1000}, of: 'css .osheet', crop: {height: 900}, steps: [{see: 'css .osheet h3:has-text("Who gets it")'}]}
   - {name: one-department, at: /hub, size: {width: 1700, height: 1100}, of: 'css .op', pad: 14, crop: {height: 900}, steps: [{press: 'css .wg .dp:has-text("Platform") >> nth=0'}, {see: 'button "Show everyone"'}]}
   - {name: one-grouped, at: '/hub?by=department', size: {width: 1700, height: 1100}, of: 'css .gridbox', pad: 10, steps: [{press: 'css .wg .gn >> nth=0'}]}
   - {name: one-needs, at: /hub, size: {width: 1300, height: 2300}, of: 'css .bpan:has(h2:text-is("Needs you"))', pad: 10}
   - {name: one-runs, at: /hub, size: {width: 1300, height: 2300}, of: 'css .bpan:has(h2:text-is("What runs"))', pad: 10}
-  - {name: one-team, at: /hub, size: {width: 1700, height: 1240}, of: css body, crop: {height: 1010}, steps: [{type: Sam, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {press: 'button "See Vantage as them"'}, {see: css .view-as}, {open: /hub}, {see: 'css .op'}]}
+  - {name: one-team, at: /hub, size: {width: 1700, height: 1240}, of: css body, crop: {height: 1010}, steps: [{type: Sam, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {press: 'button "See Vantage as Sam"'}, {see: css .view-as}, {open: /hub}, {see: 'css .op'}]}
   - {name: admin-menu, at: /hub, size: {width: 1300, height: 960}, of: 'css .st-nav'}
   - {name: hub-limits, at: /admin/settings, crop: {x: 218, height: 700}}
   - {name: hub-notices, at: '/admin/settings?tab=notices', crop: {x: 218, y: 70, height: 260}}
@@ -49,7 +53,6 @@ pictures:
   - {name: sa-service, at: /admin/sprout/service, size: {width: 1300, height: 1200}, crop: {x: 218, height: 700}}
   - {name: sa-running, at: /admin/sprout/service/running, size: {width: 1300, height: 1200}, crop: {x: 218, y: 192, height: 760}}
   - {name: sa-plan, at: /admin/sprout/service/plan, size: {width: 1300, height: 1400}, crop: {x: 218, height: 1000}}
-  - {name: sa-help, at: /admin/sprout/help, size: {width: 1300, height: 1200}, crop: {x: 218, height: 800}, steps: [{type: Dee, into: 'css .scn-find input'}, {see: 'button "Start fresh"'}]}
   - {name: sa-agents, at: /admin/sprout/agents/all, size: {width: 1300, height: 1400}, crop: {x: 218, y: 162, height: 880}}
   - {name: sa-models, at: /admin/sprout/models, size: {width: 1300, height: 1200}, crop: {x: 218, height: 640}}
   - {name: sa-levels, at: /admin/sprout/models, size: {width: 1300, height: 1400}, of: 'css #levels', pad: 12}

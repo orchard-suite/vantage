@@ -23,12 +23,13 @@ The menu on the left has every admin page, and it stays there on each of them. O
 
 ![The menu with every admin page](pictures/admin-menu.webp)
 
-- **Watch Sprout** and **Set up Sprout** hold Sprout's pages.
-- **Run the hub** and **Set up the hub** hold Vantage's own.
+- **What agents get** holds the instructions, tools, models, and limits.
+- **How it runs** shows if everything works, and what it does now.
+- **The organization** holds people, spaces, records, keys, and Vantage's own settings.
 
 A yellow number says how many things wait on that page, such as a new version of an agent that needs your yes. Point at the number to read what waits. Each approval is in your [Inbox](view:inbox) too.
 
-Some pages have tabs at the top, such as **Personas** beside **Voice and rules**. On a phone, the menu is one list at the top of the page.
+Some lines hold more than one page, as tabs at the top: **Quality** has **Answers**, **Failures**, and **Friction**. An address you saved before still opens its page. On a phone, the menu is one list at the top of the page.
 
 ## Look at one department, one person, or one tool
 
@@ -73,6 +74,58 @@ Press a line to open the person. The last line adds everybody up. Press a tool's
 
 [People and roles](view:people) shows how to give a tool, take one back, and change what a person may do.
 
+## See what each agent starts with {#instructions}
+
+An agent reads its instructions before its first word. They come from more than one place: your organization, the person's department, a persona, and the person's own words. When an agent does odd things, look here first.
+
+### Everyone {#everyones-instructions}
+
+Press **Instructions**, above the list.
+
+![What everybody's agents start with](pictures/every-stack.webp)
+
+- **What is wrong** says the worst thing for each person. The people with a problem come first.
+- **Reads in all** says how long their instructions are. The bar is full at the most an agent may start with.
+- Each column after it is one place that instructions come from. A yellow plus means that they should have it, and do not. **v1** in yellow means that their computer still has an old version.
+
+**Where it comes from**, under the list, has each place once, with the tools that come with it.
+
+### One person {#one-person}
+
+Press a name. The person's own page opens, with what is wrong at the top.
+
+![One person's page](pictures/one-person.webp)
+
+**What their agent starts with** can show a chat, their chief of staff, or a builder. **Where** picks a space, because a space can add words of its own.
+
+- **By source** has a line for each place, with how long it is and the tools it brings.
+- **Tools** has a line for each tool: where it comes from, how often they used it, and who took it away.
+- **Words** has the text, as the agent reads it.
+
+![Where each tool of one person comes from](pictures/person-tools.webp)
+
+The rest of the page says how their agent is set up, what they are signed in to, what acts in their name, and where they can go. Press **Change** at the end of a line to change it.
+
+### A person's own words {#own-words}
+
+Everybody can write instructions of their own. Every admin sees how long they are. Only a System admin or a Platform admin can open them, with **Read them**.
+
+![The length of a person's own words, and the button that opens them](pictures/person-words.webp)
+
+Open them only when you must, for example to find why an agent does odd things. Each time, a line with your name is written in [the list of changes](view:health#changes). Everybody is told on their own page, [Your Sprout](view:your-sprout), that admins can do this. Chats stay private: nobody opens those here.
+
+When somebody's words are too long, press **Ask them to cut it**. They get a message that says how long the words are.
+
+### One place that hands out instructions {#one-source}
+
+Press a column's name, or a line under **Where it comes from**.
+
+![One place, with its words, its tools, and who gets it](pictures/one-source.webp)
+
+You see its words, the tools and skills that come with it, who gets it, and who should and does not. **Ask it now** tells a computer with an old version to read again.
+
+You can also ask Sprout: "What does Bob's agent start with?" It answers from the same page, for an admin only.
+
 ## Do what needs an admin
 
 **Needs you** has the worst first. Press the word at the end of a line. It opens the place where you can fix it.
@@ -97,7 +150,7 @@ Press your face at the bottom left, then **Admin**. The sentence at the top coun
 
 What one person used and cost is private. You see it for yourself, and for the people who report to you. All the others are added up in one line, **The rest of the team, together**. When that would be only one or two people, the page leaves them out of the totals, and says so.
 
-You can look here, and change nothing. **Needs an admin** says what to ask an admin for. What you may change for your area is still under **Records and standards** and **Organization and rules**, in the menu on the left.
+You can look here, and change nothing. **Needs an admin** says what to ask an admin for. What you may change for your area is still under **Records and standards** and **People and rules**, in the menu on the left.
 
 ---
 
@@ -150,7 +203,7 @@ Nobody else gets any. What was held back is not sent later.
 
 ## Choose what new people start with {#defaults}
 
-**Defaults for everyone** has the same choices as a person's own preferences. What you pick here counts for everyone who has not chosen.
+**Defaults** has the same choices as a person's own preferences. What you pick here counts for everyone who has not chosen.
 
 ![The defaults for everyone](pictures/hub-defaults.webp)
 

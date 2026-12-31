@@ -200,20 +200,22 @@ export async function paneReads(ctx: AppContext, orgId: string, x: ReadsIn): Pro
     const place = unit(e.unit);
     const f = e.layer ? said.get(`domain:${e.layer}`) : undefined;
     const team = place && !place.top ? here.filter((u) => x.depts.of.get(u.id)?.includes(place.id)) : [];
-    const gaps = gapsOf(team.map((u) => ({ id: u.id, tools: new Set(has.has(u.id) ? [e.name] : []) })));
+    // Tools alone are no instructions to miss: a tool that is missing says so itself.
+    const gaps = e.layer ? gapsOf(team.map((u) => ({ id: u.id, tools: new Set(has.has(u.id) ? [e.name] : []) }))) : new Map<string, readonly string[]>();
     const name = place && entries.filter((o) => o.unit === e.unit).length === 1 ? place.name : titled(e.name);
-    return [{ id: sourceOf(e.name), kind: 'domain', name, whom: whomOf(e, place?.name, has.size), ...(place && !place.top ? { dept: place.id } : {}), depth: Math.max(1, e.above.length), chars: f?.chars ?? 0, ...(f?.chars ? {} : { silent: true as const }), ...wrote(f), tools: e.pack?.tools ?? [], skills: e.pack?.skills ?? [], has: has.size, miss: [...gaps].flatMap(([id, g]) => (g.length ? [id] : [])), builders: e.builders }];
+    return [{ id: sourceOf(e.name), kind: 'domain', name, whom: whomOf(e, place?.name, has.size), ...(place && !place.top ? { dept: place.id } : {}), depth: Math.max(1, e.above.length), chars: f?.chars ?? 0, ...(e.layer ? (f?.chars ? {} : { silent: true as const }) : { bare: true as const }), ...wrote(f), tools: e.pack?.tools ?? [], skills: e.pack?.skills ?? [], has: has.size, miss: [...gaps].flatMap(([id, g]) => (g.length ? [id] : [])), builders: e.builders }];
   });
   const spaces = facts.filter((f) => f.kind === 'space' && f.chars);
   const all = Object.values(people);
   const presses = all.flatMap((r) => r.given.map((q) => q.tool));
   const hands = all.filter((r) => r.given.length).length;
   const rest = { depth: 0, tools: [], skills: [], miss: [], builders: [] } as const;
+  const ours = x.held.own.filter((t) => !root?.pack?.tools.includes(t) && !sources.some((s) => s.tools.includes(t)));
   const top = scopes.find((s) => s.kind === 'organization');
   return {
     budget: BUDGET.standing.stack,
     sources: [
-      { ...rest, id: ORG, kind: 'org', name: top?.name ?? 'The organization', whom: 'Everyone', chars: estate?.chars ?? 0, ...(estate?.chars ? {} : { silent: true as const }), ...wrote(estate), tools: root?.pack?.tools ?? [], skills: root?.pack?.skills ?? [], has: here.length, builders: root?.builders ?? [] },
+      { ...rest, id: ORG, kind: 'org', name: top?.name ?? 'The organization', whom: 'Everyone', chars: estate?.chars ?? 0, ...(estate?.chars ? {} : { silent: true as const }), ...wrote(estate), tools: [...(root?.pack?.tools ?? []), ...ours], ...(ours.length ? { live: ours } : {}), skills: root?.pack?.skills ?? [], has: here.length, builders: root?.builders ?? [] },
       { ...rest, id: PERSONAS, kind: 'personas', name: 'Personas', whom: `${styles.filter((s) => s.active).sort((a, b) => Number(a.name === 'default') - Number(b.name === 'default')).map((s) => titled(s.name)).join(', ')}. Each person picks one`, chars: Math.max(0, ...facts.filter((f) => f.kind === 'persona').map((f) => f.chars)), has: all.filter((r) => r.persona).length },
       ...sources,
       { ...rest, id: SPACES, kind: 'spaces', name: 'Spaces', whom: spaces.length ? `${spaces.length} of ${x.teamSpaces} ${x.teamSpaces === 1 ? 'space' : 'spaces'} ${spaces.length === 1 ? 'adds' : 'add'} words, only while an agent works there` : 'No space adds words of its own', chars: Math.max(0, ...spaces.map((f) => f.chars)), has: here.length },

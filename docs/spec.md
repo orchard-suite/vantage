@@ -2089,9 +2089,32 @@ export interface IndexTarget {
     itself (`facts.ts`, which both read): a department, a team, a person, a
     tool, a space, or a ready list (`paths.ts`, `LISTS`) narrows every
     panel, and the address says what is shown. Only another month reads
-    again. A person, a tool, and a part of the hub each open a sheet, read
-    when it opens (`/api/v1/admin/pane/person|tool|part/<id>`), with their
+    again. A person opens a page of their own, and a tool, a source of
+    instructions, and a part of the hub each open a sheet, read when it
+    opens (`/api/v1/admin/pane/people|tool|source|part/<id>`), with their
     acts.
+  - What each agent starts with is read at three depths (VANW-7929).
+    Everyone (`/hub?across=reads`): each person with what is wrong, how
+    long their instructions are of what an agent may start with, and a
+    column for each source; below it each source once, in the order an
+    agent reads them, with its tools, its skills, and who should have it
+    and does not. One person (`/hub/people/:id`, `person.ts`): what is
+    wrong first, then what a chat, their chief of staff, or a builder
+    starts with, in no space or in one, by source, by tool with where it
+    came from and who took it away, or as words; then how the agent is
+    set up, its sign-ins, what acts in their name, their computers' copies,
+    and where they can go. One source (`?sheet=source:<id>`, `source.ts`):
+    its words, what comes with it, and who has it.
+  - The length of a person's own instructions is kept beside them
+    (`own_words`), told by a trigger and counted whole once a day, so the
+    everyone page reads no words. A length is for every system role. The
+    words are for whoever may act on people, a System or a Platform admin
+    in their own name, by one door (`openWords`), which writes a line of
+    Changes before it reads them (VAN-2038). Your Sprout says so to
+    everyone. The page, the API, and the text address all pass that door.
+  - A session that starts says which version of each source its computer
+    holds (`computer_reads`), so the page names a computer that reads an
+    old copy, and asks its open sessions to read again.
   - What each person holds is read from the estate's Toolshed (ORC-0080),
     and what they used from the hub's own counts by day, by person, and by
     act (`sprout_person_counts`) and from what their computers told Tally. A
@@ -2126,9 +2149,9 @@ export interface IndexTarget {
   with its imports and pins, the rendered pictures of every version kept,
   what connectors observed, voice walkthroughs, and workspace icons,
   summed per diagram, workspace, and owner) and what it records. Each
-  room carries Admin's nav: the Control room, then what is set for
-  everyone, in two groups (for everyone; Sprout). The other rooms open from
-  the panel, the need, or the sheet they stand behind. Preferences holds
+  room carries Admin's menu (`ADMIN_MENU`): the Control room, then what
+  agents get, how it runs, and the organization. Pages that answer one
+  question are the tabs of one line, each at an address of its own. Preferences holds
   only the reader's own account and spaces.
   - Workspaces (`/admin/workspaces`): a map of every workspace sized by
     its bytes and colored by kind (team, personal, archived or deleted),
@@ -2138,7 +2161,7 @@ export interface IndexTarget {
     files. Its search (`?q=`) finds workspaces, people, and diagrams by
     name; `/admin?q=` redirects there.
   - People and agents have no room of their own (VAN-5048 point 4). A
-    person's sheet holds their role, their teams, the other addresses they
+    person's page holds their role, their teams, the other addresses they
     are known by, their deputy, their agents, computers, keys, tools, and
     spaces, and every act on them; where the estate checks its runtime
     grants, whether agents can start in their name. The agents' sheet lists
@@ -2162,7 +2185,7 @@ export interface IndexTarget {
     link with its document, maker, opens, and end, revoked in place. Space
     key codes: the check of the move to space codes (VAN-3144), each space
     still to move with what it will touch, and the move itself.
-  - Connectors and drift (`/admin/connectors`, VAN-5048 point 4; the old
+  - Connectors (`/admin/connectors`, VAN-5048 point 4; the old
     `/admin/flows` opens it). Connectors: every connector as one square,
     colored by its last read (read, failed, waits for approval, never
     read, stopped) and grouped by kind. One opens below the squares: the
@@ -2243,7 +2266,7 @@ export interface IndexTarget {
     What only the deployment sets is listed under them, read only.
     Pinned for everyone holds the organization's pins (VAN-5012).
     Notices names who the organization's notices reach while it rolls
-    out (VAN-6004). Defaults for everyone sets the preferences each
+    out (VAN-6004). Defaults sets the preferences each
     person starts with until they pick their own. Writing holds how
     work items are written (VAN-3150). `/admin/writing` answers 301 to
     its tab.
@@ -2319,8 +2342,9 @@ export interface IndexTarget {
     reaches (move or delete each), its connectors and publications, its
     settings, and its latest versions. Open it, go to its members,
     archive it, delete it, or restore one out of service.
-  - A person is a sheet of the Control room (`/hub?sheet=person:<id>`;
-    `/admin/people/:id` answers 301 to it), above.
+  - A person is a page of the Control room (`/hub/people/:id`;
+    `/admin/people/:id`, `/admin/sprout/help/:id`, and
+    `/hub?sheet=person:<id>` answer 301 to it), above.
   - Organization (`/admin/organization`, VAN-5048 point 7): the scope
     tree, each row with its steward, the spaces under it, its spend this
     month (agents' priced work and job runs), and its health, filtered to
@@ -3570,7 +3594,7 @@ export interface IndexTarget {
   (`runs: live`) names tools the runtime serves at its
   gate, and its `covers` says whose. A personal one (a person's mail,
   calendar, files) is never installed: an org admin turns it on for the
-  whole organization on Apps and tools of the Sprout section
+  whole organization on Tools, in Admin
   (`/admin/sprout/apps`; `/admin/tools` answers 301 there) or `PUT
   /api/v1/switches/<template>`, naming the version they read, and the
   switch is every person's consent. The hub keeps the copy that was
@@ -7316,7 +7340,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   tools and levels it holds. The hub keeps the list whole
   (`agent_shelf`), in words alone: it drops any address, scope, or
   credential it is sent, and the first sentence of a description is all
-  it keeps. Every tool, under Apps and tools of the Sprout section, lists each tool
+  it keeps. Every tool, a tab of Tools, lists each tool
   once, and each template there and under Agents and skills shows the tools it holds and
   what each can never do. A level's own word is no fence where the gate
   cannot tell a read from a change (`product_decides`), so the page says

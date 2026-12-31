@@ -26,7 +26,7 @@ import { computerReads, type ComputerRead } from '../../sprout/computer-reads.ts
 import { pickModel } from '../../sprout/model-pick.ts';
 import { readModels } from '../../sprout/models.ts';
 import { declaredBuilders } from '../../sprout/named-builders.ts';
-import { ownWords, type OwnWords } from '../../sprout/own-words.ts';
+import { ownTotal, ownWords, type OwnWords } from '../../sprout/own-words.ts';
 import { openPersonas } from '../../sprout/persona-follow.ts';
 import { waveOf } from '../../sprout/rollout.ts';
 import type { SproutConfig } from '../../sprout/settings.ts';
@@ -65,7 +65,7 @@ export const rereadAct = (id: string, first: string): Act => ({ kind: 'call', la
 /** What their own words are, in a phrase. */
 export function ownSaid(o: OwnWords): string {
   const all = [o.keptFacts ? pl(o.keptFacts, 'fact') : '', o.keptCards ? pl(o.keptCards, 'card') : '', o.standing ? '1 note' : ''].filter(Boolean);
-  return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : (all[0] ?? 'Nothing yet');
+  return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : (all[0] ?? (ownTotal(o) ? 'They wrote nothing. Vantage adds this' : 'Nothing yet'));
 }
 
 interface Of {

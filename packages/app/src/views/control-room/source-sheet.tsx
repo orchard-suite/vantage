@@ -121,8 +121,8 @@ function Tools({ m, reads, s, go }: { readonly m: PaneModel; readonly reads: Pan
       {s.tools.map((t) => {
         const has = here.filter((p) => p.hold[t]);
         const counted = has.some((p) => p.hold[t]![0] !== null);
-        const taken = here.filter((p) => reads.people[p.id]!.taken.some((x) => x.tool === t)).map(firstOf);
-        const from = taken.length ? `. Taken from ${taken.length > NAMED ? pl(taken.length, 'person', 'people') : both(taken)}` : '';
+        const taken = here.filter((p) => reads.people[p.id]!.taken.some((x) => x.tool === t)).map((p) => p.name);
+        const from = taken.length ? `. Taken from ${taken.length > 2 ? pl(taken.length, 'person', 'people') : both(taken)}` : '';
         return (
           <SheetLine
             key={t}

@@ -19,12 +19,12 @@ import { endTrial, keepGiven, startTrial, trialsOn, trialsPast, type Trial, type
 
 const mayAct = (p: Principal): void => {
   if (!can(p, 'sprout', 'act')) throw forbidden('only a System admin says who gets a new version (VAN-2034)');
-  if (p.agent) throw forbidden('an agent never gives people a new version; its person does, at Admin, Sprout, Versions');
+  if (p.agent) throw forbidden('an agent never gives people a new version; its person does, at Admin, Releases');
 };
 
 /** The pilot, which must be there before anything is tried on it. */
 async function needsPilot(ctx: AppContext, orgId: string): Promise<void> {
-  if (!(await sproutSettings(ctx.db, orgId)).waves.some((w) => w.pilot && w.who.length)) throw conflict('There is no pilot yet. Mark a wave as the pilot first, at Rollout waves.');
+  if (!(await sproutSettings(ctx.db, orgId)).waves.some((w) => w.pilot && w.who.length)) throw conflict('There is no pilot yet. Mark a wave as the pilot first, at Admin, Releases, Rollout waves.');
 }
 
 /** Tries a model as the one chats start on. */

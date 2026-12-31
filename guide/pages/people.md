@@ -6,24 +6,24 @@ You need to be an admin for this page. Press your face at the bottom left, then 
 
 1. Press the box **Find a person, department, tool, or space**, and type a name.
 2. Press the name. The whole page now shows this person alone.
-3. Press **Open them**.
+3. Press **Open them**. Their own page opens.
 
-![One person, with their money, their tools, and their spaces](pictures/one-person.webp)
+![One person's page: what is wrong, what their agent starts with, and where they can go](pictures/one-person.webp)
 
-You can also press a name in the list.
+You can also press a name in the list. The arrows at the top go to the next person.
 
 **Never signed in** means that somebody gave this person access, but they have not come yet. You do not have to make accounts. A person gets one when they sign in for the first time.
 
 ## See what they hold and what they can open
 
-Under **Tools** you see each tool they have, how often they used it in 30 days, and how often it failed. Under **Spaces** you see each space they can open. Press **Change** beside a space to change what they may do there.
+Under **What their agent starts with**, press **Tools**. You see each tool they have, where it comes from, how often they used it in 30 days, and how often it failed. At the bottom of the page you see each space they can open. Press **Change** beside a space to change what they may do there.
 
-A square with a dashed edge is a tool that most of their department has, and they do not.
+A tool with a dashed edge is one that was taken from them. A yellow line at the top says what the rest of their department has and they do not.
 
 ## Give someone a tool, or take it back {#tools}
 
 1. Open the person.
-2. Press **Give** or **Take** beside the tool.
+2. Press **Tools**, then **Take it** beside the tool. To give one, press **Give one** under the list.
 
 ![Give someone a tool](pictures/practices/give-a-tool.json)
 
@@ -35,11 +35,11 @@ They have it from their next conversation. Their computer gets it a few minutes 
 
 A tool that nobody has is on every person's list too, so you can give it to the first one.
 
-Some tools need a second yes: one that signs in with a key of its own, or one meant for other people. You press **Give** the same way, and the tool waits under **Needs you**. Its row on the person says **waits for a second yes**. **Decide**, in both places, opens the place where somebody says yes or no. Taking a tool back never waits.
+Some tools need a second yes: one that signs in with a key of its own, or one meant for other people. You press **Give** the same way, and the tool waits under **Needs you**. **Decide** opens the place where somebody says yes or no. Taking a tool back never waits.
 
 When a person changes teams, their tools change with them. Nobody presses anything. You get a notice, and **Changed by people** shows what they got and lost.
 
-When you see no **Give** beside a tool, it is installed with a whole pack of others. The people who keep your tools change that pack.
+When a tool has no **Take it**, it is installed with a whole pack of others. The people who keep your tools change that pack.
 
 ## Let someone into a space
 
@@ -77,7 +77,7 @@ A team is a list of people with a name. You can let a whole team into a space, o
 
 ![Put people in a team](pictures/practices/make-a-team.json)
 
-1. Press **Organization and rules** in the menu on the left, then **Teams**.
+1. Press **People and rules** in the menu on the left, then **Teams**.
 2. Type a name and press **Make a team**.
 3. Pick a person and press **Add**.
 
@@ -92,7 +92,7 @@ Somebody says, "I cannot see the page." Look for yourself.
 ![See Vantage as someone else sees it](pictures/practices/see-as-someone.json)
 
 1. Open the person.
-2. Press **See Vantage as them**.
+2. Press **See Vantage as**, with their name.
 3. Open the page they told you about. You see exactly what they see.
 
    ![Vantage as another person sees it, with a bar at the top](pictures/people-as.webp)
@@ -117,12 +117,12 @@ Press **Agents** under **What runs**. Each one shows the person it works for, an
     - 'Copy yours'
   why: 'A person gets one when they sign in for the first time.'
   part: 'Find a person'
-- ask: 'A square beside a tool has a dashed edge. What does it say?'
+- ask: 'A yellow line at the top of somebody''s page names a tool. What does it say?'
   right: 'Most of the department has this tool, and this person does not'
   wrong:
     - 'The tool is broken'
     - 'The person never used it'
-  why: 'Open the person, and press Give beside the tool.'
+  why: 'Open the person, press Tools, then Give one.'
   part: 'See what they hold and what they can open'
 - ask: 'Which admin role do you give?'
   right: 'The smallest one that works'

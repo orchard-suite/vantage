@@ -18,6 +18,8 @@ export interface PaneSource {
   readonly chars: number;
   /** It should say something, and nobody wrote it yet. */
   readonly silent?: true;
+  /** It hands out tools or skills, and no instructions. */
+  readonly bare?: true;
   readonly version?: number;
   readonly by?: string;
   /** The day it was written, as people say it. */
@@ -25,6 +27,8 @@ export interface PaneSource {
   /** The tools that come with it, by id, and its skills by name. */
   readonly tools: readonly string[];
   readonly skills: readonly string[];
+  /** Those of its tools the hub turns on by itself for people's own chats, so no builder starts with them. */
+  readonly live?: readonly string[];
   /** How many read it, or hold its tools. */
   readonly has: number;
   /** Who should have it, as most of their department does, and does not: by id. */

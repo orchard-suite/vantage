@@ -97,7 +97,7 @@ A kind that people keep closing is turned off by itself. This happens after 10 a
 
 An admin can also do it by hand:
 
-1. Open **Admin**, then [Friction](view:friction).
+1. Open **Admin**, then **Quality**, then [Friction](view:friction).
 2. Find the kind in the list of what makes cards.
 3. Press the button beside it to turn it off, or on again.
 

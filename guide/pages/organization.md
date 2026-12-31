@@ -1,6 +1,6 @@
 ## Read the tree
 
-Press **Admin**, then **Organization and rules**.
+Press **Admin**, then **People and rules**.
 
 ![The departments, teams, and programs, as a tree](pictures/org-tree.webp)
 
@@ -82,7 +82,7 @@ Each person sees only what is theirs. A page about an agent shows only to the pe
 
 1. Ask Sprout: "Start a guide for our organization, with a page for each agent and tool that people have." It writes the pages in a space.
 2. Read them, and change what you want.
-3. Press **Admin**, then **Organization and rules**, then **Guide**.
+3. Press **Admin**, then **People and rules**, then **Guide**.
 4. Press **Choose the guide**, and pick yours.
 
 When you choose it, everyone who can sign in can read its pages, even if they cannot open the space. For that reason it cannot be in a [restricted](view:who-can-open) space.

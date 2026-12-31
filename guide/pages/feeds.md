@@ -45,7 +45,7 @@ The people who run Vantage set this up, because it needs a restart. They name th
 
 If your organization uses a catalog such as Orrery, Vantage can tell it about spaces, decisions, and work. Then people can find them there.
 
-**Admin**, then **Connectors and drift**, then **Drift** shows if it is on.
+**Admin**, then **Connectors**, then **Drift** shows if it is on.
 
 ![What goes to the catalog](pictures/conn-catalog.webp)
 

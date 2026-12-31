@@ -23,34 +23,29 @@ export function Bad({ n }: { readonly n: Notice }) {
   );
 }
 
-/** What jobs cost, beside the Jobs room's own tabs, with its month and its file. */
-export function JobsHeader({ m, tabs }: { readonly m: MoneyHead; readonly tabs: readonly ViewTab[] }) {
+/** What jobs cost, beside the Jobs room's own tabs. */
+export function JobsHeader({ tabs }: { readonly tabs: readonly ViewTab[] }) {
+  return <PageHeader tile={{ form: 'icon', icon: 'play' }} title="Jobs" bar actions={<ViewTabs label="Jobs" tabs={tabs} />} />;
+}
+
+/** The month a page of AI money shows, and its file. */
+export function MonthTools({ m }: { readonly m: MoneyHead }) {
   return (
-    <PageHeader
-      tile={{ form: 'icon', icon: 'play' }}
-      title="Jobs"
-      bar
-      actions={
-        <>
-          <ViewTabs label="Jobs" tabs={tabs} />
-          <div className="mn-tools">
-            <span className="mn-pick">
-              <select aria-label="Month" value={m.month} onChange={(e) => navigate(`${MONEY_JOBS}&month=${e.target.value}`)}>
-                {m.months.map((x) => (
-                  <option key={x.key} value={x.key}>
-                    {x.label}
-                  </option>
-                ))}
-              </select>
-              <span aria-hidden="true">&#9662;</span>
-            </span>
-            <a className="mn-btn" href={m.csv} download data-full>
-              CSV
-            </a>
-          </div>
-        </>
-      }
-    />
+    <div className="mn-tools">
+      <span className="mn-pick">
+        <select aria-label="Month" value={m.month} onChange={(e) => navigate(`${MONEY_JOBS}&month=${e.target.value}`)}>
+          {m.months.map((x) => (
+            <option key={x.key} value={x.key}>
+              {x.label}
+            </option>
+          ))}
+        </select>
+        <span aria-hidden="true">&#9662;</span>
+      </span>
+      <a className="mn-btn" href={m.csv} download data-full>
+        CSV
+      </a>
+    </div>
   );
 }
 

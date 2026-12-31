@@ -228,7 +228,7 @@ There is no badge for being fast, for long hours, or for how much you spend.
 
 ## Turn badges on or off for everyone {#admin}
 
-A Platform admin does this under **Admin**, then **Badges**.
+A Platform admin does this under **Admin**, then **Hub settings**, then **Badges**.
 
 ![The Badges room, with the switch and the founding members](pictures/badge-admin.webp)
 
