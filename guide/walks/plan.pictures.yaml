@@ -86,7 +86,8 @@ pictures:
   - {name: numbers-tables, at: '/w/beacon?tab=analytics', size: {width: 1300, height: 2300}, crop: {y: 800, height: 500}}
   # Requests
   - {name: request-form, at: /request/beacon, crop: {height: 760}, steps: [{press: 'css input[value="label"]'}, {type: I need two labels for a large parcel, into: 'css #rq-title'}, {type: 'A sofa goes out in two boxes. Today I copy the second label by hand.', into: 'css #rq-body'}]}
-  - {name: request-list, at: '/w/beacon?tab=work&view=requests', crop: {height: 560}}
+  - {name: request-list, at: '/w/beacon?tab=work&view=incoming', crop: {height: 560}}
+  - {name: request-queue, at: '/w/beacon?tab=work&view=requests', size: {width: 1500, height: 1000}, crop: {height: 700}}
   - {name: request-page, at: '/w/beacon?tab=work&view=requests', of: css .item-case, pad: 14, crop: {height: 640}, steps: [{press: 'link "I need two labels for a large parcel"'}]}
   - {name: request-asked, at: '/w/stores/work/STO-1', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 1010}, headers: {x-forwarded-user: bob, x-forwarded-email: bob@example.com, cookie: vt_pass=1}}
   - {name: request-note, at: '/w/stores/work/STO-1#activity', size: {width: 1300, height: 2200}, of: 'css #activity', pad: 14, crop: {height: 900}}

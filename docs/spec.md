@@ -5094,6 +5094,25 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   request's lane, and the lane's levels are laid with the kind's and the
   space's, the strictest holding. Who may file and who may accept are
   not a lane's to say.
+- **Targets.** A lane may name a first answer and a resolve, in working
+  hours (`targets: {answer, resolve}`, VAN-3155 point 16). Working time
+  is the day `time` names (`workday`), on each weekday that expects
+  hours, less the days off of a connected time system's calendar. One
+  fold over a request's own events says how each target stands, each
+  time it is read, and nothing of it is kept: the first public word from
+  a person on the team, or the first move its asker is told of, answers
+  it; the hub's own answer does only when the asker confirms it; closing
+  it resolves it; and the clock stands still while a question waits on
+  the asker. A change has no resolve target, and shows the forecast of
+  the work it became. Each open request with a target has one delayed
+  job (`target-notice`), which works the target out again when it fires,
+  tells whoever works the request, else its owner, else the space's
+  owner, when a quarter of the time is left and when none is, and sets
+  the next. The daily pass sets any that is missing. The queue sorts by
+  the nearest target, with what waits on the asker apart. A kind's
+  `#targets` part counts targets met and missed by lane and type, and
+  the counter `vantage.request.targets` counts each as it is met or
+  missed. Only readers of the whole request learn any of it.
 - **Facts the hub works out.** Backlog (a state not started that an
   approval leads to, in no plan, with no go and no milestone), stale (approved,
   open, and something its approval pinned moved since, VAN-3111), quiet
@@ -7730,7 +7749,8 @@ timesheet in the time system's own shape (`packages/hub/src/time/`).
   write of time off an item recounts its days. Analytics reads leave
   `time` out until numbers by person open by the analytics grant
   (VAN-3094).
-- **Settings** at `time` (`orgs.settings.time`): expected hours per
+- **Settings** at `time` (`orgs.settings.time`): when a working day runs
+  (`workday`, 09:00 to 17:00 by default), expected hours per
   weekday (8:00 Monday to Friday by default), categories, and each
   scope's charge lines by period, with the time system's keys (project,
   task, code, project id, service item), and one blended rate an hour
