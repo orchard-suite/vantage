@@ -3,6 +3,7 @@
  * moves, its timeline, and everything around it. item-model.ts lays it out
  * for the app, which draws it as a case file.
  */
+import type { ItemFile } from '../tracking/item-pages.ts';
 import type { ItemLock } from './item-lock.ts';
 import type { CommentShown } from '../page-comments/contract.ts';
 import type { StartOffer } from '../sprout/item-start.ts';
@@ -45,7 +46,7 @@ export interface ItemPageModel {
   readonly timeline: readonly TimelineEntry[];
   readonly older: number;
   /** `removable` when the reader may remove it (detach.ts). */
-  readonly files: readonly { id: string; name: string; size: number; contentType: string; removable?: true }[];
+  readonly files: readonly (ItemFile & { readonly removable?: true })[];
   /** The file that is its showcase (VAN-3143), which opens inside Vantage rather than downloading. */
   readonly showcaseFile?: string | undefined;
   /** The mark on it that asks for a showcase, or that the reader may ask for one (VAN-3143). */

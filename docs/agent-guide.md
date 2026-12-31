@@ -5730,6 +5730,40 @@ its end:
   picture, a PDF, an HTML page, Markdown, or text up to 1 MB opens in
   place, with its download beside it. Any other file only downloads, so
   attach what a person should read in one of those forms (VAN-3113).
+
+### Files on an item
+
+A mockup, a picture, or a page agreed in a conversation stays on its
+item, so whoever builds it sees it. Attach it with a caption, then embed
+it where the words speak of it.
+
+- `caption` says what the file shows, in at most 240 characters:
+  `"attach": {"file": "/abs/path/board.html", "caption": "The board we agreed on"}`.
+  A picture with a `shot` and no caption is captioned by its shot. Over
+  HTTP it is the `caption` query parameter of the upload.
+- The item's page shows each picture and HTML page small, in the order
+  they came, with its caption and the day it was attached. A press opens
+  it whole.
+- A body or a note embeds a file by its name: `![The board](board.html)`.
+  A picture and an HTML page draw there, any other file is a link, and a
+  name the item does not hold stays words. The newest file of a name is
+  the one drawn; a file's id in place of its name picks one for good.
+  Attach first, then write the words.
+- A note says where its file came from with `from`, the link to the page
+  or the conversation:
+  `{"item": "SW-12", "note": "Agreed today: ![the board](board.html)", "from": "https://..."}`.
+- A note names the files it embeds, so whoever reads a public note sees
+  its pictures (guide#who-reads-a-request). A file that only the body
+  embeds stays with the team, and a public reader sees its words alone. A
+  caption is the team's too.
+- `vantage_read SW-12` lists the newest eight in `files`, each with its
+  caption, its day, and the read that opens it; `SW-12#files` lists all.
+  `SW-12#files/<id>` opens one: a picture as a picture, and an HTML page,
+  Markdown, or text as its text.
+- A mockup shows the plan, never what shipped. When the work ships,
+  attach its real picture with a `shot` (guide#pictures-as-proof), so the
+  item shows both side by side.
+
 ### Removing a file
 
 A file attached by mistake (a screenshot that shows private data, the
@@ -5746,7 +5780,7 @@ Over HTTP: `DELETE /api/v1/items/SW-12/files/<id>` with the body
   each with its id. A name two files share is refused with their ids.
 - Its bytes are deleted from storage, not hidden: nothing keeps a copy.
   The history keeps one line, who removed which file name, when, and
-  why, and the line that attached it keeps its name.
+  why, and the line that attached it keeps its name and caption.
 - The books stay honest: a Done when line the file was the picture of
   opens again, and a showcase it was the page of is taken away, in the
   same write. Attach a clean picture and tick the line again.
@@ -5928,7 +5962,9 @@ the item that replaced it.
   decisions, boxes, views, proof), each with its link. A thing you may not
   see is counted, never named. Its parts are read a page at a time:
   `SW-12#parts`, `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
-  A picture among its files reads as a picture at `SW-12#files/<id>`.
+  `files` in its header names its newest files, and `SW-12#files/<id>`
+  opens one: a picture as a picture, a page or text as its text
+  (guide#files-on-an-item).
   Each note names its id, which edits or retracts it
   (guide#notes-on-an-item).
   `SW-12#stage`, and `SHOP-2001#stage` on a record, is what it is and
@@ -6194,7 +6230,9 @@ the item that replaced it.
   (`workspace/document#id`), `decision` (`SHOP-2001`), or `about` (a
   thing in the catalog, as a bound box names it:
   `catalog:sw_service:github/acme/shop`, through a connector of the
-  item's own space that reads the catalog). <!-- bridge -->`attach` takes the file's path.<!-- /bridge --> `detach` removes a file, with why (guide#removing-a-file).
+  item's own space that reads the catalog). <!-- bridge -->`attach` takes the file's path.<!-- /bridge --> A
+  `caption` on `attach` says what the file shows (guide#files-on-an-item).
+  `detach` removes a file, with why (guide#removing-a-file).
 - `place` puts an item in order among the items of its type in its
   horizon: `{"item": "SW-12", "place": "first"}`, `"last"`, `{"before":
   "SW-9"}`, or `{"after": "SW-9"}`. It is an event on the item, and it
@@ -6949,7 +6987,8 @@ up later. Note one of these, in a few lines:
 - a blocker, and what it waits on;
 - a link to proof or a diagram.
 
-Long evidence goes in a page or a file on the item, linked from the note.
+Long evidence goes in a page or a file on the item, linked from the note
+or embedded by its name (guide#files-on-an-item).
 The finish summary is the closing note.
 
 Notes stay true:
@@ -8027,6 +8066,20 @@ same rows, so a chart and an insight never disagree.
   gateway, `unreported` is what it counted for a person and no agent
   reported, and work on a subscription is left out. Dollars are the ones
   the limits count.
+- **Searches and misses** (VAN-3127) are the last two sections: the words
+  searched for in the week, and the ones that found nothing, each with how
+  many times, on how many days, and the last. A miss is what is missing
+  there, or goes by another name. The hub counts each search of its pages,
+  of `vantage_find`, of the API, and of Sprout, and keeps the words, the
+  place they were aimed at, the door, whether a person or an agent asked,
+  and the day. It never keeps who asked, so `#mine` holds none. Case and
+  word order fold (`Refund policy` and `policy refund` are one line); a
+  pattern stands as written, and the same words twice in a row on a page
+  are one search. A search aimed at a space, a document, or a registry
+  shows to whoever may open that place. A search of the whole hub shows at
+  `estate` alone. A personal space's words, and what you look for in your
+  own work, day, and files, are yours alone. An agent never reads a
+  restricted area's words here.
 - Counts cover only spaces you may open, at every zoom. A program
   whose spaces you cannot all open counts the ones you can.
 - **Commits are counted, not measured** (VAN-3098). Every commit a `git`
@@ -8067,8 +8120,8 @@ same rows, so a chart and an insight never disagree.
 
 - Name the lens after `#`, comma separated: `mine` keeps the facts of
   your own runs and agents, `week:2026-11-23` names the seven days from
-  that day, and `agents`, `people`, `scopes`, `workspaces`, or `load`
-  reads that breakdown whole, up to a hundred rows. The answer names the weeks
+  that day, and `agents`, `people`, `scopes`, `workspaces`, `load`,
+  `searches`, or `misses` reads that part whole, up to a hundred rows. The answer names the weeks
   before and after, the switch between yours and everyone's, and the
   read for each breakdown it cut.
 - Over HTTP the same answer is `GET /api/v1/analytics/<zoom>?p=mine,week:2026-11-23`,
@@ -8102,7 +8155,12 @@ same rows, so a chart and an insight never disagree.
     `talking_part`, the percent of it that was talking, and `unreported`;
   - `vantage_spend_daily`: a row a day: `building`, `talking`, `usd`, and
     `unreported`. In all three `usd` holds `unreported` too, and beside a
-    gateway work on a subscription is left out.
+    gateway work on a subscription is left out;
+  - `vantage_searches_weekly`: a row a week and set of words, the hundred
+    searched most: `words`, `searches`, `missed` (how many found nothing),
+    `days`, and `last`. It never says who asked, and it holds no personal
+    or restricted space's words. Searches of the whole hub are in it only
+    for a reader of the whole estate.
 - `GET /api/v1/analytics/tables/<id>?weeks=12` answers one as
   `{ columns, rows }`, each column with its type (`string`, `number`,
   `datetime`) and each row its cells in the columns' order, the newest
@@ -13419,6 +13477,14 @@ views: []
     twice or more in 30 days (guide#what-people-correct-sprout-on). One
     card at a time, for the heaviest reason nobody works on. Its act is to find what
     lets it happen and fix it there;
+  - `search-misses`: the same words found nothing in a space as often as
+    its setting `searchMisses` says, 5 when it says nothing and 0 for
+    never (guide#analytics). One card a space, for its scope's steward. It
+    names the words where the card's readers may open the space, and
+    counts them where they may not; a personal or a restricted space
+    raises none. Its act is to write what they look for, or put their
+    words on the page that has it. It ends by itself once the words find
+    something;
   - `milestone-late`: a milestone's forecast passes its date (see
     Forecasts);
   - `standard-departure`: a line departs from another with no exception,

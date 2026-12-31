@@ -645,6 +645,7 @@
     ],
     "query": [
       "name",
+      "caption",
       "screen",
       "when",
       "data"

@@ -12,6 +12,8 @@ import { formOf, type FormField } from '../catalog/form.ts';
 import { whyOf } from './approval-why.ts';
 import { clockOf } from '../day.ts';
 import type { Prose } from './desk-stage-model.ts';
+import type { WhyAsked } from './approval-work.ts';
+import { ago } from './sprout-console/room-words.ts';
 
 /** One act: a form of the inputs it asks, or a link to the owning system when it asks for what the page does not draw. */
 export type ApprovalAct =
@@ -33,6 +35,8 @@ export type ApprovalModel =
       /** The reason is a plan, drawn as its own panel, and where it lands. */
       readonly planned: boolean;
       readonly where?: { readonly name: string; readonly live: boolean };
+      /** For a plan: who asked it, why, and the work it is for. What else it is told by stands in the plan's record. */
+      readonly asks?: WhyAsked;
     }
   | { readonly found: false };
 
@@ -43,29 +47,34 @@ function act(a: Approval, x: ApprovalAction, i: number): ApprovalAct | undefined
   return { id: x.id, title: x.title, ...(x.description ? { hint: x.description } : {}), primary: i === 0, fields };
 }
 
-export function approvalModel(a: Approval | undefined): ApprovalModel {
+/** The system that owns an approval, as a page names it: its record may say it as a bare lower-case id. */
+export const sourceName = (source: string): string => source.charAt(0).toUpperCase() + source.slice(1);
+
+export function approvalModel(a: Approval | undefined, asks?: WhyAsked): ApprovalModel {
   if (!a) return { found: false };
   const at = new Date(a.requestedAt);
   const own: [string, string][] = [...(a.kind ? [['Kind', a.kind] as [string, string]] : []), ...(a.requester ? [['Asked by', a.requester] as [string, string]] : [])];
-  const why = whyOf('ap-why', a, own);
-  const facts: [string, string][] = [
-    ...why.facts,
+  const stands: [string, string][] = [
     ...(a.needed ? [['Approvals', `${a.approvedBy.length} of ${a.needed}${a.approvedBy.length ? `: ${a.approvedBy.join(', ')}` : ''}`] as [string, string]] : []),
     ...(a.round && a.round > 1 ? [['Round', String(a.round)] as [string, string]] : []),
     ...(a.frees?.length ? [['Frees', a.frees.map((f) => `${f.key} (${f.title})`).join(', ')] as [string, string]] : []),
   ];
+  // A plan's page leads with why it was asked, so how its yes stands is in the record with the rest.
+  const why = asks ? whyOf('ap-why', a, [...own, ...stands], { saysWhy: false }) : whyOf('ap-why', a, own);
+  const facts = asks ? [] : [...why.facts, ...stands];
   return {
     found: true,
     key: a.key,
-    source: a.source,
+    source: sourceName(a.source),
     ...(a.url ? { url: a.url } : {}),
     title: a.title,
     facts,
-    ...(Number.isNaN(at.getTime()) ? {} : { asked: { at: at.toISOString(), text: clockOf(at) } }),
+    ...(Number.isNaN(at.getTime()) ? {} : { asked: { at: at.toISOString(), text: asks ? `${ago(Date.now() - at.getTime())} ago` : clockOf(at) } }),
     acts: a.actions.map((x, i) => act(a, x, i)).filter((x): x is ApprovalAct => x !== undefined),
     // Each input is a fact above; the plan thing by thing and each long value, or the Markdown reason, show here.
     reason: why.html ? { html: why.html } : null,
     planned: why.planned === true,
     ...(why.where ? { where: why.where } : {}),
+    ...(asks ? { asks } : {}),
   };
 }

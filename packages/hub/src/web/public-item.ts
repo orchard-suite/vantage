@@ -13,7 +13,7 @@ import { inOwnSpace } from '../workspace-by-id.ts';
 import { askerActs } from '../tracking/asker-join.ts';
 import { askersOf } from '../tracking/asker-shape.ts';
 import { notesAsAsker, ownsAsk, type Found } from '../tracking/access.ts';
-import { fileLink } from '../tracking/file-preview.ts';
+import { embedsFrom, fileView, type FileLookup } from './item-files.ts';
 import { asksNote, type MoveOption } from '../tracking/gate.ts';
 import { filesOf } from '../tracking/item-pages.ts';
 import { people } from '../tracking/item-turn.ts';
@@ -159,7 +159,7 @@ export async function requestSide(ctx: AppContext, p: Principal, f: Found, moves
 }
 
 /** The activity of a request as the public reads it, from its public stream. */
-async function activity(ctx: AppContext, p: Principal, f: Found, v: PublicView, keys: Awaited<ReturnType<typeof linksFor>>, stream: Awaited<ReturnType<typeof logOf>>): Promise<TimelineModel> {
+async function activity(ctx: AppContext, p: Principal, f: Found, v: PublicView, keys: Awaited<ReturnType<typeof linksFor>>, stream: Awaited<ReturnType<typeof logOf>>, attached: FileLookup): Promise<TimelineModel> {
   const who = await publicActors(ctx, f.item, stream.events, readerOfPublic(f));
   const may = !f.locked && !f.managed && !f.bundled;
   const mine = new Set(may ? stream.events.filter((e) => e.actorId === p.userId).map((e) => e.position) : []);
@@ -169,7 +169,7 @@ async function activity(ctx: AppContext, p: Principal, f: Found, v: PublicView, 
   });
   const me = (await people(ctx, [p.userId])).get(p.userId);
   const states = new Map(f.kind.definition.states.map((s) => [s.id, s.text ?? s.id]));
-  return timelineModel(foldTimeline(events, new Map(), new Map(), (n) => mine.has(n)), 0, keys, me, (id) => (id === v.state ? v.stateText : states.get(id)));
+  return timelineModel(foldTimeline(events, new Map(), new Map(), (n) => mine.has(n)), 0, keys, me, (id) => (id === v.state ? v.stateText : states.get(id)), attached);
 }
 
 /** The page of an item for a reader of its public view. */
@@ -178,6 +178,7 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
   const [v, files, acts] = await Promise.all([publicView(ctx, p, f, stream), filesOf(ctx, f), askerActs(ctx, p, f)]);
   const notes = stream.events.flatMap((e) => ('text' in e.data && e.data.text ? [e.data.text] : 'note' in e.data && typeof e.data.note === 'string' ? [e.data.note] : []));
   const keys = await linksFor(ctx, p, keysOf(v.body, ...notes));
+  const attached = embedsFrom(v.key, files);
   const card = publicCard(p, f, v.key);
   return {
     key: v.key,
@@ -195,7 +196,7 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
     owner: v.owner,
     holders: v.holders,
     watching: v.watching,
-    body: v.body ? { html: bodyHtml(v.asks !== undefined ? 'request' : 'item', v.body, keys) } : null,
+    body: v.body ? { html: bodyHtml(v.asks !== undefined ? 'request' : 'item', v.body, keys, attached) } : null,
     ...(v.line ? { line: v.line } : {}),
     ...(v.approval ? { approval: v.approval } : {}),
     became: v.became.map(workOf),
@@ -203,8 +204,8 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
     ...(v.asks === undefined ? { plan: { asked: v.asked, ...(v.horizon ? { horizon: v.horizon } : {}) } } : {}),
     ...(card ? { card } : {}),
     moves: v.moves.filter((m) => m.to !== duplicateOf(v.moves)).map((m) => ({ to: m.to, label: `${m.label.charAt(0).toUpperCase()}${m.label.slice(1)}`, note: asksNote(m.needs) })),
-    files: files.map((x) => ({ name: x.name, ...fileLink(v.key, x), size: `${x.size.toLocaleString('en-US')} bytes` })),
-    timeline: await activity(ctx, p, f, v, keys, stream),
+    files: files.map((x) => fileView(v.key, x)),
+    timeline: await activity(ctx, p, f, v, keys, stream, attached),
     ...(ownsAsk(f) ? { own: await ownOf(ctx, f, v.moves, publicBody(await bodyOf(ctx, f.item))) } : {}),
   };
 }

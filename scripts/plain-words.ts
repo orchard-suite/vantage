@@ -70,7 +70,7 @@ function wordSpans(n: ts.Node, sf: ts.SourceFile): (readonly [number, number])[]
 const CSS = /[.#][\w-]+[^{]*\{[^}]*:[^}]*;/;
 
 /** A query to the database, never words. */
-const SQL = /\bselect\b[\s\S]*\bfrom\b|\binsert into\b|\bdelete from\b|\bupdate\s+\w+(\s+\w+)?\s+set\b|\bjoin\s+\w+\b[\s\S]*\bon\b|\breturning\b|\bon conflict\b|\b(create|alter) (table|index|view)\b|\b\w\.\w+ as \w+,/i;
+const SQL = /\bselect\b[\s\S]*\bfrom\b|\binsert into\b|\bdelete from\b|\bupdate\s+(?:\w+|…)(\s+\w+)?\s+set\b|\bjoin\s+\w+\b[\s\S]*\bon\b|\breturning\b|\bon conflict\b|\b(create|alter) (table|index|view)\b|\b\w\.\w+ as \w+,/i;
 
 /**
  * Every node whose text a person may read in one source file, with its place in the source.

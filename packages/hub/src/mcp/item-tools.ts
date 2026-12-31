@@ -82,7 +82,7 @@ interface Action {
   readonly place?: Place | undefined;
   /** The plan to put the item in, by key or name, or none to take it out (VAN-3211); place says where in it. */
   readonly plan?: string | undefined;
-  readonly attach?: { name: string; data: string; contentType?: string | undefined; shot?: ShotInput | undefined } | undefined;
+  readonly attach?: { name: string; data: string; contentType?: string | undefined; caption?: string | undefined; shot?: ShotInput | undefined } | undefined;
   readonly showcase?: false | { file?: string | undefined; sentence?: string | undefined; none?: string | undefined; ask?: string | undefined; unask?: boolean | undefined } | undefined;
   readonly claim?: boolean | number | undefined;
   readonly estimate?: number | undefined;
@@ -308,7 +308,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return detach(ctx, p, a.item, a.detach!, key);
     case 'attach': {
       const body = await attachedBytes(ctx, p, a.attach!.name, a.attach!.data);
-      return attach(ctx, p, a.item, { name: a.attach!.name, contentType: itemFileType(a.attach!.name, a.attach!.contentType ?? ''), body, shot: a.attach!.shot }, key);
+      return attach(ctx, p, a.item, { name: a.attach!.name, contentType: itemFileType(a.attach!.name, a.attach!.contentType ?? ''), body, caption: a.attach!.caption, shot: a.attach!.shot }, key);
     }
   }
   if (a.note === undefined) throw badRequest('an action names what to do: move, hold, release, watch, place, measure, note, attach, link, or unlink');

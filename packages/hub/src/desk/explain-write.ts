@@ -110,7 +110,7 @@ export async function itemFacts(ctx: AppContext, p: Principal, f: Found): Promis
  * fewest is kept; one with no value is never kept. Every call is metered to
  * the person who pressed, as an `as` ask.
  */
-export async function writePlain<T>(ctx: AppContext, p: Pick<Principal, 'orgId' | 'userId'>, o: ExplainRun, job: string, facts: string, read: (text: string) => { readonly value?: T; readonly faults: readonly string[] }, as: 'explain' | 'item' = 'explain'): Promise<T> {
+export async function writePlain<T>(ctx: AppContext, p: Pick<Principal, 'orgId' | 'userId'>, o: ExplainRun, job: string, facts: string, read: (text: string) => { readonly value?: T; readonly faults: readonly string[] }, as: 'explain' | 'item' | 'approval' = 'explain'): Promise<T> {
   const card = `<card>\n${facts}\n</card>`;
   let prompt = card;
   let best: { value: T; faults: readonly string[] } | undefined;

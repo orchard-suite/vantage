@@ -45,7 +45,7 @@ import { goalModel, type GoalModel } from './goal-model.ts';
 import { timelineModel, type TimelineModel } from './item-timeline-model.ts';
 import { itemUrl } from './work-views.ts';
 import { showcasePath } from '../tracking/showcase-rules.ts';
-import { fileHref, fileLink, type PreviewKind } from '../tracking/file-preview.ts';
+import { embedsFrom, filesSay, fileView, type FileView } from './item-files.ts';
 import { forecastOf, type ItemForecast } from './item-forecast.ts';
 import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
@@ -277,7 +277,7 @@ export interface ItemModel {
   /** What proves it done, for work that ended. */
   readonly proof?: Prose;
   /** Each file, how it opens in place when it does, and for the reader who may remove it, the address its remove control sends DELETE to. */
-  readonly files: readonly { readonly name: string; readonly href: string; readonly preview?: PreviewKind; readonly size: string; readonly remove?: string }[];
+  readonly files: readonly FileView[];
   readonly timeline: TimelineModel;
   /** When it should be done, leading the page (item-forecast.ts). */
   readonly forecast?: ItemForecast;
@@ -480,7 +480,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.idle ? { idle: true as const } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}), ...(m.parent?.question ? { question: m.parent.question } : {}) } } } : {}),
     ...(c.asker ? { asker: c.asker, ...(c.filing ? { filing: c.filing } : {}) } : {}),
     ...(m.from ? { from: m.from } : {}),
-    ...(m.got ? { got: { ...m.got, words: workBody(c.key, m.body, m.keys).lead?.html ?? `<p>${keyedHtml(c.title, m.keys)}</p>` } } : {}),
+    ...(m.got ? { got: { ...m.got, words: workBody(c.key, m.body, m.keys, m.files).lead?.html ?? `<p>${keyedHtml(c.title, m.keys)}</p>` } } : {}),
     filed: dayText(c.filed),
     since: dayText(c.since),
     ...(came && came.by === 'person' ? { sinceBy: came.who } : {}),
@@ -534,8 +534,8 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
       : {}),
     ...(proposal ? { proposal } : {}),
     ...(m.insight
-      ? { body: { kind: 'insight' as const, ...(m.insight.lead ? { lead: { html: keyedHtml(m.insight.lead, m.keys) } } : {}), ...(m.insight.rest ? { rest: { html: bodyHtml(`${c.key}-b`, m.insight.rest, m.keys) } } : {}), ...(m.insight.acts ? { acts: m.insight.acts } : {}) } }
-      : c.hasBody ? { body: workBody(c.key, m.body, m.keys) } : {}),
+      ? { body: { kind: 'insight' as const, ...(m.insight.lead ? { lead: { html: keyedHtml(m.insight.lead, m.keys) } } : {}), ...(m.insight.rest ? { rest: { html: bodyHtml(`${c.key}-b`, m.insight.rest, m.keys, embedsFrom(c.key, m.files)) } } : {}), ...(m.insight.acts ? { acts: m.insight.acts } : {}) } }
+      : c.hasBody ? { body: workBody(c.key, m.body, m.keys, m.files) } : {}),
     ...(goal ? { goal } : {}),
     ...(c.criteria?.length ? { criteria: { ...(m.code ? { code: true as const } : {}), words: c.criteria.every((x) => x.tick) ? `all ${c.criteria.length} met` : `${c.criteria.filter((x) => x.tick).length} of ${c.criteria.length} met`, rows: c.criteria.map((x) => lineView(c.key, x, m.keys)) } } : {}),
     ...(partsTotal || partsHidden || sealed.length || add
@@ -582,16 +582,16 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     folds: {
       ...(newestSays(entries, m.me) ? { activity: newestSays(entries, m.me)! } : {}),
       ...(commitsSays(m.evidence ?? []) ? { commits: commitsSays(m.evidence ?? [])! } : {}),
-      ...(m.files.length ? { files: m.showcaseFile && m.files.some((x) => x.id === m.showcaseFile) ? (m.files.length === 1 ? 'A showcase' : `A showcase and ${m.files.length - 1} more`) : m.files.length === 1 ? m.files[0]!.name : '' } : {}),
+      ...(filesSay(m.files, m.showcaseFile) !== undefined ? { files: filesSay(m.files, m.showcaseFile)! } : {}),
     },
     when: whenOf(c, m, forecast, droppedOf(c).length > 0, !!split && goesOn(split)),
     ...(c.proof && (c.class === 'done' || c.class === 'parked') ? { proof: { html: keyedHtml(c.proof, m.keys) } } : {}),
     // Its showcase opens on its own page inside Vantage; every other file opens in place when a browser can draw it, and downloads when not.
-    files: m.files.map((x) => ({ name: x.name, ...(x.id === m.showcaseFile ? { href: showcasePath(r.workspace, c.key) } : fileLink(c.key, x)), size: `${x.size.toLocaleString('en-US')} bytes`, ...(x.removable ? { remove: fileHref(c.key, x.id) } : {}) })),
+    files: m.files.map((x) => fileView(c.key, x, x.id === m.showcaseFile ? showcasePath(r.workspace, c.key) : undefined)),
     timeline: timelineModel(entries, m.older, m.keys, m.me, (id) => {
       const t = m.lifecycle.states.find((s) => s.id === id)?.text;
       return t ? cap(t) : undefined;
-    }),
+    }, embedsFrom(c.key, m.files)),
     ...(forecast ? { forecast } : {}),
     ...(m.blockers ? { blockers: m.blockers } : {}),
     side: { ...sideOf(m), ...(m.agents?.delegation ? { delegation: m.agents.delegation } : {}) },

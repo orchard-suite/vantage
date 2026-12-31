@@ -48,7 +48,9 @@ import { adminJobsData } from './jobs-data.ts';
 import { sproutHref } from './sprout-paths.ts';
 import { sproutConsoleRoutes } from './sprout-console/routes.ts';
 import { orgVoiceModel } from './your-sprout-routes.ts';
-import { monthKey, monthStart, parseMonth } from '../day.ts';
+import { dayOf, dayText, monthKey, monthStart, parseMonth } from '../day.ts';
+import { readsEstate } from '../authz.ts';
+import { topSearches } from '../searches/read.ts';
 import { adminWorkspaceModel } from './admin-workspace.ts';
 import { changesFilter, changesModel } from './changes.ts';
 import { edges } from './admin-edges.ts';
@@ -219,7 +221,9 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const { view, facts, since } = kept;
     const bars = timeBars(view, zone);
     const bar = pickBar(bars, c.req.query('hour'), since);
-    const health = healthModel(facts, view.census, zone);
+    const from = dayOf(Date.now() - hours * 3_600_000);
+    const top = readsEstate(p) ? await topSearches(ctx.dbRead, p.orgId, from) : undefined;
+    const health = { ...healthModel(facts, view.census, zone), ...(top ? { searches: { since: dayText(from), rows: top.map((r) => ({ words: r.words, pattern: r.pattern, times: r.searches, missed: r.misses, days: r.days, last: dayText(r.last) })) } } : {}) };
     return sendAdmin(ctx, c, p, 'health', 'Health', { kind: 'admin-health', ...adminLoadModel(view, zone, health, bars, await flameOf(ctx, kept, flameBy(c.req.query('by')), bar.hour, bar.span)), health });
   });
 

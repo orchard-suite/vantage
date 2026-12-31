@@ -382,7 +382,7 @@
       }
     },
     {
-      "path": "/w/beacon?tab=work",
+      "path": "/w/beacon?tab=work&view=list",
       "view": "work",
       "for": "the work list",
       "at": ".wl-scroll",
@@ -1544,7 +1544,7 @@
       }
     },
     {
-      "path": "/w/beacon?tab=work&kind=beacon-roadmap-kind",
+      "path": "/w/beacon?tab=work&kind=beacon-roadmap-kind&view=list",
       "view": "space-work",
       "for": "the work list",
       "at": ".wl-scroll",

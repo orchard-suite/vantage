@@ -5529,6 +5529,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   each delegation and installs each job; an agent does neither. Their
   instructions are the guide's topics; the runtime's templates point
   there.
+- **Files on an item.** An item shows its files as pictures (VAN-3113). A
+  file keeps a caption, at most 240 characters (else what its shot says),
+  and the day it was attached. The page draws each picture and HTML page
+  small; a press opens it whole, under the bundle policy. A body or a
+  note embeds a file by its name or its id: the newest of a name is
+  drawn, and a name the item does not hold stays words. A note holds the
+  files it embeds, so its reader reads them; a public reader never gets a
+  caption, or a file only the body embeds. The text form lists the
+  newest eight with their captions, days, and the read that opens each,
+  and `#files` lists all.
 - **Showcases.** A done outcome is owed one page for people who were
   not there (VAN-3143, VAN-3178), and nobody has to decide when. An item's
   pieces are its parts that are not steps and the items it names as
@@ -6704,11 +6714,27 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Vantage keeps no reports (ORC-0053): `GET /api/v1/analytics/tables`
   lists them (runs by week and agent, items shipped by week and scope,
   waits by week and scope, AI spend by week, space, and person, and in all by
-  week and by day), and `GET /api/v1/analytics/tables/<id>`
+  week and by day, and the top searches by week), and `GET /api/v1/analytics/tables/<id>`
   answers one as `{ columns, rows }`, typed columns and rows in their
   order, newest week first, counted over what the caller may open and
   kept under 60,000 bytes by dropping the oldest weeks, with
   `X-Vantage-Weeks` saying how many it kept.
+- **Searches and misses.** The hub counts every search it answers, by its
+  pages, `vantage_find`, the API, the plugin's bridge, and Sprout
+  (VAN-3127): the words, where they were aimed (a workspace, a document, a
+  registry, or the whole hub), the door, a person or an agent, the day, and
+  whether it found anything. It keeps no name, address, or agent. Case and
+  order fold; a pattern stands as written. `analytics/<zoom>` lists both
+  the searches and the misses, each place's words to whoever may open it,
+  the whole hub's at `estate` alone, and a personal workspace's to its
+  owner alone. Words that miss as often as the workspace's `searchMisses`
+  (5 unless it says; 0 for never) raise an insight for its scope's steward,
+  which ends once they find something. The Health room lists the top
+  searches, and `vantage_searches_weekly` hands them to Orrery, with no
+  personal or restricted workspace's words in either. The telemetry counts
+  searches by door, and no words leave the hub in it. A search is kept for
+  the workspace's `searchDays`, or `HISTORY_DAYS`. A static site sends a
+  miss to the telemetry its publication names, never to the hub.
 - **Time and utilization.** A time system connector reads whole periods,
   read only: hours and planned hours by person, charge line, and day,
   each project's labor cost by month as the time system computes it, and

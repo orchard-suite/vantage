@@ -2,7 +2,7 @@
  * Readers' browser telemetry: the script the hub pages load, and the relay
  * its batches post to. The relay makes each batch the hub's own (the app
  * is always the hub's web client, the user is the signed-in one by id or
- * none), caps its size, and hands it to the Faro collector with the key.
+ * none), takes a search's words out, caps its size, and hands it to the Faro collector with the key.
  * Telemetry never fails a page: without a collector, or when it refuses,
  * the batch is accepted and dropped, and every batch is counted by outcome.
  */
@@ -84,9 +84,12 @@ export function browserTelemetryRoutes(ctx: AppContext): Hono<HubEnv> {
   return app;
 }
 
+/** A batch with the words of every search taken out of the addresses it holds: the page's own and each request's (VAN-3127). */
+export const withoutWords = (batch: string): string => batch.replace(/([?&](?:q|query)=)[^&#"\\\s]*/gi, '$1redacted');
+
 async function relay(ctx: AppContext, target: { url: string; key: string }, batch: Batch): Promise<boolean> {
   try {
-    const res = await ctx.fetch(target.url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': target.key }, body: JSON.stringify(batch), signal: AbortSignal.timeout(RELAY_TIMEOUT_MS) });
+    const res = await ctx.fetch(target.url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': target.key }, body: withoutWords(JSON.stringify(batch)), signal: AbortSignal.timeout(RELAY_TIMEOUT_MS) });
     await res.body?.cancel();
     if (res.ok) return true;
     ctx.log.warn('browser.telemetry.refused', { status: res.status });

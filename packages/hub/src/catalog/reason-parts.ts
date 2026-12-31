@@ -35,7 +35,7 @@ const ItemSchema = z.object({
   code: z.string().optional(),
 });
 const EditSchema = z.object({ title: z.string(), says: z.string().optional(), code: z.string().optional() });
-const PlannedSchema = z.object({ items: z.array(ItemSchema), where: z.object({ name: z.string(), live: z.boolean().optional() }).optional(), why: z.string().optional(), edits: z.array(EditSchema).optional() });
+export const PlannedSchema = z.object({ items: z.array(ItemSchema), where: z.object({ name: z.string(), live: z.boolean().optional() }).optional(), why: z.string().optional(), edits: z.array(EditSchema).optional() });
 const ReasonPartSchema = z.union([
   z.string(),
   z.object({ title: z.string(), value: z.string() }),

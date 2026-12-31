@@ -19,6 +19,7 @@ export { t3Theme, T3_THEME_ID, type T3Theme, type T3Roles } from './t3-theme.ts'
 export { familyFor, kitCss, markSvg } from './kit.ts';
 export { brandAsset } from './brand.ts';
 export { renderDoc, renderLine, cutSections, sectionText, anchorSlug, type AwayMention, type DocAway, type DocPage, type DocHeading, type DocLink, type DocSection } from './doc.ts';
+export type { AttachedFile, DocAttached } from './doc-attached.ts';
 export { ansiHtml, hasAnsi, stripAnsi } from './ansi.ts';
 export { missingSections, templateFrom, templateSections, unwrittenSections, type TemplateSection, type TemplateSource } from './doc-template.ts';
 export { docCoverage, COVERAGE_CHECKS, type CoverageCheck } from './doc-coverage.ts';

@@ -33,6 +33,7 @@ import { isDocumentPath, isPractice } from '@vantage/model/resolved';
 import { awayHref, isFilm, stillOf } from './hrefs.ts';
 import { promptHtml, promptOf, type DocPrompt } from './doc-prompt.ts';
 import { restrictedBlocks } from './doc-restricted.ts';
+import { attachedHtml, attachedRule, linkedAt, type DocAttached } from './doc-attached.ts';
 import { ansiHtml, hasAnsi, stripAnsi } from './ansi.ts';
 
 export interface DocHeading {
@@ -135,6 +136,8 @@ interface Env {
   readonly refused: string[];
   readonly prompts: DocPrompt[];
   readonly draw: DocFiles | undefined;
+  /** The thing's own files, by name; a text with none draws a picture from `draw` alone. */
+  readonly attached: DocAttached | undefined;
   readonly taken: Set<string>;
   readonly awayRefs: AwayMention[];
   readonly embeds: string[];
@@ -323,6 +326,8 @@ function build(): MarkdownIt {
     return href === undefined ? `<a class="v-away-broken" data-document="${esc(document)}" title="${esc(`${document} has no ${l.view}${l.target ? ` ${l.target}` : ''}`)}">` : `<a class="v-away" data-document="${esc(document)}" href="${esc(href)}">`;
   };
 
+  attachedRule(md);
+
   // Headings take their anchor from `{#id}`, else from their words.
   md.core.ruler.push('doc_headings', (state) => {
     const env = state.env as Env;
@@ -410,6 +415,7 @@ function build(): MarkdownIt {
     }
     if (/^https?:/i.test(src)) return `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" referrerpolicy="no-referrer">`;
     const missing = `<span class="v-fig-missing">${esc(alt || src)}</span>`;
+    if (env.attached && !/^[a-z][a-z0-9+.-]*:/i.test(src)) return attachedHtml(env.attached, src, alt, linkedAt(tokens, i), esc) ?? missing;
     const path = /^[a-z][a-z0-9+.-]*:/i.test(src) ? undefined : docFilePath(src);
     if (path === undefined) {
       note(env.refused, src, (r) => r === src);
@@ -439,11 +445,12 @@ let shared: MarkdownIt | undefined;
 /**
  * Renders one doc view's Markdown. `viewId` is the view's own id, so
  * `#heading` links stay on the page. Without `files` an attached picture
- * draws as missing; the page still lists it.
+ * draws as missing; the page still lists it. `attached` answers the files
+ * the text's own thing carries, each embedded by its bare name.
  */
-export function renderDoc(viewId: string, markdown: string, files?: DocFiles, away?: DocAway, links?: KeyLinks): DocPage {
+export function renderDoc(viewId: string, markdown: string, files?: DocFiles, away?: DocAway, links?: KeyLinks, attached?: DocAttached): DocPage {
   shared ??= build();
-  const env = envOf(viewId, files, away, links);
+  const env = envOf(viewId, files, away, links, attached);
   const tokens: Token[] = shared.parse(markdown, env);
   const html = shared.renderer.render(tokens, shared.options, env);
   return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, keys: env.keys, terms: env.terms, files: env.files, refused: env.refused, prompts: env.prompts, sections: sectionsOf(tokens), away: env.awayRefs, embeds: env.embeds };
@@ -461,8 +468,8 @@ export function renderLine(markdown: string, links?: KeyLinks): string {
   return shared.renderInline(markdown, envOf('', undefined, undefined, links));
 }
 
-function envOf(viewId: string, files: DocFiles | undefined, away: DocAway | undefined, links: KeyLinks | undefined): Env {
-  return { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: links, files: [], refused: [], prompts: [], draw: files, taken: new Set(), awayRefs: [], embeds: [], away };
+function envOf(viewId: string, files: DocFiles | undefined, away: DocAway | undefined, links: KeyLinks | undefined, attached?: DocAttached): Env {
+  return { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: links, files: [], refused: [], prompts: [], draw: files, attached, taken: new Set(), awayRefs: [], embeds: [], away };
 }
 
 /** What one piece of prose names outside its document: a key, a marked item, record, or term, or a web or mail address. */
@@ -571,7 +578,7 @@ export function sectionText(markdown: string, anchor: string): { readonly headin
 /** Each heading's section as a span of lines: from its heading to the next heading of the same or a higher level. */
 function sectionSpans(markdown: string): { readonly heading: DocHeading; readonly from: number; readonly to: number }[] {
   shared ??= build();
-  const env: Env = { viewId: '', headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: undefined, files: [], refused: [], prompts: [], draw: undefined, taken: new Set(), awayRefs: [], embeds: [], away: undefined };
+  const env: Env = { viewId: '', headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: undefined, files: [], refused: [], prompts: [], draw: undefined, attached: undefined, taken: new Set(), awayRefs: [], embeds: [], away: undefined };
   const tokens: Token[] = shared.parse(markdown, env);
   const total = markdown.split('\n').length;
   const starts: { line: number; heading: DocHeading }[] = [];
