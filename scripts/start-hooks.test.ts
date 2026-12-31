@@ -65,7 +65,7 @@ const INIT = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', param
 
 const scratch = mkdtempSync(join(tmpdir(), 'vantage-start-'));
 let t: TestApp;
-let me: { headers: Record<string, string> };
+let me: Awaited<ReturnType<TestApp['bearer']>>;
 let org = '';
 let admin: Agent;
 let token = '';
@@ -223,6 +223,33 @@ describe('where the work is', () => {
     expect(readFileSync(s.memory, 'utf8')).not.toContain(SHOP);
     expect(await s.start('stack-check.sh', at, 'resume')).not.toContain(SHOP);
     expect(await s.start('stack-check.sh', at, 'compact')).toContain(SHOP);
+  }, 20_000);
+
+  test('is said as a chat opened in a space on the hub starts on its person\'s machine, by its app\'s thread, and never for another\'s', async () => {
+    /** A chat somebody opened in a space, which their machine runs in this thread. */
+    const chat = async (who: typeof me, thread: string): Promise<void> => {
+      await t.ctx.db.query(
+        `insert into sprout_conversations (id, org_id, user_id, model, host, in_space)
+         select $1, org_id, $2, 'opus', 'studio', id from workspaces where slug = 'shop'`,
+        [`cnv_${thread}`, who.principal.userId],
+      );
+      await t.ctx.db.query("insert into sprout_hosted (conversation_id, state, session) values ($1, 'open', $2)", [`cnv_${thread}`, thread]);
+    };
+    await chat(me, 'thread-shop');
+    await chat(await t.bearer('bob', { admin: true }), 'thread-bob');
+    // The app starts its agent from no other agent's shell, unlike a test an agent runs.
+    const alone = Number(Bun.spawnSync(['sh', '-c', 'sleep 120 >/dev/null 2>&1 & echo $!']).stdout.toString());
+    try {
+      const s = await session({ T3CODE_THREAD_ID: 'thread-shop', CLAUDE_PID: String(alone) });
+      const opened = await s.start('stack-check.sh');
+      expect(opened.split(SHOP)).toHaveLength(2);
+      expect(opened).toContain('for work in shop: version ');
+      expect(await s.start('stack-check.sh', {}, 'resume')).not.toContain(SHOP);
+      expect(await s.start('stack-check.sh', { T3CODE_THREAD_ID: 'thread-bob' }, 'compact')).not.toContain(SHOP);
+      expect(await s.start('stack-check.sh', {}, 'compact')).toContain(SHOP);
+    } finally {
+      process.kill(alone);
+    }
   }, 20_000);
 
   test('needs no vantage.yaml where the estate maps the repository, and stays away from one that declined', async () => {

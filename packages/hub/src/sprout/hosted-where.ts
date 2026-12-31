@@ -12,7 +12,10 @@ import { maybe, type Db } from '../db/db.ts';
 import { arrived, newlyIn } from '../mcp/where.ts';
 import type { Shows } from './hosted-events.ts';
 import { hostedRun } from './hosted-run.ts';
+import type { Principal } from '../auth/principal.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 import { sproutPrincipal } from './principal.ts';
+import { spaceOf } from './space.ts';
 import { compacted, heardApart } from './stack-where.ts';
 
 interface At {
@@ -39,6 +42,15 @@ export async function noteContext(tx: Db, at: At, e: Shows, flush: () => Promise
     [at.id, e.task],
   );
   if (began) await heardApart(tx, at.org_id, hostedRun(at.id), new Date(began.at.getTime() - AHEAD_MS));
+}
+
+/** The space of the person's own conversation whose session on their machine goes by one of these ids: its run, or its desktop app's thread. A session of no conversation, or of one in no space, has none. */
+export async function conversationSpace(db: Db, p: Pick<Principal, 'orgId' | 'userId'>, sessions: readonly (string | undefined)[]): Promise<string | undefined> {
+  const ids = sessions.filter((x) => x !== undefined && x !== '');
+  if (!ids.length) return undefined;
+  const at = await maybe<{ id: string }>(db, 'select c.id from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id where h.session = any($1::text[]) and c.org_id = $2 and c.user_id = $3 order by c.created_at desc limit 1', [ids, p.orgId, p.userId]);
+  const space = at && (await spaceOf(db, at.id));
+  return space ? (await workspaceById(db, space))?.slug : undefined;
 }
 
 /** The instructions of a space its person moved the conversation into, where it does not hold them yet. */

@@ -103,6 +103,24 @@ vantage_machine() {
   hostname 2>/dev/null | tr 'A-Z' 'a-z' | sed -E 's/\.(local|lan|home)$//'
 }
 
+# The desktop app's thread the session of agent process $1 is, or nothing.
+vantage_thread() {
+  v_thread="${T3CODE_THREAD_ID:-}"
+  [ -n "$v_thread" ] || return 0
+  # A session an agent started from its own shell inherits the outer session's thread; it is not its own.
+  v_up="$(ps -o ppid= -p "$1" 2>/dev/null | tr -d ' ')"
+  v_i=0
+  while [ "$v_i" -lt 32 ] && [ "${v_up:-0}" -gt 1 ]; do
+    # shellcheck disable=SC2046
+    set -- $(ps -o ppid=,comm= -p "$v_up" 2>/dev/null)
+    [ $# -ge 2 ] || break
+    [ "${2##*/}" = claude ] && return 0
+    v_up=$1
+    v_i=$((v_i + 1))
+  done
+  printf '%s' "$v_thread"
+}
+
 # The listener's key for a hub (ORC-1027), made once in the person's own
 # config folder, and printed. The headers helper sends it over the signed-in
 # connection, so the hub ties it to the person; the listener then beats with
