@@ -5677,7 +5677,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   ticks never fire it again. The run ticks a line only with evidence the
   hub holds, notes what would show each line it leaves open, and
   proposes a report or a Done when for an orphan; its ticks are one act
-  on the owner's Desk.
+  on the owner's Desk. When the run ends, the hub starts a builder on each
+  item it left with an open line, of any type a builder takes, and that
+  builder checks each open line against what landed before it builds.
 - **Requests across hubs.** A request filed on one hub whose work is
   built from another crosses by two reads of a `vantage-hub` connector,
   never a write (VAN-3213). On the hub that builds, the connector's
