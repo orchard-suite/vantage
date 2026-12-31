@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { EmbedAnswer } from '../embeds/read.ts';
 import { agent } from '../mcp/testing.ts';
 import { findItem } from '../tracking/access.ts';
+import { tellFeed } from '../tracking/feed-teller.ts';
 import { world } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { boardOf } from './board.ts';
@@ -77,6 +78,16 @@ describe('whiteboards', () => {
     const again = await act('/board/items', { notes: ['slow'], kind: 'shop/shop-work' });
     expect(again.body).toMatchObject({ items: [], already: [items[0]!.key] });
     expect((await act('/board/items', { notes: ['store'], kind: 'shop/shop-work' })).status).toBe(400);
+    // An open board hears one of them move, by the code its key starts with.
+    await tellFeed(t.ctx.db);
+    const closed = new AbortController();
+    const reader = (await t.app.request(`/api/events?file=shop/checkout-sketch&codes=${items[0]!.key.split('-')[0]}`, { headers: ada.headers, signal: closed.signal })).body!.getReader();
+    const move = await t.json(`/api/v1/items/${items[0]!.key}/move`, { method: 'POST', headers: { ...ada.headers, 'idempotency-key': 'start' }, body: JSON.stringify({ to: 'doing' }) });
+    expect(move.status).toBe(200);
+    await tellFeed(t.ctx.db);
+    let heard = '';
+    while (!heard.includes('event: items')) heard += new TextDecoder().decode((await reader.read()).value);
+    closed.abort();
   });
 
   test('an agent makes a diagram of a board with one tool, the board then draws it, and it draws one box by its address', async () => {
