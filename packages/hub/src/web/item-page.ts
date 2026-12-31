@@ -3,6 +3,7 @@
  * moves, its timeline, and everything around it. item-model.ts lays it out
  * for the app, which draws it as a case file.
  */
+import type { Starting } from '@vantage/layout';
 import type { FootingChanges } from '../tracking/footing-changes.ts';
 import type { ItemFile } from '../tracking/item-pages.ts';
 import type { ItemLock } from './item-lock.ts';
@@ -95,6 +96,8 @@ export interface ItemPageModel {
   readonly plan?: ItemPlan | undefined;
   /** The go that holds it, its own or one on an item above it, that the page leads with (VAN-3211). */
   readonly go?: GoLead | undefined;
+  /** Where its own start stands before a builder has it (tracking/starting.ts). */
+  readonly starting?: Starting | undefined;
   /** The plan it is in that nobody has run. */
   readonly draftPlan?: Named | undefined;
   /** Where it stands in started work that is held up (tracking/held-up.ts). */

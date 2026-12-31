@@ -18,6 +18,7 @@
  * only while its turn runs or it waits on their reply. Between turns it
  * rests, the card says Paused, and Resume is the same Start.
  */
+import { startingWords } from '@vantage/layout';
 import { whenText } from '../day.ts';
 import { runHref, waitWords } from '../floor/words.ts';
 import { sentenceOf } from '../tracking/card-box.ts';
@@ -31,7 +32,7 @@ import { changedSays } from './item-changes.ts';
 import { escapeHtml } from './html.ts';
 import type { ItemModel, MoveModel } from './item-model.ts';
 import type { StepDot } from './item-start.ts';
-import { blockedBtns, inLineLine, knowLines, readyLine, waitsLine, type CardLine } from './item-card-line.ts';
+import { blockedBtns, inLineLine, knowLines, readyLine, startingLine, waitsLine, type CardLine } from './item-card-line.ts';
 import { waitOnIt } from './go-words.ts';
 import { num, nth, plural, WORDS } from './item-card-words.ts';
 import { goesOn, splitSays, type SplitLast } from './item-epic.ts';
@@ -92,8 +93,7 @@ export type CardBtn =
   | { readonly kind: 'send-back'; readonly label: string }
   | { readonly kind: 'proof'; readonly tone: Tone }
   | { readonly kind: 'watch' }
-  /** Say what it was approved on still holds. */
-  /** It still holds, on the changes the card shows: `read` marks them, so a change since is never answered unread. */
+  /** What it was approved on still holds, on the changes the card shows: `read` marks them, so a change since is never answered unread. */
   | { readonly kind: 'holds'; readonly read: string };
 
 /** The parts of a question a card may say in its own words. */
@@ -222,6 +222,9 @@ const standing = (m: ItemFacts): boolean => !!m.go && !m.go.above && !m.go.pause
 
 /** Its own start is given, and only a wait or a limit holds it: it starts by itself, and a second press would change nothing. Work in its way that nobody started is no line. */
 const inLine = (m: ItemFacts): boolean => standing(m) && !!m.ahead && !m.ahead.chain && (!!m.ahead.ask || m.ahead.go.label !== 'Start') && !m.ahead.warnings.some((w) => w.id === 'waits');
+
+/** Where its own start stands before a builder has it. One handed to a conversation at work names no machine: it counts as a builder at work, so nothing is said ahead of a start. */
+const startOn = (m: ItemFacts): ItemFacts['starting'] => m.starting ?? (standing(m) && m.go!.move === 'run' && m.builds && !m.ahead && !m.holders.length ? { step: 'opening' } : undefined);
 
 /** The line of work under way to its start. One past its waits, or that a person holds, starts at its turn. */
 const lineOf = (m: ItemFacts): CardLine => inLineLine(m.go?.past ? [] : (m.blockers?.steps ?? []), m.ahead, m.go?.move === 'person' || !onlyWork(m));
@@ -388,6 +391,11 @@ export function oneCard(m: ItemFacts): OneCard {
         : `${own ? (who ?? 'Its agent') : `For ${floor!.person.name}`}${at ? `, since ${since(at)}` : ''}.${m.author ? `${step}${after}` : ' You can read this item, not change it.'}`;
       return { at: part ? 'parts-building' : m.author ? 'building' : 'reading', pill: [building ? 'Building' : m.state.text, 'work'], say, say2, ...(part ? {} : under), bar: m.author ? [(part && rests ? undefined : talk('primary')) ?? (part?.url ? { kind: 'link', href: part.url, label: `Open ${part.key}`, tone: 'primary' } : undefined), stop] : [{ kind: 'watch' }], ends: m.author ? 'done' : 'none' };
     }
+    // 9a. Its start is on its way, or could not open a builder: a press never reads as if nothing came of it.
+    const begun = open && !m.locked ? startOn(m) : undefined;
+    const coming = begun && startingLine(begun);
+    const fell = begun?.step === 'failed';
+    if (coming) return { at: fell ? 'start-failed' : 'starting', pill: fell ? ['Stopped', 'stop'] : ['Starting', 'work'], line: coming, say: `${startingWords(begun)}.`, bar: fell ? [start('Start again', 'primary'), elsewhere] : [], more: [sprout('ghost')], ends: byClass };
     // 10. Delivery failed on a stage's evidence and sent it back (VAN-3064).
     if (m.failed && open) return { at: 'release-failed', pill: ['Stopped', 'stop'], say: `It failed at ${m.failed.stage}, so it went back to ${m.state.text}.`, say2: `Failed at ${m.failed.stage}: ${m.failed.what.replace(/[.\s]+$/, '')}. It clears when a newer try at ${m.failed.stage} succeeds.`, bar: [m.failed.link ? { kind: 'link', href: m.failed.link, label: 'See what failed', tone: 'primary' } : undefined, talk('plain'), start('Start again', m.failed.link ? 'plain' : 'primary')], ends: byClass === 'both' ? 'done' : byClass };
     // 11. A go on an item above it holds it: it starts by itself.
@@ -569,7 +577,7 @@ export function oneCard(m: ItemFacts): OneCard {
     ends: ends.map((o) => ({ to: o.to, label: m.epic && o.done ? label(o).replace(/^(\w+) done$/, '$1 epic done') : label(o) })),
     menu: rest.filter((o) => !o.byHand).map((o) => o.to),
     hand: rest.filter((o) => o.byHand).map((o) => o.to),
-    menuStart: offers && draft.at !== 'epic' && ![...one, ...more].some((b) => b.kind === 'start' || b.kind === 'later' || b.kind === 'elsewhere' || b.kind === 'resume'),
+    menuStart: offers && draft.at !== 'epic' && draft.at !== 'starting' && ![...one, ...more].some((b) => b.kind === 'start' || b.kind === 'later' || b.kind === 'elsewhere' || b.kind === 'resume'),
     menuPlaces: places && !one.some((b) => b.kind === 'elsewhere'),
     todo: named(todoOf(m, { at: draft.at, pill: { word: draft.pill[0], look: draft.pill[1] }, say: draft.say, rows, bar: one })),
   };
@@ -586,7 +594,7 @@ export function stuck(m: ItemFacts, c: OneCard): string | undefined {
   const lost = m.state.moves.find((o) => !reach.has(o.to));
   if (lost) return `${lost.button} is a move the reader has and it is nowhere on the card`;
   const starts = [...c.bar, ...c.more].some((b) => b.kind === 'start' || b.kind === 'later' || b.kind === 'resume') || c.menuStart;
-  if (m.builds && !worksNow(m) && !starts && c.at !== 'epic') return 'a builder takes it and Start is not on the card';
+  if (m.builds && !worksNow(m) && !starts && c.at !== 'epic' && c.at !== 'starting') return 'a builder takes it and Start is not on the card';
   if (c.bar.filter((b) => 'tone' in b && b.tone === 'primary').length + c.rows.filter((r) => (r.start ?? r.open)?.tone === 'primary').length > 1) return 'the card has more than one main button';
   return undefined;
 }

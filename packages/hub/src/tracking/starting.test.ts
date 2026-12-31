@@ -32,7 +32,7 @@ import { startingOf } from './starting.ts';
 import { nextUp } from '../floor/next.ts';
 import { append, HUB, stateById } from './store.ts';
 import { claim } from './work.ts';
-import { SEEN_HEADER } from '../web/app-paths.ts';
+import { PAGE_HEADER, SEEN_HEADER } from '../web/app-paths.ts';
 import { move, note, put, release } from './write.ts';
 
 const SEAT = { machine: 'laptop-1', app: 't3', thread: 'thread-1', session: 'session-1', dir: '/work/shop' };
@@ -71,7 +71,12 @@ async function pressed() {
   const press = (key: string, nth = 1) => startItem(t.ctx, p, key, false, `press-${key}-${nth}`);
   const pass = () => goPass(t.ctx, p.orgId);
   const chats = (key: string) => t.ctx.db.query<{ id: string; settled: boolean }>('select c.id, c.settled_at is not null as settled from sprout_conversations c join items i on i.id = c.item_id where i.key = $1 order by c.created_at', [key]);
-  return { t, ...t.made, at, press, pass, chats };
+  /** The state of the card on the item's own page, as its reader gets it. */
+  const card = async (key: string) => {
+    const r = await t.app.request(`/w/${t.made.own.slug}/work/${key}`, { headers: { ...t.made.as, [PAGE_HEADER]: '1', accept: 'application/json' } });
+    return ((await r.json()) as { view: { item: { card: { at: string } } } }).view.item.card.at;
+  };
+  return { t, ...t.made, at, press, pass, chats, card };
 }
 
 describe('a start shows from the press until a builder holds the item (VAN-3211)', () => {
@@ -81,9 +86,9 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
 
   test('it opens on its machine before the check ran and after, a second press says so, and it is gone once claimed; a machine away is said as asleep', async () => {
     const w = await pressed();
-    expect(await w.at(w.one)).toBeUndefined();
+    expect([await w.at(w.one), await w.card(w.one)]).toEqual([undefined, 'step']);
     await w.press(w.one);
-    expect(await w.at(w.one)).toEqual(opening);
+    expect([await w.at(w.one), await w.card(w.one)]).toEqual([opening, 'starting']);
     expect((await w.press(w.one, 2)).line).toBe(`unchanged: ${w.one} is starting on ${SEAT.machine}`);
     await w.pass();
     expect(await w.at(w.one)).toEqual(asleep);
@@ -153,7 +158,7 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     await appendEvents(w.t.ctx.db, first!.id, [{ kind: 'turn.ended', turn: 't1', outcome: 'failed', error: 'The laptop has no agent signed in.', model: '', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 0 }, { kind: 'state', state: 'failed' }]);
     await createWorker(w.t.ctx).drain();
     const failed: Starting = { step: 'failed', why: 'The laptop has no agent signed in' };
-    expect(await w.at(w.one)).toEqual(failed);
+    expect([await w.at(w.one), await w.card(w.one)]).toEqual([failed, 'start-failed']);
     // News elsewhere in the started work never starts it again.
     await note(w.t.ctx, w.p, w.one, 'Use the old colours.', 'n1');
     await w.pass();

@@ -104,6 +104,16 @@ describe('what a person can do with an item', () => {
     const go = { by: 'you', at: '2026-12-28T12:23:00Z', says: 'It runs on your machine.' };
     const line = item({ ...ready, go, ahead: { warnings: [], queue: { limit: 'builders', why: 'All 10 builders are busy. It goes first in line.' }, go: { label: 'Start when a builder is free' } } }).card;
     expect([line.line?.html, line.bar]).toEqual(['Starts by itself when a builder is free', []]);
+    // Nothing holds it and its builder is on its way: it never reads as if the press did nothing, and one that could not open says why.
+    const says = (starting: NonNullable<ItemFacts['starting']>) => {
+      const c = item({ ...ready, go, starting, ahead: { warnings: [], go: { label: 'Start' } } }).card;
+      return [c.at, c.line?.dot, c.line?.html, c.line?.under, c.bar.map((b) => ('label' in b ? b.label : b.kind)), c.menuStart];
+    };
+    expect(says({ step: 'opening', on: 'the shared host' })).toEqual(['starting', 'work', 'Starting', ['A builder is on its way. You can move on.'], [], false]);
+    expect(says({ step: 'asleep', on: 'laptop-1' })).toEqual(['starting', 'work', 'Starts when laptop-1 is awake', [], [], false]);
+    const { ahead: _, ...told } = ready;
+    expect(item({ ...told, go: { ...go, move: 'run' } }).card.at).toBe('starting');
+    expect(says({ step: 'failed', why: 'The laptop has no agent signed in' })).toEqual(['start-failed', 'stop', 'Could not start: The laptop has no agent signed in', [], ['Start again'], false]);
     const root = { id: 'w:SW-7', html: 'Read the price feed', dot: 'work', key: 'SW-7' } as const;
     const held = item({ cls: 'not-started', ...planned, ...blockers({ ready: false, steps: [root] }), builds: true, go, ahead: { warnings: [], go: { label: 'Start after SW-7' } } }).card;
     expect([held.at, held.line, held.bar, held.more.map((b) => ('label' in b ? b.label : b.kind))]).toEqual(['in-line', { dot: 'work', html: 'Starts by itself when Read the price feed is done', under: [] }, [], ['Start ahead of its turn']]);
