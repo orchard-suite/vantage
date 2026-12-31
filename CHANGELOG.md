@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.147.1](https://github.com/orchard-suite/vantage/compare/v11.147.0...v11.147.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** count only a person's own agents ([b9680f3](https://github.com/orchard-suite/vantage/commit/b9680f324fd1a7f1da103ff87c5ba71da7bc2953))
+* **vantage:** take the agents' pace from ledger ([f7fde63](https://github.com/orchard-suite/vantage/commit/f7fde633557b60c69670f0c9f7822686ed6b82d1))
+
 ## [11.147.0](https://github.com/orchard-suite/vantage/compare/v11.146.0...v11.147.0) (2026-12-31)
 
 ### Features
