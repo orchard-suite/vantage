@@ -50,6 +50,8 @@ describe("a space's one board and its shared views (VAN-3101)", () => {
     const t = await shop();
     const { ada, grace, slug } = t.made;
     const add = { kind: `${slug}/shop-kind`, start: 'open' };
+    // The list's own address, as an agent reads it, opens here too.
+    expect((await t.app.request(`/w/${slug}/work/shop-kind`, { headers: grace, redirect: 'manual' })).headers.get('location')).toBe(`/w/${slug}?tab=work&kind=shop-kind`);
     expect((await page(t, ada)).list?.source.add).toEqual(add);
     expect((await page(t, grace)).list?.source.add).toBeUndefined();
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada, body: JSON.stringify({ 'display.board': { [`${slug}/shop-kind`]: { lanes: 'l-size' } } }) });
