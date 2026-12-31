@@ -89,7 +89,7 @@ button.fc-line:hover b,.fc-line a:hover{text-decoration:underline;text-underline
 .pgf-who{display:grid;gap:3px;margin:6px 0 0;padding:0;list-style:none;color:var(--muted);font-size:var(--fs-s)}.pgf-row dd .pgf-who{margin:0;font-size:inherit}
 .pgf-none{margin:0;padding:14px 16px;color:var(--muted);font-size:var(--fs-m)}
 .pgf-at .pk-who form{flex-wrap:wrap}.pgf-at .pk-who input{flex:1 1 220px}
-@media (max-width:640px){button.fc-line{min-height:24px}}
+@media (max-width:640px){button.fc-line{min-width:24px;min-height:24px}}
 @media (min-width:641px){.fc-at .fc-line>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 @container main (max-width:560px){.ff-wide{display:none}.ff-ph{display:inline}}
 @media (max-width:640px){.ff-row{min-height:44px}.lib-tabs a{padding:12px 0 12px}.ff-frame{min-height:60vh}}
