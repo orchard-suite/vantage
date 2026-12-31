@@ -13,6 +13,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { PALETTE_ICON, paletteSearch, type PaletteHit } from '../palette/search.ts';
 import { searchDocuments } from '../search.ts';
+import { staleAmong } from '../pages/read.ts';
 import { searchDecisions, recordUrl } from '../decisions/read.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { spaceName } from './library.ts';
@@ -45,18 +46,19 @@ export async function searchRows(ctx: AppContext, p: Principal, q: string): Prom
   for (const b of await libraryBundles(ctx, p)) if (`${b.name} ${b.line}`.toLowerCase().includes(want)) add('bundles', { title: b.name, href: bundleHref(b.slug), where: 'Library', mark: { icon: 'layers' } }, b.line);
   for (const h of found.people) add('people', h);
   for (const h of found.spaces) add('spaces', h);
-  await drawn(ctx, rows);
+  await drawn(ctx, p, rows);
   const inUse = new Set(rows.map((r) => r.space).filter((s): s is string => s !== undefined));
   const spaces = [...inUse].map((slug) => ({ slug, name: names.get(slug) ?? slug })).sort((a, b) => a.name.localeCompare(b.name));
   return { rows, spaces };
 }
 
 /** What a document or a record found is, in a few words, with its day and its picture: read for the rows found alone, which the reader may open. */
-async function drawn(ctx: AppContext, rows: SearchRow[]): Promise<void> {
+async function drawn(ctx: AppContext, p: Principal, rows: SearchRow[]): Promise<void> {
   const at = (r: SearchRow): string => `${r.space}/${decodeURIComponent(r.href.split('/').at(-1)!)}`;
   const docs = rows.flatMap((r, i) => (r.kind === 'docs' ? [{ i, at: at(r) }] : []));
   const records = rows.flatMap((r, i) => (r.kind === 'records' ? [{ i, at: at(r) }] : []));
-  const [d, x] = await Promise.all([
+  const [stale, d, x] = await Promise.all([
+    staleAmong(ctx, p, docs.map((r) => r.at)),
     docs.length
       ? ctx.dbRead.query<{ at: string; form: DocumentForm | null; parts: number | null; updated_at: Date; drawn: boolean }>(
           `select w.slug || '/' || d.slug as at, d.form, d.parts, d.updated_at,
@@ -82,7 +84,7 @@ async function drawn(ctx: AppContext, rows: SearchRow[]): Promise<void> {
     const form = r.form ?? 'diagram';
     // What holds one page is a page; a form counted by nothing says its name alone.
     const line = form === 'pages' ? ((r.parts ?? 1) < 2 ? 'Page' : partsLabel(form, r.parts)) : form === 'deck' || form === 'diagram' ? [FORM_WORD[form], partsLabel(form, r.parts)].filter(Boolean).join(', ') : partsLabel(form, r.parts);
-    rows[i] = { ...rows[i]!, line, on: new Date(r.updated_at).toISOString(), ...(r.drawn && form !== 'roadmap' ? { picture: `${rows[i]!.href}/thumb.svg` } : {}) };
+    rows[i] = { ...rows[i]!, line, on: new Date(r.updated_at).toISOString(), ...(r.drawn && form !== 'roadmap' ? { picture: `${rows[i]!.href}/thumb.svg` } : {}), ...(stale.has(a) ? { stale: stale.get(a)![0]!.line } : {}) };
   }
   for (const { i, at: a } of records) {
     const r = record.get(a);

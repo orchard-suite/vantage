@@ -10,7 +10,7 @@ import type { Resolved } from './proposal.ts';
 
 export interface ChangeCard {
   readonly id: string;
-  readonly kind: 'new' | 'field' | 'drop' | 'link' | 'order' | 'done';
+  readonly kind: 'new' | 'field' | 'drop' | 'link' | 'order' | 'done' | 'page';
   readonly key?: string;
   readonly title: string;
   readonly field?: string;
@@ -29,6 +29,8 @@ export interface ChangeCard {
   readonly rest?: string;
   /** How many Done when lines a new item carries. */
   readonly doneWhen?: number;
+  /** A stale page's change (VAN-3047): each exact swap, and why the page is out of date. */
+  readonly page?: { readonly href: string; readonly edits: readonly { readonly old: string; readonly new: string }[]; readonly why: readonly string[] };
 }
 
 const value = (v: unknown): string => (v === undefined || v === null ? 'none' : String(v));
@@ -51,6 +53,7 @@ export function changeCard(r: Resolved): ChangeCard {
   if (c.do === 'board') return { id: c.id, kind: 'field', title: `${c.space} ${c.board} board`, field: `view ${c.view}`, to: c.remove ? 'removed' : 'set' };
   if (c.do === 'dashboard') return { id: c.id, kind: 'field', title: `${c.space} dashboard ${c.dashboard}`, field: 'dashboard', to: 'removed' };
   if (c.do === 'query') return { id: c.id, kind: 'field', title: `${c.space} saved query ${c.query}`, field: 'shared', to: 'no longer shared' };
+  if (c.do === 'page') return { id: c.id, kind: 'page', title: r.page!.at.document.name, to: c.edits.length ? 'changed and confirmed' : 'right as it stands, and confirmed', page: { href: `/w/${r.page!.address}`, edits: r.page!.edits.map((e) => ({ old: e.old, new: e.new })), why: r.page!.why } };
   if (c.do === 'create') {
     const labels = Object.entries(c.labels ?? {});
     const done = c.body ? criteriaOf(c.body, []).length : 0;
@@ -104,5 +107,6 @@ export function proposalAsk(cards: readonly ChangeCard[]): string {
     const w = [...where][0];
     return w ? `Add ${items(n)} to the ${w}?` : `Add ${items(n)} to the plan?`;
   }
+  if (n === 1 && cards[0]!.page) return cards[0]!.page.edits.length ? 'Change this page, and confirm it?' : 'Confirm that this page is still right?';
   return n === 1 ? 'Make this change to the plan?' : `Make these ${n} changes to the plan?`;
 }

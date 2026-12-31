@@ -14,7 +14,9 @@
  * model on the page. A key written bare (`VAN-12`, `SHOP-2001`) links to
  * its thing through `links`, when the page is drawn for one reader, and
  * stays plain text where it names nothing that reader may open; drawn for
- * every reader, it is marked for the hub to link (VAN-0005). A picture is a web address or a file attached to the
+ * every reader, it is marked for the hub to link (VAN-0005). It embeds any thing of the
+ * hub by its address (`![caption](embed:SW-12)`, VAN-3047), which the hub draws for each
+ * reader as they read. A picture is a web address or a file attached to the
  * document (`![caption](assets/screen.png)`), drawn from what `files` answers
  * for its path; a path that leaves the document's folder draws nothing.
  *
@@ -72,6 +74,8 @@ export interface DocPage {
   readonly sections: readonly DocSection[];
   /** What the page names in other documents of its workspace, in order of first mention. */
   readonly away: readonly AwayMention[];
+  /** The things of the hub the page embeds, by address as written, in order of first mention (VAN-3047). */
+  readonly embeds: readonly string[];
 }
 
 /** A reference into another document of the workspace (VAN-3040): a box it names, a view or heading it links, or a view it embeds. */
@@ -128,6 +132,7 @@ interface Env {
   readonly draw: DocFiles | undefined;
   readonly taken: Set<string>;
   readonly awayRefs: AwayMention[];
+  readonly embeds: string[];
   /** Undefined when nothing says what the workspace holds: a reference into another document is drawn as a plain link and left for the hub to check. */
   readonly away: DocAway | undefined;
 }
@@ -165,6 +170,17 @@ export function docFilePath(src: string): string | undefined {
   return isDocumentPath(path) ? path : undefined;
 }
 
+/** The address an embed names (`embed:SW-12`), without its mark; undefined for any other picture. */
+export function embedOf(src: string): string | undefined {
+  const m = /^embed:(.+)$/i.exec(src);
+  if (!m) return undefined;
+  try {
+    return decodeURIComponent(m[1]!).trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function note<T>(list: T[], item: T, same: (a: T) => boolean): void {
   if (!list.some(same)) list.push(item);
 }
@@ -182,7 +198,7 @@ function build(): MarkdownIt {
   md.linkify.set({ fuzzyLink: false });
   const esc = md.utils.escapeHtml;
   const allowed = md.validateLink.bind(md);
-  md.validateLink = (url) => /^(node|view|decision|item|term):/i.test(url) || allowed(url);
+  md.validateLink = (url) => /^(node|view|decision|item|term|embed):/i.test(url) || allowed(url);
   // Pasted terminal output: a code block draws its color codes in the theme's colors, and prose drops them.
   const fence = md.renderer.rules.fence!;
   md.renderer.rules.fence = (tokens, i, o, env: Env, self) => {
@@ -381,6 +397,12 @@ function build(): MarkdownIt {
       note(env.figures, l.view, (v) => v === l.view);
       return `<span class="v-fig" data-view="${esc(l.view)}"${l.target ? ` data-target="${esc(l.target)}"` : ''} data-caption="${esc(alt)}"></span>`;
     }
+    // A thing of the hub, drawn for the reader when they read the page: its words stand in until then, and in a copy that leaves the hub.
+    const embed = embedOf(src);
+    if (embed) {
+      note(env.embeds, embed, (e) => e === embed);
+      return `<span class="v-embed" data-embed="${esc(embed)}" data-caption="${esc(alt)}">${esc(alt || embed)}</span>`;
+    }
     if (/^https?:/i.test(src)) return `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" referrerpolicy="no-referrer">`;
     const missing = `<span class="v-fig-missing">${esc(alt || src)}</span>`;
     const path = /^[a-z][a-z0-9+.-]*:/i.test(src) ? undefined : docFilePath(src);
@@ -419,7 +441,7 @@ export function renderDoc(viewId: string, markdown: string, files?: DocFiles, aw
   const env = envOf(viewId, files, away, links);
   const tokens: Token[] = shared.parse(markdown, env);
   const html = shared.renderer.render(tokens, shared.options, env);
-  return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, keys: env.keys, terms: env.terms, files: env.files, refused: env.refused, prompts: env.prompts, sections: sectionsOf(tokens), away: env.awayRefs };
+  return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, keys: env.keys, terms: env.terms, files: env.files, refused: env.refused, prompts: env.prompts, sections: sectionsOf(tokens), away: env.awayRefs, embeds: env.embeds };
 }
 
 /** One line of Markdown as HTML with no block around it: its links, keys, bold, and code are drawn, and a mark that would open a block stays words. */
@@ -429,7 +451,7 @@ export function renderLine(markdown: string, links?: KeyLinks): string {
 }
 
 function envOf(viewId: string, files: DocFiles | undefined, away: DocAway | undefined, links: KeyLinks | undefined): Env {
-  return { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: links, files: [], refused: [], prompts: [], draw: files, taken: new Set(), awayRefs: [], away };
+  return { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: links, files: [], refused: [], prompts: [], draw: files, taken: new Set(), awayRefs: [], embeds: [], away };
 }
 
 /** Cuts the parsed page at its headings, after the heading rule gave each its anchor. */
@@ -518,7 +540,7 @@ export function sectionText(markdown: string, anchor: string): { readonly headin
 /** Each heading's section as a span of lines: from its heading to the next heading of the same or a higher level. */
 function sectionSpans(markdown: string): { readonly heading: DocHeading; readonly from: number; readonly to: number }[] {
   shared ??= build();
-  const env: Env = { viewId: '', headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: undefined, files: [], refused: [], prompts: [], draw: undefined, taken: new Set(), awayRefs: [], away: undefined };
+  const env: Env = { viewId: '', headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: undefined, files: [], refused: [], prompts: [], draw: undefined, taken: new Set(), awayRefs: [], embeds: [], away: undefined };
   const tokens: Token[] = shared.parse(markdown, env);
   const total = markdown.split('\n').length;
   const starts: { line: number; heading: DocHeading }[] = [];

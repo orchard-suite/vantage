@@ -52,6 +52,16 @@ button.fc-line:hover b,.fc-line a:hover{text-decoration:underline;text-underline
 .fc-copy>.ff-b{flex:1 1 160px}
 .fc-acts{display:flex;flex-wrap:wrap;gap:8px}
 .fc-acts .btn{font-weight:var(--w-medium)}
+.pk-at{position:static;margin:0}.pk-at .fc-line{white-space:nowrap}
+.pk-now,.pk-who{padding:14px 16px;font-size:var(--fs-m);line-height:1.5}
+.pk-who{border-top:1px solid var(--line)}
+.pk-now b,.pk-who b{font-weight:590}
+.pk-now ul{margin:6px 0 0;padding-left:18px}
+.pk-now p{margin:6px 0 0;color:var(--muted);font-size:var(--fs-s)}
+.pk-now .fc-acts{margin-top:12px}
+.pk-pop a{color:var(--accent-ink)}
+.pk-who form{display:flex;gap:8px;margin-top:8px}
+.pk-who input{flex:1;min-width:0}
 .fc-keep{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 10px;padding:14px 16px;border-top:1px solid var(--line);font-size:var(--fs-m)}
 .fc-keep b{font-weight:590}
 .fc-keep p{grid-column:1/-1;margin:0;color:var(--muted);font-size:var(--fs-s)}

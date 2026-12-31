@@ -8,6 +8,7 @@ import { OpenApiRegistry, type RouteDoc } from './openapi.ts';
 import { workspaceRoutes } from './workspaces.ts';
 import { documentRoutes } from './documents.ts';
 import { collabRoutes } from './collab.ts';
+import { pageRoutes } from './pages.ts';
 import { viewerRoutes } from './viewer.ts';
 import { styleRoutes } from './styles.ts';
 import { tokenRoutes } from './tokens.ts';
@@ -108,6 +109,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', bundleRoutes(ctx, reg));
   app.route('/', collabRoutes(ctx, reg));
   app.route('/', viewerRoutes(ctx, reg));
+  app.route('/', pageRoutes(ctx, reg));
   app.route('/', styleRoutes(ctx, reg));
   app.route('/', tokenRoutes(ctx, reg));
   app.route('/', prefRoutes(ctx, reg));

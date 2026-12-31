@@ -69,6 +69,25 @@ export interface HubDecision {
   readonly views: readonly string[];
 }
 
+/** A thing a page embeds, as the hub drew it for this reader. */
+export type HubEmbed = { readonly address: string } & (
+  | { readonly status: 'closed' | 'gone' | 'drawing' }
+  | {
+      readonly status: 'ok';
+      readonly kind: 'view' | 'section' | 'slide' | 'item' | 'record' | 'query' | 'line';
+      readonly key?: string;
+      readonly title: string;
+      readonly url?: string;
+      readonly facts?: readonly string[];
+      readonly class?: string;
+      readonly html?: string;
+      readonly svg?: string;
+      readonly theme?: 'light' | 'dark';
+      readonly rows?: readonly { readonly key: string; readonly title: string; readonly url: string; readonly state: string; readonly class: string }[];
+      readonly more?: number;
+    }
+);
+
 export interface OpenCounts {
   readonly total: number;
   readonly byView: Readonly<Record<string, number>>;
@@ -284,6 +303,11 @@ export class HubClient {
     const res = await fetch(`${this.api}/links?keys=${encodeURIComponent(keys.join(','))}&document=${encodeURIComponent(this.documentId)}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
     if (!res.ok) throw new HubError(res.status, `request failed (${res.status})`, undefined);
     return (await res.json()) as { links: Record<string, KeyLink> };
+  }
+
+  /** The things a page embeds, each drawn for this reader (VAN-3047). */
+  embeds(addresses: readonly string[]): Promise<{ embeds: HubEmbed[] }> {
+    return this.call('/embeds', { addresses });
   }
 
   /** The page of an item on the hub. */

@@ -9,6 +9,7 @@ import { Alert } from '../kit/alert.tsx';
 import { WebLink } from '../kit/web-link.tsx';
 import { LeftOut } from './item-proposal.tsx';
 import { Fragment, type ReactNode } from 'react';
+import { PageEdits } from './item-proposal.tsx';
 import type { ChangeCard, ItemView, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import { SureMeter } from './conflict.tsx';
 import type { LineView } from '../../../hub/src/web/criteria-view.ts';
@@ -170,6 +171,7 @@ function Change({ c, tick, on, onTick }: { readonly c: ChangeCard; readonly tick
           </span>
         ) : null}
         {c.note ? <span className="sg-cn">{c.note}</span> : null}
+        {c.page ? <PageEdits page={c.page} /> : null}
         {c.proof?.length ? (
           <span className="sg-cp">
             {c.proof.map((l) => (

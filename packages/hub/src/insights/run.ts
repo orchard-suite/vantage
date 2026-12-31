@@ -9,6 +9,7 @@ import { DETECTORS, RETIRED } from './detectors/index.ts';
 import type { Detector } from './detector.ts';
 import { gatherFacts } from './facts.ts';
 import { raiseFindings } from './raise.ts';
+import { refreshPages } from '../pages/fresh.ts';
 import { refreshFacts } from '../analytics/count.ts';
 import { endGone, endRetired } from './insight.ts';
 import { judgeFinders, switchedOff } from './score.ts';
@@ -19,6 +20,8 @@ export type RunBy = 'event' | 'net';
 export async function runDetectors(ctx: AppContext, orgId: string, by: RunBy, detectors: readonly Detector[] = DETECTORS, now = new Date()): Promise<{ findings: number; raised: string[] }> {
   // The counted facts come up to the log first (VAN-3081); the nightly net recounts the last weeks whole.
   await refreshFacts(ctx.db, orgId, { net: by === 'net', now });
+  // Whether each page is still right is brought up to now, so a stale one is found in this run (VAN-3047).
+  await refreshPages(ctx, orgId, now);
   const facts = await gatherFacts(ctx.db, orgId, now);
   let findings = 0;
   const raised: string[] = [];

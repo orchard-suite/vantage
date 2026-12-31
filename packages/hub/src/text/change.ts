@@ -47,6 +47,7 @@ import { DELEGATIONS } from '../tracking/standing.ts';
 import { QUERIES, savedLink, writeSaved } from '../tracking/saved-query.ts';
 import { commitDashboard } from '../dashboards/text.ts';
 import { describeBroken, describeStranded } from '../documents/links.ts';
+import { isKeepEdit, patchKeeping } from '../pages/text.ts';
 import { baseOf, rememberWrites, withLeases } from './rewrite.ts';
 import { withoutReadNotes } from './read-lines.ts';
 import { journalDayForPatch, writeJournalDay } from '../journal/text.ts';
@@ -356,6 +357,9 @@ interface Open {
 
 /** Applies edits to the text as it stands and saves each thing they touch: whole, or not at all. */
 export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[], opts: ChangeOptions): Promise<ChangeResult[]> {
+  // Who keeps a page, and how, is set at its stale address and is no text of the page (VAN-3047).
+  const keeping = edits.filter(isKeepEdit);
+  if (keeping.length) return [...(await patchKeeping(ctx, p, keeping, opts.surface)), ...(keeping.length < edits.length ? await patch(ctx, p, edits.filter((e) => !isKeepEdit(e)), opts) : [])];
   const open = new Map<string, Open>();
   const order: string[] = [];
   const thing = async (a: Address): Promise<Open> => {

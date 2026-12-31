@@ -22,6 +22,8 @@ export interface SearchRow extends PaletteHit {
   readonly headline?: string;
   /** What a document or a record is, in a few words: "Deck, 8 slides", "Decision, accepted". */
   readonly line?: string;
+  /** Why a document is out of date, its first reason, when it is (VAN-3047). */
+  readonly stale?: string;
   /** When it last changed, or the day it was decided. */
   readonly on?: string;
   /** A document's small picture of itself, where one is drawn. */

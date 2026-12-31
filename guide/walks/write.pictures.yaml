@@ -63,6 +63,15 @@ pictures:
     at: /guide/at/who-to-ask
     size: {width: 1100, height: 760}
     of: css main
+  - name: page-live
+    at: /w/beacon/prices-in-stores
+    size: {width: 1100, height: 900}
+    of: css main
+  - name: page-keeping
+    at: /w/beacon/prices-in-stores
+    size: {width: 1100, height: 640}
+    steps: [{press: css .fc-line}]
+    of: css main
   - name: deck-read
     at: /w/beacon/how-a-price-change-reaches-a-shelf
     size: {width: 1100, height: 700}

@@ -17,12 +17,33 @@ type P = NonNullable<ItemModel['proposal']>;
 const Html = ({ html, className, as: Tag = 'div' }: { readonly html: string; readonly className?: string; readonly as?: 'div' | 'p' | 'span' }) => <Tag {...(className ? { className } : {})} dangerouslySetInnerHTML={{ __html: html }} />;
 
 /** The word a card leads with, by what it does to the plan. */
-const VERB: Readonly<Record<ProposalCard['kind'], string>> = { new: 'New item', field: 'Change', drop: 'Drop', link: 'Link', order: 'Move', done: 'Done' };
+const VERB: Readonly<Record<ProposalCard['kind'], string>> = { new: 'New item', field: 'Change', drop: 'Drop', link: 'Link', order: 'Move', done: 'Done', page: 'Page' };
 
 /** The changes that can no longer be made, which approving leaves out, each with its reason's first fact, so the line fits a phone. */
 export function LeftOut({ why }: { readonly why: readonly string[] }) {
   const facts = [...new Set(why.map((w) => w.split(/, which is closed|; /)[0]!))];
   return <Alert tone="info" closable={false}>{`${why.length} left out: ${facts.join(', ')}.`}</Alert>;
+}
+
+/** A stale page's change: why the page is out of date, then the words that go and the words that take their place. */
+export function PageEdits({ page }: { readonly page: NonNullable<ProposalCard['page']> }) {
+  return (
+    <div className="ip-page">
+      {page.why.length ? (
+        <ul>
+          {page.why.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+      ) : null}
+      {page.edits.map((e, i) => (
+        <div key={i} className="ip-swap">
+          <del>{e.old}</del>
+          {e.new ? <ins>{e.new}</ins> : null}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function Card({ c, tick, on, set }: { readonly c: ProposalCard; readonly tick: boolean; readonly on: boolean; readonly set: (on: boolean) => void }) {
@@ -38,7 +59,7 @@ function Card({ c, tick, on, set }: { readonly c: ProposalCard; readonly tick: b
         <span className="ip-verb">{fresh ? `+ ${VERB.new}` : VERB[c.kind]}</span>
         <span className="ip-where">{fresh ? (c.where ?? '') : c.key}</span>
       </div>
-      <h3>{c.title}</h3>
+      <h3>{c.page ? <a href={c.page.href}>{c.title}</a> : c.title}</h3>
       {c.lead ? <Html as="p" className="ip-lead" html={c.lead.html} /> : null}
       {!fresh && c.to !== undefined ? (
         <p className="ip-diff">
@@ -49,6 +70,7 @@ function Card({ c, tick, on, set }: { readonly c: ProposalCard; readonly tick: b
         </p>
       ) : null}
       {c.note ? <p className="ip-lead">{c.note}</p> : null}
+      {c.page ? <PageEdits page={c.page} /> : null}
       {c.tags?.length || c.doneWhen ? (
         <div className="ip-tags">
           {c.tags?.map((t) => (

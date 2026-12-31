@@ -41,6 +41,8 @@ import { rebuildFor } from '../standards/publish.ts';
 import { checkDocument, refuseErrors, spareEarlierBreaks } from './check.ts';
 import type { Finding } from '../render/tasks.ts';
 import { addressHeld, syncParts } from '../identity/things.ts';
+import { keepPage } from '../pages/links.ts';
+import { refreshAfterSave } from '../pages/refresh.ts';
 import { checkStewards, indexGlossary } from '../glossary/store.ts';
 import { recordAct } from '../desk/acts.ts';
 import { noteMade } from '../sprout/made.ts';
@@ -141,6 +143,7 @@ export async function saveDocument(ctx: AppContext, input: SaveInput): Promise<S
     });
     phases.lap('commit');
     status = result.status;
+    if (result.status === 'saved') await refreshAfterSave(ctx, input.orgId, result.document.id);
     log.info('save.end', { status: result.status, documentId: result.document.id });
     return result;
   } finally {
@@ -289,6 +292,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     phases.lap('kind');
     // What its pages name elsewhere in the workspace, and the pages elsewhere that name what it took away (VAN-3040).
     await indexLinks(tx, input.orgId, input.workspaceId, doc.id, facts.away);
+    // What its pages embed, name, and rest on, which says when they go out of date (VAN-3047).
+    await keepPage(ctx, tx, { orgId: input.orgId, id: doc.id, workspaceId: input.workspaceId, versionId: id, form: facts.form }, facts.page, input.writer, new Set(Object.keys(input.together ?? {})));
     await askSites(tx, input.orgId, facts.sites);
     holdContracts(ctx, holders, held, await contractFailures(txCtx, holders));
     const terms = await indexGlossary(tx, input.orgId, doc.id, facts.glossaries);

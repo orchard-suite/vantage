@@ -240,6 +240,30 @@ document that names it, and each view's digest reads what it takes from
 the other document, so only the pages and slides that changed draw again.
 A document's outline lists what it links to and what it is linked from.
 
+A page embeds any thing of the hub by its address (`embed:SW-12`,
+`embed:shop/map#requests`) (VAN-3047): a view, a slide, a section of
+another page, an item, a record, a saved query or a set of items, or a
+line of a standard. The page keeps the thing's own id in the link index,
+so a rename never breaks it. The browser asks for the embeds after the
+page has drawn (`POST /documents/:id/embeds`), and the hub draws each for
+the reader who asks: one they may not open says only that.
+
+Every document that holds a page has a row in `page_keep`: its owner,
+whether that owner's agents may propose its changes, how many days a
+confirmation holds, and each reason it is out of date. The reasons are
+worked out when something changed (a save of the page, a confirmation, a
+run of the detectors), never on a read: code under its evidence changed,
+a record it cites was superseded, an item its words name ended, a thing
+it embeds is gone. A window that ran out is read from its day. A person's
+confirmation is an event in `page_events`; an agent makes none. The
+detector `stale-page` files one insight for each page out of date, owned
+by its keeper, in the page's own space, and hands it to their agents when
+they said so. A proposal's `do: page` change carries the exact words, and
+accepting it changes the page as its owner, confirms it, and ends the
+item. Search marks a page out of date with why, and `reading/<address>`
+is one bounded list for a box, a repository, or an item: positions, then
+records, then pages, the freshest first.
+
 Required additions:
 
 - **Provenance.** Every node, relation, and fact may carry `source`,

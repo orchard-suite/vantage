@@ -40,9 +40,15 @@ interface Rung {
 
 const bytesOf = (n: number | null): string => `${n ?? 0} bytes`;
 
-/** The read-first lines past the card and the state's page, for one item. */
-export async function climb(ctx: AppContext, p: Principal, reach: ClimbReach, item: { readonly id: string; readonly parentId: string | null; readonly workspaceId: string; readonly scope: string | null }): Promise<string[]> {
-  const out: string[] = [];
+export interface Climber {
+  readonly id: string;
+  readonly parentId: string | null;
+  readonly workspaceId: string;
+  readonly scope: string | null;
+}
+
+/** The items above one, nearest first, and where the climb goes on when there are more than a card names. */
+async function above(ctx: AppContext, p: Principal, reach: ClimbReach, item: Climber): Promise<{ chain: Rung[]; more?: string }> {
   const chain: Rung[] = [];
   const seen = new Set([item.id]);
   let next = item.parentId;
@@ -51,14 +57,21 @@ export async function climb(ctx: AppContext, p: Principal, reach: ClimbReach, it
     const r = await maybe<Rung>(ctx.db, 'select i.id, i.key, i.parent_id, i.workspace_id, octet_length(b.text) as bytes from items i left join item_bodies b on b.id = i.body_id where i.id = $1 and i.org_id = $2', [next, p.orgId]);
     // An item above in a workspace the caller cannot open ends the climb: its key is not theirs to read.
     if (!r || !reach.workspaces.has(r.workspace_id)) break;
-    if (chain.length === CLIMB_MAX) {
-      out.push(`more above ${chain[chain.length - 1]!.key}: vantage_read ${r.key}, whose card names its parent`);
-      break;
-    }
-    out.push(`${r.key} (${chain.length ? `above ${chain[chain.length - 1]!.key}` : 'its parent'}, body ${bytesOf(r.bytes)})`);
+    if (chain.length === CLIMB_MAX) return { chain, more: r.key };
     chain.push(r);
     next = r.parent_id;
   }
+  return { chain };
+}
+
+/** The item and each one above it the caller may open, nearest first: what the item's records are read from. */
+export const climbers = async (ctx: AppContext, p: Principal, reach: ClimbReach, item: Climber): Promise<string[]> => [item.id, ...(await above(ctx, p, reach, item)).chain.map((r) => r.id)];
+
+/** The read-first lines past the card and the state's page, for one item. */
+export async function climb(ctx: AppContext, p: Principal, reach: ClimbReach, item: Climber): Promise<string[]> {
+  const { chain, more } = await above(ctx, p, reach, item);
+  const out = chain.map((r, i) => `${r.key} (${i ? `above ${chain[i - 1]!.key}` : 'its parent'}, body ${bytesOf(r.bytes)})`);
+  if (more !== undefined) out.push(`more above ${chain[chain.length - 1]!.key}: vantage_read ${more}, whose card names its parent`);
   // The item's own records first, then each rung's, nearest first; a record two of them link is named once, by the nearest.
   const linkers = [item.id, ...chain.map((r) => r.id)];
   const rows = await ctx.db.query<{ id: string; ref: string; by: string; workspace_id: string; bytes: number }>(

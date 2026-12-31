@@ -71,6 +71,7 @@ export class Reader {
   private frame = 0;
   /** A line of the app's own, under the title the reader sees: the page's, or the title card's. */
   private own: HTMLElement | undefined;
+  private stamp: HTMLElement | undefined;
 
   constructor(private readonly host: ReaderHost) {
     this.el = h('div', 'v-read');
@@ -144,8 +145,17 @@ export class Reader {
     this.place();
   }
 
-  /** Puts the app's line under the title on the screen now. */
+  /** Takes a short mark of the app's own, to stand after a page's title from here on; a diagram's title never shows it. */
+  stamped(el: HTMLElement): void {
+    this.stamp = el;
+    el.classList.add('v-read-stamp');
+    this.place();
+  }
+
+  /** Puts the app's own elements by the title on the screen now. */
   private place(): void {
+    if (this.stamp && this.open) this.page.querySelector('.v-read-titles')?.append(this.stamp);
+    else this.stamp?.remove();
     if (!this.own) return;
     if (!this.open) this.host.titles.append(this.own);
     else this.page.querySelector('.v-read-tocbtn')?.before(this.own);
@@ -179,7 +189,9 @@ export class Reader {
     if (view.group) head.appendChild(h('p', 'v-read-group', view.group));
     const title = h('h1', 'v-read-title', view.title);
     title.id = 'v-view-title';
-    head.appendChild(title);
+    const row = h('div', 'v-read-titles');
+    row.appendChild(title);
+    head.appendChild(row);
     if (view.question) head.appendChild(h('p', 'v-read-lede', view.question));
     const tocBtn = button('', () => this.el.classList.toggle('v-toc-open'), 'Show the headings of this page', 'v-btn v-read-tocbtn');
     tocBtn.append(icon('notes'), h('span', undefined, 'On this page'));
@@ -254,6 +266,15 @@ export class Reader {
       const p = span.parentElement;
       if (p && p.tagName === 'P' && p.childNodes.length === 1) p.replaceWith(fig);
       else span.replaceWith(fig);
+    }
+    // A thing of the hub stands in a block of its own; the hub's client draws it for the reader (embeds.ts).
+    for (const span of prose.querySelectorAll<HTMLElement>('span.v-embed')) {
+      const p = span.parentElement;
+      const alone = p?.tagName === 'P' && p.childNodes.length === 1;
+      const fig = h('figure', 'v-embedded', span.textContent ?? '');
+      fig.dataset['embed'] = span.dataset['embed']!;
+      fig.dataset['caption'] = span.dataset['caption'] ?? '';
+      (alone ? p : span).replaceWith(fig);
     }
     prose.addEventListener('click', (e) => {
       const ref = (e.target as Element).closest<HTMLElement>(CHIPS);
