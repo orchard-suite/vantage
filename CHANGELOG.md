@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.173.1](https://github.com/orchard-suite/vantage/compare/v11.173.0...v11.173.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** keep the last four tops to their data ([042110e](https://github.com/orchard-suite/vantage/commit/042110edba2eb1b76b5250eabf095a36a04b2d3c))
+* **vantage:** count the free builders' line on Today ([431c3b0](https://github.com/orchard-suite/vantage/commit/431c3b0f89b8e9f35c88f1bcfacb0bc342c2dda0))
+
 ## [11.173.0](https://github.com/orchard-suite/vantage/compare/v11.172.0...v11.173.0) (2026-12-31)
 
 ### Features
