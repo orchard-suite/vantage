@@ -180,9 +180,10 @@ export function sourceRows(m: PaneModel, p: PanePerson, stack: PersonStack, page
   // A persona that says nothing is still the one they start on.
   if (!builder && !rows.some((x) => x.key === 'persona')) rows.splice(rows.findIndex((x) => x.key === ORG) + 1, 0, { key: 'persona', hue: 'sty', name: `${titledName(r.persona ?? 'default')} persona`, sub: `${page?.setup.find((l) => l.k === 'Persona')?.sub ?? 'Nobody picked another'}. It adds no words`, chars: 0, tools: [], skills: 0, source: 'personas' });
   // A source that brings tools and says nothing yet stands where it would be read.
-  const silent = stack.from.filter((id) => !rows.some((x) => x.source === id)).flatMap((id) => of(id) ?? []);
+  const silent = [...new Set([...stack.from, ...(builder ? [] : r.from)])].filter((id) => !rows.some((x) => x.source === id)).flatMap((id) => of(id) ?? []);
   const last = rows.reduce((at, x, i) => (x.source && of(x.source)?.kind === 'domain' ? i : at), rows.findIndex((x) => x.key === 'persona'));
-  rows.splice(last + 1, 0, ...silent.map((s) => rowOf(s, 0)));
+  // One that hands out tools alone says nothing where a broader one already brought them all.
+  rows.splice(last + 1, 0, ...silent.map((s) => rowOf(s, 0)).filter((x) => x.tools.length || x.skills || !of(x.source)?.bare));
   if (!builder && r.given.length) {
     const by = [...new Set(r.given.map((x) => [x.by ? `By ${x.by}` : 'By hand', x.on].filter(Boolean).join(', ')))];
     rows.push({ key: HAND, hue: 'none', name: `Given to ${first}`, sub: by.join('. '), tools: r.given.filter((x) => p.hold[x.tool]).map((x) => pillOf(m, p, x.tool)), skills: 0, source: HAND });

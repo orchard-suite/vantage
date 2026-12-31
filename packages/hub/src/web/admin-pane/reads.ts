@@ -73,12 +73,11 @@ export function unitsOf(scopes: readonly Scope[]): (unit: string) => { readonly 
 }
 
 /** Whom an entry is for, from the rings that hand it out. */
-function whomOf(e: Entry, unit: string | undefined, has: number): string {
+function whomOf(e: Entry, unit: string | undefined, has: number, here: number): string {
   const rings = e.pack?.rings ?? [];
   const list = rings.some((r) => r.people) && !rings.some((r) => r.groups);
   if (list) return unit && unit !== e.name ? `A list of people in ${unit}` : `A list of ${has.toLocaleString('en-US')} ${has === 1 ? 'person' : 'people'}`;
-  if (rings.some((r) => r.groups)) return `Everyone in ${unit ?? e.name}`;
-  return e.above.length ? `Everyone in ${unit ?? e.name}` : 'Everyone';
+  return has >= here || !(rings.some((r) => r.groups) || e.above.length) ? 'Everyone' : `Everyone in ${unit ?? titled(e.name)}`;
 }
 
 export interface ReadsIn {
@@ -144,6 +143,9 @@ export async function paneReads(ctx: AppContext, orgId: string, x: ReadsIn): Pro
     const by = has ? [...has.from, ...(named ? [] : has.laptop)].map((p) => p.pack) : (kept.get(u.id)?.entries ?? []).map((e) => e.pack);
     return [...new Set(by)].filter((n) => at.has(n)).sort((a, b) => order.get(a)! - order.get(b)!);
   };
+  /** What a computer of theirs holds and no session does: it brings tools, and no words a chat reads. */
+  const computerOf = (u: HeldPerson): readonly string[] =>
+    named && !u.disabled ? [...new Set(holdsOf(u)?.laptop.map((p) => p.pack))].filter((n) => at.has(n) && !at.get(n)!.layer).sort((a, b) => order.get(a)! - order.get(b)!) : [];
   const styleOf = (u: HeldPerson, packs: readonly string[]): string | undefined => {
     const given = [...packs].reverse().flatMap((n) => at.get(n)!.persona ?? [])[0];
     const teams = new Set(Object.keys(x.spaces.get(u.id) ?? {}));
@@ -154,7 +156,7 @@ export async function paneReads(ctx: AppContext, orgId: string, x: ReadsIn): Pro
   };
 
   const pressedOf = (has: PersonHolds | undefined): Pick<PersonReads, 'taken' | 'given'> => {
-    const some = (give: boolean): readonly Pressed[] => (has?.presses ?? []).filter((q) => q.give === give && has!.tools.has(q.tool) === give).map((q) => pressSaid(x.folk, q));
+    const some = (give: boolean): readonly Pressed[] => (has?.presses ?? []).filter((q, i, all) => q.give === give && has!.tools.has(q.tool) === give && all.findIndex((o) => o.tool === q.tool && o.give === give) === i).map((q) => pressSaid(x.folk, q));
     return { taken: some(false), given: some(true) };
   };
 
@@ -163,7 +165,8 @@ export async function paneReads(ctx: AppContext, orgId: string, x: ReadsIn): Pro
   for (const u of everyone) {
     if (u.disabled) continue;
     const packs = packsOf(u);
-    for (const n of packs) holders.set(n, (holders.get(n) ?? new Set<string>()).add(u.id));
+    const all = [...packs, ...computerOf(u).filter((n) => !packs.includes(n))];
+    for (const n of all) holders.set(n, (holders.get(n) ?? new Set<string>()).add(u.id));
     const layers = [...new Set(packs.flatMap((n) => at.get(n)!.layer ?? []))];
     const persona = styleOf(u, packs);
     const style = persona ? (said.get(`persona:${persona}`)?.chars ?? 0) : 0;
@@ -178,7 +181,7 @@ export async function paneReads(ctx: AppContext, orgId: string, x: ReadsIn): Pro
       }),
     );
     people[u.id] = {
-      from: [...(estate?.chars || root ? [ORG] : []), ...packs.filter((n) => n !== root?.name).map(sourceOf)],
+      from: [...(estate?.chars || root ? [ORG] : []), ...all.filter((n) => n !== root?.name).map(sourceOf)],
       ...(persona ? { persona } : {}),
       style,
       own: mine ? ownTotal(mine) : null,
@@ -203,7 +206,7 @@ export async function paneReads(ctx: AppContext, orgId: string, x: ReadsIn): Pro
     // Tools alone are no instructions to miss: a tool that is missing says so itself.
     const gaps = e.layer ? gapsOf(team.map((u) => ({ id: u.id, tools: new Set(has.has(u.id) ? [e.name] : []) }))) : new Map<string, readonly string[]>();
     const name = place && entries.filter((o) => o.unit === e.unit).length === 1 ? place.name : titled(e.name);
-    return [{ id: sourceOf(e.name), kind: 'domain', name, whom: whomOf(e, place?.name, has.size), ...(place && !place.top ? { dept: place.id } : {}), depth: Math.max(1, e.above.length), chars: f?.chars ?? 0, ...(e.layer ? (f?.chars ? {} : { silent: true as const }) : { bare: true as const }), ...wrote(f), tools: e.pack?.tools ?? [], skills: e.pack?.skills ?? [], has: has.size, miss: [...gaps].flatMap(([id, g]) => (g.length ? [id] : [])), builders: e.builders }];
+    return [{ id: sourceOf(e.name), kind: 'domain', name, whom: whomOf(e, place?.name, has.size, here.length), ...(place && !place.top ? { dept: place.id } : {}), depth: Math.max(1, e.above.length), chars: f?.chars ?? 0, ...(e.layer ? (f?.chars ? {} : { silent: true as const }) : { bare: true as const }), ...wrote(f), tools: e.pack?.tools ?? [], skills: e.pack?.skills ?? [], has: has.size, miss: [...gaps].flatMap(([id, g]) => (g.length ? [id] : [])), builders: e.builders }];
   });
   const spaces = facts.filter((f) => f.kind === 'space' && f.chars);
   const all = Object.values(people);
