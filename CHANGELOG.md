@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.165.4](https://github.com/orchard-suite/vantage/compare/v11.165.3...v11.165.4) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** prove who may take back a comment ([65e3ccf](https://github.com/orchard-suite/vantage/commit/65e3ccfdf10134a5b9e42e077bbbb6774cb3e824))
+* **vantage:** let four guide films finish again ([013fe64](https://github.com/orchard-suite/vantage/commit/013fe644131db2db1c1b858370894a3b8f20edfd))
+
 ## [11.165.3](https://github.com/orchard-suite/vantage/compare/v11.165.2...v11.165.3) (2026-12-31)
 
 ### Bug Fixes
