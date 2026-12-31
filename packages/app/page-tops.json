@@ -1,0 +1,1685 @@
+{
+  "pages": [
+    {
+      "path": "/",
+      "view": "today",
+      "for": "the day",
+      "at": ".rb-box, .td-cols",
+      "wide": {
+        "above": 6,
+        "starts": "your day conversations  in  sent"
+      },
+      "phone": {
+        "above": 11,
+        "starts": "clear these first all in"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/inbox",
+      "view": "desk",
+      "for": "what needs you",
+      "at": ".ib-list .dq-list, .ib-list ul",
+      "wide": {
+        "above": 4,
+        "starts": "people in the beta group"
+      },
+      "phone": {
+        "at": "article.stage",
+        "above": 3,
+        "starts": "roadmap change bcn snooze of"
+      },
+      "owed": "VANW-6612"
+    },
+    {
+      "path": "/inbox?tab=approve",
+      "view": "desk",
+      "for": "what to approve",
+      "at": ".ib-list .dq-list",
+      "wide": {
+        "above": 4,
+        "starts": "people in the beta group"
+      },
+      "phone": {
+        "at": "article.stage",
+        "above": 3,
+        "starts": "roadmap change bcn snooze of"
+      },
+      "owed": "VANW-6612"
+    },
+    {
+      "path": "/inbox?tab=requests",
+      "view": "desk",
+      "for": "your requests",
+      "at": ".yourreqs ul",
+      "wide": {
+        "above": 3,
+        "starts": "the page on weekly status"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "the page on weekly status"
+      },
+      "owed": "VANW-6612"
+    },
+    {
+      "path": "/inbox?tab=upkeep",
+      "view": "desk",
+      "for": "the upkeep",
+      "at": ".ib-batches",
+      "wide": {
+        "above": 3,
+        "starts": "agent stopped before it finished"
+      },
+      "phone": {
+        "at": "article.stage",
+        "above": 3,
+        "starts": "noticed bcn snooze of vantage"
+      }
+    },
+    {
+      "path": "/orchestrate",
+      "view": "map",
+      "for": "the plan at work",
+      "at": ".oz section",
+      "wide": {
+        "above": 2,
+        "starts": "running sprint of at work"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "plan is ready first in"
+      }
+    },
+    {
+      "path": "/orchestrate?tab=map",
+      "view": "map",
+      "for": "the map of the work",
+      "at": ".oz-map, .oz-work svg, .oz-work canvas",
+      "wide": {
+        "above": 1,
+        "starts": ""
+      },
+      "phone": {
+        "above": 2,
+        "starts": ""
+      }
+    },
+    {
+      "path": "/orchestrate?tab=work",
+      "view": "map",
+      "for": "the work list",
+      "at": ".wl-scroll",
+      "wide": {
+        "above": 11,
+        "starts": "key type title can start"
+      },
+      "phone": {
+        "above": 12,
+        "starts": "can start now tgl prices"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/goals",
+      "view": "goals-place",
+      "for": "the goals",
+      "at": ".wk-main .tb, .wk-main svg",
+      "wide": {
+        "above": 3,
+        "starts": ""
+      },
+      "phone": {
+        "above": 3,
+        "starts": ""
+      }
+    },
+    {
+      "path": "/goals?view=table",
+      "view": "goals-place",
+      "for": "the goals",
+      "at": ".wk-main .tb",
+      "wide": {
+        "above": 4,
+        "starts": "key title team owner progress"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "key title team owner progress"
+      },
+      "owed": "VANW-6612"
+    },
+    {
+      "path": "/library",
+      "view": "library",
+      "for": "the shared documents",
+      "at": ".lib-main > section, .lib-main > *",
+      "wide": {
+        "above": 4,
+        "starts": "starred one star for any"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "starred one star for any"
+      },
+      "owed": "VANW-6612"
+    },
+    {
+      "path": "/search?q=price",
+      "view": "search",
+      "for": "the matches",
+      "at": ".srs",
+      "wide": {
+        "above": 4,
+        "starts": "cmr prices answer in under"
+      },
+      "phone": {
+        "above": 5,
+        "starts": "cmr prices answer in under"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/runs/run-held",
+      "view": "run",
+      "for": "how the run ended",
+      "at": ".rn-box",
+      "wide": {
+        "above": 3,
+        "starts": "how it ended its session"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "how it ended its session"
+      }
+    },
+    {
+      "path": "/runs/run-walk",
+      "view": "run",
+      "for": "the run's steps",
+      "at": ".rn-steps",
+      "wide": {
+        "above": 4,
+        "starts": "bcn started working on it"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "bcn started working on it"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/agents",
+      "view": "agents",
+      "for": "your agents",
+      "at": ".al-group ul",
+      "wide": {
+        "above": 5,
+        "starts": "the runtime sprout since idle"
+      },
+      "phone": {
+        "above": 7,
+        "starts": "the runtime sprout since idle"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/friction",
+      "view": "friction",
+      "for": "where people are held up",
+      "at": ".fr-tiles",
+      "wide": {
+        "above": 1,
+        "starts": "cards truly need you of"
+      },
+      "phone": {
+        "above": 1,
+        "starts": "cards truly need you of"
+      }
+    },
+    {
+      "path": "/hub",
+      "view": "hub",
+      "for": "people and tools",
+      "at": ".op table, .op [role=grid], .op .grid",
+      "wide": {
+        "above": 3,
+        "starts": "person department used ai spent"
+      },
+      "phone": {
+        "above": 8,
+        "starts": "person department used ai spent"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/guide",
+      "view": "guide",
+      "for": "the guide's pages",
+      "at": ".gh-next",
+      "wide": {
+        "above": 3,
+        "starts": "pages in order start with"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "pages in order start with"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/request",
+      "view": "request",
+      "for": "the request form",
+      "at": "form.work-note",
+      "wide": {
+        "above": 2,
+        "starts": "what you need why and"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "what you need why and"
+      }
+    },
+    {
+      "path": "/request/beacon",
+      "view": "request",
+      "for": "the request form",
+      "at": "form.work-note",
+      "wide": {
+        "above": 2,
+        "starts": "what are you asking for"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "what are you asking for"
+      }
+    },
+    {
+      "path": "/new",
+      "view": "new",
+      "for": "the diagram's form",
+      "at": ".new-grid",
+      "wide": {
+        "above": 2,
+        "starts": "name leave it empty to"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "name leave it empty to"
+      }
+    },
+    {
+      "path": "/import/beacon",
+      "view": "import",
+      "for": "where a file is dropped",
+      "at": ".imp-drop",
+      "wide": {
+        "above": 2,
+        "starts": "drop file here or choose"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "drop file here or choose"
+      }
+    },
+    {
+      "path": "/api",
+      "view": "api",
+      "for": "the endpoints",
+      "at": ".api-body, .api-main, .api-list",
+      "wide": {
+        "above": 6,
+        "starts": "you workspaces diagrams versions"
+      },
+      "phone": {
+        "above": 12,
+        "starts": "you who the caller is"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/conflicts/6",
+      "view": "conflict",
+      "for": "the better way",
+      "at": ".cf-sec",
+      "wide": {
+        "above": 3,
+        "starts": "the better way bea changes"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "the better way bea changes"
+      }
+    },
+    {
+      "path": "/dashboard/ada/launch-week",
+      "view": "dashboard",
+      "for": "the board",
+      "at": ".db-grid, .db-cols",
+      "wide": {
+        "above": 1,
+        "starts": "program cost against budget now"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "program cost against budget now"
+      }
+    },
+    {
+      "path": "/program/beacon",
+      "view": "text",
+      "for": "the program's facts",
+      "at": ".dec-meta",
+      "wide": {
+        "above": 2,
+        "starts": "program beacon name beacon kind"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "program beacon name beacon kind"
+      }
+    },
+    {
+      "path": "/w/beacon",
+      "view": "room",
+      "for": "where the space stands",
+      "at": ".db-cols, .db-grid",
+      "wide": {
+        "above": 6,
+        "starts": "do this first · it"
+      },
+      "phone": {
+        "above": 11,
+        "starts": "do this first · it"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/beacon?tab=work",
+      "view": "work",
+      "for": "the work list",
+      "at": ".wl-scroll",
+      "wide": {
+        "above": 3,
+        "starts": "key type title can start"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "can start now bcn task"
+      }
+    },
+    {
+      "path": "/w/beacon?tab=work&view=board",
+      "view": "work",
+      "for": "the board of work",
+      "at": ".bd",
+      "wide": {
+        "above": 6,
+        "starts": "not started bcn the inbox"
+      },
+      "phone": {
+        "above": 5,
+        "starts": "not started bcn the inbox"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/beacon?tab=analytics",
+      "view": "analytics",
+      "for": "how work flows",
+      "at": ".an-tiles, .an-grid, .runs-tiles",
+      "wide": {
+        "above": 3,
+        "starts": "runs items shipped on the"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "runs items shipped on the"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/beacon?tab=guide",
+      "view": "guide-cover",
+      "for": "what the guide covers",
+      "at": ".g-sum",
+      "wide": {
+        "above": 1,
+        "starts": "features people use have page"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "features people use have page"
+      }
+    },
+    {
+      "path": "/w/ada?tab=badges",
+      "view": "badges",
+      "for": "the badges",
+      "at": ".prof section",
+      "wide": {
+        "above": 3,
+        "starts": "try next say the word"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "try next say the word"
+      }
+    },
+    {
+      "path": "/w/ada?tab=documents",
+      "view": "library",
+      "for": "the documents",
+      "at": ".lib-main .lgrp",
+      "wide": {
+        "above": 5,
+        "starts": "changed briefing your space"
+      },
+      "phone": {
+        "above": 5,
+        "starts": "changed briefing your space"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/ada?tab=journal",
+      "view": "journal",
+      "for": "the day's story",
+      "at": ".jr-day, .jr-body",
+      "wide": {
+        "above": 8,
+        "starts": "subjects history briefing · page"
+      },
+      "phone": {
+        "above": 8,
+        "starts": "subjects history briefing delivered"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/ada/goals/pack/year-end?round=2026",
+      "view": "goal-pack",
+      "for": "the goals to copy",
+      "at": ".gp-goal",
+      "wide": {
+        "above": 3,
+        "starts": "bcn ten stores try the"
+      },
+      "phone": {
+        "above": 5,
+        "starts": "bcn ten stores try the"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/cy/work/CY-2",
+      "view": "item",
+      "for": "where the item stands",
+      "at": ".nw",
+      "wide": {
+        "above": 3,
+        "starts": "backlog with the triage agent"
+      },
+      "phone": {
+        "above": 5,
+        "starts": "backlog with the triage agent"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/stores/work/STO-3",
+      "view": "item",
+      "for": "where the item stands",
+      "at": ".nw",
+      "wide": {
+        "above": 4,
+        "starts": "waiting incoming with the triage"
+      },
+      "phone": {
+        "above": 6,
+        "starts": "waiting incoming with the triage"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/it-desk/work/DESK-1",
+      "view": "item",
+      "for": "where the item stands",
+      "at": ".nw",
+      "wide": {
+        "above": 4,
+        "starts": "under way with the triage"
+      },
+      "phone": {
+        "above": 6,
+        "starts": "under way with the triage"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/it-desk/flow/it-desk-kind",
+      "view": "flow",
+      "for": "the steps",
+      "at": ".fl-rail",
+      "wide": {
+        "above": 6,
+        "starts": "new here with the triage"
+      },
+      "phone": {
+        "above": 6,
+        "starts": "new here with the triage"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/payments/follow-a-label",
+      "view": "doc",
+      "for": "the diagram",
+      "at": ".v-ov-head ~ *",
+      "wide": {
+        "above": 1,
+        "starts": "views in this document"
+      },
+      "phone": {
+        "above": 1,
+        "starts": "views in this document"
+      }
+    },
+    {
+      "path": "/w/platform/standard?edition=3&compare=1",
+      "view": "standard",
+      "for": "what changed",
+      "at": ".sd-compare ol",
+      "wide": {
+        "above": 3,
+        "starts": "added must tests run where"
+      },
+      "phone": {
+        "above": 6,
+        "starts": "added must tests run where"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/settings",
+      "view": "settings-home",
+      "for": "the settings",
+      "at": ".st-mi",
+      "wide": {
+        "above": 1,
+        "starts": "your sprout what it knows"
+      },
+      "phone": {
+        "above": 1,
+        "starts": "your sprout what it knows"
+      }
+    },
+    {
+      "path": "/settings/jobs",
+      "view": "jobs",
+      "for": "your jobs",
+      "at": ".st-tbl",
+      "wide": {
+        "above": 3,
+        "starts": "classifier works for you in"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "classifier works for you in"
+      }
+    },
+    {
+      "path": "/settings/notifications",
+      "view": "notify",
+      "for": "what reaches you",
+      "at": ".st-row",
+      "wide": {
+        "above": 3,
+        "starts": "something failed to publish inbox"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "something failed to publish inbox"
+      }
+    },
+    {
+      "path": "/settings/spaces/beacon",
+      "view": "space-settings",
+      "for": "the space's settings",
+      "at": ".st-row",
+      "wide": {
+        "above": 3,
+        "starts": "name rename"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "name rename"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/badges",
+      "view": "admin-badges",
+      "for": "the badges' switch",
+      "at": ".adm-sec",
+      "wide": {
+        "above": 1,
+        "starts": "badges on everyone sees the"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "badges on everyone sees the"
+      }
+    },
+    {
+      "path": "/admin/changes",
+      "view": "admin-changes",
+      "for": "the changes",
+      "at": ".cg-list, .adm.cg ol, .adm.cg table, .adm.cg ul",
+      "wide": {
+        "above": 6,
+        "starts": "ada example workspace mirror start"
+      },
+      "phone": {
+        "above": 7,
+        "starts": "ada example workspace mirror start"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/connectors",
+      "view": "admin-connectors",
+      "for": "the connectors",
+      "at": ".cn-wall",
+      "wide": {
+        "above": 5,
+        "starts": "github azure jira kubernetes cloudflare"
+      },
+      "phone": {
+        "above": 6,
+        "starts": "github azure jira kubernetes cloudflare"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/data",
+      "view": "admin-data",
+      "for": "what is kept",
+      "at": ".lc-keeps",
+      "wide": {
+        "above": 4,
+        "starts": "versions of document the newest"
+      },
+      "phone": {
+        "above": 5,
+        "starts": "versions of document the newest"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/friction",
+      "view": "admin-friction",
+      "for": "where people are held up",
+      "at": ".fr-tiles",
+      "wide": {
+        "above": 2,
+        "starts": "cards that are not person’s"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "cards that are not person’s"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/governance",
+      "view": "admin-records",
+      "for": "the findings",
+      "at": ".gov-find",
+      "wide": {
+        "above": 4,
+        "starts": "low one person rules beacon"
+      },
+      "phone": {
+        "above": 5,
+        "starts": "low one person rules beacon"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/health",
+      "view": "admin-health",
+      "for": "what is outside normal",
+      "at": ".ld-verdict",
+      "wide": {
+        "above": 2,
+        "starts": "of normal outside its normal"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "of normal outside its normal"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/keys",
+      "view": "admin-keys",
+      "for": "the tokens",
+      "at": ".ky-policy",
+      "wide": {
+        "above": 5,
+        "starts": "new token never ends unless"
+      },
+      "phone": {
+        "above": 6,
+        "starts": "new token never ends unless"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/money/limits",
+      "view": "admin-money-limits",
+      "for": "the limits",
+      "at": ".mn-limits",
+      "wide": {
+        "above": 1,
+        "starts": "agent spend whole company month"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "agent spend whole company month"
+      }
+    },
+    {
+      "path": "/admin/organization",
+      "view": "admin-organization",
+      "for": "the organization",
+      "at": ".org-split",
+      "wide": {
+        "above": 2,
+        "starts": "all needs look programs with"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "all needs look programs with"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/organization/guide",
+      "view": "admin-guide",
+      "for": "your pages",
+      "at": ".go-sum",
+      "wide": {
+        "above": 2,
+        "starts": "agents and tools people have"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "agents and tools people have"
+      }
+    },
+    {
+      "path": "/admin/settings",
+      "view": "admin-hub",
+      "for": "the hub's settings",
+      "at": ".st-row",
+      "wide": {
+        "above": 4,
+        "starts": "connectors wait for an admin"
+      },
+      "phone": {
+        "above": 5,
+        "starts": "connectors wait for an admin"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/sprout/agents/all",
+      "view": "admin-sprout",
+      "for": "who may use each",
+      "at": ".st-tbl",
+      "wide": {
+        "above": 3,
+        "starts": "brief writer new at version"
+      },
+      "phone": {
+        "above": 5,
+        "starts": "brief writer new at version"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/sprout/answers",
+      "view": "sprout-console",
+      "for": "how good answers are",
+      "at": ".scn-stats",
+      "wide": {
+        "above": 2,
+        "starts": "thumbs up of ratings asked"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "thumbs up of ratings asked"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/sprout/apps",
+      "view": "sprout-console",
+      "for": "the apps",
+      "at": "table",
+      "wide": {
+        "above": 3,
+        "starts": "app sprout for failed the"
+      },
+      "phone": {
+        "above": 5,
+        "starts": "app sprout for failed the"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/sprout/failures",
+      "view": "sprout-console",
+      "for": "what fails",
+      "at": ".scn-stats",
+      "wide": {
+        "above": 2,
+        "starts": "sprout got past it it"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "sprout got past it it"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/sprout/limits",
+      "view": "sprout-console",
+      "for": "the limits",
+      "at": ".scn-row",
+      "wide": {
+        "above": 3,
+        "starts": "web reader reached limit and"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "web reader reached limit and"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/sprout/models",
+      "view": "sprout-console",
+      "for": "the models",
+      "at": ".scn-row",
+      "wide": {
+        "above": 4,
+        "starts": "every chat starts on opus"
+      },
+      "phone": {
+        "above": 6,
+        "starts": "every chat starts on opus"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/sprout/people",
+      "view": "sprout-console",
+      "for": "the waves",
+      "at": ".scn-row",
+      "wide": {
+        "above": 3,
+        "starts": "pilot people live since gets"
+      },
+      "phone": {
+        "above": 5,
+        "starts": "pilot people live since gets"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/sprout/safety",
+      "view": "sprout-console",
+      "for": "what it stopped",
+      "at": ".scn-stats",
+      "wide": {
+        "above": 2,
+        "starts": "waited for yes this week"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "waited for yes this week"
+      }
+    },
+    {
+      "path": "/admin/sprout/service",
+      "view": "sprout-console",
+      "for": "how the service does",
+      "at": ".scn-stats",
+      "wide": {
+        "above": 2,
+        "starts": "answers that finish goal is"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "answers that finish goal is"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/sprout/versions",
+      "view": "sprout-console",
+      "for": "the versions",
+      "at": ".scn-row",
+      "wide": {
+        "above": 3,
+        "starts": "new model sonnet on the"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "new model sonnet on the"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/sprout/voice",
+      "view": "sprout-console",
+      "for": "the voice",
+      "at": ".ys-card",
+      "wide": {
+        "above": 3,
+        "starts": "who we are makes and"
+      },
+      "phone": {
+        "above": 6,
+        "starts": "who we are makes and"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/settings?tab=writing",
+      "view": "admin-hub",
+      "for": "the writing rules",
+      "at": ".st-row",
+      "wide": {
+        "above": 5,
+        "starts": "tell writers what reads hard"
+      },
+      "phone": {
+        "above": 6,
+        "starts": "tell writers what reads hard"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/platform/standard",
+      "view": "standard",
+      "for": "what the standard asks",
+      "at": ".sd-area",
+      "wide": {
+        "above": 2,
+        "starts": "data rule must tests run"
+      },
+      "phone": {
+        "above": 5,
+        "starts": "data rule must tests run"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/standards",
+      "view": "standards",
+      "for": "the areas",
+      "at": ".gov-tree",
+      "wide": {
+        "above": 4,
+        "starts": "the whole estate estate lines"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "the whole estate estate lines"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/standards/platform",
+      "view": "standards",
+      "for": "the area's lines",
+      "at": ".sd-area",
+      "wide": {
+        "above": 2,
+        "starts": "domain platform handed out by"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "domain platform handed out by"
+      }
+    },
+    {
+      "path": "/w/beacon/flow/new",
+      "view": "new-kind",
+      "for": "the shapes to pick from",
+      "at": ".fl-picks",
+      "wide": {
+        "above": 1,
+        "starts": "expedited building in delivery shipped"
+      },
+      "phone": {
+        "above": 1,
+        "starts": "expedited building in delivery shipped"
+      }
+    },
+    {
+      "path": "/library?tab=files",
+      "view": "files",
+      "for": "your files",
+      "at": ".ff-rows, .lempty",
+      "wide": {
+        "above": 3,
+        "starts": "files you work on here"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "files you work on here"
+      }
+    },
+    {
+      "path": "/kit",
+      "view": "kit",
+      "for": "the parts",
+      "at": ".k-grid",
+      "wide": {
+        "above": 3,
+        "starts": "buttons one primary per surface"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "buttons one primary per surface"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/time",
+      "view": "time",
+      "for": "the week's hours",
+      "at": ".ts-grid",
+      "wide": {
+        "above": 4,
+        "starts": "charge line"
+      },
+      "phone": {
+        "above": 7,
+        "starts": "charge line"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/people",
+      "view": "people",
+      "for": "the people",
+      "at": ".ppl-rows",
+      "wide": {
+        "above": 2,
+        "starts": "ae ada example head of"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "ae ada example head of"
+      }
+    },
+    {
+      "path": "/w/beacon/jobs",
+      "view": "space-jobs",
+      "for": "the jobs",
+      "at": ".st-sec",
+      "wide": {
+        "above": 2,
+        "starts": "jobs for this space each"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "jobs for this space each"
+      }
+    },
+    {
+      "path": "/settings/preferences",
+      "view": "prefs",
+      "for": "the settings",
+      "at": ".st-sec",
+      "wide": {
+        "above": 3,
+        "starts": "where you start the page"
+      },
+      "phone": {
+        "above": 5,
+        "starts": "where you start the page"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/settings/sprout",
+      "view": "your-sprout",
+      "for": "what your Sprout knows",
+      "at": ".ys-cards",
+      "wide": {
+        "above": 2,
+        "starts": "about me leads the platform"
+      },
+      "phone": {
+        "above": 1,
+        "starts": "about me › how to"
+      }
+    },
+    {
+      "path": "/settings/sprout/talk",
+      "view": "sprout-talk",
+      "for": "the first choice",
+      "at": ".ys-ab",
+      "wide": {
+        "above": 2,
+        "starts": "the backup failed last night"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "the backup failed last night"
+      }
+    },
+    {
+      "path": "/settings/sprout/voice",
+      "view": "sprout-voice",
+      "for": "your voice",
+      "at": ".st-sec",
+      "wide": {
+        "above": 3,
+        "starts": "suggestions greetings true in every"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "suggestions greetings true in every"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/settings/sprout/words",
+      "view": "sprout-words",
+      "for": "your words",
+      "at": ".st-sec",
+      "wide": {
+        "above": 2,
+        "starts": "your words standing instructions your"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "your words standing instructions your"
+      }
+    },
+    {
+      "path": "/settings/sprout/engine",
+      "view": "sprout-engine",
+      "for": "the settings",
+      "at": ".st-sec",
+      "wide": {
+        "above": 2,
+        "starts": "model and computer default model"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "model and computer default model"
+      }
+    },
+    {
+      "path": "/settings/sprout/reads",
+      "view": "sprout-reads",
+      "for": "what it reads",
+      "at": ".ys-reads",
+      "wide": {
+        "above": 2,
+        "starts": "in all of characters"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "in all of characters"
+      }
+    },
+    {
+      "path": "/settings/spaces/platform/voice",
+      "view": "team-voice",
+      "for": "the team's voice",
+      "at": ".ys-grid",
+      "wide": {
+        "above": 2,
+        "starts": "how we sound plain and"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "how we sound plain and"
+      }
+    },
+    {
+      "path": "/settings/tokens",
+      "view": "tokens",
+      "for": "your agents and keys",
+      "at": "#h-agents",
+      "wide": {
+        "above": 1,
+        "starts": "your agents"
+      },
+      "phone": {
+        "above": 1,
+        "starts": "your agents"
+      }
+    },
+    {
+      "path": "/admin/w/beacon",
+      "view": "admin-workspace",
+      "for": "what the space holds",
+      "at": ".adm-disk",
+      "wide": {
+        "above": 4,
+        "starts": "rendered pictures kb versions kb"
+      },
+      "phone": {
+        "above": 6,
+        "starts": "rendered pictures kb versions kb"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/records",
+      "view": "admin-records",
+      "for": "the findings",
+      "at": ".adm-sec",
+      "wide": {
+        "above": 3,
+        "starts": "findings low one person rules"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "findings low one person rules"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/workspaces",
+      "view": "admin-workspaces",
+      "for": "the spaces",
+      "at": ".a-map",
+      "wide": {
+        "above": 5,
+        "starts": "beacon kb · diagrams ada"
+      },
+      "phone": {
+        "above": 9,
+        "starts": "beacon kb · diagrams ada"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/jobs",
+      "view": "admin-jobs",
+      "for": "the installs",
+      "at": ".st-tbl",
+      "wide": {
+        "above": 5,
+        "starts": "classifier works for you in"
+      },
+      "phone": {
+        "above": 6,
+        "starts": "classifier works for you in"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/admin/money?tab=jobs",
+      "view": "admin-money-jobs",
+      "for": "what jobs cost",
+      "at": ".mn-hero",
+      "wide": {
+        "above": 1,
+        "starts": "spent by jobs so far"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "spent by jobs so far"
+      }
+    },
+    {
+      "path": "/admin/sprout?tab=settings",
+      "view": "admin-sprout",
+      "for": "the settings",
+      "at": ".adm-sec",
+      "wide": {
+        "above": 2,
+        "starts": "settings saved into the text"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "settings saved into the text"
+      }
+    },
+    {
+      "path": "/w/beacon/records",
+      "view": "records",
+      "for": "the records",
+      "at": ".rc-list",
+      "wide": {
+        "above": 3,
+        "starts": "needs your approval you approve"
+      },
+      "phone": {
+        "above": 7,
+        "starts": "needs your approval you approve"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/platform/standard/exceptions/1",
+      "view": "exception",
+      "for": "the exception",
+      "at": ".ex-main section",
+      "wide": {
+        "above": 2,
+        "starts": "exception to must tests run"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "exception to must tests run"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/beacon/work/BCN-54/parts",
+      "view": "parts",
+      "for": "the parts over time",
+      "at": ".rm-tl-wrap",
+      "wide": {
+        "above": 5,
+        "starts": "week month quarter"
+      },
+      "phone": {
+        "above": 6,
+        "starts": "week month quarter"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/beacon/work/BCN-54",
+      "view": "plan",
+      "for": "the plan at work",
+      "at": ".oz-work .orows section",
+      "wide": {
+        "above": 2,
+        "starts": "building bcn show spend against"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "building bcn show spend against"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/showcases",
+      "view": "showcases",
+      "for": "the showcases",
+      "at": ".sc-list",
+      "wide": {
+        "above": 3,
+        "starts": "the store floor opens on"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "the store floor opens on"
+      }
+    },
+    {
+      "path": "/w/beacon/showcases/BCN-70",
+      "view": "showcase",
+      "for": "the showcase",
+      "at": ".scv-frame",
+      "wide": {
+        "above": 2,
+        "starts": ""
+      },
+      "phone": {
+        "above": 4,
+        "starts": ""
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/beacon/decisions/BEA-3002",
+      "view": "record",
+      "for": "what to decide",
+      "at": ".iq",
+      "wide": {
+        "above": 3,
+        "starts": "run spends money and no"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "run spends money and no"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/payments/dashboards/payments-desk",
+      "view": "room",
+      "for": "the board",
+      "at": ".db-grid",
+      "wide": {
+        "above": 1,
+        "starts": "open alerts by service now"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "open alerts by service now"
+      }
+    },
+    {
+      "path": "/w/beacon/beacon-handbook",
+      "view": "doc",
+      "for": "the page's words",
+      "at": ".v-prose",
+      "wide": {
+        "above": 1,
+        "starts": "what beacon is beacon shows"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "what beacon is beacon shows"
+      }
+    },
+    {
+      "path": "/w/beacon/beacon-release-deck",
+      "view": "doc",
+      "for": "the slides",
+      "at": ".v-slides",
+      "wide": {
+        "above": 0,
+        "starts": "comment"
+      },
+      "phone": {
+        "above": 0,
+        "starts": "comment"
+      }
+    },
+    {
+      "path": "/guide/items",
+      "view": "guide",
+      "for": "the guide's words",
+      "at": ".g-words",
+      "wide": {
+        "above": 3,
+        "starts": "find your way around an"
+      },
+      "phone": {
+        "above": 5,
+        "starts": "find your way around an"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/w/cy",
+      "view": "person",
+      "for": "what Cy does",
+      "at": ".pf-shelf",
+      "wide": {
+        "above": 5,
+        "starts": "showcase in all plan and"
+      },
+      "phone": {
+        "above": 8,
+        "starts": "showcase in all plan and"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/settings/sprout/about",
+      "view": "sprout-card",
+      "for": "who you are",
+      "at": ".st-sec",
+      "wide": {
+        "above": 2,
+        "starts": "what do leads the platform"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "what do leads the platform"
+      }
+    },
+    {
+      "path": "/admin/friction/people/{person}",
+      "view": "admin-friction-person",
+      "for": "what holds one person up",
+      "at": ".fr-tiles",
+      "wide": {
+        "above": 1,
+        "starts": "cards truly need you of"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "cards truly need you of"
+      }
+    },
+    {
+      "path": "/agents/{agent}",
+      "view": "agent",
+      "for": "what the agent holds",
+      "at": ".ag-main section",
+      "wide": {
+        "above": 2,
+        "starts": "holds now items working bcn"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "holds now items working bcn"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/agents/{agent}/delegations/1",
+      "view": "delegation",
+      "for": "what it may do alone",
+      "at": "main .phead ~ *",
+      "wide": {
+        "above": 2,
+        "starts": "agent who act beacon ·"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "agent who act beacon ·"
+      }
+    },
+    {
+      "path": "/styles/beacon/beacon-handbook",
+      "view": "style",
+      "for": "the style",
+      "at": ".sb-form",
+      "wide": {
+        "above": 2,
+        "starts": "colors ink and muted must"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "colors ink and muted must"
+      }
+    },
+    {
+      "path": "/w/beacon?tab=work&kind=beacon-roadmap-kind",
+      "view": "space-work",
+      "for": "the work list",
+      "at": ".wl-scroll",
+      "wide": {
+        "above": 3,
+        "starts": "key type title can start"
+      },
+      "phone": {
+        "above": 4,
+        "starts": "can start now bcn task"
+      },
+      "owed": "ORCW-404"
+    },
+    {
+      "path": "/",
+      "on": "eve",
+      "view": "your-requests",
+      "for": "your requests",
+      "at": ".ib-list-flat",
+      "wide": {
+        "above": 2,
+        "starts": "bell at the back door"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "bell at the back door"
+      }
+    },
+    {
+      "path": "/w/it-desk",
+      "on": "eve",
+      "view": "stakeholder",
+      "for": "your requests",
+      "at": ".stakepage section",
+      "wide": {
+        "above": 2,
+        "starts": "your requests you have asked"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "your requests you have asked"
+      }
+    },
+    {
+      "path": "/w/it-desk/work/DESK-1",
+      "on": "bob",
+      "view": "asked",
+      "for": "where your request stands",
+      "at": "main .phead ~ *",
+      "wide": {
+        "above": 2,
+        "starts": "under way it became this"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "under way it became this"
+      }
+    }
+  ],
+  "notPages": {
+    "admin-area": "a deleted scope: the preview has none",
+    "admin-money-job": "what one job cost: the preview's jobs have no runs, so it has none to open",
+    "approval": "asks one yes or no, and its own records say what it shows",
+    "bundle": "a kit's documents: the preview installs none",
+    "file": "the file itself, from the top of the screen down",
+    "go": "a sentence on the way to another page",
+    "goals": "a scope's goals for a scope with no space of its own: the preview has none, and Goals draws the same parts",
+    "query": "a saved query's list: the work list draws the same parts, and the preview saves none",
+    "scope-front": "the front of a scope with no space of its own: the preview has none",
+    "space-empty": "a space with nothing in it yet: a sentence and what to do first",
+    "sprout": "the conversation itself, from the top of the screen down",
+    "sprout-records": "who read a kept conversation: only where an organization keeps them"
+  }
+}
