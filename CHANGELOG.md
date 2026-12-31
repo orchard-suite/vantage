@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.128.1](https://github.com/orchard-suite/vantage/compare/v11.128.0...v11.128.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** rate epics apart from single items ([9f16caa](https://github.com/orchard-suite/vantage/commit/9f16caa2e2c1450146bd2a9d2d626f3fd4f8b453))
+
 ## [11.128.0](https://github.com/orchard-suite/vantage/compare/v11.127.2...v11.128.0) (2026-12-31)
 
 ### Features
