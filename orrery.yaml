@@ -845,6 +845,9 @@ features:
     - POST /api/v1/items/:item/align
     - POST /api/v1/items/:item/askers
     - POST /api/v1/items/:item/suggest
+    - PUT /api/v1/me/request-drafts/:id
+    - DELETE /api/v1/me/request-drafts/:id
+    - POST /api/v1/me/request-drafts/:id/send
     - GET /api/v1/workspaces/:workspace/lanes
     pages: [/request/:at]
     jobs: [job-intake, target-notice]

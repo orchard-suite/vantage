@@ -157,3 +157,16 @@ export async function seedStakeholder(call: Call, sam: Person, bob: Person, othe
   await call(sam.headers, 'PUT', '/items', { item: count, plan: plans[1]! });
   await call(sam.headers, 'POST', `/items/${plans[0]!}/move`, { to: 'running' });
 }
+
+/** What Bob asked, for his one list of it: a draft he has not sent, one he sent and the request it became, one that is closed, and one he joined (VAN-3155 point 14). Eve writes in no space, so the list is her home. */
+export async function seedRequestList(call: Call, sam: Person, bob: Person, eve: Person): Promise<void> {
+  const draft = (who: Person, id: string, title: string, body: string): Promise<unknown> => call(who.headers, 'PUT', `/me/request-drafts/${id}`, { kind: 'STO', title, body, labels: { type: 'change' } });
+  await draft(bob, 'draft-stock-room-key', 'Lend the stock room key by phone', 'The night clerk drives in to open one door.');
+  await draft(bob, 'draft-late-till', 'Close the till later on Friday', 'The last hour is our best one.');
+  await call(bob.headers, 'POST', '/me/request-drafts/draft-late-till/send', {});
+  const { key } = (await call(bob.headers, 'PUT', '/items', { kind: 'STO', title: 'Print receipts on both sides', labels: { type: 'change' } })) as { key: string };
+  await call(sam.headers, 'POST', `/items/${key}/move`, { to: 'declined', note: 'The printers we have print on one side only.' });
+  await call(bob.headers, 'POST', '/items/STO-4/askers', {});
+  const mine = (await call(eve.headers, 'PUT', '/items', { kind: 'STO', title: 'A bell at the back door', labels: { type: 'change' }, body: 'Drivers wait in the rain.' })) as { key: string };
+  await call(sam.headers, 'POST', `/items/${mine.key}/notes`, { text: 'We fit it with the new lock next week.', audience: 'public' });
+}

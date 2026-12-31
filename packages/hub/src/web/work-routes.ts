@@ -61,11 +61,12 @@ import { relatedOf } from '../tracking/related.ts';
 import { CHART_NOTE, partsModel } from './item-tree.ts';
 import { planPageOf } from './plan-page.ts';
 import { isPlan } from '../tracking/plans.ts';
-import { classOf, jobKindOf, kindNamed, kindSlug, kindsIn, rootOf, type KindRow, linesUp } from '../tracking/kinds.ts';
+import { classOf, kindNamed, kindSlug, kindsIn, rootOf, type KindRow, linesUp } from '../tracking/kinds.ts';
 import { taskKindIn } from '../tracking/projects.ts';
 import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
-import { requireFiles } from '../filers.ts';
+import { requestDoor } from '../tracking/request-door.ts';
+import { draftFor } from '../tracking/request-drafts.ts';
 import { publicItem, requestSide } from './public-item.ts';
 import { itemUrl } from './work-page.ts';
 import { draftPlanOf, goLeadOf } from './item-go.ts';
@@ -183,15 +184,14 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/request/:at', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    const named = c.req.param('at');
-    const kind = (await kindNamed(ctx.db, p.orgId, named)) ?? (await jobKindOf(ctx.db, p.orgId, { slug: named }, 'request'));
-    if (!kind || !isRequest(kind.definition)) throw new HttpError(404, `no space or kind of request ${named}`);
-    // Its members and the filers it names file here (VAN-2027); anyone else is told whom to ask.
-    const mine = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id);
-    if (!mine) await requireFiles(ctx.db, p, kind.workspace_id);
+    const { kind, mine } = await requestDoor(ctx, p, c.req.param('at'));
+    // A draft the reader kept fills the form (VAN-3155 point 14); one already sent opens the request it became.
+    const kept = c.req.query('draft');
+    const draft = kept ? await draftFor(ctx, p, kept) : undefined;
+    if (draft && 'key' in draft) return c.redirect(itemHref(draft.workspace, draft.key));
     const at = await maybe<{ slug: string; scope: string | null }>(ctx.db, 'select slug, scope from workspaces where id = $1', [kind.workspace_id]);
     const scope = at?.scope ? ((await scopeNamed(ctx.db, p.orgId, at.scope))?.name ?? at.scope) : null;
-    return sendPage(ctx, c, { title: kind.name, place: { kind: 'work' }, crumbs: [{ label: kind.name }], view: { kind: 'request', asks: { address: kind.address, name: kind.name }, workspace: at?.slug ?? '', scope, types: askedTypes(kind.definition), ...(mine?.role === 'author' ? { team: true as const } : {}) } });
+    return sendPage(ctx, c, { title: kind.name, place: { kind: 'work' }, crumbs: [{ label: kind.name }], view: { kind: 'request', asks: { address: kind.address, name: kind.name }, workspace: at?.slug ?? '', scope, types: askedTypes(kind.definition), ...(draft && draft.kind === kind.address ? { draft } : {}), ...(mine?.role === 'author' ? { team: true as const } : {}) } });
   });
 
   // A scope's status update (VAN-3031), as the text space answers it.

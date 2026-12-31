@@ -15,7 +15,7 @@ import { asks, cardOf, questionFor, stepsFor, type AskCard } from '../tracking/q
 import type { Ends, ItemFacts } from './stage.ts';
 
 /** The open question put to the reader, as its card; none when it asks someone else. */
-export function publicCard(p: Pick<Principal, 'userId' | 'teamIds'>, f: Found, key: string): AskCard | undefined {
+export function publicCard(p: Pick<Principal, 'userId' | 'teamIds'>, f: Pick<Found, 'item'>, key: string): AskCard | undefined {
   const mine = f.item.questions.filter((q) => asks(q, p));
   const q = questionFor({ questions: mine }, p);
   if (!q) return undefined;

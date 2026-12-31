@@ -78,8 +78,8 @@ async function sendStakeholder(ctx: AppContext, c: Context<HubEnv>, p: Principal
   };
   const open: FindQuery = { classes: ['not-started', 'in-progress'] };
   const [mine, queue, plan, kind] = await Promise.all([
-    list('mine', { bases: ['request'], asker: 'me', sort: { by: 'created', desc: true } }),
-    list('queue', { bases: ['request'], ...open, not: [{ asker: 'me' }], sort: { by: 'created', desc: true } }),
+    list('mine', { bases: ['request'], asker: 'me', sort: { by: 'created', desc: false } }),
+    list('queue', { bases: ['request'], ...open, not: [{ asker: 'me' }], sort: { by: 'created', desc: false } }),
     list('plan', { bases: ['roadmap-item'], classes: ['not-started', 'in-progress', 'done'], sort: { by: 'rank', desc: false } }),
     jobKindOf(ctx.db, p.orgId, { slug: ws.slug }, 'request'),
   ]);
@@ -118,6 +118,21 @@ export const STAKE_CSS = `
 .stakepage h2 .n{margin-left:4px;font-weight:400;color:var(--muted)}
 .stakepage h3{margin:12px 0 4px;font:590 var(--fs-s)/1.3 var(--font);color:var(--muted)}
 .stk-pager{display:flex;gap:8px;margin:12px 0 0}
+.yourreqs{display:flex;flex-direction:column;gap:28px;min-width:0}
+.yr-h{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;margin:0 0 4px;padding:0 12px}
+.yourreqs h2{margin:0;font:590 var(--fs-l)/1.3 var(--font);color:var(--ink)}
+.yourreqs h2 .n{margin-left:4px;font-weight:400;color:var(--muted)}
+.yourreqs ul{margin:0;padding:0;list-style:none}
+.yr-state{color:var(--ink2);font-weight:var(--w-medium)}
+.yr-note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--ink2);font-size:var(--fs-m);line-height:1.45;overflow-wrap:anywhere}
+.yr-by{color:var(--muted)}
+.yr-asks{border-radius:var(--r-l);box-shadow:inset 0 0 0 1px var(--line2)}
+.yr-q{padding:4px 12px 14px 40px}
+.yr-draft:hover{background:none}
+.yr-draft>svg{margin-top:2px;color:var(--muted)}
+.yr-acts{display:flex;flex-wrap:wrap;gap:8px}
+.ib-list .yourreqs{padding-top:16px}
+@media (max-width:760px){.yr-q{padding-left:12px}.yr-draft{grid-template-columns:16px minmax(0,1fr)}.yr-acts{grid-column:2}.yr-acts .btn,.yr-h :is(.btn,.selbtn){min-height:44px}.ib-list .yourreqs{padding:8px 4px 0}}
 `;
 
 export function stakeholderRoutes(ctx: AppContext): Hono<HubEnv> {

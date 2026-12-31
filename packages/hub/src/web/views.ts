@@ -82,6 +82,7 @@ import type { GuideView } from './guide-model.ts';
 import type { GuideCover } from './guide-routes.ts';
 import type { PeoplePage } from './people-page.ts';
 import type { BadgesPage, PersonPage } from './profile-page.ts';
+import type { Asked } from '../tracking/asked.ts';
 import type { StakeholderPage } from './stakeholder-page.ts';
 import type { AdminBadgesModel } from './admin-badges.ts';
 
@@ -104,6 +105,8 @@ export type View =
   | { readonly kind: 'asked'; readonly ask: PublicItemModel }
   /** A space as its stakeholder opens it (VAN-3155). */
   | ({ readonly kind: 'stakeholder' } & StakeholderPage)
+  /** Everything a person asked for, the home of one who writes in no space (VAN-3155 point 14). */
+  | ({ readonly kind: 'your-requests' } & Asked)
   | { readonly kind: 'work'; readonly head: SpaceHead; readonly work: WorkView }
   | ({ readonly kind: 'space-work' } & SpaceWorkView)
   | ({ readonly kind: 'text' } & TextPageModel)

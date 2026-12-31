@@ -95,6 +95,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   ruling_policies: part('registry'),
   deputies: part('registry'),
   standing_delegation_events: part('delegation'),
+  request_drafts: none('personal'),
   badge_deeds: none('personal'),
   badge_people: none('personal'),
   badge_awards: none('personal'),

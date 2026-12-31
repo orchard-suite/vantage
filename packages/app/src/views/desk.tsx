@@ -4,7 +4,8 @@
  * one question are one row and one card, and so are requests that share
  * one need. Upkeep is a tab of batches, each
  * cleared by one act; Updates holds what the hub told the reader and what
- * their agents and jobs did; Snoozed what comes back later. An admin reads
+ * their agents and jobs did; Your requests everything they asked, in
+ * every space; Snoozed what comes back later. An admin reads
  * in one line that something waits on an admin, and the Admin tab holds it.
  * The head links to all their work, which Orchestrate's Work holds. Each person
  * keeps how it shows: the list beside the card, the card alone (Focus), or
@@ -23,7 +24,7 @@ import { lineId, linesOf, type Line } from '../../../hub/src/desk/stack.ts';
 import type { UpkeepBatch } from '../../../hub/src/desk/upkeep.ts';
 import type { AdminAsk } from '../../../hub/src/desk/admin-asks.ts';
 import { isAsk, LANES } from '../../../hub/src/desk/words.ts';
-import { INBOX_TABS, INBOX_VIEWS, rowsOf, withoutRows, type DeskModel, type InboxTab, type InboxView } from '../../../hub/src/web/desk-model.ts';
+import { INBOX_TABS, INBOX_VIEWS, deskHref, rowsOf, withoutRows, type DeskModel, type InboxTab, type InboxView } from '../../../hub/src/web/desk-model.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { useFrame } from '../lib/frame.ts';
@@ -40,6 +41,7 @@ import type { StageAt } from '../../../hub/src/web/desk-stage-model.ts';
 import { typing } from '../lib/keys.ts';
 import { DeskSide, firstPart, type SidePart } from './desk-side.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
+import { AskFor, YourRequests } from './your-requests.tsx';
 import { DeskPeek, peekable, usePeek } from './desk-peek.tsx';
 import { nextLine, placeOf, useCardAhead, useCardMove, useCardPass } from './desk-move.ts';
 
@@ -182,10 +184,10 @@ function SnoozedList({ m }: { readonly m: DeskModel }) {
 
 /** How many each tab holds. */
 function tabCounts(m: DeskModel): Readonly<Record<InboxTab, number>> {
-  return { needs: m.desk.counts.all, upkeep: m.desk.counts.check, updates: m.told.length + m.desk.mentioned.length, snoozed: m.snoozed.length, admin: m.admin?.length ?? 0 };
+  return { needs: m.desk.counts.all, upkeep: m.desk.counts.check, updates: m.told.length + m.desk.mentioned.length, requests: m.requests.n, snoozed: m.snoozed.length, admin: m.admin?.length ?? 0 };
 }
 
-const TAB_WORD: Readonly<Record<InboxTab, string>> = { needs: 'Needs you', upkeep: 'Upkeep', updates: 'Updates', snoozed: 'Snoozed', admin: 'Admin' };
+const TAB_WORD: Readonly<Record<InboxTab, string>> = { needs: 'Needs you', upkeep: 'Upkeep', updates: 'Updates', requests: 'Your requests', snoozed: 'Snoozed', admin: 'Admin' };
 
 /** The tabs, each with its count. */
 function Tabs({ m, here }: { readonly m: DeskModel; readonly here: Here }) {
@@ -253,10 +255,14 @@ function List({ m, list, here }: { readonly m: DeskModel; readonly list: readonl
           ) : null}
           {list.length || m.told.length ? null : <p className="dq-none">No news this week.</p>}
         </>
+      ) : m.tab === 'requests' ? (
+        m.requests.list ? (
+          <YourRequests list={m.requests.list} at={(n) => `${deskHref('requests')}${n > 1 ? `&page=${n}` : ''}`} act={<AskFor places={m.requests.list.places} />} />
+        ) : null
       ) : (
         <SnoozedList m={m} />
       )}
-      {d.more ? (
+      {d.more && m.tab !== 'requests' ? (
         <p className="dq-more">
           <Icon name="chevron" size={12} />
           {`${d.more} more not shown`}
@@ -380,35 +386,38 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
       <div className={`ib-split${peek ? ' peek-on' : ''}`}>
         <Tabs m={m} here={here} />
         <List m={coming ? { ...m, open: lineId(coming) } : m} list={list} here={rowHere} />
-        <section className="ib-pane" aria-label={m.tab === 'updates' && !m.open ? 'What happened' : 'The open card'}>
-          {m.tab === 'updates' && !m.open ? (
-            <DeskSide m={m} part={part} onPart={setPart} />
-          ) : m.tab === 'snoozed' ? (
-            <p className="dq-none">Each comes back to your Inbox on its day.</p>
-          ) : m.tab === 'admin' ? (
-            <p className="dq-none">Each ask opens the room that fixes it. Only an admin sees these.</p>
-          ) : (
-            <div
-              className="ds-card"
-              id="desk-stage"
-              aria-live="polite"
-              onClick={(e) => {
-                const href = peekable(e);
-                if (!href) return;
-                e.preventDefault();
-                setPeek(href);
-              }}
-            >
-              {said ? <SaidLine said={said} onClose={() => setSaid(null)} /> : null}
-              {coming && !stage ? <ComingCard line={coming} {...placeOf(list, coming)} /> : (
-                // A card read ahead says where it was read; one that came with the page says the page's.
-                <SeenContext value={coming ? ahead?.seen : seen}>
-                  <DeskStage at={stage ?? m.stage} unread={m.elsewhere} onDone={done} onEach={gone.hide} onOpen={(row) => move(hrefOf(here, row))} />
-                </SeenContext>
-              )}
-            </div>
-          )}
-        </section>
+        {/* A request opens on its own page, so its list takes the whole width. */}
+        {m.tab === 'requests' ? null : (
+          <section className="ib-pane" aria-label={m.tab === 'updates' && !m.open ? 'What happened' : 'The open card'}>
+            {m.tab === 'updates' && !m.open ? (
+              <DeskSide m={m} part={part} onPart={setPart} />
+            ) : m.tab === 'snoozed' ? (
+              <p className="dq-none">Each comes back to your Inbox on its day.</p>
+            ) : m.tab === 'admin' ? (
+              <p className="dq-none">Each ask opens the room that fixes it. Only an admin sees these.</p>
+            ) : (
+              <div
+                className="ds-card"
+                id="desk-stage"
+                aria-live="polite"
+                onClick={(e) => {
+                  const href = peekable(e);
+                  if (!href) return;
+                  e.preventDefault();
+                  setPeek(href);
+                }}
+              >
+                {said ? <SaidLine said={said} onClose={() => setSaid(null)} /> : null}
+                {coming && !stage ? <ComingCard line={coming} {...placeOf(list, coming)} /> : (
+                  // A card read ahead says where it was read; one that came with the page says the page's.
+                  <SeenContext value={coming ? ahead?.seen : seen}>
+                    <DeskStage at={stage ?? m.stage} unread={m.elsewhere} onDone={done} onEach={gone.hide} onOpen={(row) => move(hrefOf(here, row))} />
+                  </SeenContext>
+                )}
+              </div>
+            )}
+          </section>
+        )}
         {peek ? <DeskPeek href={peek} onClose={() => setPeek(undefined)} /> : null}
       </div>
     </div>

@@ -27,6 +27,7 @@ import { snoozeOf, spaceOf } from '../desk/snoozed-view.ts';
 import { stageOf } from '../desk/stage.ts';
 import { sproutPickOf } from '../sprout/desk-read.ts';
 import type { Mine } from '../tracking/mine.ts';
+import { askedBy, askedCount } from '../tracking/asked.ts';
 import { openActs, recentRuns } from '../desk/acts.ts';
 import { deliveriesOf } from '../desk/delivery.ts';
 import { PANEL_DAYS, shippedLately, TIMELINE_SHOWN, timelineOf } from '../desk/panel.ts';
@@ -116,12 +117,14 @@ export interface DeskAsk {
   /** The side panel's part to open, and the run whose delivery to open in it: a job's notice links here. */
   readonly part?: string | undefined;
   readonly run?: string | undefined;
+  /** The page of Your requests. */
+  readonly page?: number | undefined;
 }
 
 /** What an Inbox address asks for. */
 export function inboxAsk(c: Context<HubEnv>, workspaces: readonly AccessibleWorkspace[], view: InboxView): DeskAsk {
   const q = (n: string): string | undefined => c.req.query(n);
-  return { workspaces, tab: q('tab'), lane: q('lane'), open: q('open'), part: q('part'), run: q('run'), view, asView: q('view') };
+  return { workspaces, tab: q('tab'), lane: q('lane'), open: q('open'), part: q('part'), run: q('run'), page: Number(q('page')) || 1, view, asView: q('view') };
 }
 
 /** What an Inbox address opens: the queue, the tab and lane it names, and the row whose card opens, with the rows that card counts among. */
@@ -137,8 +140,8 @@ async function opened(ctx: AppContext, p: Principal, i: DeskAsk, admins: Promise
   const stack = i.open ? (linesOf(rowsOf(desk, 'needs')).find((l) => lineId(l) === i.open) ?? setAt(rowsOf(desk, 'needs'), i.open)) : undefined;
   const asked = i.open && !stack ? [...desk.rows, ...desk.mentioned].find((r) => r.id === i.open) : undefined;
   const open: Line | undefined = stack ?? (asked ? { row: asked } : undefined);
-  // Updates and Snoozed open no card of their own: what happened shows until the reader opens a mention.
-  const line = open ?? (i.open || tab === 'updates' || tab === 'snoozed' || tab === 'admin' ? undefined : list[0]);
+  // Updates, Your requests, and Snoozed open no card of their own: what happened shows until the reader opens a mention.
+  const line = open ?? (i.open || tab === 'updates' || tab === 'requests' || tab === 'snoozed' || tab === 'admin' ? undefined : list[0]);
   const among = asked?.plain ? linesOf(rowsOf(desk, 'updates')) : open ? linesOf(rowsOf(desk, asked?.lane === 'check' ? 'upkeep' : 'needs')) : list;
   const stage = (): Promise<StageAt> => (i.open && !open ? Promise.resolve<StageAt>({ empty: true, gone: true }) : stageAt(ctx, p, desk, mine, among, line, i.workspaces));
   const row = line ? lineId(line) : undefined;
@@ -157,11 +160,18 @@ export async function deskCard(ctx: AppContext, p: Principal, i: DeskAsk): Promi
   return { ...(o.row ? { open: o.row } : {}), stage: await o.stage() };
 }
 
+/** Your requests as the Inbox draws them: the list on its own tab, its count on every other. */
+async function requestsOn(ctx: AppContext, p: Principal, tab: InboxTab, page?: number): Promise<DeskModel['requests']> {
+  if (tab !== 'requests') return { n: await askedCount(ctx, p) };
+  const list = await askedBy(ctx, p, page);
+  return { n: list.open + list.drafts.length, list };
+}
+
 /** The Inbox; one that holds nothing says what would be here (VAN-5066). */
 export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Promise<DeskModel> {
   const asks = adminAsks(ctx, p);
   const [admin, { desk, mine, tab, lane, row, stage: stageNow }] = await Promise.all([asks, opened(ctx, p, i, asks.then((a) => !!a))]);
-  const [stage, work, told, runs, jobRuns, acts] = await Promise.all([stageNow(), openWork(ctx, p, i.workspaces, desk), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), recentRuns(ctx, p, PANEL_DAYS, TIMELINE_SHOWN), openActs(ctx, p)]);
+  const [requests, stage, work, told, runs, jobRuns, acts] = await Promise.all([requestsOn(ctx, p, tab, i.page), stageNow(), openWork(ctx, p, i.workspaces, desk), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), recentRuns(ctx, p, PANEL_DAYS, TIMELINE_SHOWN), openActs(ctx, p)]);
   const delivered = await deliveriesOf(ctx, p, jobRuns);
   const [shipped, timeline] = await Promise.all([shippedLately(ctx, p), timelineOf(ctx, p, { runs: jobRuns, acts, delivered })]);
   const floor = floorGroups(runs);
@@ -174,6 +184,7 @@ export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Prom
     // What came free is started from the List (VAN-5044 point 4).
     upkeep: upkeepBatches(desk.rows).filter((b) => b.form !== 'freed'),
     ...(admin ? { admin } : {}),
+    requests,
     work: { n: work, href: WORK_LIST },
     ...(row ? { open: row } : {}),
     stage,

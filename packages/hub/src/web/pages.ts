@@ -98,6 +98,8 @@ import { ADMIN_CRUMB } from './settings-send.ts';
 import { overrides } from '../roles.ts';
 import { buildersHref } from '../floor/words.ts';
 import { people, whoNamed } from '../shared/facts.ts';
+import { askedBy } from '../tracking/asked.ts';
+import { factsOf } from '../widgets/applies.ts';
 /** The looks that were Work's Plan, as a link named them: Orchestrate's now (VAN-3180). */
 const PLAN_LOOK: ReadonlySet<string> = new Set(['initiatives', 'schedule', 'builders', 'timeline', 'path']);
 
@@ -137,6 +139,11 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     // Mentions are the Inbox's now, and an old Desk address names a row or a tab of it.
     if (show === 'mentions') return c.redirect('/inbox?tab=mentioned', 301);
     if (c.req.query('open') || c.req.query('tab') || c.req.query('part')) return c.redirect(`${INBOX}?${new URL(c.req.url).searchParams}`, 301);
+    // A person who asks and writes in no space but their own opens what they asked (VAN-3155 point 14); Today stays one press away.
+    if (show !== 'today' && (await factsOf(ctx, p)).asker) {
+      const list = await askedBy(ctx, p, Number(c.req.query('page')) || 1);
+      return sendPage(ctx, c, { title: 'Your requests', place: { kind: 'home' }, crumbs: [{ label: 'Your requests' }], view: { kind: 'your-requests', ...list } });
+    }
     // A first visit meets Today too: what does not apply to the reader yet is left off, and what is empty says how it fills (VAN-5066).
     const today = await todayModel(ctx, p, { workspaces, widgets: prefs['today.widgets'], hiddenTabs: prefs['dashboards.hidden'] });
     return sendPage(ctx, c, { title: 'Today', place: { kind: 'home' }, crumbs: [{ label: 'Today' }], view: { kind: 'today', ...today } }, { asks: today.counts.asks, upkeep: today.counts.upkeep });
