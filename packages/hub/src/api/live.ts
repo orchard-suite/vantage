@@ -57,7 +57,10 @@ export function liveRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'get', path: '/sprout/shared/{id}/files', summary: "A conversation's kept files, as the runtime unpacks them into its new sandbox; 404 when none were kept", tag: 'jobs', responses: { '200': 'the zstd tar', '404': 'none kept' } });
   app.get('/sprout/shared/:id/files', async (c) => {
     const kept = await keptFiles(ctx, principal(c), c.req.param('id'));
-    if (!kept) throw new HttpError(404, 'no files kept');
+    if (!kept) {
+      c.set('absent', true);
+      throw new HttpError(404, 'no files kept');
+    }
     return new Response(kept.body, { headers: { 'content-type': 'application/zstd', 'content-length': String(kept.size) } });
   });
 

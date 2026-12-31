@@ -13,6 +13,8 @@ import { audit, type Surface } from '../audit.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import { notifyPerson } from '../notify/notify.ts';
 import { sha256 } from '../crypto.ts';
+import type { Principal } from '../auth/principal.ts';
+import { connectorsForClient } from '../sources/repo.ts';
 
 /** How a sign-in went: a fixed list, since each is a label on a metric. */
 export type SignInOutcome = 'ok' | 'refused' | 'expired' | 'revoked';
@@ -53,8 +55,8 @@ export interface Watch {
   signIn(surface: Surface, address: string, seen: { readonly outcome: 'ok' } | RefusedSignIn): Promise<void>;
   /** A request was refused. `tried` is the code it sent, for a door where a code opens something. */
   refused(reason: Refusal, address: string, tried?: string): Promise<void>;
-  /** A signed-in caller was refused one thing. */
-  probed(who: { readonly userId: string; readonly orgId: string; readonly agent?: string | undefined }, address: string, what: string): Promise<void>;
+  /** A signed-in caller was refused one thing: a person, their agent, or a connector's own app. */
+  probed(who: { readonly userId: string; readonly orgId: string; readonly agent?: string | undefined; readonly connector?: Principal['connector'] }, address: string, what: string): Promise<void>;
   /** One link's passcode took so many wrong tries that it closed. */
   linkClosed(link: { readonly id: string; readonly orgId: string }, address: string, tries: number): Promise<void>;
 }
@@ -110,6 +112,13 @@ export function createWatch(ctx: AppContext, now: () => number = Date.now): Watc
     return here.first;
   };
 
+  /** What an admin calls a connector's app: its connector by name, or how many it runs. */
+  const connectorName = async (connector: NonNullable<Principal['connector']>): Promise<string> => {
+    if (connector.pool) return 'The connector pool';
+    const run = await connectorsForClient(ctx.db, connector.clientId);
+    return run.length === 1 ? `The connector ${run[0]!.name}` : `The app that runs ${run.length} connectors`;
+  };
+
   return {
     async signIn(surface, address, s) {
       ctx.metrics.auth.add(1, { outcome: s.outcome, surface });
@@ -126,8 +135,16 @@ export function createWatch(ctx: AppContext, now: () => number = Date.now): Watc
     async probed(who, address, what) {
       const n = note(`probing:${who.userId}`, what, WATCH.probing);
       if (!n.reached) return;
+      const asked = `${WATCH.probing} different things they may not open or that do not exist, the last from ${address}`;
+      const minutes = WATCH.windowMs / 60_000;
+      const report = { orgId: who.orgId, who: who.userId, address, count: WATCH.probing, target: `user:${who.userId}` };
+      if (who.connector) {
+        const name = await connectorName(who.connector);
+        await suspect('probing', { ...report, target: who.userId, title: `${name} was refused ${WATCH.probing} different things`, body: `In ${minutes} minutes, ${name.replace(/^The/, 'the')} asked for ${asked}. It may be set up wrong, or someone may be using its key. Look at its runs in Connectors; if they do not explain it, stop it there and change its key. Its client is ${who.connector.clientId}.` });
+        return;
+      }
       const name = (await ctx.db.query<{ name: string | null }>('select coalesce(display_name, email, subject) as name from users where id = $1', [who.userId]))[0]?.name ?? 'Someone';
-      await suspect('probing', { orgId: who.orgId, who: who.userId, address, count: WATCH.probing, target: `user:${who.userId}`, title: `${name} was refused ${WATCH.probing} different things`, body: `In ${WATCH.windowMs / 60_000} minutes, ${who.agent ? `an agent of ${name}` : name} asked for ${WATCH.probing} different things they may not open or that do not exist, the last from ${address}. It may be an agent that lost its way, or someone using their sign-in. Ask them; if it was not them, turn their account off and end their tokens.` });
+      await suspect('probing', { ...report, title: `${name} was refused ${WATCH.probing} different things`, body: `In ${minutes} minutes, ${who.agent ? `an agent of ${name}` : name} asked for ${asked}. It may be an agent that lost its way, or someone using their sign-in. Ask them; if it was not them, turn their account off and end their tokens.` });
     },
     async linkClosed(link, address, tries) {
       await suspect('passcode', { orgId: link.orgId, who: `guest:${address}`, address, count: tries, target: `guest_link:${link.id}`, title: "Someone guessed at a guest link's passcode", body: `A guest link took ${tries} wrong passcodes, the last from ${address}, so Vantage closed it. Its maker was told and can make a new one.` });

@@ -64,7 +64,7 @@ async function watched(c: Context<HubEnv>, watch: Watch): Promise<void> {
   const said = c.get('refusal');
   const reason = said?.reason ?? (status === 401 ? 'unsigned' : status === 403 ? 'forbidden' : status === 429 ? 'limited' : undefined);
   if (reason) await watch.refused(reason, address, said?.tried);
-  if (p && (status === 403 || status === 404)) await watch.probed({ userId: p.viewAs?.by ?? p.userId, orgId: p.orgId, agent: p.agent?.id }, address, `${c.req.method} ${c.req.path}`);
+  if (p && (status === 403 || (status === 404 && !c.get('absent')))) await watch.probed({ userId: p.viewAs?.by ?? p.userId, orgId: p.orgId, agent: p.agent?.id, connector: p.connector }, address, `${c.req.method} ${c.req.path}`);
 }
 
 export function requestLog(ctx: AppContext, watch: Watch): MiddlewareHandler<HubEnv> {
