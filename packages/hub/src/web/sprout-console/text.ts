@@ -15,6 +15,7 @@ import { SPROUT_NAV } from '../sprout-paths.ts';
 import type { Act, Block, Cell, ConsolePage, Part, Section } from './blocks.ts';
 import type { Rack } from './blocks-room.ts';
 import { at } from './page-kit.ts';
+import { planText } from './plan.ts';
 import { consolePage } from './pages.ts';
 
 export const CONSOLE_ADDRESS = 'admin/sprout';
@@ -55,6 +56,7 @@ function partText(p: Part): string[] {
     case 'racks': return p.racks.flatMap(rackText);
     case 'boxes': return ['', '| Who | Node | Running for | Agent memory | Highest so far | CPU |', '|---|---|---|---|---|---|', ...p.rows.map((r) => `| ${[`${r.who}, ${r.what}${r.item ? `: [${r.item.text}](${r.item.href})` : ''}`, r.node, r.ran, `${r.memory.says}${r.pill ? ` (${r.pill.text})` : ''}`, r.top, `${r.cpu}${r.cpuSays ? ` (${r.cpuSays})` : ''}`].map((x) => x.replace(/\|/g, '/')).join(' | ')} |`), ''];
     case 'room-day': return [...(p.most ? [p.most.says] : []), ...p.steps.map((s) => `- ${s.says}${s.mark ? ` ${s.mark}.` : ''}`)];
+    case 'plan': return planText(p.facts);
     case 'computers': return p.computers.map((c) => `- ${c.name}: ${c.who} ${[...c.gauges.map((g) => `${g.label} ${g.says}`), ...(c.pill ? [c.pill.text] : []), ...(c.says ? [c.says.replace(/\.$/, '')] : []), c.heard].join('. ')}.`);
   }
 }
@@ -93,6 +95,7 @@ export function consoleOutline(p: Principal): string[] {
     `hub  how Sprout is doing here is in the Control room: who uses it, what it costs, what fails, and what waits on an admin`,
     ...SPROUT_NAV.flatMap(([group, pages]) => pages.map(([id, label, says]) => `${CONSOLE_ADDRESS}/${id}  ${group}: ${label}. ${says}`)),
     `${CONSOLE_ADDRESS}/service/running  what runs on each node now: who is in each box, what it uses and keeps, the room left, and people's own computers`,
+    `${CONSOLE_ADDRESS}/service/plan  how many servers a number of people need, which size, and what they cost a month`,
     `${CONSOLE_ADDRESS}/failures/<id>  one problem up close`,
   ];
 }

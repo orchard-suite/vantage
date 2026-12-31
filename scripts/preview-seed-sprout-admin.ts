@@ -105,6 +105,7 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
     set: {
       everyone_else: 'never',
       seat: { name: 'the bought assistant', usd_month: 30, bought: 240, not_renewed: 0 },
+      capacity: { servers: ['Small: 4 cores, 32 GB, $0.30 an hour', 'Medium: 8 cores, 64 GB, $0.60 an hour', 'Large: 16 cores, 128 GB, $1.20 an hour', 'Huge: 32 cores, 256 GB, $2.40 an hour'], cores_max: 350 },
       'limits.daily_usd': 10,
       'limits.monthly_usd': 100,
       'limits.org_monthly_usd': 2000,

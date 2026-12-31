@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import type { Cell, Part, Roster, Section } from '../../../../hub/src/web/sprout-console/blocks.ts';
 import { Pill, useOpening } from './acts.tsx';
 import { Boxes, Computers, Racks, RoomDay } from './room.tsx';
+import { PlanPart } from './plan.tsx';
 import { Bar, Days, Meter, Stack, Strip, StripLegend } from './charts.tsx';
 
 type P<K extends Part['kind']> = Extract<Part, { kind: K }>;
@@ -115,6 +116,7 @@ function PartView({ p, roster }: { readonly p: Part; readonly roster: Roster }) 
     case 'racks': return <Racks p={p} />;
     case 'boxes': return <Boxes p={p} />;
     case 'room-day': return <RoomDay p={p} />;
+    case 'plan': return <PlanPart f={p.facts} />;
     case 'computers': return <Computers p={p} />;
   }
 }

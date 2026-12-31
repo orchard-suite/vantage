@@ -53,7 +53,7 @@ export const isTabbed = (path: string): path is SproutTabbed => Object.hasOwn(SP
 export const ROOM_LIVE = '/service/running/live';
 
 /** A page of the section, or one under it. */
-export const sproutHref = (page: SproutPage | SproutUnder | 'service/running' | `failures/${string}` | `voice/card/${string}` | `help/${string}`, q: Readonly<Record<string, string | undefined>> = {}): string => {
+export const sproutHref = (page: SproutPage | SproutUnder | 'service/running' | 'service/plan' | `failures/${string}` | `voice/card/${string}` | `help/${string}`, q: Readonly<Record<string, string | undefined>> = {}): string => {
   const query = Object.entries(q).flatMap(([k, v]) => (v ? [`${k}=${encodeURIComponent(v)}`] : [])).join('&');
   return `${SPROUT_ROOM}/${page}${query ? `?${query}` : ''}`;
 };

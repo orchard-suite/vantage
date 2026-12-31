@@ -3817,7 +3817,7 @@ export interface IndexTarget {
   pages and as the same facts in text for an agent
   (`admin/sprout/service/running`): who fills which node, what fills
   first, how many more fit, and which next start would bring another node.
-  It keeps five-minute stretches for seven days. An admin sees who and
+  It keeps five-minute stretches for 28 days. An admin sees who and
   what kind, never a chat's title or words, and a builder's item only
   where they may open its space. A chat that runs on a person's own
   computer takes no room here: its computer's figures (CPU, memory, disk)
@@ -3825,6 +3825,16 @@ export interface IndexTarget {
   (`reader/`), through `/tender/v1/readers/vantage`. That door opens only
   with a proof signed by the device's certificate, and only for a computer
   whose person has a host signed in here.
+- How many servers to run (VAN-5105, `room/plan.ts`). Plan servers
+  (`/admin/sprout/service/plan`) takes a number of people and what each
+  has at once, and answers with the size of server to buy, how many, and
+  the cost a month. What a box keeps, the warm ones, and the limits of
+  today come from what the shared host told; how people worked, from the
+  28 days of stretches; the sizes and prices to choose from, from
+  `capacity` in Sprout's settings, since the hub knows no cloud's prices.
+  The size that runs has its measured room, and another is worked out
+  from its cores and memory. The page and the text an agent reads share
+  the sums. It plans, and changes no server.
 - Work a chat hands on (ORC-0069, `packages/hub/src/sprout/offer.ts`).
   What a person asks for in a chat and Sprout cannot make there goes to
   an agent template they may use, by the name of what it makes. Asked a

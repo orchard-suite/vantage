@@ -64,6 +64,19 @@ export async function seedDay(t: TestApp, o: { readonly builders: readonly numbe
   }
 }
 
+/** The two weeks before today, so the plan can follow the way people worked: working days busy, evenings and the weekend quiet. */
+async function seedMonth(t: TestApp): Promise<void> {
+  await t.ctx.db.query(
+    `insert into sprout_room_slots (org_id, at, nodes, room, builders, chats, builder_cpu, chat_cpu, warm_cpu, warm_builders)
+     select $1, at, 2, 6.1, b, c, b * 1.5, c * 0.125, 1.625, 1
+       from (select at, case when works then 2 + (h % 3) + (d % 2) else 0 end as b, case when works then 4 + (h % 4) else 0 end as c
+               from (select at, h, d, d < 6 and h between 9 and 17 as works
+                       from (select at, extract(hour from at)::int as h, extract(isodow from at)::int as d from generate_series($2::timestamptz - interval '14 days', $2::timestamptz - interval '30 minutes', interval '30 minutes') at) x) y) z
+     on conflict do nothing`,
+    [DEFAULT_ORG, dayStart(Date.now())],
+  );
+}
+
 export async function seedRoom(t: TestApp, at: { readonly ada: string; readonly sam: string; readonly cy: string; readonly dee: string }): Promise<void> {
   const { db } = t.ctx;
   const chat = (await sproutSettings(db, DEFAULT_ORG)).hostTemplate ?? '';
@@ -100,6 +113,7 @@ export async function seedRoom(t: TestApp, at: { readonly ada: string; readonly 
   };
   await tell();
   await db.query(`update sprout_rooms set tops = '{"b1": ${3.4 * GB}, "b5": ${3.9 * GB}, "b2": ${0.6 * GB}}' where org_id = $1`, [DEFAULT_ORG]);
+  await seedMonth(t);
   setInterval(() => void tell(), AGAIN_MS);
 }
 
