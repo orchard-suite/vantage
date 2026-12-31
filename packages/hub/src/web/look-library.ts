@@ -85,6 +85,7 @@ p.sempty{display:block}
 .sr-snip{margin:0;color:var(--ink2);font-size:var(--fs-s);overflow-wrap:anywhere}
 .sr-snip mark{background:var(--accent-soft);color:var(--accent-ink);border-radius:var(--r-2xs);padding:0 2px}
 .sr-where{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:var(--fs-s)}
+.sr-old{margin:2px 0 0;color:var(--warn-ink);font-size:var(--fs-s)}
 .sr-kind{color:var(--muted);font-size:var(--fs-s);white-space:nowrap;line-height:22px}
 
 .nv .t .sub{color:var(--muted);font-size:var(--fs-s)}

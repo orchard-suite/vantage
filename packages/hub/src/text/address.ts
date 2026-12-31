@@ -24,7 +24,7 @@ import { chatOfLink } from '../sprout/chat-links.ts';
 const SPROUT_ROOTS = ['sprout', 'instructions', 'skills', 'voice', 'comments', 'chats'] as const;
 
 /** Every first word of an address the hub claims for itself: no workspace takes one as its slug, or its address would mean the hub's thing. */
-export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'help', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'features', 'timesheet', 'admin', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals', 'people', 'request']);
+export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'help', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'features', 'timesheet', 'admin', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals', 'people', 'request', 'reading']);
 const isSproutAddress = (head: string): boolean => SPROUT_ROOTS.some((root) => head === root || head.startsWith(`${root}/`));
 
 /** The windows the load is read over, by the address's last step. */
@@ -134,6 +134,8 @@ export type Address =
   | { readonly kind: 'person'; readonly who?: string; readonly part?: string }
   /** A space's front door (VAN-3155): `request/<space>`, or `request/<PREFIX>` for one kind of request. Its read says what it takes; a find in it says what already answers a draft. `request` alone lists every space that takes one from the reader. */
   | { readonly kind: 'request'; readonly at?: string }
+  /** What to read before work on one thing (VAN-3047), bounded: `reading/<space>/<document>#<box>`, `reading/<host>/<owner>/<repository>`, or `reading/<KEY>`. Its `#` is part of what it is about. */
+  | { readonly kind: 'reading'; readonly of: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. `#requests` is everything they asked for (VAN-3155), a page at a time. */
   | { readonly kind: 'mine'; readonly part?: string }
   /** A set of items named by the item query (VAN-3042): `?owner: me state: open`. Its `#` is part of the query. */
@@ -249,6 +251,7 @@ export function parseAddress(text: string | undefined): Address {
   if (head.startsWith('goals/') && head.length > 'goals/'.length) return { kind: 'goals', cut: head.slice('goals/'.length), ...withPart };
   if (head === 'request') return { kind: 'request' };
   if (head.startsWith('request/') && head.length > 'request/'.length) return { kind: 'request', at: head.slice('request/'.length) };
+  if (head === 'reading' || head.startsWith('reading/')) return { kind: 'reading', of: `${head.slice('reading/'.length)}${part === undefined ? '' : `#${part}`}` };
   if (head === 'queries') return { kind: 'queries' };
   if (head.startsWith('queries/') && head.length > 'queries/'.length) return { kind: 'query', slug: head.slice('queries/'.length) };
   if (head.startsWith('status/') && head.length > 'status/'.length) return { kind: 'status', at: head.slice('status/'.length), ...withPart };
@@ -421,6 +424,8 @@ export function thingAddress(a: Address): string {
       return a.cut ? `goals/${a.cut}` : 'goals';
     case 'request':
       return a.at ? `request/${a.at}` : 'request';
+    case 'reading':
+      return `reading/${a.of}`;
     case 'mine':
       return MINE;
     case 'ask':

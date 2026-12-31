@@ -498,6 +498,7 @@ In the Markdown:
 | `[[map>orders-api]]`, `[words](view:map>requests)`, `![caption](view:map>requests)` | name a box, link a view or heading, or embed a view of another document of the same space: its slug, then `>`, then what you would write in that document |
 | `::: restricted` on a line of its own, then the words, then `:::` on a line of its own | mark a restricted block: the page draws it as a marked block, and the open copy its person makes of a document in their restricted area leaves it out. A block nobody closes runs to the end of the page |
 | a fenced block whose language is `prompt`, with a name after it or none | a prompt a reader can run (below) |
+| `![What is open](embed:SW-12)` | embed a live thing of the hub by its address: an item, a record, a view, a slide, a section, a saved query, a line of a standard (see Embeds) |
 
 ### A prompt a reader can run
 
@@ -547,6 +548,32 @@ Do not delete anything.
   button, and each blank by its name.
 - `?prompt=<name>` on a page's address brings that prompt into view and
   lights it. It never sends it.
+
+### Embeds {#embeds}
+
+A page shows a thing of the hub inside it, as it stands when the page is
+read (VAN-3047). Write a picture whose place is `embed:` and an address:
+
+| Write | What the reader sees |
+|---|---|
+| `![How an order moves](embed:shop/map#requests)` | a view of any document, a roadmap look or a goal tree among them |
+| `![](embed:shop/launch#talk/price)` | one slide of a deck: the deck's view, then the slide's anchor |
+| `![](embed:shop/run-book#guide/restart)` | one section of another page: the page's view, then the heading's anchor |
+| `![](embed:SW-12)`, `![](embed:SHOP-2001)` | an item with its state and owner; a record with its decision |
+| `![Open bugs](embed:queries/open-bugs)` | the items a saved query names |
+| `![Open bugs](<embed:?type: bug state: open>)` | the items a query names; one with spaces goes in `< >` |
+| `![](embed:standard/shop#SHOP-2001)` | a line of a standard, by its record or its area |
+
+- The caption is the text in the brackets; leave it out and the thing's
+  own title stands there.
+- Each reader sees it with what they may open. One who may not open it
+  reads that it is closed to them, and no name.
+- It is kept by the thing's own id, so a rename or a move never breaks it.
+- A save refuses an embed that names nothing you can open. One whose thing
+  is gone later stays, says so, and puts the page out of date.
+- A figure of the page's own document, or of one beside it, is still
+  `view:` (above): it is drawn into the page. An embed is live, so an
+  export and a guest's page show its caption and a link.
 
 ### Pages and decks across documents
 
@@ -2198,6 +2225,80 @@ In the session that changes the code, do not wait for the merge:
 `vantage_find` the changed paths in the document (`in: platform/shop`)
 and fix the ties they hit before you finish.
 
+### Keeping a page {#keeping-a-page}
+
+Every document that holds a page has a keeper, a person: whoever made
+it, until someone names another. The mark after a page's title says
+whether it is fresh, and opens to why and who keeps it (VAN-3047). Nobody
+types that: a page is out of date when
+
+- code under its evidence changed (above),
+- a record it cites was superseded, or an item its words name shipped or
+  was dropped, after the page said so,
+- a thing it embeds is gone, or
+- nobody confirmed it within its window: 180 days, or the days its keeper
+  set; a page in a person's own space has no window.
+
+A person confirms a page: they read it whole and it is right. It is kept
+as an event with who and when, it moves the page's evidence to the code
+as it stands, and every reason before it ends. An agent never confirms
+one.
+
+`vantage_read platform/run-book/stale` says who keeps the page, when it
+was confirmed, and each reason it is out of date with its link. Patch the
+same address to change its keeping: `{ address: platform/run-book/stale,
+op: set, path: owner, value: user@example.com }`, `path: window` with a
+number of days (0 for good), or `path: agents` with `false`. Only the
+keeper or a lead of the space changes these, and only a person turns
+`agents` on, for their own agents.
+
+A page out of date is work. The hub files one item for it, owned by its
+keeper, in its space's insights: one that says each reason. With
+`agents` on, the item is offered to the keeper's agents. Work it so:
+
+1. Read the page, and what each reason names: the commits, the new record,
+   the item.
+2. Write one proposal with a change `do: page`: `page` is the document,
+   and `edits` swaps exact words, each with `old`, `new`, and `in`, the
+   page's file where the document holds more than one. No edits says the
+   page is right as it stands. Its `evidence` names the commits, records,
+   and items that made the page stale.
+3. Link the proposal `came-from` the item.
+
+```yaml
+changes:
+  - id: c1
+    do: page
+    page: platform/run-book
+    edits:
+      - { old: Restart the worker by hand., new: The worker restarts itself. }
+```
+
+The keeper accepts it in one act: the words change as their own edit, the
+page is confirmed, and the item ends. When the hub files the item again it
+is for a new reason: the same facts, answered once, are never filed twice.
+
+`vantage_find` and the search page mark each hit in a page that is out of
+date, with why. Trust such a page less than the record or the code it
+cites.
+
+### A reading list {#a-reading-list}
+
+Before you work on a thing you do not know, read one list, never a search
+of your own:
+
+| Address | What it is about |
+|---|---|
+| `reading/shop/map#orders-api` | a box |
+| `reading/github.com/acme/shop` | a repository, by its `docs.repository` |
+| `reading/SW-12` | an item: it, the items above it, and the boxes it links |
+
+It names at most 5 lines of the standard, 6 records, and 6 pages, each
+with its link and its size, in the order of their authority: a line of
+the standard settles what a record says, and a record settles what a page
+says. The fresh pages come first, and one that is out of date says why. A
+record that was superseded is listed as the one that took its place.
+
 ### A repository's pointer: vantage.yaml
 
 A repository names its docs, decisions, and work in one file at its
@@ -2536,6 +2637,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `goals`, `goals/<cut>` | the Goals place: your goals, a scope's on your own chain, or every goal you may see, nested, for a year (`#2027`) (guide#goals) |
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the spaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` spaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
+| `reading/<address>` | what to read before work on a box, a repository, or an item, bounded and in order (guide#a-reading-list) |
 | `day`, `day/<YYYY-MM-DD>` | the person's day so far, told in chapters: mail in and sent, meetings and calls with their transcripts, and items closed, with their Teams chats beside them, from the hub's copy of what their own tools read (VAN-3192). `day#<HH:MM>` reads one chapter or folded run in full; `day#transcript:<ref>` reads a meeting's transcript (guide#your-day) |
 | `people`, `people/<space>` | everyone here by team, or who runs a space and who works in it: each person's role, the spaces they run and build in, what to ask them, and their first badges. Read it to learn who to ask (help: badges) |
 | `people/<address>`, `people/@me` | a person's page as its reader may see it: their role, team, and office, who they report to, who they lead or work beside, where to write to them, what to ask them, what they run and build in, what they did lately, and their badges. `people/@me` is your own person's, with the badges close to landing and what to try next. An agent only reads it: a badge comes from the work itself, and only a person presses prestige (help: badges) |
@@ -8872,7 +8974,9 @@ so an outline that finds no list is no reason to look elsewhere.
   leads do
   (guide#a-space-s-leads): the hub writes these when an author who does
   not lead the space saves one, and accepting one saves it as the lead's
-  own change.
+  own change. `page` (`page`, `edits`) changes the words of a page that is
+  out of date, and accepting it confirms the page
+  (guide#keeping-a-page).
   Each change resolves against the plan when it is written,
   and one that names nothing there, or a value its type refuses, is
   refused with its id.

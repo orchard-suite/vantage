@@ -53,8 +53,8 @@ export async function linkedFrom(ctx: Pick<AppContext, 'db'>, p: Principal, thin
   const part = await partRefs(ctx, thing);
   const rows = part
     ? await ctx.db.query<Row>(
-        "select source_id, place_kind, place_id, rel from link_index where target_id = $1 and (target_ref = any($2::text[]) or split_part(target_ref, '/', 1) = any($2::text[]) or split_part(target_ref, '/', 2) = any($2::text[])) and source_id <> $1 order by source_id, place_kind, place_id",
-        [part.doc, part.refs],
+        "select source_id, place_kind, place_id, rel from link_index where ((target_id = $1 and (target_ref = any($2::text[]) or split_part(target_ref, '/', 1) = any($2::text[]) or split_part(target_ref, '/', 2) = any($2::text[]))) or (target_id = $3 and rel = 'embed')) and source_id <> $1 order by source_id, place_kind, place_id",
+        [part.doc, part.refs, thing.id],
       )
     : await ctx.db.query<Row>('select source_id, place_kind, place_id, rel from link_index where target_id = $1 and source_id <> $1 order by source_id, place_kind, place_id', [thing.id]);
   const bySource = new Map<string, Set<string>>();

@@ -87,6 +87,7 @@ function Hit({ r }: { readonly r: SearchRow }) {
             {r.where}
           </span>
         ) : null}
+        {r.stale ? <p className="sr-old">Out of date: {r.stale}</p> : null}
       </div>
       <span className="sr-kind hide-s">{r.on ? <Time at={r.on}>{shortDay(r.on.length > 10 ? dayOf(r.on) : r.on)}</Time> : KIND_ONE[r.kind]}</span>
     </li>

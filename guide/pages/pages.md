@@ -65,6 +65,53 @@ Ask Sprout for any of these, or have your own agent write them.
 
 A list of work, a chart from live numbers, and a diagram draw again each time someone opens the page.
 
+### Show a live piece of something else {#live-pieces}
+
+A page can show a piece of anything in Vantage: a work item, a decision, a diagram, one slide, a list of work, or a part of another page. Ask Sprout: "Under Prices, show SW-12." It draws the item with its state as it is right now, not as it was when you wrote the page.
+
+![A page that shows a work item, a decision, and a list of open work](pictures/page-live.webp)
+
+- You never update it. Open the page again, and it shows the newest state.
+- Someone who may not open the item sees that it is closed to them, and not its name.
+- You can rename or move the item. The page still finds it.
+- If the item is deleted, the page says so, and it counts as out of date.
+
+## Know if a page is still right {#keep-a-page}
+
+The words beside a page's title say if it is up to date: **Confirmed** and the day, **Not confirmed**, or **Out of date**. Press them to see why, and who keeps the page.
+
+![The mark beside a page's title, open, with the reasons it is out of date](pictures/page-keeping.webp)
+
+A page is out of date when something it talks about changed after it was written:
+
+- a decision it names was replaced by a newer one
+- a work item it names was finished or dropped
+- the code it describes changed
+- a piece it shows is gone
+- nobody has said that it is right for 180 days
+
+### Say that a page is right
+
+1. Read the page, all of it.
+2. Press the words beside the title.
+3. Press **I read it, and it is right**.
+
+The page keeps your name and the day. Anyone who may change the page can do this.
+
+### When your page goes out of date
+
+You keep every page you made. When one goes out of date, you get one item in your [Inbox](view:inbox) that says what changed. You can do one of three things:
+
+- Change the words, then say that the page is right.
+- Say that it is right as it is.
+- Let your agent do it. Press the words beside the title and turn on **My agents may propose its fixes**. Next time, your agent writes the new words and shows them to you. You press **Accept** once, and the page is changed and marked as right.
+
+### Give a page to someone else
+
+Press the words beside the title, type the person's email address, and press **Hand over**. They keep it from then on. They must be able to change pages in that space.
+
+[Search](view:find-your-way) also marks a page that is out of date, and says why.
+
 ## Put a prompt in a page {#put-a-prompt-in-a-page}
 
 A prompt is words for Sprout. Put one in a page, and everyone who reads the page can run it with one button. It is good for a question that people ask again and again, such as why a machine is slow.

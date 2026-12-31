@@ -15,6 +15,7 @@ import { addLeaveGuard } from '../lib/router.ts';
 import type { ViewerMount } from '../../../viewer/src/main.ts';
 import { useDiagramCite } from '../frame/comments/diagram-cite.tsx';
 import { CopiesLine, useCopies } from './deck-copy.tsx';
+import { KeepingMark, useKeeping } from './page-keeping.tsx';
 
 const UNSAVED = 'The YAML has changes that are not saved. Leave anyway?';
 
@@ -24,11 +25,16 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
   // The reader's comments on boxes and slides (VAN-5068): the viewer offers what is selected, and draws the marks.
   const cite = useDiagramCite(m.file);
   const mounted = useRef<ViewerMount | undefined>(undefined);
-  // The files the reader made from the document, said under its title; the viewer places the element, this page fills it.
+  // The files the reader made from it, said under its title, and whether the page is right, said after it; the viewer places the elements, this page fills them.
   const [under] = useState(() => document.createElement('div'));
+  const [stamp] = useState(() => document.createElement('div'));
   const { copies, read } = useCopies(m.file);
   const moved = useRef(read);
-  moved.current = read;
+  const keeping = useKeeping(m.file);
+  moved.current = () => {
+    read();
+    keeping.read();
+  };
   const marks = useRef(cite.marks);
   marks.current = cite.marks;
   const lit = useRef(cite.lit);
@@ -43,7 +49,7 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
     loadBundle<ViewerBundle>('viewer', 'vantageViewer', version)
       .then((b) => {
         if (gone || !el) return;
-        const on = b.mount(el, { file: m.file, ...(m.theme ? { theme: m.theme } : {}), cite: cite.host, under: { el: under, moved: () => moved.current() } });
+        const on = b.mount(el, { file: m.file, ...(m.theme ? { theme: m.theme } : {}), cite: cite.host, under: { el: under, moved: () => moved.current() }, stamp });
         mounted.current = on;
         on.marks(marks.current);
         on.light(lit.current);
@@ -59,11 +65,12 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
       stop?.();
       mounted.current = undefined;
     };
-  }, [m.file, m.theme, version, cite.host, under]);
+  }, [m.file, m.theme, version, cite.host, under, stamp]);
   return (
     <>
       <div id="vantage" className="vt-doc" data-frame="" data-app="" ref={at} />
       {cite.overlay}
+      {createPortal(<KeepingMark key={m.file} document={m.file} {...keeping} />, stamp)}
       {createPortal(<CopiesLine key={m.file} copies={copies} read={read} />, under)}
     </>
   );

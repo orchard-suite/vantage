@@ -23,6 +23,8 @@ import { resolve } from '../identity/resolve.ts';
 import { linkedFrom, linkedLines } from '../identity/linked.ts';
 import { parseDocumentText } from '@vantage/model';
 import { STALE, staleOf } from './stale.ts';
+import { staleAmong, staleWords } from '../pages/read.ts';
+import { readingThing } from '../pages/reading.ts';
 import type { AppContext } from '../context.ts';
 import { guideDoor, type Principal } from '../auth/principal.ts';
 import { memberWorkspaces } from '../authz.ts';
@@ -227,6 +229,8 @@ async function document(ctx: AppContext, p: Principal, a: { workspace: string; d
   tail.push(...(await linkLines(ctx, doc.id)));
   const docs = await docsLine(ctx, doc.org_id, address, head.yaml);
   if (docs) lines.push(docs);
+  const why = (await staleAmong(ctx, p, [address])).get(address);
+  if (why) lines.push(staleWords(why, address));
   const room = Math.max(1000, BUDGET.outlineChars - 1200 - tail.join('\n').length);
   return fit([...lines, ...yamlOutline(yaml, room), ...tail], `vantage_find with in: ${address}`);
 }
@@ -455,6 +459,8 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit((await dashboardOutline(ctx, p, a.workspace, a.slug)).split('\n'), `vantage_read ${a.workspace}/dashboards/${a.slug}`);
     case 'request':
       return fit((await doorText(ctx, p, a.at)).split('\n'), a.at ? `vantage_find in: request/${a.at}` : 'vantage_read request/<space>');
+    case 'reading':
+      return fit((await readingThing(ctx, p, a.of)).text.trimEnd().split('\n'), `vantage_read reading/${a.of}`);
     case 'mine':
       return fit((await mineAt(ctx, p, a.part)).split('\n'), a.part === undefined ? 'GET /api/v1/items?list=mine' : `vantage_read @me#${a.part}`);
     case 'workspace':

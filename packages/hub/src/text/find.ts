@@ -40,6 +40,7 @@ import { answersText } from '../tracking/request-answers.ts';
 import { routeText } from '../tracking/request-route.ts';
 import { documentLink, recordLink, titledLink } from './links.ts';
 import { findHead } from './read-lines.ts';
+import { staleAmong, staleWords } from '../pages/read.ts';
 import { dayText, journalDays, JOURNAL } from '../journal/store.ts';
 import { dayNotes, notesText } from '../journal/notes.ts';
 import { dayLink, journalWorkspace, rangeOf } from '../journal/text.ts';
@@ -177,6 +178,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     case 'dashboards':
     case 'dashboard':
     case 'request':
+    case 'reading':
     case 'mine':
     case 'status':
     case 'program':
@@ -270,6 +272,15 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
       return { hays: [...hays, ...mine], picked: regex ? `the records and documents that hold ${words.join(' or ')}, yours last` : 'best matches, yours last', ...(items.more ? { rest: items.more } : {}) };
     }
   }
+}
+
+/** The document a hit sits in, as an address; undefined for a hit in anything else. */
+const documentOf = (h: Hay | undefined): string | undefined => (h && (h.tier === TIER.document || h.tier === TIER.mine) ? /^[^/#]+\/[^/#]+/.exec(h.address)?.[0] : undefined);
+
+/** What a find says of each document out of date among its hits (VAN-3047), by address: `out of date: ...`. */
+async function staleHits(ctx: AppContext, p: Principal, hays: readonly (Hay | undefined)[]): Promise<Map<string, string>> {
+  const why = await staleAmong(ctx, p, hays.flatMap((h) => documentOf(h) ?? []));
+  return new Map([...why].map(([at, reasons]) => [at, staleWords(reasons, at)]));
 }
 
 interface Match {
@@ -435,18 +446,25 @@ async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promi
     const counted = [...byThing].sort((x, y) => byAddress.get(x[0])!.tier - byAddress.get(y[0])!.tier || y[1] - x[1]);
     const shownCounts = counted.slice(0, BUDGET.listRows);
     const left = counted.length - shownCounts.length;
+    const old = await staleHits(ctx, p, shownCounts.map(([address]) => byAddress.get(address)));
     return [head, ...shownCounts.map(([address, count]) => {
       const t = named(address, byAddress.get(address));
-      return `${t.lead}: ${count}${t.tail}`;
+      const stale = old.get(documentOf(byAddress.get(address)) ?? '');
+      return `${t.lead}: ${count}${t.tail}${stale ? `  ${stale}` : ''}`;
     }), ...(left ? [`${left} more things left out, the fewest matches. more: narrow "in" to one of the things above`] : []), ...tail].join('\n');
   }
   const shown = matches.slice(0, BUDGET.findLines);
   const lines = [head];
+  const old = await staleHits(ctx, p, shown.map((x) => byAddress.get(x.address)));
   let under: string | undefined;
   for (const x of shown) {
     const h = byAddress.get(x.address);
     const link = h?.link;
-    if (link && link !== under) lines.push(findHead(x.address, h.name, link));
+    if (link && link !== under) {
+      lines.push(findHead(x.address, h.name, link));
+      const stale = old.get(documentOf(h) ?? '');
+      if (stale) lines.push(stale);
+    }
     under = link;
     lines.push(`${x.address}:${x.line}: ${clip(x.text)}`);
   }

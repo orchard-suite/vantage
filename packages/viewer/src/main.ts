@@ -137,6 +137,8 @@ export interface ViewerMountOptions {
   readonly cite?: CiteHost;
   /** An element of the app's that stands under the title, and hears when a newer version of the document is on the page. */
   readonly under?: { readonly el: HTMLElement; readonly moved: () => void };
+  /** A short mark of the app's that stands after a page's title, on its row. */
+  readonly stamp?: HTMLElement;
 }
 
 /** A mounted document: its teardown, and whether its YAML editor holds a change not yet saved. */
@@ -237,6 +239,7 @@ function mountViewer(el: HTMLElement, o: ViewerMountOptions): ViewerMount {
   let lit: string | undefined;
   const wired = (app: App): void => {
     if (o.under) app.reader.under(o.under.el);
+    if (o.stamp) app.reader.stamped(o.stamp);
     if (!o.cite) return;
     cite = wireCite(app, o.cite);
     cite.marks(marks);
