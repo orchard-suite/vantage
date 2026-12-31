@@ -8,7 +8,7 @@
 import type { LabelType } from '../../../model/src/schema-labels.ts';
 import { typeWord } from '../tracking/kind-words.ts';
 import { typeTitle } from '../tracking/request-types.ts';
-import { personalArea, spaceArea } from '../areas/area.ts';
+import { everyoneArea, personalArea, spaceArea } from '../areas/area.ts';
 import { areaDefinitions, type AreaDefinition, type AreaKind } from '../areas/definitions.ts';
 import { spaceName } from './library.ts';
 import { railBadges, type DeskCount, type RailBadges } from './rail-badges.ts';
@@ -121,7 +121,7 @@ export interface ShellSpace {
   /** The restricted area inside a person's space (VAN-2025): it shows only under its person's own space. */
   readonly area: boolean;
   /** An area of a team's or a program's space (VAN-2033, VAN-2037): the slug of its space, and its name there, such as Legal. */
-  readonly within?: { readonly space: string; readonly name: string; /** The kinds it holds, one of which a new thing written into it names (VAN-2040). */ readonly holds: readonly AreaKind[] };
+  readonly within?: { readonly space: string; readonly name: string; /** The kinds it holds, one of which a new thing written into it names (VAN-2040); none for the Everyone area, which asks no kind. */ readonly holds?: readonly AreaKind[] };
   /** A live mirror of another tracker (VAN-3076). */
   readonly mirror: boolean;
   /** The jobs the reader sees here and how many are on (VAN-3112); absent while none is installed. */
@@ -197,7 +197,7 @@ function spaceOf(w: AccessibleWorkspace, userId: string, slugOf: ReadonlyMap<str
     own: w.owner_user_id === userId,
     personal: w.kind === 'personal',
     area: personalArea(w),
-    ...(spaceArea(w) && w.area_of && w.area_name && slugOf.has(w.area_of) ? { within: { space: slugOf.get(w.area_of)!, name: w.area_name, holds: defs.find((d) => d.name.toLowerCase() === w.area_name!.toLowerCase())?.holds ?? [] } } : {}),
+    ...(spaceArea(w) && w.area_of && w.area_name && slugOf.has(w.area_of) ? { within: { space: slugOf.get(w.area_of)!, name: w.area_name, ...(everyoneArea(w) ? {} : { holds: defs.find((d) => d.name.toLowerCase() === w.area_name!.toLowerCase())?.holds ?? [] }) } } : {}),
     mirror: w.mirror_live,
     held,
   };

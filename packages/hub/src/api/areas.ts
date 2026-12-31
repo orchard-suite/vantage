@@ -29,7 +29,7 @@ export function areaRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json({ space: space.slug, areas, names: definitions.map((d) => d.name), definitions });
   });
 
-  reg.add({ method: 'put', path: '/workspaces/:workspace/areas/:name', summary: "Add an area to a space, named for what it protects, or change who it clears and who stewards it (VAN-2033). The space's owner or a Platform admin", tag: 'workspaces', params: ['workspace', 'name'], body: { members: 'optional: [{ who, role: viewer|author }] the area clears', replace: 'optional: true sets the whole list', steward: 'optional: the cleared person who moves things out, by email' }, auth: 'user', responses: { '200': 'what changed' } });
+  reg.add({ method: 'put', path: '/workspaces/:workspace/areas/:name', summary: "Add an area to a space, named for what it protects, or change who it clears and who stewards it (VAN-2033); or open Everyone, which the whole organization reads and the space's authors write, with an empty body. The space's owner or a Platform admin", tag: 'workspaces', params: ['workspace', 'name'], body: { members: 'optional: [{ who, role: viewer|author }] the area clears', replace: 'optional: true sets the whole list', steward: 'optional: the cleared person who moves things out, by email' }, auth: 'user', responses: { '200': 'what changed' } });
   app.put('/workspaces/:workspace/areas/:name', async (c) => {
     const input = await body(c, AreaBody);
     return c.json({ message: await areaAct(ctx, principal(c), c.req.param('workspace'), { name: c.req.param('name'), ...input }) });
