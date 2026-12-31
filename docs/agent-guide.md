@@ -10258,7 +10258,8 @@ never fires a run (ORC-4007):
   owner set aside is never released: nothing hands it out until they
   bring it back. Its trigger names `items` (each `key`, `release`, and `orphan`) and `read`
   (guide#the-close-shipped-job). When its run ends, each item it left with
-  an open line gets a builder, started for its owner.
+  an open line gets a builder, started for its owner; an epic with an
+  open part gets none.
 - `{"on": "intake"}`, for a space job: each request filed on another
   hub for the space that no item here answers yet, as its `vantage-hub`
   connectors' `intake` reads them (VAN-3213), 30 seconds after the read

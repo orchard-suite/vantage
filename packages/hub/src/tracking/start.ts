@@ -203,7 +203,8 @@ async function standing(ctx: AppContext, p: Principal, f: Found): Promise<Stands
   const working = new Set(work.map((w) => w.key));
 
   const warnings: StartWarning[] = [];
-  const landed = landedAhead(s);
+  // An epic's start starts its open parts, so it checks nothing.
+  const landed = facts?.epic ? undefined : landedAhead(s);
   // An epic's start starts its parts, and what the epic itself waits on holds none of them (epic-work.ts).
   const waits = facts?.epic ? [] : open;
   // Work a start already stands on is on its way, so what waits on it starts after it.
