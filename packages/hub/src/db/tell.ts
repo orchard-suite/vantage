@@ -25,9 +25,9 @@ export const TELL_MS = 250;
  * the schema's triggers.
  */
 export const QUEUES_JOBS: ReadonlySet<string> = new Set([
-  'agents', 'bundles', 'decision_registries', 'decisions', 'documents', 'glossary_terms', 'grants', 'guest_links', 'item_events', 'item_kinds', 'item_links', 'item_rows', 'job_installs', 'journal_days',
+  'agents', 'bundles', 'decision_registries', 'decisions', 'documents', 'folders', 'glossary_terms', 'grants', 'guest_links', 'item_events', 'item_kinds', 'item_links', 'item_rows', 'job_installs', 'journal_days',
   'listeners', 'publications', 'routines', 'run_spend', 'runs', 'saved_queries', 'scopes', 'sources', 'standard_conflicts', 'standard_editions', 'standard_exceptions', 'standing_delegations', 'status_editions',
-  'team_members', 'teams', 'time_labor', 'tokens', 'users', 'workspace_mirrors', 'workspaces',
+  'team_members', 'teams', 'things', 'time_labor', 'tokens', 'users', 'workspace_mirrors', 'workspaces',
 ]);
 
 /**

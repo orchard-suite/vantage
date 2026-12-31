@@ -80,6 +80,7 @@ export const DIAGNOSTIC_TOPICS: Readonly<Record<string, string>> = {
   'doc-file-outside': 'doc-a-page-of-prose',
   'doc-source': 'doc-a-page-of-prose',
   'doc-unknown-target': 'doc-a-page-of-prose',
+  'doc-unknown-page': 'a-link-to-a-page-file',
   'doc-unknown-target-before': 'pages-and-decks-across-documents',
   'doc-copied-fact': 'doc-a-page-of-prose',
   'doc-prompt-hidden': 'a-prompt-a-reader-can-run',

@@ -9,6 +9,7 @@ import { stylesFor } from './styles.ts';
 import { deckDataFor, type DeckDataRead } from './deck-data.ts';
 import { htmlSlidePaths, htmlSlidesFor, type OneSlide, type SlideScale } from './html-slides.ts';
 import { awayInputs, readerSlugs, type AwayData } from './away.ts';
+import { linkedByPath, pagePathsFor } from './page-links.ts';
 import { ARTIFACT_DIR, isDocumentPath, type Model } from '@vantage/model';
 import { LayeredIconSource, MapAssetSource, fileTypeOf, modelResources, slideFiles, type Resources } from '@vantage/render';
 import { defaultIcons } from '@vantage/server';
@@ -234,11 +235,13 @@ export async function resourceInputs(ctx: AppContext, scope: { orgId: string; wo
   const key = `${drawn.map((a) => `${a.path}=${a.hash}`).join(',')}|${pack.key}`;
   // The other documents of the workspace its pages and decks name (VAN-3040); each view's digest reads what it takes from them.
   const readers = scope.yaml !== undefined ? await readerSlugs(ctx, { workspaceId: scope.workspaceId, self: scope.self, yaml: scope.yaml }) : [];
-  const held = scope.yaml !== undefined ? await awayInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, self: scope.self, yaml: scope.yaml, files, readers }) : {};
+  // Where its links to page files lead now, and the documents that hold those pages.
+  const paths = scope.yaml !== undefined && scope.self !== undefined ? await pagePathsFor(ctx.db, { workspaceId: scope.workspaceId, self: scope.self, yaml: scope.yaml, files }) : undefined;
+  const held = scope.yaml !== undefined ? await awayInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, self: scope.self, yaml: scope.yaml, files, readers: [...readers, ...linkedByPath(paths)] }) : {};
   lap('away');
   // A document written in the same pass stands in until the workspace holds it.
   const others = { ...Object.fromEntries(Object.entries(scope.together ?? {}).filter(([slug]) => slug !== scope.self)), ...held };
-  const away = { ...(Object.keys(others).length ? { others } : {}), ...(scope.self !== undefined ? { self: scope.self } : {}), ...(readers.length ? { readers } : {}) };
+  const away = { ...(Object.keys(others).length ? { others } : {}), ...(scope.self !== undefined ? { self: scope.self } : {}), ...(readers.length ? { readers } : {}), ...(paths ? { paths } : {}) };
   const slug = isDeck ? (await workspaceById(ctx.db, scope.workspaceId))?.slug : undefined;
   if (slug === undefined) return { files, icons: pack.icons, key, ...away };
   const styles = await stylesFor(ctx, scope.orgId, slug, scope.yaml!);

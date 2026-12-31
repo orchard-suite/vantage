@@ -319,6 +319,7 @@ Every link shows where it goes before you press it.
 | A small book, a ring, or a diamond before the words | It opens a page, a work item, or a decision here in Vantage. It opens in the same tab. |
 | A site's own icon before the words, and a small arrow after them | You leave Vantage. It opens in a new tab. |
 | A globe before the words | The site has no icon Vantage could get. You still leave. |
+| A line through the words | It leads to a page that is not here. It opens once someone writes that page. |
 
 Point at a link that leaves to read the site's name.
 

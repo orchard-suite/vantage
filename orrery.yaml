@@ -1104,6 +1104,7 @@ features:
   status: released
   surfaces:
     tools: [list_pages, read_page, write_page]
+    jobs: [page-links]
 # Connectors and live docs
 - id: connectors
   title: Connectors

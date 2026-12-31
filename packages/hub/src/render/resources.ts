@@ -25,6 +25,8 @@ export interface ResourceData {
   readonly addresses?: FileAddresses;
   /** The other documents of the workspace its pages and decks name, by slug (VAN-3040). */
   readonly others?: Readonly<Record<string, AwayData & { readonly addresses?: FileAddresses }>>;
+  /** Where each link its pages write as the path of a page file leads, by the page's own file (empty for a page written in the YAML) and the path; null where no page is. */
+  readonly paths?: Readonly<Record<string, Readonly<Record<string, { readonly document: string; readonly view: string } | null>>>>;
   /** The document's own slug: a page that names it with `self>` reads this version, not the head. */
   readonly self?: string;
   /** The other documents whose pages name this one, by slug, when it holds a docs contract that counts them (VAN-3110). */
@@ -86,5 +88,5 @@ function awaySource(self: Model, own: Required<Resources>, data: ResourceData, p
     }
     return loaded.get(slug);
   };
-  return { model: (slug) => get(slug)?.model, resources: (slug) => get(slug)?.res ?? {}, self: data.self, readers: () => data.readers ?? [] };
+  return { model: (slug) => get(slug)?.model, resources: (slug) => get(slug)?.res ?? {}, self: data.self, readers: () => data.readers ?? [], page: (file, path) => data.paths?.[file]?.[path] };
 }

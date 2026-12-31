@@ -32,6 +32,8 @@ export interface SaveFacts {
   readonly diagnostics: number;
   /** What its pages and decks name in other documents of the workspace (VAN-3040). */
   readonly away: readonly AwayLink[];
+  /** The links its pages write as the path of a page file, by the page's view and file. */
+  readonly paths: readonly PageLink[];
   /** The sites its text and its pages link to (VANW-7790). */
   readonly sites: readonly string[];
   /** What other documents may name in it: boxes, views, and `view#heading` for each page's headings. */
@@ -108,6 +110,20 @@ function awayLinks(model: Model, assets: AssetSource): AwayLink[] {
   return out;
 }
 
+/** A link a page writes as the path of a page file. */
+export interface PageLink {
+  readonly view: string;
+  /** The page's own file; empty for a page written in the YAML. */
+  readonly file: string;
+  readonly path: string;
+}
+
+/** Every link its pages write as the path of a page file, each path once a page. */
+export function pageLinks(model: Model, assets: AssetSource): PageLink[] {
+  const files = new Map(model.views.map((v) => [v.id, v.kind === 'doc' && v.text === undefined ? (v.file ?? '') : '']));
+  return [...docPages(model, assets)].flatMap(([view, page]) => [...new Set(page.paths.map((p) => p.path))].map((path) => ({ view, file: files.get(view) ?? '', path })));
+}
+
 /** What another document may name here: every box, every view, and each page's headings as `view#heading`. */
 function holdings(model: Model, assets: AssetSource): string[] {
   const out = [...model.nodes.keys(), ...model.views.map((v) => v.id)];
@@ -169,6 +185,7 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
     ...(loaded.document?.kind ? { kindDocument: loaded.document } : {}),
     diagnostics: loaded.diagnostics.length,
     away: model ? awayLinks(model, assets) : [],
+    paths: model ? pageLinks(model, assets) : [],
     sites: sitesIn([yaml, ...Object.values(pages).map((p) => new TextDecoder().decode(p))].join('\n')),
     holds: model ? holdings(model, assets) : [],
     form,

@@ -40,6 +40,7 @@ import { indexSeams, SPINE } from '../conflicts/seams.ts';
 import { rebuildFor } from '../standards/publish.ts';
 import { checkDocument, refuseErrors, spareEarlierBreaks } from './check.ts';
 import type { Finding } from '../render/tasks.ts';
+import type { PageLink } from '../render/save-facts.ts';
 import { addressHeld, syncParts } from '../identity/things.ts';
 import { heldPage, keepPage } from '../pages/links.ts';
 import { refreshAfterSave } from '../pages/refresh.ts';
@@ -112,7 +113,7 @@ export interface SaveInput {
 }
 
 export type SaveResult =
-  | { status: 'saved'; document: DocumentRow; version: VersionRow; merged: boolean; /** It holds a page, whose freshness is worked out after the save. */ pages?: true; /** Decision citations that name a record by a number it held before it moved. */ moved: readonly MovedCitation[]; /** Pages in other documents that name what this save took away (VAN-3040). */ broken: readonly BrokenLink[]; /** Tracked items still linked to a box or view this save took away. */ stranded: readonly StrandedLink[]; /** Links its pages had broken before this save, which it kept (VANW-910). */ unmended?: readonly Finding[]; /** The gates of its own a kind draws that no space setting reaches, in a space that checks by proof (VAN-3152). */ gates?: readonly string[]; /** What its pages owe the templates they were made from (VAN-3046). */ owed?: readonly Finding[] }
+  | { status: 'saved'; document: DocumentRow; version: VersionRow; merged: boolean; /** It holds a page, whose freshness is worked out after the save. */ pages?: true; /** Decision citations that name a record by a number it held before it moved. */ moved: readonly MovedCitation[]; /** Pages in other documents that name what this save took away (VAN-3040). */ broken: readonly BrokenLink[]; /** Tracked items still linked to a box or view this save took away. */ stranded: readonly StrandedLink[]; /** Links its pages had broken before this save, which it kept (VANW-910). */ unmended?: readonly Finding[]; /** The gates of its own a kind draws that no space setting reaches, in a space that checks by proof (VAN-3152). */ gates?: readonly string[]; /** What its pages owe the templates they were made from (VAN-3046). */ owed?: readonly Finding[]; /** Its links to page files that lead to no page yet. */ missing?: readonly PageLink[] }
   | { status: 'unchanged'; document: DocumentRow; version: VersionRow; moved: readonly MovedCitation[]; broken: readonly BrokenLink[]; stranded: readonly StrandedLink[] }
   | { status: 'conflict'; document: DocumentRow; head: VersionRow; diff: string; preview: string; conflicts: number; /** The page in conflict; absent when it is the YAML. */ path?: string };
 
@@ -306,7 +307,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     phases.lap('kind');
     const owed = checked.warnings.filter((w) => w.code.startsWith('template-'));
     // What its pages name elsewhere in the workspace, and the pages elsewhere that name what it took away (VAN-3040).
-    await indexLinks(tx, input.orgId, input.workspaceId, doc.id, facts.away);
+    const missing = await indexLinks(tx, input.orgId, input.workspaceId, doc.id, facts.away, facts.paths);
     // What its pages embed, name, and rest on, which says when they go out of date (VAN-3047).
     if (pages) await keepPage(ctx, tx, { orgId: input.orgId, id: doc.id, workspaceId: input.workspaceId, versionId: id, form: facts.form }, facts.page, input.writer, new Set(Object.keys(input.together ?? {})));
     // Which version last changed each page, and who made it (VAN-3046).
@@ -337,7 +338,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     phases.lap('draw');
     const version = (await versionById(tx, id))!;
     log.info('save.version.created', { documentId: doc.id, versionId: id, parent: head?.id ?? null, merged, renderJob: jobId, binds, files: attachments.length, });
-    return { status: 'saved', document: { ...doc, head_version_id: id, name }, version, merged, moved, broken, stranded, ...(facts.page ? { pages: true } : {}), ...(owed.length ? { owed } : {}), ...(unmended.length ? { unmended } : {}), ...(gates.length ? { gates } : {}) } satisfies SaveResult;
+    return { status: 'saved', document: { ...doc, head_version_id: id, name }, version, merged, moved, broken, stranded, ...(facts.page ? { pages: true } : {}), ...(owed.length ? { owed } : {}), ...(missing.length ? { missing } : {}), ...(unmended.length ? { unmended } : {}), ...(gates.length ? { gates } : {}) } satisfies SaveResult;
   });
 }
 

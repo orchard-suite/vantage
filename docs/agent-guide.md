@@ -606,6 +606,8 @@ and `![The seam](view:map>seam)` to embed its picture. A reference with no
   hub indexes it: the item, the record, or the person then lists the page
   under Named in, with no link to add. An embed counts as a link to what it
   shows.
+- A link may also name a page by the path of its file, as a folder of
+  Markdown files does ("A link to a page file", below).
 - `beside` takes the same form (VAN-3110): `beside: map>requests` keeps
   the view `requests` of the document `map` beside the page. Name that
   document's boxes as `[[map>orders-api]]`; they light up on the picture
@@ -616,6 +618,31 @@ and `![The seam](view:map>seam)` to embed its picture. A reference with no
   alone, or the page with the picture beside it.
 
 So a page or a deck does not have to live in the diagram it talks about.
+
+### A link to a page file
+
+A link written as the path of a page file, such as
+`[the plan](projects/plan.md)` or `[next](../plan.md#next-steps)`, opens
+the document that holds that page. So a folder of Markdown files keeps
+its links when it is written here: send each page as it is, and never
+rewrite a link first.
+
+- The path is read against the page's own path, then from the top. A
+  page's path is its top folder and its file: `pages/plan.md` in a
+  document filed anywhere inside the folder `projects` is
+  `projects/plan.md`. In a document that sits in no folder, the
+  document's slug is the first folder.
+- The page keeps its words, and the link follows the page. It may be
+  filed anywhere inside its top folder, or take a new slug. Filed under
+  another top folder it has another path, so the link finds it no more.
+- `#next-steps` opens the page at that heading. A heading the page does
+  not have opens it at the top.
+- A path that leads to no page warns (`doc-unknown-page`), naming the
+  page and the path, and never refuses the save: a folder arrives a few
+  pages at a time. The reader sees that link struck through until the
+  page is written, and then it opens with no other save.
+- To name a page when you write one here, `view:document>page` is still
+  the way: the save refuses it when nothing is there.
 
 ### Where a page or deck lives
 
@@ -3656,7 +3683,10 @@ Settings, and nobody writes a team journal yet; it only reads.
   link each other goes in one call, `write_page` with `pages` (a list of
   `path`, `revision`, and `page` or `edits`, at most 20): they are
   checked against each other as they will stand, and a page that moved
-  since its revision writes none of them. A page is found anywhere inside its top
+  since its revision writes none of them. A page may link another by its
+  path (`[the plan](projects/plan.md)`), as its Markdown file does, and
+  the answer names each path that leads to no page yet (guide#a-link-to-a-page-file).
+  A page is found anywhere inside its top
   folder, so a person may sort it into a folder there. A pages document
   that still holds many pages is read and written where it stands until
   the hub's move splits it. A path inside `journal/` is refused; a day

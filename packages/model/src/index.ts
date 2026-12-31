@@ -33,3 +33,4 @@ export * from './keys.ts';
 export * from './glossary.ts';
 export * from './words.ts';
 export * from './away.ts';
+export * from './page-paths.ts';

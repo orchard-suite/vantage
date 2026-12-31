@@ -12,6 +12,10 @@ import { world } from '../testing.ts';
 import { agent } from './testing.ts';
 import { journalRevision } from '../journal/store.ts';
 import { JOURNAL_TOOLS } from './journal-tools.ts';
+import { storedBundle } from '../documents/derived.ts';
+import { documentById, headVersion } from '../documents/repo.ts';
+import { enqueue } from '../worker/jobs.ts';
+import { createWorker } from '../worker/loop.ts';
 
 interface Step {
   readonly tool: string;
@@ -71,6 +75,67 @@ describe('the journal tool contract on the hub', () => {
     const stale = await a.attempt('write_page', { pages: [{ path: 'kb/new.md', revision: empty, page: '# New' }, { path: 'kb/plan.md', revision: empty, page: '# Plan' }] });
     expect(stale.text).toContain('the page changed since that revision');
     expect(await a.call('vantage_outline', { address: '~' })).not.toContain('/kb-new');
+  });
+
+  test('an imported folder keeps its links: each opens the page its path names wherever that page is filed, and one to no page is named', async () => {
+    const t = await hub();
+    const me = { headers: t.made.ada };
+    const a = await agent(t, me.headers);
+    const worker = createWorker(t.ctx);
+    const empty = 'e3b0c44298fc';
+    const plan = '# Plan\n\n[Notes](notes/alpha.md), [the same](projects/notes/alpha.md), [roster](../people/roster.md#next-steps), [gone](gone.md), [web](https://example.com/plan.md).';
+    const one = await a.attempt('write_page', {
+      pages: [
+        { path: 'follow-ups.md', revision: empty, page: '# Follow ups\n\n[Plan](projects/plan.md)' },
+        { path: 'projects/plan.md', revision: empty, page: plan },
+        { path: 'projects/notes/alpha.md', revision: empty, page: '# Alpha\n\n[Back](../plan.md)' },
+      ],
+    });
+    expect(one.isError).toBe(false);
+    // Pages of one call find each other; one still to come, and one that never will, are named by page and path.
+    expect(one.text.match(/^.* links to .*$/gm)).toEqual(['projects/plan.md links to ../people/roster.md, gone.md, and no page is there. Write the page at that path, and the link opens it; or fix the path.']);
+    const two = await a.attempt('write_page', { path: 'people/roster.md', revision: empty, page: '# Roster\n\n## Next steps\n\nHire.' });
+    expect(two.text).not.toContain('links to');
+    // The page reads back as it was written.
+    expect(await a.call('read_page', { path: 'projects/plan.md' })).toContain(plan);
+    const space = (await t.ctx.db.query<{ slug: string }>("select w.slug from workspaces w join documents d on d.workspace_id = w.id where d.slug = 'projects-plan'"))[0]!.slug;
+    const links = async (doc: string): Promise<[string, string | undefined][]> => {
+      await worker.drain();
+      const id = (await t.ctx.db.query<{ id: string }>('select id from documents where slug = $1', [doc]))[0]!.id;
+      const { bundle } = (await storedBundle(t.ctx, (await headVersion(t.ctx.db, (await documentById(t.ctx.db, id))!))!))!;
+      return [...bundle.matchAll(/<a class=\\"v-([a-z-]+)\\"([^>]*)>/g)].map((m) => [m[1]!, /href=\\"([^"\\]*)/.exec(m[2]!)?.[1]]);
+    };
+    const PLAN = [['away', 'projects-notes-alpha#notes-alpha'], ['away', 'projects-notes-alpha#notes-alpha'], ['away', 'people-roster#roster/next-steps'], ['away-broken', undefined]];
+    expect((await links('projects-plan')).slice(0, 4)).toEqual(PLAN as [string, string | undefined][]);
+    expect(await links('follow-ups')).toEqual([['away', 'projects-plan#plan']]);
+    expect(await links('projects-notes-alpha')).toEqual([['away', 'projects-plan#plan']]);
+    // The check says the same of the page as it stands.
+    const findings = await t.json(`/api/v1/workspaces/${space}/check`, { method: 'POST', headers: me.headers, body: JSON.stringify({ document: 'projects-plan', yaml: (await t.ctx.db.query<{ yaml: string }>("select v.yaml from versions v join documents d on d.head_version_id = v.id where d.slug = 'projects-plan'"))[0]!.yaml }) });
+    expect(JSON.stringify(findings.body)).toContain('page pages/plan.md links to gone.md, and no page is there');
+    // Sorted deeper inside its top folder the page is still the one its path names; out of it, no link finds it until it is back.
+    const file = async (doc: string, folder: string | null): Promise<void> => {
+      const id = (await t.ctx.db.query<{ id: string }>('select id from documents where slug = $1', [doc]))[0]!.id;
+      const folderId = folder === null ? null : (await t.ctx.db.query<{ id: string }>('select id from folders where slug = $1 or name = $1', [folder]))[0]!.id;
+      expect((await t.json(`/api/v1/documents/${id}/folder`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ folderId }) })).status).toBe(200);
+    };
+    await file('projects-plan', 'notes');
+    expect((await links('projects-plan')).slice(0, 4)).toEqual(PLAN as [string, string | undefined][]);
+    expect(await links('follow-ups')).toEqual([['away', 'projects-plan#plan']]);
+    // The links of pages saved before the hub kept them are read once, and follow a page from then on.
+    const kept = () => t.ctx.db.query("select source_id, place_id, target_id, target_ref, written_as from links where written_as like 'path:%' order by 1, 5");
+    const before = await kept();
+    expect(before.length).toBe(6);
+    await t.ctx.db.query("delete from links where written_as like 'path:%'");
+    await enqueue(t.ctx.db, { orgId: 'default', kind: 'page-links', payload: { after: '' } });
+    await worker.drain();
+    expect(await kept()).toEqual(before);
+    await file('people-roster', null);
+    expect((await links('projects-plan'))[2]).toEqual(['away-broken', undefined]);
+    await file('people-roster', 'people');
+    expect((await links('projects-plan'))[2]).toEqual(['away', 'people-roster#roster/next-steps']);
+    // The page a link waited for is written: the link opens it, with no save of the page that links it.
+    await a.call('write_page', { path: 'projects/gone.md', revision: empty, page: '# Back' });
+    expect((await links('projects-plan'))[3]).toEqual(['away', 'projects-gone#gone']);
   });
 
   test('a journal client is listed the six tools, the reads marked read-only, and nobody writes a team journal', async () => {
