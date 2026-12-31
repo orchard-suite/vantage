@@ -24,7 +24,7 @@ function found(x: StalePage): Finding {
   return {
     subject: pageSubject(x.id),
     scope: x.scope,
-    title: `${x.title} is out of date`,
+    title: `The page "${x.title}" is out of date`,
     lead: `${n === 1 ? 'One thing' : `${n} things`} changed under [${x.title.replace(/[[\]]/g, '')}](/w/${x.address}) since someone last confirmed it. Read it, fix what is wrong, and confirm it.`,
     severity: x.reasons.length ? 'medium' : 'low',
     evidence: [

@@ -122,7 +122,7 @@ describe('a conversation on the shared host', () => {
     expect((await s.take(c.id)).command.words).not.toContain('Round to cents.');
   });
 
-  test('a model or a level picked partway through goes with the next message', async () => {
+  test('a model or a level picked partway through goes with the next message, and a level an admin turned off is refused and never sent', async () => {
     const s = await sandbox();
     const c = await s.chat(BEN);
     const pick = async (body: object) => expect((await s.h.call(BEN, `${SPROUT_API}/${c.id}/send`, 'POST', body)).status).toBe(200);
@@ -134,7 +134,14 @@ describe('a conversation on the shared host', () => {
     await pick({ type: 'model', model: 'quay-fast' });
     await pick({ type: 'effort', effort: 'high' });
     await s.h.say(BEN, c.id, 'Now price it.');
-    expect((await s.take(c.id)).command.runs).toEqual({ model: 'quay-fast', effort: 'high' });
+    const second = await s.take(c.id);
+    expect(second.command.runs).toEqual({ model: 'quay-fast', effort: 'high' });
+    await s.up(s.event(c.id, 3, { kind: 'turn.started', turn: second.command.turn!, message: 'Now price it.', model: 'claude-test' }), s.ended(c.id, 4, second.command.turn!));
+    await s.h.when(c.id, (x) => s.h.ended(x).length === 2);
+    expect((await s.h.call(ANA, '/api/v1/admin/sprout/settings', 'PATCH', { set: { 'levels.high': false, 'levels.max': false } })).status).toBe(200);
+    expect((await s.h.call(BEN, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'effort', effort: 'max' })).status).toBe(409);
+    await s.h.say(BEN, c.id, 'And again.');
+    expect((await s.take(c.id)).command.runs).toEqual({ model: 'quay-fast', effort: 'medium' });
   });
 
   test("a skill the sandbox's agent calls counts in the catalog's uses, as the conversation's person's", async () => {

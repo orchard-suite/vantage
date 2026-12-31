@@ -13,6 +13,8 @@ import { badRequest, conflict, forbidden, notFound } from '../../http.ts';
 import { hubPolicy, saveTurnCaps, TurnCapsSchema, turnCapsOf } from '../../hub-settings.ts';
 import { orgLimits, OrgLimitsSchema, setOrgLimits } from '../../revise/limits.ts';
 import { can, overrides } from '../../roles.ts';
+import { EFFORTS, type Effort } from '../../sprout/contract.ts';
+import { EFFORT_LABELS } from '../../sprout/levels.ts';
 import { RETENTION_KEY, retentionDays } from '../../sprout/retention.ts';
 import { dayWords, type Wave } from '../../sprout/rollout.ts';
 import { restoreSettings } from '../../sprout/settings.ts';
@@ -34,6 +36,7 @@ const moved = (before: Bag, after: Bag): string[] => [...new Set([...Object.keys
 const PLAIN: Readonly<Record<string, string>> = {
   desk_read: "changed the Inbox's morning read",
   seat: 'changed what a bought seat costs',
+  capacity: 'changed the servers to plan with',
   hosts: 'changed where a chat runs',
   persona: 'changed the persona chats start with',
   people: 'changed whose chats start on which model',
@@ -74,6 +77,13 @@ function settingsWords(before: Bag, after: Bag, title: (app: string) => string):
     if (key === 'waves') return waveWords((b ?? []) as readonly Wave[], (a ?? []) as readonly Wave[]);
     if (key === 'apps') return `changed what Sprout may do in ${few(moved(bag(b), bag(a)).map(title))}`;
     if (key === 'models_off') return fresh(list(a), list(b)).length ? `turned ${few(fresh(list(a), list(b)).map(modelWord))} off` : `turned ${few(fresh(list(b), list(a)).map(modelWord))} on`;
+    if (key === 'levels') {
+      const off = (x: Bag): readonly Effort[] => EFFORTS.filter((e) => x[e] === false);
+      const [now, was] = [off(bag(a)), off(bag(b))];
+      const less = now.filter((e) => !was.includes(e));
+      const names = (levels: readonly Effort[]): string => few(levels.map((e) => EFFORT_LABELS[e]));
+      return less.length ? `turned ${names(less)} thinking off` : `turned ${names(was.filter((e) => !now.includes(e)))} thinking on`;
+    }
     if (key === 'model') return `had chats start on ${modelWord(String(a ?? 'opus'))}`;
     if (key === 'skills') {
       const [off, on] = [fresh(list(bag(a)['off']), list(bag(b)['off'])), fresh(list(bag(b)['off']), list(bag(a)['off']))];

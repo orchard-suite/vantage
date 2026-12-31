@@ -36,7 +36,7 @@ import { movedInto } from './hosted-where.ts';
 import { cannotAt } from './hosts.ts';
 import { pickModel } from './model-pick.ts';
 import { CUT_OPENING, cutWords } from './hosted-cut.ts';
-import type { PageRef, SproutAttachment } from './contract.ts';
+import type { Effort, PageRef, SproutAttachment } from './contract.ts';
 import { withPlace, zoneOf } from './instructions.ts';
 import { expandQuotesForModel, quotesToPlainText } from './quotes.ts';
 import { linkedChats } from './chat-text.ts';
@@ -138,15 +138,15 @@ export async function limitsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: Han
 /** What a conversation picked to run on, and the agent template it runs on. */
 export interface Picked extends Pick<HandedIn, 'org_id' | 'user_id' | 'job_run'> {
   readonly model: string;
-  readonly effort: string | null;
+  readonly effort: Effort | null;
   readonly template: string | null;
 }
 
 /** What a conversation's next turn runs on, by the hub's own order (model-pick.ts), as it stands now: so a pick, an admin's lock, or a new default holds from the next message. None for a job, whose install says. On the shared host its template's own model comes before the hub's; a machine runs no template of the hub's. */
 export async function runsNow(tx: Db, at: Picked, shared: boolean): Promise<TurnRuns | undefined> {
   if (at.job_run !== null) return undefined;
-  const { model } = await pickModel({ db: tx }, { orgId: at.org_id, userId: at.user_id }, { pick: at.model, template: (shared && at.template) || undefined });
-  return { model, ...(at.effort ? { effort: at.effort } : {}) };
+  const { model, effort } = await pickModel({ db: tx }, { orgId: at.org_id, userId: at.user_id }, { pick: at.model, effort: at.effort, template: (shared && at.template) || undefined });
+  return { model, ...(effort ? { effort } : {}) };
 }
 
 /** A message as its host is handed it: its words, the files it carries, what its turn may take and runs on, and, for one that builds an item, that its conversation stays in view until the hub is through with it. The command fits each to what its host can do. */

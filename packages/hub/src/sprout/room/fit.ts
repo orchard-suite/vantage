@@ -6,6 +6,7 @@
  */
 import type { Room, RoomNode, RoomShape } from '@vantage/host/contract';
 import { takes } from './keep.ts';
+import { wants } from './plan.ts';
 
 export interface Size {
   readonly cpu: number;
@@ -25,9 +26,6 @@ export function freeOn(room: Room, n: RoomNode): Size | undefined {
   const here = room.boxes.filter((b) => b.node === n.name);
   return { cpu: n.cpu - n.otherCpu - here.reduce((s, b) => s + b.keepCpu, 0), memory: n.memory - n.otherMemory - here.reduce((s, b) => s + takes(b), 0) };
 }
-
-/** How many warm boxes a shape keeps beside those people hold: Graft's own rule. */
-export const wants = (spares: Room['spares'], held: number): number => (spares ? Math.max(spares.floor, spares.share > 0 ? Math.ceil((held * spares.share) / 100) : 0) : 0);
 
 /** The start that brings a new node, counted from now. */
 export interface Next {

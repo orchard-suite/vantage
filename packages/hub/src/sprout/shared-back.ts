@@ -28,6 +28,7 @@ import { openingStack } from './opening-stack.ts';
 import { opensWith } from './stack-where.ts';
 import { hostedRun } from './hosted-run.ts';
 import { sproutKernel } from './instructions.ts';
+import type { Effort } from './contract.ts';
 import { sproutSettings, type WebSettings } from './settings.ts';
 import { chiefOfStaff } from './skills/chief.ts';
 import { conversationSkills, spaceSkills, type SpaceSkill } from './skills/session.ts';
@@ -113,7 +114,7 @@ const UNLIMITED_USD = 1_000_000;
 /** One conversation on the shared host, as the runtime reads it back; `opening` says its session opens with what this answers. Only the runtime's own agent or a Platform admin reads one: it names a person. */
 export async function sharedBack(ctx: AppContext, p: Principal, id: string, opening = false): Promise<SharedBack> {
   if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin reads a conversation on the shared host back");
-  const r = await maybe<{ org_id: string; user_id: string; host: string | null; job_run: string | null; works: string | null; model: string; effort: string | null; template: string | null; persona: string | null; day: string | null; builder: string | null }>(ctx.db, `select org_id, user_id, host, job_run, works, model, effort, template, persona, day, builder from sprout_conversations where ${servedBy('org_id', '$1')} and id = $2`, [p.orgId, id]);
+  const r = await maybe<{ org_id: string; user_id: string; host: string | null; job_run: string | null; works: string | null; model: string; effort: Effort | null; template: string | null; persona: string | null; day: string | null; builder: string | null }>(ctx.db, `select org_id, user_id, host, job_run, works, model, effort, template, persona, day, builder from sprout_conversations where ${servedBy('org_id', '$1')} and id = $2`, [p.orgId, id]);
   if (!r) throw notFound(`conversation ${id}`);
   // One of the admins' own checks is asked as a person asks, by its author, under the trial it tries.
   const check = r.job_run ? await checkOf(ctx.db, r.org_id, r.job_run) : undefined;
@@ -133,7 +134,7 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string, open
   const who = person ? await maybe<{ name: string; display_name: string | null; email: string | null; admin: boolean }>(ctx.db, "select coalesce(display_name, subject) as name, display_name, email, system_role = 'platform' as admin from users where id = $1", [r.user_id]) : undefined;
   const chat = person ? sproutKernel({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, called: stack?.called, web: web?.on ?? false }) : undefined;
   // The session opens on this, and each message says what its turn runs on (hosted-words.ts). A conversation that picked none takes its person's default as it is now.
-  const model = person && !check ? (await pickModel(ctx, person, { pick: r.model, template: r.template ?? undefined })).model : r.model;
+  const { model, effort } = person && !check ? await pickModel(ctx, person, { pick: r.model, effort: r.effort, template: r.template ?? undefined }) : r;
   const template = r.template ? await templateBack(ctx, r.org_id, r.template, person, check?.trials) : undefined;
   return {
     id,
@@ -143,7 +144,7 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string, open
     open: r.host === SHARED_HOST,
     budget_usd: usd,
     model,
-    ...(r.effort && !job ? { effort: r.effort } : {}),
+    ...(effort && !job ? { effort } : {}),
     sprout: person !== undefined,
     ...(r.works === 'start' && r.builder ? { builder: r.builder } : {}),
     ...(web ? { web } : {}),

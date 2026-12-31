@@ -6,6 +6,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { resolveRecords } from '../identity/records.ts';
+import { TITLE_MAX } from '../tracking/state.ts';
 import { keysIn } from '../writing/title.ts';
 
 export interface Named {
@@ -36,8 +37,8 @@ export async function titlesOf(db: Db, orgId: string, keys: readonly string[]): 
 
 const KEY = /\b[A-Z][A-Z0-9]{1,9}-\d+\b/g;
 
-/** The longest title a finding carries: a sentence, and room for the names of the things it is about. */
-export const FINDING_TITLE_MAX = 140;
+/** The longest title a finding carries: a sentence, and room for the whole name of the thing it is about. A detector names one thing where one is enough, since a name cut short tells a reader nothing. */
+export const FINDING_TITLE_MAX = TITLE_MAX;
 /** The least of a name a title keeps, so the reader still knows the thing. */
 const NAME_MIN = 24;
 

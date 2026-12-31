@@ -47,9 +47,11 @@ pictures:
   - {name: sa-problem, at: /admin/sprout/failures, size: {width: 1300, height: 1200}, crop: {x: 218, height: 800}, steps: [{press: 'link "Mail: search"'}, {see: 'button "Go back"'}]}
   - {name: sa-service, at: /admin/sprout/service, size: {width: 1300, height: 1200}, crop: {x: 218, height: 700}}
   - {name: sa-running, at: /admin/sprout/service/running, size: {width: 1300, height: 1200}, crop: {x: 218, y: 192, height: 760}}
+  - {name: sa-plan, at: /admin/sprout/service/plan, size: {width: 1300, height: 1400}, crop: {x: 218, height: 1000}}
   - {name: sa-help, at: /admin/sprout/help, size: {width: 1300, height: 1200}, crop: {x: 218, height: 800}, steps: [{type: Dee, into: 'css .scn-find input'}, {see: 'button "Start fresh"'}]}
   - {name: sa-agents, at: /admin/sprout/agents/all, size: {width: 1300, height: 1400}, crop: {x: 218, y: 162, height: 880}}
   - {name: sa-models, at: /admin/sprout/models, size: {width: 1300, height: 1200}, crop: {x: 218, height: 640}}
+  - {name: sa-levels, at: /admin/sprout/models, size: {width: 1300, height: 1400}, of: 'css #levels', pad: 12}
   - {name: sa-versions, at: /admin/sprout/versions, size: {width: 1300, height: 1200}, crop: {x: 218, height: 760}}
   - {name: sa-safety, at: /admin/sprout/safety, size: {width: 1300, height: 1200}, crop: {x: 218, height: 700}}
   - {name: every-limit, at: '/admin/money/limits', size: {width: 1300, height: 1400}, crop: {x: 218, height: 560}}

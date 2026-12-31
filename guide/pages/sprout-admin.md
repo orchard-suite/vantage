@@ -253,6 +253,24 @@ The line under a node says what still fits. The top row says which runs out firs
 
 The page is live while you have it open, so you can leave it up on a screen. A box or a node that comes or goes shows in a few seconds, and what each uses is read again every 10 seconds. When the page is closed, the servers are read once a minute, to keep the day's picture. When the mark at the top turns yellow and says how old the page is, the servers have stopped telling Vantage how they do.
 
+## Plan how many servers you need {#plan-servers}
+
+Before more people join, press **Plan servers** in the menu. Type how many people will use Sprout. The page says which server to buy, how many, and what they cost a month.
+
+![How many servers ten people need, and what each size costs](pictures/sa-plan.webp)
+
+- Pick how hard they work. **Everyone at the limit, all day** is the most you could ever need. **The way people worked** follows what your own people did in the last four weeks, so it costs less and fits a normal day.
+- Set how many builders and chats one person has at once.
+- Read the line in large words. The small cases under it are your servers: a filled place is a builder, and a dashed one is a warm box that is ready for the next.
+
+A yellow line tells you when a limit you set today is too low for the plan. Raise that limit too, or people will wait.
+
+**Cost a month as people join** compares each size. Point at the picture to read the cost for any number of people. **If more people join** shows the plan for 5 and 20 more.
+
+**Sizes to choose from** is your own list. Press **Change** and write one size to a line, with its price from your cloud: `Medium: 4 cores, 32 GB, $0.30 an hour`. Put the size that runs today first. Its room is measured. The room on the others is worked out, so try a new size with one server before you buy many.
+
+The page only plans. To add servers, change them where you run them.
+
 ## Help one person {#help}
 
 Somebody says that Sprout is broken. Press **Help a person** in the menu, and type their name.
@@ -296,6 +314,10 @@ With a pilot, the pilot tries the new model first. When it does well, open **Ver
 Below it is each model with your own numbers: how fast it starts, what an answer costs, and how often people liked it. Turn off a model, and nobody can pick it.
 
 ![The models people may pick, with your own numbers](pictures/sa-models.webp)
+
+Under **How hard it may think**, turn off a thinking level, such as **Max**, and nobody can pick it. A chat already on it goes on at the nearest level below that is still on. **Default** always stays: the model picks for itself how hard to think.
+
+![The levels people may pick, with the two strongest off](pictures/sa-levels.webp)
 
 Under **Set for some people**, press **Add** to give a team or a person another model to start on. You can also hold them to it.
 

@@ -10,7 +10,7 @@ export const milestoneLate: Detector = {
       .map((m) => ({
         subject: m.key,
         scope: m.scope,
-        title: `${m.key} will probably be late`,
+        title: `The milestone ${m.key} will probably be late`,
         lead: `It is due ${m.date}. At the pace work is going, it will most likely finish by ${m.p85}. Move the date, or cut or speed up the work.`,
         severity: 'high' as const,
         evidence: [{ line: `due ${m.date}; likely done by ${m.p85}`, address: `${m.key}#forecast` }],

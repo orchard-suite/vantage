@@ -24,7 +24,7 @@ import { samePage } from './same-page.ts';
 import { darkSpot, SPOTS_EACH } from './dark-spot.ts';
 import type { Thing } from '../../estate/measure.ts';
 
-const NONE: Facts = { today: '2026-12-01', stalePages: [], darkSpots: [], undefinedWords: [], sameTexts: [], ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] }, grades: [], frictionWorse: [], corrections: [], codeGaps: [], aging: [], searchMisses: [] };
+const NONE: Facts = { today: '2026-12-01', stalePages: [], darkSpots: [], undefinedWords: [], sameTexts: [], ticketWaits: [], runs: [], scopeNames: new Map(), spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] }, grades: [], frictionWorse: [], corrections: [], codeGaps: [], aging: [], searchMisses: [] };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
@@ -69,7 +69,7 @@ describe('detectors', () => {
     const found = ticketHold.detect(f);
     expect(found.length).toBe(1);
     expect(found[0]).toMatchObject({ subject: 'OPS-12', severity: 'medium', facts: { since: '2026-11-01', items: 'SW-1,SW-2' } });
-    expect(found[0]!.title).toBe('2 items have waited 30 days on OPS-12, still open');
+    expect(found[0]!.title).toBe('2 items have waited 30 days on the ticket OPS-12, still open');
   });
 
   test('ticket-hold: a ticket the connector cannot read is named as such, never as open', () => {
@@ -130,6 +130,9 @@ describe('detectors', () => {
     const found = waitRise.detect(facts({ waits: [w(5 * H, 4, H), w(1.5 * H, 4, H), w(9 * H, 2, H)] }));
     expect(found.map((x) => [x.subject, x.severity, x.facts['rise']])).toEqual([['payments:waits', 'high', '5x or more']]);
     expect(found[0]!.evidence[0]!.address).toBe('analytics/payments#week:2026-11-30');
+    // A scope's id can be a number, which names nobody.
+    const byName = waitRise.detect(facts({ scopeNames: new Map([['team:7', 'Payments']]), waits: [{ ...w(5 * H, 4, H), scope: 'team:7' }] }));
+    expect(byName[0]!.title).toBe('Questions and approvals in the Payments team wait twice as long now');
   });
 
   test("milestone-late: a milestone whose forecast's 85th percentile passes its date", () => {
@@ -163,9 +166,9 @@ describe('detectors', () => {
       }),
     );
     expect(found.map((x) => x.subject)).toEqual(['SHOP-3005 cites SHOP-3008', 'SHOP-2005 cites SHOP-2004', 'SHOP-2009 says people: true', 'SHOP-2011 says Desk']);
-    expect(found[0]!.title).toBe('SHOP-3005 still points to SHOP-3008, which was replaced');
-    expect(found[0]!.lead).toBe('Point it to SHOP-3010, or keep it if the mention is history.');
-    expect(found[1]!.title).toBe('SHOP-2005 still lists SHOP-2004 as related, though it no longer holds');
+    expect(found[0]!.title).toBe('SHOP-3005 still points to a decision that was replaced');
+    expect(found[0]!.lead).toBe('SHOP-3010 replaced SHOP-3008. Point it to SHOP-3010, or keep it if the mention is history.');
+    expect(found[1]!.title).toBe('SHOP-2005 still lists a related decision that no longer holds');
     expect(found[0]!.fix).toMatchObject({ address: 'SHOP-3005', old: 'SHOP-3008', new: 'SHOP-3010', all: true });
     expect(found[1]!.fix).toMatchObject({ address: 'SHOP-2005', old: '  - SHOP-2004\n', new: '' });
     expect(found[2]!.title).toBe('SHOP-2009 still says "people: true", a name dropped for "who: [people]"');
@@ -254,7 +257,7 @@ describe('detectors', () => {
     const repository = one({ kind: 'repository', key: 'github.com/acme/shop', name: 'acme/shop', owner: null, commits: 60 });
     expect(repository).toMatchObject({ title: 'Nobody owns acme/shop', lead: 'Name an owner, or say why it is fine.' });
     expect(repository.owner).toBeUndefined();
-    expect(one({ kind: 'area', key: 'payments', name: 'Payments', owner: null, page: true })).toMatchObject({ title: 'Payments has no page', evidence: [{ address: 'scopes/payments' }] });
+    expect(one({ kind: 'area', key: 'payments', name: 'Payments', owner: null, page: true })).toMatchObject({ title: 'No page explains Payments', evidence: [{ address: 'scopes/payments' }] });
     expect(darkSpot.detect(facts({ darkSpots: Array.from({ length: SPOTS_EACH + 3 }, (_, i) => spot({ ...map(1), key: `d${i}` } as Thing)) }))).toHaveLength(SPOTS_EACH);
   });
 });

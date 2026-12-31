@@ -92,7 +92,7 @@ export interface ChatComposerProps {
   readonly off?: string | undefined;
   /** The new chat's box is taller. */
   readonly roomy: boolean;
-  /** The model and its level, picked under the box; none shows no picker. */
+  /** The model and its level, picked beside the send button; none shows no picker. */
   readonly modelPicker?: ModelPickerProps;
   readonly personaPicker?: PersonaPickerProps;
   /** Where the conversation runs, on the line under the box, and what that place can do. */
@@ -509,19 +509,19 @@ export function ChatComposer({ ref, draftKey, conversation, configured, off, roo
           {collapse.collapsed ? null : (
             // Where the controls and the actions do not fit on one line, the actions move under them rather than over them.
             <div className="flex flex-wrap items-center gap-2" data-chat-composer-footer="true">
-              <div ref={expanded.attachControls} data-chat-composer-controls="footer" data-chat-composer-footer-controls="true" className="relative flex min-w-0 flex-auto items-center gap-0.5">
-                <input {...intake.pickerProps} />
-                <Button type="button" variant="ghost-muted" size="icon-sm" aria-label="Attach files" disabled={noFiles} onClick={intake.openPicker} onPointerDown={(event) => event.preventDefault()}>
-                  <PaperclipIcon />
-                </Button>
-                {controls}
-              </div>
+              <input {...intake.pickerProps} />
+              <Button type="button" variant="ghost-muted" size="icon-sm" aria-label="Attach files" disabled={noFiles} onClick={intake.openPicker} onPointerDown={(event) => event.preventDefault()}>
+                <PaperclipIcon />
+              </Button>
               {suggestion !== null && !prompt ? (
                 // Clicking it keeps the box's focus, as Tab would.
                 <button type="button" tabIndex={-1} aria-label="Use suggested prompt" className="inline-flex cursor-pointer rounded" onPointerDown={(event) => event.preventDefault()} onClick={acceptSuggestion}>
                   <Kbd dir="ltr">Tab</Kbd>
                 </button>
               ) : null}
+              <div ref={expanded.attachControls} data-chat-composer-controls="footer" data-chat-composer-footer-controls="true" className="relative flex min-w-0 flex-auto items-center justify-end gap-0.5">
+                {controls}
+              </div>
               <div data-chat-composer-transition-actions="true" className="ms-auto flex shrink-0 items-center gap-2">{primaryActions}</div>
             </div>
           )}

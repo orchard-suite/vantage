@@ -2,6 +2,60 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.176.2](https://github.com/orchard-suite/vantage/compare/v11.176.1...v11.176.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** say what a finding is about ([ff20a6c](https://github.com/orchard-suite/vantage/commit/ff20a6cb1c1d5c7b0e739b47a86a2167ec3f5ec7))
+
+## [11.176.1](https://github.com/orchard-suite/vantage/compare/v11.176.0...v11.176.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** name one thing whole in a finding ([f58fa09](https://github.com/orchard-suite/vantage/commit/f58fa09e9a72ad7628b4236d0f3017649a72a4b0))
+
+## [11.176.0](https://github.com/orchard-suite/vantage/compare/v11.175.3...v11.176.0) (2026-12-31)
+
+### Features
+
+* **vantage:** mark models with the claude logo ([c0d602f](https://github.com/orchard-suite/vantage/commit/c0d602fed99ae01af7d9e6c5706c8ba61355ce52))
+* **vantage:** let admins turn thinking levels off ([001eb2d](https://github.com/orchard-suite/vantage/commit/001eb2db7f69b38e4c6e50c0723e9029e5082034))
+
+## [11.175.3](https://github.com/orchard-suite/vantage/compare/v11.175.2...v11.175.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** keep chromium off the menu bar ([8f78fa2](https://github.com/orchard-suite/vantage/commit/8f78fa2c62bf7e943aeb79347b148b836bc4284b))
+
+## [11.175.2](https://github.com/orchard-suite/vantage/compare/v11.175.1...v11.175.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** paint a plan's page to its foot ([f72a1d2](https://github.com/orchard-suite/vantage/commit/f72a1d264814e160c18dbd1da76095bf065bd4c7))
+
+## [11.175.1](https://github.com/orchard-suite/vantage/compare/v11.175.0...v11.175.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** say a pressed start is on its way ([f6931e4](https://github.com/orchard-suite/vantage/commit/f6931e4ec046c21ebf7a5aef97edb7a24f04dbce))
+
+## [11.175.0](https://github.com/orchard-suite/vantage/compare/v11.174.4...v11.175.0) (2026-12-31)
+
+### Features
+
+* **vantage:** plan servers for more Sprout users ([077aec9](https://github.com/orchard-suite/vantage/commit/077aec9a9aa06da2f22b1537175c300c394eedd8))
+
+### Bug Fixes
+
+* **vantage:** check the server sizes form saves ([59824fe](https://github.com/orchard-suite/vantage/commit/59824fe4a4ca8b1a8b701ee8b218107513592924))
+* **vantage:** keep the chart tip's look in one place ([a198656](https://github.com/orchard-suite/vantage/commit/a1986566b6cd7ddf46d2e9f97f6ce5d8e0586778))
+
+## [11.174.4](https://github.com/orchard-suite/vantage/compare/v11.174.3...v11.174.4) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** refuse a title that is only a label ([57d9cc9](https://github.com/orchard-suite/vantage/commit/57d9cc9e220728110e339fd64af184ac13f54812))
+
 ## [11.174.3](https://github.com/orchard-suite/vantage/compare/v11.174.2...v11.174.3) (2026-12-31)
 
 ### Bug Fixes

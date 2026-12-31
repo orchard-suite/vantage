@@ -167,6 +167,8 @@ An agent job that works only for you may drop your own tasks too. It never drops
 | It says | Meaning |
 |---|---|
 | Ready to start | Nothing is in its way. It waits until someone presses **Start** |
+| Starting | You pressed **Start**, and a builder is on its way. It can take a minute or two. You can move on |
+| Could not start | No builder could open, and the box says why. Press **Start again** |
 | Waits on | Other work, a decision, or a day is in its way. [Start it all in order](view:items#start-in-order) |
 | Starts by itself | It is started, and begins when its turn comes. You have nothing to do. **Start ahead of its turn**, behind the three dots, begins it now |
 | Its plan has not started | Open the [plan](view:plans) and start it, and this gets in line. **Start only this one** begins it alone |

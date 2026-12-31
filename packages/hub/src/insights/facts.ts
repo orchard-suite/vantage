@@ -61,6 +61,11 @@ async function runs(db: Db, orgId: string, now: Date): Promise<RunTrouble[]> {
   return out.map(({ agentId, ...o }) => ({ ...o, agent: labels.get(agentId) ?? 'an agent' }));
 }
 
+/** What people call each scope, by its id. */
+async function scopeNames(db: Db, orgId: string): Promise<ReadonlyMap<string, string>> {
+  return new Map((await db.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [orgId])).map((s) => [s.id, s.name]));
+}
+
 /**
  * The scopes that serve a workspace or open work and whose steward resolves to nobody (VAN-3024).
  * An insight card is not work: the card this check files in a scope must not make that scope a finding.
@@ -203,7 +208,7 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
   const departures = (await db.query<{ scope: string; version: number; problems: string[] }>("select scope, version, problems from standard_editions where org_id = $1 and state = 'refused'", [orgId]))
     .map((r) => ({ scope: scopeName(r.scope), version: Number(r.version), problems: r.problems.filter((x) => x.includes('departs from')) }))
     .filter((d) => d.problems.length);
-  return { today, stalePages: await stalePages(db, orgId, now), darkSpots: await darkSpots(db, orgId), codeGaps: await codeGaps(db, orgId, now), aging: await agingWork(db, orgId, now), searchMisses: await missedWords(db, orgId), undefinedWords: await undefinedWords(db, orgId), sameTexts: await sameTexts(db, orgId), ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId), doubles: await doubleKinds(db, orgId), unused: await unusedSpaces(db, orgId, now), sizes: await sizeFits(db, orgId), estimates: await estimateFits(db, orgId), cardMisses: await writerMisses(db, orgId), health: await healthFacts(db, orgId), grades: await gradeFacts(db, orgId, today), frictionWorse: await pointsWorse(db, orgId, now), corrections: (await correctionsOf(db, orgId, now)).kinds };
+  return { today, stalePages: await stalePages(db, orgId, now), darkSpots: await darkSpots(db, orgId), codeGaps: await codeGaps(db, orgId, now), aging: await agingWork(db, orgId, now), searchMisses: await missedWords(db, orgId), undefinedWords: await undefinedWords(db, orgId), sameTexts: await sameTexts(db, orgId), ticketWaits, runs: await runs(db, orgId, now), scopeNames: await scopeNames(db, orgId), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId), doubles: await doubleKinds(db, orgId), unused: await unusedSpaces(db, orgId, now), sizes: await sizeFits(db, orgId), estimates: await estimateFits(db, orgId), cardMisses: await writerMisses(db, orgId), health: await healthFacts(db, orgId), grades: await gradeFacts(db, orgId, today), frictionWorse: await pointsWorse(db, orgId, now), corrections: (await correctionsOf(db, orgId, now)).kinds };
 }
 
 /** The spaces in service whose own kinds of work have setup nobody used in the window they read (VAN-3179 point 8). */

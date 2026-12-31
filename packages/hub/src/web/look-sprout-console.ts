@@ -118,7 +118,7 @@ button.scn-value:hover{background:var(--hover)}
 .scn-note.ok{background:var(--ok-bg);box-shadow:none;color:var(--ok-ink)}
 .scn-back{margin:0}
 .scn-foot{display:flex;flex-wrap:wrap;gap:8px}
-.scn-tip{position:absolute;z-index:5;max-width:260px;padding:5px 9px;border-radius:var(--r-s);background:var(--ink);color:var(--panel);font-size:var(--fs-s);pointer-events:none;transform:translate(-50%,-130%)}
+.scn-tip{white-space:pre-line;position:absolute;z-index:5;max-width:260px;padding:5px 9px;border-radius:var(--r-s);background:var(--ink);color:var(--panel);font-size:var(--fs-s);pointer-events:none;transform:translate(-50%,-130%)}
 @container main (max-width:1000px){.scn-pair .scn-bar{grid-template-columns:100px minmax(24px,1fr) auto}}
 @container main (max-width:760px){
 .scn-pair{grid-template-columns:minmax(0,1fr)}

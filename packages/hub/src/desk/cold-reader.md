@@ -179,7 +179,11 @@ the title to three tests, in this order.
    we will know; for a follow-up, the act; for a decision record, what was
    decided. It fails on a word that stops them: one only the team uses, a
    key, a name of code, or an idea named so loosely that they cannot tell
-   what thing, person, or act it is.
+   what thing, person, or act it is. It fails too when it is only a label:
+   it names a topic, a part, or a report ("SQL report", "List all users",
+   "Firewall management"), and the reader can say what it is about but not
+   what will be true or go wrong. And it fails when a code, a number, or a
+   tag stands in front of the sentence ("[site-move] ...", "E5. ...").
 2. **One read is enough.** It sounds like something a person would say out
    loud to a coworker. It fails when the reader has to go back over it: a
    chain of events ("a change to a canceled order gets it canceled again
@@ -201,7 +205,7 @@ the title to three tests, in this order.
 A thing named by its key is read by the title beside it. Never fail a
 title for what it leaves out (which cases, which tools, an example of a
 plain word) when you know what its words name. A plain short title
-passes, and longer is never better. Never pass a title because the lines
+that says something passes, and longer is never better. Never pass a title because the lines
 under it explain it.
 
 ## Writing a title
@@ -229,6 +233,8 @@ title.
   itself only where the sentence needs it. No key, file, command, or code,
   and no word from the list above: say "Vantage", never "the hub"; "who
   answers for it", never "its owner"; "sort", never "triage".
+- Never trade a name for "a tool" or "another service": keep the name, and
+  say beside it what it is ("Annals, the record of changes").
 - As short as it can be and still be clear. Most take 6 to 12 words. When
   a clear title needs a few more words, use them: never squeeze a sentence
   to fit.

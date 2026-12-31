@@ -11,6 +11,7 @@
  * and is the hub's to write, never a person's.
  */
 import { approveFirst } from '../templates/store.ts';
+import { CapacitySchema, type CapacitySettings } from './room/servers.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { parse, stringify } from 'yaml';
 import { z } from 'zod';
@@ -28,7 +29,7 @@ import { webRoute } from './web.ts';
 import { OrgLimitsSchema, orgLimits, setOrgLimits, type OrgLimits } from '../revise/limits.ts';
 import { RETENTION_KEY, retentionDays } from './retention.ts';
 import { PRIVATE, RecordsSchema, recordsFromText, recordsText, type Records } from './records.ts';
-import { AppRuleSchema, DAY, LimitWordsSchema, rolloutConfig, rolloutFromText, RolloutSchema, rolloutText, ToldSchema, WaveSchema, type RolloutConfig, type StoredRollout } from './rollout-settings.ts';
+import { AppRuleSchema, DAY, LevelsSchema, LimitWordsSchema, rolloutConfig, rolloutFromText, RolloutSchema, rolloutText, ToldSchema, WaveSchema, type RolloutConfig, type StoredRollout } from './rollout-settings.ts';
 import { DEFAULT_PERSONA, PERSONA_NAME, persona as personaRow } from './personas.ts';
 import { can, overrides } from '../roles.ts';
 import { hubPolicy, saveTurnCaps, turnCapsOf, TurnCapsSchema } from '../hub-settings.ts';
@@ -89,6 +90,7 @@ export const SproutSettingsSchema = z
       .strict()
       .optional()
       .describe("The bought seat Sprout is measured against (VAN-5032); the hub cannot see a vendor's seats, so an admin writes them here"),
+    capacity: CapacitySchema.optional(),
     desk_read: z
       .object({
         on: z.boolean().default(false).describe("Sprout reads each person's Inbox once each morning, for those who turn it on, and writes its pick and reason on each card; off by default"),
@@ -127,6 +129,7 @@ export const SproutSettingsSchema = z
     rollout: RolloutSchema.default(RolloutSchema.parse({})).describe("A person's first day, and how what is new reaches everyone"),
     apps: z.record(z.string().min(1).max(100), AppRuleSchema).default({}).describe("Who may use each of people's own apps Sprout reaches, and the most it may do there, by its template"),
     models_off: z.array(z.string().trim().min(1).max(100)).max(50).default([]).describe('Models people may not pick'),
+    levels: LevelsSchema.default(LevelsSchema.parse({})).describe("The thinking levels people may pick, each true or false; a chat on one that is off runs at the nearest one below it"),
     tell_admins: ToldSchema.default(ToldSchema.parse({})).describe('What the hub tells the admins of, in the Admin lane of the Inbox'),
     at_limit: LimitWordsSchema.default(LimitWordsSchema.parse({})).describe('What happens when a person reaches a limit'),
     persona: z.string().regex(PERSONA_NAME, 'a persona by its name, such as default').default(DEFAULT_PERSONA).describe("The persona a conversation follows when its person picked none and keeps no default of their own (VAN-5046); each persona is at instructions/persona/<name>"),
@@ -142,6 +145,7 @@ interface Stored extends StoredRollout {
   readonly skills?: { readonly workspaces?: readonly string[]; readonly chief?: string; readonly off?: readonly string[] };
   readonly web?: WebSettings;
   readonly seat?: SeatSettings;
+  readonly capacity?: CapacitySettings;
   readonly records?: Records;
   readonly desk_read?: DeskReadSettings;
   readonly hosts?: { readonly own_machines: boolean; readonly shared?: boolean; readonly template?: string | undefined };
@@ -165,6 +169,8 @@ export interface SproutConfig extends RolloutConfig {
   readonly skillsOff: ReadonlySet<string>;
   readonly web: WebSettings;
   readonly seat?: SeatSettings;
+  /** The servers an admin plans with, and the cores the cloud allows (VAN-5105). */
+  readonly capacity?: CapacitySettings;
   readonly deskRead: DeskReadSettings;
   /** The organization's default persona. */
   readonly persona: string;
@@ -185,7 +191,7 @@ export const chatsOn = (s: Pick<SproutConfig, 'hostTemplate' | 'ownMachines'>): 
 
 export async function sproutSettings(db: Db, orgId: string): Promise<SproutConfig> {
   const s = ((await orgSetting(db, orgId, KEY)) ?? {}) as Stored;
-  return { workspaces: new Set(s.skills?.workspaces ?? []), ...(s.skills?.chief ? { chief: s.skills.chief } : {}), skillsOff: new Set(s.skills?.off ?? []), web: s.web ?? { on: false, allow: [], block: [] }, ...(s.seat ? { seat: s.seat } : {}), deskRead: s.desk_read ?? { on: false, usd_max: DESK_READ_USD }, persona: s.persona ?? DEFAULT_PERSONA, model: s.model ?? SPROUT_MODEL, ownMachines: s.hosts?.own_machines ?? false, sharedHost: s.hosts?.shared ?? false, ...(s.hosts?.shared && s.hosts.template ? { hostTemplate: s.hosts.template } : {}), people: new Map((s.people ?? []).map((m) => [m.person, m])), ...rolloutConfig(s) };
+  return { workspaces: new Set(s.skills?.workspaces ?? []), ...(s.skills?.chief ? { chief: s.skills.chief } : {}), skillsOff: new Set(s.skills?.off ?? []), web: s.web ?? { on: false, allow: [], block: [] }, ...(s.seat ? { seat: s.seat } : {}), ...(s.capacity ? { capacity: s.capacity } : {}), deskRead: s.desk_read ?? { on: false, usd_max: DESK_READ_USD }, persona: s.persona ?? DEFAULT_PERSONA, model: s.model ?? SPROUT_MODEL, ownMachines: s.hosts?.own_machines ?? false, sharedHost: s.hosts?.shared ?? false, ...(s.hosts?.shared && s.hosts.template ? { hostTemplate: s.hosts.template } : {}), people: new Map((s.people ?? []).map((m) => [m.person, m])), ...rolloutConfig(s) };
 }
 
 /** Has chats start on a model from now on, for whoever picked none. */
@@ -248,7 +254,7 @@ export async function sproutSettingsThing(ctx: AppContext, p: Principal): Promis
   // Who is in a wave, and who an app is for, are for those who read the room.
   const room = can(p, 'sprout', 'read');
   const slugs = teams.filter((w) => s.workspaces.has(w.id)).map((w) => w.slug);
-  const body = { skills: { workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}), ...(s.skillsOff.size ? { off: [...s.skillsOff] } : {}) }, web: s.web, desk_read: s.deskRead, hosts: { own_machines: s.ownMachines, shared: s.sharedHost, ...(stored?.hosts?.template ? { template: stored.hosts.template } : {}) }, limits: limitsText(limits), turns: turnCapsOf(policy), ...(s.seat ? { seat: s.seat } : {}), records: await recordsText(ctx.db, p.orgId, stored?.records ?? PRIVATE), keep_days: keep, persona: s.persona, model: s.model, ...(room && s.people.size ? { people: [...s.people.values()] } : {}), ...(room ? await rolloutText(ctx.db, p.orgId, s) : {}) };
+  const body = { skills: { workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}), ...(s.skillsOff.size ? { off: [...s.skillsOff] } : {}) }, web: s.web, desk_read: s.deskRead, hosts: { own_machines: s.ownMachines, shared: s.sharedHost, ...(stored?.hosts?.template ? { template: stored.hosts.template } : {}) }, limits: limitsText(limits), turns: turnCapsOf(policy), ...(s.seat ? { seat: s.seat } : {}), ...(s.capacity ? { capacity: s.capacity } : {}), records: await recordsText(ctx.db, p.orgId, stored?.records ?? PRIVATE), keep_days: keep, persona: s.persona, model: s.model, ...(room && s.people.size ? { people: [...s.people.values()] } : {}), ...(room ? await rolloutText(ctx.db, p.orgId, s) : {}) };
   const noWeb = room ? webRoute(ctx.config) : undefined;
   const text = `${noWeb ? `# The web stays off: ${noWeb}.\n` : ''}${stringify(body, { lineWidth: 0 })}`;
   return { address: SPROUT, version: (await sha256(text)).slice(0, 16), text };
@@ -279,7 +285,7 @@ export async function writeSproutSettings(ctx: AppContext, p: Principal, text: s
   if (!(await personaRow(ctx.db, p.orgId, parsed.data.persona))) throw badRequest(`persona: ${parsed.data.persona} is not a persona; write instructions/persona/${parsed.data.persona} first`);
   const before = ((await orgSetting(ctx.db, p.orgId, KEY)) ?? {}) as Stored;
   const records = parsed.data.records ? await recordsFromText(ctx.db, p.orgId, parsed.data.records) : before.records;
-  const next: Stored = { web: parsed.data.web, desk_read: parsed.data.desk_read, ...(parsed.data.seat ? { seat: parsed.data.seat } : {}), ...(records ? { records } : {}), skills: { workspaces: [...new Set(ids)], ...(parsed.data.skills.chief ? { chief: parsed.data.skills.chief } : {}), ...(parsed.data.skills.off.length ? { off: [...new Set(parsed.data.skills.off)] } : {}) }, ...(parsed.data.hosts.own_machines || parsed.data.hosts.shared || before.hosts ? { hosts: parsed.data.hosts } : {}), ...(parsed.data.persona !== DEFAULT_PERSONA || before.persona ? { persona: parsed.data.persona } : {}), ...(parsed.data.model !== SPROUT_MODEL || before.model ? { model: parsed.data.model } : {}), ...(parsed.data.people.length || before.people ? { people: uniquePeople(parsed.data.people) } : {}), ...(await rolloutFromText(ctx.db, p.orgId, parsed.data)) };
+  const next: Stored = { web: parsed.data.web, desk_read: parsed.data.desk_read, ...(parsed.data.seat ? { seat: parsed.data.seat } : {}), ...(parsed.data.capacity ? { capacity: parsed.data.capacity } : {}), ...(records ? { records } : {}), skills: { workspaces: [...new Set(ids)], ...(parsed.data.skills.chief ? { chief: parsed.data.skills.chief } : {}), ...(parsed.data.skills.off.length ? { off: [...new Set(parsed.data.skills.off)] } : {}) }, ...(parsed.data.hosts.own_machines || parsed.data.hosts.shared || before.hosts ? { hosts: parsed.data.hosts } : {}), ...(parsed.data.persona !== DEFAULT_PERSONA || before.persona ? { persona: parsed.data.persona } : {}), ...(parsed.data.model !== SPROUT_MODEL || before.model ? { model: parsed.data.model } : {}), ...(parsed.data.people.length || before.people ? { people: uniquePeople(parsed.data.people) } : {}), ...(await rolloutFromText(ctx.db, p.orgId, parsed.data)) };
   await platformOnly(ctx, p, parsed.data, before.records, records);
   // The database keeps an object's keys in its own order, so the two are compared as values.
   const same = isDeepStrictEqual(before, next);

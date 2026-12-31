@@ -32,6 +32,7 @@ import type { ItemState } from '../tracking/state.ts';
 import { openPersonas } from './persona-follow.ts';
 import { picksFor, type StartPicks } from './abilities.ts';
 import { hasSprout } from './rollout.ts';
+import { effortOn } from './levels.ts';
 import { sproutSettings } from './settings.ts';
 import type { Kept } from './space.ts';
 import { append, createConversation, enqueue, ownConversation, type ConversationRow, type Owner } from './store.ts';
@@ -69,7 +70,8 @@ export interface Opening {
 export async function keptPicks(ctx: AppContext, p: Principal, o: Owner, host: string, picks: StartPicks): Promise<{ readonly model: string | undefined; readonly events: EventBody[] }> {
   const kept = picksFor(await canAt(ctx.db, o, host), picks);
   if (kept.persona && !(await openPersonas(ctx, p)).names.includes(kept.persona)) throw badRequest(`${kept.persona} is not a persona open to you`);
-  return { model: kept.model, events: [...(kept.persona ? [{ kind: 'persona' as const, persona: kept.persona }] : []), ...(kept.effort ? [{ kind: 'effort' as const, effort: kept.effort }] : [])] };
+  const effort = kept.effort && effortOn((await sproutSettings(ctx.db, o.orgId)).levels, kept.effort);
+  return { model: kept.model, events: [...(kept.persona ? [{ kind: 'persona' as const, persona: kept.persona }] : []), ...(effort ? [{ kind: 'effort' as const, effort }] : [])] };
 }
 
 /** A conversation just started, and where it came from, for the count of conversations opened. */

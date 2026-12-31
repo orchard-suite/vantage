@@ -11,6 +11,7 @@ const EDGE = 'color-mix(in srgb,var(--accent) 28%,var(--line))';
 
 export const ORCHESTRATE_CSS = `
 .main:has(>.wrap>.oz) .topbar:not(:has(.ctray-btn)){display:none}
+.main:has(>.wrap>.oz){background:var(--bg)}
 .oz{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--bg);color:var(--ink);font-size:var(--fs-m);line-height:1.45;--gap:24px}
 .oz *{box-sizing:border-box}
 .oz.one{grid-template-rows:minmax(0,1fr)}
