@@ -15,6 +15,21 @@
       }
     },
     {
+      "path": "/",
+      "on": "free",
+      "view": "today",
+      "for": "the day",
+      "at": ".rb-box, .td-cols",
+      "wide": {
+        "above": 1,
+        "starts": "your day conversations"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "clear these first"
+      }
+    },
+    {
       "path": "/inbox",
       "view": "desk",
       "for": "what needs you",
@@ -1465,7 +1480,7 @@
       "for": "the page's words",
       "at": ".v-prose",
       "wide": {
-        "above": 1,
+        "above": 2,
         "starts": "what beacon is"
       },
       "phone": {

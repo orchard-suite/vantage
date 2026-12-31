@@ -49,9 +49,18 @@ export const ORCHESTRATE_START_CSS = `
 .fbl b{display:block;font-weight:var(--w-medium)}
 .fbl small{display:block;color:var(--muted);font-size:var(--fs-s);overflow-wrap:anywhere}
 .fbl .dia.no{visibility:hidden}
+.fbl.day{grid-template-columns:minmax(0,1fr)}
+.fbl.day>div{padding:8px 14px}
+.fbl.day>div>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbl.day :is(b,small){display:inline}
+.fbl.day b{margin-right:6px}
 .oz .fbl{margin:0 var(--gap) 14px}
 .oz .side .fbl{display:none;margin:8px 0 0}
 @container main (max-width:700px){
 .oz .side .fbl{display:grid}
+}
+@media (max-width:640px){
+.fbl.day>div{padding:6px 12px}
+.fbl.day :is(.dia,.fbl-w){display:none}
 }
 `;

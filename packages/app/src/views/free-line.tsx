@@ -12,7 +12,7 @@ import { useStart } from './start-ask.tsx';
 
 export const freeWords = (n: number): string => `${count(n, 'builder')} ${n === 1 ? 'is' : 'are'} free.`;
 
-export function FreeRow({ head, says, bare, children }: { readonly head: string; readonly says: ReactNode; /** It goes on from the row over it, so it wears no mark. */ readonly bare?: boolean; readonly children?: ReactNode }) {
+export function FreeRow({ head, says, bare, children }: { readonly head: ReactNode; readonly says: ReactNode; /** It goes on from the row over it, so it wears no mark. */ readonly bare?: boolean; readonly children?: ReactNode }) {
   return (
     <div>
       <i className={`dia${bare ? ' no' : ''}`} aria-hidden="true" />
@@ -26,7 +26,7 @@ export function FreeRow({ head, says, bare, children }: { readonly head: string;
 }
 
 /** The epic to start, with its Start. */
-export function EpicRow({ e, head, bare }: { readonly e: FreeEpic; readonly head: string; readonly bare?: boolean }) {
+export function EpicRow({ e, head, bare }: { readonly e: FreeEpic; readonly head: ReactNode; readonly bare?: boolean }) {
   const go = useStart(e.key);
   return (
     <>
@@ -35,7 +35,7 @@ export function EpicRow({ e, head, bare }: { readonly e: FreeEpic; readonly head
         {...(bare ? { bare } : {})}
         says={
           <>
-            {e.place}:{' '}
+            <span className="fbl-w">{e.place}: </span>
             <a className="k" href={e.href} title={e.title}>
               {e.key}
             </a>
@@ -58,11 +58,18 @@ export function EpicRow({ e, head, bare }: { readonly e: FreeEpic; readonly head
   );
 }
 
-/** Today's line. */
+/** Today's line. On a phone it is one line, so the words that can go do. */
 export function IdleLine({ i }: { readonly i: Idle }) {
-  const head = `Nothing is building.${i.free ? ` ${freeWords(i.free)}` : ''}`;
+  const head = i.free ? (
+    <>
+      <span className="fbl-w">Nothing is building. </span>
+      {freeWords(i.free)}
+    </>
+  ) : (
+    'Nothing is building.'
+  );
   return (
-    <section className="fbl" aria-label="Free builders">
+    <section className="fbl day" role="note" aria-label="Free builders">
       {i.plan ? (
         <FreeRow head={head} says={`First in line: ${i.plan.title}, ${count(i.plan.open, 'item')}.`}>
           <a className="btn s sm" href={i.plan.href}>

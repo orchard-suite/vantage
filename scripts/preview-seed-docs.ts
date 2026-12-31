@@ -41,7 +41,7 @@ export function deckPages(title: string, n: number): string {
   return Array.from({ length: n }, (_, i) => (i === 0 ? `## ${title}\n\nWhere we stand and where we go next.\n\nNotes: Open with the one thing the room should leave with.\n` : `## Part ${i}: ${parts[i % parts.length]}\n\n- One thing to remember about part ${i}\n- A second thing\n\nNotes: Say why slide ${i + 1} matters before you read it out.\n`)).join('\n');
 }
 
-const docYaml = (title: string, id: string, kind: 'doc' | 'deck', file: string): string => `title: ${title}\nviews:\n  - { id: ${id}, kind: ${kind}, title: ${title}, file: ${file} }\n`;
+const docYaml = (title: string, id: string, kind: 'doc' | 'deck', file: string, question?: string): string => `title: ${title}\nviews:\n  - { id: ${id}, kind: ${kind}, title: ${title}, file: ${file}${question ? `, question: ${JSON.stringify(question)}` : ''} }\n`;
 
 const smallDiagram = (title: string, a: string, b: string, c: string): string => `title: ${title}\nnodes:\n  - { name: ${a}, type: users }\n  - { name: ${b}, type: service, subtitle: answers requests }\n  - { name: ${c}, type: database }\nrelations:\n  - { from: ${slug(a)}, to: ${slug(b)}, label: asks, tags: [main] }\n  - { from: ${slug(b)}, to: ${slug(c)}, label: keeps, tags: [main] }\nviews:\n  - { id: main, title: ${title}, question: Who asks whom?, include: { tags: [main] } }\n`;
 
@@ -61,7 +61,7 @@ export async function seedDocuments(call: Call, people: { ada: Who; sam: Who; bo
   const big = await make(ada, spaces.beacon, 'Beacon architecture', largeDiagram());
   const deck = await make(sam, spaces.beacon, 'Beacon release deck', docYaml('Beacon release deck', 'release', 'deck', 'pages/release.md'), { 'pages/release.md': deckPages('Beacon release', 12) });
   // A page three people wrote in turn: its history has a timeline.
-  const handbookYaml = docYaml('Beacon handbook', 'handbook', 'doc', 'pages/handbook.md');
+  const handbookYaml = docYaml('Beacon handbook', 'handbook', 'doc', 'pages/handbook.md', 'What is Beacon, who runs it, and what does a person do when it needs a change?');
   const first = '# Beacon handbook\n\n## What Beacon is\n\nBeacon shows a reader what waits on them.\n';
   const handbook = await make(ada, spaces.beacon, 'Beacon handbook', handbookYaml, { 'pages/handbook.md': first });
   const second = await save(sam, spaces.beacon, handbook, handbook.version, handbookYaml, { 'pages/handbook.md': `${first}\n## Who to ask\n\nThe Platform team owns Beacon.\n` }, 'Add who to ask');

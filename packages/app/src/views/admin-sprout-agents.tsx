@@ -2,7 +2,9 @@
  * The Agents tab of the Sprout room (ORC-2008): who may use each agent, and
  * each version that waits for an admin's yes beside the one in use.
  */
+import type { ReactNode } from 'react';
 import type { AgentRow, AgentsPage, WaitingAgent } from '../../../hub/src/web/admin-agents.ts';
+import { SPROUT_UNDER } from '../../../hub/src/web/sprout-paths.ts';
 import { Alert } from '../kit/alert.tsx';
 import { cols } from '../kit/admin.tsx';
 import { HeldFold } from '../kit/held-tools.tsx';
@@ -77,6 +79,22 @@ function Give({ a, to }: { readonly a: AgentRow; readonly to: NonNullable<Agents
   );
 }
 
+export const AGENTS_ABOUT = 'The agents people talk to. Each is closed until you give it, and an admin may use every one.';
+
+/** The agents themselves: named only under another section, since the page's title is the same words. */
+function Agents({ named, children }: { readonly named: boolean; readonly children: ReactNode }) {
+  const title = SPROUT_UNDER['agents/all'];
+  return named ? (
+    <Sec id="agents" title={title}>
+      {children}
+    </Sec>
+  ) : (
+    <section className="st-sec" id="agents" aria-label={title}>
+      {children}
+    </section>
+  );
+}
+
 export function AgentsBody({ m }: { readonly m: AgentsPage }) {
   return (
     <>
@@ -90,7 +108,7 @@ export function AgentsBody({ m }: { readonly m: AgentsPage }) {
           </div>
         </Sec>
       ) : null}
-      <Sec id="agents" title="Who may use each agent" lead="The agents people talk to. Each is closed until you give it, and an admin may use every one.">
+      <Agents named={m.waiting.length > 0}>
         {m.agents.length ? (
           <div className="st-tbl" style={cols('minmax(0,1fr) minmax(0,1fr) 260px')}>
             <div className="st-tr h">
@@ -117,7 +135,7 @@ export function AgentsBody({ m }: { readonly m: AgentsPage }) {
         ) : (
           <Note>The runtime runs no agent people talk to.</Note>
         )}
-      </Sec>
+      </Agents>
       {m.others.length ? (
         <Sec id="jobs-and-tools" title="Jobs and tools" lead="Turning one on is what gives it to people, so nothing here asks again.">
           <div className="st-tbl" style={cols('minmax(0,1fr) auto')}>

@@ -18,7 +18,7 @@ import { AdmSec, GovTable } from '../kit/admin.tsx';
 import { Personas } from './admin-sprout-personas.tsx';
 import { CardForm } from './admin-card-form.tsx';
 import { SettingsForm } from './admin-sprout-form.tsx';
-import { AgentsBody } from './admin-sprout-agents.tsx';
+import { AGENTS_ABOUT, AgentsBody } from './admin-sprout-agents.tsx';
 import { ToolsBody } from './tools.tsx';
 import { ReadsBody } from './your-sprout.tsx';
 
@@ -143,7 +143,7 @@ function Body({ m }: { readonly m: Model }) {
 export function AdminSprout({ view: m }: { readonly view: Model }) {
   return (
     <div className="adm spr">
-      <SproutHead at={m.under} title={SPROUT_UNDER[m.under]} />
+      <SproutHead at={m.under} title={SPROUT_UNDER[m.under]} {...(m.under === 'agents/all' ? { about: AGENTS_ABOUT } : {})} />
       <Body m={m} />
     </div>
   );
