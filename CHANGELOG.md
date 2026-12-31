@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.145.0](https://github.com/orchard-suite/vantage/compare/v11.144.2...v11.145.0) (2026-12-31)
+
+### Features
+
+* **vantage:** show where every link goes ([3d84ed5](https://github.com/orchard-suite/vantage/commit/3d84ed5e067fdc98f5a56a46b6f519f6d9666700))
+
+### Bug Fixes
+
+* **vantage:** read old links only where any are ([8381499](https://github.com/orchard-suite/vantage/commit/838149916ac0a0eb91f62338f58371d9240f0a4e))
+
 ## [11.144.2](https://github.com/orchard-suite/vantage/compare/v11.144.1...v11.144.2) (2026-12-31)
 
 ### Bug Fixes
