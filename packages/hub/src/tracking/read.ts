@@ -37,6 +37,7 @@ import { delegationText, ownerLabels } from './owner.ts';
 import { publicView, type PublicView } from './public-view.ts';
 import { publicChanges, publicRow } from './public-rows.ts';
 import { itemWhere, type FindQuery } from './where.ts';
+import { typedPage } from './typed.ts';
 import { countsOf, type Count } from './counts.ts';
 
 export type { FindQuery } from './where.ts';
@@ -442,19 +443,20 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   // By groups, the items are ranked within where they stand once, light, and only each group's first rows are read whole.
   const each = q.groupsOf?.each;
   const ranked = each ? `with ranked as (select i.id as id_, ${READINESS_SQL} as group_, (count(*) over (partition by ${READINESS_SQL}))::int as in_group_, row_number() over (partition by ${READINESS_SQL} order by ${order}) as at_ from ${table} i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}) ` : '';
+  const typed = typedPage(q, where, order, limit);
   const rows = await ctx.dbRead.query<{ whole: boolean; id: string; kind_id: string; state_since: Date; group_?: string; in_group_?: number; key: string; kind: string; kind_name: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; claim_beats: boolean | null; claim_run: string | null; resume_run: string | null; resume_agent: string | null; resume_until: Date | null; failed: ItemState['failed']; labels: Record<string, LabelValue>; tags: string[] | null; active_at: Date; created_at: Date; asker_id: string | null; proof_at: Date | null; attested: string | null; grade: Grade | null; span: Span | null; root: string | null; workspace: string }>(
-    `${ranked}select ${whole ?? 'true'} as whole, i.id, i.kind_id, i.state_since, i.key, k.address as kind, k.name as kind_name, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.tags, i.failed, i.active_at, i.created_at, i.asker_id, to_char(i.attested, 'YYYY-MM-DD') as attested, i.grade, k.root as root,
+    `${typed?.before ?? ranked}select ${whole ?? 'true'} as whole, i.id, i.kind_id, i.state_since, i.key, k.address as kind, k.name as kind_name, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.tags, i.failed, i.active_at, i.created_at, i.asker_id, to_char(i.attested, 'YYYY-MM-DD') as attested, i.grade, k.root as root,
             case when i.claim_until > now() and not coalesce(gone.gone, false) then i.claim_user end as claim_user, case when i.claim_until > now() and not coalesce(gone.gone, false) then i.claim_agent end as claim_agent, i.claim_until, gone.beats as claim_beats, i.claim_run, i.resume_run,
             case when i.resume_until > now() and i.claim_user is null then i.resume_agent end as resume_agent, i.resume_until,
             ${proofAtSql('i.id', true)} as proof_at,
             ${spanSql('i.id')} as span${each ? ', ranked.group_, ranked.in_group_' : ''}
        from ${each ? `ranked join ${table} i on i.id = ranked.id_` : `${table} i`} join item_kinds k on k.id = i.kind_id left join lateral (select r.beats, ${RUN_GONE_SQL} as gone from runs r where r.org_id = i.org_id and r.id = i.claim_run) gone on true
-      ${each ? `where ranked.at_ <= ${Math.min(Math.max(1, each), FIND_LIMIT)} order by array_position(array[${READINESS.map((r) => `'${r}'`).join(', ')}], ranked.group_), ranked.at_` : `where ${where.join(' and ')} order by ${order} limit ${limit} offset ${offset}`}`,
+      ${each ? `where ranked.at_ <= ${Math.min(Math.max(1, each), FIND_LIMIT)} order by array_position(array[${READINESS.map((r) => `'${r}'`).join(', ')}], ranked.group_), ranked.at_` : `where ${typed?.where ?? where.join(' and ')} order by ${order} limit ${limit} offset ${offset}`}`,
     params,
   );
   const groups = each ? Object.fromEntries(rows.map((x) => [x.group_!, x.in_group_!])) : undefined;
   // A page that came back short holds the last of the matches, so it is the count: only a full page, or an empty one past the start, is counted.
-  const total = groups ? Object.values(groups).reduce((sum, n) => sum + n, 0) : rows.length < limit && (rows.length > 0 || offset === 0) ? offset + rows.length : await count();
+  const total = groups ? Object.values(groups).reduce((sum, n) => sum + n, 0) : q.uncounted || (rows.length < limit && (rows.length > 0 || offset === 0)) ? offset + rows.length : await count();
   const who = await people(ctx, [...rows.flatMap((x) => x.holders), ...rows.map((x) => x.claim_user), ...rows.map((x) => x.asker_id)]);
   const owners = await ownerLabels(ctx.dbRead, rows.map((x) => (x.owner_kind && x.owner_id ? { kind: x.owner_kind, id: x.owner_id } : null)));
   const claimRef = (x: (typeof rows)[number]): AgentRef => ({ agent: x.claim_agent, run: x.claim_run, user: x.claim_user });

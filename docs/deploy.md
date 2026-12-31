@@ -200,6 +200,16 @@ parameters `shared_preload_libraries` and `azure.extensions`), then run
 Without it the room says the database keeps no counters, and every split
 reads unread.
 
+Search finds a word anywhere in an item's title by an index of three-letter
+pieces, which needs Postgres's own `pg_trgm`. The hub's migrations make the
+extension and the index themselves. A managed server must allow the
+extension first (on Azure, add `PG_TRGM` to the server parameter
+`azure.extensions`), and the hub's role must be able to create in its
+database. Where it cannot, the migrations go on without them, and a search
+finds the same items but reads every item to do it. To add them later, run
+`create extension pg_trgm;` and then the `create index item_rows_typed`
+statement of `packages/hub/migrations/0405_typed_words.sql`.
+
 What grows and where it stops:
 
 - Observed items are one row each, keyed by source; a run writes only the
