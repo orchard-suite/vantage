@@ -17,12 +17,20 @@ const DIAGRAMS = ['pele/lazy', 'dompurify'];
 const MATH = ['katex'];
 /** What the message box writes with: the rich text editor, its parts, and the document model under it. */
 const EDITOR = ['@tiptap/core', '@tiptap/react', '@tiptap/starter-kit', '@tiptap/extension-blockquote', '@tiptap/extension-bold', '@tiptap/extension-code', '@tiptap/extension-code-block', '@tiptap/extension-heading', '@tiptap/extension-horizontal-rule', '@tiptap/extension-italic', '@tiptap/extension-list', '@tiptap/extension-paragraph', '@tiptap/extension-strike', '@tiptap/extension-task-item', '@tiptap/extension-task-list', '@tiptap/pm/commands', '@tiptap/pm/history', '@tiptap/pm/model', '@tiptap/pm/state', '@tiptap/pm/transform', '@tiptap/pm/view'];
-/** Shared modules of this repository that import nothing, so a page runs them as they are: the words a too-long refusal uses, and the limits they name; the chart engine, which lays a chart out as shapes, and the sizes it lays out by; the lane a run is drawn on; the five groups work stands in, as Orchestrate counts them; what a place a conversation runs in may name that it can do. */
-const SHARED = ['@vantage/model/too-long', '@vantage/render/chart', '@vantage/layout/style', '@vantage/layout/run-lane', '@vantage/layout/groups', '@vantage/host/contract'];
-const SHIPS = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-query', 'class-variance-authority', 'tailwind-merge', '@orchard-suite/ui', ...BASE_UI, ...MARKDOWN, ...DIAGRAMS, ...MATH, ...EDITOR, ...SHARED]);
+const SHIPS = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-query', 'class-variance-authority', 'tailwind-merge', '@orchard-suite/ui', ...BASE_UI, ...MARKDOWN, ...DIAGRAMS, ...MATH, ...EDITOR]);
 const ENTRY = resolve(import.meta.dir, 'main.tsx');
 /** Files the build serves beside the app, which import nothing: styles and sounds. */
 const ASSET = /\.(css|mp3)$/;
+
+/** The file behind one part of a package of this repository, such as `@vantage/model/keys`: a page may run it when everything it reaches may ship too. A whole package is never one: its front door reaches everything. */
+function ownModule(path: string): string | undefined {
+  const [, name, part] = /^@vantage\/([a-z-]+)\/(.+)$/.exec(path) ?? [];
+  if (!name) return undefined;
+  const root = resolve(import.meta.dir, '../..', name);
+  const { exports } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { exports: Record<string, string> };
+  const file = exports[`./${part}`];
+  return file === undefined ? undefined : resolve(root, file);
+}
 
 /** Every module the entry reaches, each with the packages it imports. */
 function reach(): Map<string, string[]> {
@@ -37,7 +45,11 @@ function reach(): Map<string, string[]> {
     for (const i of imports) {
       if (ASSET.test(i.path)) continue;
       if (i.path.startsWith('.')) todo.push(resolve(dirname(file), i.path));
-      else packages.push(i.path);
+      else {
+        const own = ownModule(i.path);
+        if (own) todo.push(own);
+        else packages.push(i.path);
+      }
     }
     seen.set(file, packages);
   }

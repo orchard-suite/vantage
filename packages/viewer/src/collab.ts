@@ -16,6 +16,7 @@ import { HubClient, HubError, type HubPerson, type ReactionKind } from './hub.ts
 import { Reactions } from './reactions.ts';
 import { Decisions } from './decisions.ts';
 import { Plan } from './plan.ts';
+import { Embeds } from './embeds.ts';
 import { KeyLinker } from './keys.ts';
 import { go, parseRoute } from './router.ts';
 import { SteerPanel } from './steer.ts';
@@ -38,20 +39,20 @@ export class Collab {
   private readonly decisions: Decisions;
   private readonly plan: Plan;
   private readonly keys: KeyLinker;
+  private readonly embeds: Embeds;
   /** The controls on the picture itself, for a reader who may edit it. */
   private readonly hands: Hands | undefined;
   private people: Promise<readonly HubPerson[]> | undefined;
   private readonly status: HTMLElement;
   private readonly bodies = new Map<string, HTMLElement>();
   private readonly tabs = new Map<string, HTMLButtonElement>();
-  /** Versions this browser saved; a refresh to one of them is ours, any other is someone else's. */
-  private readonly own = new Set<string>();
-
   constructor(
     private readonly app: App,
     bundle: Bundle & { readonly hub: BundleHub },
     /** Fetches the bundle and applies it when it is newer; resolves to what the hub returned. */
     private readonly refresh: () => Promise<Bundle>,
+    /** Versions this browser saved, here or in the app around it; a refresh to one of them is ours, any other is someone else's. */
+    private readonly own: Set<string>,
     /** The app's threads, for the Comments panel. */
     private readonly threads?: ThreadsHost,
   ) {
@@ -65,8 +66,10 @@ export class Collab {
     this.plan = new Plan({ select: (box) => this.select(box) });
     // A page is drawn after the context changes; its item links are filled in as they appear.
     this.keys = new KeyLinker(this.client);
+    this.embeds = new Embeds(this.client);
     const linking = new MutationObserver(() => {
       void this.keys.link(app.root);
+      void this.embeds.draw(app.root);
       if (!app.root.querySelector('a.v-work-ref[data-item]:not([data-linked])')) return;
       this.plan.link(app.root);
       void this.itemStates();

@@ -12,6 +12,7 @@
  */
 import type { Db } from '../db/db.ts';
 import type { Reader } from '../access/narrowing.ts';
+import { audit } from '../audit.ts';
 import { HttpError, badRequest, notFound } from '../http.ts';
 import { FOLDER_SEP, folderIn, folderPaths, foldersOf, folderTree, type FolderActor, type FolderRow } from './folders.ts';
 
@@ -42,6 +43,8 @@ interface ModelFolder {
   readonly id: string;
   name: string;
   parent: string | null;
+  /** The page template its pages take. */
+  template: string | null;
   /** Made by the plan; it has no row yet. */
   readonly fresh: boolean;
   dropped: boolean;
@@ -63,7 +66,7 @@ export class FolderModel {
     private readonly hidden: ReadonlySet<string>,
     held: ReadonlyMap<string, number>,
   ) {
-    for (const r of rows) this.folders.set(r.id, { id: r.id, name: r.name, parent: r.parent_id, fresh: false, dropped: false });
+    for (const r of rows) this.folders.set(r.id, { id: r.id, name: r.name, parent: r.parent_id, template: r.template, fresh: false, dropped: false });
     for (const [id, n] of held) this.held.set(id, n);
     this.before = folderPaths(rows);
   }
@@ -138,14 +141,19 @@ export class FolderModel {
         continue;
       }
       const id = `new:${++this.made}`;
-      this.folders.set(id, { id, name: n, parent: at, fresh: true, dropped: false });
+      this.folders.set(id, { id, name: n, parent: at, template: null, fresh: true, dropped: false });
       at = id;
     }
     return at;
   }
 
+  /** The folders as the plan leaves them, for a caller that orders what sits beside each other. */
+  standing(): { readonly id: string; readonly name: string; readonly parent: string | null }[] {
+    return this.live().map((f) => ({ id: f.id, name: f.name, parent: f.parent }));
+  }
+
   private inside(id: string): Set<string> {
-    const rows = this.live().map((f) => ({ id: f.id, name: f.name, parent_id: f.parent, slug: null, place: null }));
+    const rows = this.live().map((f) => ({ id: f.id, name: f.name, parent_id: f.parent, slug: null, place: null, template: f.template }));
     return folderTree(rows, id);
   }
 
@@ -167,6 +175,18 @@ export class FolderModel {
     f.parent = parent;
     f.name = name;
     return id;
+  }
+
+  /** Gives a folder a page template, or takes its own away. Answers the one it had. */
+  setTemplate(id: string, ref: string | null): string | null {
+    const f = this.folders.get(id)!;
+    const was = f.template;
+    f.template = ref;
+    return was;
+  }
+
+  templateOf(id: string): string | null {
+    return this.folders.get(id)?.template ?? null;
   }
 
   /** Removes an empty folder: one that holds no document and no folder, as the plan leaves it. */
@@ -220,7 +240,13 @@ export class FolderModel {
       for (const f of ready) ids.set(f.id, await folderIn(tx, log, actor, this.workspaceId, real(f.parent), f.name));
       left = left.filter((f) => !ready.includes(f));
     }
-    for (const f of moved) await tx.query('update folders set name = $3, parent_id = $4 where workspace_id = $1 and id = $2', [this.workspaceId, f.id, f.name, real(f.parent)]);
+    for (const f of moved) await tx.query('update folders set name = $3, parent_id = $4, place = case when $5 then place end where workspace_id = $1 and id = $2', [this.workspaceId, f.id, f.name, real(f.parent), rows.get(f.id)!.parent_id === f.parent]);
+    for (const f of [...this.folders.values()].filter((x) => !x.dropped && (x.fresh || rows.has(x.id)))) {
+      const was = rows.get(f.id)?.template ?? null;
+      if (was === f.template) continue;
+      await tx.query('update folders set template = $3 where workspace_id = $1 and id = $2', [this.workspaceId, real(f.id), f.template]);
+      await audit(tx, log, { orgId: actor.orgId, who: actor.who, what: 'folder.template', surface: actor.surface, target: `workspace:${this.workspaceId}`, details: { folderId: real(f.id), template: f.template, was } });
+    }
     return ids;
   }
 }

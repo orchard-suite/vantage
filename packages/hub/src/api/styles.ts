@@ -17,7 +17,8 @@ import { headVersion } from '../documents/repo.ts';
 import { readAttachments } from '../documents/assets.ts';
 import { servedInputs } from '../documents/files.ts';
 import { applyEdits } from '../documents/edit.ts';
-import { defaultStyle, followingDecks, publishedStyles, publishStyle, RECHECK_MAX, shipStyles, styleEditions, styleImpact } from '../documents/styles.ts';
+import { defaultStyle, followingDecks, publishedStyles, publishStyle, RECHECK_MAX, shipStyles, styleImpact } from '../documents/styles.ts';
+import { editionsOf } from '../documents/editions.ts';
 import { changeText, write } from '../text/change.ts';
 import { badRequest, notFound } from '../http.ts';
 import { NO_RESOURCES } from '../render/resources.ts';
@@ -51,7 +52,7 @@ export function styleRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     if (!head) throw notFound('version');
     const style = writtenStyle(head.yaml);
     if (!style) throw badRequest(`${workspace.slug}/${document.slug} has no style block; a style is a document with style: (guide#styles)`);
-    return c.json({ address: `${workspace.slug}/${document.slug}`, title: document.name, version: head.id, style, files: head.attachments.map((a) => a.path), editions: await styleEditions(ctx.db, document.id), canEdit: workspace.role === 'author' });
+    return c.json({ address: `${workspace.slug}/${document.slug}`, title: document.name, version: head.id, style, files: head.attachments.map((a) => a.path), editions: await editionsOf(ctx.db, document.id), canEdit: workspace.role === 'author' });
   });
 
   reg.add({ method: 'post', path: `${STYLE}/preview`, summary: 'Draw a draft of the style: how each color reads, a sample of every layout, and the decks that follow the style with the slides that would not fit. Saves nothing', tag: 'styles', params: ['workspace', 'doc'], body: { style: 'the style block to draw; default the saved one', files: 'files the draft brings, base64 by path' }, auth: 'viewer', responses: { '200': '{ problems, contrast, sample, decks: [{ address, slides, problems, sheet }], more }' } });

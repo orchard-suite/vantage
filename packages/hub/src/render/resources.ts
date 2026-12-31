@@ -1,6 +1,6 @@
 /** Icons and pictures as plain data that crosses to a render thread, and the sources a render draws them from there. */
-import type { KeyLink, KeyLinks, Model } from '@vantage/model';
-import { LayeredIconSource, MapAssetSource, MapIconSource, modelResources, type AwaySource, type DeckDataSource, type DeckRows, type SlideSource, type HeldStyle, type Resources, type StyleSource } from '@vantage/render';
+import type { KeyLink, KeyLinks, Model, TemplateText } from '@vantage/model';
+import { LayeredIconSource, MapAssetSource, MapIconSource, modelResources, type AwaySource, type DeckDataSource, type DeckRows, type SlideSource, type HeldStyle, type Resources, type StyleSource, type TemplateSource } from '@vantage/render';
 import { defaultIcons } from '@vantage/server';
 import { loadStored } from '../documents/model.ts';
 import type { FileAddresses } from '../documents/files.ts';
@@ -29,6 +29,10 @@ export interface ResourceData {
   readonly self?: string;
   /** The other documents whose pages name this one, by slug, when it holds a docs contract that counts them (VAN-3110). */
   readonly readers?: readonly string[];
+  /** The spaces' page templates its pages name, by the address each writes, where one reaches its workspace (VAN-3046); only a check reads them. */
+  readonly templates?: Readonly<Record<string, TemplateText>>;
+  /** The page template of the folder the document sits in; only a check reads it. */
+  readonly folderTemplate?: TemplateText;
   /** Where each key the document's words name opens, for a copy that leaves the hub (VAN-0005); a render for readers in the hub has none, and the viewer links them for each reader. */
   readonly keys?: Readonly<Record<string, KeyLink>>;
 }
@@ -59,13 +63,13 @@ export function styleSource(data: ResourceData): StyleSource {
 export const NO_RESOURCES: ResourceData = { files: {}, icons: {}, key: '' };
 
 /** The document's own icons, the workspace pack, then the shipped packs; pictures from the version's files. */
-export function resourcesFrom(model: Model, data: ResourceData): Required<Resources> & { readonly styles: StyleSource; readonly data: DeckDataSource; readonly slides: SlideSource; readonly away: AwaySource; readonly keys?: KeyLinks } {
+export function resourcesFrom(model: Model, data: ResourceData): Required<Resources> & { readonly styles: StyleSource; readonly data: DeckDataSource; readonly slides: SlideSource; readonly away: AwaySource; readonly templates: TemplateSource; readonly keys?: KeyLinks } {
   const rows = data.data ?? {};
   const slides = data.slides ?? {};
   const at = data.addresses;
   const pack = new LayeredIconSource([new MapIconSource({ ...data.icons }), defaultIcons()]);
   const own = modelResources(model, pack, new MapAssetSource({ ...data.files }, at?.files));
-  return { ...own, styles: styleSource(data), data: { get: (view, set) => rows[`${view}/${set}`] }, slides: { get: (path) => slides[path], href: (path) => at?.slides[path], page: (path) => at?.pages[path] }, away: awaySource(model, own, data, pack), ...(data.keys ? { keys: keyLinks(data.keys) } : {}) };
+  return { ...own, styles: styleSource(data), data: { get: (view, set) => rows[`${view}/${set}`] }, slides: { get: (path) => slides[path], href: (path) => at?.slides[path], page: (path) => at?.pages[path] }, away: awaySource(model, own, data, pack), templates: { get: (ref) => data.templates?.[ref], folder: data.folderTemplate }, ...(data.keys ? { keys: keyLinks(data.keys) } : {}) };
 }
 
 const keyLinks = (keys: Readonly<Record<string, KeyLink>>): KeyLinks => ({ get: (key) => keys[key] });

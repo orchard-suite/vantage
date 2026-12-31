@@ -103,7 +103,7 @@ export async function dropTrackedWork(tx: Db, workspaceId: string): Promise<stri
   await placeSpaceGone(tx, workspaceId, above.map((r) => r.id));
   await tx.query('delete from item_apps where workspace_id = $1', [workspaceId]);
   await tx.query('delete from item_kinds where workspace_id = $1', [workspaceId]);
-  await tx.query('delete from style_editions where version_id in (select v.id from versions v join documents d on d.id = v.document_id where d.workspace_id = $1)', [workspaceId]);
+  await tx.query('delete from document_editions where version_id in (select v.id from versions v join documents d on d.id = v.document_id where d.workspace_id = $1)', [workspaceId]);
   return [...new Set(files.map((f) => f.blob_key))];
 }
 

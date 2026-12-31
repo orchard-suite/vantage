@@ -14,6 +14,7 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import { versionById, type ArtifactRow } from '../documents/repo.ts';
 import { documentForm, type DocumentForm } from '../documents/form.ts';
 import { loadStored } from '../documents/model.ts';
+import { IN_USE } from '../pages/aside.ts';
 import { ACCESS_TABLES, accessView, documentShown } from '../access/narrowing.ts';
 
 export interface HomeDocument {
@@ -45,6 +46,8 @@ export interface HomeDocument {
   readonly form: DocumentForm;
   /** How much, in its form's word: picture views, pages, or slides; null until it is saved or drawn again. */
   readonly parts: number | null;
+  /** Out of its space's main list, and why (VAN-3046). */
+  readonly aside?: 'archived' | 'agents';
 }
 
 interface Row {
@@ -66,6 +69,8 @@ interface Row {
   form: DocumentForm | null;
   parts: number | null;
   head_version_id: string | null;
+  archived: boolean;
+  for_agents: boolean;
 }
 
 /** The tables the documents a reader sees are read from, beside the access rules' own (VAN-2012). */
@@ -82,7 +87,7 @@ async function readDocuments(db: Db, workspaces: readonly AccessibleWorkspace[],
   const userId = reader.userId;
   if (!ids.length) return [];
   const rows = await db.query<Row>(
-    `select d.id, d.folder_id, exists (select 1 from stars s where s.document_id = d.id and s.user_id = $3) as starred, d.workspace_id, d.created_by, d.slug, d.name, d.updated_at, d.bind_sources, d.form, d.parts, d.head_version_id, v.scores,
+    `select d.id, d.folder_id, exists (select 1 from stars s where s.document_id = d.id and s.user_id = $3) as starred, d.workspace_id, d.created_by, d.slug, d.name, d.updated_at, d.bind_sources, d.form, d.parts, d.head_version_id, d.archived, d.for_agents, v.scores,
             coalesce(u.display_name, u.subject) as author,
             coalesce(o.display_name, o.subject) as owner,
             exists (select 1 from artifacts a where a.version_hash = v.hash and a.kind = 'bundle') as rendered,
@@ -104,6 +109,7 @@ async function readDocuments(db: Db, workspaces: readonly AccessibleWorkspace[],
     id: r.id,
     form: forms.get(r.id) ?? 'diagram',
     parts: r.parts,
+    ...(r.archived ? { aside: 'archived' as const } : r.for_agents ? { aside: 'agents' as const } : {}),
     folderId: r.folder_id,
     starred: Boolean(r.starred),
     workspaceId: r.workspace_id,
@@ -132,7 +138,7 @@ export interface SpaceCount {
  * How many documents a reader sees in each of their spaces, counted by the
  * database (VAN-2012's rules applied as the list applies them). A kind's
  * definition is setup, never one of a space's documents (VAN-3068), so
- * `docs` leaves kinds out; a document whose form is not kept yet is read
+ * `docs` leaves kinds out, and what is archived or for agents (VAN-3046); a document whose form is not kept yet is read
  * from its head.
  */
 export async function homeCounts(db: Db, workspaces: readonly AccessibleWorkspace[], reader: Pick<Principal, 'userId' | 'teamIds'>): Promise<Map<string, SpaceCount>> {
@@ -140,10 +146,10 @@ export async function homeCounts(db: Db, workspaces: readonly AccessibleWorkspac
   if (!ids.length) return new Map();
   const key = `document counts\n${reader.userId}\n${[...reader.teamIds].sort().join(',')}\n${[...ids].sort().join(',')}`;
   return once(key, [...ACCESS_TABLES, 'stars', 'versions'], async () => {
-    const rows = await db.query<{ workspace_id: string; form: DocumentForm | null; n: number; starred: number; heads: (string | null)[] | null }>(
-      `select d.workspace_id, d.form, count(*)::int as n,
+    const rows = await db.query<{ workspace_id: string; form: DocumentForm | null; n: number; used: number; starred: number; heads: (string | null)[] | null }>(
+      `select d.workspace_id, d.form, count(*)::int as n, count(*) filter (where ${IN_USE})::int as used,
               count(*) filter (where exists (select 1 from stars s where s.document_id = d.id and s.user_id = $2))::int as starred,
-              case when d.form is null then array_agg(d.head_version_id) end as heads
+              case when d.form is null then array_agg(d.head_version_id) filter (where ${IN_USE}) end as heads
          from documents d ${accessView('$1', '$2', '$3')}
         where d.workspace_id = any($1::text[]) and ${documentShown('d')}
         group by d.workspace_id, d.form`,
@@ -151,10 +157,10 @@ export async function homeCounts(db: Db, workspaces: readonly AccessibleWorkspac
     );
     const out = new Map<string, SpaceCount>();
     for (const r of rows) {
-      let kinds = r.form === 'kind' ? r.n : 0;
+      let kinds = r.form === 'kind' ? r.used : 0;
       for (const head of r.heads ?? []) if ((await headForm(db, head)) === 'kind') kinds++;
       const was = out.get(r.workspace_id) ?? { docs: 0, all: 0, starred: 0 };
-      out.set(r.workspace_id, { docs: was.docs + r.n - kinds, all: was.all + r.n, starred: was.starred + r.starred });
+      out.set(r.workspace_id, { docs: was.docs + r.used - kinds, all: was.all + r.n, starred: was.starred + r.starred });
     }
     return out;
   });

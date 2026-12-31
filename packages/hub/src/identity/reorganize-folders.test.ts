@@ -51,17 +51,23 @@ describe('a plan files documents and moves folders, and an agent applies it (VAN
   test('a folder renames and moves with what it holds, a folder the plan empties drops, and undo restores both', async () => {
     const { t, a, home, where } = await setup();
     await a.call('vantage_move', { plan: [{ thing: `${home}/orders`, folder: 'harbor-kb' }, { thing: `${home}/prices`, folder: 'harbor-quote' }, { thing: `${home}/stock`, folder: 'one-off' }] });
-    const plan = [
+    const plan: { thing: string; from?: string; folder?: string; drop?: boolean; template?: string }[] = [
       { thing: home, from: 'harbor-kb', folder: 'Harbor / Knowledge' },
       { thing: home, from: 'harbor-quote', folder: 'Harbor / Quote to order' },
       { thing: `${home}/stock`, folder: 'Harbor' },
       { thing: home, from: 'one-off', drop: true },
     ];
+    // A folder's page template goes back too: the pages under it take their fields from it.
+    const templates = async (): Promise<unknown> => (await t.ctx.db.query('select name, template from folders where template is not null order by name')).map((r) => ({ ...r }));
+    await a.call('vantage_move', { plan: [{ thing: home, from: 'harbor-kb', template: 'runbook' }] });
+    plan[0] = { ...plan[0]!, template: 'meeting-notes' };
     const done = await a.call('vantage_move', { plan });
+    expect(await templates()).toEqual([{ name: 'Knowledge', template: 'meeting-notes' }]);
     expect(await where()).toEqual({ docs: { orders: 'Harbor / Knowledge', prices: 'Harbor / Quote to order', stock: 'Harbor' }, folders: ['Harbor', 'Harbor / Knowledge', 'Harbor / Quote to order'] });
 
     await a.call('vantage_move', { undo: /reorganization (\S+) moved/.exec(done)![1]! });
     expect(await where()).toEqual({ docs: { orders: 'harbor-kb', prices: 'harbor-quote', stock: 'one-off' }, folders: ['harbor-kb', 'harbor-quote', 'one-off'] });
+    expect(await templates()).toEqual([{ name: 'harbor-kb', template: 'runbook' }]);
   });
 
   test('a plan refuses a folder into itself, a taken name, a drop of a full folder, and an agent changing an address', async () => {
