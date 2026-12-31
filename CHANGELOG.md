@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.141.0](https://github.com/orchard-suite/vantage/compare/v11.140.0...v11.141.0) (2026-12-31)
+
+### Features
+
+* **vantage:** find the job that does what is asked ([7aab124](https://github.com/orchard-suite/vantage/commit/7aab12472719e2402993d8b1f93fa45ac4673cdc))
+
+### Bug Fixes
+
+* **vantage:** keep a random id out of a leak test ([270ec8e](https://github.com/orchard-suite/vantage/commit/270ec8ee2e402b96a950aee1125350c51ff27699))
+
 ## [11.140.0](https://github.com/orchard-suite/vantage/compare/v11.139.1...v11.140.0) (2026-12-31)
 
 ### Features
