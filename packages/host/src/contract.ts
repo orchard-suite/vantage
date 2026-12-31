@@ -33,12 +33,13 @@ export const HOST_CONTRACT = 1;
  * `secrets`: the agent asks its person for a secret on a card.
  * `model`, `effort`, `persona`: the picks a conversation takes before its first message. A start or a resume on a person's machine names the first two, and the host runs that model, never another in its place.
  * `worktree`: a start or a resume names the repository the conversation builds in (`repository`), and the host runs it in a worktree of that repository made for it alone.
+ * `stack`: a start or a resume may carry the words the conversation reads (`stack`), whole: the host puts them after its agent's own, and keeps its person's own instruction files out of the session.
  * `names`: a start or a resume says which mark leads the conversation's name (`mark`), a `rename` changes either, and the host tells a name its person gave it there (`NamedFrame`).
  * `hold`: a send keeps its conversation in its person's list on the host until the hub settles it (`settle`), and a turn that ends says whether work it left goes on (`running`).
  */
-export type Ability = 'files' | 'limits' | 'rewind' | 'fork' | 'grow' | 'secrets' | 'model' | 'effort' | 'persona' | 'worktree' | 'hold' | 'names';
+export type Ability = 'files' | 'limits' | 'rewind' | 'fork' | 'grow' | 'secrets' | 'model' | 'effort' | 'persona' | 'worktree' | 'hold' | 'names' | 'stack';
 
-export const ABILITIES: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'grow', 'secrets', 'model', 'effort', 'persona', 'worktree', 'hold', 'names'];
+export const ABILITIES: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'grow', 'secrets', 'model', 'effort', 'persona', 'worktree', 'hold', 'names', 'stack'];
 
 /**
  * Why a host refuses a command.
@@ -77,6 +78,8 @@ interface Opens extends Named {
   readonly model?: string;
   /** How hard that model thinks, to a person's machine that named `effort`; none is the model's own. */
   readonly effort?: string;
+  /** Every instruction the conversation reads, as one text, to a person's machine that named `stack`: an item's builder's, which hold none of its person's words, or their chief of staff's. The host puts them after its agent's own words and keeps its person's own instruction files out of the session, on a resume too. None for any other conversation, which reads what its person's own sessions there do. The shared host reads its own back from the hub. */
+  readonly stack?: string;
 }
 
 /** What the hub says to a host. */
@@ -138,7 +141,7 @@ export interface ResumeFrom {
 }
 
 /** Each field of a command that only a host that named an ability is sent, by verb. */
-const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { start: { mark: 'names', repository: 'worktree', model: 'model', effort: 'effort' }, send: { files: 'files', limits: 'limits', hold: 'hold' }, resume: { mark: 'names', from: 'rewind', repository: 'worktree', model: 'model', effort: 'effort' } };
+const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { start: { mark: 'names', repository: 'worktree', model: 'model', effort: 'effort', stack: 'stack' }, send: { files: 'files', limits: 'limits', hold: 'hold' }, resume: { mark: 'names', from: 'rewind', repository: 'worktree', model: 'model', effort: 'effort', stack: 'stack' } };
 
 /** A command as a host that names `can` takes it: each field it did not name an ability for is left out. */
 export function fitTo<C extends { readonly do: Verb }>(command: C, can: readonly Ability[]): C {

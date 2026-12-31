@@ -128,7 +128,7 @@ If an agent never began, press Start again. You get a fresh one, and the old one
 
 | Choice | What happens |
 |---|---|
-| **Start** | The space's usual agent takes it |
+| **Start** | The space's usual builder takes it |
 | **Start on** and a name | That agent takes it. Some run in the cloud and some on [your own computer](view:connect-agents). If the item was paused somewhere else, that run ends and this one begins |
 | **Shape this** | An agent works out how to do it and writes that down. It builds nothing |
 | **I'm working on it** | Tells others you have it, with no agent |

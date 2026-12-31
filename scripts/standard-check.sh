@@ -20,22 +20,14 @@ input=""
 [ -t 0 ] || input="$(tr -d '\n\r')"
 dir="${1:-${CLAUDE_PROJECT_DIR:-$PWD}}"
 root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || exit 0
-resolved="$(sh "$here/pointer.sh" "$root")"
-field() { printf '%s\n' "$resolved" | sed -n "s/^$1: //p" | head -1; }
-[ "$(field pointer)" = "present" ] || exit 0
-wanted="$(field hub)"
-workspace="$(field workspace)"
-registry="$(field decisions)"
-# Where no map names the repository's space, as in a sandbox, the space is
-# the one that holds the registry its vantage.yaml names, on the session's hub.
-if [ -n "$wanted" ] && [ -n "$workspace" ]; then
-  registry=""
-elif [ -z "$wanted" ] && [ -z "$workspace" ] && [ -n "$registry" ]; then
-  :
-else
-  exit 0
-fi
-kinds="$(printf '%s,%s' "$(field roadmap)" "$(field work)")"
+vantage_place "$root"
+# Only a repository that names Vantage in a vantage.yaml of its own keeps a copy.
+[ "$(at_say pointer)" = "present" ] || exit 0
+wanted="$at_hub"
+workspace="$at_space"
+registry="$at_registry"
+[ -n "$workspace$registry" ] || exit 0
+kinds="$(printf '%s,%s' "$(at_say roadmap)" "$(at_say work)")"
 run="$(printf '%s' "$input" | vantage_field session_id)"
 state=""
 if pid="$(vantage_pid)" && state="$(vantage_claim "$pid")"; then

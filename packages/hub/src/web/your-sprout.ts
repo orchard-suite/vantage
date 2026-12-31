@@ -11,6 +11,7 @@ import type { Answers, CardId, CardSpec, Cards, Form } from '../cards/fields.ts'
 import { cardsOf, summaryOf } from '../cards/fields.ts';
 import type { Fact } from '../prefs/model.ts';
 import type { Stack, StackPart } from '../sprout/stack.ts';
+import { CHIEF_ASKED, type StackPick } from '../sprout/stack-see.ts';
 import { voiceSummary, type PersonVoice, type TeamVoice } from '../voice/model.ts';
 import type { VoiceVersion } from '../voice/store.ts';
 import type { Study } from '../voice/study.ts';
@@ -42,18 +43,18 @@ export interface SproutCard {
 }
 
 /** Whose words a part of the stack is, as the meter colors it. */
-export type Whose = 'organization' | 'domains' | 'style' | 'you';
+export type Whose = 'organization' | 'style' | 'domains' | 'space' | 'you';
 export interface ReadsMeter {
   readonly size: number;
   readonly budget: number;
   readonly parts: readonly { readonly whose: Whose; readonly size: number }[];
 }
 
-export const whoseOf = (x: StackPart): Whose => (x.layer === 'estate' ? 'organization' : x.layer !== 'person' ? 'domains' : x.name.startsWith('persona ') ? 'style' : 'you');
+export const whoseOf = (x: StackPart): Whose => ({ estate: 'organization', persona: 'style', domain: 'domains', space: 'space', area: 'space', person: 'you', role: 'organization' } as const)[x.layer];
 
 /** How much of its room the stack takes, by whose words they are. */
 export function readsMeter(stack: Stack, budget: number): ReadsMeter {
-  const by = new Map<Whose, number>([['organization', 0], ['domains', 0], ['style', 0], ['you', 0]]);
+  const by = new Map<Whose, number>([['organization', 0], ['style', 0], ['domains', 0], ['space', 0], ['you', 0]]);
   for (const x of stack.parts) by.set(whoseOf(x), by.get(whoseOf(x))! + x.text.length);
   const parts = [...by].map(([whose, size]) => ({ whose, size }));
   return { parts, budget, size: parts.reduce((n, x) => n + x.size, 0) };
@@ -101,16 +102,61 @@ export interface SproutTalkModel {
   readonly persona?: string;
 }
 
-/** Everything a conversation reads, whole, in the order it is read. */
+/** One layer of what an agent reads, whole. */
+export interface ReadsPart {
+  readonly whose: Whose;
+  readonly title: string;
+  /** Who sets it, and its version where it keeps versions. */
+  readonly by: string;
+  readonly text: string;
+}
+
+/** Everything an agent reads, whole, in the order it is read. */
 export interface SproutReadsModel {
   readonly reads: ReadsMeter;
-  readonly parts: readonly { readonly whose: Whose; readonly title: string; readonly text: string }[];
+  readonly parts: readonly ReadsPart[];
+  /** Whose it is and where, with the others to look up; none on a page that shows one stack alone. */
+  readonly ask?: { readonly who: string; readonly at: string; readonly picks: { readonly who: readonly StackPick[]; readonly at: readonly StackPick[] } };
 }
 
 const PART: Readonly<Record<string, string>> = { facts: 'Facts about you', cards: 'Your cards', standing: 'Your own words' };
-export function sproutReadsModel(stack: Stack, reads: ReadsMeter): SproutReadsModel {
-  const title = (x: StackPart): string => (x.layer === 'estate' ? 'Your organization' : x.layer === 'domain' ? `Domain: ${x.name}` : x.layer === 'program' ? `Space: ${x.name}` : x.name.startsWith('persona ') ? `Style: ${x.name.slice(8)}` : (PART[x.name] ?? x.name));
-  return { reads, parts: stack.parts.map((x) => ({ whose: whoseOf(x), title: title(x), text: x.text })) };
+
+/** What a layer is called on the page, and who sets it. `their` is whose tools its handed layers came with. */
+function rowOf(x: Pick<StackPart, 'layer' | 'name'> & { readonly version?: string }, their: 'your' | 'its'): Omit<ReadsPart, 'text' | 'whose'> {
+  const at = x.version ? `, version ${x.version}` : '';
+  switch (x.layer) {
+    case 'estate':
+      return { title: 'Your organization', by: `Set by its admins${at}` };
+    case 'persona':
+      return { title: `Style: ${x.name}`, by: `Set by the organization's admins${at}` };
+    case 'domain':
+      return { title: x.name, by: `Handed out with ${their} tools${at}` };
+    case 'space':
+      return { title: `Space: ${x.name}`, by: `Set by the space's owner${at}` };
+    case 'area':
+      return { title: `Area: ${x.name}`, by: `Set by the space's owner and the area's steward${at}` };
+    case 'person':
+      return { title: PART[x.name] ?? x.name, by: 'Yours' };
+    case 'role':
+      return { title: 'Chief of staff', by: "Set by the organization's admins" };
+  }
+}
+
+export function sproutReadsModel(stack: Stack, reads: ReadsMeter, ask?: SproutReadsModel['ask']): SproutReadsModel {
+  const their = ask?.who && ask.who !== CHIEF_ASKED ? 'its' : 'your';
+  // A space and an area by their names, as the picker says them, never their slugs.
+  const placed = (x: StackPart): StackPart => {
+    const label = x.layer === 'space' || x.layer === 'area' ? ask?.picks.at.find((k) => k.value === x.name)?.label : undefined;
+    return label ? { ...x, name: x.layer === 'area' ? label.slice(label.indexOf(': ') + 2) : label } : x;
+  };
+  const rows: ReadsPart[] = stack.parts.map((x) => ({ whose: whoseOf(x), text: x.text, ...rowOf(placed(x), their) }));
+  // A layer handed out with no words yet stands in its place, so an admin sees what is owed.
+  for (const name of stack.missing) {
+    const before = new Set(stack.handed.layers.slice(0, stack.handed.layers.indexOf(name)));
+    const last = Math.max(rows.findLastIndex((r) => r.whose === 'domains' && before.has(r.title)), rows.findLastIndex((r) => r.whose === 'organization' && r.title !== 'Chief of staff'), rows.findLastIndex((r) => r.whose === 'style'));
+    rows.splice(last + 1, 0, { whose: 'domains', text: '', ...rowOf({ layer: 'domain', name }, their) });
+  }
+  return { reads, parts: rows, ...(ask ? { ask } : {}) };
 }
 
 /** Where a voice saves and what waits on it, the same for a person's, a team's, and the organization's. */

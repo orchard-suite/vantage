@@ -102,7 +102,7 @@ export async function serveHub(make: (url: string) => Promise<AppContext>): Prom
       if (!runner) throw new Error('no graft-runner on this machine: install Graft\'s runner, or name it in GRAFT_RUNNER');
       const key = await currentKey(ctx.config);
       if (!key) throw new Error('the hub has no model credential for Sprout to run on');
-      const res = await fetch(`${url}/api/v1/sprout/shared/${encodeURIComponent(conversation)}`, { headers: { authorization: `Bearer ${runtime}` } });
+      const res = await fetch(`${url}/api/v1/sprout/shared/${encodeURIComponent(conversation)}?opening=1`, { headers: { authorization: `Bearer ${runtime}` } });
       if (!res.ok) throw new Error(`the conversation did not read back: ${res.status} ${await res.text()}`);
       const back = (await res.json()) as SharedBack;
       // The hub's tools act as the person with Sprout named beside them, as every conversation's calls do (VAN-2009).

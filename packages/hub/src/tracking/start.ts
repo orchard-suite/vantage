@@ -423,7 +423,7 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
   const line = held ? `${s.key} starts once what it waits on is done${where}` : a.queue ? `${s.key} is first in line${where}: ${a.queue.why.split('. ')[0]}, and it starts the moment that lets go` : `${s.key} starts now${where}${past ? ', past what it waits on' : ''}`;
   // The answer says where it runs: an agent that starts an item for a sandbox reads at once that it went to a machine.
   const on = seatOf(go);
-  const place = on === MACHINE ? await machineOf(ctx, p.orgId, from, p) : `the agent ${on}`;
+  const place = on === MACHINE ? await machineOf(ctx, p.orgId, from, p) : `the agent ${go?.builder ?? on}`;
   const deaf = await unheard(ctx.db, { orgId: p.orgId, by: p.userId, ...(from ? { from } : {}), seat: on, scope: s.scope, builder: false });
   return { status: 'done', line: [line, ...(place ? [`it runs on ${place}`] : []), ...(deaf ? [deaf] : [])].join('; '), key: s.key };
 }
