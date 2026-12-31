@@ -8,6 +8,8 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { goReach, type Unreached } from '../tracking/go-reach.ts';
 import { atWork, goesHolding, type Go, type GoMove } from '../tracking/go.ts';
+import { wakingOf } from '../tracking/waking.ts';
+import { inHand } from '../sprout/chat-step.ts';
 import { starterNames } from '../tracking/started.ts';
 import { asksWho } from '../tracking/start-asks.ts';
 import { itemUrl } from './work-page.ts';
@@ -55,12 +57,16 @@ const MOVE_SAYS: Readonly<Record<GoMove, (n: { readonly who: string; readonly wh
   held: () => 'It waits for room under a limit. The hub starts it once the limit lets go.',
 };
 
+/** SQL: a Start's conversation on the item (aliased `i`) has a turn, or a message that begins one. */
+const TURNS = `exists (select 1 from sprout_conversations tc where tc.org_id = i.org_id and tc.item_id = i.id and tc.works = 'start' and ${inHand('tc')}
+  and (tc.state = 'working' or exists (select 1 from sprout_queue tq where tq.conversation_id = tc.id and tq.state in ('queued', 'taken'))))`;
+
 /** The go the page leads with, or none for an item nobody started. */
 export async function goLeadOf(ctx: AppContext, p: Principal, f: Found): Promise<GoLead | undefined> {
   const vis = visibleWhere(await reachOf(ctx, p), 3);
   const row = (
     await ctx.dbRead.query<{ id: string; key: string; title: string; slug: string; seen: boolean; busy: boolean; go: Go; plan: { key: string; title: string; slug: string } | null }>(
-      `select g.id, g.key, g.title, w.slug, g.go, exists (select 1 from items i where i.id = g.id and ${vis.sql}) as seen, (select ${atWork('i')} from items i where i.id = $2) as busy,
+      `select g.id, g.key, g.title, w.slug, g.go, exists (select 1 from items i where i.id = g.id and ${vis.sql}) as seen, (select ${atWork('i')} or ${TURNS} from items i where i.id = $2) as busy,
               (select jsonb_build_object('key', i.key, 'title', i.title, 'slug', pw.slug) from items i join workspaces pw on pw.id = i.workspace_id where i.id = g.go ->> 'plan' and ${vis.sql}) as plan
          from items g join workspaces w on w.id = g.workspace_id
         where g.org_id = $1 and g.id in ${goesHolding('$2')}
@@ -70,15 +76,17 @@ export async function goLeadOf(ctx: AppContext, p: Principal, f: Found): Promise
   )[0];
   if (!row) return undefined;
   const go = row.go;
+  // An agent on its way back to it is its move too, before the check hears of it.
+  const busy = row.busy || !!(await wakingOf(ctx, f.item));
   const you = go.by === p.userId;
   const name = you ? undefined : (await starterNames(ctx, p.orgId)).get(go.by);
   const n = you || !name ? { who: you ? 'you' : 'the person who started it', whose: you ? 'your' : 'their' } : { who: name, whose: `${name}'s` };
   // A builder at it now is its move, whatever the check last kept.
-  const move = row.busy ? 'run' : go.move;
-  const paused = go.paused && !row.busy;
-  const asks = go.held === 'right' && !paused && !row.busy;
+  const move = busy ? 'run' : go.move;
+  const paused = go.paused && !busy;
+  const asks = go.held === 'right' && !paused && !busy;
   // A start that waits for a yes goes on in the name of whoever says it, so what this person can reach stops nothing.
-  const stuck = row.busy || asks || go.move === 'proof' ? undefined : await goReach(ctx.dbRead, { orgId: p.orgId, scope: f.item.scope, go }, n);
+  const stuck = busy || asks || go.move === 'proof' ? undefined : await goReach(ctx.dbRead, { orgId: p.orgId, scope: f.item.scope, go }, n);
   const says = paused ? `${you ? 'You' : n.who.replace(/^./, (x) => x.toUpperCase())} paused it. It starts again only when started again.` : stuck ? stuck.why : asks ? `It waits for a yes from ${await asksWho({ db: ctx.dbRead }, f.item.workspaceId)}, who may start builders here.` : move ? MOVE_SAYS[move](n) : 'It is about to start.';
   const above = row.id === f.item.id || !row.seen ? undefined : { key: row.key, title: row.title, url: itemUrl(row.slug, row.key) };
   const plan = row.plan ? { key: row.plan.key, title: row.plan.title, url: itemUrl(row.plan.slug, row.plan.key) } : undefined;

@@ -9185,7 +9185,10 @@ a press ends it and opens a fresh one where it was, with `started: true`.
 A start that names another template or machine moves a
 run that rests: the hub ends that conversation and opens the item's run on
 the place named, so what it left on no branch stays behind. A run that rests is not at work: the item's page says
-Paused, with when its last turn ended, and Resume is that press. A run its
+Paused, with when its last turn ended, and Resume is that press. An answer
+on the item wakes that run in the answer's own write, so its page never says
+Paused while the run is on its way back. A press that meets a wake still due
+sends that wake, and the run hears it once. A run its
 person stops in the app it runs in stays paused too: the hub starts it
 again only when they speak there or start the item.
 

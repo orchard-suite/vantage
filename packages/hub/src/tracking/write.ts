@@ -32,6 +32,7 @@ import { findItem, findItems, findReadable, requireAuthor, requireNotManaged, ty
 import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
 import { appActor, appKindIds, requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
+import { turnWoken, wakeAnswered, type MadeWake } from './wake.ts';
 import { placement, type Place, type Placement } from './rank.ts';
 import { planned } from './plans.ts';
 import { checkTags, spaceTags, tagEvent } from './tags.ts';
@@ -138,9 +139,11 @@ export interface Pending {
 /** Runs one write: a repeat answered as before, the item read again under its row lock, and the events `act` makes appended; `act` answers none when nothing would change. */
 export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db, before: ItemState | undefined) => Promise<{ events: Pending[]; line: string; key: string; named: (s: ItemState) => ReturnType<typeof namedBy> }>): Promise<WriteAnswer> {
   const appended: Appended[] = [];
-  const answer = await written(c, itemId, act, appended).catch(async (err: unknown) => {
+  const woken: MadeWake[] = [];
+  const answer = await written(c, itemId, act, appended, woken).catch(async (err: unknown) => {
     if (err instanceof Rehearsed) {
       appended.length = 0;
+      woken.length = 0;
       return err.answer;
     }
     // A refusal under a standing delegation undoes the write, then tells the grantor (VAN-2010).
@@ -149,6 +152,7 @@ export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db
   });
   // Once the write is in, the people its events name are told (VAN-6001), and a run it stopped ends its turn; neither ever fails the write.
   if (appended.length) await Promise.all([interruptStopped(c.ctx, appended), c.quiet ? undefined : noticeWrite(c.ctx, actorOf(c.p), appended)]);
+  await turnWoken(c.ctx, woken);
   // An item handed to an agent is worked as its person, so the runtime is asked whether it holds their grant (VAN-3114).
   for (const a of appended) if (a.data.type === 'delegated' && a.data.to) await queueGrant(c.ctx, c.ctx.db, c.p.orgId, a.data.to.by);
   return answer;
@@ -167,7 +171,7 @@ async function refuseLocked(tx: Db, p: Principal, workspaceId: string | undefine
   if (locked) throw forbidden(prior ? await lockedItemText(tx, locked, prior) : await lockText(tx, locked));
 }
 
-async function written(c: Commit, itemId: string | undefined, act: Parameters<typeof commit>[2], appended: Appended[]): Promise<WriteAnswer> {
+async function written(c: Commit, itemId: string | undefined, act: Parameters<typeof commit>[2], appended: Appended[], woken: MadeWake[]): Promise<WriteAnswer> {
   return itemTransaction(c.ctx.db, async (tx) => {
     const prior = await answered(tx, c.p.orgId, c.key, actorOf(c.p).userId);
     if (prior) return { status: 'repeat' as const, line: prior.answer, key: prior.key };
@@ -207,6 +211,8 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     const shape = await shapeLines(tx, c.p, appended, c.quiet || c.brought, actorOf(c.p).run ?? undefined);
     // A worked item moves with its proof, in this same transaction: the item itself, its parent, and whatever names it as proof.
     const moved = await rework(tx, c.p.orgId, [...touched, ...(await dependents(tx, [...touched]))], appended);
+    // The session that waited on an answer is woken in the answer's own write, so no page ever says that nobody is on the work.
+    woken.splice(0, woken.length, ...(await wakeAnswered(tx, appended)));
     // An insight that an item came from, or that links what it became, is acted on (VAN-3032).
     const acted = [...(await actOnInsights(tx, c.p.orgId, out.events)).map((a) => `${a} acted on`), ...(await settleProposals(tx, [...touched], appended))];
     if (c.rehearse) throw new Rehearsed({ status: 'done', line: out.line, key: out.key });
