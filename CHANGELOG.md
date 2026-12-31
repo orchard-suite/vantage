@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.177.2](https://github.com/orchard-suite/vantage/compare/v11.177.1...v11.177.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** keep the model pill right on phones ([deda7d0](https://github.com/orchard-suite/vantage/commit/deda7d08da04f4684ff1d9b13f2738ffaa156c6e))
+
 ## [11.177.1](https://github.com/orchard-suite/vantage/compare/v11.177.0...v11.177.1) (2026-12-31)
 
 ### Bug Fixes
