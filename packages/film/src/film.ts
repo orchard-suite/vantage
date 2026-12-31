@@ -7,7 +7,8 @@
  * screen before each press beside it. Each has a line of
  * `films/looks.json`: how it looks, in 64 bits two pictures of one screen
  * nearly share, and how long the film plays or how big the picture is. One
- * that stops keeps what it had, if anything, and its line says where it
+ * that shows what it did before keeps its old file (same.ts), so a guide in
+ * a repository changes only where the app did. One that stops keeps what it had, if anything, and its line says where it
  * stopped, so the guide marks its page and never shows a broken one.
  */
 import { spawn } from 'node:child_process';
@@ -17,6 +18,8 @@ import { extname, join } from 'node:path';
 import { HAND, PEN } from '@vantage/render';
 import { findChrome } from '@vantage/renderer';
 import type { ActAnswer, ActAsk } from './act.ts';
+import { sameFilm, samePicture } from './same.ts';
+import type { Clock } from './clock.ts';
 import type { MarkPlace, ShootAnswer, ShootAsk } from './shoot.ts';
 import { PICTURES_SUFFIX, PRACTICES_SUFFIX, readPictures, readPractices, readWalk, WALK_SUFFIX, type Picture, type Practice } from './walk.ts';
 
@@ -28,9 +31,8 @@ export interface FilmOptions {
   readonly only?: readonly string[];
   readonly headers?: Readonly<Record<string, string>>;
   readonly state?: string;
-  readonly atOnce?: number;
-  /** How far the app's own clock was moved, in milliseconds: the browser's moves with it. */
-  readonly clock?: number;
+  /** The app's own clock, where it has one: each picture's browser starts at the moment it shows. */
+  readonly clock?: Clock;
 }
 export interface Filmed {
   readonly name: string;
@@ -39,6 +41,8 @@ export interface Filmed {
   /** A picture's size on the page it was taken of, in CSS pixels. */
   readonly width?: number;
   readonly height?: number;
+  /** It shows what it did before, so its old file stays. */
+  readonly same?: true;
   /** Where its walk stopped. */
   readonly broke?: string;
 }
@@ -54,8 +58,6 @@ interface Look {
 }
 /** Where a guide keeps its practices. */
 export const PRACTICES = 'pictures/practices';
-
-const AT_ONCE = 3;
 
 function run(cmd: string, args: readonly string[]): Promise<{ readonly code: number; readonly out: Buffer; readonly err: string }> {
   return new Promise((done, fail) => {
@@ -134,7 +136,16 @@ export async function film(o: FilmOptions): Promise<Filmed[]> {
         return { name, broke: answer.why };
       }
       const mp4 = join(out, `${name}.mp4`);
-      await ffmpeg(['-f', 'concat', '-safe', '0', '-i', join(work, 'frames.txt'), '-vf', `fps=25,scale=${Math.round(walk.size.width * 1.34 / 2) * 2}:-2:flags=lanczos,format=yuv420p`, '-c:v', 'libx264', '-preset', 'slow', '-crf', '24', '-movflags', '+faststart', '-an', mp4]);
+      const fresh = join(work, 'fresh.mp4');
+      await ffmpeg(['-f', 'concat', '-safe', '0', '-i', join(work, 'frames.txt'), '-vf', `fps=25,scale=${Math.round(walk.size.width * 1.34 / 2) * 2}:-2:flags=lanczos,format=yuv420p`, '-c:v', 'libx264', '-preset', 'slow', '-crf', '24', '-movflags', '+faststart', '-an', fresh]);
+      const was = looks[key];
+      if (was?.look && (await sameFilm(ffmpeg, mp4, fresh))) {
+        rmSync(join(out, `${name}.stopped.png`), { force: true });
+        const { broke: _, ...kept } = was;
+        looks[key] = kept;
+        return { name, bytes: statSync(mp4).size, same: true, ...(was.seconds !== undefined ? { seconds: was.seconds } : {}) };
+      }
+      copyFileSync(fresh, mp4);
       copyFileSync(join(work, 'still.png'), join(out, `${name}.png`));
       rmSync(join(out, `${name}.stopped.png`), { force: true });
       looks[key] = { look: await lookOf(join(out, `${name}.png`)), seconds: Math.round(answer.seconds * 10) / 10 };
@@ -174,12 +185,23 @@ export async function film(o: FilmOptions): Promise<Filmed[]> {
         }
         const { copy, name } = p;
         const imgs = [...copy.steps.map((s) => s.img), copy.end];
+        const size = { width: copy.width, height: copy.height, bytes: imgs.reduce((n, f) => n + statSync(join(work, f)).size, 0) };
+        const told = join(kept, `${name}.json`);
+        const same = await Promise.all(imgs.map((f) => samePicture(ffmpeg, join(kept, f), join(work, f))));
+        // A screen of it that shows what it did keeps its file, whatever the others do.
+        for (const [i, f] of imgs.entries()) if (same[i]) copyFileSync(join(kept, f), join(work, f));
+        if (looks[key]?.look && existsSync(told) && readFileSync(told, 'utf8') === JSON.stringify(copy) && same.every(Boolean)) {
+          rmSync(join(kept, `${name}.stopped.png`), { force: true });
+          looks[key] = { look: looks[key].look };
+          made.push({ name, ...size, same: true });
+          continue;
+        }
         drop(kept, name);
         for (const f of imgs) copyFileSync(join(work, f), join(kept, f));
-        writeFileSync(join(kept, `${name}.json`), JSON.stringify(copy));
+        writeFileSync(told, JSON.stringify(copy));
         // Its first screen stands for it: the ones after hold what the practice itself made.
         looks[key] = { look: await lookOf(join(kept, imgs[0]!)) };
-        made.push({ name, width: copy.width, height: copy.height, bytes: imgs.reduce((n, f) => n + statSync(join(kept, f)).size, 0) });
+        made.push({ name, ...size });
       }
       for (const shot of answer.shots) {
         const key = `pictures/${shot.name}.webp`;
@@ -188,10 +210,12 @@ export async function film(o: FilmOptions): Promise<Filmed[]> {
           continue;
         }
         const { name, width, height, marks } = shot;
-        copyFileSync(join(work, `${name}.webp`), join(to, `${name}.webp`));
+        const fresh = join(work, `${name}.webp`);
+        const same = looks[key]?.look && (await samePicture(ffmpeg, join(to, `${name}.webp`), fresh)) ? looks[key].look : undefined;
+        if (!same) copyFileSync(fresh, join(to, `${name}.webp`));
         rmSync(join(to, `${name}.stopped.png`), { force: true });
-        looks[key] = { look: await lookOf(join(to, `${name}.webp`)), width, height, ...(marks ? { marks } : {}) };
-        made.push({ name, width, height, bytes: statSync(join(to, `${name}.webp`)).size });
+        looks[key] = { look: same ?? (await lookOf(fresh)), width, height, ...(marks ? { marks } : {}) };
+        made.push({ name, width, height, bytes: statSync(join(to, `${name}.webp`)).size, ...(same ? { same: true as const } : {}) });
       }
     } finally {
       rmSync(work, { recursive: true, force: true });
@@ -216,12 +240,9 @@ export async function film(o: FilmOptions): Promise<Filmed[]> {
     }
   }
 
-  // The pictures come first: a film changes the app it is made in.
+  // The pictures come first: a film changes the app it is made in, for the next one too, so they go one after the other.
   if (pictures.length || practices.length) await shoot();
-  const queue = [...jobs];
-  await Promise.all(Array.from({ length: Math.min(o.atOnce ?? AT_ONCE, queue.length) }, async () => {
-    for (let j = queue.shift(); j; j = queue.shift()) made.push(await one(j));
-  }));
+  for (const job of jobs) made.push(await one(job));
   writeFileSync(book, `${JSON.stringify(Object.fromEntries(Object.entries(looks).sort(([a], [b]) => (a < b ? -1 : 1))), null, 2)}\n`);
   return made.sort((a, b) => (a.name < b.name ? -1 : 1));
 }

@@ -9,6 +9,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import type { Clock } from './clock.ts';
 import { atClock, doStep, Hand, SEE_MS, settled, whyOf } from './do.ts';
 import { stepWords, type Step, type Walk } from './walk.ts';
 
@@ -24,8 +25,8 @@ export interface ActAsk {
   readonly headers?: Readonly<Record<string, string>>;
   /** A Playwright storage state, for an app its reader signs in to. */
   readonly state?: string;
-  /** How far the app's clock was moved, in milliseconds. */
-  readonly clock?: number;
+  /** The app's own clock, where it has one. */
+  readonly clock?: Clock;
 }
 export type ActAnswer = { readonly ok: true; readonly seconds: number } | { readonly ok: false; readonly why: string };
 

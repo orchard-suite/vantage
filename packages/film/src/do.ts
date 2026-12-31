@@ -3,7 +3,8 @@
  * what it is and what it says, moves to it, and presses it. A film's hand
  * travels so a watcher can follow it; a picture's goes straight there.
  */
-import type { BrowserContext, Locator, Page } from 'playwright-core';
+import type { BrowserContext, Locator, Page, Request } from 'playwright-core';
+import { moveDate, type Clock } from './clock.ts';
 import type { DoStep, Target } from './walk.ts';
 
 /** How long a thing may take to be on the screen, and the pause that lets a person see what a press did. */
@@ -17,16 +18,11 @@ const STILL = { looks: 30, apartMs: 100 } as const;
 /** How often the hand goes after a thing that moved on its way there. */
 const REACHES = 5;
 
-/** Moves a browser's clock by this many milliseconds, for an app whose own clock was moved the same way. It runs on from there. */
-export const atClock = (context: BrowserContext, by: number): Promise<unknown> => context.addInitScript((off) => {
-  const Real = Date;
-  const now = (): number => Real.now() + off;
-  globalThis.Date = new Proxy(Real, {
-    construct: (t, args: unknown[], to) => Reflect.construct(t, args.length ? args : [now()], to === globalThis.Date ? t : to) as object,
-    apply: () => new Real(now()).toString(),
-    get: (t, k) => (k === 'now' ? now : (Reflect.get(t, k) as unknown)),
-  });
-}, by);
+/** Sets a browser's clock to what the app's own shows now. It runs on from there at the true speed, since a page waits by it. */
+export const atClock = async (context: BrowserContext, app: Clock): Promise<void> => {
+  const from = Date.now();
+  await context.addInitScript(`(${moveDate.toString()})(${JSON.stringify({ at: app.at + (from - app.from) / app.slow, from, slow: 1 } satisfies Clock)})`);
+};
 
 export function find(root: Page | Locator, t: Target): Locator {
   const from = t.in ? find(root, t.in) : root;
@@ -123,6 +119,31 @@ export class Hand {
 
 export async function settled(page: Page): Promise<void> {
   await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), undefined, { timeout: SEE_MS }).catch(() => undefined);
+}
+
+/** How often a page is asked whether it still waits for an answer, how many times in a row it must not, and when it is taken as it is. */
+const QUIET = { apartMs: 100, looks: 4, mostMs: 8000 } as const;
+
+/** Knows when a page has all it asked for: nothing it fetched is still on its way, but for the streams it listens on, and nothing on it says it is busy. */
+export class Quiet {
+  private readonly open = new Set<Request>();
+  private readonly page: Page;
+  constructor(page: Page) {
+    this.page = page;
+    const over = (r: Request): void => void this.open.delete(r);
+    page.on('request', (r) => r.resourceType() !== 'eventsource' && this.open.add(r));
+    page.on('requestfinished', over);
+    page.on('requestfailed', over);
+    page.on('response', (r) => /event-stream/.test(r.headers()['content-type'] ?? '') && over(r.request()));
+  }
+  async wait(): Promise<void> {
+    const until = Date.now() + QUIET.mostMs;
+    for (let still = 0; still < QUIET.looks && Date.now() < until; ) {
+      await this.page.waitForTimeout(QUIET.apartMs);
+      const busy = this.open.size > 0 || (await this.page.evaluate(() => document.querySelector('[aria-busy="true"]') !== null).catch(() => true));
+      still = busy ? 0 : still + 1;
+    }
+  }
 }
 
 /** Does one step, and waits until the page has answered it. `after` is how long a person is given to see what it did. */

@@ -1174,7 +1174,9 @@ reads small.
 
 `vantage film <guide folder> --at <url>` takes every picture and does every
 walk and practice in the running app. It keeps each picture, each film and
-its still, and `films/looks.json`, which says how each looks. A walk, a
+its still, and `films/looks.json`, which says how each looks. One whose
+screen did not change keeps the file it had, so what a run changes is what
+to look at. Take them as you write the page, and save them with it. A walk, a
 practice, or a picture that cannot find a thing says at which step it stopped, keeps the one it
 had, and marks its page: a film is also the check that its task still
 works. `vantage --help` lists its flags. Until one is made, a page stands
