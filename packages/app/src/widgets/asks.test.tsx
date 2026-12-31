@@ -15,6 +15,11 @@ const ask = (id: string) => ({
 });
 const data = (ids: string[]) => ({ rows: ids.map(ask), shown: 5, total: ids.length, lanes: { approve: ids.length, answer: 0, decide: 0, do: 0 } }) as never;
 
+/** Lets the page work until a thing is so: an answer comes when it comes, never within a number of milliseconds. */
+async function until(so: () => boolean): Promise<void> {
+  for (let turns = 0; turns < 500 && !so(); turns++) await act(() => new Promise((r) => setTimeout(r, 0)));
+}
+
 test('after an approve, the next ask in the lead keeps its Approve enabled', async () => {
   globalThis.fetch = (async () => new Response(JSON.stringify({ state: 'done' }), { status: 200, headers: { 'content-type': 'application/json' } })) as unknown as typeof fetch;
   let set: (d: never) => void = () => undefined;
@@ -29,7 +34,7 @@ test('after an approve, the next ask in the lead keeps its Approve enabled', asy
   const lead = () => container.querySelector('.ak-next button') as HTMLButtonElement;
   expect(lead().disabled).toBe(false);
   fireEvent.click(lead());
-  await act(() => new Promise((r) => setTimeout(r, 10)));
+  await until(() => container.querySelector('.ak-next h3')!.textContent!.includes('on b'));
   expect(container.querySelector('.ak-next h3')!.textContent).toContain('on b');
   expect(lead().disabled).toBe(false);
 });
@@ -50,14 +55,14 @@ test('a press goes out by its act\'s own method, leaves before the hub answers, 
   expect(title()).toContain('on b');
   expect(sent).toEqual(['PUT /api/x/a']);
   answer(new Response(JSON.stringify({ state: 'succeeded' }), { status: 200, headers: { 'content-type': 'application/json' } }));
-  await act(() => new Promise((r) => setTimeout(r, 10)));
+  await until(() => refreshed === 1);
   expect(refreshed).toBe(1);
   expect(title()).toContain('on b');
   fireEvent.click(container.querySelector('.ak-next button')!);
-  await act(() => new Promise((r) => setTimeout(r, 0)));
+  await until(() => title()!.includes('on c'));
   expect(title()).toContain('on c');
   answer(new Response(JSON.stringify({ state: 'failed', message: 'Not yours to approve' }), { status: 200, headers: { 'content-type': 'application/json' } }));
-  await act(() => new Promise((r) => setTimeout(r, 10)));
+  await until(() => title()!.includes('on b'));
   expect(title()).toContain('on b');
 });
 
@@ -77,7 +82,7 @@ test("the lead ask snoozes until a day and time on the reader's own clock, and s
     fireEvent.change(container.querySelector('input[name=day]')!, { target: { value: '2999-01-04' } });
     fireEvent.change(container.querySelector('input[name=time]')!, { target: { value: '09:00' } });
     fireEvent.submit(container.querySelector('.snooze-day')!);
-    await act(() => new Promise((r) => setTimeout(r, 10)));
+    await until(() => said.length > 0);
     expect(sent).toEqual([{ url: '/api/v1/items/orrery/hold', body: { snooze: '2999-01-04T15:00:00.000Z' } }]);
     expect(said[0]).toContain('Jan 4, 2999, 9:00 AM CST');
   } finally {
