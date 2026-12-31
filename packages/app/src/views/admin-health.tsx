@@ -2,7 +2,8 @@
  * The Health room's own parts (VAN-5048 point 4), in their fold: the
  * workers and their lanes with leases lost, the jobs that failed with
  * their last error, the search index against the database with Reindex,
- * and the stores with growth. How each part stands is its box at the top
+ * and the stores with growth. Apart from them, what the hub was searched
+ * for most (VAN-3127), which is no check. How each part stands is its box at the top
  * of the room.
  */
 import type { HealthModel } from '../../../hub/src/web/health.ts';
@@ -121,5 +122,37 @@ export function HealthParts({ h }: { readonly h: HealthModel }) {
         )}
       </section>
     </>
+  );
+}
+
+/** What the whole hub was searched for most in the window, under a heading of the room's own. */
+export function TopSearches({ s }: { readonly s: HealthModel['searches'] }) {
+  if (!s) return <p className="ld-none">Platform admins and org readers see what the hub was searched for.</p>;
+  if (!s.rows.length) return <p className="ld-none">Nobody searched in this window.</p>;
+  return (
+    <section className="runs-box" id="hl-searches" aria-label="Top searches">
+      <table className="run-items an-table an-words">
+        <thead>
+          <tr>
+            <th>Words</th>
+            <th className="n">Times</th>
+            <th className="n">Found nothing</th>
+            <th className="n hide-s">Days</th>
+            <th className="n">Last</th>
+          </tr>
+        </thead>
+        <tbody>
+          {s.rows.map((r) => (
+            <tr key={`${r.pattern ? 'p' : 'w'}:${r.words}`}>
+              <td>{r.pattern ? <code>{r.words}</code> : r.words}</td>
+              <td className="n">{r.times}</td>
+              <td className="n">{r.missed}</td>
+              <td className="n hide-s">{r.days}</td>
+              <td className="n">{r.last}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }

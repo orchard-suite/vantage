@@ -4,7 +4,7 @@
  * best matches first. Narrowing by kind or space is an address, so the back
  * button and a shared link keep it.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { dayOf, shortDay } from '../../../hub/src/day.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { KIND_ICON, KIND_ONE, KIND_WORD, SEARCH_KINDS, searchHref, type SearchKind, type SearchRow } from '../../../hub/src/web/search-model.ts';
@@ -16,6 +16,7 @@ import { HitMark } from '../frame/palette.tsx';
 import { Time } from '../kit/time.tsx';
 import { Results } from './files.tsx';
 import { didIt } from '../lib/did.ts';
+import { searched } from '../lib/searched.ts';
 import { readsAsQuery } from '../../../hub/src/tracking/query.ts';
 
 /** A passage as Postgres marked it: `<b>` around each match, everything else plain words. */
@@ -115,6 +116,14 @@ export function SearchView({ view: m }: { readonly view: ViewOf<'search'> }) {
   const inSpace = m.space ? m.rows.filter((r) => r.space === m.space) : m.rows;
   const shown = m.only ? inSpace.filter((r) => r.kind === m.only) : inSpace;
   const count = (k: SearchKind): number => inSpace.filter((r) => r.kind === k).length;
+  const narrowed = m.only !== undefined || m.space !== undefined;
+  // The reader's own files sit in no space and are none of these kinds, so they show while nothing narrows the search.
+  const files = Boolean(m.files) && !narrowed;
+  const [filed, setFiled] = useState<{ readonly q: string; readonly found: boolean }>();
+  const found = m.rows.length > 0 || (files ? (filed?.q === m.q ? filed.found : undefined) : false);
+  useEffect(() => {
+    if (m.q && found !== undefined) searched(m.q, found);
+  }, [m.q, found]);
   // The box is keyed by the words, so a search from the palette fills it anew.
   const box = <SearchBox key={m.q} m={m} count={inSpace.length} />;
   if (!m.q)
@@ -126,9 +135,6 @@ export function SearchView({ view: m }: { readonly view: ViewOf<'search'> }) {
         </p>
       </div>
     );
-  const narrowed = m.only !== undefined || m.space !== undefined;
-  // The reader's own files sit in no space and are none of these kinds, so they show while nothing narrows the search.
-  const files = Boolean(m.files) && !narrowed;
   return (
     <div className="searchpage">
       {box}
@@ -168,7 +174,7 @@ export function SearchView({ view: m }: { readonly view: ViewOf<'search'> }) {
           <h2 className="lgrp-h" id="sr-files">
             Your files
           </h2>
-          <Results q={m.q} />
+          <Results q={m.q} onSettled={(q, any) => setFiled({ q, found: any })} />
         </section>
       ) : null}
     </div>

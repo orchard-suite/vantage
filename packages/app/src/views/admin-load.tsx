@@ -14,7 +14,7 @@ import type { LookRow, SeaGroup } from '../../../hub/src/web/admin-load-checks.t
 import { PageHeader } from '../kit/marks.tsx';
 import { Segmented } from '../kit/controls.tsx';
 import { CallButton } from '../kit/settings.tsx';
-import { HealthParts } from './admin-health.tsx';
+import { HealthParts, TopSearches } from './admin-health.tsx';
 import { Budgets } from './admin-load-budgets.tsx';
 import { Fold } from './admin-load-folds.tsx';
 import { Mark, Spark } from './admin-load-kit.tsx';
@@ -189,6 +189,12 @@ export function AdminHealth({ view: m }: { readonly view: Load }) {
             </Fold>
           ))}
         </div>
+
+        <h2 className="ld-h" id="searches">
+          Top searches
+        </h2>
+        <p className="ld-say">What people and agents looked for most{m.health.searches ? ` since ${m.health.searches.since}` : ''}. Who asked is never kept, and words from personal and restricted spaces are left out.</p>
+        <TopSearches s={m.health.searches} />
       </div>
     </div>
   );
