@@ -41,5 +41,5 @@ export function planServers(room: Room | undefined, lines: readonly string[]): P
   const left = (cpu: number, memory: number): BoxSize => ({ cpu: Math.max(0, cpu - every.cpu), memory: Math.max(0, memory - every.memory) });
   const all = listed.map((s): PlanServer => (has && s === now ? { ...s, room: left(has.cpu, has.memory), now: true } : { ...s, room: left(s.cores - 0.1 - 0.01 * s.cores, s.memory * SEEN - system) }));
   if (now || !has) return all;
-  return [{ name: 'Today’s', cores: Math.ceil(has.cpu), memory: Math.round(has.memory), room: left(has.cpu, has.memory), now: true }, ...all];
+  return [{ name: 'Current', cores: Math.ceil(has.cpu), memory: Math.round(has.memory), room: left(has.cpu, has.memory), now: true }, ...all];
 }
