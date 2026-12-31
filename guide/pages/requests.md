@@ -58,6 +58,17 @@ You see only the jobs of spaces you can open, and jobs that could work for you. 
 
 The form knows a job by the words that say what it does. If a job has no such words, the form never finds it.
 
+### Ask in a conversation instead {#ask-in-chat}
+
+You do not need the form, or the name of the team. Open [Sprout](view:sprout) and say what you need, in your own words: "The freezer in my store leaks. Can someone fix it?"
+
+1. Sprout looks at what the teams you can ask have already written.
+2. If a help page answers you, it gives you the page. If someone asked for the same thing, it shows you that request. Say "Add me to it" to join. Nothing new is sent.
+3. If nothing answers, Sprout sends the request for you, in your name. If the team's form needs something you did not say, such as which store, it asks you first.
+4. It gives you a link to the request.
+
+From there it is like any request you send. You get an email at each step, and it is in **Your requests**.
+
 ### Add a person who needs it too {#add-a-person}
 
 1. Open a request you asked for.

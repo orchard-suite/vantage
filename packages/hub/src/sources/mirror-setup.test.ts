@@ -340,15 +340,15 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
       Pass: [does('action', 'sets a field: Due Date', { is: 'set', field: due, value: null }), does('action', 'sets a field: Priority', { is: 'set', field: priority, value: 'Someday' })],
     };
     const flow = { ...FLOW, transitions: FLOW.transitions.map((t) => ({ ...t, who: undefined, rules: rules[t.name] ?? [] })) };
-    const setup: TrackerSetup = { ...SETUP, workflows: [flow], creates: [{ type: 'Task', needs: [field('summary', 'Summary'), due, assignee, field('components', 'Components')] }] };
+    const setup: TrackerSetup = { ...SETUP, components: { list: [{ id: '1', name: 'Web' }] }, workflows: [flow], creates: [{ type: 'Task', needs: [field('summary', 'Summary'), due, assignee, field('components', 'Components'), field('environment', 'Environment')] }] };
     const def = async () => (await kindNamed(m.t.ctx.db, m.source.org_id, 'shop-jira/shop'))!.definition;
     const asks = async () => Object.fromEntries((await def()).moves.flatMap(({ from, to, needs, form, set, owner }) => (needs || form || set || owner ? [[`${from} > ${to}`, { ...(needs ? { needs } : {}), ...(form ? { form } : {}), ...(set ? { set } : {}), ...(owner ? { owner } : {}) }]] : [])));
     const must = async () => (await def()).labels.filter((l) => l.required && l.name !== 'type').map((l) => l.name);
     const r = await applyTrackerSetup(m.t.ctx, m.source, setup);
     expect(await asks()).toEqual({ 'todo > in-progress': { set: { priority: 'high' }, owner: 'actor' }, 'in-progress > qa': { needs: ['label:due'], form: ['label:priority', 'owner'] } });
-    expect(await must()).toEqual(['due']);
+    expect(await must()).toEqual(['component', 'due']);
     expect(r?.lines.filter((l) => l.includes('come across') && !l.startsWith('board'))).toEqual([
-      'new items of shop-jira/shop: a field its tracker asks for does not come across: Components (the mapping does not place it)',
+      'new items of shop-jira/shop: a field its tracker asks for does not come across: Environment (the mapping does not place it)',
       'workflow SHOP delivery, move Ready for QA: a check that does not come across whole: checks a field: Due Date, Client Program (Client Program: the mapping does not place it)',
       'workflow SHOP delivery, move Pass: an action that does not come across: sets a field: Due Date (Due Date: label due is never cleared)',
       'workflow SHOP delivery, move Pass: an action that does not come across: sets a field: Priority (Priority: the mapping has no value for Someday)',
@@ -356,7 +356,7 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     expect((await applyTrackerSetup(m.t.ctx, m.source, setup))?.drawn).toEqual([]);
     // What the tracker stops asking goes, and a run that could not read it keeps it.
     await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, workflows_unread: 'Jira answered 403', creates_unread: 'Jira answered 403' });
-    expect([Object.keys(await asks()).length, await must()]).toEqual([2, ['due']]);
+    expect([Object.keys(await asks()).length, await must()]).toEqual([2, ['component', 'due']]);
     await applyTrackerSetup(m.t.ctx, m.source, { ...setup, creates: [{ type: 'Task', needs: [] }], workflows: [{ ...flow, transitions: flow.transitions.map((t) => (t.name === 'Ready for QA' ? { ...t, rules: [] } : t)) }] });
     expect(Object.keys(await asks())).toEqual(['todo > in-progress', 'qa > done']);
     expect(await must()).toEqual([]);

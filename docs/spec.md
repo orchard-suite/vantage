@@ -80,7 +80,8 @@ that were made for the operator to confirm or overturn.
 - **Owner** (of an item): the system whose business the item is. It keeps
   the content; the hub keeps the item.
 - **Label**: a flat display value an owner publishes on its item. Shown,
-  sorted, and filtered, never understood. A label holds one value, and a
+  sorted, and filtered, never understood. A label holds one value, but a
+  choice a mirror fills from its tracker's list may hold several, and a
   label and each choice may carry a hint that tells a writer when it
   applies.
 - **Tag**: a plain word an item carries, with no key or value, such as
@@ -4469,6 +4470,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   restricted space keeps them beside the item, out of search and of the history,
   any other leaves them in the tracker, and a mirror that wrote them as labels
   is swept. The desk opens to the organization when its space takes over.
+  The project's components are the choices of one field of the mirror's kind that
+  holds several (VAN-3175 point 1, VAN-3219), the tracker's own list, which only
+  a mirror may add; one whose default assignee is a person or its lead is a rule
+  that gives each new item in it to them, from the cutover (VAN-3176).
   The project's automation rules are rules of the mirror's kind (VAN-3176), run
   by the hub from the cutover; one with a step that has no form here is not
   written, and a step that reaches outside is named for the estate to build as
@@ -5118,7 +5123,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   public view are matched. The same read gives the writing notes a filing
   would get, and it files nothing. The request page asks it as a person
   types (`POST /requests/<space>/answers`); an agent asks it with a find
-  in `request/<space>`; the answer to an agent's filing names what is
+  in `request/<space>`, which also says what a filing needs, and reads
+  `request` for the spaces that take one from its person; Sprout makes
+  the same reads in chat, and files as the person when nothing answers;
+  the answer to an agent's filing names what is
   close to it; and the request's own page offers its team the help pages,
   each sent to the asker as a public note in one press.
 - **A job that does what was asked** (VAN-3155 point 20). The jobs are a

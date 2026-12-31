@@ -19,7 +19,7 @@ import { ASIDE } from '../tracking/zoom-read.ts';
 import type { AtWork } from '../tracking/fuse.ts';
 import { openWaits, type OpenWait } from '../tracking/facts.ts';
 import { asks } from '../tracking/questions.ts';
-import { headOf } from '../tracking/question-shape.ts';
+import { askTitle } from '../tracking/question-shape.ts';
 import type { Question } from '../tracking/state.ts';
 import { startedOn } from '../tracking/started.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
@@ -252,7 +252,7 @@ export async function atWorkNow(ctx: AppContext, p: Principal, work: readonly At
   for (const r of rest) if (r.runs) plans.set(r.plan!, { key: r.plan!, title: r.plan_title!, n: (plans.get(r.plan!)?.n ?? 0) + 1 });
   return {
     at: [...groups.values()].sort((a, b) => Number(!a.plan) - Number(!b.plan) || b.rows.length - a.rows.length),
-    you: shown(you.map(({ r, q }) => ({ ...row(r, q ? `since ${sinceText(q.at)}` : r.runs ? YOUR_TURN : started.get(r.key)!.turn), ...(q ? { asks: q.header ?? headOf(q.text) } : {}), ...(q?.run && kept.has(q.run) ? { run: runHref(q.run) } : {}), ...(r.runs ? { plan: r.plan_title! } : {}) }))),
+    you: shown(you.map(({ r, q }) => ({ ...row(r, q ? `since ${sinceText(q.at)}` : r.runs ? YOUR_TURN : started.get(r.key)!.turn), ...(q ? { asks: askTitle(q) } : {}), ...(q?.run && kept.has(q.run) ? { run: runHref(q.run) } : {}), ...(r.runs ? { plan: r.plan_title! } : {}) }))),
     waiting: { ...shown(loose.map((r) => row(r, r.after?.length ? startsAfter(r.after) : started.get(r.key)!.turn))), plans: [...plans.values()] },
   };
 }

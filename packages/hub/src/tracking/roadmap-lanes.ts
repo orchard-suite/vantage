@@ -37,7 +37,7 @@ const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** What a reader is offered to read lanes by: every item's own fields, then each label with a choice of values. The timeline's own lanes are its epics and parents already, so those two are read only when a caller names them. */
 export function laneFieldsOf(kinds: readonly KindRow[]): LaneField[] {
   const labels = new Map<string, string>();
-  for (const k of kinds) for (const l of k.definition.labels) if (l.type === 'choice' && !FIELDS.some((f) => f.id === l.name)) labels.set(l.name, labels.get(l.name) ?? l.title ?? capital(l.name));
+  for (const k of kinds) for (const l of k.definition.labels) if (l.type === 'choice' && !l.several && !FIELDS.some((f) => f.id === l.name)) labels.set(l.name, labels.get(l.name) ?? l.title ?? capital(l.name));
   return [...FIELDS.filter((f) => f.id !== 'epic' && f.id !== 'parent' && (f.id !== 'kind' || kinds.length > 1)), ...[...labels].map(([id, text]) => ({ id, text }))];
 }
 

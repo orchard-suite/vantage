@@ -24,12 +24,15 @@ export interface TodayRead {
   readonly widgets: TodayWidgets;
   /** The shared dashboards the reader hid from their tabs. */
   readonly hiddenTabs: readonly string[];
+  /** The reader asked for Today by name, so they get it whoever they are. */
+  readonly named: boolean;
 }
 
-/** Today for the reader. */
-export async function todayModel(ctx: AppContext, p: Principal, i: TodayRead): Promise<TodayModel> {
+/** Today for the reader; none for a person who asks and writes in no space but their own, whose home is what they asked (VAN-3155 point 14). Who they are is read beside their queue, so it costs no trip of its own. */
+export async function todayModel(ctx: AppContext, p: Principal, i: TodayRead): Promise<TodayModel | undefined> {
   const names = new Map(i.workspaces.map((w) => [w.slug, spaceName(w, p.userId)]));
   const [{ desk, mine }, facts] = await Promise.all([deskOf(ctx, p, (s) => names.get(s) ?? s), factsOf(ctx, p)]);
+  if (facts.asker && !i.named) return undefined;
   const inbox = Promise.resolve({ desk, mine });
   const env: WidgetEnv = { ctx, p, inbox: () => inbox, day: dayOf(), once: memo() };
   const picks = todayPicks(i.widgets, facts);

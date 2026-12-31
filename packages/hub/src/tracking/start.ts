@@ -34,7 +34,6 @@ import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
-import { plainText } from '../decisions/lead.ts';
 import { money } from '../web/spend-words.ts';
 import { itemUrl } from '../web/work-views.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
@@ -55,7 +54,7 @@ import { answerRetry, retryAsked } from './retry.ts';
 import { lockedWhile, lockOf, requireFree } from './lock.ts';
 import { fitLine, planFit } from './plan-fit.ts';
 import { startOf } from './start-asks.ts';
-import { headOf } from './question-shape.ts';
+import { askTitle } from './question-shape.ts';
 import { refuseStart } from './seen.ts';
 import { startFirst, type StartFirst } from './start-first.ts';
 import { workOutAgain } from './plan-graph.ts';
@@ -424,13 +423,9 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
   return { status: 'done', line: [line, ...(place ? [`it runs on ${place}`] : []), ...(deaf ? [deaf] : [])].join('; '), key: s.key };
 }
 
-/** The most of an ask's own words the answer to a start repeats. */
-const ASK_MAX = 80;
-
-/** An open ask in few words: what kind it is, and its header, else its title or the start of its first line. */
+/** An open ask in few words: what kind it is, and its title. */
 function askName(q: Question): string {
-  const line = plainText(headOf(q.text));
-  return `the ${q.step ? 'step' : 'question'} "${q.header || (line.length > ASK_MAX ? `${line.slice(0, ASK_MAX - 1).trimEnd()}…` : line)}"`;
+  return `the ${q.step ? 'step' : 'question'} "${askTitle(q)}"`;
 }
 
 /** Who may say yes to a start of these items, across their spaces, in a sentence's words. */

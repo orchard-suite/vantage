@@ -37,6 +37,7 @@ async function seeded(yaml = OLD) {
 describe('a relabel map', () => {
   test('names only labels the kind no longer has, each to a label it has, or drop', () => {
     expect(() => kind('kind: { prefix: TG, name: T, base: goal, relabel: { weight: drop } }\nviews: []\n')).toThrow('relabels weight, which it still has');
+    expect(() => kind('kind: { prefix: TG, name: T, base: goal, labels: [{ name: part, type: choice, several: true, choices: ["a, b"] }] }\nviews: []\n')).toThrow('no choice may hold that: a, b');
     expect(() => kind('kind: { prefix: TG, name: T, base: goal, relabel: { horizon: nowhere } }\nviews: []\n')).toThrow('relabels horizon to nowhere, which it does not have');
     expect(kind('kind: { prefix: TG, name: T, base: goal, relabel: { horizon: drop, promised: due } }\nviews: []\n')?.relabel).toEqual({ horizon: 'drop', promised: 'due' });
   });

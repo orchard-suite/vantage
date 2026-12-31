@@ -15,6 +15,21 @@ views:
 `;
 const PAGES = { 'pages/refunds.md': '# Get a refund\n\nOpen the order and press Refund. The money comes back in three days.\n', 'pages/hours.md': '# Opening hours\n\nNine to five.\n' };
 const LEDGER = 'title: Ledger\nviews:\n  - {id: margin, kind: doc, title: Refund margin, file: pages/margin.md}\n';
+/** A depot whose requests name their bay, and whose repairs name who approves them; `secret` is the team's. */
+const DEPOT = `title: Depot requests
+kind:
+  prefix: DEP
+  name: Depot requests
+  base: request
+  labels:
+    - { name: bay, type: choice, choices: [east, west], required: true, hint: Where it stands. }
+    - { name: lead, type: text }
+    - { name: by, type: date }
+    - { name: secret, type: text }
+  types:
+    - { name: repair, title: A repair, nature: problem, asks: [bay, lead, by], approvers: ["label:lead"] }
+views: []
+`;
 
 /** Ada runs the shop. Bob and Cy may ask it for things; Dee may not. */
 const shop = world(async (t) => {
@@ -95,7 +110,7 @@ describe('what answers a request', () => {
 
   test('an agent gets the pages, the requests, and the notes a filing would get from one read that files nothing, and is told of a close one when it files', async () => {
     const t = await shop();
-    const { ada, bob, cy } = t.made;
+    const { ada, bob, cy, dee } = t.made;
     await put(t.ctx, bob.principal, { kind: 'ASK', title: 'Send a refund back to a gift card', labels: { type: 'change' } }, 'k1');
     const c = await agent(t, cy.headers);
     const long = `${'The refund that a shopper who paid with a gift card gets has to go back, in the end, to the very card that the shopper, or whoever gave it, paid with at the counter, '.repeat(3)}and no other.`;
@@ -109,6 +124,25 @@ describe('what answers a request', () => {
     for (const line of said.split('\n').filter((l) => l.includes('reads hard'))) expect(filed).toContain(line.trim());
     expect(await c.call('vantage_read', { address: 'request/shop' })).toContain('Opening hours');
     expect(await c.call('vantage_outline', { address: 'shop/work/shop-requests' })).toContain('"in": "request/shop"');
+
+    // An agent whose person names no space finds the door by itself, and one who may ask nowhere is shown none.
+    const a = await agent(t, ada.headers);
+    await a.call('vantage_workspaces', { action: 'create', name: 'Depot', slug: 'depot' });
+    await a.call('vantage_workspaces', { action: 'members', slug: 'depot', members: [{ who: 'cy@example.com', role: 'filer' }] });
+    await a.call('vantage_write', { writes: [{ address: 'depot/requests', text: DEPOT }] });
+    await t.ctx.db.query("delete from filers where subject_kind = 'org'");
+    const doors = await c.call('vantage_read', { address: 'request' });
+    expect(doors).toMatch(/request\/depot .*A repair[^]*request\/shop .*Question, Problem, Change/);
+    expect(await (await agent(t, bob.headers)).call('vantage_read', { address: 'request' })).not.toContain('depot');
+    expect(await (await agent(t, dee.headers)).call('vantage_outline', { address: 'request' })).toContain('no space takes a request');
+    // What a filing needs comes with what answers it: a needed field, an approver, and one that may be left out.
+    const needs = await c.call('vantage_find', { query: 'Mend the lift', in: 'request/depot' });
+    expect(needs).toMatch(/bay \(required, one of: east, west\): Where it stands/);
+    expect(needs).toMatch(/lead \(text\); repair needs it: the email of who approves/);
+    expect(needs).toContain('  by (date)');
+    expect(needs).not.toContain('secret');
+    // The second request of one conversation is told nothing of order, which is the team's to set.
+    expect(await c.call('vantage_write', { writes: [{ address: 'depot/requests', text: '---\ntitle: Mend the lift\nlabels: { type: repair, bay: east, lead: bob@example.com }\n---\n' }] })).not.toContain('stands apart');
 
     // Its team answers from the pages that fit, in one note its asker reads.
     const page = await t.app.request('/w/shop/work/ASK-1', { headers: { ...ada.headers, [PAGE_HEADER]: '1' } });

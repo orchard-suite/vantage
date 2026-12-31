@@ -12,13 +12,14 @@
  * the kind's board (`mirror-boards.ts`). Each version is a milestone
  * (`mirror-versions.ts`), and each shared dashboard a dashboard of the space
  * (`mirror-dashboards.ts`). Each of its automation rules is a rule of the
- * kinds (`mirror-rules.ts`). A mapping that changes owes a full
+ * kinds (`mirror-rules.ts`), and whom each component assigns is one too
+ * (`mirror-components.ts`). A mapping that changes owes a full
  * read, so every item takes its exact status on the next run; the tickets
  * of this run are written by the new mapping already. What did not come
  * across is kept on the mirror (`setup`), for its Settings and its answer.
  * A setup that changes nothing writes nothing.
  */
-import type { SetupDashboards, TrackerSetup } from '@vantage/connectors';
+import { componentValue, type SetupDashboards, type TrackerSetup } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { dayOf } from '../day.ts';
@@ -27,8 +28,9 @@ import { placeOf } from '../prefs/display.ts';
 import { isShipped, kindById, kindNamed, shippedDef, type KindDef, type KindRow } from '../tracking/kinds.ts';
 import { parseMapping, type Mapping } from '../tracking/import-map.ts';
 import { inKindTerms } from '../tracking/import-kinds.ts';
+import { dropGoneComponents, keepComponentNames, mirrorComponents } from './mirror-components.ts';
 import { newNeeds, NO_ASKS, type KeptAsks, type LeftField } from './mirror-asks.ts';
-import { dropLabels, placedKinds, requireLabels, withStandardLabels } from './mirror-kind.ts';
+import { declareMirrorLabels, dropLabels, placedKinds, requireLabels, withStandardLabels } from './mirror-kind.ts';
 import { contactFields, contactLabels, contactMapping, sweepContacts, type FieldNames, type KeptContacts } from './mirror-contacts.ts';
 import { deskJql, deskTargets, deskTypes, keepTargets, queueBoards, withAsks, type MirrorDesk } from './mirror-desk.ts';
 import type { JqlLabel } from './jql.ts';
@@ -62,6 +64,8 @@ export interface MirrorSetup {
   readonly places?: readonly KeptPlace[];
   /** Whether it has read the tracker's versions once: a mirror whose tickets were read before it did reads them all again, for the versions each names. */
   readonly versions?: boolean;
+  /** Each component's value by its id there, so the next run tells one renamed or removed. */
+  readonly components?: Readonly<Record<string, string>>;
   /** What it wrote of the tracker's own asks on each kind, by its address, so the next run tells them from an owner's. */
   readonly asks?: Readonly<Record<string, KeptAsks>>;
   /** What it keeps of a service desk (`mirror-desk.ts`); absent for a project that is none. */
@@ -80,6 +84,13 @@ function labelFields(mapping: Mapping, setup: TrackerSetup, desk: MirrorDesk | u
     out.set(field.toLowerCase(), l);
     const name = names.get(field.toLowerCase());
     if (name && !out.has(name)) out.set(name, l);
+  }
+  // A filter names a component by its id or its name, where the field holds its value.
+  const component = out.get('components');
+  if (component) {
+    const values = new Map((setup.components?.list ?? []).flatMap((c): [string, string | undefined][] => [c.id, c.name].map((n) => [n, component.values ? component.values[componentValue(c.name)] : componentValue(c.name)])));
+    const l = { label: component.label, values: { ...component.values, ...Object.fromEntries([...values].flatMap(([n, v]) => (v ? [[n, v]] : []))) } };
+    for (const name of ['components', 'component']) out.set(name, l);
   }
   // A filter names the issue type by any of three names.
   const type = out.get('issue type');
@@ -151,7 +162,9 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
       return false;
     }
   };
-  const placed = await placedKinds(ctx, m.workspace_id, home, mapping);
+  // The field each component is a value of stands before a rule or a new item's asks name it.
+  if (setup.components?.list.length) await declareMirrorLabels(ctx, p, m.workspace_id, home, carried, { components: setup.components.list.map((c) => componentValue(c.name)) }).catch((err: unknown) => (lines.push(`components: their field was not declared: ${(err as Error).message}`), []));
+  const placed = await placedKinds(ctx, m.workspace_id, (await kindById(ctx.db, home.id)) ?? home, mapping);
   for (const kind of placed) {
     const statuses = kindStatuses(setup, mapping, kind, home);
     if (!statuses.length) continue;
@@ -246,11 +259,14 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   const kinds = [...flows.values()].sort((a, b) => Number(b.kind.id === home.id) - Number(a.kind.id === home.id));
   const rules = await mirrorRules(ctx, p, { project: m.project, home: home.address, kinds, setup, mapping, labels, named });
   lines.push(...rules.lines);
+  const assigns = setup.components ? await mirrorComponents(ctx, p, m, kinds.map((k) => k.kind), setup.components, carried) : undefined;
+  lines.push(...(assigns?.lines ?? []), ...(setup.components ? await dropGoneComponents(ctx, p, kinds.map((k) => k.kind), setup.components, carried) : []));
+  const components = await keepComponentNames(ctx, m, setup.components, carried);
   const known = await keepVersions(ctx, p, m, setup, lines);
   const tiles = setup.dashboards ? tilePlace(m.project, setup, setup.dashboards, { placed, undrawn: placed.some((k) => !flows.has(k.address) && kindStatuses(setup, mapping, k, home).length > 0), flows: [...flows.values()], mapping, labels }) : undefined;
   const drew = setup.dashboards && ws && tiles ? await keepDashboards(ctx, m, ws.slug, setup.dashboards, tiles, lines) : undefined;
-  await ctx.db.query('update workspace_mirrors set setup = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify({ read: new Date().toISOString(), lines, places, ...(known ? { versions: true } : {}), ...(Object.keys(asks).length ? { asks } : {}), ...(desk ? { desk } : {}), ...(contacts ? { contacts } : {}) } satisfies MirrorSetup)]);
-  ctx.log.info('mirror.setup.kept', { workspaceId: m.workspace_id, sourceId: source.id, statuses: setup.statuses.length, boards: setup.boards.length, drawn: drawn.length, remapped: text !== undefined, views, rules: rules.written, lines: lines.length });
+  await ctx.db.query('update workspace_mirrors set setup = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify({ read: new Date().toISOString(), lines, places, ...(known ? { versions: true } : {}), ...(components ? { components } : {}), ...(Object.keys(asks).length ? { asks } : {}), ...(desk ? { desk } : {}), ...(contacts ? { contacts } : {}) } satisfies MirrorSetup)]);
+  ctx.log.info('mirror.setup.kept', { workspaceId: m.workspace_id, sourceId: source.id, statuses: setup.statuses.length, boards: setup.boards.length, drawn: drawn.length, remapped: text !== undefined, views, rules: rules.written, assigns: assigns?.written ?? 0, lines: lines.length });
   const outcome: SetupOutcome = { mapping: carried, place: tiles?.jql ?? (own.find((x) => x.kind === home.address) ?? own[0])?.at, boards: boardOutcomes(setup.boards, boards), undrawn, moves, movesUnread: [...unreadMoves], unasked, asksUnread: [...unreadAsks], rules: rules.became, ...(setup.desk ? { desk: { requests: desk!.requests, queues: boardOutcomes(queues, boards), targets: promised!.became, approvals: flows.has(home.address) } } : {}), contacts: { fields: contactFields(carried), held: holdsContacts(ws?.level), names }, ...(drew ? { drew } : {}), lines };
   return { drawn, remapped: text !== undefined, views, lines, outcome };
 }

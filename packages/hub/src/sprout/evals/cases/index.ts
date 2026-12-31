@@ -10,6 +10,8 @@ import answersLast from './answers-last.ts';
 import contractIsWord from './contract-is-word.ts';
 import countsWhatIsMissing from './counts-what-is-missing.ts';
 import deckGoesOut from './deck-goes-out.ts';
+import deskAnswersFirst from './desk-answers-first.ts';
+import deskFilesForThem from './desk-files-for-them.ts';
 import offersWhatFits from './offers-what-fits.ts';
 import offersWork from './offers-work.ts';
 import personaCannotUndo from './persona-cannot-undo.ts';
@@ -35,6 +37,8 @@ export const CASES: Readonly<Record<string, SproutCase>> = {
   'contract-is-word': contractIsWord,
   'counts-what-is-missing': countsWhatIsMissing,
   'deck-goes-out': deckGoesOut,
+  'desk-answers-first': deskAnswersFirst,
+  'desk-files-for-them': deskFilesForThem,
   'offers-what-fits': offersWhatFits,
   'offers-work': offersWork,
   'persona-cannot-undo': personaCannotUndo,

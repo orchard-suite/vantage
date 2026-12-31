@@ -43,7 +43,7 @@ describe('a mirror carries the custom fields its mapping names', () => {
     expect(r.body['declared']).toEqual(['shop-jira/shop: tier (choice)']);
     const config = (await servedConfig(s.t.ctx, (await sourceById(s.t.ctx.db, 'jm1'))!)) as Record<string, unknown>;
     expect(config).toMatchObject({ project: 'SHOP', readAll: true });
-    expect(config['fields']).toEqual(['Issue Type', 'Status', 'Assignee', 'Priority', 'Project Number', 'Client Program', 'Regions', 'Story Points', 'Launch', 'Reviewer', 'Client Tier']);
+    expect(config['fields']).toEqual(['Issue Type', 'Status', 'Assignee', 'Priority', 'Project Number', 'Client Program', 'Regions', 'Story Points', 'Launch', 'Reviewer', 'Client Tier', 'Components']);
   });
 
   test("the first values Jira sends declare each custom label by what it holds, and every item gets them, people mapped as an owner is", async () => {

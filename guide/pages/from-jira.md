@@ -5,7 +5,7 @@
 | Project | [Space](view:spaces) | It also holds pages, slides, and decisions. |
 | Issue | [Item](view:items) | It lists what must be true when it is done. |
 | Epic | [Epic](view:epics) | It always ends. A part of the product that lasts is a domain. |
-| Component | [Domain and feature](view:epics) | A feature is one thing a person can do. An item names the feature it changes. |
+| Component | [Domain and feature](view:epics) | A feature is one thing a person can do. An item names the feature it changes. A copy that follows Jira keeps your components too, in a **Component** field. |
 | Sprint | [Sprint](view:plans) | It is a plan with dates. A plan can also have no dates. |
 | Status | [Stage](view:items) | Vantage sets it from proof, such as a release. |
 | Assignee | [Owner](view:items) | The owner answers for the work. An agent may do the building. |
