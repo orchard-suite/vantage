@@ -2,8 +2,8 @@
 /**
  * The facts of a conversation's life drawn on their own: a rule where its
  * session changed under it (the engine replaced under a turn, a cut turn
- * resumed, a session cleared), and a subagent's card, which opens what it
- * did. T3's forks, handoffs, and threads made from a conversation have no
+ * resumed, a session cleared, another model answering), and a subagent's
+ * card, which opens what it did. T3's forks and threads made from a conversation have no
  * form here: a Sprout conversation is one session, and its subagents are
  * steps of its turn, never conversations of their own. T3's item inspector
  * is a step's own opened detail here, in the work log.
@@ -38,6 +38,11 @@ export function MovedRow({ label }: { readonly label: string }) {
 
 /** Marks where the conversation began to follow another persona (VAN-5046). */
 export function PersonaRow({ label }: { readonly label: string }) {
+  return <TimelineSystemDivider label={label} icon={RefreshIcon} />;
+}
+
+/** Marks where another model, or another level, began to answer, as T3 Code marks a handoff. */
+export function SwitchedRow({ label }: { readonly label: string }) {
   return <TimelineSystemDivider label={label} icon={RefreshIcon} />;
 }
 

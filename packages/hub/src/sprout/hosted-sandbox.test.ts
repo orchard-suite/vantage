@@ -31,10 +31,10 @@ afterEach(async () => {
 });
 
 const TOKENS = { input: 10, output: 5, cacheRead: 0, cacheWrite: 0 };
-const ALL: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'grow', 'secrets', 'model', 'effort', 'persona'];
+const ALL: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'grow', 'secrets', 'model', 'effort', 'switch', 'persona'];
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);
 
-type Row = { id: string; command: { do: string; turn?: string; session?: string; message?: string; words?: string; files?: unknown; limits?: { usd: number; steps: number; more?: { usd: number; steps: number } }; from?: unknown; template?: string; answer?: unknown } };
+type Row = { id: string; command: { do: string; turn?: string; session?: string; message?: string; words?: string; files?: unknown; limits?: { usd: number; steps: number; more?: { usd: number; steps: number } }; from?: unknown; template?: string; answer?: unknown; runs?: { model: string; effort?: string } } };
 
 /** A hub whose shared host the test plays by hand, with every ability named. */
 async function sandbox() {
@@ -85,6 +85,21 @@ describe('a conversation on the shared host', () => {
     expect([got.status, await got.text()]).toEqual([200, 'the till counts']);
     expect((await s.h.call(BEN, `/api/v1${path}`)).status).toBe(403);
     expect((await s.runtime(`/sprout/shared/${c.id}/attachments/${'0'.repeat(64)}.txt`)).status).toBe(404);
+  });
+
+  test('a model or a level picked partway through goes with the next message', async () => {
+    const s = await sandbox();
+    const c = await s.chat(BEN);
+    const pick = async (body: object) => expect((await s.h.call(BEN, `${SPROUT_API}/${c.id}/send`, 'POST', body)).status).toBe(200);
+    await s.h.say(BEN, c.id, 'Count the till.');
+    const first = await s.take(c.id, 'start');
+    expect(first.command.runs?.effort).toBeUndefined();
+    await s.up(s.event(c.id, 1, { kind: 'turn.started', turn: first.command.turn!, message: 'Count the till.', model: 'claude-test' }), s.ended(c.id, 2, first.command.turn!));
+    await s.h.when(c.id, (x) => s.h.ended(x).length === 1);
+    await pick({ type: 'model', model: 'quay-fast' });
+    await pick({ type: 'effort', effort: 'high' });
+    await s.h.say(BEN, c.id, 'Now price it.');
+    expect((await s.take(c.id)).command.runs).toEqual({ model: 'quay-fast', effort: 'high' });
   });
 
   test("a skill the sandbox's agent calls counts in the catalog's uses, as the conversation's person's", async () => {

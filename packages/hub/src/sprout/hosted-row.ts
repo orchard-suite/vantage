@@ -19,7 +19,7 @@ export interface Hosted {
   /** The day it is its person's chief of staff for; none for any other. */
   readonly day: string | null;
   readonly template: string | null;
-  /** The model its start took, and how hard it thinks where its person picked. */
+  /** The model picked in it, empty for none, and how hard it thinks where its person picked. */
   readonly model: string;
   readonly effort: string | null;
   /** The fired job's run it is, whose turns its install's budget pays for (ORC-0077 point 1). */

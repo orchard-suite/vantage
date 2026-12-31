@@ -166,12 +166,9 @@ describe("Sprout's routes", () => {
     expect((await h.call(ADA, path, 'POST', { type: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } })).status).toBe(409);
     await append(h.t.ctx.db, c.id, [{ kind: 'ask', ask: 'a1', turn: 't1', body: { kind: 'question', questions: [{ question: 'Which?', header: 'Pick', options: [{ label: 'North', description: 'the north side' }], multiSelect: false }] } }]);
     expect((await h.call(ADA, path, 'POST', { type: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } })).status).toBe(202);
-    // The chat began on its model, level, and persona, and keeps them; its mode still changes.
-    for (const pick of [{ type: 'model', model: 'claude-other' }, { type: 'effort', effort: 'high' }, { type: 'persona', persona: 'clerk' }]) {
-      const late = await h.call(ADA, path, 'POST', pick);
-      expect(late.status).toBe(409);
-      expect(late.body['error']).toBe(PICKED_AT_START);
-    }
+    // The chat began on its persona, and keeps it.
+    const late = await h.call(ADA, path, 'POST', { type: 'persona', persona: 'clerk' });
+    expect([late.status, late.body['error']]).toEqual([409, PICKED_AT_START]);
     // Plan mode is gone (VAN-5092): a send that asks for it is not one.
     expect((await h.call(ADA, path, 'POST', { type: 'mode', mode: 'plan' })).status).toBe(400);
     expect((await h.call(ADA, path, 'POST', { type: 'effort', effort: 'loud' })).status).toBe(400);

@@ -259,7 +259,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const title = conversation?.title || known?.title || about?.title || NEW_TITLE;
   // Only a conversation with something said in it has a session to clear.
   const freshAvailable = shown !== null && (conversation?.entries.some((e) => e.kind === 'message') ?? false);
-  // Its first message set its model, level, and persona, which it keeps: they show, locked.
+  // Its first message set its persona, which it keeps, and its model where its place changes none after (runs-on.tsx): they show, locked.
   const began = shown !== null && (freshAvailable || !!known?.sentAt || pending.some((p) => p.conversation === shown));
   const freshArmed = useFreshSessionArmed(key, freshArms) && freshAvailable;
 

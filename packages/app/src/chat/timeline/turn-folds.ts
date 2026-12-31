@@ -48,8 +48,8 @@ export function groupEntriesByTurn(entries: readonly Entry[]): TurnGroup[] {
       ahead = [];
       continue;
     }
-    // A note from an admin belongs to no turn, so no fold takes it.
-    if (entry.kind === 'note') continue;
+    // A note from an admin, and where the model changed, belong to no turn, so no fold takes them.
+    if (entry.kind === 'note' || entry.kind === 'switched') continue;
     if (entry.kind === 'compacted' || entry.kind === 'persona') {
       if (current) current.entries.push(entry);
       else ahead.push(entry);

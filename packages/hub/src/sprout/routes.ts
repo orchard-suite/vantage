@@ -131,13 +131,12 @@ const NewSchema = z
   .refine((n) => !(n.host && n.today), { message: "a conversation on a machine of your own is a new one, not today's", path: ['host'] })
   .refine((n) => !(n.space && (n.today || n.about)), { message: "today's conversation goes in no space, and one on a thing is in that thing's", path: ['space'] })
   .refine((n) => !(n.say && (n.today || n.about)), { message: 'a chat that starts with words is a new one of its own', path: ['say'] });
-/** The picks a conversation takes before its first message and keeps from then on (abilities.ts). */
-const PICKS: ReadonlySet<Send['type']> = new Set(['model', 'effort', 'persona']);
-/** The ability a send asks of its conversation's place, if any (abilities.ts). */
-function needs(s: Send): Ability | undefined {
-  if (s.type === 'send') return s.attachments?.length ? 'files' : undefined;
-  if (s.type === 'rewind' || s.type === 'resume') return 'rewind';
-  return s.type === 'model' || s.type === 'effort' || s.type === 'persona' ? s.type : undefined;
+/** The abilities a send asks of its conversation's place, if any (abilities.ts); `began` once its first message went. */
+function needs(s: Send, began: boolean): readonly Ability[] {
+  if (s.type === 'send') return s.attachments?.length ? ['files'] : [];
+  if (s.type === 'rewind' || s.type === 'resume') return ['rewind'];
+  if (s.type === 'model' || s.type === 'effort') return began ? [s.type, 'switch'] : [s.type];
+  return s.type === 'persona' ? ['persona'] : [];
 }
 const ForkSchema = z.object({ turn: z.string().min(1).max(100), side: z.boolean().optional() });
 const DeleteSchema = z.object({ ids: z.array(z.string().min(1).max(100)).max(500).optional() });
@@ -402,11 +401,12 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     const s = await body(c, SendSchema);
     // An admin of the item's space steers a run in words, and may stop it; the rest of it is its person's.
     if (admin && !(s.type === 'stop' || (s.type === 'send' && !s.attachments?.length && !s.points && !s.now && !s.fresh))) throw new HttpError(403, "an admin joins a person's run in words and a stop; the rest of it is theirs");
-    // A pick is made before the first message and kept: the chat began on it.
-    if (PICKS.has(s.type) && row.sent_at !== null) throw new HttpError(409, PICKED_AT_START);
+    if (s.type === 'persona' && row.sent_at !== null) throw new HttpError(409, PICKED_AT_START);
     // A place does what it named it can do, and the person is told when it cannot.
-    const need = needs(s);
-    if (need !== undefined && !(await canAt(ctx.db, o, row.host)).includes(need)) throw new HttpError(409, cannot(row.host, need));
+    const asks = needs(s, row.sent_at !== null);
+    const can = asks.length ? await canAt(ctx.db, o, row.host) : [];
+    const lacks = asks.find((a) => !can.includes(a));
+    if (lacks) throw new HttpError(409, cannot(row.host, lacks));
     // Its agent's question is answered while it waits; a secret is answered on its own card.
     if (s.type === 'answer') {
       const waits = (await waitingAsk(ctx.db, row.id, s.ask))?.kind;

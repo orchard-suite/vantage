@@ -273,9 +273,24 @@ Type `/` in the box to see what you can do there.
 
 | Command | What it does |
 |---|---|
-| `/model` | Picks another model for this conversation. A stronger one is better at hard questions and costs more |
+| `/model` | Picks another model for this conversation. See [Change the model partway through](#change-the-model) |
 | `/side` | Asks a small question in a second conversation, so this one stays on its subject |
 | `/clear` | Starts fresh. The old messages stay on the screen, but Sprout no longer uses them |
+
+## Change the model partway through {#change-the-model}
+
+A model is the engine that answers. A stronger one is better at hard questions, and costs more. Start on a quick one, and move up when the talk turns serious.
+
+1. Press the name of the model under the box, or type `/model`.
+2. Pick another model. You can also pick how hard it thinks.
+
+   ![The model picker, open in a conversation whose model changed](pictures/sprout-model.webp)
+
+3. Send your next message. The new model answers it, and it knows everything you said before.
+
+A line in the conversation shows where the model changed, such as **Sonnet 5.6 → Opus 5.6**. If Sprout is still answering, that answer finishes on the old model.
+
+The persona cannot change once a conversation has begun. If you see no model at all, an administrator chose it for you. If you see it but cannot press it, the computer that the conversation runs on needs an update first.
 
 ## Start a new conversation
 

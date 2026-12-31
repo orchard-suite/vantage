@@ -3262,9 +3262,15 @@ export interface IndexTarget {
   for the hub's credential (`/api/sprout/models`, kept an hour), and the
   persona, each with the person's default picked. The first message
   starts the conversation with every pick in one call (`POST
-  /api/sprout` takes `model`, `effort`, and `persona`), and from then the
-  conversation keeps them: the box shows each one, locked, and says it
-  was set when the chat began, and a later pick is refused (409). A place
+  /api/sprout` takes `model`, `effort`, and `persona`). The persona stays
+  from then on: the box shows it, locked, and says it was set when the
+  chat began. The model and its level can still change on a place whose
+  host named `switch`: each send carries what its turn runs on (`runs`),
+  so a pick holds from the next message, in the same session, and a rule
+  in the timeline over that message says what changed ("Sonnet 5.6 →
+  Opus 5.6"), read from the model each turn said it ran on. On a place
+  that named no `switch` they stay as the persona does. A pick the
+  conversation cannot take is refused (409). A place
   takes only the picks it named in its host's hello (`sprout/abilities.ts`,
   `docs/host-contract.md`): the hub takes all three, the shared host those
   Graft names, and a person's own machine the model and the level its

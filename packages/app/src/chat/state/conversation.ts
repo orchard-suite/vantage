@@ -9,6 +9,7 @@ import type { Mark } from '../../../../hub/src/sprout/fact-marks.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { personaLine, SPROUT_NAME, type NewsLine } from '../../../../hub/src/sprout/contract.ts';
 import { foldCut, saysGoOn, type CutTurn } from '../../../../hub/src/sprout/cut.ts';
+import { switchedLine } from '../model/switched.ts';
 import { newsOfWords } from '../../../../hub/src/tracking/wake-words.ts';
 
 /** What every row of the conversation carries: its own id, its place, and when. */
@@ -45,7 +46,9 @@ export type Entry =
   /** The conversation is a copy of `from` up to here, and goes on from here on its own. */
   | (Placed & { readonly kind: 'forked'; readonly from: string; readonly title: string })
   /** The conversation follows another persona from here: the person picked it, or the one it followed could not be followed (VAN-5046). */
-  | (Placed & { readonly kind: 'persona'; readonly line: string });
+  | (Placed & { readonly kind: 'persona'; readonly line: string })
+  /** What answers from here on another model or level than before: from which to which. */
+  | (Placed & { readonly kind: 'switched'; readonly line: string });
 
 export type EntryOf<K extends Entry['kind']> = Extract<Entry, { readonly kind: K }>;
 
@@ -66,6 +69,8 @@ export interface Turn {
   readonly id: string;
   readonly seq: number;
   readonly model: string;
+  /** The level its person had picked when its message went; none is the model's own. */
+  readonly level?: Effort;
   readonly startedAt: string;
   readonly ended?: { readonly at: string; readonly outcome: TurnOutcome; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly limit?: TurnLimit; readonly resumable?: true; readonly point?: string };
   /** What the turn rested on and named, once the hub kept it (turn.things). */
@@ -112,6 +117,8 @@ export interface Conversation {
   readonly model: string;
   /** The level the person picked; none is the model's default. */
   readonly effort?: Effort;
+  /** The level its events say was picked last, and the one its newest message went with: a pick holds from the next message. */
+  readonly levels?: { readonly picked?: Effort; readonly sent?: Effort };
   /** The persona it follows; none before its first turn names one. */
   readonly persona?: string;
   readonly entries: readonly Entry[];
@@ -168,6 +175,16 @@ function grow(entries: readonly Entry[], kind: 'text' | 'thinking', e: Conversat
   return next;
 }
 
+/** The rows once a turn begins: one on another model or level than the last that named its own is marked, over the message it answers. */
+function switched(c: Conversation, turn: Turn): readonly Entry[] {
+  const line = switchedLine(c.turns.findLast((t) => t.model !== ''), turn);
+  if (line === undefined) return c.entries;
+  const ahead = c.entries.findLastIndex((x) => 'turn' in x) + 1;
+  const asked = c.entries.findIndex((x, i) => i >= ahead && x.kind === 'message');
+  const over = asked < 0 ? c.entries.length : asked;
+  return [...c.entries.slice(0, over), { kind: 'switched', id: `switched:${turn.id}`, seq: c.entries[over]?.seq ?? turn.seq, at: turn.startedAt, line }, ...c.entries.slice(over)];
+}
+
 /** The turns, none of which can be forked any more: the session they ran in is gone. */
 const pointless = (turns: readonly Turn[]): readonly Turn[] =>
   turns.some((t) => t.ended?.point)
@@ -212,7 +229,8 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
       const back = !e.fresh && !e.resumes && c.session !== null;
       // A wake from before its message carried its lines is read back from its words.
       const news = e.hub ? (e.news ?? newsOfWords(e.text)) : undefined;
-      return { ...c, ...at, turns, ...(e.fresh ? { session: { point: null } } : {}), queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}), ...(e.points ? { points: e.points } : {}), ...(back ? { back: true } : {}), ...(e.hub ? { hub: true } : {}), ...(news ? { news } : {}) }] };
+      const picked = c.levels?.picked;
+      return { ...c, ...at, turns, levels: picked ? { picked, sent: picked } : {}, ...(e.fresh ? { session: { point: null } } : {}), queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}), ...(e.points ? { points: e.points } : {}), ...(back ? { back: true } : {}), ...(e.hub ? { hub: true } : {}), ...(news ? { news } : {}) }] };
     }
     case 'queued':
       // What the hub sends on its own waits unseen: the person never wrote it.
@@ -229,7 +247,9 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
     case 'queue.waiting':
       return { ...c, ...at, queue: swapLast(c.queue, (q) => q.id === e.id, (q) => ({ ...q, waits: e.why })) };
     case 'turn.started': {
-      return { ...c, ...at, turns: [...c.turns, { id: e.turn, seq: e.seq, model: e.model, startedAt: e.at }] };
+      const level = c.levels?.sent;
+      const turn: Turn = { id: e.turn, seq: e.seq, model: e.model, ...(level ? { level } : {}), startedAt: e.at };
+      return { ...c, ...at, turns: [...c.turns, turn], entries: switched(c, turn) };
     }
     case 'text':
     case 'thinking':
@@ -318,7 +338,8 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
     }
     case 'effort': {
       const { effort: _was, ...rest } = c;
-      return { ...rest, ...at, ...(e.effort ? { effort: e.effort } : {}) };
+      const sent = c.levels?.sent;
+      return { ...rest, ...at, ...(e.effort ? { effort: e.effort } : {}), levels: { ...(e.effort ? { picked: e.effort } : {}), ...(sent ? { sent } : {}) } };
     }
     case 'titled':
       return { ...c, ...at, title: e.title };
