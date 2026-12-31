@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.160.2](https://github.com/orchard-suite/vantage/compare/v11.160.1...v11.160.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** count work facts in the worker ([f2a334d](https://github.com/orchard-suite/vantage/commit/f2a334dd85472fe1fc63355f4d054790eea5266d))
+
 ## [11.160.1](https://github.com/orchard-suite/vantage/compare/v11.160.0...v11.160.1) (2026-12-31)
 
 ### Bug Fixes
