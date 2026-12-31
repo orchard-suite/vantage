@@ -123,11 +123,11 @@ function columnsOf(board: SetupBoard, w: Workflow, parts: readonly Part[]): { co
 function wanted(board: SetupBoard, w: Workflow, at: BoardsAt): Wanted {
   const q = board.filter !== undefined ? jqlQuery(board.filter, at.own.at) : undefined;
   const why = board.unread ?? (q && 'problem' in q ? q.problem : undefined);
-  if (why !== undefined) return { board, ...columnsOf(board, w, []), q, said: { note: `This view shows every item, as the ${word(board)}'s Jira filter did not come across: ${why}.`, line: `${board.unread ?? `its filter does not come across, as ${why}`}; its view shows every item` } };
+  if (why !== undefined) return { board, ...columnsOf(board, w, []), q, said: { note: `This view shows every item, as the ${word(board)}'s own filter did not come across: ${why}.`, line: `${board.unread ?? `its filter does not come across, as ${why}`}; its view shows every item` } };
   if (!q || !('query' in q)) return { board, ...columnsOf(board, w, []), q, said: undefined };
   const { parts, missing } = reach(board.filter!, q.others, at);
   const left = [...new Set([...(q.partly ?? []), ...missing])].join('; ');
-  return { board, ...columnsOf(board, w, parts), q, said: left ? { note: `The Jira ${word(board)} also shows ${left}.`, line: `its filter also shows ${left}` } : undefined };
+  return { board, ...columnsOf(board, w, parts), q, said: left ? { note: `The tracker's ${word(board)} also shows ${left}.`, line: `its filter also shows ${left}` } : undefined };
 }
 
 /** A queue that shows one person's work is a saved view all the same. */

@@ -82,9 +82,9 @@ function toneOf(c: AdminConnector, policy: FlowPolicy): SquareTone {
   return s.last_run.status === 'failed' ? 'bad' : 'ok';
 }
 
-/** A connector kind as people read it: `jira-mirror` reads Jira mirror. */
+/** A connector kind as people read it: `jira-mirror` reads Jira mirror, and `youtrack-mirror` YouTrack mirror. */
 const kindWords = (k: string): string => {
-  const w = k.replace(/[-_]+/g, ' ');
+  const w = k.replace(/[-_]+/g, ' ').replace(/\byoutrack\b/, 'YouTrack');
   return w.charAt(0).toUpperCase() + w.slice(1);
 };
 

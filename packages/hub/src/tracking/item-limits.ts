@@ -5,6 +5,8 @@ export const QUESTION_MAX = 600;
 export const CLAIM_MINUTES = 20;
 /** The longest note; a longer text is a file on the item. */
 export const NOTE_MAX = 4_000;
+/** The longest comment copied from another tracker, which is someone else's words, a whole mail among them, and is kept whole. */
+export const COPIED_NOTE_MAX = 100_000;
 /** The longest text label: room for a list of values joined by the list separator, never a document. */
 export const LABEL_TEXT_MAX = 1_000;
 /** What joins the values of a field with several (a tracker's Labels or Components) into one text label, in the tracker's order. */

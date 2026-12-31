@@ -5,7 +5,8 @@
  * mirror maps: the project, the assignee, the status, its category,
  * whether it is resolved, or a field the mapping fills as a label (a
  * client program, a project number), each value as the mapping maps it.
- * A clause on another project holds none of this mirror's items, so it
+ * A day a ticket was resolved is the day its item came
+ * to the state that closed it. A clause on another project holds none of this mirror's items, so it
  * falls away from an OR and empties an AND; what the filter shows of other
  * projects is named, never guessed. A status the project's workflow lacks
  * is another project's too, since Jira keeps no filter that names a status
@@ -307,6 +308,9 @@ class Reader {
         if (op === 'is' || op === 'is not' || who.some((w) => !w)) return stop(`its reporter clause names nobody the mirror maps (${say})`);
         return not ? who.map((w) => `-asker: ${w!}`).join(' ') : anyOf(who.map((w) => `asker: ${w!}`));
       }
+      case 'resolved':
+        // An item that is done, or that ended another way, and came there since.
+        return values.length === 1 && op.startsWith('>') ? `-state: open ${this.day('moved', op, values[0]!, say)}` : stop(`its clause ${say} asks for a time this reading does not follow`);
       case 'created':
       case 'updated':
         return this.day(field, op, values[0]!, say);

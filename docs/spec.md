@@ -4680,16 +4680,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   history. For an item another system owns: that system's own key, the
   content revision the state is about, and the labels it published. The
   hub never reads a module's content (VAN-3005).
-- **Mirror workspaces.** A workspace may name one source, a Jira
-  project, that a `jira-mirror` connector in the pool copies into it as
-  items with the import's reader and mapping file, comments, links, and
+- **Mirror workspaces.** A workspace may name one source, a Jira or a
+  YouTrack project, that a `jira-mirror` or `youtrack-mirror` connector in
+  the pool copies into it as items with the import's reader and mapping file, comments, links, and
   attachments included, refreshed incrementally. A workspace with a live
   mirror, or one its owner made read-only, takes no change to its content
   from any person or agent; only the mirror's connector writes it. Its
   owner and org admins still switch that connector on or off, set its
   schedule, and run it now; nothing else of it changes while it mirrors. A mirror
   nests under its sister workspace, and its owner cuts it over in one
-  switch, keeping every item's provenance (VAN-3076). A Jira mirror with a
+  switch, keeping every item's provenance (VAN-3076). A project's mirror with a
   sister then moves whole into it, as one job that goes on after a stop: its
   items, notes, files, history, types, boards, dashboards, saved queries, and
   decisions, with the empty mirror archived and every old address still
@@ -4819,6 +4819,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   before and reporting each change no event named, on the run's warnings
   and in the log as `mirror.events.missed`. A mirror whose tracker sends no
   events reads on its interval as before (Orchard decision 1008, point 6).
+- **YouTrack mirrors.** A `youtrack-mirror` connector reads a YouTrack
+  project with a permanent token, by the same mapping, and the workspace is
+  a mirror like any other. The project's activity stream says which tickets
+  changed, so a comment or a tag that moves no date is read too. A comment
+  comes across whole and keeps who may read it, mail is Markdown, a comment
+  reworded there is reworded here, and a picture in a mail is a file of the
+  item. Whoever is copied on a help desk ticket asks for it too; whoever
+  follows any other ticket watches its item. The setup carries the
+  project's states, required fields, and boards; the move report names each
+  field in use, saved search, and workflow rule.
 - **Confluence mirrors.** A workspace may mirror a Confluence space
   instead (VAN-3202): a `confluence-mirror` connector reads it through
   Confluence Cloud's REST v2 with an email and an API token, and the

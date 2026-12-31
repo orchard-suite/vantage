@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.177.2](https://github.com/orchard-suite/vantage/compare/v11.177.1...v11.177.2) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** keep the model pill right on phones ([deda7d0](https://github.com/orchard-suite/vantage/commit/deda7d08da04f4684ff1d9b13f2738ffaa156c6e))
+
+## [11.177.1](https://github.com/orchard-suite/vantage/compare/v11.177.0...v11.177.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** say one builder and one person right ([f4af3ee](https://github.com/orchard-suite/vantage/commit/f4af3eec01f20c3d1613bf471978fdb70cdb94a9))
+
+## [11.177.0](https://github.com/orchard-suite/vantage/compare/v11.176.2...v11.177.0) (2026-12-31)
+
+### Features
+
+* **vantage:** read a youtrack project whole ([fb89bcb](https://github.com/orchard-suite/vantage/commit/fb89bcbe094b83c0057adf39ede40b63d384ef54))
+* **vantage:** mirror youtrack projects into a space ([6fec680](https://github.com/orchard-suite/vantage/commit/6fec680178c96ca9acb0523eafe91e80cde31e1e))
+
 ## [11.176.2](https://github.com/orchard-suite/vantage/compare/v11.176.1...v11.176.2) (2026-12-31)
 
 ### Bug Fixes

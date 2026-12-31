@@ -29,10 +29,13 @@ export async function liveMirrors(db: Db, workspaceIds: readonly string[]): Prom
   return new Set(rows.map((r) => r.id));
 }
 
-const TRACKER: Readonly<Record<string, string>> = { jira: 'Jira', confluence: 'Confluence' };
+const TRACKER: Readonly<Record<string, string>> = { jira: 'Jira', youtrack: 'YouTrack', confluence: 'Confluence' };
 
 /** A tracker's name as people say it. */
 export const trackerName = (tracker: string): string => TRACKER[tracker] ?? tracker;
+
+/** What a mirror reads: a wiki's pages, or a tracker's tickets. */
+export const isWiki = (tracker: string): boolean => tracker === 'confluence';
 
 /** The fields every answer about a mirrored item carries while its workspace mirrors (VAN-3076). */
 export interface MirrorFields {
