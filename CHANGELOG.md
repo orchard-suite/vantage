@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.144.0](https://github.com/orchard-suite/vantage/compare/v11.143.1...v11.144.0) (2026-12-31)
+
+### Features
+
+* **vantage:** give a layer room for 16,000 characters ([b3626bf](https://github.com/orchard-suite/vantage/commit/b3626bf121a8e8f2d263ca2687942289ec472f36))
+
 ## [11.143.1](https://github.com/orchard-suite/vantage/compare/v11.143.0...v11.143.1) (2026-12-31)
 
 ### Bug Fixes
