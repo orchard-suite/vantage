@@ -2,7 +2,9 @@
  * A space's own pages (VAN-5017): its records at
  * /w/:workspace/records, the standard that binds it at
  * /w/:workspace/standard, and one exception to it at
- * /w/:workspace/standard/exceptions/:n, its people at /w/:workspace/people, and its jobs at /w/:workspace/jobs. Each is a row of the space in the
+ * /w/:workspace/standard/exceptions/:n, its people at
+ * /w/:workspace/people, its jobs at /w/:workspace/jobs, and its activity at
+ * /w/:workspace/activity. Each is a row of the space in the
  * Spaces panel, and each reads through the same checks as the API.
  */
 import { Hono } from 'hono';
@@ -28,6 +30,8 @@ import { showcasePage, showcasesPage } from './showcases-page.ts';
 import { itemUrl } from './work-views.ts';
 import { keepsPeople } from '../people/list.ts';
 import { peoplePage } from './people-page.ts';
+import { activityLines } from './space-activity.ts';
+import { workspaceActivity } from './workspace-data.ts';
 import { sendPage, type Crumb, type FramePlace } from './app-page.ts';
 import { ADMIN_CRUMB } from './settings-send.ts';
 
@@ -83,6 +87,16 @@ export function spacePages(ctx: AppContext): SpacePages {
     const name = spaceName(at.ws, p.userId);
     const view = await peoplePage(ctx, p, at.ws);
     return sendPage(ctx, c, { title: `People in ${name}`, ...placed(at), node: 'people', crumbs: [...visit(at), { label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'People' }], view: { kind: 'people', ...view } });
+  });
+
+  // What happened in the space, newest first.
+  app.get('/w/:workspace/activity', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const at = await open(p, c.req.param('workspace'));
+    const name = spaceName(at.ws, p.userId);
+    const lines = activityLines(await workspaceActivity(ctx.db, at.ws, p.userId), Date.now());
+    return sendPage(ctx, c, { title: `Activity in ${name}`, ...placed(at), node: 'activity', crumbs: [...visit(at), { label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'Activity' }], view: { kind: 'space-activity', lines } });
   });
 
   // The space's showcases (VAN-3143): one page for each finished outcome, newest first.

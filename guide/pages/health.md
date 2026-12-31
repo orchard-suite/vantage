@@ -69,7 +69,7 @@ On **Health**, **Where the time goes** has a bar for each hour. Press a bar to s
 
 ## See the changes of one space
 
-If you own a space, you do not have to be an admin. Open its **Settings** and go to **Activity**.
+You do not have to be an admin. Open the space and press [Activity](view:spaces#see-what-changed) in its menu.
 
 ```quiz
 - ask: 'A check is red. What do you read first?'

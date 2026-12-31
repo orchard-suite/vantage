@@ -81,6 +81,7 @@ import type { PackModel } from './goal-pack-view.ts';
 import type { GuideView } from './guide-model.ts';
 import type { GuideCover } from './guide-routes.ts';
 import type { PeoplePage } from './people-page.ts';
+import type { SpaceActivityPage } from './space-activity.ts';
 import type { BadgesPage, PersonPage } from './profile-page.ts';
 import type { NamedList } from '../identity/linked.ts';
 import type { Asked } from '../tracking/asked.ts';
@@ -124,6 +125,7 @@ export type View =
   | ({ readonly kind: 'jobs' } & JobsPage)
   | ({ readonly kind: 'space-jobs' } & SpaceJobsPage)
   | ({ readonly kind: 'people' } & PeoplePage)
+  | ({ readonly kind: 'space-activity' } & SpaceActivityPage)
   | ({ readonly kind: 'person' } & PersonPage)
   | ({ readonly kind: 'badges' } & BadgesPage)
   | ({ readonly kind: 'admin-badges' } & AdminBadgesModel)

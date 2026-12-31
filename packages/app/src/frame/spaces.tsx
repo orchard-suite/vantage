@@ -149,6 +149,7 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
       {s?.personal ? orchestrate : null}
       {s?.standard !== undefined ? <Line lead={<Icon name="standard" size={14} />} label="Standard" href={`${base}/standard`} on={n === 'standard'} ct={`ed. ${s.standard}`} /> : null}
       {s?.personal ? null : docs}
+      <Line lead={<Icon name="timeline" size={14} />} label="Activity" href={`${base}/activity`} on={n === 'activity'} />
       {inner}
       {/* The places people open less sit one fold down (VAN-5059): nothing leaves the space. */}
       <Fold label="More" on={n === 'jobs' || (watch !== undefined && n === `work:${watch.address}`) || parts.some(([t]) => n === `part:${t}`)}>

@@ -5,23 +5,21 @@
  * journal, who does each step of its work (VAN-3135), its groups of
  * askers (VAN-3155), what agents may
  * spend building in it, who rules its
- * records (VAN-2017), its source and access, and
- * its activity. Its owner reaches it from Spaces you own; anyone who may
+ * records (VAN-2017), and its source and access. Its owner reaches it from Spaces you own; anyone who may
  * open the space may read it, and the old workspace tabs send here. A
- * restricted area keeps only its name and place, its journal, and its
- * activity (VAN-2025).
+ * restricted area keeps only its name and place, and its journal (VAN-2025).
  */
 import { isWorkspaceOwner, type AccessibleWorkspace } from '../authz.ts';
 import type { WorkspaceScope } from '../scopes/outline.ts';
 import type { MirrorView } from '../workspace-mirror.ts';
 import type { AuthorityView } from '../governance/workspace-authority.ts';
-import type { Activity, Member, PendingInvite, WorkspacePublication, WorkspaceSource } from './workspace-data.ts';
+import type { Member, PendingInvite, WorkspacePublication, WorkspaceSource } from './workspace-data.ts';
 import { teamVoiceHref, type SettingsSection } from './settings-model.ts';
 import { accessModel, lockModel, trackerName, type AccessModel, type LockModel } from './mirror-view.ts';
 import type { MoveReport } from '../sources/move-report.ts';
 import { authorityModel, type AuthorityModel } from './authority.ts';
 import { spaceName } from './library.ts';
-import { activityLines, connectorCards, journalModel, membersModel, publicationLines, type ActivityLine, type ConnectorCard, type JournalModel, type KindSetup, type MembersModel, type PublicationLine } from './space-settings-parts.ts';
+import { connectorCards, journalModel, membersModel, publicationLines, type ConnectorCard, type JournalModel, type KindSetup, type MembersModel, type PublicationLine } from './space-settings-parts.ts';
 import { generalModel, spaceNotifyModel, type GeneralModel, type ScopeChoice, type SpaceNotifyModel } from './space-settings-general.ts';
 import type { BuilderLimitsModel } from './builder-limits.ts';
 import type { StepLevels } from '@vantage/model';
@@ -104,7 +102,6 @@ export interface SpaceSettingsModel {
   readonly access?: AccessModel;
   /** What its team uses in the tracker it copies, and what Vantage does in each thing's place. */
   readonly move?: MoveModel;
-  readonly activity: readonly ActivityLine[];
 }
 
 export interface HelpModel {
@@ -132,7 +129,6 @@ export interface SpaceSettingsData {
   /** PUBLICATION_APPROVAL and CONNECTOR_APPROVAL: new ones wait for an admin. */
   readonly approvalRequired: boolean;
   readonly connectorApproval: boolean;
-  readonly activity: readonly Activity[];
   readonly setup: readonly KindSetup[];
   /** The space's key code, and why it is not set by hand when it is not. */
   readonly code?: { readonly code: string; readonly fixed?: string };
@@ -180,7 +176,6 @@ const SECTIONS: readonly SettingsSection[] = [
   { label: 'Authority', id: 'sp-authority' },
   { label: 'Source and access', id: 'sp-access' },
   { label: 'Move report', id: 'sp-move' },
-  { label: 'Activity', id: 'sp-activity' },
 ];
 
 /** The sections the page holds, in the nav's order. */
@@ -203,7 +198,6 @@ export function spaceSections(m: SpaceSettingsModel): SettingsSection[] {
     'sp-authority': m.authority !== undefined,
     'sp-access': m.access !== undefined,
     'sp-move': m.move !== undefined,
-    'sp-activity': true,
   };
   return SECTIONS.filter((s) => has[s.id]);
 }
@@ -243,6 +237,5 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
           ...(d.move && d.source.mirror ? { move: { tracker: trackerName(d.source.mirror.tracker), project: d.source.mirror.project, when: when(new Date(d.move.read), now), report: d.move } } : {}),
         }),
     ...(ws.kind === 'team' || owner ? { journal: journalModel(ws, owner) } : {}),
-    activity: activityLines(d.activity, now),
   };
 }
