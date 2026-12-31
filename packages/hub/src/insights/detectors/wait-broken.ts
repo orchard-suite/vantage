@@ -36,8 +36,8 @@ export const waitBroken: Detector = {
       (loop): Finding => ({
         subject: `loop ${loop.join(' ')}`,
         scope: scopeOf.get(loop[0]!) ?? null,
-        title: `${loop.join(', ')} wait on each other`,
-        lead: 'None of them can start while the others wait. Take out the wait that is not real.',
+        title: loop.length === 1 ? `${loop[0]} waits on itself, so it can never start` : `${loop.join(', ')} wait on each other`,
+        lead: loop.length === 1 ? 'Take out the wait.' : 'None of them can start while the others wait. Take out the wait that is not real.',
         severity: 'high',
         evidence: loop.map((k, i) => ({ line: `${k} waits on ${loop[(i + 1) % loop.length]}`, address: `${k}#links` })),
         facts: { loop: loop.join(',') },
