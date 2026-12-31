@@ -33,7 +33,7 @@ Do it here first. Then do it in your own space.
 
    ![A plan with the Add work box open](pictures/plan-add.webp)
 
-2. Type the key of an item, such as BCN-90. To make a new item, type its title.
+2. Type the key of an item, such as BCN-93. To make a new item, type its title.
 3. Press **Add**. To choose from everything that is open, press **Pick from the list**.
 
 To take an item out, press the cross at the end of its row. The item stays. It goes back to the backlog.

@@ -69,6 +69,13 @@ function run(cmd: string, args: readonly string[]): Promise<{ readonly code: num
   });
 }
 
+/** Runs a script of this folder on Node. What it is asked goes in a file: on Linux one argument holds 128 KB, and a guide's pictures pass that. */
+function node(script: string, ask: { readonly out: string }): ReturnType<typeof run> {
+  const file = join(ask.out, 'ask.json');
+  writeFileSync(file, JSON.stringify(ask));
+  return run('node', [join(import.meta.dirname, script), file]);
+}
+
 async function ffmpeg(args: readonly string[]): Promise<Buffer> {
   const r = await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args]);
   if (r.code !== 0) throw new Error(`ffmpeg: ${r.err.trim().split('\n').pop()}`);
@@ -117,7 +124,7 @@ export async function film(o: FilmOptions): Promise<Filmed[]> {
     const work = mkdtempSync(join(tmpdir(), 'vantage-film-'));
     try {
       const ask: ActAsk = { chrome, base: o.base, walk, out: work, hand: HAND, ...reach };
-      const r = await run('node', [join(import.meta.dirname, 'act.ts'), JSON.stringify(ask)]);
+      const r = await node('act.ts', ask);
       const line = r.out.toString().trim().split('\n').pop();
       const answer: ActAnswer = line ? (JSON.parse(line) as ActAnswer) : { ok: false, why: r.err.split('\n').find((l) => /Error/.test(l)) ?? 'the walk said nothing' };
       if (!answer.ok) {
@@ -150,7 +157,7 @@ export async function film(o: FilmOptions): Promise<Filmed[]> {
     mkdirSync(kept, { recursive: true });
     try {
       const ask: ShootAsk = { chrome, base: o.base, pictures, practices, out: work, pen: PEN, ...reach };
-      const r = await run('node', [join(import.meta.dirname, 'shoot.ts'), JSON.stringify(ask)]);
+      const r = await node('shoot.ts', ask);
       const line = r.out.toString().trim().split('\n').pop();
       if (!line) throw new Error(`the pictures were not taken: ${r.err.split('\n').find((l) => /Error/.test(l)) ?? 'nothing was said'}`);
       const answer = JSON.parse(line) as ShootAnswer;

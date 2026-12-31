@@ -50,7 +50,7 @@ Vantage can check many steps by itself. The card then has no **I did it**. Do th
 
 Some steps have a box for a secret. What you type goes straight to a safe store. Vantage cannot read it back, and it is not written in any note.
 
-Never type a secret into an ordinary answer or a comment.
+Never type a secret into an ordinary answer or a note.
 
 ## See what happens after you answer {#after}
 
@@ -62,7 +62,7 @@ The item shows what you chose, and what Sprout is doing with it. If it says that
 
 ## Change your answer
 
-Open the item and look under **Activity**. If work has already started on your answer, tell the agent what changed. [Give an agent an item](view:give-an-agent-an-item) shows how.
+Open the item and look under **Notes**, in **Settled**. If work has already started on your answer, tell the agent what changed. [Give an agent an item](view:give-an-agent-an-item) shows how.
 
 ## Ask a question yourself
 

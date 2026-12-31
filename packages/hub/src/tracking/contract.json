@@ -323,46 +323,6 @@
   },
   {
     "method": "post",
-    "path": "/items/:item/notes",
-    "params": [
-      "item"
-    ],
-    "query": [],
-    "body": [
-      "text",
-      "audience",
-      "files",
-      "from",
-      "to"
-    ]
-  },
-  {
-    "method": "patch",
-    "path": "/items/:item/notes/:note",
-    "params": [
-      "item",
-      "note"
-    ],
-    "query": [],
-    "body": [
-      "text",
-      "audience"
-    ]
-  },
-  {
-    "method": "post",
-    "path": "/items/:item/notes/:note/retract",
-    "params": [
-      "item",
-      "note"
-    ],
-    "query": [],
-    "body": [
-      "reason"
-    ]
-  },
-  {
-    "method": "post",
     "path": "/items/:item/suggest",
     "params": [
       "item"
@@ -759,18 +719,6 @@
   },
   {
     "method": "get",
-    "path": "/items/:item/notes",
-    "params": [
-      "item"
-    ],
-    "query": [
-      "before",
-      "limit"
-    ],
-    "body": []
-  },
-  {
-    "method": "get",
     "path": "/items",
     "params": [],
     "query": [
@@ -862,6 +810,91 @@
       "limit",
       "kinds"
     ],
+    "body": []
+  },
+  {
+    "method": "get",
+    "path": "/items/:item/notes",
+    "params": [
+      "item"
+    ],
+    "query": [
+      "before",
+      "limit"
+    ],
+    "body": []
+  },
+  {
+    "method": "get",
+    "path": "/items/:item/people",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": []
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/notes",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "text",
+      "audience",
+      "files",
+      "from",
+      "to",
+      "replyTo",
+      "replaces"
+    ]
+  },
+  {
+    "method": "patch",
+    "path": "/items/:item/notes/:note",
+    "params": [
+      "item",
+      "note"
+    ],
+    "query": [],
+    "body": [
+      "text",
+      "audience"
+    ]
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/notes/:note/retract",
+    "params": [
+      "item",
+      "note"
+    ],
+    "query": [],
+    "body": [
+      "reason"
+    ]
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/notes/:note/settle",
+    "params": [
+      "item",
+      "note"
+    ],
+    "query": [],
+    "body": [
+      "outcome"
+    ]
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/notes/:note/reopen",
+    "params": [
+      "item",
+      "note"
+    ],
+    "query": [],
     "body": []
   },
   {

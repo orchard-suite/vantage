@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.163.0](https://github.com/orchard-suite/vantage/compare/v11.162.0...v11.163.0) (2026-12-31)
+
+### Features
+
+* **vantage:** preview a linked Office file ([fb1e30a](https://github.com/orchard-suite/vantage/commit/fb1e30a66b7a4ae64db46924de7f348fef257cad))
+
+### Bug Fixes
+
+* **vantage:** keep a person's files from an admin ([28af779](https://github.com/orchard-suite/vantage/commit/28af779ddf94559d8ca25974dd57e05650674b83))
+
 ## [11.162.0](https://github.com/orchard-suite/vantage/compare/v11.161.0...v11.162.0) (2026-12-31)
 
 ### Features

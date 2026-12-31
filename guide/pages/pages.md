@@ -58,7 +58,7 @@ Pages, slides, and diagrams have the same six buttons at the top right. A page y
 
 ![The six buttons at the top right of a document, numbered](pictures/doc-tools.webp)
 
-1. [Comments](view:comments), with the [history](view:versions) of the document
+1. [Notes](view:comments), with the [history](view:versions) of the document
 2. [Export](view:import-export): save it as a file
 3. Edit the text that the document is made from
 4. Present it on the whole screen

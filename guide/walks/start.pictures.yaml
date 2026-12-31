@@ -69,5 +69,5 @@ pictures:
   - name: start-help
     at: /w/beacon
     of: css header
-    crop: {x: 300, width: 476}
+    crop: {width: 476}
     box: ['button "Guide to this page"']

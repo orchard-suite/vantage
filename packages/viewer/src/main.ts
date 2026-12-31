@@ -3,6 +3,7 @@ import { App } from './app.ts';
 import { LiveViewPane } from './live-view-pane.ts';
 import { movedHref, type Bundle, type BundleLent } from './bundle.ts';
 import { Collab } from './collab.ts';
+import type { NotesHost } from './notes.ts';
 import { Talk } from './talk.ts';
 import { wireDocumentActions } from './actions.ts';
 import { startPresence } from './follow.ts';
@@ -15,7 +16,6 @@ import { LIGHT } from '../../render/src/tokens.ts';
 import type { LayoutKit } from '@vantage/render/engine';
 import { withFiles } from './files.ts';
 import { alive, atEnd, end } from './life.ts';
-import type { ThreadsHost } from './comments.ts';
 import { wireCite, type CiteControl, type CiteHost, type CiteMark } from './cite.ts';
 
 /** Read while this script first runs: the viewer's own address, beside which the engine bundle sits. */
@@ -145,8 +145,8 @@ export interface ViewerMountOptions {
   readonly page?: (view: string | undefined) => void;
   /** A short mark of the app's that stands after a page's title, on its row. */
   readonly stamp?: HTMLElement;
-  /** The threads everyone reads, which the app draws in the Comments panel (VAN-3048). */
-  readonly threads?: ThreadsHost;
+  /** Where the app draws the document's notes, in the panel beside it. */
+  readonly notes?: NotesHost;
 }
 
 /** A mounted document: its teardown, and whether its YAML editor holds a change not yet saved. */
@@ -170,7 +170,7 @@ export interface ViewerBundle {
 }
 
 /** Opens the document on `mount` and keeps it live until its life ends. `gone` says the mount ended while it loaded. */
-async function open(mount: HTMLElement, file: string | null, theme: string | null, gone: () => boolean, edits: (p: EditPanel) => void, wired: (app: App, bundle: Bundle) => void = () => undefined, moved: () => void = () => undefined, own = new Set<string>(), threads?: ThreadsHost): Promise<void> {
+async function open(mount: HTMLElement, file: string | null, theme: string | null, gone: () => boolean, edits: (p: EditPanel) => void, wired: (app: App, bundle: Bundle) => void = () => undefined, moved: () => void = () => undefined, own = new Set<string>(), notes?: NotesHost): Promise<void> {
   let bundle = window.__VANTAGE__;
   const bundleUrl = `/api/bundle${file ? `?file=${encodeURIComponent(file)}` : ''}${theme ? `${file ? '&' : '?'}theme=${theme}` : ''}`;
   if (!bundle) {
@@ -205,7 +205,7 @@ async function open(mount: HTMLElement, file: string | null, theme: string | nul
     ahead(next);
     return next;
   };
-  if (bundle.hub && app.dock) collab = new Collab(app, { ...bundle, hub: bundle.hub }, refresh, own, threads);
+  if (bundle.hub && app.dock) collab = new Collab(app, { ...bundle, hub: bundle.hub }, refresh, own, notes);
   if (bundle.hub) wireDocumentActions(app, bundle.hub, bundle.title);
   if (bundle.hub?.canEdit) edits((editor = wireEditor(app, bundle.hub, bundle.theme)));
   if (bundle.recordings) talk = new Talk(app, bundle, (leaf) => besideBundle(bundleUrl, leaf));
@@ -259,7 +259,7 @@ function mountViewer(el: HTMLElement, o: ViewerMountOptions): ViewerMount {
     cite.marks(marks);
     if (lit !== undefined) cite.light(lit);
   };
-  open(el, o.file, o.theme ?? null, () => life.aborted, (p) => (editor = p), wired, o.under?.moved, own, o.threads).catch((err: unknown) => life.aborted || broke(el, err));
+  open(el, o.file, o.theme ?? null, () => life.aborted, (p) => (editor = p), wired, o.under?.moved, own, o.notes).catch((err: unknown) => life.aborted || broke(el, err));
   return {
     marks: (list) => {
       marks = list;

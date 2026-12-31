@@ -35,7 +35,7 @@ const SHAPE = 4;
 const PARTS = 200;
 const NAMED = 12;
 const NOTES = 5;
-const NOTES_READ = 10;
+const NOTES_READ = 20;
 const NOTE_MAX = 900;
 const WAY_MAX = 12;
 
@@ -169,10 +169,10 @@ export async function peopleNamed(ctx: AppContext, orgId: string, text: string):
   return namesIn(text, (a) => names.get(a.toLowerCase()) ?? nameOf(a));
 }
 
-/** What a person or an agent noted, and the day. The hub's own notes, and words meant for a run, say nothing of the work; who wrote a note, and the move it came with, are said elsewhere. */
+/** What a person or an agent noted, and the day, with its answers and what came of it. The hub's own notes, words meant for a run, and questions say nothing new of the work here; who wrote a note, and the move it came with, are said elsewhere. */
 function noteOf(line: string): string | undefined {
   const [, head, words] = /^###([^\n]*)\n+([\s\S]*)$/.exec(line) ?? [];
-  if (!words || / the hub \(note /.test(head!) || /^To (run \S+|its next run): /.test(words)) return undefined;
+  if (!words || / the hub \(note /.test(head!) || /^(To (run \S+|its next run)|Asked): /.test(words)) return undefined;
   const said = unlinked(words.replace(/^Moved from [^:.\n]* to [^:.\n]*[:.]\s*/, '')).trim().slice(0, NOTE_MAX);
   return said ? `- on ${head!.trim().split(' ')[0]}: ${said}` : undefined;
 }

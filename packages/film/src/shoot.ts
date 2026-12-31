@@ -4,9 +4,9 @@
  * picture before every press a reader is asked for. Like act.ts it runs
  * under Node. They share one browser, a few pages at a time.
  *
- *   node shoot.ts '<ShootAsk as JSON>'    prints one line of JSON, a Shot for each picture
+ *   node shoot.ts <file with the ShootAsk as JSON>    prints one line of JSON, a Shot for each picture
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from 'playwright-core';
 import { atClock, doStep, find, Hand, SEE_MS, settled, whyOf } from './do.ts';
@@ -254,7 +254,7 @@ async function shoot(browser: Browser, ask: ShootAsk, p: Picture): Promise<Shot>
   }
 }
 
-const ask = JSON.parse(process.argv[2] ?? '{}') as ShootAsk;
+const ask = JSON.parse(readFileSync(process.argv[2]!, 'utf8')) as ShootAsk;
 mkdirSync(ask.out, { recursive: true });
 const browser = await chromium.launch({ executablePath: ask.chrome, args: ['--no-sandbox', '--hide-scrollbars'] });
 /** Does each of these, a few at a time. */

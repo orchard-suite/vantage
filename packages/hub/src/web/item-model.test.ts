@@ -73,9 +73,9 @@ const card = (over: Partial<Card> = {}): Card => ({
   ...over,
 });
 
-const base = (c: Card, o: Partial<ItemPageModel> = {}): ItemPageModel => ({ card: c, body: 'Every app calls the kit.', moves: [], lifecycle: { states: [{ id: 'open', text: 'open', class: 'not-started' }, { id: 'doing', text: 'doing', class: 'in-progress' }, { id: 'done', text: 'done', class: 'done' }], at: 'open' }, timeline: [], older: 0, files: [], author: true, held: true, watching: false, keys: { get: (k) => ({ url: `/w/shop/work/${k}` }) }, partKinds: ['SHOP', 'OPS'], ...o });
+const base = (c: Card, o: Partial<ItemPageModel> = {}): ItemPageModel => ({ card: c, body: 'Every app calls the kit.', moves: [], lifecycle: { states: [{ id: 'open', text: 'open', class: 'not-started' }, { id: 'doing', text: 'doing', class: 'in-progress' }, { id: 'done', text: 'done', class: 'done' }], at: 'open' }, talk: { threads: [], entries: [], older: 0, keys: [], said: new Set() }, files: [], author: true, held: true, watching: false, keys: { get: (k) => ({ url: `/w/shop/work/${k}` }) }, partKinds: ['SHOP', 'OPS'], ...o });
 
-const page = (c: Card, ws?: AccessibleWorkspace, timeline: readonly TimelineEntry[] = [], moves: readonly MoveOption[] = []): ItemModel => itemModel(ws, base(c, { timeline, moves }));
+const page = (c: Card, ws?: AccessibleWorkspace, entries: readonly TimelineEntry[] = [], moves: readonly MoveOption[] = []): ItemModel => itemModel(ws, base(c, { talk: { threads: [], entries, older: 0, keys: [], said: new Set() }, moves }));
 
 /** One property's value, by its label, from any group of the side column. */
 const prop = (m: ItemModel, label: string): PropValue | undefined => [...m.side.who, ...m.side.plan, ...m.side.whence].find((p) => p.label === label)?.value;
@@ -146,20 +146,18 @@ describe('an item page in plain words', () => {
     expect(m.forecast?.basis.html).toBe('Based on how long 45 past items took.');
   });
 
-  test('the timeline names who wrote each entry, tags it, and reads each field change old to new', () => {
+  test('the history names who made each change, newest first, and says which kinds of writer it holds', () => {
     const m = page(card(), undefined, [
       { at: '2026-11-30T12:00:00Z', by: 'person', who: 'user@example.com', what: 'created it', changes: [{ field: 'Size', to: 'M' }] },
       { at: '2026-11-30T12:05:00Z', by: 'agent', who: 'shop on a laptop', for: 'user@example.com', what: 'moved it', changes: [{ field: 'State', from: 'planned', to: 'building' }] },
       { at: '2026-11-30T13:00:00Z', by: 'proof', who: 'Vantage', what: 'graded it proven', changes: [] },
     ]);
-    const rows = m.timeline.rows.flatMap((r) => (r.kind === 'one' ? [r] : []));
-    expect(rows.map((r) => [r.by, r.name, r.what.html])).toEqual([
-      ['proof', 'Vantage', 'graded it proven'],
-      ['agent', 'shop on a laptop', 'moved it'],
-      ['person', 'user', 'created it'],
+    expect(m.notes.history?.rows.map((r) => [r.by, r.name, r.what, r.more])).toEqual([
+      ['proof', 'Vantage', 'graded it proven', []],
+      ['agent', 'shop on a laptop', 'moved it', ['State: planned to building']],
+      ['person', 'user', 'created it', ['Size: M']],
     ]);
-    expect(rows[1]?.forWhom).toBe('user');
-    expect(m.timeline.kinds).toEqual(['person', 'agent', 'proof']);
+    expect(m.notes.history?.kinds).toEqual(['person', 'agent', 'proof']);
   });
 
   test('the band offers the moves open to the reader, each with where it leads, and a move that needs a note asks for it', () => {
@@ -241,7 +239,7 @@ describe("an item's place among the others (VAN-5011)", () => {
   test('it names its parent with its state, and says when the move the parent waits on is the reader\'s', () => {
     const m = page(card({ related: TREE }), WS);
     expect(m.partOf).toEqual({ above: [], parent: { key: 'SHOP-1', url: 'https://hub.example.com/w/shop/work/SHOP-1', title: 'Ship the shop', state: { text: 'Triage', cls: 'not-started' } } });
-    const asked = itemModel(WS, { ...base(card({ related: TREE }), { timeline: [], moves: [] }), parent: { parts: { done: 0, total: 1 }, asks: 'answer its question' } });
+    const asked = itemModel(WS, { ...base(card({ related: TREE }), { moves: [] }), parent: { parts: { done: 0, total: 1 }, asks: 'answer its question' } });
     expect(asked.partOf?.parent).toMatchObject({ parts: { done: 0, total: 1 }, asks: 'answer its question' });
     // A parent that only waits to be started never takes a part's card over: the part keeps its own start.
     expect(parentAsk('not-started', 'Ada Example, to start it or hand it to agents: nobody holds it and it is not delegated')).toBeUndefined();

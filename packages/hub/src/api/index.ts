@@ -52,6 +52,7 @@ import { recordingRoutes } from './recordings.ts';
 import { reviewRoutes } from './review.ts';
 import { decisionRoutes } from './decisions.ts';
 import { itemRoutes } from './items.ts';
+import { itemNoteRoutes } from './item-notes.ts';
 import { askerRoutes } from './askers.ts';
 import { requestAnswerRoutes } from './request-answers.ts';
 import { requestDraftRoutes } from './request-drafts.ts';
@@ -174,6 +175,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', timeRoutes(ctx, reg));
   app.route('/', dayRoutes(ctx, reg));
   app.route('/', itemRoutes(ctx, reg));
+  app.route('/', itemNoteRoutes(ctx, reg));
   app.route('/', askerRoutes(ctx, reg));
   app.route('/', requestAnswerRoutes(ctx, reg));
   app.route('/', requestDraftRoutes(ctx, reg));

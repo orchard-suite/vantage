@@ -44,7 +44,7 @@ export function item(o: Partial<ItemFacts> = {}): ItemModel {
     move: { open: [] },
     reader: 'u1',
     files: [],
-    timeline: { rows: [], total: 0, older: 0, kinds: [] },
+    notes: { port: 'item', api: '/api/v1/items/HW-1', rows: [] },
     side: {
       who: [{ label: 'Owner', value: { kind: 'people', who: ['user@example.com'], also: ['Working on it'] } }],
       plan: [

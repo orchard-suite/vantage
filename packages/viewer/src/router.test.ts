@@ -8,6 +8,8 @@ test('a route round trips its view, node, and open container, encoded ids too', 
     expect(parseRoute('#subscriptions/prod-sub')).toEqual({ view: 'subscriptions', node: 'prod-sub' });
     expect(parseRoute('#subscriptions/prod-sub?open=rg-prod-web')).toEqual({ view: 'subscriptions', node: 'prod-sub', open: 'rg-prod-web' });
     expect(parseRoute('#subscriptions?open=rg-prod-web')).toEqual({ view: 'subscriptions', open: 'rg-prod-web' });
+    // A link to a note names it, or it opens on nothing.
+    expect(parseRoute('#subscriptions/prod-sub?note=c1')).toEqual({ view: 'subscriptions', node: 'prod-sub', note: 'c1' });
     expect(parseRoute('')).toEqual({});
   }
   // round trips encoded ids

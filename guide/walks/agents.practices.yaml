@@ -32,7 +32,7 @@ practices:
       - {press: 'menuitem "Tomorrow"', say: 'Press Tomorrow.'}
   - name: steer-an-agent
     title: Tell an agent to do it differently
-    at: /w/payments/work/PAY-100
+    at: /w/payments/work/PAY-101
     done: The agent reads it at its next step.
     yours: {label: See your agents at work, href: '/orchestrate?tab=plans&at=now'}
     steps:

@@ -16,7 +16,7 @@ import { hearPerson } from '../../lib/person-stream.ts';
 import { SeenContext } from '../../lib/seen.ts';
 import { ItemCard } from '../../views/item-card.tsx';
 import { DoneLines, Meter } from '../../views/item-done-when.tsx';
-import { NoteForm } from '../../views/item-timeline.tsx';
+import { NoteBox, TO_BUILDER } from '../../kit/note-box.tsx';
 
 /** How long after a word of a change the item is read again, so a burst of them is one read. */
 const SETTLE_MS = 250;
@@ -53,6 +53,7 @@ export function RunPanel({ href, stuck, otherwise }: { readonly href: string; re
   // A builder that rests hears nothing, so the box then says what it is: a note on the item.
   const run = m.sprout?.open;
   const builds = run?.works === 'start' && (run.state === 'working' || run.state === 'waiting');
+  const write = m.notes.write;
   const ended = m.cls === 'done' || m.cls === 'parked';
   return (
     <ActsContext value={own}>
@@ -76,9 +77,11 @@ export function RunPanel({ href, stuck, otherwise }: { readonly href: string; re
             <DoneLines api={m.api} rows={lines} author={false} />
           </details>
         ) : null}
-        {m.notes && !ended ? (
+        {write && !ended ? (
           <div className="rp-part">
-            <NoteForm inChat toBuilder={builds} api={m.api} reach={m.noteReach} id={`${id}-note`} onDone={() => acts.say(`Your note is on ${m.key}`)} />
+            <div className="nt">
+              <NoteBox at={{ port: 'item', api: m.api, as: write.as, ...(write.to ? { to: write.to } : {}) }} reach={write.reach} {...(builds ? { placeholder: TO_BUILDER, label: 'Send' } : {})} onDone={() => acts.say(`Your note is on ${m.key}`)} />
+            </div>
           </div>
         ) : null}
       </section>

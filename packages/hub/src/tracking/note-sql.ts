@@ -16,8 +16,12 @@ export const EDITED = (e: string): string => `(select x.data ->> 'text' from ite
 /** SQL: who the newest change made note `e` for, or null when it stands as it was written (VAN-3155). */
 export const AUDIENCE_NOW = (e: string): string => `(select x.data ->> 'audience' from item_events x where x.item_id = ${e}.item_id and x.type = 'note-audience' and (x.data ->> 'note')::bigint = ${e}.position order by x.position desc limit 1)`;
 
-/** SQL: note `e` is from a place that noted the item again later: the newer note says it now (VAN-3085), and the history keeps both. */
-export const RESTATED = "(e.type = 'noted' and e.data ? 'from' and exists (select 1 from item_events n where n.item_id = e.item_id and n.type = 'noted' and n.data ->> 'from' = e.data ->> 'from' and n.position > e.position))";
+/** SQL: the newest note that took the place of note `e`, by position, or null: one that names it, or one from the same place (VAN-3085). The newer note says it now, and the history keeps both. */
+export const NEWER = (e: string): string =>
+  `(select n.position from item_events n where n.item_id = ${e}.item_id and n.type = 'noted' and n.position > ${e}.position and ((n.data ->> 'replaces')::bigint = ${e}.position or (${e}.type = 'noted' and ${e}.data ? 'from' and n.data ->> 'from' = ${e}.data ->> 'from')) order by n.position desc limit 1)`;
+
+/** SQL: a later note took the place of note `e`. */
+export const RESTATED = `(${NEWER('e')} is not null)`;
 
 /** The words of a note-carrying event. */
 export function noteText(d: EventData): string | undefined {

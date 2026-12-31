@@ -16,7 +16,7 @@ practices:
       - {see: css .it-mark, within: 20}
   - name: tick-a-line
     title: Tick a line of Done when
-    at: /w/payments/work/PAY-100#done-when
+    at: /w/payments/work/PAY-101#done-when
     done: The line is met, and your proof stands beside it.
     yours: {label: See your open items, href: '/orchestrate?tab=work'}
     steps:

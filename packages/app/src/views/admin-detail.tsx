@@ -75,7 +75,7 @@ function Diagrams({ m }: { readonly m: Ws }) {
   return (
     <div className="a-table">
       <div className="a-head d-cols" aria-hidden="true">
-        {['Diagram', 'Disk', 'Views', 'Score', 'Versions', 'Comments', 'Reaches', 'Changed', ''].map((h, i) => (
+        {['Diagram', 'Disk', 'Views', 'Score', 'Versions', 'Notes', 'Reaches', 'Changed', ''].map((h, i) => (
           <span key={i}>{h}</span>
         ))}
       </div>

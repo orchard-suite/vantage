@@ -22,9 +22,9 @@ It shows what needs you as cards, right in the conversation. They are the same c
 | Say this | What happens |
 |---|---|
 | Start the first three | It starts those three items, and tells you if one cannot start |
-| Start BCN-108 and tell me when it is done | It starts it, and you hear from it later |
+| Start BCN-111 and tell me when it is done | It starts it, and you hear from it later |
 | How is the label work going? | It reads the items and answers in a few lines |
-| Tell the agent on PAY-100 to leave the old labels alone | It sends the message to the agent that is working |
+| Tell the agent on PAY-101 to leave the old labels alone | It sends the message to the agent that is working |
 | We need a way to print a test label | It writes a new item and puts it where it belongs |
 | What is each of my chats working on? | It lists your open chats and what each one does |
 | Tell the label chat that the price list changed | It sends that chat a message. You see one line in both |
