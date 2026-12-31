@@ -102,6 +102,10 @@ export async function indexPageLinks(ctx: AppContext, tx: Db, doc: { readonly or
   );
 }
 
+/** Whether a document held a page before this save: a save of one that never did writes nothing about pages. */
+export const heldPage = async (tx: Db, documentId: string): Promise<boolean> =>
+  (await maybe<{ held: boolean }>(tx, "select exists (select 1 from page_keep where document_id = $1) or exists (select 1 from page_updates where document_id = $1) or exists (select 1 from links where source_id = $1 and source_kind = 'document' and rel in ('embed', 'names')) as held", [documentId]))!.held;
+
 /** Keeps a document's pages as a save leaves them: what they embed and name, and the evidence they rest on. A document whose last page is gone is kept no more. */
 export async function keepPage(ctx: AppContext, tx: Db, doc: Parameters<typeof indexPageLinks>[2] & { readonly form: DocumentForm }, page: PageFacts | undefined, writer: Principal | undefined, together: ReadonlySet<string>): Promise<void> {
   await indexPageLinks(ctx, tx, doc, page, writer, together);
