@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.161.0](https://github.com/orchard-suite/vantage/compare/v11.160.2...v11.161.0) (2026-12-31)
+
+### Features
+
+* **vantage:** send a site's pages as text for agents ([2a85b43](https://github.com/orchard-suite/vantage/commit/2a85b430c3e6da9941537a31fa4dd289a1892cd9))
+
 ## [11.160.2](https://github.com/orchard-suite/vantage/compare/v11.160.1...v11.160.2) (2026-12-31)
 
 ### Bug Fixes
