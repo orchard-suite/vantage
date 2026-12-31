@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.166.0](https://github.com/orchard-suite/vantage/compare/v11.165.4...v11.166.0) (2026-12-31)
+
+### Features
+
+* **vantage:** add claims and support lines ([df7714b](https://github.com/orchard-suite/vantage/commit/df7714b5d14794888074b4e8ab5cedf7c15fa551))
+* **vantage:** hold one graph of what claims rest on ([b0987ba](https://github.com/orchard-suite/vantage/commit/b0987ba731af0421709c2bc24992caa9ddbd273e))
+* **vantage:** draw a document of claims as a page ([b3aeea7](https://github.com/orchard-suite/vantage/commit/b3aeea7c52661f50c51517f0d567fccf336312a7))
+* **vantage:** show what a thing rests on ([533fa3b](https://github.com/orchard-suite/vantage/commit/533fa3b78888e02c48366f52a7cf570580fc6b88))
+
+### Bug Fixes
+
+* **vantage:** keep each page within its trips ([ddda9a7](https://github.com/orchard-suite/vantage/commit/ddda9a739e20835344940a5ff8dd6e96a6c963d3))
+
 ## [11.165.4](https://github.com/orchard-suite/vantage/compare/v11.165.3...v11.165.4) (2026-12-31)
 
 ### Bug Fixes
