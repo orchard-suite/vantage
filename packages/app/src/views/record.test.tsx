@@ -76,7 +76,7 @@ describe('a record on its page', () => {
     expect(location.pathname).toBe('/w/harbor/decisions/HBR-2002');
     fireEvent.keyDown(document.body, { key: 'k' });
     expect(location.pathname).toBe('/w/harbor/decisions/HBR-1009');
-    const say = c.querySelector<HTMLTextAreaElement>('#say-new')!;
+    const say = c.querySelector<HTMLTextAreaElement>('.nt-say textarea')!;
     say.focus();
     fireEvent.keyDown(say, { key: 'j' });
     expect(location.pathname).toBe('/w/harbor/decisions/HBR-1009');

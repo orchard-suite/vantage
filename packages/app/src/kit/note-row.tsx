@@ -53,7 +53,7 @@ function WriterFace({ w }: { readonly w: NoteWriter }) {
 
 /** What stands at a row's left: a dot while it waits, filled when it waits on the reader; a tick once settled; else whose note it is. */
 function Flag({ r }: { readonly r: NoteRow }) {
-  if (r.group === 'open') return <i className={r.yours ? 'nt-dot' : 'nt-dot ring'} aria-hidden="true" />;
+  if (r.group === 'open') return <i className={r.yours ? 'nt-dot' : 'nt-dot nt-ring'} aria-hidden="true" />;
   if (r.group === 'settled') return <i className="nt-ok" aria-hidden="true" />;
   return (
     <span className="nt-f">

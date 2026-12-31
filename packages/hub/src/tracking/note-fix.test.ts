@@ -153,7 +153,7 @@ describe('edit and retract a note (VAN-3006)', () => {
     expect([(await rows(bob))[0], (await rows())[0]]).toMatchObject([{ id: asked, you: true }, { id: asked, you: false }]);
     await note(t.ctx, bob, 'ADA-1', 'The feed does.', 'a2', { replyTo: asked });
     await note(t.ctx, cy, 'ADA-1', 'Good.', 'a3', { replyTo: await last() });
-    expect((await rows())[0]).toEqual({ id: asked, said: ['Who warms the cache, @Bob Example?', 'The feed does.', 'Good.'] });
+    expect((await rows())[0]).toEqual({ id: asked, said: ['Who warms the cache, @bob?', 'The feed does.', 'Good.'] });
     // Settling any of it settles the whole, in one line, and opening it again takes the line away.
     expect((await settleNote(t.ctx, dee, 'ADA-1', { id: await last(), outcome: ' The feed warms\nthe cache. ' }, 's1')).line).toBe(`settled note ${asked} on ADA-1: The feed warms the cache.`);
     expect((await rows())[0]?.came).toBe('The feed warms the cache.');

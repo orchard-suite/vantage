@@ -54,7 +54,7 @@ export const NOTES_CSS = `
 .nt-r.on>.nt-b>.nt-ch{transform:translateY(3px) rotate(225deg)}
 .nt-b:hover .nt-h{text-decoration:underline 1px;text-underline-offset:3px}
 .nt-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--accent)}
-.nt-dot.ring{box-sizing:border-box;width:9px;height:9px;background:none;border:2px solid var(--muted)}
+.nt-dot.nt-ring{box-sizing:border-box;width:9px;height:9px;background:none;border:2px solid var(--muted)}
 .nt-ok{display:block;flex:none;width:11px;height:6px;border:solid var(--ok-fill);border-width:0 0 2px 2px;transform:translateY(-2px) rotate(-45deg)}
 .nt-new{font:590 12px/1 var(--font);color:var(--accent-ink)}
 /* An opened row. */
@@ -68,7 +68,10 @@ export const NOTES_CSS = `
 .nt-w>*{max-width:540px;margin:0;text-wrap:pretty}
 .nt-w>:is(pre,table){max-width:100%;overflow-x:auto}
 .nt-w :is(p,li){overflow-wrap:anywhere}
+.nt-w :is(th,td){padding:4px 16px 4px 0;border-bottom:1px solid var(--line);font-size:13px;text-align:left;vertical-align:top}
+.nt :is(code,pre){font-family:var(--mono)}
 .nt-w :is(ul,ol){padding-left:20px}
+.nt-w ul{list-style:disc}
 .nt-w :is(h1,h2,h3,h4){font:590 14px/22px var(--font);color:var(--ink)}
 .nt-links{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
 .nt-links a{color:var(--accent-ink);text-underline-offset:3px;overflow-wrap:anywhere}
@@ -95,7 +98,7 @@ export const NOTES_CSS = `
 @container nt (max-width:528px){
 .nt-g{grid-template-columns:minmax(0,1fr);padding-top:14px}
 .nt .nt-g>h3{padding:0 0 2px}
-.nt .nt-g>.nt-more{grid-column:1}
+.nt .nt-g>.nt-more{grid-column:1;margin-left:30px}
 .nt-b{grid-template-columns:20px minmax(0,1fr) 10px;gap:0 10px}
 .nt-at{grid-column:2;grid-row:2;text-align:left}
 .nt-ch{grid-column:3;grid-row:1}

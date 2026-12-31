@@ -23,6 +23,13 @@ const INTRO = /^<p>[^<]{0,60}:<\/p>\s*(?=<(p|ul)>)/;
 /** Where a sentence ends: its mark, then a space and what starts another. */
 const END = /[.!?](?=(?:<\/[a-z]+>)*\s+(?:<[a-z][^>]*>)*["“]?[A-Z0-9])/g;
 
+/** The words a row has room for, cut between two of them; inside one alone when it is a long one, such as a link. */
+const cutWords = (words: string): string => {
+  const cut = words.slice(0, HEAD_MAX);
+  const at = cut.lastIndexOf(' ');
+  return (at < HEAD_MAX / 2 ? cut : cut.slice(0, at)).replace(/[,;:]$/, '');
+};
+
 /** The words of a piece of HTML, with no tag. */
 export const wordsIn = (html: string): string => plain(html.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
 
@@ -75,7 +82,7 @@ export function headline(html: string, asks = false): Headline {
   const { head, rest, all } = cutOf(html.trim(), asks);
   const words = wordsIn(head);
   const long = words.length > HEAD_MAX;
-  const line = long ? `${escapeHtml(words.slice(0, HEAD_MAX).replace(/\s\S*$/, '').replace(/[,;:]$/, ''))}…` : head.replace(/<(?!\/?code>)[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  const line = long ? `${escapeHtml(cutWords(words))}…` : head.replace(/<(?!\/?code>)[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   // Words the row cut, and a link it cannot hold, are read in the opened note.
   return { head: line, rest: !all && (long || /<a /.test(head)) ? `<p>${head}</p>${rest}` : rest };
 }

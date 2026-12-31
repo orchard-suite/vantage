@@ -133,7 +133,7 @@ describe('the public view of a request', () => {
     expect(whole).toContain(`Check the ${TEAM} contract first.`);
     expect(whole).toMatch(/public/);
     const team = await (await t.app.request(`/w/${slug}/work/ASK-1`, { headers: { ...ada.headers, [PAGE_HEADER]: '1' } })).text();
-    expect(team).toContain('"notes":"asks"');
+    expect(team).toContain('"as":"asks"');
     expect(team).toContain('"audience":"public"');
     expect(team).toContain('"audience":"team"');
   });

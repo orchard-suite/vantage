@@ -202,8 +202,8 @@ export function noteRow(t: Talked, keys: KeyLinks): NoteRow {
     writer: w.writer,
     ...(i === 0 && t.ask ? { did: 'asked' as const } : w.answer ? { did: 'answered' as const } : {}),
     at: w.at,
-    // A question the outcome stands over is read whole here; an answer in words is the row's own headline.
-    html: i === 0 ? top.rest || (came ? `<p>${top.head}</p>` : '') : w === answered && words && came === words.head ? words.rest : w.text ? htmlOf(w) : '',
+    // The row already says the first line of what was said, and an answer in words is the row's own headline.
+    html: i === 0 ? top.rest : w === answered && words && came === words.head ? words.rest : w.text ? htmlOf(w) : '',
     ...(w.edit !== undefined ? { edit: { text: w.edit, ...(w.names?.length ? { names: w.names } : {}) } } : {}),
     ...(w.edit !== undefined && w.drop !== false ? { drop: true as const } : {}),
     ...(w.audience ? { audience: w.audience } : {}),

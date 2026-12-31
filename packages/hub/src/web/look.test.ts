@@ -4,7 +4,7 @@
  * styles the same bare class reshapes the first file's markup wherever it
  * loads later. A file that needs another's class scopes it under its own.
  * A bare class is a part's own name: a state or a variant of another part
- * (`.nt-dot.ring`) never reuses one, or the part's whole look lands on it
+ * (`.nt-r.open`) never reuses one, or the part's whole look lands on it
  * (VAN-5045).
  */
 import { describe, expect, test } from 'bun:test';
@@ -84,7 +84,7 @@ function allSheets(): [string, string][] {
   return out;
 }
 
-/** The classes a selector adds to another class on one element: `.nt-dot.ring` adds `ring`. */
+/** The classes a selector adds to another class on one element: `.nt-r.open` adds `open`. */
 function added(sel: string): string[] {
   const out: string[] = [];
   for (const compound of sel.replace(/\([^)]*\)/g, '').replace(/\[[^\]]*\]/g, '').split(/[\s>+~]+/)) {

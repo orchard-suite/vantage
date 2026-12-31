@@ -22,18 +22,19 @@ export async function seedNotes(t: TestApp, call: Call, { ada, bob, sam }: { rea
     await call(h, 'POST', `${at}/notes`, { text, ...more });
     return (await t.ctx.db.query<{ id: number }>("select max(e.position)::int as id from item_events e join item_rows i on i.id = e.item_id where i.key = $1 and e.type = 'noted'", [key]))[0]!.id;
   };
+  // By now the preview's house spent past its cap, which stops every agent; it is lifted while these two work.
+  await call(ada.headers, 'PUT', '/admin/limits', { house: { amount: null, currency: 'USD' } });
   const first = agent('run-price-1');
   const second = agent('run-price-2');
   await say(bob.headers, 'The Orders API reads prices from its own copy. That copy is what goes stale.');
   await say(sam.headers, 'Two stores still run the old label printer. Their labels take a minute longer.');
   await say(bob.headers, 'The price feed has no order. Two changes close together can land the wrong way round.');
   await call(first, 'POST', `${at}/hold`, { claim: 60 });
-  await call(first, 'POST', `${at}/move`, { to: 'doing' });
   await say(first, 'I read how a price moves today. The web writes to Postgres, a job copies it to the Orders API each night, and the stores read from there.\n\nThe copy is the slow part. I will send each change on NATS and let the stores listen.');
   const cache = await say(first, 'Should the price cache keep the last price when a store is offline?');
+  await call(first, 'POST', `${at}/release`, { run: { summary: 'Prices go out on NATS.', proof: ['commit 7d1e0ab'], seconds: 2100, cost: { amount: 2.1, currency: 'USD' } } });
   await say(ada.headers, 'Yes. A shelf with no price is worse than an old one.', { replyTo: cache });
   await call(ada.headers, 'POST', `${at}/notes/${cache}/settle`, { outcome: 'A store that is offline shows the last price it had.' });
-  await call(first, 'POST', `${at}/release`, { run: { summary: 'Prices go out on NATS.', proof: ['commit 7d1e0ab'], seconds: 2100, cost: { amount: 2.1, currency: 'USD' } } });
   const load = await say(bob.headers, 'Can the test store take a full day of price changes at once?');
   await say(sam.headers, 'It took them in four minutes.', { replyTo: load });
   await call(bob.headers, 'POST', `${at}/notes/${load}/settle`, { outcome: 'Yes. The test store took a full day of changes in four minutes.' });
@@ -45,10 +46,14 @@ export async function seedNotes(t: TestApp, call: Call, { ada, bob, sam }: { rea
   await say(bob.headers, `Which store goes first? <@${ada.id}> knows who can stay late.`);
   const sale = await say(sam.headers, `Can this ship before the spring sale? <@${bob.id}>, your team runs the labels.`);
   await say(ada.headers, 'I would like that too.', { replyTo: sale });
-  // A week went by over it: the talk is spread over days, in the order it was said.
+  await call(ada.headers, 'PUT', '/admin/limits', { house: { amount: 300, currency: 'USD' } });
+  const [{ id }] = (await t.ctx.db.query<{ id: string }>('select id from item_rows where key = $1', [key])) as [{ id: string }];
+  // Days went by over it: people wrote hours apart, and an agent minutes apart, in the order it was said.
   await t.ctx.db.query(
-    "with ev as (select e.id, row_number() over (order by e.position desc) - 1 as back from item_events e join item_rows i on i.id = e.item_id where i.key = $1) update item_events e set at = now() - make_interval(mins => (ev.back * 47 + case when ev.back > 8 then (ev.back - 8) * 190 else 0 end)::int + 6) from ev where e.id = ev.id",
-    [key],
+    `with ev as (select e.id, e.position, case when e.type = 'claimed' or (e.agent_id is null and e.type in ('noted', 'note-settled', 'changed')) then 190 else 11 end as gap from item_events e where e.item_id = $1),
+          back as (select id, coalesce(sum(gap) over (order by position desc rows between unbounded preceding and 1 preceding), 0)::int + 6 as mins from ev)
+     update item_events e set at = now() - make_interval(mins => back.mins) from back where e.item_id = $1 and e.id = back.id`,
+    [id],
   );
   await record(call, { ada, bob });
   await diagram(t, call, { ada, bob, sam }, space);
@@ -64,7 +69,7 @@ async function record(call: Call, { ada, bob }: { readonly ada: Person; readonly
     context: 'Each store asked the Orders API for its prices, and each kept a copy of its own.',
     decision: 'Every store reads its prices from one feed.',
     consequences: '### Benefits\n\nA shopper sees one price.\n\n### Costs\n\nA store that is offline shows an old price.',
-    alternatives: 'Each store asks for prices once an hour. Rejected: an hour is too long.',
+    alternatives: [{ option: 'Each store asks for prices once an hour', rejected: 'An hour is too long.' }],
   })) as { decision: { ref: string } };
   const notes = `/decisions/${decision.ref}/comments`;
   const at = async (h: Headers, text: string, replyTo?: string): Promise<string> => ((await call(h, 'POST', notes, { text, ...(replyTo ? { replyTo } : {}) })) as { id: string }).id;

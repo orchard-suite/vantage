@@ -31,6 +31,11 @@ pictures:
     at: /w/payments/work/PAY-100
     of: css .oi-side
     pad: 14
+  - name: item-notes
+    at: /w/beacon/work/BCN-128#notes
+    of: 'css #notes'
+    pad: 14
+    marks: [{after: 'css #notes .nt-g h3 >> nth=0'}, {after: 'css #notes .nt-g h3 >> nth=1'}, {after: 'css #notes .nt-g h3 >> nth=2'}, {after: 'css #notes .nt-g h3 >> nth=3'}]
   - name: item-details
     at: /w/payments/work/PAY-100#more
     of: 'css #more'

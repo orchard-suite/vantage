@@ -23,6 +23,8 @@ test('a headline says what a note is about, and the opened note loses none of it
   const long = of(`${'word '.repeat(60)}end`);
   expect(long.head.length).toBeLessThan(152);
   expect(long.rest).toContain('end');
+  // One long word, such as a link, is cut inside itself: the row never says "See…" alone.
+  expect(of(`See https://example.com/${'a'.repeat(300)}`).head).toContain('https://example.com/aaa');
   // Markup in a note stays words.
   expect(of('Use `<b>` here').head).toBe('Use <code>&lt;b&gt;</code> here');
   expect(of('- a <i>\n- b').head).toBe('a &lt;i&gt;');
