@@ -74,6 +74,8 @@ const ToolSchema = z
     product: z.string().optional(),
     /** The tool changes something outside the hub; one without it only reads. */
     changes: z.boolean().optional(),
+    /** How long one call of the tool may take, in milliseconds, where the runtime says; a time it does not read is as none. */
+    timeout_ms: z.number().int().positive().optional().catch(undefined),
   })
   .loose();
 export type GateTool = z.output<typeof ToolSchema>;

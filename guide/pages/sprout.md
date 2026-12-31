@@ -94,7 +94,7 @@ Sprout never sends anything to another person by itself. It shows you the messag
 
 ![A mail that waits for Send](pictures/sprout-send.webp)
 
-- Press **Send** and it goes.
+- Press **Send** and it goes. Some apps take a few minutes. The card says **Sending** until the app answers.
 - Press **Cancel** and it does not.
 - To change it, say what to change. You get a new one to look at.
 

@@ -16,6 +16,7 @@ import { SEND_TIMEOUT_MS } from '../events/broker.ts';
 import { isRunner, jobRunner } from '../jobs/runner.ts';
 import { overrides } from '../roles.ts';
 import { secretResolver } from '../secrets.ts';
+import { MAX_CALL_MS, silent } from '../live/gate.ts';
 import { gateCard } from '../live/held.ts';
 import { eventsAt } from '../live/session.ts';
 import { keepAct, TOO_MANY, type ActRow } from './act-store.ts';
@@ -72,7 +73,12 @@ const Said = z.object({ state: z.string(), text: z.string() });
 /** How one send at the runtime came out: it ended, or it could not be tried and still waits, with why. */
 export type HostSent = { readonly outcome: 'sent' | 'failed'; readonly text: string } | { readonly retry: string };
 
-/** Asks the runtime to make, or forget, the act a card holds, as the person who pressed. */
+/**
+ * Asks the runtime to make, or forget, the act a card holds, as the person
+ * who pressed. The runtime answers a send once the product did, and its hold
+ * does not say how long the tool may take, so a send waits the longest any
+ * tool may: giving up sooner would call an act lost that still goes.
+ */
 async function atRuntime(ctx: AppContext, row: ActRow, send: boolean): Promise<Response | 'none'> {
   const runner = jobRunner(ctx.config);
   if (!runner) return 'none';
@@ -80,11 +86,15 @@ async function atRuntime(ctx: AppContext, row: ActRow, send: boolean): Promise<R
   const at = `/v1/conversations/${encodeURIComponent(row.conversation_id)}/acts/${encodeURIComponent(row.gate_act ?? '')}`;
   const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, homeOf(row.org_id), ctx.log)(runner.token);
   const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
-  const signal = AbortSignal.timeout(SEND_TIMEOUT_MS);
+  const signal = AbortSignal.timeout(send ? MAX_CALL_MS : SEND_TIMEOUT_MS);
   return send
-    ? ctx.fetch(eventsAt(runner, `${at}/send`), { method: 'POST', headers, body: JSON.stringify({ person, inputs: row.args }), signal })
+    ? ctx.fetch(eventsAt(runner, `${at}/send`), silent({ method: 'POST', headers, body: JSON.stringify({ person, inputs: row.args }), signal }))
     : ctx.fetch(eventsAt(runner, `${at}?person=${encodeURIComponent(person)}`), { method: 'DELETE', headers, signal });
 }
+
+const UNSURE = 'It may or may not have gone. Check before you send it again.';
+/** A connection that ended under the call: the runtime had it, so the product may have too. */
+const CUT: ReadonlySet<unknown> = new Set(['ECONNRESET', 'ConnectionClosed', 'EPIPE', 'ETIMEDOUT']);
 
 /** Makes a card's act at the runtime, with the inputs the card showed. */
 export async function sendHost(ctx: AppContext, row: ActRow): Promise<HostSent> {
@@ -93,7 +103,8 @@ export async function sendHost(ctx: AppContext, row: ActRow): Promise<HostSent> 
     res = await atRuntime(ctx, row, true);
   } catch (err) {
     // A send that timed out may have reached the product; one that never connected did not.
-    if ((err as Error).name === 'TimeoutError') return { outcome: 'failed', text: 'The runtime did not answer in time. It may or may not have gone. Check before you send it again.' };
+    if ((err as Error).name === 'TimeoutError') return { outcome: 'failed', text: `The runtime did not answer in time. ${UNSURE}` };
+    if (CUT.has((err as { code?: unknown }).code)) return { outcome: 'failed', text: `The connection to the runtime ended before it answered. ${UNSURE}` };
     ctx.log.warn('sprout.act.host.unreachable', { conversationId: row.conversation_id, act: row.id, error: (err as Error).message });
     return { retry: 'The runtime could not be reached. Nothing was sent; try again in a moment.' };
   }
@@ -101,9 +112,11 @@ export async function sendHost(ctx: AppContext, row: ActRow): Promise<HostSent> 
   const json: unknown = await res.json().catch(() => undefined);
   if (res.ok) {
     const said = Said.safeParse(json);
-    if (!said.success) return { outcome: 'failed', text: 'The runtime answered in a shape the hub does not read. It may or may not have gone. Check before you send it again.' };
+    if (!said.success) return { outcome: 'failed', text: `The runtime answered in a shape the hub does not read. ${UNSURE}` };
     return { outcome: said.data.state === 'succeeded' ? 'sent' : 'failed', text: said.data.text };
   }
+  // A proxy on the way gave up on a call the runtime may still be making.
+  if (res.status === 502 || res.status === 504) return { outcome: 'failed', text: `The runtime's answer did not come back (${res.status}). ${UNSURE}` };
   const why = z.object({ error: z.string() }).safeParse(json);
   if (res.status === 403 || res.status === 404) return { outcome: 'failed', text: `It could not be sent: ${why.success ? why.data.error : `the runtime answered ${res.status}`}.` };
   return { retry: `It could not be sent yet: ${why.success ? why.data.error : `the runtime answered ${res.status}`}. Nothing was sent; try again in a moment.` };
