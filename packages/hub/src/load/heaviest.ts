@@ -19,7 +19,7 @@ export interface Pace {
   readonly busy: number;
 }
 
-/** The person who called most, by their own calls, and every agent acting for them, as one. */
+/** The person who called most, by their own calls, and every agent of their own, as one. */
 export interface Heaviest {
   readonly person: Pace;
   readonly agents: Pace | null;
@@ -28,14 +28,18 @@ export interface Heaviest {
 /**
  * An agent's calls are its person's: a named agent's by the person it was
  * made for, and a person's own sessions over MCP (`agent-of:`) by that
- * person. Their agents' hours are the hours any of them called.
+ * person. Their agents' hours are the hours any of them called. An agent an
+ * automation token signs in is a service's (the runtime, a poller, a job),
+ * and works for the organization whoever made its key, so it is no one's
+ * own and is left out.
  */
 export async function heaviestOf(db: Db, since: Date): Promise<Heaviest | null> {
   const rows = await db.query<{ own: boolean; hours: number; calls: number; peak: number; busy: number }>(
     `with c as (
        select h.hour, h.calls, h.name like 'person:%' as own,
               case when h.name like 'person:%' then substr(h.name, 8) when h.name like 'agent-of:%' then substr(h.name, 10) else a.user_id end as person
-         from load_hours h left join agents a on h.name like 'agent:%' and a.id = substr(h.name, 7)
+         from load_hours h
+         left join agents a on h.name like 'agent:%' and a.id = substr(h.name, 7) and a.id not in (select agent_id from tokens where kind = 'automation' and agent_id is not null)
         where h.kind = 'caller' and h.hour >= $1 and (h.name like 'person:%' or h.name like 'agent-of:%' or h.name like 'agent:%')
      ), per as (
        select person, own, hour, sum(calls) as calls from c where person is not null group by person, own, hour
