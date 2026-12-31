@@ -17,14 +17,15 @@
  *   lineup holds them.
  *
  * It reads each item as the write leaves it, so a new item and its parent
- * sent in one act say nothing. An import, a mirror, an app, and a request
- * waiting for triage bring what already stands, and are told nothing.
+ * sent in one act say nothing. An import, a mirror, and an app bring
+ * what already stands, and are told nothing; a request is told nothing of
+ * order, and one waiting for triage nothing at all.
  */
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
 import { awaitsTriage } from './triage-states.ts';
-import { kindById, linesUp } from './kinds.ts';
+import { kindById, linesUp, rootOf } from './kinds.ts';
 import { horizonOf } from './rank.ts';
 import type { EventData, ItemState } from './state.ts';
 
@@ -138,7 +139,8 @@ export async function shapeLines(tx: Db, p: Principal, events: readonly Shaped[]
       const loose = await noInitiative(tx, s);
       if (loose) lines.push(loose);
     }
-    const apart = t.made && run && !awaitsTriage(def, s.state) ? await madeApart(tx, p.orgId, run, s) : undefined;
+    // Whoever asks sets no order: what comes first is said of the work a request becomes.
+    const apart = t.made && run && rootOf(def) !== 'request' && !awaitsTriage(def, s.state) ? await madeApart(tx, p.orgId, run, s) : undefined;
     if (apart) lines.push(apart);
     const horizons = horizonOf(def);
     if (!horizons?.length) continue;

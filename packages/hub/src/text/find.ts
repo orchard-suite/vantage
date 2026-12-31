@@ -399,7 +399,10 @@ export function find(ctx: AppContext, p: Principal, input: FindInput): Promise<s
 async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promise<string> {
   const a = parseAddress(input.in);
   // A front door has no lines to look through: a draft is held against what already answers it (VAN-3155).
-  if (a.kind === 'request') return answersText(ctx, p, a.at, input.query);
+  if (a.kind === 'request') {
+    if (!a.at) throw badRequest('a find at a front door names its space, in: request/<space>; vantage_read request lists the spaces that take a request from you (guide#help-pages)');
+    return answersText(ctx, p, a.at, input.query);
+  }
   const regex = input.regex ?? false;
   const { hays, picked, rest } = await haystack(ctx, p, a, input.query, regex);
   const tail = rest ? [rest] : [];

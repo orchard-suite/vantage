@@ -30,6 +30,7 @@ export async function requestDoor(ctx: AppContext, p: Principal, named: string):
 
 /** A space a person may ask for something, by name, and the address of its form. */
 export interface AskPlace {
+  readonly slug: string;
   readonly name: string;
   readonly href: string;
 }
@@ -39,5 +40,5 @@ export async function placesToAsk(ctx: AppContext, p: Principal): Promise<AskPla
   const spaces = await ctx.dbRead.query<{ id: string; slug: string; name: string }>(`select w.id, w.slug, w.name from workspaces w where w.org_id = $1 and w.kind <> 'personal' and w.disabled_at is null and ${filesSql('w.id', '$2::text')} order by w.name, w.slug`, [p.orgId, p.userId]);
   if (!spaces.length) return [];
   const doors = new Set((await kindsIn(ctx.dbRead, p.orgId, spaces.map((s) => s.id))).filter((k) => jobOf(k.definition) === 'request').map((k) => k.workspace_id));
-  return spaces.filter((s) => doors.has(s.id)).map((s) => ({ name: s.name, href: `/request/${encodeURIComponent(s.slug)}` }));
+  return spaces.filter((s) => doors.has(s.id)).map((s) => ({ slug: s.slug, name: s.name, href: `/request/${encodeURIComponent(s.slug)}` }));
 }

@@ -132,8 +132,8 @@ export type Address =
   | { readonly kind: 'goals'; readonly cut?: string; readonly part?: string }
   /** A person's page (VAN-5102): `people/<address>`, or `people/@me` for the caller's own, with what is close and what to try. `people` lists everyone by team, and `people/<workspace>` who runs a space and who works in it. */
   | { readonly kind: 'person'; readonly who?: string; readonly part?: string }
-  /** A space's front door (VAN-3155): `request/<space>`, or `request/<PREFIX>` for one kind of request. Its read says what it takes; a find in it says what already answers a draft. */
-  | { readonly kind: 'request'; readonly at: string }
+  /** A space's front door (VAN-3155): `request/<space>`, or `request/<PREFIX>` for one kind of request. Its read says what it takes; a find in it says what already answers a draft. `request` alone lists every space that takes one from the reader. */
+  | { readonly kind: 'request'; readonly at?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. `#requests` is everything they asked for (VAN-3155), a page at a time. */
   | { readonly kind: 'mine'; readonly part?: string }
   /** A set of items named by the item query (VAN-3042): `?owner: me state: open`. Its `#` is part of the query. */
@@ -247,6 +247,7 @@ export function parseAddress(text: string | undefined): Address {
   if (head.startsWith('glossary/') && head.length > 'glossary/'.length) return { kind: 'glossary', workspace: head.slice('glossary/'.length), ...withPart };
   if (head === 'goals') return { kind: 'goals', ...withPart };
   if (head.startsWith('goals/') && head.length > 'goals/'.length) return { kind: 'goals', cut: head.slice('goals/'.length), ...withPart };
+  if (head === 'request') return { kind: 'request' };
   if (head.startsWith('request/') && head.length > 'request/'.length) return { kind: 'request', at: head.slice('request/'.length) };
   if (head === 'queries') return { kind: 'queries' };
   if (head.startsWith('queries/') && head.length > 'queries/'.length) return { kind: 'query', slug: head.slice('queries/'.length) };
@@ -419,7 +420,7 @@ export function thingAddress(a: Address): string {
     case 'goals':
       return a.cut ? `goals/${a.cut}` : 'goals';
     case 'request':
-      return `request/${a.at}`;
+      return a.at ? `request/${a.at}` : 'request';
     case 'mine':
       return MINE;
     case 'ask':
