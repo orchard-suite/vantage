@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.179.0](https://github.com/orchard-suite/vantage/compare/v11.178.0...v11.179.0) (2026-12-31)
+
+### Features
+
+* **vantage:** draw a builder as a line bee ([4445bda](https://github.com/orchard-suite/vantage/commit/4445bda963b882086239a12f3aa6647b28409aed))
+* **vantage:** show the hub's pulse in the top bar ([9d1001e](https://github.com/orchard-suite/vantage/commit/9d1001e3faa1a0fd6f433a64cd3bba6de42af936))
+* **vantage:** bring the pulse back when shown ([b0ee4de](https://github.com/orchard-suite/vantage/commit/b0ee4de765b56829472c7a3b7e2fa506b4ec5d95))
+
+### Bug Fixes
+
+* **vantage:** keep the pulse's reader in the hub ([df91443](https://github.com/orchard-suite/vantage/commit/df91443b2595193950194f328bd88f842032ae4b))
+
 ## [11.178.0](https://github.com/orchard-suite/vantage/compare/v11.177.2...v11.178.0) (2026-12-31)
 
 ### Features
