@@ -4,6 +4,7 @@
  * had, and how people's own computers are doing. Sizes are worked out on the
  * hub, as shares of the node, so the app only draws. Types alone.
  */
+import type { PlanFacts } from '../../sprout/room/plan.ts';
 import type { Tone } from './blocks.ts';
 
 export type BoxFill = 'chat' | 'builder' | 'job';
@@ -101,4 +102,6 @@ export type RoomPart =
   | { readonly kind: 'racks'; readonly racks: readonly Rack[] }
   | { readonly kind: 'boxes'; readonly rows: readonly BoxRow[] }
   | { readonly kind: 'room-day'; readonly steps: readonly DayStep[]; readonly most?: { readonly at: number; readonly says: string }; readonly from: string; readonly to: string }
+  /** What the plan is worked out from; the reader's own numbers are set beside it (VAN-5105). */
+  | { readonly kind: 'plan'; readonly facts: PlanFacts }
   | { readonly kind: 'computers'; readonly computers: readonly Computer[] };

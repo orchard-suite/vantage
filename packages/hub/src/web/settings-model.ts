@@ -59,6 +59,7 @@ export const ADMIN_MENU: readonly { readonly title: string; readonly lines: read
     title: 'Watch Sprout',
     lines: [
       sproutLine('service/running', 'Running now', 'play'),
+      sproutLine('service/plan', 'Plan servers', 'server'),
       sproutLine('service', 'Service', 'monitor'),
       sproutLine('answers', 'Answers', 'chat'),
       sproutLine('failures', 'Failures', 'warn'),

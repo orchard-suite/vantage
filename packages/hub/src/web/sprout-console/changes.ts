@@ -34,6 +34,7 @@ const moved = (before: Bag, after: Bag): string[] => [...new Set([...Object.keys
 const PLAIN: Readonly<Record<string, string>> = {
   desk_read: "changed the Inbox's morning read",
   seat: 'changed what a bought seat costs',
+  capacity: 'changed the servers to plan with',
   hosts: 'changed where a chat runs',
   persona: 'changed the persona chats start with',
   people: 'changed whose chats start on which model',

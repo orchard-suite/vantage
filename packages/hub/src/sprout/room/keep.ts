@@ -6,11 +6,12 @@
  */
 import type { Room, RoomBox, RoomKill } from '@vantage/host/contract';
 import { maybe, type Db } from '../../db/db.ts';
+import { SHARED_HOST } from '../hosts.ts';
 import { roomTold } from './watch.ts';
 import { kindsOf, shapeKinds, type BoxKind, type ShapeKinds } from './who.ts';
 
-/** How long the day's stretches are kept. */
-const SLOT_DAYS = 7;
+/** How long the stretches are kept: long enough that one quiet week does not decide how many servers to plan for. */
+export const SLOT_DAYS = 28;
 /** How long a kill is told of. */
 const KILL_MS = 86_400_000;
 /** How long a person's box may look for a node before it counts as waiting: one that fits is placed at once. */
@@ -120,6 +121,16 @@ export interface KeptRoom {
 export async function roomNow(db: Db, orgId: string): Promise<KeptRoom | undefined> {
   const r = await maybe<{ said: Room; tops: Record<string, number>; kills: RoomKill[]; heard_at: Date }>(db, 'select said, tops, kills, heard_at from sprout_rooms where org_id = $1', [orgId]);
   return r && { room: r.said, tops: r.tops, kills: r.kills, heardAt: r.heard_at };
+}
+
+/** Boxes people held since a time, each half hour at its fullest from the first one kept, and how many people held them. */
+export async function heldSince(db: Db, orgId: string, from: Date): Promise<{ readonly from?: Date; readonly people: number; readonly halves: readonly { readonly at: number; readonly builders: number; readonly chats: number }[] }> {
+  const [rows, who] = await Promise.all([
+    db.query<{ at: Date; builders: number; chats: number }>("select date_bin('30 minutes', at, timestamptz '2000-01-01') as at, max(builders)::int as builders, max(chats)::int as chats from sprout_room_slots where org_id = $1 and at >= $2 group by 1 order by 1", [orgId, from]),
+    db.query<{ n: number }>('select count(distinct user_id)::int as n from sprout_conversation_rows where org_id = $1 and host = $2 and updated_at >= $3', [orgId, SHARED_HOST, from]),
+  ]);
+  const first = rows[0]?.at;
+  return { ...(first ? { from: first } : {}), people: who[0]?.n ?? 0, halves: rows.map((r) => ({ at: (r.at.getTime() - first!.getTime()) / 1_800_000, builders: r.builders, chats: r.chats })) };
 }
 
 export const slotsSince = (db: Db, orgId: string, from: Date): Promise<Slot[]> =>

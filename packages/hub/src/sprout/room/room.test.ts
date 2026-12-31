@@ -7,6 +7,8 @@ import { createConversation } from '../store.ts';
 import { SHARED_HOST } from '../hosts.ts';
 import { fits, freeOn, leaner, nextNode } from './fit.ts';
 import { GB } from './keep.ts';
+import { askedFirst, planFor, serversFor, shorts, type PlanFacts } from './plan.ts';
+import { planServers } from './servers.ts';
 import { until } from '../testing.ts';
 import { rack } from '../../web/sprout-console/room-racks.ts';
 
@@ -40,6 +42,39 @@ test('a builder that fits by memory and not by CPU has no room, and the start th
   expect(Math.round(freeOn(room([box('a', 'n1', BUILDER, { usedMemory: 7 * GB })]), node('n1'))!.memory / GB)).toBe(17);
   expect(leaner(node('n1'), BUILDER, 0.6)).toEqual({ cpu: 1, fits: 3, now: 2 });
   expect(leaner(node('n1'), BUILDER, 0.9)).toBeUndefined();
+});
+
+test('a plan buys enough servers for every builder, chat, and warm box, the cheapest size wins but for a bigger one near it, and a limit of today that is too low is said', () => {
+  const servers = planServers(room([]), ['Small: 4 cores, 32 GB, $0.30 an hour', 'Large: 16 cores, 128 GB, $1.20 an hour', 'Huge: 32 cores, 256 GB, $2.40 an hour']);
+  // The size that runs now keeps its measured room; another has what the same system leaves of it.
+  expect(servers.map((s) => [s.now ?? false, +s.room.cpu.toFixed(2), Math.round(s.room.memory)])).toEqual([[true, 3.05, 24], [false, 14.93, 117], [false, 30.77, 240]]);
+  const facts: PlanFacts = { servers, builder: { cpu: 1.5, memory: 9 }, chat: { cpu: 0.125, memory: 1.25 }, spares: { floor: 1, share: 20 }, least: 1, most: 3, builders: 4, cores: 100, limits: '/limits' };
+  // 55 builders and 11 warm, two to a server; 22 chats and 5 warm find no room beside them.
+  const plan = planFor(facts, { ...askedFirst(facts), people: 11 });
+  expect(plan.choices.map((c) => [c.each, c.top])).toEqual([[2, 35], [9, 8], [20, 4]]);
+  expect(plan.pick!.server.name).toBe('Large');
+  expect(plan.pick!.month).toBeCloseTo(8 * 1.2 * 730);
+  expect(shorts(facts, plan).map((s) => s.text.match(/may run 3|Only 4 builders|128 cores/)?.[0])).toEqual(['may run 3', 'Only 4 builders', '128 cores']);
+  // Chats use what builders leave, and a box no server holds is never planned.
+  expect(serversFor({ cpu: 4, memory: 32 }, { cpu: 1.5, memory: 8 }, facts.chat, 2, 8)).toBe(1);
+  expect(serversFor({ cpu: 4, memory: 32 }, { cpu: 1.5, memory: 64 }, facts.chat, 1, 0)).toBe(Infinity);
+  // Two people who worked half the time, planned for four: servers go once nobody needs them.
+  const past = { days: 1, people: 2, builders: [...Array<number>(24).fill(4), ...Array<number>(24).fill(0)], chats: Array<number>(48).fill(0) };
+  const four = planFor({ ...facts, past }, { ...askedFirst(facts), people: 4, how: 'past' });
+  expect(four.builders).toBe(8);
+  expect(four.pick!.average).toBeLessThan(four.pick!.top);
+});
+
+test('the sizes an admin lists are kept, planned with, and read as text, and one written another way is refused', async () => {
+  const h = (bench = await hostBench({ shared: true }));
+  const set = async (servers: string[]) => h.call(ANA, '/api/v1/admin/sprout/settings', 'PATCH', { set: { 'capacity.servers': servers, 'capacity.cores_max': 40 } });
+  expect((await set(['Small, 4 cores'])).status).toBe(400);
+  expect((await set(['Small: 4 cores, 32 GB, $0.30 an hour'])).status).toBe(200);
+  await h.call(h.runtime!, '/api/v1/shared-host/frames', 'POST', { lines: [JSON.stringify({ room: room([box('a', 'n1', BUILDER)]) })] });
+  const page = JSON.stringify((await pageModel(h.t, '/admin/sprout/service/plan', ANA, 'sprout-console')).view);
+  expect(page).toContain('"name":"Small"');
+  expect(page).toContain('"cores":40');
+  expect(page).toContain('Runs today');
 });
 
 test("only the shared host's own line tells of the room, and the page names who is in a box and never what they talk about", async () => {
