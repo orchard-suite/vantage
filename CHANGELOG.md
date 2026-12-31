@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.153.3](https://github.com/orchard-suite/vantage/compare/v11.153.2...v11.153.3) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** tell of a move and a month once, right ([8d5e3ee](https://github.com/orchard-suite/vantage/commit/8d5e3eeeb40203696d883aa3c8a333706a5e6fd1))
+* **vantage:** keep a tool nobody holds in reach ([b8fcf1c](https://github.com/orchard-suite/vantage/commit/b8fcf1c9a4c17026a8748edae58353e1d77ae7cd))
+
 ## [11.153.2](https://github.com/orchard-suite/vantage/compare/v11.153.1...v11.153.2) (2026-12-31)
 
 ### Bug Fixes
