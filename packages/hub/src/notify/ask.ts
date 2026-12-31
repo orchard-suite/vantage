@@ -3,7 +3,8 @@
  * Dispatch draws, and the calls its buttons make. A button answers as the
  * person who presses it, through the same door the card uses, so the hub
  * holds one answer whichever they press. A question whose answer takes more
- * than one press (values, several picks, a secret) has no buttons, and is
+ * than one press (values, several picks, a secret, an approval, whose
+ * decline says why) has no buttons, and is
  * answered on its card.
  */
 import type { ItemState, Question } from '../tracking/state.ts';
@@ -59,7 +60,8 @@ function acts(labels: readonly string[], path: string, body: (label: string) => 
 /** An item's question. */
 export function itemAsk(item: Pick<ItemState, 'key' | 'title'>, q: Omit<Question, 'at'>): NoticeAsk {
   const card = cardOf(q);
-  const onePress = !card.multi && !q.fields?.length && q.needs !== 'secret';
+  // An approver's no needs their reason, and a notice never offers only some of the choices.
+  const onePress = !card.multi && !q.approval && !q.fields?.length && q.needs !== 'secret';
   const labels = [...card.choices.map((c) => c.label), ...(q.step ? [STEP_NOT_NEEDED] : [])];
   const starts = q.start ? [`Start makes and starts this work: ${q.start.title}`, ...q.start.done.map((d) => `Done when: ${d}`)] : [];
   return {
