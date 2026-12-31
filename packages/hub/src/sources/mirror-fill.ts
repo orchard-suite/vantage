@@ -28,7 +28,7 @@ import type { LabelValue } from '../tracking/state.ts';
 import type { SourceRow } from './repo.ts';
 import { keptUnmapped, liveMirrorBySource, mirrorMapping, writerOf, type MirrorRow } from './mirror.ts';
 import { splitContacts } from './mirror-contacts.ts';
-import { declareMissingLabels, keepsTypes, mappedLabels, placedKinds, STANDARD_LABELS, TYPE_FIELD } from './mirror-kind.ts';
+import { COMPONENTS_FIELD, declareMissingLabels, keepsTypes, keptComponents, mappedLabels, placedKinds, STANDARD_LABELS, TYPE_FIELD } from './mirror-kind.ts';
 
 /** What one fill push did: items whose labels it set, items that already carried them, and tickets no item holds yet. */
 export interface FillResult {
@@ -57,8 +57,8 @@ async function fillable(ctx: AppContext, m: MirrorRow | undefined): Promise<Map<
   for (const [field, map] of Object.entries(mapping.labels)) {
     if (!map || !('label' in map)) continue;
     const name = map.label;
-    // A kind offers the types its tickets have, so the fill itself brings the first ones.
-    const grows = keepsTypes(mapping) && field === TYPE_FIELD && name === STANDARD_LABELS[field];
+    // A kind offers the types and components its tickets have, so the fill itself brings the first ones.
+    const grows = (keepsTypes(mapping) && field === TYPE_FIELD && name === STANDARD_LABELS[field]) || (field === COMPONENTS_FIELD && keptComponents(mapping) === name);
     if (grows || kinds.some((k) => k.definition.labels.some((l) => l.name === name && (typed.get(name) ?? l.type) === l.type))) out.set(name, [...(out.get(name) ?? []), field]);
   }
   return out;

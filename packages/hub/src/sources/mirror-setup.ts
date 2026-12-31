@@ -28,9 +28,9 @@ import { placeOf } from '../prefs/display.ts';
 import { isShipped, kindById, kindNamed, shippedDef, type KindDef, type KindRow } from '../tracking/kinds.ts';
 import { parseMapping, type Mapping } from '../tracking/import-map.ts';
 import { inKindTerms } from '../tracking/import-kinds.ts';
-import { keepComponentNames, mirrorComponents } from './mirror-components.ts';
+import { dropGoneComponents, keepComponentNames, mirrorComponents } from './mirror-components.ts';
 import { newNeeds, NO_ASKS, type KeptAsks, type LeftField } from './mirror-asks.ts';
-import { declareMissingLabels, dropLabels, placedKinds, requireLabels, withStandardLabels } from './mirror-kind.ts';
+import { declareMirrorLabels, dropLabels, placedKinds, requireLabels, withStandardLabels } from './mirror-kind.ts';
 import { contactFields, contactLabels, contactMapping, sweepContacts, type FieldNames, type KeptContacts } from './mirror-contacts.ts';
 import { deskJql, deskTargets, deskTypes, keepTargets, queueBoards, withAsks, type MirrorDesk } from './mirror-desk.ts';
 import type { JqlLabel } from './jql.ts';
@@ -163,7 +163,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     }
   };
   // The field each component is a value of stands before a rule or a new item's asks name it.
-  if (setup.components?.list.length) await declareMissingLabels(ctx, p, m.workspace_id, home, carried, [], false).catch((err: unknown) => (lines.push(`components: their field was not declared: ${(err as Error).message}`), []));
+  if (setup.components?.list.length) await declareMirrorLabels(ctx, p, m.workspace_id, home, carried, { components: setup.components.list.map((c) => componentValue(c.name)) }).catch((err: unknown) => (lines.push(`components: their field was not declared: ${(err as Error).message}`), []));
   const placed = await placedKinds(ctx, m.workspace_id, (await kindById(ctx.db, home.id)) ?? home, mapping);
   for (const kind of placed) {
     const statuses = kindStatuses(setup, mapping, kind, home);
@@ -260,7 +260,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   const rules = await mirrorRules(ctx, p, { project: m.project, home: home.address, kinds, setup, mapping, labels, named });
   lines.push(...rules.lines);
   const assigns = setup.components ? await mirrorComponents(ctx, p, m, kinds.map((k) => k.kind), setup.components, carried) : undefined;
-  lines.push(...(assigns?.lines ?? []));
+  lines.push(...(assigns?.lines ?? []), ...(setup.components ? await dropGoneComponents(ctx, p, kinds.map((k) => k.kind), setup.components, carried) : []));
   const components = await keepComponentNames(ctx, m, setup.components, carried);
   const known = await keepVersions(ctx, p, m, setup, lines);
   const tiles = setup.dashboards ? tilePlace(m.project, setup, setup.dashboards, { placed, undrawn: placed.some((k) => !flows.has(k.address) && kindStatuses(setup, mapping, k, home).length > 0), flows: [...flows.values()], mapping, labels }) : undefined;

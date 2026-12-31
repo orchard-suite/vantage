@@ -33,11 +33,11 @@ describe("a mirror carries Jira's lists and times (VAN-3076)", () => {
     const s = await seeded();
     const r = await put(s, MAPPED);
     expect(r.status).toBe(200);
-    // The kind's base already has due, a date: it stays as it is.
-    expect(r.body['declared']).toEqual(['shop-jira/shop: tags (text), components (text), estimate (number), remaining (number), spent (number)']);
+    // The kind's base already has due, a date: it stays as it is. The components wait for the first one the tracker brings.
+    expect(r.body['declared']).toEqual(['shop-jira/shop: tags (text), estimate (number), remaining (number), spent (number)']);
     const kind = (await kindNamed(s.t.ctx.db, (await s.t.ctx.db.query<{ org_id: string }>('select org_id from workspaces where id = $1', [s.workspaceId]))[0]!.org_id, 'shop-jira/shop'))!;
     const types = Object.fromEntries(kind.definition.labels.map((l) => [l.name, l.type]));
-    expect(types).toMatchObject({ priority: 'choice', tags: 'text', components: 'text', estimate: 'number', remaining: 'number', spent: 'number', due: 'date' });
+    expect(types).toMatchObject({ priority: 'choice', tags: 'text', estimate: 'number', remaining: 'number', spent: 'number', due: 'date' });
     // Put again, it declares nothing more.
     expect((await put(s, MAPPED)).body['declared']).toBeUndefined();
   });

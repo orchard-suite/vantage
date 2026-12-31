@@ -18,8 +18,9 @@ import { HttpError } from '../http.ts';
 import type { Mapping } from '../tracking/import-map.ts';
 import { kindById, type KindRow } from '../tracking/kinds.ts';
 import { clauseText } from '../tracking/query.ts';
+import { LIST_SEPARATOR } from '../tracking/state.ts';
 import { trackerPeople, type TrackerOwner } from '../tracking/tracker-people.ts';
-import { COMPONENTS_FIELD } from './mirror-kind.ts';
+import { COMPONENTS_FIELD, dropChoices, keptComponents } from './mirror-kind.ts';
 import { keepRules } from './mirror-rules.ts';
 import type { MirrorRow } from './mirror.ts';
 
@@ -84,6 +85,27 @@ export async function mirrorComponents(ctx: AppContext, p: Principal, m: MirrorR
     }
   }
   return { written, lines };
+}
+
+/** Takes off the kinds' field each component the tracker no longer lists and no item is in; a list read in part takes off none. */
+export async function dropGoneComponents(ctx: AppContext, p: Principal, kinds: readonly KindRow[], got: Components, mapping: Mapping): Promise<readonly string[]> {
+  const label = keptComponents(mapping);
+  if (!label || got.unread || !got.list.length) return [];
+  const listed = got.list.map((c) => componentValue(c.name));
+  const lines: string[] = [];
+  for (const { id, address } of kinds) {
+    const kind = await kindById(ctx.db, id);
+    const offered = kind?.definition.labels.find((l) => l.name === label && l.several)?.choices ?? [];
+    if (!kind || offered.every((v) => listed.includes(v))) continue;
+    const held = await ctx.db.query<{ v: string }>('select distinct unnest(string_to_array(labels ->> $2, $3)) as v from item_rows where kind_id = $1 and labels ? $2', [id, label, LIST_SEPARATOR]);
+    try {
+      await dropChoices(ctx, p, kind, label, new Set([...listed, ...held.map((r) => r.v)]));
+    } catch (err) {
+      if (!(err instanceof HttpError) || err.status >= 500) throw err;
+      lines.push(`components of ${address}: the ones its tracker no longer has stay on the list: ${err.message}`);
+    }
+  }
+  return lines;
 }
 
 /** Each component's value by its id, kept for the next read; one renamed or removed since the last makes the field's label owe its items a fill. */

@@ -22,6 +22,7 @@ import { HttpError } from '../http.ts';
 import type { Mapping } from '../tracking/import-map.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { allOf } from '../tracking/query.ts';
+import { severalOf } from '../tracking/label-check.ts';
 import { FILL, ruleProblems } from '../tracking/rules.ts';
 import { jqlQuery, type JqlPlace } from './jql.ts';
 import { stateIdOf } from './mirror-ids.ts';
@@ -153,7 +154,7 @@ class Writer {
         if (value.includes('{{')) return [l.label, this.text(value, away)];
         const to = l.values ? (l.values[value] ?? noForm(`sets ${field} to ${quote(value)}, which the mapping gives no value here`)) : this.text(value, away);
         // A mirror's choices grow with the tickets it reads, so a later run may know the value.
-        if (own.type === 'choice' && own.choices && !own.choices.includes(to)) return noForm(`sets ${field} to ${quote(value)}, which no ticket read here has yet`);
+        if (own.type === 'choice' && (own.several ? severalOf(to) : [to]).some((v) => !own.choices?.includes(v))) return noForm(`sets ${field} to ${quote(value)}, which no ticket read here has yet`);
         return [l.label, to];
       }),
     );

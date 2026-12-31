@@ -28,6 +28,7 @@ import { checkScope, ownerOf } from './owner.ts';
 import type { ItemState, LabelValue } from './state.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 import type { KindDef } from './kinds.ts';
+import { checkLabels } from './label-check.ts';
 import { suggestionText } from './event-text.ts';
 import { othersIn, setFrom, type SetInput } from './request-set.ts';
 import type { RequestSet } from './request-set-shape.ts';
@@ -87,6 +88,7 @@ async function valueOf(ctx: AppContext, p: Principal, def: KindDef, workspaceId:
   if (need.startsWith('label:')) {
     const l = def.labels.find((x) => x.name === need.slice(6));
     if (!l) throw badRequest(`the kind has no label ${need.slice(6)}`);
+    if (l.several) return checkLabels(def, { [l.name]: v })[l.name] ?? '';
     if (l.type === 'choice' && !l.choices?.includes(v)) throw badRequest(`${l.name} is one of ${l.choices?.join(', ')}`);
     if (l.type !== 'number' && l.type !== 'money') return v;
     if (v.trim() === '' || !Number.isFinite(Number(v))) throw badRequest(`${l.name} is a number`);

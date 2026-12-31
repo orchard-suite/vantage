@@ -340,7 +340,7 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
       Pass: [does('action', 'sets a field: Due Date', { is: 'set', field: due, value: null }), does('action', 'sets a field: Priority', { is: 'set', field: priority, value: 'Someday' })],
     };
     const flow = { ...FLOW, transitions: FLOW.transitions.map((t) => ({ ...t, who: undefined, rules: rules[t.name] ?? [] })) };
-    const setup: TrackerSetup = { ...SETUP, workflows: [flow], creates: [{ type: 'Task', needs: [field('summary', 'Summary'), due, assignee, field('components', 'Components'), field('environment', 'Environment')] }] };
+    const setup: TrackerSetup = { ...SETUP, components: { list: [{ id: '1', name: 'Web' }] }, workflows: [flow], creates: [{ type: 'Task', needs: [field('summary', 'Summary'), due, assignee, field('components', 'Components'), field('environment', 'Environment')] }] };
     const def = async () => (await kindNamed(m.t.ctx.db, m.source.org_id, 'shop-jira/shop'))!.definition;
     const asks = async () => Object.fromEntries((await def()).moves.flatMap(({ from, to, needs, form, set, owner }) => (needs || form || set || owner ? [[`${from} > ${to}`, { ...(needs ? { needs } : {}), ...(form ? { form } : {}), ...(set ? { set } : {}), ...(owner ? { owner } : {}) }]] : [])));
     const must = async () => (await def()).labels.filter((l) => l.required && l.name !== 'type').map((l) => l.name);

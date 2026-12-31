@@ -93,8 +93,11 @@ describe("a tracker's components", () => {
   test('one with a default assignee is a rule that gives each new item in it to that person, the first by name where an item is in two, and one with none assigns nobody', async () => {
     const m = await mirrored([HELLO]);
     await m.push([inParts('SHOP-3', 'Payments', 'Web / mobile')]);
+    const field = async () => (await m.kind()).definition.labels.find((l) => l.name === 'component');
     const r = await m.read(setup([HELLO], { components: { list: PARTS } }));
     expect(r?.lines.filter((l) => l.startsWith('component'))).toEqual([]);
+    // Every component is a value of the field, the one no ticket is in too.
+    expect(await field()).toEqual({ name: 'component', type: 'choice', several: true, choices: ['Payments', 'Web / mobile', 'Docs'] });
     expect((await m.kind()).definition.rules).toMatchObject([
       { id: 'component-2', name: 'Assign new items in Web / mobile', when: { on: 'created' }, if: 'label: "component=Web / mobile"', do: [{ owner: 'ada@example.com' }] },
       { id: 'component-1', if: 'label: component=Payments', do: [{ owner: 'bob@example.com' }] },
@@ -102,6 +105,8 @@ describe("a tracker's components", () => {
     ]);
     await cutMirror(m.t.ctx, m.ada.principal, m.mirror);
     const file = async (component?: string) => (await put(m.t.ctx, m.ada.principal, { kind: 'shop-jira/shop', title: `In ${component}`, ...(component ? { labels: { component } } : {}) }, undefined)).key;
+    // One misspelled is refused with the ones there are, never kept as a word nobody finds.
+    await expect(file('Payments, Webb')).rejects.toThrow('label component has no value Webb; it is any of, joined by ", ": Payments, Web / mobile, Docs');
     // The last is in one that assigns nobody, so it stays its maker's.
     const keys = [await file('Payments'), await file('Web / mobile'), await file('Payments, Web / mobile'), await file('Docs')];
     await rulePass(m.t.ctx, m.source.org_id);
@@ -129,10 +134,16 @@ describe("a tracker's components", () => {
     await fill([]);
     await m.read(setup([], { components: { list: PARTS } }));
     expect(await owedFillOf(m.t.ctx, 'jm1')).not.toContain('Components');
-    await m.read(setup([], { components: { list: [part('1', 'Checkout', 'acct-bob'), PARTS[1]!] } }));
+    const RENAMED = setup([], { components: { list: [part('1', 'Checkout', 'acct-bob'), PARTS[1]!] } });
+    await m.read(RENAMED);
     expect(await owedFillOf(m.t.ctx, 'jm1')).toContain('Components');
+    const offered = async () => (await m.kind()).definition.labels.find((l) => l.name === 'component')?.choices;
+    // One an item is still in stays on the list until the fill has moved the item on.
+    expect(await offered()).toEqual(['Payments', 'Docs', 'Web / mobile', 'Checkout']);
     await fill([{ key: 'SHOP-1', fields: { Components: f('Checkout') } }, { key: 'SHOP-2', fields: {} }]);
     expect([await labels('SHOP-1'), await labels('SHOP-2')]).toEqual(['Checkout', undefined]);
+    await m.read(RENAMED);
+    expect(await offered()).toEqual(['Web / mobile', 'Checkout']);
     expect(await owedFillOf(m.t.ctx, 'jm1')).not.toContain('Components');
   });
 });

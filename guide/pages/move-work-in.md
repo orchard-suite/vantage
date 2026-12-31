@@ -73,6 +73,8 @@ To get one, an admin connects Jira first. See [Connect your systems](view:connec
 
 - Each item keeps its Jira type. In the space's work list, press **Filter**, then **Type**, to see only the bugs or the stories. Press **Group** to gather the list by type or by epic.
 - A story under an epic is a part of it here too, and so is a sub-task under a story. Open the epic to see its parts.
+- Each Jira component becomes a choice in the **Component** field, even one no ticket uses yet. An item can be in more than one. To see the work of one, open the board and type `label: component=Payments` in its filter box.
+- If a component in Jira assigns new tickets to its lead, a new item in it goes to that person here too, once you leave Jira. If an item is in two components, the first one by name decides.
 - Each version in Jira becomes a [milestone](view:epics), with its date. Every ticket links to the versions it names. A milestone is **Shipped** when Jira says the version was released.
 - The top of the space says how much of what the team uses in Jira comes across, such as **27% comes across**. Click it to open the move report.
 - Each Jira board becomes a view of the space's board. Open the board, press **Kind** and pick the project's kind, then press **View**. It shows the same cards, in the same columns. If the board shows several Jira projects, you see the cards of each project that has a copy here, as long as you may open that copy.
