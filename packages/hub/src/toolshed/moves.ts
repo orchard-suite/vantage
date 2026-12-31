@@ -11,7 +11,7 @@ import { notifyPerson } from '../notify/notify.ts';
 import { HOMES } from '../proving/org.ts';
 import { labelOf, people, personAt } from '../shared/facts.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
-import { HUB, personSheetHref } from '../web/admin-pane/paths.ts';
+import { HUB, adminPersonHref } from '../web/admin-pane/paths.ts';
 import { DIRECTORY } from '../web/change-words.ts';
 import { appTitles } from '../web/sprout-console/facts.ts';
 import { movesAfter, nameOf, turned } from './holdings.ts';
@@ -54,7 +54,7 @@ export async function readMoves(ctx: AppContext, orgId: string): Promise<{ reado
   if (!mine) return { moves: 0 };
   const [one] = seen as [(typeof seen)[number], ...typeof seen];
   const said = [one.got.length ? `They got ${listed(one.got.map(title))}.` : '', one.lost.length ? `They lost ${listed(one.lost.map(title))}.` : ''].filter(Boolean).join(' ');
-  const note = seen.length === 1 ? { title: `${one.name} changed teams, and their tools changed too`, body: said, link: one.id ? personSheetHref(one.id) : HUB } : { title: `${seen.length} people changed teams, and their tools changed too`, body: 'The Control room lists what each of them got and lost.', link: HUB };
+  const note = seen.length === 1 ? { title: `${one.name} changed teams, and their tools changed too`, body: said, link: one.id ? adminPersonHref(one.id) : HUB } : { title: `${seen.length} people changed teams, and their tools changed too`, body: 'The Control room lists what each of them got and lost.', link: HUB };
   for (const a of await ctx.db.query<{ id: string }>("select id from users where org_id = $1 and disabled_at is null and pending_since is null and system_role = 'platform' order by id", [orgId])) {
     const n = await notifyPerson(ctx, { orgId, workspaceId: null, userId: a.id, kind: 'insight', title: note.title, body: note.body, link: `${ctx.config.PUBLIC_URL}${note.link}`, once: `tool-moves:${last}` });
     if (n.row) await ctx.db.notify(channelName(PERSON_CHANNEL_PREFIX, a.id), '{"delivered":true}');

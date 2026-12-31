@@ -90,9 +90,11 @@ Every version is kept. The list is under the box, with who changed it and when. 
 
 ## For admins
 
-The words of the organization and the personas are in **Admin**, then **Voice and rules**. They reach everyone, so try them on yourself first. See [Sprout for everyone](view:sprout-admin#voice).
+The words of the organization and the personas are in **Admin**, then **Instructions**. They reach everyone, so try them on yourself first. See [Sprout for everyone](view:sprout-admin#voice).
 
 The words of a department or a team are there too. One file says who gets them: the same file that hands out the tools. So a person's tools and their instructions always come from the same place. Ask whoever keeps that file to add a department or a builder.
+
+To see what one person's agent reads, all of it together, open [their page in the control room](view:hub-settings#instructions).
 
 ```quiz
 - ask: '"Prices are in euros and include tax." Where does this belong?'

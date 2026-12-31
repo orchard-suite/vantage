@@ -33,6 +33,7 @@ import { departmentsOf } from './departments.ts';
 import { gapsOf, heldBy, type Held } from './held.ts';
 import { needsOf } from './needs.ts';
 import { NO_TEAM } from './paths.ts';
+import { paneReads } from './reads.ts';
 import { computersPart, partsOf } from './parts.ts';
 import { seatsOf } from './seats.ts';
 import { tipAct, wholeOf } from './whole.ts';
@@ -225,6 +226,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
   const listed = [...groups.byId.values()].filter((t) => used.has(t.id)).map((t) => ({ id: t.id, name: t.name })).sort((a, b) => a.name.localeCompare(b.name));
   const base = { departments: depts.list.filter((d) => present.some((r) => r.depts.includes(d.id))), teams: [...listed, ...(used.has(NO_TEAM) ? [TEAMLESS] : [])], tools, spaces: access.spaces };
   const boxes = hubBoxes(facts);
+  const reads = team ? undefined : await paneReads(ctx, orgId, { folk, held, depts, spaces: access.of, teamSpaces: access.spaces.length, persona: s.persona });
   const bySlug = new Map(access.spaces.map((w) => [w.slug, w.id]));
   const byName = new Map(rows.flatMap((r) => [[r.name.toLowerCase(), r] as const, ...(mail.get(r.id) ?? []).map((a) => [a, r] as const)]));
   const named = (x: string | undefined): string => (x ? (byName.get(x.toLowerCase())?.name ?? x) : '');
@@ -243,6 +245,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     days: spent.days.map(dayName),
     ...base,
     people: cost.rows,
+    ...(reads ? { reads } : {}),
     apart: cost.apart,
     ...(spent.computers.state === 'read' && spent.gateway.state === 'read' ? { computers: overSaid(spent.computers.over) } : {}),
     ...(today.startsWith(key) ? { runs: monthDays(key, today).all.length } : {}),

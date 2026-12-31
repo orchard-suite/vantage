@@ -158,7 +158,9 @@ describe('the Control room (VAN-5048)', () => {
     const page = async () => (await pageModel(t, '/hub', steward, 'hub')).view;
     const m = await page();
     expect([m.team, m.people.map((x) => x.name).sort(), m.departments.map((d) => d.name), m.spaces.map((w) => w.slug)]).toEqual(['Payments', ['ann', 'ben', 'cy', 'dan', 'steward'], ['Payments'], ['pay']]);
-    expect(JSON.stringify(m)).not.toMatch(/zed|books|ledger|finance|vault|700/i);
+    // An id or a version is random, and may spell any of these by chance.
+    const said = (x: string) => x.replace(/version \w+|(?<![\w-])[\w-]{22}(?![\w-])/g, '');
+    expect(said(JSON.stringify(m))).not.toMatch(/zed|books|ledger|finance|vault|700/i);
     // Their own numbers and their report's, and one line for the other three.
     expect([m.people.filter((x) => used(x)).map((x) => [x.name, used(x)]).sort(), m.apart.map((a) => [a.people, used(a)])]).toEqual([[['dan', 2], ['steward', 1]], [[3, 70]]]);
     expect(m.people.filter((x) => x.hidden).every((x) => x.last === null && !x.asked.length && !x.counted && x.limit === null && Object.values(x.hold).every(([n, bad]) => n === null && !bad))).toBe(true);
@@ -169,7 +171,7 @@ describe('the Control room (VAN-5048)', () => {
     const bot = await agent(t, steward);
     const text = await bot.call('vantage_read', { addresses: ['hub'] });
     expect(text).toContain('Payments: 5 people');
-    expect(text).not.toMatch(/zed|books|ledger|vault|700|## What runs/i);
+    expect(said(text)).not.toMatch(/zed|books|ledger|vault|700|## What runs/i);
     expect(text.split('\n').find((l) => l.startsWith('- ann '))).not.toMatch(/\$|last used/);
 
     const sheet = (at: string) => t.json(`/api/v1/admin/pane/${at}`, { headers: steward });
@@ -294,7 +296,7 @@ describe('the Control room (VAN-5048)', () => {
 
     const t = await control();
     const to = async (path: string) => (await t.app.request(path, { headers: t.made.admin })).headers.get('location');
-    expect(await Promise.all(['/admin', '/admin/people', '/admin/people/u1', '/admin/people-and-agents?tab=agents', '/admin/money?month=2026-11', '/admin/sprout', '/admin/sprout/cost'].map(to))).toEqual(['/hub', '/hub', '/hub?sheet=person%3Au1', '/hub?sheet=part%3Aagents', '/hub?month=2026-11', '/hub', '/hub']);
+    expect(await Promise.all(['/admin', '/admin/people', '/admin/people/u1', '/admin/people-and-agents?tab=agents', '/admin/money?month=2026-11', '/admin/sprout', '/admin/sprout/cost'].map(to))).toEqual(['/hub', '/hub', '/hub/people/u1', '/hub?sheet=part%3Aagents', '/hub?month=2026-11', '/hub', '/hub']);
   });
 });
 

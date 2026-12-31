@@ -54,7 +54,7 @@ export async function saveEstate(ctx: AppContext, p: Principal, change: { readon
   const text = change.text ?? was.text;
   const over = overLayer(estateTold(cards, text).length, "the organization's instructions, its cards and its own words together, hold");
   if (over) throw badRequest(over);
-  if (o.pilot && !(await sproutSettings(ctx.db, p.orgId)).waves.some((w) => w.pilot && w.who.length)) throw conflict('there is no pilot yet: mark a wave as the pilot first, at Admin, Rollout waves');
+  if (o.pilot && !(await sproutSettings(ctx.db, p.orgId)).waves.some((w) => w.pilot && w.who.length)) throw conflict('there is no pilot yet: mark a wave as the pilot first, at Admin, Releases, Rollout waves');
   const saved = await saveLayer(ctx.db, p.orgId, ESTATE, text, p.userId, { cards, live: !o.pilot });
   if (saved.same) return { ...saved, pilot: false };
   if (o.pilot) await startTrial(ctx.db, p.orgId, p.userId, { kind: 'rules', new: { version: saved.version }, was: { version: was.version } });

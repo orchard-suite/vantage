@@ -1,5 +1,5 @@
 /**
- * The Connectors and drift room (VAN-5048 point 4). Every connector is one
+ * The Connectors room (VAN-5048 point 4). Every connector is one
  * square, colored by its last read and grouped by kind; the one it opens
  * shows how long it has failed, what that stopped, its recent reads, and
  * Read now and Stop. Drift lists the documents whose boxes disagree with
@@ -164,7 +164,7 @@ function Drift({ m }: { readonly m: NonNullable<ConnectorsModel['drift']> }) {
 export function AdminConnectors({ view: m }: { readonly view: ViewOf<'admin-connectors'> }) {
   return (
     <div className="adm cn">
-      <PageHeader tile={{ form: 'icon', icon: 'updown' }} title="Connectors and drift" sub={[m.sum]} actions={<ViewTabs label="Connectors and drift" tabs={m.tabs} />} />
+      <PageHeader tile={{ form: 'icon', icon: 'updown' }} title="Connectors" sub={[m.sum]} actions={<ViewTabs label="Connectors" tabs={m.tabs} />} />
       {m.connectors ? <Connectors m={m.connectors} /> : null}
       {m.drift ? <Drift m={m.drift} /> : null}
       {m.publications ? (

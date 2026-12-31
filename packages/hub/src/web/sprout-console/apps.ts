@@ -156,5 +156,5 @@ export const appsPage: Page = async (a) => {
     ...when(waiting.length, section('waiting', 'Waits for your yes', waiting)),
     section('each', picked ? picked.name : 'For each app you choose', each, picked ? { acts: [link('Done', sproutHref('apps'))] } : { says: 'Pick one by its name above.' }),
   ];
-  return { title: 'Apps and tools', says: 'What Sprout can reach, and for whom.', acts: [link('Every tool', sproutHref('apps/all'), ...when(a.acts, true as const))], blocks, ...(picked ? await roster(a, 'wave', 'team', 'person') : {}) };
+  return { title: 'Tools', says: 'What Sprout can reach, and for whom.', acts: [link('Every tool', sproutHref('apps/all'), ...when(a.acts, true as const))], blocks, ...(picked ? await roster(a, 'wave', 'team', 'person') : {}) };
 };

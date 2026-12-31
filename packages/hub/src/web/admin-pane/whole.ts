@@ -18,10 +18,7 @@ export function wholeOf(p: Principal, month: string): PaneModel['whole'] {
       { room: 'money', label: 'Every day, as a file', href: `/admin/money.csv?month=${month}`, file: true },
       { room: 'sprout', label: 'Sprout’s use, as a file', href: `/api/v1/admin/sprout-use.csv?month=${month}`, file: true },
     ]),
-    use: of([
-      { room: 'sprout', label: 'What it answered', href: sproutHref('answers') },
-      { room: 'sprout', label: 'Help a person', href: sproutHref('help') },
-    ]),
+    use: of([{ room: 'sprout', label: 'What it answered', href: sproutHref('answers') }]),
     fails: of([
       { room: 'sprout', label: 'Every failure', href: sproutHref('failures') },
       { room: 'friction', label: 'What slows agents', href: roomHref('friction') },
@@ -29,7 +26,7 @@ export function wholeOf(p: Principal, month: string): PaneModel['whole'] {
     runs: of([
       { room: 'health', label: 'Health', href: roomHref('health') },
       { room: 'sprout', label: 'Sprout’s service', href: sproutHref('service') },
-      { room: 'sprout', label: 'Apps and tools', href: sproutHref('apps') },
+      { room: 'sprout', label: 'Tools', href: sproutHref('apps') },
       { room: 'workspaces', label: 'Every space and its size', href: roomHref('workspaces') },
     ]),
     changed: of([{ room: 'changes', label: 'Every change', href: roomHref('changes') }]),

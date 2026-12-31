@@ -19,7 +19,7 @@ practices:
     yours: {label: See who misses a tool, href: '/hub?list=gap'}
     steps:
       - {press: 'css .wg button.who:has-text("Bob")', say: 'These people miss a tool that their department has. Press a name.'}
-      - {press: 'css .osheet .flag button', say: 'Press Give it.'}
+      - {press: 'css .op .flag button', say: 'Press Give the tools.'}
   - name: see-as-someone
     title: See Vantage as someone else sees it
     at: /hub
@@ -29,7 +29,7 @@ practices:
       - {type: 'Cy', into: 'css .scope input', say: "Type the person's name. We type one for you."}
       - {press: 'css .op-pop[aria-label="What was found"] button >> nth=0', say: 'Press the name.'}
       - {press: 'button "Open them"', say: 'Press Open them.'}
-      - {press: 'button "See Vantage as them"', say: 'Press See Vantage as them.'}
+      - {press: 'button "See Vantage as Cy"', say: 'Press See Vantage as Cy.'}
       - {see: css .view-as, within: 20}
     after:
       - {press: 'button "Exit" in css .view-as'}

@@ -1,15 +1,15 @@
 ## Get Sprout ready for people
 
-Press **Admin**. The menu on the left has Sprout's pages: **Watch Sprout** shows how it does, and **Set up Sprout** holds what you set once. What people use, spend, and see fail is on the [control room](view:hub-settings#control-room) itself, beside everything else.
+Press **Admin**. In the menu on the left, **What agents get** holds what you set, and **How it runs** shows how it does. What people use, spend, and see fail is on the [control room](view:hub-settings#control-room) itself, beside everything else.
 
-![The menu, with the pages for Sprout](pictures/admin-menu.webp)
+![The menu, with every admin page](pictures/admin-menu.webp)
 
 To start, do these in order:
 
-1. **Voice and rules.** Say who your organization is.
-2. **Apps and tools.** Turn on mail, calendar, or files.
-3. **Limits for everyone.** Set how much a person may spend.
-4. **Rollout waves.** Give Sprout to a small group first.
+1. **Instructions.** Say who your organization is.
+2. **Tools.** Turn on mail, calendar, or files.
+3. **Limits.** Set how much a person may spend.
+4. **Releases**, then **Rollout waves.** Give Sprout to a small group first.
 
 **Needs you** says which step is left. Then open Sprout yourself and try it, before you tell anyone.
 
@@ -17,7 +17,7 @@ A System admin can change these pages. A System reader can open all of them, and
 
 ## Give it to a few people first {#people}
 
-A wave is a group of people who get Sprout on the same day.
+A wave is a group of people who get Sprout on the same day. Press **Releases** in the menu, then **Rollout waves**.
 
 ![The waves, and who is ready](pictures/sa-people.webp)
 
@@ -38,7 +38,7 @@ Under **Their first day** you write a welcome note and three things to try. Each
 
 ## Say who you are, and how it talks {#voice}
 
-**Voice and rules** has six cards. You answer short questions, and Vantage writes the text that Sprout reads.
+**Instructions** has six cards. You answer short questions, and Vantage writes the text that Sprout reads.
 
 ![The six cards, and what Sprout reads](pictures/sa-voice.webp)
 
@@ -56,7 +56,7 @@ Every save is a version. Press **Go back** to return to the one before.
 
 ### Write personas {#personas}
 
-A persona is a set of instructions with a name. A person picks one for a conversation. Press **Personas**, at the top of **Voice and rules**, to change one or to write a new one.
+A persona is a set of instructions with a name. A person picks one for a conversation. Press **Personas**, at the top of **Instructions**, to change one or to write a new one.
 
 ![A persona, with its words and its versions](pictures/sa-persona.webp)
 
@@ -73,7 +73,7 @@ Write a persona for a kind of work, not for a person. "Answer as to a customer: 
 
 ### Choose what people are asked {#form}
 
-[Your Sprout](view:your-sprout) asks each person about their work. You decide which questions are there. Press **The form**, at the top of **Voice and rules**.
+[Your Sprout](view:your-sprout) asks each person about their work. You decide which questions are there. Press **The form**, at the top of **Instructions**.
 
 ![The questions that people are asked](pictures/sa-form.webp)
 
@@ -83,7 +83,7 @@ Write a persona for a kind of work, not for a person. "Answer as to a customer: 
 
 ## Turn on apps {#apps}
 
-**Apps and tools** lists each app Sprout can reach, what it may do there, who has it, and how often it fails.
+**Tools** lists each app Sprout can reach, what it may do there, who has it, and how often it fails.
 
 ![The apps, what Sprout may do in each, and for whom](pictures/sa-apps.webp)
 
@@ -95,7 +95,7 @@ This holds Sprout only. The mail and meetings on a person's own **Today** page, 
 
 Sprout always uses the person's own account, so nobody can read somebody else's mail. Anything that reaches another person waits for them to press **Send**.
 
-A new version of an app waits under **Waits for your yes**. The version you turned on goes on until you give the new one. **Try on the pilot** gives it to the pilot first. It is in your [Inbox](view:inbox) too, and the menu shows a number beside **Apps and tools**.
+A new version of an app waits under **Waits for your yes**. The version you turned on goes on until you give the new one. **Try on the pilot** gives it to the pilot first. It is in your [Inbox](view:inbox) too, and the menu shows a number beside **Tools**.
 
 To test an app before you turn it on, press **Every tool** at the top, then **Check as me**.
 
@@ -139,16 +139,16 @@ The limit is for the person, not for a computer. Every chat counts, on any compu
 
 Some people need more than everyone else. You can raise the limit for them alone, before they ask.
 
-1. Open **Admin**, find the person, and press **Open them**.
+1. Open **Admin**, and press the person's name.
 2. Press **Change limit**.
 3. Type how much they may use a day, a month, or both. A box you leave empty stays the same as everyone's.
 4. Press **Save**. It counts from their next message.
 
-**Limits for everyone** lists all of them under **People with their own limit**. Press **Change** beside a name to change it there. **Use everyone's** takes it away, and they go back to the limit everyone has.
+**Limits** lists all of them under **People with their own limit**. Press **Change** beside a name to change it there. **Use everyone's** takes it away, and they go back to the limit everyone has.
 
 ![One person's own limit, open to change](pictures/sa-own-limit.webp)
 
-Agents that build things have a limit of their own. Open **Admin**, and press **Every limit** in the menu. Chats never use up the builders' limit, and builders never use up a person's limit for chats.
+Agents that build things have a limit of their own. Open **Admin**, press **Limits** in the menu, then **Every limit**. Chats never use up the builders' limit, and builders never use up a person's limit for chats.
 
 ![Every limit](pictures/every-limit.webp)
 
@@ -191,7 +191,7 @@ The blue part was told to Vantage. The purple part is what only a person's own c
 
 Press **Person**, **Space**, **Model**, or **Job** to see the same money another way. **Seats** sets it beside the seats of an assistant you buy. Type in what a seat costs, and how many you still pay for. **Every day, as a file** saves the month as a file a spreadsheet opens.
 
-**What jobs cost** shows the work that Vantage does by itself, such as the daily [chief of staff](view:chief-of-staff).
+**What jobs cost**, a tab of **Jobs** in the menu, shows the work that Vantage does by itself, such as the daily [chief of staff](view:chief-of-staff).
 
 ## See if the answers are good {#answers}
 
@@ -199,7 +199,7 @@ Under each answer, a person can press a thumb up or a thumb down. It asks them n
 
 ![What people said of the answers](pictures/sa-answers.webp)
 
-Press **Answers** in the menu for the whole page. **What people turned back** puts the ones that are alike together. **What they wanted instead** shows the newest. Vantage writes each line itself, with no name. You never get the chat. To see more, or to have one fixed, open [Friction](view:friction).
+Press **Quality** in the menu for the whole page. **What people turned back** puts the ones that are alike together. **What they wanted instead** shows the newest. Vantage writes each line itself, with no name. You never get the chat. To see more, or to have one fixed, open [Friction](view:friction), the last tab.
 
 Press **Turn into a check** to have Sprout asked the same thing each night.
 
@@ -209,7 +209,7 @@ Press **Turn into a check** to have Sprout asked the same thing each night.
 
 ## Fix what fails {#failures}
 
-Press **Failures** in the menu. It puts the calls of one app that break in the same way together as one problem, the worst first. **People** counts those whose own chats it broke. **Jobs only** means it broke background jobs, and no person's chat.
+Press **Quality** in the menu, then **Failures**. It puts the calls of one app that break in the same way together as one problem, the worst first. **People** counts those whose own chats it broke. **Jobs only** means it broke background jobs, and no person's chat.
 
 ![The problems, and why calls fail](pictures/sa-failures.webp)
 
@@ -226,13 +226,13 @@ Under **Fix it** you can:
 
 A problem closes by itself when the calls work again.
 
-**Service**, in the menu, shows if each part is up, day by day, and how long the first word takes. There you choose when Vantage tells you that something is wrong.
+**Service**, a tab of **Servers** in the menu, shows if each part is up, day by day, and how long the first word takes. There you choose when Vantage tells you that something is wrong.
 
 ![Each part, day by day](pictures/sa-service.webp)
 
 ## See what runs now {#running-now}
 
-Chats, builders, and jobs each run in a box of their own, on servers called nodes. Press **Running now** in the menu to see each one.
+Chats, builders, and jobs each run in a box of their own, on servers called nodes. Press **Servers** in the menu to see each one.
 
 ![Each node, and the boxes on it](pictures/sa-running.webp)
 
@@ -255,7 +255,7 @@ The page is live while you have it open, so you can leave it up on a screen. A b
 
 ## Plan how many servers you need {#plan-servers}
 
-Before more people join, press **Plan servers** in the menu. Type how many people will use Sprout. The page says which server to buy, how many, and what they cost a month.
+Before more people join, press **Servers** in the menu, then **Plan servers**. Type how many people will use Sprout. The page says which server to buy, how many, and what they cost a month.
 
 ![How many servers ten people need, and what each size costs](pictures/sa-plan.webp)
 
@@ -273,11 +273,13 @@ The page only plans. To add servers, change them where you run them.
 
 ## Help one person {#help}
 
-Somebody says that Sprout is broken. Press **Help a person** in the menu, and type their name.
+Somebody says that Sprout is broken. Open **Admin**, and press their name.
 
-![What works for one person, and what you can do](pictures/sa-help.webp)
+![One person's page, what is wrong first](pictures/one-person.webp)
 
-You see what is connected for them, and what failed. You can send them their sign-in, or start their Sprout fresh. Their chats stay. You never see what they asked, or how much they use it.
+What is wrong is at the top, with what puts it right at the end of the line. Under **Signed in to** you see what is connected for them, and what ran out. **Send help** sends them their sign-in, or starts their Sprout fresh. Their chats stay, and you never see what they asked.
+
+[See what each agent starts with](view:hub-settings#instructions) explains the rest of the page.
 
 ---
 
@@ -309,7 +311,7 @@ The first line of **Models and computers** says which model every chat starts on
 1. Press **Change** beside **Every chat starts on**.
 2. Pick the model, and press **Save**.
 
-With a pilot, the pilot tries the new model first. When it does well, open **Versions** and press **Give it to everyone**. With no pilot, everyone starts on it from their next chat. Somebody who picked a model of their own keeps it.
+With a pilot, the pilot tries the new model first. When it does well, open **Releases** and press **Give it to everyone**. With no pilot, everyone starts on it from their next chat. Somebody who picked a model of their own keeps it.
 
 Below it is each model with your own numbers: how fast it starts, what an answer costs, and how often people liked it. Turn off a model, and nobody can pick it.
 
@@ -325,7 +327,7 @@ Under **Set for some people**, press **Add** to give a team or a person another 
 
 ## Try new things on the pilot {#versions}
 
-**Versions** lists what runs now. When something new is on the pilot, it shows the old and the new side by side.
+**Releases** lists what runs now. When something new is on the pilot, it shows the old and the new side by side.
 
 ![What is on the pilot, and what runs now](pictures/sa-versions.webp)
 

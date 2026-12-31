@@ -1,4 +1,4 @@
-/** The Connectors and drift room's address, its tabs, and the connector it opens, for the hub and the app alike. */
+/** The Connectors room's address, its tabs, and the connector it opens, for the hub and the app alike. */
 
 export const CONNECTORS_ROOM = '/admin/connectors';
 

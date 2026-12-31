@@ -1,4 +1,4 @@
-/** The Connectors and drift room's own parts: the wall of squares, the open connector with its reads, drift, and the catalog links. */
+/** The Connectors room's own parts: the wall of squares, the open connector with its reads, drift, and the catalog links. */
 export const CONNECTORS_CSS = `
 .cn-wall{border-radius:var(--r-l);background:var(--panel);box-shadow:var(--shadow);padding:14px 16px;display:flex;flex-direction:column;gap:12px}
 .cn-group{display:grid;grid-template-columns:160px minmax(0,1fr);gap:12px;align-items:start}

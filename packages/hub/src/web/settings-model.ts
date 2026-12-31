@@ -32,75 +32,72 @@ export const ACCOUNT_LINKS: readonly (readonly [Exclude<AccountPage, 'menu' | 's
   ['jobs', 'Your jobs', 'play', '/settings/jobs'],
 ];
 
-/** A line of Admin's menu. */
-export interface AdminLine {
+/** A page of Admin under a line of its menu: the line's own first, then each beside it. */
+export interface AdminTab {
   readonly label: string;
-  readonly icon: IconName;
   readonly href: string;
   /** The room it holds whole. */
   readonly room?: AdminPage;
 }
 
+/** A line of Admin's menu. */
+export interface AdminLine extends AdminTab {
+  readonly icon: IconName;
+  /** The pages it holds, where it is more than one: each has an address of its own, and the first is the line's. */
+  readonly tabs?: readonly AdminTab[];
+}
+
 /** The Control room, the first page of Admin. */
 export const CONTROL_ROOM = { label: 'Control room', icon: 'overview', href: '/hub' } as const satisfies AdminLine;
 
-const sproutLine = (page: Parameters<typeof sproutHref>[0], label: string, icon: IconName): AdminLine => ({ label, icon, href: sproutHref(page) });
+const sproutTab = (page: Parameters<typeof sproutHref>[0], label: string): AdminTab => ({ label, href: sproutHref(page) });
+const sproutLine = (page: Parameters<typeof sproutHref>[0], label: string, icon: IconName): AdminLine => ({ ...sproutTab(page, label), icon });
 const roomLine = (room: AdminPage, label: string, icon: IconName, href: string): AdminLine => ({ label, icon, href, room });
+/** A line of several pages, which opens on the first. */
+const tabbed = (label: string, icon: IconName, tabs: readonly [AdminTab, ...AdminTab[]]): AdminLine => ({ label, icon, href: tabs[0].href, tabs });
 
 /**
- * Admin's menu past the Control room (VAN-5075 point 6): every admin page
- * once, one press away, in groups that never fold. The menu, the phone's
- * list, the reader's own menu, the palette, and each page's breadcrumb read
- * it. A page that only changes a part of another whole is a tab on that one
- * (`SPROUT_TABS`), never a line.
+ * Admin's menu past the Control room (VAN-5075 point 6, VAN-5048): what
+ * agents get, how it runs, and the organization, one press away, in groups
+ * that never fold. The menu, the phone's list, the reader's own menu, the
+ * palette, and each page's breadcrumb read it. Pages that answer one
+ * question are the tabs of one line, each at an address of its own; a page
+ * that only changes a part of another whole is a tab on that one
+ * (`SPROUT_TABS`), and no line either.
  */
 export const ADMIN_MENU: readonly { readonly title: string; readonly lines: readonly AdminLine[] }[] = [
   {
-    title: 'Watch Sprout',
+    title: 'What agents get',
     lines: [
-      sproutLine('service/running', 'Running now', 'play'),
-      sproutLine('service/plan', 'Plan servers', 'server'),
-      sproutLine('service', 'Service', 'monitor'),
-      sproutLine('answers', 'Answers', 'chat'),
-      sproutLine('failures', 'Failures', 'warn'),
-      sproutLine('help', 'Help a person', 'users'),
-    ],
-  },
-  {
-    title: 'Set up Sprout',
-    lines: [
-      sproutLine('voice', 'Voice and rules', 'quote'),
-      sproutLine('models', 'Models and computers', 'brain'),
+      sproutLine('voice', 'Instructions', 'quote'),
+      sproutLine('apps', 'Tools', 'spaces'),
       sproutLine('agents', 'Agents and skills', 'bee'),
-      sproutLine('apps', 'Apps and tools', 'spaces'),
-      sproutLine('people', 'Rollout waves', 'users'),
-      sproutLine('limits', 'Limits for everyone', 'coin'),
+      sproutLine('models', 'Models and computers', 'brain'),
+      tabbed('Limits', 'coin', [sproutTab('limits', 'Limits for everyone'), { label: 'Every limit', href: MONEY_LIMITS }]),
       sproutLine('safety', 'Safety', 'shield'),
-      sproutLine('versions', 'Versions', 'stack'),
     ],
   },
   {
-    title: 'Run the hub',
+    title: 'How it runs',
     lines: [
       roomLine('health', 'Health', 'monitor', '/admin/health'),
-      roomLine('jobs', 'Jobs', 'play', '/admin/jobs'),
-      { label: 'What jobs cost', icon: 'coin', href: MONEY_JOBS },
-      { label: 'Every limit', icon: 'coin', href: MONEY_LIMITS },
-      roomLine('connectors', 'Connectors and drift', 'updown', '/admin/connectors'),
-      roomLine('keys', 'Keys and secrets', 'key', '/admin/keys'),
-      roomLine('workspaces', 'Spaces', 'spaces', '/admin/workspaces'),
-      roomLine('changes', 'Changes', 'clock', '/admin/changes'),
-      roomLine('friction', 'Friction', 'wrench', '/admin/friction'),
+      tabbed('Servers', 'server', [sproutTab('service/running', 'Running now'), sproutTab('service/plan', 'Plan servers'), sproutTab('service', 'Service')]),
+      tabbed('Quality', 'warn', [sproutTab('answers', 'Answers'), sproutTab('failures', 'Failures'), { label: 'Friction', href: '/admin/friction', room: 'friction' }]),
+      { ...roomLine('jobs', 'Jobs', 'play', '/admin/jobs'), tabs: [{ label: 'Jobs', href: '/admin/jobs', room: 'jobs' }, { label: 'What jobs cost', href: MONEY_JOBS }] },
+      tabbed('Releases', 'stack', [sproutTab('versions', 'Versions'), sproutTab('people', 'Rollout waves')]),
     ],
   },
   {
-    title: 'Set up the hub',
+    title: 'The organization',
     lines: [
-      roomLine('hub', 'Hub settings', 'sliders', '/admin/settings'),
+      roomLine('organization', 'People and rules', 'org', '/admin/organization'),
+      roomLine('workspaces', 'Spaces', 'spaces', '/admin/workspaces'),
       roomLine('records', 'Records and standards', 'book', '/admin/records'),
-      roomLine('organization', 'Organization and rules', 'org', '/admin/organization'),
+      roomLine('connectors', 'Connectors', 'updown', '/admin/connectors'),
+      roomLine('keys', 'Keys and secrets', 'key', '/admin/keys'),
+      roomLine('changes', 'Changes', 'clock', '/admin/changes'),
       roomLine('data', 'What is kept', 'layers', '/admin/data'),
-      { label: 'Badges', icon: 'star', href: '/admin/badges' },
+      { ...roomLine('hub', 'Hub settings', 'sliders', '/admin/settings'), tabs: [{ label: 'Hub settings', href: '/admin/settings', room: 'hub' }, { label: 'Badges', href: '/admin/badges' }] },
     ],
   },
 ];
@@ -113,21 +110,37 @@ export const adminMenu = (leads: boolean | undefined): typeof ADMIN_MENU => (lea
 
 const LINES: readonly AdminLine[] = [CONTROL_ROOM, ...ADMIN_MENU.flatMap((g) => g.lines)];
 const pathOf = (href: string): string => href.split('?')[0]!;
+/** The pages a line holds: itself, where it is one. */
+export const pagesOf = (l: AdminLine): readonly AdminTab[] => l.tabs ?? [l];
 
-/** The line that holds a room whole. */
-export const adminRoom = (room: AdminPage): AdminLine | undefined => LINES.find((l) => l.room === room);
+/** The page that holds a room whole. */
+export const adminRoom = (room: AdminPage): AdminTab | undefined => LINES.flatMap(pagesOf).find((t) => t.room === room);
 
-/** The line a path is, or is under: the longest one that starts it, so Running now is its own line and never Service's. */
+/** The line a path is, or is under: the one whose page starts it with the most, so Running now is never Service's alone. */
 export const adminLineAt = (path: string): AdminLine | undefined =>
-  LINES.filter((l) => path === pathOf(l.href) || path.startsWith(`${pathOf(l.href)}/`)).sort((a, b) => pathOf(b.href).length - pathOf(a.href).length)[0];
+  LINES.flatMap((line) => pagesOf(line).map((t) => ({ line, at: pathOf(t.href) })))
+    .filter((x) => path === x.at || path.startsWith(`${x.at}/`))
+    .sort((a, b) => b.at.length - a.at.length)[0]?.line;
 
-/** Whether a path is a line itself, and not something under one. */
+/** Whether a path is a line itself, and not something under one or a tab beside it. */
 export const isAdminLine = (path: string): boolean => LINES.some((l) => pathOf(l.href) === path);
+
+/** The tabs over a page that is one of a line's several; none on a page under one of them. */
+export const tabsAt = (path: string): readonly (AdminTab & { readonly on: boolean })[] | undefined => {
+  const line = LINES.find((l) => l.tabs?.some((t) => pathOf(t.href) === pathOf(path)));
+  return line?.tabs?.map((t) => ({ ...t, on: pathOf(t.href) === pathOf(path) }));
+};
 
 /** What waits on an admin on a page of the menu: how many, and of what. */
 export interface AdminCount {
   readonly n: number;
   readonly says: string;
+}
+
+/** What waits on every page a line holds. */
+export function countAt(l: AdminLine, counts: Readonly<Record<string, AdminCount>> | undefined): AdminCount | undefined {
+  const all = pagesOf(l).flatMap((t) => counts?.[t.href] ?? []);
+  return all.length ? { n: all.reduce((n, c) => n + c.n, 0), says: all.map((c) => c.says).join(', ') } : undefined;
 }
 
 /** What each account page holds, in a line, for the Settings home. */

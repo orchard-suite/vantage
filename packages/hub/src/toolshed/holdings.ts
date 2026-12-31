@@ -26,7 +26,9 @@ const AT_ONCE = 2000;
 /** The most moves one read takes. */
 export const MOVES = 200;
 
-const Packs = z.array(z.object({ pack: z.string(), ring: z.string() })).default([]);
+const Packs = z.array(z.object({ pack: z.string(), ring: z.string(), through: z.string().optional() })).default([]);
+/** A tool a person gave somebody by hand, or took from them. */
+const PressSchema = z.object({ tool: z.string().optional(), shelf: z.string().optional(), give: z.boolean(), by: z.string().optional(), at: z.string().optional(), why: z.string().optional() });
 const ChangeSchema = z.object({ person: z.string().optional(), group: z.string().optional(), name: z.string().optional(), tool: z.string().optional(), shelf: z.string().optional(), give: z.boolean() });
 const AskSchema = z.object({ id: z.string(), askedAt: z.string(), by: z.string(), changes: z.array(ChangeSchema), reasons: z.array(z.string()).nullish(), state: z.string(), url: z.string().optional(), note: z.string().optional() });
 const HoldingsSchema = z.object({
@@ -37,6 +39,8 @@ const HoldingsSchema = z.object({
       laptop: Packs,
       session: Packs,
       taken: z.object({ tools: z.array(z.string()).nullish(), shelf: z.array(z.string()).nullish() }).nullish(),
+      /** Each give and take by hand that holds for them now. A Toolshed that does not say tells of none. */
+      presses: z.array(PressSchema).nullish(),
       /** A computer of theirs does not follow a change yet. A Toolshed that does not say keeps none. */
       unkept: z.boolean().default(true),
       error: z.string().optional(),
@@ -91,7 +95,39 @@ export type Waiting = z.output<typeof AskSchema>;
 /** Whether a tool is given and taken at all: some part of it is by itself, or it is one a session opens. */
 export const givable = (t: ShedTool): boolean => t.shelf || t.parts.some(byItself);
 
+/** A pack somebody holds, and the one below it that brings it, where they hold it from there. */
+export interface HeldFrom {
+  readonly pack: string;
+  readonly ring: string;
+  readonly through?: string;
+}
+
+/** A tool given or taken by hand: who did it, and when, where the Toolshed says. */
+export interface Press {
+  readonly tool: string;
+  readonly give: boolean;
+  readonly by?: string;
+  readonly at?: string;
+}
+
+/** What one pack of the shed carries: its tools, whom each ring of it is for, and whether it was given by hand. */
+export interface ShedPack {
+  readonly name: string;
+  readonly given: boolean;
+  /** Each tool it brings, by id. */
+  readonly tools: readonly string[];
+  /** Each skill it brings, by name. */
+  readonly skills: readonly string[];
+  readonly rings: readonly { readonly name: string; readonly people: number; readonly groups: number }[];
+}
+
 export interface PersonHolds {
+  /** The packs of their sessions, in the order an agent reads them, broadest first. */
+  readonly from: readonly HeldFrom[];
+  /** The packs of their computers, that no session of theirs holds. */
+  readonly laptop: readonly HeldFrom[];
+  /** What was given to them by hand, and taken. */
+  readonly presses: readonly Press[];
   /** Each tool they hold, by id. */
   readonly tools: ReadonlyMap<string, HeldAt>;
   /** Each tool a pack for named people or groups gives them, by id: what stays theirs when they leave. */
@@ -102,6 +138,7 @@ export interface PersonHolds {
 
 export interface Holdings {
   readonly tools: ReadonlyMap<string, ShedTool>;
+  readonly packs: ReadonlyMap<string, ShedPack>;
   /** By address, in lower case. */
   readonly people: ReadonlyMap<string, PersonHolds>;
   /** The Toolshed can give and take tools. */
@@ -141,6 +178,9 @@ async function ask(ctx: AppContext, method: 'GET' | 'POST', path: string, body?:
 /** The name people know a tool by, from what the Toolshed calls it. */
 export const nameOf = (tool: string): string => tool.slice(tool.indexOf('/') + 1).toLowerCase();
 
+const isSkill = (tool: string): boolean => tool.startsWith('skill/');
+const fromOf = ({ pack, ring, through }: HeldFrom | { pack: string; ring: string; through?: string | undefined }): HeldFrom => ({ pack, ring, ...(through ? { through } : {}) });
+
 /** Everybody's packs, opened into tools. */
 export function opened(held: HeldRead, shed: ShedRead): Holdings {
   const tools = new Map<string, { id: string; parts: Set<string>; shelf: boolean; versions: { kind: string; version: string }[] }>();
@@ -178,9 +218,24 @@ export function opened(held: HeldRead, shed: ShedRead): Holdings {
         for (const t of p?.tools ?? []) if (stays || !gone.tools.has(t)) add(nameOf(t), where, own);
         if (where === 'sprout') for (const s of p?.shelf ?? []) if (!gone.shelf.has(s.tool)) add(s.tool.toLowerCase(), where, own);
       }
-    people.set(h.person.toLowerCase(), { tools: has, named, ...(h.error ? { error: h.error } : {}) });
+    const here = new Set(h.session.map((x) => x.pack));
+    const presses = (h.presses ?? []).flatMap((x): Press[] => {
+      const what = x.tool ? nameOf(x.tool) : x.shelf?.toLowerCase();
+      return what ? [{ tool: what, give: x.give, ...(x.by ? { by: x.by } : {}), ...(x.at ? { at: x.at } : {}) }] : [];
+    });
+    people.set(h.person.toLowerCase(), { from: h.session.map(fromOf), laptop: h.laptop.filter((x) => !here.has(x.pack)).map(fromOf), presses, tools: has, named, ...(h.error ? { error: h.error } : {}) });
   }
-  return { tools: new Map([...tools].map(([id, t]) => [id, { ...t, parts: [...t.parts] }])), people, changes: held.changes, waiting: held.waiting };
+  const shown = [...packs.values()].map((p): ShedPack => {
+    const parts = p.tools ?? [];
+    return {
+      name: p.name,
+      given: p.given,
+      tools: [...new Set([...parts.filter((t) => !isSkill(t)).map(nameOf), ...(p.shelf ?? []).map((s) => s.tool.toLowerCase())])],
+      skills: [...new Set(parts.filter(isSkill).map(nameOf))],
+      rings: (p.rings ?? []).map((x) => ({ name: x.name, people: x.people?.length ?? 0, groups: x.groups?.length ?? 0 })),
+    };
+  });
+  return { packs: new Map(shown.map((p) => [p.name, p])), tools: new Map([...tools].map(([id, t]) => [id, { ...t, parts: [...t.parts] }])), people, changes: held.changes, waiting: held.waiting };
 }
 
 const shedNow = async (ctx: AppContext): Promise<ShedRead> => ShedSchema.parse(await ask(ctx, 'GET', '/v1/shed'));

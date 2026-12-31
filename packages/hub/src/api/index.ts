@@ -16,6 +16,7 @@ import { pageEditRoutes } from './page-edit.ts';
 import { pageTemplateRoutes } from './page-templates.ts';
 import { tokenRoutes } from './tokens.ts';
 import { adminPaneRoutes } from './admin-pane.ts';
+import { adminPersonRoutes } from './admin-person.ts';
 import { adminRoutes } from './admin.ts';
 import { sourceRoutes } from './sources.ts';
 import { mappingRoutes } from './mappings.ts';
@@ -148,6 +149,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', sproutAdminRoutes(ctx, reg));
   app.route('/', sproutWatchRoutes(ctx, reg));
   app.route('/', adminPaneRoutes(ctx, reg));
+  app.route('/', adminPersonRoutes(ctx, reg));
   app.route('/', editorRoutes(ctx, reg));
   app.route('/', flowRoutes(ctx, reg));
   app.route('/', ruleRoutes(ctx, reg));

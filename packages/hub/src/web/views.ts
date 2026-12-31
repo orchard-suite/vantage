@@ -89,6 +89,7 @@ import type { Asked } from '../tracking/asked.ts';
 import type { StakeholderPage } from './stakeholder-page.ts';
 import type { ThingPage } from './thing-page.ts';
 import type { AdminBadgesModel } from './admin-badges.ts';
+import type { ViewTab } from './view-tabs.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
@@ -132,7 +133,7 @@ export type View =
   | ({ readonly kind: 'space-activity' } & SpaceActivityPage)
   | ({ readonly kind: 'person' } & PersonPage)
   | ({ readonly kind: 'badges' } & BadgesPage)
-  | ({ readonly kind: 'admin-badges' } & AdminBadgesModel)
+  | ({ readonly kind: 'admin-badges'; readonly tabs: readonly ViewTab[] } & AdminBadgesModel)
   | ({ readonly kind: 'showcases' } & ShowcasesPage)
   | ({ readonly kind: 'showcase' } & ShowcasePage)
   | ({ readonly kind: 'admin-jobs' } & AdminJobsPage)
@@ -156,7 +157,7 @@ export type View =
   | ({ readonly kind: 'admin-data' } & LifecycleModel)
   | ({ readonly kind: 'admin-hub' } & AdminHubModel)
   | { readonly kind: 'admin-money-limits'; readonly limits: LimitsModel }
-  | { readonly kind: 'admin-money-jobs'; readonly money: MoneyHead; readonly jobs: MoneyJobsModel }
+  | { readonly kind: 'admin-money-jobs'; readonly tabs: readonly ViewTab[]; readonly money: MoneyHead; readonly jobs: MoneyJobsModel }
   | { readonly kind: 'admin-money-job'; readonly job: JobPageModel }
   | ({ readonly kind: 'admin-health' } & HealthRoomModel)
   | ({ readonly kind: 'admin-workspace'; readonly areas?: readonly AreaLine[]; readonly fold?: FoldOffer } & AdminWorkspaceModel)

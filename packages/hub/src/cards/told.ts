@@ -31,11 +31,16 @@ export function pointers(form: Form, cards: Prefs['sprout.cards'], voice: { read
   return out;
 }
 
-/** The person's cards as every session of theirs reads them; empty when they say nothing. */
-export async function cardsTold(ctx: AppContext, p: Principal, prefs: Prefs): Promise<string> {
+/** The lines the hub itself adds for this person, one for each thing read only when a job needs it. */
+export async function pointersTold(ctx: AppContext, p: Principal, prefs: Prefs): Promise<{ readonly form: Form; readonly lines: readonly string[] }> {
   const [form, mine, org, spaces] = await Promise.all([sproutForm(ctx.db, p.orgId), personVoice(ctx.db, p.orgId, p.userId), teamVoice(ctx.db, p.orgId, { kind: 'org' }), memberWorkspaces(ctx.db, p)]);
   const teams = spaces.filter((w) => w.kind !== 'personal');
   const own = await spacesWithVoice(ctx.db, p.orgId, teams.map((w) => w.id));
-  const lines = pointers(form, prefs['sprout.cards'], { person: mine.version > 0 && !form.off.includes(VOICE_CARD), spaces: teams.filter((w) => own.has(w.id)).map((w) => w.slug).sort(), org: !isBlankTeam(org.voice) });
+  return { form, lines: pointers(form, prefs['sprout.cards'], { person: mine.version > 0 && !form.off.includes(VOICE_CARD), spaces: teams.filter((w) => own.has(w.id)).map((w) => w.slug).sort(), org: !isBlankTeam(org.voice) }) };
+}
+
+/** The person's cards as every session of theirs reads them; empty when they say nothing. */
+export async function cardsTold(ctx: AppContext, p: Principal, prefs: Prefs): Promise<string> {
+  const { form, lines } = await pointersTold(ctx, p, prefs);
   return [alwaysText(form, prefs['sprout.cards']), lines.length ? `### Read these first, only when the work needs them\n${lines.join('\n')}` : ''].filter(Boolean).join('\n\n');
 }

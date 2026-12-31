@@ -163,7 +163,7 @@ export async function approveTemplate(ctx: AppContext, p: Principal, name: strin
   if (!runsAgents(p)) throw forbidden('only whoever acts in the Jobs room approves a version of an agent (ORC-2008)');
   if (p.agent) throw forbidden(`an agent never approves an agent's version; its person does, at ${ctx.config.PUBLIC_URL}/admin/sprout/agents`);
   const t = await templateNamed(ctx.db, p.orgId, name);
-  if (bySwitch(t)) throw badRequest(`${t.title} is a person's own tools: its version is turned on at Admin, Sprout, Apps and tools`);
+  if (bySwitch(t)) throw badRequest(`${t.title} is a person's own tools: its version is turned on at Admin, Tools`);
   if (!t.offered || !t.now) throw conflict(`the runtime does not run ${t.title} now, so there is no version of it to approve`);
   if (t.now.version !== read.version || t.now.mark !== read.mark) throw conflict(`the runtime runs version ${t.now.version} of ${t.title} now, not the copy you read; read it again, then approve it`);
   if (waits(t)) await approveNow(ctx, p, t);

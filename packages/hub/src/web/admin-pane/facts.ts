@@ -4,7 +4,8 @@
  * changes are about them. Plain functions, so every part of the page, and
  * its text, say the same number for the same people.
  */
-import { LISTS, NO_DEPARTMENT, NO_TEAM, type ListId, type Scope } from './paths.ts';
+import { LISTS, NO_DEPARTMENT, NO_TEAM, ONLY_READS, READS_LISTS, type Across, type ListId, type Scope } from './paths.ts';
+import { readsSentence, wrongOf } from './reads-facts.ts';
 import type { About, Apart, CutId, PaneModel, PaneNeed, PanePerson } from './shape.ts';
 
 export const sum = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0);
@@ -38,7 +39,10 @@ export const asks = (p: PanePerson): boolean => p.asked.some(Boolean);
 export const lately = (p: PanePerson): boolean => p.asked.slice(-7).some(Boolean);
 
 const NEAR = 0.8;
-const IS: Readonly<Record<ListId, (p: PanePerson) => boolean>> = {
+const IS: Readonly<Record<ListId, (p: PanePerson, m: PaneModel) => boolean>> = {
+  words: (p, m) => wrongOf(m, p).some((w) => w.is === 'misses'),
+  full: (p, m) => wrongOf(m, p).some((w) => w.is === 'full'),
+  old: (p, m) => wrongOf(m, p).some((w) => w.is === 'old'),
   left: (p) => !!p.left && Object.keys(p.hold).length > 0,
   gap: (p) => p.gaps.length > 0,
   idle: (p) => !p.left && !p.invited && Object.keys(p.hold).length > 0 && Object.values(p.hold).every(([n]) => n === 0),
@@ -48,15 +52,15 @@ const IS: Readonly<Record<ListId, (p: PanePerson) => boolean>> = {
   new: (p) => !!p.invited,
 };
 /** The lists this hub has: nobody is without a department where it knows none. */
-export const listsOf = (m: PaneModel): readonly ListId[] => (Object.keys(LISTS) as ListId[]).filter((l) => l !== 'none' || m.departments.length > 0);
-export const inList = (p: PanePerson, l: ListId): boolean => IS[l](p);
+export const listsOf = (m: PaneModel, across: Across = 'tools'): readonly ListId[] => (Object.keys(LISTS) as ListId[]).filter((l) => (l !== 'none' || m.departments.length > 0) && (across === 'reads' ? READS_LISTS.has(l) : !ONLY_READS.has(l)));
+export const inList = (m: PaneModel, p: PanePerson, l: ListId): boolean => IS[l](p, m);
 
 export const scoped = (s: Scope): boolean => !!(s.dept || s.team || s.person || s.tool || s.space || s.list);
 const inDept = (p: PanePerson, dept: string): boolean => (dept === NO_DEPARTMENT ? !p.depts.length : p.depts.includes(dept));
 export const inTeam = (p: PanePerson, team: string): boolean => (team === NO_TEAM ? !p.teams.length : p.teams.includes(team));
 /** Whether the page shows this person: everyone who is here or left something behind, and whoever was searched for. */
-export const inScope = (p: PanePerson, s: Scope): boolean =>
-  (!p.away || p.id === s.person) && (!s.list || inList(p, s.list)) && (!s.dept || inDept(p, s.dept)) && (!s.team || inTeam(p, s.team)) && (!s.person || p.id === s.person) && (!s.tool || !!p.hold[s.tool]) && (!s.space || !!p.spaces[s.space]);
+export const inScope = (m: PaneModel, p: PanePerson, s: Scope): boolean =>
+  (!p.away || p.id === s.person) && (!s.list || inList(m, p, s.list)) && (!s.dept || inDept(p, s.dept)) && (!s.team || inTeam(p, s.team)) && (!s.person || p.id === s.person) && (!s.tool || !!p.hold[s.tool]) && (!s.space || !!p.spaces[s.space]);
 
 export interface Shown {
   readonly m: PaneModel;
@@ -76,13 +80,14 @@ function about(x: About | PaneNeed, m: PaneModel, s: Scope, people: readonly Pan
   if (x.person) return people.some((p) => p.id === x.person);
   if (x.tool) return people.some((p) => markOf(p, x.tool!) === 'fail') || x.tool === s.tool;
   if (s.person) return false;
-  if (x.spaces) return s.space ? true : m.people.some((p) => inScope(p, s) && x.spaces!.some((w) => p.spaces[w] && p.spaces[w] !== 'read'));
+  if (x.spaces) return s.space ? true : m.people.some((p) => inScope(m, p, s) && x.spaces!.some((w) => p.spaces[w] && p.spaces[w] !== 'read'));
   return (!!s.team && x.team === s.team) || (!!s.dept && x.dept === s.dept);
 }
 
 export function shownOf(m: PaneModel, s: Scope): Shown {
-  const people = m.people.filter((p) => inScope(p, s));
-  return { m, s, people, apart: scoped(s) ? [] : m.apart, needs: m.needs.filter((n) => about(n, m, s, people)) };
+  const reads = s.across === 'reads' ? m.reads : undefined;
+  const people = m.people.filter((p) => inScope(m, p, s) && (!reads || !!reads.people[p.id]));
+  return { m, s, people, apart: scoped(s) || reads ? [] : m.apart, needs: m.needs.filter((n) => about(n, m, s, people)) };
 }
 /** How many people shown have money that is on no line here, since it is not the reader's to see (VAN-3094): a total leaves them out, and is never said as if it were whole. */
 export const leftOut = ({ people, apart }: Pick<Shown, 'people' | 'apart'>): number => (apart.some((a) => a.people) ? 0 : people.filter((p) => p.hidden).length);
@@ -108,6 +113,7 @@ export const scopeName = (m: PaneModel, s: Scope): string => [s.list && LISTS[s.
 /** The page's first sentence: how many, how much, and what waits. */
 export function sentence(x: Shown): string {
   const { m, s, people } = x;
+  if (s.across === 'reads' && m.reads) return readsSentence(m, people, scopeName(m, s));
   const bad = x.needs.filter((n) => n.tone === 'bad').length;
   const waits = x.needs.length - bad;
   const whom = m.team === undefined ? 'you' : 'an admin';

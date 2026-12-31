@@ -21,6 +21,7 @@ import { plural } from './library.ts';
 import { lastKey } from '../jobs/last-run.ts';
 import { pickable } from '../jobs/install.ts';
 import { personalRow, toolRow, usd, workspaceRow, type JobRow, type JobStop, type ToolRow } from './job-card.ts';
+import { MONEY_JOBS } from './money-paths.ts';
 import type { MeteredInstall } from '../jobs/view.ts';
 import { sumTriage, triageLines } from '../jobs/triage-meter.ts';
 
@@ -117,7 +118,7 @@ export interface JobsGroup {
 
 export interface AdminJobsPage {
   readonly tab: JobsTab;
-  readonly tabs: readonly { readonly id: JobsTab; readonly label: string; readonly href: string; readonly current: boolean }[];
+  readonly tabs: readonly { readonly label: string; readonly href: string; readonly current: boolean }[];
   readonly summary: string;
   readonly error?: string;
   /** Every install, by workspace; each row holds its switch, Run now, last run, meter, and Remove. */
@@ -164,6 +165,12 @@ const TAB_WORDS: Readonly<Record<JobsTab, string>> = { installs: 'Installs', add
 
 export const jobsHref = (tab: JobsTab, into?: string): string => `/admin/jobs${tab === 'installs' && !into ? '' : `?tab=${tab}`}${into ? `&workspace=${encodeURIComponent(into)}` : ''}`;
 
+/** The room's tabs, and beside them what jobs cost, a page of its own (VAN-5048). */
+export const jobsTabs = (on: JobsTab | 'cost', installs?: number): AdminJobsPage['tabs'] => [
+  ...JOBS_TABS.map((id) => ({ label: id === 'installs' && installs !== undefined ? `${TAB_WORDS[id]} ${installs}` : TAB_WORDS[id], href: jobsHref(id), current: id === on })),
+  { label: 'What jobs cost', href: MONEY_JOBS, current: on === 'cost' },
+];
+
 /** One install as the admin's rows: a workspace job once, a personal job once for each person it serves; the first carries Remove and, for a personal job, how it acts and its budget. */
 function rowsOf(i: MeteredInstall, d: AdminJobsData, scale: number): JobRow[] {
   const models = pickable(d.settings);
@@ -183,7 +190,7 @@ export function adminJobsPage(d: AdminJobsData, tab: JobsTab = 'installs', into?
   const on = d.installs.filter((i) => (i.mode === 'workspace' ? i.on : i.people.some((x) => x.on))).length;
   return {
     tab,
-    tabs: JOBS_TABS.map((id) => ({ id, label: id === 'installs' ? `${TAB_WORDS[id]} ${d.installs.length}` : TAB_WORDS[id], href: jobsHref(id), current: id === tab })),
+    tabs: jobsTabs(tab, d.installs.length),
     summary: `${on} of ${plural(d.installs.length, 'install')} on.${d.catalog ? ` ${usd(total)} spent this month${d.settings.cap !== null ? ` of a ${usd(d.settings.cap)} cap` : ''}${failed ? `; ${plural(failed, 'run')} failed` : ''}.` : ' No catalog to meter spend.'}`,
     ...(d.error ? { error: d.error } : {}),
     ...(tab === 'installs'

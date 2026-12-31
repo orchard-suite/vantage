@@ -12,7 +12,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { cardsTold } from '../cards/told.ts';
 import { sha256 } from '../crypto.ts';
-import type { Fact } from '../prefs/model.ts';
+import type { Fact, Prefs } from '../prefs/model.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { handed, personHanded, type Handed } from '../toolshed/handed.ts';
 import type { PersonaFell } from './contract.ts';
@@ -57,11 +57,16 @@ async function begins(ctx: AppContext, orgId: string, estate: EstateLayer, { per
   return { parts, handed: has, missing, ...(persona?.called ? { called: persona.called } : {}), ...(fell ? { fell } : {}) };
 }
 
+/** A person's own words, as every conversation of theirs ends with them: facts, cards, and standing text. */
+export async function ownParts(ctx: AppContext, p: Principal, prefs: Prefs): Promise<StackPart[]> {
+  return [...(await hashed('person', 'facts', factsText(prefs['person.facts']))), ...(await hashed('person', 'cards', await cardsTold(ctx, p, prefs))), ...(await hashed('person', 'standing', prefs['sprout.instructions']))];
+}
+
 /** What a person's conversations read, wherever they work. `persona` is the one the conversation names; `trials` are those a check answers under, in place of the person's own. */
 export async function personWho(ctx: AppContext, p: Principal, o: { readonly persona?: string | null; readonly trials?: readonly Trial[] } = {}): Promise<Who> {
   const [estate, has, teams, prefs] = await Promise.all([estateFor(ctx.db, p.orgId, p.userId, o.trials), personHanded(ctx, p.orgId, p.userId), teamIds(ctx, p), readPrefs(ctx.db, p.userId)]);
   const who = await begins(ctx, p.orgId, estate, await followedPersona(ctx, p, teams, o.persona ?? null, has.persona), has);
-  const own = [...(await hashed('person', 'facts', factsText(prefs['person.facts']))), ...(await hashed('person', 'cards', await cardsTold(ctx, p, prefs))), ...(await hashed('person', 'standing', prefs['sprout.instructions']))];
+  const own = await ownParts(ctx, p, prefs);
   return { ...who, parts: [...who.parts, ...own] };
 }
 

@@ -21,6 +21,8 @@ export type Uses = readonly [number | null, number];
 
 export interface Held {
   readonly shed: HoldingsRead;
+  /** The address the Toolshed knows each person by, by the person's id. */
+  readonly as: ReadonlyMap<string, string>;
   /** Why the counts of people's own computers could not be read. */
   readonly computers?: string;
   /** Each person's tools, by the person's id. */
@@ -30,6 +32,8 @@ export interface Held {
   /** The day each person's computers last sent a use, by the person's id. */
   readonly seen: ReadonlyMap<string, string>;
   readonly sprout: readonly PersonUse[];
+  /** The tools the hub turns on by itself, at Admin, Tools, and nothing hands out. */
+  readonly own: readonly string[];
 }
 
 const SHARED = 0.6;
@@ -98,5 +102,5 @@ export async function heldBy(ctx: AppContext, orgId: string, s: SproutConfig, se
     }
     if (kept.size) out.set(u.id, kept);
   }
-  return { shed, ...(told?.state === 'failed' ? { computers: told.error } : {}), people: out, on, seen: last, sprout };
+  return { shed, as, ...(told?.state === 'failed' ? { computers: told.error } : {}), people: out, on, seen: last, sprout, own };
 }

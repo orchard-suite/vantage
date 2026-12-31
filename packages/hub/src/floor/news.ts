@@ -21,6 +21,8 @@ export interface RunNews {
   readonly done: readonly { readonly item: string; readonly step: string; readonly by: string; readonly text: string | null }[];
   readonly stopped: readonly { readonly item: string; readonly by: string }[];
   readonly resumed: { readonly by: string; readonly items: readonly string[] } | null;
+  /** An administrator asked it to read its person's instructions again: they changed since it began. */
+  readonly reread: { readonly by: string } | null;
 }
 
 const PERSON = "coalesce(u.display_name, u.email, u.subject, 'a person')";
@@ -67,7 +69,7 @@ export const runNews: Model = {
 
 /** A told row as the beat answers it: its kind, the item and step by key, who, and what they said. */
 export interface ToldRow {
-  readonly kind: 'heard' | 'done' | 'stopped' | 'resumed';
+  readonly kind: 'heard' | 'done' | 'stopped' | 'resumed' | 'reread';
   readonly item: string | null;
   readonly step: string | null;
   readonly by: string;
@@ -83,7 +85,7 @@ export interface ToldRow {
 export const TOLD_SQL = (told: string): string =>
   `coalesce((select json_agg(json_build_object('kind', t.kind, 'item', i.key, 'step', s.key, 'by', ${PERSON}, 'text', t.text, 'items', t.items) order by t.at, t.id)
      from ${told} t left join items i on i.id = t.item_id left join items s on s.id = t.step_id left join users u on u.id = t.actor_id
-    where t.kind = 'resumed' or (i.key is not null and (t.kind <> 'done' or s.key is not null))), '[]'::json)`;
+    where t.kind in ('resumed', 'reread') or (i.key is not null and (t.kind <> 'done' or s.key is not null))), '[]'::json)`;
 
 /** The beat's told rows as the news it answers. */
 export function newsFrom(rows: readonly ToldRow[]): RunNews {
@@ -91,13 +93,15 @@ export function newsFrom(rows: readonly ToldRow[]): RunNews {
   const done: { item: string; step: string; by: string; text: string | null }[] = [];
   const stopped: { item: string; by: string }[] = [];
   let resumed: RunNews['resumed'] = null;
+  let reread: RunNews['reread'] = null;
   for (const r of rows) {
     if (r.kind === 'heard') heard.push({ item: r.item!, by: r.by, text: r.text ?? '' });
     else if (r.kind === 'done') done.push({ item: r.item!, step: r.step!, by: r.by, text: r.text });
     else if (r.kind === 'stopped') stopped.push({ item: r.item!, by: r.by });
+    else if (r.kind === 'reread') reread = { by: r.by };
     else resumed = { by: r.by, items: r.items ?? [] };
   }
-  return { heard, done, stopped, resumed };
+  return { heard, done, stopped, resumed, reread };
 }
 
 /** Keeps a person's resume of a run as news its next beat hears, with the items it may take back. */

@@ -5,28 +5,34 @@
  * page and its text list the same people the same way.
  */
 import { fails, sum, untold, used, type Shown } from './facts.ts';
-import { NO_DEPARTMENT, NO_TEAM, type GroupBy } from './paths.ts';
+import { NO_DEPARTMENT, NO_TEAM, type Across, type GroupBy } from './paths.ts';
+import { readsOf, wrongness } from './reads-facts.ts';
 import type { Apart, PaneModel, PanePerson } from './shape.ts';
 
 /** The columns before the tools, by the word an address names each. */
-export const FIXED = ['name', 'dept', 'used', 'spent', 'lost', 'failed'] as const;
+export const FIXED = ['name', 'dept', 'used', 'spent', 'lost', 'failed', 'wrong', 'total', 'own', 'persona'] as const;
 export type Fixed = (typeof FIXED)[number];
 export const TOOL = 'tool:';
 export const SPACE = 'space:';
 export const DAY = 'day:';
+export const SOURCE = 'source:';
 
 export interface Sort {
   readonly by: string;
   readonly down: boolean;
 }
 const FIRST: Sort = { by: 'spent', down: true };
+/** Over the Instructions columns, whoever something is wrong for comes first. */
+const WORST: Sort = { by: 'wrong', down: true };
+const firstOf = (across: Across | undefined): Sort => (across === 'reads' ? WORST : FIRST);
 /** Words read best from A, and the last time from today; a number from its most. */
-const UP: ReadonlySet<string> = new Set<Fixed>(['name', 'dept', 'used']);
-export const sortOf = (said: string | undefined): Sort => (said ? { by: said.replace(/^-/, ''), down: said.startsWith('-') } : FIRST);
+const UP: ReadonlySet<string> = new Set<Fixed>(['name', 'dept', 'used', 'persona']);
+export const sortOf = (said: string | undefined, across?: Across): Sort => (said ? { by: said.replace(/^-/, ''), down: said.startsWith('-') } : firstOf(across));
 /** What a press on a column's name asks for: that column, its better end first, then the other way round. */
-export function pressed(now: Sort, by: string): string | undefined {
+export function pressed(now: Sort, by: string, across?: Across): string | undefined {
   const down = now.by === by ? !now.down : !UP.has(by);
-  return by === FIRST.by && down === FIRST.down ? undefined : `${down ? '-' : ''}${by}`;
+  const first = firstOf(across);
+  return by === first.by && down === first.down ? undefined : `${down ? '-' : ''}${by}`;
 }
 
 const NEVER = Number.MAX_SAFE_INTEGER;
@@ -40,6 +46,14 @@ function valueOf(m: PaneModel, by: string): (p: PanePerson) => number | string {
     return (p) => names.get(p.depts[0] ?? '') ?? '\uffff';
   }
   if (by === 'used') return (p) => (p.left ? NEVER : (p.last ?? NEVER - 1));
+  if (by === 'wrong') return (p) => wrongness(m, p);
+  if (by === 'total') return (p) => readsOf(m, p)?.total ?? -1;
+  if (by === 'own') return (p) => readsOf(m, p)?.own ?? -1;
+  if (by === 'persona') return (p) => readsOf(m, p)?.persona ?? '\uffff';
+  if (by.startsWith(SOURCE)) {
+    const s = m.reads?.sources.find((x) => x.id === by.slice(SOURCE.length));
+    return (p) => (readsOf(m, p)?.from.includes(s?.id ?? '') ? 2 : s?.miss.includes(p.id) ? 1 : 0);
+  }
   if (by === 'lost') return untold;
   if (by === 'failed') return fails;
   if (by.startsWith(TOOL)) {
@@ -58,7 +72,8 @@ function valueOf(m: PaneModel, by: string): (p: PanePerson) => number | string {
 export function ordered(m: PaneModel, people: readonly PanePerson[], sort: Sort = FIRST): readonly PanePerson[] {
   const of = valueOf(m, sort.by);
   const way = sort.down ? -1 : 1;
-  const rows = people.map((p) => ({ p, v: of(p), spent: used(p), held: Object.keys(p.hold).length }));
+  const level = sort.by === WORST.by ? (p: PanePerson): number => readsOf(m, p)?.total ?? 0 : used;
+  const rows = people.map((p) => ({ p, v: of(p), spent: level(p), held: Object.keys(p.hold).length }));
   const by = (a: number | string, b: number | string): number => (typeof a === 'string' ? words(a, String(b)) : a - Number(b));
   return rows.sort((a, b) => by(a.v, b.v) * way || b.spent - a.spent || (a.p.last ?? NEVER) - (b.p.last ?? NEVER) || Number(!a.p.depts.length) - Number(!b.p.depts.length) || b.held - a.held || words(a.p.name, b.p.name)).map((r) => r.p);
 }

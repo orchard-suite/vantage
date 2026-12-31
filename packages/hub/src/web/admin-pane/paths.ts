@@ -1,11 +1,12 @@
 /** Where the Control room is, and what its address says of what is shown (VAN-5048): whom and what it is narrowed to, what the columns are, the sheet that is open. Imports nothing, so the app reads it too. */
 export const HUB = '/hub';
+const PEOPLE = `${HUB}/people/`;
 
 /** The team, and the department, of someone in none, so the page narrows to them too. */
 export const NO_TEAM = 'none';
 export const NO_DEPARTMENT = 'none';
 
-export const ACROSS = ['tools', 'spaces', 'days'] as const;
+export const ACROSS = ['tools', 'reads', 'spaces', 'days'] as const;
 export type Across = (typeof ACROSS)[number];
 
 /** What the rows may stand under. */
@@ -14,6 +15,9 @@ export type GroupBy = keyof typeof GROUPS;
 
 /** The lists an admin asks for most, each a name and one test of a person. */
 export const LISTS = {
+  words: 'Missing instructions',
+  full: 'Near the limit',
+  old: 'Old copy',
   left: 'Left, still holds tools',
   gap: 'Missing a tool',
   idle: 'Holds tools, uses none',
@@ -23,6 +27,9 @@ export const LISTS = {
   new: 'Never signed in',
 } as const;
 export type ListId = keyof typeof LISTS;
+/** The lists that are about instructions: the ones beside the Instructions columns, and nowhere else but the last two. */
+export const READS_LISTS: ReadonlySet<ListId> = new Set(['words', 'full', 'old', 'none', 'new']);
+export const ONLY_READS: ReadonlySet<ListId> = new Set(['words', 'full', 'old']);
 
 export interface Scope {
   /** A department, with every one under it. */
@@ -38,7 +45,7 @@ export interface Scope {
   readonly by?: GroupBy;
   /** The column the rows stand by, `-` before it for the most first; the most spent where none is said. */
   readonly sort?: string;
-  /** `person:<id>`, `tool:<id>`, or `part:<id>`. */
+  /** `person:<id>` for a team's reader, `tool:<id>`, `source:<id>`, or `part:<id>`. */
   readonly sheet?: string;
   readonly month?: string;
 }
@@ -51,7 +58,39 @@ export function paneHref(o: { readonly [K in keyof Scope]?: Scope[K] | undefined
   const q = KEYS.flatMap((k) => (o[k] && !(k === 'across' && o[k] === 'tools') ? [`${k}=${encodeURIComponent(o[k])}`] : [])).join('&');
   return `${HUB}${q ? `?${q}` : ''}`;
 }
-export const personSheetHref = (id: string): string => paneHref({ sheet: `person:${id}` });
+
+/** How a person's page shows what their agent starts with: by where it comes from, tool by tool, or the words themselves. */
+export const SEES = { source: 'By source', tools: 'Tools', words: 'Words' } as const;
+export type See = keyof typeof SEES;
+
+/** What a person's page shows. */
+export interface One {
+  /** By source where none is said. */
+  readonly see?: See;
+  /** `chief`, or `builder:<name>`; a chat where none is said. */
+  readonly agent?: string;
+  /** The space the agent works in, by its slug; none where none is said. */
+  readonly at?: string;
+  /** `source:<id>` or `tool:<id>`, open over the page. */
+  readonly sheet?: string;
+  readonly month?: string;
+}
+
+export const CHIEF = 'chief';
+export const BUILDER = 'builder:';
+
+/** A person's own page: how their agent is set up, and what it starts with. */
+export function adminPersonHref(id: string, o: { readonly [K in keyof One]?: One[K] | undefined } = {}): string {
+  const q = (['see', 'agent', 'at', 'sheet', 'month'] as const).flatMap((k) => (o[k] && !(k === 'see' && o[k] === 'source') ? [`${k}=${encodeURIComponent(o[k])}`] : [])).join('&');
+  return `${PEOPLE}${encodeURIComponent(id)}${q ? `?${q}` : ''}`;
+}
+/** Whose page an address is; none where it is another. */
+export const personAtPath = (path: string): string | undefined => (path.startsWith(PEOPLE) && path.length > PEOPLE.length ? decodeURIComponent(path.slice(PEOPLE.length)) : undefined);
+export function oneOf(q: URLSearchParams): One {
+  const see = q.get('see');
+  const [agent, at, sheet, month] = [q.get('agent'), q.get('at'), q.get('sheet'), q.get('month')];
+  return { ...(see && see in SEES && see !== 'source' ? { see: see as See } : {}), ...(agent && (agent === CHIEF || agent.startsWith(BUILDER)) ? { agent } : {}), ...(at ? { at } : {}), ...(sheet ? { sheet } : {}), ...(month ? { month } : {}) };
+}
 
 /** What an address asks for; a word it does not know is left out. */
 export function scopeOf(q: URLSearchParams): Scope {
@@ -61,5 +100,5 @@ export function scopeOf(q: URLSearchParams): Scope {
   return Object.fromEntries(Object.entries(kept).filter(([, v]) => v !== undefined));
 }
 
-/** The page the hub answers for an address: only its month asks for another model, so a page narrows without a read. */
-export const paneAddress = (path: string, q: URLSearchParams): string | undefined => (path === HUB ? paneHref({ month: q.get('month') ?? undefined }) : undefined);
+/** The page the hub answers for an address: only its month asks for another model, so a page narrows, and a person opens, without a read. */
+export const paneAddress = (path: string, q: URLSearchParams): string | undefined => (path === HUB || personAtPath(path) !== undefined ? paneHref({ month: q.get('month') ?? undefined }) : undefined);

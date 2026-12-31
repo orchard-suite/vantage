@@ -38,7 +38,7 @@ These facts stay up to date. You never type them again. If there is an open issu
 
 ## See where a diagram is wrong {#drift}
 
-When the real world and the picture do not agree, that is called drift. In the Library, the diagram says **drifted**. An admin finds all of them in **Admin**, **Connectors and drift**, **Drift**.
+When the real world and the picture do not agree, that is called drift. In the Library, the diagram says **drifted**. An admin finds all of them in **Admin**, **Connectors**, **Drift**.
 
 ![Diagrams that do not agree with what was read](pictures/conn-drift.webp)
 

@@ -73,7 +73,7 @@ export function dropWave(s: SproutSettings, name: string): void {
   const at = s.waves.findIndex((x) => same(x.name, name));
   if (at < 0) throw badRequest(`there is no wave named ${name}`);
   const only = Object.entries(s.apps).find(([, r]) => r.for.length === 1 && r.for[0] === waveRef(name));
-  if (only) throw badRequest(`${only[0]} is for ${name} alone. Say who it is for at Apps and tools, then take the wave away.`);
+  if (only) throw badRequest(`${only[0]} is for ${name} alone. Say who it is for at Admin, Tools, then take the wave away.`);
   s.waves.splice(at, 1);
   for (const r of Object.values(s.apps)) r.for = r.for.filter((ref) => ref !== waveRef(name));
 }

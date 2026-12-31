@@ -53,6 +53,9 @@ function Card({ c }: { readonly c: SproutCard }) {
 
 const WHOSE: Readonly<Record<Whose, string>> = { organization: 'Your organization', space: 'the space you are in', domains: 'handed out with your tools', style: 'your style', you: 'you' };
 
+/** Said where a person reads or writes their own words, since an admin can open them (VAN-2038). */
+const SEEN = 'System and Platform admins can read your words too, and each time one does, it is logged.';
+
 function Meter({ m }: { readonly m: ReadsMeter }) {
   return (
     <span className="ys-meter" role="img" aria-label={m.parts.map((x) => `${WHOSE[x.whose]}: ${n(x.size)} characters`).join('. ')}>
@@ -89,7 +92,7 @@ export function YourSproutView({ view: m }: { readonly view: ViewOf<'your-sprout
         </b>
         <Meter m={m.reads} />
         <p className="when">
-          Your organization, your style, the layers that come with your tools, <strong>you</strong>. Press to read it all as Sprout does, in any space.
+          Your organization, your style, the layers that come with your tools, <strong>you</strong>. Press to read it all as Sprout does, in any space. {SEEN}
         </p>
       </a>
     </div>
@@ -170,7 +173,7 @@ export function SproutWordsView({ view: m }: { readonly view: ViewOf<'sprout-wor
   const kept = m.prefs['sprout.instructions'];
   return (
     <div className="ys">
-      <PageHeader title="In my own words" sub={['Anything the cards do not ask. Sprout reads this in every conversation.']} />
+      <PageHeader title="In my own words" sub={[`Anything the cards do not ask. Sprout reads this in every conversation. ${SEEN}`]} />
       <WriteError text={w.error} />
       <Sec id="standing" title="Your words">
         <StandingRow key={kept} kept={kept} s={s} w={w} />

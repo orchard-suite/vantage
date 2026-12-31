@@ -165,8 +165,8 @@ describe('access switches', () => {
 
   test("only an admin opens the admin's pages", async () => {
     const t = await shop();
-    for (const path of ['/admin', '/hub', `/admin/people/${t.made.graceId}`, '/admin/settings', '/admin/money']) expect([path, (await t.app.request(path, { headers: t.made.grace })).status]).toEqual([path, 403]);
+    for (const path of ['/admin', '/hub', `/admin/people/${t.made.graceId}`, `/hub/people/${t.made.graceId}`, '/admin/settings', '/admin/money']) expect([path, (await t.app.request(path, { headers: t.made.grace })).status]).toEqual([path, 403]);
     const old = await t.app.request(`/admin/people/${t.made.graceId}`, { headers: t.made.ada, redirect: 'manual' });
-    expect([old.status, old.headers.get('location')]).toEqual([301, `/hub?sheet=person%3A${t.made.graceId}`]);
+    expect([old.status, old.headers.get('location')]).toEqual([301, `/hub/people/${t.made.graceId}`]);
   });
 });

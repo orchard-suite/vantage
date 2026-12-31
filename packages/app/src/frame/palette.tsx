@@ -16,7 +16,7 @@
  * Work, the themes the words name (an epic, a tag, a sprint) each open
  * where that theme's work is (VAN-3180).
  */
-import { adminMenu, CONTROL_ROOM } from '../../../hub/src/web/settings-model.ts';
+import { adminMenu, CONTROL_ROOM, pagesOf } from '../../../hub/src/web/settings-model.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PaletteAnswer, PaletteHit, PaletteMark } from '../../../hub/src/palette/search.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
@@ -113,7 +113,7 @@ const THEMES: readonly (readonly [Found, string])[] = [
 
 /** The commands whose words hold what was typed. */
 /** Admin's pages, for a reader who opens Admin: the Control room and each room by name (VAN-5075 point 6). */
-const adminCommands = (leads: boolean | undefined): readonly Command[] => [{ label: `Open the ${CONTROL_ROOM.label}`, icon: CONTROL_ROOM.icon, href: CONTROL_ROOM.href }, ...adminMenu(leads).flatMap((g) => g.lines.map((x): Command => ({ label: `Open Admin: ${x.label}`, icon: x.icon, href: x.href })))];
+const adminCommands = (leads: boolean | undefined): readonly Command[] => [{ label: `Open the ${CONTROL_ROOM.label}`, icon: CONTROL_ROOM.icon, href: CONTROL_ROOM.href }, ...adminMenu(leads).flatMap((g) => g.lines.flatMap((x) => pagesOf(x).map((t, i): Command => ({ label: `Open Admin: ${x.label}${i || t.label !== x.label ? ` (${t.label})` : ''}`, icon: x.icon, href: t.href }))))];
 
 /** Orchestrate across every program the reader may see, opened on one item: its card on the map, where it starts, or its plan. */
 const orchestrateAt = (key: string): string => `${RAIL.orchestrate}?${new URLSearchParams({ mode: 'everything', at: key }).toString()}`;

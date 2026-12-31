@@ -342,6 +342,8 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   sprout_rooms: none('machinery'),
   sprout_room_slots: none('machinery'),
   sprout_computers: none('machinery'),
+  own_words: none('personal'),
+  computer_reads: none('machinery'),
   jobs: none('machinery'),
   all_jobs: none('machinery'),
   job_cursors: none('machinery'),

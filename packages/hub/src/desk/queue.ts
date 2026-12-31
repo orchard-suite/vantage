@@ -288,7 +288,7 @@ function approvalRow(a: Approval): Bare {
 function gateRow(g: Gate): Bare {
   const href = gateHref(g);
   const base = { id: gateId(g), lane: 'approve', form: 'gate', keyHref: href, at: g.at, href } as const;
-  if (isRelease(g)) return { ...base, key: g.title, title: g.was === null && g.kind === 'agent' ? `${g.title} is new, and waits for your yes.` : `Version ${g.version} of ${g.title} waits for your yes.`, what: g.kind === 'agent' ? 'agent version' : 'tool version', who: { kind: 'hub' }, where: g.kind === 'agent' ? 'Agents and skills' : 'Apps and tools' };
+  if (isRelease(g)) return { ...base, key: g.title, title: g.was === null && g.kind === 'agent' ? `${g.title} is new, and waits for your yes.` : `Version ${g.version} of ${g.title} waits for your yes.`, what: g.kind === 'agent' ? 'agent version' : 'tool version', who: { kind: 'hub' }, where: g.kind === 'agent' ? 'Agents and skills' : 'Tools' };
   return { ...base, key: g.name, title: `${g.name} ${g.kind === 'connector' ? 'reads nothing' : 'sends nothing'} until an admin approves it.`, what: g.kind, who: g.by ? { kind: 'person', name: g.by } : { kind: 'hub' }, where: `${g.workspaceName}, ${g.what}`, space: g.workspaceName };
 }
 

@@ -10,7 +10,9 @@
 import { useState, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { RoomAct } from '../../../hub/src/web/friction-room.ts';
+import { tabsAt } from '../../../hub/src/web/settings-model.ts';
 import { PageHeader } from '../kit/marks.tsx';
+import { TabHead } from './sprout-tabs.tsx';
 import { Picker } from '../kit/picker.tsx';
 import { CallButton } from '../kit/settings.tsx';
 import { Chart } from '../widgets/chart.tsx';
@@ -87,8 +89,9 @@ export function FrictionRoomView({ view: v }: { readonly view: Room }) {
   const plural = (n: number, one: string, many: string): string => `${n} more ${n === 1 ? one : many}`;
   return (
     <>
-      <PageHeader
-        tile={{ form: 'icon', icon: 'wrench' }}
+      <TabHead
+        tabs={tabsAt('/admin/friction')}
+        inBar
         title="Friction"
         about={v.lead}
         actions={

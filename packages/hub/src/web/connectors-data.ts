@@ -1,5 +1,5 @@
 /**
- * What the Connectors and drift room reads past every connector and
+ * What the Connectors room reads past every connector and
  * publication (VAN-5048 point 4): the open connector's recent reads; the
  * documents whose boxes disagree with what their connectors read; and the
  * hub's links to the estate's catalog.

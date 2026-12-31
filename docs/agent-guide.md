@@ -3034,7 +3034,9 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `people`, `people/<space>` | everyone here by team, or who runs a space and who works in it: each person's role, the spaces they run and build in, what to ask them, and their first badges. Read it to learn who to ask (help: badges) |
 | `people/<address>`, `people/@me` | a person's page as its reader may see it: their role, team, and office, who they report to, who they lead or work beside, where to write to them, what to ask them, what they run and build in, what they did lately, and their badges. `people/@me` is your own person's, with the badges close to landing and what to try next. An agent only reads it: a badge comes from the work itself, and only a person presses prestige (help: badges) |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
-| `hub` | the Control room for every system role (guide#system-roles), as sections: `hub#who-has-what` (each tool, how many hold it, use it, and miss it), `hub#people` (each person once, under their department: their teams, what they hold, open, and cost), `hub#money`, `hub#use`, `hub#what-fails`, `hub#what-runs`, `hub#needs-an-admin` (worst first), and `hub#changed-by-people` with the call that undoes one. For a reader who may not see numbers about a person, the counts are the hub's together. A scope's steward with no system role reads it as their team alone, with no `hub#what-runs` and no `hub#changed-by-people` (guide#who-has-what) |
+| `hub` | the Control room for every system role (guide#system-roles), as sections: `hub#who-has-what` (each tool, how many hold it, use it, and miss it), `hub#people` (each person once, under their department: their teams, what they hold, open, and cost), `hub#instructions` (how long everybody's instructions are, who misses a source of them, and who is near the limit), `hub#money`, `hub#use`, `hub#what-fails`, `hub#what-runs`, `hub#needs-an-admin` (worst first), and `hub#changed-by-people` with the call that undoes one. For a reader who may not see numbers about a person, the counts are the hub's together. A scope's steward with no system role reads it as their team alone, with no `hub#what-runs` and no `hub#changed-by-people` (guide#who-has-what) |
+| `hub/people/<id>`, `hub/people/<id>/chief`, `hub/people/<id>/builder:<name>`, each also with `/<space>` | one person's agent, for every system role: what is wrong, what it starts with source by source, where each tool comes from and who took it away, and how it is set up. `<id>` is their id or their name. `hub/people/<id>/words` is their own instructions, for a System or Platform admin alone, and each read of it is a line of Changes (guide#what-an-agent-starts-with) |
+| `hub/sources/<id>` | one source of instructions: its words, what comes with it, who has it, and who should and does not |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
 | `hub/settings` | the hub's own settings, which every system role reads and a System admin changes: whether connectors and publications wait for an admin, how many versions each document keeps, and how long a deleted space waits for its purge (guide#hub-settings) |
 | `analytics-grants` | who reads numbers about people in each space and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
@@ -8767,7 +8769,7 @@ not ask first and do not repeat it. You may write a card only in a Sprout
 conversation its person is in. A few answers are theirs alone, such as
 what may always be deleted, and the card says which.
 
-An admin sets the form on Admin, Sprout, Voice and rules: which cards are
+An admin sets the form on Admin, Instructions, The form: which cards are
 asked, extra questions of the organization's own, and which ways of
 talking are set for everyone.
 
@@ -9925,7 +9927,7 @@ runs. The runtime tells the hub which it has, and the hub says who may
 use each (ORC-2008). What a person sees in the catalog never decides it.
 
 - **Who may use one.** An agent is closed until an admin gives it to
-  everyone, a team, or a person, at Admin, Sprout, Agents and skills
+  everyone, a team, or a person, at Admin, Agents and skills
   (`/admin/sprout/agents/all`), or with `PUT
   /api/v1/templates/<name>/access` and `{"add": ["everyone"]}`, an email
   address, or `team:<slug>` (`remove` takes one back). The agent Sprout
@@ -10023,7 +10025,7 @@ Read them as text:
   `installs` with mode `live`, and shows on the space's Jobs page as
   Sprout's tools. One that names a person's own things (mail, calendar,
   files) is never installed: a System admin turns it on for the whole
-  organization at Admin, Sprout, Apps and tools (`/admin/sprout/apps`), or with `PUT
+  organization at Admin, Tools (`/admin/sprout/apps`), or with `PUT
   /api/v1/switches/<template>` and `{on, version}`, naming the version
   `GET /api/v1/switches` offers. A newer version waits for an admin's
   yes, and the one turned on serves until then. An admin reads each switch at the end of `installs`.
@@ -15630,7 +15632,38 @@ the tools, `hub#people` for one name.
   the team alone, and there is no act and no part of the hub to open. The
   reach is the person's own: a token made for a job never carries it.
 - To send a person there, link `/hub?team=<id>`, `/hub?person=<id>`,
-  `/hub?tool=<id>`, or `/hub?list=gap`: the page opens narrowed to it.
+  `/hub?tool=<id>`, or `/hub?list=gap`: the page opens narrowed to it. One
+  person whole is `/hub/people/<id>`.
+
+### What an agent starts with {#what-an-agent-starts-with}
+
+Which instructions does this person's agent read, are they too long, and
+why does a tool miss? `hub#instructions` answers it for everyone, and
+`hub/people/<id>` for one person: a chat, their chief of staff
+(`/chief`), or a builder (`/builder:<name>`), and in one space
+(`/builder:<name>/<space>`). Every system role reads both.
+
+- Each line is a source, in the order the agent reads them: the
+  organization, the persona, each entry of the Toolshed that person is in,
+  the space, and their own words. It says how many characters it is, of how
+  many an agent may start with, and the tools and skills that come with it.
+- A tool that is taken away says who took it and when, and one given by
+  hand says who gave it. One the rest of the department has says so.
+- **A length is for every system role, and the words are not.** A System
+  reader learns how long somebody's own instructions are, and never what
+  they say. A System admin or a Platform admin opens them at
+  `hub/people/<id>/words`, or `POST /api/v1/admin/pane/people/<id>/words`.
+  Each opening is a line of Changes with the reader's name, and Your Sprout
+  tells everyone that admins can (VAN-2038). Open them only when your person
+  asks you to, and never to answer a question that a length answers.
+- `hub/sources/<id>` is one source: `org`, `personas`, `spaces`, or
+  `from:<entry>`. The words of a space are there only for a reader who may
+  open it.
+- A person's computer keeps a copy. The page says which computers still
+  hold an old version, and `POST /api/v1/admin/pane/people/<id>/reread`
+  asks their open sessions to read again.
+- Who has no system role reads none of these about somebody else, and a
+  steward reads none of them either.
 
 ### Org readers
 

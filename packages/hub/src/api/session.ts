@@ -61,14 +61,14 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return { ...p, run: p.run };
   };
   const who = 'Called with the run header and a bearer: an agent token, or the run key the session registered, as Bearer vrk_<key> (VAN-3167)';
-  reg.add({ method: 'post', path: '/session/beat', summary: `A session's beat: its run is alive, with where it sits and where it stands in git; the x-vantage-agent header says which agent it runs. The first beat makes the run. It answers what a bridged run's beat answers, and said, the same news in the words a bridge says to its session. ${who}`, tag: 'floor', auth: 'none', body: { facts: '{ repository, branch, commit, uncommitted }', seat: '{ machine, app, session, thread, dir }' }, responses: { '200': '{ back, taken, heard?, done?, stopped?, resumed?, said? }', '401': 'no token and no run key the hub keeps' } });
+  reg.add({ method: 'post', path: '/session/beat', summary: `A session's beat: its run is alive, with where it sits and where it stands in git; the x-vantage-agent header says which agent it runs. The first beat makes the run. It answers what a bridged run's beat answers, and said, the same news in the words a bridge says to its session. ${who}`, tag: 'floor', auth: 'none', body: { facts: '{ repository, branch, commit, uncommitted }', seat: '{ machine, app, session, thread, dir }' }, responses: { '200': '{ back, taken, heard?, done?, stopped?, resumed?, reread?, said? }', '401': 'no token and no run key the hub keeps' } });
   app.post('/session/beat', async (c) => {
     const p = await session(c);
     const b = await body(c, BeatBody);
     const answer = await beat(ctx, p, b.facts, b.seat, aiOf(c.req.header(AGENT_HEADER)));
     // A session with no bridge hears its news through its hooks: the words a bridge would say, said last so a shell reads them.
-    const { resumed, ...rest } = answer;
-    const said = beatNews({ ...rest, ...(resumed ? { resumed } : {}) });
+    const { resumed, reread, ...rest } = answer;
+    const said = beatNews({ ...rest, ...(resumed ? { resumed } : {}), ...(reread ? { reread } : {}) });
     return c.json({ ...answer, ...(said ? { said } : {}) });
   });
   reg.add({ method: 'post', path: '/session/turn', summary: `Whose turn the session is on: agent while it works, person once it waits for them. paused is a turn that ended with work of its own still running: the session stays the agent's, and lets go of each item it waits on, so a wake reaches it. ${who}`, tag: 'floor', auth: 'none', body: { turn: 'agent | person | paused' }, responses: { '200': '{ turn }' } });

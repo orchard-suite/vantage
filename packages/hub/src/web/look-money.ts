@@ -64,9 +64,6 @@ export const MONEY_CSS = `
 .mn-spaces .usd[aria-invalid]{border-color:var(--bad-line)}
 .mn-acts{display:flex;gap:8px;flex-wrap:wrap}
 .mn-acts .sp{flex:1}
-.mn-tabs{display:flex;gap:2px;background:var(--raise);border:1px solid var(--line);border-radius:var(--r-m);padding:2px}
-.mn-tabs a{padding:3px 12px;border-radius:var(--r-s);color:var(--muted);font-size:var(--fs-m);text-decoration:none}
-.mn-tabs a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:var(--shadow)}
 .mj-s0{fill:var(--path-blue);background:var(--path-blue)}
 .mj-s1{fill:var(--path-emerald);background:var(--path-emerald)}
 .mj-s2{fill:var(--path-amber);background:var(--path-amber)}
@@ -85,6 +82,8 @@ export const MONEY_CSS = `
 .mj-grid{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
 .mj-axis{margin-left:38px}
 .mj-today{top:0}
+.mj-today.end{transform:translateX(-100%)}
+.mj-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:20px}
 .mj-moves{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .mj-mv{display:grid;grid-template-columns:72px minmax(0,1fr) 170px;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .mj-d{color:var(--muted);font-size:var(--fs-m);font-variant-numeric:tabular-nums}

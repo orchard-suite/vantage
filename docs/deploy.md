@@ -910,7 +910,7 @@ Jobs an agent runtime runs), or on a machine of its person's. An admin
 turns each on in Sprout's settings: `hosts.shared` with `hosts.template`,
 the agent template every conversation that names no place runs on, and
 `hosts.own_machines`. Picking that template opens it to everyone; an admin
-gives each other agent at Admin, Sprout, Agents (ORC-2008). A person with no place for a chat, on a hub with neither
+gives each other agent at Admin, Agents and skills (ORC-2008). A person with no place for a chat, on a hub with neither
 or without the template, is told Sprout is off for them and which admins
 to ask.
 
@@ -1001,7 +1001,7 @@ The runtime needs, in the same estate:
   (`/api/v1/switches/<template>?person=`).
 - With `gate`: its gate reachable from the web pods, which send what a person's Send approves, and its
   live port beside `events`. An org admin turns a personal live template
-  on for everyone, or installs a workspace one, at Admin, Sprout's tools
+  on for everyone, or installs a workspace one, at Admin, Tools
   (`/admin/tools`). The session's secret is kept only in the memory of
   the pod that runs the conversation.
 - For each template, its agent's automation token, made by an org admin

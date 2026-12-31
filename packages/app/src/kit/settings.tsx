@@ -10,10 +10,10 @@ import { AboutPop } from './controls.tsx';
 import { createPortal } from 'react-dom';
 import { createContext, Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Refused, send } from '../lib/api.ts';
-import { navigate } from '../lib/router.ts';
+import { navigate, useHere } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 import { useActs } from '../lib/acts.tsx';
-import { ACCOUNT_LINKS, adminMenu, type AdminLine, CONTROL_ROOM, sameOn, spaceSettingsHref, type SettingsNavModel, type SettingsOn, YOUR_SPROUT } from '../../../hub/src/web/settings-model.ts';
+import { ACCOUNT_LINKS, adminMenu, type AdminLine, CONTROL_ROOM, countAt, pagesOf, sameOn, spaceSettingsHref, type SettingsNavModel, type SettingsOn, tabsAt, YOUR_SPROUT } from '../../../hub/src/web/settings-model.ts';
 import { useFrame } from '../lib/frame.ts';
 import { SproutFace } from '../frame/sprout-face.tsx';
 import { Icon } from './icon.tsx';
@@ -54,17 +54,21 @@ export const BarPick = ({ count, children }: { readonly count?: string; readonly
 
 /** Every line of Admin's menu in one list, in place of it where there is no room beside the page. */
 function AdminPick({ nav }: { readonly nav: SettingsNavModel }) {
-  const option = (l: AdminLine): ReactNode => (
-    <option key={l.href} value={l.href}>
-      {l.label}
-      {nav.counts?.[l.href] ? ` (${nav.counts[l.href]!.n})` : ''}
-    </option>
-  );
+  // A line of several pages lists each: Quality, then Quality: Failures.
+  const option = (l: AdminLine): ReactNode =>
+    pagesOf(l).map((t, i) => (
+      <option key={t.href} value={t.href}>
+        {t.label === l.label ? l.label : `${l.label}: ${t.label}`}
+        {i === 0 && countAt(l, nav.counts) ? ` (${countAt(l, nav.counts)!.n})` : ''}
+      </option>
+    ));
+  const open = tabsAt(useHere())?.find((t) => t.on)?.href ?? nav.at;
   const tail = useBar('tail');
   const phone = usePhone();
-  const count = nav.at ? nav.counts?.[nav.at]?.n : undefined;
+  const at = [CONTROL_ROOM, ...adminMenu(nav.leads).flatMap((g) => g.lines)].find((l) => l.href === nav.at);
+  const count = at && countAt(at, nav.counts)?.n;
   const pick = (
-    <select className="field" aria-label="Admin page" value={nav.at ?? ''} onChange={(e) => navigate(e.target.value)}>
+    <select className="field" aria-label="Admin page" value={open ?? ''} onChange={(e) => navigate(e.target.value)}>
         {nav.at ? null : (
           <option value="" disabled hidden>
             Pick a page
@@ -100,7 +104,7 @@ function AdminNav({ nav }: { readonly nav: SettingsNavModel }) {
     else if (on && on.top < r.top) el.scrollTop -= r.top - on.top + 8;
   }, [nav.at]);
   const line = (l: AdminLine): ReactNode => {
-    const count = nav.counts?.[l.href];
+    const count = countAt(l, nav.counts);
     return (
       <Line
         key={l.href}

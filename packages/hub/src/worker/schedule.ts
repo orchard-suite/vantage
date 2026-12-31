@@ -112,6 +112,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
     for (const o of await ctx.db.query<{ id: string }>(HOMES)) {
       // A second worker's enqueue of the same day is a no-op, and is not counted.
       if (await enqueue(ctx.db, { orgId: o.id, kind: 'due-notices', payload: { day }, scheduleKey: `due-notices:${o.id}:${day}` })) notices++;
+      // Which spaces have a voice of their own is a line of everybody's cards, and joining a space changes it: a count of everyone each day catches what no save tells.
+      await enqueue(ctx.db, { orgId: o.id, kind: 'own-words', payload: {}, scheduleKey: `own-words:${o.id}:${day}` });
     }
   }
   // The net under the broker's outbox (VAN-6002): a delivery for any organization whose events wait, should its queued one be gone.

@@ -14,7 +14,7 @@ import type { AdminGrant, AdminWorkspaceDetail } from './admin-data.ts';
 import { flowsModel, type AdminCall, type AdminConnector, type AdminPublication, type FlowPolicy, type FlowsModel } from './admin-flows.ts';
 import type { DeleteRule } from '../authz.ts';
 import { plural, when } from './library.ts';
-import { personSheetHref } from './admin-pane/paths.ts';
+import { adminPersonHref } from './admin-pane/paths.ts';
 import { bytes, diskBar, diskWhole, purgePill, type DiskBar, type DiskWhole, type MapTile, type Pill } from './admin-view.ts';
 import { dayOf } from '../day.ts';
 
@@ -83,11 +83,11 @@ function accessRows(d: AdminWorkspaceDetail): AccessRow[] {
     name: g.name,
     who: g.who,
     sub: `${g.role === 'author' ? 'Author' : 'Viewer'} · ${g.kind === 'user' ? 'a person' : g.kind === 'team' ? `team, ${plural(g.people, 'person', 'people')}` : `everyone, ${plural(g.people, 'person', 'people')}`}`,
-    ...(g.kind === 'user' ? { href: personSheetHref(g.subjectId) } : {}),
+    ...(g.kind === 'user' ? { href: adminPersonHref(g.subjectId) } : {}),
     can: abilities(g.role, d.deleteRule, g.starts),
   });
   return [
-    ...(w.owner ? [{ name: w.owner, who: w.ownerWho ?? { name: w.owner }, sub: 'Owner', ...(w.ownerId ? { href: personSheetHref(w.ownerId) } : {}), can: abilities('owner', d.deleteRule) }] : []),
+    ...(w.owner ? [{ name: w.owner, who: w.ownerWho ?? { name: w.owner }, sub: 'Owner', ...(w.ownerId ? { href: adminPersonHref(w.ownerId) } : {}), can: abilities('owner', d.deleteRule) }] : []),
     ...d.grants.filter((g) => !(g.kind === 'user' && g.subjectId === w.ownerId)).map(grantRow),
   ];
 }

@@ -190,7 +190,7 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
   const sat = seat?.thread ?? seat?.session;
   if (sat && (sat !== row.sat || row.was)) await claimStarted(ctx, p.orgId, sat);
   const news = newsFrom(row.news);
-  return { back, taken, ...(news.heard.length ? { heard: news.heard } : {}), ...(news.done.length ? { done: news.done } : {}), ...(news.stopped.length ? { stopped: news.stopped } : {}), ...(news.resumed ? { resumed: news.resumed } : {}) };
+  return { back, taken, ...(news.heard.length ? { heard: news.heard } : {}), ...(news.done.length ? { done: news.done } : {}), ...(news.stopped.length ? { stopped: news.stopped } : {}), ...(news.resumed ? { resumed: news.resumed } : {}), ...(news.reread ? { reread: news.reread } : {}) };
 }
 
 /**

@@ -93,7 +93,7 @@ export function placesInModel(model: ObservedModel, people: PeopleSetting, field
   });
 }
 
-/** Replaces where the organization's people work, by every address of theirs, those the hub does not know too: a gateway may know them by one. Answers how many people it kept. */
+/** Replaces where the organization's people work, by every address of theirs, those the hub does not know too: a gateway may know them by one. A place an administrator picked by hand stays until the catalog names one. Answers how many people it kept. */
 export async function replacePlaces(db: Db, orgId: string, found: readonly { person: readonly string[]; scope: string }[]): Promise<number> {
   const known = await peopleByAddress(db, orgId, found.flatMap((x) => x.person));
   const rows = new Map(found.flatMap((x) => {
@@ -101,10 +101,10 @@ export async function replacePlaces(db: Db, orgId: string, found: readonly { per
     return x.person.map((address) => [address, { user, scope: x.scope }] as const);
   }));
   await db.transaction(async (tx) => {
-    await tx.query('delete from person_places where org_id = $1 and address <> all($2::text[])', [orgId, [...rows.keys()]]);
+    await tx.query('delete from person_places where org_id = $1 and not by_hand and address <> all($2::text[])', [orgId, [...rows.keys()]]);
     await tx.query(
       `insert into person_places as p (org_id, address, user_id, scope) select $1, * from unnest($2::text[], $3::text[], $4::text[])
-         on conflict (org_id, address) do update set user_id = excluded.user_id, scope = excluded.scope where (p.user_id, p.scope) is distinct from (excluded.user_id, excluded.scope)`,
+         on conflict (org_id, address) do update set user_id = excluded.user_id, scope = excluded.scope, by_hand = false where (p.user_id, p.scope, p.by_hand) is distinct from (excluded.user_id, excluded.scope, false)`,
       [orgId, [...rows.keys()], [...rows.values()].map((r) => r.user), [...rows.values()].map((r) => r.scope)],
     );
   });
@@ -167,4 +167,15 @@ export async function replaceManagers(db: Db, orgId: string, pairs: readonly { p
     );
   });
   return rows.size;
+}
+
+/** Puts somebody in a department by hand; false where the directory already says one, whose word stands. */
+export async function placeByHand(db: Db, orgId: string, who: { readonly id: string; readonly addresses: readonly string[]; readonly place: string }): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const known = await tx.query('select 1 from person_places where org_id = $1 and (user_id = $2 or address = any($3::text[])) and not by_hand limit 1', [orgId, who.id, who.addresses]);
+    if (known.length) return false;
+    await tx.query('delete from person_places where org_id = $1 and by_hand and (user_id = $2 or address = any($3::text[]))', [orgId, who.id, who.addresses]);
+    await tx.query('insert into person_places (org_id, address, user_id, scope, by_hand) values ($1, $2, $3, $4, true)', [orgId, who.addresses[0], who.id, who.place]);
+    return true;
+  });
 }

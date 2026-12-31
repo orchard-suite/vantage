@@ -274,7 +274,7 @@ export async function switchNet(ctx: AppContext, orgId: string): Promise<NetPass
     for (const b of behind) {
       const title = b.kept ? `Version ${b.offers} of ${b.title} waits for your yes` : `Version ${b.offers} of ${b.title} serves nobody until you turn it on`;
       const body = b.kept
-        ? `Version ${b.version} serves everyone until you turn the new one on. Read what changed at Admin, Sprout, Apps and tools, and try it on the pilot first if you like.`
+        ? `Version ${b.version} serves everyone until you turn the new one on. Read what changed at Admin, Tools, and try it on the pilot first if you like.`
         : `The runtime now runs version ${b.offers} of ${b.title}; version ${b.version} is the one switched on. Until an admin reads the new version and turns it on, nobody has its tools: Sprout cannot use them, and Today shows nothing they read.`;
       for (const a of admins) {
         const n = await notifyPerson(ctx, { orgId, workspaceId: null, userId: a.id, kind: 'tools', title, body, link, once: `tools:${b.template}:${b.offers}` });

@@ -69,11 +69,11 @@ export async function audit(db: Db, log: Logger, entry: AuditEntry): Promise<voi
 
 /**
  * The acts by which a Platform admin looks at one person (VAN-2036 point 6):
- * viewing as them, a day, a transcript, or a Teams chat's words read in that view, and a read of
- * their restricted area (VAN-2023). Each row names that person in
+ * viewing as them, a day, a transcript, or a Teams chat's words read in that view, their own
+ * instructions opened (VAN-2038), and a read of their restricted area (VAN-2023). Each row names that person in
  * `details.about`, and no audit read shows it to them.
  */
-export const OVERSIGHT_ACTS = ['view_as.start', 'day.read_as', 'transcript.read_as', 'said.read_as', 'call.read_as', 'meeting.read_as', 'restricted.read'] as const;
+export const OVERSIGHT_ACTS = ['view_as.start', 'day.read_as', 'transcript.read_as', 'said.read_as', 'call.read_as', 'meeting.read_as', 'words.read_as', 'restricted.read'] as const;
 
 /** SQL that leaves out of an audit read the oversight rows about its reader; `reader` is the placeholder that holds the reader's id. */
 export const unseenBy = (alias: string, reader: string): string => `not (${alias}.what = any('{${OVERSIGHT_ACTS.join(',')}}'::text[]) and ${alias}.details ->> 'about' = ${reader})`;

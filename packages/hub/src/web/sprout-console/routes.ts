@@ -1,7 +1,7 @@
 /**
  * Sprout's own pages of Admin at /admin/sprout (VAN-5021 point 19): a page
- * for each thing that is watched or set up, one problem, one card, and one
- * person under them, and the pages where a part is changed whole. How
+ * for each thing that is watched or set up, one problem and one card
+ * under them, and the pages where a part is changed whole. How
  * Sprout is doing, who uses it, and what it costs are the Control room's
  * (VAN-5048), so the section's own address opens it. Every
  * system role reads all of it, and the roles table says who acts (VAN-2034).
@@ -24,13 +24,15 @@ import type { HubEnv } from '../env.ts';
 import { eventStream } from '../event-stream.ts';
 import { isAdminLine } from '../settings-model.ts';
 import { sendAdmin } from '../settings-send.ts';
-import { HUB } from '../admin-pane/paths.ts';
+import { adminPersonHref, HUB, paneHref } from '../admin-pane/paths.ts';
 import { isTabbed, OLD_PAGES, OLD_TABS, ROOM_LIVE, SPROUT_ROOM, SPROUT_UNDER, type SproutUnder } from '../sprout-paths.ts';
 import { toolsData, toolsPage } from '../tools.ts';
 import { readsMeter, sproutReadsModel } from '../your-sprout.ts';
 import { at } from './page-kit.ts';
 import { consolePage } from './pages.ts';
 
+/** Where one person's Sprout was looked at before their own page. */
+const HELP = 'help';
 const isUnder = (path: string): path is SproutUnder => Object.hasOwn(SPROUT_UNDER, path);
 
 /** What one page reads beside the settings and the layers. */
@@ -66,9 +68,12 @@ export function sproutConsoleRoutes(ctx: AppContext): Hono<HubEnv> {
     const path = c.req.path.slice(SPROUT_ROOM.length).replace(/^\/|\/$/g, '');
     const tab = c.req.query('tab');
     if (OLD_PAGES.includes(path)) return c.redirect((!path && tab && OLD_TABS[tab]) || HUB, 301);
+    // One person whose Sprout is broken is that person's own page of the Control room (VAN-5048).
+    if (path === HELP) return c.redirect(paneHref({ across: 'reads' }), 301);
+    if (path.startsWith(`${HELP}/`)) return c.redirect(adminPersonHref(decodeURIComponent(path.slice(HELP.length + 1))), 301);
     if (isUnder(path)) return under(c, p, path);
     const found = await consolePage(await at(ctx, p, { period: c.req.query('period'), pick: c.req.query('app') }), decodeURIComponent(path));
-    const past = isAdminLine(c.req.path) ? [] : [{ label: found.crumb ?? found.page.title }];
+    const past = isAdminLine(c.req.path) ? [] : [{ label: found.page.title }];
     return sendAdmin(ctx, c, p, 'sprout', found.page.title, { kind: 'sprout-console', ...found.page, ...(isTabbed(path) ? { tab: path } : {}) }, past);
   };
   // Held while Running now is open: it says someone looks, and hears each time the room is told (VAN-5104).
