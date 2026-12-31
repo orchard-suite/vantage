@@ -112,10 +112,12 @@ export function sentence(x: Shown): string {
 /** Each day of the month, added up over the rows given. */
 export const perDay = (m: PaneModel, rows: readonly (readonly number[])[]): number[] => m.days.map((_, i) => sum(rows.map((r) => r[i] ?? 0)));
 
-/** What the month comes to at the pace of its whole days so far; none on its first day, or once it ended. */
-export function paceOf(m: PaneModel, days: readonly number[]): number | undefined {
+/** What the month comes to: what its whole days used, and an average one of them for each day left, where today counts for what it used already when that is more. None on its first day, or once it ended. */
+export function paceOf(m: Pick<PaneModel, 'runs'>, days: readonly number[]): number | undefined {
   const whole = days.slice(0, -1);
-  return m.runs && m.runs > days.length && whole.length ? (sum(whole) / whole.length) * m.runs : undefined;
+  if (!m.runs || m.runs <= days.length || !whole.length) return undefined;
+  const each = sum(whole) / whole.length;
+  return sum(whole) + Math.max(days.at(-1)!, each) + each * (m.runs - days.length);
 }
 
 /** The most a cut of the money lists. */
