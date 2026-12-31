@@ -5095,6 +5095,24 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   request's lane, and the lane's levels are laid with the kind's and the
   space's, the strictest holding. Who may file and who may accept are
   not a lane's to say.
+- **Help pages, and what answers a request.** A space's owner or a
+  Platform admin names one document of the space in `settings.help`
+  (VAN-3155 point 6), kept by its id. Whoever may file in the space
+  reads that document, to read only, at its last passed version, and
+  nothing else of the space because of it: it is one more thing that
+  `access_view` holds for them, beside what a bundle holds, so every
+  read, list, and search follows it, and it closes with the setting or
+  the right to file. One read says what answers a request before it is
+  filed (`tracking/request-answers.ts`): the help pages that fit, and the
+  requests of the space like it, open or closed, each with its state and
+  whether the reader may join it. A request someone else keeps private is
+  never in it, not even for the space's team, and only the words of its
+  public view are matched. The same read gives the writing notes a filing
+  would get, and it files nothing. The request page asks it as a person
+  types (`POST /requests/<space>/answers`); an agent asks it with a find
+  in `request/<space>`; the answer to an agent's filing names what is
+  close to it; and the request's own page offers its team the help pages,
+  each sent to the asker as a public note in one press.
 - **Targets.** A lane may name a first answer and a resolve, in working
   hours (`targets: {answer, resolve}`, VAN-3155 point 16). Working time
   is the day `time` names (`workday`), on each weekday that expects
