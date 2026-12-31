@@ -64,11 +64,18 @@ export function memberOf(page: Pick<PageRef, 'href'> | undefined, members: reado
   return members.includes(at.origin) ? at.host : undefined;
 }
 
+/** How the agent takes an act on the page: with Sprout's own tool, or by the hub's door, on a machine that holds only the hub's tools. */
+export type ActsBy = 'own' | 'door';
+const TAKEN: Readonly<Record<ActsBy, string>> = {
+  own: 'show_on_page acts here',
+  door: 'Acts on this page, each taken with vantage_tool {"tool":"vantage_show_on_page","arguments":{"act":"...","target":"..."}}, which moves only what your person sees, so a form it fills in is theirs to send',
+};
+
 /** The page as Sprout reads it, at the head of a message. */
-export function pageLine(page: PageRef, acts = true): string {
+export function pageLine(page: PageRef, by: ActsBy = 'own'): string {
   const lines = [`[On the page "${page.title}" (${page.href})]`];
   if (page.things?.length) lines.push(`[On it: ${page.things.map(thingWords).join('; ')}]`);
   if (page.selected) lines.push(`[Selected: ${JSON.stringify(page.selected)}]`);
-  if (acts && page.acts?.length) lines.push(`[show_on_page acts here: ${page.acts.map(actWords).join('; ')}]`);
+  if (page.acts?.length) lines.push(`[${TAKEN[by]}: ${page.acts.map(actWords).join('; ')}]`);
   return lines.join('\n');
 }

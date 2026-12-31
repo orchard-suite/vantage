@@ -13,7 +13,7 @@
  */
 import type { HostEvent, HostFile } from '@vantage/host/contract';
 import { servedAs } from './attachments.ts';
-import type { EventBody, MadeThing } from './contract.ts';
+import { PAGE_DOOR, SHOW_TOOLS, type EventBody, type MadeThing } from './contract.ts';
 import { sharedFilePath } from './hosted-words.ts';
 
 export type Shows = Extract<HostEvent, { kind: 'tool.started' | 'tool.ended' | 'todos' | 'suggestion' | 'task.started' | 'task.ended' | 'compacted' | 'limits' | 'turn.grew' }>;
@@ -34,14 +34,26 @@ export function picturesOf(conversationId: string, pictures: readonly HostFile[]
   return [...new Set(ids)];
 }
 
+/** The arguments of an act on the person's page taken by the hub's door; none for any other call. */
+function actByDoor(input: unknown): unknown {
+  if (typeof input !== 'object' || input === null || !('tool' in input) || input.tool !== PAGE_DOOR || !('arguments' in input)) return undefined;
+  return input.arguments;
+}
+
+/** The step a call shows as. An act taken by the hub's door is the act Sprout's own tool takes, so the chat runs and draws the two alike. */
+function stepOf(name: string, input: unknown): { readonly name: string; readonly input: unknown } {
+  const act = /(^|[^a-z])vantage_tool$/.test(name) ? actByDoor(input) : undefined;
+  return act === undefined ? { name, input } : { name: SHOW_TOOLS.act, input: act };
+}
+
 /** What the conversation shows for an event it only shows; a step's end carries what the hub noted it wrote while it ran. */
 export function bodyOf(conversationId: string, e: Shows, made: readonly MadeThing[] = []): EventBody {
   switch (e.kind) {
     case 'tool.started':
-      return { kind: 'tool.started', turn: e.turn, call: e.call, name: e.name, input: e.input, ...(e.parent !== undefined ? { parent: e.parent } : {}) };
+      return { kind: 'tool.started', turn: e.turn, call: e.call, ...stepOf(e.name, e.input), ...(e.parent !== undefined ? { parent: e.parent } : {}) };
     case 'tool.ended': {
       const images = picturesOf(conversationId, e.pictures);
-      return { kind: 'tool.ended', call: e.call, ...(e.input !== undefined ? { input: e.input } : {}), output: e.output, error: e.error, ...(images.length ? { images } : {}), ...(made.length ? { made } : {}) };
+      return { kind: 'tool.ended', call: e.call, ...(e.input !== undefined ? { input: actByDoor(e.input) ?? e.input } : {}), output: e.output, error: e.error, ...(images.length ? { images } : {}), ...(made.length ? { made } : {}) };
     }
     case 'todos':
       return { kind: 'todos', turn: e.turn, todos: e.todos };

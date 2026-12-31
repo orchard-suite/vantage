@@ -292,6 +292,8 @@ export * from './summary-shape.ts';
  * Claude Code names their calls: words sent while the turn works, and a
  * page it drew. The chat draws each call as what it shows, never as a step.
  */
+/** The act on the person's page as the hub's own door lists it, for an agent on its person's machine, which holds none of Sprout's own tools. */
+export const PAGE_DOOR = 'vantage_show_on_page';
 export const SHOW_TOOLS = { message: 'mcp__sprout__send_to_user', page: 'mcp__sprout__html_render', act: 'mcp__sprout__show_on_page' } as const;
 /** The most a sent message, a page, and a page's title may hold, in characters. */
 export const SHOW_LIMITS = { message: 4000, page: 200_000, title: 200 } as const;

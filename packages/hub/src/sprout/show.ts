@@ -10,12 +10,29 @@
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { PAGE_ACTS, PAGE_LIMITS, SHOW_LIMITS, SHOW_TOOLS } from './contract.ts';
+import { PAGE_ACTS, SHOW_LIMITS, SHOW_TOOLS, type PageActKind } from './contract.ts';
 
 const nameOf = (id: string): string => id.slice(id.lastIndexOf('__') + 2);
 
 /** The longest target: an address that fills in a form holds more than a heading's words. */
 const TARGET = 2000;
+
+/** The act on the person's page as an agent is shown it, on Sprout's own server and on the hub's door (mcp/page-tools.ts). */
+export const ACT = {
+  description:
+    "Show the person a spot on the page they are on, beside the chat: go to a heading, mark a passage, open a panel, or set a filter. Use only an act the message's page lists, with one of its targets; mark takes the passage's exact words. On another app's page, open takes them to another page of that app by its address, as the act says. It moves only what they see and changes no data: a form it opens filled in is theirs to send. To take them to another thing here, link it in your answer instead.",
+  inputSchema: {
+    act: z.enum(PAGE_ACTS).describe('One of the acts the page lists'),
+    target: z.string().min(1).max(TARGET).describe("A heading, a panel, or a filter the page lists; for mark, the passage's exact words; for open, the address, from its first slash"),
+  },
+};
+export interface ActInput {
+  readonly act: PageActKind;
+  readonly target: string;
+}
+
+/** What the agent hears of an act: the person's browser runs it, so the call only says it was asked. */
+export const asked = (a: ActInput): { content: { type: 'text'; text: string }[] } => ({ content: [{ type: 'text', text: `Asked the page to ${a.act} ${JSON.stringify(a.target)}. It does when the page offers it.` }] });
 
 /** Adds the show tools to Sprout's own server. */
 export function registerShowTools(server: McpServer): void {
@@ -39,16 +56,5 @@ export function registerShowTools(server: McpServer): void {
     },
     async (args) => ({ content: [{ type: 'text' as const, text: `Shown to the person as "${args.title}".` }] }),
   );
-  server.registerTool(
-    nameOf(SHOW_TOOLS.act),
-    {
-      description:
-        "Show the person a spot on the page they are on, beside the chat: go to a heading, mark a passage, open a panel, or set a filter. Use only an act the message's page lists, with one of its targets; mark takes the passage's exact words. On another app's page, open takes them to another page of that app by its address, as the act says. It moves only what they see and changes no data: a form it opens filled in is theirs to send. To take them to another thing here, link it in your answer instead.",
-      inputSchema: {
-        act: z.enum(PAGE_ACTS).describe('One of the acts the page lists'),
-        target: z.string().min(1).max(TARGET).describe("A heading, a panel, or a filter the page lists; for mark, the passage's exact words; for open, the address, from its first slash"),
-      },
-    },
-    async (args) => ({ content: [{ type: 'text' as const, text: `Asked the page to ${args.act} ${JSON.stringify(args.target)}. It does when the page offers it.` }] }),
-  );
+  server.registerTool(nameOf(SHOW_TOOLS.act), ACT, async (args) => asked(args));
 }

@@ -29,6 +29,7 @@ import type { HubEnv } from '../web/env.ts';
 import { CONNECTION_RUN, type Principal } from '../auth/principal.ts';
 import { registerHubTools } from './tools.ts';
 import { registerLiveTools } from './live-tools.ts';
+import { registerPageTools } from './page-tools.ts';
 import { registerProvingTools } from './proving-tools.ts';
 import { registerJobTools } from './job-tools.ts';
 import { registerReviewTools } from './review-tools.ts';
@@ -76,6 +77,7 @@ export function hubTools(ctx: AppContext, p: Principal): McpServer {
   registerItemTools(tools, ctx, p);
   registerJournalTools(tools, ctx, p);
   registerProvingTools(tools, ctx, p);
+  registerPageTools(tools, ctx, p);
   return tools;
 }
 

@@ -103,7 +103,7 @@ export async function wordsFor(ctx: AppContext, tx: Db, at: HandedIn, m: Handed,
   // A job's brief is its first words: no person looks at a page for it.
   if (at.job_run !== null) return text;
   const inWords = (await cannotAt(tx, at)).includes('answer');
-  if (!shared) return withPlace(text, { page: m.page, acts: false, inWords, onItem: at.works === 'start', unheard: fresh && at.works !== 'start' });
+  if (!shared) return withPlace(text, { page: m.page, acts: 'door', inWords, onItem: at.works === 'start', unheard: fresh && at.works !== 'start' });
   return withPlace(text, { day: { at: new Date(), zone: await zoneAt(ctx, tx, at, m) }, page: m.page, inWords, onItem: at.works === 'start' });
 }
 

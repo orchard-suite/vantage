@@ -15,7 +15,7 @@ import { CHAT_FACTS } from './chat-facts.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SPROUT_NAME, type PageRef } from './contract.ts';
-import { pageLine } from './page-ref.ts';
+import { pageLine, type ActsBy } from './page-ref.ts';
 
 /** Where the chief of staff brief lives: the plugin's `orchestrate` skill, the one text a desktop client and the hub follow (VAN-5049 point 19). */
 export const CHIEF_OF_STAFF_FILE = join(import.meta.dir, '..', '..', '..', '..', 'skills', 'orchestrate', 'SKILL.md');
@@ -134,8 +134,8 @@ export interface Place {
   /** On the shared host; a person's own machine tells its agent the time itself. */
   readonly day?: { readonly at: Date; readonly zone: string };
   readonly page?: PageRef | null;
-  /** The page's acts are Sprout's own tool, served on the shared host alone. */
-  readonly acts?: boolean;
+  /** How its agent takes the page's acts; with Sprout's own tool when left out, which the shared host alone serves. */
+  readonly acts?: ActsBy;
   /** The host cannot relay a question (it named `cannot: answer`). */
   readonly inWords?: boolean;
   /** The session is new, on a machine where nothing told it how the chat shows its words. */
@@ -146,7 +146,7 @@ export interface Place {
 
 /** The person's words as their agent reads them: where they are, then what they wrote. */
 export function withPlace(text: string, place: Place): string {
-  const head = [place.day ? `[${dayLine(place.day.at, place.day.zone)}]` : '', place.page ? pageLine(place.page, place.acts ?? true) : '', place.inWords ? (place.onItem ? ASK_ON_ITEM : ASK_IN_WORDS) : '', place.unheard ? CHAT_HEARD : ''].filter((x) => x);
+  const head = [place.day ? `[${dayLine(place.day.at, place.day.zone)}]` : '', place.page ? pageLine(place.page, place.acts) : '', place.inWords ? (place.onItem ? ASK_ON_ITEM : ASK_IN_WORDS) : '', place.unheard ? CHAT_HEARD : ''].filter((x) => x);
   return head.length ? `${head.join('\n')}\n\n${text}` : text;
 }
 

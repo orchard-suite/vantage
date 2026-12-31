@@ -3036,7 +3036,11 @@ export interface IndexTarget {
   `show_on_page` tool goes to a heading, marks a passage, opens a panel
   (`data-sprout-panel`), or sets a filter on the page beside the dock; the
   person's browser runs the act only when the page offers it, and it moves
-  only what they see. A thing handed over (Ask on a Desk card, a drop,
+  only what they see. An agent on the person's own machine holds none of
+  Sprout's own tools, so it takes the same act by the hub's door,
+  `vantage_show_on_page` (`mcp/page-tools.ts`), which refuses one the page
+  does not offer; its call is kept as the act Sprout's own tool takes, so
+  the browser runs both alike. A thing handed over (Ask on a Desk card, a drop,
   or `@`) goes into the draft of the conversation the dock shows,
   as a mention or words, and never makes a conversation of its own
   (VAN-5042 point 7). An ask about the person's day, or about many things
