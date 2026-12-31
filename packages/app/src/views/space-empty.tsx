@@ -1,7 +1,7 @@
 /**
  * A space that holds nothing yet (room-page.ts): what it can hold, each
- * with the way to start it, and who is in it. A restricted area holds only
- * its person's documents (VAN-2025), so it offers only those.
+ * with the way to start it, and who is in it. An area holds
+ * documents its readers open (VAN-2025, VAN-2033), so it offers only those.
  */
 import { WriteError } from '../kit/controls.tsx';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -60,15 +60,22 @@ function MakeRegistry({ slug }: { readonly slug: string }) {
   );
 }
 
+/** What an area says of who reads it. */
+const AREA_WORDS = {
+  person: 'Only you and your own agents see what is here, and nothing in it leaves you.',
+  cleared: 'Only the people this area clears see what is here, and nothing in it leaves the hub.',
+  everyone: 'The whole organization reads what is here. The authors of its space write it, or move a thing in and say why.',
+} as const;
+
 export function SpaceEmptyView({ view: m }: { readonly view: ViewOf<'space-empty'> }) {
   const { act } = useActs();
   const h = m.head;
   const slug = encodeURIComponent(h.slug);
   const area = h.kind === 'area';
   const where = h.scopes.find((s) => s.axis === 'program') ?? h.scopes.find((s) => s.axis === 'owner');
-  const lede = area ? 'Only you and your own agents see what is here, and nothing in it leaves you. It holds nothing yet.' : `${where ? `A space in ${where.name}. ` : ''}It holds nothing yet.`;
+  const lede = h.readers ? `${AREA_WORDS[h.readers]} It holds nothing yet.` : `${where ? `A space in ${where.name}. ` : ''}It holds nothing yet.`;
   const docs = (
-    <Offer icon={<Icon name="book" size={14} />} title="Docs" text={area ? 'Diagrams, pages, and decks only you and your own agents see.' : 'Diagrams, pages, and decks. Your agent can draw the first map from your code.'}>
+    <Offer icon={<Icon name="book" size={14} />} title="Docs" text={h.readers ? 'Diagrams, pages, and decks, for the readers of this area.' : 'Diagrams, pages, and decks. Your agent can draw the first map from your code.'}>
       {h.author ? (
         <>
           <a className="btn primary" href={`/new?in=${slug}`}>

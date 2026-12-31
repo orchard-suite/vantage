@@ -139,7 +139,7 @@ export interface ShareInfo {
   readonly guestLinksOnHub: boolean;
   readonly guestLinks: readonly GuestLink[];
   readonly embedBase: string;
-  readonly workspace: { readonly slug: string; readonly name: string; readonly kind: string; readonly url: string };
+  readonly workspace: { readonly slug: string; readonly name: string; readonly kind: string; /** Who reads it, when it is an area. */ readonly readers?: 'person' | 'cleared' | 'everyone'; readonly url: string };
 }
 
 export type ExportFormat = 'png' | 'svg' | 'pdf' | 'pptx' | 'html' | 'drawio' | 'vsdx';

@@ -120,7 +120,7 @@ async function blocksOf(db: Db, mirror: WorkspaceRow, sister: WorkspaceRow, type
   const out: string[] = [];
   if (sister.disabled_at) out.push(`${sister.slug} is archived; restore it, or name another space for the work to go to`);
   else if (sister.read_only) out.push(`${sister.slug} is read-only; its owner opens it to writes first`);
-  await mayGo(db, mirror.org_id, { userId: 'worker', inSession: false }, `the work of ${mirror.slug}`, mirror, sister).catch((err: unknown) => void out.push((err as Error).message));
+  await mayGo(db, mirror.org_id, { userId: 'worker', inSession: false }, { label: `the work of ${mirror.slug}` }, mirror, sister).catch((err: unknown) => void out.push((err as Error).message));
   if (await maybe(db, 'select 1 as x from workspaces where area_of = $1 and disabled_at is null', [mirror.id])) out.push(`${mirror.slug} has areas of its own; each one's steward moves its things out and removes it first`);
   for (const m of types.merges) {
     if (m.problem) out.push(m.problem);

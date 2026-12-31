@@ -53,6 +53,7 @@ export const NUMBERED = {
   records: ['decisions', 'standard_editions'],
   journals: ['journal_days'],
   items: ['item_rows', 'item_events', 'item_links', 'kind_counts'],
+  layers: ['sprout_layers'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type NumberedSet = keyof typeof NUMBERED;

@@ -3,6 +3,7 @@
  * member read live where it lives. A bundle is a thing (VAN-3045), so its
  * id never changes and a link to it by id always works.
  */
+import { staysIn } from '../areas/area.ts';
 import { overrides } from '../roles.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import type { AppContext } from '../context.ts';
@@ -121,6 +122,7 @@ export async function resolveMember(ctx: AppContext, p: Principal, name: MemberN
   if (name.query !== undefined) return { kind: 'query', target: await checkedQuery(ctx, p, name.query), workspace_id: null };
   const parts = name.address!.split('/').filter(Boolean);
   const ws = await requireWorkspace(ctx.db, p, parts[0] ?? '', 'author');
+  staysIn(ws, 'a member of a bundle');
   if (name.folder !== undefined) {
     if (parts.length > 1) throw badRequest('a folder is named by its space (address) and its path (folder) alone');
     const want = name.folder.split(FOLDER_SEP.trim()).map((s) => s.trim().toLowerCase()).join('/');

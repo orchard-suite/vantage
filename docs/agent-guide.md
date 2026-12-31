@@ -15441,6 +15441,23 @@ team's own scope (VAN-3075).
   document of its own, linked from where it stood). `vantage_access`
   `restrict` and `open` only say so. To keep a thing out of every bundle,
   mark it sensitive.
+- **A space's Everyone area** is the one area wider than its space: the
+  whole organization reads it, and the space's authors write it. Use it
+  for the few things of a closed space that everyone should read, such as
+  how to ask the team for help; a space most people should read is
+  `general` instead. The space's owner or an org admin opens it
+  (`vantage_workspaces` action `area`, `area: "Everyone"`, with no
+  `members`, `replace`, or `steward`). An author moves a thing in by its
+  usual move, saying why the whole organization should read it:
+  `vantage_move` to `<space>-everyone` with `message`, or the work verb
+  `area` with `why` (`{"item": "SW-12", "area": "Everyone", "why":
+  "..."}`). It takes no `as`. A move in that says no why, comes from a
+  background run, carries a sensitive mark, or comes from a restricted
+  space or a Legal or Security area is refused. Move a thing there only
+  when your person asks for it: everyone reads it at once. Any author of
+  the space moves it back. It marks no run. It is still an area, so a
+  guest link, a publication, an export, or a bundle never takes a thing
+  from it.
 - **A twin restricted space folds into its space**, never kept beside
   it: `vantage_workspaces` action `fold`, `slug` the twin, `into` the
   space, `area` the area it becomes (Legal), and `split` for what goes

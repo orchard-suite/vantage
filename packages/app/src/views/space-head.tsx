@@ -12,7 +12,7 @@ import { SCOPE_AXIS } from '../../../hub/src/web/room-words.ts';
 import { Icon } from '../kit/icon.tsx';
 import { PageHeader } from '../kit/marks.tsx';
 
-const KIND_WORD: Record<SpaceHead['kind'], string> = { personal: 'personal space', team: 'team space', area: 'restricted area' };
+const KIND_WORD: Record<SpaceHead['kind'], string> = { personal: 'personal space', team: 'team space', area: 'area' };
 
 const SpaceA = ({ s }: { readonly s: SpaceLink }) => (
   <a className="link" href={`/w/${encodeURIComponent(s.slug)}`}>
@@ -31,7 +31,7 @@ const TrackerMark = ({ tracker }: { readonly tracker: string }) => (
 export function SpaceAbove({ h }: { readonly h: SpaceHead }) {
   return (
     <>
-      {h.visiting ? <Alert keep={`vantage.visiting-help.${h.kind}`}>{`You see this ${KIND_WORD[h.kind]} as a Platform admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Spaces.`}</Alert> : null}
+      {h.visiting ? <Alert keep={`vantage.visiting-help.${h.kind}`}>{`You see this ${h.readers === 'person' || h.readers === 'cleared' ? 'restricted area' : KIND_WORD[h.kind]} as a Platform admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Spaces.`}</Alert> : null}
       {h.lock ? (
         <Alert tone="info" icon="lock" closable={false}>
           {h.lock.kind === 'mirror' ? (
