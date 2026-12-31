@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.156.0](https://github.com/orchard-suite/vantage/compare/v11.155.0...v11.156.0) (2026-12-31)
+
+### Features
+
+* **vantage:** explain a waiting change with Sprout ([8ed47d9](https://github.com/orchard-suite/vantage/commit/8ed47d935d08ee54f6e2c8023acaee594e00f897))
+
+### Bug Fixes
+
+* **vantage:** ask once when a save reads comments ([fe4a748](https://github.com/orchard-suite/vantage/commit/fe4a7488d6b990851930db4799304b9d20968b44))
+* **vantage:** hold a patch to one trip fewer ([ee16627](https://github.com/orchard-suite/vantage/commit/ee16627150e51358187996fade5707c66b932111))
+
 ## [11.155.0](https://github.com/orchard-suite/vantage/compare/v11.154.0...v11.155.0) (2026-12-31)
 
 ### Features
