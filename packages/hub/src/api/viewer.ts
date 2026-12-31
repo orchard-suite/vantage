@@ -33,13 +33,14 @@ export interface OpenCounts {
   readonly byNode: Record<string, number>;
 }
 
-/** Unresolved comments per view and per box; a comment on boxes counts once for its view and once for each box. */
+/** Open comments per view and per box, a reply open while its thread is; a comment on boxes counts once for its view and once for each box. */
 export function openCounts(rows: readonly CommentRow[]): OpenCounts {
   const byView: Record<string, number> = {};
   const byNode: Record<string, number> = {};
   let total = 0;
+  const settled = new Set(rows.flatMap((c) => (c.resolved_at ? [c.id] : [])));
   for (const c of rows) {
-    if (c.resolved_at) continue;
+    if (settled.has(c.reply_to ?? c.id) || c.resolved_at) continue;
     total++;
     if (c.view_id) byView[c.view_id] = (byView[c.view_id] ?? 0) + 1;
     for (const t of c.targets) byNode[t] = (byNode[t] ?? 0) + 1;
@@ -97,9 +98,9 @@ export function viewerRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
 
   reg.add({ method: 'get', path: `${DOC}/comments`, summary: 'Comments on a document with open counts per view and node', tag: 'comments', params: ['id'], auth: 'viewer' });
   app.get(`${DOC}/comments`, async (c) => {
-    const { workspace, document } = await scopedDocumentById(ctx, c, 'viewer');
+    const { p, workspace, document } = await scopedDocumentById(ctx, c, 'viewer');
     const rows = await listComments(ctx.db, onDocument(document.id));
-    return c.json({ comments: await labelled(ctx.db, rows), counts: openCounts(rows), canEdit: workspace.role !== 'viewer' });
+    return c.json({ comments: await labelled(ctx.db, p, rows), counts: openCounts(rows), canEdit: workspace.role !== 'viewer' });
   });
 
   reg.add({ method: 'post', path: `${DOC}/comments`, summary: 'Add a comment to a view, or to a part of one, or a reply to a comment; <@id> mentions a person who can read the document and tells them', tag: 'comments', params: ['id'], body: { text: 'markdown; <@id> mentions a person', view: 'view id', targets: 'optional box ids (nodes and groups) in the view', replyTo: 'optional: the comment this answers', anchor: 'optional: the part it is on, as { kind: passage | box | line | slide }', edit: EDIT_BODY }, auth: 'viewer', responses: { '201': 'created', '400': 'a mention names someone who cannot read the document' } });

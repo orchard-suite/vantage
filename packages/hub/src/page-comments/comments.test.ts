@@ -320,6 +320,8 @@ describe('a comment everyone reads, on a part of a document', () => {
     const now = await s.list(s.guide);
     expect(now.find((c) => c.id === root.id)).toMatchObject({ settled: 'The edit was accepted', place: 'changed' });
     expect(now.find((c) => c.id === root.id)!.resolvedAt).not.toBeNull();
+    // A settled thread's replies are not counted as open.
+    expect((await s.t.json(`/api/v1/workspaces/${s.ws.slug}/documents/${s.guide}/comments?open=true`, { headers: s.ada.headers })).body['comments']).toEqual([]);
     expect((await s.rule(s.guide, one.id, true)).status).toBe(409);
     // The words the second one changes are gone: it is refused, and still waits.
     expect((await s.rule(s.guide, two.id, true)).status).toBe(409);
