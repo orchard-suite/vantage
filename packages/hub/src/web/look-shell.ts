@@ -172,7 +172,7 @@ export const FRAME_CSS = `
 .create .tt{font:600 20px/1.3 var(--font);letter-spacing:var(--tight);padding:14px 16px 4px;min-height:44px}
 .create .desc{font:400 var(--fs-m)/1.5 var(--font);color:var(--ink2);padding:2px 16px 10px;min-height:40px;overflow-y:auto}
 .create .tt::placeholder,.create .desc::placeholder{color:var(--faint)}
-.create .chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 12px}
+.create .chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 16px 12px}
 .create .chips:empty{display:none}
 .create .who{border-top:1px solid var(--line);padding:12px 16px;display:flex;flex-direction:column;gap:8px}
 .create .who .f-hint{margin:0}

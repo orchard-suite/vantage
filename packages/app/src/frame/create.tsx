@@ -35,6 +35,8 @@ export interface CreateOpen {
   readonly desc?: string;
   /** Labels the new item takes from where it was added, such as the column of a board. */
   readonly labels?: Readonly<Record<string, string>>;
+  /** The thing of the catalog a new item is about: the target its link takes, and its name. */
+  readonly about?: { readonly target: string; readonly title: string };
   /** What to do with the new item's key in place of opening its page. */
   readonly made?: (key: string) => Promise<void>;
 }
@@ -84,14 +86,14 @@ function Pick({ label, list, cur, space, onPick }: { readonly label: string; rea
 }
 
 /** Where a project, an item, a record, or a document lands once made; null when whoever asked for it stays where they are. */
-async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; /** It is a request, which goes to its type's owner, never to whoever asks (VAN-3155). */ asks: boolean; reg: string; cat: string; as: string; who: 'self' | 'agent'; agent: string | undefined; starter: ProjectStarter; labels: Readonly<Record<string, string>>; made: CreateOpen['made']; folder: string | undefined; template: OfferedTemplate | undefined; key: string }): Promise<string | null> {
+async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; /** It is a request, which goes to its type's owner, never to whoever asks (VAN-3155). */ asks: boolean; reg: string; cat: string; as: string; who: 'self' | 'agent'; agent: string | undefined; starter: ProjectStarter; labels: Readonly<Record<string, string>>; about: string | undefined; made: CreateOpen['made']; folder: string | undefined; template: OfferedTemplate | undefined; key: string }): Promise<string | null> {
   const ws = encodeURIComponent(o.space);
   if (o.form === 'project') {
     const j = await send<{ space: string; kinds: { kind: string }[] }>('POST', '/api/v1/projects', { name: o.title, starter: o.starter, ...(o.space ? { space: o.space } : {}) });
     return `/w/${encodeURIComponent(j.space)}?tab=work&kind=${encodeURIComponent((j.kinds[0]?.kind ?? '').replace(/^[^/]*\//, ''))}`;
   }
   if (o.form === 'item') {
-    const j = await send<{ key?: string; line?: string }>('PUT', '/api/v1/items', { kind: o.kind, title: o.title, ...(o.asks ? {} : { owner: 'me' }), ...(Object.keys(o.labels).length ? { labels: o.labels } : {}), ...(o.desc ? { body: o.desc } : {}), ...(o.who === 'agent' && o.agent ? { delegate: o.agent } : {}) }, { 'idempotency-key': o.key });
+    const j = await send<{ key?: string; line?: string }>('PUT', '/api/v1/items', { kind: o.kind, title: o.title, ...(o.asks ? {} : { owner: 'me' }), ...(Object.keys(o.labels).length ? { labels: o.labels } : {}), ...(o.desc ? { body: o.desc } : {}), ...(o.about ? { about: [o.about] } : {}), ...(o.who === 'agent' && o.agent ? { delegate: o.agent } : {}) }, { 'idempotency-key': o.key });
     if (!j.key) throw new Error(j.line ?? 'Could not save. Try again.');
     if (o.made) {
       await o.made(j.key);
@@ -200,7 +202,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
     setBusy(true);
     setSay(null);
     key.current ??= crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`;
-    make({ form, title: t, desc: desc.trim(), space, kind: k, asks, reg: r?.prefix ?? '', cat: c, as: held?.kind ?? '', who: handing ? 'agent' : 'self', agent: starts?.agent, starter, labels: { ...(open?.labels ?? {}), ...(typed ? { type: typed.name } : {}), ...Object.fromEntries(fields.map((f) => [f.name, must[f.name]!.trim()])) }, made: open?.made, folder, template: startsFrom, key: key.current })
+    make({ form, title: t, desc: desc.trim(), space, kind: k, asks, reg: r?.prefix ?? '', cat: c, as: held?.kind ?? '', who: handing ? 'agent' : 'self', agent: starts?.agent, starter, labels: { ...(open?.labels ?? {}), ...(typed ? { type: typed.name } : {}), ...Object.fromEntries(fields.map((f) => [f.name, must[f.name]!.trim()])) }, about: open?.about?.target, made: open?.made, folder, template: startsFrom, key: key.current })
       .then((href) => {
         setTitle('');
         setDesc('');
@@ -279,13 +281,14 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
           {typed?.asks ? (
             <span className="f-hint">
               {typed.text} asks a few things more.{' '}
-              <a className="link" href={`/request/${encodeURIComponent(s.slug)}`} onClick={onClose}>
+              <a className="link" href={`/request/${encodeURIComponent(s.slug)}${open?.about ? `?about=${encodeURIComponent(open.about.target)}` : ''}`} onClick={onClose}>
                 Fill in its form
               </a>
             </span>
           ) : null}
           {form === 'record' ? <Pick label="decision registries" list={s.registries.map((x) => ({ value: x.prefix, code: x.prefix, name: x.name }))} cur={r?.prefix ?? ''} space={s.name} onPick={setReg} /> : null}
           {form === 'record' && r ? <Pick label="categories" list={cats} cur={c} space={s.name} onPick={setCat} /> : null}
+          {form === 'item' && open?.about ? <span className="f-hint">{`It is about ${open.about.title}.`}</span> : null}
           {holds ? <Pick label="kinds it holds" list={holds.map((x) => ({ value: x.kind, name: x.kind }))} cur={held?.kind ?? ''} space={s.name} onPick={setWhat} /> : null}
         </div>
         {fields.length ? (

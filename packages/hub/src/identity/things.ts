@@ -4,16 +4,16 @@
  * holds where each thing is now: its home (what it sits in) and its name
  * there. Workspaces, documents, records, items, and comments keep their
  * own rows' ids, and the database keeps their places here as their rows
- * change. The parts of a document (views, boxes, pages, sections) have no
+ * change. The parts of a document (views, boxes, claims, pages, sections) have no
  * rows of their own: each save names them, and syncParts keeps their ids.
  */
 import { createHash } from 'node:crypto';
-import { formatNumber, markKind, markName, type BoardMark, type ModelNode } from '@vantage/model';
+import { formatNumber, markKind, markName, squash, type BoardMark, type ModelNode } from '@vantage/model';
 import { canonicalJson } from '../canonical.ts';
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 
-export const THING_KINDS = ['workspace', 'document', 'page', 'section', 'view', 'box', 'record', 'item', 'comment', 'bundle'] as const;
+export const THING_KINDS = ['workspace', 'document', 'page', 'section', 'view', 'box', 'claim', 'record', 'item', 'comment', 'bundle'] as const;
 export type ThingKind = (typeof THING_KINDS)[number];
 
 export interface Thing {
@@ -24,7 +24,7 @@ export interface Thing {
   readonly name: string;
   /** A view's file, when it shows a page. */
   readonly path: string | null;
-  /** A box's hash of what it says, and a page view's of its text; null for every other part, and for a page too short to tell. */
+  /** A box's or a claim's hash of what it says, and a page view's of its text; null for every other part, and for a page too short to tell. */
   readonly hash: string | null;
   /** A view's title. */
   readonly title: string | null;
@@ -38,6 +38,8 @@ export type Part =
   | { readonly kind: 'view'; readonly name: string; readonly path?: string | undefined; readonly title?: string; /** Its page's text, for a doc view. */ readonly hash?: string | undefined }
   /** A box keeps the hash of what it says, which an approved item pins (VAN-3111). */
   | { readonly kind: 'box'; readonly name: string; readonly hash?: string }
+  /** A claim, by its place in the document, `claims.<id>`: a decision that rests on one goes stale when it says something else (VAN-3221). */
+  | { readonly kind: 'claim'; readonly name: string; readonly hash: string }
   | { readonly kind: 'page'; readonly name: string }
   /** A heading of a page, by its file, or of a doc view with its text inline, by the view's id. */
   | { readonly kind: 'section'; readonly name: string; readonly in: { readonly page: string } | { readonly view: string } };
@@ -52,6 +54,9 @@ export function boxHash(n: ModelNode): string {
 export function markHash(m: BoardMark): string {
   return createHash('sha256').update(canonicalJson({ kind: markKind(m), says: markName(m), picture: m.picture, embed: m.embed })).digest('hex').slice(0, 16);
 }
+
+/** What a claim says, as one hash, whatever its spacing. */
+export const claimHash = (says: string): string => createHash('sha256').update(squash(says)).digest('hex').slice(0, 16);
 
 /** The fewest words a page has before another that reads the same is worth naming: a stub reads like every stub. */
 const PAGE_WORDS = 20;
@@ -133,7 +138,7 @@ export async function addressesOf(db: Db, orgId: string, things: readonly Thing[
     else if (t.kind === 'workspace') out = t.name;
     else if (t.kind === 'document') out = joined(home(), '/', t.name);
     else if (t.kind === 'page') out = joined(home(), '/', t.name);
-    else if (t.kind === 'view' || t.kind === 'box' || t.kind === 'section') out = joined(home(), '#', t.name);
+    else if (t.kind === 'view' || t.kind === 'box' || t.kind === 'claim' || t.kind === 'section') out = joined(home(), '#', t.name);
     else if (t.kind === 'record') out = prefixes.has(t.home_id) ? `${prefixes.get(t.home_id)}-${formatNumber(Number(t.name))}` : undefined;
     else if (t.kind === 'item') out = prefixes.has(t.home_id) ? `${prefixes.get(t.home_id)}-${t.name}` : undefined;
     else if (t.kind === 'comment') out = joined(home(), '#comment-', t.id);
@@ -154,7 +159,7 @@ function joined(home: string | undefined, sep: string, name: string): string | u
 }
 
 /** The kinds whose address starts at their home's. */
-const NESTED: ReadonlySet<ThingKind> = new Set(['document', 'page', 'view', 'box', 'section', 'comment']);
+const NESTED: ReadonlySet<ThingKind> = new Set(['document', 'page', 'view', 'box', 'claim', 'section', 'comment']);
 
 function homesWanted(byId: ReadonlyMap<string, Thing>): string[] {
   const out = new Set<string>();
@@ -174,7 +179,7 @@ export async function addressOf(db: Db, orgId: string, thing: Thing): Promise<st
  */
 export async function syncParts(tx: Db, doc: { readonly id: string; readonly org_id: string; readonly workspace_id: string }, versionId: string, parts: readonly Part[]): Promise<void> {
   const flat = parts.filter((p): p is Exclude<Part, { kind: 'section' }> => p.kind !== 'section');
-  const pageIds = (await placeAll(tx, doc, [{ homeId: doc.id, kinds: ['view', 'box', 'page'], wanted: flat.map((p) => ({ kind: p.kind, name: p.name, path: p.kind === 'view' ? (p.path ?? null) : null, hash: p.kind === 'page' ? null : (p.hash ?? null), title: p.kind === 'view' ? (p.title ?? null) : null })) }]))[0] ?? new Map<string, string>();
+  const pageIds = (await placeAll(tx, doc, [{ homeId: doc.id, kinds: ['view', 'box', 'claim', 'page'], wanted: flat.map((p) => ({ kind: p.kind, name: p.name, path: p.kind === 'view' ? (p.path ?? null) : null, hash: p.kind === 'page' ? null : (p.hash ?? null), title: p.kind === 'view' ? (p.title ?? null) : null })) }]))[0] ?? new Map<string, string>();
   // A section sits in its page's thing, or in its view's when the page is the view's own text.
   const byHome = new Map<string, Wanted[]>();
   for (const p of parts) {

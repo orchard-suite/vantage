@@ -133,6 +133,7 @@ export async function aimOf(ctx: AppContext, p: Principal, given: Address): Prom
     case 'friction-point':
     case 'features':
     case 'feature':
+    case 'catalog-thing':
     case 'goals':
       return HUB;
   }

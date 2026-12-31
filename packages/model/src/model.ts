@@ -2,7 +2,8 @@
  * The resolved model: what the layout engine and renderer consume. Every id
  * is final, every type is resolved, every relation endpoint exists.
  */
-import type { Artifact, DocsContract, EvidenceTie } from './schema-docs.ts';
+import type { Claim } from './schema-support.ts';
+import type { Artifact, DocsContract, EvidenceLine, EvidenceTie } from './schema-docs.ts';
 import type { GuideDefinition } from './schema-guide.ts';
 import type { NodeRole, NodeShape } from './types.ts';
 import { markName, type NamedArrow } from './board.ts';
@@ -205,7 +206,12 @@ export interface Model {
   readonly template?: PageTemplate;
   /** Files kept and never drawn; `file` is resolved as a picture's is. */
   readonly artifacts: readonly Artifact[];
+  /** The code its boxes and sections were read from. */
   readonly evidence: readonly EvidenceTie[];
+  /** Every other line its boxes, views, and sections rest on. */
+  readonly supports: readonly EvidenceLine[];
+  /** The claims it holds, each with what it rests on (VAN-3221). */
+  readonly claims: readonly Claim[];
   readonly diagnostics: readonly Diagnostic[];
 }
 

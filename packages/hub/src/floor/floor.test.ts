@@ -13,7 +13,7 @@ import { setTurn } from '../tracking/rest.ts';
 import { beat, endRun } from '../tracking/liveness.ts';
 import { resumeRun, steerRun, stopRun } from './control.ts';
 import { answerRun, runAsksOf } from './run-ask.ts';
-import { ANSWERS_APP, answerId, answersFor, AskBody, openAsk, reportAnswer } from '../tracking/run-asks.ts';
+import { ANSWERS_APP, answerId, answersFor, AskBody, dropGoneAsks, openAsk, reportAnswer } from '../tracking/run-asks.ts';
 import { replyOf, replyRun } from './reply.ts';
 import { listenerBeat } from '../tracking/wake.ts';
 import { createConversation } from '../sprout/store.ts';
@@ -362,6 +362,13 @@ describe('a person writes to their agent that stopped with work in its hands', (
     expect((await refusal(answerRun(w.t.ctx, w.me, 'run-a', 'toolu_2', 'Done'))).status).toBe(400);
     expect(await says('no-session')).toBe(true);
     expect((await box())!.asks.map((x) => x.id)).toEqual(['toolu_2']);
+    // One asked before its session's first beat is kept while that beat is on its way, and let go of when none comes.
+    await db.query("update runs set beats = false, seen_at = null where id = 'run-a'");
+    await db.query("update listeners set awake_since = now() - interval '9 hours'");
+    expect(await dropGoneAsks(db)).toBe(0);
+    await db.query("update run_asks set asked_at = now() - interval '1 minute' where call = 'toolu_2'");
+    expect((await box())?.asks ?? []).toEqual([]);
+    await db.query("update runs set beats = true, seen_at = now() where id = 'run-a'");
     // Its computer slept with it open: it still stands, and says so. Its person stops the run: nothing is asked.
     await db.query("update runs set seen_at = now() - interval '3 hours', last_at = now() - interval '3 hours' where id = 'run-a'");
     await db.query("update listeners set seen_at = now() - interval '3 hours', awake_since = now() - interval '9 hours'");

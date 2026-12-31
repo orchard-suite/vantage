@@ -74,6 +74,7 @@ import { seedOrder } from './preview-seed-order.ts';
 import { seedReturns } from './preview-seed-returns.ts';
 import { seedNotes } from './preview-seed-notes.ts';
 import { seedMirror } from './preview-seed-mirror.ts';
+import { seedClaims } from './preview-seed-claims.ts';
 import { seedLinks } from './preview-seed-links.ts';
 import { seedBoard } from './preview-seed-board.ts';
 import { MAIL_ENV, mailEndpoint } from './preview-seed-mail.ts';
@@ -510,6 +511,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedBoard((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug);
   await seedPages(t, (m, path, b) => call(t, ada.headers, m, path, b), beacon.slug);
   await seedPageFacts((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { ada: ada.email, bob: bob.email, cy: cy.email });
+  await seedClaims((m, path, b) => call(t, ada.headers, m, path, b), ada.email);
   await seedMirror(t, (h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
   await seedNotes(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob, sam }, vantage, beacon.slug);
   return stage;

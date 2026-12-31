@@ -43,7 +43,7 @@ export interface Manifest {
   readonly things: readonly ManifestThing[];
 }
 
-const PARTS: ReadonlySet<ThingKind> = new Set(['view', 'box', 'page', 'section']);
+const PARTS: ReadonlySet<ThingKind> = new Set(['view', 'box', 'claim', 'page', 'section']);
 
 export async function buildManifest(db: Db, orgId: string, workspace: { readonly id: string; readonly slug: string }): Promise<Manifest> {
   const things = await db.query<Thing>("select id, org_id, kind, home_id, name, path, workspace_id, created_at, deleted_at from things where org_id = $1 and workspace_id = $2 and deleted_at is null and kind <> 'bundle' order by kind, created_at, id", [orgId, workspace.id]);

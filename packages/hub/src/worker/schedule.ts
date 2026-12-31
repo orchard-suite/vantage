@@ -41,12 +41,15 @@ import { goOrgs } from '../tracking/go-check.ts';
 import { askWholePush } from '../catalog/push.ts';
 import { gatewayOrgs } from '../money/gateway-spend.ts';
 import { moveOrgs } from '../toolshed/moves.ts';
+import { orgsToLook } from '../graph/again.ts';
 import { HOMES, noProving, provingHomes } from '../proving/org.ts';
 
 /** How often the net under the broker's outbox runs. */
 const NET_CRON = parseCron('*/5 * * * *');
 /** When the load census counts what the hub holds (VAN-3107): once a day, at a quiet hour. */
 const CENSUS_CRON = parseCron('20 3 * * *');
+/** When the web pages that lines quote are read again (VAN-3221): once a day, at a quiet hour. */
+const REASONS_CRON = parseCron('40 3 * * *');
 /** When the catalog push builds everything again (VAN-3021): each hour, for what changes with the clock alone, such as a day of Sprout's use that is whole (ORC-0071 point 12), a claim that lapsed, or what a space holds. */
 const WHOLE_CRON = parseCron('5 * * * *');
 
@@ -143,6 +146,7 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (cronMatches(WHOLE_CRON, at)) await pruneRuns(ctx.db);
   // An install on a schedule checks once in its minute, and fires only when something changed since its last run (ORC-4007); the net every few minutes sends any fire whose delivery is gone.
   for (const i of await dueInstalls(ctx.db, at)) await enqueue(ctx.db, { orgId: i.orgId, kind: 'job-check', payload: { install: i.id, schedule: minute }, scheduleKey: `job:${i.id}:${minute}` });
+  if (cronMatches(REASONS_CRON, at)) for (const orgId of await orgsToLook(ctx)) await enqueue(ctx.db, { orgId, kind: 'reasons-again', payload: {}, dedupeKey: `reasons-again:${orgId}` });
   if (cronMatches(CENSUS_CRON, at)) await queueCensus(ctx, `day:${dayOf(at)}`);
   // A change marks what it moves of the push; what changes with the clock alone is built again each hour, and a push sends only what moved.
   if (ctx.config.CATALOG_PUSH && cronMatches(WHOLE_CRON, at)) await askWholePush(ctx.db);

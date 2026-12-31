@@ -8,6 +8,7 @@
  */
 import { DOCUMENT_REF, FIELD_ID, FieldValueSchema, PageTemplateSchema, TEMPLATE_REF } from './schema-template.ts';
 import { DeckStyleSchema } from './schema-style.ts';
+import { ClaimSchema } from './schema-support.ts';
 import { ArtifactSchema, DocsSchema, EvidenceSchema } from './schema-docs.ts';
 import { GuideSchema } from './schema-guide.ts';
 import { z } from 'zod';
@@ -518,7 +519,8 @@ export const DocumentSchema = z
     docs: DocsSchema.optional().describe('The docs contract: what the document is about, the pages it must have, its readers, and the checks every save enforces'),
     guide: GuideSchema.optional().describe('This file is a guide: its pages in the order a reader takes them, and the paths through them'),
     artifacts: z.array(ArtifactSchema).optional().describe('Files the document keeps and versions but never draws, such as an analyzer\'s specification, under artifacts/'),
-    evidence: z.array(EvidenceSchema).optional().describe('What each box or page section was read from: repository files and the commit they were checked at'),
+    evidence: z.array(EvidenceSchema).optional().describe('What each box or page section rests on: the repository files and commit it was read from, or a support line (kind, from, quote or says)'),
+    claims: z.array(ClaimSchema).max(500).optional().describe('What the document holds to be true, about any subject, each with what it rests on (VAN-3221)'),
   })
   .strict();
 

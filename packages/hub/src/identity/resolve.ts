@@ -54,7 +54,7 @@ export async function resolve(db: Db, orgId: string, text: string, opts: Resolve
     const c = await thingById(db, orgId, comment[1]!);
     if (c?.kind === 'comment' && c.home_id === base.thing.id) return found(db, orgId, c, base.moved);
   }
-  const kinds: readonly ThingKind[] | undefined = base.thing.kind === 'document' ? ['view', 'page', 'box'] : base.thing.kind === 'page' || base.thing.kind === 'view' ? ['section'] : undefined;
+  const kinds: readonly ThingKind[] | undefined = base.thing.kind === 'document' ? ['view', 'page', 'box', 'claim'] : base.thing.kind === 'page' || base.thing.kind === 'view' ? ['section'] : undefined;
   const inner = kinds ? await thingAt(db, orgId, kinds, base.thing.id, part) : undefined;
   if (inner && inner.thing.deleted_at === null) return found(db, orgId, inner.thing, base.moved || inner.alias);
   return found(db, orgId, base.thing, base.moved, part);

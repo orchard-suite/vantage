@@ -42,7 +42,7 @@ describe('documents api', () => {
     expect(((await t.json('/api/v1/workspaces/platform/documents', { headers: me })).body['documents'] as unknown[]).length).toBe(2);
   });
 
-  test('comments: viewers may comment, only authors delete, and each act is audited', async () => {
+  test('comments: a viewer comments and takes back only words of their own, and each act is audited', async () => {
     const t = await saved();
     const { author, viewer, slug } = t.made;
     const base = `/api/v1/workspaces/${slug}/documents/sample/comments`;
@@ -52,9 +52,10 @@ describe('documents api', () => {
     expect((await t.json(base, { method: 'POST', headers: viewer, body: JSON.stringify({ text: 'Which view?', targets: ['orders-db'] }) })).status).toBe(400);
     expect((await t.json(`${base}/${id}/resolve`, { method: 'POST', headers: author, body: JSON.stringify({ resolved: true }) })).body['resolvedBy']).toBe(t.made.authorId);
     expect(((await t.json(`${base}?open=true`, { headers: author })).body['comments'] as unknown[]).length).toBe(0);
-    expect((await t.json(`${base}/${id}`, { method: 'DELETE', headers: viewer })).status).toBe(403);
-    expect((await t.json(`${base}/${id}`, { method: 'DELETE', headers: author })).status).toBe(204);
+    const theirs = (await t.json(base, { method: 'POST', headers: author, body: JSON.stringify({ text: 'It moved.', view: 'context' }) })).body['id'] as string;
+    expect((await t.json(`${base}/${theirs}`, { method: 'DELETE', headers: viewer })).status).toBe(403);
+    expect((await t.json(`${base}/${id}`, { method: 'DELETE', headers: viewer })).status).toBe(204);
     const audit = await t.ctx.db.query<{ what: string }>("select what from audit where what like 'comment.%' order by at");
-    expect(audit.map((a) => a.what)).toEqual(['comment.create', 'comment.resolve', 'comment.delete']);
+    expect(audit.map((a) => a.what)).toEqual(['comment.create', 'comment.resolve', 'comment.create', 'comment.delete']);
   });
 });

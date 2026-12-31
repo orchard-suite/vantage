@@ -21,6 +21,7 @@ import { CopiesLine, useCopies } from './deck-copy.tsx';
 import { DocNotes, type Beside } from './doc-notes.tsx';
 import { KeepingMark, useKeeping } from './page-keeping.tsx';
 import { PageFields, useFacts } from './page-fields.tsx';
+import { ClaimsLine } from './claims-line.tsx';
 import { TemplateLine } from './template-line.tsx';
 
 const UNSAVED = 'The YAML has changes that are not saved. Leave anyway?';
@@ -111,6 +112,7 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
         <>
           <PageFields key={`facts ${m.file}`} document={m.file} view={page} stamp={stamp} {...facts} saved={(version) => (saved(version), keeping.read())} />
           {m.template ? <TemplateLine key={m.template.id} standing={m.template} /> : null}
+          {m.claims ? <ClaimsLine c={m.claims} /> : null}
           <CopiesLine key={m.file} copies={copies} read={read} />
         </>,
         under,

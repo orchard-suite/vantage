@@ -72,6 +72,7 @@ import { consoleOutline } from '../web/sprout-console/text.ts';
 import { wakesOutline } from '../tracking/wakes-text.ts';
 import { frictionOutline } from '../friction/text.ts';
 import { featuresThing, featureThing } from '../catalog/feature-text.ts';
+import { catalogThingText } from '../catalog/thing-items.ts';
 import { pointsLines, pointThing } from '../friction/point-text.ts';
 import { can } from '../roles.ts';
 import { conflictsOutline, conflictThing } from '../standards/conflicts.ts';
@@ -392,6 +393,8 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit((await featuresThing(ctx, p)).text.trimEnd().split('\n'), 'vantage_read features/<key>');
     case 'feature':
       return fit((await featureThing(ctx, p, a.key)).text.trimEnd().split('\n'), `vantage_read features/${a.key}`);
+    case 'catalog-thing':
+      return fit([thingAddress(a), ...headingOutline((await catalogThingText(ctx, p, a.thing)).text, 2)], `vantage_read ${thingAddress(a)}#<part>`);
     case 'friction-point':
       return fit((await pointThing(ctx, p, a.slug)).text.trimEnd().split('\n'), `vantage_read friction/points/${a.slug}`);
     case 'hub-settings':
@@ -485,6 +488,10 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit((await doorText(ctx, p, a.at)).split('\n'), a.at ? `vantage_find in: request/${a.at}` : 'vantage_read request/<space>');
     case 'reading':
       return fit((await readingThing(ctx, p, a.of)).text.trimEnd().split('\n'), `vantage_read reading/${a.of}`);
+    case 'why':
+    case 'breaks':
+    case 'stale':
+      return fit((await readThing(ctx, p, a)).text.trimEnd().split('\n'), `vantage_read ${thingAddress(a)}`);
     case 'mine':
       return fit((await mineAt(ctx, p, a.part)).split('\n'), a.part === undefined ? 'GET /api/v1/items?list=mine' : `vantage_read @me#${a.part}`);
     case 'workspace':

@@ -13,7 +13,7 @@ guide:
     - {name: 'Write and share', art: write, line: 'Spaces, and everything people write in them.', pages: [spaces, who-can-open, library, pages, decks, diagrams, whiteboards, comments, versions, share, import-export, guides]}
     - {name: 'Track work', art: track, line: 'One piece of work, from an ask to proof it is done.', pages: [items, proof, questions, epics, lists, approvals, kinds, showcases, move-work-in]}
     - {name: 'Plan and run a program', art: plan, line: 'Many pieces of work, in an order, with a date.', pages: [programs, plans, work-list, start-work, forecasts, roadmap, map, goals, insights, analytics, requests]}
-    - {name: 'Decide', art: decide, line: 'What was decided, and the rules it made.', pages: [decisions, ruling, standards]}
+    - {name: 'Decide', art: decide, line: 'What was decided, and the rules it made.', pages: [decisions, ruling, claims, standards]}
     - {name: 'Work with agents', art: agents, line: 'Hand work over, and stay in charge of it.', pages: [sprout, your-sprout, sprout-tools, connect-agents, give-an-agent-an-item, chief-of-staff, agents-alone, instructions, friction]}
     - {name: 'Your account', art: account, line: 'How you sign in, and how Vantage looks for you.', pages: [profile, badges, tokens]}
     - {name: 'For admins', art: admin, line: 'Look after the hub that everyone uses.', pages: [people, organization, hub-settings, sprout-admin, health, connectors, feeds, search-index]}
@@ -34,7 +34,7 @@ guide:
         - {name: 'Start here', art: start, line: 'What Vantage is, and how to get around.', pages: [what-vantage-is, the-pieces, find-your-way, today, inbox]}
         - {name: 'Track work', art: track, line: 'From an ask to proof it is done.', pages: [items, proof, questions, epics, lists]}
         - {name: 'Plan and run a program', art: plan, line: 'Many pieces of work, in an order, with a date.', pages: [programs, plans, work-list, start-work, forecasts, roadmap, map, goals, insights, analytics, requests]}
-        - {name: 'Decide', art: decide, line: 'What was decided, and the rules it made.', pages: [decisions, ruling, standards]}
+        - {name: 'Decide', art: decide, line: 'What was decided, and the rules it made.', pages: [decisions, ruling, claims, standards]}
         - {name: 'Work with agents', art: agents, line: 'Hand work over, and stay in charge.', pages: [sprout, give-an-agent-an-item, chief-of-staff, agents-alone]}
     - id: follow
       name: I only follow along
@@ -363,6 +363,13 @@ views:
     line: 'Some decisions wait for one person to say yes. This page explains how to rule on one, how to rule on many together, and how Vantage knows whose yes it needs.'
     file: pages/ruling.md
     features: [ruling]
+  - id: claims
+    kind: doc
+    title: 'Claims and their reasons'
+    line: 'Everything Vantage holds as true can say what it rests on. This page explains how to read the reasons, how to see that one went out of date, and what breaks when one is false.'
+    file: pages/claims.md
+    features: [claims]
+    teaches: [claim]
   - id: standards
     kind: doc
     title: 'Standards'

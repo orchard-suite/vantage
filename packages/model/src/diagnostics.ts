@@ -125,6 +125,7 @@ export const DIAGNOSTIC_TOPICS: Readonly<Record<string, string>> = {
   'evidence-unknown-target': 'docs-that-stay-true',
   'evidence-path': 'docs-that-stay-true',
   'evidence-missing': 'docs-that-stay-true',
+  'duplicate-claim': 'claims-and-what-they-rest-on',
   'duplicate-state': 'lifecycle-how-a-kind-of-item-moves',
   'unknown-state': 'lifecycle-how-a-kind-of-item-moves',
   'duplicate-move': 'lifecycle-how-a-kind-of-item-moves',

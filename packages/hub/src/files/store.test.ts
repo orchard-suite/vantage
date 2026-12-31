@@ -114,11 +114,15 @@ describe('a new file', () => {
 
 describe('finding and seeing a file', () => {
   test('finds files by name, office files first, and reads a card with the versions its store keeps', async () => {
-    const { t, bob, rt } = await driveWorld();
+    const { t, bob, rt, site } = await driveWorld();
     const found = await t.json('/api/v1/files?q=.', { headers: bob.headers });
     expect((found.body['files'] as { name: string }[]).map((f) => f.name)).toEqual(['Rollout.docx', 'Sales.xlsx', 'Menu.pdf']);
     expect(rt.calls[0]!.inputs).toMatchObject({ method: 'POST', path: '/v1.0/search/query', body: { requests: [{ entityTypes: ['driveItem'], from: 0, size: 25 }] } });
     expect((await t.json('/api/v1/files?q=', { headers: bob.headers })).status).toBe(400);
+    // The store's search escapes nothing, so a name with a # or a % must be escaped here or its link opens another address.
+    site.set('HASH1', { name: 'Order #12 at 50%.docx', tag: 1, bytes: new Uint8Array([1]), was: [] });
+    const marked = await t.json('/api/v1/files?q=order', { headers: bob.headers });
+    expect((marked.body['files'] as { open: string }[]).map((f) => f.open)).toEqual(['https://shop.example.com/sites/Counters/Shared%20Documents/Order%20%2312%20at%2050%25.docx']);
     await patch(t.ctx, bob.principal, [{ address: 'files/DOC1', old: 'every counter', new: 'each counter' }], mcp);
     const card = await t.json('/api/v1/files/DOC1', { headers: bob.headers });
     expect(card.body).toMatchObject({ file: { name: 'Rollout.docx', kind: 'word', open: 'https://files.example.com/DOC1' }, versions: [{ id: '2.0' }, { id: '1.0' }] });

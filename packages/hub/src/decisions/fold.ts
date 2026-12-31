@@ -26,10 +26,10 @@ import { queueStalePass } from '../jobs/stale-queue.ts';
 import { link } from '../tracking/link-write.ts';
 import { mustRule } from './authority.ts';
 import { citingSources, rewriteSource, type MovePlace } from './move.ts';
-import { aliasesOf, lockRegistry, placedById, refOf, updateDecisionRow, type PlacedRow } from './repo.ts';
+import { fieldsOf, aliasesOf, lockRegistry, placedById, refOf, updateDecisionRow, type PlacedRow } from './repo.ts';
 import { recordUrl, requireDecision } from './read.ts';
 import { rewriteRecordText, type Move } from './rewrite.ts';
-import { fieldsOf, remember, whoOf } from './write.ts';
+import { remember, whoOf } from './write.ts';
 import { wordsFor } from './said-words.ts';
 import { qualifiedRef } from '@vantage/model';
 

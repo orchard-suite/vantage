@@ -456,6 +456,13 @@ features:
     - POST /api/v1/registries/:prefix/import
     - POST /api/v1/workspaces/:workspace/registries
     tools: [vantage_registries, vantage_decision_import]
+- id: claims
+  title: Claims and what they rest on
+  domain: decisions
+  status: released
+  surfaces:
+    pages: [/why]
+    jobs: [reasons-again]
 - id: ruling
   title: Ruling and policies
   domain: decisions
@@ -881,6 +888,8 @@ features:
     - POST /api/v1/items/:item/align
     - POST /api/v1/items/:item/askers
     - POST /api/v1/items/:item/suggest
+    - GET /api/v1/catalog/things
+    - "GET /api/v1/catalog/things/:kind/:key{.+}"
     - PUT /api/v1/me/request-drafts/:id
     - DELETE /api/v1/me/request-drafts/:id
     - POST /api/v1/me/request-drafts/:id/send
@@ -888,7 +897,7 @@ features:
     - POST /api/v1/requests/route
     - GET /api/v1/requests/:space
     - POST /api/v1/requests/:space/answers
-    pages: [/request, /request/:at]
+    pages: [/request, /request/:at, "/catalog/:kind/:key{.+}"]
     jobs: [job-intake, target-notice]
 - id: insights
   title: Insights

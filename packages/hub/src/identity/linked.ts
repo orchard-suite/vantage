@@ -55,7 +55,7 @@ const EMBEDS = (doc: string, views: string, id: string): string => `(rel = 'embe
 
 /** The names a link into a document gives a part of it: a box or view by its id, a heading as view#heading. */
 async function partRefs(ctx: Pick<AppContext, 'db'>, t: Thing): Promise<PartRefs | undefined> {
-  if (t.kind === 'box') return { doc: t.home_id, refs: [t.name] };
+  if (t.kind === 'box' || t.kind === 'claim') return { doc: t.home_id, refs: [t.name] };
   if (t.kind === 'view') return { doc: t.home_id, refs: [t.name], views: [t.name], id: t.id };
   if (t.kind === 'page') {
     const views = await ctx.db.query<{ name: string }>("select name from things where home_id = $1 and kind = 'view' and path = $2 and deleted_at is null", [t.home_id, t.name]);

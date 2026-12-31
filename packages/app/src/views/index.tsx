@@ -28,6 +28,7 @@ import { SpaceWorkView } from './space-work.tsx';
 import { TextPageView } from './text-page.tsx';
 import { QueryView } from './query.tsx';
 import { RequestView } from './request.tsx';
+import { CatalogThingView } from './catalog-thing.tsx';
 import { ApprovalView } from './approval.tsx';
 import { PartsView } from './parts.tsx';
 import { SprintPage } from './plan-centre.tsx';
@@ -78,6 +79,7 @@ import { NewView } from './new.tsx';
 import { StandardView } from './standard.tsx';
 import { ExceptionView } from './exception.tsx';
 import { ScopeFrontView, StandardsView } from './standards.tsx';
+import { WhyView } from './why.tsx';
 import { ConflictView } from './conflict.tsx';
 import { FlowView, NewKindView } from './flow.tsx';
 import { ImportView } from './import.tsx';
@@ -124,6 +126,7 @@ const VIEWS: Views = {
   text: TextPageView,
   query: QueryView,
   request: RequestView,
+  'catalog-thing': CatalogThingView,
   approval: ApprovalView,
   parts: PartsView,
   plan: SprintPage,
@@ -181,6 +184,7 @@ const VIEWS: Views = {
   standards: StandardsView,
   'scope-front': ScopeFrontView,
   conflict: ConflictView,
+  why: WhyView,
   flow: FlowView,
   'new-kind': NewKindView,
   import: ImportView,

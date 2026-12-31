@@ -29,6 +29,8 @@ const none = (why: Why): Cover => ({ none: why });
 
 export const COVERAGE: Readonly<Record<string, Cover>> = {
   // A kind of its own.
+  supports: none('machinery'),
+  web_sources: none('machinery'),
   workspaces: kind('workspace'),
   documents: kind('document'),
   glossary_terms: kind('term'),

@@ -8029,6 +8029,25 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   workspace's counts and bytes, a day of Sprout's use, a claim that
   lapsed. An entity the catalog refused is not kept as sent, so that
   build sends it again.
+- **One thing of the catalog.** Any item, in any space, says which thing
+  of the catalog it is about with an `about` link (VAN-3160): a customer,
+  a laptop, a service, whatever the catalog calls it. The link holds
+  `catalog:<kind>:<key>`, the hub's own read of the catalog, or the same
+  through a catalog connector of the item's space; the two name one
+  thing. A thing named through `catalog` is one its writer can see there.
+  A new item takes `about` as it is made, and so does a request and its
+  draft. The thing has a page at `/catalog/<kind>/<key>` (VAN-3222), and
+  the same path is its address in the text space, for Sprout and for
+  agents: every item about it that the reader may read, open ones
+  first, then its facts, what it is tied to, and its history. The
+  catalog is asked each time, as the reader (`for=`, ORC-1012), before
+  the hub's own list is read. One it does not show them has no page, and
+  the hub never says it is there. The hub holds the link and nothing else
+  of the thing: no title, no fact, no change, in no table and no memory.
+  A catalog that does not answer is said as that. Every kind is drawn the same way, by
+  the names its blueprint gives, so no kind has code of its own. Sprout's
+  eval case `knows-the-thing` holds its answer on such a page to the
+  catalog and the items its person may read.
 - **Not in the hub.** A module's fields, layouts, and exports. What runs
   because an item moved is the hub's own and nothing else: worked state,
   notices, forecasts, and detectors.
@@ -8125,6 +8144,35 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   document already holds: it takes them out of the source in one version
   and keeps each view's old place as its alias, so the source's page with `?view=` of
   one redirects to the document that holds it.
+
+### Claims and what they rest on (VAN-3221)
+
+- **One index.** `supports` holds one row for each reason of anything the
+  hub holds as true: a document's `claims:` and `evidence:`, a record's
+  `rests_on:`, `inherits:`, and `said:`, an item's pins and ticks, a
+  proposal's evidence, and a conflict's passages. The holder's text stays
+  the source; its rows are written again in the transaction that writes
+  it. `packages/hub/src/graph/`.
+- **A line** has a kind (proof, measurement, observation, test, quote,
+  inference) or is a leaf (axiom, observation, assumption), and may name a
+  source, a quote, words, an author, a field, and the day it was read. A
+  source is a thing of the hub and its part, a web page, a watched entity,
+  or code at a commit.
+- **Checked by code.** A write with a writer is refused when a source is
+  not there or not theirs to open, or its words are not in the text it
+  names. A web page is read before the transaction and only its marks are
+  kept (`web_sources`), never its text.
+- **Staleness is read, never stored.** A line keeps the version of the
+  part it was judged on. It is out of date when that part, or anything
+  under it, moved. The `reasons-again` job reads quoted web pages again
+  daily, and finds a source that was not there when its line was written.
+- **Trust is worked out.** The roads of a claim are its lines that hold,
+  joined where they share a source or an author. The answer is a sentence
+  with the reasons, never a number.
+- **Doors.** `why/<address>`, `breaks/<address>`, and `stale[/<space>]`
+  as text; `/why?of=<address>` as a page; the reasons on the record, item,
+  document, and conflict pages. A reader is told nothing of a source they
+  may not open.
 
 ### Guides (VAN-5098)
 
