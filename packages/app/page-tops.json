@@ -259,15 +259,15 @@
     {
       "path": "/guide",
       "view": "guide",
-      "for": "the guide's pages",
-      "at": ".gh-next",
+      "for": "a practice of Vantage, then the guide's pages",
+      "at": ".gh-try",
       "wide": {
         "above": 1,
-        "starts": "pages in order"
+        "starts": "make an item"
       },
       "phone": {
         "above": 1,
-        "starts": "pages in order"
+        "starts": "make an item"
       }
     },
     {

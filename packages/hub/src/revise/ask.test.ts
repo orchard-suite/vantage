@@ -1,6 +1,7 @@
 /** A small ask on a page (VAN-5042 point 12): one plain model call, metered to the person, with no Sprout session. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { fakeFetch, bare, type TestApp } from '../testing.ts';
+import { monthStart } from '../day.ts';
 import { usageForMonth } from './usage.ts';
 
 const AI_ENV = { AI_BASE_URL: 'https://gateway.test/v1', AI_API_KEY: 'org-key', AI_MODEL: 'claude-test', AI_DAILY_USD: '0.01' };
@@ -42,7 +43,7 @@ describe('a small ask on a page', () => {
     const [row] = await t.ctx.db.query<{ ask: string; input_tokens: number; cost_usd: string }>('select ask, input_tokens, cost_usd from ai_asks where user_id = $1', [userId]);
     expect(row).toMatchObject({ ask: 'reword', input_tokens: 400 });
     expect(Number(row!.cost_usd)).toBeGreaterThan(0);
-    const month = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
+    const month = monthStart(new Date());
     const [me] = await usageForMonth(t.ctx.db, 'default', month);
     expect(me).toMatchObject({ userId, asks: 1, turns: 0, revisions: 0 });
     expect(await t.ctx.db.query('select 1 from sprout_conversations')).toHaveLength(0);
