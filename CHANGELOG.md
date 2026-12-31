@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.129.1](https://github.com/orchard-suite/vantage/compare/v11.129.0...v11.129.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** let hub-kept labels hold up no kind ([cebb6cc](https://github.com/orchard-suite/vantage/commit/cebb6cc5b6873dbf376d77af570065bfd7279f46))
+* **vantage:** keep a new release's kinds in rollout ([19e0476](https://github.com/orchard-suite/vantage/commit/19e047683793cde726187eae5702ace385f63a4b))
+* **vantage:** name the kind layer in the catalog ([10fd4c8](https://github.com/orchard-suite/vantage/commit/10fd4c8da0427a2d1e20ad2dca7bc42e1df2af9a))
+
+## [11.129.0](https://github.com/orchard-suite/vantage/compare/v11.128.1...v11.129.0) (2026-12-31)
+
+### Features
+
+* **vantage:** tell askers each step of their request ([da80d8e](https://github.com/orchard-suite/vantage/commit/da80d8e40aa4a67bc0ed859df3f42476db10fa8f))
+* **vantage:** let an asker stop watching their request ([8ceb187](https://github.com/orchard-suite/vantage/commit/8ceb1875ad676e717e4cf4ee34ba762ff6afdb97))
+
 ## [11.128.1](https://github.com/orchard-suite/vantage/compare/v11.128.0...v11.128.1) (2026-12-31)
 
 ### Bug Fixes

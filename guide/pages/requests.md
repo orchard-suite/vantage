@@ -19,7 +19,16 @@ You do not need to be a member of the space. By default, everyone in the organiz
 
 ## Follow your request
 
-Open the request to see where it stands. You are also told when it moves.
+You get an email at each step, from the moment you send the request. You do not have to open Vantage to know what happened. You can also open the request to see where it stands.
+
+You are told when:
+
+- the team takes it on
+- someone replies to you, or asks you something
+- a piece of the work is done
+- it is resolved or declined, or it is the same as another request
+
+Each email is about one step. It says only what you can read on the page. Notes for the team are never in it.
 
 | It says | What it means |
 |---|---|
@@ -44,7 +53,16 @@ You can do more on the page of your own request:
 | Say it is the same as a request that is already there | **Same as another request**, then give its key |
 | Hide it from others, or show it again | **Keep it private** |
 
-The team is told when you write. The page keeps what you changed and when.
+The person who owns the request, and whoever works on it, are told when you write. The page keeps what you changed and when.
+
+### Stop the emails {#stop-the-emails}
+
+| To stop | Do this |
+|---|---|
+| One request | Press **Stop hearing about this request** in any email about it. You do not need to sign in. Or press **Stop watching** on its page |
+| The emails about every request | Open **Preferences**, then **Notifications**, and pick **Inbox only** beside **A request you asked for, follow, or work on moves or gets a reply** |
+
+To hear about a request again, open it and press **Watch**. You can also watch a request someone else sent, if you can read it.
 
 When your request is done, the page shows your words beside what was made. If it is not what you meant, say so there, and it opens again.
 
@@ -70,7 +88,7 @@ When your request is done, the page shows your words beside what was made. If it
 
 The page says **Routed to** you **to decide**, because the request came to you for an answer. In your [Inbox](view:inbox) and on the board, each request also says who it is from.
 
-The person who asked is told each time. Clear the list every few days. No answer is the worst answer.
+The person who asked gets an email each time, and so does everyone who watches the request. Clear the list every few days. No answer is the worst answer.
 
 ### Write to the person who asked, or only to your team {#write-a-note}
 
@@ -79,7 +97,7 @@ Open **Activity** on the request and write your note. Then pick who it is for.
 ![The box for a note on a request, with a button for the team and one for the person who asked](pictures/request-note.webp)
 
 - **Note for the team** is read only by your team.
-- **Reply to the asker** is read by the person who asked, and by everyone else who can read the request. They are told.
+- **Reply to the asker** is read by the person who asked, and by everyone else who can read the request. The person who asked gets it by email, so write it as you would write to them.
 
 A file you add is read by the same people as its note. Each note says **Team** or **Public**. If you picked the wrong one, open **Edit or retract** under the note and change it. The page keeps a line that says you did. A note that was public for a while may have been read.
 
@@ -268,7 +286,7 @@ Another app in your organization can send requests too, such as a **Send feedbac
 
 The app can say which type each request is, and fill in what that type asks. Requests from the app then arrive in **Incoming** like any other. If the app sends the same one twice, Vantage keeps one.
 
-The app says who asked: the person signed in to it. The request is theirs, even if they have never opened Vantage. They find it here the first time they sign in with the same email.
+The app says who asked: the person signed in to it. The request is theirs, even if they have never opened Vantage. They get an email at each step, and find it here the first time they sign in with the same email.
 
 To know where a person was, add two labels to your request list, such as **Page** and **Version**, and have your feedback type ask for them. The app fills them in, so the person never has to.
 

@@ -48,6 +48,10 @@ describe('moving a kind in use onto another base', () => {
     const a = owner.principal;
     await put(t.ctx, a, { kind: 'TG', title: 'Ship faster', labels: { priority: 'high', promised: '2027-06-30' } }, 'p1');
     await put(t.ctx, a, { kind: 'TG', title: 'Spend less', labels: { priority: 'medium' } }, 'p2');
+    // A label the hub keeps on an item itself, which the kind never had, holds up no change to the kind.
+    await t.ctx.db.query(`update item_rows set labels = labels || '{"checkpoint": "mid-year"}' where key = 'AUTH-2'`);
+    expect((await save(OLD.replace('base: roadmap-item }', 'base: roadmap-item, labels: [{ name: team, type: text }] }'))).status).toBe(200);
+    await t.ctx.db.query("update item_rows set labels = labels - 'checkpoint' where key = 'AUTH-2'");
     const onGoal = (extra: string): string => OLD.replace('base: roadmap-item }', `base: goal, restate: { planned: draft, building: active, reported: achieved, shipped: achieved }${extra} }`);
     const refused = await save(onGoal(''));
     expect(refused.status).toBe(400);

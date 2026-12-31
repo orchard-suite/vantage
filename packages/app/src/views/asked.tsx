@@ -112,11 +112,9 @@ function Card({ m }: { readonly m: PublicItemModel }) {
             {o.label}
           </button>
         ))}
-        {m.yours ? null : (
-          <button type="button" className="btn sm" aria-pressed={m.watching} disabled={w.busy} onClick={() => void w.run('POST', `${m.api}/${m.watching ? 'release' : 'hold'}`, { watch: true })}>
-            {m.watching ? 'Stop watching' : 'Watch'}
-          </button>
-        )}
+        <button type="button" className="btn sm" aria-pressed={m.watching} disabled={w.busy} onClick={() => void w.run('POST', `${m.api}/${m.watching ? 'release' : 'hold'}`, { watch: true })}>
+          {m.watching ? 'Stop watching' : 'Watch'}
+        </button>
       </div>
     </section>
   );

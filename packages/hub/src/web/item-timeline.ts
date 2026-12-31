@@ -276,8 +276,8 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push(d.how ? RELEASED[d.how] : 'stopped working on it', held(holders.filter((h) => h !== d.userId)));
         break;
       case 'watched':
-        // An import sets the asker of an open request to watch it.
-        push(names.has(d.userId) && names.get(d.userId) !== e.actor ? `set ${nameOf(d.userId)} to watch it` : 'started watching it');
+        // The watch an asker starts with is part of the filing, and no news of its own. An import from before `asked` set it by name.
+        if (!d.asked) push(names.has(d.userId) && names.get(d.userId) !== e.actor ? `set ${nameOf(d.userId)} to watch it` : 'started watching it');
         break;
       case 'unwatched':
         push('stopped watching it');
