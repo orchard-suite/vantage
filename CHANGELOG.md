@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.139.1](https://github.com/orchard-suite/vantage/compare/v11.139.0...v11.139.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** pick a Chrome with no updater ([1fd92ba](https://github.com/orchard-suite/vantage/commit/1fd92bafb2a8012f5b7bea822f69ad9266665deb))
+
 ## [11.139.0](https://github.com/orchard-suite/vantage/compare/v11.138.0...v11.139.0) (2026-12-31)
 
 ### Features
