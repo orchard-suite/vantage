@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.142.0](https://github.com/orchard-suite/vantage/compare/v11.141.0...v11.142.0) (2026-12-31)
+
+### Features
+
+* **vantage:** route a request to the right space ([10aad8b](https://github.com/orchard-suite/vantage/commit/10aad8b7bf679759dff6617f543f96191f99168c))
+
 ## [11.141.0](https://github.com/orchard-suite/vantage/compare/v11.140.0...v11.141.0) (2026-12-31)
 
 ### Features
