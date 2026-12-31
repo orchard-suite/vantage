@@ -294,7 +294,7 @@ describe('the Control room (VAN-5048)', () => {
 
     const t = await control();
     const to = async (path: string) => (await t.app.request(path, { headers: t.made.admin })).headers.get('location');
-    expect(await Promise.all(['/admin', '/admin/people', '/admin/people/u1', '/admin/people-and-agents?tab=agents', '/admin/money?month=2026-11', '/admin/sprout', '/admin/sprout/cost'].map(to))).toEqual(['/hub', '/hub', '/hub?sheet=person%3Au1', '/hub?sheet=part%3Aagents', '/hub?month=2026-11', '/hub', '/hub']);
+    expect(await Promise.all(['/admin', '/admin/people', '/admin/people/u1', '/admin/people-and-agents?tab=agents', '/admin/money?month=2026-11', '/admin/sprout', '/admin/sprout/cost'].map(to))).toEqual(['/hub', '/hub', '/hub/people/u1', '/hub?sheet=part%3Aagents', '/hub?month=2026-11', '/hub', '/hub']);
   });
 });
 

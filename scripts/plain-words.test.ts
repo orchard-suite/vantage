@@ -57,6 +57,8 @@ const EVERYDAY = new Map<string, string>([
   ['packages/app/src/views/control-room/sheet.tsx: Runs', 'where a tool runs, as anyone says it'],
   ['packages/app/src/views/control-room/sheet.tsx: hold it', 'a tool a person has, never a person on an item (VAN-5048)'],
   ['packages/app/src/views/control-room/sheet.tsx: Who holds it', 'a tool a person has, never a person on an item (VAN-5048)'],
+  ['packages/app/src/views/control-room/meter.tsx: holds it, not used', 'a tool a person has, never a person on an item (VAN-5048)'],
+  ['packages/app/src/views/control-room/source-sheet.tsx: … hold it, … …', 'a tool a person has, never a person on an item (VAN-5048)'],
   ['packages/hub/src/web/admin-pane/sheets.ts: Hold it back', 'keeping an app out of Sprout for everyone, not a person on an item'],
   ['packages/app/src/views/your-sprout.tsx: Inbox triage, Briefing, and the rest, each with its switch.', "a job's own name"],
 ]);

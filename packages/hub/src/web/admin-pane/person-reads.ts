@@ -97,6 +97,12 @@ export async function personReads(ctx: AppContext, reader: Principal, id: string
 /** What a card's title says of somebody else. */
 const THEIRS: Readonly<Record<string, string>> = { 'About me': 'About them', 'How to talk to me': 'How to talk to them', 'My work': 'Their work', 'My week': 'Their week' };
 
+/** A card's text without its first heading, where that says its title again. */
+function withoutHead(text: string, title: string): string {
+  const [first = '', ...rest] = text.trim().split('\n');
+  return first.replace(/^#+\s*/, '') === title && first.startsWith('#') ? rest.join('\n').trim() : text.trim();
+}
+
 /**
  * Opens a person's own words to an administrator (VAN-2038 point 7): a
  * System or Platform admin alone, in their own name, and each opening is a
@@ -115,8 +121,9 @@ export async function openWords(ctx: AppContext, reader: Principal, id: string, 
     parts: [
       ...(facts ? [{ title: 'Facts about them', text: facts }] : []),
       ...cardsOf(form).flatMap((c) => {
-        const text = cardText(c, prefs['sprout.cards'][c.id], form);
-        return text ? [{ title: THEIRS[c.title] ?? c.title, text }] : [];
+        const title = THEIRS[c.title] ?? c.title;
+        const text = withoutHead(cardText(c, prefs['sprout.cards'][c.id], form) ?? '', title);
+        return text ? [{ title, text }] : [];
       }),
       ...(prefs['sprout.instructions'].trim() ? [{ title: 'Note', text: prefs['sprout.instructions'].trim() }] : []),
     ],

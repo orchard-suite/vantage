@@ -13,8 +13,8 @@ const LETTER = 6.4;
 const HEAD = 6.2;
 /** The room a name and a department take: enough for the longest one here, within these. */
 const NAME = [134, 214] as const;
-const DEPT = [104, 176] as const;
-const LEAST = 52;
+const DEPT = [98, 176] as const;
+const LEAST = 48;
 const wide = (names: readonly string[], [least, most]: readonly [number, number], pad: number): number => Math.round(Math.min(most, Math.max(least, ...names.map((x) => x.length * LETTER + pad))));
 
 export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -25,12 +25,12 @@ export const readsChoices = (reads: PaneReads): readonly { readonly id: string; 
 export function readsColumns({ m, people }: Shown, reads: PaneReads, o: { readonly narrow: boolean; readonly hidden: ReadonlySet<string>; readonly grouped: boolean }): readonly Col[] {
   const col = (of: Col['of'], name: string, width: number, end = false, ref: string = of): Col => ({ id: of === 'source' ? `${SOURCE}${ref}` : of, of, name, width, end, ref, day: -1 });
   const all = [
-    { ...col('name', 'Person', o.narrow ? 134 : wide(people.map((p) => p.name), NAME, 24) + (o.grouped ? 36 : 0)), pinned: true },
+    { ...col('name', 'Person', o.narrow ? 134 : wide(people.map((p) => p.name), NAME, 18) + (o.grouped ? 36 : 0)), pinned: true },
     ...(m.departments.length && !o.grouped ? [col('dept', 'Department', wide(people.map((p) => nameOf(m, 'dept', p.depts[0]) ?? ''), DEPT, 34))] : []),
     col('wrong', 'What is wrong', 142),
-    col('total', 'Reads in all', 114, true),
-    ...columnSources(reads).map((s) => col('source', s.name, Math.max(LEAST, Math.round(s.name.length * HEAD) + 8), true, s.id)),
-    col('own', 'Own words', 62, true),
+    col('total', 'Reads in all', 101, true),
+    ...columnSources(reads).map((s) => col('source', s.name, Math.max(LEAST, Math.round(s.name.length * HEAD) + 14), true, s.id)),
+    col('own', 'Own words', 58, true),
     col('persona', 'Persona', 86),
   ];
   return all.filter((c) => !o.hidden.has(c.id));
@@ -67,7 +67,7 @@ export function ReadCell({ m, p, c }: { readonly m: PaneModel; readonly p: PaneP
         <span className="num">{n(r.total)}</span>
       </span>
     );
-  if (c.of === 'own') return r.own === null ? <span className="q" title="Still being counted">…</span> : r.own ? <span className="num">{n(r.own)}</span> : null;
+  if (c.of === 'own') return r.own === null ? <span className="q" title="Still being counted">…</span> : r.own ? <span className="num">{n(r.own)}</span> : <span className="q">0</span>;
   if (c.of === 'persona') return r.persona && r.persona !== 'default' ? capital(r.persona) : <span className="q">Default</span>;
   const s = reads.sources.find((x) => x.id === c.ref);
   const mark = s && readMark(r, s, p.id);

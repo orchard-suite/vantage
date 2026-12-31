@@ -168,3 +168,14 @@ export async function replaceManagers(db: Db, orgId: string, pairs: readonly { p
   });
   return rows.size;
 }
+
+/** Puts somebody in a department by hand; false where the directory already says one, whose word stands. */
+export async function placeByHand(db: Db, orgId: string, who: { readonly id: string; readonly addresses: readonly string[]; readonly place: string }): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const known = await tx.query('select 1 from person_places where org_id = $1 and (user_id = $2 or address = any($3::text[])) and not by_hand limit 1', [orgId, who.id, who.addresses]);
+    if (known.length) return false;
+    await tx.query('delete from person_places where org_id = $1 and by_hand and (user_id = $2 or address = any($3::text[]))', [orgId, who.id, who.addresses]);
+    await tx.query('insert into person_places (org_id, address, user_id, scope, by_hand) values ($1, $2, $3, $4, true)', [orgId, who.addresses[0], who.id, who.place]);
+    return true;
+  });
+}

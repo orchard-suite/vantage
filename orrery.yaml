@@ -1611,12 +1611,21 @@ features:
   surfaces:
     api:
     - GET /api/v1/admin/pane/part/:part
+    - GET /api/v1/admin/pane/people/:user
+    - PUT /api/v1/admin/pane/people/:user/department
+    - PUT /api/v1/admin/pane/people/:user/persona
+    - GET /api/v1/admin/pane/people/:user/reads
+    - POST /api/v1/admin/pane/people/:user/reread
+    - POST /api/v1/admin/pane/people/:user/trim
+    - POST /api/v1/admin/pane/people/:user/words
     - GET /api/v1/admin/pane/person/:user
+    - GET /api/v1/admin/pane/source/:source
+    - PUT /api/v1/admin/pane/source/:source
     - GET /api/v1/admin/pane/tool/:tool
     - POST /api/v1/admin/tools
     - POST /api/v1/admin/tools/undo/:change
-    pages: [/hub, /admin]
-    jobs: [tool-moves]
+    pages: [/hub, /hub/people/:user, /admin]
+    jobs: [own-words, tool-moves]
 - id: people
   title: People and teams
   domain: administration

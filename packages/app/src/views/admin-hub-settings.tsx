@@ -12,7 +12,7 @@ import type { Touch } from '../../../hub/src/hub-settings-touches.ts';
 import type { DefaultRow } from '../../../hub/src/web/hub-settings-room.ts';
 import { PageHeader } from '../kit/marks.tsx';
 import { Switch } from '../kit/controls.tsx';
-import { ViewTabs } from '../kit/view-tabs.tsx';
+import { HubSettingsHead } from './sprout-tabs.tsx';
 import { Row, Sec, useCall } from '../kit/settings.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
@@ -256,8 +256,7 @@ function DefaultsForm({ m }: { readonly m: Model }) {
 export function AdminHub({ view: m }: { readonly view: Model }) {
   return (
     <div className="adm hs">
-      <PageHeader tile={{ form: 'icon', icon: 'sliders' }} title="Hub settings" about={m.tab === 'writing' ? writingAbout(m.custom) : m.tab === 'empty' ? emptyAbout(m.empty) : undefined} />
-      <ViewTabs label="Hub settings" tabs={m.tabs} />
+      <HubSettingsHead tabs={m.tabs} about={m.tab === 'writing' ? writingAbout(m.custom) : m.tab === 'empty' ? emptyAbout(m.empty) : undefined} />
       {m.tab === 'policy' ? <PolicyForm m={m} /> : null}
       {m.tab === 'pins' ? <FavoritesForm m={m} /> : null}
       {m.tab === 'notices' ? <NoticesForm m={m} /> : null}

@@ -91,6 +91,7 @@ export function FrictionRoomView({ view: v }: { readonly view: Room }) {
     <>
       <TabHead
         tabs={tabsAt('/admin/friction')}
+        inBar
         title="Friction"
         about={v.lead}
         actions={

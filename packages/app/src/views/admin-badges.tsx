@@ -14,7 +14,7 @@ import { BadgeArt } from '../kit/badge.tsx';
 import { BadgeButton, BadgeWords } from '../kit/badge-parts.tsx';
 import { Segmented, WriteError } from '../kit/controls.tsx';
 import { PageHeader, PersonFace, PersonName } from '../kit/marks.tsx';
-import { ViewTabs } from '../kit/view-tabs.tsx';
+import { HubSettingsHead } from './sprout-tabs.tsx';
 import { useWrite } from '../lib/write.ts';
 
 const URL = '/api/v1/admin/badges';
@@ -185,8 +185,7 @@ export function AdminBadgesView({ view: m }: { readonly view: ViewOf<'admin-badg
   const on = b.state === 'opening' ? 'on' : b.state;
   return (
     <div className="adm pa">
-      <PageHeader tile={{ form: 'icon', icon: 'sliders' }} title="Hub settings" />
-      <ViewTabs label="Hub settings" tabs={m.tabs} />
+      <HubSettingsHead tabs={m.tabs} inBar />
       <AdmSec title="Badges" note={`${SAYS[b.state]}${b.waiting ? ` ${b.waiting} ${b.waiting === 1 ? 'person waits' : 'people wait'} to be read.` : ''}`}>
         <Segmented label="Badges are" options={(['off', 'practice', 'on'] as const).map((v) => ({ label: { off: 'Off', practice: 'Practice', on: 'On' }[v], value: v, pressed: v === on, disabled: !m.acts || w.busy }))} onPick={(state) => void w.run('PUT', URL, { state })} />
         <WriteError text={w.error} />

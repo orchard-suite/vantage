@@ -135,6 +135,9 @@ export function toolFrom(m: PaneModel, p: PanePerson): ReadonlyMap<string, strin
   return out;
 }
 
+/** What the sources bring as a skill, and none of them as a tool. */
+const skillsOnly = (m: PaneModel): ReadonlySet<string> => new Set((m.reads?.sources ?? []).flatMap((s) => s.skills).filter((x) => !m.reads!.sources.some((s) => s.tools.includes(x))));
+
 /** What one agent of theirs starts with, a row for each source in the order it reads them, with the tools each brings. */
 export function sourceRows(m: PaneModel, p: PanePerson, stack: PersonStack, page: PersonPage | undefined, agent?: string): readonly SourceRow[] {
   const reads = m.reads;
@@ -145,7 +148,7 @@ export function sourceRows(m: PaneModel, p: PanePerson, stack: PersonStack, page
   const of = (id: string | undefined): PaneSource | undefined => (id ? reads.sources.find((s) => s.id === id) : undefined);
   const from = toolFrom(m, p);
   // A skill is one of its source's count, and never a tool beside it.
-  const skill = new Set(reads.sources.flatMap((s) => s.skills).filter((x) => !reads.sources.some((s) => s.tools.includes(x))));
+  const skill = skillsOnly(m);
   const placed = new Set<string>();
   const toolsOf = (id: string): readonly Pill[] => {
     const s = of(id);
@@ -167,7 +170,7 @@ export function sourceRows(m: PaneModel, p: PanePerson, stack: PersonStack, page
     const said = x.text ? { text: x.text } : {};
     if (x.layer === 'person') mine += x.chars;
     else if (s && (s.kind === 'org' || s.kind === 'domain')) rows.push(rowOf(s, x.chars, x.text));
-    else if (x.layer === 'persona') rows.push({ key: 'persona', hue: 'sty', name: `${titledName(x.name)} persona`, sub: page?.setup.find((l) => l.k === 'Persona')?.sub ?? '', chars: x.chars, ...said, tools: [], skills: 0, source: 'personas' });
+    else if (x.layer === 'persona') rows.push({ key: 'persona', hue: 'sty', name: `${titledName(x.name)} persona`, sub: builder ? 'Named by the builder' : (page?.setup.find((l) => l.k === 'Persona')?.sub ?? ''), chars: x.chars, ...said, tools: [], skills: 0, source: 'personas' });
     else if (x.layer === 'space' || x.layer === 'area') rows.push({ key: `${x.layer}:${x.name}`, hue: 'spc', name: x.name, sub: `The ${x.layer} the work is in. Its owner writes it`, chars: x.chars, ...said, tools: [], skills: 0, source: 'spaces' });
     else rows.push({ key: `${x.layer}:${x.name}`, hue: 'sty', name: titledName(x.name), sub: x.layer === 'role' ? (builder ? "This builder's own words" : 'What a chief of staff is told it is for') : `Version ${x.version ?? ''}`, chars: x.chars, ...said, tools: [], skills: 0 });
   }
@@ -186,7 +189,8 @@ export function sourceRows(m: PaneModel, p: PanePerson, stack: PersonStack, page
 }
 /** A source's tools stand as it lists them, and what it does not list after. */
 const place = (s: PaneSource | undefined, id: string): number => ((s?.tools.indexOf(id) ?? -1) + 1 || 1e6);
-const ORDER: readonly PillMark[] = ['fail', 'use', 'held', 'idle', 'taken'];
+/** What fails, then what was taken, then the rest. */
+const rank = (mark: PillMark): number => (mark === 'fail' ? 0 : mark === 'taken' ? 1 : 2);
 const titledName = (name: string): string => (name.includes('-') ? name : name.charAt(0).toUpperCase() + name.slice(1));
 
 export interface ToolRow {
@@ -205,10 +209,10 @@ export interface ToolRow {
 const WHERE = { both: 'Chat, computer', sprout: 'Chat', computer: 'Computer' } as const;
 const press = (x: { readonly by?: string; readonly on?: string }): string => `${x.on ? ` ${x.on}` : ''}${x.by ? ` by ${x.by}` : ''}`;
 
-/** Each tool they hold or had taken, what fails first, with where it comes from; for a builder, what its own entries give it. */
+/** Each tool they hold or had taken, what fails first, then what was taken, then each source's own in the order it is read, with where it comes from; for a builder, what its own entries give it. */
 export function toolRows(m: PaneModel, p: PanePerson, page: PersonPage | undefined, stack?: PersonStack, agent?: string): readonly ToolRow[] {
   const r = readsOf(m, p);
-  const named = (id: string | undefined): string => (id === HAND ? 'Given by hand' : (m.reads?.sources.find((s) => s.id === id)?.name ?? 'Not known'));
+  const named = (id: string | undefined): string => (id === HAND ? `Given to ${firstOf(p)}` : (m.reads?.sources.find((s) => s.id === id)?.name ?? 'Not known'));
   const on = (id: string): string => WHERE[m.tools.find((t) => t.id === id)?.on ?? 'both'];
   const gives = (id: string): boolean => m.gives && !p.left && !!m.tools.find((t) => t.id === id)?.gives;
   if (isBuilder(agent)) {
@@ -217,15 +221,21 @@ export function toolRows(m: PaneModel, p: PanePerson, page: PersonPage | undefin
   }
   const from = toolFrom(m, p);
   const given = new Map((r?.given ?? []).map((x) => [x.tool, x]));
+  const read = [...(m.reads?.sources.filter((s) => r?.from.includes(s.id)) ?? [])];
+  const skills = skillsOnly(m);
+  const at = (id: string): readonly [number, number] => {
+    const s = read.findIndex((x) => x.id === from.get(id));
+    return [skills.has(id) ? 2e6 : s < 0 ? 1e6 : s, place(read[s], id)];
+  };
   return [
     ...m.tools.filter((t) => p.hold[t.id]).map((t): ToolRow => {
       const pill = pillOf(m, p, t.id);
       const [uses, failed] = p.hold[t.id]!;
       const hand = given.get(t.id);
-      return { id: t.id, name: t.name, from: named(from.get(t.id)), ...(hand ? { sub: `Given${press(hand)}` } : {}), mark: pill.mark, ...(uses === null ? {} : { uses, failed }), where: on(t.id), ...(page?.why[t.id.toLowerCase()] && page.fixes.signin ? { act: { signin: true as const } } : gives(t.id) ? { act: { take: t.id } } : {}) };
+      return { id: t.id, name: t.name, from: named(from.get(t.id)), ...(hand ? { sub: `Given${press(hand)}` } : skills.has(t.id) ? { sub: 'A skill' } : {}), mark: pill.mark, ...(uses === null ? {} : { uses, failed }), where: on(t.id), ...(page?.why[t.id.toLowerCase()] && page.fixes.signin ? { act: { signin: true as const } } : gives(t.id) ? { act: { take: t.id } } : {}) };
     }),
     ...(r?.taken ?? []).map((x): ToolRow => ({ id: x.tool, name: toolName(m, x.tool), from: named(m.reads?.sources.find((s) => s.tools.includes(x.tool) && (r!.from.includes(s.id) || s.kind === 'domain'))?.id), sub: `Taken away${press(x)}`, mark: 'taken', where: on(x.tool), ...(gives(x.tool) ? { act: { give: x.tool } } : {}) })),
-  ].sort((a, b) => ORDER.indexOf(a.mark) - ORDER.indexOf(b.mark) || (b.uses ?? 0) - (a.uses ?? 0) || a.name.localeCompare(b.name));
+  ].sort((a, b) => rank(a.mark) - rank(b.mark) || at(a.id)[0] - at(b.id)[0] || at(a.id)[1] - at(b.id)[1] || a.name.localeCompare(b.name));
 }
 
 /** The tools they could be given, and do not hold. */

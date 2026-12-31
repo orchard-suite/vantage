@@ -76,7 +76,7 @@ function Person({ m, p, sheet }: { readonly m: PaneModel; readonly p: PanePerson
       <p className="mut">
         {[p.title, deptPath(m, p), ...teams].filter(Boolean).join(', ')}. {p.role}.{p.left ? '' : `${p.invited ? ' Never signed in.' : ''}${use && (p.last !== null || !p.invited) ? ` Last used AI: ${lastWords(p)}.` : ''}`}
       </p>
-      {sheet?.says ? <p className="mut">{sheet.says}</p> : null}
+      {sheet?.sum || sheet?.says ? <p className="mut">{[sheet.sum, sheet.says].filter(Boolean).join(' ')}</p> : null}
       {p.left && (have.length || open.length) ? (
         <p className="flag b">
           They left and still hold {both([have.length ? pl(have.length, 'tool') : '', open.length ? pl(open.length, 'space') : ''].filter(Boolean))}. {m.gives && have.length ? <CallText className="lnk" label="Take them all" call={giving(me, { take: 'all' }, `Take every tool back from ${p.name}?`)} /> : null}

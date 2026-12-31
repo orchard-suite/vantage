@@ -173,7 +173,7 @@
       }
     },
     {
-      "path": "/search?q=price",
+      "path": "/search?q=shoppers+trust+every",
       "view": "search",
       "for": "the matches",
       "at": ".srs",

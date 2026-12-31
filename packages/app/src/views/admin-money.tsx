@@ -29,6 +29,7 @@ export function JobsHeader({ m, tabs }: { readonly m: MoneyHead; readonly tabs: 
     <PageHeader
       tile={{ form: 'icon', icon: 'play' }}
       title="Jobs"
+      bar
       actions={
         <>
           <ViewTabs label="Jobs" tabs={tabs} />
@@ -56,7 +57,7 @@ export function JobsHeader({ m, tabs }: { readonly m: MoneyHead; readonly tabs: 
 export function AdminMoneyLimits({ view: v }: { readonly view: ViewOf<'admin-money-limits'> }) {
   return (
     <div className="adm mn">
-      <TabHead tabs={tabsAt(MONEY_LIMITS)} name="Limits" title="Every limit" />
+      <TabHead tabs={tabsAt(MONEY_LIMITS)} inBar name="Limits" title="Every limit" />
       <MoneyLimits m={v.limits} />
     </div>
   );

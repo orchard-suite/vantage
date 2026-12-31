@@ -8,9 +8,9 @@
 import type { AppContext } from '../../context.ts';
 import type { Principal } from '../../auth/principal.ts';
 import { audit } from '../../audit.ts';
-import { maybe } from '../../db/db.ts';
 import { badRequest, conflict, notFound } from '../../http.ts';
 import { personPrincipal } from '../../models/desk.ts';
+import { placeByHand } from '../../people/managers.ts';
 import { readPrefs, writePrefs } from '../../prefs/repo.ts';
 import { requireRoom } from '../../roles.ts';
 import { listScopes } from '../../scopes/repo.ts';
@@ -48,12 +48,7 @@ export async function setDepartment(ctx: AppContext, p: Principal, id: string, s
   const folk = await people(ctx.db, p.orgId);
   const u = folk.byId.get(id);
   const addresses = [...new Set([...(mailOf(folk).get(id) ?? []), ...(u?.email ? [u.email.toLowerCase()] : u ? [u.subject.toLowerCase()] : [])])];
-  const known = await maybe<{ scope: string }>(ctx.db, 'select scope from person_places where org_id = $1 and (user_id = $2 or address = any($3::text[])) and not by_hand limit 1', [p.orgId, id, addresses]);
-  if (known) throw conflict('The directory already says where they work, so it is changed there.');
-  await ctx.db.transaction(async (tx) => {
-    await tx.query('delete from person_places where org_id = $1 and by_hand and (user_id = $2 or address = any($3::text[]))', [p.orgId, id, addresses]);
-    await tx.query('insert into person_places (org_id, address, user_id, scope, by_hand) values ($1, $2, $3, $4, true)', [p.orgId, addresses[0], id, scope]);
-  });
+  if (!(await placeByHand(ctx.db, p.orgId, { id, addresses, place: scope }))) throw conflict('The directory already says where they work, so it is changed there.');
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'person.department', surface: p.surface, target: `user:${id}`, details: { department: place.name } });
 }
 

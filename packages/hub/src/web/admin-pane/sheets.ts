@@ -105,7 +105,9 @@ export async function personSheet(ctx: AppContext, p: Principal, id: string): Pr
       )
     : undefined;
   return {
-    says: [ask ? 'They reached their limit, and ask for more.' : '', line.addresses.length ? `Also known as ${line.addresses.join(', ')}.` : '', line.deputy ? `${line.deputy}.` : '', line.runtime ? `${line.runtime}.` : '', m.sum].filter(Boolean).join(' '),
+    says: [ask ? 'They reached their limit, and ask for more.' : '', line.addresses.length ? `Also known as ${line.addresses.join(', ')}.` : '', line.deputy ? `${line.deputy}.` : '', line.runtime ? `${line.runtime}.` : ''].filter(Boolean).join(' '),
+    sum: m.sum,
+    holds: m.holds,
     acts: [
       ...(ask ? askActs(ask.id, m.name, { raise: 'Raise their limit', no: 'Say no for now' }) : when<SheetAct>(sprout, await limitForm(ctx, p, id))),
       ...menu('Change role', m.calls.map(call)),

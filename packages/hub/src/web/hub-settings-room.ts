@@ -28,9 +28,9 @@ export type HubSettingsTab = (typeof HUB_SETTINGS_TABS)[number];
 
 const TAB_WORDS: Readonly<Record<HubSettingsTab, string>> = {
   policy: 'Approvals and limits',
-  pins: 'Pinned for everyone',
+  pins: 'Pinned',
   notices: 'Notices',
-  defaults: 'Defaults for everyone',
+  defaults: 'Defaults',
   writing: 'Writing',
   empty: 'Empty spots',
 };

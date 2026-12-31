@@ -78,7 +78,7 @@ describe("Sprout's admin page", () => {
     expect(await t.ctx.db.query('select what, key, n, round(total::numeric, 3)::float8 as total from sprout_person_counts order by what, key')).toEqual([{ what: 'app', key: 'mail', n: 12, total: 6 }, { what: 'hub', key: 'hub', n: 9, total: 0.095 }, { what: 'model', key: 'claude-other', n: 1, total: 0.005 }, { what: 'model', key: 'claude-test', n: 8, total: 0.09 }]);
     const reader = await t.bearer('rae', { system: 'reader' });
     const id = (await t.ctx.db.query<{ id: string }>('select id from sprout_problems'))[0]!.id;
-    const paths = [...SPROUT_PAGES.map((x) => `/${x}`), ...Object.keys(SPROUT_UNDER).map((x) => `/${x}`), `/failures/${id}`, `/help/${owner.userId}`, '/voice/card/rules'];
+    const paths = [...SPROUT_PAGES.map((x) => `/${x}`), ...Object.keys(SPROUT_UNDER).map((x) => `/${x}`), `/failures/${id}`, '/voice/card/rules'];
     for (const path of paths) for (const headers of [admin, reader.headers]) expect([path, (await t.app.request(`/admin/sprout${path}`, { headers })).status]).toEqual([path, 200]);
     expect((await t.app.request('/api/v1/admin/sprout-use.csv', { headers: reader.headers })).status).toBe(200);
     expect((await t.json('/api/v1/admin/sprout/settings', { method: 'PATCH', headers: reader.headers, body: JSON.stringify({ set: { 'web.on': true } }) })).status).toBe(403);

@@ -269,7 +269,7 @@ export async function personPage(ctx: AppContext, p: Principal, id: string): Pro
     signed: signed.rows,
     names,
     places,
-    owns: `${u ? (calledBy(u).split(' ')[0] ?? who.first) : who.first} owns ${owned ? pl(owned, 'space') : 'no space'} and rules ${ruled ? `the records of ${pl(ruled, 'space')}` : 'no records'}.`,
+    owns: `${u ? (calledBy(u).split(' ')[0] ?? who.first) : who.first} owns ${owned ? pl(owned, 'space') : 'no space'} and rules ${ruled ? `the records of ${pl(ruled, 'space')}` : 'no records'}.${sheet.holds ? ` ${sheet.holds}` : ''}`,
     ...(own ? { own: ownSaid(own) } : {}),
     builders: builders.map((b) => b.name),
     at: wheres.map(({ value, label }) => ({ value, label })),

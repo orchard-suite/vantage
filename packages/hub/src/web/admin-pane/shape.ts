@@ -220,6 +220,9 @@ export interface SheetGroup {
 /** What a sheet holds past the page's own model: its acts, and the rows the hub reads only when it opens. */
 export interface Sheet {
   readonly says?: string;
+  /** What a person owns and made, apart from what the sheet says of them. */
+  readonly sum?: string;
+  readonly holds?: string;
   readonly acts: readonly SheetAct[];
   readonly groups: readonly SheetGroup[];
   /** How a person comes into each space, and whether they start builders there (VAN-2045). */

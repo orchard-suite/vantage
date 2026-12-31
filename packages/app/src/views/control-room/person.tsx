@@ -123,6 +123,7 @@ function MoneyAndUse({ m, p }: { readonly m: PaneModel; readonly p: PanePerson }
   const [spent, lost, n30] = [used(p), untold(p), calls(p)];
   let inside: ReactNode;
   if (p.hidden) inside = <p className="mut em">What they used and cost is not yours to see.</p>;
+  else if (!spent && !own) inside = <p className="mut em">{`Nothing spent in ${m.monthName}. What they ran is not yours to see.`}</p>;
   else if (!spent && !n30) inside = <p className="mut em">{p.last === null ? 'Nothing yet. The days show here after the first chat.' : `Nothing in ${m.monthName}.`}</p>;
   else
     inside = (

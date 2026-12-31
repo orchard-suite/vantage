@@ -7,6 +7,7 @@
  */
 import type { ReactNode } from 'react';
 import { isTabbed, SPROUT_TABS, sproutHref, type SproutTabbed, type SproutUnder } from '../../../hub/src/web/sprout-paths.ts';
+import type { ViewTab } from '../../../hub/src/web/view-tabs.ts';
 import { tabsAt } from '../../../hub/src/web/settings-model.ts';
 import { usePhone } from '../frame/page-bar.ts';
 import { AboutPop, MenuButton } from '../kit/controls.tsx';
@@ -27,11 +28,14 @@ interface Head {
   readonly actions?: ReactNode;
 }
 
-export function TabHead({ tabs, name, title, about, facts, lead, actions }: Head & { readonly tabs: readonly { readonly label: string; readonly href: string; readonly on: boolean }[] | undefined; readonly name?: string }) {
+/** `inBar` is a page whose tabs a phone's own list of admin pages holds, so the page draws no list of them there. */
+export function TabHead({ tabs, inBar = false, name, title, about, facts, lead, actions }: Head & { readonly inBar?: boolean; readonly tabs: readonly { readonly label: string; readonly href: string; readonly on: boolean }[] | undefined; readonly name?: string }) {
   const phone = usePhone();
   const head = { title, ...(about ? { about } : {}), ...(facts ? { sub: [facts] } : {}), ...(lead ? { lead } : {}) };
   if (!tabs) return <PageHeader {...head} {...(actions ? { actions } : {})} />;
   const called = name ?? tabs[0]!.label;
+  const on = tabs.find((t) => t.on)?.label ?? called;
+  if (phone && inBar) return <PageHeader {...head} bar={on} {...(actions ? { actions } : {})} />;
   if (phone)
     return (
       <PageHeader
@@ -39,13 +43,13 @@ export function TabHead({ tabs, name, title, about, facts, lead, actions }: Head
         bar
         actions={
           <>
-            <MenuButton label={`View: ${tabs.find((t) => t.on)?.label ?? called}`} ariaLabel={called} align="left" items={tabs.map((t) => ({ label: `View: ${t.label}`, href: t.href }))} />
+            <MenuButton label={`View: ${on}`} ariaLabel={called} align="left" items={tabs.map((t) => ({ label: `View: ${t.label}`, href: t.href }))} />
             {actions}
           </>
         }
       />
     );
-  const says = tabs.some((t) => t.on && t.label === title);
+  const says = title === called || tabs.some((t) => t.on && t.label === title);
   const row = (
     <nav className="st-tabs" aria-label={called}>
       {tabs.map((t) => (
@@ -66,12 +70,14 @@ export function TabHead({ tabs, name, title, about, facts, lead, actions }: Head
       </>
     );
   return (
-    <header className="st-tabhead">
-      <QuietTitle title={title} />
-      {row}
-      {facts ? <span className="mut">{facts}</span> : null}
-      {actions ? <div className="pacts">{actions}</div> : null}
-    </header>
+    <>
+      <header className="st-tabhead">
+        <QuietTitle title={title} />
+        {row}
+        {actions ? <div className="pacts">{actions}</div> : null}
+      </header>
+      {facts ? <p className="mut">{facts}</p> : null}
+    </>
   );
 }
 
@@ -79,5 +85,10 @@ export function TabHead({ tabs, name, title, about, facts, lead, actions }: Head
 export function SproutHead({ at, ...head }: Head & { readonly at: SproutTabbed | SproutUnder | undefined }) {
   const line = tabsAt(useHere());
   const of = at?.split('/')[0] ?? '';
-  return <TabHead {...head} tabs={at && isTabbed(of) ? SPROUT_TABS[of].map(([page, label]) => ({ label, href: sproutHref(page), on: page === at })) : line} />;
+  return at && isTabbed(of) ? <TabHead {...head} tabs={SPROUT_TABS[of].map(([page, label]) => ({ label, href: sproutHref(page), on: page === at }))} /> : <TabHead {...head} tabs={line} inBar />;
+}
+
+/** The head of Hub settings: its parts, and the badges beside them. */
+export function HubSettingsHead({ tabs, about, inBar }: { readonly tabs: readonly ViewTab[]; readonly about?: ReactNode; readonly inBar?: boolean }) {
+  return <TabHead name="Hub settings" title="Hub settings" about={about} tabs={tabs.map((t) => ({ label: t.label, href: t.href, on: t.current === true }))} {...(inBar ? { inBar } : {})} />;
 }

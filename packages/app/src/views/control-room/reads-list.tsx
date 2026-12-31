@@ -44,7 +44,7 @@ export function ReadList({ x, reads }: { readonly x: Shown; readonly reads: Pane
       })}
       {people.length ? null : <p className="bnone">Nobody here.</p>}
       {!all && people.length > FIRST ? (
-        <button type="button" className="pl more" onClick={() => setAll(true)}>
+        <button type="button" className="pl pl-all" onClick={() => setAll(true)}>
           Show all {n(people.length)}
         </button>
       ) : null}

@@ -155,10 +155,10 @@ export const CONTROL_CSS = `
 @media (min-width:1700px){.ad>.one{grid-template-columns:196px minmax(0,1fr)}.ad .ppl{padding-right:16px}}
 @media (max-width:760px){
 .ad .scope{flex-wrap:wrap;overflow:visible}
-.ad .scope .find-ic{flex:1 1 100%;position:relative;border:0;background:none}
-.ad .scope .find-ic:focus-within{width:auto;padding:0}
-.ad .scope .find-ic>svg{display:block;position:absolute;left:12px;color:var(--muted)}
-.ad .scope .find-ic .fi{height:44px;width:100%;padding-left:38px;border:1px solid var(--line2);background:var(--panel)}
+.op.ad .scope .find-ic{flex:1 1 100%;width:auto;justify-content:flex-start;position:relative;border:0;background:none}
+.op.ad .scope .find-ic:focus-within{width:auto;padding:0}
+.op.ad .scope .find-ic>svg{display:block;position:absolute;left:12px;color:var(--muted)}
+.op.ad .scope .find-ic .fi{position:static;opacity:1;height:44px;width:100%;padding-left:38px;border:1px solid var(--line2);background:var(--panel)}
 .ad .scope :is(.seg,.lists){overflow-x:auto;max-width:100%;scrollbar-width:none}
 .ad .scope .bt{display:none}
 .ad .scope .lists{display:flex;gap:6px;flex-wrap:nowrap;margin:0}
@@ -170,7 +170,7 @@ export const CONTROL_CSS = `
 .ad .pl small{color:var(--muted);font-size:12.5px}
 .ad .pl>.mtr{width:96px;align-self:center;justify-self:end}
 .ad .pl .wr{grid-column:1/-1;flex-wrap:wrap}
-.ad .pl.more{display:block;text-align:center;color:var(--accent-ink);font-weight:510;border:0;min-height:44px}
+.ad .pl.pl-all{display:block;text-align:center;color:var(--accent-ink);font-weight:510;border:0;min-height:44px}
 .ad .sr,.ad .srl .sr{grid-template-columns:10px minmax(0,1fr) auto;gap:4px 10px}
 .ad .sr.hdx{display:none}
 .ad .sr .t{grid-column:2/-1;margin-top:4px}

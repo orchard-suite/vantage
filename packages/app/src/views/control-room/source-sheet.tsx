@@ -11,6 +11,7 @@ import { CallText, giving, SheetLine, WithAct } from './acts.tsx';
 import { YES } from './cells.tsx';
 import type { Go } from './grid.tsx';
 import { n } from './meter.tsx';
+import { capital } from './reads-cells.tsx';
 import { Words } from './words.tsx';
 
 /** How many people a sheet names one by one before it says the rest as a count. */
@@ -146,13 +147,16 @@ function Tools({ m, reads, s, go }: { readonly m: PaneModel; readonly reads: Pan
   );
 }
 
+/** A skill as a person reads its name: Plan an apply. */
+const skillName = (id: string): string => capital(id.slice(id.lastIndexOf(':') + 1).replaceAll('-', ' '));
+
 function Skills({ s }: { readonly s: PaneSource }) {
   if (!s.skills.length) return null;
   return (
     <>
       <H3>Skills that come with it</H3>
       {s.skills.map((k) => (
-        <SheetLine key={k} mark={<Check />} name={k} act={<a className="lnk" href={sproutHref('agents')}>Read</a>} />
+        <SheetLine key={k} mark={<Check />} name={skillName(k)} act={<a className="lnk" href={sproutHref('agents')}>Read</a>} />
       ))}
     </>
   );
