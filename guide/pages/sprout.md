@@ -253,6 +253,8 @@ Some prompts work for any person, project, or week. They have blanks in them. In
 
 Some fields give you buttons to choose from. A field for a person shows people as you type. You can also type a name that is not in the list.
 
+Some fields show a list of real things, such as projects. Press the field to see the list, or type a few letters to make it shorter. Pick one, and its exact name and link go into the prompt. If yours is not there, type it and press **Use "..." as typed**. A note under the field tells you when Orrery shows you nothing by that name.
+
 You cannot send a prompt while a blank is empty. If you pick a space too soon, nothing goes, and the empty field is marked.
 
 ### What happens next {#after-a-prompt}

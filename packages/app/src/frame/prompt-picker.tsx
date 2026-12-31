@@ -13,7 +13,8 @@ import { Icon } from '../kit/icon.tsx';
 import { SpaceTile } from '../kit/marks.tsx';
 import { Refused, send } from '../lib/api.ts';
 import type { FrameModel } from '../lib/frame.ts';
-import { PromptForm, PromptWords, emptyBlank, filledPrompt, type Filled } from './prompt-form.tsx';
+import type { Filled } from './prompt-answer.ts';
+import { PromptForm, PromptWords, emptyBlank, filledPrompt } from './prompt-form.tsx';
 import { promptSpaces, spacesFor, type SpaceRow } from './prompt-spaces.ts';
 
 /** A prompt a reader pressed, as its block shows it. */

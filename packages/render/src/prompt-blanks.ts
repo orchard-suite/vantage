@@ -7,6 +7,9 @@
  * - `{{Project: its name or number}}`: words, with a hint.
  * - `{{Period: last week | last month}}`: one of these choices.
  * - `{{Person: person}}`: words, offering the people the hub knows.
+ * - `{{Service: orrery:service}}`: words, offering the things of that kind
+ *   in Orrery. `orrery:pipeline in Project` offers only those linked to the
+ *   thing picked in the blank named Project.
  *
  * A name used twice is one blank, asked once, however its letters are cased.
  * Braces around anything but a name stay as they are written, and a
@@ -23,10 +26,14 @@ export interface PromptBlank {
   readonly key: string;
   /** Its name, as a reader is asked for it. */
   readonly name: string;
-  readonly asks: 'words' | 'person' | 'choice';
+  readonly asks: 'words' | 'person' | 'choice' | 'thing';
   readonly hint?: string;
   /** For `choice`: what can be picked. */
   readonly choices: readonly string[];
+  /** For `thing`: the kind of thing in Orrery, by its blueprint's id. */
+  readonly kind?: string;
+  /** For `thing`: the key of the blank whose thing narrows this one. */
+  readonly within?: string;
 }
 
 /** A run of the prompt's own words, or a place a blank stands. */
@@ -34,15 +41,22 @@ export type PromptPart = { readonly text: string } | { readonly blank: PromptBla
 
 const BLANK = /\\?\{\{[^\S\n]*(\p{L}[\p{L}\p{M}\p{N} _'’-]{0,59})(?::([^{}\n]{0,400}))?\}\}/gu;
 
+/** What follows a colon when a blank asks for a thing: its kind, and the blank that narrows it. */
+const THING = /^orrery:\s*([a-z0-9][\w-]{0,99})(?:\s+in\s+(\S.*))?$/iu;
+
 const capital = (s: string): string => s.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 
+const nameOf = (written: string): string => capital(written.replace(/[\s_]+/g, ' ').trim());
+
 function readBlank(written: string, says: string): PromptBlank {
-  const name = capital(written.replace(/[\s_]+/g, ' ').trim());
+  const name = nameOf(written);
   const hint = says.trim();
   const choices = [...new Set(hint.split('|').map((c) => c.trim()).filter(Boolean))];
   const base = { key: name.toLowerCase(), name };
   if (hint.includes('|') && choices.length > 1) return { ...base, asks: 'choice', choices };
   if (hint.toLowerCase() === 'person') return { ...base, asks: 'person', choices: [] };
+  const thing = THING.exec(hint);
+  if (thing) return { ...base, asks: 'thing', choices: [], kind: thing[1]!, ...(thing[2] ? { within: nameOf(thing[2]).toLowerCase() } : {}) };
   return { ...base, asks: 'words', choices: [], ...(choices.length ? { hint: capital(choices.join(' ')) } : {}) };
 }
 

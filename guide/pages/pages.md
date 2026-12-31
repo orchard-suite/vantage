@@ -263,8 +263,23 @@ What you write after the name says how the reader is asked:
 | `{{Project: its name or number}}` | The same field, with your hint in it |
 | `{{When: today \| this week}}` | A button for each choice |
 | `{{Person: person}}` | A field that shows people as they type |
+| `{{Project: orrery:project}}` | A list of real things from Orrery to pick from |
 
 Use the same name again, and the reader is asked once. Both places are filled in. You only have to say how to ask the first time.
+
+### Let the reader pick a real thing {#blanks-from-orrery}
+
+Few people know the exact name of a project or a service. So let them pick it. After the name, write `orrery:` and the kind of thing, such as `{{Project: orrery:project}}`. Orrery is the list of your company's systems. Each kind has a short name there, and you see it in the address when you open that kind's list in Orrery.
+
+![A list of projects under the field](pictures/prompt-thing.webp)
+
+The reader picks one, and its exact name and link go into the prompt. They only see what Orrery lets them see. They can also type their own words.
+
+You can make one list follow another. `{{Pipeline: orrery:pipeline in Project}}` shows only the pipelines of the project the reader just picked. Put the **Project** blank first.
+
+If Orrery is not there, the blank is a plain field, and the prompt still works.
+
+### Keep blanks few {#few-blanks}
 
 A reader has to fill in every blank. So make a blank only for what the prompt cannot work without.
 

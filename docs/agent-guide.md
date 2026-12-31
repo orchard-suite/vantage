@@ -523,7 +523,15 @@ Do not delete anything.
   `{{Project}}` is a field, `{{Project: its name or number}}` a field with
   that hint, `{{Period: last week | last month}}` a button for each choice,
   and `{{Person: person}}` a field that offers the people the hub knows
-  and sends the name with the address. Every blank must be filled in, so
+  and sends the name with the address. `{{Service: orrery:service}}`
+  offers the things of one kind in Orrery, by the kind's blueprint id
+  (`sw_repository`, `team`), each reader the ones Orrery shows them, and
+  sends the exact name with its link. `{{Pipeline: orrery:sw_pipeline in
+  Service}}` offers only those linked to the thing picked in the blank
+  named after `in`, so put that blank first. Use this form whenever a
+  blank names a thing Orrery holds: nobody has to know the name by heart.
+  A reader may still type their own words, and where Orrery does not
+  answer it is a plain field. Every blank must be filled in, so
   make one only for what the prompt cannot run without. A name used twice
   is asked once: write how to ask the first time, and `{{Person}}` after.
   A name starts with a letter and holds letters, digits, spaces, `_`, `-`,

@@ -2,22 +2,19 @@
  * The form for a prompt's blanks (prompt-blanks.ts): one field for each, in
  * the order the prompt meets them. A blank with choices is a row of
  * buttons. One for a person offers the people the hub knows, by name with
- * their address, and takes any other name as it is typed. Enter goes to the
- * next blank still empty, then on to the spaces.
+ * their address, and one for a thing in Orrery offers those (prompt-things.tsx);
+ * each takes any other words as they are typed. Enter goes to the next blank
+ * still empty, then on to the spaces.
  */
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { BLANK_MAX_CHARS, promptText, type PromptBlank, type PromptPart } from '../../../render/src/prompt-blanks.ts';
-import { visibleText } from '../../../render/src/doc-prompt.ts';
+import { useEffect, useId, useRef, useState } from 'react';
+import { promptText, type PromptBlank, type PromptPart } from '../../../render/src/prompt-blanks.ts';
 import { everyone } from '../lib/people.ts';
-
-/** What the reader put in each blank, by its key. */
-export type Filled = Readonly<Record<string, string>>;
+import { answered, valueOf, type FieldProps, type Filled } from './prompt-answer.ts';
+import { OfferField, type Offer } from './prompt-offers.tsx';
+import { ThingField } from './prompt-things.tsx';
 
 /** How many people a blank offers at once. */
 const OFFERS = 6;
-
-/** What a blank holds as it is sent: one line, nothing hidden in it. */
-export const valueOf = (filled: Filled, blank: PromptBlank): string => visibleText(filled[blank.key] ?? '').replace(/\s+/g, ' ').trim();
 
 /** The first blank still empty. */
 export const emptyBlank = (blanks: readonly PromptBlank[], filled: Filled): PromptBlank | undefined => blanks.find((b) => !valueOf(filled, b));
@@ -50,91 +47,19 @@ function peopleFor(typed: string): readonly string[] {
   return all.includes(typed) ? [] : all.filter((p) => words.every((w) => p.toLowerCase().includes(w))).slice(0, OFFERS);
 }
 
-interface FieldProps {
-  readonly id: string;
-  readonly blank: PromptBlank;
-  readonly value: string;
-  readonly missed: boolean;
-  readonly onChange: (value: string) => void;
-  readonly onNext: () => void;
-}
-
+/** A person goes by name with their address; anything else as it is typed. */
 function WordsField({ id, blank, value, missed, onChange, onNext }: FieldProps) {
-  const field = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false);
-  const [sel, setSel] = useState(0);
   const person = blank.asks === 'person';
-  const offers = person && open ? peopleFor(value) : [];
-  const at = Math.min(sel, offers.length - 1);
-  // The window that holds the form cuts what stands in it, so the offers stand over it, where the field is now.
-  const under = offers.length ? field.current?.getBoundingClientRect() : undefined;
-  const offering = offers.length > 0;
-  useEffect(() => {
-    if (!offering) return;
-    // The offers stand where the field was, so they go when it moves.
-    const moved = (e: Event): void => {
-      if (!(e.target instanceof Element && e.target.classList.contains('offers'))) setOpen(false);
-    };
-    window.addEventListener('scroll', moved, true);
-    window.addEventListener('resize', moved);
-    return () => {
-      window.removeEventListener('scroll', moved, true);
-      window.removeEventListener('resize', moved);
-    };
-  }, [offering]);
-  const take = (who: string): void => {
-    onChange(who);
-    setOpen(false);
-  };
-  const keys = (e: KeyboardEvent): void => {
-    if (e.nativeEvent.isComposing) return;
-    if (offers.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-      e.preventDefault();
-      setSel((at + (e.key === 'ArrowDown' ? 1 : offers.length - 1)) % offers.length);
-    } else if (offers.length && e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      setOpen(false);
-    } else if (e.key === 'Enter' && !e.repeat) {
-      e.preventDefault();
-      if (offers.length) take(offers[at]!);
-      onNext();
-    }
-  };
   return (
-    <>
-      <input
-        ref={field}
-        id={id}
-        className="field"
-        type="text"
-        value={value}
-        maxLength={BLANK_MAX_CHARS}
-        placeholder={person ? 'A name or an email' : blank.hint}
-        autoComplete="off"
-        aria-required
-        aria-invalid={missed || undefined}
-        aria-describedby={missed ? `${id}-miss` : undefined}
-        {...(person ? { role: 'combobox', 'aria-autocomplete': 'list' as const, 'aria-expanded': offering, 'aria-controls': `${id}-people`, ...(offers.length ? { 'aria-activedescendant': `${id}-${at}` } : {}) } : {})}
-        onChange={(e) => {
-          onChange(e.target.value);
-          setOpen(true);
-          setSel(0);
-        }}
-        onBlur={() => setOpen(false)}
-        onKeyDown={keys}
-      />
-      {under ? (
-        <div className="offers" id={`${id}-people`} role="listbox" aria-label="People" style={{ left: under.left, top: under.bottom + 4, width: under.width }}>
-          {offers.map((who, i) => (
-            // The press keeps the field's focus, so the offers stay until the pick.
-            <div key={who} id={`${id}-${i}`} role="option" aria-selected={i === at} onPointerMove={() => i !== at && setSel(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => take(who)}>
-              {who}
-            </div>
-          ))}
-        </div>
-      ) : null}
-    </>
+    <OfferField
+      id={id}
+      value={value.words}
+      hint={person ? 'A name or an email' : blank.hint}
+      missed={missed}
+      onType={(words) => onChange({ words })}
+      onNext={onNext}
+      {...(person ? { offers: peopleFor(value.words).map((who) => ({ id: who, words: who })), named: 'People', onTake: (o: Offer) => onChange({ words: o.words }) } : {})}
+    />
   );
 }
 
@@ -146,9 +71,9 @@ const ChoiceField = ({ id, blank, value, missed, onChange, onNext }: FieldProps)
         id={i ? undefined : id}
         type="button"
         className="chip"
-        aria-pressed={c === value}
+        aria-pressed={c === value.words}
         onClick={(e) => {
-          onChange(c);
+          onChange({ words: c });
           // Enter and Space press a button with no pointer; only then does the focus move on.
           if (e.detail === 0) onNext();
         }}
@@ -189,13 +114,13 @@ export function PromptForm({ blanks, filled, missed, onChange, onDone }: { reado
     >
       {blanks.map((b, i) => {
         const miss = missed?.key === b.key && !valueOf(filled, b);
-        const props: FieldProps = { id: id(i), blank: b, value: filled[b.key] ?? '', missed: miss, onChange: (v) => onChange({ ...filled, [b.key]: v }), onNext: () => setNext({ after: i }) };
+        const props: FieldProps = { id: id(i), blank: b, value: filled[b.key] ?? { words: '' }, missed: miss, onChange: (v) => onChange(answered(filled, blanks, b, v)), onNext: () => setNext({ after: i }) };
         return (
           <div key={b.key}>
             <label id={`${id(i)}-name`} htmlFor={b.asks === 'choice' ? undefined : id(i)}>
               {b.name}
             </label>
-            {b.asks === 'choice' ? <ChoiceField {...props} /> : <WordsField {...props} />}
+            {b.asks === 'choice' ? <ChoiceField {...props} /> : b.asks === 'thing' ? <ThingField {...props} within={b.within ? filled[b.within]?.thing : undefined} /> : <WordsField {...props} />}
             {miss ? (
               <p className="f-error" id={`${id(i)}-miss`}>
                 {b.asks === 'choice' ? 'Pick one first. Nothing was sent.' : 'Fill this in first. Nothing was sent.'}

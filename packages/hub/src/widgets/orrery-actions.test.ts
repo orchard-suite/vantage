@@ -14,7 +14,10 @@ const LIST = Array.from({ length: 8 }, (_, i) => ({ id: `a${i}`, title: `Action 
 const RESTART = { id: 'restart', title: 'Restart a workload', description: 'Rolls every pod.', blueprint: 'workload', canRun: true, inputs: { reason: { type: 'text', title: 'Why', required: true }, notify: { type: 'boolean', title: 'Tell its owners', default: true }, by: { type: 'string', value: '{{ inputs.reason }}' } } };
 const ACCESS = { id: 'access', title: 'Ask for repository access', canRun: true, inputs: { repository: { type: 'entity', blueprint: 'repository' } } };
 
+const PROJECTS = ['Comet API', 'comet', 'Comet site', ...Array.from({ length: 6 }, (_, i) => `Beacon and Comet ${i}`)].map((title, i) => ({ key: `forge/${i}`, title, fields: { url: i === 1 ? 'https://forge.example.com/comet' : i === 2 ? 'javascript:alert(1)' : null } }));
+
 const CATALOG = [
+  { match: '/v1/entities?blueprint=project', json: { entities: PROJECTS, total: PROJECTS.length } },
   { match: '/v1/actions/restart/targets', json: { entities: [{ blueprint: 'workload', key: 'checkout-api', title: 'checkout-api' }], approval: [], total: 1 } },
   { match: '/v1/actions/restart/run', json: { id: 'run-12', state: 'succeeded', summary: 'Restarted checkout-api' } },
   { match: '/v1/actions/restart?', json: RESTART },
@@ -77,5 +80,27 @@ describe("Orrery's self-service actions on a dashboard", () => {
     // A run with nothing to run on names no entity.
     expect(await runAction(t.ctx, ada.principal, 'restart', { inputs: {} })).toMatchObject({ state: 'succeeded' });
     expect(JSON.parse(calls().filter((c) => c.method === 'POST')[1]!.body!)).toEqual({ inputs: {}, for: 'ada@example.com' });
+  });
+
+  test('a blank in a prompt is offered only what Orrery shows its reader, the one named exactly so first, each with a web link', async () => {
+    const { t, browser, calls } = await seeded();
+    const res = await t.json(`/api/v1/orrery/things?${new URLSearchParams({ kind: 'project', q: ' Comet ', in: 'team:shop' })}`, { headers: browser });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      total: 9,
+      exact: 1,
+      things: [
+        { id: 'project:forge/1', title: 'comet', link: 'https://forge.example.com/comet' },
+        { title: 'Comet API', link: 'https://orrery.example.com/entities/project/forge%2F0' },
+        { title: 'Comet site', link: 'https://orrery.example.com/entities/project/forge%2F2' },
+        {},
+        {},
+        {},
+      ],
+    });
+    const asked = new URL(calls()[0]!.url).searchParams;
+    expect(asked.get('for')).toBe('ada@example.com');
+    expect(JSON.parse(asked.get('filter')!)).toEqual({ and: [{ field: '$title', op: 'contains', value: 'comet' }, { relatedTo: 'team:shop' }] });
+    expect((await t.json('/api/v1/orrery/things?kind=a%26for%3Db', { headers: browser })).status).toBe(400);
   });
 });

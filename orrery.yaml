@@ -1031,6 +1031,7 @@ features:
   surfaces:
     api:
     - POST /api/v1/ask
+    - GET /api/v1/orrery/things
     pages: [/go, /go/:act]
 - id: kept-conversations
   title: Kept conversations
