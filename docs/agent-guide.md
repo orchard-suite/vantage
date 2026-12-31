@@ -2493,6 +2493,34 @@ The keeper accepts it in one act: the words change as their own edit, the
 page is confirmed, and the item ends. When the hub files the item again it
 is for a new reason: the same facts, answered once, are never filed twice.
 
+### Dark spots {#dark-spots}
+
+A dark spot is a part of the estate nobody wrote down: a box, a
+repository, or an area with no page, no evidence, no owner, or one person
+who ever changed it. `vantage_read platform#coverage` answers a space's
+three shares (documented, fresh, owned) over its boxes and repositories,
+then each thing with what it lacks.
+
+- **No page**: no page names the box as `[[box]]`; no page is about the
+  repository.
+- **No evidence**: nothing ties the box to files, and no line says what it
+  rests on (guide#evidence-and-what-may-be-stale).
+- **No owner**: nobody was named, its page has no keeper, and its area
+  has no steward.
+- **One person**: one person made every commit Vantage has seen on it, five
+  or more for a box's files and twenty for a repository, in an
+  organization where two or more people commit.
+
+The hub files one item for each diagram, repository, or area, and ends it
+by itself once nothing is missing. Handed one, do its first act: read the
+code, tie each box to its files, and write the page. Say only what the
+code says. Its owner confirms it, never you. When a person says who owns
+the thing, patch `{ address: platform#coverage, op: set, path: run-book,
+value: user@example.com }`, where `path` is a document of the space or a
+repository. An author of the space may name the first owner; after that,
+its owner or a lead does. When it needs no page, dismiss the item with why:
+the same facts never raise it again.
+
 `vantage_find` and the search page mark each hit in a page that is out of
 date, with why. Trust such a page less than the record or the code it
 cites.
@@ -3010,7 +3038,8 @@ where it stopped (`platform#documents:121`).
 A space with kinds also reads `<space>#unused`: its stages,
 rules, board views, and shared saved queries nobody used in 90 days
 (guide#unused-setup); and `<space>#rules`: the rules its types run
-(guide#rules).
+(guide#rules). Every space reads `<space>#coverage`: how much of its
+estate is documented, fresh, and owned, and what is not (guide#dark-spots).
 
 Climb, and stop as soon as you can act:
 
@@ -13742,6 +13771,11 @@ views: []
     raises none. Its act is to write what they look for, or put their
     words on the page that has it. It ends by itself once the words find
     something;
+  - `dark-spot`: a diagram's boxes, a repository, or an area has no page,
+    no evidence, no owner, or one person who ever changed it (VAN-0004,
+    guide#dark-spots). One card for each diagram, repository, or area,
+    five to an owner, low severity. Its acts are to draft the page from
+    the code, to name an owner, or to say why not;
   - `milestone-late`: a milestone's forecast passes its date (see
     Forecasts);
   - `standard-departure`: a line departs from another with no exception,

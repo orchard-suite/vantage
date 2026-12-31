@@ -204,5 +204,6 @@ export const NO_BADGE: Readonly<Record<string, string>> = {
   audit: 'A page to look at.',
   'sign-in': 'Everyone does it.',
   rules: 'Runs by itself. The hub does the act, so nobody earns it.',
+  claims: 'Agents write the reasons, and a count of them would pay for weak ones.',
   filing: 'A rule a space sets. The agent keeps it, so nobody earns it.',
 };

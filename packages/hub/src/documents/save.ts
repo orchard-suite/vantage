@@ -43,6 +43,7 @@ import type { Finding } from '../render/tasks.ts';
 import { addressHeld, syncParts } from '../identity/things.ts';
 import { findDocumentQuotes, holdDocument } from '../graph/document-lines.ts';
 import { heldPage, keepPage } from '../pages/links.ts';
+import { keepThings } from '../estate/keep.ts';
 import { refreshAfterSave } from '../pages/refresh.ts';
 import { replacementId } from '../pages/aside.ts';
 import { keepUpdated } from '../pages/updated.ts';
@@ -282,24 +283,21 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     const replacedBy = await replacementId(ctx, tx, doc, facts.aside, facts.aside.replacedBy !== undefined && head ? loadStored(head.yaml, head.imports).document?.replaced_by : undefined, input.writer);
     const name = input.name && input.documentId === undefined ? input.name : facts.title ?? doc.name;
     const binds = facts.binds;
-    // Asked beside the update, so it is no trip of its own.
-    const [pages] = await Promise.all([
+    // Asked beside the update, so neither is a trip of its own.
+    const [pages, [had]] = await Promise.all([
       facts.page !== undefined || heldPage(tx, doc.id),
-      tx.query("update documents set head_version_id = $2, name = $3, search = to_tsvector('english', $4), search_text = $4, bind_sources = $5, bind_detail = $8, form = $6, parts = $7, archived = $9, for_agents = $10, replaced_by_id = $11, updated_at = now() where id = $1", [doc.id, id, name, `${name}${facts.searchAfterName}`, JSON.stringify(binds), facts.form, facts.parts ?? null, JSON.stringify(facts.bindDetail), facts.aside.archived, facts.aside.agents, replacedBy]),
+      tx.query<{ lines: boolean }>("update documents set head_version_id = $2, name = $3, search = to_tsvector('english', $4), search_text = $4, bind_sources = $5, bind_detail = $8, form = $6, parts = $7, archived = $9, for_agents = $10, replaced_by_id = $11, updated_at = now() where id = $1 returning exists (select 1 from supports where holder_id = $1) as lines", [doc.id, id, name, `${name}${facts.searchAfterName}`, JSON.stringify(binds), facts.form, facts.parts ?? null, JSON.stringify(facts.bindDetail), facts.aside.archived, facts.aside.agents, replacedBy]),
+      // Those who follow a bundle that holds it hear of the change, once a burst of saves settles (VAN-3049).
+      queueBundleNotices(tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id }),
     ]);
     // Every view, box, page, and section keeps its id across saves (VAN-3045).
-    const at = { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id };
-    const synced = syncParts(tx, at, id, facts.things);
-    // What its parts rest on, once each has its id: a source that is not there, or that does not say a quote, refuses the save (VAN-3221).
-    // A document that rests on nothing waits for no id, so letting go of old lines is no trip of its own.
-    if (facts.grounds.length) await synced;
-    const [claimed] = await Promise.all([holdDocument(ctx, tx, { ...at, slug: doc.slug }, facts.grounds, input.writer), synced]);
+    await syncParts(tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id }, id, facts.things);
+    // What its parts rest on, once each has its id: a source that is not there, or that does not say a quote, refuses the save (VAN-3221). A document that rests on nothing, and did not before, sends nothing for it.
+    const claimed = facts.grounds.length || had?.lines ? await holdDocument(ctx, tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id, slug: doc.slug }, facts.grounds, input.writer) : [];
     // Each comment on a part of it finds its words again, or says they changed (VAN-3048).
     if (commented.length) await followDocument(tx, log, doc.id, facts.words);
     // A line that matches the workspace's patterns holds this version from bundle readers (VAN-2012).
     await holdIfSensitive(ctx, tx, doc, { id, yaml, attachments }, head);
-    // Those who follow a bundle that holds it hear of the change, once a burst of saves settles (VAN-3049).
-    await queueBundleNotices(tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id });
     phases.lap('head');
     const { moved, pageCited } = await indexDocument(tx, input.orgId, doc.id, id, facts.cites);
     // A spine's seams are what an approved item's records sit on (VAN-3111).
@@ -317,6 +315,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     await indexLinks(tx, input.orgId, input.workspaceId, doc.id, facts.away);
     // What its pages embed, name, and rest on, which says when they go out of date (VAN-3047).
     if (pages) await keepPage(ctx, tx, { orgId: input.orgId, id: doc.id, workspaceId: input.workspaceId, versionId: id, form: facts.form }, facts.page, input.writer, new Set(Object.keys(input.together ?? {})));
+    // What it says of the estate, which a run of the detectors measures (VAN-0004).
+    const estate = keepThings(tx, { orgId: input.orgId, id: doc.id }, facts.estate);
     // Which version last changed each page, and who made it (VAN-3046).
     if (pages) await keepUpdated(tx, doc.id, { id, yaml, attachments, at: made!.created_at, userId: creditOf(input, head) }, input.credit === 'carry' && head !== undefined);
     await askSites(tx, input.orgId, facts.sites);
@@ -325,7 +325,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     if (terms) log.info('save.glossary', { documentId: doc.id, terms });
     // Everything its pages name, its own new terms among them (VANW-267).
     const names = indexNames(tx, input.orgId, { kind: 'document', id: doc.id, version: id }, facts.names);
-    const [broken, stranded] = await Promise.all([brokenLinks(tx, doc.id, facts.holds), strandedItems(tx, doc.id, facts.holds), names]);
+    const [broken, stranded] = await Promise.all([brokenLinks(tx, doc.id, facts.holds), strandedItems(tx, doc.id, facts.holds), names, estate]);
     if (broken.length) log.info('save.links.broken', { documentId: doc.id, broken: broken.length });
     if (stranded.length) log.info('save.links.stranded', { documentId: doc.id, stranded: stranded.length });
     phases.lap('links');

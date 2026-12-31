@@ -5,6 +5,7 @@ import { agent } from '../mcp/testing.ts';
 import { RECORD } from '../decisions/test-kit.ts';
 import { runDetectors } from '../insights/run.ts';
 import { stalePage } from '../insights/detectors/stale-page.ts';
+import { darkSpot } from '../insights/detectors/dark-spot.ts';
 import { createAgent } from '../auth/agents.ts';
 import { readEmbed } from '../embeds/read.ts';
 import { findItem } from '../tracking/access.ts';
@@ -180,5 +181,54 @@ describe('pages', () => {
     expect(pages).toContain('out of date: ');
     const rows = (await searchRows(t.ctx, bob.principal, 'Handbook')).rows as SearchRow[];
     expect(rows.find((r) => r.href.endsWith('/handbook'))).toMatchObject({ stale: `${item} was dropped` });
+  });
+
+  test('a dark spot names the box with no page and the repository only one person changes; an agent or a person ends it, an answer holds, and the space counts what is documented', async () => {
+    const { t, ada, bob, a, send } = await seeded();
+    const look = () => runDetectors(t.ctx, ada.principal.orgId, 'event', [darkSpot]);
+    const cards = () => t.ctx.db.query<{ key: string; title: string; class: string; subject: string; id: string }>("select key, title, class, id, labels ->> 'subject' as subject from items where labels ->> 'detector' = 'dark-spot' order by number");
+    const read = () => a.call('vantage_read', { addresses: ['shop#coverage'] });
+    // Two people commit to the estate, and one of them alone to the shop's code.
+    const commit = (n: number, email: string, path: string) => ({ sha: `${n}`.padStart(7, 'd'), at: new Date(Date.now() - n * 1000).toISOString(), title: `change ${n}`, author: { email }, files: [{ path }] });
+    const code = (repository: string, email: string, n: number) => ({ repository, branch: 'main', head: '1'.padStart(7, 'd'), counted: true, commits: Array.from({ length: n }, (_, i) => commit(i + 1, email, 'src/api/index.ts')) });
+    const made = await t.json('/api/v1/workspaces/shop/connectors', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop code', slug: 'shop-code', connector: 'push', clientId: 'c-git' }) });
+    const push = async (...changes: readonly unknown[]): Promise<void> => {
+      expect((await t.json(`/api/v1/connector/${made.body['id'] as string}/batches`, { method: 'POST', headers: await t.connector('c-git'), body: JSON.stringify({ partial: true, entities: [], changes }) })).status).toBe(202);
+      await createWorker(t.ctx).drain();
+    };
+    await push(code('github.com/acme/shop', 'ada@example.com', 25), code('github.com/acme/till', 'bob@example.com', 3));
+    await look();
+    const text = await read();
+    expect(text).toMatch(/shop: 2 of \d+ boxes and repositories have a page/);
+    expect(text).toContain('shop/map#orders-db');
+    expect(text).toMatch(/repository github\.com\/acme\/till {2}.*no page/);
+    const first = await cards();
+    const map = first.find((c) => c.subject.startsWith('diagram:'))!;
+    expect(first.find((c) => c.subject === 'repository:github.com/acme/shop')!.title).toBe('Only ada@example.com has changed acme/shop');
+    // The space's page reads the same counts, and names what is missing.
+    const shown = (await t.ctx.db.query<{ missing: { name: string }[] }>("select c.missing from space_coverage c join workspaces w on w.id = c.workspace_id where w.slug = 'shop'"))[0]!;
+    expect(shown.missing.map((m) => m.name)).toContain('acme/till');
+    // A person says who owns the till; only someone who answers for it, or a lead, names the next.
+    const till = first.find((c) => c.subject === 'repository:github.com/acme/till')!;
+    expect((await send('POST', `/insights/${till.key}/settle`, { owner: 'nobody@example.com' })).status).toBe(404);
+    expect((await send('POST', `/insights/${till.key}/settle`, { owner: 'ada@example.com' })).body['line']).toContain('stays open for the rest');
+    expect((await send('POST', `/insights/${till.key}/settle`, { owner: 'me' }, bob.headers)).status).toBe(403);
+    expect(await a.call('vantage_patch', { edits: [{ address: 'shop#coverage', op: 'set', path: 'github.com/acme/till', value: 'bob@example.com' }] })).toContain('bob@example.com answers for acme/till');
+    // Someone says why the till needs no page: the same facts raise it no more.
+    await move(t.ctx, ada.principal, till.key, { to: 'dismissed', note: 'It goes away next month.' }, 'm1');
+    expect((await look()).raised).toEqual([]);
+    // An agent writes the page the boxes lack, and the hub ends the card itself.
+    const boxes = [...text.matchAll(/shop\/map#([a-z-]+) /g)].map((m) => m[1]!);
+    expect(boxes.length).toBeGreaterThan(0);
+    const files = boxes.map((b) => `  - { to: ${b}, files: [src/${b}/], commit: aaa1111 }\n`).join('');
+    await a.call('vantage_read', { addresses: ['shop/map', 'shop/map/pages/guide.md'] });
+    await a.call('vantage_write', { writes: [{ address: 'shop/map', text: `${MAP}${files}` }, { address: 'shop/map/pages/guide.md', text: `## Buy {#buy}\n\nThe [[shop-api]] takes the order. It needs ${boxes.map((b) => `[[${b}]]`).join(', ')}.\n` }] });
+    await look();
+    expect((await cards()).find((c) => c.key === map.key)).toMatchObject({ title: expect.stringContaining('Only one person'), class: 'not-started' });
+    // A second person works on that code, and someone answers for its repository: nothing is missing, and every card has ended.
+    await push({ ...code('github.com/acme/shop', 'bob@example.com', 0), head: '99ddddd', commits: [{ ...commit(99, 'bob@example.com', 'src/api/index.ts'), at: new Date().toISOString() }] });
+    expect((await send('POST', `/insights/${first.find((c) => c.subject === 'repository:github.com/acme/shop')!.key}/settle`, { owner: 'me' })).status).toBe(200);
+    await look();
+    expect((await cards()).map((c) => c.class)).toEqual(['parked', 'parked', 'parked']);
   });
 });

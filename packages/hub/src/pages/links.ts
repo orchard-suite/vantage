@@ -98,8 +98,9 @@ export async function keepPage(ctx: AppContext, tx: Db, doc: Parameters<typeof i
   }
   // A guide reads its own evidence, feature by feature, and drafts the page itself (guide/coverage.ts): its code is never told of twice.
   const rests = doc.form !== 'guide';
+  // A diagram's owner, named before it held a page, keeps the first page it gets.
   await tx.query(
-    `insert into page_keep (document_id, org_id, repository, ties, read_version_id) values ($1, $2, $3, $4, $5)
+    `insert into page_keep (document_id, org_id, repository, ties, read_version_id, owner_id) values ($1, $2, $3, $4, $5, (select owner_id from thing_owners where org_id = $2 and kind = 'diagram' and key = $1))
        on conflict (document_id) do update set repository = excluded.repository, ties = excluded.ties, read_version_id = excluded.read_version_id`,
     [doc.id, doc.orgId, (rests && page.repository) || null, JSON.stringify(rests ? page.ties : []), doc.versionId],
   );

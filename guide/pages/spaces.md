@@ -28,6 +28,14 @@ The colored word at the top says how the space is doing. The large card under it
 
 Below that are things that are stuck, things to decide, and things to tidy up. The numbers on the right count the last two weeks.
 
+**Library** shows three more numbers about the boxes in the space's diagrams and the repositories it works on:
+
+- **Documented**: how many have a page.
+- **Fresh**: how many of those pages are up to date.
+- **Owned**: how many have a person who answers for them.
+
+Open **What is missing most** to see where to start. Vantage also makes [an insight](view:insights#dark-spots) for each gap.
+
 ## See what changed
 
 Press **Activity** in the space's menu.

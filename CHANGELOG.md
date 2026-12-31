@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.167.1](https://github.com/orchard-suite/vantage/compare/v11.167.0...v11.167.1) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** save plain documents as cheaply again ([55a7c24](https://github.com/orchard-suite/vantage/commit/55a7c24a1a7e928bc17c044b89cd59beeb261fab))
+* **vantage:** send the bundle notice with the save ([1d050b2](https://github.com/orchard-suite/vantage/commit/1d050b2c9005525bbd737d4c2eaf884d138d5cf0))
+
+## [11.167.0](https://github.com/orchard-suite/vantage/compare/v11.166.1...v11.167.0) (2026-12-31)
+
+### Features
+
+* **vantage:** find what nobody documented or owns ([342bc7d](https://github.com/orchard-suite/vantage/commit/342bc7d872fc2c8a95f716cc360b44a61deb0929))
+* **vantage:** show and answer dark spots ([e0ddba0](https://github.com/orchard-suite/vantage/commit/e0ddba043142da97d64c9e116d7d8ca0c7546a58))
+
+### Bug Fixes
+
+* **vantage:** count a support line as evidence ([18b2118](https://github.com/orchard-suite/vantage/commit/18b2118d47e759eb3d4948ded93dde86ed6c4e56))
+
 ## [11.166.1](https://github.com/orchard-suite/vantage/compare/v11.166.0...v11.166.1) (2026-12-31)
 
 ### Bug Fixes
