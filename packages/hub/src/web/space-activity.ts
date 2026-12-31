@@ -18,6 +18,8 @@ const SAID: Readonly<Record<string, string>> = {
   'comment.resolve': 'settled a note on',
   'comment.reopen': 'opened again a note on',
   'comment.delete': 'took back a note on',
+  'reaction.add': 'reacted on',
+  'reaction.remove': 'took back a reaction on',
   'publication.create': 'set up',
   'publication.update': 'changed',
   'publication.delete': 'removed a publication',
