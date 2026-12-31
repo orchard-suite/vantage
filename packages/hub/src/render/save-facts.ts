@@ -13,6 +13,7 @@ import { wordsInViews, type ViewWords } from './view-words.ts';
 import { sitesIn } from '../sites/named.ts';
 import { boxHash, type Part } from '../identity/things.ts';
 import type { PageFacts } from '../pages/kept.ts';
+import { asideOf, type AsideFacts } from '../pages/aside-model.ts';
 
 export interface SaveFacts {
   readonly title: string | undefined;
@@ -42,6 +43,8 @@ export interface SaveFacts {
   readonly things: readonly Part[];
   /** Its glossary pages and their terms (VAN-3099). */
   readonly glossaries: readonly GlossaryFacts[];
+  /** Whether it is archived, replaced, or for agents (VAN-3046). */
+  readonly aside: AsideFacts;
   /** What its pages embed, name, and rest on, which says when they go out of date (VAN-3047); absent when it holds no page. */
   readonly page?: PageFacts;
   /** The words of the views that hold comments on parts of them, so the comments follow the save (VAN-3048). */
@@ -166,6 +169,7 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
     form,
     parts: documentParts(model, form, assets),
     things: model ? partsOf(model, assets) : [],
+    aside: asideOf(loaded.document),
     glossaries: model ? glossariesOf(model, assets) : [],
     ...(page ? { page } : {}),
     words: model && commented.length ? wordsInViews(model, assets, commented) : {},

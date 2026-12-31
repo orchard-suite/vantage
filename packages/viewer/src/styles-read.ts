@@ -97,6 +97,7 @@ ${PROMPT_CSS}
 .v-read-list a{display:block;padding:4px 8px 4px calc(8px + var(--depth,0) * 12px);border-radius:var(--r-s);color:var(--ink2);font-size:var(--fs-s);line-height:1.4;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v-read-list a:hover{background:var(--hover);color:var(--ink)}
 .v-read-list a.on{background:var(--accent-soft);color:var(--accent-ink);font-weight:590}
+.v-read-editing .v-read-page>.v-prose,.v-read-editing .v-read-toc,.v-read-editing .v-read-tocbtn{display:none!important}
 .v-read-empty{color:var(--muted);padding:24px 0}
 .v-reading-beside .v-read-toc,.v-read.v-read-notoc .v-read-toc{display:none}
 .v-reading-beside .v-read-tocbtn{display:inline-flex}

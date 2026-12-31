@@ -40,8 +40,6 @@ interface Row {
 export interface PartRefs {
   readonly doc: string;
   readonly refs: readonly string[];
-  /** The part's own id, by which a page that embeds it holds it. */
-  readonly embedded?: string;
 }
 
 /** The names a link into a document gives a part of it: a box or view by its id, a heading as view#heading. */
@@ -62,15 +60,15 @@ async function partRefs(ctx: Pick<AppContext, 'db'>, t: Thing): Promise<PartRefs
 
 export async function linkedFrom(ctx: Pick<AppContext, 'db'>, p: Principal, thing: Thing, limit = 50): Promise<LinkedFrom> {
   const part = await partRefs(ctx, thing);
-  if (part) return linkedToPart(ctx, p, thing.org_id, { ...part, embedded: thing.id }, limit);
+  if (part) return linkedToPart(ctx, p, thing.org_id, part, limit, thing.id);
   return sourcesOf(ctx, p, thing.org_id, await ctx.db.query<Row>('select source_id, place_kind, place_id, rel from link_index where target_id = $1 and source_id <> $1 order by source_id, place_kind, place_id', [thing.id]), limit);
 }
 
-/** What links to parts of one document, by the names a link gives them. */
-export async function linkedToPart(ctx: Pick<AppContext, 'db'>, p: Principal, orgId: string, part: PartRefs, limit = 50): Promise<LinkedFrom> {
+/** What links to parts of one document, by the names a link gives them; `whole` is a part's own id, which an embed of it names (VAN-3047). */
+export async function linkedToPart(ctx: Pick<AppContext, 'db'>, p: Principal, orgId: string, part: PartRefs, limit = 50, whole: string | null = null): Promise<LinkedFrom> {
   const rows = await ctx.db.query<Row>(
-    "select source_id, place_kind, place_id, rel from link_index where ((target_id = $1 and (target_ref = any($2::text[]) or split_part(target_ref, '/', 1) = any($2::text[]) or split_part(target_ref, '/', 2) = any($2::text[]))) or (target_id = $3 and rel = 'embed')) and source_id <> $1 order by source_id, place_kind, place_id",
-    [part.doc, part.refs, part.embedded ?? null],
+    "select source_id, place_kind, place_id, rel from link_index where ((target_id = $1 and (target_ref = any($2::text[]) or split_part(target_ref, '/', 1) = any($2::text[]) or split_part(target_ref, '/', 2) = any($2::text[]))) or (target_id = $3::text and rel = 'embed')) and source_id <> $1 order by source_id, place_kind, place_id",
+    [part.doc, part.refs, whole],
   );
   return sourcesOf(ctx, p, orgId, rows, limit);
 }

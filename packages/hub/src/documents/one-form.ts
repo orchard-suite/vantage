@@ -21,7 +21,7 @@ import { deleteDocument } from './delete.ts';
 import { awaySlugs, type AwayData } from './away.ts';
 import { checkDocument } from './check.ts';
 import { editDocument, type EditOperation } from './edit.ts';
-import { folderAt, folderIn } from './folders.ts';
+import { fileDocument, folderAt, folderIn } from './folders.ts';
 import { indexLinks, linkingDocuments } from './links.ts';
 import { documentsOf } from './model.ts';
 import type { MoveActor } from './move.ts';
@@ -136,13 +136,13 @@ async function moveOne(ctx: AppContext, actor: Actor, source: { readonly documen
   // A document that is gone leaves a folder where it sat, which keeps its slug; a diagram at the top takes a folder of its name.
   const sat = (await ctx.db.query<{ folder_id: string | null }>('select folder_id from documents where id = $1', [from.id]))[0]?.folder_id ?? null;
   const home = folder === undefined ? sat : await ctx.db.transaction((tx) => folderIn(tx, ctx.log, actor, source.workspace.id, plan.whole ? sat : null, folder, plan.whole ? from.slug : undefined));
-  if (!plan.whole && home !== sat) await ctx.db.query('update documents set folder_id = $2 where id = $1', [from.id, home]);
+  if (!plan.whole && home !== sat) await fileDocument(ctx.db, from.id, home);
   for (const [i, piece] of plan.pieces.entries()) {
     const to = made[i]!;
     await splitViews(ctx, actor, { document: now, workspace: source.workspace }, [piece.view], { document: to, workspace: source.workspace });
     await ctx.db.transaction(async (tx) => {
       const inside = piece.group ? await folderAt(tx, ctx.log, actor, source.workspace.id, home, piece.group.split('/').map((g) => g.trim()).filter(Boolean)) : home;
-      await tx.query('update documents set folder_id = $2 where id = $1', [to.id, inside]);
+      await fileDocument(tx, to.id, inside);
       for (const table of ['comments', 'reactions', 'guest_links']) await tx.query(`update ${table} set document_id = $3 where document_id = $1 and view_id = $2`, [from.id, piece.view, to.id]);
     });
   }

@@ -73,6 +73,7 @@ export type HubEmbed = { readonly address: string } & (
       readonly more?: number;
     }
 );
+
 /** A link as the document holds it, which a drawn arrow may stand for several of. */
 export interface LinkName {
   readonly from: string;

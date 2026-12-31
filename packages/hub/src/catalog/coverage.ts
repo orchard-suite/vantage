@@ -79,6 +79,8 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   sprout_conversation_rows: part('workspace'),
   links: part('document'),
   deck_rows: part('document'),
+  document_editions: part('document'),
+  page_updates: part('document'),
   style_editions: part('document'),
   item_links: part('item'),
   item_named: part('item'),

@@ -152,8 +152,12 @@ features:
   surfaces:
     api:
     - GET /api/sites/:host/icon
+    - GET /api/v1/documents/:id/page/:view
+    - PUT /api/v1/documents/:id/page/:view
     - POST /api/v1/documents/:id/embeds
     - POST /api/v1/pages/confirm
+    - GET /api/v1/pages/fields
+    - PATCH /api/v1/pages/fields
     - GET /api/v1/pages/keeping
     - PATCH /api/v1/pages/keeping
     - GET /api/v1/workspaces/:workspace/documents/:doc/pages
@@ -1223,7 +1227,17 @@ features:
     - POST /api/v1/workspaces/:workspace/folders
     - DELETE /api/v1/workspaces/:workspace/folders/:folder
     - PATCH /api/v1/workspaces/:workspace/folders/:folder
+    - GET /api/v1/workspaces/:workspace/tree
+    - POST /api/v1/workspaces/:workspace/tree/move
     pages: [/library, "/?show=all", "/?show=shared", "/?show=starred", "/w/:workspace?tab=documents"]
+- id: page-templates
+  title: Page templates
+  domain: workspaces
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/workspaces/:workspace/page-templates
+    - POST /api/v1/documents/:id/template
 - id: search
   title: Search
   domain: workspaces

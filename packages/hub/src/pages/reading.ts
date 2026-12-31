@@ -155,7 +155,7 @@ async function pagesOf(ctx: AppContext, p: Principal, reach: ClimbReach, refs: r
        left join versions v on v.id = d.head_version_id
        left join things t on t.home_id = d.id and t.kind = 'view' and t.name = r.view and t.deleted_at is null
        ${accessView('$1', '$4', '$5')}
-      where d.workspace_id = any($1::text[]) and ${documentShown('d')} order by d.id, r.n`,
+      where d.workspace_id = any($1::text[]) and not d.archived and ${documentShown('d')} order by d.id, r.n`,
     [[...reach.workspaces], refs.map((r) => r.document), refs.map((r) => r.view ?? null), p.userId, [...p.teamIds]],
   );
   const near = new Map(refs.map((r, i) => [r.document, refs.length - i]));

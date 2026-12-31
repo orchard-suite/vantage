@@ -98,8 +98,8 @@ async function lostEmbeds(db: Db, orgId: string, ids: readonly string[] | null):
 /** Works out every page's reasons, or those of the pages named, and keeps what changed. Set by set, never a page at a time. */
 export async function refreshReasons(db: Db, orgId: string, documentIds?: readonly string[], now = new Date()): Promise<void> {
   const ids = documentIds ? [...documentIds] : null;
-  const pages = await db.query<Pick<KeepRow, 'document_id' | 'confirmed_at' | 'moved' | 'reasons' | 'stale_since' | 'due_at'> & { due: Date | null }>(
-    `select k.document_id, k.confirmed_at, k.moved, k.reasons, k.stale_since, k.due_at, ${DUE('$3')} as due
+  const pages = await db.query<Pick<KeepRow, 'document_id' | 'confirmed_at' | 'moved' | 'reasons' | 'stale_since' | 'due_at'> & { due: Date | null; archived: boolean }>(
+    `select k.document_id, k.confirmed_at, k.moved, k.reasons, k.stale_since, k.due_at, case when d.archived then null else ${DUE('$3')} end as due, d.archived
        from page_keep k join documents d on d.id = k.document_id join workspaces w on w.id = d.workspace_id where k.org_id = $1 and ${AMONG}`,
     [orgId, ids, WINDOW_DAYS],
   );
@@ -112,7 +112,8 @@ export async function refreshReasons(db: Db, orgId: string, documentIds?: readon
     found.get(e.document_id)?.push({ kind: 'embed', what: e.what, at: e.at?.toISOString() ?? before?.at ?? now.toISOString() });
   }
   const changed = pages.flatMap((p) => {
-    const reasons = found.get(p.document_id)!.sort((a, b) => a.at.localeCompare(b.at) || a.what.localeCompare(b.what));
+    // Nobody keeps an archived page right (VAN-3046).
+    const reasons = (p.archived ? [] : found.get(p.document_id)!).sort((a, b) => a.at.localeCompare(b.at) || a.what.localeCompare(b.what));
     const since = reasons[0]?.at ?? null;
     const same = JSON.stringify(reasons.map(canon)) === JSON.stringify(p.reasons.map(canon)) && (since && new Date(since).getTime()) === (p.stale_since?.getTime() ?? null) && (p.due?.getTime() ?? null) === (p.due_at?.getTime() ?? null);
     return same ? [] : [{ id: p.document_id, reasons, since, due: p.due }];

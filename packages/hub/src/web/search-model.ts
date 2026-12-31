@@ -24,6 +24,8 @@ export interface SearchRow extends PaletteHit {
   readonly line?: string;
   /** Why a document is out of date, its first reason, when it is (VAN-3047). */
   readonly stale?: string;
+  /** It is out of its space's main list: archived, replaced, or for agents only. */
+  readonly aside?: string;
   /** When it last changed, or the day it was decided. */
   readonly on?: string;
   /** A document's small picture of itself, where one is drawn. */

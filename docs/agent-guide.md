@@ -738,7 +738,139 @@ page embeds is a file in the working copy, or goes in `assets` once: one
 already attached stays while a page still names it, and goes with the save
 that stops naming it. A page someone else changed since you read it is
 merged line by line; when both changed the same lines the conflict comes
-back and nothing is saved.
+back and nothing is saved. A person may edit the same page in the browser
+(VAN-3046): it writes this same Markdown, and leaves every block they did
+not touch as you wrote it, byte for byte.
+
+### Page templates
+
+A page template says what a page of its kind must hold: its sections and
+who reads it (VAN-3046). `vantage_outline page-templates` lists the ones
+you may use. Vantage ships `meeting-notes`, `how-to`, `runbook`,
+`postmortem`, `system-overview`, `onboarding-guide`, `dashboard`, and
+`person-page`, and a space publishes its own.
+
+To write a page from one, read `page-templates/<name>` and what you were
+given (a box, an item, a page of notes, a repository's files) in one
+`vantage_read`. The answer holds the document to write, the page it starts
+as, and how the page names its evidence. Then write it, whole:
+
+```yaml
+title: Orders are late
+views:
+  - id: page
+    kind: doc
+    title: Orders are late
+    template: runbook          # stays on the page, so the check knows what it owes
+    file: pages/page.md
+    beside: map>requests       # the picture of the box it was filled from
+evidence:
+  - { to: page#fix-it, files: [ops/orders/], commit: 4f1c2ab }
+```
+
+- The page keeps its template. A section the template requires and the
+  page lacks is a warning that names the section
+  (`template-section-missing`), on every save. A section is found by its
+  anchor: reword a heading and keep the anchor, `## Put it right {#fix-it}`.
+- A section that still says only what the template said is a note
+  (`template-section-unwritten`).
+- A template that does not reach the page's space is a warning
+  (`template-unknown`).
+
+A template of a space's own is a document with a `template:` block and one
+page. Its `##` headings are the sections, and the words under each say what
+goes there:
+
+```yaml
+title: Release note
+template:
+  line: Tell people what changed in a release   # when to use it
+  audience: Everyone who uses the shop
+  optional: [known-faults]                       # every other ## section is required
+views:
+  - { id: page, kind: doc, title: Release note, file: pages/page.md }
+```
+
+An author of the space publishes it as a style is published, in editions:
+`vantage_styles` with its address and `publish: "<note>"`. It reaches the
+space itself and every space whose owner is this space's scope or sits
+under it. A page names it `template: shop/release-note` and is held to its
+newest edition, or `shop/release-note@2` for one that never changes. In the
+hub, people pick a template when they create a page, and publish one from
+its own page.
+
+### Page fields {#page-fields}
+
+A template may define fields: what a page says about itself beside its
+words (VAN-3046). A page carries the fields of its own template, then those
+of its folder's.
+
+```yaml
+template:
+  line: Tell people what changed in a release
+  audience: Everyone who uses the shop
+  fields:
+    - { id: shipped, name: Shipped, type: date }
+    - { id: state, name: State, type: choice, choices: [Draft, Sent] }
+    - { id: writers, name: Writers, type: person }
+```
+
+| Type | What the page writes | What a reader sees |
+|---|---|---|
+| `text` | words | the words |
+| `date` | a day, `2026-03-18` | the day |
+| `choice` | one of `choices` | the choice |
+| `person` | an email, or a list of them | the person, linked to the directory, with their role and manager |
+| `link` | a key, `space/document`, or a web address, or a list | the title, as a link |
+| `owner` | nothing: it is who keeps the page (guide#keeping-a-page) | the keeper |
+
+The page holds its values on its view:
+
+```yaml
+views:
+  - id: page
+    kind: doc
+    title: Price labels, week 12
+    fields:
+      date: 2026-03-18
+      attendees: [ada@example.com, bob@example.com]
+      series: Price labels
+    file: pages/page.md
+```
+
+- **Give a folder its template** with a folder step of a `vantage_move`
+  plan: `{ thing: shop, from: Meetings, template: meeting-notes }`, and an
+  empty `template` for none. Folders inside that name none take it too. It
+  gives pages fields and a new page its start; it never makes a page owe
+  sections.
+- Every field may stay empty. A value that does not fit is a warning
+  (`template-field-value`), and so is one no template defines
+  (`template-field-unknown`). Neither stops a save.
+- `vantage_outline shop/price-labels-week-12` lists each page's fields,
+  who each person is, and when the page was last updated and by whom. That
+  is read from its versions: never write "last updated" in a page, and
+  never copy a person's role or manager into one.
+
+### Archived pages, and pages for agents {#archived-pages}
+
+Three lines at the top of a document take it out of its space's list. It
+keeps its address, its history, and every link to it.
+
+```yaml
+title: Printing paper labels
+replaced_by: shop/prices-in-stores   # archived, and says where to go instead
+```
+
+| Line | When |
+|---|---|
+| `archived: true` | nobody uses it now, and nothing took its place |
+| `replaced_by: space/document` | a newer document took its place |
+| `for: agents` | it is written for agents, and people browsing do not need it |
+
+Patch the line in: a page that was replaced is archived, never deleted.
+Search and an outline mark an archived document and name what replaced it:
+read that one instead. An archived page is never out of date. A document
+`for: agents` is read, searched, and kept as any other.
 
 ### Glossary
 
@@ -3005,7 +3137,7 @@ an outline ends with it and with what links to the thing.
 
 A plan also files documents into folders and moves folders, which
 changes no address and rewrites no link (VAN-3045). A folder is named by
-its names from the top, split by `/` (`NetSuite / Knowledge`); an empty
+its names from the top, split by `/` (`Orders / Knowledge`); an empty
 path is the top of the space. A folder's name holds no `/`.
 
 - File a document: its step names the document and `folder`, the folder
@@ -3020,6 +3152,11 @@ path is the top of the space. A folder's name holds no `/`.
 - Make an empty folder: the space as `thing` and its path as
   `folder`. Drop one: `from` and `drop: true`; it must hold nothing as
   the plan leaves it.
+- Order what sits side by side: `before` on any of these steps, or alone.
+  Documents and folders beside each other share one order, the one people
+  see (VAN-3046). `before` takes the slug of the document or the name of
+  the folder the thing goes just before; empty puts it last. A thing
+  nobody placed comes after the placed ones, by name.
 
 Folders are made and moved first, then documents are filed, then folders
 dropped, so a document names its folder as the plan leaves the folders,
@@ -3027,15 +3164,15 @@ and a folder the plan empties can drop in the same act:
 
 ```json
 {"plan": [
-  {"thing": "ops", "from": "netsuite-kb", "folder": "NetSuite / Knowledge"},
-  {"thing": "ops/netsuite-today", "folder": "NetSuite"},
+  {"thing": "ops", "from": "orders-kb", "folder": "Orders / Knowledge"},
+  {"thing": "ops/orders-today", "folder": "Orders", "before": "Knowledge"},
   {"thing": "ops", "from": "one-off", "drop": true}
 ], "dryRun": true}
 ```
 
 A plan of only these steps you apply yourself, after its dry run; one
 that also changes an address waits for a person. Undo puts every
-document and folder back, and drops the folders the plan made.
+document and folder back in its old place, and drops the folders the plan made.
 
 A split moves some of a document's views into another document: write
 each view there first, with the boxes, relations, and page it draws, then
