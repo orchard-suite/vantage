@@ -3482,7 +3482,7 @@ export interface IndexTarget {
   power or a tool it lacks. The estate's layer is text at `instructions`,
   which only an admin changes; a workspace's is at
   `instructions/<workspace>`, which its owner or an admin changes; both
-  are read and written with the five verbs, at most 8,000 characters
+  are read and written with the five verbs, at most 16,000 characters
   each. Every version is kept (`sprout_layers`). Every saved version is
   live at once, and nothing runs on a save: the next session that opens
   reads it. `restore: <version>` in the header goes back in one act.

@@ -7954,7 +7954,8 @@ The kernel is the hub's own and says only how to work the hub. Below it:
 
 A lower layer narrows or adds within the ones above and never undoes
 them: where two disagree, the upper one holds. A write takes the text,
-with or without the header a read gives (at most 8,000 characters); a
+with or without the header a read gives (at most 16,000 characters,
+whichever layer it is); a
 patch swaps a line like any text. To go back, write only a header with
 `restore: <version>`: a text that was live before goes live at once. A
 session reads the layers when it opens, so an open conversation keeps

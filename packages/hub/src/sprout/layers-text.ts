@@ -45,7 +45,7 @@ import { workspaceAt } from '../text/workspace-at.ts';
 import type { ChangeResult } from '../text/change.ts';
 import { sproutLayers, type Layers } from './instructions.ts';
 import { DOMAIN_NAME, domainWords, spaceDomains } from './domains.ts';
-import { domainLayer, ESTATE, LAYER_MAX, layerVersion, layerVersions, liveDomains, liveLayers, livePersonas, personaLayer, saveLayer, workspaceLayer, type LayerKey, type LayerRow } from './layers.ts';
+import { domainLayer, ESTATE, layerVersion, layerVersions, liveDomains, liveLayers, livePersonas, overLayer, personaLayer, saveLayer, workspaceLayer, type LayerKey, type LayerRow } from './layers.ts';
 import { PERSONA_CALLED, SPROUT_NAME } from './contract.ts';
 import { followedPersona } from './persona-follow.ts';
 import { factsText } from './stack.ts';
@@ -331,7 +331,8 @@ export async function writeInstructions(ctx: AppContext, p: Principal, rest: str
     const kept = await saveEstate(ctx, p, { text: next, ...(old ? { whole: old.cards } : {}) });
     return { address, status: kept.same ? 'unchanged' : 'saved', version: String(kept.version), message: kept.same ? `${address} already says that; version ${kept.version} is live` : `saved ${address} as version ${kept.version}${restore !== undefined ? `, the text of version ${restore}` : ''}; it is live, and every Sprout conversation that opens from now on follows it` };
   }
-  if (next.length > LAYER_MAX) throw badRequest(`a layer holds at most ${LAYER_MAX} characters; this one has ${next.length}`);
+  const over = overLayer(next.length);
+  if (over) throw badRequest(over);
   const saved = await saveLayer(ctx.db, p.orgId, key, next, p.userId, { called });
   if (saved.same) return { address, status: state ? 'saved' : 'unchanged', version: String(saved.version), message: state ? `${state}; its text is unchanged, version ${saved.version}` : `${address} already says that; version ${saved.version} is live` };
   const target = ws ? `workspace:${ws.id}` : t.kind === 'persona' ? `persona:${t.name}` : t.kind === 'domain' ? `domain:${t.name}` : 'estate';

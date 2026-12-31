@@ -79,6 +79,19 @@ describe("Sprout's instruction layers", () => {
     expect(at('## You: your own, the sprout.instructions preference on your settings page\n\nCall me Eve.')).toBeGreaterThan(at('## Space shop'));
     expect((await eve.attempt('vantage_write', { writes: [{ address: 'instructions/@me', text: 'x' }] })).text).toContain('instructions/@me is read only');
   });
+
+  test("every kind of layer holds a department's whole rules, and one past the room says so with the stack's limit", async () => {
+    const rules = 'r'.repeat(16_000);
+    await admin.call('vantage_write', { writes: [{ address: 'instructions/domain/masonry', text: rules }, { address: 'instructions/shop', text: rules }] });
+    expect((await personStack(t.ctx, eveP, { space: 'shop' })).parts.find((x) => x.name === 'shop')?.text).toHaveLength(16_000);
+    for (const address of ['instructions', 'instructions/domain/masonry', 'instructions/shop', 'instructions/persona/default']) {
+      const no = await admin.attempt('vantage_write', { writes: [{ address, text: `${rules}r` }] });
+      expect(no.text).toContain('at most 16000 characters; this one has 16001, so cut 1');
+      expect(no.text).toContain('one stack of at most 44000');
+    }
+    await admin.call('vantage_write', { writes: [{ address: 'instructions/shop', text: 'Call orders jobs.' }] });
+  });
+
   test("a person's stack is the estate's, then the space's, then their own, and never a space they may not read", async () => {
     const stack = await personStack(t.ctx, eveP, { space: 'shop' });
     expect(stack.parts.map((x) => `${x.layer} ${x.name}`)).toEqual(['estate estate', 'program shop', 'person standing']);
