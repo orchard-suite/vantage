@@ -1,20 +1,36 @@
-/** One item's page (item-page.ts): the line that names what it is part of, the controls of its facts, its question card, its proposal's cards, and its forms. Its card, folds, and columns are look-item-card.ts. */
+/** One item's page (item-page.ts): its head (what it is, its title, what it is part of), the controls of its facts, its question card, its proposal's cards, and its forms. Its card, folds, and columns are look-item-card.ts. */
 export const ITEM_CSS = `
-.item-case{max-width:1180px;gap:20px}
-/* The one card under the title says where the item stands (VAN-5084), so the title carries no rule of its own. */
-.item-case .phead{padding-bottom:0;border-bottom:0}
-.ic-up{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:var(--fs-s);color:var(--muted)}
-.ic-up-l{font:var(--w-strong) var(--fs-s)/1 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
-.ic-up-step{display:inline-flex;align-items:center;gap:6px;min-width:0;color:var(--faint)}
-.ic-up-step a{display:inline-flex;align-items:center;min-height:24px;color:var(--muted);text-decoration:none;overflow-wrap:anywhere}
+.item-case{max-width:1180px;gap:14px}
+/* Three lines over the one card (VAN-5084): what it is, its title as wide as the page, and what it is part of. */
+.it-top{display:flex;flex-direction:column;gap:7px;min-width:0}
+.it-top h1{margin:0;font:400 var(--fs-3xl)/1.12 var(--display);letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:pretty}
+.it-top>form{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.it-top>form .field{flex:1 1 260px}
+.it-mark{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:26px;color:var(--ink2);font-size:var(--fs-s)}
+.it-mark>.ls-ty{flex:none;height:25px;padding:0 10px;font-size:var(--fs-m)}
+.it-key{display:none}
+.peek-b .it-key{display:inline-flex}
+.it-acts{display:inline-flex;align-items:center;gap:20px;margin-left:auto}
+.it-act{position:relative;display:inline-flex;align-items:center;gap:7px;min-height:26px;padding:0;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.it-act::after{content:"";position:absolute;inset:-9px -8px}
+.it-act:hover:not(:disabled){text-decoration:underline 1px;text-underline-offset:3px}
+.it-act:disabled{color:var(--faint);cursor:default}
+.it-act .sface{color:var(--leaf)}
+.ic-up{display:flex;align-items:center;gap:8px;min-width:0;color:var(--muted);font-size:var(--fs-s);white-space:nowrap}
+.ic-up>:not(.ic-parent){flex:none}
+.ic-up.open{flex-wrap:wrap;white-space:normal}
+.ic-up-step{display:inline-flex;align-items:center;gap:6px;color:var(--faint)}
+.ic-up.open>.ic-up-step{flex:0 1 auto}
+.ic-up-step a{color:var(--muted);text-decoration:none;overflow-wrap:anywhere}
 .ic-up-step a:hover{color:var(--ink);text-decoration:underline}
-.ic-up-more{display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:0 6px;border:1px solid var(--line2);border-radius:var(--r-pill);background:none;color:var(--muted);font:inherit;cursor:pointer}
-.ic-parent{display:inline-flex;align-items:center;gap:8px;min-height:30px;max-width:100%;padding:3px 10px 3px 8px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--sunken);color:var(--ink);font-size:var(--fs-m);text-decoration:none}
-.ic-parent:hover{border-color:var(--faint);background:var(--hover)}
-.ic-up-ask{flex:none;display:inline-flex;align-items:center;min-height:20px;padding:0 8px;border-radius:var(--r-pill);background:var(--accent-soft);color:var(--accent-ink);font-size:var(--fs-s);font-weight:var(--w-strong);white-space:nowrap}
-.ic-parent .key{flex:none;font:var(--fs-s) var(--mono);color:var(--muted);white-space:nowrap}
-.ic-parent .t{min-width:0;overflow-wrap:anywhere}
-.ic-up-st{flex:none;padding-left:8px;border-left:1px solid var(--line2);color:var(--ink2);font-size:var(--fs-s);white-space:nowrap}
+.ic-up-more{position:relative;display:inline-flex;align-items:center;min-height:24px;padding:0 4px;border:0;background:none;color:var(--muted);cursor:pointer}
+.ic-up-more:hover{color:var(--ink)}
+.ic-parent{position:relative;display:inline-flex;align-items:center;gap:8px;min-width:0;color:var(--ink);text-decoration:none}
+.ic-parent .t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ic-up.open .t{overflow-wrap:anywhere}
+.ic-parent:hover .t{text-decoration:underline 1px;text-underline-offset:3px}
+:is(.ic-up-more,.ic-parent)::after{content:"";position:absolute;inset:-10px -2px}
+.ic-up-ask{display:inline-flex;align-items:center;min-height:20px;padding:0 8px;border-radius:var(--r-pill);background:var(--accent-soft);color:var(--accent-ink);font-weight:var(--w-strong)}
 /* A fact a person may set reads as the fact, with a chevron: no box until it is opened. */
 .it-choice{width:auto;max-width:100%;field-sizing:content;height:auto;min-height:24px;padding:0 20px 0 0;border:0;border-radius:var(--r-xs);background-color:transparent;background-position:right 2px center}
 .case .psub{margin:0;color:var(--muted);font-size:var(--fs-s)}
@@ -23,8 +39,9 @@ export const ITEM_CSS = `
 .case .psub .key-chip,.case .psub a.key{color:var(--muted);text-decoration:none}
 .ic-says{margin:0;font:var(--w-medium) var(--fs-xl)/1.45 var(--font);color:var(--ink);text-wrap:pretty}
 .ip-ev a{color:var(--ink2);text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px}
-.ic-nobody{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
-.ic-nobody>.none{margin:0;color:var(--muted);font-size:var(--fs-m)}
+.ic-nobody{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.work-body.ic-nobody>.none{margin:0;color:var(--ink2);font-size:15px}
+.work-body.ic-nobody>.btn{margin:0}
 .ic-nobody>form{flex-basis:100%}
 .item-case .item-runs>h2{margin:0 0 10px;font:var(--w-strong) var(--fs-m) var(--font);color:var(--ink)}
 .it-fact-btn{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
@@ -53,10 +70,8 @@ form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 @container main (max-width:640px){
 .item-case .tl-h a.key{display:inline-block;min-width:44px;padding-block:14px;margin-block:-14px}
 .ip-card .ip-tick{width:44px;height:44px;margin:-14px}
-.it-fact-btn,.ic-up-step a,.case:not(.item-case) .psub a{min-height:44px}
-.ic-parent{min-height:44px;flex-wrap:wrap;row-gap:2px}
-.ic-parent .t{flex:1 1 0;min-width:12ch;overflow-wrap:break-word}
-.ic-parent .ic-up-st{padding-left:0;border-left:0}
+.it-fact-btn,.ic-up.open .ic-up-step a,.case:not(.item-case) .psub a{min-height:44px}
+.ic-up-st{margin-left:auto}
 }
 .ins-card .ins-lead{font-size:var(--fs-l);line-height:1.45;margin:0 0 12px;text-wrap:pretty}
 .ins-card .ins-acts{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px}

@@ -52,7 +52,7 @@ export function PickBox({ r }: { readonly r: ListRow }) {
 }
 
 /** What an item is, in a word: an epic, a story, a bug (VAN-3211). */
-const TypeChip = ({ t }: { readonly t: NonNullable<ListRow['type']> }) => <span className={`ls-ty ${t.tone}`}>{t.text}</span>;
+export const TypeChip = ({ t }: { readonly t: NonNullable<ListRow['type']> }) => <span className={`ls-ty ${t.tone}`}>{t.text}</span>;
 
 /** The one thing about an item that changes what a person does with it. */
 const FlagChip = ({ f }: { readonly f: RowFlag }) => (

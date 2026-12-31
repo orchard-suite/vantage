@@ -223,7 +223,7 @@ When your request is done, the page shows your words beside what was made. If it
 
    ![One request, with the choices for answering it](pictures/request-page.webp)
 
-3. Read the lines under the title. They say who asked, when, and how it came in. They also say if that person is a member of the space. Under **Asked by** you see everyone who asked.
+3. Look at **Asked by**: you see everyone who asked. Press **More details** to see when and how it came in, and if that person is a member of the space.
 4. Read what they need. It is under **In the words of**, with their name, so you know who "I" is.
 5. Choose one of three answers.
 
