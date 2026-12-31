@@ -101,7 +101,7 @@ export type Address =
   | { readonly kind: 'load'; readonly hours?: LoadHours; readonly part?: string }
   /** The load budgets (VAN-3107): calls, changes, and items, each by name with warn and limit. */
   | { readonly kind: 'load-budgets'; readonly part?: string }
-  /** The Control room (VAN-5048): the hub as a map, its needs, and the week's changes by people; admins and org readers. */
+  /** The Control room (VAN-5048): who has what, what it costs, what fails, and what needs an admin; every system role, and whoever looks after a team as that team. */
   | { readonly kind: 'hub'; readonly part?: string }
   /** The Sprout section of Admin (VAN-5021): `admin/sprout`, and `admin/sprout/<page>` for each page under it; every system role reads it. */
   | { readonly kind: 'sprout-console'; readonly address: string; readonly part?: string }

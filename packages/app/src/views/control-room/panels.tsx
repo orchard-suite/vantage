@@ -5,7 +5,7 @@ import type { Act } from '../../../../hub/src/web/sprout-console/blocks.ts';
 import { useDo, useReads } from '../sprout-console/do.ts';
 import { ConsoleForm } from '../sprout-console/form.tsx';
 import { Bar, Days, Mk, Quiet } from './bits.tsx';
-import { active, asks, changesOf, cutOf, failing, lately, money, nameOf, paceOf, pct, perDay, pl, scoped, sum, told, untold, used, type Shown } from '../../../../hub/src/web/admin-pane/facts.ts';
+import { active, asks, changesOf, countedIn, cutOf, failing, lately, leftOut, money, nameOf, paceOf, pct, perDay, pl, scoped, sum, told, untold, used, type Shown } from '../../../../hub/src/web/admin-pane/facts.ts';
 import type { Go } from './grid.tsx';
 
 interface PanelProps {
@@ -50,7 +50,7 @@ function Cuts<T extends string>({ of, on, label, onPick }: { readonly of: readon
 
 export function Needs({ x, go }: PanelProps) {
   return (
-    <Panel title="Needs you" side={<Cap>worst first</Cap>}>
+    <Panel title={x.m.team === undefined ? 'Needs you' : 'Needs an admin'} side={<Cap>worst first</Cap>}>
       {x.needs.map((n) => (
         <div key={n.id} className="li">
           <Mk is={n.tone === 'bad' ? 'fail' : 'gap'} />
@@ -69,13 +69,15 @@ export function Needs({ x, go }: PanelProps) {
           {n.detail ? <p>{n.detail}</p> : null}
         </div>
       ))}
-      {x.needs.length ? null : <None>Nothing here waits for you.</None>}
+      {x.needs.length ? null : <None>Nothing here waits for {x.m.team === undefined ? 'you' : 'an admin'}.</None>}
     </Panel>
   );
 }
 
 const MONEY = ['Day', 'Person', 'Space', 'Model', 'Job', 'Seats'] as const;
 type MoneyCut = (typeof MONEY)[number];
+/** The seats are bought for the whole organization, so a team has none of its own. */
+const TEAM_MONEY = MONEY.filter((c) => c !== 'Seats');
 const CUT = { Space: 'space', Model: 'model', Job: 'job' } as const;
 /** How many people a panel names. */
 const NAMED = 6;
@@ -114,7 +116,9 @@ export function Money({ x }: { readonly x: Shown }) {
   const days = perDay(m, rows.map((p) => p.spend));
   const pace = paceOf(m, days);
   const dark = m.computers ? x.people.filter((p) => untold(p) >= 0.005 && !p.sent) : [];
+  const out = leftOut(x);
   const says = [
+    ...(out ? [`This leaves out ${pl(out, 'person', 'people')} whose own numbers are not yours to see.`] : []),
     ...(!pace ? [] : [`About ${money(pace)} by the end of ${m.monthName} at this pace.`]),
     ...(dark.length ? [`${money(sum(dark.map(untold)))} of what was not reported is from ${pl(dark.length, 'person', 'people')} whose computers send Tally nothing.`] : []),
     ...(m.computers?.over && !scoped(x.s) ? [m.computers.over] : []),
@@ -134,14 +138,15 @@ export function Money({ x }: { readonly x: Shown }) {
       );
     if (cut === 'Seats') return <Seats x={x} />;
     if (cut === 'Person') {
+      const shut = x.people.filter((p) => p.hidden).length;
       const top = [...x.people].filter((p) => used(p) >= 0.005).sort((a, b) => used(b) - used(a)).slice(0, NAMED);
-      return top.length ? top.map((p) => <Bar key={p.id} name={p.name} v={used(p)} most={used(top[0]!)} told={told(p)} says={p.limit !== null && Math.abs(p.counted - used(p)) < 0.5 ? `${money(used(p))} of ${money(p.limit)}` : money(used(p))} />) : <None>Nobody here used any.</None>;
+      return top.length ? [...top.map((p) => <Bar key={p.id} name={p.name} v={used(p)} most={used(top[0]!)} told={told(p)} says={p.limit !== null && Math.abs(p.counted - used(p)) < 0.5 ? `${money(used(p))} of ${money(p.limit)}` : money(used(p))} />), shut ? <None key="shut">{pl(shut, 'more person', 'more people')}, whose own numbers are not yours to see.</None> : null] : <None>{shut ? 'What each of these people used is not yours to see.' : 'Nobody here used any.'}</None>;
     }
     const lines = cutOf(rows, CUT[cut]);
     return lines.length ? lines.map((l) => <Bar key={l.name} name={l.name} v={l.usd} most={Math.max(...lines.map((o) => o.usd))} says={money(l.usd)} />) : <None>Nothing was used.</None>;
   };
   return (
-    <Panel title="Money" whole={m.whole.money} side={<Cuts of={MONEY} on={cut} label="How the money is cut" onPick={setCut} />}>
+    <Panel title="Money" whole={m.whole.money} side={<Cuts of={m.team === undefined ? MONEY : TEAM_MONEY} on={cut} label="How the money is cut" onPick={setCut} />}>
       <p className="lead">
         {money(u)} <Quiet>used in {m.monthName}{u - r >= 1 ? <>, <span className="bad">{money(u - r)} never reported</span></> : u ? ', all of it reported' : ''}</Quiet>
       </p>
@@ -152,6 +157,8 @@ export function Money({ x }: { readonly x: Shown }) {
 
 const USE = ['Day', 'Rollout', 'Went quiet', 'Answers'] as const;
 type UseCut = (typeof USE)[number];
+/** The answers are rated for the whole organization together. */
+const TEAM_USE = USE.filter((c) => c !== 'Answers');
 
 /** The short form that writes to everyone who went quiet. */
 function Tip({ act }: { readonly act: Act }) {
@@ -175,18 +182,19 @@ export function Use({ x, go }: PanelProps) {
   const { m, people } = x;
   const all = m.everybody;
   const asked = all ? all.asked : perDay(m, people.map((p) => p.asked));
-  const n = all ? m.people.filter((p) => !p.away).length : people.length;
+  const every = countedIn(m);
+  const n = all ? every.length : people.length;
   const once = all ? all.active : people.filter(asks).length;
   const quiet = people.filter((p) => p.quiet);
   const body = (): ReactNode => {
     if (cut === 'Day') return <Days days={m.days} values={asked} says="Questions asked each day" />;
     if (cut === 'Rollout') {
-      const signed = (all ? m.people.filter((p) => !p.away) : people).filter((p) => !p.invited).length;
+      const signed = (all ? every : people).filter((p) => !p.invited).length;
       const week = all ? all.week : people.filter(lately).length;
       return ([['On the list', n], ['Signed in', signed], ['Asked once', once], ['Asked this week', week]] as const).map(([name, v]) => <Bar key={name} name={name} v={v} most={n} says={v.toLocaleString('en-US')} />);
     }
     if (cut === 'Went quiet') {
-      if (all) return <None>Who went quiet shows to a Platform admin or an organization reader.</None>;
+      if (all && !(m.team && quiet.length)) return <None>Who went quiet shows to a Platform admin or an organization reader.</None>;
       return quiet.length ? (
         <>
         {quiet.slice(0, NAMED).map((p) => (
@@ -217,9 +225,9 @@ export function Use({ x, go }: PanelProps) {
     );
   };
   return (
-    <Panel title="Use" whole={m.whole.use} side={<Cuts of={USE} on={cut} label="How use is cut" onPick={setCut} />}>
+    <Panel title="Use" whole={m.whole.use} side={<Cuts of={m.team === undefined ? USE : TEAM_USE} on={cut} label="How use is cut" onPick={setCut} />}>
       <p className="lead">
-        {once} of {n} <Quiet>people asked something, {pl(sum(asked), 'question')}{all && scoped(x.s) ? ', everyone together' : ''}</Quiet>
+        {once} of {n} <Quiet>people asked something, {pl(sum(asked), 'question')}{all && scoped(x.s) ? `, ${m.team === undefined ? 'everyone' : 'the team'} together` : ''}</Quiet>
       </p>
       {body()}
     </Panel>
@@ -230,7 +238,7 @@ export function Fails({ x, go }: PanelProps) {
   const f = failing(x);
   const top = f.tools.slice(0, NAMED);
   return (
-    <Panel title="What fails" whole={x.m.whole.fails} side={<Cap>{x.m.everybody ? 'by tool, everyone together' : 'people hit, by tool'}</Cap>}>
+    <Panel title="What fails" whole={x.m.whole.fails} side={<Cap>{x.m.everybody ? `by tool, ${x.m.team === undefined ? 'everyone' : 'the team'} together` : 'people hit, by tool'}</Cap>}>
       <p className="lead">
         {pct(f.n ? f.fails / f.n : 0)} <Quiet>of {f.n.toLocaleString('en-US')} calls failed</Quiet>
       </p>

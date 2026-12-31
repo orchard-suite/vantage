@@ -12,7 +12,7 @@ import { get } from '../../lib/api.ts';
 import { useReads } from '../sprout-console/do.ts';
 import { CallText, giving, HeadActs, SheetLine } from './acts.tsx';
 import { Days, Mk } from './bits.tsx';
-import { calls, deptPath, fails, inTeam, kin, lastWords, markOf, money, nameOf, pl, sum, told, untold, used } from '../../../../hub/src/web/admin-pane/facts.ts';
+import { calls, deptPath, fails, inTeam, kin, lastWords, markOf, money, nameOf, pl, showsOwn, sum, told, untold, used } from '../../../../hub/src/web/admin-pane/facts.ts';
 import type { Go } from './grid.tsx';
 
 const ROLE = { owner: 'Owns', edit: 'Can edit', read: 'Can read' } as const;
@@ -60,7 +60,7 @@ function Person({ m, p, sheet }: { readonly m: PaneModel; readonly p: PanePerson
   const have = m.tools.filter((t) => p.hold[t.id]);
   const not = m.tools.filter((t) => !p.hold[t.id]);
   const open = m.spaces.filter((w) => p.spaces[w.id]);
-  const use = !m.everybody;
+  const use = showsOwn(m, p);
   const counted = have.some((t) => p.hold[t.id]![0] !== null);
   const me = [`user:${p.id}`];
   const gaps = m.tools.filter((t) => p.gaps.includes(t.id));
@@ -83,7 +83,7 @@ function Person({ m, p, sheet }: { readonly m: PaneModel; readonly p: PanePerson
           {kin(m) === 'department' ? <>The rest of {nameOf(m, 'dept', p.depts[0])}</> : 'The rest of their team'} has {both(gaps.map((t) => t.name))}. They do not. {gives.length ? <CallText className="lnk" label="Give it" call={giving(me, { give: gives.map((t) => t.id) })} /> : null}
         </p>
       ) : null}
-      <Big of={[[money(used(p)), limit], [money(untold(p)), 'not reported'], ...(use ? [[fails(p).toLocaleString('en-US'), `of ${pl(calls(p), 'call')} failed`] as const] : [])]} />
+      {p.hidden ? <p className="mut">What they used and cost is not yours to see.</p> : <Big of={[[money(used(p)), limit], [money(untold(p)), 'not reported'], ...(use ? [[fails(p).toLocaleString('en-US'), `of ${pl(calls(p), 'call')} failed`] as const] : [])]} />}
       {used(p) ? <Days small days={m.days} values={p.spend} told={p.rep} seen={p.seen} says={`${money(used(p))} used, ${money(told(p))} reported`} /> : null}
       {p.sent ? <p className="mut">Their computers sent Tally {money(p.sent)} of agent work. Their agents reported {money(p.said ?? 0)} here.</p> : null}
       {sheet ? <HeadActs acts={sheet.acts} roster={sheet.roster ?? {}} /> : null}
@@ -97,7 +97,7 @@ function Person({ m, p, sheet }: { readonly m: PaneModel; readonly p: PanePerson
       })}
       {p.left && !open.length ? null : (
         <>
-          <H3 note={open.length}>Spaces</H3>
+          <H3 note={open.length}>{m.team === undefined ? 'Spaces' : 'Spaces of this team'}</H3>
           {open.map((w) => (
             <SheetLine key={w.id} mark={<i />} name={w.name} line={[ROLE[p.spaces[w.id]!], sheet?.ways?.[w.id]].filter(Boolean).join(', ')} act={sheet?.spaces?.[w.id]} />
           ))}

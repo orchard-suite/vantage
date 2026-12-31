@@ -391,7 +391,7 @@ export function App() {
         {docks && commentPage ? <LeaveAsk page={commentPage} drafts={commentLayer.drafts.length} /> : null}
       </div>
       <TabBar me={frame.user.id} on={here} shell={frame.shell} sprout={<SproutButton form="tab" at={!docks} />} hub={frame.user.hub} creates={creates} onPanel={togglePanel} onCreate={() => setCreate({})} />
-      <Palette open={palette !== null} start={palette ?? ''} admin={frame.user.hub} onClose={() => setPalette(null)} onAct={paletteAct} onItem={itemAct} />
+      <Palette open={palette !== null} start={palette ?? ''} admin={frame.user.hub} leads={frame.user.leads} onClose={() => setPalette(null)} onAct={paletteAct} onItem={itemAct} />
       <SpacePicker />
       <Create spaces={spaces} makesSpaces={frame.user.makesWorkspaces} open={create} onClose={() => setCreate(null)} />
       {pin ? (

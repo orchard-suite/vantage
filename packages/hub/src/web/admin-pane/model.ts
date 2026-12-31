@@ -37,6 +37,7 @@ import { computersPart, partsOf } from './parts.ts';
 import { seatsOf } from './seats.ts';
 import { tipAct, wholeOf } from './whole.ts';
 import type { About, Everybody, PaneChange, PaneModel, PanePerson, PaneTool, SpaceRole } from './shape.ts';
+import { teamPane, type Team } from './team.ts';
 import { spentIn, sum, type PersonMoney, type Spent } from './spent.ts';
 
 const MONTHS = 12;
@@ -133,13 +134,15 @@ async function answersOf(ctx: AppContext, orgId: string): Promise<PaneModel['ans
   ];
 }
 
-export async function paneModel(ctx: AppContext, p: Principal, asked?: string, now = new Date()): Promise<PaneModel> {
+/** The page for a system role; for one team, where a team is named, the same page with nothing of anyone else on it. */
+export async function paneModel(ctx: AppContext, p: Principal, asked?: string, now = new Date(), team?: Team): Promise<PaneModel> {
   const db = ctx.dbRead;
   const { orgId } = p;
   const month = monthAsked(asked, now);
   const key = monthKey(month);
   const today = dayOf(now);
-  const seesUse = readsPeople(p);
+  // A team's page is made from every count, and team.ts takes out what its reader may not see.
+  const seesUse = !!team || readsPeople(p);
   const s = await sproutSettings(db, orgId);
   const folk = await people(db, orgId);
   const everyone = folk.everyone;
@@ -229,7 +232,11 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     const u = a.undo && can(p, 'changes', 'act') && (!a.undo.platform || gives) ? a.undo : undefined;
     return { id: a.id, when: whenSaid(a.at, today), who: named(a.who), what: `${saidOf(a, named(a.whom))}${a.target ? ` ${named(a.target)}` : ''}`, ...aboutOf(a, base, byName), ...(u ? { undo: u } : {}) };
   });
-  return {
+  const ours = (id: string | undefined): boolean => !team || (id !== undefined && team.people.has(id));
+  const { shed } = held;
+  // A change that waits is the team's only where everyone it is for works there.
+  const waited: Held = team && shed.state === 'read' ? { ...held, shed: { ...shed, holds: { ...shed.holds, waiting: shed.holds.waiting.filter((w) => w.changes.every((c) => ours(byName.get(c.person?.toLowerCase() ?? '')?.id))) } } } : held;
+  const pane: PaneModel = {
     month: key,
     monthName: fullMonth(key),
     months: Array.from({ length: MONTHS }, (_, i) => monthKey(addMonths(monthStart(now), -i))).map((k) => ({ key: k, label: fullMonth(k, k.slice(0, 4) !== today.slice(0, 4)) })),
@@ -239,7 +246,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     apart: cost.apart,
     ...(spent.computers.state === 'read' && spent.gateway.state === 'read' ? { computers: overSaid(spent.computers.over) } : {}),
     ...(today.startsWith(key) ? { runs: monthDays(key, today).all.length } : {}),
-    needs: needsOf({ title, whom: (c) => (c.person ? named(c.person) : [...groups.byId.values()].find((t) => t.externalGroup && t.externalGroup === c.group)?.name) ?? c.name ?? 'somebody', hub: hubNeeds(facts, boxes), facts, problems, people: present, held, spent, gives, asks: seesUse ? asks : [], stranded, ...(setup ? { setup } : {}), spaceId: (slug) => bySlug.get(slug) }),
+    needs: needsOf({ title, whom: (c) => (c.person ? named(c.person) : [...groups.byId.values()].find((t) => t.externalGroup && t.externalGroup === c.group)?.name) ?? c.name ?? 'somebody', hub: hubNeeds(facts, boxes), facts, problems, people: present.filter((r) => ours(r.id)), held: waited, spent, gives, asks: seesUse ? asks.filter((a) => !team || team.open.has(a.person)) : [], ...(team ? { team: true } : {}), stranded, ...(setup ? { setup } : {}), spaceId: (slug) => bySlug.get(slug) }),
     parts: partsOf(boxes, computersPart(room, computers)),
     changes,
     seats: seatsOf(s.seat, can(p, 'sprout', 'act')),
@@ -250,6 +257,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     gives,
     says: saysOf(held, spent, seesUse),
   };
+  return team ? teamPane(pane, team, held.sprout, spent.days[0]!) : pane;
 }
 
 /** What waits for a second yes for one person, by their address: each tool, and where it is decided. */

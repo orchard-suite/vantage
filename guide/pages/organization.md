@@ -22,6 +22,8 @@ A person can often open a space because of their place in the tree. If you chang
 
 ## Give an area to somebody
 
+A steward who is no admin sees the people, tools, and costs of their area in [the control room](view:hub-settings#your-team).
+
 Every area should have a steward. **No steward** at the top lists the ones that do not.
 
 Ask Sprout: "Make Cy the steward of Payments." The stewards above get a say if your rules ask for that.

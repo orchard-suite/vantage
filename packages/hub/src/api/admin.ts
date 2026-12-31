@@ -63,7 +63,9 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   app.use('/admin/*', async (c, next) => {
     const p = c.get('principal');
     const room = roomOf(c.req.path);
-    if (room) requireRoom(p, room, c.req.method === 'GET' ? 'read' : 'act');
+    // A person's and a tool's sheet open to whoever looks after a team too, as that team: their own door judges it (admin-pane/open.ts).
+    if (c.req.method === 'GET' && /\/admin\/pane\/(person|tool)\/[^/]+$/.test(c.req.path)) principal(c);
+    else if (room) requireRoom(p, room, c.req.method === 'GET' ? 'read' : 'act');
     else requirePlatform(p);
     await next();
   });

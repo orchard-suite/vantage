@@ -87,6 +87,18 @@ Under **What runs**, each line is one part of Vantage with one number. A red or 
 
 This part is always about the whole hub, also when the page shows one team.
 
+## See your team, when you look after one {#your-team}
+
+You do not have to be an admin to use the control room. If you are the steward of an [area](view:organization), it opens for you as well. It shows the people who work in your area, and nobody else.
+
+![The control room of a person who looks after one team](pictures/one-team.webp)
+
+Press your face at the bottom left, then **Admin**. The sentence at the top counts your team, its tools, and what it cost. **What fails**, further down, says which tools break for your team.
+
+What one person used and cost is private. You see it for yourself, and for the people who report to you. All the others are added up in one line, **The rest of the team, together**. When that would be only one or two people, the page leaves them out of the totals, and says so.
+
+You can look here, and change nothing. **Needs an admin** says what to ask an admin for. What you may change for your area is still under **Records and standards** and **Organization and rules**, in the menu on the left.
+
 ---
 
 ## Change a setting for everyone

@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import { pageModel, world } from '../testing.ts';
 import type { PageModel } from './app-page.ts';
 import { PAGE_HEADER } from './app-paths.ts';
-import { agent } from '../mcp/testing.ts';
+import { agent, person as asPerson } from '../mcp/testing.ts';
+import { dayOf } from '../day.ts';
+import { replacePlaces } from '../people/managers.ts';
 import type { HubFacts } from './hub-facts.ts';
 import { hubNeeds } from './hub-parts.ts';
 import { cutOf, paceOf, failing, shownOf, used } from './admin-pane/facts.ts';
@@ -23,6 +25,56 @@ const control = world(async (t) => {
   const slug = (made.body as { slug: string }).slug;
   await t.json(`/api/v1/workspaces/${slug}/archive`, { method: 'POST', headers: admin });
   return { admin, slug, reader: (await t.bearer('reader', { system: 'reader' })).headers, orgReader: (await t.bearer('org-reader', { reader: true })).headers, plain: (await t.bearer('plain')).headers };
+});
+
+const TREE = `source: hub
+scopes:
+  - id: harbor
+    name: Harbor
+    kind: organization
+  - id: finance
+    name: Finance
+    kind: department
+    parent: harbor
+  - id: payments
+    name: Payments
+    kind: program
+    parent: finance
+    steward: steward@example.com
+  - id: ledger
+    name: Ledger
+    kind: program
+    parent: finance
+workspaces:
+  books: ledger
+  pay: payments
+`;
+const WORKS = { steward: 'payments', dan: 'payments', ann: 'payments', ben: 'payments', cy: 'payments', zed: 'ledger' } as const;
+type Worker = keyof typeof WORKS;
+/** What each asked and cost Sprout today: none of it, nor any sum of it, comes out twice the same. */
+const USD: Readonly<Record<Worker, number>> = { steward: 1, dan: 2, ann: 10, ben: 20, cy: 40, zed: 700 };
+
+/** Payments, which its steward leads and Dan, their report, works in with three more; and Ledger beside it, with Zed. */
+const team = world(async (t) => {
+  const admin = (await t.bearer('admin', { admin: true })).headers;
+  for (const name of ['Books', 'Pay']) await t.json('/api/v1/workspaces', { method: 'POST', headers: admin, body: JSON.stringify({ name }) });
+  await (await asPerson(t, admin)).call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] });
+  const ids = {} as Record<Worker, string>;
+  let orgId = '';
+  let headers: Record<string, string> = {};
+  for (const name of Object.keys(WORKS) as Worker[]) {
+    const b = await t.bearer(name);
+    ids[name] = b.principal.userId;
+    orgId = b.principal.orgId;
+    if (name === 'steward') headers = b.headers;
+    for (const slug of ['books', 'pay']) await t.json(`/api/v1/workspaces/${slug}/grants`, { method: 'POST', headers: admin, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: ids[name] }) });
+    await t.ctx.db.query('insert into sprout_person_days (org_id, user_id, day, turns, usd) values ($1, $2, $3::date, $4, $5)', [orgId, ids[name], dayOf(), USD[name], USD[name]]);
+    const counts = [['hub', '', 1, USD[name]], ['app', 'mail', USD[name], 1], ...(name === 'ann' ? [['app', 'press', 9, 9]] : name === 'zed' ? [['app', 'vault', 5, 5]] : [])];
+    for (const [what, key, n, total] of counts) await t.ctx.db.query('insert into sprout_person_counts (org_id, day, user_id, what, key, n, total) values ($1, $2::date, $3, $4, $5, $6, $7)', [orgId, dayOf(), ids[name], what, key, n, total]);
+  }
+  await t.ctx.db.query('insert into person_managers (org_id, user_id, manager_id) values ($1, $2, $3)', [orgId, ids.dan, ids.steward]);
+  await replacePlaces(t.ctx.db, orgId, (Object.keys(WORKS) as Worker[]).map((name) => ({ person: [`${name}@example.com`], scope: WORKS[name] })));
+  return { admin, steward: headers, orgId, ids };
 });
 
 describe('the Control room (VAN-5048)', () => {
@@ -98,6 +150,42 @@ describe('the Control room (VAN-5048)', () => {
     expect(await root.call('vantage_read', { addresses: ['hub#changed-by-people'] })).toContain(`POST /api/v1/admin/workspaces/${slug}/restore`);
     expect(await (await agent(t, reader)).call('vantage_read', { addresses: ['hub#what-runs'] })).toContain('Connectors:');
     expect((await (await agent(t, plain)).attempt('vantage_read', { addresses: ['hub'] })).text).toContain('for System readers, System admins, and Platform admins');
+  });
+
+  test('a team’s steward reads another team’s people, spaces, or numbers, or what one of their own used that is not theirs to see, on the page, by agent, or in a sheet', async () => {
+    const t = await team();
+    const { admin, steward, orgId, ids } = t.made;
+    const page = async () => (await pageModel(t, '/hub', steward, 'hub')).view;
+    const m = await page();
+    expect([m.team, m.people.map((x) => x.name).sort(), m.departments.map((d) => d.name), m.spaces.map((w) => w.slug)]).toEqual(['Payments', ['ann', 'ben', 'cy', 'dan', 'steward'], ['Payments'], ['pay']]);
+    expect(JSON.stringify(m)).not.toMatch(/zed|books|ledger|finance|vault|700/i);
+    // Their own numbers and their report's, and one line for the other three.
+    expect([m.people.filter((x) => used(x)).map((x) => [x.name, used(x)]).sort(), m.apart.map((a) => [a.people, used(a)])]).toEqual([[['dan', 2], ['steward', 1]], [[3, 70]]]);
+    expect(m.people.filter((x) => x.hidden).every((x) => x.last === null && !x.asked.length && !x.counted && x.limit === null && Object.values(x.hold).every(([n, bad]) => n === null && !bad))).toBe(true);
+    // Mail is counted for all five; Press, which only Ann has, is not.
+    expect([m.everybody?.tools['mail'], m.everybody?.tools['press'], failing(shownOf(m, {})).fails, m.everybody?.asked.at(-1)]).toEqual([[73, 5], [0, 0], 5, 73]);
+    expect([m.parts, m.changes, m.answers, m.seats, m.gives, Object.values(m.whole).flat()]).toEqual([[], [], [], {}, false, []]);
+
+    const bot = await agent(t, steward);
+    const text = await bot.call('vantage_read', { addresses: ['hub'] });
+    expect(text).toContain('Payments: 5 people');
+    expect(text).not.toMatch(/zed|books|ledger|vault|700|## What runs/i);
+    expect(text.split('\n').find((l) => l.startsWith('- ann '))).not.toMatch(/\$|last used/);
+
+    const sheet = (at: string) => t.json(`/api/v1/admin/pane/${at}`, { headers: steward });
+    const ann = (await sheet(`person/${ids.ann}`)).body as { acts: unknown[]; groups: unknown[]; ways: Record<string, string> };
+    expect([ann.acts, ann.groups, Object.values(ann.ways)]).toEqual([[], [], ['by their own grant']]);
+    expect([(await sheet(`person/${ids.zed}`)).status, (await sheet('part/keys')).status, (await sheet('tool/vault')).body]).toEqual([404, 403, { acts: [], groups: [] }]);
+    expect((await t.json('/api/v1/admin/tools', { method: 'POST', headers: steward, body: JSON.stringify({ who: [`user:${ids.ann}`], give: ['mail'] }) })).status).toBe(403);
+
+    // With two left, their total would say whose it is; with a grant on the scope, each is theirs to see.
+    await t.ctx.db.query("update person_places set scope = 'ledger' where org_id = $1 and address = 'cy@example.com'", [orgId]);
+    const few = await page();
+    expect([few.apart, [...few.people].reduce((n, x) => n + used(x), 0), few.everybody?.asked.at(-1), few.everybody?.tools['mail'], few.says.at(-1)?.includes('leave out 2 people')]).toEqual([[], 3, 3, [3, 2], true]);
+    await t.ctx.db.query("insert into analytics_grants (id, org_id, scope, subject_kind, subject_id, granted_by) values ('g1', $1, 'payments', 'user', $2, $2)", [orgId, ids.steward]);
+    const granted = await page();
+    expect([granted.everybody, granted.people.map((x) => used(x)).sort((a, b) => a - b), JSON.stringify(granted).includes('zed')]).toEqual([undefined, [1, 2, 10, 20], false]);
+    expect((await pageModel(t, '/hub', admin, 'hub')).view.people.some((x) => x.name === 'zed')).toBe(true);
   });
 
   test('only a Platform admin gives a tool: a team as its group, a person by themself, held at once, and undone; one that needs a second yes waits and is not said to be held; a take that a viewer’s token may not make changes nothing', async () => {

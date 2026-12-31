@@ -23,6 +23,7 @@ pictures:
   - {name: one-grouped, at: '/hub?by=department', size: {width: 1700, height: 1100}, of: 'css .gridbox', pad: 10, steps: [{press: 'css .wg .gn >> nth=0'}]}
   - {name: one-needs, at: /hub, size: {width: 1300, height: 2300}, of: 'css .bpan:has(h2:text-is("Needs you"))', pad: 10}
   - {name: one-runs, at: /hub, size: {width: 1300, height: 2300}, of: 'css .bpan:has(h2:text-is("What runs"))', pad: 10}
+  - {name: one-team, at: /hub, size: {width: 1700, height: 1240}, of: css body, crop: {height: 1010}, steps: [{type: Sam, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {press: 'button "See Vantage as them"'}, {see: css .view-as}, {open: /hub}, {see: 'css .op'}]}
   - {name: admin-menu, at: /hub, size: {width: 1300, height: 960}, of: 'css .st-nav'}
   - {name: hub-limits, at: /admin/settings, crop: {x: 218, height: 700}}
   - {name: hub-notices, at: '/admin/settings?tab=notices', crop: {x: 218, y: 70, height: 260}}
