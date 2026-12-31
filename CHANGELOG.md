@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.183.0](https://github.com/orchard-suite/vantage/compare/v11.182.5...v11.183.0) (2026-12-31)
+
+### Features
+
+* **vantage:** fold chat updates into one line ([f6711ec](https://github.com/orchard-suite/vantage/commit/f6711ec4258c2cbfd8004bb573b041a940c23522))
+
 ## [11.182.5](https://github.com/orchard-suite/vantage/compare/v11.182.4...v11.182.5) (2026-12-31)
 
 ### Bug Fixes
