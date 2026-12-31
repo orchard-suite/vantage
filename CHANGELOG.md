@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.153.4](https://github.com/orchard-suite/vantage/compare/v11.153.3...v11.153.4) (2026-12-31)
+
+### Bug Fixes
+
+* **vantage:** read the hub's gauges in one process ([e4e5887](https://github.com/orchard-suite/vantage/commit/e4e588703c5354d0990a64d15d7846a01df785da))
+* **vantage:** find repeated reads by index ([ecd4e5a](https://github.com/orchard-suite/vantage/commit/ecd4e5ae53de1c9fce1af5f7b01a4f70e85541e9))
+* **vantage:** let a slow viewer build pass its test ([7876be5](https://github.com/orchard-suite/vantage/commit/7876be5aef30f4185a4f44d0da391e8fbcac9e0f))
+
 ## [11.153.3](https://github.com/orchard-suite/vantage/compare/v11.153.2...v11.153.3) (2026-12-31)
 
 ### Bug Fixes
