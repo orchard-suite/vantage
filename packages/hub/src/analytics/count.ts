@@ -24,12 +24,14 @@
  * own kind's order.
  *
  * A day is recounted whole: its rows are deleted and counted again from
- * the log, so a recount always agrees with a first count. The hub
- * recounts the days of the events written since its mark, and today; the
- * nightly net recounts the last weeks, which catches an item that moved
- * workspace or scope.
+ * the log, so a recount always agrees with a first count. The worker's
+ * counts pass (worker/follow.ts) recounts the days of the events written
+ * since its mark, and today; the nightly net recounts the last weeks,
+ * which catches an item that moved workspace or scope. A page reads the
+ * rows as they stand and never counts (VAN-3123 point 2).
  */
 import type { Db } from '../db/db.ts';
+import type { Lag } from '../models/model.ts';
 import { maybe } from '../db/db.ts';
 import { dayOf, timeZone } from '../day.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
@@ -176,4 +178,28 @@ export async function refreshFacts(db: Db, orgId: string, opts: { net?: boolean;
     await tx.query('insert into work_fact_marks (org_id, position, counted_at) values ($1, $2, now()) on conflict (org_id) do update set position = excluded.position, counted_at = excluded.counted_at', [orgId, top]);
     return { days: new Set(days).size, mark: top };
   });
+}
+
+/** The counts' name beside the read models, where the Health room says how far each is behind the feed. */
+export const COUNTS_MODEL = 'work-counts';
+/** The least time between two counts passes: a recount reads a whole day, so a burst of writes is one. */
+export const COUNTS_GAP_MS = 5_000;
+
+/** The first event each organization's facts have not counted, up to the feed's bound `$1`. */
+const UNCOUNTED = `from orgs o left join work_fact_marks m on m.org_id = o.id
+  left join lateral (select e.at from item_events e where e.org_id = o.id and e.position > coalesce(m.position, 0) and e.position <= $1 order by e.position limit 1) f on true`;
+
+/** One counts pass: brings up to the log each organization with an event its facts have not counted, and one never counted; answers how many. */
+export async function countPass(db: Db): Promise<number> {
+  const orgs = await db.query<{ id: string }>(`select o.id ${UNCOUNTED} where m.org_id is null or f.at is not null`, [await feedBound(db)]);
+  for (const o of orgs) await refreshFacts(db, o.id);
+  return orgs.length;
+}
+
+/** How far the counts are behind the feed: where the organization that waits longest stands. */
+export async function countsLag(db: Db): Promise<Lag> {
+  const bound = await feedBound(db);
+  const oldest = await maybe<{ position: string; at: Date }>(db, `select coalesce(m.position, 0)::text as position, f.at ${UNCOUNTED} where f.at is not null order by f.at limit 1`, [bound]);
+  if (!oldest) return { model: COUNTS_MODEL, position: bound, behind: 0, seconds: 0 };
+  return { model: COUNTS_MODEL, position: Number(oldest.position), behind: bound - Number(oldest.position), seconds: Math.max(0, (Date.now() - oldest.at.getTime()) / 1000) };
 }
