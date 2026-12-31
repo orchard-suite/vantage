@@ -55,7 +55,7 @@ malformed value stops the process with the variable named.
 | `LANES_PORT` | A port the web pods answer `GET /lanes` on: each lane's due jobs and how long its oldest has waited, for an autoscaler inside the cluster. Default 0 opens none |
 | `JOB_LEASE_SECONDS` | Default 120; a worker renews the lease on what it runs, and another worker takes back a job whose lease lapsed |
 | `SHUTDOWN_GRACE_SECONDS` | Default 20; a stopping worker waits this long for its jobs, then puts them back in the queue. Keep the pod's termination grace above it |
-| `HISTORY_DAYS` | Default 30; finished jobs, connector and publication runs, and notifications older than this are pruned. The audit log is kept |
+| `HISTORY_DAYS` | Default 30; finished jobs, connector and publication runs, notifications, and the words searched for (unless a space sets its own `searchDays`) older than this are pruned. The audit log is kept |
 | `OBSERVED_RETENTION_DAYS` | Default 3; an entity or relation a connector stopped reporting is dropped after this many days |
 | `DB_CORES` | Default 4; the database's cores. The whole hub holds eight connections for each, and every web and worker process takes its share, to each of the primary and the read URL (see Connections) |
 | `DB_PROCESSES` | Default `web=2,worker=2`; the most processes of each role the hub runs (an autoscaler's maximum, every lane's pods added up), so each share is sized for them all. A web that runs its worker itself counts none for it. Set it on every pod |

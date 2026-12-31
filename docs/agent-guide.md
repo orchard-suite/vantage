@@ -7764,6 +7764,20 @@ same rows, so a chart and an insight never disagree.
   gateway, `unreported` is what it counted for a person and no agent
   reported, and work on a subscription is left out. Dollars are the ones
   the limits count.
+- **Searches and misses** (VAN-3127) are the last two sections: the words
+  searched for in the week, and the ones that found nothing, each with how
+  many times, on how many days, and the last. A miss is what is missing
+  there, or goes by another name. The hub counts each search of its pages,
+  of `vantage_find`, of the API, and of Sprout, and keeps the words, the
+  place they were aimed at, the door, whether a person or an agent asked,
+  and the day. It never keeps who asked, so `#mine` holds none. Case and
+  word order fold (`Refund policy` and `policy refund` are one line); a
+  pattern stands as written, and the same words twice in a row on a page
+  are one search. A search aimed at a space, a document, or a registry
+  shows to whoever may open that place. A search of the whole hub shows at
+  `estate` alone. A personal space's words, and what you look for in your
+  own work, day, and files, are yours alone. An agent never reads a
+  restricted area's words here.
 - Counts cover only spaces you may open, at every zoom. A program
   whose spaces you cannot all open counts the ones you can.
 - **Commits are counted, not measured** (VAN-3098). Every commit a `git`
@@ -7804,8 +7818,8 @@ same rows, so a chart and an insight never disagree.
 
 - Name the lens after `#`, comma separated: `mine` keeps the facts of
   your own runs and agents, `week:2026-11-23` names the seven days from
-  that day, and `agents`, `people`, `scopes`, `workspaces`, or `load`
-  reads that breakdown whole, up to a hundred rows. The answer names the weeks
+  that day, and `agents`, `people`, `scopes`, `workspaces`, `load`,
+  `searches`, or `misses` reads that part whole, up to a hundred rows. The answer names the weeks
   before and after, the switch between yours and everyone's, and the
   read for each breakdown it cut.
 - Over HTTP the same answer is `GET /api/v1/analytics/<zoom>?p=mine,week:2026-11-23`,
@@ -7839,7 +7853,12 @@ same rows, so a chart and an insight never disagree.
     `talking_part`, the percent of it that was talking, and `unreported`;
   - `vantage_spend_daily`: a row a day: `building`, `talking`, `usd`, and
     `unreported`. In all three `usd` holds `unreported` too, and beside a
-    gateway work on a subscription is left out.
+    gateway work on a subscription is left out;
+  - `vantage_searches_weekly`: a row a week and set of words, the hundred
+    searched most: `words`, `searches`, `missed` (how many found nothing),
+    `days`, and `last`. It never says who asked, and it holds no personal
+    or restricted space's words. Searches of the whole hub are in it only
+    for a reader of the whole estate.
 - `GET /api/v1/analytics/tables/<id>?weeks=12` answers one as
   `{ columns, rows }`, each column with its type (`string`, `number`,
   `datetime`) and each row its cells in the columns' order, the newest
@@ -12999,6 +13018,14 @@ views: []
     twice or more in 30 days (guide#what-people-correct-sprout-on). One
     card at a time, for the heaviest reason nobody works on. Its act is to find what
     lets it happen and fix it there;
+  - `search-misses`: the same words found nothing in a space as often as
+    its setting `searchMisses` says, 5 when it says nothing and 0 for
+    never (guide#analytics). One card a space, for its scope's steward. It
+    names the words where the card's readers may open the space, and
+    counts them where they may not; a personal or a restricted space
+    raises none. Its act is to write what they look for, or put their
+    words on the page that has it. It ends by itself once the words find
+    something;
   - `milestone-late`: a milestone's forecast passes its date (see
     Forecasts);
   - `standard-departure`: a line departs from another with no exception,

@@ -1224,6 +1224,7 @@ features:
     api:
     - GET /api/v1/palette
     - GET /api/v1/search
+    - POST /api/v1/searches
     - GET /api/v1/things
     - GET /api/v1/x/:id
     pages: [/search, /x/:id]
