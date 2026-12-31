@@ -223,6 +223,11 @@ function Opened({ r, scene }: { readonly r: NoteRow; readonly scene: NoteScene }
           ) : null}
         </div>
       ))}
+      {r.chat ? (
+        <p className="nt-links">
+          <a href={r.chat}>See why in your chat</a>
+        </p>
+      ) : null}
       {doing?.act === 'reply' ? <ReplyBox at={scene} to={r.id} onClose={done} /> : null}
       {doing?.act === 'settle' ? <LineBox after={scene.after} draft={`settle:${scene.api}:${r.id}`} label={root.audience === 'public' ? 'What came of it? The asker reads this line' : 'What came of it? One line stays on the page'} max={OUTCOME_MAX} need button="Settle" callOf={(line) => calls.settle(at(r.id), line)} onClose={done} /> : null}
       {doing?.act === 'drop' ? <LineBox after={scene.after} draft={`drop:${scene.api}:${doing.said.id}`} label="Why it goes (you can leave this empty)" max={300} need={false} button="Take it back" callOf={(line) => calls.drop(at(doing.said.id), line)} onClose={done} /> : null}

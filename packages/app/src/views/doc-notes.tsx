@@ -10,7 +10,7 @@ import type { NotesActs, NotesState } from '../../../viewer/src/notes.ts';
 import { lit } from '../frame/comments/lit.ts';
 import { bare } from '../frame/comments/model.ts';
 import { goneHere } from '../frame/comments/shared-marks.tsx';
-import { useSayNotes } from '../frame/comments/shared.ts';
+import { useAwaitSprout, useSayNotes } from '../frame/comments/shared.ts';
 import { Notes, sceneOf, useSince, type SceneAround } from '../kit/notes.tsx';
 import { here } from '../lib/router.ts';
 
@@ -67,6 +67,7 @@ export function DocNotes({ at, since }: { readonly at: Beside; readonly since: s
     },
     link: (r) => `${location.origin}${location.pathname}${location.search}#${encodeURIComponent(r.view && !lost(r) ? r.view : s.view)}?note=${encodeURIComponent(r.id)}`,
   };
+  useAwaitSprout(s.rows, acts.again);
   useSayNotes(s.rows, sceneOf(m, around), `${page} ${s.view}`);
   return <Notes m={m} since={seen} about={{ on: s.picking || s.about.length > 0, el: <About at={at} /> }} onDone={acts.posted} scene={around} />;
 }

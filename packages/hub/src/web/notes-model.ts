@@ -86,7 +86,7 @@ export interface Talked {
   readonly ask: boolean;
   readonly said: readonly Word[];
   /** Whom it waits on, in words, and whether that is the reader. */
-  readonly waits?: { readonly says: string; readonly you: boolean; /** Sprout is writing the answer now. */ readonly sprout?: true };
+  readonly waits?: { readonly says: string; readonly you: boolean; /** Sprout is writing the answer now. */ readonly sprout?: true; /** The reader's own chat, where Sprout stopped without an answer. */ readonly chat?: string };
   readonly settled?: { readonly by: NoteWriter; readonly at: string; readonly mine: boolean; readonly outcome?: string };
   /** How many earlier notes it stands in place of. */
   readonly replaced?: number;
@@ -139,6 +139,8 @@ export interface NoteRow {
   readonly part?: NotePart;
   /** Sprout is writing an answer: the page looks again until it is there. */
   readonly sprout?: true;
+  /** The reader's own chat, where Sprout stopped without an answer. */
+  readonly chat?: string;
 }
 
 /** Whom the box that writes a note writes to. */
@@ -280,6 +282,7 @@ export function noteRow(t: Talked, keys: KeyLinks, attached?: FileLookup): NoteR
     ...(t.view ? { view: t.view } : {}),
     ...(t.part ? { part: t.part } : {}),
     ...(t.waits?.sprout ? { sprout: true as const } : {}),
+    ...(t.waits?.chat ? { chat: t.waits.chat } : {}),
   };
 }
 

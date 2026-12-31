@@ -49,9 +49,9 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
 
   reg.add({ method: 'get', path: `${DOC}/comments`, summary: 'Comments on a document; ?view= and ?open=true filter. One on a part of it carries the part in anchor, and in place whether the last save still held it (found, changed, or null where the hub cannot read it)', tag: 'comments', params: ['workspace', 'doc'], query: ['view', 'open'], auth: 'viewer' });
   app.get(`${DOC}/comments`, async (c) => {
-    const { workspace, document } = await scopedDocument(ctx, c, 'viewer');
+    const { p, workspace, document } = await scopedDocument(ctx, c, 'viewer');
     const rows = await listComments(ctx.db, onDocument(document.id), { view: c.req.query('view'), open: c.req.query('open') === 'true' });
-    return c.json({ comments: await labelled(ctx.db, rows), canEdit: workspace.role !== 'viewer' });
+    return c.json({ comments: await labelled(ctx.db, p, rows), canEdit: workspace.role !== 'viewer' });
   });
 
   reg.add({ method: 'post', path: `${DOC}/comments`, summary: 'Add a comment to a document, a view, or boxes in a view, or a reply to one. <@id> or <@email> in the text mentions a person who can read the document (see .../people) and tells them; a mention of anyone else is refused with 400', tag: 'comments', params: ['workspace', 'doc'], body: { text: 'markdown; <@id> mentions a person', view: 'optional view id', targets: 'optional box ids (nodes and groups) in the view', replyTo: 'optional: the comment this answers; a reply sits where its thread does', anchor: 'optional: the part it is on, as { kind: passage | box | line | slide }; a passage names its page in view', edit: EDIT_BODY }, auth: 'viewer', responses: { '201': 'created; mentions lists the user ids it names', '400': 'a mention names someone who cannot read the document, or the edit is to words that are not there' } });
@@ -97,7 +97,7 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     const p = principal(c);
     const s = await recordMentionScope(ctx, p, c.req.param('ref'), 'viewer');
     const rows = await listComments(ctx.db, onRecord(s.record.id), { open: c.req.query('open') === 'true' });
-    return c.json({ comments: await labelled(ctx.db, rows), canEdit: await mayWrite(ctx, p, s.workspace.slug) });
+    return c.json({ comments: await labelled(ctx.db, p, rows), canEdit: await mayWrite(ctx, p, s.workspace.slug) });
   });
 
   reg.add({ method: 'get', path: `${RECORD}/people`, summary: 'People who can read the record, so a comment can mention them as <@id>', tag: 'comments', params: ['ref'], auth: 'viewer' });

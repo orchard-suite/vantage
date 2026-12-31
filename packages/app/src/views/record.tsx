@@ -26,7 +26,7 @@ import { Diff, Ruling } from '../kit/record.tsx';
 import { lit } from '../frame/comments/lit.ts';
 import { bare } from '../frame/comments/model.ts';
 import { goneHere } from '../frame/comments/shared-marks.tsx';
-import { useAwaitSprout, useSayNotes } from '../frame/comments/shared.ts';
+import { useRecordSprout, useSayNotes } from '../frame/comments/shared.ts';
 import { here, navigate } from '../lib/router.ts';
 import { typing } from '../lib/keys.ts';
 import { ProseBlock } from './desk-marks.tsx';
@@ -264,7 +264,7 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
   const page = bare(here());
   const around: SceneAround = { part: (r) => ({ gone: goneHere(r, undefined), show: () => lit.set({ key: r.id, page }) }) };
   useSayNotes(m.notes.rows, sceneOf(m.notes, around), page);
-  useAwaitSprout(m.notes.rows, m.notes.api);
+  useRecordSprout(m.notes.rows, m.notes.api);
   const phone = usePhone();
   const tail = useBar('tail');
   useEffect(() => {

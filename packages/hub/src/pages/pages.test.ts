@@ -154,6 +154,12 @@ describe('pages', () => {
     expect((await page('shop/handbook')).page).toMatchObject({ fresh: true, confirmed: { at: expect.any(String) }, item: null });
     expect((await findItem(t.ctx, ada.principal, work)).item.class).not.toBe('not-started');
     expect((await look()).raised).toEqual([]);
+    // A page whose words the document holds itself takes a change the same way, however its YAML wraps them.
+    await a.call('vantage_write', { writes: [{ address: 'shop/labels', text: 'title: Labels\nviews:\n  - id: guide\n    kind: doc\n    title: Labels\n    text: |\n      ## Now\n\n      Print them by hand.\n      Then hang them.\n' }] });
+    const inline = '```proposal\nreason: The till prints them.\nchanges:\n  - { id: c1, do: page, page: shop/labels, edits: [{ old: "Print them by hand.\\nThen hang them.", new: The till prints them. }] }\n```\n';
+    await runAction(t.ctx, ada.principal, { item: (await put(t.ctx, bot, { kind: 'PROP', title: 'Labels come from the till', body: inline }, 'p2')).key, accept: true });
+    expect(await a.call('vantage_read', { addresses: ['shop/labels'] })).toMatch(/kind: doc[\s\S]*## Now[\s\S]*The till prints them\./);
+    expect((await page('shop/labels')).page).toMatchObject({ fresh: true, confirmed: { at: expect.any(String) } });
   });
 
   test('a find and the search page mark a page out of date with why, and a reading list names positions, records, and pages in order, the fresh first', async () => {

@@ -92,6 +92,7 @@ If you may not edit the document, Sprout offers to pass your words on to someone
 ## Ask Sprout in front of everyone
 
 Write `@Sprout` in a note. Its answer comes as a reply that all can read.
+If Sprout stops with no answer, the note says so. If you asked, open the note and press **See why in your chat**.
 
 When you ask for a change, Sprout proposes one. The reply shows the old words in red and the new words in green. Nothing changes yet. Someone who can edit the page presses **Accept**, and the page has the new words. **Decline** leaves the page as it is.
 

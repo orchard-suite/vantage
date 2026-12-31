@@ -643,7 +643,8 @@ VAN-3110). Its form is read from what it holds:
   needs the same way.
 - One page, one document. A guide of ten pages is ten documents in one
   folder. Folders nest, and they are the only way to group pages: a
-  space's outline names the folder each document sits in. A page
+  space's outline lists its documents in the order people gave the tree,
+  each with the folder it sits in. A page
   links another as `[the runbook](view:runbook>runbook)`.
 - A deck is a document of its own: one talk, for one audience. It embeds
   the diagram's views with `![](view:map>seam)`.
@@ -2401,7 +2402,8 @@ keeper, in its space's insights: one that says each reason. With
    the item.
 2. Write one proposal with a change `do: page`: `page` is the document,
    and `edits` swaps exact words, each with `old`, `new`, and `in`, the
-   page's file where the document holds more than one. No edits says the
+   page's file, or its view's id where the document holds the words itself,
+   when there is more than one. No edits says the
    page is right as it stands. Its `evidence` names the commits, records,
    and items that made the page stale.
 3. Link the proposal `came-from` the item.

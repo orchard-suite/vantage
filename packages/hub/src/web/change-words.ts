@@ -79,6 +79,8 @@ const VERBS: Readonly<Record<string, string>> = {
   'comment.delete': 'took back a note on',
   'comment.resolve': 'settled a note on',
   'comment.reopen': 'opened again a note on',
+  'reaction.add': 'reacted on',
+  'reaction.remove': 'took back a reaction on',
   'connector.create': 'made the connector',
   'connector.update': 'changed the connector',
   'connector.delete': 'deleted the connector',

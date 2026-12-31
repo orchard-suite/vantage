@@ -15,7 +15,7 @@ import type { AppContext } from '../context.ts';
 import { userLabels } from '../mentions.ts';
 import { anchorLabel } from '../page-comments/contract.ts';
 import { overrides } from '../roles.ts';
-import { CALLS_SPROUT } from '../sprout/comment-ask.ts';
+import { askedOf, type Asked } from '../sprout/comment-ask.ts';
 import { keysOf } from './decisions-page.ts';
 import { namedWords, noteRow, notesSay, shortName, type NotePart, type NoteRow, type NotesModel, type NoteWriter, type Talked, type Word } from './notes-model.ts';
 import { nameOf } from './people.ts';
@@ -32,9 +32,6 @@ const SPROUT: AgentShown = { label: 'Sprout', job: 'Sprout' };
 /** Newest first within what waits and within what is settled. */
 const newest = (a: Talked, b: Talked): number => (b.settled?.at ?? b.said[0]!.at).localeCompare(a.settled?.at ?? a.said[0]!.at);
 
-/** How long an answer from Sprout is waited for before its thread says it is not coming. */
-const SPROUT_MS = 10 * 60_000;
-
 /** The part a thread is on. A slide's own label counts slides, which move; its words do not. */
 const partOf = (c: CommentRow): NotePart | undefined => {
   const a = c.anchor;
@@ -42,11 +39,10 @@ const partOf = (c: CommentRow): NotePart | undefined => {
   return { on: a, words: c.place === 'changed' && a.kind === 'slide' && !a.whole && a.words ? a.words : a.kind === 'slide' && a.whole ? `Slide ${a.slide + 1}` : anchorLabel(a), place: c.place };
 };
 
-/** What a thread nobody settled waits for. */
-function waiting(root: CommentRow, replies: readonly CommentRow[], last: Word, canEdit: boolean): NonNullable<Talked['waits']> {
+/** What a thread nobody settled waits for; `asked` is how Sprout stands where its last word called it. */
+function waiting(root: CommentRow, replies: readonly CommentRow[], last: Word, canEdit: boolean, asked: Asked | undefined): NonNullable<Talked['waits']> {
   if ([root, ...replies].some((c) => c.edit_state === 'open')) return canEdit ? { says: 'A change waits for your yes', you: true } : { says: 'A change waits for someone who can edit this', you: false };
-  const spoke = replies.at(-1) ?? root;
-  if (!spoke.agent && CALLS_SPROUT.test(spoke.text) && Date.now() - spoke.created_at.getTime() < SPROUT_MS) return { says: 'Sprout is reading it', you: false, sprout: true };
+  if (asked) return asked.coming ? { says: 'Sprout is reading it', you: false, sprout: true } : { says: 'Sprout stopped without an answer', you: !!asked.chat, ...(asked.chat ? { chat: asked.chat } : {}) };
   return replies.length ? { says: `${shortName(last.writer)} replied`, you: false } : { says: 'Nobody has answered it', you: true };
 }
 
@@ -55,10 +51,11 @@ export async function commentTalk(ctx: AppContext, p: Principal, rows: readonly 
   if (!rows.length) return { threads: [], keys: [] };
   const people = rows.flatMap((c) => [c.author_user_id, c.resolved_by]);
   const agents = rows.flatMap((c) => (c.agent && c.agent !== 'sprout' ? [{ agent: c.agent, user: c.author_user_id }] : []));
-  const [labels, addresses, shown] = await Promise.all([
+  const [labels, addresses, shown, asked] = await Promise.all([
     userLabels(ctx.dbRead, [...people, ...rows.flatMap((c) => mentionTokens(c.text))]),
     personLabels(ctx.dbRead, people),
     agents.length ? agentsShown(ctx.dbRead, p.orgId, agents) : ((() => SPROUT) satisfies ShownOf),
+    askedOf(ctx.dbRead, p, rows),
   ]);
   const person = (id: string | null): NoteWriter => ({ by: 'person', who: (id && addresses.get(id)) ?? 'a person', name: id !== null && id === p.userId ? 'You' : nameOf((id && labels.get(id)) ?? 'Someone') });
   const writer = (c: CommentRow): NoteWriter => {
@@ -93,7 +90,7 @@ export async function commentTalk(ctx: AppContext, p: Principal, rows: readonly 
         said,
         ...(root.resolved_at
           ? { settled: { by: person(root.resolved_by), at: root.resolved_at.toISOString(), mine: root.resolved_by === p.userId, ...(root.settled ? { outcome: root.settled } : {}) } }
-          : { waits: waiting(root, replies, said.at(-1)!, canEdit) }),
+          : { waits: waiting(root, replies, said.at(-1)!, canEdit, asked.get((replies.at(-1) ?? root).id)) }),
         ...(root.targets.length ? { targets: root.targets } : {}),
         ...(root.view_id ? { view: root.view_id } : {}),
         ...(part ? { part } : {}),

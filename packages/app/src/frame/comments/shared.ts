@@ -5,9 +5,10 @@
  * that writes one from a selection. The section puts its rows here, so a
  * note says the same wherever it is opened.
  */
-import { createContext, useContext, useEffect, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { SharedAnchor } from '../../../../hub/src/page-comments/locate.ts';
+import type { SharedComment } from '../../../../hub/src/page-comments/threads.ts';
 import type { NoteRow } from '../../../../hub/src/web/notes-model.ts';
 import type { View } from '../../../../hub/src/web/views.ts';
 import type { NoteScene } from '../../kit/note-row.tsx';
@@ -109,27 +110,25 @@ export function usePost(): (on: SharedOn, note: NewShared) => Promise<void> {
 }
 
 const LOOK_MS = 4_000;
-const LOOK_FOR_MS = 10 * 60_000;
 
-/** Reads a page again once Sprout has answered in a note on it, for a page that hears of no change by itself. */
-export function useAwaitSprout(rows: readonly NoteRow[], api: string): void {
-  const client = useQueryClient();
+/** Looks again while Sprout writes an answer in a note, on a page the reader has in sight. */
+export function useAwaitSprout(rows: readonly NoteRow[], look: () => Promise<void>): void {
   const waits = rows.some((r) => r.sprout);
-  const had = rows.flatMap((r) => r.said.map((s) => s.id)).join(' ');
+  const now = useRef(look);
+  now.current = look;
   useEffect(() => {
     if (!waits) return;
-    const known = new Set(had.split(' '));
-    const until = Date.now() + LOOK_FOR_MS;
-    const timer = setInterval(() => {
-      void get<{ comments: readonly { readonly id: string }[] }>(api).then(
-        ({ comments }) => {
-          if (Date.now() < until && comments.every((c) => known.has(c.id))) return;
-          clearInterval(timer);
-          void reloadPage(client);
-        },
-        () => undefined,
-      );
-    }, LOOK_MS);
+    const timer = setInterval(() => void (document.hidden || now.current().catch(() => undefined)), LOOK_MS);
     return () => clearInterval(timer);
-  }, [waits, had, api, client]);
+  }, [waits]);
+}
+
+/** Reads a record's page again once Sprout answered on it or stopped: its page hears of no change by itself. */
+export function useRecordSprout(rows: readonly NoteRow[], api: string): void {
+  const client = useQueryClient();
+  useAwaitSprout(rows, async () => {
+    const { comments } = await get<{ comments: readonly Pick<SharedComment, 'id' | 'sprout'>[] }>(api);
+    const known = new Set(rows.flatMap((r) => r.said.map((s) => s.id)));
+    if (comments.some((c) => !known.has(c.id)) || !comments.some((c) => c.sprout?.coming)) await reloadPage(client);
+  });
 }

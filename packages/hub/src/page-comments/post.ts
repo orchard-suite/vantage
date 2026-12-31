@@ -6,6 +6,8 @@ import { COMMENT_TARGETS, COMMENT_TEXT, type Actor, type ProposedEdit } from '..
 import { badRequest } from '../http.ts';
 import { postComment, subjectOf, type Mentioned, type MentionScope } from '../mentions.ts';
 import { OUTCOME_MAX } from '../tracking/note-events.ts';
+import { SPROUT_AGENT } from '../sprout/agent.ts';
+import { conversationOfRun } from '../sprout/answer-back.ts';
 import { Passage, Shared } from './anchor.ts';
 import { ownerToAsk, readyEdit, tellOwner } from './edits.ts';
 import type { SharedAnchor } from './locate.ts';
@@ -42,9 +44,12 @@ export async function postShared(ctx: AppContext, p: Principal, actor: Actor, sc
   if (on.kind === 'document' && (anchor?.kind === 'passage' || input.quote !== undefined) && view === undefined) throw badRequest('a comment on a passage names its page in view');
   const part: Placed | undefined = input.replyTo ? undefined : input.quote !== undefined ? await placeQuote(ctx, on, view, input.quote) : anchor && (await placeComment(ctx, on, view, anchor));
   const edit = input.edit && (await readyEdit(ctx, p, scope, { replyTo: input.replyTo, view }, input.edit));
-  const owner = edit && (await ownerToAsk(ctx, actor, scope));
+  // What one of the person's own chats with Sprout writes is Sprout's, whatever machine it runs on.
+  const chat = actor.agent ? await conversationOfRun(ctx.db, p.orgId, p.run) : undefined;
+  const by: Actor = chat && !chat.works ? { ...actor, agent: SPROUT_AGENT.id } : actor;
+  const owner = edit && (await ownerToAsk(ctx, by, scope));
   // Whoever is asked for a yes to the edit hears that, and not that there is a note too.
-  const posted = await postComment(ctx, actor, scope, { text: input.text, viewId: view, targets: anchor?.kind === 'box' ? anchor.ids : input.targets, replyTo: input.replyTo, part, edit }, owner ? [owner] : []);
-  if (owner) await tellOwner(ctx, actor, scope, owner, { ...posted.comment, edit });
+  const posted = await postComment(ctx, by, scope, { text: input.text, viewId: view, targets: anchor?.kind === 'box' ? anchor.ids : input.targets, replyTo: input.replyTo, part, edit }, owner ? [owner] : []);
+  if (owner) await tellOwner(ctx, by, scope, owner, { ...posted.comment, edit });
   return posted;
 }
