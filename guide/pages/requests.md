@@ -322,6 +322,8 @@ Open **Notes** on the request and write your note. Then pick who it is for.
 - **Note for the team** is read only by your team.
 - **Reply to the asker** is read by the person who asked, and by everyone else who can read the request. The person who asked gets it by email, so write it as you would write to them.
 
+Did you get an email about a note? Reply to it, and your words join that note's thread. A reply to a note for the team is read only by the team.
+
 **Does a help page answer it?** The pages that fit are under the box. Press **Send to the asker** beside one. The person who asked gets a reply with a link to it. The other pages are under **Other help pages**.
 
 ![A help page under the box, with the button that sends it](pictures/request-help.webp)

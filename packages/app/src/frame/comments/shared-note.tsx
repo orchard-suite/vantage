@@ -6,11 +6,13 @@ import { useNotesHere } from './shared.ts';
 export function SharedNote({ r }: { readonly r: NoteRow }) {
   const { scene } = useNotesHere();
   if (!scene) return null;
-  // The section still holds the row, so this one stands under a place of its own, and its link is to the row there.
+  const gone = scene.part?.(r)?.gone ?? false;
+  const { part: _, ...rest } = r;
+  // The section still holds the row, so this one stands under a place of its own, and its link is to the row there. It opens beside its part, so it quotes that only once the words are gone.
   return (
     <div className="nt nt-pop" data-comment-talk="" data-thread={r.id}>
       <ul>
-        <NoteItem r={{ ...r, anchor: `over-${r.anchor}` }} scene={{ ...scene, link: () => scene.link(r), part: (x) => ({ gone: scene.part?.(x)?.gone ?? false }), peek: () => undefined }} fresh={false} start />
+        <NoteItem r={{ ...(gone ? r : rest), anchor: `over-${r.anchor}` }} scene={{ ...scene, link: () => scene.link(r), part: () => ({ gone }), peek: () => undefined }} fresh={false} start />
       </ul>
     </div>
   );

@@ -7,6 +7,7 @@
  * picked for them (VAN-3155). Files go up first and the note names them, so
  * a file is read by whoever reads its note.
  */
+import { flushSync } from 'react-dom';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import type { NotesModel, NoteWrite } from '../../../hub/src/web/notes-model.ts';
 import { sendBytes } from '../lib/api.ts';
@@ -84,12 +85,11 @@ export function useWords(at: NotePlace, draft: string, first = '', names: readon
     if (!q) return;
     const put = `@${p.label} `;
     if (p !== SPROUT) picked.current.set(p.label, p.id);
-    set(text.slice(0, q.start) + put + text.slice(box.selectionStart));
+    // Drawn at once, so the next key lands after the name.
+    flushSync(() => set(text.slice(0, q.start) + put + text.slice(box.selectionStart)));
     const caret = q.start + put.length;
-    requestAnimationFrame(() => {
-      box.focus();
-      box.setSelectionRange(caret, caret);
-    });
+    box.focus();
+    box.setSelectionRange(caret, caret);
   };
   const keys = (e: KeyboardEvent): void => {
     if (!offered.length) return;

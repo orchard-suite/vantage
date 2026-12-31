@@ -19,7 +19,7 @@ export const SLIDE_STYLES = `
 .v-slides-pick[aria-current=true] .v-slides-thumb{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .v-slides-pick:focus-visible{outline:none}
 .v-slides-pick:focus-visible .v-slides-thumb{box-shadow:var(--ring)}
-.v-slides-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px}
+.v-slides-main{container:vslides/inline-size;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px}
 .v-slides-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:none}
 .v-slide-frame{position:relative;width:100%;height:100%;overflow:hidden}
 .v-slide-plane{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0}
@@ -42,7 +42,7 @@ export const SLIDE_STYLES = `
 .v-speaker-end{color:var(--muted);font-size:var(--fs-s)}
 .v-speaker-tm>div{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 .v-speaker-time{font:600 var(--fs-2xl)/1.1 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
-@container vdoc (max-width:760px){.v-speaker{grid-template-columns:minmax(0,1fr) 110px}.v-speaker-nx{display:none}}
+@container vslides (max-width:620px){.v-speaker{grid-template-columns:minmax(0,1fr) 110px}.v-speaker-nx{display:none}}
 .v-present .v-slides{padding:0}
 .v-present .v-slides-strip,.v-present .v-slides-bar,.v-present .v-speaker{display:none}
 @media ${COMPACT}{

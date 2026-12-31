@@ -54,6 +54,9 @@ export function goneHere(r: NoteRow, view: string | undefined): boolean {
 
 const HIGHLIGHT = 'comment-shared';
 
+/** How far under its mark a note opens, so the words it is on stay in sight. */
+const UNDER = 20;
+
 function Mark({ p, at, page }: { readonly p: PlacedNote; readonly at: { readonly x: number; readonly y: number }; readonly page: string }) {
   const [open, setOpen] = useState(false);
   const n = saidIn(p.r);
@@ -69,7 +72,7 @@ function Mark({ p, at, page }: { readonly p: PlacedNote; readonly at: { readonly
         {n > 1 ? n : null}
       </PopoverTrigger>
       {open ? (
-        <PopoverPopup side="bottom" align="end" width="lg" padding="compact" aria-label={said}>
+        <PopoverPopup side="bottom" align="end" sideOffset={UNDER} width="lg" padding="compact" aria-label={said}>
           <div className="max-h-[min(60vh,520px)] overflow-y-auto">
             <SharedNote r={p.r} />
           </div>

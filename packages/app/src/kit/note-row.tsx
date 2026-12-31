@@ -114,7 +114,7 @@ function onSays(r: NoteRow, scene: NoteScene): string | undefined {
   const p = r.part;
   if (p && goneOf(r, scene)) return 'The part it was on has changed';
   if (p?.on.kind === 'passage') {
-    const words = p.words.replace(/\s+/g, ' ').trim();
+    const words = p.words.replace(/\s+/g, ' ').trim().replace(/\.$/, '');
     return `On \u201c${words.length > QUOTED ? `${words.slice(0, QUOTED).trimEnd()}\u2026` : words}\u201d`;
   }
   return p && p.on.kind !== 'box' ? `About ${p.words}` : scene.about?.(r);
@@ -295,7 +295,7 @@ export function NoteItem({ r, scene, fresh, start = false }: { readonly r: NoteR
     document.getElementById(r.anchor)?.scrollIntoView({ block: 'center' });
   }, [named, r.anchor]);
   // Opened, the note shows the part itself.
-  const about = on && (r.part?.on.kind === 'passage' || (r.part && goneOf(r, scene))) ? undefined : onSays(r, scene);
+  const about = on && r.part && (r.part.on.kind === 'passage' || r.part.on.kind === 'slide' || goneOf(r, scene)) ? undefined : onSays(r, scene);
   const sub = [about, r.sub].filter(Boolean).join('. ');
   return (
     <OpenRow

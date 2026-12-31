@@ -3,6 +3,7 @@
  * who answers in the thread, and the people who can read the page. A pick
  * writes the name, and what is posted holds the person's id in its place.
  */
+import { flushSync } from 'react-dom';
 import { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '../../chat/ui/cn.ts';
 import { SURFACE } from '../../chat/ui/layers.ts';
@@ -39,12 +40,13 @@ export function MentionBox({ on, value, onChange, onEnter, label, placeholder, r
     if (!at || !el) return;
     const before = `${value.text.slice(0, at.start)}@${p.label} `;
     // Sprout is called by its name, which the hub reads as it stands.
-    onChange({ text: before + value.text.slice(el.selectionStart), picked: p === SPROUT ? value.picked : new Map([...value.picked, [p.label, p.id]]) });
-    setAt(undefined);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(before.length, before.length);
+    // Drawn at once, so the next key lands after the name.
+    flushSync(() => {
+      onChange({ text: before + value.text.slice(el.selectionStart), picked: p === SPROUT ? value.picked : new Map([...value.picked, [p.label, p.id]]) });
+      setAt(undefined);
     });
+    el.focus();
+    el.setSelectionRange(before.length, before.length);
   };
   return (
     <div className="relative">
