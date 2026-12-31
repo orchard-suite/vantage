@@ -36,17 +36,6 @@ export const DOCK_STYLES = `
 .v-status.ok{color:var(--ok-ink);background:var(--ok-bg)}
 .v-status.warn{color:var(--warn-ink);background:var(--warn-bg)}
 .v-status.error{color:var(--bad-ink);background:var(--bad-bg)}
-.v-thread{margin-bottom:22px}
-.v-comment{display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 10px;padding:10px 0;border-top:1px solid var(--line)}
-.v-avatar{grid-row:1/3;width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink);font:590 10.5px/28px var(--mono);text-align:center;text-transform:uppercase;letter-spacing:.02em}
-.v-comment .meta{display:flex;align-items:baseline;gap:8px;font-size:var(--fs-s);color:var(--muted)}
-.v-comment .meta .who{font-weight:590;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.v-comment .meta .v-link{margin-left:auto;font-size:var(--fs-s)}
-.v-comment p{margin:3px 0 0;white-space:pre-wrap;font-size:var(--fs-m);line-height:1.5;overflow-wrap:anywhere}
-.v-comment.done p{color:var(--muted)}
-.v-comment.done .v-avatar{background:var(--hover);color:var(--muted)}
-.v-comment .meta input{margin:0;accent-color:var(--accent)}
-.v-comment-body p{margin-top:3px}
 .v-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .v-chip{display:inline-flex;align-items:center;gap:2px;max-width:100%;padding:1px 8px;border-radius:var(--r-pill);background:var(--accent-soft);color:var(--accent-ink);font-size:var(--fs-xs);font-weight:590;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v-chip-x{border:none;background:none;color:inherit;font:inherit;padding:0 0 0 4px;cursor:pointer;opacity:.7}
@@ -55,8 +44,6 @@ export const DOCK_STYLES = `
 .v-about .v-chips{margin-top:0}
 .v-about .v-btn{margin-left:auto;height:28px}
 .v-compose{padding-top:12px;border-top:1px solid var(--line)}
-.v-resolved{margin:6px 0}
-.v-resolved summary{font-size:var(--fs-s);color:var(--muted);cursor:pointer;padding:4px 0;border-radius:var(--r-xs)}
 .v-versions{list-style:none;margin:0 -8px;padding:0}
 .v-versions li{padding:9px 8px 9px 44px;border-radius:var(--r-m);position:relative;transition:background-color var(--d-1) var(--ease)}
 .v-versions li:not(:last-child)::before{content:'';position:absolute;left:21px;top:34px;bottom:-12px;width:1px;background:var(--line)}

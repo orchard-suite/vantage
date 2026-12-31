@@ -2,12 +2,10 @@
  * Mentions in the comment box. Typing `@` offers the people who can read
  * the document; picking one writes `@Name` in the box and remembers whose
  * name it is, and the comment goes to the hub with `<@id>` in its place.
- * A comment's text shows each `<@id>` as the person's name.
  */
 import { h } from './dom.ts';
 import type { HubPerson } from './hub.ts';
 
-const TOKEN = /<@([^<>\s]{1,200})>/g;
 /** How far back from the caret an `@` still starts a mention. */
 const MAX_QUERY = 40;
 const MAX_OFFERED = 6;
@@ -43,19 +41,6 @@ export function matchPeople(people: readonly HubPerson[], query: string): HubPer
 export function encodeMentions(text: string, picked: ReadonlyMap<string, string>): string {
   let out = text;
   for (const [label, id] of [...picked].sort((a, b) => b[0].length - a[0].length)) out = out.split(`@${label}`).join(`<@${id}>`);
-  return out;
-}
-
-/** A comment's text as nodes, each `<@id>` a highlighted name. */
-export function mentionNodes(text: string, labels: Readonly<Record<string, string>>): Node[] {
-  const out: Node[] = [];
-  let last = 0;
-  for (const m of text.matchAll(TOKEN)) {
-    if (m.index > last) out.push(document.createTextNode(text.slice(last, m.index)));
-    out.push(h('span', 'v-mention', `@${labels[m[1]!] ?? 'someone'}`));
-    last = m.index + m[0].length;
-  }
-  if (last < text.length) out.push(document.createTextNode(text.slice(last)));
   return out;
 }
 

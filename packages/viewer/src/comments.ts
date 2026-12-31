@@ -1,20 +1,32 @@
 /**
- * The Comments panel: the open comments on the view, each with the boxes
- * it points at, the ones on the selected box first; a composer that
- * points a new comment at the selected box or at boxes picked on the
- * diagram; and the resolved ones folded away. Typing `@` in the composer mentions a person; reactions on the selected box and the
- * view's most flagged boxes sit under the composer.
+ * The Comments panel: the view's threads, which the app draws in the place
+ * kept for them (VAN-3048), and a composer that points a new comment at the
+ * selected box or at boxes picked on the diagram. Typing `@` in the composer
+ * mentions a person; reactions on the selected box and the view's most
+ * flagged boxes sit under it.
  */
+import type { SharedComments } from '../../hub/src/page-comments/threads.ts';
 import type { ViewerContext } from './bundle.ts';
 import { button, h } from './dom.ts';
-import { ago, type HubComment, type HubPerson } from './hub.ts';
+import type { HubPerson } from './hub.ts';
 import type { Picker } from './pick.ts';
-import { attachMentions, encodeMentions, mentionNodes } from './mention.ts';
+import { attachMentions, encodeMentions } from './mention.ts';
 import type { Reactions } from './reactions.ts';
 
+/** The app's threads in the panel: where it draws them, and what it hears. */
+export interface ThreadsHost {
+  readonly el: HTMLElement;
+  /** What the viewer shows now: its view, every view the document has, and the box selected. */
+  readonly shown: (s: { readonly view?: string | undefined; readonly views: readonly string[]; readonly node?: string | undefined }) => void;
+  /** The document's comments were read again. */
+  readonly changed: (all: SharedComments) => void;
+}
+
 export interface CommentsHost {
+  readonly threads: ThreadsHost | undefined;
+  /** Every view the document has now. */
+  readonly views: () => readonly string[];
   readonly add: (view: string, targets: readonly string[], text: string) => Promise<void>;
-  readonly resolve: (id: string, resolved: boolean) => Promise<void>;
   readonly picker: Picker;
   /** The people a comment may mention. */
   readonly people: () => Promise<readonly HubPerson[]>;
@@ -23,7 +35,6 @@ export interface CommentsHost {
 
 export class CommentsPanel {
   readonly el = h('div', 'v-comments');
-  private comments: readonly HubComment[] = [];
   private ctx: ViewerContext | undefined;
   /** Text being typed per view, so a refresh from a live save does not wipe it. */
   private readonly drafts = new Map<string, string>();
@@ -32,35 +43,15 @@ export class CommentsPanel {
 
   constructor(private readonly host: CommentsHost) {}
 
-  setComments(comments: readonly HubComment[]): void {
-    this.comments = comments;
-    if (this.ctx) this.render(this.ctx);
-  }
-
   render(ctx: ViewerContext): void {
     this.ctx = ctx;
-    this.el.replaceChildren();
     const view = ctx.view;
+    this.host.threads?.shown({ view: view?.id, views: this.host.views(), node: ctx.node?.id });
+    this.el.replaceChildren();
     if (!view) return;
-    const node = ctx.node?.id;
-    const open = this.open().sort((a, b) => Number(b.targets.includes(node ?? '')) - Number(a.targets.includes(node ?? '')));
-    const done = this.comments.filter((c) => c.view === view.id && c.resolvedAt);
     this.el.appendChild(h('h3', undefined, 'On this view'));
-    if (!open.length) this.el.appendChild(h('p', 'v-muted', 'No open comments on this view.'));
-    for (const c of open) this.el.appendChild(this.comment(c));
-    this.el.appendChild(this.composer(view.id));
-    this.el.appendChild(this.host.reactions.section(ctx));
-    if (done.length) {
-      const fold = h('details', 'v-resolved');
-      fold.appendChild(h('summary', undefined, `${done.length} resolved`));
-      for (const c of done) fold.appendChild(this.comment(c));
-      this.el.appendChild(fold);
-    }
-  }
-
-  private open(): HubComment[] {
-    const view = this.ctx?.view?.id;
-    return this.comments.filter((c) => c.view === view && !c.resolvedAt);
+    if (this.host.threads) this.el.appendChild(this.host.threads.el);
+    this.el.append(this.composer(view.id), this.host.reactions.section(ctx));
   }
 
   /** A box's name on the stage, or its id when this picture does not draw it. */
@@ -111,28 +102,5 @@ export class CommentsPanel {
     }, 'Add this comment', 'v-btn v-btn-primary');
     form.append(about, field, send);
     return form;
-  }
-
-  private comment(c: HubComment): HTMLElement {
-    const resolved = Boolean(c.resolvedAt);
-    const row = h('div', 'v-comment' + (resolved ? ' done' : ''));
-    const who = c.authorLabel ?? 'Someone';
-    const avatar = h('span', 'v-avatar', who.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').slice(0, 2).map((w) => w[0]).join('') || '?');
-    avatar.setAttribute('aria-hidden', 'true');
-    const meta = h('div', 'meta');
-    meta.appendChild(h('span', 'who', who));
-    meta.appendChild(h('span', undefined, ago(c.createdAt)));
-    meta.appendChild(button(resolved ? 'Reopen' : 'Resolve', () => void this.host.resolve(c.id, !resolved), resolved ? 'Reopen this comment' : 'Mark this comment resolved', 'v-link'));
-    const body = h('div', 'v-comment-body');
-    if (c.targets.length) body.appendChild(this.chips(c.targets));
-    const words = h('p');
-    words.append(...mentionNodes(c.text, c.mentionLabels ?? {}));
-    body.appendChild(words);
-    row.append(avatar, meta, body);
-    if (c.targets.length) {
-      row.addEventListener('mouseenter', () => this.host.picker.peek(c.targets));
-      row.addEventListener('mouseleave', () => this.host.picker.peek(undefined));
-    }
-    return row;
   }
 }
