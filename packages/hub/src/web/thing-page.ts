@@ -72,7 +72,7 @@ export function thingRoutes(ctx: AppContext): Hono<HubEnv> {
 
 /** The page's two columns, its facts, and its history. A row is the Inbox's own. */
 export const THING_CSS = `
-.thingpage{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:28px 40px;align-items:start;min-width:0}
+.thingpage{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);grid-template-rows:auto 1fr;gap:28px 40px;align-items:start;min-width:0}
 .thingpage h2{margin:0 0 6px;font:590 var(--fs-l)/1.3 var(--font);color:var(--ink)}
 .thingpage h2 .n{margin-left:4px;font-weight:400;color:var(--muted)}
 .thingpage h3{margin:16px 0 2px;font:590 var(--fs-s)/1.3 var(--font);color:var(--muted)}
@@ -99,5 +99,5 @@ export const THING_CSS = `
 .it-found button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;padding:6px 8px;border:0;border-radius:var(--r-s);background:none;color:var(--ink);font:inherit;font-size:var(--fs-m);text-align:left;cursor:pointer;overflow-wrap:anywhere}
 .it-found button:hover{background:var(--hover)}
 .it-found small{color:var(--muted);font-size:var(--fs-s)}
-@media (max-width:900px){.thingpage{grid-template-columns:minmax(0,1fr);gap:28px}.th-side{grid-column:1;grid-row:auto;padding:0;border:0}.th-items{margin:0 -12px}}
+@media (max-width:900px){.thingpage{grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:28px}.th-side{grid-column:1;grid-row:auto;padding:0;border:0}.th-items{margin:0 -12px}}
 `;

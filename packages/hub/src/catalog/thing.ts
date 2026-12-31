@@ -14,6 +14,7 @@ import { HttpError } from '../http.ts';
 import { cellText } from '../widgets/panel/frame.ts';
 import { blueprintOf, entityPage, readerFor, type Reader } from '../widgets/panel/orrery.ts';
 import { aboutThing, thingHref, type ThingRef } from '../tracking/thing-ref.ts';
+import { capital } from '../guide/subject-words.ts';
 import { PREFIX } from './kinds-base.ts';
 
 /** The most of a list field said in full, the most characters of a text, and the most linked things named for each tie. */
@@ -171,6 +172,9 @@ export function thingShown(e: z.output<typeof EntitySchema>, bp: Blueprint, page
 
 const empty = (v: unknown): boolean => v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length);
 
+/** A name as a label. One the catalog never titled is its id, said in words. */
+const labelOf = (id: string, title?: string | null): string => (title && title !== id ? title : capital(id.replace(/_/g, ' ')));
+
 const LIGHT_SAID: Readonly<Record<string, string>> = { on_track: 'On track', look: 'Worth a look', off_track: 'Off track' };
 
 const cut = (s: string): string => (s.length > TEXT_SAID ? `${s.slice(0, TEXT_SAID - 3).trimEnd()}...` : s);
@@ -178,7 +182,7 @@ const cut = (s: string): string => (s.length > TEXT_SAID ? `${s.slice(0, TEXT_SA
 /** One field as a line of words, by its type; undefined for one the thing leaves empty. */
 function factOf(f: Blueprint['fields'][number], v: unknown): ThingFact | undefined {
   if (empty(v)) return undefined;
-  const line = { id: f.id, label: f.title };
+  const line = { id: f.id, label: labelOf(f.id, f.title) };
   if (f.type === 'light') return { ...line, text: LIGHT_SAID[String(v)] ?? String(v) };
   if ((f.type === 'datetime' || f.type === 'date') && typeof v === 'string') return Number.isNaN(Date.parse(v)) ? { ...line, text: v } : { ...line, text: v, ...(f.type === 'datetime' ? { at: new Date(v).toISOString() } : {}) };
   const list = Array.isArray(v) ? v : [v];
@@ -201,8 +205,8 @@ function tiesOf(e: z.output<typeof EntitySchema>): ThingTie[] {
     at.count = Math.max(count ?? 0, at.things.size);
     by.set(`${id}\n${label}`, at);
   };
-  for (const t of e.outgoing) if (!t.target.blueprint.startsWith(PREFIX)) put(`out ${t.relation}`, t.title || t.relation, t);
-  for (const t of e.incoming) if (!t.target.blueprint.startsWith(PREFIX)) put(`in ${t.declaredOn}.${t.relation}`, t.title || t.relation, t, e.incomingCount?.[`${t.declaredOn}.${t.relation}`]);
+  for (const t of e.outgoing) if (!t.target.blueprint.startsWith(PREFIX)) put(`out ${t.relation}`, labelOf(t.relation, t.title), t);
+  for (const t of e.incoming) if (!t.target.blueprint.startsWith(PREFIX)) put(`in ${t.declaredOn}.${t.relation}`, labelOf(t.relation, t.title), t, e.incomingCount?.[`${t.declaredOn}.${t.relation}`]);
   return [...by].map(([id, x]) => {
     const things = [...x.things.values()].slice(0, LINKS_SAID);
     return { label: id.slice(id.indexOf('\n') + 1), things, more: Math.max(0, x.count - things.length) };
@@ -229,7 +233,7 @@ function changeText(c: z.output<typeof ChangeSchema>, titles: ReadonlyMap<string
     case 'entity.merged':
       return 'Joined with another record of the same thing';
     case 'entity.light': {
-      const field = typeof d['field'] === 'string' ? (titles.get(d['field']) ?? d['field']) : 'A limit';
+      const field = typeof d['field'] === 'string' ? labelOf(d['field'], titles.get(d['field'])) : 'A limit';
       const [from, to] = [LIGHT_SAID[String(d['from'])], LIGHT_SAID[String(d['to'])]];
       return `${field}${from && to ? ` went from ${from.toLowerCase()} to ${to.toLowerCase()}` : ' changed'}`;
     }
@@ -242,7 +246,7 @@ function changeText(c: z.output<typeof ChangeSchema>, titles: ReadonlyMap<string
     }
     default: {
       const word = c.kind.slice(c.kind.lastIndexOf('.') + 1).replace(/[_-]/g, ' ');
-      return word ? word.charAt(0).toUpperCase() + word.slice(1) : 'Changed';
+      return word ? capital(word) : 'Changed';
     }
   }
 }
