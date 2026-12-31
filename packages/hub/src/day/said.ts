@@ -80,7 +80,7 @@ export async function readSaid(ctx: AppContext, p: Principal, conv: string, from
   if ('failed' in opened) throw new HttpError(503, `your tools could not be reached: ${opened.failed}`);
   const live = opened.open;
   try {
-    const call = productReads(ctx, live, 'said')(GRAPH);
+    const call = productReads(ctx, p, live, 'said')(GRAPH);
     if (!call) throw new HttpError(409, 'no tools of yours read Teams');
     const me = await teamsSelf(call, live.person).catch(() => ({ id: undefined }));
     const lines = await saidBetween(call, conv, from, to, me.id, bots);

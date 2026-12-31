@@ -326,6 +326,14 @@ export interface ClosableBackend extends Backend {
   close(): Promise<void>;
 }
 
+/**
+ * How long a call to a server in this process waits. The client's own
+ * minute would cut a tool that calls an outside product for longer; the
+ * tool and the caller each hold their own limit, so this one is past the
+ * thirty minutes the slowest of them may take.
+ */
+const IN_PROCESS_MS = 31 * 60_000;
+
 /** An MCP server in this process as a backend. It connects on first use. */
 export function inProcess(server: McpServer): ClosableBackend {
   let client: Promise<Client> | undefined;
@@ -339,7 +347,7 @@ export function inProcess(server: McpServer): ClosableBackend {
     })());
   return {
     listTools: async () => (await (await connected()).listTools()).tools,
-    callTool: async (name, args) => (await (await connected()).callTool({ name, arguments: args })) as CallToolResult,
+    callTool: async (name, args) => (await (await connected()).callTool({ name, arguments: args }, undefined, { timeout: IN_PROCESS_MS })) as CallToolResult,
     close: async () => {
       if (client) await (await client).close().catch(() => undefined);
       await server.close().catch(() => undefined);

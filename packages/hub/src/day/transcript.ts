@@ -62,7 +62,7 @@ export async function readTranscript(ctx: AppContext, p: Principal, ref: string)
   const live = opened.open;
   const log = ctx.log.child({ task: 'day.transcript', userId: p.userId });
   try {
-    const call = productReads(ctx, live, 'transcript')(GRAPH);
+    const call = productReads(ctx, p, live, 'transcript')(GRAPH);
     if (!call) throw new HttpError(409, 'no tools of yours read meetings');
     const got = await call(`/v1.0/me/onlineMeetings/${encodeURIComponent(meeting)}/transcripts/${encodeURIComponent(transcript)}/content`, { $format: 'text/vtt' });
     if (got.status === 404) throw new HttpError(404, 'that transcript is gone from Teams');

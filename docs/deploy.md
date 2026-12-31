@@ -902,6 +902,48 @@ ORC-0077 point 1):
 | `gate` | Optional; the runtime's gate, where Sprout calls a person's outside tools (ORC-0063, ORC-0067). With it, a conversation that opens tells the runtime `POST /v1/live` beside `events`, with the same token, and calls each tool at `<gate>/tools/<id>/call` with the secret the runtime answers. Unset, the hub opens no live session and Sprout holds the hub's tools alone |
 | `reader` | The name of the runtime's own agent here; default `Graft` |
 
+#### How long a tool may take
+
+The runtime says how long one call of a tool may take: `timeout_ms` beside
+the tool in its answer to `POST /v1/live`, which Graft takes from the
+tool's `timeout` from version 24.0.0. The hub waits that long for each
+call it makes in a live session, up to 30 minutes.
+
+| Call | How long the hub waits |
+|---|---|
+| A tool with a `timeout_ms` | That time, at most 30 minutes |
+| A tool with none | 60 seconds |
+| A person's **Send** on a card, for an act a chat on the shared host holds | Until the runtime answers, at most 30 minutes. The runtime's hold names no time |
+| Files pages and file search | 10 seconds, so the page shows |
+| The worker's own reads and saves | 60 seconds. It tries again |
+
+A call may be silent the whole time, so everything between has to allow
+that. The hub cannot set these; the deployment does:
+
+- **Between the hub and the runtime** (`events` and `gate`), and between
+  the gate and the product: a proxy's read or idle limit must be past the
+  longest `timeout` on the shelf. A call inside the cluster, service to
+  service, has no proxy to change.
+- **In front of the hub**: the same, for `/mcp`, where an agent's call of a
+  hub tool waits on the outside tool behind it, and for `/api/sprout`,
+  where a Send waits. For ingress-nginx, whose own limit is 60 seconds, set
+  `nginx.ingress.kubernetes.io/proxy-read-timeout` in `ingress.annotations`.
+  A Send cut there still goes, and its card says how it ended; only the
+  press shows an error first.
+- **The agent's own client** sets its own limit on a hub tool's call.
+- **A release** ends a web pod after `web.terminationGracePeriodSeconds`
+  (30 by default). A Send still under way then is cut, and its card says it
+  may or may not have gone the next time someone presses it. Raise it where
+  long sends are common; a pod with nothing under way still stops right
+  after its drain.
+
+`packages/hub/src/live/slow-call.test.ts` proves a long call on real
+sockets. It waits on the clock, so it runs only by hand:
+
+```bash
+VANTAGE_SLOW_CALL_SECONDS=390 bun run test packages/hub/src/live/slow-call.test.ts
+```
+
 Each fire is written in the transaction that decides it and started once
 that commits: the hub starts a conversation on the job's template and
 sends its brief, and a fire started twice is the same conversation. While

@@ -10,7 +10,7 @@ import type { Principal } from '../auth/principal.ts';
 import { auditViewRead } from '../auth/view-as.ts';
 import { badRequest } from '../http.ts';
 import { dayOf, instantOf } from '../day.ts';
-import { answerOf, gateCall, signInLink } from '../live/gate.ts';
+import { answerOf, gateCall, ownLimit, signInLink } from '../live/gate.ts';
 import { endLive, openLive, type LiveOpen } from '../live/session.ts';
 import { heldBack } from '../live/switches.ts';
 import { copyOf, keepCopy, wantCopy, type LiveRead } from './copy.ts';
@@ -66,7 +66,7 @@ export interface DayRead {
  * else tries each in turn: the gate refuses a path a tool does not reach
  * before any call is made, so a miss costs no call to the product.
  */
-export function productReads(ctx: AppContext, live: LiveOpen, source: string): SourceTools['reads'] {
+export function productReads(ctx: AppContext, p: Pick<Principal, 'surface'>, live: LiveOpen, source: string): SourceTools['reads'] {
   const route = new Map<string, string>();
   return (host) => {
     const tools = live.tools.filter((t) => t.tier === 'person' && t.product === host && !t.changes).map((t) => t.id);
@@ -75,7 +75,7 @@ export function productReads(ctx: AppContext, live: LiveOpen, source: string): S
       const family = path.split('/').slice(0, 4).join('/');
       const known = route.get(family);
       for (const id of known ? [known, ...tools.filter((t) => t !== known)] : tools) {
-        const got = await gateCall(ctx, live, id, { path, ...(query ? { query } : {}), ...(file ? { save: true } : {}) });
+        const got = await gateCall(ctx, live, id, { path, ...(query ? { query } : {}), ...(file ? { save: true } : {}) }, ownLimit(p));
         const state = 'said' in got ? (got.said.consent ? 'sign-in' : got.said.state) : 'ended' in got ? 'ended' : 'unreachable';
         ctx.metrics.dayCalls.add(1, { source, state });
         if (!('said' in got)) throw new Error(`the gate did not answer: ${'unreachable' in got ? got.unreachable : 'the session ended'}`);
@@ -139,7 +139,7 @@ export async function withTools<T>(ctx: AppContext, p: Principal, use: (tools: (
   const live = opened.open;
   try {
     const behind = await heldBack(ctx.db, p.orgId);
-    return await use((source) => ({ reads: productReads(ctx, live, source), person: live.person, behind, ...(live.grant ? {} : { gap: 'sign-in' as const }) }));
+    return await use((source) => ({ reads: productReads(ctx, p, live, source), person: live.person, behind, ...(live.grant ? {} : { gap: 'sign-in' as const }) }));
   } finally {
     await endLive(ctx, p.orgId, live.id);
   }

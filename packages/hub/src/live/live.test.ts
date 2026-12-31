@@ -17,6 +17,7 @@ import { append, createConversation, eventsAfter } from '../sprout/store.ts';
 import { checkTool } from './check.ts';
 import { HELD, type Hold, type Holding } from './held.ts';
 import { hubDeclared, waitsAlone } from './hub-tools.ts';
+import { MAX_CALL_MS, ownLimit, waitOf } from './gate.ts';
 import { openLive, setFor, sweepLive, type LiveOpen } from './session.ts';
 
 const GATE = 'https://runtime-gate.example.com';
@@ -337,6 +338,36 @@ describe("a person's live session", () => {
     const again = (await hold(c.id, reader, { act: 'g-2', tool: 'teams', inputs: { ...inputs, path: '/mcp/2' } })).body['act'] as string;
     expect(await settleAct(t.ctx, o, again, false)).toEqual({ outcome: 'cancelled', text: '' });
     expect([rt.hostSent.length, rt.hostCancelled]).toEqual([1, ['g-2']]);
+  });
+
+  test('a call waits as long as its tool may take, at most the ceiling, and a time the runtime garbled never costs a person their tools', async () => {
+    const { t, ada, bob, rt, put } = await liveWorld();
+    await put(ada.headers, 'mail', { on: true, version: 3 });
+    const times: Record<string, unknown> = { 'mail.search': 600_000, 'mail.export': 3 * MAX_CALL_MS, 'mail.send': undefined, 'mail.list': 'soon', 'mail.read': 0 };
+    rt.opened = { ...rt.opened, tools: Object.entries(times).map(([id, timeout_ms]) => ({ id, tier: 'person', timeout_ms })) };
+    const { open } = (await openLive(t.ctx, { orgId: bob.principal.orgId, userId: bob.principal.userId })) as { open: LiveOpen };
+    expect(open.tools.map((x) => [x.id, waitOf(x)])).toEqual([['mail.search', 600_000], ['mail.export', MAX_CALL_MS], ['mail.send', 60_000], ['mail.list', 60_000], ['mail.read', 60_000]]);
+    // What a worker acts on is leased to it for minutes, so its own calls keep the short wait.
+    expect([ownLimit({ surface: 'worker' }), ownLimit({ surface: 'mcp' })]).toEqual([{ limitMs: 60_000 }, {}]);
+  });
+
+  test("a send whose answer was lost on the way says it may have gone; one that never reached the runtime waits to be sent again", async () => {
+    const { t, net, bob, reader } = await liveWorld();
+    const owner = { orgId: bob.principal.orgId, userId: bob.principal.userId };
+    const c = await createConversation(t.ctx.db, owner, '', SHARED_HOST);
+    const o = { conversationId: c.id, ...owner };
+    const send = async (n: number, answer: () => Response): Promise<unknown> => {
+      const act = (await t.json(`/api/v1/sprout/shared/${c.id}/acts`, { method: 'POST', headers: reader, body: JSON.stringify({ act: `g-${n}`, tool: 'teams', inputs: { n } }) })).body['act'] as string;
+      net.also = (x) => (x.url.endsWith('/send') ? answer() : undefined);
+      return settleAct(t.ctx, o, act, true).catch((err: unknown) => (err as Error).message);
+    };
+    const fails = (code: string) => (): Response => {
+      throw Object.assign(new TypeError('fetch failed'), { code });
+    };
+    const maybe = { outcome: 'failed', text: expect.stringContaining('It may or may not have gone') };
+    expect(await send(1, fails('ECONNRESET'))).toEqual(maybe);
+    expect(await send(2, () => new Response('gateway timeout', { status: 504 }))).toEqual(maybe);
+    expect(await send(3, fails('ECONNREFUSED'))).toContain('Nothing was sent; try again');
   });
 
   test("a shared conversation's live card is told only by the runtime, and its card and steps are kept for a page opened later (ORC-0085)", async () => {

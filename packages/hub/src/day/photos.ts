@@ -33,7 +33,7 @@ export async function readPhotos(ctx: AppContext, p: Principal, ids: readonly st
   if (!opened) throw new HttpError(409, 'no tools of yours read the directory');
   if ('failed' in opened) throw new HttpError(503, `your tools could not be reached: ${opened.failed}`);
   try {
-    const call = productReads(ctx, opened.open, 'photos')(GRAPH);
+    const call = productReads(ctx, p, opened.open, 'photos')(GRAPH);
     if (!call) throw new HttpError(409, 'no tools of yours read the directory');
     const got = await Promise.all(
       ids.map(async (id) => {

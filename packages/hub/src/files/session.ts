@@ -13,7 +13,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError, conflict, forbidden } from '../http.ts';
-import { answerOf, gateCall, signInLink, type GateSaid } from '../live/gate.ts';
+import { answerOf, gateCall, ownLimit, signInLink, silent, waitOf, type GateSaid } from '../live/gate.ts';
 import { endLive, openLive, type LiveOpen } from '../live/session.ts';
 
 /** How long a session waits for the person's next ask, and the longest one is kept, so a change to what they may use reaches them. */
@@ -21,7 +21,7 @@ const IDLE_MS = 30_000;
 const AGE_MS = 5 * 60_000;
 /** The longest a page waits for the store: past it the page says so, and what it shows already stays. */
 export const PAGE_LIMIT_MS = 10_000;
-/** The longest one file may take to cross. */
+/** The longest one file may take to cross, unless its tool may take longer. */
 const FILE_LIMIT_MS = 15 * 60_000;
 /** The largest file a call carries inside it, in bytes: what a gate that carries no stream takes. */
 export const CALL_FILE = 10 << 20;
@@ -121,7 +121,8 @@ interface Ended {
 const ENDED = 'the file store stopped answering; try again';
 
 /** Runs `use` with the person's file store. */
-export async function withStore<T>(ctx: AppContext, p: Principal, use: (store: Store) => Promise<T>, asking: Asking = {}): Promise<T> {
+export async function withStore<T>(ctx: AppContext, p: Principal, use: (store: Store) => Promise<T>, by: Asking = {}): Promise<T> {
+  const asking: Asking = { ...ownLimit(p), ...by };
   const template = ctx.config.SPROUT_FILES_TEMPLATE;
   const held: (() => void)[] = [];
   const open = async (): Promise<{ readonly live: LiveOpen; readonly s: Shared }> => {
@@ -166,10 +167,12 @@ export async function withStore<T>(ctx: AppContext, p: Principal, use: (store: S
       return a.said;
     };
     const wire = async (method: 'GET' | 'PUT', path: string, headers: Record<string, string>, body?: ReadableStream<Uint8Array> | Uint8Array): Promise<Response> => {
-      const signal = AbortSignal.any([AbortSignal.timeout(FILE_LIMIT_MS), ...(asking.signal ? [asking.signal] : [])]);
+      const id = `${template}.${method === 'GET' ? 'read' : 'save'}`;
+      const limit = Math.max(FILE_LIMIT_MS, waitOf(at.live.tools.find((t) => t.id === id)));
+      const signal = AbortSignal.any([AbortSignal.timeout(limit), ...(asking.signal ? [asking.signal] : [])]);
       const res = await once<Response>(async (live) => {
         const init = { method, headers: { ...headers, 'graft-path': path, authorization: `Bearer ${live.secret}` }, signal, ...(body ? { body: body as BodyInit, duplex: 'half' } : {}) };
-        const r = await ctx.fetch(`${live.gate}/tools/${encodeURIComponent(`${template}.${method === 'GET' ? 'read' : 'save'}`)}/file`, init as RequestInit).catch((err: unknown) => {
+        const r = await ctx.fetch(`${live.gate}/tools/${encodeURIComponent(id)}/file`, silent(init as RequestInit)).catch((err: unknown) => {
           throw new HttpError(503, `the file did not cross: ${(err as Error).name === 'TimeoutError' ? 'it took too long' : 'the gate did not answer'}`);
         });
         // A body read once cannot be sent again.

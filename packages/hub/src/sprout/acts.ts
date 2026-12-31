@@ -12,7 +12,7 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
-import { answerText, CALL_TIMEOUT_MS, gateCall, signInLink } from '../live/gate.ts';
+import { answerText, gateCall, signInLink } from '../live/gate.ts';
 import { answerAct, endLive, openLive } from '../live/session.ts';
 import { hubTools } from '../mcp/index.ts';
 import { dropHost, sendHost } from './host-acts.ts';
@@ -26,8 +26,10 @@ export { actsWaiting, keepAct, MAX_WAITING, TOO_MANY, untoldActs, type ActOwner,
 
 /** The most of an act's answer the card and Sprout are given. */
 export const RESULT_CHARS = 4000;
-/** A click that took an act and never settled it is given up after this long: the copy that took it stopped. */
-const STUCK_MS = CALL_TIMEOUT_MS * 3;
+/** While a click's send is under way, its hub says so on the row this often: a tool may take many minutes. */
+const BEAT_MS = 60_000;
+/** A click that took an act, never settled it, and has said nothing for this long is given up: the copy that took it stopped. */
+const STUCK_MS = BEAT_MS * 3;
 const INTERRUPTED = 'The hub stopped while this was being sent, so it may or may not have gone. Check before you send it again.';
 
 const clip = (s: string): string => (s.length > RESULT_CHARS ? `${s.slice(0, RESULT_CHARS - 1)}…` : s);
@@ -159,11 +161,16 @@ export async function settleAct(ctx: AppContext, o: ActOwner, act: string, send:
     return settled(ctx, row, 'cancelled', '', started);
   }
   let sent: Sent;
+  const beat = setInterval(() => {
+    ctx.db.query("update sprout_acts set taken_at = now() where id = $1 and state = 'sending'", [row.id]).catch((err: unknown) => ctx.log.warn('sprout.act.beat.failed', { act: row.id, error: (err as Error).message }));
+  }, BEAT_MS);
   try {
     sent = row.via === 'hub' ? await sendHub(ctx, row) : row.via === 'host' ? await sendHost(ctx, row) : await sendGate(ctx, row);
   } catch (err) {
     ctx.log.error('sprout.act.send.failed', { conversationId: row.conversation_id, act: row.id, tool: row.tool, error: err });
     sent = { outcome: 'failed', text: INTERRUPTED };
+  } finally {
+    clearInterval(beat);
   }
   if ('retry' in sent) {
     await ctx.db.query("update sprout_acts set state = 'waiting', taken_at = null where id = $1 and state = 'sending'", [row.id]);

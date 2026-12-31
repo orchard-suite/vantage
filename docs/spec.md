@@ -3317,7 +3317,10 @@ export interface IndexTarget {
   as the person moves between pages. Sprout calls the tools on a second
   server, `gate`, whose every call goes to `JOB_RUNNER`'s `gate` with
   the secret; the hub logs a call's tool, state, and time, never its
-  inputs or its answer. A runtime that refuses or does not answer leaves
+  inputs or its answer. A call waits the time the runtime names for its
+  tool (`timeout_ms`), at most 30 minutes, and 60 seconds where it names
+  none; the worker's own calls always keep the 60 seconds, since what they
+  act on is leased for minutes. A runtime that refuses or does not answer leaves
   Sprout the hub's tools, and Sprout is told why. Closing the session
   ends it at the runtime, and its row is deleted 30 days after it
   opened.
