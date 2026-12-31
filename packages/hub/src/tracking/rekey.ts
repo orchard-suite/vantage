@@ -100,7 +100,7 @@ async function planned(tx: Db, ws: Space): Promise<{ plan: SpaceRekey; leaving: 
   const code = ws.series_id ? await codeOf(tx, ws.series_id) : choice!.code;
   const stays = ws.series_id ?? choice?.adopt?.series_id;
   const leaving = own.filter((k) => k.series_id !== stays);
-  const items = await tx.query<{ id: string; key: string }>('select id, key from item_rows where series_id = any($1::text[]) order by created_at, id', [leaving.map((k) => k.series_id)]);
+  const items = await tx.query<{ id: string; key: string }>('select id, key from item_rows where series_id = any($1::text[]) order by created_at, number, id', [leaving.map((k) => k.series_id)]);
   const kept = stays ? Number((await tx.query<{ n: number }>('select count(*)::int as n from item_rows where series_id = $1', [stays]))[0]!.n) : 0;
   const next = stays ? Number((await tx.query<{ n: number }>('select next_number as n from key_series where id = $1', [stays]))[0]!.n) : 1;
   const moved = items.map((i, at) => ({ id: i.id, from: i.key, to: `${code}-${next + at}` }));

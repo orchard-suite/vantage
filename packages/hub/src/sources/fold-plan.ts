@@ -155,7 +155,7 @@ export async function foldPlan(db: Db, mirror: WorkspaceRow, sister: WorkspaceRo
   const series = own ?? choice?.adopt?.series_id ?? null;
   const code = choice ? choice.code : await codeOf(db, series!);
   const next = series ? Number((await db.query<{ n: number }>('select next_number as n from key_series where id = $1', [series]))[0]!.n) : 1;
-  const items = await db.query<{ key: string; kind_id: string }>('select key, kind_id from item_rows where workspace_id = $1 and series_id is distinct from $2 order by created_at, id', [mirror.id, series]);
+  const items = await db.query<{ key: string; kind_id: string }>('select key, kind_id from item_rows where workspace_id = $1 and series_id is distinct from $2 order by created_at, number, id', [mirror.id, series]);
   const documents = await documentMoves(db, mirror, sister, types.merges.flatMap((x) => (x.from.document_id ? [x.from.document_id] : [])));
   const at = (slug: string): string => `${sister.slug}/${slug}`;
   const mine = await kindsOf(db, mirror.id);

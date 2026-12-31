@@ -14784,6 +14784,8 @@ schedule is only a bridge while a team waits to move.
   `dates` names, and the item keeps them too: its card's `since` is the
   day the ticket closed, or the day it opened when it is still open, and
   an item that came in under way or done began when the ticket opened.
+  `created` is the day the ticket opened too, so `created: -30d` finds
+  what people asked in the last 30 days, never what was copied then.
   Its history of events starts when the hub made it.
 - Links come in once every item is there. A subtask becomes a part of its
   epic's item, so an epic's roadmap item moves by its parts. Depends on
