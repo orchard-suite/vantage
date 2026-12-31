@@ -97,6 +97,23 @@ A person who is not let in sees no sign that the thing exists. Being an editor o
 
 Use an area only for what must be hidden, such as a contract or a security problem. Most work is easier to do when the team can see it.
 
+## Open one part to everyone {#everyone-area}
+
+A space can also hold one area that all people in the organization can read, called **Everyone**. Use it when the space is closed but a few things in it are for all, such as how to ask the team for help.
+
+1. The owner asks Sprout or another agent: "Open an Everyone area in this space."
+2. To put a page or an item in it, someone who can edit the space asks: "Move this into Everyone, so all stores can read the opening hours."
+
+   ![An Everyone area, as a person outside the space sees it](pictures/space-everyone.webp)
+
+Say why each time. Vantage keeps who moved it, and why.
+
+A person outside the space can read what is in the area, and they see the name of the space. They see nothing else of the space. Everyone who can edit the space can change what is in the area, and can move it back.
+
+Two kinds of things never go in: a thing marked sensitive, and a thing in a closed area such as **Legal** or **Security**. Nothing in the area can be exported or sent to a guest. Move it back to the space first.
+
+If most of the space is for everyone, set its level to **General** instead.
+
 ## Who may delete
 
 Under the list of members, the owner picks who may delete a document: anyone who can edit, only the person who made it, or only the owner. An admin always can.

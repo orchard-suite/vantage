@@ -1082,6 +1082,30 @@ export interface IndexTarget {
   twin leaves the scope tree. The old address answers
   with the area for the cleared and with nothing for anyone else. An
   agent folds only with `dryRun`.
+- A space's Everyone area (VAN-2033 point 11): one area is wider than its
+  space, for the few things a closed space lets the whole organization
+  read. Its owner or an org admin opens it by the same doors (`area`, or
+  `PUT .../areas/Everyone`), with no members and no steward: a space has
+  at most one, and the estate's definitions never name it. It is an area
+  row at level `general`. Its access is grants, so the one workspace
+  check decides it as it decides every space: `everyone_area_sync`
+  writes a viewer grant for the organization, and an author grant for
+  each author of its space and for its owner, and triggers keep them in
+  step in the transaction that changes the space's. Nobody grants, hands
+  over, or relevels it by hand. A reader outside the space opens the area
+  and sees the space's name in the area's (Shop (Everyone)), and
+  nothing else of the space: no link to it, no count, no parent. An
+  author moves a thing in from a space that is not restricted, by the
+  move's usual doors, in their own session and saying why (`message`, or
+  `why` on the verb); the audit keeps `area.in` with who, why, and where
+  it came from. A thing marked sensitive, or one in a restricted space or
+  another area, is refused, and so is marking a thing that is in it. A
+  type of work never goes in. A new thing written straight into it asks
+  nothing. Any author of the space takes a thing back. It marks no run,
+  since it protects nothing, but it is an area still: no guest link,
+  publication, export, bundle, or outside search index takes a thing from
+  it. An archive, a restore, a delete, or a rename of a space carries its
+  areas with it.
 - Roles: org admin (everything), org reader, workspace author, workspace
   viewer, and a flag an admin sets on a person: may make team workspaces.
   An org reader (VAN-3081) opens every workspace but another person's own
