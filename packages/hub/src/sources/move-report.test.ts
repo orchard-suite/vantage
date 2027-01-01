@@ -47,7 +47,7 @@ const USES: TrackerUses = {
     part('fields', [{ name: 'Client Program', count: 12 }, { name: 'Environment', count: 3 }, { name: 'Old field', count: 0 }]),
     part('filters', [{ name: 'Tiles', id: '100', query: 'project = SHOP', used: '2020-01-01' }, { name: 'In work', query: 'project = SHOP AND status = "In Progress"' }, { name: 'Odd', query: 'project = SHOP AND summary ~ cart' }, { name: 'Dusty', query: 'project = SHOP', used: '2020-01-01' }]),
     part('sprints', [{ name: 'SHOP board', about: '2 sprints' }]),
-    part('automations', [{ name: 'Close old work' }, { name: 'Tell the floor' }, { name: 'Mail out' }, { name: 'Copy it' }, { name: 'Off rule', off: true }]),
+    part('automations', [{ name: 'Close old work' }, { name: 'Tell the floor' }, { name: 'Mail out' }, { name: 'Copy it' }, { name: 'Off rule', off: true }, { name: 'By script', about: 'Merge twins' }]),
     part('add-ons', [
       { name: 'Charts', signs: [{ where: 'tile', count: 1 }] },
       { name: 'Ledger Link', signs: [{ where: 'words', count: 4 }] },
@@ -70,7 +70,7 @@ test('every part a team uses is listed with one answer each, and the space and t
   expect((await ingest(SETUP, [ticket('SHOP-1'), zed('SHOP-2', 'To Do'), zed('SHOP-3', 'In Progress'), zed('SHOP-4', 'Done')])).warnings.filter((w) => w.includes('report'))).toEqual([]);
   expect(await answer()).not.toHaveProperty('uses');
 
-  await m.t.ctx.db.query('update workspace_mirrors set mapping = mapping || $1', ['addons: { Kept out: dropped }\n']);
+  await m.t.ctx.db.query('update workspace_mirrors set mapping = mapping || $1', ['addons: { Kept out: dropped }\nautomations: { By script: vantage }\n']);
   await ingest({ ...SETUP, uses: USES });
   const { uses, carried } = await answer();
   const said = Object.fromEntries(uses!.parts.map((p) => [p.part, Object.fromEntries(p.lines.map((l) => [l.name, l.answer]))]));
@@ -82,7 +82,7 @@ test('every part a team uses is listed with one answer each, and the space and t
     filters: { Tiles: 'comes across', 'In work': 'comes across in part', Odd: 'no answer yet', Dusty: 'not used' },
     sprints: { 'SHOP board': 'no answer yet' },
     dashboards: { 'Shop health': 'comes across', 'Shop week': 'comes across in part', Bubbles: 'no answer yet' },
-    automations: { 'Close old work': 'comes across', 'Tell the floor': 'comes across in part', 'Mail out': 'the estate rebuilds it', 'Copy it': 'no answer yet', 'Off rule': 'not used' },
+    automations: { 'Close old work': 'comes across', 'Tell the floor': 'comes across in part', 'Mail out': 'the estate rebuilds it', 'Copy it': 'no answer yet', 'Off rule': 'not used', 'By script': 'Vantage takes it on' },
     'add-ons': { Charts: 'Vantage takes it on', 'Ledger Link': 'the estate rebuilds it', Unused: 'dropped', 'Kept out': 'dropped' },
     'request types': { 'Get help': 'no answer yet' },
     targets: { 'Time to resolution': 'no answer yet' },
@@ -94,22 +94,22 @@ test('every part a team uses is listed with one answer each, and the space and t
   expect(uses!.parts.find((p) => p.part === 'workflows')!.lines[0]!.notes).toEqual(["Move Start: the tracker lets the assignee; here it is the item's owner.", 'Move Ship: a check that does not come across: checks a field: Components.']);
   // So does a rule that comes across in part.
   expect(uses!.parts.find((p) => p.part === 'automations')!.lines[1]!.notes).toEqual(['It posts to Slack, which no rule here does; the estate builds that part as its own listener, and the rest of the rule is written.']);
-  // Things nobody uses are out of the count: 10 of 28 in use come across.
-  expect(carried).toEqual({ across: 10, total: 28 });
+  // Things nobody uses are out of the count: 10 of 29 in use come across.
+  expect(carried).toEqual({ across: 10, total: 29 });
   expect(uses!.people).toEqual({ count: 1, open: 2, names: [{ name: 'No name in the tracker', open: 2 }] });
   expect(uses!.unread.map((u) => [u.part, u.reach])).toEqual([['queues', 'Service Desk Team, on this project'], ['boards', 'The owner of each filter shares it with this project'], ['dashboards', 'Each owner shares theirs']]);
 
   // The number heads the copy and the space its team works in.
   const head = async (slug: string) => JSON.stringify(await (await m.t.json(`/w/${slug}`, { headers: { ...m.ada.headers, [PAGE_HEADER]: '1' } })).body);
-  expect(await head(m.mirror)).toContain('"carried":{"across":10,"total":28}');
-  expect(await head(m.native)).toContain('"carried":{"across":10,"total":28}');
+  expect(await head(m.mirror)).toContain('"carried":{"across":10,"total":29}');
+  expect(await head(m.native)).toContain('"carried":{"across":10,"total":29}');
 
   // A run that did not read the use again still answers by the mapping as it is now.
   const row = (await m.t.ctx.db.query<{ mapping: string }>('select mapping from workspace_mirrors'))[0]!;
   await m.t.ctx.db.query('update workspace_mirrors set mapping = $1', [row.mapping.replace('labels:', 'labels:\n  Client Program: { label: program }')]);
   const { workflows: [flow] = [], ...rest } = SETUP;
   await ingest({ ...SETUP, workflows: [{ ...flow!, transitions: flow!.transitions.map(({ rules: _, ...t }) => t) }] });
-  expect((await answer()).carried).toEqual({ across: 12, total: 28 });
+  expect((await answer()).carried).toEqual({ across: 12, total: 29 });
   // A field the tracker asks of every new ticket, and no new item here must name, is said on that field.
   await ingest({ ...SETUP, creates: [{ type: 'Task', needs: [{ id: 'environment', name: 'Environment' }] }] });
   const asked = (await answer()).uses!.parts.find((p) => p.part === 'fields')!.lines.find((l) => l.name === 'Environment')!;

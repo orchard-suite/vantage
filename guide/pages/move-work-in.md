@@ -125,7 +125,7 @@ Click a part, such as **Fields** or **Automations**, to see every thing in it. E
 | **Comes across in part** | Some of it works here. The line under it says what is missing. |
 | **No answer yet** | Nothing here does this job yet. Plan for it before you switch. |
 | **The estate rebuilds it** | An add-on or an automation ties Jira to another system. Your own admins build that link again. |
-| **Vantage takes it on** | An add-on does a job inside Jira. Vantage does that job itself. |
+| **Vantage takes it on** | An add-on or an automation does a job inside the old tracker. Vantage does that job itself. |
 | **Dropped** or **Not used** | Nobody seems to use it, or your team left it out. It does not count. |
 
 Under a workflow, you see who makes each move here, and each Jira rule that does not come across. Under an automation, you see each step that does not come across.
@@ -134,7 +134,7 @@ The report also lists people who have no account here and how much open work the
 
 **What could not be read** names what Jira would not show, and what an admin can do to open it.
 
-If the answer for an add-on is wrong, ask your agent to change it: "In the SHOP mirror, drop the Stamper add-on."
+If the answer for an add-on is wrong, ask your agent to change it: "In the SHOP mirror, drop the Stamper add-on." Do the same for an automation. In a copy from YouTrack, each workflow says **No answer yet** until you give its answer.
 
 ## A copy of a Jira service desk
 

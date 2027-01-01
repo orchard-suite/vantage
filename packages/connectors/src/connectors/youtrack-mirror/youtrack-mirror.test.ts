@@ -110,6 +110,8 @@ test('a later run reads only the issues the change stream names, and the ones th
   // What the team uses rides on it, a saved search in the hub's own filter language.
   const uses = Object.fromEntries(later.batch.setup!.uses!.parts.map((p) => [p.part, p.things]));
   expect(uses['filters']).toEqual([{ id: 'q1', name: 'Open here', query: 'project in ("HELP") AND status in ("Open")' }]);
+  expect(uses['fields']!.map((f) => f.name)).toContain('Issue Type');
+  expect(uses['fields']!.map((f) => f.name)).not.toContain('Type');
   expect(uses['automations']).toEqual([{ id: 'w1', name: 'Desk rules', about: 'Close what waits' }]);
   // A label new to the mirror is filled by reading every issue once more.
   const filled = await run(keptStore(later.kept.entries()), {}, { fill: ['Counter'] });
