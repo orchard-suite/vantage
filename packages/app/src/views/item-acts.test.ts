@@ -218,6 +218,10 @@ describe('what a person can do with an item', () => {
     const door = { text: 'Triage', yours: true, says: 'Filed today.', moves: MOVES[1]! };
     const asked = item({ cls: 'not-started', incoming: true, state: door }).card;
     expect([asked.at, asked.say]).toEqual(['request', 'Should we do this?']);
+    // Its Accept waits on a check against the program, so the card offers the check, until it stands.
+    const align = { button: 'Align it with Sprout', lead: false };
+    const checks = (o: Part): boolean => item({ cls: 'not-started', incoming: true, state: door, sprout: align, ...o }).card.more.some((b) => b.kind === 'sprout');
+    expect([checks({ weighs: true }), checks({})]).toEqual([true, false]);
     expect(asked.bar.map((b) => (b.kind === 'move' ? [b.to, b.tone] : b.kind))).toEqual([['accepted', 'primary'], ['declined', 'plain']]);
     const ours = item({ cls: 'not-started', builds: true, ...planned, ...blockers() }).card;
     expect([ours.at, ours.line?.html]).toEqual(['ready', 'Ready to start']);

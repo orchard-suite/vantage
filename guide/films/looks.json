@@ -376,8 +376,18 @@
     "width": 1032,
     "height": 652
   },
+  "pictures/desk-accept.webp": {
+    "look": "01c0c08080d48041",
+    "width": 480,
+    "height": 280
+  },
+  "pictures/desk-add-person.webp": {
+    "look": "80c00e8286a280c0",
+    "width": 976,
+    "height": 460
+  },
   "pictures/desk-asker.webp": {
-    "look": "80068e8040009898",
+    "look": "80068ea040009898",
     "width": 956,
     "height": 739,
     "marks": [
@@ -431,18 +441,93 @@
       }
     ]
   },
+  "pictures/desk-back.webp": {
+    "look": "80c00c0e16f28000",
+    "width": 956,
+    "height": 350
+  },
   "pictures/desk-badges.webp": {
     "look": "8202820282828302",
     "width": 976,
     "height": 1342
+  },
+  "pictures/desk-card.webp": {
+    "look": "808181e801210180",
+    "width": 642,
+    "height": 147
+  },
+  "pictures/desk-chat-ask.webp": {
+    "look": "a66480820c8c8200",
+    "width": 646,
+    "height": 620
+  },
+  "pictures/desk-chat.webp": {
+    "look": "267a80a2a0068480",
+    "width": 646,
+    "height": 620
+  },
+  "pictures/desk-check.webp": {
+    "look": "02865264a26a6c6e",
+    "width": 956,
+    "height": 489
+  },
+  "pictures/desk-decline.webp": {
+    "look": "0300808ed2324f04",
+    "width": 956,
+    "height": 260
+  },
+  "pictures/desk-emails.webp": {
+    "look": "0c01910ec6a4810c",
+    "width": 686,
+    "height": 130
+  },
+  "pictures/desk-foot.webp": {
+    "look": "2434820400000000",
+    "width": 956,
+    "height": 654
+  },
+  "pictures/desk-found.webp": {
+    "look": "0206064606404000",
+    "width": 956,
+    "height": 504
+  },
+  "pictures/desk-group.webp": {
+    "look": "0d0c0c8484848d0b",
+    "width": 744,
+    "height": 987
+  },
+  "pictures/desk-job.webp": {
+    "look": "80808081a1818182",
+    "width": 976,
+    "height": 760
+  },
+  "pictures/desk-kinds.webp": {
+    "look": "0206d8e262916100",
+    "width": 744,
+    "height": 326
+  },
+  "pictures/desk-new.webp": {
+    "look": "020300e0208686c2",
+    "width": 976,
+    "height": 190
+  },
+  "pictures/desk-same.webp": {
+    "look": "0101c0c080808001",
+    "width": 480,
+    "height": 234
   },
   "pictures/desk-sprout.webp": {
     "look": "1898087018180407",
     "width": 1436,
     "height": 900
   },
+  "pictures/desk-take.webp": {
+    "look": "0380964e03820606",
+    "width": 956,
+    "height": 400
+  },
   "pictures/desk-team.webp": {
-    "look": "0286820a1e8c8898",
+    "look": "0286020a1e9c9888",
     "width": 956,
     "height": 860,
     "marks": [
@@ -495,6 +580,11 @@
         }
       }
     ]
+  },
+  "pictures/desk-who.webp": {
+    "look": "8480a4a1a9a98086",
+    "width": 744,
+    "height": 704
   },
   "pictures/diagram-box.webp": {
     "look": "428505b1b11101c1",

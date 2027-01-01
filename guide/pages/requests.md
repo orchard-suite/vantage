@@ -5,6 +5,9 @@ Do it here first. Then do it in your own space.
 ![Ask a team for something](pictures/practices/file-a-request.json)
 
 1. Open your [Inbox](view:inbox), press **Your requests**, then **New request**. You do not need to know which team to ask.
+
+   ![Your requests, with the button for a new one](pictures/desk-new.webp)
+
 2. Say what you need in one short sentence.
 3. Say why. What goes wrong today, and for whom? This helps the team more than an idea for how to fix it.
 4. Look at **Send it to**. Vantage reads your words, finds the team, and says why. [Pick another](#which-team) if it is wrong.
@@ -25,6 +28,10 @@ You do not need to be a member of the space. By default, everyone in the organiz
 ### Ask by email {#by-email}
 
 Does the team's form show an email address at the bottom? Then you can write to it, and never open Vantage.
+
+![The end of a form, with the address to write to under the buttons](pictures/desk-foot.webp)
+
+Here is how to write it:
 
 1. Write to that address. Use the email address you have at work, the one you use for Vantage.
 2. Say what you need in the subject. It becomes the title.
@@ -100,7 +107,13 @@ You do not need the form, or the name of the team. Open [Sprout](view:sprout) an
 
 1. Sprout finds the team your words are for, and looks at what that team has already written. If no team fits, it tells you whom to ask.
 2. If a help page answers you, it gives you the page. If someone asked for the same thing, it shows you that request. Say "Add me to it" to join. Nothing new is sent.
+
+   ![A chat where Sprout finds a help page and a request, and adds the person to it](pictures/desk-chat.webp)
+
 3. If nothing answers, Sprout sends the request for you, in your name. If the team's form needs something you did not say, such as which store, it asks you first.
+
+   ![A chat where Sprout asks for the cost and the manager, and then sends the request](pictures/desk-chat-ask.webp)
+
 4. It says which team has it, and gives you a link to the request.
 
 From there it is like any request you send. You get an email at each step, and it is in **Your requests**.
@@ -110,6 +123,8 @@ From there it is like any request you send. You get an email at each step, and i
 1. Open a request you asked for.
 2. Beside **Asked by**, press **Add a person**.
 3. Type their name or email, and press **Add them**.
+
+   ![A request with the box for the email of one more person](pictures/desk-add-person.webp)
 
 They get an email that says so, and then one at each step. They can stop the emails at any time. On a private request, only the person who asked first can add people.
 
@@ -208,6 +223,8 @@ Did the team close your request, and your problem is still there? You do not nee
 2. Press **Answer back**.
 3. Say what is still wrong, and send it.
 
+   ![A finished request, with the box to answer back](pictures/desk-back.webp)
+
 It is **New** again, with everything that was said before. The team sees it in their list. You can do the same when the team said no and you have something to add.
 
 When your request led to work, the page also shows your words beside what was made, so you can compare them.
@@ -220,6 +237,8 @@ No longer need it? Press **Withdraw**, and say why.
 |---|---|
 | One request | Press **Stop hearing about this request** in any email about it. You do not need to sign in. Or press **Stop watching** on its page |
 | The emails about every request | Open **Preferences**, then **Notifications**, and pick **Inbox only** beside **A request you asked for, follow, or work on moves or gets a reply** |
+
+![The line for requests in Notifications, with the three choices](pictures/desk-emails.webp)
 
 To hear about a request again, open it and press **Watch**. You can also watch a request someone else sent, if you can read it.
 

@@ -75,6 +75,11 @@ Items have a key like an issue does, such as `BCN-10`. Press the **/** key on an
 | Request participants | People who [asked for it too](view:requests#add-a-person) |
 | Linked issue in a software project | The [work it became](view:work-the-desk#what-happens-after-you-accept). The request closes when that is done |
 | Automation that does the work | An [action](view:set-up-a-desk#by-action) that starts when you accept |
+| Automation rule | A [rule](view:kinds#let-a-rule-do-the-next-step) of the space |
+| Chat in Slack or Teams, or a widget | [Sprout](view:requests#ask-in-chat). It answers, or sends the request |
+| Incident, problem, and change | A [type](view:set-up-a-desk#types) for each |
+| Reports on SLA | Ask your agent for the [targets](view:set-up-a-desk#promises) of your request list |
+| Assets | Nothing. Keep the list where it is, and link to it from a request |
 | Waiting for customer | No state. Put a [question](view:work-the-desk#ask-the-asker) on the request, and the clock stops |
 | Satisfaction score | Nothing yet. A person who was not helped can [answer back](view:requests#answer-back) |
 
