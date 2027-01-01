@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.17](https://github.com/orchard-suite/vantage/compare/v11.184.16...v11.184.17) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** keep the last AI use across months ([fb1548e](https://github.com/orchard-suite/vantage/commit/fb1548eabe6e3217ee3952b7bdecf4d321f83edc))
+
 ## [11.184.16](https://github.com/orchard-suite/vantage/compare/v11.184.15...v11.184.16) (2027-01-01)
 
 ### Bug Fixes
