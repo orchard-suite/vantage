@@ -33,7 +33,6 @@ import { sproutSettings, type WebSettings } from './settings.ts';
 import { chiefOfStaff } from './skills/chief.ts';
 import { conversationSkills, spaceSkills, type SpaceSkill } from './skills/session.ts';
 import { pickModel } from './model-pick.ts';
-import { runRoom } from './run-budget.ts';
 import { purseOf } from './purse.ts';
 import { servedBy } from '../proving/org.ts';
 import { mayUse } from '../templates/access.ts';
@@ -119,7 +118,7 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string, open
   // One of the admins' own checks is asked as a person asks, by its author, under the trial it tries.
   const check = r.job_run ? await checkOf(ctx.db, r.org_id, r.job_run) : undefined;
   const job = r.job_run && !check ? await sharedJob(ctx, r.org_id, r.job_run) : undefined;
-  const budget = job ? job.budget_usd : Math.min((await purseOf(ctx, ctx.db, { ...r, id })).usd, (await runRoom(ctx.db, id))?.left ?? Infinity);
+  const budget = job ? job.budget_usd : (await purseOf(ctx, ctx.db, { ...r, id })).usd;
   const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
   const held = person ? await conversationSkills(ctx, person, id) : [];

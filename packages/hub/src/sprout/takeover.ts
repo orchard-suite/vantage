@@ -56,10 +56,10 @@ const brief = (input: unknown): string => {
 };
 
 export const ENDED: Readonly<Record<TurnLimit, string>> = {
-  steps: 'reached the most steps one turn may take',
-  cost: 'reached the most one turn may cost',
+  steps: 'reached the most steps one stretch of work may take',
+  cost: 'reached the most one stretch of work may take',
   budget: 'spent all its person gave the work',
-  allowance: 'reached the spending limit it runs under',
+  allowance: 'reached a limit an admin set on what agents may use',
 };
 
 /** What Sprout reads when it goes on with a turn: the message that turn answered, why it ended, and what it had already done. `own` is what the person wrote to say so, when they did. */

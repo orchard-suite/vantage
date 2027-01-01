@@ -1,11 +1,11 @@
-/** Work a chat hands to an agent of its own (ORC-0069): nothing is written before the person's Start, what they set on the card holds, and only they give a run more to spend. */
+/** Work a chat hands to an agent of its own (ORC-0069): nothing is written before the person's Start, what they set on the card holds, and a run at a limit goes on by itself. */
 import { afterEach, describe, expect, test } from 'bun:test';
 import type { Ability } from '@vantage/host';
 import { personPrincipal } from '../models/desk.ts';
 import { openToAll } from '../templates/fixture.ts';
 import { findItem } from '../tracking/access.ts';
 import { goPass } from '../tracking/go-check.ts';
-import { SPENT_HEAD, TRY_AGAIN } from '../tracking/hub-questions.ts';
+import { STOPPED_HEAD, TRY_AGAIN } from '../tracking/hub-questions.ts';
 import { bodyOf } from '../tracking/item-turn.ts';
 import { answerQuestion } from '../tracking/questions.ts';
 import { SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
@@ -64,16 +64,16 @@ async function chat() {
   const builders = async () => (await h.call(BEN, `${SPROUT_API}/${c.id}/builders`)).body['builders'] as ChatBuilder[];
   return { h, ctx, db, p, c, line, builders, press, items, run, settled, next, ok, up };
 }
-const pressed = (over: Partial<OfferPress>, facts: OfferFacts): OfferPress => ({ title: ASK.title, done: ASK.done, brief: ASK.brief, template: DECK, usd: facts.usd, place: facts.place, ...over });
+const pressed = (over: Partial<OfferPress>, facts: OfferFacts): OfferPress => ({ title: ASK.title, done: ASK.done, brief: ASK.brief, template: DECK, place: facts.place, ...over });
 
 describe('a card that offers work', () => {
-  test('writes nothing until Start, then one press files the lines as the person left them, in the list they picked, on the agent and the money they gave it; only that person presses, once', async () => {
+  test('writes nothing until Start, then one press files the lines as the person left them, in the list they picked, on the agent they gave it; only that person presses, once', async () => {
     const s = await chat();
     const r = await raiseOffer(s.ctx, s.p, s.c.id, ASK);
     expect(await s.items()).toEqual([]);
     expect(r.card.facts.runs).toMatchObject({ of: s.ctx.config.SPROUT_HOSTED_PER_PERSON });
     expect(r.card.facts.places.find((x) => x.id === r.card.facts.place)).toBeDefined();
-    const start = pressed({ title: 'A deck of the spring', done: ['It has six slides', 'It names the top three'], usd: 3 }, r.card.facts);
+    const start = pressed({ title: 'A deck of the spring', done: ['It has six slides', 'It names the top three'] }, r.card.facts);
     expect((await s.press(r.offer, start, ANA)).status).toBeGreaterThanOrEqual(400);
     // An agent, which may hold a token, never says the person's yes.
     expect((await s.h.t.app.request(`${SPROUT_API}/${s.c.id}/send`, { method: 'POST', headers: { authorization: s.h.runtime!['authorization']!, 'content-type': 'application/json' }, body: JSON.stringify({ type: 'offer', offer: r.offer, start }) })).status).toBeGreaterThanOrEqual(400);
@@ -88,9 +88,6 @@ describe('a card that offers work', () => {
     expect(await bodyOf(s.ctx, kept)).toContain('- It has six slides\n- It names the top three');
     const run = await s.run(item!.id);
     expect(run.template).toBe(DECK);
-    // Its first turn may spend no more than the person gave it.
-    await s.ok(await s.next(run.id, 'start'), { session: 'ses_1', at: 0 });
-    expect((await s.next(run.id, 'send')).command.limits!.usd).toBeLessThanOrEqual(3);
     expect((await s.press(r.offer, start)).status).toBe(409);
     expect((await s.items()).length).toBe(1);
     expect((await s.settled()).map((x) => x.outcome)).toEqual(['started']);
@@ -130,10 +127,10 @@ describe('a card that offers work', () => {
     expect((await s.run(item!.id)).template).toBe(DECK);
   });
 
-  test('a run that spent what its person gave it stops, asks them, and goes on in the same chat only on their yes', async () => {
+  test('a run a limit cut goes on by itself in the same chat, and asks its person only once going on gained nothing', async () => {
     const s = await chat();
     const r = await raiseOffer(s.ctx, s.p, s.c.id, ASK);
-    await s.press(r.offer, pressed({ usd: 1 }, r.card.facts));
+    await s.press(r.offer, pressed({}, r.card.facts));
     const [item] = await s.items();
     const run = await s.run(item!.id);
     await s.ok(await s.next(run.id, 'start'), { session: 'ses_1', at: 0 });
@@ -141,14 +138,22 @@ describe('a card that offers work', () => {
     await s.ok(send);
     const turn = send.command.turn!;
     const ev = (n: number, event: object) => ({ conversation: run.id, n, event });
-    await s.up(ev(1, { kind: 'turn.started', turn, message: 'm', model: 'claude-test' }), ev(2, { kind: 'turn.ended', turn, outcome: 'stopped', limit: 'cost', resumable: true, model: 'claude-test', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 1.01, ms: 5 }));
-    const end = (await until(() => s.h.events(run.id), (e) => s.h.ended(e).length === 1)).find((e) => e.kind === 'turn.ended');
-    expect(end).toMatchObject({ limit: 'budget' });
+    const cut = (n: number, id: string) => s.up(ev(n, { kind: 'turn.started', turn: id, message: 'm', model: 'claude-test' }), ev(n + 1, { kind: 'turn.ended', turn: id, outcome: 'stopped', limit: 'cost', resumable: true, model: 'claude-test', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 1.01, ms: 5 }));
+    await cut(1, turn);
+    await until(() => s.h.events(run.id), (e) => s.h.ended(e).length === 1);
     const at = async () => (await findItem(s.ctx, s.p, item!.key)).item;
     for (let i = 0; i < 3; i++) await goPass(s.ctx, s.h.orgId);
     const sent = async () => (await s.db.query("select 1 from sprout_events where conversation_id = $1 and body ->> 'kind' = 'queued'", [run.id])).length;
-    expect(await sent()).toBe(1);
-    expect((await at()).questions.map((q) => q.header)).toEqual([SPENT_HEAD]);
+    const after = async (...before: string[]) => until(() => s.db.query<Row>("select id, command from sprout_host_commands where conversation_id = $1 and command ->> 'do' = 'send' order by id desc limit 1", [run.id]), (x) => !before.includes(x[0]!.command.turn!)).then((x) => x[0]!);
+    // The limit cut it, and it is going again: nobody was asked.
+    const second = await after(turn);
+    expect([(await at()).questions, await s.line()]).toEqual([[], ['working']]);
+    await s.ok(second);
+    await cut(3, second.command.turn!);
+    await until(() => s.h.events(run.id), (e) => s.h.ended(e).length === 2);
+    for (let i = 0; i < 3; i++) await goPass(s.ctx, s.h.orgId);
+    expect(await sent()).toBe(2);
+    expect((await at()).questions.map((q) => q.header)).toEqual([STOPPED_HEAD]);
     // The chat that started it says so in the list, for its own person, until they answer or snooze it in their Inbox.
     expect(await s.line()).toEqual(['answer']);
     await snooze(s.ctx, s.p, item!.key, 'Tomorrow');
@@ -165,23 +170,23 @@ describe('a card that offers work', () => {
     await until(async () => told, (x) => x.includes(s.c.id));
     await stop();
     await goPass(s.ctx, s.h.orgId);
-    expect((await until(() => s.next(run.id, 'send'), (x) => x.command.turn !== turn)).command.limits!.usd).toBeCloseTo(1, 2);
-    expect(await sent()).toBe(2);
+    const third = await after(turn, second.command.turn!);
+    expect(await sent()).toBe(3);
     for (let i = 0; i < 2; i++) await goPass(s.ctx, s.h.orgId);
     expect((await at()).questions).toEqual([]);
     expect(await s.line()).toEqual(['working']);
     // Its Lineage names the builder, by its item, with its own conversation and how long it worked; nobody else reads it.
-    expect(await s.builders()).toMatchObject([{ key: item!.key, title: ASK.title, stand: 'working', chat: run.id, worked: 5 }]);
+    expect(await s.builders()).toMatchObject([{ key: item!.key, title: ASK.title, stand: 'working', chat: run.id, worked: 10 }]);
     expect((await s.h.call(ANA, `${SPROUT_API}/${s.c.id}/builders`)).status).toBe(404);
     // Stop on the card ends the builder's turn on its host too, so nothing goes on saying it works.
-    const again = (await until(() => s.next(run.id, 'send'), (x) => x.command.turn !== turn)).command.turn!;
-    await s.ok(await s.next(run.id, 'send'));
-    await s.up(ev(3, { kind: 'turn.started', turn: again, message: 'm2', model: 'claude-test' }));
+    const again = third.command.turn!;
+    await s.ok(third);
+    await s.up(ev(5, { kind: 'turn.started', turn: again, message: 'm2', model: 'claude-test' }));
     await until(async () => (await at()).claim, (x) => !!x);
     expect((await s.h.call(BEN, `/api/v1/runs/${encodeURIComponent(hostedRun(run.id))}/stop`, 'POST', {})).status).toBe(200);
     await s.ok(await s.next(run.id, 'interrupt'));
-    await s.up(ev(4, { kind: 'turn.ended', turn: again, outcome: 'stopped', model: 'claude-test', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 5 }));
-    await until(() => s.h.events(run.id), (e) => s.h.ended(e).length === 2);
+    await s.up(ev(6, { kind: 'turn.ended', turn: again, outcome: 'stopped', model: 'claude-test', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 5 }));
+    await until(() => s.h.events(run.id), (e) => s.h.ended(e).length === 3);
     for (let i = 0; i < 2; i++) await goPass(s.ctx, s.h.orgId);
     expect([(await s.builders())[0]!.stand, await s.line()]).toEqual(['waiting', ['waiting']]);
     // Done is said until its person looks, and never on the list of a chat they put away.

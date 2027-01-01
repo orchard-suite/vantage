@@ -63,6 +63,7 @@ import { ControlRoomView } from './control-room/index.tsx';
 import { AdminWorkspace } from './admin-detail.tsx';
 import { AdminArea } from './admin-areas.tsx';
 import { AdminMoneyLimits } from './admin-money.tsx';
+import { AdminMoneyItems } from './money-items.tsx';
 import { AdminMoneyJobs } from './money-jobs.tsx';
 import { AdminMoneyJob } from './money-job.tsx';
 import { AdminChanges } from './admin-changes.tsx';
@@ -161,6 +162,7 @@ const VIEWS: Views = {
   'admin-data': AdminData,
   'admin-hub': AdminHub,
   'admin-money-limits': AdminMoneyLimits,
+  'admin-money-items': AdminMoneyItems,
   'admin-money-jobs': AdminMoneyJobs,
   'admin-money-job': AdminMoneyJob,
   'admin-health': AdminHealth,

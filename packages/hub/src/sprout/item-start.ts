@@ -22,7 +22,6 @@ import { badRequest, forbidden, type HttpError } from '../http.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { endConversation } from './end-conversation.ts';
 import { everRan, runOf } from './on-item.ts';
-import { renewIfSpent } from './run-budget.ts';
 import { placeNamed, placesFor, templateOf, type StartNames, type StartPick, type StartPlaces } from './start-places.ts';
 import { shedEntries } from '../toolshed/handed.ts';
 import { carryOn, startConversation } from './start.ts';
@@ -141,8 +140,6 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
   const now = running && (rests || fresh) ? await ownConversation(ctx.db, o, running.id) : undefined;
   const moves = now !== undefined && ((pick.template !== undefined ? templateOf(now) !== pick.template : pick.host !== undefined && !pick.checked && now.host !== pick.host) || (pick.builder !== undefined && !pick.checked && now.builder !== pick.builder));
   if (running && !moves && !fresh) {
-    // The start is the person's word that it goes on, so a run that spent its budget has the same again.
-    if (rests) await renewIfSpent(ctx.db, f.item.id);
     // A wake that is due is the message it goes on with; only a run with none due is told to carry on.
     const due = rests && (await wakeNow(ctx, f.item.id))?.chat === running.id;
     const { row, woken } = rests && !due ? await carryOn(ctx, o, running.id, f.item) : { row: await ownConversation(ctx.db, o, running.id), woken: due };

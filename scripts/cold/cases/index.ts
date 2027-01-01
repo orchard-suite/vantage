@@ -11,7 +11,6 @@ import hubAsksPersonLine from './hub-asks-person-line.ts';
 import hubAsksRecordNotAccepted from './hub-asks-record-not-accepted.ts';
 import hubAsksActionEndedBadly from './hub-asks-action-ended-badly.ts';
 import hubAsksRunEndedBadly from './hub-asks-run-ended-badly.ts';
-import hubAsksSpentBudget from './hub-asks-spent-budget.ts';
 import hubAsksStart from './hub-asks-start.ts';
 import hubAsksStoppedGoal from './hub-asks-stopped-goal.ts';
 import inboxPage from './inbox-page.ts';
@@ -40,7 +39,6 @@ export const CASES: Readonly<Record<string, ColdCase>> = {
   'hub-asks-record-not-accepted': hubAsksRecordNotAccepted,
   'hub-asks-action-ended-badly': hubAsksActionEndedBadly,
   'hub-asks-run-ended-badly': hubAsksRunEndedBadly,
-  'hub-asks-spent-budget': hubAsksSpentBudget,
   'hub-asks-start': hubAsksStart,
   'hub-asks-stopped-goal': hubAsksStoppedGoal,
   'inbox-page': inboxPage,

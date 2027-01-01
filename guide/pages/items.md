@@ -242,7 +242,7 @@ Press **More details** under the facts to see the rest, such as who filed it and
 
 | Link | Use it when |
 |---|---|
-| Blocked by | The other one has to be finished first. Vantage then holds this one back, and tells you when it is free. It can be a job in Orrery too: the list names the job and says where it stands. |
+| Blocked by | The other one has to be finished first. Vantage then holds this one back, and tells you when it is free. The item shows only what it still waits for, as **Waits on you** or **Waits on others**, and counts the ones already finished. It can be a job in Orrery too: the list names the job and says where it stands. |
 | Follows the decision | A [decision](view:decisions) says how this must be done |
 | Duplicates | Someone already asked for the same thing |
 | Relates to | It helps to know about, and nothing more |

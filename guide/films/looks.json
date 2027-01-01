@@ -1019,6 +1019,11 @@
     "width": 638,
     "height": 240
   },
+  "pictures/item-pulse.webp": {
+    "look": "008181c99382c180",
+    "width": 638,
+    "height": 222
+  },
   "pictures/item-summary.webp": {
     "look": "80a8c0a8e0608680",
     "width": 638,
@@ -1218,6 +1223,11 @@
     "look": "0206060604060604",
     "width": 964,
     "height": 560
+  },
+  "pictures/money-items.webp": {
+    "look": "a086828989809811",
+    "width": 758,
+    "height": 380
   },
   "pictures/money-spaces.webp": {
     "look": "222e2e0e0e0e0e03",
@@ -2514,12 +2524,12 @@
     "height": 300
   },
   "pictures/sprout-builder.webp": {
-    "look": "8080828011c18880",
+    "look": "c8819b8101c1c880",
     "width": 584,
-    "height": 532
+    "height": 513
   },
   "pictures/sprout-hands.webp": {
-    "look": "c28080809882c000",
+    "look": "c28080808080c000",
     "width": 656,
     "height": 1000
   },

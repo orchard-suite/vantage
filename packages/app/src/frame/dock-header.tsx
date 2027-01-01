@@ -15,6 +15,7 @@ import { planAct } from '../chat/list/acts.ts';
 import { CustomSnoozeDialog } from '../chat/list/snooze-menu.tsx';
 import { useConversationList, useListActions } from '../chat/list/use-list.ts';
 import { SpaceMark } from '../chat/list/turn-mark.tsx';
+import { BuilderPulse } from '../chat/thread/builder-pulse.tsx';
 import { useNewChat } from '../chat/start/use-new-chat.ts';
 import { Menu, MenuPopup, MenuTrigger } from '../chat/ui/menu.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -69,6 +70,7 @@ export function DockHeader({ shown, forToday, chief, title, face, beside, from, 
   const at = conversations.find((c) => c.id === shown);
   const said = atChief ? CHIEF : at?.day ? full : rowTitle({ title: full }, false);
   return (
+    <>
     <header ref={head} className="sdock-head">
       <span className="sdock-face" title={FACE_SAYS[face]}>
         <SproutFace state={face} size={22} label={FACE_SAYS[face]} />
@@ -149,5 +151,7 @@ export function DockHeader({ shown, forToday, chief, title, face, beside, from, 
         ) : null}
       </span>
     </header>
+    {atChief ? null : <BuilderPulse of={at} />}
+    </>
   );
 }

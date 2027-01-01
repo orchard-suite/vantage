@@ -133,6 +133,7 @@ export const DECLARATIONS: Declarations = {
   'admin-workspace': page('admin'),
   'admin-area': page('admin'),
   'admin-money-limits': page('admin'),
+  'admin-money-items': page('admin'),
   'admin-money-jobs': page('admin'),
   'admin-money-job': page('admin'),
   'admin-changes': page('admin'),

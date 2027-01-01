@@ -14,6 +14,7 @@ import { claimStarted } from '../packages/hub/src/tracking/liveness.ts';
 import { tick } from '../packages/hub/src/tracking/tick.ts';
 import { append, createConversation, type Owner } from '../packages/hub/src/sprout/store.ts';
 import { keepTurnThings } from '../packages/hub/src/sprout/turn-things.ts';
+import { seedWorked, type Worked } from './preview-seed-stretches.ts';
 import type { TestApp } from '../packages/hub/src/testing.ts';
 
 const DECK = 'beacon/how-a-price-change-reaches-a-shelf';
@@ -133,6 +134,8 @@ interface StartedChat {
   readonly check: string;
   readonly run: readonly EventBody[];
   readonly ago?: number;
+  /** The stretches its builder worked before this one. */
+  readonly worked: readonly Worked[];
 }
 
 /** Its run proved one line, and stopped on a question of its own. */
@@ -142,6 +145,7 @@ const LABELS: StartedChat = {
   answer: 'Yes. An agent of its own would build that page. I wrote down what you would get.',
   offer: { title: 'A page where a store prints its own shelf labels', done: ['A store picks its products and sees each label before it prints', 'A label shows the price of today', 'It prints on the label printer the stores have'] },
   check: 'The page test',
+  worked: [{ ago: 190, minutes: 48, steps: [9, 22, 31, 18, 6, 4, 14, 20, 8, 3] }],
   run: [
     { kind: 'state', state: 'working' },
     { kind: 'turn.started', turn: 'trn_print_run', model: 'claude-sonnet' },
@@ -158,6 +162,10 @@ const SLIPS: StartedChat = {
   offer: { title: 'Packing slips a driver can scan at the door', done: ['Each new slip has a code a phone can read', 'A scan opens the right stop, with its address and its notes', 'A slip printed before today still works by its number'] },
   check: 'The slip test',
   ago: 728,
+  worked: [
+    { ago: 1290, minutes: 52, steps: [12, 30, 26, 8, 4, 3, 9, 24, 33, 14, 9], asked: 'May a scan open a stop that is not on the driver\'s own route?' },
+    { ago: 352, minutes: 41, steps: [6, 19, 22, 14, 3, 4, 5, 2] },
+  ],
   run: [
     { kind: 'state', state: 'working' },
     { kind: 'turn.started', turn: 'trn_slip_run', model: 'claude-sonnet' },
@@ -182,12 +190,13 @@ async function startedRun(t: TestApp, owner: Owner, chat: string, s: StartedChat
     end(s.turn, 9_000),
     { kind: 'state', state: 'done' },
   ]);
-  const { href } = await pressOffer(ctx, p, chat, offer, { ...card.work, usd: card.facts.usd, place: card.facts.place });
+  const { href } = await pressOffer(ctx, p, chat, offer, { ...card.work, place: card.facts.place });
   const key = decodeURIComponent(href!.split('/').at(-1)!);
   const [run] = await ctx.db.query<{ id: string }>("select c.id from sprout_conversations c join items i on i.id = c.item_id where i.key = $1 and c.works = 'start'", [key]);
   if (!run) return;
   await ctx.db.query("update sprout_queue set state = 'done' where conversation_id = $1", [run.id]);
   await tick(ctx, p, key, { criterion: 1, check: s.check }, `tick-${key}`);
+  await seedWorked(ctx.db, run.id, s.worked);
   await append(ctx.db, run.id, s.run);
   if (s.ago === undefined) return;
   // Its sandbox is up and its turn runs, so the hub takes the item for it, as it does when a turn starts.
@@ -197,5 +206,5 @@ async function startedRun(t: TestApp, owner: Owner, chat: string, s: StartedChat
   // The preview's own host never had this turn, so nothing asks it for one.
   await ctx.db.query("update sprout_hosted set state = 'closed', session = null, turn = null where conversation_id = $1", [run.id]);
   await ctx.db.query('delete from sprout_host_commands where conversation_id = $1', [run.id]);
-  await ctx.db.query("update sprout_events set at = now() - make_interval(secs => $2) where conversation_id = $1 and body ->> 'kind' = 'turn.started'", [run.id, s.ago]);
+  await ctx.db.query("update sprout_events set at = now() - make_interval(secs => $2) where conversation_id = $1 and body ->> 'kind' = 'turn.started' and body ->> 'turn' not like '%-w%'", [run.id, s.ago]);
 }

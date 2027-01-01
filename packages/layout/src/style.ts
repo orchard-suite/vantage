@@ -427,6 +427,15 @@ export const RULES = {
      * end a stretch of work.
      */
     runLane: { row: 24, line: 20, rows: 3, min: 6, gap: 2, pad: 4, title: 70, words: 190, ends: 12, char: 6.2, mark: 16, bar: 3, breakAfter: 5 },
+    /**
+     * One agent's work, folded (VAN-5106): how wide a wait is on a card, under
+     * a chat's title, and beside one line, and the widths it narrows to; the
+     * air on each side of it; the minutes one bar stands for, the bar's width,
+     * the least air to the next, and its greatest height; the steps in that
+     * time that fill it; a stretch's least width; the share of the lane the
+     * work keeps; and about what a letter takes.
+     */
+    foldedLane: { card: 74, chat: 56, line: 52, gaps: [34, 14], pad: 3, bucket: 5, bar: 3, air: 2, tall: 17, busy: 40, min: 6, share: 0.4, char: 6.2 },
     quietDays: 7,
   },
   /**

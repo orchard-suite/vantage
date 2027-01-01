@@ -73,6 +73,14 @@ export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemMo
         return item(b.label, starts.first);
       case 'sprout':
         return <SproutStart key="sprout" about={{ item: m.key, step: true }} label={b.label} says={STEP_SAYS} menu={shut} opens={m.sprout?.open?.id} />;
+      case 'talk':
+        return item(b.label, () => dock.open(b.id));
+      case 'link':
+        return (
+          <a key={b.label} role="menuitem" href={b.href}>
+            {b.label}
+          </a>
+        );
       default:
         return null;
     }

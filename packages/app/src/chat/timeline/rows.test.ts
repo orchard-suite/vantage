@@ -225,7 +225,7 @@ describe('the rows of a conversation', () => {
     expect(open).toMatchObject([{ kind: 'context-compaction', label: 'You compacted the context 182.4K → 24K tokens', tokens: { before: '182.4K', after: '24K' } }]);
   });
 
-  test("the hub's /compact on a quiet conversation is no message of the person's: only its compaction shows, saying the hub did it", () => {
+  test("the hub's /compact on a quiet conversation is no message of the person's: nothing of it shows here, and the details panel has it", () => {
     const rows = rowsOf([
       ...sent('m1', 'Carry on'),
       text('t1', 0, 'Done.'),
@@ -237,7 +237,7 @@ describe('the rows of a conversation', () => {
       ...ended('t2', 9_000),
     ]);
     expect(rows.filter((row) => row.kind === 'message' && row.role === 'user').map((row) => row.id)).toEqual(['m1']);
-    expect(rows.find((row) => row.kind === 'context-compaction')).toMatchObject({ title: 'Compacted while quiet, before its cache ran out' });
+    expect(rows.some((row) => row.kind === 'context-compaction')).toBe(false);
     expect(conversationOf([{ kind: 'queued', id: 'm2', text: '/compact', hub: true }]).queue).toEqual([]);
   });
 

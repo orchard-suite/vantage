@@ -22,7 +22,6 @@ import { inOrder, isHub, talkOf, threadsOf, type Saying, type TalkEvent, type Th
 import { ownerKey, ownerLabels } from '../tracking/owner.ts';
 import { people } from '../tracking/read.ts';
 import { isRequest } from '../tracking/risk.ts';
-import { spendOnItem } from '../tracking/spend.ts';
 import { publicActors, readerOfPublic } from '../tracking/public-view.ts';
 import type { PublicLog } from '../tracking/public-log.ts';
 import type { EventData, Owner } from '../tracking/state.ts';
@@ -129,16 +128,14 @@ export async function itemTalk(ctx: AppContext, p: Principal, f: Found, tl: Time
   const asked = threads.flatMap((t): readonly Owner[] => (t.waits?.on === 'answer' ? t.waits.to : []));
   const ids = [...said.map((e) => e.actorId), ...said.map((e) => (e.data.type === 'noted' ? (e.data.said?.by ?? null) : null)), ...threads.flatMap((t) => (t.waits?.on === 'people' ? t.waits.ids : []))].filter((id): id is string => !!id && !tl.names.has(id));
   const tokens = tokensIn(threads).filter((x) => !tl.names.has(x) && !x.includes('@'));
-  const runs = [...new Set(held.flatMap((e) => (e.data.type === 'claimed' && e.data.run ? [e.data.run] : e.run ? [e.run] : [])))];
   const last = held.findLast((e) => e.agentId && e.data.type === 'claimed');
   const change = !f.locked && !f.managed && !f.bundled;
-  const [more, apps, owners, shown, mayAll, spent] = await Promise.all([
+  const [more, apps, owners, shown, mayAll] = await Promise.all([
     ids.length || tokens.length ? people(ctx, [...ids, ...tokens]) : new Map<string, string>(),
     appNames(ctx, f.item.orgId, ids),
     asked.length ? ownerLabels(ctx.dbRead, asked) : new Map<string, string>(),
     whole ? tl.agents : agentsShown(ctx.dbRead, f.item.orgId, [...said, ...(last ? [last] : [])].filter((e) => e.agentId).map(refOf)),
     change && threads.length ? mayChangeNote(ctx.dbRead, p, f, { actorId: null }) : false,
-    spendOnItem(ctx.dbRead, f.item.orgId, f.item.id, runs),
   ]);
   const names = new Map([...tl.names, ...more, ...apps]);
   const person = (id: string): NoteWriter => ({ by: 'person', who: names.get(id) ?? 'a person', name: id === p.userId ? 'You' : nameOf(names.get(id) ?? 'A person') });
@@ -176,7 +173,7 @@ export async function itemTalk(ctx: AppContext, p: Principal, f: Found, tl: Time
     request: isRequest(f.kind.definition),
     asker: (e) => !e.agentId && isAsker(f.item, e.actorId),
   };
-  const turns = turnsOf(held, !!f.item.claim, spent);
+  const turns = turnsOf(held, !!f.item.claim);
   return finish(threads, reading, { entries: tl.entries, older: tl.older, ...(turns ? { turns } : {}) });
 }
 

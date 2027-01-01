@@ -1,13 +1,11 @@
 /**
  * The turns agents took on an item (VAN-5017): each stretch one of them
- * held it, from the claim that began it to its end, and what it spent
- * there. A claim counts whoever wrote it: the hub claims an item for the run
+ * held it, from the claim that began it to its end. A claim counts whoever wrote it: the hub claims an item for the run
  * it starts. A run that lost its claim and took it back is one turn, and so
  * is one that claims what it holds. Pure over
- * the item's claims and releases, and the spend its runs reported.
+ * the item's claims and releases.
  */
 import type { EventData } from '../tracking/state.ts';
-import type { Spent } from '../tracking/spend.ts';
 
 /** A claim or a release, as the item's log holds it. */
 export interface TurnEvent {
@@ -23,7 +21,6 @@ export interface Turn {
   /** Absent while it still goes. */
   readonly to?: string;
   readonly run?: string;
-  readonly usd?: number;
 }
 
 export interface AgentTurns {
@@ -37,8 +34,8 @@ export interface AgentTurns {
 export const turnMinutes = (t: Turn): number => (t.to ? Math.max(1, Math.round((Date.parse(t.to) - Date.parse(t.from)) / 60_000)) : 0);
 
 /** The turns in a log of claims and releases, oldest first; `held` says an agent holds the item now. */
-export function turnsOf(events: readonly TurnEvent[], held: boolean, spent: ReadonlyMap<string, readonly { readonly at: string; readonly spent: Spent }[]> = new Map()): AgentTurns | undefined {
-  const turns: { from: string; to?: string; run?: string; usd?: number }[] = [];
+export function turnsOf(events: readonly TurnEvent[], held: boolean): AgentTurns | undefined {
+  const turns: { from: string; to?: string; run?: string }[] = [];
   let open = false;
   for (const e of events) {
     const last = turns.at(-1);
@@ -59,13 +56,5 @@ export function turnsOf(events: readonly TurnEvent[], held: boolean, spent: Read
   if (!turns.length) return undefined;
   // A claim that ended with no release in the log took no time anyone can name.
   if (open && !held) turns.at(-1)!.to = turns.at(-1)!.from;
-  for (const [run, shares] of spent) {
-    const mine = turns.filter((t) => t.run === run);
-    for (const x of shares) {
-      // A run reports what it spent after it spent it, so a report past a turn's end is that turn's.
-      const t = mine.findLast((m) => m.from <= x.at) ?? mine[0];
-      if (t) t.usd = (t.usd ?? 0) + x.spent.usd;
-    }
-  }
   return { turns: turns.reverse(), minutes: turns.reduce((n, t) => n + turnMinutes(t), 0) };
 }

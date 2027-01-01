@@ -56,6 +56,17 @@ export const ITEM_CARD_CSS = `
 .nw.slim .nw-in{order:1;flex:1;min-width:0;padding:0}
 .nw.slim .nw-acts{display:contents}
 .nw.slim .nw-ends{order:2}
+/* How its builder worked, under what it does now. */
+.nw-pulse{margin-top:14px}
+/* Nobody is on it: where it stands, its button, and its pulse in one row. */
+.nw.one.row{container-type:inline-size}
+.nw-row{display:grid;grid-template-columns:minmax(0,1fr) auto 190px auto;gap:4px 16px;align-items:center;padding:13px 10px 13px 14px}
+.nw-row:not(:has(.nw-mini)){grid-template-columns:minmax(0,1fr) auto auto}
+.nw.one .nw-row>.nw-acts{display:flex;flex-wrap:wrap;justify-content:flex-end;max-width:260px;padding:0}
+.nw.one.row .nw-row>.nw-ends{position:static}
+.nw.row>.nw-in{padding:0 14px 12px}.nw.row>.nw-in:empty{display:none}
+.nw.row>.nw-note{margin:0;padding:0 14px 12px}
+@container (max-width:560px){.nw-row,.nw-row:not(:has(.nw-mini)){grid-template-columns:minmax(0,1fr) auto auto}.nw-row>.nw-rt{grid-row:1}.nw-row>.nw-ends{grid-column:3;grid-row:1}.nw-row>.nw-mini{grid-column:1/-1}.nw-row>.nw-acts:empty{display:none}}
 .nw-road{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;color:var(--faint);font-size:12.5px}
 .nw-road>li{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .nw-road>li:not(:last-child)::after{content:"";width:14px;height:1px;background:var(--line2)}
@@ -66,12 +77,6 @@ export const ITEM_CARD_CSS = `
 .nw-say2 a,.nw-t a{color:inherit;text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px}
 .nw-say2 a:hover,.nw-t a:hover{text-decoration-color:currentColor}
 .nw-t a{padding-block:3px}
-.nw-live{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:1px 10px;align-items:center;margin-top:12px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:var(--r-l);background:color-mix(in srgb,var(--accent-soft) 45%,var(--panel));font-size:14px}
-.nw-live b{min-width:0;font-weight:560;color:var(--ink);overflow-wrap:anywhere}
-.nw-live small{grid-column:2/-1;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
-.nw-clk{color:var(--accent-ink);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.nw-bot{position:relative;display:inline-flex;grid-row:1/3;color:var(--muted)}
-.nw-bot::after{content:"";position:absolute;top:-1px;right:-2px;width:7px;height:7px;border:1px solid var(--panel);border-radius:50%;background:var(--accent)}
 .nw-way{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid var(--line)}
 .nw-way>li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .nw-way>li:last-child{border-bottom:0;padding-bottom:2px}
@@ -280,6 +285,9 @@ a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .oi-links .oi-key{flex:none;margin:0;font-size:12px;line-height:20px}
 /* A link with no title, such as one to a commit, is all its row says, so it wraps in it. */
 .oi-links .oi-key:not(:has(+.oi-lt)){flex:0 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
+/* What it waits on, by name, each with its way there or where it stands at the line's end. */
+.oi-waits li{align-items:center;justify-content:space-between;color:var(--ink)}
+.oi-waits a.oi-lt{color:inherit;text-decoration:none}.oi-waits a.oi-lt:hover{text-decoration:underline}
 .oi-lt{min-width:0;overflow-wrap:anywhere}
 .oi-links .oi-m{margin-left:auto;padding-left:8px;font-size:12.5px}
 .oi-side>.oi-add{padding:8px 0}

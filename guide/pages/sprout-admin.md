@@ -128,6 +128,7 @@ A conversation keeps the tools it started with. A change counts from the next co
 | **For the organization, a month** | What you are ready to pay in a bad month. Only a Platform admin sets it |
 | **A normal answer** | Leave it. It stops one question from costing a lot |
 | **A big job** | Leave it. A long piece of work may go up to this |
+| **A builder** | Leave it. At this a builder pauses and goes on by itself. Nobody is asked |
 
 An answer has two limits: dollars and steps. A step is one thing Sprout does, such as opening a file. It stops at the first limit it reaches, and says so. Press a number to change it.
 
@@ -168,6 +169,25 @@ Each space can have a limit for the agents that build in it. This keeps one busy
 **Normal day** and **Busiest day** show what the space really spends. Set a limit above its busiest day, so normal work never stops.
 
 At the limit, no new agent starts building in that space. An agent at work finishes its step and waits. The work goes on by itself the next day or month, or when you raise the limit.
+
+### See what each work item cost {#by-work-item}
+
+Only admins see what work costs. The people who ask for it see how it went, never a price.
+
+Open **Admin**, press **Limits**, then **By work item**.
+
+![What each work item cost in a month](pictures/money-items.webp)
+
+| Column | What it tells you |
+|---|---|
+| **Worked** | How long builders worked on it in the month |
+| **Long stretches** | How many times one worked for a long time without a pause |
+| **Restarts** | How many times one was cut short and went on by itself |
+| **Spent** | What it cost |
+
+Look at an item with many restarts first. It may be too large for one item.
+
+Work in a restricted space is one line together, with no names. Under the table is how much one stretch may take. Press a box to change it.
 
 ---
 

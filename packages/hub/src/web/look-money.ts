@@ -36,6 +36,22 @@ export const MONEY_CSS = `
 .mn-notice b{font-weight:var(--w-strong)}
 .mn-notice.bad{background:var(--bad-bg);color:var(--bad-ink);border:1px solid var(--bad-line)}
 .mn-notice.warn{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line)}
+/* What work on each item cost, and how much one stretch may take. */
+.mn .mi-h{margin:0;font:400 20px/1.25 var(--display);color:var(--ink)}
+.mi-page .st-tabs{margin-bottom:12px}
+.mn-sec.mi{margin-top:14px}
+.mi-wrap{overflow-x:auto}
+.mi-t{width:100%;border-collapse:collapse;font-size:13px}
+.mi-t th{padding:6px 8px 6px 0;border-bottom:1px solid var(--line2);color:var(--muted);font-size:12.5px;font-weight:var(--w-medium);text-align:left;white-space:nowrap}
+.mi-t td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}
+.mi-t :is(th,td):not(:first-child){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mi-t a{color:inherit;text-decoration:none}.mi-t a:hover{text-decoration:underline}
+.mi-caps{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px}
+.mi-cap{display:block;color:inherit;font-size:13px;text-decoration:none}
+.mi-cap>span{display:block;margin-bottom:3px;color:var(--muted)}
+.mi-cap>b{display:block;padding:6px 9px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--raise);font-weight:400}
+.mi-cap:hover>b{background:var(--hover)}
+@media (max-width:620px){.mi-caps{grid-template-columns:1fr}}
 .mn-limits{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .mn-limits>li{padding:11px 0;border-bottom:1px solid var(--line)}
 .mn-ltop{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}

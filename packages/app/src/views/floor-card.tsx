@@ -9,7 +9,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { FloorRun } from '../../../hub/src/floor/read.ts';
 import { agentWords } from '../lib/people.ts';
-import { money, runHref, runStatus, shortWhen } from '../../../hub/src/floor/words.ts';
+import { runHref, runStatus, shortWhen } from '../../../hub/src/floor/words.ts';
 import { tookText } from '../../../hub/src/tracking/took.ts';
 import { whenText } from '../../../hub/src/day.ts';
 import { AgentLine, KeyChip } from '../kit/marks.tsx';
@@ -212,11 +212,6 @@ export function FloorCard({ r, reader, bare = false, own = false, steers = true 
           </>
         )}
       </div>
-      {r.spend ? (
-        <div className="meter">
-          <span className="num">{money(r.spend.amount, r.spend.currency)} spent</span>
-        </div>
-      ) : null}
       {acts ? <div className="fact">{acts}</div> : null}
       {r.claimed && steers && steering ? (
         <form className="steer" onSubmit={steer}>

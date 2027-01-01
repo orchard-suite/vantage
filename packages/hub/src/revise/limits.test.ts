@@ -115,7 +115,7 @@ describe('limits', () => {
 
     // A month that is spent stops the person, and a limit of their own lifts it.
     await spent(t, [{ user: author.principal.userId, at: monthStart(new Date()), cost: 0.1 }]);
-    expect(await ask()).toMatchObject({ status: 429, body: { error: "you have reached this month's limit for the model ($1.00); it resets on the first of the month (UTC)" } });
+    expect(await ask()).toMatchObject({ status: 429, body: { error: "you have reached this month's limit for the model; it resets on the first of the month (UTC)" } });
     const mine = await own(author.principal.userId, { monthlyUsd: 5 });
     expect(mine.body['people']).toEqual([{ userId: author.principal.userId, name: 'author', dailyUsd: undefined, monthlyUsd: 5, blocked: false }]);
     expect((await ask()).status).toBe(202);
@@ -123,7 +123,7 @@ describe('limits', () => {
 
     // The organization's month stops everyone.
     await spent(t, [{ user: admin.principal.userId, at: new Date(), cost: 6 }]);
-    expect(await ask()).toMatchObject({ status: 429, body: { error: "the organization has reached this month's limit for the model ($10.00); it resets on the first of the month (UTC)" } });
+    expect(await ask()).toMatchObject({ status: 429, body: { error: "the organization has reached this month's limit for the model; it resets on the first of the month (UTC)" } });
     await put({ dailyUsd: null, monthlyUsd: 1, orgMonthlyUsd: null });
 
     await own(author.principal.userId, { monthlyUsd: 5, blocked: true });
@@ -203,7 +203,7 @@ describe('limit windows in the estate zone', () => {
     setTimeZone('America/Chicago');
     const a = await allowance(t.ctx.db, t.ctx.config, 'default', me, evening);
     expect(a.today).toBe(5.5);
-    expect(refusal(a)?.message).toBe("you have reached today's limit for the model ($5.00); it resets at midnight (America/Chicago)");
+    expect(refusal(a)?.message).toBe("you have reached today's limit for the model; it resets at midnight (America/Chicago)");
     // Midnight in Chicago is 06:00 UTC: the day starts again then.
     expect((await allowance(t.ctx.db, t.ctx.config, 'default', me, new Date('2026-11-28T06:00:00Z'))).today).toBe(0);
     await t.ctx.db.close();

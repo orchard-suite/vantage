@@ -2327,6 +2327,15 @@ export interface IndexTarget {
     (beside an AI gateway a space's counts none of what ran on a
     subscription), they hold every start once tripped, tell each builder at work once, and
     tell its person in one line with where the cap is raised.
+  - Money, by work item (`/admin/money/items?month=`, VAN-5106). One row
+    for each item builders worked on in the month: how long they worked,
+    how many stretches were long, how often one went on by itself after it
+    was cut, and what it spent, the costliest first. Work in a restricted
+    area is one row together, and names nothing (VAN-2039). Under it are
+    the two limits on one stretch, an answer's and a builder's, and each
+    opens where it is set (`/admin/sprout/limits`). A price is shown here
+    and on the other money pages, to admins; an item, its card, and its
+    conversation show how the work went and no price.
   - What jobs cost (`/admin/money?tab=jobs`) reads the same job runs
     the Jobs room meters (VAN-3082), each with its cost, its job
     version, and its model, by day and hour in the estate's zone. A job
@@ -3732,18 +3741,20 @@ export interface IndexTarget {
   it on goes on with the cut turn, so its chat asks nobody to resume it.
 - The turn a limit cut short waits for its person
   (`packages/hub/src/sprout/cut.ts`, one fold the hub and the chat share;
-  VAN-5094). The chat pins an amber card over the message box: the
-  limit it reached, Resume, and Snooze for the conversation. The card stays
+  VAN-5094). The chat pins an amber card over the message box: that the
+  turn paused part way and its work is kept, with Keep going. It names no
+  price (VAN-5106). A builder has no card: the hub starts it again. The card stays
   through every message and turn that comes after it, and names the
-  message the work began on once that is out of sight. Resume names the
+  message the work began on once that is out of sight. Keep going names the
   turn (`{"type": "resume", "turn"}`), so the hub goes on with that one and
   no other. A message whose first words say to keep going ("keep going",
   "continue") goes on with it too, and keeps what else it says. Either way
   Sprout is told which limit stopped it, the message the work began on,
   and what every turn on it has done, and nothing of the turns between. A
   turn that reached its person's allowance says when that resets
-  (`resetsAt`): Resume at reset has the hub go on by itself then
-  (`resume.later`, `sprout_resumes`, looked at each minute). The card goes
+  (`resetsAt`): Go on tomorrow has the hub go on by itself then
+  (`resume.later`, `sprout_resumes`, looked at each minute), and Ask for
+  more shows where an admin lets people ask. The card goes
   when the turn goes on, when its person puts it away (`resume.drop`), or
   when they begin a fresh session or go back to before it; a newer cut
   turn takes its place.
@@ -3755,10 +3766,11 @@ export interface IndexTarget {
   somewhere moves to that budget once, in the same turn, with no stop; the
   host decides it from the turn's own calls: one that makes the same few
   calls over again, or whose calls all fail, ends at its first limits.
-  `turn.grew` says it did, with what it had spent by then, and the chat
-  says so in one line over the message box while the turn works, with a
-  Stop. A turn that spends the bigger budget too ends at its limit as any
-  other does.
+  `turn.grew` says it did, for the people who run Sprout; the chat shows
+  nothing of it, since the turn goes on either way. A turn that spends the
+  bigger budget too ends at its limit as any other does. A builder's turn
+  has one limit, `SPROUT_BUILDER_USD`, and never grows: cut there, it goes
+  on by itself in the same conversation.
 - What Sprout is told (VAN-5031, `packages/hub/src/sprout/instructions.ts`).
   A session's instructions say who it works for (their name, their
   address, and whether they are an admin or a member), and they stay the
@@ -3929,17 +3941,15 @@ export interface IndexTarget {
   What a person asks for in a chat and Sprout cannot make there goes to
   an agent template they may use, by the name of what it makes. Asked a
   question, Sprout shows one card: the title, the lines that say it is
-  done, what the chat held that the agent needs, the agent, what the work
-  may spend, the list it is kept in, how many of the person's runs go at
+  done, what the chat held that the agent needs, the agent, the list it is
+  kept in, how many of the person's runs go at
   once, and why it would wait, if it would. The person changes any line,
   and Start writes the item and hands it over in one act; nothing is
   written before. Told to do the work, Sprout starts it at once: the
   order is the yes, and only the person's own words are one. It is kept
   in the work list of the space the chat or its page is in, where they
-  may add to it, else in their own tasks (`offer-place.ts`). The hub
-  holds a run to what its person let it spend (`run-budget.ts`): a turn
-  gets no more than what is left, a run that spends it stops, and its
-  person is asked whether it goes on with the same again. A miss is
+  may add to it, else in their own tasks (`offer-place.ts`). The card
+  names no price (VAN-5106): the limits an admin sets hold the run. A miss is
   counted by the kind of thing it would have been, with none of the
   person's words (`gaps.ts`), on Sprout's admin page. A started
   card is the run's own panel (point 6): it draws the item's page model,
@@ -6471,13 +6481,24 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   offers Resume then. While all it waits on is under way (a job with its
   yes given, a pipeline, a release), the card says Building and that the
   agent is starting back up, with what it goes on after; while it waits on
-  a yes or on other work, the card says Waiting and what for. When the run waits on
+  a yes the reader may give, the card says Waits on you, with what it needs
+  and the button that opens it; on other work, it says Waits on other
+  work, and names it. When the run waits on
   the reader's reply, the card says so and its conversation is the main
   button. While an item is shaped, the card says where Sprout stands:
   the answer the reader gave and that Sprout works on it, that it has not
   picked the answer up, or that it has stopped and waits for them.
   Continue in Sprout opens the conversation, and first sends it an answer
-  it has not heard. The
+  it has not heard. Work a builder of the hub's took shows its pulse in the
+  card, in place of a running clock (VAN-5106): what it does now, each
+  stretch it worked with its steps, darker where it has been long, and what it waited on
+  between two of them, striped where that was a person, folded to one
+  line by the one drawer of runs (`runLane`). A press lists the parts with
+  their times. It is read from the builder's conversations each time
+  (`packages/hub/src/sprout/stretches.ts`, `GET /api/v1/items/:item/stretches`),
+  and the builder's chat shows the same under its title. What an item
+  waits on, in its rail, is only what is open, yours before others', with
+  a count of what is finished. The
   move is the reader's when it is theirs, when it is their own agents'
   and none has started, or when a step before the start is theirs. Work
   it waits on that was set aside is said in the card, with no finish

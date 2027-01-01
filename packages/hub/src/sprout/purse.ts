@@ -40,6 +40,8 @@ export interface Purse {
   readonly refusal?: HttpError;
   /** When the limit that holds it back resets, where one does. */
   readonly resetsAt?: Date;
+  /** Its person may ask the admins for more. */
+  readonly mayAsk?: true;
 }
 
 const DAY_MS = 86_400_000;
@@ -68,7 +70,7 @@ export async function purseOf(ctx: Pick<AppContext, 'config'>, db: Db, at: Payer
   if (at.works === 'start') return builderPurse(db, at, now);
   const [a, { atLimit }] = await Promise.all([allowance(db, ctx.config, at.org_id, at.user_id, now), sproutSettings(db, at.org_id)]);
   const [no, resets] = [refusal(a, { sayReset: atLimit.say_reset, mayAsk: atLimit.may_ask }), resetsAt(a, now)];
-  return { usd: left(a), ...(no ? { refusal: no } : {}), ...(resets ? { resetsAt: resets } : {}) };
+  return { usd: left(a), ...(no ? { refusal: no } : {}), ...(resets ? { resetsAt: resets } : {}), ...(atLimit.may_ask ? { mayAsk: true as const } : {}) };
 }
 
 /** Keeps a builder's spend so far as its run's own report, counted again from the turns the hub kept, once one of them ends. */

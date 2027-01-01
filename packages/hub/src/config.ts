@@ -257,7 +257,9 @@ export const ConfigSchema = z
     SPROUT_TURN_USD: money(5),
     /** What a turn that turns out to be a big job may cost, in US dollars (ORC-0063 point 6): one that nears its cap and still gets somewhere moves to this by itself. It still never spends more than its person, or the organization, has left. */
     SPROUT_BIG_JOB_USD: money(20),
-    /** Steps a turn that turns out to be a big job may take. */
+    /** What one stretch of a builder may cost, in US dollars (VAN-5106): an agent at work on an item has this from its start, apart from what an answer in a chat may cost. One cut there starts again by itself. It still never spends more than what agents have left. */
+    SPROUT_BUILDER_USD: money(40),
+    /** Steps a turn that turns out to be a big job may take, and one stretch of a builder. */
     SPROUT_BIG_JOB_STEPS: int(1, 400),
     /** Conversations one person holds open on the shared host at once (ORC-0077 point 15): their next waits, and says so, until one goes quiet. A quiet one holds no sandbox and does not count, and a job's does not either. */
     SPROUT_HOSTED_PER_PERSON: int(1, 5),

@@ -99,6 +99,7 @@ export const GUIDE_PAGES: Names = {
   'admin-connectors': 'connectors',
   'admin-hub': 'hub-settings',
   'admin-money-limits': 'sprout-admin',
+  'admin-money-items': 'sprout-admin',
   'admin-money-jobs': 'sprout-admin',
   'admin-money-job': 'sprout-admin',
   'admin-health': 'health',

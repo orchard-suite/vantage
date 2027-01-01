@@ -24,6 +24,10 @@ export const DOCK_CSS = `
 .sdock-name{display:flex;align-items:center;gap:4px;max-width:100%;min-width:0}
 .sdock-name>svg{flex:none}
 .sdock-mark{display:flex;flex-wrap:wrap;align-items:center;gap:0 5px;max-width:100%;margin-top:1px;font-size:var(--fs-s);line-height:17px;white-space:nowrap}
+/* A builder's pulse, under its title and over the line that ends the header. */
+:is(.sdock-head,[data-chat-header]):has(+.sdock-pulse){border-bottom:0}
+.sdock-pulse{display:flex;flex-direction:column;gap:9px;flex:none;padding:3px 12px 10px;border-bottom:1px solid var(--line)}
+[data-chat-view]>.sdock-pulse{padding:0 20px 10px}[data-chat-view]>.sdock-pulse>.pu{max-width:560px}
 .sdock-head .btn.sm{padding-inline:9px}
 .sdock-title:hover{background:var(--hover)}
 .sdock-acts{margin-left:auto;display:flex;align-items:center;gap:2px;flex:none}

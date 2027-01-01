@@ -75,7 +75,7 @@ function RowsGroup({ title, rows, scene, since, start = false, capped = false }:
 
 const lasted = (min: number): string => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`);
 
-/** Each stretch an agent worked, newest first: when, how long, and what it spent. */
+/** Each stretch an agent worked, newest first: when, and how long. */
 function Turns({ t }: { readonly t: AgentTurns }) {
   return (
     <ul className="nt-turns">
@@ -85,7 +85,6 @@ function Turns({ t }: { readonly t: AgentTurns }) {
             <Time at={x.from}>{`${nearDay(dayOf(x.from))}, ${minuteText(x.from)}`}</Time> to {x.to ? minuteText(x.to) : 'now'}
           </span>
           <span>{x.to ? lasted(turnMinutes(x)) : 'still going'}</span>
-          <span>{x.usd ? `$${x.usd.toFixed(2)}` : ''}</span>
         </li>
       ))}
     </ul>

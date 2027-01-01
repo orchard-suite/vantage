@@ -12,7 +12,7 @@
  */
 import type { IconName } from './icons.ts';
 import type { Room } from '../roles.ts';
-import { MONEY_JOBS, MONEY_LIMITS } from './money-paths.ts';
+import { MONEY_ITEMS, MONEY_JOBS, MONEY_LIMITS } from './money-paths.ts';
 import { sproutHref } from './sprout-paths.ts';
 
 export type AccountPage = 'menu' | 'sprout' | 'preferences' | 'notifications' | 'tokens' | 'agents' | 'jobs';
@@ -73,7 +73,7 @@ export const ADMIN_MENU: readonly { readonly title: string; readonly lines: read
       sproutLine('apps', 'Tools', 'spaces'),
       sproutLine('agents', 'Agents and skills', 'bee'),
       sproutLine('models', 'Models and computers', 'brain'),
-      tabbed('Limits', 'coin', [sproutTab('limits', 'Limits for everyone'), { label: 'Every limit', href: MONEY_LIMITS }]),
+      tabbed('Limits', 'coin', [sproutTab('limits', 'Limits for everyone'), { label: 'Every limit', href: MONEY_LIMITS }, { label: 'By work item', href: MONEY_ITEMS }]),
       sproutLine('safety', 'Safety', 'shield'),
     ],
   },

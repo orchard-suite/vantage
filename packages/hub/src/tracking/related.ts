@@ -55,6 +55,8 @@ export interface LinkTarget {
   readonly url?: string;
   readonly title?: string;
   /** For an item: the state it stands in, in its kind's words, and its class. */
+  /** It waits on the reader: their yes. */
+  readonly yours?: true;
   readonly state?: { readonly text: string; readonly cls: ItemState['class']; /** For an item set aside: the day it was. */ readonly since?: string };
 }
 
@@ -115,6 +117,8 @@ const IN: Partial<Record<LinkRel, string>> = {
 const ORDER = ['About', 'Waits on', 'Frees', 'Relates to', 'Duplicates', 'Duplicated by', 'Toward', 'Worked toward by', 'Came from', 'Led to', 'Threatens', 'Threatened by', 'Became', 'Came of', 'Carries on', 'Carried on by', 'Decisions', 'Boxes', 'Views', 'Adds', 'Changes', 'Retires', 'Proof', 'Proves'];
 
 /** An item's state in its kind's words, with its class. */
+/** Where a record that work waits on stands: it holds the work until it is ruled. */
+const RULED: Readonly<Record<string, NonNullable<LinkTarget['state']>>> = { proposed: { text: 'Waits on a ruling', cls: 'in-progress' }, accepted: { text: 'Accepted', cls: 'done' }, superseded: { text: 'Replaced', cls: 'parked' }, deprecated: { text: 'Dropped', cls: 'parked' } };
 /** What a link to a run in the catalog is called. */
 export const RUN_TEXT = 'Orrery run';
 
@@ -137,7 +141,7 @@ async function targetsOf(ctx: AppContext, p: Principal, near: Neighbours, itemId
   const discarded = new Set([...near.out].filter(([, n]) => n.seen && n.discarded).map(([id]) => id));
   const open = new Map((await accessibleWorkspaces(ctx.db, p)).map((w) => [w.id, w.slug]));
   const recIds = links.filter((l) => l.rel === 'decision' || l.target.startsWith('record:')).map((l) => l.target.replace(/^record:/, ''));
-  const records = recIds.length ? await ctx.dbRead.query<{ id: string; prefix: string; number: number; title: string; workspace_id: string }>('select d.id, g.prefix, d.number, d.title, g.workspace_id from decisions d join decision_registries g on g.id = d.registry_id where d.id = any($1::text[])', [recIds]) : [];
+  const records = recIds.length ? await ctx.dbRead.query<{ id: string; prefix: string; number: number; title: string; status: string; workspace_id: string }>('select d.id, g.prefix, d.number, d.title, d.status, g.workspace_id from decisions d join decision_registries g on g.id = d.registry_id where d.id = any($1::text[])', [recIds]) : [];
   const recById = new Map(records.map((r) => [r.id, r]));
   const docIds = links.filter((l) => l.target.includes('#') && !l.target.includes(':')).map((l) => l.target.split('#')[0]!);
   const docs = docIds.length ? await ctx.dbRead.query<{ id: string; slug: string; workspace_id: string; yaml: string | null; imports: ImportMap | null }>('select d.id, d.slug, d.workspace_id, v.yaml, v.imports from documents d left join versions v on v.id = d.head_version_id where d.id = any($1::text[])', [docIds]) : [];
@@ -148,6 +152,7 @@ async function targetsOf(ctx: AppContext, p: Principal, near: Neighbours, itemId
     const model = d.yaml === null ? undefined : loadStored(d.yaml, d.imports ?? {}).model;
     return [d.id, { boxes: new Set(model ? boxNames(model).keys() : []), views: new Set(model?.views.map((v) => v.id)) }];
   }));
+  const reader = runs.size ? (await ctx.dbRead.query<{ email: string }>('select lower(email) as email from users where id = $1', [p.userId]))[0]?.email : undefined;
   let hidden = 0;
   const targets = await Promise.all(
     links.map(async (l): Promise<LinkTarget | undefined> => {
@@ -161,7 +166,7 @@ async function targetsOf(ctx: AppContext, p: Principal, near: Neighbours, itemId
         const slug = open.get(rec.workspace_id);
         const ref = `${rec.prefix}-${String(rec.number).padStart(4, '0')}`;
         if (!slug) return void hidden++;
-        return { text: ref, url: recordLink(ctx, slug, ref), title: rec.title };
+        return { text: ref, url: recordLink(ctx, slug, ref), title: rec.title, ...(l.rel === 'waits-on' ? { state: RULED[rec.status] ?? RULED['deprecated']! } : {}) };
       }
       const it = items.get(t);
       if (it) return { text: it.key, url: itemLink(ctx, it.workspace, it.key), title: it.title, state: stateWords(it) };
@@ -186,7 +191,7 @@ async function targetsOf(ctx: AppContext, p: Principal, near: Neighbours, itemId
       const ran = l.rel === 'proof' || l.rel === 'waits-on' ? runs.get(t) : undefined;
       if (ran) {
         const url = runPage(ctx, ran.run);
-        return { text: RUN_TEXT, ...(url ? { url } : {}), title: ran.run.title, state: { text: ran.run.says, cls: ran.class } };
+        return { text: RUN_TEXT, ...(url ? { url } : {}), title: ran.run.title, state: { text: ran.run.says, cls: ran.class }, ...(l.rel === 'waits-on' && ran.run.decider && ran.run.decider.toLowerCase() === reader ? { yours: true as const } : {}) };
       }
       // An incident: named in the hub's words, with no page of its own here.
       return { text: await linkText(ctx, l.rel, t) };
@@ -199,7 +204,7 @@ function grouped(entries: readonly { label: string; target: LinkTarget }[]): Lin
   const by = new Map<string, LinkTarget[]>();
   for (const e of entries) {
     const list = by.get(e.label) ?? [];
-    if (!list.some((x) => x.text === e.target.text)) list.push(e.target);
+    if (!list.some((x) => x.text === e.target.text && x.url === e.target.url && x.title === e.target.title)) list.push(e.target);
     by.set(e.label, list);
   }
   return ORDER.filter((l) => by.has(l)).map((label) => ({ label, targets: by.get(label)! }));

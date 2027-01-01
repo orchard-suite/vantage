@@ -270,35 +270,23 @@ describe('the chat page', () => {
     expect(page().queryByRole('button', { name: 'Resume conversation' })).toBeNull();
   });
 
-  test('a turn that turns out to be a big job says so over the box while it works, with a Stop', async () => {
-    const { f, h } = mount({ id: 'c1' });
-    f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }, { kind: 'state', state: 'working' }, { kind: 'turn.grew', turn: 't1', usd: 20, steps: 400, costUsd: 4.1 }]));
-    await nextFrame();
-    expect(page().getByText('It has passed $4.10, and it may spend up to $20.00.')).not.toBeNull();
-    fireEvent.click(page().getByRole('button', { name: 'Stop' }));
-    await nextFrame();
-    expect(h.calls).toEqual(['stop c1']);
-    f.last().sends(...events([{ kind: 'turn.ended', turn: 't1', outcome: 'stopped', model: 'harbor-large', tokens: { input: 1, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 5, ms: 1 }, { kind: 'state', state: 'done' }], 5));
-    await nextFrame();
-    expect(page().queryByText('This is a bigger job. Sprout is still working.')).toBeNull();
-  });
-
-  test('a turn a limit cut short holds a card over the box through what comes after it, whose Resume names that turn', async () => {
+  test('a turn a limit cut short holds a card over the box through what comes after it, whose Keep going names that turn and which tells no price', async () => {
     const { f, h } = mount({ id: 'c1' });
     const ended = { kind: 'turn.ended', outcome: 'done', model: 'harbor-large', tokens: { input: 1, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 5, ms: 1 } as const;
     const done = { kind: 'state', state: 'done' } as const;
     f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }, { ...ended, turn: 't1', outcome: 'stopped', limit: 'cost', resumable: true }, done]));
     await nextFrame();
-    expect(page().getByRole('alert').textContent).toContain('Press Resume, or tell Sprout to keep going.');
+    expect(page().getByRole('alert').textContent).toContain('This was a long one. Nothing is lost.');
+    expect(page().getByRole('alert').textContent).not.toContain('$');
 
     // While Sprout answers something else it waits, and says which message it was on.
     f.last().sends(...events([{ kind: 'sent', id: 'm2', text: 'What is due?' }, { kind: 'turn.started', turn: 't2', model: 'harbor-large' }, { kind: 'state', state: 'working' }], 5));
     await nextFrame();
     expect(page().getByRole('alert').textContent).toContain('It was working on “Draw the shop”.');
-    expect(page().getByRole('button', { name: 'Resume' }).hasAttribute('disabled')).toBe(true);
+    expect(page().getByRole('button', { name: 'Keep going' }).hasAttribute('disabled')).toBe(true);
     f.last().sends(...events([{ ...ended, turn: 't2' }, done], 8));
     await nextFrame();
-    fireEvent.click(page().getByRole('button', { name: 'Resume' }));
+    fireEvent.click(page().getByRole('button', { name: 'Keep going' }));
     await nextFrame();
     fireEvent.click(page().getByRole('button', { name: 'Put this turn away' }));
     await nextFrame();
@@ -309,13 +297,14 @@ describe('the chat page', () => {
 
     // One that reached its person's allowance goes on by itself once that resets, when they ask.
     const at = new Date(Date.now() + 3_600_000).toISOString();
-    f.last().sends(...events([{ kind: 'sent', id: 'm3', text: 'Count it' }, { kind: 'turn.started', turn: 't3', model: 'harbor-large' }, { ...ended, turn: 't3', outcome: 'stopped', limit: 'allowance', resumable: true, resetsAt: at }, done], 11));
+    f.last().sends(...events([{ kind: 'sent', id: 'm3', text: 'Count it' }, { kind: 'turn.started', turn: 't3', model: 'harbor-large' }, { ...ended, turn: 't3', outcome: 'stopped', limit: 'allowance', resumable: true, resetsAt: at, mayAsk: true }, done], 11));
     await nextFrame();
-    fireEvent.click(page().getByRole('button', { name: 'Resume at reset' }));
+    expect(page().queryByRole('button', { name: 'Ask for more' })).not.toBeNull();
+    fireEvent.click(page().getByRole('button', { name: /^Go on (tomorrow|then)$/ }));
     f.last().sends(...events([{ kind: 'resume.set', turn: 't3', until: at }], 15));
     await nextFrame();
-    expect(page().getByRole('alert').textContent).toContain('Sprout goes on by itself then.');
-    fireEvent.click(page().getByRole('button', { name: 'Do not resume' }));
+    expect(page().getByRole('alert').textContent).toContain('Sprout goes on by itself at');
+    fireEvent.click(page().getByRole('button', { name: 'Do not go on' }));
     await nextFrame();
     expect(h.calls.slice(2)).toEqual(['resume.later c1 t3 true', 'resume.later c1 t3 false']);
   });

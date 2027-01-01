@@ -8,7 +8,6 @@
 import { useMemo, useState } from 'react';
 import type { Effort, Rating, Send } from '../../../../hub/src/sprout/contract.ts';
 import type { OfferFacts, OfferPress } from '../../../../hub/src/sprout/offer-shape.ts';
-import { whenText } from '../../../../hub/src/day.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { canResume, type Conversation } from '../state/conversation.ts';
 import { toastManager } from '../ui/toast.tsx';
@@ -16,7 +15,6 @@ import { toastManager } from '../ui/toast.tsx';
 interface ActsApi {
   send(id: string, what: Send): Promise<unknown>;
   secret(id: string, ask: string, value: string): Promise<unknown>;
-  snooze(id: string, until: string): Promise<unknown>;
   offerFacts(id: string): Promise<OfferFacts>;
 }
 
@@ -91,12 +89,6 @@ export function useConversationActs(input: { readonly shown: string | null; read
   // What the person does about the turn a limit cut short (limit-card.tsx).
   const resumeLater = useStableCallback((turn: string, on: boolean): void => void tried((id) => api.send(id, { type: 'resume.later', turn, on }), on ? `${agent} will not resume by itself` : `${agent} still resumes by itself`));
   const dropCut = useStableCallback((turn: string): void => void tried((id) => api.send(id, { type: 'resume.drop', turn }), 'The turn was not put away'));
-  const snooze = useStableCallback((until: string): void => {
-    void tried(async (id) => {
-      await api.snooze(id, until);
-      toastManager.add({ type: 'success', title: 'Conversation snoozed', description: `It is back ${whenText(until)}.` });
-    }, 'Could not snooze the conversation');
-  });
 
-  return { rate, stop, sendQueuedNow, removeQueued, changeModel, changeEffort, changePersona, act, offer, tune, saveAsked, declineAsked, resumable, resume, resuming: onItsWay, resumeTurn, resumeLater, dropCut, snooze };
+  return { rate, stop, sendQueuedNow, removeQueued, changeModel, changeEffort, changePersona, act, offer, tune, saveAsked, declineAsked, resumable, resume, resuming: onItsWay, resumeTurn, resumeLater, dropCut };
 }

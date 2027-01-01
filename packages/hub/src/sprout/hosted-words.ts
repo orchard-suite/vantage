@@ -30,7 +30,6 @@ import { untoldActs } from './act-store.ts';
 import { untoldOffers } from './offer-told.ts';
 import { oldItemsTold } from './old-items.ts';
 import { runsTold } from './runs-told.ts';
-import { runRoom } from './run-budget.ts';
 import { spaceText, untoldSpace } from './space.ts';
 import { movedInto } from './hosted-where.ts';
 import { cannotAt } from './hosts.ts';
@@ -118,18 +117,19 @@ const ANY_STEPS = 1_000_000;
 /**
  * What one turn may take (ORC-0063 point 6): the hub's
  * caps on every turn, and never more than what pays for it has left
- * (purse.ts). A turn that nears them and still gets somewhere moves to a big
- * job's caps by itself (`more`), within the same money left. A run whose
- * person gave it a budget gets no more than what is left of that either
- * (run-budget.ts). A person's own machine holds a turn to the money left
+ * (purse.ts). An answer that nears them and still gets somewhere moves to a
+ * big job's caps by itself (`more`), within the same money left. A builder
+ * has one cap of its own from the start (VAN-5106): a long stretch is its
+ * usual work, so nothing grows. A person's own machine holds a turn to the money left
  * alone: a limit follows the person and the space, and the hub's caps guard
  * the shared host. A job's turn is held to its install's budget by its host.
  */
 export async function limitsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, shared: boolean): Promise<TurnLimits | undefined> {
   if (at.job_run !== null) return undefined;
-  const room = Math.min((await purseOf(ctx, tx, at)).usd, (await runRoom(tx, at.id))?.left ?? Infinity);
+  const room = (await purseOf(ctx, tx, at)).usd;
   if (!shared) return Number.isFinite(room) ? { usd: room, steps: ANY_STEPS } : undefined;
   const caps = await hubPolicy({ db: tx, config: ctx.config }, at.org_id);
+  if (at.works === 'start') return { usd: Math.min(caps.SPROUT_BUILDER_USD, room), steps: Math.max(caps.SPROUT_BIG_JOB_STEPS, caps.SPROUT_TURN_STEPS) };
   const first = { usd: Math.min(caps.SPROUT_TURN_USD, room), steps: caps.SPROUT_TURN_STEPS };
   const more = { usd: Math.min(Math.max(caps.SPROUT_BIG_JOB_USD, caps.SPROUT_TURN_USD), room), steps: Math.max(caps.SPROUT_BIG_JOB_STEPS, caps.SPROUT_TURN_STEPS) };
   return more.usd > first.usd || more.steps > first.steps ? { ...first, more } : first;

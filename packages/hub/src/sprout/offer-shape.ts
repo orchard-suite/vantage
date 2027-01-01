@@ -1,8 +1,7 @@
 /**
  * The card for work a chat hands to an agent of its own (ORC-0069 point 3),
- * as the hub writes it and the chat draws it: the work, what a run of it
- * may spend, how many of the person's runs go at once, and where the work
- * is kept. Nothing here reaches past the page, so both sides share it.
+ * as the hub writes it and the chat draws it: the work, how many of the
+ * person's runs go at once, and where the work is kept. Nothing here reaches past the page, so both sides share it.
  */
 
 /** The work a card carries: what Sprout wrote, and what its person may change. */
@@ -30,8 +29,6 @@ export interface OfferPlace {
 export interface OfferFacts {
   /** Each template the person may hand work to, by what it makes. */
   readonly makers: readonly { readonly name: string; readonly title: string }[];
-  /** What the work may spend unless its person says otherwise, in US dollars. */
-  readonly usd: number;
   /** How many of the person's runs go now, of how many may at once. */
   readonly runs: { readonly at: number; readonly of: number };
   readonly places: readonly OfferPlace[];
@@ -53,7 +50,6 @@ export interface OfferPress {
   readonly done: readonly string[];
   readonly brief?: string | undefined;
   readonly template: string;
-  readonly usd: number;
   readonly place: string;
 }
 
@@ -71,8 +67,6 @@ export interface OfferEnd {
   readonly href?: string;
 }
 
-/** The most a person may let one piece of work spend, in US dollars. */
-export const OFFER_USD_MAX = 1000;
 export const OFFER_BRIEF_MAX = 4000;
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -84,7 +78,7 @@ const every = (v: unknown, fits: (x: Fields) => boolean): boolean => Array.isArr
 
 /** Whether a value is the facts of a card, whole. */
 export const isOfferFacts = (v: unknown): v is OfferFacts =>
-  isObject(v) && every(v['makers'], (m) => str(m, 'name') && str(m, 'title')) && num(v, 'usd') && isObject(v['runs']) && num(v['runs'], 'at') && num(v['runs'], 'of') && every(v['places'], (p) => str(p, 'id') && str(p, 'name') && optStr(p, 'waits')) && str(v, 'place') && optStr(v, 'waits');
+  isObject(v) && every(v['makers'], (m) => str(m, 'name') && str(m, 'title')) && isObject(v['runs']) && num(v['runs'], 'at') && num(v['runs'], 'of') && every(v['places'], (p) => str(p, 'id') && str(p, 'name') && optStr(p, 'waits')) && str(v, 'place') && optStr(v, 'waits');
 
 /** Whether a value is a card, whole. */
 export function isOfferCard(v: unknown): v is OfferCard {

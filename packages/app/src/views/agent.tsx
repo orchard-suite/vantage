@@ -6,7 +6,7 @@
 import { usePhone } from '../frame/page-bar.ts';
 import { useState } from 'react';
 import type { FloorRun } from '../../../hub/src/floor/read.ts';
-import { money, runHref, runStatus, shortWhen } from '../../../hub/src/floor/words.ts';
+import { runHref, runStatus, shortWhen } from '../../../hub/src/floor/words.ts';
 import { tookText } from '../../../hub/src/tracking/took.ts';
 import type { DelegationCard } from '../../../hub/src/web/agents-page.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -41,7 +41,6 @@ function RunLine({ r, reader }: { readonly r: FloorRun; readonly reader: string 
       </span>
       <span className="ag-run-w">{shortWhen(r.started)}</span>
       <span className="ag-run-w">{took}</span>
-      <span className="ag-num">{r.spend ? money(r.spend.amount, r.spend.currency) : ''}</span>
       <a className="btn sm" href={runHref(r.id)} aria-label="See its work">
         <Icon name="open" size={14} />
       </a>

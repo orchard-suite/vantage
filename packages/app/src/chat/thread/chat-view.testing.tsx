@@ -113,9 +113,7 @@ export function hub(): Hub {
       void calls.push(`secret ${id} ${ask} ${value.length}`),
     rename: async (id: string, title: string) =>
       void calls.push(`rename ${id} ${title}`),
-    snooze: async (id: string, until: string) =>
-      void calls.push(`snooze ${id} ${until}`),
-    offerFacts: async () => ({ makers: [{ name: "deck-builder", title: "Build a deck" }], usd: 20, runs: { at: 1, of: 3 }, places: [{ id: "shop/work", name: "Shop, in Work" }], place: "shop/work" }),
+    offerFacts: async () => ({ makers: [{ name: "deck-builder", title: "Build a deck" }], runs: { at: 1, of: 3 }, places: [{ id: "shop/work", name: "Shop, in Work" }], place: "shop/work" }),
     remove: async (id: string) => void calls.push(`remove ${id}`),
   };
   return h;

@@ -8,7 +8,7 @@ import type { DeskRow } from '../../../hub/src/desk/queue.ts';
 import { daysTo } from '../../../hub/src/desk/words.ts';
 import { calendarDay, dayOf, whenText } from '../../../hub/src/day.ts';
 import { tookText } from '../../../hub/src/tracking/took.ts';
-import { money, runHref, shortWhen } from '../../../hub/src/floor/words.ts';
+import { runHref, shortWhen } from '../../../hub/src/floor/words.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
@@ -96,10 +96,10 @@ export function Why({ r }: { readonly r: DeskRow }) {
   );
 }
 
-/** How it got here: the run that acted on the item, folded, with its steps, time, and spend, and each step in order. */
+/** How it got here: the run that acted on the item, folded, with its steps and time, and each step in order. */
 export function History({ h }: { readonly h: HistoryView | null }) {
   if (!h) return null;
-  const facts = [`${h.steps} step${h.steps === 1 ? '' : 's'}`, tookText(h.ms), ...(h.spend ? [`${money(h.spend.amount, h.spend.currency)} spent`] : [])];
+  const facts = [`${h.steps} step${h.steps === 1 ? '' : 's'}`, tookText(h.ms)];
   return (
     <details className="sg-how">
       <summary>

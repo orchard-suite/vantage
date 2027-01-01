@@ -8898,7 +8898,8 @@ The addresses:
   of Service and Limits. `people` sets a person's default model, or
   a team's or a wave's: `- person: <address, team:<slug>, or wave:<name>>`, `model: <id>`, and `lock: true` to
   keep them to it. `turns` says what one turn may spend: `turn_usd`,
-  `turn_steps`, `big_job_usd`, and `big_job_steps`; a turn that nears
+  `turn_steps`, `big_job_usd`, and `big_job_steps`, and for a builder's
+  `builder_usd`, at which the hub starts it again by itself; a turn that nears
   its cap and still gets somewhere moves to a big job's by itself, and
   one that does not, or spends that too, stops, says what it did and what
   is left, and waits on a card over the message box until its person

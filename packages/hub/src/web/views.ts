@@ -51,6 +51,7 @@ import type { PaneModel } from './admin-pane/shape.ts';
 import type { AdminWorkspaceModel } from './admin-workspace.ts';
 import type { AdminAreaModel, AreaLine, FoldOffer } from './admin-areas.ts';
 import type { LimitsModel, MoneyHead } from './money.ts';
+import type { MoneyItems } from './money-items.ts';
 import type { MoneyJobsModel } from './money-jobs.ts';
 import type { JobPageModel } from './money-job.ts';
 import type { HealthRoomModel } from './admin-load.ts';
@@ -157,6 +158,7 @@ export type View =
   | ({ readonly kind: 'admin-data' } & LifecycleModel)
   | ({ readonly kind: 'admin-hub' } & AdminHubModel)
   | { readonly kind: 'admin-money-limits'; readonly limits: LimitsModel }
+  | ({ readonly kind: 'admin-money-items'; readonly month: string; readonly months: readonly { readonly key: string; readonly label: string; readonly href: string }[] } & MoneyItems)
   | { readonly kind: 'admin-money-jobs'; readonly tabs: readonly ViewTab[]; readonly money: MoneyHead; readonly jobs: MoneyJobsModel }
   | { readonly kind: 'admin-money-job'; readonly job: JobPageModel }
   | ({ readonly kind: 'admin-health' } & HealthRoomModel)

@@ -42,6 +42,7 @@ const NOT_SIZES = new Map([
   ['packages/layout/src/roadmap/lanes.ts:SHELF_NAMES', 'a count of titles'],
   ['packages/layout/src/roadmap/common.ts:WEEK', 'days in a week'],
   ['packages/layout/src/roadmap/run-lane.ts:MINUTE', 'milliseconds in a minute'],
+  ['packages/layout/src/roadmap/folded-lane.ts:MINUTE', 'milliseconds in a minute'],
   ['packages/layout/src/roadmap/schedule.ts:STUCK_QUIET', 'minutes a builder is quiet before it looks stuck'],
   ['packages/layout/src/roadmap/schedule.ts:QUIET_SHOWN', 'minutes a builder is quiet before a card says so'],
   ['packages/layout/src/roadmap/run-lane.ts:HOUR', 'minutes in an hour'],
