@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.188.3](https://github.com/orchard-suite/vantage/compare/v11.188.2...v11.188.3) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** offer the check an outside request needs ([2fd8e3e](https://github.com/orchard-suite/vantage/commit/2fd8e3efe3c14c14b062c2752fa4a16d2d84f59e))
+
 ## [11.188.2](https://github.com/orchard-suite/vantage/compare/v11.188.1...v11.188.2) (2027-01-01)
 
 ### Bug Fixes
