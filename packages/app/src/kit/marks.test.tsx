@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { AgentShown } from '../../../hub/src/auth/agent-shown.ts';
+import { toWho } from '../../../hub/src/auth/address.ts';
 import { setPeople } from '../lib/people.ts';
-import { AgentLine, AgentMark } from './marks.tsx';
+import { AgentLine, AgentMark, PersonLine, PersonName } from './marks.tsx';
 
 test("a mark never passes an agent off as its person, a job as someone's work, or an unknown agent as Claude", () => {
   setPeople({}, 'full', {}, {}, 'u1');
@@ -18,4 +19,11 @@ test("a mark never passes an agent off as its person, a job as someone's work, o
   expect(job).toContain('graft-mark.svg');
   expect(job).not.toContain('avatar');
   expect(job).toContain('Close shipped');
+});
+
+test('a team that owns an item reads by its whole name, never as team: and its slug', () => {
+  setPeople({ 'team:store-help': 'Store Help' }, 'first');
+  const words = (x: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(x).replace(/<[^>]+>/g, '|');
+  expect(words(<PersonLine who={toWho('team:store-help')} />)).toContain('|Store Help|');
+  expect(words(<PersonName who="team:store-help" />)).toBe('|Store Help|');
 });

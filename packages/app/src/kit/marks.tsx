@@ -12,7 +12,7 @@ import type { Look } from '../../../hub/src/tracking/look.ts';
 import { toWho, type Who } from '../../../hub/src/auth/address.ts';
 import { aiOf, type AgentShown, type Ai } from '../../../hub/src/auth/agent-shown.ts';
 import type { Waits } from '../../../hub/src/web/waits.ts';
-import { agentWords, initials, nameShow, photoOf, whoName } from '../lib/people.ts';
+import { agentWords, initials, isTeam, nameShow, photoOf, whoName } from '../lib/people.ts';
 import { SproutFace } from '../frame/sprout-face.tsx';
 import { Icon, type IconName } from './icon.tsx';
 import { AboutPop } from './controls.tsx';
@@ -187,8 +187,7 @@ export function Nobody({ size = 'sm' }: { readonly size?: FaceSize }) {
 export function PersonLine({ who, size = 'sm', me }: { readonly who: Who; readonly size?: FaceSize; /** The reader's address: the reader reads You. */ readonly me?: string | undefined }) {
   const name = me && who === me ? 'You' : whoName(who);
   // A team has no first name to go by.
-  const team = typeof who === 'string' && who.startsWith('team:');
-  const show = team ? 'full' : nameShow();
+  const show = isTeam(who) ? 'full' : nameShow();
   return (
     <span className="who-line" {...whose(who)}>
       <PersonFace who={who} size={size} />

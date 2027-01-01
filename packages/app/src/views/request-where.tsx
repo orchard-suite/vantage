@@ -69,7 +69,7 @@ export function useWhere(opened: RequestForm | undefined, w: Written): Where {
 }
 
 /** Whom to ask, by name: a person, or a team of the hub. */
-const whom = (who: string | undefined): string => (who === undefined ? 'someone who runs this hub' : who.startsWith('team:') ? `the team ${who.slice('team:'.length)}` : nameOf(who));
+const whom = (who: string | undefined): string => (who === undefined ? 'someone who runs this hub' : who.startsWith('team:') ? `the team ${nameOf(who).replace(/^team:/, '')}` : nameOf(who));
 
 /** What the hub says when no space fits, and what the person may do. */
 export const askWords = (a: AskInstead): string => `${a.why} Ask ${whom(a.who)} where it belongs, or pick a space yourself.`;
