@@ -28,6 +28,10 @@ const ART: Record<Art, readonly [string, string]> = {
     'var(--accent)',
     '<g><rect x="36" y="124" width="86" height="24" rx="4" fill="var(--blueprint)"/><rect class="mv" x="92" y="92" width="92" height="24" rx="4" fill="var(--g-cream)"/><rect class="mv" x="150" y="60" width="80" height="24" rx="4" fill="var(--g-amber)"/><rect x="206" y="28" width="78" height="24" rx="4" fill="var(--g-red)"/></g><path d="M246 -60V260" stroke="var(--g-cream)" stroke-width="2" stroke-dasharray="4 5"/>',
   ],
+  desk: [
+    'var(--g-teal)',
+    '<path d="M-300 132H620V320H-300Z" fill="var(--blueprint)"/><rect x="58" y="112" width="204" height="24" rx="5" fill="var(--g-cream)"/><path class="up" d="M124 112a36 36 0 0 1 72 0Z" fill="var(--g-amber)"/><circle class="up" cx="160" cy="70" r="7" fill="var(--g-red)"/><g class="mv"><rect x="26" y="34" width="66" height="44" rx="7" fill="var(--g-cream)"/><path d="m42 76 0 15 15-15Z" fill="var(--g-cream)"/><rect x="38" y="46" width="42" height="6" rx="3" fill="var(--g-red)"/><rect x="38" y="59" width="28" height="6" rx="3" fill="var(--blueprint)" opacity=".4"/></g><g class="up2"><rect x="230" y="22" width="66" height="44" rx="7" fill="var(--accent)"/><path d="m280 64 0 15-15-15Z" fill="var(--accent)"/><path d="m250 44 9 9 17-18" stroke="var(--g-cream)" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>',
+  ],
   decide: [
     'var(--g-red)',
     '<path d="M160 280V112M160 112 66 40M160 112l94-72" stroke="var(--g-cream)" stroke-width="7" fill="none"/><rect class="up" x="126" y="78" width="68" height="68" rx="6" fill="var(--g-amber)" transform="rotate(45 160 112)"/><circle cx="66" cy="40" r="17" fill="var(--blueprint)"/><circle cx="254" cy="40" r="17" fill="var(--g-cream)"/>',

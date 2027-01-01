@@ -6,7 +6,7 @@
  */
 import { GUIDE_ART, guidePages, guideRoute, guideRoutes, pagesOf, type GuideArt, type GuidePart, type GuideReference, type KeyLinks, type ResolvedDocView } from '@vantage/model';
 import { docPage } from '@vantage/render';
-import { guideHref, type GuideBook, type GuidePage } from '../guide/book.ts';
+import { guideHref, movedFrom, type GuideBook, type GuidePage } from '../guide/book.ts';
 import type { PageHealth } from '../guide/coverage.ts';
 import { quizzesOf, type Asked } from '../guide/quiz.ts';
 import type { ReaderPlace } from '../guide/seen.ts';
@@ -48,6 +48,8 @@ export interface GuidePageView {
   readonly blocks: readonly GuideBlock[];
   /** Its sections; `deep` for one past the basics. */
   readonly toc: readonly { readonly id: string; readonly title: string; readonly deep?: true }[];
+  /** Parts that moved to another page, by the name an old link gives them, each with where it is now. */
+  readonly moved?: Readonly<Record<string, string>>;
   readonly prev?: GuideLink;
   /** The page after it: what it is about, and the drawing of its part. */
   readonly next?: GuideLink & { readonly line: string; readonly art: GuideArt };
@@ -154,6 +156,7 @@ export function guidePageView(a: GuideAsk, tree: GuideTree, id: string, health: 
   const at = order.findIndex((p) => p.id === id);
   const part = tree.parts.find((p) => p.pages.some((x) => x.id === id));
   const next = at >= 0 ? order[at + 1] : undefined;
+  const moved = movedFrom(book, id);
   const quiz = part?.pages.at(-1)?.id === id ? tree.quizzes.find((q) => q.title === part.name) : undefined;
   return {
     id,
@@ -164,6 +167,7 @@ export function guidePageView(a: GuideAsk, tree: GuideTree, id: string, health: 
     ...(at >= 0 ? { no: order[at]!.no } : {}),
     blocks,
     toc,
+    ...(Object.keys(moved).length ? { moved } : {}),
     ...(at > 0 ? { prev: order[at - 1]! } : {}),
     ...(next ? { next: { ...next, line: book.pages.get(next.id)?.line ?? '' } } : {}),
     ...(quiz ? { quiz } : {}),

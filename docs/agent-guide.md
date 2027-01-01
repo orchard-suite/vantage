@@ -1037,7 +1037,7 @@ views:
     file: pages/take-an-order.md
     features: [orders, order-search]   # the features it documents, as orrery.yaml names them
     teaches: [order]                   # words its basics teach: no basics before it may use one
-    was: [order-list]                  # names it had: their links still come here
+    was: [order-list, orders#find]     # names it had, and parts that came from another page: their links still come here
 ```
 
 Rules a save and `vantage lint` hold it to:
@@ -1082,7 +1082,7 @@ deeper has no line.
 
 The home shows each part as a card with a drawing. `art` picks it, by what
 the part is about: `start`, `day`, `write`, `track`, `plan`, `decide`,
-`agents`, `account`, or `admin`. Without it the parts take them in turn.
+`desk`, `agents`, `account`, or `admin`. Without it the parts take them in turn.
 
 How to write one:
 
