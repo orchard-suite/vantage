@@ -125,7 +125,7 @@ export const peoplePage: Page = async (a) => {
     usedEachWeek(folk, s.waves, spans, weeks, today),
     ...when(target.length, section('ready', next ? `Getting ${next.name} ready` : 'Getting everyone ready', missing)),
     section('first', 'Their first day', [
-      row('Welcome note', `${s.rollout.welcome ? `"${s.rollout.welcome}"` : 'Not written yet.'} From you, in the chat, the first time they open it.`, ...edit(text('rollout.welcome', 'The note they read first', s.rollout.welcome, { rows: 4, max: 600, hint: 'Like: Hello. Sprout can find a file, draft a reply, or look up a number. Nobody else reads your chats.' }))),
+      row('Welcome note', `${s.rollout.welcome ? `"${s.rollout.welcome}"` : 'Not written yet.'} From you, in the chat, the first time they open it.`, ...edit(text('rollout.welcome', 'The note they read first', s.rollout.welcome, { rows: 4, max: 600, hint: 'Like: Hello. Sprout can find a file, draft a reply, or look up a number.' }))),
       row('Three things to try', `${s.rollout.try.length ? s.rollout.try.join('. ') : `Vantage's own: ${TRY_DEFAULT.join('. ')}`}.`.replace(/([.?!])\.$/, '$1').replace(/\?\./g, '?'), ...edit({ method: 'PATCH', url: SETTINGS, into: 'set', fields: [{ kind: 'lines', id: 'rollout.try', label: 'One to a line, three at most', value: s.rollout.try, rows: 3, hint: TRY_DEFAULT.join('\n') }], save: 'Save' })),
       row('Answers filled in for them', 'Their team and manager, from the directory. They can change them.', toggle('Answers filled in for them', 'rollout.fill_answers', s.rollout.fill_answers)),
       row('Bring their old chats over', 'Not built yet. It has its own item.', pill('Later', 'quiet')),

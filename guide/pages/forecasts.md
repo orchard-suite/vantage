@@ -23,13 +23,13 @@ An item gives up to two days:
 
 When both show, promise the second one. When both days are the same, only the second shows.
 
-If too little work like this has been finished here, it says there is no date yet. It does not guess.
+If too little work like this has been finished here, it says there is no date yet.
 
 ## Where the day comes from
 
 ![How the day is worked out](view:slides-will-it-finish)
 
-Nobody types an estimate. The day is worked out from four things, all measured from work your team has finished:
+The day is worked out from four things, all measured from work your team has finished:
 
 1. How long items of this size took.
 2. What the item waits for.

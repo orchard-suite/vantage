@@ -8,7 +8,7 @@ The page tells what happened that day, one subject after another. The list on th
 
 ## You do not have to write it
 
-An agent of yours writes the day for you. When you talk with an agent, it reads what was said and tells it as part of your day: what you wanted, what turned up, what you decided, and how it stands. The page is written again as the day goes on, so it reads as one story at every hour, not only at night.
+An agent of yours writes the day for you. When you talk with an agent, it reads what was said and tells it as part of your day: what you wanted, what turned up, what you decided, and how it stands. The page is written again as the day goes on.
 
 "I" in the page is always you. What an agent did is told as the agent's.
 
@@ -81,9 +81,9 @@ Open them from **Docs** in your space. You can also ask an agent, such as "What 
 
 A folder of notes you bring in keeps its links. A link from one note to another opens that page here, even after you sort it into a folder inside the one it came in. A link with a line through it leads to a page that is not here yet. It opens as soon as the page is.
 
-## Who can read it
+## Keep one for a team
 
-Only you can open your journal. A team can keep one in its own space, and the members of the space read that one. A day holds up to 256 KB of text, which is about 40,000 words.
+A team can keep a journal in its own space, and the members of the space read it. A day holds up to 256 KB of text, which is about 40,000 words.
 
 ```quiz
 - ask: 'Who writes your journal day?'

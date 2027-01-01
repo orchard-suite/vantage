@@ -68,7 +68,7 @@ Ask Sprout: "Set the target for steps asked of me to 2 a day." The table then sh
 
 ## For admins
 
-**Admin**, then **Quality**, then **Friction**, shows the numbers of everyone together, or of one team. It never shows one person's numbers. Only that person sees those.
+**Admin**, then **Quality**, then **Friction**, shows the numbers of everyone together, or of one team.
 
 - **Tune these first** lists what is worth changing now.
 - Next to each kind of card is a link to the setting that makes it.
@@ -81,7 +81,7 @@ People press a thumbs down under an answer, or write that it was wrong. Vantage 
 ![What people correct Sprout on, by kind](pictures/friction-corrections.webp)
 
 - **Times** is how often it came up in the last 30 days. **30 days before** says if it gets better.
-- Press a kind to read what was wrong and what people wanted. Vantage writes each line itself. It never says who.
+- Press a kind to read what was wrong and what people wanted.
 
 You get one card in your Inbox, for the kind that comes up most. Press **Make it a work item** on it to have it fixed. Nothing is made until you press. If the same kind goes on after the fix, the card comes back.
 

@@ -82,7 +82,7 @@ A connector often needs a password or a key. It is kept as a secret with a name.
 
 ![Secrets, by name only](pictures/conn-secrets.webp)
 
-An admin can replace a secret or delete it. Nobody can read it back, also not an admin. When you delete one, everything that uses it fails at its next run.
+An admin can replace a secret or delete it. Nobody can read it back. When you delete one, everything that uses it fails at its next run.
 
 Never write a password in a page, an item, or a conversation. If an agent needs one from you, it makes a card with a box for it. What you type there does not reach the agent.
 

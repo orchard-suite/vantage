@@ -57,7 +57,7 @@ These are all items. An item has a **type**, and the type changes only its mark 
 
 ## Your own space
 
-You have a space from your first day. It holds your [journal](view:journal), your drafts, and anything your agents make for you alone. Nobody can open it until you share something from it. Your manager can read your [goals](view:goals) there, and [ask you for something](view:requests#ask-a-person).
+You have a space from your first day. It holds your [journal](view:journal), your drafts, and anything your agents make for you alone. Your manager can read your [goals](view:goals) there, and [ask you for something](view:requests#ask-a-person).
 
 ## Agents
 

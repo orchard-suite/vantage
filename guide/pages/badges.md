@@ -81,7 +81,7 @@ A badge that you earned is yours for good.
 
 ## See every badge, and how far you are
 
-Open your profile and press **All badges**. Only you can see this page.
+Open your profile and press **All badges**.
 
 ![The All badges page, with three things to try at the top](pictures/badge-all.webp)
 
@@ -90,7 +90,7 @@ Open your profile and press **All badges**. Only you can see this page.
 
 ![One part, open: each badge with its bar and its levels](pictures/badge-part.webp)
 
-The bar shows your count and the next level. **People here** says how many people hold the badge, and never who.
+The bar shows your count and the next level. **People here** says how many people hold the badge.
 
 ## See what a badge is for
 
@@ -100,7 +100,7 @@ To read more, rest the pointer on a badge, anywhere in Vantage. On a phone, pres
 
 ![The card over a badge: what it is for, its levels, and who has it](pictures/badge-card.webp)
 
-The card says what each level needs, when you got yours, and how many people here have it. On your own badge it also shows how far the next level is. Only you see that part.
+The card says what each level needs, when you got yours, and how many people here have it. On your own badge it also shows how far the next level is.
 
 ## Collect firsts
 
@@ -185,7 +185,7 @@ To change it, open **Preferences**, then **Notifications**, and go to **New badg
 | Your office, who you report to, and who reports to you | Everyone in your organization, on your profile |
 | What you work on, and what you did lately | Each person sees only the lines they may open |
 | The badges you hold | Everyone, from the day you earn them, less any you keep to yourself |
-| Your counts, your progress, and your year | Only you. Not your manager, and not an admin |
+| Your counts, your progress, and your year | Only you |
 
 To check it, press **See it as others do** on your profile.
 
@@ -224,8 +224,6 @@ A weekend or a day off belongs to the night before it. Vantage takes your hours 
 - **It was undone.** Work that is opened again leaves your count until it is finished again. A badge that you hold stays.
 - **You have to do it yourself.** An answer, a comment, a first, and a quiz count only when you do them, in Vantage, with your own hands.
 
-There is no badge for being fast, for long hours, or for how much you spend.
-
 ## Turn badges on or off for everyone {#admin}
 
 A Platform admin does this under **Admin**, then **Hub settings**, then **Badges**.
@@ -250,12 +248,12 @@ The first time it is turned on, Vantage reads everybody's work from the start, s
     - 'Yes, and what your jobs do by themselves counts too'
   why: 'Work counts when you did it, or when your agent did it on work that you started.'
   part: 'Know what a badge is'
-- ask: 'Who can see how close you are to your next badge?'
-  right: 'Only you'
+- ask: 'You hold a badge that you want to keep to yourself. What do you press?'
+  right: 'Choose badges, then Keep some to yourself'
   wrong:
-    - 'You and your manager'
-    - 'Everyone in your organization'
-  why: 'Others see the badges you hold. Your counts and your progress stay with you.'
+    - 'Prestige'
+    - 'See it as others do'
+  why: 'You can press one badge, or keep all of them.'
   part: 'who-sees'
 - ask: 'You press Prestige on a gold badge. What happens to your count?'
   right: 'It stays, and goes on from there'

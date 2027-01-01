@@ -24,7 +24,6 @@ import { builderStack, personStack, type Stack } from '../../sprout/stack.ts';
 import type { StackPart } from '../../sprout/stack-text.ts';
 import { factsText } from '../../sprout/stack-who.ts';
 import { shedEntries } from '../../toolshed/handed.ts';
-import { clockText } from '../changes-data.ts';
 import { spaceName } from '../library.ts';
 import { BUILDER, CHIEF } from './paths.ts';
 import type { PersonPick, PersonStack, PersonWords, StackPiece } from './person-shape.ts';
@@ -108,7 +107,7 @@ function withoutHead(text: string, title: string): string {
  * System or Platform admin alone, in their own name, and each opening is a
  * line of the log with the reader on it.
  */
-export async function openWords(ctx: AppContext, reader: Principal, id: string, now = new Date()): Promise<PersonWords> {
+export async function openWords(ctx: AppContext, reader: Principal, id: string): Promise<PersonWords> {
   if (!can(reader, 'people', 'act')) throw forbidden("only a System admin or a Platform admin opens a person's own instructions; how long they are is on the page");
   const as = await personPrincipal(ctx.db, id);
   if (!as || as.orgId !== reader.orgId) throw notFound('that person');
@@ -118,7 +117,6 @@ export async function openWords(ctx: AppContext, reader: Principal, id: string, 
   const facts = factsText(prefs['person.facts']);
   await countOwn(ctx, id);
   return {
-    at: clockText(now),
     parts: [
       ...(facts ? [{ title: 'Facts about them', text: facts }] : []),
       ...cardsOf(form).flatMap((c) => {

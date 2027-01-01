@@ -4,12 +4,6 @@ layout: drawn
 
 ![Vantage](slides/cover.html)
 
-## What we know lives in four places {#problem}
-
-layout: drawn
-
-![What we know lives in four places](slides/problem.html)
-
 ## One graph {#graph}
 
 layout: drawn

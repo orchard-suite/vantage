@@ -256,7 +256,6 @@ function ByWords({ rows, page, own, p }: Omit<Of, 'm' | 'one'> & { readonly rows
             <div className="wd">A builder never reads these.</div>
           ) : own.words ? (
             <>
-              <p className="flag seen">You opened these at {own.words.at}. It is in Changes, with your name.</p>
               {own.words.parts.map((x) => (
                 <div key={x.title} className="wd own">
                   <b>{x.title}</b>
@@ -267,7 +266,7 @@ function ByWords({ rows, page, own, p }: Omit<Of, 'm' | 'one'> & { readonly rows
           ) : (
             <div className="wd lkd">
               <p>
-                <Icon name="lock" size={14} /> {mine.chars ? `${page?.own ?? `${firstOf(p)}'s own cards and note`}. ${page?.fixes.words ? 'Closed until you open them, and each opening goes in Changes with your name.' : 'Only a System admin or a Platform admin opens them.'}` : 'Nothing yet.'}
+                <Icon name="lock" size={14} /> {mine.chars ? `${page?.own ?? `${firstOf(p)}'s own cards and note`}.${page?.fixes.words ? '' : ' A System admin or a Platform admin can open them.'}` : 'Nothing yet.'}
               </p>
               {page?.fixes.words ? <Read own={own} chars={mine.chars ?? 0} className="btn sm" /> : null}
             </div>

@@ -84,7 +84,7 @@ export function CardForm({ form, org }: { readonly form: Form; readonly org: str
       <Sec
         id="cards"
         title="The Sprout form"
-        lead="What people are asked on Your Sprout, in their preferences. Their answers stay their own."
+        lead="What people are asked on Your Sprout, in their preferences."
         act={
           <button type="button" className="btn sm" onClick={() => setAt('')}>
             Add a question

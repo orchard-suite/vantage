@@ -55,7 +55,7 @@ The left ones tell you when to stop. The right ones never end.
 
 ## Which work needs an item {#which-work-needs-an-item}
 
-You do not have to make items for the work you ask an agent to do. When you tell an agent to build something new, it writes the item first, with your reasons in it. Then it builds. You approve nothing, and you tidy nothing.
+You do not have to make items for the work you ask an agent to do. When you tell an agent to build something new, it writes the item first, with your reasons in it. Then it builds.
 
 Each space has one of two rules:
 
@@ -67,8 +67,6 @@ Each space has one of two rules:
 The first one is on unless somebody changed it. An admin picks the other for one space, or for everything below one level, on [the page that says who approves](view:ruling#who-may-rule). Pick **Every change** for a space that must show why each change was made.
 
 ![The setting, with its box drawn round it](pictures/rule-work.webp)
-
-A feature then has its whole story in one place: why it was made, and each change to it since.
 
 ## Press the next step
 
@@ -181,7 +179,7 @@ An agent job that works only for you may drop your own tasks too. It never drops
 
 ## When something changed after you approved it {#something-changed}
 
-You approve work for what is true that day. Later a rule may be added, or a decision may change. The work then stops, so no agent builds on old ground. The box shows what changed, and you answer there.
+You approve work for what is true that day. Later a rule may be added, or a decision may change. The work then stops. The box shows what changed, and you answer there.
 
 ![A stopped item, with a decision as it was and as it is now, and three more changes under it](pictures/item-changed.webp)
 

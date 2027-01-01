@@ -100,7 +100,7 @@ export function Points({ points, whose }: { readonly points: readonly PointRow[]
         </table>
       </div>
       <p className="runs-note">
-        {whose} {points.some((p) => p.better === 'higher') ? 'Lower is better, except where a point says otherwise.' : 'Lower is better for each.'} A point with no number says why: missing is never zero.
+        {whose} {points.some((p) => p.better === 'higher') ? 'Lower is better, except where a point says otherwise.' : 'Lower is better for each.'} A point with no number says why.
       </p>
     </section>
   );

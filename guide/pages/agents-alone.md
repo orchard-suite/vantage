@@ -1,4 +1,4 @@
-Most of the time an agent asks you before it changes something for other people. For small, safe things that is a lot of asking. There are three ways to let agents go on without you.
+Most of the time an agent asks you before it changes something for other people. For small, safe things, there are three ways to let agents go on without you.
 
 | Way | Good for | Who sets it up |
 |---|---|---|

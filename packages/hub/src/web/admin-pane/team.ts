@@ -109,7 +109,7 @@ export function teamPane(m: PaneModel, t: Team, sprout: readonly PersonUse[], fi
   const departments = m.departments.filter((d) => t.scopes.has(d.id) && folk.some((x) => x.depts.includes(d.id))).map((d) => ({ id: d.id, name: d.name, ...(d.parent !== undefined && t.scopes.has(d.parent) ? { parent: d.parent } : {}) }));
   const teams = m.teams.filter((g) => here.some((x) => (g.id === NO_TEAM ? !x.teams.length : x.teams.includes(g.id))));
   const says = [...m.says, ...(folk.length ? [] : [`The hub was not told who works in ${t.name} yet, so nobody shows here.`])];
-  if (closed.length) says.push(`What each person used shows only to them, their manager, and whoever an admin lets see it. ${together ? 'The rest of the team stands together, in one line.' : `The totals leave out ${closed.length === 1 ? 'one person' : `${closed.length} people`}: with so few, a total would say whose it is.`}`);
+  if (closed.length) says.push(`Ask an admin if you need to see what each person used. ${together ? 'The rest of the team stands together, in one line.' : `The totals leave out ${closed.length === 1 ? 'one person' : `${closed.length} people`}.`}`);
 
   let everybody: Everybody | undefined;
   if (closed.length) {

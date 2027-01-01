@@ -80,7 +80,7 @@ export const HOME_EMPTY: Readonly<Record<Home, EmptyWords>> = {
   orchestrate: { what: 'The bigger efforts under way, who works on each, and what is stuck.', start: 'Shows once you hold work, lead a program, or hand work to an agent.', act: ask('Which programs run here?', 'Which programs run here, and who leads each one?'), failed: again('The work under way') },
   'agents-page': { what: 'No agents yet', start: 'Connect Claude, Codex, or another agent. It can then read and write here as you.', act: { label: 'Connect an agent', href: '/settings/tokens#connect' }, failed: again('Your agents') },
   library: { what: 'Documents, slides, diagrams, and decisions your company keeps.', start: 'Make one with New document, or ask Sprout to write one.', act: ask('Write one with Sprout', 'Help me write a one-page summary.'), failed: again('The library') },
-  files: { what: 'Files you work on here will show up here.', start: 'Find one above, or ask Sprout to change one. Each change Sprout makes is listed here, with Undo. Only you see this list.', act: ask('Ask Sprout about a file', 'Help me find one of my files, and tell me what is in it.'), failed: again('Your files') },
+  files: { what: 'Files you work on here will show up here.', start: 'Find one above, or ask Sprout to change one. Each change Sprout makes is listed here, with Undo.', act: ask('Ask Sprout about a file', 'Help me find one of my files, and tell me what is in it.'), failed: again('Your files') },
 };
 
 /** The words an estate changed, by spot, each a part of its words. */

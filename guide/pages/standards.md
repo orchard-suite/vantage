@@ -8,7 +8,7 @@
 
    ![The standard for one space](pictures/standard-page.webp)
 
-You see the rules your own team made and the rules from the levels above it. You do not have to look anywhere else.
+You see the rules your own team made and the rules from the levels above it.
 
 If the page says **No rules yet**, nobody has made a decision that sets a rule here.
 

@@ -104,3 +104,23 @@ export function shownNodes(file: string, source: string, wide = false): ShownNod
 export function shownText(file: string, source: string): Shown[] {
   return shownNodes(file, source).map(({ line, text }) => ({ line, text }));
 }
+
+/**
+ * The shapes a page takes when it talks about itself (VAN-0006): it tells a
+ * reader that admins can see a thing or that looking is logged, swears who
+ * is not counted, or defends how Vantage is built. Each is a shape that was
+ * taken out once. An opinion in other words is the writer's to catch
+ * (guide#the-apps-own-words).
+ */
+export const NARRATION: readonly { readonly shape: RegExp; readonly is: string }[] = [
+  { shape: /\badmins?\b[^.]{0,40}\b(can|may) (also |still )?(see|read|open|view|look at) (your|you|these|this|every(one|body)('s)?)\b|\band (the |an )?admins? can (see|read|open|view)\b/i, is: 'tells a reader what admins can see' },
+  { shape: /\b(also|and|even|is) not (to )?an admin\b|\bnot an admin, not\b|\badmins included\b|\bincludes\b[^.]*\badmins?\b|\bno admin can\b/i, is: 'tells a reader what admins cannot see' },
+  { shape: /\bonly (an? |the )?((platform|system) )?admins? (can )?sees? (this|these|it|them)\b/i, is: 'tells an admin that only admins see the page' },
+  { shape: /\b(each|every|any) (look|opening|search|read|reading|view)\b[^.]*\b(logged|written down|recorded|goes in)\b|\beach time (you|one|an admin|somebody|someone) (do(es)?|look|read|open)\w*\b[^.]*\b(logged|recorded|written(?! down here))\b|\bin changes,? with your name\b/i, is: 'says that looking is logged' },
+  { shape: /\bnever\b[^.]{0,20}\bwho(se)?\b|\bwho \w+ is never\b|\byou (do not|don't|never) (see|get|learn) (who|what|the chats?)\b/i, is: 'swears who is not counted or seen' },
+  { shape: /\b(VAN|ORC)-\d{4}\b/, is: 'cites the decision behind it' },
+  { shape: /\bby design\b|\bwe (chose|believe|think|built|designed)\b|\bso (that )?(it|they|this|nobody|no one|no \w+|an? \w+) never\b|\bnobody types\b|\b(never|not) (typed|by a (click|status))\b|\bbecause it was sure\b|\byour eyes open\b/i, is: 'defends how Vantage is built' },
+];
+
+/** What a piece of text does wrong, or nothing. */
+export const narrates = (text: string): string | undefined => NARRATION.find((n) => n.shape.test(text))?.is;

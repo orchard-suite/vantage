@@ -166,7 +166,7 @@ export async function changesOf(ctx: AppContext, p: Principal, title: (app: stri
 
 /** Puts back what one change moved, where it is still as that change left it. */
 export async function undoChange(ctx: AppContext, p: Principal, id: string): Promise<void> {
-  if (!can(p, 'sprout', 'act')) throw forbidden("only a System admin changes Sprout's settings (VAN-2034)");
+  if (!can(p, 'sprout', 'act')) throw forbidden("only a System admin changes Sprout's settings");
   const r = await maybe<AuditRow>(ctx.db, 'select id, who, what, surface, target, details, agent, run, run_kind, at from audit where org_id = $1 and id = $2', [p.orgId, id]);
   if (!r || !UNDO.has(r.what)) throw notFound(`change ${id}`);
   if (platforms(r) && !overrides(p)) throw forbidden('only a Platform admin puts that back');

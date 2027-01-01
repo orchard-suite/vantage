@@ -83,7 +83,7 @@ A few keys save you a trip to the tools. Type them at the start of a line, then 
 - A table, a diagram, a chart, or a prompt shows as readers see it. Point at it and press **Edit** to change the text it is made from.
 - Text you paste keeps its headings, lists, and tables.
 
-What you leave alone stays exactly as it was, down to the last letter. Your agent and you change the same text, so neither gets in the other's way.
+What you leave alone stays exactly as it was, down to the last letter.
 
 Some pages hold a part that is closed to you. You can read the rest and comment on it, but only someone who can read all of it can edit it.
 
@@ -338,7 +338,7 @@ Every link shows where it goes before you press it.
 
 Point at a link that leaves to read the site's name.
 
-You do nothing to get the icons. Write a link the usual way, `[the words](https://the-address)`. Vantage gets the site's icon when the page is saved, so a site never learns who reads your page.
+You do nothing to get the icons. Write a link the usual way, `[the words](https://the-address)`. Vantage gets the site's icon when the page is saved.
 
 It works the same on every page, work item, and decision, and in what Sprout writes.
 

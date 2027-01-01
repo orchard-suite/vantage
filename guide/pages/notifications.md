@@ -60,7 +60,7 @@ When you press **Start** on an item, you hear two things: that the work needs yo
 
 A question in Teams can have a button for each choice, if your company set that up. Press one and you are done. The item shows your answer.
 
-You get no message while the item is open in front of you. You can already see it.
+You get no message while the item is open in front of you.
 
 ## If you turn everything off
 

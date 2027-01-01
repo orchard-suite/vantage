@@ -78,7 +78,7 @@ Under each answer are two thumbs.
 
 It asks you nothing more, and you never have to press one.
 
-When you say that an answer was wrong, Vantage keeps one short sentence about it: what was wrong, and what you wanted. It has no name in it, and none of your own words. The people who run Vantage see which problems come up most, and fix those first. They never see who, and they never see your conversation.
+When you say that an answer was wrong, Vantage keeps one short sentence about it: what was wrong, and what you wanted. It has no name in it, and none of your own words.
 
 ## Answer when it asks
 
@@ -270,7 +270,7 @@ You cannot send a prompt while a blank is empty. If you pick a space too soon, n
 
 ### What happens next {#after-a-prompt}
 
-The conversation opens beside the page. It is yours, and only you can read it, as with any other.
+The conversation opens beside the page.
 
 A page never sends a prompt by itself. Nothing goes until you pick a space. Close the list if you change your mind.
 

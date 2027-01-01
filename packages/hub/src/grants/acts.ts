@@ -6,7 +6,7 @@
  * grant lends their agents the hands, never a role they lack.
  *
  * What needs a person's judgment stays theirs, and no grant reaches it:
- * the acts KEPT lists, each with why.
+ * the acts KEPT lists.
  */
 
 import { GRANT_ACTS, type GrantAct } from '@vantage/mcp';
@@ -26,12 +26,7 @@ export const GRANT_WORDS: Readonly<Record<GrantAct, string>> = {
 /** Where the grants are named, and one by number. */
 export const GRANTS = 'grants';
 
-/** What no grant reaches, and why: a person's judgment, or an agent widening its own reach. */
-export const KEPT: readonly { readonly act: string; readonly why: string }[] = [
-  { act: 'approve work, accept a proposal, or grant an exception', why: 'each is a judgment, and VAN-2010 keeps it with people' },
-  { act: 'answer a question', why: 'an answer is the person\'s own word' },
-  { act: 'grant a delegation or an act, or mint a token', why: 'an agent never widens its own reach' },
-  { act: 'put an item into now', why: 'it goes in on its owner\'s yes (VAN-3164)' },
-];
+/** What no grant reaches: a person's judgment (VAN-2010, VAN-3164), or an agent widening its own reach. */
+export const KEPT: readonly string[] = ['approve work, accept a proposal, or grant an exception', 'answer a question', 'grant a delegation or an act, or mint a token', 'put an item into now'];
 
 export const isGrantAct = (a: string): a is GrantAct => (GRANT_ACTS as readonly string[]).includes(a);

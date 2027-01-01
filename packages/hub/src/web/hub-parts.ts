@@ -210,7 +210,7 @@ function releasesNeed(kind: Release['kind'], all: readonly Release[]): Need | un
 const LOOSE: readonly ((f: HubFacts) => Need | undefined)[] = [
   ({ releases }) => releasesNeed('agent', releases),
   ({ releases }) => releasesNeed('tools', releases),
-  ({ stranded: x }) => (x ? { id: 'people', tone: 'warn', title: `${plural(x, 'personal space')} ${x === 1 ? 'waits' : 'wait'} for a Platform admin`, detail: 'Its person is disabled, and a System admin who disables a person never takes their content.', act: { ...room('people'), label: 'See who', href: paneHref({ list: 'left' }), role: 'platform' }, result: 'Each person who left opens with the act that takes their personal space' } : undefined),
+  ({ stranded: x }) => (x ? { id: 'people', tone: 'warn', title: `${plural(x, 'personal space')} ${x === 1 ? 'waits' : 'wait'} for a Platform admin`, detail: 'Its person is disabled.', act: { ...room('people'), label: 'See who', href: paneHref({ list: 'left' }), role: 'platform' }, result: 'Each person who left opens with the act that takes their personal space' } : undefined),
   ({ unpriced: x }) => (x ? { id: 'budgets', tone: 'warn', title: `${plural(x, 'piece')} of agent work ended this month without a cost`, detail: 'A budget cannot hold what is not priced.', act: { ...room('money'), label: 'See who', href: paneHref({ list: 'mute' }) }, result: 'The people whose agents sent no cost show with what each one used' } : undefined),
 ];
 

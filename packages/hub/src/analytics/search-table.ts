@@ -23,7 +23,7 @@ export const SEARCH_TABLE: TableDef = {
   id: 'vantage_searches_weekly',
   noSpace: true,
   title: 'Top searches by week',
-  about: `What people and agents searched for most each week, up to ${WORDS_A_WEEK} sets of words: how many times, how many of those found nothing, on how many days, and the last day. Case and word order are folded. Who asked is never kept, and no personal or restricted space's words are here.`,
+  about: `What people and agents searched for most each week, up to ${WORDS_A_WEEK} sets of words: how many times, how many of those found nothing, on how many days, and the last day. Case and word order are folded. Words from personal and restricted spaces are left out.`,
   columns: [
     { id: 'week', title: 'Week', type: 'datetime' },
     { id: 'words', title: 'Words', type: 'string' },

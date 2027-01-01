@@ -270,7 +270,6 @@ export function Said({ items, all, m }: { readonly items: readonly Activity[]; r
         {q.isPending && a.conv ? <li className="rb-said-none">Reading it from Teams…</li> : null}
         {q.error ? <li className="rb-said-none">{(q.error as Error).message}</li> : null}
       </ol>
-      <p className="rb-while">The words are read from Teams as you open this, and never kept.</p>
       {a.href ? (
         <div className="rb-pa">
           <Open href={a.href} icon="open">Open in Teams</Open>

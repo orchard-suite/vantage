@@ -95,7 +95,7 @@ function dock(v: ConflictView): ConflictDock | undefined {
   if (c.state !== 'open') {
     if (!v.rules || c.ruled_by !== BY_AGENT) return undefined;
     const closed = c.state === 'dismissed';
-    return { api: `/api/v1/conflicts/${c.number}/rule`, undo: closed ? 'Open it again' : 'Undo this fix', says: closed ? 'An agent closed this by itself, because it was sure. If they do clash, open it again.' : 'An agent made this fix by itself, because it was sure. Undo puts the old words back and opens the conflict again.' };
+    return { api: `/api/v1/conflicts/${c.number}/rule`, undo: closed ? 'Open it again' : 'Undo this fix', says: closed ? 'An agent closed this by itself. If they do clash, open it again.' : 'An agent made this fix by itself. Undo puts the old words back and opens the conflict again.' };
   }
   if (!v.rules) return { waits: `Only the people who approve ${v.records.map((r) => refOf(r.row)).join(' and ')} ${isChallenge(c) ? 'rule on it' : 'settle it'}:`, people: v.rulers };
   const fresh = c.ruling !== 'declined' && !!c.pick;

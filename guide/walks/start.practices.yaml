@@ -14,7 +14,7 @@ practices:
   - name: find-by-name
     title: Find something by its name
     at: /goals
-    done: You found it, and you never had to know where it was kept.
+    done: You found it by its name.
     yours: {label: Try a word of your own, href: /search}
     steps:
       - {press: 'button "Search, filter, or ask"', say: 'Press the search box at the top.'}

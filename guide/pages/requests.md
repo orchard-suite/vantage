@@ -77,7 +77,7 @@ Each job says what it does, and where it stands for you:
 | It is off, and an owner or an admin turns it on | File your request. The team sees the job on it, and can turn it on for you |
 | It is **not installed** | File your request. The team sees that a job could do it, and an admin can add it |
 
-You see only the jobs of spaces you can open, and jobs that could work for you. You never see how someone else set a job up, what it costs, or what it did for them.
+You see only the jobs of spaces you can open, and jobs that could work for you.
 
 The form knows a job by the words that say what it does. If a job has no such words, the form never finds it.
 
@@ -115,7 +115,7 @@ Do people report to you? You can send one of them a request. It goes to their ow
 
 The person says yes and names the work, says no with a reason, or tells you it is done already. You get an email at each step, as with any [request](#follow-your-request).
 
-You see your request, what they write back to you, and how far the work is. You see nothing else they keep there, except their [goals](view:goals). Their tasks, notes, pages, and journal stay closed to you.
+You see your request, what they write back to you, and how far the work is. You see nothing else they keep there, except their [goals](view:goals).
 
 ![A request as the manager who sent it sees it](pictures/request-person-asked.webp)
 
@@ -255,7 +255,7 @@ When your request is done, the page shows your words beside what was made. If it
 
 The page says **Routed to** you **to decide**, because the request came to you for an answer. In your [Inbox](view:inbox) and on the board, each request also says who it is from.
 
-The person who asked gets an email each time, and so does everyone who watches the request. Clear the list every few days. No answer is the worst answer.
+The person who asked gets an email each time, and so does everyone who watches the request. Clear the list every few days.
 
 When you mark a request as a duplicate, the people who asked for it move to the one that stays. A line there says so, and they hear each step from then on.
 
@@ -347,7 +347,7 @@ The line with the person's name ends with how the request reached you:
 
 If someone changed the text later, the page says so above it. Then the words are no longer only the person's own.
 
-Older requests may say less, because Vantage did not keep all of this at first.
+Older requests may say less.
 
 ## Who can read a request {#who-reads}
 
@@ -549,7 +549,7 @@ Some requests are not for the team alone to decide, such as a key to a store or 
 
 When everyone has said yes, the team can accept the request. One **Decline** ends it. The person who asked can answer back, and then you are asked again.
 
-If the request changes after you said yes, you are asked again, so your yes is always for what you read.
+If the request changes after you said yes, you are asked again.
 
 **If you asked:** your page names who it still waits for. You cannot approve your own request, even if you are on the list. If you are the only one on it, ask the team to name someone else.
 

@@ -1270,7 +1270,7 @@ export interface IndexTarget {
   open and the records decided lately: shared documents that changed
   today, then the records accepted lately (newest decision first), then
   the rest, newest first or by name. The person's own pages sit apart in
-  one folded line, so they never bury the shared ones. Across the top,
+  one folded line. Across the top,
   the views (Recent, Mine, Diagrams, Pages, Decks) are each a query, and
   the query bar reads the item query's words (VAN-3042) as a document
   has them: `space:`, `kind:` (a form of document, or `record`),
@@ -2124,8 +2124,8 @@ export interface IndexTarget {
     everyone page reads no words. A length is for every system role. The
     words are for whoever may act on people, a System or a Platform admin
     in their own name, by one door (`openWords`), which writes a line of
-    Changes before it reads them (VAN-2038). Your Sprout says so to
-    everyone. The page, the API, and the text address all pass that door.
+    Changes before it reads them (VAN-2038). No page tells anyone that
+    an admin can. The page, the API, and the text address all pass that door.
   - A session that starts says which version of each source its computer
     holds (`computer_reads`), so the page names a computer that reads an
     old copy, and asks its open sessions to read again.

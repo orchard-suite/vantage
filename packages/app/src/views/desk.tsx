@@ -403,7 +403,7 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
             ) : m.tab === 'snoozed' ? (
               <p className="dq-none">Each comes back to your Inbox on its day.</p>
             ) : m.tab === 'admin' ? (
-              <p className="dq-none">Each ask opens the room that fixes it. Only an admin sees these.</p>
+              <p className="dq-none">Each ask opens the room that fixes it.</p>
             ) : (
               <div
                 className="ds-card"

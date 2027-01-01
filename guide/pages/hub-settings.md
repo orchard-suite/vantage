@@ -108,11 +108,9 @@ The rest of the page says how their agent is set up, what they are signed in to,
 
 ### A person's own words {#own-words}
 
-Everybody can write instructions of their own. Every admin sees how long they are. Only a System admin or a Platform admin can open them, with **Read them**.
+Everybody can write instructions of their own. You see how long they are. A System admin or a Platform admin can open them with **Read them**, for example to find why an agent does odd things.
 
 ![The length of a person's own words, and the button that opens them](pictures/person-words.webp)
-
-Open them only when you must, for example to find why an agent does odd things. Each time, a line with your name is written in [the list of changes](view:health#changes). Everybody is told on their own page, [Your Sprout](view:your-sprout), that admins can do this. Chats stay private: nobody opens those here.
 
 When somebody's words are too long, press **Ask them to cut it**. They get a message that says how long the words are.
 
@@ -148,7 +146,7 @@ You do not have to be an admin to use the control room. If you are the steward o
 
 Press your face at the bottom left, then **Admin**. The sentence at the top counts your team, its tools, and what it cost. **What fails**, further down, says which tools break for your team.
 
-What one person used and cost is private. You see it for yourself, and for the people who report to you. All the others are added up in one line, **The rest of the team, together**. When that would be only one or two people, the page leaves them out of the totals, and says so.
+You see what one person used and cost for yourself, and for the people who report to you. All the others are added up in one line, **The rest of the team, together**. When that would be only one or two people, the page leaves them out of the totals, and says so.
 
 You can look here, and change nothing. **Needs an admin** says what to ask an admin for. What you may change for your area is still under **Records and standards** and **People and rules**, in the menu on the left.
 
@@ -183,7 +181,7 @@ Vantage counts wrong passcodes, wrong codes, and keys that open nothing. When it
 3. When the message names a connector, look at its runs in [Connectors](view:connectors). If they do not explain it, stop it there.
 4. If a real person's key is in the list, open **Keys and secrets** and revoke it.
 
-Vantage slows a guesser down by itself, and closes a guest link that takes too many wrong passcodes. It blocks nobody by address, because a whole office can share one.
+Vantage slows a guesser down by itself, and closes a guest link that takes too many wrong passcodes. It never blocks an address.
 
 ## Pin a space for everyone
 

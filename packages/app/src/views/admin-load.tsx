@@ -193,7 +193,7 @@ export function AdminHealth({ view: m }: { readonly view: Load }) {
         <h2 className="ld-h" id="searches">
           Top searches
         </h2>
-        <p className="ld-say">What people and agents looked for most{m.health.searches ? ` since ${m.health.searches.since}` : ''}. Who asked is never kept, and words from personal and restricted spaces are left out.</p>
+        <p className="ld-say">What people and agents looked for most{m.health.searches ? ` since ${m.health.searches.since}` : ''}. Words from personal and restricted spaces are left out.</p>
         <TopSearches s={m.health.searches} />
       </div>
     </div>

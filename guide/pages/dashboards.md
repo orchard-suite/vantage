@@ -102,7 +102,7 @@ Where your organization sends its AI through a gateway, the total is what the ga
 
 ![A team's dashboard, with what each program spent beside its limit](pictures/dash-spend.webp)
 
-Building counts for the department whose space pays for it. Chats count for the department of the person who had them. A person's department is the one your organization's catalog gives them. Where it gives none, someone who leads a department counts for the one they lead. The panels show totals and never a person's name. An admin sets [each limit](view:spaces#builder-limits).
+Building counts for the department whose space pays for it. Chats count for the department of the person who had them. A person's department is the one your organization's catalog gives them. Where it gives none, someone who leads a department counts for the one they lead. The panels show totals. An admin sets [each limit](view:spaces#builder-limits).
 
 The numbers follow the gateway by about an hour. If it cannot be read, the panel keeps the last good number and says how old it is.
 

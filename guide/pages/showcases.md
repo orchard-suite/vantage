@@ -20,7 +20,7 @@ Press **Download**. You get one file with the pictures in it. Attach it to a mai
 
 ## Which work gets one
 
-Only an [epic](view:epics) gets a showcase by itself, or an item that is not part of anything else and has a picture. Parts of an epic are told in the epic's page. That way people read one good page, not ten small ones.
+Only an [epic](view:epics) gets a showcase by itself, or an item that is not part of anything else and has a picture. Parts of an epic are told in the epic's page.
 
 ## Ask for one
 
@@ -70,7 +70,7 @@ Each new version gets a number, such as **Edition 2**, so people can tell which 
   wrong:
     - 'Every item'
     - 'Each part of an epic'
-  why: 'People read one good page, not ten small ones.'
+  why: 'The parts of an epic are told in its page.'
   part: 'Which work gets one'
 - ask: 'What makes the biggest difference when you ask for one?'
   right: 'Saying who will read it'

@@ -30,7 +30,7 @@ It shows what needs you as cards, right in the conversation. They are the same c
 | Tell the label chat that the price list changed | It sends that chat a message. You see one line in both |
 | We decided to keep both price lists until May | It writes the decision down, then changes the work that follows from it |
 
-It never has to guess which item you mean. If it is not sure, it asks.
+If it is not sure which item you mean, it asks.
 
 ---
 
@@ -66,8 +66,6 @@ You can point one chat at another yourself. Copy its link and paste it into your
 **Your yes stays yours.** A chat cannot say "they approved it" and be believed. It must link to the place where you said it, and Vantage puts your real words under the message.
 
 **They cannot go around in circles.** After six messages with nothing from you, Vantage stops them. Your chief of staff tells you what they are stuck on.
-
-Nobody else's chats can read yours or write to them.
 
 ## What it will not do without you
 

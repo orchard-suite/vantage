@@ -187,7 +187,7 @@ function tune(s: HubScore, finders: Finders | null, o: RoomOpts): RoomTune[] {
     }
     const share = actedShare(k);
     if (k.need === 'upkeep' && share !== null && share >= 0.5 && k.open) {
-      out.push({ weight: k.open, title: `People do the hub's upkeep by hand: "${k.what}".`, line: `${plural(k.open, 'card')} wait now. People or their agents ended ${sharePct(share)} of those that ended, so the work is real, and it should not reach a person.` });
+      out.push({ weight: k.open, title: `People do the hub's upkeep by hand: "${k.what}".`, line: `${plural(k.open, 'card')} wait now. People or their agents ended ${sharePct(share)} of those that ended.` });
     }
   }
   const unnamed = s.days.slice(-RATE_DAYS).reduce((n, d) => n + (d.steps['unnamed'] ?? 0), 0);
@@ -249,7 +249,7 @@ function correctionLine(c: Corrections): string {
 export function frictionRoomModel(s: HubScore, finders: Finders | null, did: HubDid, o: RoomOpts, points: readonly PointRow[], corrections: Corrections | null): FrictionRoomModel {
   const teamName = s.team ? s.teams.find((t) => t.id === s.team)?.name : undefined;
   return {
-    lead: `What the hub and its agents cost ${plural(s.people, 'person', 'people')}${teamName ? ` in ${teamName}` : ''} in attention. Each person sees only their own.`,
+    lead: `What the hub and its agents cost ${plural(s.people, 'person', 'people')}${teamName ? ` in ${teamName}` : ''} in attention.`,
     teams: [{ label: 'Whole hub', href: roomHref(null, s.window), pressed: !s.team }, ...s.teams.map((t) => ({ label: t.name, href: roomHref(t.id, s.window), pressed: t.id === s.team }))],
     windows: WINDOWS.map((w) => ({ label: `Last ${w} days`, href: roomHref(s.team, w), pressed: w === s.window })),
     tiles: tiles(s),
