@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.186.3](https://github.com/orchard-suite/vantage/compare/v11.186.2...v11.186.3) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** start the item a commit builds ([74a3dc1](https://github.com/orchard-suite/vantage/commit/74a3dc1179cb86c0f645ecc570b5bcef791c5f5a))
+
 ## [11.186.2](https://github.com/orchard-suite/vantage/compare/v11.186.1...v11.186.2) (2027-01-01)
 
 ### Bug Fixes
