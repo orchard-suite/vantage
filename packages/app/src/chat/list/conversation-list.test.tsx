@@ -1,6 +1,6 @@
 // upstream: t3code sidebar.list@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 import { describe, expect, test } from 'bun:test';
-import { fireEvent } from '@testing-library/react';
+import { cleanup, fireEvent } from '@testing-library/react';
 import { page } from '../testing/page.ts';
 import { SPROUT_API } from '../../../../hub/src/sprout/contract.ts';
 import { settle, wire } from '../../testing/wire.ts';
@@ -32,21 +32,21 @@ describe('the conversation list', () => {
     await waitFor(() => expect(document.querySelector('[data-conversation="quay"]')?.textContent).toContain('SHOP-12: Paint the quay'));
   });
 
-  test('the plus on a space starts a chat there, and the pen asks which space first', async () => {
+  test('the plus on a space starts a chat there, and the pen starts one at once where the open chat is, or in no space', async () => {
     const harbor = { slug: 'harbor', name: 'Harbor' };
     seen.sent = wire((url) => (url === SPROUT_API ? { configured: true, conversations: [...LIST, { ...LIST[2]!, id: 'berth', title: 'Berth plan', space: harbor }] } : {}));
     await draw();
+    const pen = (): boolean => fireEvent.click(page().getByRole('button', { name: 'New conversation' }));
+    const space = (): string | undefined => composerDrafts.read(NEW_CHAT_DRAFT_KEY).space;
     fireEvent.click(page().getByRole('button', { name: 'New conversation in Harbor' }));
-    expect(seen.opened).toEqual([null]);
-    expect(composerDrafts.read(NEW_CHAT_DRAFT_KEY).space).toBe('harbor');
-    fireEvent.click(page().getByRole('button', { name: 'New conversation' }));
-    expect(seen.opened).toEqual([null]);
-    await waitFor(() => expect(page().getByRole('combobox', { name: 'Search spaces' })).toBeTruthy());
-    fireEvent.change(page().getByRole('combobox', { name: 'Search spaces' }), { target: { value: 'no space' } });
-    fireEvent.keyDown(page().getByRole('combobox', { name: 'Search spaces' }), { key: 'Enter' });
-    expect(seen.opened).toEqual([null, null]);
-    expect(composerDrafts.read(NEW_CHAT_DRAFT_KEY).space).toBeUndefined();
+    expect([seen.opened, space()]).toEqual([[null], 'harbor']);
+    pen();
+    expect([seen.opened, space()]).toEqual([[null, null], undefined]);
     expect(writes()).toHaveLength(0);
+    cleanup();
+    await draw('berth');
+    pen();
+    expect([seen.opened, space()]).toEqual([[null, null, null], 'harbor']);
   });
 
   test('a chat moves to the space picked from its menu, and Undo puts it back in the one it was in', async () => {

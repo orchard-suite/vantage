@@ -2,8 +2,8 @@
 /**
  * The space picker, from T3's project picker: a search over the spaces a
  * person may keep a conversation in, and no space under them, which stays in
- * sight however long the list is. It opens on the one the person is in, so
- * Enter takes it. The first nine have a number key.
+ * sight however long the list is. It opens on the one the conversation is in.
+ * The first nine have a number key.
  * It wears the hub palette's look, and the frame draws one.
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';

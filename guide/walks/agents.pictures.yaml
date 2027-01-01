@@ -18,8 +18,7 @@ pictures:
   - {name: sprout-builder, at: /sprout, size: {width: 1300, height: 1100}, of: 'css .run-panel', pad: 12, box: ['css .run-panel button:has-text("Watch it work")'], steps: [{type: 'Slips a driver can scan', into: 'css input[placeholder="Search conversations"]'}, {press: 'text "Slips a driver can scan"'}, {show: 'css .run-panel .pu'}]}
   - {name: sprout-starters, at: /sprout, crop: {x: 644, y: 42, height: 818}, steps: [{press: 'css button:has-text("New")'}]}
   - {name: sprout-list, at: /sprout, crop: {x: 322, y: 42, width: 324, height: 560}}
-  - {name: sprout-new, at: /sprout, of: 'css dialog.pal[open]', steps: [{press: 'css nav[aria-label=Conversations] button[aria-label="New conversation"]'}]}
-  - {name: sprout-space, at: /sprout, crop: {x: 644, y: 280, height: 300}, box: ['css [data-new-chat-space]'], steps: [{press: 'css nav[aria-label=Conversations] button[aria-label="New conversation"]'}, {press: 'css dialog.pal [role=option]:has-text("Beacon")'}, {show: 'css [data-new-chat-space]'}]}
+  - {name: sprout-space, at: /sprout, crop: {x: 644, y: 280, height: 300}, box: ['css [data-new-chat-space]'], steps: [{press: 'css [data-space=beacon] button[aria-label="New conversation in Beacon"]'}, {show: 'css [data-new-chat-space]'}]}
   - {name: sprout-plus, at: /sprout, crop: {x: 322, y: 134, width: 324, height: 210}, box: ['css [data-space=beacon] button[aria-label="New conversation in Beacon"]'], steps: [{show: 'css [data-space=beacon]'}]}
   - {name: sprout-about, at: /sprout, crop: {x: 322, y: 134, width: 620, height: 240}, steps: [{show: 'text "A breaking release gets its..."'}]}
   - {name: sprout-row, at: /sprout, crop: {x: 322, y: 134, width: 324, height: 130}, marks: [{above: 'css li:has-text("A plan for the label bugs") [aria-label="Snooze conversation"]'}, {above: 'css li:has-text("A plan for the label bugs") [aria-label="Settle"]'}], steps: [{show: 'text "A plan for the label bugs"'}]}

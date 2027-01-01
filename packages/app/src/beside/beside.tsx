@@ -11,7 +11,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { PageRef } from '@orchard-suite/ui/sprout';
 import { BESIDE_SIGNED_IN, SIGNED_IN_CHANNEL } from '../../../hub/src/web/app-paths.ts';
 import { SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
-import { SpacePicker } from '../chat/start/space-picker.tsx';
 import { SproutDock, useButtonFace, type MemberSide } from '../frame/dock.tsx';
 import { useDock, type DockStore } from '../frame/dock-store.ts';
 import { dockedAs } from '../frame/sprout-address.ts';
@@ -110,7 +109,6 @@ export function Beside({ member, from }: { readonly member: Member; readonly fro
     return (
       <div className="spane">
         <Chat member={member} from={from} configured={door.configured} />
-        <SpacePicker />
         <HoverCards />
       </div>
     );
