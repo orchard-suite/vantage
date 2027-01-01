@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.15](https://github.com/orchard-suite/vantage/compare/v11.184.14...v11.184.15) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** list runs past a start's waits ([29fbb29](https://github.com/orchard-suite/vantage/commit/29fbb2935ab1754817d0db3198e279a388ed8a4a))
+
 ## [11.184.14](https://github.com/orchard-suite/vantage/compare/v11.184.13...v11.184.14) (2027-01-01)
 
 ### Bug Fixes
