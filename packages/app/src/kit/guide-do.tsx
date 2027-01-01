@@ -13,8 +13,8 @@ import { Icon } from './icon.tsx';
 type Of<K extends GuideBlock['kind']> = Extract<GuideBlock, { readonly kind: K }>;
 type Step = Of<'practice'>['steps'][number];
 
-/** In a window this narrow the copy is shown no smaller than this, and moves instead. */
-const NARROW = { width: 700, scale: 0.62 } as const;
+/** In a window this narrow, a phone's and never the column of a page on a desktop, the copy is shown no smaller than this, and moves instead. */
+const NARROW = { width: 560, scale: 0.62 } as const;
 /** How far around the place to press the light reaches, in the copy's own pixels. */
 const AROUND = { x: 4, y: 3 } as const;
 /** A place wider than this is looked at from its start, where its words are. */
