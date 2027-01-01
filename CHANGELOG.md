@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.185.0](https://github.com/orchard-suite/vantage/compare/v11.184.17...v11.185.0) (2027-01-01)
+
+### Features
+
+* **vantage:** show how a builder's work went ([1d0b953](https://github.com/orchard-suite/vantage/commit/1d0b9532326a9d454d1c23fb8dbecd8e9b087a75))
+
+### Bug Fixes
+
+* **vantage:** match the new words of a limit ([0a8afbb](https://github.com/orchard-suite/vantage/commit/0a8afbb60182dc7af18859f706d7293edc7aad29))
+
 ## [11.184.17](https://github.com/orchard-suite/vantage/compare/v11.184.16...v11.184.17) (2027-01-01)
 
 ### Bug Fixes
