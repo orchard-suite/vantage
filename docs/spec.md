@@ -5378,7 +5378,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   something blocks starts everything unstarted in its way, in order, with
   the item last (`startChain`, `tracking/start-first.ts`): each keeps its
   waits, so each begins when the one before it is done. Start this one
-  anyway goes past them.
+  anyway goes past them. It opens a builder at once, even where
+  the session that asked for the wait would have gone on once it ended.
   Summarize, at the end of the first line, opens a summary above the card
   (`desk/summary.ts`, VAN-5021 point 12, VAN-5084). Opening it is the
   press: `POST /items/<item>/summary` answers with words that still

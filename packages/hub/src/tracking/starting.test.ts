@@ -248,6 +248,19 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     expect(await w.chats(w.two)).toHaveLength(1);
   });
 
+  test('a start past a wait opens a builder though the one that asked for the wait would resume it', async () => {
+    const w = await pressed();
+    await w.press(w.two);
+    await claim(w.t.ctx, w.session, w.two, undefined, 'c1');
+    await link(w.t.ctx, w.session, w.two, { rel: 'waits-on', target: w.three }, 'wait');
+    await release(w.t.ctx, w.session, w.two, undefined, 'r1');
+    await w.pass();
+    expect(await w.chats(w.two)).toEqual([]);
+    expect((await startItem(w.t.ctx, w.p, w.two, true, 'n1')).line).toContain(`${w.two} starts now, past what it waits on`);
+    await w.pass();
+    expect(await w.chats(w.two)).toHaveLength(1);
+  });
+
   test('past the builder limit each start says its place, the newest press first, and takes the room in that order', async () => {
     const w = await pressed();
     await w.t.ctx.db.query("insert into scopes (org_id, id, name, kind, facets, profile, origin) values ($1, 'shop', 'Shop', 'department', '{}', '{}', 'hub')", [w.p.orgId]);
