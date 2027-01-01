@@ -61,6 +61,16 @@ const GATEWAY_COLUMNS = [
   { id: 'requests', title: 'Requests', kind: 'number' },
 ];
 
+/** A week of deploys by how each ended and by team, and two yes or no questions whose fields say which answer is good, as tables. */
+const WEEK: Readonly<Record<string, readonly number[]>> = { Success: [14, 18, 12, 21, 16, 5, 4], Failed: [2, 1, 4, 2, 3, 0, 1], Payments: [6, 8, 5, 9, 7, 2, 1], Platform: [5, 6, 4, 7, 5, 2, 2], Stores: [5, 5, 7, 7, 7, 1, 2] };
+const week = (names: readonly string[]): unknown[][] => names.flatMap((name) => WEEK[name]!.map((n, i) => [new Date(Date.now() - (6 - i) * 24 * HOUR).toISOString().slice(0, 10), name, n]));
+const TABLES: Readonly<Record<string, { readonly title: string; readonly columns: readonly Record<string, unknown>[]; readonly rows: () => unknown[][] }>> = {
+  deploy_results: { title: 'Deploys by result', columns: [{ id: 'day', title: 'Day' }, { id: 'result', title: 'Result' }, { id: 'deploys', title: 'Deploys', kind: 'number' }], rows: () => week(['Success', 'Failed']) },
+  deploy_teams: { title: 'Deploys by team', columns: [{ id: 'day', title: 'Day' }, { id: 'team', title: 'Team' }, { id: 'deploys', title: 'Deploys', kind: 'number' }], rows: () => week(['Payments', 'Platform', 'Stores']) },
+  owned_services: { title: 'Services with an owner', columns: [{ id: 'owned', title: 'Has an owner', kind: 'boolean', colors: { true: 'green', false: 'red' } }, { id: 'services', title: 'Services', kind: 'number' }], rows: () => [[true, 41], [false, 9]] },
+  failed_changes: { title: 'Changes that failed', columns: [{ id: 'failed', title: 'The change failed', kind: 'boolean', colors: { true: 'red', false: 'green' } }, { id: 'changes', title: 'Changes', kind: 'number' }], rows: () => [[false, 90], [true, 13]] },
+};
+
 /** A span such as `720h` or `30d` back from now. */
 const spanMs = (v: string | undefined): number => {
   const m = /^(\d+)([hd])$/.exec(v ?? '');
@@ -108,6 +118,11 @@ function query(a: Asked, limit: number): Response {
   if (src.blueprint === '$data:gateway_requests') {
     const rows = gateway(Date.now() - spanMs(a.range?.from));
     return Response.json({ columns: GATEWAY_COLUMNS.map((c) => ({ ...c, from: src.blueprint })), rows: rows.slice(0, limit).map((values, i) => ({ key: `g${i}`, values })), kept: rows.length, shown: Math.min(limit, rows.length), counts: {}, truncated: false });
+  }
+  const table = TABLES[src.blueprint.replace('$data:', '')];
+  if (table) {
+    const rows = table.rows();
+    return Response.json({ columns: table.columns.map((c) => ({ ...c, from: src.blueprint })), rows: rows.map((values, i) => ({ key: `t${i}`, values })), kept: rows.length, shown: rows.length, counts: {}, truncated: false });
   }
   const ids = a.columns?.length ? a.columns : FIELDS.map((f) => f.id);
   const cols = ids.map((id) => FIELDS.find((f) => f.id === id) ?? { id, title: id, type: 'string' });
@@ -159,7 +174,7 @@ export function panelsEndpoint(next: typeof fetch): typeof fetch {
       const p = url.pathname;
       if (p === '/v1/blueprints') return Response.json({ blueprints: [{ id: 'service', title: 'Service' }], counts: { service: SERVICES.length }, held: {}, layout: {}, adminOnly: [] });
       if (p === '/v1/blueprints/service') return Response.json({ id: 'service', title: 'Service', fields: FIELDS });
-      if (p === '/v1/datasets') return Response.json({ datasets: [{ id: 'gateway_requests', title: 'AI gateway requests', columns: GATEWAY_COLUMNS.map(({ id, title }) => ({ id, title, type: id === 'requests' ? 'number' : 'string' })), fresh: 'live', range: { last: '30d', step: '1d' } }] });
+      if (p === '/v1/datasets') return Response.json({ datasets: [{ id: 'gateway_requests', title: 'AI gateway requests', columns: GATEWAY_COLUMNS.map(({ id, title }) => ({ id, title, type: id === 'requests' ? 'number' : 'string' })), fresh: 'live', range: { last: '30d', step: '1d' } }, ...Object.entries(TABLES).map(([id, t]) => ({ id, title: t.title, columns: t.columns.map((c) => ({ id: c['id'], title: c['title'], type: c['kind'] ?? 'string' })), fresh: 'live' }))] });
       if (p === '/v1/query' && init?.method === 'POST' && String(init.body ?? '').includes('"agent_run"')) return next(input, init);
       if (p === '/v1/query' && init?.method === 'POST') return query(JSON.parse(String(init.body ?? '{}')) as Asked, Number(url.searchParams.get('limit') ?? 25));
       const offers = p === '/v1/entities' ? offered(url.searchParams) : undefined;
@@ -196,6 +211,11 @@ export async function seedPanels<H>(call: (headers: H, method: string, path: str
       { kind: 'panel', title: 'Error rate', subtitle: 'Average across services', width: '1/4', source: list(), view: { show: 'gauge', y: 'errors', total: 'avg', unit: '%', max: 5 } },
       { kind: 'panel', title: 'Worst error rates', width: '1/4', source: list({ sort: [{ field: 'errors', desc: true }], fields: ['errors'] }), view: { show: 'list', rows: 4 } },
       { kind: 'panel', title: 'Agent runs', width: '1/4', source: { vantage: 'agent-runs-by-state' }, view: { show: 'donut' } },
+      { kind: 'section', title: 'Deploys' },
+      { kind: 'panel', title: 'Deploys, by result', width: '1/2', range: '7d', source: { dataset: 'deploy_results' }, view: { show: 'stacked-bars', x: 'day', y: 'deploys', split: 'result' } },
+      { kind: 'panel', title: 'Deploys, by team', width: '1/2', range: '7d', source: { dataset: 'deploy_teams' }, view: { show: 'stacked-bars', x: 'day', y: 'deploys', split: 'team' } },
+      { kind: 'panel', title: 'Has an owner?', width: '1/2', source: { dataset: 'owned_services' }, view: { show: 'donut', x: 'owned', y: 'services' } },
+      { kind: 'panel', title: 'Did the change fail?', width: '1/2', source: { dataset: 'failed_changes' }, view: { show: 'donut', x: 'failed', y: 'changes' } },
       { kind: 'section', title: 'Reliability', subtitle: 'Failure rate and latency of the services picked above' },
       { kind: 'panel', title: 'Failure rate', width: '2/3', source: { trend: { blueprint: 'service', field: 'failure_trend', pick: ['$services'] } }, view: { show: 'line', unit: '%' } },
       { kind: 'panel', title: 'Requests by tier', width: '1/3', source: list(), view: { show: 'donut', x: 'tier', y: 'requests' } },

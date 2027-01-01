@@ -16,7 +16,7 @@ export const SPROUT_PLAN_CSS = `
 .pl-case i.on{border-color:var(--accent);background:var(--accent)}
 .pl-case i.warm{border:1px dashed var(--accent)}
 .scn .pl .scn-legend{padding-block:0 4px}
-.pl-1{--k:var(--path-blue)}.pl-2{--k:var(--path-emerald)}.pl-3{--k:var(--path-amber)}.pl-4{--k:var(--path-violet)}.pl-5{--k:var(--path-teal)}
+.pl-1{--k:var(--series-1)}.pl-2{--k:var(--series-2)}.pl-3{--k:var(--series-3)}.pl-4{--k:var(--series-4)}.pl-5{--k:var(--series-5)}
 .pl .scn-legend i.line{width:14px;height:3px;background:var(--k)}
 .pl-chart{display:grid;grid-template-columns:64px minmax(0,1fr);color:var(--muted);font-size:var(--fs-s);font-variant-numeric:tabular-nums}
 .pl-up,.pl-along{position:relative}

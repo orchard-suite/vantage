@@ -61,10 +61,27 @@ Each change is saved when you make it.
    ![The first step of a new panel: where its rows come from](pictures/dash-source.webp)
 
 3. **View**: pick how it is drawn, such as a number, a chart, a grid, or a table.
+   **What each value means** sets its color: **Good** is green, **Warning** is amber, and **Bad** is red. Leave it on **Automatic** and Vantage works it out.
+
+   ![Saying what Yes and No mean on a chart](pictures/dash-meaning.webp)
+
 4. **Words**: give it a title and a width.
 5. Press **Add**.
 
 **Text** shows the same panel written out as text, for copying it to another dashboard.
+
+## What the colors on a chart mean
+
+| Color | It means | Its sign |
+|---|---|---|
+| Green | Good | ✓ |
+| Amber | Warning | ! |
+| Red | Bad | ✕ |
+| Any other color | Nothing. It only tells one thing from another | None |
+
+Words such as **Success**, **Failed**, and **At risk** get their color on their own.
+
+**Yes** and **No** do not. Yes is good for "Has an owner?" and bad for "Did it fail?", so you say which, as in step 3 above. If your organization uses Orrery, set the colors on the field there, and every chart of it follows.
 
 ## Show what AI costs a department
 

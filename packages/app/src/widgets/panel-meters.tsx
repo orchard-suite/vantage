@@ -87,7 +87,7 @@ export function ShareBar({ s }: { readonly s: Share }) {
       <ul>
         {s.parts.map((p) => (
           <li key={p.name}>
-            <Swatch paint={p.paint} hatch={p.hatch} />
+            <Swatch paint={p.paint} hatch={p.hatch} light={p.light} />
             {p.name} <b>{p.text}</b>, {p.part}%
           </li>
         ))}

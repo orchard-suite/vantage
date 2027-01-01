@@ -5,7 +5,7 @@
  * the series of a chart, or one number with its light. Pure: the hub
  * shapes, and the page draws.
  */
-import type { ChartData, Light } from '@vantage/render/chart';
+import type { ChartData, Light, Meaning } from '@vantage/render/chart';
 import type { Range } from '../../dashboards/range.ts';
 import type { Meters, Share } from './meters.ts';
 import type { Show } from './names.ts';
@@ -31,6 +31,8 @@ export interface FrameColumn {
   readonly lights?: string | undefined;
   /** On a number held to a budget: each bound, one amount for every row or the column that holds each row's own, as Orrery names it (ORC-1015). */
   readonly budget?: Budget | undefined;
+  /** What each value means, keyed by how the value reads, where its source says so (a field's own colors in Orrery). */
+  readonly means?: Readonly<Record<string, Meaning>> | undefined;
   /** On the column a panel's view names as its `light`: the light each value wears, keyed by how the value reads; a value not named wears none. */
   readonly tones?: Readonly<Record<string, Light>> | undefined;
 }

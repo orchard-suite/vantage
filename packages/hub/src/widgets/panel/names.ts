@@ -41,7 +41,7 @@ export const TELLS_ON = {
   delta: ['stat', 'gauge', 'headline'],
   light: ['stat', 'gauge', 'headline', 'table', 'list', 'grid'],
   target: ['bars', 'stacked-bars', 'line', 'area', 'meters'],
-  colors: ['stacked-bars', 'stacked-area'],
+  colors: [...CHART_KINDS, 'share'],
 } as const satisfies Readonly<Record<string, readonly Show[]>>;
 export type Tell = keyof typeof TELLS_ON;
 

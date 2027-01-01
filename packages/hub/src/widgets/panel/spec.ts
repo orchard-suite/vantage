@@ -78,7 +78,7 @@ export const ViewSchema = z
     tones: z.record(z.string().min(1).max(120), z.enum(TONES)).optional(),
     /** The column a chart draws as a dashed line at each x, the value it should reach, or that holds each row's limit on `meters`; it is not drawn as a series. */
     target: Id.optional(),
-    /** A stacked chart's series' colors, by the series' name: a hex color or a tone. */
+    /** What each value a chart draws means, by how it reads (a series, a slice, or a bar): a tone, or a hex color of its own. It wins over what the value's field says. */
     colors: z.record(z.string().min(1).max(120), z.union([z.string().regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'a color is a hex color (#rgb or #rrggbb) or a tone: good, warn, bad, or info'), z.enum(TONES)])).optional(),
   })
   .strict()

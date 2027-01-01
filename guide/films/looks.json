@@ -307,7 +307,7 @@
     "height": 343
   },
   "pictures/dash-board.webp": {
-    "look": "593b2c381d18020c",
+    "look": "593b2c381d1801f8",
     "width": 1032,
     "height": 952
   },
@@ -320,6 +320,11 @@
     "look": "830141a0aaea8aaa",
     "width": 1032,
     "height": 560
+  },
+  "pictures/dash-meaning.webp": {
+    "look": "c311195911404001",
+    "width": 984,
+    "height": 628
   },
   "pictures/dash-new.webp": {
     "look": "1a1a1b9a979fa3a0",

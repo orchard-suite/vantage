@@ -189,12 +189,16 @@ export const DARK: Surfaces = {
 
 /** The path and family stroke colors the chrome reuses for chips, badges, and diff stories. */
 export const PATH_COLORS = {
-  light: { slate: '#8b95a5', blue: '#3b6fd6', violet: '#7c5cd6', emerald: '#2f9e6a', lime: '#4f7d1f', amber: '#d6912a', red: '#d64545', teal: '#2a9d9d', pink: '#d64a93', orange: '#d6682a' },
-  dark: { slate: '#9aa3b2', blue: '#6b9cf5', violet: '#a68cf5', emerald: '#4cc38a', lime: '#8fc45a', amber: '#e5a84b', red: '#e86a6a', teal: '#4cc3c3', pink: '#e86aa8', orange: '#f0764a' },
+  light: { slate: '#8b95a5', blue: '#3b6fd6', violet: '#7c5cd6', emerald: '#2f9e6a', lime: '#4f7d1f', amber: '#d6912a', red: '#d64545', teal: '#2a9d9d', pink: '#d64a93', orange: '#d6682a', navy: '#25346b', sky: '#5db4e6', plum: '#7d2f78', brown: '#8a5a3c' },
+  dark: { slate: '#9aa3b2', blue: '#6b9cf5', violet: '#a68cf5', emerald: '#4cc38a', lime: '#8fc45a', amber: '#e5a84b', red: '#e86a6a', teal: '#4cc3c3', pink: '#e86aa8', orange: '#f0764a', navy: '#4a5cae', sky: '#a5daf7', plum: '#a34d9e', brown: '#b98a68' },
 } as const;
 
-/** The order a chart takes the families in, one a series (VAN-5072): far apart in hue first, so two series side by side never look alike. */
-export const CHART_SERIES = ['blue', 'emerald', 'amber', 'violet', 'teal', 'pink', 'slate', 'red'] as const satisfies readonly (keyof (typeof PATH_COLORS)['dark'])[];
+/**
+ * The order a chart takes the families in, one a series (VAN-5072), written as `--series-1` on: neighbours read apart
+ * to a color-blind reader too. No green, amber, orange, or red: those say a value is good, worth a look, or bad
+ * (`chart/meaning.ts`), so a team or a region never wears one.
+ */
+export const CHART_SERIES = ['blue', 'teal', 'violet', 'pink', 'navy', 'sky', 'plum', 'slate'] as const satisfies readonly (keyof (typeof PATH_COLORS)['dark'])[];
 
 /** Whose words fill a person's instructions: the organization's, their persona's, a broad layer, a narrower one, a space's, and their own. Each reads on paper and on ink alike. */
 export const WORDS_FROM = { org: '#5b6b86', sty: '#8d6bb8', dom: '#a9a59a', dom2: '#7d786b', spc: '#4f7fd8', you: '#3f9463' } as const;
@@ -342,6 +346,7 @@ function declarations(s: Surfaces, paths: Record<string, string>, brand: 'light'
     `--tile:${s.tile}`, `--on-fill:${s.onFill}`, `--stripe:${s.stripe}`,
     ...Object.entries(s.run).map(([k, v]) => `--run-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}:${v}`),
     ...Object.entries(paths).map(([k, v]) => `--path-${k}:${v}`),
+    ...CHART_SERIES.map((family, i) => `--series-${i + 1}:${paths[family]}`),
     ...Object.entries(code).map(([k, v]) => `--code-${k}:${v}`),
   ].join(';');
 }

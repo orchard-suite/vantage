@@ -17,11 +17,12 @@ export function heat(d: ChartData, w: number, paint: Paint): Scene {
   const most = Math.max(0, ...d.series.flatMap((s) => s.values.map((v) => v ?? 0))) || 1;
   const shapes: Shape[] = [];
   d.series.forEach((s, j) => {
+    const own = s.paint ?? paint;
     const y = j * ROW;
     shapes.push({ kind: 'text', x: labelW - 8, y: y + ROW / 2 + 3.5, text: s.name, size: FONT, fill: INK2, anchor: 'end' });
     d.labels.forEach((l, i) => {
       const v = s.values[i] ?? 0;
-      shapes.push({ kind: 'rect', x: labelW + i * cw, y: y + 1, w: Math.max(1, cw - 2), h: ROW - 2, rx: 2, fill: v ? paint : INK, opacity: v ? 0.25 + (0.75 * v) / most : 0.06, tip: { title: `${s.name}, ${l}`, rows: [{ name: s.name, paint, value: valueText(d, v) }] } });
+      shapes.push({ kind: 'rect', x: labelW + i * cw, y: y + 1, w: Math.max(1, cw - 2), h: ROW - 2, rx: 2, fill: v ? own : INK, opacity: v ? 0.25 + (0.75 * v) / most : 0.06, tip: { title: `${s.name}, ${l}`, rows: [{ name: s.name, paint: own, ...(s.light ? { light: s.light } : {}), value: valueText(d, v) }] } });
     });
   });
   const shown = shownLabels(d.labels.length, w - labelW, 56);

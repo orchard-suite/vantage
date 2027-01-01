@@ -75,7 +75,7 @@ button.pn-m-row{cursor:pointer}
 .pn-share-bar{display:flex;gap:2px;height:16px;overflow:hidden;border-radius:var(--r-xs);background:var(--sunken)}
 .pn-share-bar i{flex:1 1 0;min-width:2px}
 .pn-share ul{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none;color:var(--ink)}
-.pn-share li>i{display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%}
+.pn-share li>i{margin-right:6px;vertical-align:-2px}
 .pn-share b{font-weight:var(--w-medium)}
 .pn-cap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:var(--fs-s);color:var(--muted)}
 .pn-cap .pn-light{color:var(--ink2)}
@@ -93,7 +93,7 @@ button.pn-m-row{cursor:pointer}
 .ch-tip b{font-weight:var(--w-medium);margin-bottom:2px}
 .ch-tip span{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .ch-tip em{margin-left:auto;padding-left:12px;font-style:normal;font-variant-numeric:tabular-nums}
-.ch-tip i,.ch-legend i{flex:none;width:8px;height:8px;border-radius:var(--r-xs)}
+.ch-sw{flex:none;display:inline-block;width:14px;height:14px;border-radius:var(--r-xs);font:700 10px/14px var(--font);text-align:center;color:var(--on-fill)}
 .ch-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;padding:0;list-style:none;font-size:var(--fs-s);color:var(--ink2)}
 .ch-legend li{display:inline-flex;align-items:center;gap:6px}
 .ch-legend em{font-style:normal;color:var(--muted)}
@@ -136,6 +136,10 @@ button.pn-m-row{cursor:pointer}
 .pb-row{display:flex;flex-wrap:wrap;gap:8px 12px}
 .pb-row>.pb-f{flex:1 1 140px}
 .pb-code{font:var(--fs-s)/1.5 var(--mono);white-space:pre}
+.pb-means{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;color:var(--ink)}
+.pb-means label{display:flex;align-items:center;gap:8px}
+.pb-means label>span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pb-means .field{flex:none;width:150px}
 .pb-wait{margin:0;font-size:var(--fs-s);color:var(--muted)}
 .pb-kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
 .pb-kind{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px;border:0;border-radius:var(--r-m);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);text-align:left;cursor:pointer}

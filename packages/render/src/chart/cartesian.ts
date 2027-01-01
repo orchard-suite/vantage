@@ -6,20 +6,25 @@
 import type { ChartData, ChartKind, ChartSeries } from './data.ts';
 import { niceTop, shownLabels, ticks, valueText } from './scales.ts';
 import { RULES } from '@vantage/layout/style';
-import { hatchPath, INK2, LIMIT, LINE, MUTED, seriesPaint, type Column, type Paint, type Scene, type Shape, type Tip } from './scene.ts';
+import type { Meaning } from './meaning.ts';
+import { hatchPath, INK2, LIMIT, LINE, MUTED, seriesPaint, type Column, type Light, type Paint, type Scene, type Shape, type Tip } from './scene.ts';
 
 const { font: FONT, leftMin: LEFT_MIN, pad: PAD, labelEach: LABEL_EACH, hatch: HATCH } = RULES.panelChart;
 
 const num = (v: number | null | undefined): number => (v === null || v === undefined || !Number.isFinite(v) ? 0 : v);
 /** A series' paint: its own, else the next in the chart's order; a limit's own, else the budget's. */
 const paintOf = (s: ChartSeries, k: number): Paint => s.paint ?? seriesPaint(k);
-const striped = (s: ChartSeries): { readonly hatch?: true } => (s.hatch ? { hatch: true } : {});
+/** What a legend or a tip says of a series beside its color: that it is striped, and what it means. */
+const marked = (s: ChartSeries): { readonly hatch?: true; readonly light?: Light } => ({ ...(s.hatch ? { hatch: true } : {}), ...(s.light ? { light: s.light } : {}) });
+/** A bar's meaning by its label, where the chart draws one series. */
+const barMeans = (d: ChartData, i: number): Meaning | undefined => (d.series.length === 1 ? d.means?.[i] : undefined);
 const limitPaint = (s: ChartSeries): Paint => s.paint ?? LIMIT;
 const say = (d: ChartData, v: number | null | undefined): string => (v === null || v === undefined || !Number.isFinite(v) ? 'none' : d.exact ? (v > 0 && v < 1 ? `<${d.prefix ?? ''}1${d.unit ?? ''}` : `${d.prefix ?? ''}${Math.round(v).toLocaleString('en-US')}${d.unit ?? ''}`) : valueText(d, v));
 
 /** The hover tip at x stop `i`: its label and every series' value there. */
 function tipAt(d: ChartData, i: number): Tip {
-  return { title: d.tips?.[i] ?? d.labels[i] ?? '', rows: [...d.series.flatMap((s, k) => (d.exact && !num(s.values[i]) ? [] : [{ name: s.name, paint: paintOf(s, k), ...striped(s), value: say(d, s.values[i]) }])), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: limitPaint(s), value: say(d, s.values[i]) }))] };
+  const bar = barMeans(d, i);
+  return { title: d.tips?.[i] ?? d.labels[i] ?? '', rows: [...d.series.flatMap((s, k) => (d.exact && !num(s.values[i]) ? [] : [{ name: s.name, paint: paintOf(s, k), ...marked(s), ...bar, value: say(d, s.values[i]) }])), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: limitPaint(s), value: say(d, s.values[i]) }))] };
 }
 
 /** The highest a limit reaches at stop `i`, so the axis holds it. */
@@ -113,6 +118,7 @@ function bars(kind: ChartKind, d: ChartData, w: number, h: number): Scene {
   const columns: Column[] = [];
   d.labels.forEach((_, i) => {
     const tip = tipAt(d, i);
+    const own = barMeans(d, i)?.paint;
     const x0 = axis.left + slot * i;
     columns.push({ x: x0 + slot / 2, tip });
     let acc = 0;
@@ -124,8 +130,8 @@ function bars(kind: ChartKind, d: ChartData, w: number, h: number): Scene {
       const box = { x: bx, y: plotBottom - y(acc) - bh, w: Math.max(1, each - (stacked ? 0 : 1)), h: Math.max(0, bh) };
       const lines = s.hatch ? hatchPath(box.x, box.y, box.w, box.h, HATCH) : '';
       // A striped bar too thin for a stripe is drawn whole, so it is still seen.
-      if (lines) shapes.push({ kind: 'path', d: lines, stroke: paintOf(s, k), width: 1.5, tip });
-      else shapes.push({ kind: 'rect', ...box, fill: paintOf(s, k), rx: 1.5, tip });
+      if (lines) shapes.push({ kind: 'path', d: lines, stroke: own ?? paintOf(s, k), width: 1.5, tip });
+      else shapes.push({ kind: 'rect', ...box, fill: own ?? paintOf(s, k), rx: 1.5, tip });
       if (stacked) acc += v;
     });
   });
@@ -170,16 +176,17 @@ function sideways(d: ChartData, w: number): Scene {
     const y = i * row;
     const v = values[i]!;
     const bw = ((w - labelW - valueW) * v) / most;
-    const tip: Tip = { title: l, rows: d.series.map((ss, k) => ({ name: ss.name, paint: seriesPaint(k), value: say(d, ss.values[i]) })) };
+    const own = barMeans(d, i);
+    const tip: Tip = { title: l, rows: d.series.map((ss, k) => ({ name: ss.name, paint: paintOf(ss, k), ...marked(ss), ...own, value: say(d, ss.values[i]) })) };
     shapes.push({ kind: 'text', x: labelW - 8, y: y + row / 2 + 3.5, text: l, size: FONT, fill: INK2, anchor: 'end' });
     shapes.push({ kind: 'rect', x: labelW, y: y + 5, w: w - labelW - valueW, h: row - 10, fill: LINE, rx: 3 });
-    shapes.push({ kind: 'rect', x: labelW, y: y + 5, w: Math.max(2, bw), h: row - 10, fill: seriesPaint(0), rx: 3, tip });
+    shapes.push({ kind: 'rect', x: labelW, y: y + 5, w: Math.max(2, bw), h: row - 10, fill: own?.paint ?? (s ? paintOf(s, 0) : seriesPaint(0)), rx: 3, tip });
     shapes.push({ kind: 'text', x: w, y: y + row / 2 + 3.5, text: say(d, s?.values[i]), size: FONT, fill: INK2, anchor: 'end', weight: 600 });
   });
   return { width: w, height: d.labels.length * row, shapes, legend: [] };
 }
 
-const legendOf = (d: ChartData) => [...(d.series.length > 1 || d.limits?.length ? d.series.map((s, k) => ({ name: s.name, paint: paintOf(s, k), ...striped(s) })) : []), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: limitPaint(s) }))];
+const legendOf = (d: ChartData) => [...(d.series.length > 1 || d.limits?.length ? d.series.map((s, k) => ({ name: s.name, paint: paintOf(s, k), ...marked(s) })) : []), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: limitPaint(s) }))];
 
 /** A chart along an x axis, at `w` by `h`; sideways bars take a row each and set their own height. */
 export function cartesian(kind: ChartKind, d: ChartData, w: number, h: number): Scene {

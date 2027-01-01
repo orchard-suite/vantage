@@ -3803,13 +3803,34 @@ result, whatever its source:
   view: { show: bars, x: week, y: shipped, target: goal }
   ```
 
-- `colors`: on `stacked-bars` and `stacked-area`, each series' own color
-  by its name (a `split` value), a hex color or a tone, so a legend
-  means the same thing every day.
+- `colors`: on every chart and on `share`, what a value means, by how it
+  reads (a series, a slice, or a bar of one series): `good`, `warn`,
+  `bad`, `info`, or a hex color of its own.
 
   ```yaml
-  view: { show: stacked-bars, x: day, y: requests, split: outcome, colors: { failed: bad, ok: '#2f7d4f' } }
+  view: { show: donut, x: has_backup, total: count, colors: { Yes: good, No: bad } }
   ```
+
+Most charts need no `colors`. A value takes its color from the first of
+these that says what it means, so one meaning is one color everywhere:
+
+1. The view's own `colors`.
+2. Its field's own colors: a field in Orrery whose `colors` name `green`,
+   `yellow` or `orange`, or `red` for its values says good, worth a
+   look, or bad on every chart of it. A field many charts read is the
+   place to say it once. A field that also uses another color, such as
+   `blue`, only tells its values apart: each keeps its color, with no
+   sign.
+3. Its word, where the word means one thing anywhere: `Success`,
+   `Passed`, `Healthy`, `On track`; `Warning`, `At risk`; `Failed`,
+   `Error`, `Off track`, `Timed out`.
+4. Nothing: a neutral color. Green, amber, and red are never neutral, so
+   a team or a region never looks good or bad.
+
+A `Yes` or a `No` is neutral until the view or its field says which is
+good: "Has an owner" and "Failed" read opposite ways. The legend marks
+good, worth a look, and bad with a sign beside the color. A chart of
+trends, whose series are things, reads only `colors`.
 
 A column the result does not have is refused in place, naming the
 columns it has. Where Orrery or the hub adds every row up (a `total` on a

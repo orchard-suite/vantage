@@ -1634,7 +1634,10 @@ export interface IndexTarget {
   number or a table, a number's change beside it, a light or a table
   cell's dot picked by tones the panel names for a column's values (a
   budget's light wins), a target drawn as a dashed line on a chart, and
-  a stacked chart's series' fixed colors. Every widget takes its own
+  what a chart's value means. Every chart colors a value by what it
+  means: what the panel says, else what its Orrery field's colors say,
+  else a word every chart shares, and a value with no meaning never
+  wears green, amber, or red. Every widget takes its own
   title and subtitle. A section heads the widgets under it and folds
   away, the fold kept on the reader's device. A dashboard sets the time
   range its panels read over and offers choices at its top, each the

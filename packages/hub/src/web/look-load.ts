@@ -91,12 +91,12 @@ export const LOAD_CSS = `
 .ld-f.rest{cursor:default}
 .ld-f.none{background:transparent}
 .ld-f.sel{outline:2px solid var(--ink);outline-offset:-2px;filter:none}
-.ld-a-people{background:var(--path-blue)}
-.ld-a-agents{background:var(--path-violet)}
-.ld-a-in{background:var(--path-emerald)}
-.ld-a-jobs{background:var(--path-amber)}
-.ld-a-loops{background:var(--path-orange)}
-.ld-a-none{background:var(--path-slate)}
+.ld-a-people{background:var(--series-1)}
+.ld-a-agents{background:var(--series-2)}
+.ld-a-in{background:var(--series-3)}
+.ld-a-jobs{background:var(--series-4)}
+.ld-a-loops{background:var(--series-5)}
+.ld-a-none{background:var(--series-8)}
 .ld-det{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px}
 .ld-det h3{margin:0 0 8px;font:var(--w-medium) var(--fs-m)/1.2 var(--font);display:flex;gap:8px;align-items:center}
 .ld-kv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
@@ -172,9 +172,9 @@ export const LOAD_CSS = `
 .ld-note p{margin:0}
 .ld-split{display:flex;height:8px;border-radius:var(--r-2xs);overflow:hidden;background:var(--line)}
 .ld-split i{display:block}
-.ld-s-db{background:var(--path-blue)}
+.ld-s-db{background:var(--series-1)}
 .ld-s-own{background:var(--faint)}
-.ld-s-x{background:var(--path-amber)}
+.ld-s-x{background:var(--series-2)}
 .ld-mr{padding:9px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;gap:8px;align-items:center}
 .ld-key{display:flex;flex-wrap:wrap;gap:5px 18px;color:var(--muted);font-size:11.5px;margin:0;padding:10px 14px;border-top:1px solid var(--line)}
 .ld-key i{display:inline-block;width:9px;height:9px;border-radius:var(--r-2xs);margin-right:5px}

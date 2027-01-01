@@ -4,6 +4,7 @@
  * number's recent shape with no axis.
  */
 import type { ChartData } from './data.ts';
+import type { Meaning } from './meaning.ts';
 import { valueText } from './scales.ts';
 import { INK, LINE2, MUTED, PANEL, seriesPaint, type Paint, type Scene, type Shape } from './scene.ts';
 
@@ -12,6 +13,7 @@ const f = (n: number): string => n.toFixed(2);
 
 /** A pie, or with `hole` a donut: one slice for each label, as big as its share of the first series; the donut says the whole in its middle. */
 export function pie(d: ChartData, size: number, hole: number): Scene {
+  const meaning = (k: number): Meaning => d.means?.[k] ?? { paint: seriesPaint(k) };
   const values = d.labels.map((_, i) => Math.max(0, d.series[0]?.values[i] ?? 0));
   const whole = values.reduce((a, b) => a + b, 0) || 1;
   const cx = size / 2;
@@ -32,14 +34,14 @@ export function pie(d: ChartData, size: number, hole: number): Scene {
       return `L${f(x2)},${f(y2)}A${f(r)},${f(r)} 0 ${large} 0 ${f(x3)},${f(y3)}Z`;
     })() : `L${f(cx)},${f(cx)}Z`;
     const value = valueText(d, v);
-    shapes.push({ kind: 'path', d: `M${f(x0)},${f(y0)}A${f(R)},${f(R)} 0 ${large} 1 ${f(x1)},${f(y1)}${inner}`, fill: seriesPaint(k), stroke: PANEL, width: 1.5, tip: { title: d.labels[k] ?? '', rows: [{ name: `${Math.round((100 * v) / whole)}%`, paint: seriesPaint(k), value }] } });
+    shapes.push({ kind: 'path', d: `M${f(x0)},${f(y0)}A${f(R)},${f(R)} 0 ${large} 1 ${f(x1)},${f(y1)}${inner}`, fill: meaning(k).paint, stroke: PANEL, width: 1.5, tip: { title: d.labels[k] ?? '', rows: [{ name: `${Math.round((100 * v) / whole)}%`, ...meaning(k), value }] } });
     a = b;
   });
   if (r > 0) {
     shapes.push({ kind: 'text', x: cx, y: cx + 4, text: valueText(d, whole), size: Math.max(14, size / 7), fill: INK, anchor: 'middle', weight: 600 });
     if (d.series[0]?.name) shapes.push({ kind: 'text', x: cx, y: cx + 4 + Math.max(12, size / 10), text: d.series[0].name, size: 10, fill: MUTED, anchor: 'middle' });
   }
-  const legend = d.labels.map((name, k) => ({ name, paint: seriesPaint(k), value: `${valueText(d, values[k]!)} · ${Math.round((100 * values[k]!) / whole)}%` }));
+  const legend = d.labels.map((name, k) => ({ name, ...meaning(k), value: `${valueText(d, values[k]!)} · ${Math.round((100 * values[k]!) / whole)}%` }));
   return { width: size, height: size, shapes, legend };
 }
 

@@ -6,7 +6,7 @@
  * Its legend is text under it, so a name never shrinks with the picture.
  */
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { drawChart, type ChartData, type ChartKind, type Scene, type Shape, type Tip } from '../../../render/src/chart/index.ts';
+import { drawChart, type ChartData, type ChartKind, type Light, type Scene, type Shape, type Tip } from '../../../render/src/chart/index.ts';
 
 /** Where the reader points: the tip it shows, and where, in the chart's own units. */
 interface Pointed {
@@ -44,8 +44,18 @@ function Mark({ s, point }: { readonly s: Shape; readonly point: (tip: Tip | und
   );
 }
 
-/** The mark of a part's color beside its name; a striped part's is striped. */
-export const Swatch = ({ paint, hatch }: { readonly paint: string; readonly hatch?: boolean | undefined }) => (hatch ? <i className="pn-hatch" style={{ color: paint }} /> : <i style={{ background: paint }} />);
+/** The sign beside what a light means, so a color is never the only thing that says it. */
+const SIGN: Readonly<Record<Light, string>> = { ok: '✓', look: '!', off: '✕', info: '' };
+
+/** The mark of a part's color beside its name: a striped part's is striped, and one that means good, worth a look, or bad carries its sign. */
+export const Swatch = ({ paint, hatch, light }: { readonly paint: string; readonly hatch?: boolean | undefined; readonly light?: Light | undefined }) =>
+  hatch ? (
+    <i className="ch-sw pn-hatch" style={{ color: paint }} />
+  ) : (
+    <i className="ch-sw" style={{ background: paint }} aria-hidden>
+      {light ? SIGN[light] : null}
+    </i>
+  );
 
 /** One laid-out scene, with hover. */
 export function SceneView({ scene, label }: { readonly scene: Scene; readonly label: string }) {
@@ -76,7 +86,7 @@ export function SceneView({ scene, label }: { readonly scene: Scene; readonly la
           <b>{at.tip.title}</b>
           {at.tip.rows.map((r) => (
             <span key={r.name}>
-              <Swatch paint={r.paint} hatch={r.hatch} />
+              <Swatch paint={r.paint} hatch={r.hatch} light={r.light} />
               {r.name}
               <em>{r.value}</em>
             </span>
@@ -98,7 +108,7 @@ export function Chart({ kind, data, height, label }: { readonly kind: ChartKind;
         <ul className="ch-legend">
           {scene.legend.map((l) => (
             <li key={l.name}>
-              <Swatch paint={l.paint} hatch={l.hatch} />
+              <Swatch paint={l.paint} hatch={l.hatch} light={l.light} />
               {l.name}
               {l.value ? <em>{l.value}</em> : null}
             </li>
