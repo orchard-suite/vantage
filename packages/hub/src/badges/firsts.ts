@@ -7,7 +7,7 @@
 import type { IconName } from '../web/icons.ts';
 import type { Part } from './catalog.ts';
 
-export const SETS = ['Make it yours', 'Meet Sprout', 'Sprout and Microsoft 365', 'Meet your chief of staff', 'Plan it and run it', 'Every day', 'For admins'] as const;
+export const SETS = ['Make it yours', 'Meet Sprout', 'Sprout and Microsoft 365', 'Meet your chief of staff', 'Plan it and run it', 'At the service desk', 'Every day', 'For admins'] as const;
 export type FirstSet = (typeof SETS)[number];
 
 /** What only some people have: a hub that runs Sprout, a sign-in to Microsoft 365, a hand in who works here. */
@@ -17,7 +17,7 @@ const SET_NEEDS: Readonly<Partial<Record<FirstSet, readonly Need[]>>> = { 'Meet 
 export const needsOf = (f: First): readonly Need[] => SET_NEEDS[f.set] ?? ('at' in f.start && f.start.at.startsWith('/settings/sprout/') ? ['sprout'] : []);
 
 /** The guide page that teaches a set; a first of its own says a nearer page in its `start` or its features. */
-export const SET_PAGES: Readonly<Partial<Record<FirstSet, string>>> = { 'Make it yours': 'your-sprout', 'Meet Sprout': 'sprout', 'Sprout and Microsoft 365': 'sprout-tools', 'Meet your chief of staff': 'chief-of-staff', 'Plan it and run it': 'plans' };
+export const SET_PAGES: Readonly<Partial<Record<FirstSet, string>>> = { 'Make it yours': 'your-sprout', 'Meet Sprout': 'sprout', 'Sprout and Microsoft 365': 'sprout-tools', 'Meet your chief of staff': 'chief-of-staff', 'Plan it and run it': 'plans', 'At the service desk': 'service-desk' };
 
 /** What the chief of staff's card always offers to ask, on a quiet day and on one it has not started. */
 export const CHIEF_ASKS = ['What waits on me?', 'What should I do next?'] as const;
@@ -117,6 +117,23 @@ export const FIRSTS: readonly First[] = [
   { id: 'right-for-the-job', name: 'Right for the Job', set: 'Plan it and run it', part: 'Plan and run a program', icon: 'bee', deed: 'right-for-the-job', does: 'Pick which agent builds something.', start: { at: '/orchestrate', says: 'Pick something' } },
   { id: 'shape-first', name: 'Shape First', set: 'Plan it and run it', part: 'Plan and run a program', icon: 'diagram', deed: 'shape-first', does: 'Press Shape this, and read the plan before anything is built.', start: { at: '/orchestrate', says: 'Pick something' } },
   { id: 'road-show', name: 'Road Show', set: 'Plan it and run it', part: 'Plan and run a program', icon: 'deck', deed: 'road-show', does: 'Put a roadmap on a page or a slide.', start: { at: '/guide/roadmap', says: 'Show me how' } },
+  // At the service desk.
+  { id: 'ask-away', name: 'Ask Away', set: 'At the service desk', part: 'Service desk', icon: 'send', deed: 'asked-team', does: 'Ask a team for something.', start: { at: '/request', says: 'Open the form' } },
+  { id: 'by-mail', name: 'By Mail', set: 'At the service desk', part: 'Service desk', icon: 'mail', deed: 'asked-by-mail', does: 'Ask a team for something by email.', start: { at: '/guide/requests#by-email', says: 'Show me how' } },
+  { id: 'say-it-for-me', name: 'Say It for Me', set: 'At the service desk', part: 'Service desk', icon: 'bee', deed: 'asked-by-agent', does: 'Have your agent send a request for you.', start: { at: '/guide/requests#ask-in-chat', says: 'Show me how' } },
+  { id: 'sleep-on-it', name: 'Sleep on It', set: 'At the service desk', part: 'Service desk', icon: 'moon', deed: 'draft-sent', does: 'Save a request as a draft, and send it later.', start: { at: '/request', says: 'Open the form' } },
+  { id: 'plus-one', name: 'Plus One', set: 'At the service desk', part: 'Service desk', icon: 'users', deed: 'added-person', does: 'Add another person to a request, so they hear each step too.', start: { at: '/guide/requests#add-a-person', says: 'Show me how' } },
+  { id: 'one-more-thing', name: 'One More Thing', set: 'At the service desk', part: 'Service desk', icon: 'pencil', deed: 'said-more', does: 'Add something you forgot to a request of yours.', start: { at: '/inbox?tab=requests', says: 'Open your requests' } },
+  { id: 'not-quite', name: 'Not Quite', set: 'At the service desk', part: 'Service desk', icon: 'undo', deed: 'answered-back', does: 'Answer back when a request was closed and your problem was not solved.', start: { at: '/inbox?tab=requests', says: 'Open your requests' } },
+  { id: 'never-mind', name: 'Never Mind', set: 'At the service desk', part: 'Service desk', icon: 'close', deed: 'withdrew', does: 'Withdraw a request that you no longer need.', start: { at: '/inbox?tab=requests', says: 'Open your requests' } },
+  { id: 'wrong-door', name: 'Wrong Door', set: 'At the service desk', part: 'Service desk', icon: 'arrow', deed: 'sent-along', does: 'Send a request on to the team it belongs with.', start: { at: '/guide/work-the-desk#send-it-on', says: 'Show me how' } },
+  { id: 'between-us', name: 'Between Us', set: 'At the service desk', part: 'Service desk', icon: 'lock', deed: 'team-note', does: 'Write a note on a request that only your team reads.', start: { at: '/guide/work-the-desk#write-a-note', says: 'Show me how' } },
+  { id: 'second-signature', name: 'Second Signature', set: 'At the service desk', part: 'Service desk', icon: 'pen', deed: 'signed-off', does: 'Answer a request that waits for your approval.', start: { at: '/inbox', says: 'Open your Inbox' } },
+  { id: 'press-and-done', name: 'Press and Done', set: 'At the service desk', part: 'Service desk', icon: 'play', deed: 'job-did-it', does: 'Accept a request that a job then does for you.', start: { at: '/guide/work-the-desk#answer-with-a-job', says: 'Show me how' } },
+  { id: 'sorting-hat', name: 'Sorting Hat', set: 'At the service desk', part: 'Service desk', icon: 'grid', deed: 'own-types', does: 'Choose the types of request your team takes.', start: { at: '/guide/set-up-a-desk#types', says: 'Show me how' } },
+  { id: 'help-yourself', name: 'Help Yourself', set: 'At the service desk', part: 'Service desk', icon: 'book', deed: 'desk-help', does: "Name your team's help pages, so people see them as they ask.", start: { at: '/guide/set-up-a-desk#help-pages', says: 'Show me how' } },
+  { id: 'open-letterbox', name: 'Open Letterbox', set: 'At the service desk', part: 'Service desk', icon: 'inbox', deed: 'desk-mail', does: 'Give your space an address that takes requests by email.', start: { at: '/guide/set-up-a-desk#by-email', says: 'Show me how' } },
+  { id: 'true-to-your-word', name: 'True to Your Word', set: 'At the service desk', part: 'Service desk', icon: 'clock', deed: 'desk-promise', does: 'Promise how soon your team answers a group of people.', start: { at: '/guide/set-up-a-desk#promises', says: 'Show me how' } },
   // Every day.
   { id: 'first-light', name: 'First Light', set: 'Every day', part: 'Track work', icon: 'sun', deed: 'answered', does: 'Answer the first thing that waited for you.', start: { at: '/inbox', says: 'Open the Inbox' }, features: ['today'] },
   { id: 'on-the-map', name: 'On the Map', set: 'Every day', part: 'Track work', icon: 'globe', deed: 'filled-in', does: 'Fill in your profile.', start: { at: '/settings/preferences', says: 'Fill it in' }, features: ['profile'] },

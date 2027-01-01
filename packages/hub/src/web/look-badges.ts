@@ -13,7 +13,7 @@ ${ring(1)}${ring(2)}${ring(3)}
 .bd-many{font:650 11px var(--font)}
 .bd-pin{flex:none;display:block}
 .bd-pin.off{color:var(--ink2)}
-.bd-c-start{--c:var(--bd-start)}.bd-c-day{--c:var(--bd-day)}.bd-c-write{--c:var(--bd-write)}.bd-c-work{--c:var(--bd-work)}.bd-c-plan{--c:var(--bd-plan)}.bd-c-decide{--c:var(--bd-decide)}.bd-c-agents{--c:var(--bd-agents)}.bd-c-account{--c:var(--bd-account)}.bd-c-admin{--c:var(--bd-admin)}.bd-c-across{--c:var(--bd-across)}
+.bd-c-start{--c:var(--bd-start)}.bd-c-day{--c:var(--bd-day)}.bd-c-write{--c:var(--bd-write)}.bd-c-work{--c:var(--bd-work)}.bd-c-plan{--c:var(--bd-plan)}.bd-c-desk{--c:var(--bd-desk)}.bd-c-decide{--c:var(--bd-decide)}.bd-c-agents{--c:var(--bd-agents)}.bd-c-account{--c:var(--bd-account)}.bd-c-admin{--c:var(--bd-admin)}.bd-c-across{--c:var(--bd-across)}
 .rb-new{position:absolute;top:0;right:0;width:9px;height:9px;border-radius:var(--r-pill);background:var(--accent);box-shadow:0 0 0 2px var(--bg)}
 [data-who]{cursor:pointer}
 a [data-who],button [data-who]{cursor:inherit}

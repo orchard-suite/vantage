@@ -22,7 +22,7 @@ type Counts = Readonly<Record<string, number>>;
 const DAY = 86_400_000;
 
 /** How many of each deed each did, and which firsts; the days run back from now. */
-const ADA: Counts = { proven: 502, made: 214, page: 38, diagram: 27, deck: 7, decided: 25, restored: 1, rule: 4, 'asked-well': 31, feedback: 18, 'plan-done': 12, sent: 64, 'handed-out': 14, night: 10, 'quiz-right': 21, word: 12, 'sprout-asked': 1, 'sprout-kept': 40, 'job-set-up': 1, 'job-ran': 60, point: 27, 'checked-in': 8, 'made-real': 6, epic: 3, crew: 4, 'linked-to': 9, 'hands-on': 4 };
+const ADA: Counts = { proven: 502, made: 214, page: 38, diagram: 27, deck: 7, decided: 25, restored: 1, rule: 4, 'asked-well': 31, feedback: 18, 'plan-done': 12, sent: 64, 'handed-out': 14, night: 10, 'quiz-right': 21, word: 12, 'sprout-asked': 1, 'sprout-kept': 40, 'job-set-up': 1, 'job-ran': 60, point: 27, 'checked-in': 8, 'made-real': 6, epic: 3, crew: 4, 'linked-to': 9, 'hands-on': 4, 'answered-request': 32, 'type-answered': 3, 'wrote-to-asker': 12, 'case-closed': 11, 'asked-team': 4, 'made-right': 1, 'help-page': 2 };
 const SAM: Counts = { proven: 88, made: 61, page: 160, diagram: 4, deck: 11, decided: 6, feedback: 3, 'sprout-asked': 1, 'sprout-kept': 12, point: 160, 'asked-well': 5, 'quiz-right': 6, helped: 2 };
 const BOB: Counts = { proven: 54, made: 12, page: 3, night: 11, 'handed-out': 22, sent: 51, feedback: 1, 'sprout-asked': 1, 'sprout-kept': 3 };
 const CY: Counts = { proven: 9, made: 4, page: 1, decided: 1 };

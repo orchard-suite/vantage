@@ -47,6 +47,8 @@ export const GROUPS: readonly Group[] = [
       ['style-used', "select d.id as thing, min(k.created_at) as at from documents d join workspaces w on w.id = d.workspace_id join documents k on k.org_id = $1 and k.form = 'deck' and k.created_by is distinct from $2 join versions v on v.id = k.head_version_id and v.yaml like '%style: ' || w.slug || '/' || d.slug || '%' where d.org_id = $1 and d.created_by = $2 and d.form = 'style' group by 1"],
       ['form', `select x.form as thing, min(x.at) as at from (select d.form, d.created_at as at from documents d where d.org_id = $1 and d.created_by = $2 and d.form in ('pages', 'diagram', 'deck') and not ${MIRRORED} union all select 'dashboard', b.created_at from dashboards b where b.org_id = $1 and b.created_by = $2) x group by 1`],
       ['guide-page', `select d.id || '/' || g.page as thing, t.created_at as at from guide_pages g join documents d on d.id = g.guide join things t on t.home_id = d.id and t.org_id = $1 and t.path = 'pages/' || g.page || '.md' join lateral (select v.author_user_id from versions v where v.document_id = d.id and v.created_at <= t.created_at + interval '5 seconds' order by v.created_at desc limit 1) w on w.author_user_id = $2 where g.org_id = $1`],
+      ['help-page', `select d.id || '/' || t.path as thing, t.created_at as at from workspaces h join documents d on d.id = h.settings->>'help' and d.workspace_id = h.id join things t on t.home_id = d.id and t.org_id = $1 and t.path like 'pages/%.md' join lateral (select v.author_user_id from versions v where v.document_id = d.id and v.created_at <= t.created_at + interval '5 seconds' order by v.created_at desc limit 1) w on w.author_user_id = $2 where h.org_id = $1`],
+      ['own-types', `select k.id as thing, min(v.created_at) as at from versions v join item_kinds k on k.document_id = v.document_id where v.org_id = $1 and v.author_user_id = $2 and v.surface in ('api', 'mcp', 'browser') and k.definition->>'base' = 'request' and v.yaml ~ '\\n\\s+types:' group by 1`],
       ['bound', `select d.id as thing, d.created_at as at from documents d where d.org_id = $1 and d.created_by = $2 and d.form = 'diagram' and jsonb_typeof(to_jsonb(d.bind_sources)) = 'array' and jsonb_array_length(to_jsonb(d.bind_sources)) > 0 and (select count(*) from versions v where v.document_id = d.id) > 1`],
       ['helped', `select v.document_id as thing, min(v.created_at) as at from versions v join documents d on d.id = v.document_id join workspaces w on w.id = d.workspace_id where v.org_id = $1 and v.author_user_id = $2 and v.surface in ('api', 'mcp', 'browser') and d.created_by <> $2 and w.kind <> 'personal' and w.owner_user_id is distinct from $2 and not ${MIRRORED}
         and not exists (select 1 from grants g where g.workspace_id = d.workspace_id and g.role = 'owner' and g.subject_id = $2) and not exists (select 1 from space_leads s where s.workspace_id = d.workspace_id and s.user_id = $2) and not ${byJob('v.created_at')} group by 1`],
@@ -121,6 +123,9 @@ export const GROUPS: readonly Group[] = [
       ['house-voice', "select workspace_id as thing, min(created_at) as at from sprout_layers where org_id = $1 and author_id = $2 and workspace_id is not null and coalesce(text, '') <> '' group by 1"],
       ['coached', `select coalesce(l.workspace_id, l.domain, 'everyone') as thing, min(l.created_at) as at from sprout_layers l where l.org_id = $1 and l.author_id = $2 and coalesce(l.text, '') <> '' and l.settled_at is not null and l.persona is null and (l.workspace_id is null or exists (select 1 from grants g where g.workspace_id = l.workspace_id and g.subject_id <> $2)) group by 1`],
       ['team', did('team.create')],
+      ['desk-help', did('workspace.update', { and: "coalesce(a.details->'settings'->>'help', '') <> ''" })],
+      ['desk-mail', did('workspace.update', { and: "coalesce(a.details->'settings'->>'mail', '') <> ''" })],
+      ['desk-promise', did('workspace.update', { and: "jsonb_path_exists(a.details->'settings'->'lanes', '$[*].targets')" })],
     ],
   },
   {
@@ -160,6 +165,7 @@ export const GROUPS: readonly Group[] = [
       ['explained', 'select id as thing, asked_at as at from card_explains where org_id = $1 and user_id = $2'],
       ['short-version', "select item_id as thing, min(ended_at) as at from item_summaries where org_id = $1 and user_id = $2 and outcome = 'written' group by 1"],
       ['snoozed', 'select item_id as thing, at from item_snoozes where org_id = $1 and user_id = $2'],
+      ['draft-sent', 'select id as thing, sent_at as at from request_drafts where org_id = $1 and user_id = $2 and sent_at is not null'],
       ['starred', 'select document_id as thing, created_at as at from stars where user_id = $2'],
       ['starred', "select f.workspace_id as thing, u.created_at as at from workspace_favorites f join users u on u.id = f.user_id where f.user_id = $2"],
       ['undid', 'select event_id::text as thing, at from undone_events where org_id = $1 and by_user = $2'],

@@ -13,6 +13,8 @@ import { badgePass } from './pass.ts';
 import { moveBadges, want } from './people.ts';
 import { allBadges } from './progress.ts';
 import { keepBuilders } from '../people/builders.ts';
+import { join } from '../tracking/asker-join.ts';
+import { move, note, put } from '../tracking/write.ts';
 import { shellNav } from '../web/shell-data.ts';
 
 type Headers = Record<string, string>;
@@ -216,6 +218,35 @@ describe('what others see', () => {
   });
 });
 
+test('a request credits the asker for the team\'s work, or the team for the asker\'s', async () => {
+  const t = await shop();
+  const { ada, ids, principal: team, his: asker } = t.made;
+  const third = await t.bearer('cy');
+  for (const [slug, prefix] of [['till', 'TIL'], ['floor', 'FLR']] as const) {
+    await send(t, 'POST', '/workspaces', ada, { slug, name: slug });
+    expect((await send(t, 'POST', `/workspaces/${slug}/documents`, ada, { name: `${slug} desk`, yaml: `title: ${slug} desk\nkind: { prefix: ${prefix}, name: Requests, base: request }\nviews: []\n` })).status).toBe(201);
+  }
+  let n = 0;
+  const k = () => `k${n++}`;
+  const ctx = t.ctx;
+  await put(ctx, asker, { kind: 'TIL', title: 'The drawer sticks', labels: { type: 'change' } }, k());
+  await join(ctx, third.principal, 'TIL-1', true, k());
+  await note(ctx, team, 'TIL-1', 'Look at the rail first.', k());
+  await note(ctx, team, 'TIL-1', 'We look today.', k(), { audience: 'public' });
+  await note(ctx, asker, 'TIL-1', 'It is the left one.', k());
+  await put(ctx, team, { item: 'TIL-1', kind: 'FLR' }, k());
+  await move(ctx, team, 'FLR-1', { to: 'resolved', note: 'The rail is new.' }, k());
+  await move(ctx, asker, 'FLR-1', { to: 'new', note: 'It still sticks.' }, k());
+  await move(ctx, team, 'FLR-1', { to: 'resolved', note: 'The drawer is new too.' }, k());
+  await passed(t, ids.ada, ids.bob, third.principal.userId);
+  const of = async (id: string) => (await ctx.db.query<{ deed: string }>("select distinct deed from badge_deeds where user_id = $1 and source = 'items' order by 1", [id])).map((r) => r.deed);
+  expect({ team: await of(ids.ada), asker: await of(ids.bob), third: await of(third.principal.userId) }).toEqual({
+    team: ['answered-request', 'case-closed', 'made-right', 'person-answered', 'sent-along', 'sent-on', 'team-note', 'type-answered', 'wrote-to-asker'],
+    asker: ['answered-back', 'asked-team', 'idea', 'made', 'said-more'],
+    third: ['joined-request'],
+  });
+});
+
 describe('what is never lost', () => {
   test('a page taken away takes its badge with it, or goes on counting', async () => {
     const t = await shop();
@@ -256,7 +287,7 @@ test('Try next sends a person to a page that is not there, or to a first a hub w
     const opened = await Promise.all(starts.map(async (at) => [at, (await t.app.request(at, { headers: { ...ada, 'x-vantage-page': '1' } })).status] as const));
     return opened.filter(([, status]) => status >= 400);
   };
-  expect((await shown()).map((s) => s.set)).toEqual(['Make it yours', 'Plan it and run it', 'Every day', 'For admins']);
+  expect((await shown()).map((s) => s.set)).toEqual(['Make it yours', 'Plan it and run it', 'At the service desk', 'Every day', 'For admins']);
   expect(await opens()).toEqual([]);
   await setOrgSetting(t.ctx.db, principal.orgId, 'sprout', { hosts: { own_machines: true } });
   await t.ctx.db.query("update users set day_reached = '{microsoft}' where id = $1", [principal.userId]);
