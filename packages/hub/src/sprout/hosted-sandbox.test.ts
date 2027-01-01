@@ -406,8 +406,8 @@ describe('a conversation on the shared host', () => {
     expect((await item()).claim).toBeNull();
     const began = s.event(c.id, 1, { kind: 'turn.started', turn, message: 'Start on it.', model: 'claude-test' });
     await s.up(began);
-    // Nobody waits for a commit to see that it is held, though the item is in a state before work.
-    expect(await item()).toMatchObject({ class: 'not-started', claim: { run } });
+    // Nobody waits for a commit to see that it is held and under way.
+    expect(await item()).toMatchObject({ class: 'in-progress', claim: { run } });
 
     const push = (sha: string) => ({ kind: 'pushed', repository, branch: 'main', commits: [{ sha, message: `fix(shop): cache the prices\n\nWork: ${ITEM.key}`, files: ['src/price.ts'] }] });
     const [one, two] = ['a'.repeat(40), 'b'.repeat(40)];
@@ -435,7 +435,7 @@ describe('a conversation on the shared host', () => {
     // At rest it holds nothing, and a commit read then is proof and no claim.
     await lands(two);
     const rests = await item();
-    expect([rests.claim, rests.links.filter((l) => l.rel === 'proof').length]).toEqual([null, 2]);
+    expect([rests.claim, rests.class, rests.links.filter((l) => l.rel === 'proof').length]).toEqual([null, 'not-started', 2]);
   });
 
   test("a secret Sprout asks for in the sandbox goes from the person's card to the sealed store, and the host hears only that it was saved", async () => {

@@ -8325,7 +8325,8 @@ bookkeeping.
 - A commit for work with no item names the feature it changed, in a
   `Feature:` line (guide#what-work-needs-an-item).
 - A commit a live session made claims the item it names for that
-  session, when nobody holds it (VAN-5035), and is linked as proof. A
+  session, when nobody holds it (VAN-5035), starts it where it stood
+  ready, and is linked as proof. A
   conversation on the shared host is such a session: its host tells the
   hub of each push, whatever state the item is in.
 - An item started on the shared host is held by its builder's

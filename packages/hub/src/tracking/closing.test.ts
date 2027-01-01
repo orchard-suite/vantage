@@ -217,6 +217,18 @@ describe('a commit claims for its session', () => {
     expect((await buildersAtWork(t.ctx.db, p.orgId)).map((b) => b.key)).toEqual(['AUTH-1']);
     // Its next commit claims nothing more.
     expect(await claimMade(t.ctx, session, made('AUTH-1'))).toEqual([]);
+    // On the agentic base the start is an agent's own move, and the builder never makes it: its commit does, and the end of its claim takes it back.
+    await put(t.ctx, p, { kind: 'TW', title: 'Warm the cache', owner: 'me', labels: { size: 'small' }, body: BODY }, 'r3');
+    for (const to of ['shaping', 'ready']) await move(t.ctx, p, 'AUTH-3', { to }, `s-${to}`);
+    expect(await claimMade(t.ctx, session, made('AUTH-3'))).toEqual(['AUTH-3']);
+    expect((await findItem(t.ctx, p, 'AUTH-3')).item).toMatchObject({ state: 'building', claim: { run: 'run-a' } });
+    await release(t.ctx, session, 'AUTH-3', undefined, 'x3');
+    expect((await findItem(t.ctx, p, 'AUTH-3')).item.state).toBe('ready');
+    // A claim by hand starts nothing until its first commit.
+    await claim(t.ctx, session, 'AUTH-3', undefined, 'c3');
+    expect((await findItem(t.ctx, p, 'AUTH-3')).item.state).toBe('ready');
+    expect(await claimMade(t.ctx, session, made('AUTH-3'))).toEqual([]);
+    expect((await findItem(t.ctx, p, 'AUTH-3')).item.state).toBe('building');
   });
 
   test('a commit no live run said it made claims nothing, though a run stands on it', async () => {

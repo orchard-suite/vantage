@@ -265,7 +265,7 @@ export async function rework(tx: Db, orgId: string, itemIds: Iterable<string>, t
 }
 
 /** Whether a workspace mirrors a tracker now (VAN-3076): its tracker holds every item in it, and the hub moves none of them back (VAN-3136). */
-async function mirrorsLive(tx: Db, workspaceId: string, seen: Map<string, boolean>): Promise<boolean> {
+export async function mirrorsLive(tx: Db, workspaceId: string, seen = new Map<string, boolean>()): Promise<boolean> {
   const known = seen.get(workspaceId);
   if (known !== undefined) return known;
   const live = !!(await maybe(tx, 'select 1 as x from workspace_mirrors where workspace_id = $1 and live', [workspaceId]));

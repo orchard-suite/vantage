@@ -27,7 +27,8 @@ import { clockOf } from '../day.ts';
 import { append, beatClaims, HUB, PERSON_CHANNEL_PREFIX, stateById, type Actor } from './store.ts';
 import { CLAIM_MINUTES, type Claim, type EventData, type ItemState, type ReleaseHow } from './state.ts';
 import { membersOf, namedBy } from './gate.ts';
-import { kindById } from './kinds.ts';
+import { kindById, type KindDef } from './kinds.ts';
+import { hubStart } from './hub-start.ts';
 import { actorOf } from './write.ts';
 import { noticeUnfinished } from './notify-items.ts';
 import { moversOf } from './movers.ts';
@@ -134,13 +135,13 @@ export async function runBeats(db: Db, orgId: string, run: string): Promise<bool
  * in `told` for the caller to tell once its transaction commits; answers
  * the state after the events, or undefined when nothing changed.
  */
-export async function appendOn(tx: Db, orgId: string, itemId: string, actor: Actor, make: (s: ItemState) => EventData[], answer: (s: ItemState) => string, told: Appended[]): Promise<{ before: ItemState; after: ItemState } | undefined> {
+export async function appendOn(tx: Db, orgId: string, itemId: string, actor: Actor, make: (s: ItemState, def: KindDef) => EventData[] | Promise<EventData[]>, answer: (s: ItemState) => string, told: Appended[]): Promise<{ before: ItemState; after: ItemState } | undefined> {
   const before = await stateById(tx, itemId, true);
   if (!before) return undefined;
-  const events = make(before);
-  if (!events.length) return undefined;
   const kind = await kindById(tx, before.kindId);
   if (!kind) return undefined;
+  const events = await make(before, kind.definition);
+  if (!events.length) return undefined;
   const members = await membersOf(tx, orgId, kind.definition);
   let s = before;
   for (const data of events) s = await append(tx, { orgId, itemId, before: s, data, actor, key: undefined, answer: answer(s), named: (x) => namedBy(kind.definition, x, members) });
@@ -230,7 +231,7 @@ export async function claimStarted(ctx: AppContext, home: string, session: strin
     if (!s || s.class === 'done' || s.class === 'parked' || s.holders.length) return false;
     if (s.claim && (await claimHolds(tx, orgId, s.claim))) return false;
     const until = new Date(Date.now() + CLAIM_MINUTES * 60_000).toISOString();
-    return !!(await appendOn(tx, orgId, s.id, HUB, () => [{ type: 'claimed', userId: r.user_id, until, agentId: r.agent_id, run: r.run }], (x) => `${x.key} is claimed for the run its Start opened`, told));
+    return !!(await appendOn(tx, orgId, s.id, HUB, async (x, def) => [{ type: 'claimed', userId: r.user_id, until, agentId: r.agent_id, run: r.run }, ...(await hubStart(tx, def, x))], (x) => `${x.key} is claimed for the run its Start opened`, told));
   });
   await tellReworked(ctx, told);
   if (claimed) await tellPerson(ctx.db, r.user_id);
@@ -259,7 +260,7 @@ async function takeBack(ctx: AppContext, p: Principal, run: string, back: string
         if (s.claim.run !== run) taken.push({ item: s.key, by: await holderLabel(tx, s.claim) });
         return;
       }
-      await appendOn(tx, p.orgId, r.id, actor, () => [{ type: 'claimed', userId: p.userId, until: until(), agentId: p.agent?.id ?? null, run, back: true }], (x) => `${x.key} is claimed by you again, as your run beats again`, told);
+      await appendOn(tx, p.orgId, r.id, actor, async (x, def) => [{ type: 'claimed', userId: p.userId, until: until(), agentId: p.agent?.id ?? null, run, back: true }, ...(x.began ? await hubStart(tx, def, x) : [])], (x) => `${x.key} is claimed by you again, as your run beats again`, told);
       back.push(s.key);
     });
   }
