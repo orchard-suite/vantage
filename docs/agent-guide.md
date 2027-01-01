@@ -15217,7 +15217,11 @@ to that link.
   With none it is dropped; with signs only inside Jira, Vantage takes it
   on; else the estate rebuilds it as a listener on the hub's changes. To
   answer one yourself, name it by its key in the mapping: `addons:
-  { com.example.stamper: estate }`, or `vantage`, or `dropped`.
+  { com.example.stamper: estate }`, or `vantage`, or `dropped`. Answer an
+  automation the same way, by its name: `automations: { Merge twins:
+  vantage }`. Every YouTrack workflow needs your answer, as its steps are
+  a script no run reads: say `vantage` only when a rule, a setting, or a
+  feature here does the whole job its line names.
 - **People.** Every person a ticket names is a person in the hub
   (VAN-3090). One the mapping or their email names is that person. One
   nobody holds becomes a pending person, shown by their Jira name and

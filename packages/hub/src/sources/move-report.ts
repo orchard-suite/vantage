@@ -134,9 +134,11 @@ const workflows = (o: SetupOutcome): Answerer => (t) => {
   return { answer: whole ? 'comes across' : 'comes across in part', says: said(t.about, `Its steps and moves are the ones here${whole ? ', with who makes each' : ', but not every rule on them'}`), ...(notes.length ? { notes } : {}) };
 };
 
-/** An automation rule: a rule of the kinds here, with a note for each part of it that is not. One it has several starts for is several here. */
+/** An automation rule: what the mapping says of it, else a rule of the kinds here, with a note for each part of it that is not. One it has several starts for is several here. */
 const automations = (o: SetupOutcome): Answerer => (t) => {
   if (t.off) return { answer: 'not used', says: 'Turned off in the tracker.' };
+  const word = o.mapping.automations[t.name] ?? o.mapping.automations[t.id];
+  if (word) return { answer: OWNER_SAYS[word], says: said(t.about, 'The mapping says so') };
   const mine = (o.rules ?? []).filter((r) => r.id === t.id || (r.id.startsWith(`${t.id}-`) && /^\d+$/.test(r.id.slice(t.id.length + 1))));
   if (!mine.length) return { answer: 'no answer yet', says: said(t.about, 'Its steps were not read') };
   const notes = [...new Set(mine.flatMap((r) => r.notes))].map((n) => said(cap(n.replace(' (guide#events-on-the-broker)', ''))));

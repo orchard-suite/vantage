@@ -24,6 +24,7 @@ import { changedSince } from '../../trackers/youtrack-history.ts';
 import { readYoutrackSetup, readYoutrackUses } from '../../trackers/youtrack-setup.ts';
 import { readYoutrackTickets, readYoutrackTicketsById, youtrackReader, YoutrackSourceSchema } from '../../trackers/youtrack.ts';
 import type { TrackerSetup } from '../../trackers/setup.ts';
+import type { UsePart } from '../../trackers/uses.ts';
 
 export const YoutrackMirrorConfigSchema = YoutrackSourceSchema.extend({
   readAll: z.boolean().optional().describe('Set by the hub: read every issue this run, not only those changed since the last (VAN-3078)'),
@@ -51,6 +52,9 @@ function handed(t: Ticket): Ticket {
   };
 }
 
+/** The fields the team uses, its kind of ticket by the name its tickets carry. */
+const typed = (p: UsePart): UsePart => (p.part === 'fields' ? { ...p, things: p.things.map((f) => (f.name === 'Type' ? { ...f, name: TYPE } : f)) } : p);
+
 const timeOf = (v: unknown): number => (typeof v === 'string' ? Date.parse(v) : NaN);
 
 /** The setup, with what the team uses when that is due; what could not be read is a warning. */
@@ -68,7 +72,7 @@ async function setupOf(ctx: Ctx, project: YtProject, full: boolean, warned: stri
     try {
       const uses = await readYoutrackUses(ctx, project, parts);
       ctx.kept?.set(USES, uses.read);
-      return { ...parts.setup, uses };
+      return { ...parts.setup, uses: { ...uses, parts: uses.parts.map(typed) } };
     } catch (err) {
       failed('what the team uses', err);
       return parts.setup;
