@@ -186,26 +186,6 @@ export function stoppedQuestion(within: string | undefined, goal: string, tries:
   };
 }
 
-/** The header the hub asks about an item whose runs spent their budget with. */
-export const SPENT_HEAD = 'Give it more to spend?';
-
-/** Whether an item whose runs spent all its person gave them goes on (ORC-0069 point 3), asked on that item. Its answers are those of an item that stopped, so the check acts on them the same way. */
-export function spentQuestion(goal: string, usd: number): HubQuestion {
-  return {
-    text: `**Give ${goal} more to spend, or let it go?** You let the agent on it spend $${usd} on the AI model. It spent all of that, and the work is not done.`,
-    shape: {
-      header: SPENT_HEAD,
-      why: 'It stands still until you say.',
-      before: `You started this work and gave it $${usd}. The agent stopped when that ran out. What it made so far is kept.`,
-      silent: 'With no answer, it stays as it is, and spends nothing more.',
-      choices: [
-        { label: TRY_AGAIN, line: `The agent goes on from where it stopped, with $${usd} more.`, then: STARTS_NOW },
-        { label: LET_GO, line: 'No agent works on it any more. It stays open, for you to start again.', then: 'The hub stops carrying it at once. No agent works on it until you start it again.' },
-      ],
-    },
-  };
-}
-
 /** How often a question of `stoppedQuestion` says its item stopped, and how the last run on it ended: read from the words that builder writes. */
 export function stopsIn(text: string): { readonly tries: number; readonly last?: string } | undefined {
   const n = /work on it (\d+) times/.exec(text)?.[1];

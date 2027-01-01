@@ -34,7 +34,8 @@ import { KEYS_TABS } from './keys-paths.ts';
 import { HUB, paneHref, adminPersonHref, type ListId } from './admin-pane/paths.ts';
 import { moneyFacts } from './money-data.ts';
 import { limitsOf, moneyCsv, moneyHead } from './money.ts';
-import { MONEY_JOBS, MONEY_LIMITS } from './money-paths.ts';
+import { MONEY_ITEMS, MONEY_JOBS, MONEY_LIMITS } from './money-paths.ts';
+import { moneyItems } from './money-items.ts';
 import { moneyJobsCsv, moneyJobsFacts, moneyJobsModel } from './money-jobs.ts';
 import { jobPageModel } from './money-job.ts';
 import { adminJobsPage, jobsHref, jobsTabs, JOBS_TABS } from './jobs.ts';
@@ -71,7 +72,7 @@ import { favoritesSetting } from '../favorites/repo.ts';
 import { chatsOn, sproutSettings } from '../sprout/settings.ts';
 import { isDefault, writingSetting } from '../writing/settings.ts';
 import { emptyChanges } from '../widgets/empty-settings.ts';
-import { followsDeployment, hubPolicy } from '../hub-settings.ts';
+import { followsDeployment, hubPolicy, turnCapsOf } from '../hub-settings.ts';
 import { frictionRoomOf, readsPeople } from './friction-room-data.ts';
 import { adminBadgesModel } from './admin-badges.ts';
 import { frictionModel } from './friction-page.ts';
@@ -193,6 +194,14 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/money/limits', async (c) => {
     const p = reads(c, 'money');
     return sendAdmin(ctx, c, p, 'money', 'Every limit', { kind: 'admin-money-limits', limits: limitsOf(await moneyFacts(ctx, p, monthStart())) }, [{ label: 'Every limit' }]);
+  });
+
+  app.get('/money/items', async (c) => {
+    const p = reads(c, 'money');
+    const month = moneyMonth(c);
+    const items = await moneyItems(ctx, p.orgId, month, turnCapsOf(await hubPolicy(ctx, p.orgId)));
+    const { months } = moneyHead(monthKey(month), new Date(), '');
+    return sendAdmin(ctx, c, p, 'money', 'Money, by work item', { kind: 'admin-money-items', month: monthKey(month), months: months.map((m) => ({ ...m, href: `${MONEY_ITEMS}?month=${m.key}` })), ...items }, [{ label: 'Money, by work item' }]);
   });
 
   app.get('/money/jobs.csv', async (c) => {

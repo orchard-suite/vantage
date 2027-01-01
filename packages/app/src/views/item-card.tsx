@@ -6,7 +6,10 @@
  * state adds its word before its sentence, and what it asks or shows under
  * it. The hub answers all of it (item-acts.ts); this draws that answer and
  * decides nothing. A form an act needs (a note, what to change,
- * words for the agent) opens inside the card, one at a time.
+ * words for the agent) opens inside the card, one at a time. Work a builder
+ * of the hub's took shows its pulse (VAN-5106): under the sentence while it
+ * is built, and in a row with the sentence and its button while nobody is on
+ * it.
  */
 import { use, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { ItemModel, MoveModel } from '../../../hub/src/web/item-model.ts';
@@ -24,9 +27,11 @@ import { isMovedOn, MovedFoot, useSeen } from '../lib/seen.ts';
 import { useWrite } from '../lib/write.ts';
 import { KeptNote, MovedLine, WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
+import { overText } from '../kit/stretch-words.ts';
+import { Pulse, useStretches } from '../kit/stretches.tsx';
 import { dock } from '../frame/dock-store.ts';
 import { SproutStart } from '../frame/sprout-start.tsx';
-import { BuilderLive } from '../chat/timeline/builder-live.tsx';
+import { BuilderNow } from '../chat/timeline/builder-now.tsx';
 import { WatchCtx } from '../chat/timeline/watch-context.ts';
 import { useMoveForm } from '../widgets/move-form.tsx';
 import { PinDialog } from '../widgets/pin.tsx';
@@ -222,7 +227,7 @@ function MoveNote({ api, o, label, close }: { readonly api: string; readonly o: 
 }
 
 /** The card, on the item's page and in the chat that started its run (chat/timeline/run-panel.tsx), where no title is changed. */
-export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; readonly title?: Title; readonly inChat?: boolean }) {
+export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?: Title }) {
   const c = m.card;
   useOnPage('item', m.key);
   const w = useWrite();
@@ -373,6 +378,8 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
         );
       case 'watch':
         return <Act key="watch" label={m.watching ? 'Stop watching' : 'Watch'} tone="plain" title={m.watching ? 'Stop hearing about it' : 'Hear when it moves, without working on it'} url={`${m.api}/${m.watching ? 'release' : 'hold'}`} body={{ watch: true }} />;
+      case 'answer':
+        return runs ? <Act key="answer" label={b.label} tone={b.tone} url={`${runs.api}/answer`} body={{ ...(b.question ? { question: b.question } : {}), option: b.option }} /> : null;
       case 'holds':
         return <Act key="holds" label="It still holds" tone="primary" title="What changed under it does not change this work" url={`${m.api}/holds`} body={{ read: b.read }} />;
     }
@@ -382,7 +389,9 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
   const asks = c.embed === 'question' ? (runs?.question ? [runs.question, ...(runs.more ?? [])].map((q) => ({ ...q, api: `${runs.api}/answer` })) : []) : c.embed === 'approvals' ? (runs?.approvals ?? []) : c.embed === 'ask' && c.ask ? [c.ask] : [];
   // One approval's choices are the card's own buttons, at its foot.
   const slotted = c.embed === 'approvals' && asks.length === 1;
-  const moreBtn = asks.some(hasMore) ? (
+  // Work that stopped for good says what happened and has its one button: the question behind it opens at a press.
+  const folded = !!c.row && asks.length > 0;
+  const moreBtn = folded || asks.some(hasMore) ? (
     <button type="button" className="nw-more" aria-expanded={more} onClick={() => setMore(!more)}>
       {more ? 'Less' : 'More about this'}
     </button>
@@ -391,52 +400,81 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
   const bare = !bar.length && !c.note && !c.ends.length && !slotted;
   // An epic's card is a stack, with a block for each part under its sentence.
   const epic = m.split?.epic && m.split.open ? m.split : undefined;
-  const say2 = inChat && c.live ? c.live.inChat : c.say2;
+  // How its builder worked: beside where it stands while nobody is on it, in full while it is built.
+  const stretches = useStretches(m.key, m.agents?.stretches ?? [], c.at);
+  const over = m.cls === 'done' && !!c.row && stretches.length > 0;
+  // Done and proven, how it went is its one line; work done on a word, or not proven yet, says so first.
+  const say2 = over ? [c.at === 'shipped' || c.at === 'ended' ? undefined : c.say2, overText(stretches, Date.now())].filter(Boolean).join(' ') : c.say2;
   const { line } = c;
   const marks = m.code || m.showcaseAsk?.asked;
   const rows = line && !all ? [] : c.rows;
   // All it says fits beside its one button.
   const slim = !!line && line.dot === 'ready' && bar.length === 1 && !line.under.length && !c.note && !c.ends.length && !marks && !m.charting && !panel && !starts.ask && !ask.form && !own && !rows.length;
+  const head = (
+    <>
+      {line ? (
+        <Line l={line} all={all} list={() => setAll(!all)} />
+      ) : epic ? (
+        <>
+          <span className={`nw-pill ${c.pill.look}`}>
+            <i aria-hidden="true" />
+            {c.pill.word}
+          </span>
+          <h2 className="nw-say">{c.say}</h2>
+        </>
+      ) : (
+        <h2 className="nw-say">
+          <i className={`nw-d ${c.pill.look}`} aria-hidden="true" />
+          <span className="nw-t">
+            <b>{c.pill.word}</b>
+            {/* A sentence that opens with the word says it once. */}
+            {c.say === `${c.pill.word}.` ? null : c.say.startsWith(c.pill.word) ? c.say.slice(c.pill.word.length) : ` ${c.say}`}
+          </span>
+        </h2>
+      )}
+      {line?.under.map((x) => (
+        <p key={x} className="nw-say2" dangerouslySetInnerHTML={{ __html: x }} />
+      ))}
+      {epic ? <EpicBar s={epic} /> : null}
+      {c.html2 ? (
+        <p className="nw-say2" dangerouslySetInnerHTML={{ __html: c.html2 }} />
+      ) : c.live ? (
+        <BuilderNow chat={c.live.chat} otherwise={say2} />
+      ) : say2 || moreBtn ? (
+        <p className="nw-say2">
+          {say2}
+          {say2 && moreBtn ? ' ' : null}
+          {moreBtn}
+        </p>
+      ) : null}
+      {!c.row && c.pill.look === 'work' && stretches.length ? <div className="nw-pulse"><Pulse all={stretches} size="card" /></div> : null}
+    </>
+  );
+  const ends = (
+    <span className="nw-ends">
+      {c.ends.map((e) => (
+        <button key={e.to} type="button" className="btn ghost sm" disabled={w.busy || held} title={moveTo(e.to)?.label} onClick={() => press(e.to)}>
+          {e.label}
+        </button>
+      ))}
+      <CardMenu m={m} press={press} starts={starts} open={open} {...(title ? { title } : {})} />
+    </span>
+  );
   const card = (
     <MovedFoot value={setBelow}>
-    <section className={`nw${epic ? ' epic' : ' one'}${slim ? ' slim' : ''}${bare ? ' bare' : ''}${moved && stopped ? ' behind' : ''}`} data-at={c.at} aria-label="Where it stands">
+    <section className={`nw${epic ? ' epic' : ' one'}${slim ? ' slim' : ''}${c.row ? ' row' : ''}${bare ? ' bare' : ''}${moved && stopped ? ' behind' : ''}`} data-at={c.at} aria-label="Where it stands">
+      {c.row ? (
+        <div className="nw-row">
+          <div className="nw-rt">{head}</div>
+          <div className="nw-acts">{bar}</div>
+          {stretches.length ? <div className="nw-mini"><Pulse all={stretches} size="line" /></div> : null}
+          {ends}
+        </div>
+      ) : null}
       <div className="nw-in">
-        {line ? (
-          <Line l={line} all={all} list={() => setAll(!all)} />
-        ) : epic ? (
-          <>
-            <span className={`nw-pill ${c.pill.look}`}>
-              <i aria-hidden="true" />
-              {c.pill.word}
-            </span>
-            <h2 className="nw-say">{c.say}</h2>
-          </>
-        ) : (
-          <h2 className="nw-say">
-            <i className={`nw-d ${c.pill.look}`} aria-hidden="true" />
-            <span className="nw-t">
-              <b>{c.pill.word}</b>
-              {/* A sentence that opens with the word says it once. */}
-              {c.say.startsWith(c.pill.word) ? c.say.slice(c.pill.word.length) : ` ${c.say}`}
-            </span>
-          </h2>
-        )}
-        {line?.under.map((x) => (
-          <p key={x} className="nw-say2" dangerouslySetInnerHTML={{ __html: x }} />
-        ))}
-        {epic ? <EpicBar s={epic} /> : null}
-        {c.html2 ? (
-          <p className="nw-say2" dangerouslySetInnerHTML={{ __html: c.html2 }} />
-        ) : say2 || moreBtn ? (
-          <p className="nw-say2">
-            {say2}
-            {say2 && moreBtn ? ' ' : null}
-            {moreBtn}
-          </p>
-        ) : null}
-        {c.live ? <BuilderLive chat={c.live.chat} /> : null}
+        {c.row ? null : head}
         {m.got ? <Got g={m.got} /> : null}
-        {asks.map((a) => (
+        {(folded && !more ? [] : asks).map((a) => (
           <ItemQuestion key={a.id ?? 'question'} card={a} short={{ more, said: c.asked, ...(slotted ? { slot } : {}) }} />
         ))}
         <RunWaitsCards waits={m.waits} />
@@ -490,19 +528,14 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
           <MovedLine text={moved} />
         </div>
       ) : null}
-      <div className={bare ? 'nw-acts bare' : 'nw-acts'}>
-        {slotted ? <span className="nw-slot" ref={setSlot} /> : null}
-        {bar}
-        {c.note ? <span className="nw-note">{c.note}</span> : null}
-        <span className="nw-ends">
-          {c.ends.map((e) => (
-            <button key={e.to} type="button" className="btn ghost sm" disabled={w.busy || held} title={moveTo(e.to)?.label} onClick={() => press(e.to)}>
-              {e.label}
-            </button>
-          ))}
-          <CardMenu m={m} press={press} starts={starts} open={open} {...(title ? { title } : {})} />
-        </span>
-      </div>
+      {c.row ? (c.note ? <p className="nw-note">{c.note}</p> : null) : (
+        <div className={bare ? 'nw-acts bare' : 'nw-acts'}>
+          {slotted ? <span className="nw-slot" ref={setSlot} /> : null}
+          {bar}
+          {c.note ? <span className="nw-note">{c.note}</span> : null}
+          {ends}
+        </div>
+      )}
       {c.last ? <EpicLast rows={c.last} /> : null}
     </section>
     </MovedFoot>

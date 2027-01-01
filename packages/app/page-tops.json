@@ -798,8 +798,22 @@
         "starts": "agent spend whole"
       },
       "phone": {
-        "above": 1,
+        "above": 0,
         "starts": "agent spend whole"
+      }
+    },
+    {
+      "path": "/admin/money/items",
+      "view": "admin-money-items",
+      "for": "what each work item cost",
+      "at": ".mi-t",
+      "wide": {
+        "above": 2,
+        "starts": "work item worked"
+      },
+      "phone": {
+        "above": 1,
+        "starts": "work item worked"
       }
     },
     {
@@ -836,7 +850,7 @@
       "for": "the hub's settings",
       "at": ".st-row",
       "wide": {
-        "above": 3,
+        "above": 2,
         "starts": "connectors wait for"
       },
       "phone": {
@@ -1004,7 +1018,7 @@
       "for": "the writing rules",
       "at": ".st-row",
       "wide": {
-        "above": 3,
+        "above": 2,
         "starts": "tell writers what"
       },
       "phone": {

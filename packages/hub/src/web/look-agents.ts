@@ -129,7 +129,6 @@ button.dy-name{width:100%;border:0;border-right:1px solid var(--line);font:inher
 .fl-note.bad{color:var(--bad-ink)}
 .fl-empty{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:20px;border:1px dashed var(--line2);border-radius:var(--r-l);color:var(--ink2);margin:0}
 .fl-empty p{margin:0;max-width:70ch}
-.ag-num{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ag-tablebox{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);overflow-x:auto}
 .ag-table,.rn-items{width:100%;border-collapse:collapse;font-size:var(--fs-s)}
 .ag-table th,.rn-items th{padding:10px 14px;text-align:left;font-weight:var(--w-medium);color:var(--muted);border-bottom:1px solid var(--line);white-space:nowrap}

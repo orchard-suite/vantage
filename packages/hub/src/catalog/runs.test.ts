@@ -107,7 +107,7 @@ describe('an item that waits on a catalog run', () => {
     // Nobody's session waits on it yet, so nothing comes back by itself.
     expect(await back()).toBeUndefined();
     await ctx.db.query("update item_rows set waiter = $1::jsonb where key = 'ADA-1'", [JSON.stringify({ run: 'run-a', userId: w.p.userId, agentId: null, at: '2026-12-07T20:00:00Z' })]);
-    expect(await back()).toEqual({ soon: false, on: 'yes', what: 'Apply on shop network' });
+    expect(await back()).toEqual({ soon: false, on: 'yes', what: 'Apply on shop network', yes: { mine: false, href: 'https://catalog.example.com/actions/runs/r1' } });
     await actedOn(ctx, w.p.orgId, w.p.userId, 'orrery/run/r1');
     expect(await back()).toEqual({ soon: true, on: 'job', what: 'Apply on shop network' });
     // The end is read at once, not behind the read the yes queued; then the wait is over, and the wake says the rest.

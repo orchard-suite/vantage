@@ -14,6 +14,8 @@ export interface CutTurn {
   readonly seq: number;
   /** When its person's allowance resets, for a turn that reached it. */
   readonly resetsAt?: string;
+  /** Its person may ask the admins for more. */
+  readonly mayAsk?: true;
   /** When the hub resumes it by itself, once its person asked it to. */
   readonly resumesAt?: string;
 }
@@ -31,7 +33,7 @@ export const saysGoOn = (text: string): boolean => GO_ON.test(text);
 export function foldCut(cut: CutTurn | undefined, e: ConversationEvent, placeOf: (message: string) => number | undefined): CutTurn | undefined {
   switch (e.kind) {
     case 'turn.ended':
-      return e.limit && e.resumable ? { turn: e.turn, limit: e.limit, seq: e.seq, ...(e.resetsAt ? { resetsAt: e.resetsAt } : {}) } : cut;
+      return e.limit && e.resumable ? { turn: e.turn, limit: e.limit, seq: e.seq, ...(e.resetsAt ? { resetsAt: e.resetsAt } : {}), ...(e.mayAsk ? { mayAsk: true } : {}) } : cut;
     case 'sent':
       // The hub sent a run on with the budget its person gave it again.
       if (cut?.limit === 'budget' && e.hub) return undefined;

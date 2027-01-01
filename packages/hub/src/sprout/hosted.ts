@@ -458,11 +458,11 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
               // A chat's turn counts on its person's allowance wherever it ran, a builder's on what agents may spend, and a job's is its run's, which the Jobs room meters against its install's budget.
               const end = await recordHostedTurn(ctx, tx, at, e, key.userId === undefined);
               ended.push(end);
-              // A limit cut its builder's turn, which no person did: it rests, and its item says which limit. One that spent the budget its person gave it says nothing here: the check asks them whether it goes on.
-              if (end.limit && !e.running && (await holdsAt(tx, at))) rests = end.limit === 'budget' ? {} : { why: `Its turn ${ENDED[end.limit]}` };
+              // A limit cut its builder's turn, which no person did: it rests, and its item says which limit.
+              if (end.limit && !e.running && (await holdsAt(tx, at))) rests = { why: `Its turn ${ENDED[end.limit]}` };
               // A message the hub took still waits to go when a turn of the agent's own ends: the conversation works on.
               bodies.push(
-                { kind: 'turn.ended', turn: e.turn, outcome: e.outcome, model: e.model, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error !== undefined ? { error: e.error } : {}), ...(end.limit ? { limit: end.limit } : {}), ...(end.resetsAt ? { resetsAt: end.resetsAt } : {}), ...(e.resumable ? { resumable: true as const } : {}), ...(e.point ? { point: e.point } : {}) },
+                { kind: 'turn.ended', turn: e.turn, outcome: e.outcome, model: e.model, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error !== undefined ? { error: e.error } : {}), ...(end.limit ? { limit: end.limit } : {}), ...(end.resetsAt ? { resetsAt: end.resetsAt } : {}), ...(end.mayAsk ? { mayAsk: true as const } : {}), ...(e.resumable ? { resumable: true as const } : {}), ...(e.point ? { point: e.point } : {}) },
                 { kind: 'state', state: at.held !== null && at.held !== e.turn ? 'working' : e.outcome === 'failed' ? 'failed' : (await actsWaiting(tx, at.id)) > 0 ? 'waiting' : 'done' },
               );
             }

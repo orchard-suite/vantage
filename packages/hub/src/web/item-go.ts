@@ -78,7 +78,7 @@ export async function goLeadOf(ctx: AppContext, p: Principal, f: Found): Promise
   if (!row) return undefined;
   const go = row.go;
   // An agent on its way back to it is its move too, before the check hears of it.
-  const back = row.busy ? undefined : await backOf(ctx, f.item);
+  const back = row.busy ? undefined : await backOf(ctx, f.item, p.userId);
   const busy = row.busy || !!back?.soon || !!(await wakingOf(ctx, f.item));
   const you = go.by === p.userId;
   const name = you ? undefined : (await starterNames(ctx, p.orgId)).get(go.by);

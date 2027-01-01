@@ -6,6 +6,7 @@
  * Work that ended says when, and what proves it.
  */
 import { useState, type FormEvent } from 'react';
+import { WaitsOn } from './item-waits-on.tsx';
 import type { ItemModel, Prop } from '../../../hub/src/web/item-model.ts';
 import type { Asking } from '../../../hub/src/web/public-item.ts';
 import type { LinkGroup } from '../../../hub/src/tracking/related.ts';
@@ -268,9 +269,6 @@ export function PropValue({ p }: { readonly p: Prop }) {
   }
 }
 
-/** Whether what a link names is over: done, or set aside. */
-const isOver = (t: LinkGroup['targets'][number]): boolean => t.state?.cls === 'done' || t.state?.cls === 'parked';
-
 /** One relation in a fold, for a page whose own list of work comes first. */
 function LinkFold({ id, g, n }: { readonly id: string; readonly g: LinkGroup; readonly n?: number }) {
   return (
@@ -460,14 +458,9 @@ export function Rail({ m, asking }: { readonly m: ItemModel; readonly asking?: A
         {m.side.delegation ? <Delegation d={m.side.delegation} me={m.me} /> : null}
       </Fold>
       {groups.flatMap((g) => {
-        if (!epic) return [<LinkList key={g.label} g={g} />];
-        // What it still waits on is on its card, where the card says it; what finished is behind it.
-        const over = g.label === 'Blocked by' ? g.targets.filter(isOver) : [];
-        const left = g.label === 'Blocked by' ? g.targets.filter((t) => !isOver(t) && !m.card.last?.some((r) => r.key === t.text)) : g.targets;
-        return [
-          ...(left.length ? [g.label === 'Blocked by' ? <LinkList key={g.label} g={{ ...g, targets: left }} /> : <LinkFold key={g.label} id={`links-${g.label}`} g={g} />] : []),
-          ...(over.length ? [<LinkFold key="over" id="links-over" n={over.length} g={{ ...g, label: 'Finished before this', targets: over }} />] : []),
-        ];
+        // What an epic still waits on is on its card, where the card says it.
+        if (g.label === 'Blocked by') return [<WaitsOn key={g.label} targets={g.targets.filter((t) => !m.card.last?.some((r) => r.key === t.text))} mine={new Set(m.blockers?.steps.flatMap((x) => (x.yours && x.about ? [x.about] : [])))} />];
+        return [epic ? <LinkFold key={g.label} id={`links-${g.label}`} g={g} /> : <LinkList key={g.label} g={g} />];
       })}
       {m.links?.hidden ? <p className="oi-quiet">{m.links.hidden} more links you may not see.</p> : null}
       {m.author ? <AddLink k={m.key} /> : null}

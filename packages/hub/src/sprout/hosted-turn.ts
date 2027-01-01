@@ -14,7 +14,6 @@ import { maybe, type Db } from '../db/db.ts';
 import type { HostEvent } from '@vantage/host/contract';
 import { hubPolicy } from '../hub-settings.ts';
 import type { TurnLimit } from './contract.ts';
-import { runRoom } from './run-budget.ts';
 import { journalSproutTurn } from './journal-turn.ts';
 import { purseOf, reportBuilder, type Payer } from './purse.ts';
 import { countedAsChat } from '../tracking/spend-place.ts';
@@ -42,6 +41,8 @@ export interface HostedEnd {
   readonly limit?: TurnLimit;
   /** When its person's allowance resets, where that is the limit. */
   readonly resetsAt?: string;
+  /** Its person may ask the admins for more. */
+  readonly mayAsk?: true;
 }
 
 /** The turn's tool calls, from the calls its conversation shows. */
@@ -65,20 +66,17 @@ async function tally(tx: Db, conversationId: string, turn: string): Promise<Tool
   return t;
 }
 
-/** The limit that cut the turn: a cost limit is the run's own budget where that had the least left (run-budget.ts), or what pays for it (purse.ts) where less of that was left than the turn may cost, which is a big job's cap once it grew. */
-async function limitOf(ctx: Pick<AppContext, 'config'>, tx: Db, at: Payer & { readonly id: string }, e: Ended, shared: boolean): Promise<Pick<HostedEnd, 'limit' | 'resetsAt'>> {
+/** The limit that cut the turn: a cost limit is what pays for it (purse.ts) where less of that was left than the turn may cost, which is a builder's own cap, or a big job's once an answer grew. */
+async function limitOf(ctx: Pick<AppContext, 'config'>, tx: Db, at: Payer & { readonly id: string }, e: Ended, shared: boolean): Promise<Pick<HostedEnd, 'limit' | 'resetsAt' | 'mayAsk'>> {
   if (e.limit !== 'cost') return e.limit ? { limit: e.limit } : {};
   const purse = await purseOf(ctx, tx, at);
   const caps = await hubPolicy({ db: tx, config: ctx.config }, at.org_id);
   const grew = await maybe(tx, "select 1 as grew from sprout_events where conversation_id = $1 and body->>'kind' = 'turn.grew' and body->>'turn' = $2 limit 1", [at.id, e.turn]);
   // The hub's caps on a turn hold the shared host alone.
-  const most = !shared ? Infinity : grew ? Math.max(caps.SPROUT_TURN_USD, caps.SPROUT_BIG_JOB_USD) : caps.SPROUT_TURN_USD;
+  const most = !shared ? Infinity : at.works === 'start' ? caps.SPROUT_BUILDER_USD : grew ? Math.max(caps.SPROUT_TURN_USD, caps.SPROUT_BIG_JOB_USD) : caps.SPROUT_TURN_USD;
   // This turn's own cost is not in what was spent yet, so what is left now is what it was let to spend.
-  const run = (await runRoom(tx, at.id))?.left ?? Infinity;
-  // The budget its person gave the run is said first where it is the least: more of it is one press away.
-  if (run < Infinity && run <= most && run <= purse.usd) return { limit: 'budget' };
   if (purse.usd >= most) return { limit: 'cost' };
-  return { limit: 'allowance', ...(purse.resetsAt ? { resetsAt: purse.resetsAt.toISOString() } : {}) };
+  return { limit: 'allowance', ...(purse.resetsAt ? { resetsAt: purse.resetsAt.toISOString() } : {}), ...(purse.mayAsk ? { mayAsk: true as const } : {}) };
 }
 
 /** Keeps the turn's use in the host's transaction, and answers what is kept after it, with the limit that cut it. `shared` is a turn on the shared host. */

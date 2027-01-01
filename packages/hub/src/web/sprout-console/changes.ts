@@ -94,7 +94,7 @@ function settingsWords(before: Bag, after: Bag, title: (app: string) => string):
   return said.length > 1 ? `${said[0]}, and ${said.length - 1} more ${said.length === 2 ? 'change' : 'changes'}` : (said[0] ?? 'changed the settings');
 }
 
-const LIMIT: Readonly<Record<string, string>> = { dailyUsd: 'a day for each person', monthlyUsd: 'a month for each person', orgMonthlyUsd: 'a month for the organization', SPROUT_TURN_USD: 'for a normal answer', SPROUT_BIG_JOB_USD: 'for a big job' };
+const LIMIT: Readonly<Record<string, string>> = { dailyUsd: 'a day for each person', monthlyUsd: 'a month for each person', orgMonthlyUsd: 'a month for the organization', SPROUT_TURN_USD: 'for a Sprout answer', SPROUT_BIG_JOB_USD: 'for a long Sprout answer', SPROUT_BUILDER_USD: 'for one stretch of a builder' };
 
 function wordsOf(r: AuditRow, title: (app: string) => string): string | undefined {
   const d = r.details;

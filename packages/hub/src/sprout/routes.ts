@@ -67,7 +67,6 @@ import { NOTE_MAX_LENGTH } from '../page-comments/contract.ts';
 import { undoTuned } from '../cards/text.ts';
 import { changeOn } from '../voice/uses.ts';
 import { sendComments } from '../page-comments/send.ts';
-import { goesOn } from './goes-on.ts';
 import { dropOffer, pressOffer } from './offer.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { overrides } from '../roles.ts';
@@ -110,7 +109,7 @@ export const SendSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('stop') }),
   z.object({ type: z.literal('answer'), ask: z.string().min(1).max(200), answer: z.object({ answers: z.record(z.string().max(500), z.string().max(2000)).optional(), allow: z.boolean().optional(), note: z.string().max(2000).optional() }) }),
   z.object({ type: z.literal('act'), act: z.string().min(1).max(100), send: z.boolean() }),
-  z.object({ type: z.literal('offer'), offer: z.string().min(1).max(100), start: z.object({ title: z.string().max(400), done: z.array(z.string().max(400)).max(20), brief: z.string().max(8000).optional(), template: z.string().max(200), usd: z.number(), place: z.string().max(400) }).nullable() }),
+  z.object({ type: z.literal('offer'), offer: z.string().min(1).max(100), start: z.object({ title: z.string().max(400), done: z.array(z.string().max(400)).max(20), brief: z.string().max(8000).optional(), template: z.string().max(200), place: z.string().max(400) }).nullable() }),
   z.object({ type: z.literal('voice'), act: z.string().min(1).max(100), to: z.string().max(100) }),
   z.object({ type: z.literal('tuned.undo'), version: z.number().int().positive() }),
   z.object({ type: z.literal('queue.edit'), id: z.string().min(1).max(100), text: Text }),
@@ -156,11 +155,6 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
   const models = readModels(ctx, list);
   const sends = createRateLimiter(SEND_LIMIT.requests, SEND_LIMIT.windowMs);
   const wake = (id: string): void => void chats.wake(id).catch((err: unknown) => ctx.log.error('sprout.wake.failed', { conversationId: id, error: err }));
-  // The person's own words to a run also say that it goes on; an admin who joined speaks for no budget of theirs.
-  const onward = async (p: Principal, row: ConversationRow): Promise<void> => {
-    if (row.user_id === p.userId) await goesOn(ctx, p, row);
-    wake(row.id);
-  };
   // Sprout opens over the app: beneath it is what the conversation is about, or the Desk.
   const page = async (orgId: string, conversation?: ConversationSummary, about?: About): Promise<PageModel> => ({
     title: conversation?.title || 'Sprout',
@@ -433,7 +427,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
         countBeside(s.page);
         // Sent now, it does not wait for the answer under way: that one stops, unless it is already this message's own.
         if (s.now) await chats.control(row.id, { kind: 'stop', unless: id });
-        await onward(p, row);
+        wake(row.id);
         return c.json({ id }, 202);
       }
       case 'comments': {
@@ -442,7 +436,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
         const sent = await sendComments(ctx, o, row, (await canAt(ctx.db, o, row.host)).includes('files'), s.page, s.note);
         const id = await enqueue(ctx.db, row.id, sent.text, { zone: s.zone && knownZone(s.zone) ? s.zone : undefined, attachments: sent.attachments.length ? sent.attachments : undefined });
         ctx.log.info('sprout.comments.sent', { conversationId: row.id, batch: sent.batch.id, comments: sent.batch.comments.length, pictures: sent.attachments.length });
-        await onward(p, row);
+        wake(row.id);
         return c.json({ id, batch: sent.batch.id }, 202);
       }
       case 'stop':
@@ -467,7 +461,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
         const { say } = await changeOn(ctx, p, { conversationId: row.id, ...o }, s.act, s.to);
         await settleAct(ctx, { conversationId: row.id, ...o }, s.act, false);
         const id = await enqueue(ctx.db, row.id, say, {});
-        await onward(p, row);
+        wake(row.id);
         return c.json({ id }, 202);
       }
       case 'tuned.undo':
@@ -486,7 +480,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
       case 'resume': {
         const id = await resumeTurn(ctx.db, row.id, s.turn);
         if (id === undefined) throw new HttpError(409, 'there is nothing to resume now: the turn went on or was put away, or Sprout is at work here');
-        await onward(p, row);
+        wake(row.id);
         return c.json({ id }, 202);
       }
       case 'resume.later':

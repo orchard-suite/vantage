@@ -138,9 +138,9 @@ export function refusal(a: Allowance, o: { readonly sayReset: boolean; readonly 
   const resets = (when: string): string => (o.sayReset ? `; it resets ${when} (${a.timeZone})` : '');
   const more = o.mayAsk ? { mayAsk: true } : undefined;
   if (a.blocked) return new HttpError(403, 'an admin turned the model off for you');
-  if (a.orgMonthly !== null && a.orgMonth >= a.orgMonthly) return new HttpError(429, `the organization has reached this month's limit for the model (${usd(a.orgMonthly)})${resets('on the first of the month')}`);
-  if (a.monthly !== null && a.month >= a.monthly) return new HttpError(429, `you have reached this month's limit for the model (${usd(a.monthly)})${resets('on the first of the month')}`, more);
-  if (a.daily !== null && a.today >= a.daily) return new HttpError(429, `you have reached today's limit for the model (${usd(a.daily)})${resets('at midnight')}`, more);
+  if (a.orgMonthly !== null && a.orgMonth >= a.orgMonthly) return new HttpError(429, `the organization has reached this month's limit for the model${resets('on the first of the month')}`);
+  if (a.monthly !== null && a.month >= a.monthly) return new HttpError(429, `you have reached this month's limit for the model${resets('on the first of the month')}`, more);
+  if (a.daily !== null && a.today >= a.daily) return new HttpError(429, `you have reached today's limit for the model${resets('at midnight')}`, more);
   return undefined;
 }
 

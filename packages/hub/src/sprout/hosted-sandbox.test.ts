@@ -295,7 +295,7 @@ describe('a conversation on the shared host', () => {
     expect((await act({ type: 'resume', turn: 'trn_other' })).status).toBe(409);
     expect((await act({ type: 'resume', turn: first.turn })).status).toBe(202);
     const second = await turnOf('count float', cut);
-    expect(second.words).toContain('reached the most steps one turn may take');
+    expect(second.words).toContain('reached the most steps one stretch of work may take');
     expect(second.words).toMatch(/Go on from where that turn stopped[^]*count till[^]*Count the till\.$/);
     expect(second.words).not.toContain('list due');
     expect((await act({ type: 'resume', turn: first.turn })).status).toBe(409);
@@ -317,7 +317,7 @@ describe('a conversation on the shared host', () => {
     expect(await resumeDue(s.h.t.ctx)).toEqual([c.id]);
     expect(await db.query('select 1 from sprout_resumes')).toEqual([]);
     await advance(s.h.t.ctx, c.id);
-    expect((await turnOf('count vault')).words).toMatch(/spending limit[^]*Count the safe\.$/);
+    expect((await turnOf('count vault')).words).toMatch(/a limit an admin set[^]*Count the safe\.$/);
 
     // Put away, it is not offered again.
     await s.h.say(BEN, c.id, 'Count the shelf.');
@@ -361,7 +361,9 @@ describe('a conversation on the shared host', () => {
     expect(await mayStill()).toBe(1_000_000);
     await s.h.say(BEN, c.id, 'Build the till.');
     const first = await s.take(c.id, 'start');
-    expect(first.command.limits!.usd).toBe(caps.SPROUT_TURN_USD);
+    // A builder's stretch has one limit of its own, and never grows past it.
+    expect(first.command.limits).toMatchObject({ usd: caps.SPROUT_BUILDER_USD });
+    expect(first.command.limits!.more).toBeUndefined();
     await s.up(s.event(c.id, 1, { kind: 'turn.started', turn: first.command.turn!, message: 'Build the till.', model: 'claude-test' }), s.ended(c.id, 2, first.command.turn!, { costUsd: 3 }));
     await s.h.when(c.id, (x) => s.h.ended(x).length === 1);
     expect((await allowance(db, ctx.config, s.h.orgId, ben)).today).toBe(0);

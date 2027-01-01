@@ -60,26 +60,29 @@ export interface ComesBack {
   readonly on: 'yes' | 'job' | 'work';
   /** That job or release, in words; none for one never read, and for other work. */
   readonly what?: string;
+  /** Whose yes it waits on, where that is known: the reader's own or not, and the page it is given on. */
+  readonly yes?: { readonly mine: boolean; readonly href?: string };
 }
 
 /** The states of a catalog run that nobody has to press on: its yes was just given, it is in line, or it runs. */
 const UNDER_WAY: ReadonlySet<string> = new Set(['decided', 'queued', 'running']);
 
 /** Whether an agent comes back to the item by itself once its waits end, and what it waits on until then; none once they ended, which `wakingOf` answers. An item with no waiter costs no read. */
-export async function backOf(ctx: AppContext, s: ItemState): Promise<ComesBack | undefined> {
+export async function backOf(ctx: AppContext, s: ItemState, reader?: string): Promise<ComesBack | undefined> {
   if (!s.waiter || s.questions.length || s.class === 'done' || s.class === 'parked') return undefined;
-  const rows = await ctx.dbRead.query<{ target: string; state: string | null; title: string | null; error: string | null }>(
-    `select l.target, cr.state, cr.title, cr.error from items i join ${WAIT_LINKS} l on l.item_id = i.id
+  const rows = await ctx.dbRead.query<{ target: string; state: string | null; title: string | null; error: string | null; link: string | null; mine: boolean }>(
+    `select l.target, cr.state, cr.title, cr.error, cr.link, coalesce(lower(cr.decider) = (select lower(u.email) from users u where u.id = $2), false) as mine from items i join ${WAIT_LINKS} l on l.item_id = i.id
        left join catalog_runs cr on l.target like 'run:%' and cr.org_id = i.org_id and cr.run_id = split_part(l.target, '#', 2)
       where i.id = $1 and ${UNCLAIMED} and ${OPEN_WAIT} order by l.target`,
-    [s.id],
+    [s.id, reader ?? ''],
   );
   const waits = rows.map((r): ComesBack => {
     const ship = parseShipTarget(r.target);
     if (ship) return { soon: true, on: 'job', what: shipWords(ship) };
     if (!r.target.startsWith('run:')) return { soon: false, on: 'work' };
     const known = !r.error && r.state;
-    return { soon: !!known && UNDER_WAY.has(known), on: known === 'awaiting' ? 'yes' : 'job', ...(r.title ? { what: r.title } : {}) };
+    return { soon: !!known && UNDER_WAY.has(known), on: known === 'awaiting' ? 'yes' : 'job', ...(r.title ? { what: r.title } : {}), ...(known === 'awaiting' ? { yes: { mine: r.mine, ...(r.link ? { href: r.link } : {}) } } : {}) };
   });
-  return waits.find((w) => !w.soon) ?? waits[0];
+  // What the reader can clear now comes first, then whatever nobody works on.
+  return waits.find((w) => w.yes?.mine) ?? waits.find((w) => !w.soon) ?? waits[0];
 }

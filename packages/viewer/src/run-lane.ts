@@ -3,9 +3,11 @@
  * one drawer Today, Builders, and an item share. Each line is a link to its
  * run's page, or, where the page opens its own card, a button the page
  * binds. Its stretches, its busy minutes, its words, and its big moments
- * are drawn inside it.
+ * are drawn inside it. One agent's own work, folded (VAN-5106), is drawn
+ * here too, in the same colors.
  */
 import { RULES } from '@vantage/layout/style';
+import type { FoldedLane } from '@vantage/layout/folded-lane';
 import { minutesText, wordsWide, type LaneMark, type RunLaneLayout, type RunMomentKind } from '@vantage/layout/run-lane';
 import { h } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
@@ -119,6 +121,49 @@ export function drawRunLane(lane: RunLaneLayout, o: RunLaneDraw): HTMLElement {
     }
     o.bind?.(bar, m);
     el.appendChild(bar);
+  }
+  return el;
+}
+
+/** One agent's work, folded (`foldedLane`): each stretch with its steps on its foot, each wait between two, and under them when each stretch began. A picture alone: the words beside it say the same. */
+export function drawFoldedLane(lane: FoldedLane): HTMLElement {
+  const el = h('div', 'fl');
+  el.setAttribute('aria-hidden', 'true');
+  const row = h('div', 'fl-l');
+  for (const s of lane.stretches) {
+    const bar = h('span', s.now ? 'fl-s now' : 'fl-s');
+    bar.style.left = `${s.left}px`;
+    bar.style.width = `${s.width}px`;
+    if (s.long !== undefined) {
+      const long = h('span', 'fl-long');
+      long.style.left = `${s.long}px`;
+      bar.appendChild(long);
+    }
+    for (const b of s.bars) {
+      const i = h('i');
+      i.style.left = `${b.x}px`;
+      i.style.height = `${b.h}px`;
+      bar.appendChild(i);
+    }
+    row.appendChild(bar);
+  }
+  for (const p of lane.pauses) {
+    const gap = h('span', p.person ? 'fl-w you' : 'fl-w');
+    gap.style.left = `${p.left}px`;
+    gap.style.width = `${p.width}px`;
+    if (p.text) gap.appendChild(h('b', undefined, p.text));
+    row.appendChild(gap);
+  }
+  el.appendChild(row);
+  if (lane.axis.length) {
+    const axis = h('div', 'fl-x');
+    for (const a of lane.axis) {
+      const t = h('span', undefined, a.text);
+      if (a.end) t.style.right = '0';
+      else t.style.left = `${a.left}px`;
+      axis.appendChild(t);
+    }
+    el.appendChild(axis);
   }
   return el;
 }

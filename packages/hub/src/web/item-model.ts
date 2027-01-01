@@ -6,6 +6,7 @@
  * the hub rendered.
  */
 import type { Starting } from '@vantage/layout';
+import type { Stretch } from '@vantage/layout/folded-lane';
 import { stateWords } from '../tracking/event-text.ts';
 import type { StartOffer } from '../sprout/item-start.ts';
 import type { ConversationState } from '../sprout/contract.ts';
@@ -225,7 +226,7 @@ export interface ItemModel {
   readonly snooze?: { readonly choices: readonly string[]; readonly until?: string; readonly auto?: boolean; readonly follows?: string };
   /** Its Done when lines not yet met, and a move to done with no note, for the reader's move. */
   readonly move: { readonly open: readonly Prose[]; readonly done?: string };
-  readonly agents?: { readonly runs: RunsShown; readonly floor?: FloorRun };
+  readonly agents?: { readonly runs: RunsShown; readonly floor?: FloorRun; readonly stretches?: readonly Stretch[] };
   readonly reader: string;
   readonly me?: string;
   readonly stale?: FootingChanges;
@@ -515,7 +516,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     watching: m.watching,
     ...(c.class === 'done' || c.class === 'parked' ? {} : { snooze: { choices: choicesOf(ws?.settings).map((x) => x.label), ...(m.snoozed?.until ? { until: untilText(m.snoozed.until), ...(m.snoozed.auto ? { auto: true } : {}) } : {}), ...(m.snoozed?.follows ? { follows: `${m.snoozed.follows.key} ${m.snoozed.follows.title}` } : {}) } }),
     move: { open: (c.criteria ?? []).filter((x) => !x.tick).map((x) => lineProse(x.md ?? x.text, m.keys)), ...(m.doneTo ? { done: m.doneTo } : {}) },
-    ...(m.agents ? { agents: { runs: runsShown(m.agents.runs, m), ...(m.agents.floor ? { floor: m.agents.floor } : {}) } } : {}),
+    ...(m.agents ? { agents: { runs: runsShown(m.agents.runs, m), ...(m.agents.floor ? { floor: m.agents.floor } : {}), ...(m.agents.stretches ? { stretches: m.agents.stretches } : {}) } } : {}),
     reader: m.reader ?? '',
     ...(m.me ? { me: m.me } : {}),
     ...(m.changed ? { stale: m.changed } : {}),

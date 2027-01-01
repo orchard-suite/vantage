@@ -95,7 +95,7 @@ button.nt-on:hover{color:var(--ink)}
 .nt-links{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
 .nt-links a{color:var(--accent-ink);text-underline-offset:3px;overflow-wrap:anywhere}
 .nt-acts{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:2px}
-.nt-turns li{display:grid;grid-template-columns:minmax(0,1fr) 72px 64px;gap:12px;padding:5px 22px 5px 0;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.nt-turns li{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:12px;padding:5px 22px 5px 0;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .nt-turns li>span:nth-child(n+2){text-align:right}
 .nt-turns time{color:inherit}
 .nt-in>.item-runs{margin-top:8px}

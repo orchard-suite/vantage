@@ -13,7 +13,6 @@ export const FLOOR_CARD_CSS = `
 .fcard .now b{font-weight:var(--w-medium)}
 .fcard .meta{display:flex;gap:4px 10px;align-items:center;font-size:var(--fs-xs);color:var(--muted);flex-wrap:wrap}
 .fcard .fc-took{display:inline-flex;align-items:center;gap:4px}
-.fcard .meter{display:flex;align-items:center;gap:8px;font-size:var(--fs-xs);color:var(--muted)}
 .fcard .fact{display:flex;gap:6px}
 .fcard .fact .btn{flex:1;justify-content:center}
 .fcard .fact .fc-open{flex:none;width:32px;padding:0}

@@ -558,6 +558,7 @@ features:
     - POST /api/v1/items/:item/notes/:note/settle
     - POST /api/v1/items/:item/release
     - POST /api/v1/items/:item/restore
+    - GET /api/v1/items/:item/stretches
     - GET /api/v1/items/:item/summary
     - POST /api/v1/items/:item/summary
     - DELETE /api/v1/items/:key/lock
@@ -1697,7 +1698,7 @@ features:
     - GET /api/v1/admin/ai-usage
     - GET /api/v1/admin/ai-usage.csv
     - PUT /api/v1/admin/limits
-    pages: [/admin/money, /admin/money/limits, /admin/money/jobs.csv, /admin/money/jobs/:job, /admin/money.csv, /admin/spend, /admin/revisions]
+    pages: [/admin/money, /admin/money/limits, /admin/money/items, /admin/money/jobs.csv, /admin/money/jobs/:job, /admin/money.csv, /admin/spend, /admin/revisions]
     jobs: [gateway-read]
 - id: health
   title: Health and load

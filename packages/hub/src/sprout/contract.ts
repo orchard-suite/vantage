@@ -202,6 +202,8 @@ export type EventBody =
       readonly limit?: TurnLimit;
       /** When its person's allowance resets, for a turn that reached it (`allowance`). */
       readonly resetsAt?: string;
+      /** They may ask the admins for more (VAN-5021 point 19). */
+      readonly mayAsk?: true;
       /** The hub cut the turn short before it ended by itself, so Resume goes on with it. */
       readonly resumable?: true;
       /** Where Claude Code's session stood at the turn's end, so a person can go back to it. */
@@ -486,7 +488,7 @@ function bodyFits(o: Fields): boolean {
     case 'turn.grew':
       return str(o, 'turn') && num(o, 'usd') && num(o, 'steps') && (o['costUsd'] === undefined || num(o, 'costUsd'));
     case 'turn.ended':
-      return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && (o['limit'] === undefined || ['steps', 'cost', 'allowance', 'budget'].includes(String(o['limit']))) && (o['resumable'] === undefined || o['resumable'] === true) && optStr(o, 'point') && optStr(o, 'resetsAt');
+      return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && (o['limit'] === undefined || ['steps', 'cost', 'allowance', 'budget'].includes(String(o['limit']))) && (o['resumable'] === undefined || o['resumable'] === true) && optStr(o, 'point') && optStr(o, 'resetsAt') && (o['mayAsk'] === undefined || o['mayAsk'] === true);
     case 'rated':
       return str(o, 'turn') && (o['rating'] === null || RATINGS.includes(o['rating'] as Rating));
     case 'resume.set':

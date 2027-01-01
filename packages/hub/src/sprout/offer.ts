@@ -2,8 +2,8 @@
  * Work a person asks for in a chat, handed to an agent of its own
  * (ORC-0069 points 3, 4, 5, and 10). Asked a question, Sprout shows one
  * card; the hub keeps its lines and files nothing. Its person changes any
- * line and presses Start, and that one act writes the item, gives its runs
- * their budget, and starts it on the template the card names. Told to do
+ * line and presses Start, and that one act writes the item and starts it on
+ * the template the card names. Told to do
  * the work, Sprout does the same at once, because the order is the yes.
  * What would hold a start is said on the card before the press, and a
  * start past a full limit waits its turn as any other start does.
@@ -15,7 +15,6 @@ import { whenText } from '../day.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest, conflict, HttpError } from '../http.ts';
 import { hubPolicy } from '../hub-settings.ts';
-import { usd } from '../revise/prices.ts';
 import { usableTemplates } from '../templates/usable.ts';
 import { itemIdOf } from '../tracking/access.ts';
 import { reached } from '../tracking/budget.ts';
@@ -28,10 +27,9 @@ import { keepTitles } from '../writing/title.ts';
 import { itemUrl } from '../web/work-views.ts';
 import { openOnHost } from './hosts.ts';
 import { startOnItem } from './item-start.ts';
-import { OFFER_BRIEF_MAX, OFFER_USD_MAX, type OfferCard, type OfferEnd, type OfferFacts, type OfferPlace, type OfferPress, type OfferWork } from './offer-shape.ts';
+import { OFFER_BRIEF_MAX, type OfferCard, type OfferEnd, type OfferFacts, type OfferPlace, type OfferPress, type OfferWork } from './offer-shape.ts';
 import { placesOf } from './offer-place.ts';
 import { purseOf, type Purse } from './purse.ts';
-import { setRunBudget } from './run-budget.ts';
 import { sproutSettings } from './settings.ts';
 import { append } from './store.ts';
 
@@ -65,15 +63,14 @@ export async function offerFacts(ctx: AppContext, p: Principal, conversationId: 
   const purse = await pays(ctx, p);
   const [makers, places, at, holds, caps] = await Promise.all([makersFor(ctx, p), placesOf(ctx, p, conversationId), openOnHost(ctx.db, p.orgId, p.userId), spendHolds(ctx, p, purse), hubPolicy(ctx, p.orgId)]);
   const of = ctx.config.SPROUT_HOSTED_PER_PERSON;
-  const most = Math.max(caps.SPROUT_BIG_JOB_USD, caps.SPROUT_TURN_USD);
   const waits =
     holds ??
     (at >= of
       ? `You have ${at} of ${of} chats and runs open, which is all you may have at once. It starts when one of them rests.`
-      : purse.usd < most
-        ? `Agents have ${usd(purse.usd)} left to spend for now. If it needs more, it waits until that resets${purse.resetsAt ? `, ${whenText(purse.resetsAt)}` : ''}.`
+      : purse.usd < caps.SPROUT_BUILDER_USD
+        ? `Agents are close to the most they may use for now. If this needs more, it waits until that resets${purse.resetsAt ? `, ${whenText(purse.resetsAt)}` : ''}.`
         : undefined);
-  return { makers, usd: most, runs: { at, of }, places, place: places[0]?.id ?? '', ...(waits ? { waits } : {}) };
+  return { makers, runs: { at, of }, places, place: places[0]?.id ?? '', ...(waits ? { waits } : {}) };
 }
 
 /** The work of a card, checked: Sprout's words and its person's go through the same check. */
@@ -130,7 +127,7 @@ export async function raiseOffer(ctx: AppContext, p: Principal, conversationId: 
   ctx.log.info('sprout.offer.raised', { conversationId, userId: p.userId, offer: id, template: work.template, ordered: input.ordered === true });
   if (!input.ordered) return { offer: id, card };
   try {
-    return { offer: id, card, end: await pressOffer(ctx, p, conversationId, id, { ...work, usd: facts.usd, place: facts.place }) };
+    return { offer: id, card, end: await pressOffer(ctx, p, conversationId, id, { ...work, place: facts.place }) };
   } catch (err) {
     // The person never pressed this card, so none is left for them: Sprout hears why, and its next try shows its own.
     await settle(ctx, conversationId, p, id, { outcome: 'dropped', title: work.title, text: 'This one did not start, and nothing was written.' }, true);
@@ -147,11 +144,10 @@ async function take(ctx: AppContext, p: Principal, conversationId: string, offer
   if (!row) throw conflict('this card was answered already');
 }
 
-/** The person's Start: writes the item from the card's lines as they left them, gives its runs their budget, and starts it. */
+/** The person's Start: writes the item from the card's lines as they left them, and starts it. */
 export async function pressOffer(ctx: AppContext, p: Principal, conversationId: string, offer: string, press: OfferPress): Promise<OfferEnd> {
   const facts = await offerFacts(ctx, p, conversationId);
   const work = workOf(facts.makers, press);
-  if (!(press.usd > 0 && press.usd <= OFFER_USD_MAX)) throw badRequest(`what it may spend is more than $0 and at most $${OFFER_USD_MAX}`);
   const place = facts.places.find((x) => x.id === press.place);
   if (!place) throw badRequest(facts.places.length ? 'that is not a list you may add work to; pick another' : 'you have no list to keep this work in; ask an admin for a space of your own');
   const list = (await kindsFor(ctx, p)).find((k) => k.address === place.id)!;
@@ -160,7 +156,6 @@ export async function pressOffer(ctx: AppContext, p: Principal, conversationId: 
   try {
     key = (await put(ctx, p, { kind: list.address, title: work.title, body: bodyOf(work), owner: 'me', labels: withRequired(list.definition, {}) }, `${offer}:file`)).key;
     const itemId = (await itemIdOf(ctx, p.orgId, key))!;
-    await setRunBudget(ctx.db, p.orgId, itemId, Math.round(press.usd * 100) / 100);
     await ctx.db.query('update sprout_offers set item_id = $2, work = $3::jsonb where id = $1', [offer, itemId, JSON.stringify(work)]);
   } catch (err) {
     // Nothing started, so the card waits again as it was.

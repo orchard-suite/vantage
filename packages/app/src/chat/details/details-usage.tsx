@@ -8,7 +8,8 @@
  * size, so the context row counts tokens with no bar.
  */
 import type { ReactNode } from 'react';
-import type { Conversation } from '../state/conversation.ts';
+import type { Conversation, EntryOf } from '../state/conversation.ts';
+import { compactionLine } from '../timeline/compaction.ts';
 import { cn } from '../ui/cn.ts';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { ThreadDetailsSection } from './details-parts.tsx';
@@ -108,12 +109,16 @@ export function ThreadDetailsUsage({ conversation, now }: { readonly conversatio
 
 export function ThreadDetailsContext({ conversation }: { readonly conversation: Conversation | undefined }) {
   const used = contextTokens(conversation);
-  if (used === null) return null;
-  const value = formatTokens(used);
+  // What the hub compacted while the conversation was quiet: the timeline leaves it out.
+  const quiet = conversation?.entries.findLast((e): e is EntryOf<'compacted'> => e.kind === 'compacted' && e.quiet === true);
+  if (used === null && !quiet) return null;
+  const value = formatTokens(used ?? 0);
+  const line = quiet && compactionLine(quiet);
   return (
     <ThreadDetailsSection headingId="thread-details-context-heading" title="Context window" showHeading={false} data-thread-details-compact-rows>
       <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
-        <UsageRow label="Context" fill={null} tone={null} value={value} tooltip={<span className="text-ink">{`Context: ${used.toLocaleString()} tokens used by the last answer`}</span>} />
+        {used === null ? null : <UsageRow label="Context" fill={null} tone={null} value={value} tooltip={<span className="text-ink">{`Context: ${used.toLocaleString()} tokens used by the last answer`}</span>} />}
+        {line ? <UsageRow label="Compacted" fill={null} tone={null} value={line.tokens ? `${line.tokens.before} → ${line.tokens.after}` : 'While quiet'} tooltip={<span className="text-ink">{line.label}</span>} /> : null}
       </div>
     </ThreadDetailsSection>
   );

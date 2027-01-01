@@ -61,6 +61,7 @@ pictures:
   - {name: sa-safety, at: /admin/sprout/safety, size: {width: 1300, height: 1200}, crop: {x: 218, height: 700}}
   - {name: every-limit, at: '/admin/money/limits', size: {width: 1300, height: 1400}, crop: {x: 218, height: 560}}
   - {name: money-spaces, at: /admin/money/limits, size: {width: 1300, height: 2400}, steps: [{press: 'text "Change" in css .mn-limits > li:has-text("Builder spend, each space")'}], of: 'css .mn-limits > li:has-text("Builder spend, each space")', pad: 8}
+  - {name: money-items, at: /admin/money/items, size: {width: 1300, height: 1000}, crop: {x: 218, height: 380}}
   - {name: kept-list, at: /sprout/records, crop: {height: 330}}
   # Health
   - {name: health-top, at: /admin/health, crop: {x: 218, height: 560}}

@@ -77,8 +77,6 @@ export interface Turn {
   readonly things?: TurnThings;
   /** The person's thumb under its answer. */
   readonly rating?: Rating;
-  /** It turned out to be a big job and moved to a bigger budget of `usd`; `costUsd` is what it had spent by then. */
-  readonly grew?: { readonly usd: number; readonly costUsd?: number };
 }
 
 /** A message written while Sprout worked: it waits, and may still be edited or dropped. */
@@ -313,7 +311,6 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
       // The copy's turns ran in the session it came from: none of them is gone back to, or forked again, here.
       return { ...c, ...at, session: null, turns: pointless(c.turns), entries: [...c.entries.map(closed), { kind: 'forked', id: `forked:${e.seq}`, seq: e.seq, at: e.at, from: e.from, title: e.title }] };
     case 'turn.grew':
-      return { ...c, ...at, turns: c.turns.map((t) => (t.id === e.turn ? { ...t, grew: { usd: e.usd, ...(e.costUsd !== undefined ? { costUsd: e.costUsd } : {}) } } : t)) };
     case 'resume.set':
     case 'resume.dropped':
       return { ...c, ...at };

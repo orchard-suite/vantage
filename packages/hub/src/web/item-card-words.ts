@@ -3,6 +3,8 @@
  * (VAN-5084): a count as a word, a place in a row as a word, and the names
  * of the acts a person says another way than the work type does.
  */
+import { whenText } from '../day.ts';
+import type { ItemFacts } from './item-acts.ts';
 import type { RunOutcome } from '../tracking/run-shape.ts';
 
 const COUNTS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'] as const;
@@ -18,6 +20,28 @@ export const plural = (n: number, one: string): string => `${n} ${one}${n === 1 
 
 /** The button that starts everything in an item's way, in order. `own` says the item itself is one of them. */
 export const chainLabel = (n: number, own: boolean): string => (own ? (n === 2 ? 'Start both, in order' : `Start all ${n}, in order`) : n === 1 ? 'Start what it waits on' : `Start the ${num(n).toLowerCase()} it waits on`);
+
+/** A moment as a sentence says it: today's by its clock alone. */
+export const since = (at: string): string => whenText(at).replace(/^today, /, '');
+export const on = (day: string): string => (/^(today|yesterday|tomorrow)$/.test(day) ? day : `on ${day}`);
+/** When something ended, as a sentence says it: a near day with its clock, any other by its day alone. */
+export const ended = (at: string): string => {
+  const [, day = '', clock = ''] = /^(.*), (\d+:\d+ [AP]M)/.exec(whenText(at)) ?? [];
+  return on(day) === day ? `${day} at ${clock}` : on(day);
+};
+
+/** Where the shaping stands with Sprout, in a sentence or two: what it does, or what the reader does next. */
+export function shapes(open: NonNullable<ItemFacts['sprout']>['open']): string {
+  const then = 'Once the design is written, you approve it to build.';
+  if (!open) return 'Sprout drafts the design with you. Then you approve it to build.';
+  const a = open.answered;
+  const got = a?.pick ? `You chose "${a.pick}". ` : a ? 'Its question is answered. ' : '';
+  if (a && !a.heard) return `${got}Sprout has not picked it up yet: press Continue in Sprout.`;
+  if (open.state === 'working') return `${got}Sprout is working on it now. ${then}`;
+  if (open.state === 'waiting') return 'Sprout waits on your reply in the chat.';
+  if (open.state === 'failed') return 'Sprout stopped on an error. Continue in Sprout to go on.';
+  return `Sprout has stopped, and the chat waits for you. ${then}`;
+}
 
 export const WORDS = {
   /** Start past what it waits on. */
@@ -41,9 +65,8 @@ export const WORDS = {
   /** A builder at work: a look is offered, and nothing waits on one. */
   watch: 'Watch it work',
   on: 'A builder is on it. You can move on.',
-  /** Under it, on the item's page, and in a chat, where the chat itself is what stays free. */
+  /** Under it, until its own conversation says what it does now. */
   away: 'It works in the background. Your Inbox tells you if it needs you, and when it is done.',
-  awayInChat: 'It works in the background, and this chat stays free. Your Inbox tells you if it needs you, and when it is done.',
   /** How a run's try ended, after "The agent's second try". */
   ended: { done: 'finished', failed: 'stopped before it finished', waiting: 'stopped to ask', aborted: 'was stopped', budget: 'stopped. It ran out of budget' } satisfies Record<RunOutcome, string>,
 } as const;

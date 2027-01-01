@@ -15,6 +15,8 @@ export interface RunWork {
   readonly title: string;
   readonly url?: string;
   readonly says: string;
+  /** Whose yes it waits on, by email. */
+  readonly decider?: string;
 }
 
 interface Row {
@@ -23,6 +25,7 @@ interface Row {
   readonly title: string | null;
   readonly link: string | null;
   readonly asked: string | null;
+  readonly decider: string | null;
   readonly ended_at: Date | null;
   readonly read_at: Date;
 }
@@ -40,13 +43,13 @@ export async function runItems(db: Db, item: Pick<ItemState, 'id' | 'links'>, re
   const targets = item.links.filter((l) => rels.includes(l.rel) && isRun(l.target)).map((l) => l.target);
   if (!targets.length) return [];
   const idOf = (target: string): string => target.slice(target.indexOf('#') + 1);
-  const rows = await db.query<Row>('select r.run_id, r.state, r.title, r.link, r.asked, r.ended_at, r.read_at from catalog_runs r join item_rows i on i.org_id = r.org_id where i.id = $1 and r.run_id = any($2::text[])', [item.id, targets.map(idOf)]);
+  const rows = await db.query<Row>('select r.run_id, r.state, r.title, r.link, r.asked, r.decider, r.ended_at, r.read_at from catalog_runs r join item_rows i on i.org_id = r.org_id where i.id = $1 and r.run_id = any($2::text[])', [item.id, targets.map(idOf)]);
   const by = new Map(rows.map((r) => [r.run_id, r]));
   return targets.map((target) => {
     const r = by.get(idOf(target));
     const well = !!r?.ended_at && r.state === 'succeeded';
     const title = r?.asked ?? r?.title ?? 'An action in Orrery';
-    return { key: title, class: well ? 'done' : r?.ended_at ? 'parked' : 'in-progress', since: new Date(r?.ended_at ?? r?.read_at ?? 0).toISOString(), grade: well ? 'proven' : null, run: { target, title, ...(r?.link ? { url: r.link } : {}), says: saysOf(r) } };
+    return { key: title, class: well ? 'done' : r?.ended_at ? 'parked' : 'in-progress', since: new Date(r?.ended_at ?? r?.read_at ?? 0).toISOString(), grade: well ? 'proven' : null, run: { target, title, ...(r?.link ? { url: r.link } : {}), says: saysOf(r), ...(r?.decider && !r.ended_at && r.state === 'awaiting' ? { decider: r.decider } : {}) } };
   });
 }
 

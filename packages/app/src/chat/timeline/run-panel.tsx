@@ -66,7 +66,7 @@ export function RunPanel({ href, stuck, otherwise }: { readonly href: string; re
           </a>
         </h3>
         {stuck && m.cls === 'not-started' && !m.sprout?.open ? <p className="nw-quiet rp-part">{stuck}</p> : null}
-        <ItemCard m={m} inChat />
+        <ItemCard m={m} />
         {lines.length ? (
           <details key={ended ? 'ended' : 'open'} className="rp-part" open={!ended || met < lines.length}>
             <summary>

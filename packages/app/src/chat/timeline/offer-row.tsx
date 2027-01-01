@@ -1,7 +1,7 @@
 /**
  * The card for work a chat hands to an agent of its own (ORC-0069 point 3):
- * what will exist, how anyone can tell it is done, who makes it, what it
- * may spend, and where it is kept, each a line the person may change. Start
+ * what will exist, how anyone can tell it is done, who makes it, and where
+ * it is kept, each a line the person may change. Start
  * writes and starts it in one act; until then nothing is written. What
  * would keep it from starting at once is said before the press, read again
  * as the person comes back to the page. Once pressed it is the run's live
@@ -9,7 +9,7 @@
  * own.
  */
 import { createContext, use, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
-import { OFFER_BRIEF_MAX, OFFER_USD_MAX, type OfferEnd, type OfferFacts, type OfferOutcome, type OfferPress } from '../../../../hub/src/sprout/offer-shape.ts';
+import { OFFER_BRIEF_MAX, type OfferEnd, type OfferFacts, type OfferOutcome, type OfferPress } from '../../../../hub/src/sprout/offer-shape.ts';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
 import { Input } from '../ui/input.tsx';
@@ -106,16 +106,14 @@ function OfferForm({ row }: { readonly row: TimelineRowOf<'offer'> }) {
   const [done, setDone] = useState(work.done.join('\n'));
   const [brief, setBrief] = useState(work.brief ?? '');
   const [template, setTemplate] = useState(work.template);
-  const [usd, setUsd] = useState(String(raised.usd));
   const [place, setPlace] = useState(raised.place);
   const [busy, setBusy] = useState<'start' | 'drop' | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
 
   const lines = linesOf(done);
-  const spend = Number(usd);
   const at = facts.places.find((p) => p.id === place);
   const holds = at?.waits ?? facts.waits;
-  const whole = title.trim() !== '' && lines.length > 0 && spend > 0 && spend <= OFFER_USD_MAX && at !== undefined;
+  const whole = title.trim() !== '' && lines.length > 0 && at !== undefined;
 
   const answer = (start: OfferPress | null): void => {
     if (!on || busy !== null) return;
@@ -131,7 +129,7 @@ function OfferForm({ row }: { readonly row: TimelineRowOf<'offer'> }) {
   };
   const press = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
-    if (whole) answer({ title: title.trim(), done: lines, ...(brief.trim() ? { brief: brief.trim() } : {}), template, usd: spend, place });
+    if (whole) answer({ title: title.trim(), done: lines, ...(brief.trim() ? { brief: brief.trim() } : {}), template, place });
   };
 
   return (
@@ -148,21 +146,16 @@ function OfferForm({ row }: { readonly row: TimelineRowOf<'offer'> }) {
           <textarea id={`${id}-brief`} className={cn(BOX, 'field-sizing-content max-h-40 min-h-15 resize-none py-1.5 leading-relaxed')} rows={3} maxLength={OFFER_BRIEF_MAX} value={brief} onChange={(e) => setBrief(e.currentTarget.value)} />
         </Line>
       ) : null}
-      <div className="grid grid-cols-2 items-end gap-3">
-        <Line label="Made by" htmlFor={`${id}-maker`}>
-          <select id={`${id}-maker`} className={cn(BOX, 'h-8.5 sm:h-7.5')} value={template} onChange={(e) => setTemplate(e.currentTarget.value)}>
-            {facts.makers.some((m) => m.name === template) ? null : <option value={template}>{template}</option>}
-            {facts.makers.map((m) => (
-              <option key={m.name} value={m.name}>
-                {m.title}
-              </option>
-            ))}
-          </select>
-        </Line>
-        <Line label="May spend up to, in US dollars" htmlFor={`${id}-usd`}>
-          <Input id={`${id}-usd`} type="number" inputMode="decimal" min={0.5} max={OFFER_USD_MAX} step="any" required value={usd} onChange={(e) => setUsd(e.currentTarget.value)} />
-        </Line>
-      </div>
+      <Line label="Made by" htmlFor={`${id}-maker`}>
+        <select id={`${id}-maker`} className={cn(BOX, 'h-8.5 sm:h-7.5')} value={template} onChange={(e) => setTemplate(e.currentTarget.value)}>
+          {facts.makers.some((m) => m.name === template) ? null : <option value={template}>{template}</option>}
+          {facts.makers.map((m) => (
+            <option key={m.name} value={m.name}>
+              {m.title}
+            </option>
+          ))}
+        </select>
+      </Line>
       <Line label="Kept in" htmlFor={`${id}-place`}>
         <select id={`${id}-place`} className={cn(BOX, 'h-8.5 sm:h-7.5')} value={place} onChange={(e) => setPlace(e.currentTarget.value)}>
           {at ? null : <option value={place}>Pick a list</option>}

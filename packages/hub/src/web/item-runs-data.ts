@@ -9,6 +9,8 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Found } from '../tracking/access.ts';
 import type { LaneRun } from '@vantage/layout';
+import type { Stretch } from '@vantage/layout/folded-lane';
+import { stretchesOf } from '../sprout/stretches.ts';
 import { floorRuns, type FloorRun } from '../floor/read.ts';
 import { laneRunOf, withBusy } from '../floor/lane.ts';
 import { roundsOf, type Round } from '../tracking/item-runs.ts';
@@ -57,6 +59,8 @@ export interface ItemAgents {
   /** The run working it now, or stopped on it, as the Floor reads it. */
   readonly floor?: FloorRun;
   readonly delegation?: DelegationBox;
+  /** How the builder the hub runs for it worked, and what it waited on (sprout/stretches.ts). */
+  readonly stretches?: readonly Stretch[];
 }
 
 /** The delegation in words: who handed it to which agent, and the acts the agent's standing delegation over it opens and shuts. */
@@ -74,10 +78,11 @@ async function delegationOf(ctx: AppContext, f: Found): Promise<DelegationBox | 
 export async function itemAgents(ctx: AppContext, p: Principal, f: Found, author: boolean): Promise<ItemAgents> {
   const [question, ...more] = f.item.questions.length ? await questionsOf(ctx, p, f) : [];
   const approvals = await approvalCards(ctx, p, f);
-  const [rounds, floor, delegation] = await Promise.all([
+  const [rounds, floor, delegation, stretches] = await Promise.all([
     wholeHistory(ctx, f).then((history) => roundsOf(ctx, f, history ? { history } : {})),
     floorRuns(ctx, p, { item: f.item.id, limit: 5 }),
     delegationOf(ctx, f),
+    stretchesOf(ctx, p, f),
   ]);
   const working = floor.find((r) => r.state === 'working' && r.item?.key === f.item.key) ?? floor.find((r) => r.state === 'stopped' && r.item?.key === f.item.key);
   const lane = await laneOf(ctx, p, floor);
@@ -85,6 +90,7 @@ export async function itemAgents(ctx: AppContext, p: Principal, f: Found, author
     runs: { api: `/api/v1/items/${encodeURIComponent(f.item.key)}`, rounds: rounds.rounds, total: rounds.total, live: f.item.live, author, ...(question ? { question } : {}), ...(more.length ? { more } : {}), ...(approvals.cards.length ? { approvals: approvals.cards, decides: approvals.decides } : {}), ...(lane ? { lane } : {}) },
     ...(working ? { floor: working } : {}),
     ...(delegation ? { delegation } : {}),
+    ...(stretches.length ? { stretches } : {}),
   };
 }
 

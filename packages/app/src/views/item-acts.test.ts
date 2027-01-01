@@ -187,7 +187,7 @@ describe('what a person can do with an item', () => {
     const soon = back({ soon: true, on: 'job', what: 'Apply on shop network' });
     expect([soon.at, soon.pill.word, soon.say, soon.say2, soon.bar, soon.menuStart]).toEqual(['back', 'Building', 'The agent is starting back up.', 'It goes on when Apply on shop network finishes. Nothing for you to do.', [{ kind: 'talk', id: 'cnv_1', label: 'Open the conversation', tone: 'plain' }], false]);
     const later = back({ soon: false, on: 'yes', what: 'Apply on shop network' });
-    expect([later.pill.word, later.say, later.say2, later.bar.some((b) => b.kind === 'start'), later.menuStart]).toEqual(['Waiting', 'The agent comes back by itself.', 'It goes on after a yes to Apply on shop network.', false, true]);
+    expect([later.pill.word, later.say, later.say2, later.bar.some((b) => b.kind === 'start'), later.menuStart]).toEqual(['Waits on an approval', 'Waits on an approval.', "Apply on shop network needs someone else's yes. It starts again by itself.", false, true]);
     // While its turn runs it is building, in its word too, whatever step the item stands in; while it waits on a reply, the reply is the one main button, and no Start is offered beside either.
     const [works, asks] = [item({ ...ours, ...started('working') }).card, item({ ...ours, ...started('waiting') }).card];
     expect([works.at, works.pill.word, works.say, asks.at, asks.pill.word]).toEqual(['building', 'Building', 'A builder is on it. You can move on.', 'sprout-asks', 'Needs your answer']);

@@ -14,7 +14,7 @@ export default {
     const chat = await createConversation(hub.ctx.db, { orgId: ada.principal.orgId, userId: ada.userId }, '', SHARED_HOST);
     const done = ['Each store enters its count on a phone', 'A count that is off by more than $5 says so at once', 'The office sees all four counts on one page'];
     const { offer, card } = await raiseOffer(hub.ctx, ada.principal, chat.id, { title: 'An app where each store counts its till', done, template: 'app-builder' });
-    const { href } = await pressOffer(hub.ctx, ada.principal, chat.id, offer, { ...card.work, usd: card.facts.usd, place: card.facts.place });
+    const { href } = await pressOffer(hub.ctx, ada.principal, chat.id, offer, { ...card.work, place: card.facts.place });
     await tick(hub.ctx, ada.principal, decodeURIComponent(href!.split('/').at(-1)!), { criterion: 1, check: 'A count entered on a phone was kept' }, 'tick-1');
   },
   messages: ['How is the app for counting the tills going?'],

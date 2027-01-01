@@ -15,7 +15,7 @@ import { append, HUB, stateById } from './store.ts';
 import { kindById } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { hubAsksOf } from './questions.ts';
-import { spentQuestion, stoppedQuestion } from './hub-questions.ts';
+import { stoppedQuestion } from './hub-questions.ts';
 import { stopsOf } from './stop-words.ts';
 import { put } from './write.ts';
 import { keepGo, takeGo } from './go-give.ts';
@@ -33,13 +33,13 @@ interface Stopped {
 
 const named = (g: Pick<Stopped, 'key' | 'title'>): string => `${g.key} (${g.title})`;
 
-/** Asks the person who started it, on the item that stopped, whether to try it again or let it go: the question holds that item alone. Answers the question's id. `within` names the running plan it is a piece of. One whose runs spent their budget is asked about that. */
-export async function askStopped(tx: Db, orgId: string, by: string, within: string | undefined, g: Stopped & { readonly spent?: number }, tries: number, host: boolean): Promise<string | undefined> {
+/** Asks the person who started it, on the item that stopped, whether to try it again or let it go: the question holds that item alone. Answers the question's id. `within` names the running plan it is a piece of. */
+export async function askStopped(tx: Db, orgId: string, by: string, within: string | undefined, g: Stopped, tries: number, host: boolean): Promise<string | undefined> {
   const goal = await stateById(tx, g.id, true);
   const kind = goal && (await kindById(tx, goal.kindId));
   if (!goal || !kind) return undefined;
   const members = await membersOf(tx, orgId, kind.definition);
-  const question = g.spent === undefined ? stoppedQuestion(within, named(g), tries, await stopsOf(tx, g.id, tries), host) : spentQuestion(named(g), g.spent);
+  const question = stoppedQuestion(within, named(g), tries, await stopsOf(tx, g.id, tries), host);
   const after = await hubAsksOf(tx, orgId, goal, [{ kind: 'user', id: by }], question, (x) => namedBy(kind.definition, x, members));
   return after.questions.find((q) => !goal.questions.some((o) => o.id === q.id))?.id;
 }

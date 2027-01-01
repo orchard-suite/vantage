@@ -106,7 +106,7 @@ Some things are more than Sprout can make in a conversation, such as an app. An 
 
 Sprout writes down what you would get and shows it on a card.
 
-![A card with the work, what it may spend, and Start](pictures/sprout-hands.webp)
+![A card with the work, when it is done, and Start](pictures/sprout-hands.webp)
 
 | Line | What it says |
 |---|---|
@@ -114,13 +114,12 @@ Sprout writes down what you would get and shows it on a card.
 | **It is done when** | What must be true, one line for each. The agent works until every line is |
 | **What it needs to know** | What you told Sprout. The agent does not read your conversation, so add what is missing |
 | **Made by** | The agent, by what it makes |
-| **May spend up to** | The most this work may cost. It stops there and asks you |
 | **Kept in** | The list you find it in later. It is the list of the space you are in, or your own tasks |
 
 1. Change any line that is wrong.
 2. Press **Start**. Nothing is written before you do.
 
-If it cannot start at once, the card says why before you press. You can still press **Start**. It waits its turn and starts by itself. This work spends what your organization lets agents spend, not your own limit for conversations.
+If it cannot start at once, the card says why before you press. You can still press **Start**. It waits its turn and starts by itself. This work never uses up your own limit for conversations.
 
 If you do not want it, press **Not now**.
 
@@ -138,7 +137,17 @@ Once the work starts, a builder is on it. A builder is an agent that works by it
 
 ![The card of started work, while a builder is on it](pictures/sprout-builder.webp)
 
-Under the first line you see the step it is on now, how long it has worked, and how many steps it took. These move by themselves.
+Under the first line you see what it does now. Under that is its pulse: one line that shows how the work went, oldest on the left.
+
+| In the pulse | What it means |
+|---|---|
+| A green block | It worked. Each small bar is a few minutes, and a taller bar is more steps |
+| A darker green | It has been at it for a long time. That is normal for bigger work |
+| A striped amber block | It waited for a person, and for how long |
+| A thin line with a time | It was paused. Nothing ran |
+| A block with a border | It works now |
+
+Press the pulse to see each part as a line, with when it began.
 
 Press **Watch it work** to see all of it. The builder opens beside your conversation, and yours stays where it is. On a small screen it opens over your conversation. Close it at any time. It works on.
 
@@ -160,9 +169,9 @@ The item's own page shows the same questions. Answer in either place, and the ot
 
 Press the name of the work to open its page. You can also ask Sprout "How is that going?" It knows how your work stands.
 
-### When it spent what you gave it
+### When the work is long
 
-It stops, and a question comes to your [Inbox](view:inbox). Press **Try it again** to let it spend the same amount once more, or **Let it go** to end it. What it made so far is kept.
+You do not have to do anything. A builder may pause and go on by itself, many times. It comes to you only when it needs something from you.
 
 ## Check what it did
 
@@ -424,9 +433,8 @@ Only you can read your conversations, unless your organization keeps them as rec
 
 | It says | What to do |
 |---|---|
-| You reached your limit | Wait until the next day or month, or press **Ask for more** |
-| It spent what you gave it | Press **Resume** to let it spend the same again |
-| It was cut short | Press **Resume**, and it goes on from where it was |
+| You have used today's Sprout | Press **Go on tomorrow**, and it goes on by itself. Or press **Ask for more** |
+| It paused part way | Press **Keep going**, and it goes on from where it was |
 | It is waiting for a machine | Wake the computer it runs on |
 | It cannot open something | Ask the owner of that space to let you in |
 

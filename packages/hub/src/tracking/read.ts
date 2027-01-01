@@ -265,7 +265,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     alignmentOn(ctx.dbRead, item),
     resumeOf(ctx, item),
     wakingOf(ctx, item),
-    backOf(ctx, item),
+    backOf(ctx, item, f.caller.userId),
     moneyOf(ctx, p, item, def),
     requestCard(ctx.db, def, item),
     contactsOf(ctx.db, item.id),

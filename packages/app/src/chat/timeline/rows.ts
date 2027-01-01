@@ -261,6 +261,8 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
         case 'note':
           return { kind: 'note', id: entry.id, entry };
         case 'compacted':
+          // What the hub did while nobody was there is in the details panel (details-usage.tsx).
+          if (entry.quiet) return null;
           return { kind: 'context-compaction', id: entry.id, at: entry.at, ...compactionLine(entry) };
         case 'moved':
           return { kind: 'event', id: entry.id, at: entry.at, event: { type: 'moved', label: movedLabel(entry.why, agent) } };

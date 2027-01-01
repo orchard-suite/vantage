@@ -69,6 +69,22 @@ The first row is the one that frees the most work. "3 wait on it" means three it
 
 This is the part of the page to look at every day.
 
+## See how the work went {#pulse}
+
+Open an item that an agent works on. The card at the top says what it does now. Under that is its pulse, oldest on the left: green where it worked, striped amber where it waited for a person, and a thin line where it was paused.
+
+![An item's card with the pulse of its work](pictures/item-pulse.webp)
+
+Press the pulse to see each part with its time.
+
+When the agent is not at work, the card says why, and who can move it on:
+
+| The card says | Who acts |
+|---|---|
+| **Waits on you** | You. The button beside it opens what it needs |
+| **Waits on other work** | Nobody. It goes on by itself when that work is done |
+| **Stopped** | You. Read why, then press **Try again** |
+
 ## Write to an agent that waits on you {#agent-waits}
 
 **Today's runs**, at the foot of the same page, has one line for each agent. A line that says **waits on you** has a blue button where the line for now is.
@@ -176,8 +192,6 @@ Vantage starts it once more by itself. If it stops a second time with nothing ne
 
 - **Try it again** starts it fresh. Do this if you fixed what stopped it.
 - **Let it go** leaves the item open with nobody on it.
-
-Work you started from a conversation with Sprout can also stop because it spent what you gave it. Then **Try it again** lets it spend the same amount once more. See [Have something bigger made](view:sprout#bigger-work).
 
 Read the agent's last note before you choose. If it stopped at the same step twice, the item is often too large or unclear. Split it, or write what done means more plainly.
 

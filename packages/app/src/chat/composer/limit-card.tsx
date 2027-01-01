@@ -2,27 +2,20 @@
  * The turn a limit cut short, held over the message box until its person
  * goes on with it or puts it away (VAN-5094). It stays through
  * whatever is said after it, names the message it worked on once that is
- * out of sight, and Resume goes on with that turn and no other. T3 Code's
- * recovery notice shows only while the limited turn is the last.
+ * out of sight, and Keep going goes on with that turn and no other. It says
+ * what happened and what to press, never what the turn cost (VAN-5106). A
+ * builder has none: the hub starts it again by itself. T3 Code's recovery
+ * notice shows only while the limited turn is the last.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { whenText } from '../../../../hub/src/day.ts';
+import { dayOf, dayText, minuteText, whenText } from '../../../../hub/src/day.ts';
 import type { CutTurn } from '../../../../hub/src/sprout/cut.ts';
-import type { TurnLimit } from '../../../../hub/src/sprout/contract.ts';
 import { plainWords } from '../../../../hub/src/sprout/chat-links.ts';
 import { cutAsk, rests, type Conversation } from '../state/conversation.ts';
-import { CustomSnoozeDialog, resolveSnoozePresets, SnoozeMenuItems } from '../list/snooze-menu.tsx';
 import { Button } from '../ui/button.tsx';
 import { PauseIcon } from '../ui/icons.tsx';
-import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuTrigger } from '../ui/menu.tsx';
+import { askForMore } from '../thread/ask-more.ts';
 import type { ComposerBannerStackItem } from './banner.tsx';
-
-const TITLES: Readonly<Record<TurnLimit, string>> = {
-  steps: 'Step limit reached',
-  cost: 'Cost limit reached',
-  allowance: 'Spending limit reached',
-  budget: 'It spent what you gave it',
-};
 
 /** What the person can do about the turn. */
 interface LimitActs {
@@ -30,7 +23,6 @@ interface LimitActs {
   /** Has the hub resume it once the limit resets, or takes that back. */
   readonly later: (on: boolean) => void;
   readonly drop: () => void;
-  readonly snooze: (until: string) => void;
 }
 
 interface LimitCardInput {
@@ -48,14 +40,21 @@ interface LimitCardInput {
   readonly agent: string;
 }
 
-/** What the card tells the person to do, after the message it names. */
+/** Whether the limit starts over as today ends, so it is the day's. */
+const endsToday = (at: string): boolean => ['today', 'tomorrow'].includes(dayText(dayOf(at)));
+
+/** When more comes, short: the minute alone for tonight's. */
+const resetText = (at: string): string => (endsToday(at) ? minuteText(at) : whenText(at));
+
+/** What happened, and what is there to press, after the message it names. */
 function limitWords({ cut, busy, holds, agent }: Pick<LimitCardInput, 'cut' | 'busy' | 'holds' | 'agent'>): string {
-  if (cut.resumesAt && holds) return `The limit resets ${whenText(cut.resumesAt)}. ${agent} goes on by itself then.`;
-  if (cut.resetsAt && holds) return `It resets ${whenText(cut.resetsAt)}. Resume it then, or have ${agent} go on by itself.`;
-  if (cut.limit === 'budget') return 'It is not done. Press Resume to let it spend the same again, or put it away.';
-  if (busy) return `You can resume it once ${agent} is done here.`;
-  return `Press Resume, or tell ${agent} to keep going.`;
+  if (cut.resumesAt && holds) return `${agent} goes on by itself at ${resetText(cut.resumesAt)}. Your work is kept.`;
+  if (cut.resetsAt && holds) return `You get more at ${resetText(cut.resetsAt)}. Your work is kept.`;
+  return `This was a long one. Nothing is lost.${busy ? ` You can go on with it once ${agent} is done here.` : ''}`;
 }
+
+const limitTitle = ({ cut, holds, agent }: Pick<LimitCardInput, 'cut' | 'holds' | 'agent'>): string =>
+  cut.resetsAt && holds ? `You've used ${endsToday(cut.resetsAt) ? "today's" : "this month's"} ${agent}` : `${agent} paused part way`;
 
 /** Whether a time is still ahead, true until it passes while the page stands open. */
 function useAhead(at: string | undefined): boolean {
@@ -76,7 +75,7 @@ function limitCardItem(input: LimitCardInput): ComposerBannerStackItem {
     id: 'limit',
     variant: 'warning',
     icon: <PauseIcon />,
-    title: TITLES[cut.limit],
+    title: limitTitle(input),
     description: (
       <>
         {ask ? <>It was working on “{ask}”. </> : null}
@@ -102,59 +101,50 @@ export interface CutActs {
   readonly resumeTurn: (turn: string) => void;
   readonly resumeLater: (turn: string, on: boolean) => void;
   readonly dropCut: (turn: string) => void;
-  readonly snooze: (until: string) => void;
 }
 
-/** The card of the conversation's cut turn; none while no turn waits. */
-export function useLimitCard(conversation: Conversation | undefined, { resuming, resumeTurn, resumeLater, dropCut, snooze }: CutActs, agent: string): ComposerBannerStackItem | undefined {
-  const cut = conversation?.cut;
+/** The card of the conversation's cut turn; none while no turn waits, and none for a builder's conversation. */
+export function useLimitCard(conversation: Conversation | undefined, builds: boolean, { resuming, resumeTurn, resumeLater, dropCut }: CutActs, agent: string): ComposerBannerStackItem | undefined {
+  const cut = builds ? undefined : conversation?.cut;
   const holds = useAhead(cut?.resetsAt);
   const said = conversation && cutAsk(conversation);
   const ask = said && short(said);
   const busy = conversation !== undefined && !rests(conversation);
-  return useMemo(() => (cut ? limitCardItem({ cut, ask, busy, resuming, holds, agent, acts: { resume: () => resumeTurn(cut.turn), later: (on) => resumeLater(cut.turn, on), drop: () => dropCut(cut.turn), snooze } }) : undefined), [cut, ask, busy, resuming, holds, agent, resumeTurn, resumeLater, dropCut, snooze]);
+  return useMemo(() => (cut ? limitCardItem({ cut, ask, busy, resuming, holds, agent, acts: { resume: () => resumeTurn(cut.turn), later: (on) => resumeLater(cut.turn, on), drop: () => dropCut(cut.turn) } }) : undefined), [cut, ask, busy, resuming, holds, agent, resumeTurn, resumeLater, dropCut]);
 }
 
 function LimitActions({ cut, busy, resuming, holds, acts }: LimitCardInput) {
-  const waits = holds && cut.resumesAt !== undefined;
+  const [asked, setAsked] = useState(false);
+  if (holds && cut.resetsAt)
+    return (
+      <>
+        {cut.mayAsk ? (
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={asked}
+            onClick={() => {
+              setAsked(true);
+              void askForMore().then((sent) => setAsked(sent));
+            }}
+          >
+            {asked ? 'Asked' : 'Ask for more'}
+          </Button>
+        ) : null}
+        {cut.resumesAt ? (
+          <Button size="xs" variant="outline" onClick={() => acts.later(false)}>
+            Do not go on
+          </Button>
+        ) : (
+          <Button size="xs" onClick={() => acts.later(true)}>
+            {endsToday(cut.resetsAt) ? 'Go on tomorrow' : 'Go on then'}
+          </Button>
+        )}
+      </>
+    );
   return (
-    <>
-      <SnoozeAct until={holds ? cut.resetsAt : undefined} onSnooze={acts.snooze} />
-      {waits ? (
-        <Button size="xs" variant="outline" onClick={() => acts.later(false)}>
-          Do not resume
-        </Button>
-      ) : holds ? (
-        <Button size="xs" variant="outline" onClick={() => acts.later(true)}>
-          Resume at reset
-        </Button>
-      ) : null}
-      <Button size="xs" disabled={busy || resuming} onClick={acts.resume}>
-        {resuming ? 'Resuming...' : holds ? 'Resume now' : 'Resume'}
-      </Button>
-    </>
-  );
-}
-
-/** Snoozes the conversation: until the limit resets, when it does, or any time the list offers. */
-function SnoozeAct({ until, onSnooze }: { readonly until: string | undefined; readonly onSnooze: (until: string) => void }) {
-  const [presets, setPresets] = useState(() => resolveSnoozePresets(new Date()));
-  const [custom, setCustom] = useState(false);
-  return (
-    <>
-      <Menu onOpenChange={(open) => open && setPresets(resolveSnoozePresets(new Date()))}>
-        <MenuTrigger render={<Button size="xs" variant="ghost" />}>Snooze</MenuTrigger>
-        <MenuPopup align="end">
-          {until ? (
-            <MenuItem onClick={() => onSnooze(until)}>
-              <span className="flex-1">Until it resets</span>
-              <MenuItemDetail>{whenText(until)}</MenuItemDetail>
-            </MenuItem>
-          ) : null}
-          <SnoozeMenuItems presets={presets} onPick={onSnooze} onCustom={() => setCustom(true)} />
-        </MenuPopup>
-      </Menu>
-      <CustomSnoozeDialog open={custom} onOpenChange={setCustom} count={1} onSnooze={onSnooze} />
-    </>
+    <Button size="xs" disabled={busy || resuming} onClick={acts.resume}>
+      {resuming ? 'Going on...' : 'Keep going'}
+    </Button>
   );
 }

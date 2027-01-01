@@ -43,13 +43,13 @@ import { toastManager } from '../ui/toast.tsx';
 import { ChatComposer, type ChatComposerHandle } from '../composer/chat-composer.tsx';
 import { composerDrafts, type DraftStore } from '../composer/draft-store.ts';
 import { planApprovalBannerItem } from '../composer/plan-approval.tsx';
-import { useGrownCard } from '../composer/grown-card.tsx';
 import { useLimitCard } from '../composer/limit-card.tsx';
 import { freshSessionArms, freshSessionBannerItem, isClearComposerCommand, useFreshSessionArmed, type FreshSessionArms } from '../composer/fresh-session.ts';
 import type { PageScrollKeys } from '../composer/prompt-editor.tsx';
 import { queuedEdits as sharedQueuedEdits, useQueuedEdit, type QueuedEdits } from '../composer/queued-edit.ts';
 import { QueuedRunsControl, type QueuedRunsControlHandle } from '../composer/queued-runs-control.tsx';
 import { ChatEndLine } from './chat-end.tsx';
+import { BuilderPulse } from './builder-pulse.tsx';
 import { ChatHeader } from './chat-header.tsx';
 import { messageIds, resolveNewChatState, unsettledSends, type PendingSend } from './chat-view.logic.ts';
 import { MakersLine, makersOf } from './makers.tsx';
@@ -457,16 +457,15 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
 
   const acts = useConversationActs({ shown, conversation, api, newChat: { setModel: setNewModel, setEffort: setNewEffort, setPersona: setNewPersona }, agent });
   const { stop, resumable, resume } = acts;
-  const limitCard = useLimitCard(conversation, acts, agent);
-  const grownCard = useGrownCard(conversation, stop, agent);
+  const limitCard = useLimitCard(conversation, known?.mark?.works === 'start', acts, agent);
 
   const keepSession = useStableCallback(() => freshArms.disarm(key));
   const notices = useMemo(() => {
     if (queued.editingId !== null) return undefined;
     const provider = providerStatusItem({ models: modelList, dismissed: providerDismissed, refreshing: refreshingModels, onRefresh: refreshModels });
-    const all = [...(provider ? [provider] : []), ...(planAsk !== undefined ? [planApprovalBannerItem(approvePlan, approving === planAsk, agent)] : []), ...(freshArmed ? [freshSessionBannerItem(keepSession, agent)] : []), ...(limitCard ? [limitCard] : []), ...(grownCard ? [grownCard] : [])];
+    const all = [...(provider ? [provider] : []), ...(planAsk !== undefined ? [planApprovalBannerItem(approvePlan, approving === planAsk, agent)] : []), ...(freshArmed ? [freshSessionBannerItem(keepSession, agent)] : []), ...(limitCard ? [limitCard] : [])];
     return all.length > 0 ? all : undefined;
-  }, [limitCard, grownCard, freshArmed, queued.editingId, keepSession, planAsk, approvePlan, approving, modelList, providerDismissed, refreshingModels, refreshModels, agent]);
+  }, [limitCard, freshArmed, queued.editingId, keepSession, planAsk, approvePlan, approving, modelList, providerDismissed, refreshingModels, refreshModels, agent]);
 
   const secretAsk = waitingOn?.body.kind === 'secret' ? waitingOn.id : undefined;
   const onSecret = useMemo(() => ({ waiting: secretAsk, save: acts.saveAsked, decline: acts.declineAsked }), [secretAsk, acts.saveAsked, acts.declineAsked]);
@@ -523,6 +522,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
           }}
         />
       )}
+      {embedded || closed ? null : <BuilderPulse of={known} named />}
       <div ref={details.setCanvas} style={details.canvasStyle} {...(embedded ? {} : workspaceAreaProps('conversation', 1))} className="relative min-h-0 flex-1 outline-none" data-chat-canvas="true">
         {closed ? (
           <Empty className="absolute inset-0">
@@ -606,7 +606,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       planChanges={planAsk !== undefined}
                       onFreshSession={freshAvailable ? () => freshArms.arm(key) : undefined}
                       sideChatDisabledReason={sideChat.disabledReason}
-                      asks={asks}
+                      asks={asks ?? (known?.mark?.works === 'start' ? 'Message the builder' : undefined)}
                     />
                   </div>
                   {isNewChatState && talks && !offer && !today ? <MakersLine makers={makersOf(hostList, newAt)} draftKey={shown === null ? key : queued.draftKey} drafts={drafts} onPicked={() => box.current?.open()} /> : null}
