@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.12](https://github.com/orchard-suite/vantage/compare/v11.184.11...v11.184.12) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** keep a day test true in a new year ([3533742](https://github.com/orchard-suite/vantage/commit/35337425bc9352ca5f9ab0221de48c0a0657884b))
+
 ## [11.184.11](https://github.com/orchard-suite/vantage/compare/v11.184.10...v11.184.11) (2027-01-01)
 
 ### Bug Fixes
