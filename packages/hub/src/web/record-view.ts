@@ -1,38 +1,37 @@
 /**
- * One record's page (VAN-5017, VAN-5044, VAN-5067): when it waits on a
- * person it opens with what it asks them (VAN-0024), the one question card
- * with its choices and the writer's pick, which the person it waits on
- * answers in one press; a record with no ask opens with Accept and Decline
- * there instead. Then what it decides, in full, the rule it adds to the
- * standard, and the work it owes with each item's state. The text follows,
- * with how it connects (the records it leans on and the boxes that use
- * it) and who rules it beside it. This shapes the page; the app draws it.
+ * One record's page (VAN-5107, VAN-5067), read as an official
+ * paper is: its key and title, where it stands, then the decision point by
+ * point, each beside the records it cites. What it asks a person stands
+ * above the decision while it waits (VAN-0024), and the rule it sets, the
+ * work it owes, and who signed it stand under it. Every other part
+ * follows in one order. What it connects to is one card beside the title
+ * (record-ties.ts). This shapes the page; the app draws it.
  */
 import { FATE_TEXT } from '../tracking/ruling-work.ts';
 import type { KeyLinks } from '@vantage/model';
-import type { AccessibleWorkspace } from '../authz.ts';
-import type { Backlinks } from '../decisions/backlinks.ts';
 import type { RecordItem } from '../decisions/items.ts';
-import { recordUrl } from '../decisions/read.ts';
-import { STATUS_LABEL, type Decision, type DecisionStatus, type DecisionStub, type RulingSuggestion } from '../decisions/types.ts';
-import { calendarDay, shortDay } from '../day.ts';
-import { splitDecision } from '../decisions/lead.ts';
+import { keptRecord, recordUrl } from '../decisions/read.ts';
+import { contentText } from '../decisions/revision-text.ts';
+import { blocksOf, changedPoints, citesIn, headed } from '../decisions/points.ts';
+import { GONE, staleIn, type Leans, type Tie } from '../decisions/ties.ts';
+import { STATUS_LABEL, type Decision, type DecisionStatus, type RulingSuggestion } from '../decisions/types.ts';
+import { calendarDay, dayOf } from '../day.ts';
 import { askCard } from '../decisions/ask.ts';
 import type { AskCard } from '../tracking/questions.ts';
-import { named } from './marks.ts';
 import { userWho, type Who } from '../auth/address.ts';
-import { bodyHtml, keyedHtml, waitingWords, type RulingAs } from './decisions-page.ts';
+import { bodyHtml, waitingWords, type RulingAs } from './decisions-page.ts';
 import type { Prose } from './desk-stage-model.ts';
 import type { NotesModel } from './notes-model.ts';
-import { acceptedText, historyLines, type HistoryLine, type RecordAround } from './record-page.ts';
+import { historyLines, type HistoryLine, type RecordAround } from './record-page.ts';
+import type { TiesCard } from './record-ties.ts';
 import type { RecordSteps } from './records-page.ts';
+import { nameOf } from './people.ts';
 import { itemUrl } from './work-views.ts';
-import type { Waits } from './waits.ts';
 
-/** What heads a row in the rail: a record's seal, an item's ring, or an icon. */
-export type RailMark = { readonly seal: DecisionStatus } | { readonly ring: RecordItem['class'] } | { readonly icon: 'diagram' | 'warn' | 'check' };
+/** What heads a linked row: an item's ring, or an icon. */
+export type RailMark = { readonly ring: RecordItem['class'] } | { readonly icon: 'warn' | 'check' };
 
-/** One linked thing in the rail: its mark, its title, and its key under it. A key with a space in it is a place, not a link. */
+/** One linked thing: its mark, its key, its title, and a note. */
 export interface RailRow {
   readonly href: string;
   readonly mark: RailMark;
@@ -41,29 +40,56 @@ export interface RailRow {
   readonly note?: string;
 }
 
-/** A titled list of linked things; `extra` is a line under it, `none` what an empty one says. */
+/** A titled list of linked things; `extra` is a line under it. */
 export interface RailList {
-  readonly id: string;
   readonly title: string;
   readonly rows: readonly RailRow[];
   readonly extra?: string;
-  readonly none?: string;
 }
 
-/** A property's value. */
-export type PropValue =
-  | { readonly text: string; readonly seal?: DecisionStatus }
-  | { readonly at: string; readonly day: string }
-  | { readonly people: readonly Who[] }
-  | { readonly none: string }
-  | { readonly accepted: { readonly by?: Who; readonly via?: string; readonly title: string } }
-  | { readonly id: { readonly ref: string; readonly machine: string; readonly was?: string } };
+/** A record named beside the point that cites it, and where to go when it no longer holds. */
+export interface MarginNote {
+  readonly ref: string;
+  readonly title: string;
+  readonly href: string;
+  /** Its state, when people no longer follow it. */
+  readonly gone?: string;
+  readonly see?: { readonly ref: string; readonly href: string };
+}
+
+/** One block of the decision as the page sets it: a heading, or a point, a bullet, or prose with what it cites beside it. */
+export type DecisionPart =
+  | { readonly kind: 'heading'; readonly text: string; readonly small: boolean }
+  | { readonly kind: 'point' | 'bullet' | 'prose'; readonly n?: number; readonly html: string; readonly notes: readonly MarginNote[]; readonly changed?: string };
+
+/** One signature under the decision: what these people did, their names, and the lines under them. */
+export interface SignOff {
+  readonly label: string;
+  readonly people: readonly Who[];
+  readonly lines: readonly string[];
+}
+
+/** How to cite it: its key, the name that never changes, and the keys it held before. */
+export interface CiteAs {
+  readonly ref: string;
+  readonly machine: string;
+  readonly was?: string;
+}
 
 /** A pending revision's diff, line by line, each added, removed, or kept. */
 export type DiffLine = { readonly add: string } | { readonly del: string } | { readonly same: string };
 
-/** The line under the title when the record no longer simply holds, or what it waits for when the reader does not rule it. */
-export type RecordBanner = { readonly superseded: { readonly ref: string; readonly href: string; readonly title: string } } | { readonly text: string; readonly diff?: readonly DiffLine[] };
+/** A record people no longer follow: the one to follow instead, or why there is none. */
+export interface RecordEnded {
+  readonly says: string;
+  readonly next?: { readonly ref: string; readonly href: string; readonly title: string };
+}
+
+/** What the record waits for, when the reader does not rule it. */
+export interface RecordBanner {
+  readonly text: string;
+  readonly diff?: readonly DiffLine[];
+}
 
 /** What the record asks, as the one question card; `answers` when the reader is a person it waits on, else the card is read only. */
 export interface RecordAskView {
@@ -89,78 +115,94 @@ export interface RecordView {
   readonly href: string;
   readonly title: string;
   readonly status: DecisionStatus;
-  readonly pill: { readonly text: string; readonly tone: '' | 'ok' | 'warn' };
+  readonly statusLabel: string;
   readonly category: string;
-  readonly day: string;
-  readonly rulers?: string;
-  /** What waits on the reader, when it is nothing (VAN-0014 point 10); a record they rule asks it at the top. */
-  readonly waits?: Waits;
+  /** The day it was decided and the day its text last changed, each as written and as said. */
+  readonly decided?: { readonly at: string; readonly day: string };
+  readonly changed?: { readonly at: string; readonly day: string };
+  /** Who it waits on, while it waits. */
+  readonly waitsOn?: readonly Who[];
+  /** What waits on the reader, when it is nothing (VAN-0014 point 10); a record they rule asks it above the decision. */
+  readonly waits?: string;
+  readonly ended?: RecordEnded;
   readonly banner?: RecordBanner;
+  /** The records its decision cites that no longer hold, while it does. */
+  readonly stale: readonly { readonly ref: string; readonly title: string; readonly href: string }[];
   readonly ruling?: RecordRuling;
   /** What it asks the person it waits on, while it waits (VAN-0024). */
   readonly ask?: RecordAskView;
-  /** What it decides: the decision's lead sentence, or the whole decision when it has none. */
-  readonly lead: Prose;
-  /** What the picture draws: the records it leans on, and the boxes and views that use it. */
-  readonly connects: { readonly leans: readonly RailRow[]; readonly used: readonly RailRow[] };
-  readonly context: Prose;
-  readonly decision?: Prose;
+  readonly ties: TiesCard;
+  readonly decision: readonly DecisionPart[];
+  /** The rule it sets: where it stands, its words, and who follows it. */
+  readonly rule?: { readonly says: string; readonly standard?: string; readonly text: string; readonly binds: string };
+  /** The work its decision owes, and the heading over it. */
+  readonly work?: { readonly title: string; readonly rows: readonly RailRow[] };
+  /** The open work a ruling would move. */
+  readonly moves: readonly RailList[];
+  readonly signed: readonly SignOff[];
+  readonly cite: CiteAs;
   /** What its person said, which the Decision rests on (VAN-0015): what they decided, as the hub wrote it for every reader, and word for word only for those who decided it (VAN-0030). */
   readonly said?: { readonly words: readonly string[]; readonly exact?: readonly string[] };
   /** The open challenges to its Decision (VAN-0015): each a better way an agent found, waiting on its rulers. */
   readonly challenges?: readonly { readonly href: string; readonly name: string; readonly passage: string; readonly better: string; readonly reason: string; readonly note: string }[];
+  readonly context: Prose;
+  /** What follows from it, under each heading its writer gave. */
+  readonly consequences: readonly { readonly title?: string; readonly body: Prose }[];
+  readonly alternatives: readonly { readonly option: Prose; readonly body: Prose }[];
   /** What the writing agent worked out, which binds nobody, and why nobody has run it yet. */
   readonly design?: { readonly body: Prose; readonly unproven?: string };
-  readonly consequences: Prose;
-  readonly alternatives: readonly { readonly option: string; readonly body: Prose }[];
-  readonly changes?: { readonly title: string; readonly said?: string; readonly standard?: string; readonly line?: { readonly binding: string; readonly text: string; readonly add: boolean; readonly binds: string; readonly reach?: string }; readonly work: readonly RailRow[] };
-  readonly rails: readonly RailList[];
-  readonly props: readonly (readonly [string, PropValue])[];
   readonly history: readonly HistoryLine[];
   readonly notes: NotesModel;
   /** Where it sits in its list, for J and K. */
   readonly steps?: RecordSteps;
 }
 
-const stubRow = (ws: string, s: DecisionStub, note?: string): RailRow => ({ href: recordUrl(ws, s.ref), mark: { seal: s.status }, key: s.ref, title: s.title, ...(note ? { note } : {}) });
+const nameFor = (w: Who): string => (typeof w === 'string' ? nameOf(w) : w.name);
+const sameWho = (a: Who, b: Who): boolean => (typeof a === 'object' && typeof b === 'object' && a.id && b.id ? a.id === b.id : nameFor(a) === nameFor(b));
 
-/** How a record stands toward a rule it inherits, in words. */
-const STANCE_WORDS: Record<Decision['inherits'][number]['stance'], string> = { builds: 'builds on this rule', refines: 'makes this rule stricter', departs: 'an exception to this rule' };
-
-/** What the record stands on: what it supersedes, the lines it inherits, and the records it names as related. */
-function buildsOn(d: Decision): RailRow[] {
-  const rows = [...(d.supersedes ? [stubRow(d.workspace, d.supersedes, 'supersedes')] : []), ...d.inherits.map((x) => stubRow(d.workspace, x.line, STANCE_WORDS[x.stance])), ...d.related.map((s) => stubRow(d.workspace, s))];
-  const seen = new Set<string>([d.ref]);
-  return rows.filter((r) => !seen.has(r.key) && seen.add(r.key));
-}
-
-/** Who cites it: records that refine, depart from, or name it, then the documents whose boxes and pages cite it. */
-function citedBy(d: Decision, b: Backlinks): RailRow[] {
-  const typed = [...d.refinedBy.map((s) => stubRow(d.workspace, s, 'refines it')), ...d.departedBy.map((s) => stubRow(d.workspace, s, 'an exception to it'))];
-  const records = b.records.map((r): RailRow => ({ href: r.url, mark: { seal: r.status }, key: r.ref, title: r.title }));
-  const docs = b.documents.map((x): RailRow => ({ href: x.url, mark: { icon: 'diagram' }, key: x.workspace, title: x.documentName, note: `${x.places.length} ${x.places.length === 1 ? 'place' : 'places'}` }));
-  const seen = new Set<string>();
-  return [...typed, ...records, ...docs].filter((r) => !seen.has(r.href) && seen.add(r.href));
-}
-
-/** The properties, one per line: what a reader asks about a record before reading it. */
-function props(d: Decision, who: RecordAround['who']): [string, PropValue][] {
-  const proposed = d.status === 'proposed';
+/** Who put their name to it: who decided and accepted it, or who it waits on, then who owns it and who wrote it. */
+function signedOf(d: Decision, who: RecordAround['who']): SignOff[] {
+  const wrote: SignOff[] = d.authors.length ? [{ label: d.status === 'proposed' ? 'Proposed by' : 'Written by', people: d.authors.map(who), lines: [] }] : [];
+  if (d.status === 'proposed') {
+    const w = d.waitsOn;
+    const rulers = (w ? w.rulers : d.owner ? [d.owner] : d.deciders).map(who);
+    return [{ label: 'Waits on', people: rulers, lines: [...(rulers.length ? [] : ['Nobody yet']), ...(w ? [`${w.approvals.length} of ${w.needs} approved`, ...w.approvals.map((a) => (a.for ? `${a.by} for ${a.for}` : a.by))] : [])] }, ...wrote];
+  }
+  const decided = d.decidedOn ? calendarDay(d.decidedOn) : undefined;
+  const deciders = d.deciders.map(who);
+  const acceptor = d.accepted ? userWho(d.accepted.userId, d.accepted.by ?? 'A person no longer here') : undefined;
+  const on = d.accepted ? calendarDay(dayOf(d.accepted.at)) : undefined;
+  const through = d.accepted?.via ? [`through ${d.accepted.via}`] : [];
+  const one = !!acceptor && (!deciders.length || (deciders.length === 1 && sameWho(deciders[0]!, acceptor)));
+  const line = (parts: readonly (string | undefined)[]): string[] => (parts.some(Boolean) ? [parts.filter(Boolean).join(', ')] : []);
+  const owner = d.owner ? who(d.owner) : undefined;
+  const named = [...deciders, ...(acceptor ? [acceptor] : [])];
   return [
-    ['Status', { text: STATUS_LABEL[d.status], seal: d.status }],
-    ['Category', { text: d.categoryName }],
-    ...(d.decidedOn && !proposed ? [['Decided', { at: d.decidedOn, day: calendarDay(d.decidedOn) }] as [string, PropValue]] : []),
-    ['Updated', { at: d.updatedOn, day: calendarDay(d.updatedOn) }],
-    ...(d.owner && !proposed ? [['Owner', { people: [who(d.owner)] }] as [string, PropValue]] : []),
-    ...(d.deciders.length && !proposed ? [['Decided by', { people: d.deciders.map(who) }] as [string, PropValue]] : []),
-    ...(d.waitsOn ? [] : proposed && d.owner ? [['Decides it', { people: [who(d.owner)] }] as [string, PropValue]] : proposed && d.deciders.length ? [['Decides it', { people: d.deciders.map(who) }] as [string, PropValue]] : []),
-    ...(d.authors.length ? [[proposed ? 'Proposed by' : 'Written by', { people: d.authors.map(who) }] as [string, PropValue]] : []),
-    ...(d.accepted ? [['Accepted by', { accepted: { ...(d.accepted.by ? { by: userWho(d.accepted.userId, d.accepted.by) } : {}), ...(d.accepted.via ? { via: d.accepted.via } : {}), title: acceptedText(d.accepted) } }] as [string, PropValue]] : []),
-    ...(d.waitsOn ? [['Waiting for', d.waitsOn.rulers.length ? { people: d.waitsOn.rulers.map(who) } : { none: 'Nobody yet' }] as [string, PropValue]] : []),
-    ...(d.waitsOn && d.waitsOn.needs > 1 ? [['Approvals', { text: `${d.waitsOn.approvals.length} of ${d.waitsOn.needs}${d.waitsOn.approvals.length ? `: ${d.waitsOn.approvals.map((a) => (a.for ? `${a.by} for ${a.for}` : a.by)).join(', ')}` : ''}` }] as [string, PropValue]] : []),
-    ['ID', { id: { ref: d.ref, machine: d.machineRef, ...(d.aliases.length ? { was: `was ${d.aliases.join(', ')}` } : {}) } }],
+    ...(one
+      ? [{ label: 'Decided and accepted by', people: [acceptor], lines: line([decided && `Decided ${decided}`, on !== decided ? on && `accepted ${on}` : undefined, ...through]) }]
+      : [
+          ...(deciders.length ? [{ label: 'Decided by', people: deciders, lines: line([decided && `Decided ${decided}`]) }] : []),
+          ...(acceptor ? [{ label: 'Accepted by', people: [acceptor], lines: line([on && `Accepted ${on}`, ...through]) }] : []),
+        ]),
+    ...(owner && !named.some((n) => sameWho(n, owner)) ? [{ label: 'Owned by', people: [owner], lines: [] }] : []),
+    ...wrote,
   ];
 }
+
+/** The decision block by block. A record is named beside the first block that cites it, and not where the block opens with its key: that block names it already. */
+function decisionOf(d: Decision, leans: Leans, links: KeyLinks, changed: ReadonlyMap<number, string>): DecisionPart[] {
+  const named = new Set<string>([d.ref]);
+  return blocksOf(d.decision).map((b, i): DecisionPart => {
+    if (b.kind === 'heading') return { kind: 'heading', text: b.text, small: b.level > 3 };
+    const fresh = [...new Map(citesIn(b.md).flatMap((c) => (leans.cited.has(c) ? [[leans.cited.get(c)!.ref, leans.cited.get(c)!] as const] : []))).values()].filter((t) => !named.has(t.ref));
+    for (const t of fresh) named.add(t.ref);
+    const opens = citesIn(b.md.trim().slice(0, 24)).some((c) => b.md.trim().replace(/^[*[(]+/, '').startsWith(c));
+    const day = b.kind === 'point' ? changed.get(b.n) : undefined;
+    return { kind: b.kind, ...(b.kind === 'point' ? { n: b.n } : {}), html: bodyHtml(`${d.id}-d${i}`, b.md, links), notes: opens ? [] : fresh.map(noteOf), ...(day ? { changed: `This point changed ${calendarDay(day)}` } : {}) };
+  });
+}
+
+const noteOf = (t: Tie): MarginNote => ({ ref: t.ref, title: t.title, href: t.href, ...(GONE.has(t.status) ? { gone: STATUS_LABEL[t.status] } : {}), ...(t.next ? { see: t.next } : {}) });
 
 /** A diff's lines as a page draws them. */
 export const diffLines = (lines: readonly string[]): DiffLine[] => lines.map((l) => (l.startsWith('+ ') ? { add: l } : l.startsWith('- ') ? { del: l } : { same: l }));
@@ -169,7 +211,7 @@ const diffOf = (d: Decision): DiffLine[] => diffLines(d.revision!.diff);
 /** Who proposes the pending revision and why (VAN-3087). */
 function revisionSaid(d: Decision): string {
   const r = d.revision!;
-  return `${r.by ?? 'Someone no longer here'}${r.via ? ` through ${r.via}` : ''} proposes a revision of ${r.fields.join(', ')}: ${r.why}.`;
+  return `${r.by ?? 'Someone no longer here'}${r.via ? ` through ${r.via}` : ''} proposes a change to its ${r.fields.join(', ')}: ${r.why}.`;
 }
 
 /**
@@ -178,11 +220,15 @@ function revisionSaid(d: Decision): string {
  */
 const rulingAs = (d: Decision, ruling: RulingAs): RulingAs => (d.status === 'accepted' && d.revision?.clash ? d.revision.mine : ruling);
 
+function endedOf(d: Decision): RecordEnded | undefined {
+  if (d.status === 'superseded') return d.supersededBy ? { says: 'This one keeps the reasons it had.', next: { ref: d.supersededBy.ref, href: recordUrl(d.workspace, d.supersededBy.ref), title: d.supersededBy.title } } : { says: 'Another decision took its place.' };
+  if (d.status === 'deprecated') return { says: 'Nothing took its place. This one keeps the reasons it had.' };
+  if (d.status === 'declined') return { says: 'It was declined. Its history says why.' };
+  return undefined;
+}
+
 function banner(d: Decision, ruling: RulingAs): RecordBanner | undefined {
-  if (d.status === 'superseded' && d.supersededBy) return { superseded: { ref: d.supersededBy.ref, href: recordUrl(d.workspace, d.supersededBy.ref), title: d.supersededBy.title } };
-  if (d.status === 'deprecated') return { text: 'Deprecated: this decision no longer applies.' };
-  if (d.status === 'declined') return { text: 'Declined. See the history for why.' };
-  if (ruling) return undefined;
+  if (ruling || GONE.has(d.status)) return undefined;
   if (d.status === 'accepted' && d.revision?.clash) return { text: `${revisionSaid(d)} The record changed in the same lines since, so it is back with ${d.revision.by ?? 'its proposer'} to write again. Until then, the record below still applies.`, diff: diffOf(d) };
   if (d.status === 'accepted' && d.revision) return { text: `${revisionSaid(d)} Waiting for ${d.waitsOn?.rulers.join(', ') || 'its approvers'}. Until then, the record below still applies.`, diff: diffOf(d) };
   if (d.promotion) return { text: `Moving to ${d.promotion.to}. Waiting for ${d.promotion.owner} to accept.` };
@@ -212,22 +258,19 @@ function bindsWords(binds: readonly string[], binding: string, locked: boolean):
   return `${who.charAt(0).toUpperCase()}${who.slice(1)} ${binding.toLowerCase()} follow it${locked ? ', with no exceptions' : ''}.`;
 }
 
-/** What waits on the reader here: nothing, unless they rule it, which the card or the ruling at the top asks. */
-function waitsHere(d: Decision, ruled: boolean): Waits | undefined {
-  if (ruled) return undefined;
-  return { ask: false, text: d.status === 'accepted' ? 'This is decided. Nothing here waits on you.' : 'Nothing here waits on you.' };
+/** The rule the record sets in the standard, or would set, or set once. */
+function ruleOf(d: Decision, standard: string): RecordView['rule'] {
+  const x = d.position;
+  if (!x) return undefined;
+  const live = d.status === 'proposed' || d.status === 'accepted';
+  return { says: d.status === 'proposed' ? 'The rule it would add to' : live ? 'Its rule in' : 'It set a rule in the standard', ...(live ? { standard } : {}), text: x.line, binds: `${live ? bindsWords(x.binds, x.binding, !!x.locked) : 'Nobody follows it now.'}${d.reach ? ` It ${d.reach}.` : ''}` };
 }
 
-/** What the record changes in the standard: the line it adds when accepted, or the line it holds now, who it binds, and the work it drives. */
-function changesOf(d: Decision, standard: string, work: readonly RailRow[]): RecordView['changes'] {
-  const x = d.position;
-  if (!x && !work.length) return undefined;
-  return {
-    title: d.status === 'proposed' ? 'What changes if you accept' : 'What it changes',
-    ...(x ? (d.status === 'proposed' || d.status === 'accepted' ? { said: 'Adds a rule to', standard } : { said: 'It added a rule to the standard.' }) : {}),
-    ...(x ? { line: { binding: x.binding, text: x.line, add: d.status === 'proposed', binds: bindsWords(x.binds, x.binding, !!x.locked), ...(d.reach ? { reach: `It ${d.reach}.` } : {}) } } : {}),
-    work,
-  };
+/** The day the record's own text last changed. Filing it, accepting it, and a revision that still waits change no word of it. */
+function rewordedOn(newestFirst: RecordAround['revisions']): string | undefined {
+  const text = (v: (typeof newestFirst)[number]): string => contentText(keptRecord(v.snapshot));
+  const at = newestFirst.slice(0, -1).find((v, i) => text(v) !== text(newestFirst[i + 1]!));
+  return at && dayOf(at.created_at);
 }
 
 const prose = (html: string): Prose => ({ html });
@@ -239,53 +282,63 @@ function askOfView(d: Decision, ruling: RulingAs): RecordAskView | undefined {
   return { card: ruling === 'admin' ? { ...card, api: `${card.api}?forOwner=true` } : card, answers: !!ruling };
 }
 
-/** One record's page; `ruling` says the reader is a person it waits on, and `around` is what the hub keeps beside it. */
-export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks, cited: Backlinks, rules: RulingAs, around: RecordAround, steps?: RecordSteps): RecordView {
+/** What the page reads beside the record itself. */
+export interface RecordTied {
+  readonly leans: Leans;
+  readonly card: TiesCard;
+}
+
+/** One record's page; `rules` says the reader is a person it waits on, `around` is what the hub keeps beside it, and `tied` what it connects to. */
+export function recordView(d: Decision, space: string, links: KeyLinks, rules: RulingAs, around: RecordAround, tied: RecordTied, steps?: RecordSteps): RecordView {
   const ruling = rulingAs(d, rules);
-  const { lead, rest } = splitDecision(d.decision);
   const work = around.items.map((i): RailRow => ({ href: itemUrl(i.workspace, i.key), mark: { ring: i.class }, key: i.key, title: i.title, note: i.stateText }));
-  const governs = d.governs.map((g): RailRow => ({ href: `/w/${encodeURIComponent(g.workspace)}/${encodeURIComponent(g.document)}${g.view ? `#${encodeURIComponent(g.view)}` : ''}`, mark: { icon: 'diagram' }, key: g.box ? `box ${g.box}` : `view ${g.view ?? ''}`, title: g.documentName }));
   const shaken = (around.shaken?.items ?? []).map((s): RailRow => ({ href: s.url, mark: { icon: 'warn' }, key: s.key, title: s.title }));
   const hiddenWork = around.shaken?.hidden ? ` ${around.shaken.hidden} more in places you cannot open.` : '';
   const under = (around.work?.items ?? []).map((i): RailRow => ({ href: i.url, mark: { icon: i.fate === 'stays' ? 'check' : 'warn' }, key: i.key, title: i.title, note: FATE_TEXT[i.fate] }));
   const hiddenUnder = around.work?.hidden ? `${around.work.hidden} more in places you cannot open.` : '';
-  const rails: RailList[] = [
-    ...(under.length || hiddenUnder ? [{ id: 'rl-shake', title: 'What Accept does to open work', rows: under, ...(hiddenUnder ? { extra: hiddenUnder } : {}) }] : []),
-    ...(shaken.length || hiddenWork ? [{ id: 'rl-shake', title: 'Approved work this moves', rows: shaken, extra: `Accepting it puts this work out of date. Each owner then says it still holds, or sends it back to be shaped.${hiddenWork}` }] : []),
-    { id: 'rl-by', title: 'Cited by', rows: citedBy(d, cited), ...(cited.hidden ? { extra: `${cited.hidden} more in places you cannot open.` } : {}), none: 'Nothing cites it yet.' },
+  const moves: RailList[] = [
+    ...(under.length || hiddenUnder ? [{ title: 'What Accept does to open work', rows: under, ...(hiddenUnder ? { extra: hiddenUnder } : {}) }] : []),
+    ...(shaken.length || hiddenWork ? [{ title: 'Approved work this moves', rows: shaken, extra: `Accepting it puts this work out of date. Each owner then says it still holds, or sends it back to be shaped.${hiddenWork}` }] : []),
   ];
   const ask = askOfView(d, ruling);
   // The question card is the ruling when the record asks one; a revision or a record with no ask keeps Accept and Decline.
   const r = ask?.answers ? undefined : rulingOf(d, ruling);
   const b = banner(d, ruling);
-  const c = changesOf(d, `/w/${encodeURIComponent(ws.slug)}/standard`, work);
-  const waits = waitsHere(d, !!r || !!ask?.answers);
+  const ended = endedOf(d);
+  const rule = ruleOf(d, `/w/${encodeURIComponent(space)}/standard`);
+  const proposed = d.status === 'proposed';
+  const reworded = rewordedOn(around.revisions);
+  const kept = [...around.revisions].reverse().map((v) => ({ day: dayOf(v.created_at), decision: typeof v.snapshot['decision'] === 'string' ? v.snapshot['decision'] : '' }));
+  const changed = d.decidedOn && !proposed ? changedPoints(d.decision, kept, d.decidedOn) : new Map<number, string>();
   return {
     ref: d.ref,
     href: recordUrl(d.workspace, d.ref),
     title: d.title,
     status: d.status,
-    pill: d.status === 'proposed' && ruling ? { text: 'Proposed, needs your approval', tone: 'warn' } : { text: STATUS_LABEL[d.status], tone: d.status === 'proposed' ? 'warn' : d.status === 'accepted' ? 'ok' : '' },
+    statusLabel: STATUS_LABEL[d.status],
     category: d.categoryName,
-    day: d.status === 'proposed' ? `Updated ${shortDay(d.updatedOn)}` : d.decidedOn ? `Decided ${calendarDay(d.decidedOn)}` : '',
-    ...(d.status === 'proposed' && d.waitsOn ? { rulers: `Approvers: ${d.waitsOn.rulers.length ? d.waitsOn.rulers.map(named).join(', ') : 'nobody yet'}, ${d.waitsOn.approvals.length} of ${d.waitsOn.needs}` } : {}),
+    ...(d.decidedOn && !proposed ? { decided: { at: d.decidedOn, day: calendarDay(d.decidedOn) } } : {}),
+    ...(reworded && reworded !== d.decidedOn ? { changed: { at: reworded, day: calendarDay(reworded) } } : {}),
+    ...(proposed && d.waitsOn ? { waitsOn: d.waitsOn.rulers.map(around.who) } : {}),
+    ...(r || ask?.answers ? {} : { waits: 'Nothing here waits on you' }),
+    ...(ended ? { ended } : {}),
     ...(b ? { banner: b } : {}),
-    ...(waits ? { waits } : {}),
+    stale: staleIn(d, tied.leans.ties).map((t) => ({ ref: t.ref, title: t.title, href: t.href })),
     ...(r ? { ruling: r } : {}),
     ...(ask ? { ask } : {}),
-    // The lead heads the page, so the decision's text starts after it: the page says it once, and never cut short.
-    lead: prose(lead ? keyedHtml(lead, links) : bodyHtml(`${d.id}-d`, d.decision, links)),
-    connects: { leans: buildsOn(d), used: governs },
-    context: prose(bodyHtml(`${d.id}-c`, d.context, links)),
-    ...(lead && rest.trim() ? { decision: prose(bodyHtml(`${d.id}-d`, rest, links)) } : {}),
+    ties: tied.card,
+    decision: decisionOf(d, tied.leans, links, changed),
+    ...(rule ? { rule } : {}),
+    ...(work.length ? { work: { title: proposed ? 'The work it would owe' : 'The work it owes', rows: work } } : {}),
+    moves,
+    signed: signedOf(d, around.who),
+    cite: { ref: d.ref, machine: d.machineRef, ...(d.aliases.length ? { was: `Was ${d.aliases.join(', ')}` } : {}) },
     ...(d.words.some((w) => w) || d.said.length ? { said: { words: d.words.filter((w) => w), ...(d.said.length ? { exact: d.said } : {}) } } : {}),
-    ...(d.challenges.length ? { challenges: d.challenges.map((c) => ({ href: `/conflicts/${c.number}`, name: `Challenge ${c.number}`, passage: c.passage, better: c.by ? `Replace this record with ${c.by.ref}, ${c.by.title}.` : (c.better ?? ''), reason: c.reason, note: `Filed ${calendarDay(c.filed)}. ${c.changes ? `It changes ${c.changes} passages of this record, this one first. ` : ''}${c.declined ? 'Its rulers declined this change; a better one is owed.' : 'Waits on its rulers. The record stands until they rule.'}` })) } : {}),
-    ...(d.design.trim() ? { design: { body: prose(bodyHtml(`${d.id}-g`, d.design, links)), ...(d.unproven ? { unproven: `Unproven: ${d.unproven}. No record builds on it until then.` } : {}) } } : {}),
-    consequences: prose(bodyHtml(`${d.id}-q`, d.consequences, links)),
-    alternatives: d.alternatives.map((a) => ({ option: a.option, body: prose(bodyHtml(`${d.id}-alt`, a.rejected, links)) })),
-    ...(c ? { changes: c } : {}),
-    rails,
-    props: props(d, around.who),
+    ...(d.challenges.length ? { challenges: d.challenges.map((c) => ({ href: `/conflicts/${c.number}`, name: `Challenge ${c.number}`, passage: c.passage, better: c.by ? `Replace this record with ${c.by.ref}, ${c.by.title}.` : (c.better ?? ''), reason: c.reason, note: `Filed ${calendarDay(c.filed)}. ${c.changes ? `It changes ${c.changes} passages of this record, this one first. ` : ''}${c.declined ? 'Its deciders declined this change; a better one is owed.' : 'Waits on its deciders.'}` })) } : {}),
+    context: prose(bodyHtml(`${d.id}-c`, d.context, links)),
+    consequences: (d.consequences.trim() ? headed(d.consequences) : [{ md: '' }]).map((x, i) => ({ ...('title' in x && x.title ? { title: x.title } : {}), body: prose(bodyHtml(`${d.id}-q${i}`, x.md, links)) })),
+    alternatives: d.alternatives.map((a, i) => ({ option: prose(bodyHtml(`${d.id}-o${i}`, a.option, links)), body: prose(bodyHtml(`${d.id}-a${i}`, a.rejected, links)) })),
+    ...(d.design.trim() ? { design: { body: prose(bodyHtml(`${d.id}-g`, d.design, links)), ...(d.unproven ? { unproven: `${d.unproven.replace(/^nobody has run its Design/, 'Nobody has run it yet')}. No record builds on it until then.` } : {}) } } : {}),
     history: historyLines(around.revisions),
     notes: around.notes,
     ...(steps ? { steps } : {}),

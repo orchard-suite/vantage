@@ -21,7 +21,7 @@ import { accountNames, addressesOf, knownAs } from '../auth/people.ts';
 import { machineRef } from '@vantage/model';
 import { categoryName } from './numbering.ts';
 import { scopeName } from '../standards/model.ts';
-import { aliasesOf, linksOf, linksToDocument, listPlaced, placedByIds, placedByRef, refOf, relatedTo, registriesIn, registryByPrefix, revisionsOf, stubOf, type ListFilter, type PlacedRow, type RegistryRow } from './repo.ts';
+import { aliasesOf, linksOf, linksToDocument, listPlaced, placedByIds, placedByRef, refOf, relatedTo, registriesIn, registryByPrefix, revisionsOf, stubOf, type ListFilter, type PlacedRow, type RegistryRow, type RevisionRow } from './repo.ts';
 import { resolveRecords } from '../identity/records.ts';
 import { marksOf } from '../tracking/footing.ts';
 import type { Decision, DecisionRevision, DecisionStub, Governs, Registry, WaitsOn } from './types.ts';
@@ -254,6 +254,16 @@ async function presentWhole(ctx: AppContext, p: Principal, rows: readonly Placed
 export async function readDecision(ctx: AppContext, p: Principal, ref: string, home?: string): Promise<Decision> {
   const { row } = await requireDecision(ctx, p, ref, 'viewer', home);
   return (await present(ctx, p, [row]))[0]!;
+}
+
+/** What one revision changed in the record, line by line, beside the one before it. */
+export async function revisionDiff(ctx: AppContext, p: Principal, ref: string, id: string): Promise<string[]> {
+  const { row } = await requireDecision(ctx, p, ref, 'viewer');
+  const revisions = await revisionsOf(ctx.db, row.id);
+  const at = revisions.findIndex((v) => v.id === id);
+  if (at < 0) throw notFound('revision');
+  const text = (v: RevisionRow | undefined): string => (v ? contentText(keptRecord(v.snapshot)) : '');
+  return diffText(text(revisions[at + 1]), text(revisions[at]));
 }
 
 /** One registry's records, or every registry the reader may open when `prefix` is absent. */

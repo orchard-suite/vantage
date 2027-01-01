@@ -25,7 +25,6 @@ export const SPACE_CSS = `
 .sp-group>h2{display:flex;align-items:center;gap:8px;margin:0 0 4px;height:32px;padding:0 12px;border-radius:var(--r-m);background:var(--sunken);font:var(--w-medium) var(--fs-m) var(--font);color:var(--ink2)}
 .sp-group>h2>span{color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
 .sp-more{margin-left:auto;display:inline-flex;align-items:center;min-height:24px;min-width:24px;justify-content:center;padding:0 4px;font:var(--w-medium) var(--fs-s) var(--font);color:var(--accent-ink);text-decoration:none}
-.rl-sec>h2>.sp-more{margin-left:auto}
 .sp-row{display:grid;grid-template-columns:16px 76px minmax(0,1fr) auto;align-items:start;gap:12px;padding:9px 12px;border-radius:var(--r-m);color:var(--ink);text-decoration:none;transition:background-color var(--d-1) var(--ease)}
 .sp-row:hover{background:var(--hover)}
 .sp-row>.ring,.sp-row>.seal,.sp-row>.ib-key{margin-top:2px}

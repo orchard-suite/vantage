@@ -11,7 +11,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, scopedDocumentById } from './common.ts';
 import { badRequest, notFound } from '../http.ts';
-import { decisionHistory, documentDecisions, listDecisions, listRegistries, readDecision } from '../decisions/read.ts';
+import { decisionHistory, documentDecisions, listDecisions, listRegistries, readDecision, revisionDiff } from '../decisions/read.ts';
 import { createDecision, createRegistry, peekNextNumber, supersedeDecision, updateDecision, updateRegistry } from '../decisions/write.ts';
 import { importDecisions } from '../decisions/import-apply.ts';
 import { decisionCitations } from '../decisions/backlinks.ts';
@@ -160,6 +160,8 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
 
   reg.add({ method: 'get', path: '/decisions/:ref/history', summary: 'Every revision of a record, newest first', tag: 'decisions', params: ['ref'], auth: 'viewer' });
   app.get('/decisions/:ref/history', async (c) => c.json({ revisions: await decisionHistory(ctx, principal(c), c.req.param('ref')) }));
+  reg.add({ method: 'get', path: '/decisions/:ref/history/:revision', summary: 'What one revision of a record changed, line by line', tag: 'decisions', params: ['ref', 'revision'], auth: 'viewer' });
+  app.get('/decisions/:ref/history/:revision', async (c) => c.json({ lines: await revisionDiff(ctx, principal(c), c.req.param('ref'), c.req.param('revision')) }));
 
   reg.add({ method: 'get', path: '/documents/:id/decisions', summary: 'The records that govern a document\'s boxes and views, and the records its YAML and pages cite (cite=SHOP-2001,adr:...)', tag: 'decisions', params: ['id'], query: ['cite'], auth: 'viewer' });
   app.get('/documents/:id/decisions', async (c) => {

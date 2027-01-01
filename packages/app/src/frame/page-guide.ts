@@ -56,6 +56,7 @@ export const GUIDE_PAGES: Names = {
   import: 'import-export',
   records: 'decisions',
   record: 'decisions',
+  'record-ties': 'decisions',
   conflict: 'ruling',
   why: 'claims',
   standard: 'standards',

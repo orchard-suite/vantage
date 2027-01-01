@@ -13,6 +13,7 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { readAttachments, type Attachment } from '../documents/assets.ts';
 import { loadStored, type ImportMap } from '../documents/model.ts';
+import { CITATION_TOKEN } from './token.ts';
 import { placedById, refOf, type PlacedRow } from './repo.ts';
 import { resolveRecords } from '../identity/records.ts';
 import { indexNames } from '../identity/index-names.ts';
@@ -46,9 +47,6 @@ export function documentCites(model: Model | undefined, pages: Readonly<Record<s
   for (const [id, page] of docPages(model, new MapAssetSource({ ...pages }))) for (const text of page.decisions) if (citableRef(text)) out.push({ kind: 'page', id, text });
   return out;
 }
-
-/** A citation token in prose: a qualified or local number, or a machine id. */
-export const CITATION_TOKEN = /(?<![A-Za-z0-9-])(adr:[0-9A-Za-z]{26}|[A-Z][A-Z0-9]{1,11}-\d{4})(?![0-9A-Za-z])/g;
 
 type RecordText = Pick<PlacedRow, 'title' | 'context' | 'decision' | 'consequences' | 'alternatives'>;
 

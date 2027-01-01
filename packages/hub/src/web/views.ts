@@ -64,6 +64,7 @@ import type { SproutTabbed } from './sprout-paths.ts';
 import type { SproutRecordsView } from '../sprout/record-routes.ts';
 import type { RecordsView } from './records-page.ts';
 import type { RecordView } from './record-view.ts';
+import type { RecordTiesView } from './record-ties.ts';
 import type { DocView } from './doc-page.ts';
 import type { NewView } from './new-page.ts';
 import type { StandardView } from './standard-page.ts';
@@ -173,7 +174,8 @@ export type View =
   | ({ readonly kind: 'admin-sprout' } & AdminSproutModel)
   | ({ readonly kind: 'sprout-console'; /** The tabs it leads. */ readonly tab?: SproutTabbed } & ConsolePage)
   | ({ readonly kind: 'records' } & RecordsView)
-  | ({ readonly kind: 'record'; /** What names it and does not cite it. */ readonly named?: NamedList; /** What it rests on, and what of that moved (VAN-3221). */ readonly rests?: Rests } & RecordView)
+  | ({ readonly kind: 'record-ties' } & RecordTiesView)
+  | ({ readonly kind: 'record'; /** What it rests on, and what of that moved (VAN-3221). */ readonly rests?: Rests } & RecordView)
   | ({ readonly kind: 'doc' } & DocView)
   | ({ readonly kind: 'new' } & NewView)
   | ({ readonly kind: 'standard' } & StandardView)

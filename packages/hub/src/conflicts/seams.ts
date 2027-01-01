@@ -11,7 +11,8 @@
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { documentBySlug, headVersion } from '../documents/repo.ts';
-import { CITATION_TOKEN, pageBytes } from '../decisions/citations.ts';
+import { pageBytes } from '../decisions/citations.ts';
+import { CITATION_TOKEN } from '../decisions/token.ts';
 import { refOf, type PlacedRow } from '../decisions/repo.ts';
 import { resolveRecords } from '../identity/records.ts';
 import type { Tell } from '../tracking/shaken.ts';

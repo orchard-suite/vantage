@@ -11,6 +11,7 @@
  * - `holder:<user>`: a hold, claim, or release for a person.
  * - `timed:<user>`, `timed:<user>:<day>`, and `timed-day:<day>`: a time entry, by its person and the day it names.
  * - `done`: a move into a done state.
+ * - `against:<record>`: a weighing that says an item goes against a line of this record (VAN-3151).
  * - `hour:<YYYY-MM-DDTHH>`: every event, by the hour it happened in UTC, so a day is read in any zone.
  */
 import type { Model } from './model.ts';
@@ -38,6 +39,7 @@ export const KEYS_SQL = (e: string): string => `array_remove(array[
   case when ${e}.type = 'timed' then 'timed:' || (${e}.data ->> 'userId') || ':' || (${e}.data ->> 'day') end,
   case when ${e}.type = 'timed' then 'timed-day:' || (${e}.data ->> 'day') end,
   case when ${e}.type = 'moved' and ${e}.data ->> 'class' = 'done' then 'done' end,
+  case when ${e}.type = 'aligned' then 'against:' || (${e}.data -> 'line' ->> 'record') end,
   'hour:' || to_char(${e}.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24')
 ], null)`;
 

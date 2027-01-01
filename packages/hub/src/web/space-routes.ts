@@ -14,13 +14,11 @@ import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces, requireWorkspace, type AccessibleWorkspace } from '../authz.ts';
 import { unauthorized, notFound } from '../http.ts';
 import { spaceName } from './library.ts';
-import { listDecisions, listRegistries } from '../decisions/read.ts';
-import { STATUSES } from '../decisions/types.ts';
-import { ruleableIds } from '../decisions/rule.ts';
+import { listRegistries } from '../decisions/read.ts';
 import { listConflicts } from '../standards/repo.ts';
 import { workspaceAuthority } from '../governance/workspace-authority.ts';
-import { recordOrder, recordsView, type RecordsModel } from './records-page.ts';
-import type { Decision } from '../decisions/types.ts';
+import { listFacts, readList } from './records-data.ts';
+import { filterOf, recordsView, type RecordsModel } from './records-page.ts';
 import { standardModel, exceptionModel } from './standard-data.ts';
 import { standardView } from './standard-page.ts';
 import { exceptionView } from './exception-page.ts';
@@ -44,14 +42,6 @@ export function recordsHref(slug: string, q: Readonly<Record<string, string | un
   const p = new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1]));
   const s = p.toString();
   return `/w/${encodeURIComponent(slug)}/records${s ? `?${s}` : ''}`;
-}
-
-/** A registry's records in the order its list draws them for this reader, for J and K on a record's page. */
-export async function recordListOrder(ctx: AppContext, p: Principal, slug: string, prefix: string): Promise<Decision[]> {
-  const registry = (await listRegistries(ctx, p, slug)).find((r) => r.prefix === prefix);
-  if (!registry) return [];
-  const all = await listDecisions(ctx, p, prefix);
-  return recordOrder(all, await ruleableIds(ctx.dbRead, p, all.filter((d) => d.status === 'proposed').map((d) => d.id)), registry.categories);
 }
 
 export function spacePages(ctx: AppContext): SpacePages {
@@ -129,21 +119,19 @@ export function spacePages(ctx: AppContext): SpacePages {
     const registries = await listRegistries(ctx, p, at.ws.slug);
     const q = c.req.query();
     const current = registries.find((r) => r.prefix === q['registry']) ?? registries[0];
-    const all = current ? await listDecisions(ctx, p, current.prefix) : [];
-    const ruleable = await ruleableIds(ctx.dbRead, p, all.filter((d) => d.status === 'proposed').map((d) => d.id));
+    const { all, ruleable } = current ? await readList(ctx, p, current.prefix) : { all: [], ruleable: new Set<string>() };
     const ids = new Map(all.map((d) => [d.id, d.ref]));
     const clashes = new Map<string, string[]>();
     for (const k of (await listConflicts(ctx.dbRead, p.orgId, 200)).filter((x) => x.state === 'open')) {
       for (const id of k.lines) if (ids.has(id)) clashes.set(ids.get(id)!, k.lines.filter((x) => x !== id).map((x) => ids.get(x) ?? '').filter(Boolean));
     }
-    const status = STATUSES.find((s) => s === q['status']);
-    const category = q['category'] !== undefined && /^\d$/.test(q['category']) ? Number(q['category']) : undefined;
+    const { facts, silent } = await listFacts(ctx, p, all);
     const authority = current ? await workspaceAuthority(ctx.dbRead, p, at.ws) : undefined;
     const policyFrom = authority?.records.from.rulers;
     const ruledBy = authority ? { people: authority.rulers, by: policyFrom ? `the policy of ${authority.layerNames[policyFrom] ?? policyFrom}` : "the default: the record owner, its decision makers, and the space owner" } : undefined;
-    const model: RecordsModel = { ws: at.ws, registries, ...(ruledBy ? { ruledBy } : {}), ...(current ? { current } : {}), all, ruleable, clashes, filter: { ...(status ? { status } : {}), ...(category !== undefined ? { category } : {}), ...(q['q']?.trim() ? { q: q['q'].trim() } : {}) } };
+    const model: RecordsModel = { ws: at.ws, registries, ...(ruledBy ? { ruledBy } : {}), ...(current ? { current } : {}), all, ruleable, clashes, facts, filter: filterOf(q) };
     const name = spaceName(at.ws, p.userId);
-    return sendPage(ctx, c, { title: `${current?.name ?? 'Records'}`, ...placed(at), node: current ? `records:${current.prefix}` : 'records', crumbs: [...visit(at), { label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'Records' }], view: { kind: 'records', ...recordsView(model) } });
+    return sendPage(ctx, c, { title: `${current?.name ?? 'Records'}`, ...placed(at), node: current ? `records:${current.prefix}` : 'records', crumbs: [...visit(at), { label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'Records' }], view: { kind: 'records', ...recordsView(model), ...(silent ? { silent: true as const } : {}) } });
   });
 
   app.get('/w/:workspace/standard', async (c) => {

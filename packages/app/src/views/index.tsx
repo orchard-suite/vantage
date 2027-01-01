@@ -75,6 +75,7 @@ import { AdminGuide } from './admin-guide.tsx';
 import { AdminRecords } from './admin-records.tsx';
 import { RecordsView } from './records.tsx';
 import { RecordView } from './record.tsx';
+import { RecordTiesView } from './record-ties.tsx';
 import { DocView } from './doc.tsx';
 import { NewView } from './new.tsx';
 import { StandardView } from './standard.tsx';
@@ -179,6 +180,7 @@ const VIEWS: Views = {
   'sprout-records': SproutRecords,
   records: RecordsView,
   record: RecordView,
+  'record-ties': RecordTiesView,
   doc: DocView,
   new: NewView,
   standard: StandardView,
@@ -208,6 +210,9 @@ export const VIEW_KINDS = Object.keys(VIEWS) as readonly ViewKind[];
 /** Kinds whose view reads the address itself, and stays mounted as the reader moves between its pages. */
 const STAYS: ReadonlySet<ViewKind> = new Set<ViewKind>(['sprout', 'hub']);
 
+/** Kinds that are one page whatever their address asks of it, so what the reader types in it stays as the rows change. */
+const PATHS: ReadonlySet<ViewKind> = new Set<ViewKind>(['records']);
+
 /** Kinds that hold the one work list: another view or filter of it is the same page, so its menus, its place, and an item open beside it stay. */
 const LISTS: ReadonlySet<ViewKind> = new Set<ViewKind>(['map', 'space-work']);
 /** What the work list keeps in the address. */
@@ -221,7 +226,7 @@ function listPage(href: string): string {
 }
 
 /** What a page's view is keyed by: its address, so another page starts fresh, or less of it when the view stays. */
-export const viewKey = (kind: ViewKind, href: string | undefined): string | undefined => (STAYS.has(kind) ? kind : href && LISTS.has(kind) ? listPage(href) : href);
+export const viewKey = (kind: ViewKind, href: string | undefined): string | undefined => (STAYS.has(kind) ? kind : href && PATHS.has(kind) ? href.split('?', 1)[0] : href && LISTS.has(kind) ? listPage(href) : href);
 
 /** The page's own body, under the frame. */
 export function PageView({ view }: { readonly view: View }) {
