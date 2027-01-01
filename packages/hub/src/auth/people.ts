@@ -18,7 +18,7 @@ import { byIds } from '../load/loader.ts';
 import { normalAddress, type PersonAddress } from './address.ts';
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
-import { labelOf, people, requestOrg } from '../shared/facts.ts';
+import { labelOf, people, requestOrg, teams } from '../shared/facts.ts';
 
 /** Where the hub learned an address. */
 export type AddressSource = 'sign-in' | 'scope-tree' | 'admin' | 'tracker' | 'catalog';
@@ -75,7 +75,7 @@ export async function accountNames(db: Db, orgId: string, names: readonly string
   }));
 }
 
-/** The organization's people as a page draws them: the name and the photo each address's person goes by. */
+/** The organization's people as a page draws them: the name and the photo each address's person goes by, and each team's name by `team:<slug>`. */
 export interface OrgPeople {
   readonly names: ReadonlyMap<string, string>;
   /** The photo each address's person keeps, by its name in the store; a disabled person shows none. */
@@ -90,7 +90,7 @@ export interface OrgPeople {
  * where a record, an item, or a sentence names someone by an address.
  */
 export async function orgPeople(db: Db, orgId: string): Promise<OrgPeople> {
-  const all = await people(db, orgId);
+  const [all, groups] = await Promise.all([people(db, orgId), teams(db, orgId)]);
   const rows = all.addresses.flatMap(({ address, userId }) => {
     const u = all.byId.get(userId);
     if (!u) return [];
@@ -99,7 +99,7 @@ export async function orgPeople(db: Db, orgId: string): Promise<OrgPeople> {
     return name || photo ? [{ address, userId, account: u.email?.toLowerCase() ?? null, name, photo }] : [];
   });
   return {
-    names: new Map(rows.filter((r) => r.name && !normalAddress(r.name)).map((r) => [r.address, r.name])),
+    names: new Map([...[...groups.byId.values()].map((t) => [`team:${t.slug}`, t.name] as const), ...rows.filter((r) => r.name && !normalAddress(r.name)).map((r) => [r.address, r.name] as const)]),
     photos: new Map(rows.flatMap((r) => (r.photo ? [[r.address, r.photo] as const] : []))),
     // The account's own address when it holds it, else any it holds: a later entry wins.
     accounts: new Map([...rows, ...rows.filter((r) => r.address === r.account)].map((r) => [r.userId, r.address])),
