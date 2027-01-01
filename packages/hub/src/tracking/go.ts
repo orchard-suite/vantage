@@ -37,7 +37,7 @@ export interface GoGiven {
   readonly builder?: string;
   /** A session's own claim outside a plan (VAN-3172): its session works it, and the check never starts it. */
   readonly walkIn?: true;
-  /** Started past what it waits on: it starts while it waits. */
+  /** Started past what it waits on then: it starts while it waits. A wait linked later holds it. */
   readonly past?: true;
   /** A `handout` gave it (VAN-3172 point 2): the run it came from builds it, so that run is never woken with its news. */
   readonly handed?: true;
@@ -55,7 +55,9 @@ export interface GoKept {
 }
 
 /** A go as the item keeps it. */
-export interface Go extends GoGiven {
+export interface Go extends Omit<GoGiven, 'past'> {
+  /** What it waited on when its person started it past that, by target: none of these holds it any more. */
+  readonly past?: readonly string[];
   readonly at: string;
   /** The position of the event that gave it: a start the check made before it belongs to an earlier go. */
   readonly position: number;
@@ -65,10 +67,14 @@ export interface Go extends GoGiven {
   readonly paused?: true;
 }
 
-/** The go a `go` event gives: a new one, so whatever the check kept on the last is gone. */
-export function goGiven(d: GoGiven, at: string, position: number): Go {
-  return { ...d, at, position };
+/** The go a `go` event gives: a new one, so whatever the check kept on the last is gone. `waits` is what the item waits on now, which a start past its waits goes past. */
+export function goGiven({ past, ...d }: GoGiven, at: string, position: number, waits: readonly string[]): Go {
+  return { ...d, ...(past ? { past: waits } : {}), at, position };
 }
+
+/** The links of an item that say what it waits on, less each wait its person started it past. */
+export const waitsLeft = <L extends { readonly rel: string; readonly target: string }>(item: { readonly links: readonly L[]; readonly go: Go | null }): L[] =>
+  item.links.filter((l) => l.rel === 'waits-on' && !item.go?.past?.includes(l.target));
 
 /** A go with what the check or a person kept on it. */
 export function goKept(go: Go, d: GoKept): Go {

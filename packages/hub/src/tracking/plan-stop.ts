@@ -40,7 +40,7 @@ interface Open {
 /** The open items of a running plan. */
 async function openOf(ctx: AppContext, planId: string): Promise<Open[]> {
   return ctx.db.query<Open>(
-    `select i.id, i.key, i.title, (i.claim_until is not null and i.claim_until > now() and i.claim_agent is not null) as claimed, coalesce((i.go ->> 'past')::boolean, false) as past, k.root, i.workspace_id as space,
+    `select i.id, i.key, i.title, (i.claim_until is not null and i.claim_until > now() and i.claim_agent is not null) as claimed, coalesce(i.go ? 'past', false) as past, k.root, i.workspace_id as space,
             (i.go is not null and not coalesce((i.go ->> 'paused')::boolean, false) and i.go ->> 'held' is distinct from 'right') as stands
        from items i join item_kinds k on k.id = i.kind_id where i.plan_id = $1 and i.class not in ('done', 'parked') order by i.plan_rank collate "C", i.key`,
     [planId],

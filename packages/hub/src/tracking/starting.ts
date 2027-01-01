@@ -190,7 +190,7 @@ async function carriedStart(ctx: AppContext, r: CarriedRow, limit: { readonly he
   if (r.mark === 'failed') return { step: 'failed', why: r.why ?? 'its builder did not open' };
   // A go the check has not carried yet has no move; one it has starts only what it marked.
   const pressed = r.mark === null && r.go.move === undefined;
-  if (!r.fresh || (r.mark !== 'started' && !(pressed && (!r.waits || r.go.past)))) return undefined;
+  if (!r.fresh || (r.mark !== 'started' && !(pressed && !r.waits))) return undefined;
   const waits = pressed ? await room(r) : undefined;
   return waits ?? opening(ctx, r);
 }

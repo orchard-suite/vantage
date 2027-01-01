@@ -126,7 +126,7 @@ const HALTED = `exists (select 1 from sprout_conversations c
  * The items asked after, in a plan's order, then the newest go first, each with
  * whether it rests, its kind's done states, what its person said of it,
  * and who moves it next as told to `person`. An item its person started
- * past its wait no longer waits (VAN-3211). `failed` are starts whose
+ * past its wait no longer waits on that (VAN-3211). `failed` are starts whose
  * builder failed to open with no mark yet; `machine` says the hub opens the
  * ones that run on their person's machine. It opens each on a template.
  */
@@ -196,7 +196,7 @@ export async function goalsOf(ctx: AppContext, db: Db, ids: readonly string[], p
       asked: r.asked,
       gated: r.gated,
       questions: r.questions,
-      waits: r.waits && !r.go.past,
+      waits: r.waits,
       run: r.run,
       ordered: r.ordered && !failed.has(r.id) && !spent.has(r.id),
       ...(broke ? { broke } : {}),

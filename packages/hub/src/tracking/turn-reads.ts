@@ -22,6 +22,7 @@ import type { SomeLevels } from './steps.ts';
 import { stepsFor, stepsOf } from './lanes.ts';
 import { anyCovering, anyInForce } from './standing.ts';
 import { factWhere, openPartsOf } from './facts.ts';
+import { waitsLeft } from './go.ts';
 import { ownerLabels } from './owner.ts';
 import { bodyOf, people } from './item-turn.ts';
 import type { ItemState, Owner } from './state.ts';
@@ -59,7 +60,7 @@ export interface TurnReads {
 
 const NEWEST = { claim: "type = 'claimed'", move: "type = 'go-kept' and data ? 'move'" } as const;
 
-const itemWaits = (item: ItemState): string[] => item.links.filter((l) => l.rel === 'waits-on' && !l.target.includes(':')).map((l) => l.target);
+const itemWaits = (item: ItemState): string[] => waitsLeft(item).filter((l) => !l.target.includes(':')).map((l) => l.target);
 
 /** What an item's parts and its proof stand on, so a request that wrote one of them reads it again. */
 const PART_READS = ['items', 'item_rows', 'item_links', 'item_kinds', 'item_events', 'item_facts', 'item_bodies'];
@@ -94,9 +95,9 @@ export function oneByOne(ctx: AppContext, reader?: Principal): TurnReads {
       const read = async (all: readonly string[]) => new Map((await ctx.dbRead.query<{ id: string; key: string }>("select id, key from items where id = any($1::text[]) and class not in ('done', 'parked')", [[...all]])).map((r) => [r.id, r.key]));
       return [...(await byIds('open-item', ids, ['items', 'item_rows'], read)).values()].sort();
     },
-    runsWaitedOn: (item) => runsWaitedOn(ctx.dbRead, item.orgId, item.links),
-    recordsWaitedOn: (item) => recordsWaitedOn(ctx.dbRead, item.orgId, item.links),
-    shipsWaitedOn: async (item) => (await shipsWaitedOn(ctx.dbRead, [item.id], item.links)).get(item.id) ?? [],
+    runsWaitedOn: (item) => runsWaitedOn(ctx.dbRead, item.orgId, waitsLeft(item)),
+    recordsWaitedOn: (item) => recordsWaitedOn(ctx.dbRead, item.orgId, waitsLeft(item)),
+    shipsWaitedOn: async (item) => (await shipsWaitedOn(ctx.dbRead, [item.id], waitsLeft(item))).get(item.id) ?? [],
     heldBy: (item) => heldOf(ctx, item.id),
     steps: (item) => stepsOf(ctx.dbRead, item),
     covered: (item) => anyCovering(ctx.dbRead, item),
@@ -128,7 +129,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
   if (!items.length) return one;
   const orgId = items[0]!.orgId;
   const ids = items.map((i) => i.id);
-  const links = items.flatMap((i) => i.links);
+  const links = items.flatMap(waitsLeft);
   const waited = [...new Set(items.flatMap(itemWaits))];
   const bodies = items.flatMap((i) => (i.bodyId ? [i.bodyId] : []));
   // The fold asks when a claim was made only of a claimed item, and when its check moved it only of a started item with a move; nothing else is read.
@@ -163,8 +164,8 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
   const known = (have: Map<string, string>, want: readonly (string | null)[]) => want.every((w) => !w || have.has(w));
   return {
     waitingOn: async (item) => itemWaits(item).flatMap((id) => (openKey.has(id) ? [openKey.get(id)!] : [])).sort(),
-    runsWaitedOn: async (item) => item.links.filter((l) => l.rel === 'waits-on').flatMap((l) => (runBy.has(l.target) ? [runBy.get(l.target)!] : [])),
-    recordsWaitedOn: async (item) => item.links.filter((l) => l.rel === 'waits-on').flatMap((l) => (recordBy.has(l.target) ? [recordBy.get(l.target)!] : [])),
+    runsWaitedOn: async (item) => waitsLeft(item).flatMap((l) => (runBy.has(l.target) ? [runBy.get(l.target)!] : [])),
+    recordsWaitedOn: async (item) => waitsLeft(item).flatMap((l) => (recordBy.has(l.target) ? [recordBy.get(l.target)!] : [])),
     shipsWaitedOn: async (item) => ships.get(item.id) ?? [],
     heldBy: async (item) => held.get(item.id) ?? [],
     steps: async (item) => steps.get(item.id),

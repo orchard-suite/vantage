@@ -27,7 +27,8 @@ import { listsFor } from './projects.ts';
 import { startAnswer, startItem } from './start.ts';
 import { answerPass } from './answer-go.ts';
 import { goLeadOf } from '../web/item-go.ts';
-import { wakingOf } from './waking.ts';
+import { wakePass } from './wake.ts';
+import { backOf, wakingOf } from './waking.ts';
 import { answerQuestion, ask, withdrawQuestion } from './questions.ts';
 import { startingOf } from './starting.ts';
 import { nextUp } from '../floor/next.ts';
@@ -268,6 +269,16 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     expect(await told()).toContain('was taken back, so nothing waits on it: Both prices stay.');
     await claim(w.t.ctx, w.session, w.two, undefined, 'c2');
     expect(await told()).not.toContain('oth prices');
+    // A wait it finds on the way holds it again, though the one it was started past stays open: nothing asks its person, and it is woken when that wait ends.
+    await link(w.t.ctx, w.session, w.two, { rel: 'waits-on', target: w.one }, 'wait-2');
+    await release(w.t.ctx, w.session, w.two, undefined, 'r2');
+    await w.pass();
+    const now = async () => (await findItem(w.t.ctx, w.p, w.two)).item;
+    expect([(await now()).questions, (await now()).resume?.woke]).toEqual([[], undefined]);
+    expect((await backOf(w.t.ctx, await now()))?.on).toBe('work');
+    await move(w.t.ctx, w.p, w.one, { to: 'done' }, 'd2');
+    await wakePass(w.t.ctx, w.p.orgId);
+    expect((await now()).resume?.woke).toBe(true);
   });
 
   test('past the builder limit each start says its place, the newest press first, and takes the room in that order', async () => {
