@@ -36,10 +36,14 @@ export function photoOf(who: Who): string | undefined {
   return a ? photos.get(a) : undefined;
 }
 
-/** The name a person goes by: their address's, from the organization's names, else the one the page gave. */
+/** Whether a page's word for someone is a team's, `team:<slug>`. */
+export const isTeam = (who: Who): boolean => (typeof who === 'string' ? who : who.name).startsWith('team:');
+
+/** The name a person goes by: their address's, from the organization's names, else the one the page gave; a team's own name, from `team:<slug>`. */
 export function whoName(who: Who): string {
   const a = addressOf(who);
-  return (a && known.get(a)) || (typeof who === 'string' ? nameOf(who) : who.name);
+  const said = typeof who === 'string' ? who : who.name;
+  return (a && known.get(a)) || (said === who || isTeam(who) ? nameOf(said) : said);
 }
 
 /** An agent as the reader reads it: "Claude, for you". */

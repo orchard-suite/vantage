@@ -89,7 +89,7 @@ export async function agentAct(ctx: AppContext, p: Principal, act: GrantAct, ref
     if (g) return g;
   }
   if (!coverable(p)) throw forbidden(refused);
-  throw forbidden(`${refused}. Your person may grant their agents this act once ("${GRANT_WORDS[act]}", in Settings, Agents), and then you take it. Until then hand it to them as a step with act: ${act}; its card lets them do it or grant it in one press`);
+  throw forbidden(`${refused}. Your person may grant their agents this act once ("${GRANT_WORDS[act]}", at ${ctx.config.PUBLIC_URL}/settings/tokens#grants), and then you take it. Until then hand it to them as a step with act: ${act}; its card lets them do it or grant it in one press`);
 }
 
 /** Writes down an act an agent took under a grant: what, by which agent, in which run. */

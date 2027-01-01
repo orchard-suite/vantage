@@ -68,14 +68,14 @@ const EVERYDAY = new Map<string, string>([
   ['packages/app/src/views/your-sprout.tsx: Inbox triage, Briefing, and the rest, each with its switch.', "a job's own name"],
 ]);
 
-/** Where the app's words sit beside those a page's model holds: the viewer, the cards, and how conversations are kept. */
-const SAID = [...SOURCES, 'packages/viewer/src/**/*.ts', 'packages/hub/src/widgets/**/*.ts', 'packages/hub/src/sprout/records.ts'];
+/** Where the app's words sit beside those a page's model holds: the viewer, and the cards. */
+const SAID = [...SOURCES, 'packages/viewer/src/**/*.ts', 'packages/hub/src/widgets/**/*.ts'];
 
 /** The help: its pages, and what its tours and slides say. */
 const HELP = ['guide/pages/**/*.md', 'guide/walks/*.yaml', 'guide/slides/*.html'];
 
-/** Text the shapes match that stays: a notice a person is owed by law or consent (VAN-5029), and the name of an approval's missing part. */
-const STAYS = [/^This organization keeps Sprout conversations as records:/, /^Every search and every read is logged with you, the time, and your reason\.$/, /never says who gets the right/];
+/** Text the shapes match that stays: the name of an approval's missing part. */
+const STAYS = [/never says who gets the right/];
 
 function sources(globs: readonly string[] = SOURCES): string[] {
   return globs.flatMap((p) => [...new Glob(p).scanSync(ROOT)]).filter((f) => !/\.test\.tsx?$/.test(f) && !NOT_SHOWN.some((r) => r.test(f))).sort();
@@ -137,6 +137,17 @@ describe('plain words', () => {
       'Approve work: each is a judgment, and VAN-2010 keeps it with people.',
       'We chose to keep this page short.',
       'This list is short by design.',
+      'This organization keeps Sprout conversations as records: each one is kept, and named compliance readers may read it, each look logged with why.',
+      'Every search and every read is logged with you, the time, and your reason.',
+      'Your conversations are private: nobody else reads them, and a delete is final.',
+      'When you correct an answer, Vantage keeps one sentence of its own about what was wrong, with no name and no quote, so Sprout can be fixed.',
+      'Vantage keeps what it learned about your style. It does not keep your messages.',
+      'Sent mail and Teams, back to March. No message is kept.',
+      'Only you can read your conversations, unless your organization keeps them as records. Then each conversation tells you so.',
+      'Nobody else in the space can read the conversation.',
+      'Tell everyone. Vantage does this too: each person sees a note in Sprout.',
+      'Keep conversations as records from now on? Everyone is told.',
+      'Everyone sees a note, and can see who looked, when, and why.',
     ];
     const ordinary = [
       'A System admin or a Platform admin can open them with **Read them**.',
@@ -153,6 +164,10 @@ describe('plain words', () => {
       'Give each an end date, or keep it on purpose.',
       'You do not see a meeting here until you sign in to your calendar.',
       'Ask an admin if you need to see what each person used.',
+      'New conversations are kept as records.',
+      'set how long Sprout keeps chats',
+      'When you delete a conversation, it leaves your list, and you cannot bring it back.',
+      'A conversation keeps the tools it started with.',
     ];
     expect(narration.filter((t) => !narrates(t))).toEqual([]);
     expect(ordinary.filter((t) => narrates(t))).toEqual([]);

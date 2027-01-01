@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.188.3](https://github.com/orchard-suite/vantage/compare/v11.188.2...v11.188.3) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** offer the check an outside request needs ([2fd8e3e](https://github.com/orchard-suite/vantage/commit/2fd8e3efe3c14c14b062c2752fa4a16d2d84f59e))
+
+## [11.188.2](https://github.com/orchard-suite/vantage/compare/v11.188.1...v11.188.2) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** show a practice's whole screen on a desktop ([ff2552b](https://github.com/orchard-suite/vantage/commit/ff2552b6a47e60d6a9b0a72f66042ef6433909e9))
+* **vantage:** show a team's name on a request's page ([1c00c25](https://github.com/orchard-suite/vantage/commit/1c00c254a2a12da1d563f017100f97f438c67d7c))
+
+## [11.188.1](https://github.com/orchard-suite/vantage/compare/v11.188.0...v11.188.1) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** say nothing of how chats are kept ([0264543](https://github.com/orchard-suite/vantage/commit/0264543d18203e7e2c324d2d52e94e194ced506e))
+* **vantage:** name a restricted delivery plainly ([7ac5586](https://github.com/orchard-suite/vantage/commit/7ac55869653e82620a393996f206608d08fe0a79))
+
+## [11.188.0](https://github.com/orchard-suite/vantage/compare/v11.187.0...v11.188.0) (2027-01-01)
+
+### Features
+
+* **vantage:** link every place a card names ([a0600f3](https://github.com/orchard-suite/vantage/commit/a0600f37b72cfc5820d970cffc0f2daacdc0d771))
+
 ## [11.187.0](https://github.com/orchard-suite/vantage/compare/v11.186.5...v11.187.0) (2027-01-01)
 
 ### Features

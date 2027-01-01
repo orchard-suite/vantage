@@ -65,8 +65,6 @@ When Sprout writes a mail for you, it should sound like you. Press **My writing 
 
 ![What Sprout noticed about how somebody writes](pictures/tune-voice.webp)
 
-Vantage keeps what it learned about your style. It does not keep your messages.
-
 ### Sound different for different people
 
 You write to a close teammate in one way and to a director in another. Each group has its own card.
@@ -148,11 +146,11 @@ You can also just say it: "From now on, keep your answers under five lines." Spr
     - 'All of your old ones'
   why: 'A conversation that is already open keeps the old settings.'
   part: 'Open the settings for your Sprout'
-- ask: 'Sprout studied mail you sent. What does Vantage keep?'
-  right: 'What it learned about your style, not your messages'
+- ask: 'Sprout studied mail you sent. When does your voice change?'
+  right: 'When you press Accept on a suggestion'
   wrong:
-    - 'A copy of every mail'
-    - 'The names of everyone you wrote to'
+    - 'As soon as it has read your mail'
+    - 'The next day'
   why: 'Each thing it noticed is a suggestion you accept or refuse.'
   part: 'writing voice'
 - ask: 'Sprout does something you never asked for. Where do you look first?'

@@ -101,7 +101,7 @@ function skills(d: SproutAdminData): AdminSproutModel['skills'] {
     source: `Each person's come from their tool packs. ${s.workspaces.length ? `${s.workspaces.join(', ')} ${s.workspaces.length === 1 ? 'writes its own' : 'write their own'}.` : 'No space writes its own.'}`,
     chief: s.chief ? `${s.chief} fills the chief of staff slot.` : 'The chief of staff that ships with Vantage fills its slot.',
     rows: s.rows.map((r) => ({ name: r.name, line: `${r.origin === 'estate' ? 'The organization, for the chief of staff' : 'A space'}, version ${r.version}`, uses: r.origin === 'estate' ? '' : plural(r.uses, 'use') })),
-    none: 'None written here yet. Turn a space on under Settings, and its owner writes one at skills/<space>/<name>.',
+    none: 'None written here yet. Once a space is on, its owner writes one at skills/<space>/<name>.',
   };
 }
 

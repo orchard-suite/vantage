@@ -10,7 +10,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import type { AskCard, CardChoice, StartCard } from '../../../hub/src/tracking/questions.ts';
-import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
+import { AskWords, PlaceWords } from './ask-words.tsx';
 import { opensWith } from '../../../hub/src/tracking/card-box.ts';
 import { askAt } from '../lib/anchor.ts';
 import { useWrite } from '../lib/write.ts';
@@ -44,10 +44,14 @@ export function ItemStartCard({ card, start, onDone, act }: { readonly card: Ask
         <CardTop act={act}>
           <h2 className="iq-h">{card.header}</h2>
         </CardTop>
-        {opensWith(card) ? <p className="iq-why">{opensWith(card)}</p> : null}
+        {opensWith(card) ? (
+          <p className="iq-why">
+            <PlaceWords text={opensWith(card)} />
+          </p>
+        ) : null}
       </div>
       <div className="iq-text">
-        <ChatMarkdown text={card.text} lineBreaks />
+        <AskWords text={card.text} />
       </div>
       <Choices choices={card.choices} busy={w.busy} onPick={pick} digits />
       {ready ? null : <WriteError text="The new work needs a title and 1 to 12 lines that say when it is done. Both are in the fold below." />}

@@ -62,6 +62,17 @@ async function seeded() {
 }
 
 describe('a step a person must do', () => {
+  test('a step sends its person somewhere in Vantage and never says where', async () => {
+    const { t, ada, session, item } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Sort the inbox', body: '## Done when\n- The test mail is gone.', owner: 'me' }, 'p1');
+    await claim(t.ctx, session, 'ADA-1', undefined, 'c1');
+    const step = (body: string) => ({ steps: [{ title: 'Set up one test mail', needs: 'sign-in' as const, because: 'Only they change that list.', body, blocks: 1, unseen: UNSEEN, verify: 'Run the sort and see the mail gone.' }] });
+    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', step('In Vantage, add one entry to the delete list.'), 's1'))).message).toContain('help/places');
+    await fileStep(t.ctx, session, 'ADA-1', step('In Vantage, open your mail card and add one entry to Always delete.'), 's2');
+    expect((await item('ADA-1')).questions[0]!.text).toContain('open [your mail card](http://hub.test/settings/sprout/mail) and add one entry to [Always delete](http://hub.test/settings/sprout/mail#c-delete)');
+    expect((await read(t.ctx, session, ['help/places'])).text).toContain('(http://hub.test/settings/sprout/mail#c-delete)');
+  });
+
   test('an agent hands it out as a card on the item, and files no item for it', async () => {
     const { t, ada, session, item } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', body: '## Done when\n- The build host builds.', owner: 'me' }, 'p1');

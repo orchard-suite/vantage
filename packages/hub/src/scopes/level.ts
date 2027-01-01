@@ -19,14 +19,14 @@ export const DEFAULT_LEVEL: Level = 'internal';
 export const LEVEL_MEANS: Readonly<Record<Level, string>> = {
   general: 'what anyone in the organization may read',
   internal: "what its owner, its department, and its program's people may read",
-  restricted: 'what only its owner team may read: credentials, personal data, security findings, contracts',
+  restricted: 'what its owner team may read: credentials, personal data, security findings, contracts',
 };
 
 /** Who can see a workspace at each level, as its tooltip says it to a person. */
 export const LEVEL_WHO: Readonly<Record<Level, string>> = {
   general: 'anyone in the organization',
   internal: "its owner, its department, and its program's people",
-  restricted: 'only its owner team. For passwords, personal data, security findings, and contracts',
+  restricted: 'its owner team. For passwords, personal data, security findings, and contracts',
 };
 
 /** What a level's words read of a workspace. */
@@ -38,7 +38,7 @@ interface Kinded {
 const OWN_WHO = 'only its person and Platform admins';
 
 /** Who can see a workspace of this kind at a level. */
-export const whoSees = (ws: Kinded, level: Level): string => (ws.kind === 'personal' ? OWN_WHO : LEVEL_WHO[level]);
+export const whoSees = (ws: Kinded, level: Level): string => (ws.kind === 'personal' ? 'its person' : LEVEL_WHO[level]);
 
 /** What a workspace of this kind holds at a level, as its profile says it. */
 export const holdsAt = (ws: Kinded, level: Level): string => (ws.kind === 'personal' ? `what ${OWN_WHO} may read` : LEVEL_MEANS[level]);

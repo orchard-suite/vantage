@@ -55,13 +55,13 @@ Every save is kept.
 2. Press **Read** to see that copy, or **Compare** to see what changed since.
 3. Press **Roll back** to make it the current one. Rolling back is a new save, so nothing is lost.
 
-## Parts that only you can see
+## Parts that are kept apart
 
 Your day may hold something private, such as your pay. That part is kept apart, in a red box.
 
 ![A restricted part of a day](pictures/journal-restricted.webp)
 
-Only you can read it, even when an agent of yours works on the same page. An agent that writes for you puts private things there by itself.
+It stays out of the open page, even when an agent of yours works on it. An agent that writes for you puts private things there by itself.
 
 ## Take out something that should not be there
 

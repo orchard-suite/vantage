@@ -55,7 +55,16 @@ Sprout opens only what you may open. If a tool is missing, ask an admin.
 
 ## Let an agent read it first
 
-Press **Align it with Sprout** on the request. An agent checks what the person says, looks for others with the same problem, and compares it with your program's decisions and plans. It writes what it found under **Alignment**, and says if the request fits.
+An agent can check a request before you decide. It checks what the person says, looks for others with the same problem, and compares it with your program's decisions and plans.
+
+1. Open the request and press the three dots.
+2. Press **Align it with Sprout**.
+
+   ![The menu of a new request, with the check in it](pictures/desk-check.webp)
+
+3. When it is done, open **Alignment** on the request. It says what the agent found, and if the request fits.
+
+   ![What the agent found: who asked, if it is true, who else has the problem, and what is planned](pictures/desk-found.webp)
 
 It decides nothing. You still accept or decline.
 
@@ -99,9 +108,20 @@ A [job](view:agents-alone) is work an agent does by itself. The **triage** job r
 An admin adds the job to your space first. Then its owner turns it on:
 
 1. Open the space, then **Jobs**.
-2. Find **triage**, and press its switch.
+2. Find **triage**, and press **How it acts**.
 
-![The jobs of a space](pictures/jobs-space.webp)
+   ![The triage job of a space, with how it acts and its switch](pictures/desk-job.webp)
+
+3. Choose how much it does, and press **Save**. The table below says what each box means.
+4. Press its switch.
+
+| Box | What you choose |
+|---|---|
+| **Acts** | If it only suggests changes for a person to accept, or makes them itself |
+| **Model** | Which model it works with. Leave it as it is unless you have a reason |
+| **Budget** | The most it may spend, and in how many days |
+| **Requests from outside the team** | How strictly it checks them |
+| **Guidance** | What it should know about your desk, in your own words |
 
 Not sure yet? Leave the job off, and press **Align it with Sprout** on a few requests. Turn the job on when you agree with what it writes.
 

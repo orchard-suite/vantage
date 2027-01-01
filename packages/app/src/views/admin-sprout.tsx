@@ -110,7 +110,11 @@ function Instructions({ m }: { readonly m: Model }) {
 function Skills({ m }: { readonly m: Model }) {
   return (
     <AdmSec id="h-skills" title="Skills" count={m.skills.rows.length} note={`${m.skills.source} ${m.skills.chief}`}>
-      <GovTable head={['Skill', 'Where from', 'Last 30 days']} none={m.skills.none} rows={m.skills.rows.map((r) => [<code key="n">{r.name}</code>, r.line, r.uses])} />
+      <GovTable head={['Skill', 'Where from', 'Last 30 days']} none={
+          <>
+            {m.skills.none} <a href="/admin/sprout/agents#write">Choose which spaces write their own</a>
+          </>
+        } rows={m.skills.rows.map((r) => [<code key="n">{r.name}</code>, r.line, r.uses])} />
     </AdmSec>
   );
 }

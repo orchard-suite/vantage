@@ -44,7 +44,7 @@ import { createPortal } from 'react-dom';
 import type { AskCard, CardChoice, Explained } from '../../../hub/src/tracking/questions.ts';
 import type { Asked } from '../../../hub/src/web/item-acts.ts';
 import { PlainWords } from './plain-words.tsx';
-import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
+import { AskWords, PlaceWords } from './ask-words.tsx';
 import { afterSentence, cardBox, opensWith } from '../../../hub/src/tracking/card-box.ts';
 import { mentionSource } from '../chat/composer/menu-items.ts';
 import { dock as shared, type DockStore } from '../frame/dock-store.ts';
@@ -290,10 +290,14 @@ function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps)
           <div className="iq-more">
             {rest ? (
               <div className="iq-text">
-                <ChatMarkdown text={rest} lineBreaks />
+                <AskWords text={rest} />
               </div>
             ) : null}
-            {opening ? <p className="iq-why">{opening}</p> : null}
+            {opening ? (
+              <p className="iq-why">
+                <PlaceWords text={opening} />
+              </p>
+            ) : null}
             {does.length ? (
               <ul className="iq-does">
                 {does.map((c) => (
@@ -317,7 +321,7 @@ function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps)
         {told2}
         {said.ask || card.steps?.length ? null : (
           <div className="iq-text">
-            <ChatMarkdown text={card.text} lineBreaks />
+            <AskWords text={card.text} />
           </div>
         )}
         {card.steps?.length ? (
@@ -349,7 +353,11 @@ function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps)
       {card.why || card.before || act ? (
         <div className="iq-head">
           <CardTop act={act}>{card.why ? <h2 className="iq-h">{card.header}</h2> : null}</CardTop>
-          {opening ? <p className="iq-why">{opening}</p> : null}
+          {opening ? (
+              <p className="iq-why">
+                <PlaceWords text={opening} />
+              </p>
+            ) : null}
         </div>
       ) : null}
       {card.steps?.length ? (
@@ -357,7 +365,7 @@ function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps)
       ) : (
         <>
           <div className="iq-text">
-            <ChatMarkdown text={card.text} lineBreaks />
+            <AskWords text={card.text} />
           </div>
           {step || !card.choices.length ? null : <Choices choices={card.choices} busy={busy} held={card.multi || approval ? picks : undefined} differ={differ} onPick={choose} digits />}
           {answerBox}

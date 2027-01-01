@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AskCard, Explained, StepCard } from '../../../hub/src/tracking/questions.ts';
-import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
+import { AskWords } from './ask-words.tsx';
 import { formatDayAwareTimestamp } from '../chat/timeline/timestamp-format.ts';
 import { cardBox } from '../../../hub/src/tracking/card-box.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -185,7 +185,7 @@ export function StepList({ card, onDone, back, pressed = false }: { readonly car
       <ol className="iq-list">
         {open.map((s) => (
           <li key={s.id} className="iq-step">
-            <ChatMarkdown text={s.text} lineBreaks />
+            <AskWords text={s.text} />
             {s.needs || s.late ? (
               <p className="iq-need">
                 {s.needs ? NEEDS[s.needs] : null}
@@ -206,9 +206,14 @@ export function StepList({ card, onDone, back, pressed = false }: { readonly car
                 {s.said.doubt ? ` Sprout asked the ${s.byPerson ? 'person who' : 'agent that'} asked to take this step back.` : null}
               </div>
             ) : null}
+            {s.act ? (
+              <p className="iq-look">
+                You can let your agents do this from now on, and take it back in <a href="/settings/tokens#grants">Acts your agents take for you</a>.
+              </p>
+            ) : null}
             <span className="iq-acts">
               {s.act ? (
-                <button type="button" className="btn sm" disabled={w.busy} title={`Your agents may ${s.act.words} from now on, and each time is written down. Revoke it in Settings.`} onClick={() => void grant(s)}>
+                <button type="button" className="btn sm" disabled={w.busy} title={`Your agents may ${s.act.words} from now on, and each time is written down.`} onClick={() => void grant(s)}>
                   Let my agents do this
                 </button>
               ) : null}

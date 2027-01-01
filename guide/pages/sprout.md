@@ -78,8 +78,6 @@ Under each answer are two thumbs.
 
 It asks you nothing more, and you never have to press one.
 
-When you say that an answer was wrong, Vantage keeps one short sentence about it: what was wrong, and what you wanted. It has no name in it, and none of your own words.
-
 ## Answer when it asks
 
 Sprout stops when it needs you to choose.
@@ -322,7 +320,7 @@ Before you send, the space is over the box. Press its name to pick another. Pres
 
 ![The name of the space over the message box](pictures/sprout-space.webp)
 
-The space is where the conversation stands in your list. It also tells Sprout what you are working on. Nobody else in the space can read the conversation.
+The space is where the conversation stands in your list. It also tells Sprout what you are working on. It does not share the conversation with the people there.
 
 If the space is already in your list, there is a faster way. Point at its name and press the plus. On a phone, the plus is always there.
 
@@ -415,7 +413,7 @@ Some conversations start on an [item](view:items). Point at one in your list, an
 
 You can still write in one that is finished. It comes back to the list. Press **Un-settle** if you want it to stay there.
 
-A day later it is no longer in the list. What you decided is on the item. **Agent work**, under the item's notes, has a line that opens the conversation, and only you can see that line.
+A day later it is no longer in the list. What you decided is on the item. **Agent work**, under the item's notes, has a line that opens your conversation.
 
 ## Rename or delete a conversation
 
@@ -425,7 +423,7 @@ Press the name of the conversation at the top.
 
 A conversation that runs on your own computer has the same name and picture in the T3 Code app there. Give it a new name in either place, and the other one follows.
 
-Only you can read your conversations, unless your organization keeps them as records. Then each conversation tells you so. A deleted conversation cannot be brought back.
+When you delete a conversation, it leaves your list, and you cannot bring it back.
 
 ## When Sprout stops
 

@@ -123,7 +123,7 @@ function Sorted({ f }: { readonly f: Found }) {
   const made = f.made;
   const top = made ? Math.max(made.edited, made.typed, made.asis, made.ai) : 0;
   return made ? (
-        <Sec id="read" title="What Sprout read" lead={`Sent mail and Teams${f.since ? `, back to ${month(f.since)}` : ''}. No message is kept.`}>
+        <Sec id="read" title="What Sprout read" lead={`Sent mail and Teams${f.since ? `, back to ${month(f.since)}` : ''}.`}>
           <h3 className="ys-h3">How each message was written</h3>
           <div className="ys-bars">
             <Bar label="You edited a draft" value={made.edited} most={top} words="most weight" />

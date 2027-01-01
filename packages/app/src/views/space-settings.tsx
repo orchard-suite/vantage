@@ -73,8 +73,8 @@ const LevelPill = ({ level }: { readonly level: string }) => <span className={`p
 
 /** What an area is part of, and who reads it. */
 const PART_OF = {
-  person: 'Your own space. Only you and your own agents see what is here, and nothing in it leaves you.',
-  cleared: 'Its space. Only the people it clears see what is here, and nothing in it leaves the hub.',
+  person: 'Your own space. It is shared with you and your own agents, and nothing in it leaves the hub.',
+  cleared: 'Its space. It is shared with the people it clears, and nothing in it leaves the hub.',
   everyone: 'Its space. The whole organization reads what is here, and the authors of the space write it.',
 } as const;
 
@@ -176,7 +176,7 @@ function KeepingRows({ slug, k }: { readonly slug: string; readonly k: Space['ge
         <input className="field" id="sp-searches" name="searches" type="number" min={1} max={365} step={1} defaultValue={k.searchDays ?? ''} placeholder="Days" required />
       </FormRow>
       {k.area ? (
-        <Row label="Guest links" small={k.area === 'person' ? 'Never. Nothing in a restricted area leaves you.' : 'Never. Nothing in an area leaves the hub.'} />
+        <Row label="Guest links" small={k.area === 'person' ? 'Never. Nothing in a restricted area leaves the hub.' : 'Never. Nothing in an area leaves the hub.'} />
       ) : k.hubGuest ? (
         <Row label="Guest links" small="Let authors share a diagram with someone who has no account.">
           <Segmented
@@ -438,7 +438,7 @@ function Lock({ l }: { readonly l: NonNullable<Space['lock']> }) {
           ) : null}
         </>
       ) : (
-        'Read-only. Its owner or a Platform admin can turn this off in Settings.'
+        'Read-only. Its owner or a Platform admin can turn this off below.'
       )}
     </Alert>
   );

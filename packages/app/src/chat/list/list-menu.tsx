@@ -100,7 +100,7 @@ export function ListMenu({ at, onClose, onAct, onRename }: { readonly at: MenuTa
   );
 }
 
-/** Asks before conversations are deleted: it cannot be undone. */
+/** Asks before conversations are deleted: their person cannot bring one back. */
 export function DeleteDialog({ doomed, onCancel, onDelete }: { readonly doomed: readonly ConversationSummary[]; readonly onCancel: () => void; readonly onDelete: () => void }) {
   const one = doomed.length === 1 ? doomed[0] : undefined;
   return (
@@ -108,7 +108,7 @@ export function DeleteDialog({ doomed, onCancel, onDelete }: { readonly doomed: 
       <AlertDialogPopup>
         <AlertDialogHeader>
           <AlertDialogTitle>{one ? `Delete conversation "${one.title || 'New conversation'}"?` : `Delete ${doomed.length} conversations?`}</AlertDialogTitle>
-          <AlertDialogDescription>{one ? 'It goes for good, with everything said in it.' : 'They go for good, with everything said in them.'} This cannot be undone.</AlertDialogDescription>
+          <AlertDialogDescription>{one ? 'It leaves your list, with everything said in it. You cannot bring it back.' : 'They leave your list, with everything said in them. You cannot bring them back.'}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogClose render={<Button variant="outline" />}>Cancel</AlertDialogClose>

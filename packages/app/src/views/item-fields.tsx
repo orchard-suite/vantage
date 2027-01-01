@@ -8,7 +8,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { AskCard } from '../../../hub/src/tracking/questions.ts';
 import type { QuestionField } from '../../../mcp/src/ask-fields.ts';
-import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
+import { AskWords } from './ask-words.tsx';
 import { PictureButton, PictureRow, usePictures } from '../frame/comments/pictures.tsx';
 import { opensWith } from '../../../hub/src/tracking/card-box.ts';
 import { askAt } from '../lib/anchor.ts';
@@ -48,7 +48,7 @@ export function FieldsQuestion({ card, fields, onDone, act }: { readonly card: A
         {opensWith(card) ? <p className="iq-why">{opensWith(card)}</p> : null}
       </div>
       <div className="iq-text">
-        <ChatMarkdown text={card.text} lineBreaks />
+        <AskWords text={card.text} />
       </div>
       <form className="iq-box iq-fields" onSubmit={send}>
         {fields.map((f) => (

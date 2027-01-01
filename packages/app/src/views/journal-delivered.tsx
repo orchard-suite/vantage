@@ -19,7 +19,7 @@ export const DELIVERED_COLOR = 'var(--path-violet)';
 export const deliveryAnchor = (d: Pick<JournalDelivery, 'run'>): string => `dl-${d.run}`;
 
 /** What a delivery's line says after its time: what waits on the reader, else what it made. */
-export const deliveryGist = (d: JournalDelivery): string => (d.restricted ? 'only you see this' : d.review ? `${d.review} to review` : d.words);
+export const deliveryGist = (d: JournalDelivery): string => (d.restricted ? 'in your restricted area' : d.review ? `${d.review} to review` : d.words);
 
 /** A card's one line: what ran, when, what it made, and what waits on its person. */
 function Head({ d, h24 }: { readonly d: JournalDelivery; readonly h24: boolean }) {
@@ -35,7 +35,7 @@ function Head({ d, h24 }: { readonly d: JournalDelivery; readonly h24: boolean }
         </span>
       </span>
       {d.review ? <span className="jr-dl-need">{d.review} to review</span> : null}
-      {d.restricted ? <span className="jr-dl-only">Only you</span> : null}
+      {d.restricted ? <span className="jr-dl-only">Restricted</span> : null}
     </>
   );
 }

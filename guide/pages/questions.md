@@ -33,7 +33,7 @@ If you still do not understand it, press **Explain**. The question is then writt
 
 Sometimes the work needs your hands, your phone, or your sign-in. The item then says **Needs your step**.
 
-1. Do what the card says.
+1. Do what the card says. When it sends you to a page or a setting in Vantage, its name is a link. Press it, and that page opens at the right part.
 2. Come back and press **I did it**.
 
 ![A step for a person, with the buttons that end it](pictures/question-step.webp)

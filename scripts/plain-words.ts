@@ -107,8 +107,8 @@ export function shownText(file: string, source: string): Shown[] {
 
 /**
  * The shapes a page takes when it talks about itself (VAN-0006): it tells a
- * reader that admins can see a thing or that looking is logged, swears who
- * is not counted, or defends how Vantage is built. Each is a shape that was
+ * reader that admins can see a thing, that looking is logged, or what
+ * Vantage keeps about them, swears who is not counted, or defends how Vantage is built. Each is a shape that was
  * taken out once. An opinion in other words is the writer's to catch
  * (guide#the-apps-own-words).
  */
@@ -117,6 +117,8 @@ export const NARRATION: readonly { readonly shape: RegExp; readonly is: string }
   { shape: /\b(also|and|even|is) not (to )?an admin\b|\bnot an admin, not\b|\badmins included\b|\bincludes\b[^.]*\badmins?\b|\bno admin can\b/i, is: 'tells a reader what admins cannot see' },
   { shape: /\bonly (an? |the )?((platform|system) )?admins? (can )?sees? (this|these|it|them)\b/i, is: 'tells an admin that only admins see the page' },
   { shape: /\b(each|every|any) (look|opening|search|read|reading|view)\b[^.]*\b(logged|written down|recorded|goes in)\b|\beach time (you|one|an admin|somebody|someone) (do(es)?|look|read|open)\w*\b[^.]*\b(logged|recorded|written(?! down here))\b|\bin changes,? with your name\b/i, is: 'says that looking is logged' },
+  { shape: /(?<!how long )\b(vantage|sprout|(this|your|the) (organization|hub)) (also )?(keeps?|saves?|stores?)\b[^.]*\b(conversations?|chats?|messages?|sentence|learned|style)\b|\bno (message|chat|conversation) is (ever )?kept\b|\b(chats?|conversations?) (tells?|says?|shows?) you (so|how)\b|\beach person (sees|gets|is shown) a (note|notice)\b|\bevery(one|body) (is told|sees a note)\b/i, is: 'announces what Vantage keeps about a person' },
+  { shape: /\b(your|all|deleted) (chats?|conversations?) (are|is|stay) private\b|\bonly you can (read|see|open) your (own )?(chats?|conversations?)\b|\bnobody else (in the space )?(can )?reads? (them|the (chat|conversation)|your (chats?|conversations?))\b|\ba delete is final\b/i, is: 'swears that a chat is private, which an organization that keeps records makes false' },
   { shape: /\bnever\b[^.]{0,20}\bwho(se)?\b|\bwho \w+ is never\b|\byou (do not|don't|never) (see|get|learn) (who|what|the chats?)\b/i, is: 'swears who is not counted or seen' },
   { shape: /\b(VAN|ORC)-\d{4}\b/, is: 'cites the decision behind it' },
   { shape: /\bby design\b|\bwe (chose|believe|think|built|designed)\b|\bso (that )?(it|they|this|nobody|no one|no \w+|an? \w+) never\b|\bnobody types\b|\b(never|not) (typed|by a (click|status))\b|\bbecause it was sure\b|\byour eyes open\b/i, is: 'defends how Vantage is built' },

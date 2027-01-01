@@ -85,9 +85,9 @@ function scopeCard(s: WorkspaceScope, axis: ScopeCard['axis'], space: string, sh
 
 /** The line under a space's title: where it sits, or who reads an area. */
 function whereOf(ws: AccessibleWorkspace, scope: WorkspaceScope | undefined, program: WorkspaceScope | undefined): string {
-  if (personalArea(ws)) return 'Only you and your own agents see this. Nothing in it leaves you.';
+  if (personalArea(ws)) return 'Shared with you and your own agents. Nothing in it leaves the hub.';
   if (everyoneArea(ws)) return 'The whole organization reads this. The authors of its space write it.';
-  if (ws.kind === 'area') return 'Only the people this area clears see it. Nothing in it leaves the hub.';
+  if (ws.kind === 'area') return 'Shared with the people this area clears. Nothing in it leaves the hub.';
   if (program) return `Program in ${scope?.name ?? program.above[program.above.length - 1]?.name ?? 'the estate'}`;
   if (scope) return `${ws.kind === 'personal' ? 'Personal space' : 'Space'} in ${scope.name}`;
   return ws.kind === 'personal' ? 'Your own space' : '';
