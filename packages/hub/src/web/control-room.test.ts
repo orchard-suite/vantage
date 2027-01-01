@@ -3,7 +3,7 @@ import { pageModel, world } from '../testing.ts';
 import type { PageModel } from './app-page.ts';
 import { PAGE_HEADER } from './app-paths.ts';
 import { agent, person as asPerson } from '../mcp/testing.ts';
-import { dayOf } from '../day.ts';
+import { dayOf, dayStartOf } from '../day.ts';
 import { replacePlaces } from '../people/managers.ts';
 import type { HubFacts } from './hub-facts.ts';
 import { hubNeeds } from './hub-parts.ts';
@@ -11,6 +11,7 @@ import { cutOf, paceOf, failing, shownOf, used } from './admin-pane/facts.ts';
 import type { Scope } from './admin-pane/paths.ts';
 import { linesOf, sortOf } from './admin-pane/rows.ts';
 import { ADMIN_MENU, CONTROL_ROOM } from './settings-model.ts';
+import { dayFrom } from './sprout-console/facts.ts';
 import { SPROUT_TABS, sproutHref } from './sprout-paths.ts';
 import type { PaneModel, PaneNeed, PanePerson, Sheet } from './admin-pane/shape.ts';
 import { namesOf, rootOf, unitsOf } from './admin-pane/source-names.ts';
@@ -139,14 +140,18 @@ describe('the Control room (VAN-5048)', () => {
     expect((await pageModel(t, '/admin/friction', admin, 'admin-friction')).view.finders?.find((f) => f.id === 'ticket-hold')).toMatchObject({ off: 'off, by an admin', turn: 'on' });
   });
 
-  test('a System reader reads the page with every part, no undo, and nobody’s own use; anyone else is refused, by page or by agent', async () => {
+  test('a System reader reads the page with every part, no undo, and nobody’s own use; anyone else is refused, by page or by agent; and a key used in an earlier month reads as never used', async () => {
     const t = await control();
     const { admin, reader, orgReader, plain, slug } = t.made;
+    const who = (await t.bearer('plain')).principal;
+    const before = dayFrom(dayOf(), -40);
+    await t.ctx.db.query("insert into gateway_unreported (org_id, month, who, user_id, day, at, usd) values ($1, $2, $3, $3, $4::date, $5, 2)", [who.orgId, before.slice(0, 7), who.userId, before, dayStartOf(before)]);
     const m = (await pageModel(t, '/hub', reader, 'hub')).view;
     const full = (await pageModel(t, '/hub', admin, 'hub')).view;
     expect(full.changes.find((c) => c.what.includes('archived'))?.undo?.url).toBe(`/api/v1/admin/workspaces/${slug}/restore`);
     expect([m.parts.map((x) => x.id), m.changes.every((c) => !c.undo), !!m.everybody, full.everybody]).toEqual([full.parts.map((x) => x.id), true, true, undefined]);
     expect(m.people.every((x) => x.last === null && !x.asked.length)).toBe(true);
+    expect(full.people.find((x) => x.id === who.userId)?.last).toBe(40);
     expect((await t.app.request('/hub', { headers: plain })).status).toBe(403);
     expect((await t.app.request('/hub', { headers: orgReader })).status).toBe(403);
 
