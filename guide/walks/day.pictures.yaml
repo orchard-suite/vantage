@@ -171,6 +171,12 @@ pictures:
     steps: [{press: 'button "Customize"'}, {press: 'button "Add a widget"'}, {press: 'text "Any source, drawn as a chart, a grid, a table, or a number"'}]
     of: css main
     crop: {height: 560}
+  - name: dash-meaning
+    at: /w/platform/dashboards/service-health
+    size: {width: 1100, height: 2400}
+    steps: [{press: 'button "Customize"'}, {press: 'button "Change Has an owner?"'}]
+    of: css .pb
+    box: ['css .pb-means']
   - name: dash-customize
     at: /dashboard/ada/launch-week
     size: {width: 1100, height: 900}
