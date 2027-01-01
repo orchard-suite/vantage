@@ -12,7 +12,8 @@ guide:
     - {name: 'Your day', art: day, line: 'The pages you open every morning.', pages: [today, inbox, notifications, time, dashboards, journal]}
     - {name: 'Write and share', art: write, line: 'Spaces, and everything people write in them.', pages: [spaces, who-can-open, library, pages, decks, diagrams, whiteboards, comments, versions, share, import-export, guides]}
     - {name: 'Track work', art: track, line: 'One piece of work, from an ask to proof it is done.', pages: [items, proof, questions, epics, lists, approvals, kinds, showcases, move-work-in]}
-    - {name: 'Plan and run a program', art: plan, line: 'Many pieces of work, in an order, with a date.', pages: [programs, plans, work-list, start-work, forecasts, roadmap, map, goals, insights, analytics, requests]}
+    - {name: 'Plan and run a program', art: plan, line: 'Many pieces of work, in an order, with a date.', pages: [programs, plans, work-list, start-work, forecasts, roadmap, map, goals, insights, analytics]}
+    - {name: 'Service desk', art: desk, line: 'Ask a team for help, and run the desk that answers.', pages: [service-desk, requests, work-the-desk, set-up-a-desk, desk-with-sprout, from-another-desk]}
     - {name: 'Decide', art: decide, line: 'What was decided, and the rules it made.', pages: [decisions, ruling, claims, standards]}
     - {name: 'Work with agents', art: agents, line: 'Hand work over, and stay in charge of it.', pages: [sprout, your-sprout, sprout-tools, connect-agents, give-an-agent-an-item, chief-of-staff, agents-alone, instructions, friction]}
     - {name: 'Your account', art: account, line: 'How you sign in, and how Vantage looks for you.', pages: [profile, badges, tokens]}
@@ -26,16 +27,24 @@ guide:
       parts:
         - {name: 'See what is different', art: start, line: 'The words, and what changes.', pages: [what-vantage-is, the-pieces, from-jira, find-your-way]}
         - {name: 'Track work', art: track, line: 'From an ask to proof it is done.', pages: [items, proof, questions, epics, lists, move-work-in]}
-        - {name: 'Plan and run it', art: plan, line: 'Sprints, dates, and the order.', pages: [plans, work-list, start-work, forecasts, roadmap, requests]}
+        - {name: 'Plan and run it', art: plan, line: 'Sprints, dates, and the order.', pages: [plans, work-list, start-work, forecasts, roadmap]}
+        - {name: 'Service desk', art: desk, line: 'For a team that had a service desk in Jira.', pages: [service-desk, requests, work-the-desk, set-up-a-desk, from-another-desk]}
         - {name: 'Work with agents', art: agents, line: 'Hand work over, and stay in charge.', pages: [sprout, give-an-agent-an-item, chief-of-staff]}
     - id: run
       name: I run a program
       parts:
         - {name: 'Start here', art: start, line: 'What Vantage is, and how to get around.', pages: [what-vantage-is, the-pieces, find-your-way, today, inbox]}
         - {name: 'Track work', art: track, line: 'From an ask to proof it is done.', pages: [items, proof, questions, epics, lists]}
-        - {name: 'Plan and run a program', art: plan, line: 'Many pieces of work, in an order, with a date.', pages: [programs, plans, work-list, start-work, forecasts, roadmap, map, goals, insights, analytics, requests]}
+        - {name: 'Plan and run a program', art: plan, line: 'Many pieces of work, in an order, with a date.', pages: [programs, plans, work-list, start-work, forecasts, roadmap, map, goals, insights, analytics, service-desk, work-the-desk]}
         - {name: 'Decide', art: decide, line: 'What was decided, and the rules it made.', pages: [decisions, ruling, claims, standards]}
         - {name: 'Work with agents', art: agents, line: 'Hand work over, and stay in charge.', pages: [sprout, give-an-agent-an-item, chief-of-staff, agents-alone]}
+    - id: desk
+      name: I run a service desk
+      parts:
+        - {name: 'Start here', art: start, line: 'What Vantage is, and how to get around.', pages: [what-vantage-is, the-pieces, find-your-way, inbox]}
+        - {name: 'Service desk', art: desk, line: 'Ask a team for help, and run the desk that answers.', pages: [service-desk, requests, work-the-desk, set-up-a-desk, desk-with-sprout, from-another-desk]}
+        - {name: 'Work with Sprout', art: agents, line: 'Ask it, and choose what it can look at.', pages: [sprout, sprout-tools]}
+        - {name: 'When a request becomes work', art: track, line: 'The work behind an answer, and proof it is done.', pages: [items, proof, lists, kinds]}
     - id: follow
       name: I only follow along
       parts:
@@ -52,6 +61,8 @@ views:
   - {id: slides-plans-and-sprints, kind: deck, title: 'What a plan is', file: pages/decks/plans-and-sprints.md}
   - {id: slides-will-it-finish, kind: deck, title: 'How the day is worked out', file: pages/decks/will-it-finish.md}
   - {id: slides-the-roadmap, kind: deck, title: 'Where now, next, and later come from', file: pages/decks/the-roadmap.md}
+  - {id: slides-a-request, kind: deck, title: 'One request, from the ask to the answer', file: pages/decks/a-request.md}
+  - {id: slides-from-another-desk, kind: deck, title: 'A help desk of its own, and a desk beside the work', file: pages/decks/from-another-desk.md}
   - {id: slides-take-in-requests, kind: deck, title: 'One ask, one answer', file: pages/decks/take-in-requests.md}
   - id: what-vantage-is
     kind: doc
@@ -341,14 +352,42 @@ views:
     line: 'Analytics shows a week or a month in numbers: work finished, how long it took, and what agents cost. This page explains each chart and how to choose what it counts.'
     file: pages/analytics.md
     features: [analytics]
+  - id: service-desk
+    kind: doc
+    title: 'What a service desk is'
+    line: 'A service desk is one list of everything people ask your team for. This page shows both sides of a request, follows one from start to end, and lists what you can do from the first day.'
+    file: pages/service-desk.md
+    teaches: [triage]
   - id: requests
     kind: doc
-    title: 'Requests'
-    line: 'A request asks a team for something. This page explains how to send one, how to follow it, and how to answer the ones sent to you.'
+    title: 'Send a request and follow it'
+    line: 'A request asks a team for something. This page explains how to send one from the form, by email, or in a chat, and how to follow it until it is solved.'
     file: pages/requests.md
-    features: [requests, module-apps]
-    teaches: [triage]
-    was: [module-apps, take-in-requests]
+    features: [requests]
+  - id: work-the-desk
+    kind: doc
+    title: 'Answer requests'
+    line: 'This page is for the people on the desk. It explains what to do each day: read the queue, answer, write to the person or to your team, and turn a request into work.'
+    file: pages/work-the-desk.md
+    was: [take-in-requests, requests#queue, requests#answer-a-request, requests#send-it-on, requests#answer-with-a-job, requests#file-for-someone, requests#write-a-note, requests#what-happens-after-you-accept, requests#how-it-came-in, requests#who-reads, requests#look-for-the-problem-under-the-request]
+  - id: set-up-a-desk
+    kind: doc
+    title: 'Set up a service desk'
+    line: 'This page is for the owner of the desk. It explains how to choose who can ask, what they can ask for, which pages answer them first, and what you promise.'
+    file: pages/set-up-a-desk.md
+    features: [module-apps]
+    was: [module-apps, requests#choose-who-can-ask, requests#types, requests#by-action, requests#help-pages, requests#approvers, requests#who-asks, requests#promises, requests#from-other-apps, requests#app-secrets]
+  - id: desk-with-sprout
+    kind: doc
+    title: 'Sprout on the service desk'
+    line: 'Sprout and other agents can look things up, find the cause of a problem, write an answer, and sort what comes in. This page explains how to use them on a desk.'
+    file: pages/desk-with-sprout.md
+    was: [requests#let-an-agent-read-it-first, requests#answer-requests-that-share-a-need]
+  - id: from-another-desk
+    kind: doc
+    title: 'Come from another help desk'
+    line: 'Did your team use YouTrack, Jira, or a shared mailbox for help? This page shows where each thing is now, what is new, and how to switch.'
+    file: pages/from-another-desk.md
   - id: decisions
     kind: doc
     title: 'Decision records'

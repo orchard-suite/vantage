@@ -65,7 +65,7 @@ Press **Month** at the top. Each day shows how many hours you logged. Press a da
 
 An admin can do this. Ask your agent to change the **working day** in the time settings, such as from 8:00 to 16:00. The same settings hold how many hours each weekday expects. A weekday with no hours is not a working day.
 
-Vantage uses these hours to work out [how long a team has to answer a request](view:requests#promises). Days off come from the calendar of your time system, if one is connected.
+Vantage uses these hours to work out [how long a team has to answer a request](view:set-up-a-desk#promises). Days off come from the calendar of your time system, if one is connected.
 
 ## Submit your week
 

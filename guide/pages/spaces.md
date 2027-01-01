@@ -105,7 +105,7 @@ A space's owner, and the people the owner names as leads, also choose:
 
 - the [kinds of work](view:kinds) it has, and the stages each one goes through
 - who does each step: an agent, or a person
-- [the groups of people who ask for work](view:requests#who-asks), and what each group's requests need
+- [the groups of people who ask for work](view:set-up-a-desk#who-asks), and what each group's requests need
 - the saved [boards](view:lists) that everyone sees
 
 Anyone else who can edit the space can suggest a change to these. It then waits for a lead to say yes.
