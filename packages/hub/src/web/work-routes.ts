@@ -81,6 +81,7 @@ import { itemLock } from './item-lock.ts';
 import { goSteps, parentTurn } from './item-parent.ts';
 import { startView } from './item-start.ts';
 import { itemModel } from './item-model.ts';
+import { epicRoute } from './epic-route.ts';
 import { commentShown } from '../page-comments/work.ts';
 import { itemAgents } from './item-runs-data.ts';
 import { pressRules } from '../tracking/rule-pass.ts';
@@ -313,7 +314,9 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const builds = buildsFor(p, f);
     // An open item with open parts: its own schedule, which its page groups them by.
     const split = card.related.partsDone < card.related.partsTotal && !card.goal && card.class !== 'done' && card.class !== 'parked';
-    const [tl, files, body, working, locked, ahead, plan, from, waits, since, named, rests] = await Promise.all([timelineOf(ctx, f), removableFiles(ctx, p, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author'), itemLock(ctx, p, f), builds ? startAhead(ctx, p, f) : undefined, split ? itemPlan(ctx, p, f) : undefined, commentShown(ctx, p, f.item.id), runsWait(ctx.dbRead, p, [f.item.id]), lastVisit(ctx, p.userId, 'item', f.item.id), namedIn(ctx, p, p.orgId, f.item.id).then((n) => namedList(ctx, p, n.sources, f.item.workspaceId)), restsOf(ctx, p, f.item)]);
+    // An epic says where it fits in the plan: what comes before it, and what comes after.
+    const splits = !parentId && card.related.partsTotal > 0 && !card.goal && card.class !== 'parked';
+    const [route, tl, files, body, working, locked, ahead, plan, from, waits, since, named, rests] = await Promise.all([splits ? epicRoute(ctx, p, f) : undefined, timelineOf(ctx, f), removableFiles(ctx, p, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author'), itemLock(ctx, p, f), builds ? startAhead(ctx, p, f) : undefined, split ? itemPlan(ctx, p, f) : undefined, commentShown(ctx, p, f.item.id), runsWait(ctx.dbRead, p, [f.item.id]), lastVisit(ctx, p.userId, 'item', f.item.id), namedIn(ctx, p, p.orgId, f.item.id).then((n) => namedList(ctx, p, n.sources, f.item.workspaceId)), restsOf(ctx, p, f.item)]);
     const talk = await itemTalk(ctx, p, f, tl);
     // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on. One laid from changes has no view to open; its flow page draws it.
     const drawn = f.kind.definition.drawnIn;
@@ -344,6 +347,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     ]);
     const page: ItemPageModel = {
       card,
+      route,
       changed: card.stale ? await footingChanges(ctx, p, f.item) : undefined,
       parent,
       blockers,

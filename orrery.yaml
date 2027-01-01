@@ -537,6 +537,7 @@ features:
     - PUT /api/v1/items
     - DELETE /api/v1/items/:item
     - GET /api/v1/items/:item
+    - GET /api/v1/items/:item/around
     - POST /api/v1/items/:item/discard
     - GET /api/v1/items/:item/features
     - POST /api/v1/items/:item/files

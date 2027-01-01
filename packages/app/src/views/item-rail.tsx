@@ -380,7 +380,7 @@ export function Rail({ m, asking }: { readonly m: ItemModel; readonly asking?: A
   // An ended item's plan is behind it: when it was planned for is one of its lesser facts.
   const late = ended && m.horizon ? 1 : 0;
   // An open epic keeps its first facts few: its tags are one of the rest.
-  const epic = !!m.epic && !!m.split;
+  const epic = !!m.epic && (!!m.split || !!m.route);
   const tags = epic && (m.tags.held.length > 0 || (m.tags.edit && m.tags.options.length > 0));
   // What its owner has to do with an item someone else asked for: it was sent to them to decide (VAN-5039).
   const routed = m.filing?.routed === 'to-decide' && !m.filing.mine;
@@ -389,7 +389,10 @@ export function Rail({ m, asking }: { readonly m: ItemModel; readonly asking?: A
   const planned = m.horizon ? <Fact label="Planned for">{HORIZON_TEXT[m.horizon] ?? m.horizon}</Fact> : null;
   // The parent leads the page; a link to it here would say it again.
   const up = m.partOf?.parent.key;
-  const groups = (m.links?.groups ?? []).map((g) => ({ ...g, targets: g.targets.filter((t) => t.text !== up) })).filter((g) => g.targets.length);
+  // What an epic waits on and what waits on it stand on its route.
+  const drawn = new Set(m.route?.covers);
+  const shows = (g: LinkGroup, t: LinkGroup['targets'][number]): boolean => t.text !== up && !((g.label === 'Blocked by' || g.label === 'Frees') && drawn.has(t.text));
+  const groups = (m.links?.groups ?? []).map((g) => ({ ...g, targets: g.targets.filter((t) => shows(g, t)) })).filter((g) => g.targets.length);
   return (
     <aside className="oi-side" aria-label="Its facts">
       <dl className="ic-facts">

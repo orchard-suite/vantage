@@ -34,9 +34,12 @@ import type { GoLead, Named } from './item-go.ts';
 import type { HeldUp } from '../tracking/held-up.ts';
 
 import type { ParentTurn } from './item-parent.ts';
+import type { EpicRoute } from './epic-graph.ts';
 
 export interface ItemPageModel {
   readonly card: Card;
+  /** Where an epic fits in the plan (epic-route.ts). */
+  readonly route?: EpicRoute | undefined;
   /** What changed under it since its approval, when it is stale (footing-changes.ts). */
   readonly changed?: FootingChanges | undefined;
   /** Its parent's parts and what it waits on the reader to do (item-parent.ts). */

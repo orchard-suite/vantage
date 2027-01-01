@@ -54,6 +54,8 @@ import { forecastOf, type ItemForecast } from './item-forecast.ts';
 import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
 import { goesOn, splitOf, type Split } from './item-epic.ts';
+import { commitsSays } from './work-evidence.ts';
+import type { EpicRoute } from './epic-graph.ts';
 import { itemTeams, type ItemTeams } from './item-teams.ts';
 import type { GoLead } from './item-go.ts';
 import type { HeldUp } from '../tracking/held-up.ts';
@@ -258,6 +260,8 @@ export interface ItemModel {
   /** The teams that work on its parts, each with its share, its spend, and its pace (VAN-3050). */ readonly teams?: ItemTeams;
   /** An epic: work made of smaller parts, with no item above it. Its page says so by its title and its card. */
   readonly epic?: true;
+  /** Where it fits in the plan: the epics before it and after it (VAN-3181). */
+  readonly route?: EpicRoute;
   /** Its run sheet, when it has open parts (VAN-3181). */
   readonly run?: RunSheet;
   /** Its parts, grouped by what can happen to each now (item-epic.ts). */
@@ -405,15 +409,6 @@ function shapeOf(m: ItemPageModel, all: readonly MoveModel[]): { readonly shape?
 /** What a link group is called on the page: a person says an item is blocked by another (VAN-5084). */
 const GROUP_TEXT: Readonly<Record<string, string>> = { 'Waits on': 'Blocked by' };
 
-/** Where its commits went, in a few words, for the fold that holds them. */
-function commitsSays(evidence: NonNullable<ItemPageModel['evidence']>): string | undefined {
-  const shas = new Set(evidence.map((x) => x.sha)).size;
-  if (!shas) return undefined;
-  const releases = evidence.filter((x) => x.kind === 'release');
-  const released = new Set(releases.map((x) => x.sha)).size;
-  return released === shas ? `All released in ${releases[0]!.name}` : released ? `${shas} landed, ${released} released` : `${shas} landed, none released yet`;
-}
-
 /** When it should be done, or when it ended, in the few words the side column has room for. */
 function whenOf(c: Card, m: ItemPageModel, forecast: ItemForecast | undefined, dropped: boolean, starts: boolean): ItemModel['when'] {
   if (c.class === 'done' || c.class === 'parked') return { label: cap(c.stateText), text: cap(dayText(c.since)) };
@@ -551,7 +546,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.findsProof ? { findProof: `/api/v1/day/proof?item=${encodeURIComponent(c.key)}` } : {}),
     ...(m.showcaseAsk ? { showcaseAsk: m.showcaseAsk } : {}), ...(m.presses?.length ? { presses: m.presses } : {}),
     ...(m.stamp ? { stamp: { starter: m.stamp.starter, open: `/w/${encodeURIComponent(r.workspace)}/work/` } } : {}),
-    ...(r.partsTotal && !r.chain.length && !c.goal ? { epic: true as const } : {}),
+    ...(r.partsTotal && !r.chain.length && !c.goal ? { epic: true as const } : {}), ...(m.route ? { route: m.route } : {}),
     ...(m.run ? { run: m.run } : {}), ...(split ? { split } : {}),
     ...(m.go ? { go: m.go.move === 'run' && haltsOf(m) ? { ...m.go, says: `Its agent ${haltsOf(m)}.` } : m.go } : {}),
     ...(m.starting ? { starting: m.starting } : {}),

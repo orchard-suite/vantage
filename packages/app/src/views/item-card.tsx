@@ -53,7 +53,8 @@ import { StampForm } from './item-sections.tsx';
 import { CardMenu } from './item-menu.tsx';
 import type { Title } from './item-title.tsx';
 import { FeedbackForm } from './feedback-form.tsx';
-import { EpicBar, EpicLast } from './item-epic.tsx';
+import { EpicLast } from './item-epic.tsx';
+import { EpicRouteStrip } from './epic/route.tsx';
 
 /** How each tone of a button is drawn: the one main button, a plain act, a quiet one. */
 const TONES: Readonly<Record<Tone, string>> = { primary: 'btn primary', plain: 'btn sm', ghost: 'btn ghost sm' };
@@ -398,8 +399,8 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
   ) : null;
   // Every act of the card is inside it (a question, an approval): it has no footer, and its menu sits in its top corner.
   const bare = !bar.length && !c.note && !c.ends.length && !slotted;
-  // An epic's card is a stack, with a block for each part under its sentence.
-  const epic = m.split?.epic && m.split.open ? m.split : undefined;
+  // An epic's card is a stack: where it stands is one row, and under it its place in the plan.
+  const epic = !!m.epic && ((!!m.split?.epic && m.split.open > 0) || (c.at === 'shipped' && !!m.route));
   // How its builder worked: beside where it stands while nobody is on it, in full while it is built.
   const stretches = useStretches(m.key, m.agents?.stretches ?? [], c.at);
   const over = m.cls === 'done' && !!c.row && stretches.length > 0;
@@ -415,13 +416,13 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
       {line ? (
         <Line l={line} all={all} list={() => setAll(!all)} />
       ) : epic ? (
-        <>
+        <div className="ep-head">
           <span className={`nw-pill ${c.pill.look}`}>
             <i aria-hidden="true" />
             {c.pill.word}
           </span>
           <h2 className="nw-say">{c.say}</h2>
-        </>
+        </div>
       ) : (
         <h2 className="nw-say">
           <i className={`nw-d ${c.pill.look}`} aria-hidden="true" />
@@ -435,7 +436,6 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
       {line?.under.map((x) => (
         <p key={x} className="nw-say2" dangerouslySetInnerHTML={{ __html: x }} />
       ))}
-      {epic ? <EpicBar s={epic} /> : null}
       {c.html2 ? (
         <p className="nw-say2" dangerouslySetInnerHTML={{ __html: c.html2 }} />
       ) : c.live ? (
@@ -473,6 +473,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
       ) : null}
       <div className="nw-in">
         {c.row ? null : head}
+        {m.epic ? <EpicRouteStrip /> : null}
         {m.got ? <Got g={m.got} /> : null}
         {(folded && !more ? [] : asks).map((a) => (
           <ItemQuestion key={a.id ?? 'question'} card={a} short={{ more, said: c.asked, ...(slotted ? { slot } : {}) }} />

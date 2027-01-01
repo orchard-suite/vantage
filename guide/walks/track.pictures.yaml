@@ -110,10 +110,15 @@ pictures:
   # Epics
   - {name: epic-teams, at: /w/technology/work/TGL-19, size: {width: 1300, height: 1900}, of: 'css #teams', pad: 14}
   - name: epic-page
-    at: /w/payments/work/PAY-55
+    at: /w/payments/work/PRC-1
     of: css .oi-main
     pad: 14
     crop: {height: 700}
+  - name: epic-program
+    at: /w/payments/work/PRC-1
+    of: css .em
+    pad: 14
+    steps: [{press: 'button "Program Payments"'}]
   - name: epic-add
     at: /w/beacon/work/BCN-14
     of: 'css #parts'

@@ -1019,6 +1019,17 @@
   },
   {
     "method": "get",
+    "path": "/items/:item/around",
+    "params": [
+      "item"
+    ],
+    "query": [
+      "span"
+    ],
+    "body": []
+  },
+  {
+    "method": "get",
     "path": "/items/:item/stretches",
     "params": [
       "item"

@@ -64,3 +64,12 @@ export const WORK_EVIDENCE_CSS = `
 .work-evidence span,.work-evidence time{color:var(--muted);font-size:var(--fs-m)}
 .work-barred{margin:0 0 8px;padding:8px 12px;border-radius:var(--r-m);background:var(--warn-bg);color:var(--warn-ink)}
 `;
+
+/** Where its commits went, in a few words, for the fold that holds them. */
+export function commitsSays(evidence: readonly EvidenceRow[]): string | undefined {
+  const shas = new Set(evidence.map((x) => x.sha)).size;
+  if (!shas) return undefined;
+  const releases = evidence.filter((x) => x.kind === 'release');
+  const released = new Set(releases.map((x) => x.sha)).size;
+  return released === shas ? `All released in ${releases[0]!.name}` : released ? `${shas} landed, ${released} released` : `${shas} landed, none released yet`;
+}

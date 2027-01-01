@@ -454,7 +454,7 @@ async function seed(t: TestApp): Promise<Stage> {
   // One more with a number nobody measured yet, so her pack marks it to look at first (VAN-3161).
   await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title: 'Two store managers mentor a new hire', owner: ada.email, labels: { year, weight: 10, baseline: 0, target: 2 } });
   // Two epics with their parts, for the page of work made of smaller parts (VAN-3181).
-  await seedEpics(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage, payments.slug);
+  await seedEpics(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage, payments.slug, platform.slug);
   await seedDepartment(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage('run-teams'), technology.slug);
   await seedOrder((h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
   await seedReturns((h, m, path, b) => call(t, h, m, path, b), ada, sam);

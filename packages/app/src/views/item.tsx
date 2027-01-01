@@ -3,7 +3,9 @@
  * it out. Its head is three lines (item-title.tsx): what it is, its title,
  * and what it is part of. Under it one card says where it stands, what is
  * in its way, and what to do next, and holds every act; Summarize, in the
- * head, opens Sprout's words above it (item-summary.tsx). Then the work: what it is, its parts in the order they run, and
+ * head, opens Sprout's words above it (item-summary.tsx). On an epic its route stands
+ * between the head and the card, and zooms out to the plan around it
+ * (epic/route.tsx). Then the work: what it is, its parts in the order they run, and
  * its Done when. Everything else folds to one line each (the rest of what
  * was written, what is for the agent, files, where its commits went, how it was
  * weighed, and its notes), and a fold a person opened stays open. Beside
@@ -31,6 +33,7 @@ import { DoneWhen } from './item-done-when.tsx';
 import { Parts } from './item-parts.tsx';
 import { ItemTeams } from './item-teams.tsx';
 import { EpicAbout } from './item-epic.tsx';
+import { FitProvider } from './epic/route.tsx';
 import { Alignment, Frontier, Insight, Standing, Steps } from './item-sections.tsx';
 import { Files, FileStrip } from './item-files.tsx';
 import { OwnRequestActs } from './item-own.tsx';
@@ -47,6 +50,15 @@ function Whose({ m }: { readonly m: ItemModel }) {
   if (!m.asker || !m.filing?.words) return null;
   const who = <PersonName who={m.asker} />;
   return m.filing.words === 'theirs' ? <h2 className="oi-whose">In the words of {who}</h2> : <h2 className="oi-whose">Filed by {who}, and changed by someone else since</h2>;
+}
+
+/** A first person: the words of whoever wrote it, which the line under a title has no room to say. */
+const FIRST_PERSON = /\b(I|me|my|mine|we|us|our|ours)\b/i;
+
+/** What an epic is for, in its first sentence. */
+function Purpose({ m }: { readonly m: ItemModel }) {
+  const says = m.body?.kind === 'work' ? m.body.purpose : undefined;
+  return !says || (m.filing?.words && FIRST_PERSON.test(says)) ? null : <p className="it-for">{says}</p>;
 }
 
 /** What the work is: its first words, large, and the rest of them under. */
@@ -92,14 +104,14 @@ export function ItemCase({ m, ask, named, rests }: { readonly m: ItemModel; read
       ) : null}
     </>
   );
-  // An open epic leads with its parts: what it is for comes after them, with the rest of its words in one fold.
-  const epic = !!m.epic && !!m.split;
+  // An epic leads with its parts: what it is for is one line under its title, and the rest of its words are one fold after them.
+  const epic = !!m.epic && (!!m.split || !!m.route);
   const holds = [...(work?.sections.map((s) => anchorOf(s.id)) ?? []), ...(work?.agent ? ['agent'] : []), ...(m.criteria ? ['done-when'] : [])];
   const under = m.frontier?.groups.reduce((n, g) => n + g.rows.length, 0);
   return (
-    <>
+    <FitProvider m={m}>
       <div className="case item-case" onClick={onClick}>
-<ItemTitle m={m} title={title} acts={summary.button} under={m.partOf ? <ParentLine p={m.partOf} /> : null} />
+<ItemTitle m={m} title={title} acts={summary.button} under={m.partOf ? <ParentLine p={m.partOf} /> : epic ? <Purpose m={m} /> : null} />
         <div className="oi-cols">
           <div className="oi-main">
             <LockNote m={m} />
@@ -166,7 +178,7 @@ export function ItemCase({ m, ask, named, rests }: { readonly m: ItemModel; read
         </div>
       </div>
       {viewer}
-    </>
+    </FitProvider>
   );
 }
 

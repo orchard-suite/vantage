@@ -6660,7 +6660,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   waits on others starts them with it, in order (VAN-5063). With no parent
   it is an epic: its page says so above the title, and its card counts the
   same groups, starts every open part that is not set aside, and names
-  what the whole of it still needs. `GET
+  what the whole of it still needs. The card draws the epic's route, the
+  epics before it and after it with a square for each part, from waits
+  between parts (`packages/hub/src/web/epic-route.ts`), and its parts zoom
+  out to its neighbors, its program, and every program the reader works
+  in. `GET /items/<key>/around` reads the epics further out. `GET
   /schedule?item=<key>` reads it, with that item as an epic of
   its own: it holds the item, its open parts, and what they wait on or
   what waits on them, never the program's other work. Ranked, a roadmap view's look, is each program's open work as

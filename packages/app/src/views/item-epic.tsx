@@ -1,8 +1,8 @@
 /**
  * An item made of smaller parts (VAN-3181), as item-epic.ts groups them. An
- * epic says what it is by its title, and its card is a stack with one
- * block for each part. Under the card its parts stand by what can happen
- * to each now: at work, next, ready to start, starting by itself later,
+ * epic says what it is by its title, and its card is a stack that shows
+ * where it fits in the plan (epic/route.tsx). Under the card its parts
+ * stand by what can happen to each now: at work, next, ready to start, starting by itself later,
  * and the reader's own to do, each with the one press that moves it; the
  * ones set aside, shipped, and dropped fold. The hub answers all of it;
  * this draws the answer.
@@ -17,6 +17,7 @@ import { useStart } from './start-ask.tsx';
 import { useChain } from './item-run.tsx';
 import { Fold } from './item-fold.tsx';
 import { AddPart, PartMenu, PartsRest } from './item-parts.tsx';
+import { EpicZoom } from './epic/zoom.tsx';
 
 /** What an epic is, over its title: the word, and how many parts it has. */
 export function EpicMark({ n }: { readonly n: number }) {
@@ -28,29 +29,6 @@ export function EpicMark({ n }: { readonly n: number }) {
       </span>
       <span className="ep-n">{`${n} ${n === 1 ? 'part' : 'parts'}`}</span>
     </span>
-  );
-}
-
-/** One block a part is drawn up to here; past it, each run of parts is one block as wide as its count. */
-const BLOCKS = 120;
-
-/** Every part as a block on the card's bar, in runs by where it stands, with a word for each run. */
-export function EpicBar({ s }: { readonly s: Split }) {
-  const all = s.blocks.reduce((n, b) => n + b.n, 0);
-  return (
-    <>
-      <div className={all > BLOCKS ? 'ep-segs wide' : 'ep-segs'} aria-hidden="true">
-        {s.blocks.flatMap((b) => (all > BLOCKS ? [<i key={b.at} className={b.at} style={{ flexGrow: b.n }} />] : Array.from({ length: b.n }, (_, i) => <i key={`${b.at}-${i}`} className={b.at} />)))}
-      </div>
-      <ul className="ep-leg" aria-label="Its parts, by where they stand">
-        {s.blocks.map((b) => (
-          <li key={b.at}>
-            <i className={b.at} aria-hidden="true" />
-            {b.words}
-          </li>
-        ))}
-      </ul>
-    </>
   );
 }
 
@@ -181,14 +159,11 @@ function Rows({ g, m }: { readonly g: SplitGroup; readonly m: ItemModel }) {
   );
 }
 
-/** An open item's parts, grouped by what can happen to each now. */
+/** An open item's parts, grouped by what can happen to each now; over an epic's stand the steps out to the rest of the plan. */
 export function EpicParts({ m, s }: { readonly m: ItemModel; readonly s: Split }) {
   const p = m.parts;
-  return (
-    <section className="ep-parts" id="parts" data-sprout-panel="Parts" aria-labelledby="parts-h">
-      <h2 id="parts-h" className="ep-h">
-        {s.epic ? 'Parts of this epic' : 'Its parts'} <span>{s.open ? `${s.open} still open` : 'None still open'}</span>
-      </h2>
+  const list = (
+    <>
       {s.groups.map((g) => (
         <section key={g.at} className="ep-g" id={g.at} aria-labelledby={`${g.at}-h`}>
           <h3 id={`${g.at}-h`}>
@@ -209,27 +184,34 @@ export function EpicParts({ m, s }: { readonly m: ItemModel; readonly s: Split }
       ) : null}
       {p ? <PartsRest p={p} /> : null}
       {p?.add && !m.locked ? <AddPart parent={m.key} placeholder={p.add} /> : null}
+    </>
+  );
+  return <PartsFrame epic={s.epic} open={s.open} list={list} />;
+}
+
+/** The section the parts stand in, with how many are still open. */
+export function PartsFrame({ epic, open, list }: { readonly epic: boolean; readonly open: number; readonly list: ReactNode }) {
+  const heading = (
+    <h2 id="parts-h" className="ep-h">
+      {epic ? 'Parts of this epic' : 'Its parts'} <span>{open ? `${open} still open` : 'None still open'}</span>
+    </h2>
+  );
+  return (
+    <section className="ep-parts" id="parts" data-sprout-panel="Parts" aria-labelledby="parts-h">
+      <EpicZoom heading={heading} list={list} />
     </section>
   );
 }
 
-/** What an epic is for: its first words, and the rest of what was written with what done means in one fold. */
-export function EpicAbout({ lead, whose, holds, children }: { readonly lead?: string | undefined; /** Whose words they are, when someone else wrote them (VAN-5039). */ readonly whose?: ReactNode; /** The places inside the fold a link may name. */ readonly holds: readonly string[]; readonly children: ReactNode }) {
-  // Its first paragraph says what it is for; what follows is the rest.
-  const end = lead?.startsWith('<p') ? lead.indexOf('</p>') + 4 : (lead?.length ?? 0);
-  const first = lead?.slice(0, end);
-  const more = lead?.slice(end).trim();
+/** Everything written of an epic, in one fold: its first line stands under the title. */
+export function EpicAbout({ whose, lead, holds, children }: { /** Whose words they are, when someone else wrote them (VAN-5039). */ readonly whose?: ReactNode; readonly lead?: string | undefined; /** The places inside the fold a link may name. */ readonly holds: readonly string[]; readonly children: ReactNode }) {
   return (
-    <section className="ep-g ep-about" aria-labelledby="about-h">
-      <h3 id="about-h">What this epic is for</h3>
-      {whose}
-      {first ? <div className="rec-body" dangerouslySetInnerHTML={{ __html: first }} /> : null}
-      {more || holds.length ? (
-        <Fold id="epic-about" title="Read the rest, and what done means" holds={holds}>
-          {more ? <div className="rec-body" dangerouslySetInnerHTML={{ __html: more }} /> : null}
-          {children}
-        </Fold>
-      ) : null}
-    </section>
+    <div className="ep-about">
+      <Fold id="epic-about" title="More on what it is for, and what done means" holds={holds}>
+        {whose}
+        {lead ? <div className="rec-body" dangerouslySetInnerHTML={{ __html: lead }} /> : null}
+        {children}
+      </Fold>
+    </div>
   );
 }

@@ -88,6 +88,7 @@ import { steeringRoutes } from './steering.ts';
 import { eventRoutes } from './events.ts';
 import { approvalRoutes } from './approvals.ts';
 import { cardRoutes } from './cards.ts';
+import { aroundRoutes } from './around.ts';
 import { stretchRoutes } from './stretches.ts';
 import { summaryRoutes } from './summaries.ts';
 import { journalRoutes } from './journal.ts';
@@ -205,6 +206,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', eventRoutes(ctx, reg));
   app.route('/', approvalRoutes(ctx, reg));
   app.route('/', cardRoutes(ctx, reg));
+  app.route('/', aroundRoutes(ctx, reg));
   app.route('/', stretchRoutes(ctx, reg));
   app.route('/', summaryRoutes(ctx, reg));
   app.route('/', journalRoutes(ctx, reg));
