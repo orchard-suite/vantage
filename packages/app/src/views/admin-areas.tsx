@@ -82,7 +82,7 @@ export function AdminArea({ view: m }: { readonly view: ViewOf<'admin-area'> }) 
         sub={[m.of.href ? <a key="of" className="link" href={m.of.href}>{m.of.label}</a> : m.of.label, m.holds, m.bytes, m.steward ? `Steward ${m.steward}` : null]}
         actions={<Open href={m.open} />}
       />
-      <AdmSec id="s-cleared" title="Cleared" count={m.people.length} note={m.set ? 'Being in the space clears nobody: only these read it.' : 'A person’s own area opens to its person alone.'}>
+      <AdmSec id="s-cleared" title="Cleared" count={m.people.length} note={m.set ? 'Being in the space clears nobody. These people are cleared.' : 'It is shared with its person.'}>
         {m.people.length ? (
           <div className="a-table">
             <ul className="a-rows">

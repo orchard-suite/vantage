@@ -234,7 +234,7 @@ Sprout can read that conversation now, and answers from what is in it. Press the
 
 There are two more ways to put one in your message. Type `@` and pick it from the list, or drag it from the list onto the message box.
 
-The link works only for you. If you send it to somebody else, they cannot open your conversation.
+The link is for your own use. It does not share the conversation.
 
 ## Run a prompt from a page {#run-a-prompt}
 

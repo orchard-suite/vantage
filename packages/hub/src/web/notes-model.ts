@@ -187,10 +187,10 @@ export const shortName = (w: NoteWriter): string => (w.by === 'agent' ? agentSho
 const midName = (w: NoteWriter): string => shortName(w).replace(/^You$|^An (?=agent$)/, (x) => x.toLowerCase());
 
 /** What a person typed as a secret never reaches a page; that they did, does. */
-const secret = (w: Word): string | undefined => (w.text.startsWith(SECRET_TYPED) ? `${w.writer.name} typed the secret. Only the agent can read it.` : undefined);
+const secret = (w: Word): string | undefined => (w.text.startsWith(SECRET_TYPED) ? `${w.writer.name} typed the secret for the agent.` : undefined);
 
 /** Who reads a note on a request, or that whoever asked for it wrote it. */
-const readBy = (w: Pick<Word, 'audience' | 'asker'>): string => (w.asker ? 'From the asker' : w.audience === 'public' ? 'The asker reads this' : w.audience ? 'Only the team reads this' : '');
+const readBy = (w: Pick<Word, 'audience' | 'asker'>): string => (w.asker ? 'From the asker' : w.audience === 'public' ? 'The asker reads this' : w.audience ? 'The team reads this' : '');
 
 function subOf(t: Talked): string | undefined {
   if (t.waits) return t.waits.says;

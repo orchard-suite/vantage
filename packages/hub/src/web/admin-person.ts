@@ -48,7 +48,7 @@ function calls(p: AdminPerson, self: boolean, granted: boolean, caller: SystemRo
           method: 'PATCH',
           url,
           body: { area: !p.area },
-          confirm: p.area ? `Turn off ${self ? 'your' : `${p.name}'s`} restricted area? It is archived whole, and turning it on again brings it back.` : `Give ${self ? 'yourself' : p.name} a restricted area? A hidden space only they open: no admin's reach, no search, and no agent list shows it, and nothing in it leaves the hub.`,
+          confirm: p.area ? `Turn off ${self ? 'your' : `${p.name}'s`} restricted area? It is archived whole, and turning it on again brings it back.` : `Give ${self ? 'yourself' : p.name} a restricted area? A hidden space of ${self ? 'your' : 'their'} own: no search and no agent list shows it, and nothing in it leaves the hub.`,
         },
       ];
   const listener: AdminCall[] = p.disabled

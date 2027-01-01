@@ -114,7 +114,7 @@ function SecretEntry({ busy, onStore }: { readonly busy: boolean; readonly onSto
         <Icon name="lock" size={14} />
         Store it
       </button>
-      <span className="iq-said">It goes to a vault, never into this item, its history, or a conversation. Only the person whose agent asked can read it there, for a short time.</span>
+      <span className="iq-said">It goes to a vault, never into this item, its history, or a conversation. The person whose agent asked can read it there, for a short time.</span>
     </form>
   );
 }
@@ -189,7 +189,7 @@ export function StepList({ card, onDone, back, pressed = false }: { readonly car
                 {s.verify ? ` Once you press ${did}, the agent checks it: ${s.verify}` : null}
               </p>
             ) : null}
-            {s.needs === 'secret' ? <SecretEntry busy={w.busy} onStore={(value) => answer(s, { value }, 'Stored where only the asker can read it.', secretApi(card.api))} /> : null}
+            {s.needs === 'secret' ? <SecretEntry busy={w.busy} onStore={(value) => answer(s, { value }, 'Stored. The asker can read it for a short time.', secretApi(card.api))} /> : null}
             {s.said ? (
               <div className="iq-look">
                 <b>{s.said.doubt ? 'Maybe not needed.' : 'Still needed.'}</b> <PlainWords text={s.said.text} />

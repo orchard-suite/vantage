@@ -141,7 +141,6 @@ export const PROFILE_CSS = `
 .pf-tried a::after{content:"";position:absolute;inset:-6px -2px}
 .pf-tried a:hover{box-shadow:inset 0 0 0 1.3px var(--ink2)}
 .pf-tried a.on{background:var(--c);box-shadow:none}
-.ab-tabs{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .ab-head h1{margin:0;font:400 32px/1.1 var(--display);letter-spacing:0}
 .ab-head p{margin-top:6px;color:var(--ink2)}
 .prof .ab-try{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}

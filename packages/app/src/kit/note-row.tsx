@@ -66,7 +66,7 @@ function Flag({ r }: { readonly r: NoteRow }) {
   );
 }
 
-const READS = { public: 'The asker reads this', team: 'Only the team reads this' } as const;
+const READS = { public: 'The asker reads this', team: 'The team reads this' } as const;
 
 /** Who said it, from where, and when. The first of a note leaves its face and its time to the row above it. */
 function By({ s, first }: { readonly s: NoteSaid; readonly first: boolean }) {

@@ -15,7 +15,7 @@ If no answer fits, press **Other** and write your own. You can paste a picture t
 
 ## A question from an agent on your computer {#on-your-computer}
 
-An agent in T3 Code can ask you something there. The same question opens in Vantage, for you alone. Answer it in either place, and it closes in both. It is not in your Inbox. You find it on **Orchestrate**, under **Needs you**.
+An agent in T3 Code can ask you something there. The same question opens for you in Vantage. Answer it in either place, and it closes in both. It is not in your Inbox. You find it on **Orchestrate**, under **Needs you**.
 
 [Start work and follow it](view:start-work#asks-in-its-app) shows how.
 
