@@ -12,8 +12,8 @@ import { narrates, shownText } from './plain-words.ts';
 
 const ROOT = join(import.meta.dir, '..');
 
-/** Where the words a person reads are written: the app, and the hub's models of its pages and Desk. */
-const SOURCES = ['packages/app/src/**/*.tsx', 'packages/app/src/**/*.ts', 'packages/hub/src/web/**/*.ts', 'packages/hub/src/desk/**/*.ts'];
+/** Where the words a person reads are written: the app, the hub's models of its pages and Desk, its insights, and the files where it writes a card, a notice, or a line of history itself. */
+const SOURCES = ['packages/app/src/**/*.tsx', 'packages/app/src/**/*.ts', 'packages/hub/src/web/**/*.ts', 'packages/hub/src/desk/**/*.ts', 'packages/hub/src/insights/**/*.ts', ...['answer-words', 'came-words', 'event-text', 'explain-words', 'hub-question-lines', 'moved-words', 'notices', 'notify-items', 'run-notices', 'shaken', 'target-notices', 'waited', 'waited-words', 'worked'].map((f) => `packages/hub/src/tracking/${f}.ts`)];
 
 /** Files whose text no person reads in the app: fixtures and demo data. */
 const NOT_SHOWN = [/\/testing\//, /fixture/];
@@ -60,6 +60,11 @@ const EVERYDAY = new Map<string, string>([
   ['packages/app/src/views/control-room/meter.tsx: holds it, not used', 'a tool a person has, never a person on an item (VAN-5048)'],
   ['packages/app/src/views/control-room/source-sheet.tsx: … hold it, … …', 'a tool a person has, never a person on an item (VAN-5048)'],
   ['packages/hub/src/web/admin-pane/sheets.ts: Hold it back', 'keeping an app out of Sprout for everyone, not a person on an item'],
+  ["packages/hub/src/tracking/hub-question-lines.ts: [See the run](https://catalog.example/runs/2).", "a run of an Orrery action, on Orrery's page of that name"],
+  ['packages/hub/src/tracking/waited.ts: … : told its next run', "a write's answer, which the agent that wrote reads"],
+  ['packages/hub/src/insights/detectors/dark-spot.ts: Say only what the code says, tie each claim to its files and commit (guide#evidence-and-what-may-be-stale), and never confirm the page: its owner reads it and does. The insight ends by itself once nothing is missing.', 'the act an agent takes, under the insight\'s section for agents'],
+  ['packages/hub/src/insights/detectors/dark-spot.ts: Draft it: read what `scopes/ … ` holds, its repositories, and its records, then write a page in ` … ` that says what … is for, what it runs, and where to read about each part. …', 'the act an agent takes, under the insight\'s section for agents'],
+  ["packages/hub/src/insights/raise.ts: - Fix it: … Send this one edit with vantage_patch; minor keeps the record's Last updated, and the insight ends by itself on the next run once the record no longer says it.", "the act an agent takes, under the insight's section for agents"],
   ['packages/app/src/views/your-sprout.tsx: Inbox triage, Briefing, and the rest, each with its switch.', "a job's own name"],
 ]);
 

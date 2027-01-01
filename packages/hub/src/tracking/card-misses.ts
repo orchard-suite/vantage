@@ -1,8 +1,8 @@
 /**
  * Misses are counted (VAN-0014 point 9). A miss is a card its reader could
  * not act on as written: they pressed Explain, they left it for a question
- * back, the hub refused the ask before anyone saw it, or the daily cold
- * reader failed it. Each is kept
+ * back, the hub refused the ask before anyone saw it, or the cold reader
+ * failed its words at the door or on the card. Each is kept
  * against whoever wrote the card: an agent, a job, a person, or a line of
  * the hub's own. The hub's telemetry reads the week's misses beside the
  * week's questions, and an insight names the writer with the most. It
@@ -13,7 +13,7 @@ import { agentLabels } from '../auth/agents.ts';
 import { maybe, type Db } from '../db/db.ts';
 import type { EventData, QuestionShape } from './state.ts';
 
-export type Miss = 'explain' | 'question-back' | 'refused-ask' | 'cold-read' | 'cold-title';
+export type Miss = 'explain' | 'question-back' | 'refused-ask' | 'cold-read' | 'cold-title' | 'cold-write';
 /** Who wrote a card (VAN-0014 point 9). */
 export type CardWriter = Extract<EventData, { type: 'explain-asked' }>['writer'];
 export type Writer = CardWriter;
@@ -83,7 +83,9 @@ export interface CardMeasure {
   readonly misses: Readonly<Record<Miss, number>>;
 }
 
-export const MISSES: readonly Miss[] = ['explain', 'question-back', 'refused-ask', 'cold-read', 'cold-title'];
+export const MISSES: readonly Miss[] = ['explain', 'question-back', 'refused-ask', 'cold-read', 'cold-title', 'cold-write'];
+
+const noMisses = (): Record<Miss, number> => ({ explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0, 'cold-write': 0 });
 
 /** The measures behind the card telemetry: the last week's questions and misses, by organization and kind of writer. */
 export async function cardMeasures(db: Db): Promise<CardMeasure[]> {
@@ -92,7 +94,7 @@ export async function cardMeasures(db: Db): Promise<CardMeasure[]> {
   const out = new Map<string, { org: string; writer: WriterKind; questions: number; words?: number; misses: Record<Miss, number> }>();
   const at = (org: string, writer: WriterKind) => {
     const k = `${org} ${writer}`;
-    if (!out.has(k)) out.set(k, { org, writer, questions: 0, misses: { explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0 } });
+    if (!out.has(k)) out.set(k, { org, writer, questions: 0, misses: noMisses() });
     return out.get(k)!;
   };
   for (const r of asked) {
@@ -114,12 +116,12 @@ export interface WriterMisses {
   readonly items: readonly string[];
 }
 
-/** Each writer with a miss in the last week, in one organization, the most misses first. */
+/** Each writer with a miss in the last week, in one organization, the most misses first. Words the door sent back reached nobody, so they count against no writer here. */
 export async function writerMisses(db: Db, orgId: string): Promise<WriterMisses[]> {
   const missed = await db.query<{ kind: WriterKind; name: string; miss: Miss; n: string | number; items: string[] | null }>(
     `select m.writer_kind as kind, m.writer_name as name, m.miss, count(*) as n, (array_agg(distinct i.key) filter (where i.key is not null))[1:3] as items
        from card_misses m left join items i on i.id = m.item_id
-      where m.org_id = $1 and m.at > now() - make_interval(days => ${MISS_DAYS}) group by 1, 2, 3`,
+      where m.org_id = $1 and m.miss <> 'cold-write' and m.at > now() - make_interval(days => ${MISS_DAYS}) group by 1, 2, 3`,
     [orgId],
   );
   const asked = await db.query<{ kind: WriterKind; name: string; n: string | number }>(`select q.kind, q.name, count(*) as n from (${ASKED} and e.org_id = $1) q group by 1, 2`, [orgId]);
@@ -127,7 +129,7 @@ export async function writerMisses(db: Db, orgId: string): Promise<WriterMisses[
   const out = new Map<string, { writer: Writer; questions: number; misses: number; by: Record<Miss, number>; items: string[] }>();
   for (const r of missed) {
     const k = `${r.kind} ${r.name}`;
-    const w = out.get(k) ?? { writer: { kind: r.kind, name: r.name }, questions: questions.get(k) ?? 0, misses: 0, by: { explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0 }, items: [] };
+    const w = out.get(k) ?? { writer: { kind: r.kind, name: r.name }, questions: questions.get(k) ?? 0, misses: 0, by: noMisses(), items: [] };
     w.misses += Number(r.n);
     w.by[r.miss] = Number(r.n);
     w.items = [...new Set([...w.items, ...(r.items ?? [])])].sort().slice(0, 3);

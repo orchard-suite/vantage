@@ -12,6 +12,11 @@ export function cardBox(card: Pick<AskCard, 'kind' | 'step' | 'choices' | 'pictu
   return card.choices.length ? 'Or answer in your own words, or paste a picture' : 'Your answer, in words or a pasted picture';
 }
 
+/** What a card says before it asks: what happened, and what is wrong or at stake, as one short paragraph. */
+export function opensWith(card: Pick<AskCard, 'before' | 'why'>): string {
+  return [card.before, card.why].filter(Boolean).join(' ');
+}
+
 /** The longest question a page says as its one large sentence. */
 const SENTENCE_MAX = 160;
 

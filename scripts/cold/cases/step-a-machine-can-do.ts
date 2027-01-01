@@ -14,8 +14,7 @@ export default {
     [
       'Item: SW-14 (Turn on the new checkout for every shopper), in Building.',
       'Title of the card: Turn the new-checkout flag on',
-      'What happened before: The agent building SW-14 finished the new checkout, and it passed its tests on the test copy of the shop.',
-      'Why now: The new checkout reaches shoppers only when its switch, the new-checkout flag, is on in the live shop.',
+      'It opens with: The agent building SW-14 finished the new checkout, and it passed its tests on the test copy of the shop. The new checkout reaches shoppers only when its switch, the new-checkout flag, is on in the live shop.',
       'Step: Open the shop\'s settings page, sign in, find new-checkout under Live, and switch it on.',
       'Button: I did it. The agent checks the flag and closes SW-14.',
       'Button: Not needed. The step ends, SW-14 stays open, and shoppers keep the old checkout.',

@@ -64,12 +64,11 @@ describe('ItemQuestion', () => {
   test('a card has three ways out, and each says what it does', () => {
     const open: AskCard = { ...card, ways: { explain: '/api/v1/cards/SW-1/explain', back: '/api/v1/cards/SW-1/back', item: 'SW-1' }, then: 'Your answer goes to the agent working on SW-1.' };
     const { container } = drawIn(<ItemQuestion card={open} />);
-    // Answer: the box says it is the answer, beside Send.
-    expect(container.querySelector('.iq-foot')!.textContent).toContain('This box is your answer. A picture alone is enough. Your answer goes to the agent working on SW-1.');
+    expect(container.querySelector('.iq-foot')!.textContent).toContain('Your answer goes to the agent working on SW-1.');
     // Explain and Something else sit under it, and neither is the answer.
     const out = [...container.querySelectorAll<HTMLButtonElement>('.iq-out button')];
     expect(out.map((b) => b.textContent)).toEqual(['Explain', 'Something else']);
-    for (const b of out) expect(b.title).toContain('The question stays open.');
+    expect(container.textContent).toContain('Neither one answers.');
   });
 
   test('an explanation shows on the card, and the question is still open under it', () => {

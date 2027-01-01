@@ -10,10 +10,12 @@ import type { AskCard } from '../../../hub/src/tracking/questions.ts';
 import type { QuestionField } from '../../../mcp/src/ask-fields.ts';
 import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
 import { PictureButton, PictureRow, usePictures } from '../frame/comments/pictures.tsx';
+import { opensWith } from '../../../hub/src/tracking/card-box.ts';
 import { askAt } from '../lib/anchor.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { CardTop } from './item-card-top.tsx';
+import { AgentFold } from './item-choices.tsx';
 
 const INPUT: Readonly<Record<NonNullable<QuestionField['kind']>, string>> = { text: 'text', lines: 'text', number: 'number', email: 'email', url: 'url' };
 
@@ -38,21 +40,12 @@ export function FieldsQuestion({ card, fields, onDone, act }: { readonly card: A
   };
   const set = (name: string, v: string): void => setValues((old) => ({ ...old, [name]: v }));
   return (
-    <div className={`iq ${pics.over}`} {...askAt(card.id)} {...pics.target}>
+    <div className={`iq iq-card ${pics.over}`} {...askAt(card.id)} {...pics.target}>
       <div className="iq-head">
         <CardTop act={act}>
           <h2 className="iq-h">{card.header}</h2>
         </CardTop>
-        {card.before ? (
-          <p className="iq-why iq-led">
-            <b>What led here:</b> {card.before}
-          </p>
-        ) : null}
-        {card.why ? (
-          <p className="iq-why">
-            <b>Why now:</b> {card.why}
-          </p>
-        ) : null}
+        {opensWith(card) ? <p className="iq-why">{opensWith(card)}</p> : null}
       </div>
       <div className="iq-text">
         <ChatMarkdown text={card.text} lineBreaks />
@@ -74,7 +67,7 @@ export function FieldsQuestion({ card, fields, onDone, act }: { readonly card: A
         <textarea className="field" rows={1} maxLength={4000} aria-label="A note or a pasted picture, or why you cannot" placeholder="A note or a pasted picture, or why you cannot" value={words} onChange={(e) => setWords(e.currentTarget.value)} />
         <PictureRow pics={pics} on="this answer" />
         <div className="iq-foot">
-          <span className="iq-said">Sending is your yes. The agent writes these values itself; you do nothing more.</span>
+          <span className="iq-said">Sending is your yes. The agent puts these where they belong.</span>
           <span className="iq-acts">
             <PictureButton pics={pics} />
             <button type="button" className="btn sm" disabled={busy || (!words.trim() && !pics.all.length)} onClick={cannot}>
@@ -85,9 +78,10 @@ export function FieldsQuestion({ card, fields, onDone, act }: { readonly card: A
             </button>
           </span>
         </div>
-        {card.silent ? <p className="iq-silent">{card.silent}</p> : null}
         <WriteError text={w.error} />
       </form>
+      {card.silent ? <p className="iq-silent">{card.silent}</p> : null}
+      <AgentFold card={card} />
     </div>
   );
 }

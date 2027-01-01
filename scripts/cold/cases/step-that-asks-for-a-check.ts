@@ -14,8 +14,7 @@ export default {
     [
       'Item: SW-15 (Shoppers can share a basket by link), in Building.',
       'Title of the card: Open a shared basket on your laptop',
-      'What happened before: The agent building SW-15 finished the share link and put it in the live shop.',
-      'Why now: SW-15 closes once the link is known to work.',
+      'It opens with: The agent building SW-15 finished the share link and put it in the live shop. SW-15 closes once the link is known to work.',
       'Step: Open the shop, put two things in a basket, press Share, and open the link in a second window. Both things should be there. Press I did it, and add a note if one is missing.',
       'Button: I did it. SW-15 closes.',
       'Button: Not needed. The step ends, and the agent goes on with SW-15.',

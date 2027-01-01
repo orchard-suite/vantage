@@ -189,14 +189,14 @@ describe('a question withdrawn (VAN-3137)', () => {
     const work = { title: 'Price feed sends the region', done: ['- The feed names a region.', 'The cache reads it.'], template: 'feed-writer' };
     const count = async () => (await t.ctx.db.query<{ n: number }>('select count(*)::int as n from items'))[0]!.n;
     const before = await count();
-    await ask(t.ctx, alone, 'AUTH-1', 'The cache needs the region from the price feed, which another repository holds.', 'a1', { why: 'AUTH-1 cannot cache by region without it.', work });
+    await ask(t.ctx, alone, 'AUTH-1', 'The cache needs the region from the price feed, which another repository holds.', 'a1', { header: 'The price feed needs a change', why: 'AUTH-1 cannot cache by region without it.', work });
     expect(await count()).toBe(before);
     expect((await item('AUTH-1')).questions[0]!.start).toEqual({ title: work.title, done: ['The feed names a region.', 'The cache reads it.'], template: 'feed-writer' });
-    expect((await refusal(ask(t.ctx, alone, 'AUTH-1', 'Again?', 'a2', { why: 'It waits.', work, choices: [{ label: 'Yes', line: 'Do it.' }] }))).status).toBe(400);
+    expect((await refusal(ask(t.ctx, alone, 'AUTH-1', 'Again?', 'a2', { header: 'Again', why: 'It waits.', work, choices: [{ label: 'Yes', line: 'Do it.' }] }))).status).toBe(400);
     expect((await refusal(answerCard(t.ctx, alone, 'AUTH-1', { option: 'Start' }, 'q0'))).status).toBe(403);
     // The person's press files it with their changes, links the wait, and answers, even where no host can start it yet.
     const pressed = await answerCard(t.ctx, me.principal, 'AUTH-1', { option: 'Start', start: { title: 'Price feed names its region', done: ['The feed names a region.'] } }, 'q1');
-    expect(pressed.line).toMatch(/^Filed AUTH-2 \(Price feed names its region\), and AUTH-1 waits on it\. It did not start: /);
+    expect(pressed.line).toMatch(/^"Price feed names its region" \(AUTH-2\) is new work now, and this waits until it is done\. It did not start by itself: /);
     expect((await answerCard(t.ctx, me.principal, 'AUTH-1', { option: 'Start' }, 'q1')).status).toBe('repeat');
     expect(await count()).toBe(before + 1);
     const made = await item('AUTH-2');
@@ -206,7 +206,7 @@ describe('a question withdrawn (VAN-3137)', () => {
     expect(waiting.links).toContainEqual({ rel: 'waits-on', target: made.id });
     expect(waiting.questions).toEqual([]);
     // Not now answers the card and files nothing.
-    await ask(t.ctx, alone, 'AUTH-1', 'The cache needs a second feed.', 'a3', { why: 'AUTH-1 waits on it.', work });
+    await ask(t.ctx, alone, 'AUTH-1', 'The cache needs a second feed.', 'a3', { header: 'The price feed needs a change', why: 'AUTH-1 waits on it.', work });
     await answerCard(t.ctx, me.principal, 'AUTH-1', { option: 'Not now' }, 'q2');
     expect([await count(), (await item('AUTH-1')).questions]).toEqual([before + 1, []]);
   });

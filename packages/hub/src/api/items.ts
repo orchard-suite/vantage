@@ -29,7 +29,8 @@ import { attach, hold, link, move, note, put, release, watch, type WriteAnswer }
 import { abort } from '../tracking/abort.ts';
 import { putOrStart } from '../tracking/start.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
-import { ask, ASK_SHAPE, asks, withdrawQuestion } from '../tracking/questions.ts';
+import { ask, asks, withdrawQuestion } from '../tracking/questions.ts';
+import { ASK_SHAPE } from '../tracking/ask-shape.ts';
 import { Picture } from '../page-comments/picture.ts';
 import { PICTURES_PER_ANSWER } from '../tracking/answer-pictures.ts';
 import { answerCard } from '../sprout/start-card.ts';

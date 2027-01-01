@@ -42,60 +42,8 @@ import { recordMiss, writerOf } from './card-misses.ts';
 import { keysIn } from '@vantage/model';
 import { asksHard } from '../writing/on-write.ts';
 import { linkKeys, linksFor, titleKeys } from '../text/links.ts';
+import { onlyThree, shapeOf, type AskShape } from './ask-shape.ts';
 import { keepStart, START_SHAPE, startShapeOf, type StartInput } from './start-ask.ts';
-
-/** The most answers a question offers, and the longest one. */
-export const OPTIONS_MAX = 8;
-export const OPTION_MAX = 120;
-
-/** A question's options, checked: two to eight distinct answers of a line each; none when it offers none. */
-export function optionsOf(options: readonly string[] | undefined): readonly string[] | undefined {
-  if (options === undefined || options.length === 0) return undefined;
-  const out = options.map((o) => o.trim());
-  if (out.length < 2 || out.length > OPTIONS_MAX) throw badRequest(`a question offers 2 to ${OPTIONS_MAX} answers, or none`);
-  const rule = `each answer a question offers is one line of 1 to ${OPTION_MAX} characters`;
-  const long = out.find((o) => o.length > OPTION_MAX);
-  if (long !== undefined) throw badRequest(tooLong('answer', long.length, rule));
-  if (out.some((o) => !o || o.includes('\n'))) throw badRequest(rule);
-  if (new Set(out).size !== out.length) throw badRequest('the answers a question offers differ from each other');
-  return out;
-}
-
-/** A question's header, and a choice's line, at their longest. */
-export const HEADER_MAX = 40;
-export const LINE_MAX = 200;
-
-/** The shape a question takes (VAN-3142), as the refusals name it. */
-export const ASK_SHAPE = `header: the ask in at most ${HEADER_MAX} characters; why: one line of at most ${LINE_MAX} that says what the answer unblocks now; the question; then choices: [{label, line, pick?, because?}], 2 to ${OPTIONS_MAX}, each label one line of 1 to ${OPTION_MAX} characters and each line one line of 1 to ${CHOICE_LINE_MAX} that says what it does and costs, with exactly one pick (at least one with multi: true) whose because says in one line why you pick it; or words: true when the answer is a fact only the person holds; or fields: [{name, label, kind?, optional?, hint?}], 1 to ${FIELDS_MAX}, with send: the button's words, when the fact is values the work writes somewhere (guide#agents-on-items, VAN-3147, ORC-2007)`;
-
-/** A choice as an asker sends it. */
-export interface ChoiceInput {
-  readonly label: string;
-  readonly line: string;
-  readonly pick?: boolean | undefined;
-  readonly because?: string | undefined;
-}
-
-/** What an ask sends beside its words: the chat's question shape (VAN-3142). */
-export interface AskShape {
-  readonly header?: string | undefined;
-  readonly why?: string | undefined;
-  readonly choices?: readonly ChoiceInput[] | undefined;
-  readonly multi?: boolean | undefined;
-  readonly words?: boolean | undefined;
-  /** In place of choices and words: the values a fact only the person holds is given as (ORC-2007 point 3). Sending them is the yes. */
-  readonly fields?: readonly QuestionField[] | undefined;
-  /** With fields: the send button's words, which say what sending agrees to, such as "Save the recipients". */
-  readonly send?: string | undefined;
-  /** Which of the things an agent may ask this is (VAN-3186, ORC-2007): required of an agent. */
-  readonly asks?: Asks | undefined;
-  /** The ask rewords an open question in place (VAN-3147): true for the newest one the caller's side asked, or its id. */
-  readonly reword?: string | true | undefined;
-  /** The words are the explanation of the newest open question the caller's side asked (VAN-0014 point 7): kept on its card, and the question stays open. A step's title or id in place of true: the words explain that step: what it asks, how to do it, and why it is still needed. */
-  readonly explain?: boolean | string | undefined;
-  /** It is a Start card (VAN-3201): the work the item waits on, which another job owes; the hub writes its header and choices. */
-  readonly work?: StartInput | undefined;
-}
 
 /** The longest explanation a card keeps: it is read on a phone. */
 export const EXPLAIN_MAX = 1_200;
@@ -122,6 +70,12 @@ async function explainOwn(ctx: AppContext, p: Principal, ref: string, text: stri
   });
 }
 
+/** Words an agent wrote that the hub said again in plainer ones: what they are on the card, and what they said. */
+export interface FirstWords {
+  readonly is: string;
+  readonly text: string;
+}
+
 /** A question as every surface draws it with the chat's question card: an old question's bare labels are choices with no line. */
 export interface QuestionCard {
   readonly id: string | null;
@@ -144,6 +98,10 @@ export interface QuestionCard {
   readonly then?: string | undefined;
   /** What stays stuck with no answer. */
   readonly silent?: string | undefined;
+  /** What only the agent who works it next needs, folded. */
+  readonly detail?: string | undefined;
+  /** The words its agent first wrote, where the hub put plainer ones in their place. */
+  readonly first?: readonly FirstWords[] | undefined;
   /** What its Explain shows (VAN-0014 point 7): the words, or that its agent is writing them. */
   readonly explained?: Explained | undefined;
   /** The card's other two ways out beside an answer: where Explain is pressed, where leaving for a conversation is counted, and the item Something else takes there. */
@@ -231,81 +189,9 @@ export interface AskCard extends QuestionCard {
   readonly choices: readonly CardChoice[];
 }
 
-export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'why' | 'choices' | 'multi' | 'options' | 'before' | 'silent' | 'step' | 'start' | 'fields' | 'approval'>>): QuestionCard & Partial<Pick<AskCard, 'kind'>> {
+export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'why' | 'choices' | 'multi' | 'options' | 'before' | 'silent' | 'detail' | 'step' | 'start' | 'fields' | 'approval'>>): QuestionCard & Partial<Pick<AskCard, 'kind'>> {
   const choices: readonly CardChoice[] = (q.choices ?? (q.options ?? []).map((label) => ({ label, line: '' }))).map((c) => (q.approval && c.label === DECLINE ? { ...c, note: 'needed' as const } : c));
-  return { id: q.id, header: q.header ?? 'Question', ...(q.why ? { why: q.why } : {}), text: q.text, choices, multi: q.multi === true, ...(q.approval ? { kind: 'approval' as const } : {}), ...(q.fields?.length ? { fields: q.fields } : {}), ...(q.step ? { step: true as const } : {}), ...(q.before ? { before: q.before } : {}), ...(q.silent ? { silent: q.silent } : {}), ...(q.start ? { start: { ...q.start, templates: [] } } : {}) };
-}
-
-/** Two or more lines of the question that read as a list: choices named in its words. */
-const LISTED = /^\s*(?:[-*+]|\d{1,2}[.)]|[A-Ha-h][.)]|\([A-Ha-h1-9]\))\s+\S/;
-export function namesChoices(q: string): boolean {
-  return q.split('\n').filter((l) => LISTED.test(l)).length >= 2;
-}
-
-/** One line of 1 to `max` characters, or the refusal that names the field. */
-function oneLine(what: string, v: string | undefined, rule: string, max = LINE_MAX): string {
-  const t = v?.trim() ?? '';
-  if (!t || t.includes('\n')) throw badRequest(`${rule}. ${ASK_SHAPE}`);
-  if (t.length > max) throw badRequest(tooLong(what, t.length, ASK_SHAPE));
-  return t;
-}
-
-/**
- * The ask's shape, checked (VAN-3142, VAN-3147): a header, a why-now line,
- * and choices with a pick and its reason, or words on purpose. A question
- * that lists choices in its words sends them.
- */
-export function shapeOf(q: string, s: AskShape | undefined): QuestionShape {
-  const header = s?.header?.trim();
-  if (!header) throw badRequest(`a question has a header: the ask in a few words, such as "Retire the copy?". ${ASK_SHAPE}`);
-  if (header.length > HEADER_MAX || header.includes('\n')) throw badRequest(header.length > HEADER_MAX ? tooLong('header', header.length, ASK_SHAPE) : ASK_SHAPE);
-  const why = oneLine('why', s?.why, 'a question says why it is asked now, in one line (why): what the answer unblocks');
-  const given = s?.choices ?? [];
-  if (s?.fields !== undefined) {
-    if (given.length || s.words || s.multi) throw badRequest(`fields go alone: no choices, words, or multi. Sending the values is the person's yes, and they may always answer in words instead. ${ASK_SHAPE}`);
-    const parsed = QuestionFieldsSchema.safeParse(s.fields);
-    if (!parsed.success) throw badRequest(`the fields are refused (${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}). ${ASK_SHAPE}`);
-    if (new Set(parsed.data.map((f) => f.name)).size !== parsed.data.length) throw badRequest('each field has a name of its own');
-    const send = s.send === undefined ? FIELDS_SEND : oneLine('send', s.send, 'send is the button\'s words, one line');
-    if (send.length > OPTION_MAX) throw badRequest(tooLong('send', send.length, ASK_SHAPE));
-    return { header, why, fields: parsed.data, choices: [{ label: send, line: 'Sends these values. This is your yes: the agent writes them where they belong.' }] };
-  }
-  if (s?.send !== undefined) throw badRequest(`send goes with fields. ${ASK_SHAPE}`);
-  if (!given.length) {
-    if (namesChoices(q)) throw badRequest(`the question lists choices in its words but sends none; send each as a choice with a label and a line. ${ASK_SHAPE}`);
-    if (s?.multi) throw badRequest(`multi goes with choices. ${ASK_SHAPE}`);
-    if (!s?.words) throw badRequest(`a question sends its choices, with your pick and why, or says words: true when the answer is a fact only the person holds; a step the person does is sent with task, never ask. ${ASK_SHAPE}`);
-    return { header, why, words: true };
-  }
-  if (s?.words) throw badRequest(`words: true goes with no choices; a question with choices takes words anyway. ${ASK_SHAPE}`);
-  if (given.length < 2 || given.length > OPTIONS_MAX) throw badRequest(`a question offers 2 to ${OPTIONS_MAX} choices, or none. ${ASK_SHAPE}`);
-  const choices = given.map((c): Choice => ({ label: c.label.trim(), line: c.line.trim(), ...(c.pick ? { pick: true as const, because: oneLine('because', c.because, `your pick says why you pick it, in one line (because), on ${c.label.trim()}`, CHOICE_LINE_MAX) } : {}) }));
-  const long = choices.find((c) => c.label.length > OPTION_MAX);
-  if (long) throw badRequest(tooLong('choice', long.label.length, ASK_SHAPE));
-  const longLine = choices.find((c) => c.line.length > CHOICE_LINE_MAX);
-  if (longLine) throw badRequest(tooLong('choice line', longLine.line.length, ASK_SHAPE));
-  if (choices.some((c) => !c.label || c.label.includes('\n'))) throw badRequest(ASK_SHAPE);
-  if (choices.some((c) => !c.line || c.line.includes('\n'))) throw badRequest(`every choice needs a line that says what it does and costs. ${ASK_SHAPE}`);
-  if (new Set(choices.map((c) => c.label)).size !== choices.length) throw badRequest('the choices a question offers differ from each other');
-  if (given.some((c) => !c.pick && c.because)) throw badRequest(`because goes on your pick only. ${ASK_SHAPE}`);
-  const picks = choices.filter((c) => c.pick).length;
-  if (!picks) throw badRequest(`a question marks the choice you would pick (pick: true) and says why (because); the person opens it cold. ${ASK_SHAPE}`);
-  if (!s?.multi && picks > 1) throw badRequest(`a question with one answer marks one pick; send multi: true to let the person pick several. ${ASK_SHAPE}`);
-  return { header, why, choices, ...(s?.multi ? { multi: true as const } : {}) };
-}
-
-/** What an agent does in place of a question that is none of the three (VAN-3186): the refusal says the fix. */
-export const ASKS_RULE = 'An agent asks a person one of four things, named with asks (VAN-3186, ORC-2007): "ruling" when the work clashes with a decision record or an item, which the question names by its key; "choice" between two answers that are each the best, sent as choices; "yours" for a fact only the person holds, answered in words, or in fields when the fact is values you will write somewhere (their answer is the yes, and you write the values); "yes" for an act you can do and a rule keeps the choice of for your person, when no Orrery action does it (with one, ask for the action\'s run, and its approval goes to them): name the act, what it changes, and its undo, with two choices, and do it yourself on their yes. A step only the person can do with their own body or sign-in is never a question: send it with task, as steps, each with its needs. Work the item cannot go on without, which another job owes, is never a question either: send it with work, as a Start card (guide#start-cards). Anything else is yours to settle, so ask nothing: leave to start, to go on, or to take the next part (go on); where an item is filed, which epic it serves, who owns it, or whether agents take it (pick, write your pick as a note on the item, and go on; the person moves it if it is wrong); and an answer with one clear pick (build your pick and note why)';
-
-/** An agent's question is one of the three (VAN-3186 point 3): it names which, a ruling names what it clashes with, and a choice sends its choices. */
-export function onlyThree(q: string, shape: AskShape | undefined): Asks {
-  const asks = shape?.asks;
-  if (!asks || !ASKS.includes(asks)) throw badRequest(ASKS_RULE);
-  if (shape?.fields !== undefined && asks !== 'yours') throw badRequest(`fields ask for a fact only the person holds: asks yours. ${ASKS_RULE}`);
-  if (asks === 'ruling' && !keysIn(q, shape?.why ?? '').length) throw badRequest(`a ruling names the record or the item the work clashes with, by its key, in the question's words. ${ASKS_RULE}`);
-  if (asks === 'choice' && !shape?.choices?.length) throw badRequest(`a choice sends the answers it is between, as choices. ${ASKS_RULE}`);
-  if (asks === 'yes' && !shape?.choices?.length) throw badRequest(`a yes sends two choices, such as the act itself and leaving it, your pick marked. ${ASKS_RULE}`);
-  return asks;
+  return { id: q.id, header: q.header ?? 'Question', ...(q.why ? { why: q.why } : {}), text: q.text, choices, multi: q.multi === true, ...(q.approval ? { kind: 'approval' as const } : {}), ...(q.fields?.length ? { fields: q.fields } : {}), ...(q.step ? { step: true as const } : {}), ...(q.before ? { before: q.before } : {}), ...(q.silent ? { silent: q.silent } : {}), ...(q.detail ? { detail: q.detail } : {}), ...(q.start ? { start: { ...q.start, templates: [] } } : {}) };
 }
 
 /** A Markdown link with its name, which a question may carry; any other web address in it is bare. */
@@ -383,11 +269,11 @@ export function askedEvent(p: Pick<Principal, 'userId' | 'agent' | 'run'> | null
  */
 export async function titled(ctx: AppContext, p: Principal, text: string, shape: QuestionShape): Promise<{ readonly text: string; readonly shape: QuestionShape }> {
   const choices = shape.choices ?? [];
-  const links = await linksFor(ctx, p, keysIn(text, shape.why ?? '', ...choices.flatMap((c) => [c.label, c.line])));
+  const links = await linksFor(ctx, p, keysIn(text, shape.why ?? '', shape.silent ?? '', ...choices.flatMap((c) => [c.label, c.line, c.because ?? ''])));
   if (!links.size) return { text, shape };
   return {
     text: linkKeys(text, links),
-    shape: { ...shape, ...(shape.why ? { why: titleKeys(shape.why, links) } : {}), ...(shape.choices ? { choices: shape.choices.map((c) => ({ ...c, label: titleKeys(c.label, links), line: titleKeys(c.line, links) })) } : {}) },
+    shape: { ...shape, ...(shape.why ? { why: titleKeys(shape.why, links) } : {}), ...(shape.silent ? { silent: titleKeys(shape.silent, links) } : {}), ...(shape.choices ? { choices: shape.choices.map((c) => ({ ...c, label: titleKeys(c.label, links), line: titleKeys(c.line, links), ...(c.because ? { because: titleKeys(c.because, links) } : {}) })) } : {}) },
   };
 }
 
@@ -411,8 +297,8 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
     plainQuestion(q);
     refuseRunQuestion(q);
     // A person asks what they like; an agent asks one of three things, and the shape it keeps says which. A Start card asks for a step only the person can do: start work.
-    if (shape?.work && (shape.choices || shape.words || shape.multi || shape.header)) throw badRequest(`a Start card's header and choices are the hub's: send ask, why, and work. ${START_SHAPE}`);
-    const shaped = shape?.work ? startShapeOf(f.item.key, shape.why, await keepStart(ctx, p, f.item.key, shape.work)) : shapeOf(q, shape);
+    if (shape?.work && (shape.words || shape.multi || shape.fields)) throw badRequest(`a Start card is answered by starting the work or leaving it: no words, multi, or fields. ${START_SHAPE}`);
+    const shaped = shape?.work ? startShapeOf(shape, await keepStart(ctx, p, f.item.key, shape.work, shape.why)) : shapeOf(q, shape);
     const asks = shape?.work ? undefined : isAgent(p) ? onlyThree(q, shape) : undefined;
     if (asks === 'ruling') await requireWholeGround(ctx, p, [q, shape?.why ?? '', ...(shape?.choices ?? []).flatMap((c) => [c.label, c.line])]);
     checked = await titled(ctx, p, q, { ...shaped, ...(asks ? { asks } : {}) });
@@ -555,7 +441,7 @@ export async function withdrawQuestion(ctx: AppContext, p: Principal, ref: strin
     const mine = [...s.questions].reverse().filter((q) => askingSide(q, s, p));
     const want = input.question?.trim();
     // A step is named by its title, since the side that asked never saw its id; so is a question, by its first line.
-    const titled = want ? mine.filter((x) => headOf(x.text).toLowerCase() === want.toLowerCase()) : [];
+    const titled = want ? mine.filter((x) => [x.text, x.sent ?? x.text].some((t) => headOf(t).toLowerCase() === want.toLowerCase())) : [];
     const open = mine.length ? ` Your side's open ones, each by id and title: ${mine.map((x) => `${x.id} "${headOf(x.text)}"`).join('; ')}` : '';
     if (titled.length > 1) throw new HttpError(409, `${s.key} has ${titled.length} open questions titled "${want}"; name one by its id.${open}`);
     const q = want ? (s.questions.find((x) => x.id === want) ?? titled[0]) : mine[0];

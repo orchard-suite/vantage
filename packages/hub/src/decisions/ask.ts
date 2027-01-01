@@ -11,14 +11,14 @@
  */
 import { z } from 'zod';
 import { CHOICE_LINE_MAX } from '@vantage/mcp';
-import type { AskCard, CardChoice } from '../tracking/questions.ts';
+import type { AskCard, CardChoice, FirstWords } from '../tracking/questions.ts';
 
 /** The longest thing a record keeps that its person said (VAN-0017). It lives here, beside the ask that writes one, so the record's types need nothing heavier than this file. */
 export const SAID_MAX = 1000;
 
 /** The longest question a record asks: what it is about, an example, and the question, read in one breath. */
 export const ASK_QUESTION_MAX = 800;
-const LABEL_MAX = 120;
+export const LABEL_MAX = 120;
 
 const oneLine = (what: string, max: number) =>
   z
@@ -75,7 +75,7 @@ export class AskError extends Error {}
 const HEADER = 'Your decision';
 
 /** The record's ask as the one question card, answered by its rule route; `forOwner` when an admin rules for the person it waits on. */
-export function askCard(d: { readonly ref: string; readonly ask: RecordAsk }, why?: string): AskCard {
+export function askCard(d: { readonly ref: string; readonly ask: RecordAsk; readonly askFirst?: readonly FirstWords[] | undefined }, why?: string): AskCard {
   const choices: CardChoice[] = d.ask.choices.map((c) => ({ label: c.label, line: c.line, ...(c.pick ? { pick: true as const, ...(c.because ? { because: c.because } : {}) } : {}), then: c.decides ? 'Accepts the record: it takes effect now.' : 'Turns the record down: whoever wrote it gets your answer and rewrites it.', note: 'optional' as const }));
   return {
     id: null,
@@ -84,6 +84,7 @@ export function askCard(d: { readonly ref: string; readonly ask: RecordAsk }, wh
     text: d.ask.question,
     choices,
     multi: false,
+    ...(d.askFirst ? { first: d.askFirst } : {}),
     api: `/api/v1/decisions/${encodeURIComponent(d.ref)}/rule`,
     kind: 'approval',
   };

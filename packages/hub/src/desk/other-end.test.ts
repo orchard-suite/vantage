@@ -84,7 +84,7 @@ describe('what an act on a card will cause', () => {
     const f = await s.found('ADA-1');
     const line = async (to: string) => (await outcomeOf(s.t.ctx, f, { type: 'moved', to }, 'note')).before;
     // Pass: it ships on proof, and nothing more comes to the owner.
-    expect(await line('shipping')).toBe('ADA-1 goes to Shipping. Its release moves it on, on proof: nothing more comes to you.');
+    expect(await line('shipping')).toBe('It goes to Shipping. It moves on by itself once it is released. Nothing more comes to you.');
     // Fail: the agents build it again, and it comes back for the check.
     expect(await line('building')).toBe("ADA-1 goes to Building. Your note is kept on ADA-1. Your agents read it when one picks it up. None starts now. It comes back to you at Verifying, to pass.");
     // Fail the design: its plan waits on the owner's approval before any build.

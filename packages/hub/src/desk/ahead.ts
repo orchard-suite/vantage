@@ -46,14 +46,14 @@ export function aheadOf(def: KindDef, to: string, mine: (role: string) => boolea
 }
 
 /** The sentence a card shows for what lies ahead. */
-export function aheadLine(def: KindDef, key: string, a: Ahead): string {
-  if (a.kind === 'proof') return `Its release moves it on, on proof: nothing more comes to you.`;
+export function aheadLine(def: KindDef, a: Ahead): string {
+  if (a.kind === 'proof') return `It moves on by itself once it is released. Nothing more comes to you.`;
   if (a.kind === 'clear') return 'Nothing more comes to you.';
   const at = stateOf(def, a.state)?.text ?? a.state;
-  return a.first ? `Then ${key} waits on you, at ${at}, to ${a.label}.` : `It comes back to you at ${at}, to ${a.label}.`;
+  return a.first ? `Then it waits on you, at ${at}, to ${a.label}.` : `It comes back to you at ${at}, to ${a.label}.`;
 }
 
 /** The first words of a move's line: the state the item becomes. */
-export function becomes(def: KindDef, key: string, to: string): string {
-  return `${key} goes to ${stateOf(def, to)?.text ?? to}.`;
+export function becomes(def: KindDef, to: string): string {
+  return `It goes to ${stateOf(def, to)?.text ?? to}.`;
 }

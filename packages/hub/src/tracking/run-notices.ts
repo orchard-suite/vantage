@@ -44,11 +44,11 @@ function heldNotice(s: ItemState, person: string, waits: RunWaits, held: { reado
   const ask = waits.ask?.id === held.ask ? waits.ask : undefined;
   if (ask) {
     const words = runAsk(s, waits.conversation, ask.id, ask.body);
-    const what = ask.body.kind === 'plan' ? `The run of ${s.key} has a plan for your yes` : ask.body.kind === 'secret' ? `The run of ${s.key} needs a secret from you` : `The run of ${s.key} asks you`;
+    const what = ask.body.kind === 'plan' ? `The agent on ${s.key} has a plan for your yes` : ask.body.kind === 'secret' ? `The agent on ${s.key} needs a secret from you` : `The agent on ${s.key} asks you`;
     return { kind: 'question', to: [person], title: `${what}: ${clip(s.title, 120)}`, text: clip(words.lines.join(' ')), once: `asked:${waits.conversation}:${ask.id}`, ask: words };
   }
   const act = waits.sends.find((a) => a.id === held.act);
   if (!act) return undefined;
   // What it would send is read before it goes, so its card is the only place to press Send.
-  return { kind: 'question', to: [person], title: `The run of ${s.key} waits for your Send: ${clip(s.title, 120)}`, text: clip(`${act.body.title}${act.body.to.length ? `, to ${act.body.to.join(', ')}` : ''}`), once: `held:${act.id}`, at: act.id };
+  return { kind: 'question', to: [person], title: `The agent on ${s.key} waits for your Send: ${clip(s.title, 120)}`, text: clip(`${act.body.title}${act.body.to.length ? `, to ${act.body.to.join(', ')}` : ''}`), once: `held:${act.id}`, at: act.id };
 }

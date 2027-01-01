@@ -11,6 +11,7 @@ import type { Audience, NoteFile } from './audience.ts';
 import { noteText } from './note-sql.ts';
 import { NEXT_ROUND, type EventData, type EventType, type Owner } from './state.ts';
 import { RULE_SURFACE } from './rules.ts';
+import { FIRST_WORDS, firstText } from '../writing/first-words.ts';
 
 /** The events a thread is read from. */
 export const TALK_EVENTS = ['noted', 'note-edited', 'note-retracted', 'note-audience', 'note-settled', 'note-reopened', 'asked', 'reworded', 'answered', 'withdrawn', 'moved', 'measured', 'attested', 'ran', 'claimed', 'run-started'] as const satisfies readonly EventType[];
@@ -24,6 +25,8 @@ export interface TalkEvent {
   /** The hub, a rule, or a connector wrote it, and no person and no agent. */
   readonly hub: boolean;
   readonly data: EventData;
+  /** What its agent first wrote, where the hub said it again in plainer words. */
+  readonly first?: string | undefined;
 }
 
 /** One thing said in a thread. */
@@ -52,6 +55,8 @@ export interface Thread {
   readonly replaced: number;
   /** When it was last written in, for its place in the list. */
   readonly last: string;
+  /** What one agent left for the next, which no person answered and none was asked to: a page folds it. */
+  readonly work?: true;
 }
 
 interface Open {
@@ -84,6 +89,12 @@ export interface TalkRead {
 
 /** What one agent told another, which nobody answered: their work, and no news to a person. */
 const relayed = ({ said: [first, ...rest] }: Pick<Thread, 'said'>): boolean => !!first && !rest.length && first.event.data.type === 'noted' && !!first.event.data.to && !!first.event.agentId;
+
+/** A note an agent left for whoever works the item next: no person is in its thread, and it names and asks none. */
+const forWork = (t: Pick<Open, 'said' | 'names' | 'ask'>): boolean => {
+  const root = t.said[0]!.event;
+  return !t.ask && !t.names.size && root.data.type === 'noted' && !!root.agentId && !root.data.said && root.data.reader !== 'person' && t.said.every((s) => s.audience === 'team' && !!s.event.agentId);
+};
 
 /** The threads of an item's log, oldest first. */
 export function threadsOf(events: readonly TalkEvent[], { ended = false, whole = false }: TalkRead = {}): Thread[] {
@@ -212,17 +223,17 @@ export function threadsOf(events: readonly TalkEvent[], { ended = false, whole =
       const names = [...t.names];
       const waits: Waits | undefined = t.settled ? undefined : t.ask && !answered ? { on: 'answer', question: t.ask.id, to: t.ask.to } : t.again ? { on: 'again' } : names.length ? { on: 'people', ids: names } : t.unread && !ended ? { on: 'agent' } : undefined;
       const last = t.settled?.by ?? t.said.at(-1)!.event;
-      return { root: t.root, ask: t.ask !== undefined, said: t.said, ...(waits ? { waits } : {}), ...(t.settled ? { settled: t.settled } : {}), replaced: t.replaced, last: last.at };
+      return { root: t.root, ask: t.ask !== undefined, said: t.said, ...(waits ? { waits } : {}), ...(t.settled ? { settled: t.settled } : {}), replaced: t.replaced, last: last.at, ...(forWork(t) ? { work: true as const } : {}) };
     })
     .filter((t) => whole || !!t.waits || !!t.settled || !relayed(t));
 }
 
-/** Where a thread stands: it waits on someone, something came of it, or it only informs. */
-export const groupOf = (t: Pick<Thread, 'waits' | 'settled'>): 'open' | 'settled' | 'notes' => (t.waits ? 'open' : t.settled ? 'settled' : 'notes');
+/** Where a thread stands: it waits on someone, something came of it, it only informs, or it is one agent's word to the next. */
+export const groupOf = (t: Pick<Thread, 'waits' | 'settled' | 'work'>): 'open' | 'settled' | 'notes' | 'work' => (t.work ? 'work' : t.waits ? 'open' : t.settled ? 'settled' : 'notes');
 
 /** Threads as every reader lists them: what waits first, then what was settled, then the rest, each newest first. */
-export function inOrder<T extends Pick<Thread, 'waits' | 'settled' | 'last' | 'root'>>(threads: readonly T[]): T[] {
-  const rank = { open: 0, settled: 1, notes: 2 };
+export function inOrder<T extends Pick<Thread, 'waits' | 'settled' | 'work' | 'last' | 'root'>>(threads: readonly T[]): T[] {
+  const rank = { open: 0, settled: 1, notes: 2, work: 3 };
   return [...threads].sort((a, b) => rank[groupOf(a)] - rank[groupOf(b)] || b.last.localeCompare(a.last) || b.root - a.root);
 }
 
@@ -231,11 +242,11 @@ const TALK_MAX = 3000;
 
 /** An item's talk, oldest first, from its log. */
 export async function talkOf(db: Db, itemId: string): Promise<TalkEvent[]> {
-  const rows = await db.query<{ position: string; at: Date; actor_id: string | null; actor_kind: string; agent_id: string | null; run: string | null; surface: string | null; data: EventData }>(
-    `select * from (select position, at, actor_id, actor_kind, agent_id, run, surface, data from item_events e where item_id = $1 and type = any($2::text[]) and (type not in ('moved', 'measured') or data ? 'note') order by position desc limit ${TALK_MAX}) e order by position`,
+  const rows = await db.query<{ position: string; at: Date; actor_id: string | null; actor_kind: string; agent_id: string | null; run: string | null; surface: string | null; data: EventData; was: Record<string, string> | null }>(
+    `select e.*, ${FIRST_WORDS} as was from (select position, at, actor_id, actor_kind, agent_id, run, surface, data, org_id, idempotency_key from item_events e where item_id = $1 and type = any($2::text[]) and (type not in ('moved', 'measured') or data ? 'note') order by position desc limit ${TALK_MAX}) e order by position`,
     [itemId, [...TALK_EVENTS]],
   );
-  return rows.map((r) => ({ position: Number(r.position), at: new Date(r.at).toISOString(), actorId: r.actor_id, agentId: r.agent_id, run: r.run, hub: isHub(r), data: r.data }));
+  return rows.map((r) => ({ position: Number(r.position), at: new Date(r.at).toISOString(), actorId: r.actor_id, agentId: r.agent_id, run: r.run, hub: isHub(r), data: r.data, first: firstText(r.was) }));
 }
 
 /** Whether the hub wrote it, and no person and no agent: its own act, a rule's, or a connector's. */

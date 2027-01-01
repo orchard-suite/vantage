@@ -59,7 +59,7 @@ describe('a conversation opened from a card', () => {
     const about = await untoldAbout(t.ctx.db, c.id);
     expect(about?.title).toBe('ANA-1: Cache the prices');
     expect(about?.href).toContain('/work/ANA-1');
-    expect(about?.text).toContain('Who is on the other end: Nobody is on ANA-1.');
+    expect(about?.text).toContain('Who is on the other end: Nobody is working on this.');
     expect(about?.text).toContain('Opening it moved nothing and woke nothing.');
     expect(ordersIn(about!.text)).toEqual([]);
     expect(aboutText(about!)).toStartWith('[Opened from ANA-1: Cache the prices]');
