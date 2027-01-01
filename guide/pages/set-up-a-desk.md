@@ -16,6 +16,9 @@ The space's owner does most of this in the space's **Settings**. An agent can do
 
 1. Open the space's **Settings**, then **Members**.
 2. The whole organization is on the list as **Can file requests**. Remove that line to close the form to everyone but members.
+
+   ![The members of a space, with the line for the whole organization](pictures/desk-who.webp)
+
 3. To let in only some people, add them and give them that role.
 
 A person with that role can send requests, and read their own and the open ones. They can also read the space's [help pages](#help-pages). They cannot open anything else in the space.
@@ -36,6 +39,10 @@ Ask your agent to do it. Tell it these things about each type:
 | Who owns it | New requests of this type go to that person or team |
 | Who must approve it | The team cannot accept one until they all say yes. See [requests that need a yes first](#approvers) |
 | If it is open or private | Everyone who can ask here can read an open one. If you do not say, it is private. See [who can read a request](view:work-the-desk#who-reads) |
+
+A type with its own questions looks like this to the person who asks:
+
+![A form for something to buy, which asks for the manager and the cost](pictures/desk-foot.webp)
 
 Name every type you want. Your list takes the place of the first three.
 
@@ -89,6 +96,8 @@ Each group of people can have its own promise. In **Who asks**, press **Edit** o
 |---|---|
 | **First answer within** | A person on the team replies, or the request moves, in this many working hours |
 | **Resolved within** | A question or a problem is closed in this many working hours |
+
+![The form of a group, with its two promises near the end](pictures/desk-group.webp)
 
 Leave a box empty to promise nothing.
 
@@ -175,11 +184,15 @@ If the request changes after you said yes, you are asked again.
 Some requests need the same steps each time, such as resetting a sign-in. If Orrery has an action that does those steps, saying yes can start it. Nobody has to do the work by hand.
 
 1. Ask your agent to say that the type is fulfilled by an action.
-2. Open the space's **Settings** and press **Kinds of work**. Press **Open the flow editor** beside the kind for requests, and scroll to **Requests an action fulfils**.
+2. Open the space's **Settings** and press **Kinds of work**. Press **Open the flow editor** beside the kind for requests.
+
+   ![The kinds of work of a space, each with the button for its flow](pictures/desk-kinds.webp)
+
+3. Scroll to **Requests an action fulfils**.
 
    ![The types an action fulfils, each with its action](pictures/request-action.webp)
 
-3. Next to the type, pick its action.
+4. Next to the type, pick its action.
 
 The owner of the type can pick the action, and so can the space's leads. Until one is picked, nobody can accept a request of that type.
 

@@ -34,11 +34,27 @@ Each row shows the person's group, the type, and the **Time left**, such as "3h 
 4. Read what they need. It is under **In the words of**, with their name, so you know who "I" is.
 5. Choose one of three answers.
 
+   ![A new request from outside the team, with a button for each answer](pictures/desk-card.webp)
+
 | Your answer | How to give it |
 |---|---|
 | Yes | Press **Accept**. Make an item for the work, or name the item that already covers it. If [an action does the work](view:set-up-a-desk#by-action), it starts at once. If the request still waits for a person to approve it, Vantage says who |
 | It is a duplicate | Press **It is a duplicate** and name the first one. Now you can see how many people want it |
 | No | Press **Decline**, and say why |
+
+**Accept** asks what the request becomes. Choose **Name work that exists**, or the kind of new item to make.
+
+![What Accept asks: the work that the request becomes](pictures/desk-accept.webp)
+
+Is **Accept** still grey after you chose? The box says why. A request from outside the team has to be [checked against the program](view:desk-with-sprout#let-an-agent-read-it-first) first.
+
+**It is a duplicate** asks for the first one. Type words from its title and pick it.
+
+![What a duplicate asks: the item that this one repeats](pictures/desk-same.webp)
+
+**Decline** opens a box for your reason. The person who asked reads it, so write it to them. Then press **Decline, with this note**.
+
+![The box for why, on the card of the request](pictures/desk-decline.webp)
 
 A request from your own team has no **Accept** button, because nobody has to agree to it first. Press **Start** to give it to an agent. To do it yourself, press the three dots, then **Accept by hand** or **Decline**.
 
@@ -55,6 +71,8 @@ A request without an owner is everyone's, and so nobody's.
 1. Open the request.
 2. Press the name beside **Owner**. On a request that was sent to your team, it says **Routed to**.
 3. Press **Me**, or type a colleague's email and press **Make owner**.
+
+   ![The owner of a request, with the choices for a new one](pictures/desk-take.webp)
 
 Your space can do this for you. A [rule](view:kinds#let-a-rule-do-the-next-step) can say "The first of us to answer a request takes it." A [type](view:set-up-a-desk#types) can name its own owner, so a request for a store key always goes to the same person.
 
