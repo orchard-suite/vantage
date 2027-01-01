@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.13](https://github.com/orchard-suite/vantage/compare/v11.184.12...v11.184.13) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** tell a woken builder what was said ([1472881](https://github.com/orchard-suite/vantage/commit/1472881e7e71cada2ec2c71808518d6ec4eb9908))
+
 ## [11.184.12](https://github.com/orchard-suite/vantage/compare/v11.184.11...v11.184.12) (2027-01-01)
 
 ### Bug Fixes
