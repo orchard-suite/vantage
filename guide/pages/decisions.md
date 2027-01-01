@@ -21,35 +21,45 @@ Do it here first. Then do it in your own space.
    ![Records, in the list of a space](pictures/records-open.webp)
 
 2. Look at the top of the page first. **Needs your approval** holds the ones that wait for you.
-3. The rest are below, sorted into groups such as **Security** or **Data**. Press one to open it.
+3. The rest are below, sorted into groups such as **Security** or **Data**. The newest is first. Press one to open it.
 
    ![The decision records of one space](pictures/records-list.webp)
 
-If you know the number, type it in the search box at the top of any page.
+Looking for one thing? Type a word in the box at the top of the list. It reads every word of every record.
 
 ## Read a record
 
-The top of a record tells you most of what you need.
+A record reads like an official paper. The top tells you what it is and whether it holds.
 
 ![The top of a decision record](pictures/record-top.webp)
 
-1. Its number, where it stands, the group it is in, and the day it was decided.
-2. What was decided, in a sentence or two.
-3. Some decisions make a rule for everyone. If this one does, the rule is here.
+1. Its number, and the group it is in.
+2. What was decided, as a title.
+3. Where it stands, the day it was decided, and whether anything here waits for you.
+4. What it is tied to. [See what a record is tied to](#tied-to) tells you more.
 
-Under that is the full record. Read it in this order:
+**Decision** comes next. It is the only part you must follow. Each point has a number, so you can say "point 4" and everybody finds it.
 
-![The Context, Decision, and Design of a record](pictures/record-body.webp)
+![A decision, point by point](pictures/record-decision.webp)
+
+1. A small mark says that a point changed since the day it was decided.
+2. The record a point builds on is named beside it. On a small screen it is under it. Press it to read it.
+
+Under the decision you find the rule it sets, if it sets one, and who signed it.
+
+![The rule of a record, and who signed it](pictures/record-signed.webp)
+
+The rest tells you why, and how:
 
 - **Context** says why a choice was needed.
-- **Decision** is what the people who decided it said. This is the only part you must follow.
+- **Consequences** says what it gives you and what it costs.
+- **Alternatives** says what was turned down.
 - **Design** is one way to do it, written by whoever worked it out. You may do it another way if yours is better.
+- **History** lists every change since, and who made it.
 
-Further down you find what it costs, and what was turned down.
+![What a decision costs, and what was turned down](pictures/record-costs.webp)
 
-![The benefits, the costs, and the other choices](pictures/record-costs.webp)
-
-If you want to suggest something new, read **Alternatives** first. Your idea may be there, with the reason it lost.
+The list on the left takes you to any part. If you want to suggest something new, read **Alternatives** first. Your idea may be there, with the reason it lost.
 
 ## Write a record
 
@@ -69,7 +79,7 @@ Tell Sprout or your agent what changed:
 We changed our mind on BEA-3015. Reports go on a page, and the email only has the link.
 ```
 
-The record keeps its number. The old words stay under **History** at the bottom of the page.
+The record keeps its number. **History**, near the bottom of the page, keeps the old words.
 
 ---
 
@@ -108,30 +118,54 @@ A space without records has no registry yet. Ask your agent to make one and tell
 
 ## Find one record in a long list
 
-![The filters above the list of records](pictures/records-filter.webp)
+Type what you remember. One word is enough, and it can be from anywhere in the record: the title, a point, the context, or something that was turned down.
 
-- **All**, **Proposed**, and **Accepted** show the records in that state.
-- **Category** shows one group.
-- **Filter by text** looks in the titles and the decisions.
+![A search of the records, with the words it found](pictures/records-search.webp)
 
-With a record open, press `J` for the next one in the list and `K` for the one before.
+1. The best match is first.
+2. Under each title you see the words it found, and the part they are in. Press it, and the record opens with your words marked.
 
-## See what a record is tied to
+The list on the left cuts the records down. The number beside each choice says how many it leaves.
 
-The panel on the right of a record shows its people and its links.
+| Choose | To see |
+|---|---|
+| A **Status** | The records in that state |
+| A **Category** | One group |
+| **Sets a rule** | The ones that make a rule for everyone |
+| **Something breaks it** | The ones that a check says somebody does not follow now |
+| **Has an exception** | The ones that somebody may skip for now |
+| **Cites one that no longer holds** | The ones that build on an old decision. Look at these first when you tidy up |
 
-![Who decided a record, and what it connects to](pictures/record-side.webp)
+**By category** at the top right sorts the list another way. On a phone the filters and the order are four menus above the list.
 
-| Part | What it tells you |
+With a record open, press `J` for the next one in the list and `K` for the one before. If you searched, they step through what you found.
+
+## See what a record is tied to {#tied-to}
+
+The card beside the title counts what hangs on a record. On a small laptop screen it is a row at the top right. On a phone it sits under the names of the people who decided, and a red link at the top says when something breaks the record.
+
+![What a record connects to](pictures/record-ties-card.webp)
+
+| Count | What it tells you |
 |---|---|
 | **Leans on** | The records this one builds on |
-| **Used in** | The records, items, and pages that point at this one |
-| **Owner** | The person who can accept a change to it |
-| **Decided by** | Who made the decision |
-| **Written by** | Who wrote it down. This may be an agent |
-| **Accepted by** | Who said yes |
+| **Cited by** | The records that build on this one |
+| **Built on it** | The work, pages, and diagrams that follow it |
+| **Breaks it** | The checks that fail against it now |
 
-A decision often means work. The items for that work are under **The work it owes**.
+Read **Cited by** and **Built on it** before you change a record. They are what your change would touch.
+
+Press **Open** to see each one.
+
+![The records a record leans on, and the ones that cite it](pictures/record-ties.webp)
+
+Each box says the part of the record where the link is. Further down, **Breaks it** names each service that does not follow the record, what is wrong there, and the features that run on it. **Built on it** sorts the work by feature.
+
+![What breaks a record, and what was built on it](pictures/record-breaks.webp)
+
+A count in red is not always a fault. Something may be allowed to wait: those are under **Excused from it**, with the day each one ends.
+
+A decision often means work. While that work is open, it is on the record itself, under the decision.
 
 ![The items a decision needs](pictures/record-owes.webp)
 
@@ -170,7 +204,7 @@ The record still holds until they answer. They can change the record or say that
 - On a diagram, a box can name the records that cover it. Ask your agent to add them.
 - On an item, use **Link** and pick **Follows the decision**.
 
-Each of these shows up on the record under **Cited by**.
+Each of these shows up on the record, in the card beside its title.
 
 ```quiz
 - word: decision record

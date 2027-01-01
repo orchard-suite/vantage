@@ -441,6 +441,7 @@ features:
     - GET /api/v1/decisions/:ref/citations
     - POST /api/v1/decisions/:ref/discard
     - GET /api/v1/decisions/:ref/history
+    - GET /api/v1/decisions/:ref/history/:revision
     - POST /api/v1/decisions/:ref/move
     - POST /api/v1/decisions/:ref/strike
     - POST /api/v1/decisions/:ref/suggest

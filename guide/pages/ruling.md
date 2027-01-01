@@ -18,7 +18,7 @@ To **rule** is to say yes or no to a decision that waits for you.
 
 ![A record that waits for a ruling](pictures/rule-record.webp)
 
-1. The people who must say yes, and how many have.
+1. Who must say yes.
 2. The question, and the choices. Under each choice is what it does.
 3. The choice that whoever wrote the record would make, and why.
 4. A note, if you want to add one. Write it before you choose.
