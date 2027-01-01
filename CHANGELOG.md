@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.186.5](https://github.com/orchard-suite/vantage/compare/v11.186.4...v11.186.5) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** start a new chat in the open space ([d0a284e](https://github.com/orchard-suite/vantage/commit/d0a284ec576de306c5020cf4cc08c4c71e6daef4))
+
 ## [11.186.4](https://github.com/orchard-suite/vantage/compare/v11.186.3...v11.186.4) (2027-01-01)
 
 ### Bug Fixes
