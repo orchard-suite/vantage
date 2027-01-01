@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.188.1](https://github.com/orchard-suite/vantage/compare/v11.188.0...v11.188.1) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** say nothing of how chats are kept ([0264543](https://github.com/orchard-suite/vantage/commit/0264543d18203e7e2c324d2d52e94e194ced506e))
+* **vantage:** name a restricted delivery plainly ([7ac5586](https://github.com/orchard-suite/vantage/commit/7ac55869653e82620a393996f206608d08fe0a79))
+
 ## [11.188.0](https://github.com/orchard-suite/vantage/compare/v11.187.0...v11.188.0) (2027-01-01)
 
 ### Features
