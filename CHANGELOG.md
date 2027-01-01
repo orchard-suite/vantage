@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.16](https://github.com/orchard-suite/vantage/compare/v11.184.15...v11.184.16) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** draw pictures named with brackets ([658f97d](https://github.com/orchard-suite/vantage/commit/658f97dd4a4b8851b6ddf94a69078d097bc4d158))
+
 ## [11.184.15](https://github.com/orchard-suite/vantage/compare/v11.184.14...v11.184.15) (2027-01-01)
 
 ### Bug Fixes
