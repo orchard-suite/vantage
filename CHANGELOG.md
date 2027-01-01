@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.188.0](https://github.com/orchard-suite/vantage/compare/v11.187.0...v11.188.0) (2027-01-01)
+
+### Features
+
+* **vantage:** link every place a card names ([a0600f3](https://github.com/orchard-suite/vantage/commit/a0600f37b72cfc5820d970cffc0f2daacdc0d771))
+
 ## [11.187.0](https://github.com/orchard-suite/vantage/compare/v11.186.5...v11.187.0) (2027-01-01)
 
 ### Features
