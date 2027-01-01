@@ -8,7 +8,8 @@
 import { describe, expect, test } from 'bun:test';
 import { Glob } from 'bun';
 import { join } from 'node:path';
-import { narrates, shownText } from './plain-words.ts';
+import { narrates, shownText, type Shown } from './plain-words.ts';
+import { sourceTexts } from './source-texts.ts';
 
 const ROOT = join(import.meta.dir, '..');
 
@@ -81,11 +82,22 @@ function sources(globs: readonly string[] = SOURCES): string[] {
   return globs.flatMap((p) => [...new Glob(p).scanSync(ROOT)]).filter((f) => !/\.test\.tsx?$/.test(f) && !NOT_SHOWN.some((r) => r.test(f))).sort();
 }
 
+const read = new Map<string, Shown[]>();
+
+/** A file's shown text, read out of its source once for every test here. */
+function shown(file: string, text: string): Shown[] {
+  const had = read.get(file);
+  if (had) return had;
+  const found = shownText(file, text);
+  read.set(file, found);
+  return found;
+}
+
 describe('plain words', () => {
   test('no hub term shows bare on a page', async () => {
     const found: string[] = [];
-    for (const f of sources()) {
-      for (const s of shownText(f, await Bun.file(join(ROOT, f)).text())) {
+    for (const [f, text] of await sourceTexts(ROOT, sources())) {
+      for (const s of shown(f, text)) {
         const hit = TERMS.find((t) => t.term.test(s.text));
         if (hit && !EVERYDAY.has(`${f}: ${s.text}`)) found.push(`${f}:${s.line} "${s.text}": say ${hit.say}`);
       }
@@ -95,7 +107,7 @@ describe('plain words', () => {
 
   test("no page shows an item's next turn, which the hub words for agents", async () => {
     const found: string[] = [];
-    for (const f of sources()) if (/\bturnOf\b/.test(await Bun.file(join(ROOT, f)).text())) found.push(f);
+    for (const [f, text] of await sourceTexts(ROOT, sources())) if (/\bturnOf\b/.test(text)) found.push(f);
     expect(found).toEqual([]);
   });
 
@@ -105,8 +117,8 @@ describe('plain words', () => {
       const is = narrates(text);
       if (is && !STAYS.some((o) => o.test(text))) found.push(`${at} "${text.trim()}": ${is}; take it out (guide#the-apps-own-words)`);
     };
-    for (const f of sources(SAID)) for (const s of shownText(f, await Bun.file(join(ROOT, f)).text())) check(`${f}:${s.line}`, s.text);
-    for (const f of sources(HELP)) for (const [i, line] of (await Bun.file(join(ROOT, f)).text()).split('\n').entries()) check(`${f}:${i + 1}`, line);
+    for (const [f, text] of await sourceTexts(ROOT, sources(SAID))) for (const s of shown(f, text)) check(`${f}:${s.line}`, s.text);
+    for (const [f, text] of await sourceTexts(ROOT, sources(HELP))) for (const [i, line] of text.split('\n').entries()) check(`${f}:${i + 1}`, line);
     expect(found).toEqual([]);
   });
 
