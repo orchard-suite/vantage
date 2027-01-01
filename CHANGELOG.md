@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.10](https://github.com/orchard-suite/vantage/compare/v11.184.9...v11.184.10) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** let a mapping answer an automation ([ab96d01](https://github.com/orchard-suite/vantage/commit/ab96d01d17d32dfce656e676f32fc16e50a3fd93))
+* **vantage:** count the answered automation in tests ([7cabd16](https://github.com/orchard-suite/vantage/commit/7cabd164d492c07b4eeb1ac22f536aea2c779230))
+
 ## [11.184.9](https://github.com/orchard-suite/vantage/compare/v11.184.8...v11.184.9) (2026-12-31)
 
 ### Bug Fixes
