@@ -1018,6 +1018,15 @@
     ]
   },
   {
+    "method": "get",
+    "path": "/items/:item/stretches",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": []
+  },
+  {
     "method": "post",
     "path": "/items/:item/summary",
     "params": [
