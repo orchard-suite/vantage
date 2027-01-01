@@ -80,8 +80,6 @@ export interface PersonStack {
 
 /** A person's own words, opened. */
 export interface PersonWords {
-  /** The time it was, as people say it. */
-  readonly at: string;
   readonly parts: readonly { readonly title: string; readonly text: string }[];
 }
 

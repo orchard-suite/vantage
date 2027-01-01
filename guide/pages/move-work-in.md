@@ -195,7 +195,7 @@ The cards stay where your people put them, also when their code ships. To let co
 
 ## What to leave behind
 
-Most old backlogs are full of tickets that nobody will ever do. Bring in what was touched in the last few months. The rest stays in Jira, and you can search for it there.
+Bring in what was touched in the last few months. The rest stays in Jira, and you can search for it there.
 
 ```quiz
 - ask: 'Your team stops using Jira for a project. What do you ask for?'

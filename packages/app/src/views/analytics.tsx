@@ -318,7 +318,7 @@ export function AnalyticsBody({ a, looks }: { readonly a: AnalyticsModel; readon
       </div>
       <Load l={a.load} />
       <div className="an-grid an-searches">
-        <Searched title="Searches" about="What people and agents searched for here. Who asked is never kept." none="Nothing was searched for this week." t={a.searches} />
+        <Searched title="Searches" about="What people and agents searched for here." none="Nothing was searched for this week." t={a.searches} />
         <Searched title="Misses" about="Searches that found nothing: what is missing here, or goes by another name." none="Every search found something this week." t={a.misses} />
       </div>
       {a.time ? <Time t={a.time} /> : null}

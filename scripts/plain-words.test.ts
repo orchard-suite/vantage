@@ -8,7 +8,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Glob } from 'bun';
 import { join } from 'node:path';
-import { shownText } from './plain-words.ts';
+import { narrates, shownText } from './plain-words.ts';
 
 const ROOT = join(import.meta.dir, '..');
 
@@ -63,8 +63,17 @@ const EVERYDAY = new Map<string, string>([
   ['packages/app/src/views/your-sprout.tsx: Inbox triage, Briefing, and the rest, each with its switch.', "a job's own name"],
 ]);
 
-function sources(): string[] {
-  return SOURCES.flatMap((p) => [...new Glob(p).scanSync(ROOT)]).filter((f) => !/\.test\.tsx?$/.test(f) && !NOT_SHOWN.some((r) => r.test(f))).sort();
+/** Where the app's words sit beside those a page's model holds: the viewer, the cards, and how conversations are kept. */
+const SAID = [...SOURCES, 'packages/viewer/src/**/*.ts', 'packages/hub/src/widgets/**/*.ts', 'packages/hub/src/sprout/records.ts'];
+
+/** The help: its pages, and what its tours and slides say. */
+const HELP = ['guide/pages/**/*.md', 'guide/walks/*.yaml', 'guide/slides/*.html'];
+
+/** Text the shapes match that stays: a notice a person is owed by law or consent (VAN-5029), and the name of an approval's missing part. */
+const STAYS = [/^This organization keeps Sprout conversations as records:/, /^Every search and every read is logged with you, the time, and your reason\.$/, /never says who gets the right/];
+
+function sources(globs: readonly string[] = SOURCES): string[] {
+  return globs.flatMap((p) => [...new Glob(p).scanSync(ROOT)]).filter((f) => !/\.test\.tsx?$/.test(f) && !NOT_SHOWN.some((r) => r.test(f))).sort();
 }
 
 describe('plain words', () => {
@@ -83,6 +92,65 @@ describe('plain words', () => {
     const found: string[] = [];
     for (const f of sources()) if (/\bturnOf\b/.test(await Bun.file(join(ROOT, f)).text())) found.push(f);
     expect(found).toEqual([]);
+  });
+
+  test('no page, message, or help page talks about what admins see or defends how Vantage is built', async () => {
+    const found: string[] = [];
+    const check = (at: string, text: string): void => {
+      const is = narrates(text);
+      if (is && !STAYS.some((o) => o.test(text))) found.push(`${at} "${text.trim()}": ${is}; take it out (guide#the-apps-own-words)`);
+    };
+    for (const f of sources(SAID)) for (const s of shownText(f, await Bun.file(join(ROOT, f)).text())) check(`${f}:${s.line}`, s.text);
+    for (const f of sources(HELP)) for (const [i, line] of (await Bun.file(join(ROOT, f)).text()).split('\n').entries()) check(`${f}:${i + 1}`, line);
+    expect(found).toEqual([]);
+  });
+
+  test('narration is caught in the words it came in, and ordinary words pass', () => {
+    const narration = [
+      'System and Platform admins can read your words too, and each time one does, it is logged.',
+      'Each time one does, it is written down.',
+      'Closed until you open them, and each opening goes in Changes with your name.',
+      'You opened these at 9:14 AM. It is in Changes, with your name.',
+      'Named readers may look, and say why. Every look is logged.',
+      'You see exactly what they see, and each look is written down.',
+      'Only you and the admins can open it.',
+      "An admin of the hub can read everyone's.",
+      'Only you. Not your manager, and not an admin',
+      'No one else can open it, and that includes your manager and an admin.',
+      'Every area that protects. Only Platform admins see this.',
+      'Only an admin sees these.',
+      'Who asked is never kept.',
+      'It never says who searched.',
+      'Vantage writes each line itself. It never says who.',
+      'You do not see who.',
+      'You never see what a chat is about.',
+      'Nobody types status. Stage is read from proof.',
+      'Sorted by who must act next, never by a status someone typed.',
+      'It waits while a change is not merged yet, so it never says done too early.',
+      'An agent closed this by itself, because it was sure.',
+      'Your own numbers from the last 30 days, so you can choose with your eyes open.',
+      'Approve work: each is a judgment, and VAN-2010 keeps it with people.',
+      'We chose to keep this page short.',
+      'This list is short by design.',
+    ];
+    const ordinary = [
+      'A System admin or a Platform admin can open them with **Read them**.',
+      'If one is missing, ask an admin.',
+      'Only a Platform admin can do it.',
+      'Who can see it: everyone in your organization.',
+      'Only you can see it until you share it.',
+      'Anyone who can open the space can open the page.',
+      'Grant an act once, and your agents take it from then on. Each time one does, it is written down here.',
+      'An admin reads each ask and answers it.',
+      'You logged 8 hours, and the plan was 6.',
+      '**Changes** lists who changed what this week.',
+      'We decided to keep both price lists until May.',
+      'Give each an end date, or keep it on purpose.',
+      'You do not see a meeting here until you sign in to your calendar.',
+      'Ask an admin if you need to see what each person used.',
+    ];
+    expect(narration.filter((t) => !narrates(t))).toEqual([]);
+    expect(ordinary.filter((t) => narrates(t))).toEqual([]);
   });
 
   test('the scan reads JSX text, visible attributes, and sentences, and skips code', () => {

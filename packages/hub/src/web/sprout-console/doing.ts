@@ -27,7 +27,7 @@ export function didBlock(counts: Counts, word: string): Block {
   return {
     kind: 'pair',
     parts: [
-      section('did', `What it did for them this ${word}`, most ? did.map((d) => bar(d.label, d.n, most, count(d.n))) : none(`It did nothing yet this ${word}.`), { says: `Counted from the tools it used and the things it made. Nobody read the words, and no number here says hours saved: nobody can count that.${turns ? ` ${share(counts.n('outside'), turns)} of answers used an app outside Vantage.` : ''}` }),
+      section('did', `What it did for them this ${word}`, most ? did.map((d) => bar(d.label, d.n, most, count(d.n))) : none(`It did nothing yet this ${word}.`), { says: `Counted from the tools it used and the things it made.${turns ? ` ${share(counts.n('outside'), turns)} of answers used an app outside Vantage.` : ''}` }),
       section('where', 'Where they ask', from ? asked.map((x) => bar(x.label, x.n, Math.max(...asked.map((y) => y.n)), share(x.n, from))) : none(`Nobody asked anything this ${word}.`)),
     ],
   };
@@ -62,7 +62,7 @@ export async function chiefBeside({ ctx, p }: At, old: Reminded): Promise<Block>
   const parts: Part[] = !rows.length
     ? [{ kind: 'words', text: 'No answer yet this month.', quiet: true }]
     : rows.some((r) => r.people < FEW)
-      ? [{ kind: 'words', text: `Fewer than ${FEW} people used one of the two this month, so its cost would point at somebody.`, quiet: true }]
+      ? [{ kind: 'words', text: 'Too few people used one of the two this month to show its cost.', quiet: true }]
       : rows.map((r) => bar(r.chief ? 'The daily chief' : 'Every other chat', r.usd, most, dollars(r.usd)));
   const shown = parts[0]?.kind === 'bar' && rows.length === 2;
   const items = (n: number): string => `${count(n)} old ${n === 1 ? 'item' : 'items'}`;

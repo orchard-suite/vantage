@@ -36,7 +36,7 @@ The guide is one document in the program's space. It has parts, and each part ha
 
 ## Let readers do a task on the page {#practices}
 
-People remember what they did. A page can open with a copy of the screen that the reader presses for themselves, as the pages of this guide do. Nothing they press changes real work.
+A page can open with a copy of the screen that the reader presses for themselves, as the pages of this guide do. Nothing they press changes real work.
 
 The writer lists the task: the page to open, each thing to press, and what to say to the reader. Vantage makes the copy from the running app. The home of the guide can open with up to three of them.
 
@@ -66,7 +66,7 @@ A page says **Up to date** or **May be out of date** at the top, for every reade
 
 ## Pictures that take themselves
 
-The writer lists each picture: the page to open, what to press, and which part to keep. Vantage then takes them from the running app, with made-up people and work. When the app changes, they are taken again. No one has to crop anything.
+The writer lists each picture: the page to open, what to press, and which part to keep. Vantage then takes them from the running app, with made-up people and work. When the app changes, they are taken again.
 
 Short films and the copies a reader presses work the same way, from a list of steps.
 

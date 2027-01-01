@@ -92,15 +92,15 @@ At the bottom are two short tables. **Searches** shows the words people and agen
 
 Upper and lower case count as the same words, and so does another word order.
 
-Vantage never keeps who searched. That is why **Mine** shows no searches. What you look for in your own space is shown to you alone, and what was looked for in the whole of Vantage shows only under **Estate**.
+Searches are counted without names, so **Mine** shows none. Searches across the whole of Vantage show only under **Estate**.
 
 When the same words keep finding nothing, the person who looks after the area gets a [suggestion](view:insights). It goes away by itself once the words find something. A space chooses [how many times is too many](view:spaces).
 
 ## Who sees numbers about a person
 
-The box **What AI cost** opens for admins, for anyone who may read the whole organization, and for anyone the space's owner gave access to the numbers. Everybody can see their own cost with **Mine**.
+Everybody can see their own cost with **Mine**. If you cannot open the box **What AI cost**, ask the space's owner for access to the numbers.
 
-The tables **By person** and **Load** show you your own row and the rows of people who report to you. Admins can see everyone, and so can anyone the space's owner gave access to the numbers. Everybody else sees totals only.
+The tables **By person** and **Load** show you your own row and the rows of people who report to you. To see everyone, ask the space's owner for access to the numbers. Without it, you see totals for the rest.
 
 ## Keep a number where you see it
 
@@ -136,7 +136,7 @@ Press the pin on a number to put it on a [dashboard](view:dashboards). It stays 
   why: 'Large items should take clearly longer. If not, forecasts are less sure.'
   part: 'Read the charts'
 - ask: 'Who sees the numbers about one person?'
-  right: 'That person, whoever they report to, and admins'
+  right: 'That person, and whoever they report to'
   wrong:
     - 'Everyone in the space'
     - 'Nobody at all'

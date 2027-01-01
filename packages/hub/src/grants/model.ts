@@ -32,5 +32,5 @@ export async function grantsModel(db: Db, orgId: string, userId: string): Promis
       return { act, words: GRANT_WORDS[act], grant: { number: g.number, line } };
     }),
   );
-  return { acts, kept: KEPT.map((k) => `${k.act[0]!.toUpperCase()}${k.act.slice(1)}: ${k.why}.`) };
+  return { acts, kept: KEPT.map((k) => `${k[0]!.toUpperCase()}${k.slice(1)}.`) };
 }

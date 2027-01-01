@@ -23,9 +23,7 @@ Do it here first. Then do it for real.
 
 ![Changes by people, and changes by machines](pictures/changes-list.webp)
 
-People are on the left. Machines are on the right, so that they do not hide what people did. If an agent made a change, the line names the person it worked for.
-
-Nobody can change this list or take a line out of it.
+People are on the left. Machines are on the right. If an agent made a change, the line names the person it worked for.
 
 ## Bring back a space that was deleted {#restore}
 
@@ -69,7 +67,7 @@ On **Health**, **Where the time goes** has a bar for each hour. Press a bar to s
 
 ## See what people search for {#searches}
 
-On **Health**, **Top searches** lists the words the whole organization looked for most, how often, and how many of those searches found nothing. It never says who searched. Words from personal and restricted spaces are left out.
+On **Health**, **Top searches** lists the words the whole organization looked for most, how often, and how many of those searches found nothing. Words from personal and restricted spaces are left out.
 
 Words that never find anything are a good hint of what to write next.
 
@@ -90,7 +88,7 @@ You do not have to be an admin. Open the space and press [Activity](view:spaces#
   wrong:
     - 'Nothing. Agents are left out'
     - 'Only the name of the agent'
-  why: 'Nobody can change this list or take a line out of it.'
+  why: 'The line names the person it worked for.'
   part: 'changes'
 - ask: 'You are not sure if a space is still needed. What is the safe choice?'
   right: 'Archive it'

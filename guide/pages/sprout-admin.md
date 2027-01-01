@@ -93,7 +93,7 @@ You can hold back an app here. You cannot give one: a person has an app in Sprou
 
 This holds Sprout only. The mail and meetings on a person's own **Today** page, and the files they open, stay as they are. A chat that is busy when you turn an app off keeps it until the chat has been quiet for about two minutes.
 
-Sprout always uses the person's own account, so nobody can read somebody else's mail. Anything that reaches another person waits for them to press **Send**.
+Sprout always uses the person's own account. Anything that reaches another person waits for them to press **Send**.
 
 A new version of an app waits under **Waits for your yes**. The version you turned on goes on until you give the new one. **Try on the pilot** gives it to the pilot first. It is in your [Inbox](view:inbox) too, and the menu shows a number beside **Tools**.
 
@@ -110,7 +110,7 @@ To test an app before you turn it on, press **Every tool** at the top, then **Ch
 - **Product** is the system the tool works in, such as your mail.
 - **Levels** say how much it may do. A level includes the levels before it. An agent with **draft** can also **read**, but it cannot **send**.
 
-Vantage does not make these tools. The people who run your agent runtime add them there, once, and every agent takes its tools from that one list. The address, the rights, and the password of a tool stay in the runtime. Vantage never has them.
+Vantage does not make these tools. The people who run your agent runtime add them there, once, and every agent takes its tools from that one list. The address, the rights, and the password of a tool stay in the runtime.
 
 To add a tool or change one, ask the people who run the runtime. The list here follows by itself.
 
@@ -172,8 +172,6 @@ At the limit, no new agent starts building in that space. An agent at work finis
 
 ### See what each work item cost {#by-work-item}
 
-Only admins see what work costs. The people who ask for it see how it went, never a price.
-
 Open **Admin**, press **Limits**, then **By work item**.
 
 ![What each work item cost in a month](pictures/money-items.webp)
@@ -201,7 +199,7 @@ In the control room, **Use** shows how many people asked something, day by day.
 - **Went quiet** names those who used it and then stopped for two weeks. Press **Send them a tip**, and each of them gets it in their own chat.
 - **Answers** says how many answers were good.
 
-You see how much a person asks, never what they ask. When your organization keeps that private, you see everyone together and no names.
+You see how much each person asks. When your organization keeps that private, you see everyone together and no names.
 
 **Money** shows all AI in the organization, also the agents on people's own computers.
 
@@ -219,13 +217,13 @@ Under each answer, a person can press a thumb up or a thumb down. It asks them n
 
 ![What people said of the answers](pictures/sa-answers.webp)
 
-Press **Quality** in the menu for the whole page. **What people turned back** puts the ones that are alike together. **What they wanted instead** shows the newest. Vantage writes each line itself, with no name. You never get the chat. To see more, or to have one fixed, open [Friction](view:friction), the last tab.
+Press **Quality** in the menu for the whole page. **What people turned back** puts the ones that are alike together. **What they wanted instead** shows the newest. To see more, or to have one fixed, open [Friction](view:friction), the last tab.
 
 Press **Turn into a check** to have Sprout asked the same thing each night.
 
 **Your own checks** are questions you know the answer to. Press **Add a question**, and write what the answer must have in it. Sprout is asked each night, and you hear when an answer goes wrong.
 
-**Asked for, and nothing here makes it** counts what people wanted and no agent could make, such as a video. It keeps the kind of thing and nothing else: never who asked, or their words. When one is asked for often, look for an agent that makes it.
+**Asked for, and nothing here makes it** counts what people wanted and no agent could make, such as a video. When one is asked for often, look for an agent that makes it.
 
 ## Fix what fails {#failures}
 
@@ -233,7 +231,7 @@ Press **Quality** in the menu, then **Failures**. It puts the calls of one app t
 
 ![The problems, and why calls fail](pictures/sa-failures.webp)
 
-Press a problem. You see when it began, what Sprout sent, and what the app answered. You see the names of the fields, never what was in them. When several calls fail the same way, **Which calls** lists each one.
+Press a problem. You see when it began, what Sprout sent, and what the app answered. When several calls fail the same way, **Which calls** lists each one.
 
 ![One problem, and the ways to fix it](pictures/sa-problem.webp)
 
@@ -265,7 +263,7 @@ A node is drawn as a tall case. The left side is its memory and the right side i
 
 The line under a node says what still fits. The top row says which runs out first, memory or CPU.
 
-**Who is in each box** names the person, how long the box has run, and how close its agent is to its memory limit. An agent that passes the limit is stopped. The last column says how much CPU the whole box uses, how much is kept for it, and the most its agent may use. You never see what a chat is about.
+**Who is in each box** names the person, how long the box has run, and how close its agent is to its memory limit. An agent that passes the limit is stopped. The last column says how much CPU the whole box uses, how much is kept for it, and the most its agent may use.
 
 **Today** shows how full the nodes were, when one came or left, and if anybody waited.
 
@@ -297,7 +295,7 @@ Somebody says that Sprout is broken. Open **Admin**, and press their name.
 
 ![One person's page, what is wrong first](pictures/one-person.webp)
 
-What is wrong is at the top, with what puts it right at the end of the line. Under **Signed in to** you see what is connected for them, and what ran out. **Send help** sends them their sign-in, or starts their Sprout fresh. Their chats stay, and you never see what they asked.
+What is wrong is at the top, with what puts it right at the end of the line. Under **Signed in to** you see what is connected for them, and what ran out. **Send help** sends them their sign-in, or starts their Sprout fresh. Their chats stay.
 
 [See what each agent starts with](view:hub-settings#instructions) explains the rest of the page.
 
@@ -359,7 +357,7 @@ When the numbers are good, press **Give it to everyone**. When they are not, pre
 
 ## Keep conversations as records {#records}
 
-Conversations are private. Nobody can read them, also not an admin. Some organizations must keep them, for example by law. **Safety** says which it is, and how long conversations are kept.
+Conversations start out private to each person. Some organizations must keep them as records, for example by law. **Safety** says which it is, and how long conversations are kept.
 
 ![What stops a mistake, and what is kept](pictures/sa-safety.webp)
 

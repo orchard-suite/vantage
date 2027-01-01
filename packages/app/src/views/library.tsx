@@ -31,11 +31,11 @@ import { FilterBarView, FilterPop, ViewsStrip } from './work-bars.tsx';
 type Model = ViewOf<'library'>;
 
 /** One group of the list: its heading, what it holds in a few words, and its rows. */
-function Group({ id, title, hint, children }: { readonly id: string; readonly title: string; readonly hint: string; readonly children: ReactNode }) {
+function Group({ id, title, hint, children }: { readonly id: string; readonly title: string; readonly hint?: string; readonly children: ReactNode }) {
   return (
     <section className="lgrp" aria-labelledby={`lg-${id}`}>
       <h2 className="lgrp-h" id={`lg-${id}`}>
-        {title} <span>{hint}</span>
+        {title} {hint ? <span>{hint}</span> : null}
       </h2>
       {children}
     </section>
@@ -435,7 +435,7 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
             </Group>
           ) : null}
           {s.own.length ? (
-            <Group id="own" title="Your own" hint="kept apart, so they never bury the shared ones">
+            <Group id="own" title="Your own">
               <details className="lown">
                 <summary>
                   <b>{s.own.length}</b>

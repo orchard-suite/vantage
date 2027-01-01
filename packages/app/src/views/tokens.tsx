@@ -58,7 +58,7 @@ function Grant({ act }: { readonly act: string }) {
 
 function Grants({ m }: { readonly m: Tokens }) {
   return (
-    <Sec id="grants" title="Acts your agents take for you" lead="Some acts need only your hands, and the hub keeps them for people. Grant one once, and your agents take it from then on. Each time one does, it is written down here. Revoke it to end it.">
+    <Sec id="grants" title="Acts your agents take for you" lead="Grant an act once, and your agents take it from then on. Each time one does, it is written down here. Revoke it to end it.">
       <div className="st-pad">
         <ul className="tk-list">
           {m.grants.acts.map((g) => (

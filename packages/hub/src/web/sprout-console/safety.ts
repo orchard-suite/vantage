@@ -76,7 +76,7 @@ export const safetyPage: Page = async (a) => {
       row('Never opens', s.web.block.length ? undefined : 'No site is blocked yet.', never),
     ]),
     section('kept', 'Conversations', [
-      row(kept ? 'Kept as records' : 'Private to each person', kept ? 'Named readers may look, and say why. Every look is logged.' : 'Nobody else can open one. Not an admin, not you.', {
+      row(kept ? 'Kept as records' : 'Private to each person', kept ? 'Named readers may look, and say why.' : 'Nobody else can open one.', {
         kind: 'pick',
         label: 'How conversations are kept',
         options: ([['private', 'Private', 'Make conversations private again? What is kept as a record already stays as one until its days are over.'], ['records', 'Kept as records', 'Keep conversations as records from now on? Everyone is told. One begun before stays private.']] as const).map(([mode, label, confirm]) => ({ label, on: records.mode === mode, ...(a.platform ? { call: { method: 'PATCH' as const, url: SETTINGS, body: setting('records.mode', mode), confirm } } : {}) })),
@@ -84,7 +84,7 @@ export const safetyPage: Page = async (a) => {
       ...when(kept, row('Who may read them', records.readers.length ? `${count(records.readers.length)} ${records.readers.length === 1 ? 'person' : 'people'}, each named by a Platform admin.` : 'Nobody is named yet, so nobody can.', ...when<Act>(a.platform, { kind: 'form', label: 'Change', form: { says: 'Being an admin is not enough to read one.', method: 'PATCH', url: SETTINGS, into: 'set', fields: [{ kind: 'who', id: 'records.readers', label: 'Readers', value: readers.map((m) => ({ ref: m.ref, name: m.name })), from: ['person'], none: 'Nobody' }], save: 'Save' } }))),
       row('Kept for', 'Then deleted, with their history', { kind: 'value', label: 'Days a conversation is kept', text: days(keep), ...(a.platform ? { form: { says: 'Counted from the last time its person touched it.', method: 'PATCH' as const, url: SETTINGS, into: 'set', fields: [{ kind: 'number' as const, id: 'keep_days', label: 'Days', value: keep, min: 1, max: 3650, step: 1, unit: 'days' }], save: 'Save' } } : {}) }),
       ...when(kept, row('Kept at least', records.floor_days ? 'Also when the person deletes it, or the days above are fewer.' : 'No floor yet, so a person may delete one at any time.', { kind: 'value', label: 'The fewest days a conversation is kept', text: days(records.floor_days), ...(a.platform ? { form: { says: 'Counted from the last time its person touched it. With 0 days, a person may delete one at any time.', method: 'PATCH' as const, url: SETTINGS, into: 'set', fields: [{ kind: 'number' as const, id: 'records.floor_days', label: 'Days', value: records.floor_days, min: 0, max: 36_500, step: 1, unit: 'days' }], save: 'Save' } } : {}) })),
-      ...when(!kept, row('Kept as records means', 'A named reader may look, says why, and every look is logged. Only a Platform admin turns this on.', pill('Platform admin', 'quiet'))),
+      ...when(!kept, row('Kept as records means', 'A named reader may look, and says why. Only a Platform admin turns this on.', pill('Platform admin', 'quiet'))),
     ]),
     ...when(kept, holdsSection(holds, a.platform, new Map(named.map((m) => [m.ref, m.name])))),
     section(

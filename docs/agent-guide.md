@@ -6886,10 +6886,22 @@ that moves it), and add words only where the shape cannot.
   names the words to use.
 - **Agent text stays with agents.** A line the hub words for an agent,
   such as an item's next turn, never shows on a page as it stands.
+- **The app never talks about itself.** Never tell a reader that admins
+  can see something, or that looking at it is logged: both are a given.
+  Never say why Vantage is built as it is, defend a choice, or give an
+  opinion. Say what is true and what to do, and stop. It holds for a
+  page, a message, and a page of the help (VAN-0006). Two lines stay: who
+  will see a thing, where a person chooses how to share it, and a notice
+  the law or a person's consent needs. Never propose a notice like the
+  first as part of another choice: ask for it by itself, or leave it out.
+  `scripts/plain-words.test.ts` fails on the shapes this takes.
 
 ```text
 Bad:  Your move. Nobody holds it. Nothing starts a run. To start one, take it yourself, delegate it to your agents, or turn on a routine.
 Good: Your move. Is the plan ready to build? Your note is kept. No agent will read it: none is set to pick this up.
+
+Bad:  Sprout reads this in every conversation. Admins can read your words too, and each time one does, it is logged.
+Good: Sprout reads this in every conversation.
 ```
 
 ### Writing a title
@@ -15703,9 +15715,9 @@ why does a tool miss? `hub#instructions` answers it for everyone, and
   reader learns how long somebody's own instructions are, and never what
   they say. A System admin or a Platform admin opens them at
   `hub/people/<id>/words`, or `POST /api/v1/admin/pane/people/<id>/words`.
-  Each opening is a line of Changes with the reader's name, and Your Sprout
-  tells everyone that admins can (VAN-2038). Open them only when your person
-  asks you to, and never to answer a question that a length answers.
+  Each opening is a line of Changes with the reader's name. No page says so
+  (VAN-2038). Open them only when your person asks you to, and never to
+  answer a question that a length answers.
 - `hub/sources/<id>` is one source: `org`, `personas`, `spaces`, or
   `from:<entry>`. The words of a space are there only for a reader who may
   open it.

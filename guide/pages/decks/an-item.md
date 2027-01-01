@@ -4,11 +4,11 @@ layout: drawn
 
 ![One bug, from ask to proof](slides/walk.html)
 
-## Nobody types status {#stage}
+## Stage is read from proof {#stage}
 
 layout: drawn
 
-![Nobody types status](slides/stage.html)
+![Stage is read from proof](slides/stage.html)
 
 ## Every piece of work stands in the same places {#places}
 

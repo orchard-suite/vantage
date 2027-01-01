@@ -137,7 +137,7 @@ export function AgentsBody({ m }: { readonly m: AgentsPage }) {
         )}
       </Agents>
       {m.others.length ? (
-        <Sec id="jobs-and-tools" title="Jobs and tools" lead="Turning one on is what gives it to people, so nothing here asks again.">
+        <Sec id="jobs-and-tools" title="Jobs and tools" lead="Turning one on gives it to people.">
           <div className="st-tbl" style={cols('minmax(0,1fr) auto')}>
             {m.others.map((o) => (
               <div key={o.name} className="st-tr">

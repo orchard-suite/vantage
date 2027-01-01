@@ -69,7 +69,7 @@ Tell Sprout or your agent what changed:
 We changed our mind on BEA-3015. Reports go on a page, and the email only has the link.
 ```
 
-The record keeps its number. The old words stay under **History** at the bottom of the page, so nobody loses them.
+The record keeps its number. The old words stay under **History** at the bottom of the page.
 
 ---
 

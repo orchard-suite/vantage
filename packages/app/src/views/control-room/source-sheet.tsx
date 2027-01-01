@@ -256,7 +256,7 @@ export function SourceSheet({ m, reads, s, page, go }: { readonly m: PaneModel; 
       {s.kind === 'hand' ? null : <Tools m={m} reads={reads} s={s} go={go} />}
       <Skills s={s} />
       <Who m={m} reads={reads} s={s} go={go} />
-      {s.kind === 'own' ? <p className="mut">Nobody's own words are shown here. A System admin or a Platform admin opens one person's on that person's page, and each opening goes in Changes.</p> : null}
+      {s.kind === 'own' ? <p className="mut">A System admin or a Platform admin opens one person's own words on that person's page.</p> : null}
     </>
   );
 }

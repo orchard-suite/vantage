@@ -67,9 +67,9 @@ An admin can do this. Ask your agent to change the **working day** in the time s
 
 Vantage uses these hours to work out [how long a team has to answer a request](view:requests#promises). Days off come from the calendar of your time system, if one is connected.
 
-## Who can see it
+## Submit your week
 
-You see your own time sheet. An admin of the hub can read everyone's. **Submit week** works only after an admin connects a time system.
+**Submit week** works only after an admin connects a time system.
 
 ```quiz
 - ask: 'Vantage suggests three hours on an item. When do they count?'

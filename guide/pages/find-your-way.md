@@ -130,7 +130,7 @@ At the top of every page, beside the **?**, is a small graph with a few numbers.
 - **The graph** is the last hour. A tall bar means the agents were busy, and the last bar is now.
 - **The bee** counts the [builders](view:start-work) at work.
 - **The sprout** counts the chats with [Sprout](view:sprout) that are moving.
-- **The people** are everyone who has Vantage open. With fewer than five, the number stays away, so it never points at one person.
+- **The people** are everyone who has Vantage open. With fewer than five, the number stays away.
 
 The numbers move by themselves. Press them to see the day.
 

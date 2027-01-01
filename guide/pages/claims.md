@@ -1,4 +1,4 @@
-A decision is only as good as its reasons. Vantage keeps the reasons beside the decision, and it tells you when one of them stops being true.
+Vantage keeps the reasons for a decision beside it, and it tells you when one of them stops being true.
 
 ## Read why something is believed
 
@@ -9,8 +9,6 @@ A decision is only as good as its reasons. Vantage keeps the reasons beside the 
 2. Read the first sentence. It says how many reasons hold the decision up, and what they are.
 3. Read each reason under it. The blue link opens the place the reason came from.
 4. Press **What that rests on** to go one step further down.
-
-You never see a score. Vantage shows you the reasons, and you judge them.
 
 An item and a page can have reasons too. On an item, open **What it rests on**. On a page, the link is under the title.
 
@@ -51,7 +49,7 @@ A **claim** is one sentence that is true or false. It can be about anything: a s
 Read these two papers on salt. Write down what they show as claims in the Canteen space, and quote each paper.
 ```
 
-Vantage looks for each quote in the place it came from. If the words are not there, it does not save the claim. So a quote you read here was really there.
+Vantage looks for each quote in the place it came from. If the words are not there, it does not save the claim.
 
 ---
 

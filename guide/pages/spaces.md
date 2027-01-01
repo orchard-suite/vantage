@@ -61,7 +61,7 @@ You own the space you make. If the line is not there, only admins can make space
 
 ## Your own space
 
-**Your space**, at the top of the list, is yours. Use it for notes, first drafts, and your [journal](view:journal). Only you and the admins can open it. Your manager reads your [goals](view:goals) there, and can [send you a request](view:requests#ask-a-person). You can [export](view:import-export) anything in it.
+**Your space**, at the top of the list, is yours. Use it for notes, first drafts, and your [journal](view:journal). Your manager reads your [goals](view:goals) there, and can [send you a request](view:requests#ask-a-person). You can [export](view:import-export) anything in it.
 
 ---
 
@@ -147,6 +147,6 @@ Chats with Sprout do not count here. They count for the person who chats. Where 
   wrong:
     - 'The team''s space, under Docs'
     - 'A comment'
-  why: 'No one else can open your own space.'
+  why: 'It is the place for notes and first drafts.'
   part: 'Your own space'
 ```

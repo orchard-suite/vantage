@@ -83,7 +83,7 @@ Give the smallest one that works. A System admin cannot change another admin. On
 
 The same place has a few more buttons:
 
-- **Turn on restricted area** gives the person a private place that no admin can look into.
+- **Turn on restricted area** gives the person a restricted area of their own.
 - **Turn their listener off** stops their agents from going on by themselves when an answer comes in.
 
 ## Put people in teams
@@ -114,7 +114,7 @@ Somebody says, "I cannot see the page." Look for yourself.
 
 4. Press **Exit** in the bar at the top.
 
-You cannot change anything while you look. Each time you do this, it is written in [the list of changes](view:health#changes). Only a Platform admin can do it.
+You cannot change anything while you look. Only a Platform admin can do it.
 
 ## See everyone's agents
 
@@ -151,6 +151,6 @@ Press **Agents** under **What runs**. Each one shows the person it works for, an
   wrong:
     - 'Only that page'
     - 'Whatever that person can'
-  why: 'You see exactly what they see, and each look is written down.'
+  why: 'You see exactly what they see, and press Exit when you are done.'
   part: 'view as'
 ```

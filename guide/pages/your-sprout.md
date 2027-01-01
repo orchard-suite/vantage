@@ -107,8 +107,6 @@ Press **Mail and people**. The helpers that sort your mail read this card.
 
 **In my own words** is for the things that no card asks about. [Instructions](view:instructions) explains what belongs there.
 
-A System admin or a Platform admin can read these words, for example to find why your agent does odd things. Each time one does, it is written down. Your chats stay private.
-
 ## Choose the model and what you see {#engine-and-tools}
 
 Press **Engine and tools**. Nothing on this card is sent to Sprout. It changes how your conversations start and look.

@@ -9,7 +9,7 @@
   },
   "films/make-sprout-yours.mp4": {
     "look": "0e20200303012320",
-    "seconds": 22.5
+    "seconds": 23.4
   },
   "films/plan-a-batch.mp4": {
     "look": "0800115050211161",
@@ -536,9 +536,9 @@
     "height": 500
   },
   "pictures/friction-corrections.webp": {
-    "look": "80020c8441918480",
+    "look": "800a0c8441c08480",
     "width": 702,
-    "height": 366
+    "height": 340
   },
   "pictures/friction-kinds.webp": {
     "look": "584e4e4e4e4e4e4e",
@@ -1320,9 +1320,9 @@
     "height": 900
   },
   "pictures/one-grouped.webp": {
-    "look": "6068084808080850",
+    "look": "6068181810080840",
     "width": 1130,
-    "height": 874
+    "height": 903
   },
   "pictures/one-money.webp": {
     "look": "0c48abbbb3110230",
@@ -1340,12 +1340,12 @@
     "height": 1150
   },
   "pictures/one-person.webp": {
-    "look": "504362484848686c",
+    "look": "504362484848682c",
     "width": 938,
     "height": 1060
   },
   "pictures/one-runs.webp": {
-    "look": "06191119193119a0",
+    "look": "06111119193119a0",
     "width": 730,
     "height": 353
   },
@@ -1360,12 +1360,12 @@
     "height": 1010
   },
   "pictures/one-tool.webp": {
-    "look": "8180838383818282",
+    "look": "818083870d828282",
     "width": 520,
     "height": 760
   },
   "pictures/one-use.webp": {
-    "look": "040403d3b3921100",
+    "look": "040423d3b3921100",
     "width": 730,
     "height": 292
   },
@@ -1490,12 +1490,12 @@
     "height": 480
   },
   "pictures/person-tools.webp": {
-    "look": "85105c4c4c5a5a43",
+    "look": "85105c4c4c4e4e47",
     "width": 750,
     "height": 686
   },
   "pictures/person-words.webp": {
-    "look": "868130301010b010",
+    "look": "868132301110b000",
     "width": 750,
     "height": 529
   },
@@ -2281,7 +2281,7 @@
     "height": 880
   },
   "pictures/sa-answers.webp": {
-    "look": "82628cc1cc868686",
+    "look": "8262ccc1ce868682",
     "width": 758,
     "height": 760
   },
@@ -2296,7 +2296,7 @@
     "height": 700
   },
   "pictures/sa-form.webp": {
-    "look": "c082838383838380",
+    "look": "c082838383839380",
     "width": 758,
     "height": 760
   },
@@ -2326,7 +2326,7 @@
     "height": 460
   },
   "pictures/sa-plan.webp": {
-    "look": "c2d09080aeb09235",
+    "look": "c2d090808eb09235",
     "width": 758,
     "height": 1000
   },
@@ -3121,7 +3121,7 @@
     "height": 83
   },
   "pictures/today-panels.webp": {
-    "look": "25a8a5f4202028c4",
+    "look": "25a9a5f4202028c4",
     "width": 1000,
     "height": 736
   },
@@ -3136,9 +3136,9 @@
     "height": 286
   },
   "pictures/token-acts.webp": {
-    "look": "8083838383838388",
+    "look": "80838383a383838a",
     "width": 732,
-    "height": 551
+    "height": 515
   },
   "pictures/token-make.webp": {
     "look": "00828e2aa8b51100",
@@ -3216,7 +3216,7 @@
     "height": 529
   },
   "pictures/words-yours.webp": {
-    "look": "8080808080808080",
+    "look": "8080818080808080",
     "width": 802,
     "height": 420
   },

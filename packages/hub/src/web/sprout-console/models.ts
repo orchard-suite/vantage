@@ -117,7 +117,7 @@ export const modelsPage: Page = async (a) => {
       row(`Every chat starts on ${nameOf(s.model)}`, 'For everyone who picked no other.', ...when<Act>(a.acts, { kind: 'form', label: 'Change', form: start })),
       ...when(tried, row(`The pilot is trying ${nameOf(tried ?? '')}`, 'Give it to everyone, or go back, at Versions.', link('See how it does', sproutHref('versions')))),
     ]),
-    section('models', 'Models people may pick', [table], { says: 'Your own numbers from the last 30 days, so you can choose with your eyes open.' }),
+    section('models', 'Models people may pick', [table], { says: 'Your own numbers from the last 30 days.' }),
     section('levels', 'How hard it may think', EFFORTS.map((e) => row(EFFORT_LABELS[e], EFFORT_DESCRIPTIONS[e], toggle(EFFORT_LABELS[e], `levels.${e}`, s.levels.includes(e), { fixed: !a.acts }))), { says: 'Turn a level off, and nobody can pick it. A chat on it moves to the nearest level below that is still on. Default always stays: the model picks for itself.' }),
     section('for', 'Set for some people', setFor.length ? setFor : [{ kind: 'words', text: `Nobody. Every chat starts on ${nameOf(s.model)}, and each person may pick another.`, quiet: true }], { acts: [...when<Act>(a.acts, { kind: 'form', label: 'Add', form: form() })] }),
     section('where', 'Where a chat runs', [

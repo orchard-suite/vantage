@@ -4,7 +4,7 @@
  * the address asks for. One list replaces All documents, Starred, Shared
  * with you, and each space's Documents tab: what changed today, what was
  * decided lately, then the rest, newest first, with the reader's own
- * pages kept apart so they never bury the shared ones. The kind, space,
+ * pages in a group of their own. The kind, space,
  * and show filters narrow it, a space's folders appear when the Library is
  * narrowed to that space, and Starred holds the starred documents beside
  * the starred spaces. Pure, so the page in the browser narrows and groups

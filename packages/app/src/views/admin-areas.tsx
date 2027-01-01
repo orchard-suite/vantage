@@ -67,7 +67,7 @@ export function AreasSection({ rows, of }: { readonly rows: readonly AreaLine[] 
   if (!rows) return null;
   if (of && !rows.length) return null;
   return (
-    <AdmSec id="s-areas" title={of ? 'Areas' : 'Restricted areas'} count={rows.length} note={of ? `Being in ${of} clears nobody for these. Only Platform admins see this.` : "Every area that protects, in every space, and every person's own. Only Platform admins see this. Open one to read it."}>
+    <AdmSec id="s-areas" title={of ? 'Areas' : 'Restricted areas'} count={rows.length} note={of ? `Being in ${of} clears nobody for these.` : "Every area that protects, in every space, and every person's own. Open one to read it."}>
       <AreaList rows={rows} inSpace={Boolean(of)} />
     </AdmSec>
   );

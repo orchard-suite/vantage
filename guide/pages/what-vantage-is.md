@@ -44,7 +44,7 @@ This has two effects you will notice:
 
 ## Who can see what you write
 
-You have a space of your own that nobody else can open. Everything else is in a space that belongs to a team or a program, and only the people who can open that space can read it. [Who can open a space](view:who-can-open) explains how to check, and how to let someone in.
+You have a space of your own. Everything else is in a space that belongs to a team or a program, and only the people who can open that space can read it. [Who can open a space](view:who-can-open) explains how to check, and how to let someone in.
 
 ## What Vantage does not do
 
@@ -65,7 +65,7 @@ You have a space of your own that nobody else can open. Everything else is in a 
   wrong:
     - 'Someone typed a new status in the night'
     - 'Work moves by itself when it gets old'
-  why: 'Nobody types a status. Vantage watches what really happens and moves the work when the evidence is there.'
+  why: 'Vantage watches what really happens and moves the work when the evidence is there.'
   part: 'How Vantage knows how far work is'
 - ask: 'Work looks further behind than you expect. What is the likely reason?'
   right: 'Its evidence is missing'

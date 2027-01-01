@@ -68,7 +68,7 @@ export const readsSays = (x: Shown): string => (x.m.reads ? `${pl(columnSources(
 
 const pillText = (t: Pill): string => `${t.name}${t.mark === 'taken' ? ' (taken away)' : t.mark === 'fail' ? ` (${t.says})` : t.says ? ` ${t.says}` : ''}`;
 const lineText = (l: PersonLine): string => `- ${l.k}: ${l.v}${l.sub ? `. ${l.sub}` : ''}`;
-const pieceText = (x: StackPiece): readonly string[] => ['', `### ${x.name}, ${n(x.chars)} characters`, '', x.layer === 'person' ? 'Their own words are never here: a System or Platform admin opens them at the address below, and each opening is in Changes.' : x.shut ? 'You may not open this space, so its words stay there.' : (x.text ?? '')];
+const pieceText = (x: StackPiece): readonly string[] => ['', `### ${x.name}, ${n(x.chars)} characters`, '', x.layer === 'person' ? 'A System or Platform admin opens their own words at the address below.' : x.shut ? 'You may not open this space, so its words stay there.' : (x.text ?? '')];
 
 /** One person by their id, or by their name where it is one person's alone. */
 function personOf(m: PaneModel, who: string): PanePerson {
@@ -91,7 +91,7 @@ async function personThing(ctx: AppContext, reader: Principal, rest: string): Pr
   const address = `${PEOPLE_AT}${person.id}`;
   if (said === WORDS && !at) {
     const words = await openWords(ctx, p, person.id);
-    return thing(`${address}/${WORDS}`, [`# ${person.name}'s own words`, '', `Opened at ${words.at}. It is in Changes, with your name.`, ...(words.parts.length ? words.parts.flatMap((x) => ['', `## ${x.title}`, '', x.text]) : ['', 'Nothing yet.'])]);
+    return thing(`${address}/${WORDS}`, [`# ${person.name}'s own words`, '', ...(words.parts.length ? words.parts.flatMap((x) => ['', `## ${x.title}`, '', x.text]) : ['', 'Nothing yet.'])]);
   }
   const agent = said && said !== 'chat' ? said : undefined;
   const [page, stack] = await Promise.all([personPage(ctx, p, person.id), personReads(ctx, p, person.id, { agent, at: at || undefined })]);

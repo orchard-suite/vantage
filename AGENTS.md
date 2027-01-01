@@ -198,6 +198,11 @@ same pass.
   ported. An upstream file no feature claims is fixed in the list, never
   left. T3 Code's MIT notice ships with the chat.
 - No em dashes or en dashes in text a person reads: docs, guide, viewer strings.
+- The app never talks about itself (VAN-0006): no page, message, or help
+  page tells people what admins can see or that looking is logged, or says
+  why Vantage is built as it is. A mockup and a question follow it too:
+  never fold such a notice into another choice
+  (`guide#the-apps-own-words`).
 
 ## Tests
 

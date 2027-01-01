@@ -146,7 +146,7 @@ export function BadgesView({ view: m }: { readonly view: ViewOf<'badges'> }) {
           {n(all.held)} of {n(all.of)} badges
         </PageTitle>
         <p>
-          {n(all.levels.held)} of {n(all.levels.of)} levels.{all.founder ? ' Founding Member sits apart, because it is given.' : ''}
+          {n(all.levels.held)} of {n(all.levels.of)} levels.{all.founder ? ' Founding Member is not in the count.' : ''}
         </p>
       </header>
       {all.tryNext.length ? (

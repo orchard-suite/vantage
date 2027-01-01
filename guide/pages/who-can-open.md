@@ -78,7 +78,7 @@ Under **Settings**, **Level** has three choices.
 | Internal | Its owner, its department, and the people of its program |
 | Restricted | Only the people you name. Nothing in it can be exported or sent to a guest. |
 
-Your own space is different. Only you and the admins can open it, at either level, and you can export anything in it. It cannot be Restricted. What must never leave goes in your restricted area, if an admin has turned one on for you.
+Your own space is different. You can export anything in it, at either level. It cannot be Restricted. What must never leave goes in your restricted area, if an admin has turned one on for you.
 
 ## Let someone start agents
 
@@ -106,7 +106,7 @@ A space can also hold one area that all people in the organization can read, cal
 
    ![An Everyone area, as a person outside the space sees it](pictures/space-everyone.webp)
 
-Say why each time. Vantage keeps who moved it, and why.
+Say why each time.
 
 A person outside the space can read what is in the area, and they see the name of the space. They see nothing else of the space. Everyone who can edit the space can change what is in the area, and can move it back.
 

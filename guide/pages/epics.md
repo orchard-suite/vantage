@@ -15,7 +15,7 @@ People often keep an epic called "Shipping improvements" open for years. It neve
 
 Each small square is one part, which is an item of its own. The colors say how each one is doing. Under them, the parts are listed in the order they will be done.
 
-Nobody types how far an epic is. It is counted from its parts.
+Vantage counts how far an epic is from its parts.
 
 ## Split a large piece of work
 
@@ -117,7 +117,7 @@ If you do the same set of steps each time, such as opening a store, open the fin
   wrong:
     - 'Its owner types it'
     - 'A lead, once a week'
-  why: 'Nobody types it. Each small square is one part.'
+  why: 'Each small square is one part.'
   part: 'Read an epic'
 - ask: 'Where does "testing" belong when you split an epic?'
   right: 'In the Done when list of each part'

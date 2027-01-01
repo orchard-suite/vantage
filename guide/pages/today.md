@@ -28,7 +28,7 @@ Press a meeting to open it.
 
 Under that, your day is drawn from left to right. The blue line is the time now. Work on the left of it has happened. Meetings on the right are still to come.
 
-Hours with nothing in them fold up, so the hours you used get the room. Early in the day there is room to spare, so hours from the night open too when something happened in them. Press a folded part to open it. Press **Fold** to close it again.
+Hours with nothing in them fold up. Early in the day, hours from the night open too when something happened in them. Press a folded part to open it. Press **Fold** to close it again.
 
 ![A part of the day, drawn by the hour](pictures/today-day.webp)
 
@@ -179,7 +179,7 @@ Press **Full day** to see the day on the whole screen, with everything that came
 2. Press **Read transcript**. The words come from Teams.
 3. Press **Download** to keep them as a text file.
 
-The button shows only when the meeting was recorded with a transcript. "Transcript not posted yet" means Teams has not finished it. Vantage reads it as you, at that moment, and keeps no copy.
+The button shows only when the meeting was recorded with a transcript. "Transcript not posted yet" means Teams has not finished it. Vantage keeps no copy.
 
 ## Change which panels you see
 
@@ -206,7 +206,6 @@ Press **Today** at the top left. The menu lists your own dashboards and the ones
 ## Why a row is empty
 
 - Meetings, mail, and chats show only when your organization connected them, and only after you sign in to them once.
-- Your day is private. No one else can open it, and that includes your manager and an admin.
 - The Calls row shows only when your organization connected its phones, and only if you answer a queue or run one.
 - Vantage does not send mail from this page. Ask [Sprout](view:sprout) to write a draft, and send it yourself.
 
@@ -225,13 +224,13 @@ Press **Today** at the top left. The menu lists your own dashboards and the ones
     - 'Move the mail to a folder'
   why: 'The line means that a person still waits for your answer. A mail in a folder still waits.'
   part: 'See what still needs you'
-- ask: 'Who can open your Today page?'
-  right: 'Only you'
+- ask: 'You want a dashboard in place of Today. Where do you press?'
+  right: 'On Today, at the top left'
   wrong:
-    - 'You and your manager'
-    - 'You and an admin'
-  why: 'Your day is private. That includes your manager and an admin.'
-  part: 'Why a row is empty'
+    - 'On the blue line in your day'
+    - 'In your preferences'
+  why: 'The menu lists your own dashboards and the ones your programs share.'
+  part: 'Switch to a dashboard'
 - ask: 'Bots fill your Comms row. How do you hide them?'
   right: 'Press the small funnel on the row'
   wrong:

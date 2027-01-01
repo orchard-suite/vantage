@@ -94,7 +94,6 @@ export const CONTROL_CSS = `
 .ad .flag{display:flex;gap:6px 14px;justify-content:space-between;align-items:baseline;margin-top:6px;padding:8px 12px;border-radius:var(--r-m);background:var(--warn-bg);color:var(--warn-ink)}
 .ad .flag.b{background:var(--bad-bg);color:var(--bad-ink)}
 .ad .flag .lnk{white-space:nowrap;color:inherit;text-decoration:underline;text-underline-offset:2px}
-.ad p.flag.seen{display:block;margin:0 0 8px 20px;background:var(--sunken);color:var(--ink2)}
 .ad .st1{margin-top:28px;border-top:1px solid var(--line2);padding-top:14px}
 .ad .st1 .ph{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
 .ad .pk{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:12px 0}

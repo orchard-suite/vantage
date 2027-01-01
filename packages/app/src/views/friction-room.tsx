@@ -150,7 +150,7 @@ export function FrictionRoomView({ view: v }: { readonly view: Room }) {
           <p className="runs-empty">No cards counted yet: each card is followed from the next time its person's Inbox is built.</p>
         )}
       </Box>
-      <Points points={v.points} whose="Each number is everyone's summed; each person sees only their own." />
+      <Points points={v.points} whose="Each number is everyone's summed." />
       {v.corrections ? (
         <Box id="corrections" title="What people correct Sprout on">
           <p className="runs-note">{v.corrections.line}</p>
@@ -180,7 +180,6 @@ export function FrictionRoomView({ view: v }: { readonly view: Room }) {
           ) : (
             <p className="runs-empty">Nothing people wrote groups into a kind yet.</p>
           )}
-          <p className="runs-note">Vantage writes each line itself, with no name and no quote. It never says who.</p>
         </Box>
       ) : null}
       <Box title={v.chart.title}>

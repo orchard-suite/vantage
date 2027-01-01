@@ -132,7 +132,7 @@ function FoundersPart({ f }: { readonly f: Founders }) {
         {later.length ? (
           <>
             <h3>
-              Saved for later <small>Only Platform admins can see these</small>
+              Saved for later
             </h3>
             {list(later, false)}
           </>
@@ -195,7 +195,7 @@ export function AdminBadgesView({ view: m }: { readonly view: ViewOf<'admin-badg
           <FoundersPart f={m.founders} />
         </AdmSec>
       ) : null}
-      <AdmSec title="Who holds what" note={`How many of the ${b.people} people who have signed in hold each one: bronze, silver, and gold of the first round. Never who.`}>
+      <AdmSec title="Who holds what" note={`How many of the ${b.people} people who have signed in hold each one: bronze, silver, and gold of the first round.`}>
         {b.parts.map((p) => (
           <div key={p.part}>
             <h3 className="ad-part">{p.part}</h3>
