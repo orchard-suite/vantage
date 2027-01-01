@@ -18,7 +18,7 @@ import { Alert } from '../kit/alert.tsx';
 import { CopyButton } from '../kit/controls.tsx';
 import { useFound } from '../kit/found.ts';
 import { Icon } from '../kit/icon.tsx';
-import { PersonName } from '../kit/marks.tsx';
+import { PageTitle, PersonName } from '../kit/marks.tsx';
 import { Notes, sceneOf, useSince, type SceneAround } from '../kit/notes.tsx';
 import { Diff, Ruling } from '../kit/record.tsx';
 import { RestsOn } from '../kit/rests-on.tsx';
@@ -271,7 +271,7 @@ function Revision({ h, of }: { readonly h: HistoryLine; readonly of: string }) {
       {open ? (
         <div className="d">
           <PersonName who={h.who} />, {h.when}, {h.surface}
-          {diff === 'failed' ? <p role="alert">The hub did not answer. Close this and press What changed again.</p> : diff?.length ? <Diff lines={diff} label="What this revision changed" /> : diff ? <p>No words changed.</p> : null}
+          {diff === 'failed' ? <Alert tone="bad" closable={false} live>The hub did not answer. Close this and press What changed again.</Alert> : diff?.length ? <Diff lines={diff} label="What this revision changed" /> : diff ? <p>No words changed.</p> : null}
         </div>
       ) : null}
     </div>
@@ -358,7 +358,7 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
                 <span className="rd-key">{m.ref}</span>
                 <span className="rd-cat">{m.category}</span>
               </div>
-              <h1>{m.title}</h1>
+              <PageTitle>{m.title}</PageTitle>
               <div className="rd-facts">
                 <Standing status={m.status} label={m.statusLabel} />
                 {m.ties.breaks.count ? (

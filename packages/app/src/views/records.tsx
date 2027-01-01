@@ -12,7 +12,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { MenuButton } from '../kit/controls.tsx';
 import { useFound } from '../kit/found.ts';
 import { Icon } from '../kit/icon.tsx';
-import { InBar, KeyChip } from '../kit/marks.tsx';
+import { InBar, KeyChip, PageTitle } from '../kit/marks.tsx';
 import { Ruling } from '../kit/record.tsx';
 import { Time } from '../kit/time.tsx';
 import { useActs } from '../lib/acts.tsx';
@@ -200,7 +200,7 @@ export function RecordsView({ view: m }: { readonly view: ViewOf<'records'> }) {
     return (
       <div className="rd rf">
         <header className="rf-h">
-          <h1>Decision records</h1>
+          <PageTitle>Decision records</PageTitle>
         </header>
         <p className="none-here">
           <b>No decision list yet.</b> Ask an editor to add one.
@@ -212,7 +212,7 @@ export function RecordsView({ view: m }: { readonly view: ViewOf<'records'> }) {
     <div className="rd rf">
       <div className="rf-page">
         <header className="rf-h">
-          <h1>{l.title}</h1>
+          <PageTitle>{l.title}</PageTitle>
           {l.ruledBy ? <span title={l.ruledBy.title}>{l.ruledBy.text}</span> : null}
           {l.registries.length ? <MenuButton label="Registry" ariaLabel="Registry" align="left" items={l.registries.map((r) => ({ label: r.label, href: r.href, checked: r.on }))} /> : null}
           {l.create ? (

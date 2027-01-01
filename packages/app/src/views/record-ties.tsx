@@ -8,6 +8,7 @@
 import { Fragment } from 'react';
 import type { Place, TieRow, TiedItem, TiesCard } from '../../../hub/src/web/record-ties.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
+import { PageTitle } from '../kit/marks.tsx';
 import { NamedIn } from '../kit/named-in.tsx';
 import { Contents, Few, Standing, type Entry } from './record-frame.tsx';
 
@@ -141,7 +142,7 @@ export function RecordTiesView({ view: m }: { readonly view: ViewOf<'record-ties
         <article className="rd-view">
           <header>
             <span className="rd-key rd-id">{m.ref}</span>
-            <h1>{m.title}</h1>
+            <PageTitle>{m.title}</PageTitle>
             <div className="rd-facts">
               <span className="rd-key rd-one">{m.ref}</span>
               <Standing status={m.status} label={m.statusLabel} />
