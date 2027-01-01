@@ -6830,6 +6830,13 @@ Small words, short sentences, one fact per sentence.
   does, in a sentence or two. The risk and how to undo it, when there is
   one. What happens after the person answers. Short paragraphs, never one
   block. A link has a name, `[Run 12](https://...)`, never a bare address.
+- **A place in Vantage is a link** (VAN-0005). Nobody has to know where a
+  page or a preference is, so words that send a person to one link it:
+  "In Vantage, open [your mail card](https://...)". `help/places` lists
+  every page and preference with its link. In a step, a question, and a
+  Sprout reply the hub links a place you name by the name its page wears,
+  when it is plainly Vantage's. A step or a question whose line sends a
+  person somewhere in Vantage and links nothing comes back to you.
 - **No evidence in the prose.** Commits, runs, and test names go in
   `proof`; a long account is a file on the item.
 - **No inside words.** A person never reads the hub's own words: triage,
@@ -7804,7 +7811,8 @@ also says who reads it (guide#who-reads-a-request).
   named in `act` (`fold`, `status`, `undo-run`, `run`, `job`). A
   `body`, `sign-in`, or `human` step says in `because`, one line, why
   only they can give it; the card shows it. It says in `body` where to
-  do the act and how, since its person opens the card cold: the hub
+  do the act and how, with a link to each place it sends them
+  (guide#writing-for-a-person), since its person opens the card cold: the hub
   refuses one with no body, and a step asked again carries its body
   again. Every step names in
   `blocks` the open line of the item's Done when it blocks, by its

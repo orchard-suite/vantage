@@ -30,6 +30,7 @@ import { refuseSeen } from './step-blind.ts';
 import { actionSteps } from './step-paths.ts';
 import { maybe } from '../db/db.ts';
 import { askedEvent, askedOf, plainQuestion, refuseRunQuestion, titled } from './questions.ts';
+import { refuseSentNowhere } from './sent-nowhere.ts';
 import { WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from './state.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 
@@ -169,6 +170,7 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
       const words = stepText(l.title, l.body);
       if (!onCard.has(words)) {
         plainQuestion(words);
+        refuseSentNowhere(words);
         refuseRunQuestion(words);
       }
       return { line: l, words, ...(await titled(ctx, p, words, stepShape(f.item.key, { needs: l.needs, blocks: l.blocks, ...(l.because ? { because: l.because } : {}), ...(l.act ? { act: l.act } : {}), ...(isLate && late ? { late } : {}), ...(l.check ? { check: l.check } : {}), ...(l.unseen ? { unseen: l.unseen } : {}), ...(l.verify ? { verify: l.verify } : {}), ...(l.watch ? { watch: l.watch } : {}) }))) };

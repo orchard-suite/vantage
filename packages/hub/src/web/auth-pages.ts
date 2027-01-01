@@ -28,7 +28,7 @@ export function signInHtml(nonce: string, returnTo: string, error?: string): str
   return frame('Sign in', `<div><h1>Sign in to Vantage</h1><p class="lede">With your work account, to see what your team decided and what waits on you.</p></div>
 ${error ? alert(error) : ''}
 <a class="btn primary lg" href="${escapeHtml(href)}">${ico('out')}Continue with single sign-on</a>
-<p class="auth-note">Connecting an agent? It signs in from its own machine, once, and shows up under Tokens and connections. Got a guest link? Open it directly; no account needed.</p>`, nonce);
+<p class="auth-note">Connecting an agent? It signs in from its own machine, once, and shows up under your Tokens page. Got a guest link? Open it directly; no account needed.</p>`, nonce);
 }
 
 /** `wait` is how long until the next try, in words, once too many were wrong. */
@@ -62,7 +62,7 @@ export function deviceApproveHtml(nonce: string, p: DevicePage): string {
   }
   if (p.state === 'asks') {
     const who = p.device.client ?? p.device.name;
-    return frame('Approve a device', `<div><h1>Let ${escapeHtml(who)} act as you?</h1><p class="lede">It says it is <b>${escapeHtml(p.device.name)}</b>${p.device.host ? ` on <b>${escapeHtml(p.device.host)}</b>` : ''}. It can read and change everything you can, until you disconnect it under Settings, Tokens and connections.</p></div>
+    return frame('Approve a device', `<div><h1>Let ${escapeHtml(who)} act as you?</h1><p class="lede">It says it is <b>${escapeHtml(p.device.name)}</b>${p.device.host ? ` on <b>${escapeHtml(p.device.host)}</b>` : ''}. It can read and change everything you can, until you disconnect it under <a href="/settings/tokens">Preferences, Tokens</a>.</p></div>
 <p class="auth-note">Only approve it if you started this just now and it shows the code <b>${escapeHtml(p.code)}</b>. If someone sent you this link, close the page.</p>
 <form method="post" action="/auth/device/approve"><input type="hidden" name="code" value="${escapeHtml(p.code)}"><button class="btn primary lg">Approve</button></form>`, nonce);
   }
@@ -75,13 +75,14 @@ ${p.state === 'unknown' ? alert('That code is unknown or expired. Start again on
 export function oauthApproveHtml(nonce: string, a: { clientName: string; redirectHost: string; fields: Record<string, string> }): string {
   const hidden = Object.entries(a.fields).map(([k, v]) => `<input type="hidden" name="${escapeHtml(k)}" value="${escapeHtml(v)}">`).join('');
   return frame('Connect an app', `<span class="auth-tile" aria-hidden="true">${MARK}</span>
-<div><h1>Connect ${escapeHtml(a.clientName)}?</h1><p class="lede">It asks to use Vantage as you. It can read and change everything you can, until you disconnect it under Settings, Tokens and connections.</p></div>
+<div><h1>Connect ${escapeHtml(a.clientName)}?</h1><p class="lede">It asks to use Vantage as you. It can read and change everything you can, until you disconnect it under <a href="/settings/tokens">Preferences, Tokens</a>.</p></div>
 <p class="auth-note">Your answer goes to <b>${escapeHtml(a.redirectHost)}</b>. Only allow it if you started this from that app just now.</p>
 <form method="post" action="/oauth/authorize">${hidden}<button class="btn primary lg" name="decision" value="allow">Allow</button><button class="btn lg" name="decision" value="deny">Deny</button></form>`, nonce);
 }
 
-export function messageHtml(title: string, text: string, nonce: string): string {
-  return frame(title, `<div><h1>${escapeHtml(title)}</h1><p class="lede">${escapeHtml(text)}</p></div><a class="btn lg" href="/">Go to your Inbox</a>`, nonce);
+/** One message on a page of its own; `to` is the page it sends its reader to, in place of the Inbox. */
+export function messageHtml(title: string, text: string, nonce: string, to: { readonly label: string; readonly href: string } = { label: 'Go to your Inbox', href: '/' }): string {
+  return frame(title, `<div><h1>${escapeHtml(title)}</h1><p class="lede">${escapeHtml(text)}</p></div><a class="btn lg" href="${escapeHtml(to.href)}">${escapeHtml(to.label)}</a>`, nonce);
 }
 
 /** A mail's stop link as it opens: it presses itself, so one press in the mail is enough, and a mail scanner that only fetches the link stops nothing. */

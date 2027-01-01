@@ -7,6 +7,7 @@
 import { Alert } from '../kit/alert.tsx';
 import type { ReactNode } from 'react';
 import type { ScopeCard, SpaceHead, SpaceLink } from '../../../hub/src/web/space-head.ts';
+import { spaceSettingsHref } from '../../../hub/src/web/settings-model.ts';
 import { moveReportHref, percentAcross } from '../../../hub/src/web/space-words.ts';
 import { SCOPE_AXIS } from '../../../hub/src/web/room-words.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -31,7 +32,7 @@ const TrackerMark = ({ tracker }: { readonly tracker: string }) => (
 export function SpaceAbove({ h }: { readonly h: SpaceHead }) {
   return (
     <>
-      {h.visiting ? <Alert keep={`vantage.visiting-help.${h.kind}`}>{`You see this ${h.readers === 'person' || h.readers === 'cleared' ? 'restricted area' : KIND_WORD[h.kind]} as a Platform admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Spaces.`}</Alert> : null}
+      {h.visiting ? <Alert keep={`vantage.visiting-help.${h.kind}`}>{`You see this ${h.readers === 'person' || h.readers === 'cleared' ? 'restricted area' : KIND_WORD[h.kind]} as a Platform admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under `}<a href="/admin/workspaces">Spaces</a>.</Alert> : null}
       {h.lock ? (
         <Alert tone="info" icon="lock" closable={false}>
           {h.lock.kind === 'mirror' ? (
@@ -45,7 +46,9 @@ export function SpaceAbove({ h }: { readonly h: SpaceHead }) {
               ) : null}
             </>
           ) : (
-            'Read-only. Its owner or a Platform admin can turn this off in Settings.'
+            <>
+              Read-only. Its owner or a Platform admin can turn this off in <a href={spaceSettingsHref(h.slug)}>its settings</a>.
+            </>
           )}
         </Alert>
       ) : null}

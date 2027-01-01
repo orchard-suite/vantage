@@ -86,7 +86,7 @@ export function AdmSec({ id, title, count, about, note, extra, children }: { rea
 }
 
 /** A table of plain rows, or its empty line. */
-export function GovTable({ head, rows, none }: { readonly head: readonly ReactNode[]; readonly rows: readonly (readonly ReactNode[])[]; readonly none: string }) {
+export function GovTable({ head, rows, none }: { readonly head: readonly ReactNode[]; readonly rows: readonly (readonly ReactNode[])[]; readonly none: ReactNode }) {
   if (!rows.length) return <p className="none-line">{none}</p>;
   return (
     <div className="gov-scroll">

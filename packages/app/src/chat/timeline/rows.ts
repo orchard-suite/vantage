@@ -26,6 +26,7 @@ import { madeRowsOf, madeThingsOf, readRowOf, type AsksRow, type MadeRow, type M
 import { foldUpdates, type UpdatesRow } from './update-fold.ts';
 import { turnCites, withNumbers, type TurnCites } from './sources.ts';
 import { newsRows, standingOf, type Asked, type MarkedRow, type NewsRow, type Standing } from './news-rows.ts';
+import { linkPlaces } from '../../../../hub/src/web/places.ts';
 import { linkEveryKey } from '../../../../hub/src/text/key-links.ts';
 import { isCardCall, type CardEntry } from './tool-card.ts';
 
@@ -242,7 +243,11 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
           // Each key the reply names reads as its title and opens its page, as the hub resolved it when the turn ended (VAN-0005).
           const things = turns.get(entry.turn)?.things;
           const links = things?.links;
-          const linked = (words: string): string => (links ? linkEveryKey(words, { get: (key) => links[key] }) : words);
+          const linked = (words: string): string => {
+            const keyed = links ? linkEveryKey(words, { get: (key) => links[key] }) : words;
+            // A place in Vantage links once the reply is whole, so words still coming in are not read again at each one.
+            return ended ? linkPlaces(keyed) : keyed;
+          };
           const text = linked(entry.text);
           const cites = things && entry.marks ? turnCites(entry.turn, things) : undefined;
           const numbered = cites && entry.marks ? withNumbers(entry.text, entry.marks, cites) : entry.text;
