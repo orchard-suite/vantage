@@ -74,8 +74,9 @@ export function tightText(m: number): string {
   return minutesText(m).replace(/ (?=[hm]\b)/g, '');
 }
 
-/** A length in a list or a sum: `27 min`, `2h 03m`. */
+/** A length in a list or a sum: `<1 min`, `27 min`, `2h 03m`. */
 export function spanText(m: number): string {
+  if (Math.round(m) < 1) return '<1 min';
   return Math.round(m) < HOUR ? `${Math.round(m)} min` : tightText(m);
 }
 

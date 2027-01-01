@@ -4,9 +4,10 @@
  * its own conversations and the item's history each time, and kept nowhere.
  *
  * A stretch is the work a person would call one go. So a turn a limit cut
- * short that the hub started again, a job the builder ran and waited for,
- * and a pause of a moment are all inside one stretch, and a question it
- * stopped on ends one. It holds no words of the conversation and no money:
+ * short that the hub started again, a short job the builder ran and waited
+ * for, and a pause of a moment are all inside one stretch. A question it
+ * stopped on ends one, and so does a job that kept it idle for long: only
+ * work counts as worked. It holds no words of the conversation and no money:
  * whoever reads the item reads this.
  */
 import { RULES } from '@vantage/layout/style';
@@ -24,6 +25,8 @@ const BREATH = 2 * MINUTE;
 const QUICK = MINUTE;
 /** The hub starts cut work again within this long; later than that, it waited. */
 const AGAIN = 10 * MINUTE;
+/** A job it waits for this long is part of the work; past that, it waited. */
+const PATIENT = 10 * MINUTE;
 
 /** One fact of a builder's conversation, as the fold reads it. */
 export interface WorkMark {
@@ -136,18 +139,19 @@ export function foldStretches(f: WorkFacts): Stretch[] {
     const asked = last ? covers(asks, last.to, t.from) >= QUICK : false;
     // The hub started it again: nobody wrote between the two.
     const again = !!last?.cut && gap <= AGAIN && !f.marks.some((m) => m.kind === 'sent' && !m.hub && m.chat === t.chat && m.at >= last.to && m.at <= t.from);
-    if (!last || asked || (gap > BREATH && !again && covers(jobs, last.to, t.from) < gap / 2)) spans.push({ ...t });
+    if (!last || asked || (gap > BREATH && !again && (gap > PATIENT || covers(jobs, last.to, t.from) < gap / 2))) spans.push({ ...t });
     else {
       if (again) last.restarts += 1;
       if (t.to >= last.to) Object.assign(last, { to: t.to, open: t.open, cut: t.cut, chat: t.chat });
     }
   }
   const end = spans.at(-1);
-  // Its turn is over, and a job it started still runs: it goes on when that ends.
+  // Its turn ended a moment ago, and a job it started still runs: it goes on when that ends.
   const chat = end && f.chats.find((c) => c.id === end.chat);
-  if (end && !end.open && f.open && chat && jobs.some((j) => j.to === undefined && j.chat === chat.id)) Object.assign(end, { to: f.now, open: true });
+  if (end && !end.open && f.open && f.now - end.to <= PATIENT && chat && jobs.some((j) => j.to === undefined && j.chat === chat.id)) Object.assign(end, { to: f.now, open: true });
 
-  const held = [...asks, ...acts].map((a): WorkWait => ({ from: a.from, ...(a.to !== undefined ? { to: a.to } : {}), on: own.get(a.chat) ? 'you' : 'person' }));
+  const during = (a: { from: number; to?: number }, on: PauseOn): WorkWait => ({ from: a.from, ...(a.to !== undefined ? { to: a.to } : {}), on });
+  const held = [...[...asks, ...acts].map((a) => during(a, own.get(a.chat) ? 'you' : 'person')), ...jobs.map((j) => during(j, 'job'))];
   const why = (from: number, to: number): PauseOn => {
     const half = (to - from) / 2;
     const on = (kinds: readonly PauseOn[]): boolean => covers([...held, ...f.waits].filter((w) => kinds.includes(w.on)), from, to) >= Math.max(half, 1);
