@@ -112,7 +112,10 @@ const START_DAY = "coalesce(i.labels ->> 'start' ~ '^\\d{4}-\\d{2}-\\d{2}$', fal
  */
 export const DATE_WAIT = `(${START_DAY} and i.labels ->> 'start' > hub_today() and i.class = 'not-started' and i.began is null)`;
 
-/** The item (aliased `i`) waits on an item that is not done or parked, on a ticket in another tracker that is not closed, on a catalog run that has not ended, on a record not ruled, or on the day it starts. The blocked fact and the agent queue read this one rule. */
+/** The item's person started it past the wait `l` (VAN-3211), so that no longer holds it. */
+export const PASSED = "coalesce(i.go -> 'past' ? l.target, false)";
+
+/** The item (aliased `i`) waits on an item that is not done or parked, on a ticket in another tracker that is not closed, on a catalog run that has not ended, on a record not ruled, or on the day it starts. A wait its person started it past no longer holds it (VAN-3211). The blocked fact and the agent queue read this one rule. */
 export const WAITS = waitsSql();
 
 /** The item (aliased `i`) cannot go on now: it waits, or it asks its person. A builder has nothing to do on it until that ends. */
@@ -120,7 +123,7 @@ export const CANNOT_GO_ON = `(jsonb_array_length(i.questions) > 0 or ${WAITS})`;
 
 /** The waits rule, leaving out a wait on the item whose id is `beside`: what still holds the item once that one closes. */
 export function waitsSql(beside?: string): string {
-  return `(${DATE_WAIT} or exists (select 1 from ${WAIT_LINKS} l where l.item_id = i.id${beside ? ` and l.target <> ${beside}` : ''} and ${OPEN_WAIT}))`;
+  return `((${DATE_WAIT} and not coalesce(i.go ? 'past', false)) or exists (select 1 from ${WAIT_LINKS} l where l.item_id = i.id${beside ? ` and l.target <> ${beside}` : ''} and not ${PASSED} and ${OPEN_WAIT}))`;
 }
 
 /** One thing an item waits on, as a reader is told of it. */
@@ -130,11 +133,11 @@ export interface OpenWait {
   readonly seen: boolean;
 }
 
-/** SQL for every open wait of an item (aliased `i`), by name; `visible` is the reader's own condition on an item aliased `i`. A wait on what is no item is seen with the item. */
+/** SQL for every open wait that holds an item (aliased `i`), by name; `visible` is the reader's own condition on an item aliased `i`. A wait on what is no item is seen with the item. */
 export const openWaits = (visible: string): string =>
   `(select coalesce(jsonb_agg(jsonb_build_object('name', x.name, 'seen', x.seen) order by x.name), '[]'::jsonb) from (
       select ${WAIT_WORDS} as name, not exists (select 1 from items t where t.id = l.target) or exists (select 1 from items i where i.id = l.target and ${visible}) as seen
-        from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT}) x)`;
+        from ${WAIT_LINKS} l where l.item_id = i.id and not ${PASSED} and ${OPEN_WAIT}) x)`;
 
 /** The open items that wait on this one and on nothing else open: what closing it frees, by key. */
 export async function freesOnClose(db: Db, itemId: string): Promise<{ readonly key: string; readonly held: boolean }[]> {

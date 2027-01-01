@@ -135,7 +135,7 @@ export async function gateAnswered(tx: Db, p: Principal, s: ItemState, q: Questi
     if (!kind) continue;
     const members = await membersOf(tx, s.orgId, kind.definition);
     const { plan, seat, builder, past, words } = item.go;
-    const data: EventData = starts ? { type: 'go', by: p.userId, ...(words ? { words } : {}), ...(plan ? { plan } : {}), ...(seat ? { seat } : {}), ...(builder ? { builder } : {}), ...(past ? { past } : {}) } : { type: 'go-off', note: 'Whoever may start builders here said not now.' };
+    const data: EventData = starts ? { type: 'go', by: p.userId, ...(words ? { words } : {}), ...(plan ? { plan } : {}), ...(seat ? { seat } : {}), ...(builder ? { builder } : {}), ...(past ? { past: true as const } : {}) } : { type: 'go-off', note: 'Whoever may start builders here said not now.' };
     events.push({ id, data, named: (x) => namedBy(kind.definition, x, members) });
     keys.push(item.key);
   }

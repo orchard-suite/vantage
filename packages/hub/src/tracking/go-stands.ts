@@ -8,6 +8,7 @@
 import type { AppContext } from '../context.ts';
 import { itemLink, titledLink, workspaceSlug } from '../text/links.ts';
 import { people } from './item-turn.ts';
+import { waitsLeft } from './go.ts';
 import { HUB_QUEUE } from './mover.ts';
 import { moversOf, type ItemMover } from './movers.ts';
 
@@ -34,8 +35,8 @@ export interface Stand {
   readonly said: { readonly self: string; readonly item: string };
 }
 
-/** The open items an item waits on, by id. */
-const waitIds = (m: ItemMover): string[] => m.item.links.filter((l) => l.rel === 'waits-on' && !l.target.includes(':')).map((l) => l.target);
+/** The items an item waits on and its person has not started it past, by id. */
+const waitIds = (m: ItemMover): string[] => waitsLeft(m.item).filter((l) => !l.target.includes(':')).map((l) => l.target);
 
 /** Each open item's stands, by item id: the item itself when nothing holds it, else each item at the end of its waits. */
 export async function standsOf(ctx: AppContext, orgId: string, person: string | null, goals: readonly string[]): Promise<Map<string, Stand[]>> {

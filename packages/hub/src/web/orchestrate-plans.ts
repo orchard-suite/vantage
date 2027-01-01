@@ -256,7 +256,7 @@ export async function atWorkNow(ctx: AppContext, p: Principal, work: readonly At
   const rows = await ctx.dbRead.query<{ key: string; title: string; workspace: string; type: string | null; size: string | null; plan: string | null; plan_title: string | null; runs: boolean; at: Date | null; busy: boolean; questions: readonly Question[]; after: OpenWait[] | null }>(
     `select i.key, i.title, w.slug as workspace, i.labels ->> 'type' as type, i.labels ->> 'size' as size, pl.key as plan, pl.title as plan_title, coalesce(pl.class = 'in-progress', false) as runs, i.key = any($2::text[]) as busy, i.questions,
             case when i.key = any($2::text[]) then (select max(e.at) from item_events e where e.item_id = i.id and e.type = 'claimed') end as at,
-            case when i.key <> all($2::text[]) and pl.class is distinct from 'in-progress' and not coalesce((i.go ->> 'past')::boolean, false) and not coalesce((i.go ->> 'paused')::boolean, false) and jsonb_array_length(i.questions) = 0 then ${openWaits(vis.sql)} end as after
+            case when i.key <> all($2::text[]) and pl.class is distinct from 'in-progress' and not coalesce((i.go ->> 'paused')::boolean, false) and jsonb_array_length(i.questions) = 0 then ${openWaits(vis.sql)} end as after
        from items i join workspaces w on w.id = i.workspace_id left join items pl on pl.id = i.plan_id
       where i.org_id = $1 and ${vis.sql} and i.class in ('not-started', 'in-progress')
         and (i.key = any($2::text[]) or (i.go is not null and i.workspace_id = any($3::text[])) or (pl.class = 'in-progress' and i.key = any($4::text[])) or i.key = any($5::text[]))

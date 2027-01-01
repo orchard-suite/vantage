@@ -79,7 +79,6 @@ interface Row {
   readonly root: string | null;
   readonly size: string | null;
   readonly by: string;
-  readonly past: boolean;
   readonly move: string | null;
   readonly busy: boolean;
   /** Minutes a builder has been at it: 0 on its way there, and null when it is at a part of it. */
@@ -99,7 +98,7 @@ export async function nextUp(ctx: AppContext, p: Principal, f: FloorFilter, now:
   // The check's own order: the group started last goes first; inside a plan its order holds, and elsewhere the newest start.
   const rows = await ctx.dbRead.query<Row>(
     `select i.key, i.title, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, i.kind_id, k.root, i.labels ->> 'size' as size,
-            i.go ->> 'by' as by, coalesce((i.go ->> 'past')::boolean, false) as past, i.go ->> 'move' as move, i.key = any($2::text[]) as busy, (${here}) as shown,
+            i.go ->> 'by' as by, i.go ->> 'move' as move, i.key = any($2::text[]) as busy, (${here}) as shown,
             case when i.claim_until > now() then (select extract(epoch from now() - max(e.at))::float8 / 60 from item_events e where e.item_id = i.id and e.type = 'claimed')
                  when not exists (select 1 from item_links pl join items pt on pt.id = pl.item_id where pl.rel = 'part-of' and pl.target = i.id and pt.claim_until > now()) then 0 end as spent,
             ${openWaits(vis.sql)} as waits
@@ -111,14 +110,14 @@ export async function nextUp(ctx: AppContext, p: Principal, f: FloorFilter, now:
   );
   const shown = rows.filter((r) => r.shown);
   // Work that waits on nothing is next only while a limit holds it; else it starts now, or its person or their machine has the move.
-  const stands = (r: Row): boolean => r.busy || (r.waits.length > 0 && !r.past) || r.move === 'held';
+  const stands = (r: Row): boolean => r.busy || r.waits.length > 0 || r.move === 'held';
   const queue = rows.filter(stands);
   if (!queue.some((r) => r.shown)) return NOTHING_NEXT;
   const minutes = await usualOf(ctx, p, queue);
   const inside = new Set(queue.map((r) => r.key));
   const work = queue.map((r): AheadWork => {
     const usual = minutes.get(r.key);
-    const names = r.past || r.busy ? [] : r.waits.map((w) => w.name);
+    const names = r.busy ? [] : r.waits.map((w) => w.name);
     const left = usual !== undefined && r.spent !== null && usual > r.spent ? usual - r.spent : null;
     return { key: r.key, ...(usual !== undefined ? { minutes: usual } : {}), ...(r.busy ? { left } : {}), waits: names.filter((n) => inside.has(n)), outside: names.filter((n) => !inside.has(n)), seats: seats(r.scope) };
   });
@@ -143,7 +142,7 @@ export async function nextUp(ctx: AppContext, p: Principal, f: FloorFilter, now:
           ...(usual !== undefined ? { minutes: usual } : {}),
           ...(t.start !== undefined ? { start: now + t.start * 60_000 } : {}),
           ...(after ? { after } : {}),
-          waits: r.past ? [] : r.waits.flatMap((w) => (w.seen ? [w.name] : [])),
+          waits: r.waits.flatMap((w) => (w.seen ? [w.name] : [])),
           starts: handsOut(p, reach.roles.get(r.workspace_id), r.root) && may(r.workspace_id),
         },
       ];

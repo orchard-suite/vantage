@@ -11369,7 +11369,8 @@ is the backlog.
   two hard limits: builders at once, and spend. An item's page says all
   of it on its card before the press, and a row under it after one. A start with warnings answers 409 with the answer in
   `details.start`; the person's `"start": "anyway"` starts it past them,
-  and its go remembers it under `past`. A person's `"start": "now"`, on
+  and its go remembers those waits under `past`. A wait linked later
+  holds the item again, and wakes its builder when it ends. A person's `"start": "now"`, on
   `PUT /api/v1/items` alone, also goes past the work it waits on that a
   builder is at, which every other start waits for. Only three things hold a
   start, and never as a warning: the two limits, and a lock while an

@@ -83,10 +83,10 @@ export const walkSql = (head: string): string => `with recursive ${head},
 /** Every started item that waits, and all the open work under it. One read, from the few open gos down. */
 export async function heldWalk(db: Db, orgId: string): Promise<WalkItem[]> {
   return db.query<WalkItem>(
-    walkSql(`gos as materialized (select g.id, g.go from items g where g.org_id = $1 and ${GO_OPEN} and not coalesce((g.go ->> 'paused')::boolean, false) and not coalesce((g.go ->> 'past')::boolean, false)),
+    walkSql(`gos as materialized (select g.id, g.go from items g where g.org_id = $1 and ${GO_OPEN} and not coalesce((g.go ->> 'paused')::boolean, false) and not coalesce(g.go ? 'past', false)),
           holds as (select id, go, 0 as depth from gos union all select a.item_id, gos.go, a.depth from gos join item_above a on a.above_id = gos.id where a.depth between 1 and ${GO_DEPTH}),
           seeds as (select distinct on (i.id) i.id, h.go ->> 'by' as by from holds h join items i on i.id = h.id
-                     where i.class in ${OPEN} and ${UNCLAIMED} and not ${ASKED} and not coalesce((i.go ->> 'paused')::boolean, false) and not coalesce((i.go ->> 'past')::boolean, false)
+                     where i.class in ${OPEN} and ${UNCLAIMED} and not ${ASKED} and not coalesce((i.go ->> 'paused')::boolean, false) and not coalesce(i.go ? 'past', false)
                        and not exists (select 1 from items c where c.parent_id = i.id and c.class in ${OPEN})
                        and exists (select 1 from item_links l join items t on t.id = l.target and t.class in ${OPEN} where l.item_id = i.id and l.rel = 'waits-on')
                      order by i.id, h.depth)`),

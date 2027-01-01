@@ -6841,7 +6841,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   only once what it waits on has ended. A size its own kind has not
   measured takes the hub's usual time for the size. A start nobody can
   say has a bar that fades out from now and says why. Start now on a
-  line starts it at once, past what it waits on (`start: "now"`), or
+  line starts it at once, past what it waits on then (`start: "now"`;
+  a wait linked later holds it again), or
   first in line when no builder is free. Pointing at a line, or a tap on
   it, draws a wire along every wait behind it and ahead of it whose work
   has a bar on the day, and fades the rest (`app/src/views/floor-wires.tsx`).
