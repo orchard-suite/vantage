@@ -1,14 +1,14 @@
 /**
- * What the space picker asks, for the whole tab: where a new conversation
- * goes, or where one that is there moves to. A door asks; the one picker the
- * frame draws shows it, and hands back what the person chose.
+ * What the space picker asks, for the whole tab: where a conversation moves
+ * to. A door asks; the one picker the frame draws shows it, and hands back
+ * what the person chose.
  */
 import { useSyncExternalStore } from 'react';
 
 export interface SpaceAsk {
   /** What the pick is for, over the list. */
   readonly title: string;
-  /** Where the person or the conversation is now, first in the list and named as such: a space's slug, or null for no space. */
+  /** Where the conversation is now, first in the list and named as such: a space's slug, or null for no space. */
   readonly current?: string | null | undefined;
   /** Given the space picked, by its slug, or null for no space. */
   readonly pick: (space: string | null) => void;

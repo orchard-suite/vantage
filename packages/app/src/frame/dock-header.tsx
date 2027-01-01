@@ -3,8 +3,9 @@
  * (conversation-menu.tsx). In any other chat a briefcase stays in the
  * header, so the chief of staff is one press away with the menu shut: a
  * count on it is what waits on the person, a dot is news they have not seen.
- * The pen asks which space a new conversation goes in, and starts it. A
- * conversation on no item says its space under its title.
+ * The pen starts a new conversation at once, in the space of the page beside
+ * it, else the open chat's, else none. A conversation on no item says its
+ * space under its title.
  */
 import { useRef, useState } from 'react';
 import type { ChiefNews } from '../../../hub/src/sprout/chief-news-shape.ts';
@@ -16,7 +17,7 @@ import { CustomSnoozeDialog } from '../chat/list/snooze-menu.tsx';
 import { useConversationList, useListActions } from '../chat/list/use-list.ts';
 import { SpaceMark } from '../chat/list/turn-mark.tsx';
 import { BuilderPulse } from '../chat/thread/builder-pulse.tsx';
-import { useNewChat } from '../chat/start/use-new-chat.ts';
+import { spaceOfChat, useNewChat } from '../chat/start/use-new-chat.ts';
 import { Menu, MenuPopup, MenuTrigger } from '../chat/ui/menu.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { reasonIn } from './chief-news.tsx';
@@ -115,7 +116,7 @@ export function DockHeader({ shown, forToday, chief, title, face, beside, from, 
               toBox.current = true;
               from.toChief(words);
             }}
-            onNew={newChat.start}
+            onNew={newChat}
             onCustomSnooze={(id) => {
               setOpen(false);
               setSnoozing(id);
@@ -136,7 +137,7 @@ export function DockHeader({ shown, forToday, chief, title, face, beside, from, 
       <span className="sdock-acts">
         <TuneButton />
         {atChief ? null : <ChiefButton news={news} seen={chief?.visitedAt} onOpen={() => from.show(null)} />}
-        <button type="button" className="ib" aria-label="New conversation" title="New conversation" onClick={() => newChat.ask(at && !at.day ? (at.space?.slug ?? null) : beside)}>
+        <button type="button" className="ib" aria-label="New conversation" title="New conversation" onClick={() => newChat(beside ?? spaceOfChat(from.get().conversation, conversations))}>
           <Icon name="pen" size={15} />
         </button>
         {leave ? (

@@ -492,8 +492,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     queue: queueControl,
     canStop: isWorking,
     onStop: stop,
-    onNew: () => kept.newChat.start(shown === null ? (kept.space ?? null) : (known?.space?.slug ?? null)),
-    onNewWithoutSpace: () => kept.newChat.start(null),
+    onNew: () => kept.newChat(shown === null ? (kept.space ?? null) : (known?.space?.slug ?? null)),
+    onNewWithoutSpace: () => kept.newChat(null),
     ...(addressOf ? { addressOf } : {}),
     find,
     ...(embedded ? {} : { extra: { ...details.commands, ...pageCommands } }),
@@ -516,7 +516,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     <AgentNameCtx value={agent}>
     <div ref={setRoot} className="relative flex min-h-0 min-w-0 flex-1 flex-col" data-chat-view="true">
       {embedded ? null : (
-        <ChatHeader conversationId={closed ? null : shown} title={closed ? 'Conversation' : title} controls={<>{details.toggle}{headerControls}</>} onRename={(next) => (shown === null ? Promise.resolve() : api.rename(shown, next))} onNew={() => kept.newChat.ask(kept.space ?? known?.space?.slug)} onDelete={(from) => {
+        <ChatHeader conversationId={closed ? null : shown} title={closed ? 'Conversation' : title} controls={<>{details.toggle}{headerControls}</>} onRename={(next) => (shown === null ? Promise.resolve() : api.rename(shown, next))} onNew={() => kept.newChat(kept.space ?? known?.space?.slug)} onDelete={(from) => {
             deleteAskedFrom.current = from;
             setDeleting(shown);
           }}
@@ -531,7 +531,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
               <EmptyDescription>It was deleted, or it belongs to someone else.</EmptyDescription>
             </EmptyHeader>
             <EmptyContent className="mt-4">
-              <Button variant="outline" onClick={() => kept.newChat.ask()}>
+              <Button variant="outline" onClick={() => kept.newChat(null)}>
                 New conversation
               </Button>
             </EmptyContent>

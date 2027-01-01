@@ -30,8 +30,9 @@ import { adjacentAfterRemoval, deriveShelves, partitionList, SETTLED_INITIAL_COU
 import { searchList } from './search.ts';
 import { selection, useSelection } from './selection.ts';
 import { CustomSnoozeDialog } from './snooze-menu.tsx';
+import { NEW_CHAT } from '../../frame/dock-store.ts';
 import { spacePicker } from '../start/picker-store.ts';
-import { useNewChat } from '../start/use-new-chat.ts';
+import { spaceOfChat, useNewChat } from '../start/use-new-chat.ts';
 import { ShelfHead, ShelfMore, SpaceGroups, type Press } from './space-groups.tsx';
 import { NO_SPACE } from './turns.ts';
 import { UndoNotice } from './undo-notice.tsx';
@@ -318,7 +319,7 @@ export function ConversationList({ openId, onOpen, onNew, onToday, atToday = fal
             />
           </div>
           <NotificationMenu />
-          <SharedTooltipTrigger render={<Button size="icon-sm" variant="ghost" aria-label="New conversation" className="sm:size-7.5" onClick={() => newChat.ask(openId === null ? undefined : (byId.get(openId)?.space?.slug ?? null))} />} label="New conversation">
+          <SharedTooltipTrigger render={<Button size="icon-sm" variant="ghost" aria-label="New conversation" className="sm:size-7.5" onClick={() => newChat(spaceOfChat(openId ?? (atToday ? null : NEW_CHAT), conversations))} />} label="New conversation">
             <SquarePenIcon className="size-4 text-ink2" />
           </SharedTooltipTrigger>
         </div>
@@ -352,7 +353,7 @@ export function ConversationList({ openId, onOpen, onNew, onToday, atToday = fal
                 </section>
               ) : null}
               <div className={cn(ZONE, 'min-h-6')} {...dropZone('active')}>
-                <SpaceGroups list={groups} now={now} press={ListPress} row={(c) => <ListRow key={c.id} {...rowProps(c, 'active')} inSpace />} onNew={newChat.start} wrap={spaceSection} />
+                <SpaceGroups list={groups} now={now} press={ListPress} row={(c) => <ListRow key={c.id} {...rowProps(c, 'active')} inSpace />} onNew={newChat} wrap={spaceSection} />
               </div>
               {empty ? <p className="px-2 py-2 text-muted text-s">No conversations yet. Start one with the pen above.</p> : null}
               <div className="mt-auto pt-3.5">

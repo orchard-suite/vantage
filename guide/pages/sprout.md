@@ -314,13 +314,11 @@ The persona cannot change once a conversation has begun. If you see no model at 
 Start a new one for each new subject. A long conversation about five things gives worse answers.
 
 1. Press the pen at the top of the panel, or at the top of the list on the full page.
-2. Pick the [space](view:spaces) it is about. Type a part of the name to find it, or pick **No space**.
+2. Type what you want, and send it.
 
-   ![The spaces a new conversation can start in](pictures/sprout-new.webp)
+The conversation starts in the [space](view:spaces) you are in. On a page of no space, it starts in the space of the conversation you have open. With neither, it starts in no space.
 
-3. Type what you want, and send it.
-
-Before you send, the space is over the box. Press its name to pick another, or press **or start without a space**.
+Before you send, the space is over the box. Press its name to pick another. Press **No space** when you want to put the conversation in one, or **or start without a space** when you want none.
 
 ![The name of the space over the message box](pictures/sprout-space.webp)
 
