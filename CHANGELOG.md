@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.186.0](https://github.com/orchard-suite/vantage/compare/v11.185.0...v11.186.0) (2027-01-01)
+
+### Features
+
+* **vantage:** chart good in green and bad in red ([0de3d20](https://github.com/orchard-suite/vantage/commit/0de3d206fa05fb6a6f888d8c6971d2f20c935bf5))
+
 ## [11.185.0](https://github.com/orchard-suite/vantage/compare/v11.184.17...v11.185.0) (2027-01-01)
 
 ### Features
