@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.186.2](https://github.com/orchard-suite/vantage/compare/v11.186.1...v11.186.2) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** stop the app talking about itself ([cfc4f60](https://github.com/orchard-suite/vantage/commit/cfc4f60dce365f61b61542f67a8328baa591a10f))
+
 ## [11.186.1](https://github.com/orchard-suite/vantage/compare/v11.186.0...v11.186.1) (2027-01-01)
 
 ### Bug Fixes
