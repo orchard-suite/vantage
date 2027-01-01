@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.186.1](https://github.com/orchard-suite/vantage/compare/v11.186.0...v11.186.1) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** count long waits on a job as waiting ([a8dac7a](https://github.com/orchard-suite/vantage/commit/a8dac7aa5aebef83b7fe7fb82fec9bc5b96352d6))
+
 ## [11.186.0](https://github.com/orchard-suite/vantage/compare/v11.185.0...v11.186.0) (2027-01-01)
 
 ### Features
