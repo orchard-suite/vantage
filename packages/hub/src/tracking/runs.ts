@@ -251,7 +251,7 @@ export async function runsIn(ctx: AppContext, p: Principal, where: Where, window
         `select er.run, i.key, i.title, min(e.at) as first, max(e.at) as last, i.class in ('done', 'parked') as closed, case when i.claim_until > now() then i.claim_run end as holder, (${ASKED} or ${WAITS}) as waits, bool_or(e.type = 'claimed') as claimed
            from ${keyed('$1', '$2::text[]', true)} k ${eventOf('k', 'e')} ${runOfEvent('e', 'er')} join items i on i.id = e.item_id
           where k.at >= $3 and k.at < $4 and ${barAt.sql} and ${barVis.sql}
-          group by er.run, i.id, i.key, i.title, i.class, i.claim_until, i.claim_run, i.questions, i.labels, i.began order by min(e.at)`,
+          group by er.run, i.id, i.key, i.title, i.class, i.claim_until, i.claim_run, i.questions, i.labels, i.began, i.go order by min(e.at)`,
         [p.orgId, page.map((r) => `run:${r.id}`), window.from, window.to, ...barVis.params, ...barAt.params],
       )
     : [];
