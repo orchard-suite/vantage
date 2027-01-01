@@ -311,7 +311,7 @@ const STATIC = [
   '--g-dot:#cf4033', '--g-dot-ink:#ffffff', '--g-shade:rgba(22,38,74,.5)',
   // A badge, the same in either look, as a thing made of metal and enamel is: each part of the guide's light and dark, the three metals from their shine to their edge, and what is drawn on them (VAN-5102).
   '--bd-start:#4674dc', '--bd-start-2:#1f3f97', '--bd-day:#d9932a', '--bd-day-2:#8f5410', '--bd-write:#2a9d9d', '--bd-write-2:#125c60', '--bd-work:#2f9e6a', '--bd-work-2:#135a3a',
-  '--bd-plan:#7f60d8', '--bd-plan-2:#47309a', '--bd-decide:#c94d4d', '--bd-decide-2:#7f1f26', '--bd-agents:#cf4f8f', '--bd-agents-2:#84215a', '--bd-account:#7f8a9b', '--bd-account-2:#454f60',
+  '--bd-plan:#7f60d8', '--bd-plan-2:#47309a', '--bd-desk:#3d8fc4', '--bd-desk-2:#1a4a78', '--bd-decide:#c94d4d', '--bd-decide-2:#7f1f26', '--bd-agents:#cf4f8f', '--bd-agents-2:#84215a', '--bd-account:#7f8a9b', '--bd-account-2:#454f60',
   '--bd-admin:#5f8d29', '--bd-admin-2:#35560f', '--bd-across:#4a5f8c', '--bd-across-2:#17223a',
   '--bd-m1:#f3cda6', '--bd-m1-2:#b8743c', '--bd-m1-3:#75401b', '--bd-m1-4:#4a2509', '--bd-m2:#ffffff', '--bd-m2-2:#b9bec4', '--bd-m2-3:#747b84', '--bd-m2-4:#3a4048', '--bd-m3:#fff3c4', '--bd-m3-2:#dfae35', '--bd-m3-3:#96690f', '--bd-m3-4:#553905',
   '--bd-glyph:#fffaf0', '--bd-cut:#1a0f05', '--bd-shine:#ffffff', '--bd-ivory:#fffdf8', '--bd-navy:#1f2c44', '--bd-field:#1b2a49', '--bd-deep:#121c32', '--bd-star:#ffe9a6',

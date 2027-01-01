@@ -14,8 +14,8 @@
 | Dashboard | [Dashboard](view:dashboards) | A copy that follows Jira brings the shared ones along. |
 | JQL | [Query](view:lists) | The words are close to plain English: `owner: @me state: open`. |
 | Automation rule | [Rule](view:kinds#let-a-rule-do-the-next-step) | It works inside Vantage. It sends no email and calls no other system. |
-| Service desk | [Requests](view:requests) | One space holds the requests and the work they lead to. |
-| Queue | [Saved view](view:lists) | It is a view of the desk that the whole team shares. |
+| Service desk | [Service desk](view:service-desk) | One space holds the requests and the work they lead to. See [each part of it](#service-desk). |
+| Queue | [Requests](view:work-the-desk#queue), a view that is already there | The one with the least time left is at the top. You can [save your own](view:lists) too. |
 | Confluence page | [Page](view:pages) | It is in the same space as the work, and each can link to the other. |
 
 ## Three habits that change
@@ -53,9 +53,32 @@ Items have a key like an issue does, such as `BCN-10`. Press the **/** key on an
 | A field a new ticket must have | A field a [new item](view:kinds#ask-for-fields-on-a-move) must have. |
 | Transition screen | The [form of a move](view:kinds#ask-for-fields-on-a-move). It opens when you drop the card. |
 | Request type | What the person picks when they [ask for something](view:requests). |
-| SLA | What each group of people is [promised](view:requests#promises), in working hours. |
+| SLA | What each group of people is [promised](view:set-up-a-desk#promises), in working hours. |
 | Reporter of a service desk ticket | The person who asked. If your team filed it for a caller, it is the caller. |
 | Watchers | Press the three dots on the item, then **Watch**. |
+
+## Where each part of a Jira service desk is {#service-desk}
+
+| In Jira | In Vantage |
+|---|---|
+| Portal, where people ask | The [form](view:requests#ask-a-team-for-something). It finds the team by itself |
+| Request type, with its own form | A [type](view:set-up-a-desk#types), with its own form and its own owner |
+| Customer | Anyone in your organization. They do not need to be added |
+| Organization, or a group of customers | A [group](view:set-up-a-desk#who-asks) of people who ask |
+| Queue | **Work**, then [Requests](view:work-the-desk#queue) |
+| Public reply, and internal note | [Reply to the asker, and note for the team](view:work-the-desk#write-a-note) |
+| Canned response | A [help page](view:work-the-desk#write-a-note) you send with one press |
+| Knowledge base, in Confluence | The [help pages](view:set-up-a-desk#help-pages) of your space |
+| SLA | What you [promise](view:set-up-a-desk#promises), for the first answer and for the finish |
+| Approval step | [Who must say yes](view:set-up-a-desk#approvers), on the type |
+| Email channel | The space's own [address](view:set-up-a-desk#by-email) |
+| Request participants | People who [asked for it too](view:requests#add-a-person) |
+| Linked issue in a software project | The [work it became](view:work-the-desk#what-happens-after-you-accept). The request closes when that is done |
+| Automation that does the work | An [action](view:set-up-a-desk#by-action) that starts when you accept |
+| Waiting for customer | No state. Put a [question](view:work-the-desk#ask-the-asker) on the request, and the clock stops |
+| Satisfaction score | Nothing yet. A person who was not helped can [answer back](view:requests#answer-back) |
+
+[Come from another help desk](view:from-another-desk) shows the daily jobs side by side, and how to switch.
 
 ## Words Jira does not have
 

@@ -37,6 +37,7 @@ export const SLIDE_STYLES = `
 .v-speaker-h{margin:0;font:var(--caps);letter-spacing:var(--caps-track);color:var(--muted)}
 .v-speaker-notes{margin:0;color:var(--ink);font-size:var(--fs-m);line-height:1.55;white-space:pre-wrap;overflow:auto;min-height:0}
 .v-speaker-notes.none{color:var(--muted)}
+.v-speaker-notes a{color:var(--accent-ink);text-decoration:underline;overflow-wrap:anywhere}
 .v-speaker-thumb{display:block;width:100%;aspect-ratio:16/9;padding:0;border:1px solid var(--line);border-radius:var(--r-s);overflow:hidden;background:var(--bg);cursor:pointer}
 .v-speaker-thumb:hover{border-color:var(--accent)}
 .v-speaker-end{color:var(--muted);font-size:var(--fs-s)}

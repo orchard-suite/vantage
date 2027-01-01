@@ -103,6 +103,9 @@ describe('where a request belongs', () => {
     const form = await t.json('/api/v1/requests/payments', { headers: t.made.bob.headers });
     expect(form.body['asks']).toMatchObject({ name: 'Payments requests' });
     expect((await t.json('/api/v1/requests/harbor', { headers: t.made.bob.headers })).status).toBe(403);
+    // A live copy of a tracker takes no writes, so it is no place to ask.
+    await t.ctx.db.query("insert into workspace_mirrors (workspace_id, org_id, tracker, site, project, kind_id, mapping, live) select w.id, w.org_id, 'youtrack', 'https://tracker.example.com', 'ASK', k.id, '', true from workspaces w join item_kinds k on k.workspace_id = w.id where w.slug = 'shop'");
+    expect((await route(t, t.made.bob, { title: 'A refund for a broken lamp' })).places.map((x) => x.slug)).toEqual(['payments']);
   });
 });
 

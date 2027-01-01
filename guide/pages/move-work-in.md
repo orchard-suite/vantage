@@ -145,7 +145,7 @@ A service desk is the place where a team takes requests, such as IT help. Ask fo
 | Request type, or issue type | The type of the request |
 | Reporter | The person who asked. If your team filed it for a caller, the caller is the one who asked. |
 | Approvers | The names under **Approvers** on the request |
-| SLA, the time the desk promises | What each group of people is [promised](view:requests#promises) for the first answer and for the finish, in working hours |
+| SLA, the time the desk promises | What each group of people is [promised](view:set-up-a-desk#promises) for the first answer and for the finish, in working hours |
 | Queue | A view of the desk's board. Open the board, press **Kind** and pick **Requests**, then press **View**. |
 | A caller's phone, email, or address | A contact detail. Only a restricted space keeps it. |
 

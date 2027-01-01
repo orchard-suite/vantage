@@ -186,7 +186,9 @@ export function Nobody({ size = 'sm' }: { readonly size?: FaceSize }) {
 /** A person with their face and name, as the reader asked people to read: full name, first name, or the face alone. */
 export function PersonLine({ who, size = 'sm', me }: { readonly who: Who; readonly size?: FaceSize; /** The reader's address: the reader reads You. */ readonly me?: string | undefined }) {
   const name = me && who === me ? 'You' : whoName(who);
-  const show = nameShow();
+  // A team has no first name to go by.
+  const team = typeof who === 'string' && who.startsWith('team:');
+  const show = team ? 'full' : nameShow();
   return (
     <span className="who-line" {...whose(who)}>
       <PersonFace who={who} size={size} />

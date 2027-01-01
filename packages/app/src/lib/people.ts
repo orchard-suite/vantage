@@ -48,10 +48,10 @@ export const agentWords = (a: AgentShown): string => agentTitle(a, reader, whoNa
 /** How the reader reads people in rows. */
 export const nameShow = (): NameShow => show;
 
-/** The name a person goes by, from an address (or `person:<address>`); any other name stays as written. */
+/** The name a person goes by, from an address (or `person:<address>`); a team by its own name, from `team:<slug>`; any other name stays as written. */
 export function nameOf(raw: string): string {
   const a = normalAddress(raw);
-  if (!a) return raw;
+  if (!a) return known.get(raw) ?? raw;
   return known.get(a) ?? raw.replace(/^person:/i, '').split('@')[0]!;
 }
 
