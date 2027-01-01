@@ -14,6 +14,7 @@ import { can, overrides, ROLE_WORDS, type SystemRole } from '../../roles.ts';
 import { orgLimits, personLimits } from '../../revise/limits.ts';
 import { grants, mailOf, spaces, teams, type HeldPerson } from '../../shared/facts.ts';
 import { lastUsedSql } from '../../auth/agents.ts';
+import { AI_SPEND } from '../../money/ai-spend.ts';
 import { sproutSettings } from '../../sprout/settings.ts';
 import { thumbsIn } from '../../sprout/corrections-read.ts';
 import { checksOf } from '../../sprout/watch/checks.ts';
@@ -74,15 +75,16 @@ async function reach(ctx: AppContext, orgId: string, folk: readonly HeldPerson[]
   return { spaces: open.map((w) => ({ id: w.id, slug: w.slug, name: w.name })).sort((a, b) => a.name.localeCompare(b.name)), of };
 }
 
-/** Days since each person's agents, chats, or gateway key last did anything. */
+/** The day each person's agents, chats, or gateway key last did anything, whatever month the page shows. */
 async function lastSeen(ctx: AppContext, orgId: string): Promise<ReadonlyMap<string, string>> {
   const db = ctx.dbRead;
-  const [asked, agents] = await Promise.all([
+  const [asked, agents, spent] = await Promise.all([
     db.query<{ id: string; day: string }>("select user_id as id, to_char(max(day), 'YYYY-MM-DD') as day from sprout_person_days where org_id = $1 group by 1", [orgId]),
     db.query<{ id: string; at: Date | null }>(`select a.user_id as id, max(${lastUsedSql('a')}) as at from agents a where a.org_id = $1 and a.revoked_at is null group by 1`, [orgId]),
+    db.query<{ id: string; at: Date | null }>(`select x.user_id as id, max(x.at) as at from ${AI_SPEND} x where x.org_id = $1 and x.user_id is not null and x.usd > 0 group by 1`, [orgId]),
   ]);
   const out = new Map(asked.map((r) => [r.id, r.day]));
-  for (const a of agents) if (a.at && dayOf(new Date(a.at)) > (out.get(a.id) ?? '')) out.set(a.id, dayOf(new Date(a.at)));
+  for (const a of [...agents, ...spent]) if (a.at && dayOf(new Date(a.at)) > (out.get(a.id) ?? '')) out.set(a.id, dayOf(new Date(a.at)));
   return out;
 }
 
@@ -187,7 +189,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
   const rows = everyone.map((u): PanePerson => {
     const m = spent.people.get(u.id) ?? NO_MONEY;
     const role = roles.get(u.id);
-    const used = [seen.get(u.id), held.seen.get(u.id), spent.days[lastDay(m.spend)]].filter((d): d is string => !!d).sort().at(-1);
+    const used = [seen.get(u.id), held.seen.get(u.id)].filter((d): d is string => !!d).sort().at(-1);
     const work = titles.get(u.id);
     const cap = own.get(u.id)?.monthlyUsd;
     const waiting = Object.assign({}, ...(mail.get(u.id) ?? []).map((a) => waits.get(a.toLowerCase()) ?? {})) as Record<string, string>;
@@ -287,7 +289,6 @@ function canGive(held: Held, id: string): boolean {
 
 /** Where a tool nobody holds runs once somebody is given it. */
 const wouldRun = (t: ShedTool): PaneTool['on'] => (!t.parts.length ? 'sprout' : !t.shelf && t.parts.every((x) => x.startsWith('cli/')) ? 'computer' : 'both');
-const lastDay = (spend: readonly number[]): number => spend.reduce((last, v, i) => (v > 0 ? i : last), -1);
 const runs = (on: { readonly sprout: boolean; readonly computer: boolean } | undefined): PaneTool['on'] => (on?.sprout && on.computer ? 'both' : on?.computer ? 'computer' : 'sprout');
 
 function overSaid(o: { readonly day: string; readonly sent: number; readonly used: number } | undefined): NonNullable<PaneModel['computers']> {

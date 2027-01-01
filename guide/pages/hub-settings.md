@@ -49,7 +49,7 @@ Copy the address of the page to show somebody else the same thing.
 
 ## Read who has what
 
-Each person is on one line, with their department beside their name. Then comes when they last used AI, what they spent, and one column for each tool.
+Each person is on one line, with their department beside their name. Then comes when they last used AI, what they spent, and one column for each tool. The last use is the newest one, in any month. What they spent is for the month you picked.
 
 | In a tool's column | What it means |
 |---|---|
