@@ -5046,6 +5046,10 @@ views: []
   lifecycle of its own (guide#change-a-bases-steps). A chain of bases
   ends at a shipped type; a loop, or a chain that ends at a type built on
   nothing, is refused.
+- `closed: true` ends a list: it keeps its items and their history, and
+  takes no new one. Nothing that files work offers it, and accepting a
+  request does not either. Take the line out to open the list again. A
+  type built on a closed one is open.
 - A change to a base reaches every type built on it when it is saved, one
   that changes some of its steps too. A
   change that drops a state an item of one of those types is in, or a
@@ -7609,7 +7613,9 @@ also says who reads it (guide#who-reads-a-request).
   the owner, else whoever asked for it. A ruling asks the owner, never
   the person who only asked for the work. The item stays where it is, reads
   `SW#waiting`, and leaves the queue until the person answers; the
-  answer clears the question and nothing else.
+  answer clears the question and nothing else. A person asks a request's
+  asker in plain words, from the note box; an agent's question always
+  takes the shape below.
   An agent asks one of four things and names which with `asks`
   (VAN-3186, ORC-2007): `"ruling"`, where the work clashes with a decision record
   or an item, named by its key in the question, beside every accepted

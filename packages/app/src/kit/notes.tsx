@@ -181,7 +181,7 @@ export interface NotesAround {
 const linkHere = (r: NoteRow): string => `${location.origin}${location.pathname}${location.search}#${r.anchor}`;
 
 /** What every note of a page shares, which a note opened somewhere else on it reads too. */
-export const sceneOf = (m: NotesModel, around: SceneAround = {}): NoteScene => ({ port: m.port, api: m.api, as: m.write?.as ?? 'note', ...(m.write?.to ? { to: m.write.to } : {}), may: !!m.write, canEdit: !!m.canEdit, link: linkHere, ...around });
+export const sceneOf = (m: NotesModel, around: SceneAround = {}): NoteScene => ({ port: m.port, api: m.api, as: m.write?.as ?? 'note', ...(m.write?.ask ? { ask: true as const } : {}), ...(m.write?.to ? { to: m.write.to } : {}), may: !!m.write, canEdit: !!m.canEdit, link: linkHere, ...around });
 
 export function Notes({ m, since, about, onDone, under, work, start = false, scene: more, children }: { readonly m: NotesModel; readonly since: string | undefined } & NotesAround) {
   const scene = sceneOf(m, more);

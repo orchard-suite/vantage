@@ -25,7 +25,7 @@ import { randomId } from '../crypto.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { accessibleWorkspaces, lockText, workspaceLock, type LockedWorkspace } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
-import { kindNamed, rootOf, type KindRow } from './kinds.ts';
+import { kindNamed, rootOf, takesNew, type KindRow } from './kinds.ts';
 import { askerWhoOwns, filedByTeam, startOf } from './took-on.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
@@ -367,7 +367,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const labels = input.copied ? withRequired(def, given) : given;
   if (!ctx.loose && !p.mirror) needsLabels(def, labels, `a new ${kind.address} item`);
   goalLabels(def, `a new ${kind.address} item`, labels);
-  if (rootOf(def) === 'order' && !input.copied) throw badRequest(NO_NEW_ORDER);
+  if (!takesNew(def) && !input.copied) throw badRequest(def.closed ? `${def.name} is closed and takes no new item; file it in another list of the space` : NO_NEW_ORDER);
   checkDates(def, labels);
   // What a copy brings in (an import, a mirror) stays with the team until its asker opens it.
   const open = opensNew(def, labels, input.private) && !input.copied && !own;

@@ -58,6 +58,14 @@ import { EpicBar, EpicLast } from './item-epic.tsx';
 /** How each tone of a button is drawn: the one main button, a plain act, a quiet one. */
 const TONES: Readonly<Record<Tone, string>> = { primary: 'btn primary', plain: 'btn sm', ghost: 'btn ghost sm' };
 
+/** Opens the page's notes and puts the person in the box. */
+const toNotes = (): void => {
+  if (location.hash === '#notes') window.dispatchEvent(new HashChangeEvent('hashchange'));
+  else location.hash = 'notes';
+  // The notes open on the next draw.
+  setTimeout(() => document.querySelector<HTMLTextAreaElement>('#notes .nt-say textarea')?.focus(), 60);
+};
+
 /** The form open inside the card. */
 export type Panel = { readonly kind: 'note'; readonly to: string } | { readonly kind: 'send-back' | 'refine' | 'steer' | 'stamp' | 'proof' | 'pin' | 'feedback' | 'showcase' };
 
@@ -378,6 +386,16 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
         );
       case 'watch':
         return <Act key="watch" label={m.watching ? 'Stop watching' : 'Watch'} tone="plain" title={m.watching ? 'Stop hearing about it' : 'Hear when it moves, without working on it'} url={`${m.api}/${m.watching ? 'release' : 'hold'}`} body={{ watch: true }} />;
+      case 'write':
+        return (
+          <button key="write" type="button" className={TONES[b.tone]} onClick={toNotes}>
+            {b.label}
+          </button>
+        );
+      case 'take':
+        return <Act key="take" label={b.label} tone={b.tone} title="You become its owner" method="PUT" url="/api/v1/items" body={{ item: m.key, owner: 'me' }} />;
+      case 'unask':
+        return <Act key="unask" label={b.label} tone={b.tone} title="They no longer need to answer it" url={`${m.api}/withdraw`} body={{ question: b.question, note: 'No longer needed.' }} />;
       case 'answer':
         return runs ? <Act key="answer" label={b.label} tone={b.tone} url={`${runs.api}/answer`} body={{ ...(b.question ? { question: b.question } : {}), option: b.option }} /> : null;
       case 'holds':

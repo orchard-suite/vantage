@@ -108,6 +108,7 @@ import { parseQuery } from '../tracking/query.ts';
 import { queryPage } from './query-page.ts';
 import { workTabModel } from './work-model.ts';
 import type { QuestionKind } from './item-tree.ts';
+import { deskOf } from './item-desk.ts';
 import { frontierOf } from '../tracking/frontier.ts';
 import { stepsOf } from '../forecast/steps.ts';
 import { itemPlan } from '../tracking/schedule.ts';
@@ -342,8 +343,10 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
         : undefined,
       f.item.class === 'not-started' ? heldAt(ctx, p, f.item.key) : undefined,
     ]);
+    const desk = open && isRequest(def) ? await deskOf(ctx, p, f, { edits: author && !card.mirrored && !f.locked, clock: !!card.targets?.some((t) => t.state === 'waiting') }) : undefined;
     const page: ItemPageModel = {
       card,
+      desk,
       changed: card.stale ? await footingChanges(ctx, p, f.item) : undefined,
       parent,
       blockers,
@@ -358,7 +361,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       mover: card.moving?.kind === 'person' && card.moving.who !== p.userId ? { name: (await people(ctx, [card.moving.who])).get(card.moving.who) ?? 'Someone else', checks: def.moves.some((x) => x.from === f.item.state && x.step === 'check') } : undefined,
       talk,
       since,
-      write: author || notesAsAsker(f) ? { as: isRequest(def) ? (notesAsAsker(f) ? 'own' : 'asks') : 'note', ...(author && open ? { reach: (await outcomeOf(ctx, f, { type: 'noted' }, 'note')).before } : {}), ...(author && !isRequest(def) && working.runs.rounds.length ? { to: 'run' as const } : {}) } : undefined,
+      write: author || notesAsAsker(f) ? { as: isRequest(def) ? (notesAsAsker(f) ? 'own' : 'asks') : 'note', ...(desk?.who ? { ask: true as const } : {}), ...(author && open ? { reach: (await outcomeOf(ctx, f, { type: 'noted' }, 'note')).before } : {}), ...(author && !isRequest(def) && working.runs.rounds.length ? { to: 'run' as const } : {}) } : undefined,
       files,
       showcaseFile: f.item.showcase?.verdict === 'made' ? f.item.showcase.fileId : undefined,
       showcaseAsk: card.goal || card.proposal || f.item.class === 'parked' || !(f.caller.role === 'author' || f.item.showcase?.ask) ? undefined : { ...(f.item.showcase?.ask ? { asked: f.item.showcase.ask.audience ? { audience: f.item.showcase.ask.audience } : {} } : {}), may: f.caller.role === 'author' && !card.mirrored },
@@ -394,7 +397,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       starting: f.item.go && !f.item.holders.length ? (await startingOf(ctx, ctx.db, p.orgId, [f.item.id])).get(f.item.id)?.starting : undefined,
       draftPlan: f.item.class === 'not-started' ? await draftPlanOf(ctx, p, f) : undefined,
       heldUp,
-      questionKind: f.caller.role === 'author' ? questionOffer(taskKindIn(await kindsIn(ctx.db, p.orgId, [f.item.workspaceId]))) : undefined,
+      questionKind: f.caller.role === 'author' && !isRequest(def) ? questionOffer(taskKindIn(await kindsIn(ctx.db, p.orgId, [f.item.workspaceId]))) : undefined,
       fenced: f.caller.fenced ? { approves: !!card.plan?.ready && openMoves(f.kind.definition, f.item, { ...f.caller, fenced: undefined }, members).some((o) => o.to === card.plan?.to) } : undefined,
       stops: await stopsFor(ctx, p, f),
       scopeText: await scopeWords(ctx, p.orgId, f.item.scope),

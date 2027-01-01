@@ -80,7 +80,7 @@ export function RunPanel({ href, stuck, otherwise }: { readonly href: string; re
         {write && !ended ? (
           <div className="rp-part">
             <div className="nt">
-              <NoteBox at={{ port: 'item', api: m.api, as: write.as, ...(write.to ? { to: write.to } : {}) }} reach={write.reach} {...(builds ? { placeholder: TO_BUILDER, label: 'Send' } : {})} onDone={() => acts.say(`Your note is on ${m.key}`)} />
+              <NoteBox at={{ port: 'item', api: m.api, as: write.as, ...(write.ask ? { ask: true as const } : {}), ...(write.to ? { to: write.to } : {}) }} reach={write.reach} {...(builds ? { placeholder: TO_BUILDER, label: 'Send' } : {})} onDone={() => acts.say(`Your note is on ${m.key}`)} />
             </div>
           </div>
         ) : null}
