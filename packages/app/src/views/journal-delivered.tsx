@@ -35,7 +35,7 @@ function Head({ d, h24 }: { readonly d: JournalDelivery; readonly h24: boolean }
         </span>
       </span>
       {d.review ? <span className="jr-dl-need">{d.review} to review</span> : null}
-      {d.restricted ? <span className="jr-dl-only">Only you</span> : null}
+      {d.restricted ? <span className="jr-dl-only">Restricted</span> : null}
     </>
   );
 }
