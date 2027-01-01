@@ -92,6 +92,10 @@ export class DockStore {
   private shown(): string | null {
     return this.fullView ? this.fullView.shows : this.state.conversation;
   }
+  /** The conversation the person sees now, in the dock or the full-screen view; null too while Sprout is out of sight. */
+  onScreen(): string | null {
+    return this.fullView || this.state.open ? this.shown() : null;
+  }
   /** The full-screen view is on screen, and shows what the dock is asked for until it leaves. */
   takeFull(view: FullView): () => void {
     this.fullView = view;

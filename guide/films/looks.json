@@ -1838,7 +1838,7 @@
     "look": "0f09189898889818"
   },
   "pictures/practices/ask-sprout.json": {
-    "look": "5cd280c0808000c0"
+    "look": "5ed280c0808080c0"
   },
   "pictures/practices/comment-on-a-diagram.json": {
     "look": "5a00001292000040"
@@ -2770,11 +2770,6 @@
     "look": "9e80f0c0c8c8088c",
     "width": 656,
     "height": 818
-  },
-  "pictures/sprout-new.webp": {
-    "look": "8101010101008001",
-    "width": 640,
-    "height": 654
   },
   "pictures/sprout-open.webp": {
     "look": "18466364644464e5",

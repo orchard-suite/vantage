@@ -5,7 +5,7 @@ import { drawIn } from '../testing/frame.tsx';
 import { settle, wire, withWire } from '../testing/wire.ts';
 import { dayOf } from '../../../hub/src/day.ts';
 import { DockStore, NEW_CHAT, dock as shared } from './dock-store.ts';
-import { composerDrafts } from '../chat/composer/draft-store.ts';
+import { composerDrafts, NEW_CHAT_DRAFT_KEY } from '../chat/composer/draft-store.ts';
 import { SproutButton, SproutDock } from './dock.tsx';
 import { atSprout } from './rail.tsx';
 import { here, navigate, useHere } from '../lib/router.ts';
@@ -99,6 +99,26 @@ describe("Sprout's dock", () => {
     expect(composerDrafts.read('open1').prompt).toBe('');
     expect(await asks('harbor')).toBe('open1');
     expect(composerDrafts.read('open1').prompt).toBe('About harbor ');
+  });
+  test("the pen starts a chat at once in the space of the page beside it, over the open chat's, and in none with neither", async () => {
+    const { store } = kept();
+    const chat = { model: 'harbor-large', host: 'sandbox', state: 'done', seq: 0, createdAt: '2026-01-05T09:00:00.000Z', updatedAt: '2026-01-05T09:00:00.000Z' };
+    const conversations = [{ ...chat, id: 'c1', title: 'Berth plan', space: { slug: 'harbor', name: 'Harbor' } }];
+    wire((url) => (url.includes('/models') ? hubAnswers(url) : { configured: true, conversations }));
+    const startsIn = async (from: string | null, space: string | undefined): Promise<string | undefined> => {
+      act(() => store.open(from));
+      const c = drawIn(<SproutDock configured page={undefined} space={space} from={store} />);
+      await settle();
+      fireEvent.click(c.container.querySelector('button[aria-label="New conversation"]')!);
+      await settle();
+      expect(store.get().conversation).toBe(NEW_CHAT);
+      c.unmount();
+      return composerDrafts.read(NEW_CHAT_DRAFT_KEY).space;
+    };
+    expect(await startsIn(null, 'beacon')).toBe('beacon');
+    expect(await startsIn(null, undefined)).toBeUndefined();
+    expect(await startsIn('c1', undefined)).toBe('harbor');
+    expect(await startsIn('c1', 'beacon')).toBe('beacon');
   });
   test('a chat is settled from the menu under the title, which stays open for the next one', async () => {
     const { store } = kept();

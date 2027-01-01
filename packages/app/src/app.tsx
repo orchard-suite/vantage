@@ -57,7 +57,9 @@ import { SURFACE_LAUNCHER_KEYS_ATTRIBUTE } from './chat/composer/focus-redirect.
 import { SPROUT_PAGE } from '../../hub/src/sprout/contract.ts';
 import { isKeyCommand } from './chat/keys/keys.ts';
 import { SpacePicker } from './chat/start/space-picker.tsx';
-import { useNewChat } from './chat/start/use-new-chat.ts';
+import { LIST_KEY } from './chat/list/use-list.ts';
+import type { ConversationList } from './chat/state/api.ts';
+import { spaceOfChat, useNewChat } from './chat/start/use-new-chat.ts';
 import { hearPerson } from './lib/person-stream.ts';
 import { useScroll } from './lib/use-scroll.ts';
 import { SeenContext, useShown } from './lib/seen.ts';
@@ -284,7 +286,7 @@ export function App() {
   const newChat = useNewChat(() => (atSprout(path) ? navigate(SPROUT_PAGE) : dock.open(NEW_CHAT)));
   const paletteAct = (a: PaletteAct): void => {
     if (a === 'panel') togglePanel();
-    else if (a === 'chat') newChat.ask(place.kind === 'workspace' ? place.slug : undefined);
+    else if (a === 'chat') newChat(open ?? spaceOfChat(dock.onScreen(), client.getQueryData<ConversationList>(LIST_KEY)?.conversations ?? []));
     else if (a === 'theme') {
       const root = document.documentElement.getAttribute('data-theme');
       const dark = root === 'dark' || (!root && matchMedia('(prefers-color-scheme: dark)').matches);

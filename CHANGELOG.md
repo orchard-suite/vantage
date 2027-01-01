@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.187.0](https://github.com/orchard-suite/vantage/compare/v11.186.5...v11.187.0) (2027-01-01)
+
+### Features
+
+* **vantage:** add badges for the service desk ([6be2c98](https://github.com/orchard-suite/vantage/commit/6be2c980045424e87c78808c5405b348d9fad56d))
+* **vantage:** send a moved guide part to its page ([78eb0ee](https://github.com/orchard-suite/vantage/commit/78eb0ee0661836655978c94af7e5900e7978230b))
+
+### Bug Fixes
+
+* **vantage:** offer no tracker copy as a place to ask ([f7fb14b](https://github.com/orchard-suite/vantage/commit/f7fb14b0de3a19a69b59b87a97b114ba0e827aaf))
+* **vantage:** ask no proof of an answered request ([0552783](https://github.com/orchard-suite/vantage/commit/0552783dd022142c2a4a61199938c37b278635a0))
+* **vantage:** show a team by its name ([15a56b0](https://github.com/orchard-suite/vantage/commit/15a56b0b3e5cf8693e0f45a3bf688d59eabe5092))
+* **vantage:** open links in speaker notes ([67266d5](https://github.com/orchard-suite/vantage/commit/67266d5170f92c54edefa53ef2a8b38d9ab54793))
+* **vantage:** name desk badges in today's words ([0c1067a](https://github.com/orchard-suite/vantage/commit/0c1067a06018fdb39d1aa32bb03779acac4f2810))
+
+## [11.186.5](https://github.com/orchard-suite/vantage/compare/v11.186.4...v11.186.5) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** start a new chat in the open space ([d0a284e](https://github.com/orchard-suite/vantage/commit/d0a284ec576de306c5020cf4cc08c4c71e6daef4))
+
 ## [11.186.4](https://github.com/orchard-suite/vantage/compare/v11.186.3...v11.186.4) (2027-01-01)
 
 ### Bug Fixes
