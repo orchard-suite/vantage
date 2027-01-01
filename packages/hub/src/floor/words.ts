@@ -49,13 +49,6 @@ export function waitWords(r: Pick<FloorRun, 'state' | 'asks' | 'waits' | 'person
 /** The address of a run's page. */
 export const runHref = (id: string): string => `/runs/${encodeURIComponent(id)}`;
 
-/** Spend summed by currency: "$13.24", or each currency's own when they differ. */
-export function spendOf(runs: readonly Pick<FloorRun, 'spend'>[]): { amount: number; currency: string }[] {
-  const by = new Map<string, number>();
-  for (const r of runs) if (r.spend) by.set(r.spend.currency, (by.get(r.spend.currency) ?? 0) + r.spend.amount);
-  return [...by].map(([currency, amount]) => ({ currency, amount }));
-}
-
 /** Where the day's runs live: At work now, on Orchestrate's Plans, a person's own or a space's (VAN-5059 point 4). */
 export const buildersHref = (space?: string): string => `${space ? `/w/${encodeURIComponent(space)}/orchestrate` : '/orchestrate'}?tab=plans&at=now`;
 

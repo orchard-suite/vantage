@@ -4072,8 +4072,8 @@ export interface IndexTarget {
   breaks this. Until an admin sets them,
   `AI_DAILY_USD` is each person's daily limit and nothing else is
   limited. A day starts at midnight and a month on the first, in the
-  hub's `TIME_ZONE`. A person sees what they have spent, a warning past
-  80% of any limit, and why a reached limit stops them. The gauge
+  hub's `TIME_ZONE`. A person sees a warning past 80% of any limit, and
+  why a reached limit stops them, never an amount (VAN-5106). The gauge
   `vantage.ai.spend` reports each person's spend today and this month,
   by the person's id, and `vantage.sprout.turns.limited` counts the
   turns a limit cut short. `vantage.sprout.turns.moved` counts the turns

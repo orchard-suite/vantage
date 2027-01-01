@@ -9,7 +9,6 @@
 import { useState } from 'react';
 import { WebLink } from '../kit/web-link.tsx';
 import { stateWord, type DeskModel, type EntryView, type ShippedView } from '../../../hub/src/web/desk-model.ts';
-import { money, spendOf } from '../../../hub/src/floor/words.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { Segmented } from '../kit/controls.tsx';
@@ -122,14 +121,10 @@ function Shipped({ list }: { readonly list: readonly ShippedView[] }) {
 
 function Working({ m }: { readonly m: DeskModel }) {
   const f = m.floor;
-  const spend = spendOf([...f.working, ...f.stopped])
-    .map((x) => money(x.amount, x.currency))
-    .join(', ');
   return (
     <>
       <p className="df-sum">
         <span>{f.working.length ? `${f.working.length} at work` : 'Nobody at work'}</span>
-        {spend ? <span className="df-spend">{spend}</span> : null}
         <a className="link" href={buildersHref()}>
           All runs
         </a>

@@ -31,8 +31,6 @@ import { moversOf } from '../tracking/movers.ts';
 import { moverText } from '../tracking/mover.ts';
 import { askStands } from '../tracking/run-asks.ts';
 
-export { spendOf } from './words.ts';
-
 /** Where a run stands: working now, stopped before it finished, or finished. */
 export type FloorState = 'working' | 'stopped' | 'finished';
 
