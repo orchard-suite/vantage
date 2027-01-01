@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.184.11](https://github.com/orchard-suite/vantage/compare/v11.184.10...v11.184.11) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** open a builder on a start past a wait ([b62c218](https://github.com/orchard-suite/vantage/commit/b62c218b403ff5661d17c87271d6bc3ac48bfa52))
+
 ## [11.184.10](https://github.com/orchard-suite/vantage/compare/v11.184.9...v11.184.10) (2027-01-01)
 
 ### Bug Fixes
