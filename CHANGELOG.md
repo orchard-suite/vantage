@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.188.2](https://github.com/orchard-suite/vantage/compare/v11.188.1...v11.188.2) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** show a practice's whole screen on a desktop ([ff2552b](https://github.com/orchard-suite/vantage/commit/ff2552b6a47e60d6a9b0a72f66042ef6433909e9))
+* **vantage:** show a team's name on a request's page ([1c00c25](https://github.com/orchard-suite/vantage/commit/1c00c254a2a12da1d563f017100f97f438c67d7c))
+
 ## [11.188.1](https://github.com/orchard-suite/vantage/compare/v11.188.0...v11.188.1) (2027-01-01)
 
 ### Bug Fixes
