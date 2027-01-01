@@ -22,6 +22,7 @@ export interface MoneyItemRow {
   readonly worked: string;
   readonly long: number;
   readonly restarts: number;
+  /** In dollars, or `no price` where its runs named none, as on a plan paid by the month. */
   readonly spent: string;
 }
 
@@ -64,6 +65,6 @@ export async function moneyItems(ctx: AppContext, orgId: string, month: Date, ca
     sums.set(at, row);
   }
   // Work that has only just begun has nothing to say yet.
-  const rows = [...sums].filter(([, r]) => r.worked >= 1 || r.usd > 0).sort(([, a], [, b]) => b.usd - a.usd || b.worked - a.worked).map(([id, r]): MoneyItemRow => ({ id, title: r.title, ...(r.key ? { key: r.key } : {}), ...(r.href ? { href: r.href } : {}), worked: spanText(r.worked), long: r.long, restarts: r.restarts, spent: `$${r.usd.toFixed(2)}` }));
+  const rows = [...sums].filter(([, r]) => r.worked >= 1 || r.usd > 0).sort(([, a], [, b]) => b.usd - a.usd || b.worked - a.worked).map(([id, r]): MoneyItemRow => ({ id, title: r.title, ...(r.key ? { key: r.key } : {}), ...(r.href ? { href: r.href } : {}), worked: spanText(r.worked), long: r.long, restarts: r.restarts, spent: r.usd > 0 ? `$${r.usd.toFixed(2)}` : 'no price' }));
   return { rows, caps: { answer: `${plain(caps.turn_usd)}${caps.big_job_usd > caps.turn_usd ? `, up to ${plain(caps.big_job_usd)}` : ''}`, builder: plain(caps.builder_usd) } };
 }

@@ -71,7 +71,7 @@ This is the part of the page to look at every day.
 
 ## See how the work went {#pulse}
 
-Open an item that an agent works on. The card at the top says what it does now. Under that is its pulse, oldest on the left: green where it worked, striped amber where it waited for a person, and a thin line where it was paused.
+Open an item that an agent works on. The card at the top says what it does now. Under that is its pulse, oldest on the left: green where it worked, striped amber where it waited for a person, and a thin line where it was paused or waited for something to finish.
 
 ![An item's card with the pulse of its work](pictures/item-pulse.webp)
 

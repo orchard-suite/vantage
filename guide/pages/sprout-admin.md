@@ -180,10 +180,10 @@ Open **Admin**, press **Limits**, then **By work item**.
 
 | Column | What it tells you |
 |---|---|
-| **Worked** | How long builders worked on it in the month |
-| **Long stretches** | How many times one worked for a long time without a pause |
+| **Worked** | How long builders worked on it in the month. Time they waited is not in it |
+| **Long stretches** | How many times one took many steps in one go |
 | **Restarts** | How many times one was cut short and went on by itself |
-| **Spent** | What it cost |
+| **Spent** | What it cost. **no price** means the work ran on a plan that is paid by the month |
 
 Look at an item with many restarts first. It may be too large for one item.
 
