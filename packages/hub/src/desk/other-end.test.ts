@@ -86,9 +86,9 @@ describe('what an act on a card will cause', () => {
     // Pass: it ships on proof, and nothing more comes to the owner.
     expect(await line('shipping')).toBe('It goes to Shipping. It moves on by itself once it is released. Nothing more comes to you.');
     // Fail: the agents build it again, and it comes back for the check.
-    expect(await line('building')).toBe("ADA-1 goes to Building. Your note is kept on ADA-1. Your agents read it when one picks it up. None starts now. It comes back to you at Verifying, to pass.");
+    expect(await line('building')).toBe('It goes to Building. Your note is kept here. Your agents read it when one picks this up. None starts now. It comes back to you at Verifying, to pass.');
     // Fail the design: its plan waits on the owner's approval before any build.
-    expect(await line('shaping')).toBe('ADA-1 goes to Shaping. Your note is kept on ADA-1. No agent will read it: none is set to pick this up. Then ADA-1 waits on you, at Shaping, to approve.');
+    expect(await line('shaping')).toBe('It goes to Shaping. Your note is kept here. No agent will read it: none is set to pick this up. Then it waits on you, at Shaping, to approve.');
   });
 
   test("a card names each move the reader's role draws and the gate closes, with the gate's reason", async () => {

@@ -12,6 +12,14 @@ export function cardBox(card: Pick<AskCard, 'kind' | 'step' | 'choices' | 'pictu
   return card.choices.length ? 'Or answer in your own words, or paste a picture' : 'Your answer, in words or a pasted picture';
 }
 
+/** A header the hub gives a card whose asker wrote none: it says what kind of card it is, and nothing of what it asks. */
+const KIND_ONLY = /^(?:Question|Step|A step for you)$/;
+
+/** A card's title in its asker's own words, where they wrote one. */
+export function titleOf(card: Pick<AskCard, 'header'>): string | undefined {
+  return card.header && !KIND_ONLY.test(card.header) ? card.header : undefined;
+}
+
 /** What a card says before it asks: what happened, and what is wrong or at stake, as one short paragraph. */
 export function opensWith(card: Pick<AskCard, 'before' | 'why'>): string {
   return [card.before, card.why].filter(Boolean).join(' ');

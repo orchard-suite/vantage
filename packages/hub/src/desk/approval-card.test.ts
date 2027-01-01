@@ -50,7 +50,7 @@ describe('an approval card', () => {
     expect(card!.text).toStartWith('**Is the design for "Queue the orders" good enough to build?**');
     // The hub's three lines: what led here, what each choice starts, and what stays stuck.
     expect(card!.before).toStartWith('You ');
-    expect(card!.silent).toBe('With no answer, nobody goes on with it. It stays in Shaping.');
+    expect(card!.silent).toBe('With no answer, nobody goes on with it.');
     expect(card!.choices.map((c) => [c.label, c.note])).toEqual([['Approve', undefined], ['Decline', 'needed']]);
     for (const c of card!.choices) expect(c.then!.length).toBeGreaterThan(20);
     expect(card!.choices[0]).toMatchObject({ line: 'The design is good to build as it reads.', pick: true, because: 'ada@example.com wrote the design and asks for your yes.' });

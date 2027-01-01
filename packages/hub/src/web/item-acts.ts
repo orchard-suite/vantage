@@ -20,7 +20,7 @@
  */
 import { startingWords } from '@vantage/layout';
 import { runHref, waitWords } from '../floor/words.ts';
-import { sentenceOf } from '../tracking/card-box.ts';
+import { sentenceOf, titleOf } from '../tracking/card-box.ts';
 import type { AskCard, QuestionCard } from '../tracking/questions.ts';
 import type { StartAhead } from '../tracking/start.ts';
 import { NEEDS_SOMEONE } from '../tracking/run-shape.ts';
@@ -297,12 +297,12 @@ export function oneCard(m: ItemFacts): OneCard {
     if (q) {
       const asked = live?.outcome === 'waiting';
       if (runs?.more?.length) return { at: 'answer', pill: ['Needs you', 'ask'], say: `It waits on ${asksOf([q, ...runs.more])}.`, say2: `${asked ? 'The agent building it stopped to ask. ' : ''}It goes on when each one is done.`, embed: 'question', bar: retry, ends: 'none' };
-      const title = q.header && q.header !== 'Question' && q.header !== 'Step' ? q.header : undefined;
+      const title = titleOf(q);
       // The question is the card's sentence when it is one plain line; else its few words are, and it is read whole under them.
-      const ask = q.step ? undefined : sentenceOf(q.text);
+      const ask = q.step || q.start || (q.fields?.length && title) ? undefined : sentenceOf(q.text);
       return q.step
-        ? { at: 'step', pill: ['Needs your step', 'ask'], say: title ?? 'It needs a step only you can do.', say2: asked ? 'The agent building it stopped to ask. It goes on when you are done.' : 'It goes on when you are done.', embed: 'question', note: 'Only you can do this step.', bar: retry, ends: 'none' }
-        : { at: 'answer', pill: ['Needs your answer', 'ask'], say: ask ?? title ?? 'It needs your answer.', asked: { ask: !!ask, why: !asked && !!q.why }, say2: asked ? 'The agent building it stopped to ask. It goes on when you pick.' : (q.why ?? 'It goes on when you answer.'), embed: 'question', note: q.choices.length ? 'One press answers it.' : undefined, bar: retry, ends: 'none' };
+        ? { at: 'step', pill: ['Needs your step', 'ask'], say: title ?? `It needs ${(q.steps?.length ?? 1) > 1 ? `${num(q.steps!.length).toLowerCase()} things` : 'one thing'} only you can do.`, say2: asked ? 'The agent building it stopped to ask. It goes on when you are done.' : 'It goes on when you are done.', embed: 'question', bar: retry, ends: 'none' }
+        : { at: 'answer', pill: ['Needs your answer', 'ask'], say: ask ?? title ?? 'It needs your answer.', asked: { ask: !!ask, why: !asked && !!q.why }, say2: asked ? 'The agent building it stopped to ask. It goes on when you pick.' : (q.why ?? 'It goes on when you answer.'), embed: 'question', note: q.choices.length && !q.fields?.length ? 'One press answers it.' : undefined, bar: retry, ends: 'none' };
     }
     // 2. An approval that waits on the reader, on its own card (VAN-0014 point 11).
     const [yes, ...more] = runs?.approvals ?? [];

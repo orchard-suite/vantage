@@ -175,7 +175,7 @@ describe('insights', () => {
     const ended = (await findItem(t.ctx, a, 'ADA-1')).item;
     expect(ended.state).toBe('dismissed');
     const note = (await t.ctx.db.query<{ note: string }>("select e.data ->> 'note' as note from item_events e join items i on i.id = e.item_id where i.key = 'ADA-1' and e.type = 'moved'"))[0]!.note;
-    expect(note).toContain('VAN-3088');
+    expect(note).toContain('shown to them in their own work');
     expect((await openInsights(t.ctx, a, 'payments')).total).toBe(0);
   });
 

@@ -10,16 +10,16 @@ import type { AskCard } from '../../../hub/src/tracking/questions.ts';
 import type { QuestionField } from '../../../mcp/src/ask-fields.ts';
 import { AskWords } from './ask-words.tsx';
 import { PictureButton, PictureRow, usePictures } from '../frame/comments/pictures.tsx';
-import { opensWith } from '../../../hub/src/tracking/card-box.ts';
+import { afterSentence } from '../../../hub/src/tracking/card-box.ts';
 import { askAt } from '../lib/anchor.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
-import { CardTop } from './item-card-top.tsx';
+import { CardHead, type Host } from './item-card-top.tsx';
 import { AgentFold } from './item-choices.tsx';
 
 const INPUT: Readonly<Record<NonNullable<QuestionField['kind']>, string>> = { text: 'text', lines: 'text', number: 'number', email: 'email', url: 'url' };
 
-export function FieldsQuestion({ card, fields, onDone, act }: { readonly card: AskCard; readonly fields: readonly QuestionField[]; readonly onDone?: ((said: string) => void) | undefined; readonly act?: ReactNode }) {
+export function FieldsQuestion({ card, fields, onDone, act, host }: { readonly card: AskCard; readonly fields: readonly QuestionField[]; readonly onDone?: ((said: string) => void) | undefined; readonly act?: ReactNode; readonly host?: Host | undefined }) {
   const w = useWrite({ once: true });
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   const [words, setWords] = useState('');
@@ -38,18 +38,16 @@ export function FieldsQuestion({ card, fields, onDone, act }: { readonly card: A
     if (!words.trim() && !pics.all.length) return;
     void w.run('POST', card.api, { ...(card.id ? { question: card.id } : {}), text: words.trim() || 'I cannot give these. The picture shows why.', ...shown }, after('Sent why you cannot.'));
   };
+  const text = host?.ask ? afterSentence(card.text) : card.text;
   const set = (name: string, v: string): void => setValues((old) => ({ ...old, [name]: v }));
   return (
-    <div className={`iq iq-card ${pics.over}`} {...askAt(card.id)} {...pics.target}>
-      <div className="iq-head">
-        <CardTop act={act}>
-          <h2 className="iq-h">{card.header}</h2>
-        </CardTop>
-        {opensWith(card) ? <p className="iq-why">{opensWith(card)}</p> : null}
-      </div>
-      <div className="iq-text">
-        <AskWords text={card.text} />
-      </div>
+    <div className={`iq iq-card${host ? ' in' : ''} ${pics.over}`} {...askAt(card.id)} {...pics.target}>
+      <CardHead card={card} act={act} host={host} />
+      {text ? (
+        <div className="iq-text">
+          <AskWords text={text} />
+        </div>
+      ) : null}
       <form className="iq-box iq-fields" onSubmit={send}>
         {fields.map((f) => (
           <label key={f.name} className="iq-field">

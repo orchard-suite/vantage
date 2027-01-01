@@ -76,20 +76,22 @@ export interface Short {
   readonly slot?: Element | null | undefined;
 }
 
-/** Whether a card holds anything a short card keeps behind "More about this". */
+/** Whether a card holds anything a short card keeps behind "More about this". A form and a Start card are read whole there, so they keep nothing back. */
 export function hasMore(card: AskCard): boolean {
-  return !!(card.before || card.why || card.silent || card.detail || card.first?.length || card.ways || card.then || card.outcome || card.choices.some((c) => c.because || c.then || (card.kind === 'approval' && (c.line || c.note))));
+  return !card.start && !card.fields?.length && !!(card.before || card.why || card.silent || card.detail || card.first?.length || card.ways || card.then || card.outcome || card.choices.some((c) => c.because || c.then || (card.kind === 'approval' && (c.line || c.note))));
 }
 
-type QuestionProps = { readonly card: AskCard; readonly onDone?: (said: string) => void; readonly dock?: DockStore; readonly short?: Short | undefined; /** What else the card's first line offers, at its end. */ readonly act?: ReactNode };
+type QuestionProps = { readonly card: AskCard; readonly onDone?: (said: string) => void; readonly dock?: DockStore; readonly short?: Short | undefined; /** The card sits in a card of its host's, whose headline is its title: it draws no frame and says no title of its own. */ readonly inside?: boolean; /** What else the card's first line offers, at its end. */ readonly act?: ReactNode };
 
 /** A question on an item, or a Start card, which asks for a press that starts new work rather than an answer. */
 export function ItemQuestion(props: QuestionProps) {
-  if (props.card.fields?.length) return <FieldsQuestion card={props.card} fields={props.card.fields} onDone={props.onDone} act={props.act} />;
-  return props.card.start ? <ItemStartCard card={props.card} start={props.card.start} onDone={props.onDone} act={props.act} /> : <AskQuestion {...props} />;
+  const { card, short, inside, onDone, act } = props;
+  const host = short ? { title: !!short.said, ...short.said } : inside ? { title: true } : undefined;
+  if (card.fields?.length) return <FieldsQuestion card={card} fields={card.fields} onDone={onDone} act={act} host={host} />;
+  return card.start ? <ItemStartCard card={card} start={card.start} onDone={onDone} act={act} host={host} /> : <AskQuestion {...props} />;
 }
 
-function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps) {
+function AskQuestion({ card, onDone, dock = shared, short, inside, act }: QuestionProps) {
   const w = useWrite({ once: true });
   // What picking a choice starts is on the choice only when the choices differ in it.
   const differ = new Set(card.choices.map((c) => c.then ?? '')).size > 1;
@@ -349,15 +351,15 @@ function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps)
     );
   }
   return (
-    <div className={`iq iq-card ${takes ? pics.over : ''}`} {...askAt(card.id)} {...(takes && !card.steps?.length ? pics.target : {})}>
-      {card.why || card.before || act ? (
+    <div className={`iq iq-card${inside ? ' in' : ''} ${takes ? pics.over : ''}`} {...askAt(card.id)} {...(takes && !card.steps?.length ? pics.target : {})}>
+      {opening || act ? (
         <div className="iq-head">
-          <CardTop act={act}>{card.why ? <h2 className="iq-h">{card.header}</h2> : null}</CardTop>
+          <CardTop act={act}>{card.why && !inside ? <h2 className="iq-h">{card.header}</h2> : null}</CardTop>
           {opening ? (
-              <p className="iq-why">
-                <PlaceWords text={opening} />
-              </p>
-            ) : null}
+            <p className="iq-why">
+              <PlaceWords text={opening} />
+            </p>
+          ) : null}
         </div>
       ) : null}
       {card.steps?.length ? (

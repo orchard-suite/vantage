@@ -5,6 +5,7 @@
  * reply), so the Desk holds no rule of its own: the stage only says which
  * call answers the row, and the hub decides as it always does.
  */
+import { titleOf } from '../tracking/card-box.ts';
 import { stepJob } from '../tracking/plan-ready.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -567,7 +568,8 @@ export function askOf(s: BareStage): string {
     case 'conflict':
       return s.row.title;
     case 'question':
-      return s.card.step ? 'This step is yours to do.' : 'Can you answer this?';
+      // The asker's own title is the headline, so the reader knows what it is about before they read on.
+      return titleOf(s.card) ?? (s.card.step ? 'This step is yours to do.' : 'Can you answer this?');
     case 'proposal':
       return 'Approve this roadmap change?';
     case 'insight':

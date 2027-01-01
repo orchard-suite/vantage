@@ -10,18 +10,17 @@
  */
 import { useState, type ReactNode } from 'react';
 import type { AskCard, CardChoice, StartCard } from '../../../hub/src/tracking/questions.ts';
-import { AskWords, PlaceWords } from './ask-words.tsx';
-import { opensWith } from '../../../hub/src/tracking/card-box.ts';
+import { AskWords } from './ask-words.tsx';
 import { askAt } from '../lib/anchor.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
-import { CardTop } from './item-card-top.tsx';
+import { CardHead, type Host } from './item-card-top.tsx';
 import { AgentFold, Choices } from './item-choices.tsx';
 
 /** The answer behind the choice that starts the work, whatever words its asker gave the button. */
 const START = 'Start';
 
-export function ItemStartCard({ card, start, onDone, act }: { readonly card: AskCard; readonly start: StartCard; readonly onDone?: ((said: string) => void) | undefined; readonly act?: ReactNode }) {
+export function ItemStartCard({ card, start, onDone, act, host }: { readonly card: AskCard; readonly start: StartCard; readonly onDone?: ((said: string) => void) | undefined; readonly act?: ReactNode; readonly host?: Host | undefined }) {
   const w = useWrite({ once: true });
   const [title, setTitle] = useState(start.title);
   const [done, setDone] = useState(start.done.join('\n'));
@@ -39,17 +38,8 @@ export function ItemStartCard({ card, start, onDone, act }: { readonly card: Ask
     void w.run('POST', card.api, { ...on, option: START, start: { title: title.trim(), done: lines, ...(template ? { template } : {}) } }, onDone ? () => onDone(`Started "${title.trim()}".`) : undefined);
   };
   return (
-    <div className="iq iq-card" {...askAt(card.id)}>
-      <div className="iq-head">
-        <CardTop act={act}>
-          <h2 className="iq-h">{card.header}</h2>
-        </CardTop>
-        {opensWith(card) ? (
-          <p className="iq-why">
-            <PlaceWords text={opensWith(card)} />
-          </p>
-        ) : null}
-      </div>
+    <div className={`iq iq-card${host ? ' in' : ''}`} {...askAt(card.id)}>
+      <CardHead card={card} act={act} host={host} />
       <div className="iq-text">
         <AskWords text={card.text} />
       </div>
