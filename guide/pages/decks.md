@@ -64,7 +64,7 @@ To see something small, put two fingers on the slide and spread them. Move the s
 
 Press **Notes** at the top left of the full screen. A second window opens with your notes, the next slide, and the clock. Keep it on your own screen, and put the slides on the other.
 
-To add notes, ask Sprout: "Write notes for each slide, for a ten minute talk."
+To add notes, ask Sprout: "Write notes for each slide, for a ten minute talk." A web address in your notes is a link you can press.
 
 ## Keys
 

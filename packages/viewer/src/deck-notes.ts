@@ -21,6 +21,25 @@ export function clock(seconds: number): string {
   return hh ? `${hh}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
 }
 
+const LINK = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>()]*[^\s<>().,:;!?'"]/g;
+
+/** Notes as the presenter reads them: their words as written, with each web address, bare or as `[words](address)`, a link that opens beside the deck. */
+export function linked(text: string): (string | HTMLAnchorElement)[] {
+  const out: (string | HTMLAnchorElement)[] = [];
+  let at = 0;
+  for (const m of text.matchAll(LINK)) {
+    if (m.index > at) out.push(text.slice(at, m.index));
+    const a = h('a', undefined, m[1] ?? m[0]);
+    a.href = m[2] ?? m[0];
+    a.target = '_blank';
+    a.rel = 'noopener';
+    out.push(a);
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) out.push(text.slice(at));
+  return out;
+}
+
 export class SpeakerPanel {
   readonly el = h('section', 'v-speaker');
   /** The bar's button that folds the panel. */
@@ -49,7 +68,7 @@ export class SpeakerPanel {
 
   /** Shows a slide's notes and the next slide's picture; `next` is undefined on the last slide. */
   show(notes: string | undefined, next: HTMLElement | undefined, nextTitle: string | undefined): void {
-    this.notes.textContent = notes?.trim() || 'No notes on this slide.';
+    this.notes.replaceChildren(...linked(notes?.trim() || 'No notes on this slide.'));
     this.notes.classList.toggle('none', !notes?.trim());
     if (next) {
       // The same frame comes back turned to the next slide; it stays where it is, so it never blanks.

@@ -1334,6 +1334,10 @@ slide. Write a whole deck with one `vantage_write`; change one slide with
 Notes: Walk it slowly. Everything after this line is the speaker's.
 ```
 
+A web address in the notes, bare or as `[words](address)`, is a link for
+the person who presents. A slide of its own HTML takes no press, so put a
+link people need in the notes too.
+
 Every slide is drawn in a layout. The hub picks it from what the slide
 holds; a first line `layout: <name>` names it instead.
 
