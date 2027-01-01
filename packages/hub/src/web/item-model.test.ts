@@ -122,6 +122,9 @@ describe('an item page in plain words', () => {
     expect([done({ grade: 'proven' })?.look, done({ grade: 'approved' })?.look, done({ grade: 'attested' })?.look]).toEqual(['certified', 'certified', 'word']);
     // Only proof it named and has not landed stays amber; none named is done on a word, calmly (VAN-3207).
     expect([done({ grade: 'attested', awaitsProof: true })?.look, done({ grade: 'attested', awaitsProof: true })?.line]).toEqual(['unproven', 'The proof it names has not certified it yet.']);
+    // A request is over when it is answered: nobody owes proof of an answer.
+    const answered = itemModel(undefined, base(card({ holders: [], state: 'resolved', stateText: 'resolved', class: 'done', grade: 'attested' }), { root: 'request' })).hero;
+    expect([answered?.head, `${answered?.eyebrow} ${answered?.line}`.includes('proof')]).toEqual(['Resolved.', false]);
     // A commit that landed is proof on its way: the page waits for its release, and never says nothing landed.
     const landed = evidenceRows([{ rel: 'proof', target: `commit:git.example.com/acme/shop@${'c'.repeat(40)}@2026-11-29T10:00:00Z` }]);
     const reported = itemModel(undefined, base(card({ holders: [], state: 'reported', stateText: 'reported done', class: 'done', grade: 'attested', awaitsProof: true }), { evidence: landed }));
