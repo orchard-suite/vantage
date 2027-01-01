@@ -74,6 +74,12 @@ test('a help desk comes whole: who asked and who was copied, what each comment m
   expect(t!.body).toContain(`](${inline.name})`);
   expect(JSON.stringify(batch)).not.toContain(PIXEL);
   expect(sent.sort()).toEqual(['/files/5-1', '/files/5-2', 'a picture in the mail']);
+  // A plain text may name its picture with spaces and brackets, which Markdown takes only when they are written as an address.
+  const spaced = await run(undefined, {
+    '/admin/projects/0-3/issues': [issue(2, { description: 'It shows ![](till (2).png){width=40%} now.' })],
+    '/issues/2-2/attachments': [{ id: '5-3', name: 'till (2).png', url: '/api/files/5-3?sign=x', size: 4, mimeType: 'image/png' }],
+  });
+  expect(spaced.batch.tickets![0]!.body).toBe('It shows ![](till%20%282%29.png) now.');
   expect(t!.attachments.every((a) => a.sha256)).toBe(true);
   expect(t!.history!.map((h) => h.changes[0])).toEqual([
     { field: 'Due Date', to: '2026-10-09' },
