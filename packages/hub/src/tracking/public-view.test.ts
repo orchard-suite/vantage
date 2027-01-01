@@ -12,7 +12,8 @@ import { align } from './align.ts';
 import { editNote } from './note-fix.ts';
 import { settleNote } from './note-thread.ts';
 import { answerQuestion, ask } from './questions.ts';
-import { find } from './read.ts';
+import { cardOf, find } from './read.ts';
+import { featureRows } from '../web/item-crossing.ts';
 import { suggest } from './suggest.ts';
 import { claim, finish } from './work.ts';
 import { attach, link, move, note, put, watch } from './write.ts';
@@ -318,4 +319,20 @@ describe('everything a person asked for, in one list (VAN-3155 point 14)', () =>
     await pageModel(t, '/?show=today', bob.headers, 'today');
     await pageModel(t, '/', ada.headers, 'today');
   });
+});
+
+test('the work on a feature is every item that names it, among others or alone, and never one its reader may not open', async () => {
+  const t = await shop();
+  const { ada, cy, slug } = t.made;
+  expect((await t.json(`/api/v1/workspaces/${slug}/grants`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: cy.principal.userId }) })).status).toBe(201);
+  const on = (kind: string, title: string, feature: string) => put(t.ctx, ada.principal, { kind, title, labels: { feature } }, title);
+  const { key } = await on('SW', 'Reprint a label', 'shop/labels, shop/till');
+  await on('SW', 'A label in two sizes', 'shop/labels');
+  await on('SW', 'The till reads a label', 'shop/till,shop/labels');
+  await on('SW', 'The till opens faster', 'shop/till-drawer');
+  await on('VLT', `The ${TEAM} ledger`, 'shop/labels');
+  const rows = async (p: Principal) => (await featureRows(t.ctx, p, await cardOf(t.ctx, p, await findItem(t.ctx, p, key)))).map((r) => [r.key, r.rest.map((x) => x.title).sort()]);
+  const two = ['A label in two sizes', 'The till reads a label'];
+  expect(await rows(ada.principal)).toEqual([['shop/labels', [...two, `The ${TEAM} ledger`]], ['shop/till', [two[1]!]]]);
+  expect(await rows(cy.principal)).toEqual([['shop/labels', two], ['shop/till', [two[1]!]]]);
 });

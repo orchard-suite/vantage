@@ -24,6 +24,7 @@ import { calendarDay, dayText, whenText } from '../day.ts';
 import { heroOf, type Hero } from './item-hero.ts';
 import { backSays } from './item-back.ts';
 import type { Look } from '../tracking/look.ts';
+import { crossingOf, type Crossing } from './item-crossing.ts';
 import { RUN_TEXT, type LinkGroup } from '../tracking/related.ts';
 import type { FootingChanges } from '../tracking/footing-changes.ts';
 import { proposalModel, workBody, type ProposalModel, type WorkBody } from './item-body.ts';
@@ -49,7 +50,7 @@ import { itemNotesModel } from './item-notes.ts';
 import type { NotesModel } from './notes-model.ts';
 import { itemUrl } from './work-views.ts';
 import { showcasePath } from '../tracking/showcase-rules.ts';
-import { embedsFrom, filesSay, fileView, type FileView } from './item-files.ts';
+import { commitsSays, embedsFrom, filesSay, fileView, type FileView } from './item-files.ts';
 import { forecastOf, type ItemForecast } from './item-forecast.ts';
 import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
@@ -151,7 +152,7 @@ export interface ItemModel {
   readonly source?: { readonly said: string; readonly ticket: string; readonly url: string };
   /** The reader's own comment it was filed for (VAN-5068). */
   readonly from?: CommentShown;
-  readonly partOf?: { readonly above: readonly ChainStep[]; readonly parent: ParentRef };
+  readonly partOf?: { readonly above: readonly ChainStep[]; readonly parent: ParentRef }; /** For a piece of work with no parts: where it sits among the rest of its epic and the product, which its card draws. */ readonly crossing?: Crossing;
   /** Who asked for it, when someone did. */
   readonly asker?: string;
   /** For a request, or an item someone else filed: how it came in, how its asker stands here, whose words it holds, and whether its owner has it to decide (VAN-5039). */ readonly filing?: Filing;
@@ -405,15 +406,6 @@ function shapeOf(m: ItemPageModel, all: readonly MoveModel[]): { readonly shape?
 /** What a link group is called on the page: a person says an item is blocked by another (VAN-5084). */
 const GROUP_TEXT: Readonly<Record<string, string>> = { 'Waits on': 'Blocked by' };
 
-/** Where its commits went, in a few words, for the fold that holds them. */
-function commitsSays(evidence: NonNullable<ItemPageModel['evidence']>): string | undefined {
-  const shas = new Set(evidence.map((x) => x.sha)).size;
-  if (!shas) return undefined;
-  const releases = evidence.filter((x) => x.kind === 'release');
-  const released = new Set(releases.map((x) => x.sha)).size;
-  return released === shas ? `All released in ${releases[0]!.name}` : released ? `${shas} landed, ${released} released` : `${shas} landed, none released yet`;
-}
-
 /** When it should be done, or when it ended, in the few words the side column has room for. */
 function whenOf(c: Card, m: ItemPageModel, forecast: ItemForecast | undefined, dropped: boolean, starts: boolean): ItemModel['when'] {
   if (c.class === 'done' || c.class === 'parked') return { label: cap(c.stateText), text: cap(dayText(c.since)) };
@@ -434,7 +426,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const flow = m.flowUrl ? { href: m.flowUrl, text: 'How it flows' } : m.lifecycleUrl ? { href: m.lifecycleUrl, text: 'How it moves' } : undefined;
   const label = (k: string): string | undefined => (typeof c.labels[k] === 'string' ? (c.labels[k] as string) : undefined);
   const horizon = c.inPlan?.horizon;
-  const size = label('size');
+  const size = label('size'), type = typeOf(c.labels['type'], c.kindName, m.root ?? null, !!r.partsTotal && !r.chain.length && !c.goal);
   const goal = c.goal ? goalModel(c.key, c.goal, { history: [], attestations: [], attests: false, ...m.goalPage, author: m.author }, r.workspace, c.title) : undefined;
   // A goal lists its children in its own section; its Parts keep only the way to add one.
   const shownParts = c.goal ? [] : r.parts;
@@ -469,11 +461,12 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     cls: c.class,
     api,
     ...(ws ? { href: itemUrl(ws.slug, c.key) } : {}),
-    kind: kindSaid(c), mark: { type: typeOf(c.labels['type'], c.kindName, m.root ?? null, !!r.partsTotal && !r.chain.length && !c.goal)!, facts: [...(label('priority') ? [`${cap(label('priority')!)} priority`] : []), ...(size ? [`Size ${size}`] : [])] },
+    kind: kindSaid(c), mark: { type, facts: [...(label('priority') ? [`${cap(label('priority')!)} priority`] : []), ...(size ? [`Size ${size}`] : [])] },
     ...(flow ? { flow } : {}),
     ...(ws && r.partsTotal ? { plan: partsHref(ws.slug, c.key) } : {}),
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.idle ? { idle: true as const } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}), ...(m.parent?.question ? { question: m.parent.question } : {}) } } } : {}),
+    ...(m.features ? { crossing: crossingOf(c, type.text, { features: m.features, epic: m.parent?.around, yours: new Set(m.blockers?.steps.flatMap((x) => (x.yours && x.about ? [x.about] : []))) }) } : {}),
     ...(c.asker ? { asker: c.asker, ...(c.filing ? { filing: c.filing } : {}) } : {}),
     ...(m.from ? { from: m.from } : {}),
     ...(m.got ? { got: { ...m.got, words: workBody(c.key, m.body, m.keys, m.files).lead?.html ?? `<p>${keyedHtml(c.title, m.keys)}</p>` } } : {}),

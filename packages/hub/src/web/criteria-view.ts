@@ -7,8 +7,8 @@
 import type { KeyLinks } from '@vantage/model';
 import { renderLine } from '@vantage/render';
 import { plainText } from '../decisions/lead.ts';
-import { dayOf } from '../day.ts';
-import { evidenceText, pictureSrc, type Criterion } from '../tracking/criteria.ts';
+import { calendarDay, dayOf } from '../day.ts';
+import { evidenceText, lineHow, lineWords, pictureSrc, type Criterion, type TickEvidence } from '../tracking/criteria.ts';
 import type { Prose } from './desk-stage-model.ts';
 
 /** A line of a Done when as a page draws it. */
@@ -17,6 +17,8 @@ export interface LineView {
   /** Its words alone, for a place that draws no links, such as a menu. */
   readonly text: string;
   readonly line: Prose;
+  /** For an open line only a picture meets: its words without the mark that says so. */
+  readonly pictured?: Prose;
   /** What met it, and the day; absent while it is open. */
   readonly met?: Prose;
   readonly picture?: { readonly src: string; readonly name: string };
@@ -25,6 +27,12 @@ export interface LineView {
 /** One line of Markdown as a page draws it; a key links where `links` names it. */
 export const lineProse = (markdown: string, links: KeyLinks = new Map()): Prose => ({ html: renderLine(markdown, links) });
 
+/** What met a line, as a page says it: a commit by its link, where it has one. */
+function proofText(e: TickEvidence): string {
+  const at = 'commit' in e ? /^([\w.-]+(?:\/[\w.-]+)+)@([0-9a-f]{7,40})$/.exec(e.commit) : null;
+  return at ? `Proven by [a commit](https://${at[1]}/commit/${at[2]})` : evidenceText(e);
+}
+
 /** A criterion as a page draws it. */
 export function lineView(key: string, c: Criterion, links?: KeyLinks): LineView {
   const e = c.tick?.evidence;
@@ -32,7 +40,8 @@ export function lineView(key: string, c: Criterion, links?: KeyLinks): LineView 
     n: c.n,
     text: plainText(c.text),
     line: lineProse(c.md ?? c.text, links),
-    ...(c.tick && e ? { met: lineProse(`${evidenceText(e)}, ${dayOf(c.tick.at)}`, links) } : {}),
+    ...(!c.tick && lineHow(c.text).how === 'picture' ? { pictured: lineProse(lineWords(c.md ?? c.text), links) } : {}),
+    ...(c.tick && e ? { met: lineProse(`${proofText(e)}, ${calendarDay(dayOf(c.tick.at))}`, links) } : {}),
     ...(e && 'picture' in e ? { picture: { src: pictureSrc(key, e)!, name: e.name } } : {}),
   };
 }

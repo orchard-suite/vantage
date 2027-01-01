@@ -14,8 +14,14 @@ import { standsOf } from '../tracking/go-stands.ts';
 import { itemTurn } from '../tracking/item-turn.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { plainText } from '../decisions/lead.ts';
+import type { EpicParts } from './item-crossing.ts';
+
+/** The most parts an item's page lists; past it the page names the read for the rest. */
+export const ITEM_PAGE_PARTS = 200;
 
 export interface ParentTurn {
+  /** Its parts as a page draws them, for a part's page that shows the rest of them. */
+  readonly around: EpicParts;
   /** Its parts the reader may see, and how many are done. */
   readonly parts: { readonly done: number; readonly total: number };
   /** It has started, and nobody works it or anything under it now. */
@@ -53,13 +59,13 @@ async function busyUnder(ctx: AppContext, id: string): Promise<boolean> {
 export async function parentTurn(ctx: AppContext, p: Principal, id: string): Promise<ParentTurn | undefined> {
   const f = await findItemById(ctx, p, id).catch(() => undefined);
   if (!f) return undefined;
-  const [{ turn }, related, busy] = await Promise.all([itemTurn(ctx, f.item, f.kind.definition), relatedOf(ctx, p, f, 0), f.item.class === 'in-progress' ? busyUnder(ctx, id) : true]);
+  const [{ turn }, related, busy] = await Promise.all([itemTurn(ctx, f.item, f.kind.definition), relatedOf(ctx, p, f, ITEM_PAGE_PARTS), f.item.class === 'in-progress' ? busyUnder(ctx, id) : true]);
   const who = turn?.person?.who;
   const asks = f.item.class !== 'done' && turn && who?.kind === 'user' && who.id === p.userId ? parentAsk(f.item.class, turn.text) : undefined;
   const text = asks ? f.item.questions.find((q) => q.to.some((o) => o.kind === 'user' && o.id === p.userId))?.text ?? f.item.questions[0]?.text : undefined;
   // A question leads with its ask in bold, then what it does and its risk; the card quotes the ask.
   const question = text ? plainText(text.split(/\n\s*\n/)[0] ?? text) : undefined;
-  return { parts: { done: related.partsDone, total: related.partsTotal }, ...(busy ? {} : { idle: true as const }), ...(asks ? { asks } : {}), ...(question ? { question } : {}) };
+  return { around: related, parts: { done: related.partsDone, total: related.partsTotal }, ...(busy ? {} : { idle: true as const }), ...(asks ? { asks } : {}), ...(question ? { question } : {}) };
 }
 
 /**

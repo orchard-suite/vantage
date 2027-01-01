@@ -391,6 +391,8 @@ export function oneCard(m: ItemFacts): OneCard {
     if (m.got) return { at: 'got', pill: ['Shipped', 'ready'], say: 'What you asked for is live.', bar: [mv(backMv, 'plain', 'This is not what I meant')], ends: 'none' };
     // 14. It ended: shipped, done on a word, or dropped.
     const h = m.hero;
+    // One piece of work says it in one line: what was met stands on its Done when, and a move back in the menu.
+    if (h?.look === 'certified' && m.crossing) return { at: 'shipped', row: worked, pill: ['Done', 'done'], say: `${m.state.text} ${m.since}${h.commits ? `, in ${plural(h.commits, 'commit')}` : ''}.`, bar: [], ends: 'none' };
     if (h?.look === 'certified') return { at: 'shipped', row: worked, pill: ['Done', 'done'], say: h.head, say2: h.line, nums: h.facts, bar: [mv(backMv, 'ghost')], ends: 'none' };
     if (h?.look === 'word') return { at: 'word', row: worked, pill: ['Done', 'ready'], say: m.findProof ? 'Done, on your word.' : "Done, on someone's word.", say2: h.line, bar: [m.findProof ? { kind: 'proof', tone: 'primary' } : undefined, mv(backMv, 'ghost')], ends: 'none' };
     if (h?.look === 'unproven') {

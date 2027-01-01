@@ -76,6 +76,7 @@ import { declareBuilders, SHED_ENV, seedLayers, seedPlaces, seedReads, seedToolU
 import { seedSpend } from './preview-seed-spend.ts';
 import { seedSearches } from './preview-seed-searches.ts';
 import { EPIC_RUNS, seedEpics } from './preview-seed-epic.ts';
+import { seedCrossing } from './preview-seed-crossing.ts';
 import { seedBadges } from './preview-seed-badges.ts';
 import { seedInsights } from './preview-seed-insights.ts';
 import { seedHolds } from './preview-seed-holds.ts';
@@ -532,6 +533,8 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedServiceDesk(t, (h, m, path, b) => call(t, h, m, path, b), ada, { orgId: DEFAULT_ORG, userId: bob.id });
   await seedNotes(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob, sam }, vantage, beacon.slug);
   await seedPulse(t, DEFAULT_ORG, sam.id);
+  // Last of all: its items take numbers after every one a picture names.
+  await seedCrossing(t, (h, m, path, b) => call(t, h, m, path, b), ada);
   return stage;
 }
 
