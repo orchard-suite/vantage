@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { PAGE_HEADER } from '../web/app-paths.ts';
 import type { View } from '../web/views.ts';
-import { dayOf } from '../day.ts';
+import { calendarDay, dayOf } from '../day.ts';
 import { seeded } from '../jobs/fixture.ts';
 import { readThing as read } from '../text/things.ts';
 import { parseAddress } from '../text/address.ts';
@@ -119,7 +119,7 @@ describe('the Showcases list', () => {
     // Its page: what it is about, the page in a frame, and its file to download.
     const one = (await draw(`/w/shop-floor/showcases/${old}`)).view;
     if (one?.kind !== 'showcase') throw new Error(`drew ${one?.kind}`);
-    expect([one.key, one.title, one.day, one.edition, one.by, one.item, one.list]).toEqual([old, 'Prices answer fast', 'Nov 3', 1, 'person', `/w/shop-floor/work/${old}`, '/w/shop-floor/showcases']);
+    expect([one.key, one.title, one.day, one.edition, one.by, one.item, one.list]).toEqual([old, 'Prices answer fast', calendarDay('2026-11-03'), 1, 'person', `/w/shop-floor/work/${old}`, '/w/shop-floor/showcases']);
     expect(one.frame).toMatch(new RegExp(`^/api/v1/items/${old}/files/[^/]+/view$`));
     expect(one.file).toBe(one.frame.replace(/\/view$/, ''));
     const file = await s.t.app.request(one.file, { headers: s.ada.headers });
