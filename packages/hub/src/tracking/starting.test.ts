@@ -4,6 +4,7 @@ import { startingWords, type Starting } from '@vantage/layout';
 import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
+import { carryOnWords } from '../sprout/carry-on.ts';
 import { cutOf } from '../sprout/resume.ts';
 import { hostedChats } from '../sprout/chats.ts';
 import { nameOn } from '../sprout/hosted-names.ts';
@@ -27,7 +28,7 @@ import { startAnswer, startItem } from './start.ts';
 import { answerPass } from './answer-go.ts';
 import { goLeadOf } from '../web/item-go.ts';
 import { wakingOf } from './waking.ts';
-import { answerQuestion, ask } from './questions.ts';
+import { answerQuestion, ask, withdrawQuestion } from './questions.ts';
 import { startingOf } from './starting.ts';
 import { nextUp } from '../floor/next.ts';
 import { append, HUB, stateById } from './store.ts';
@@ -253,12 +254,20 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     await w.press(w.two);
     await claim(w.t.ctx, w.session, w.two, undefined, 'c1');
     await link(w.t.ctx, w.session, w.two, { rel: 'waits-on', target: w.three }, 'wait');
+    await ask(w.t.ctx, w.session, w.two, 'Should the page show both prices?', 'q1', { header: 'Both prices', why: 'The page waits on it.', words: true, asks: 'yours' });
     await release(w.t.ctx, w.session, w.two, undefined, 'r1');
     await w.pass();
     expect(await w.chats(w.two)).toEqual([]);
-    expect((await startItem(w.t.ctx, w.p, w.two, true, 'n1')).line).toContain(`${w.two} starts now, past what it waits on`);
+    await withdrawQuestion(w.t.ctx, { ...w.session, run: 'run-b' }, w.two, { note: 'Both prices stay.' }, 'b1');
+    expect((await startItem(w.t.ctx, w.p, w.two, true, 'n1', 'Keep both prices.')).line).toContain(`${w.two} starts now, past what it waits on`);
     await w.pass();
     expect(await w.chats(w.two)).toHaveLength(1);
+    // One woken where it rests hears what was said with the start, and that its question is gone, until it takes the item up.
+    const told = async () => carryOnWords(w.t.ctx, (await findItem(w.t.ctx, w.p, w.two)).item);
+    expect(await told()).toContain('Your person started it again, and said:\nKeep both prices.');
+    expect(await told()).toContain('was taken back, so nothing waits on it: Both prices stay.');
+    await claim(w.t.ctx, w.session, w.two, undefined, 'c2');
+    expect(await told()).not.toContain('oth prices');
   });
 
   test('past the builder limit each start says its place, the newest press first, and takes the room in that order', async () => {

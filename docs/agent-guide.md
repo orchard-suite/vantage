@@ -11589,9 +11589,10 @@ it, and you do not watch it.
 - Start one item when your person tells you to: `{"item": "SW-12",
   "start": true, "note": "Start the cache first"}` on `vantage_item`,
   with their words in `note`, kept on the go (on `PUT /api/v1/items`,
-  `{"item": "SW-12", "start": true, "words": "..."}`). Start only the
-  items they named, each with its own call or in one call's actions. A
-  plan that runs has given its work a go already (guide#plans), so never
+  `{"item": "SW-12", "start": true, "words": "..."}`). Its builder reads
+  them as it begins, and as it is woken to go on. Start only the items
+  they named, each with its own call or in one call's actions. A plan
+  that runs has given its work a go already (guide#plans), so never
   start it item by item.
 - An epic is never a builder's (VAN-3211). An epic only groups work,
   and no builder is handed one. Start on an epic, an item at the top
