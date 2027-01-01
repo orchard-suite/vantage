@@ -530,7 +530,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, plan: d.plan };
     case 'go': {
       const { type: _t, ...given } = d;
-      return { ...s, go: goGiven(given, e.at, e.position), answer: spentGo(before.answer) };
+      // A start past its waits goes on now, so no session still waits to resume it: a builder opens in its place.
+      return { ...s, go: goGiven(given, e.at, e.position), answer: spentGo(before.answer), ...(d.past ? { waiter: null } : {}) };
     }
     case 'go-off':
       return { ...s, go: null };
