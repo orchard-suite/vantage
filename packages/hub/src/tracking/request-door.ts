@@ -39,9 +39,9 @@ export interface AskPlace {
   readonly person?: string;
 }
 
-/** Every space that takes requests from this person, by name: the shared ones that keep a request list, then the own space of each person they manage, by that person's name. */
+/** Every space that takes requests from this person, by name: the shared ones that keep a request list and take writes (a live copy of a tracker takes none), then the own space of each person they manage, by that person's name. */
 export async function placesToAsk(ctx: AppContext, p: Principal): Promise<AskPlace[]> {
-  const spaces = await ctx.dbRead.query<{ id: string; slug: string; name: string; own: boolean; email: string | null }>(`select w.id, w.slug, w.kind = 'personal' as own, u.email, case when w.kind = 'personal' then coalesce(u.display_name, u.email, w.name) else w.name end as name from workspaces w left join users u on u.id = w.owner_user_id where w.org_id = $1 and w.disabled_at is null and (w.kind <> 'personal' or u.disabled_at is null) and ${filesSql('w.id', '$2::text')} order by own, name, w.slug`, [p.orgId, p.userId]);
+  const spaces = await ctx.dbRead.query<{ id: string; slug: string; name: string; own: boolean; email: string | null }>(`select w.id, w.slug, w.kind = 'personal' as own, u.email, case when w.kind = 'personal' then coalesce(u.display_name, u.email, w.name) else w.name end as name from workspaces w left join users u on u.id = w.owner_user_id where w.org_id = $1 and w.disabled_at is null and not w.read_only and not exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) and (w.kind <> 'personal' or u.disabled_at is null) and ${filesSql('w.id', '$2::text')} order by own, name, w.slug`, [p.orgId, p.userId]);
   if (!spaces.length) return [];
   const shared = spaces.filter((s) => !s.own).map((s) => s.id);
   const doors = new Set((shared.length ? await kindsIn(ctx.dbRead, p.orgId, shared) : []).filter((k) => jobOf(k.definition) === 'request').map((k) => k.workspace_id));
