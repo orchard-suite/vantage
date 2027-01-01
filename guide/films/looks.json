@@ -151,9 +151,9 @@
     "height": 860
   },
   "pictures/badge-search.webp": {
-    "look": "014106c641c1c1e1",
+    "look": "01418646c7c1c1e5",
     "width": 640,
-    "height": 474
+    "height": 506
   },
   "pictures/badge-setting.webp": {
     "look": "000124a8181e1e00",
@@ -531,7 +531,7 @@
     "height": 596
   },
   "pictures/forecast-holds.webp": {
-    "look": "a0b03038b4303830",
+    "look": "a0b03038aa303830",
     "width": 298,
     "height": 500
   },
@@ -1155,7 +1155,7 @@
     "height": 560
   },
   "pictures/lists-board.webp": {
-    "look": "082c252c29242c18",
+    "look": "082c252c292c2c18",
     "width": 976,
     "height": 700
   },
@@ -1616,7 +1616,7 @@
     "look": "0d61213127b60000"
   },
   "pictures/practices/answer-a-question.json": {
-    "look": "0f82828282020604"
+    "look": "0f82828282060604"
   },
   "pictures/practices/answer-what-waits.json": {
     "look": "0f0a098898989898"
@@ -1625,7 +1625,7 @@
     "look": "0f09189898889818"
   },
   "pictures/practices/ask-sprout.json": {
-    "look": "5cd280c0808080c0"
+    "look": "5cd280c0808000c0"
   },
   "pictures/practices/comment-on-a-diagram.json": {
     "look": "5a00001292000040"
@@ -1646,13 +1646,13 @@
     "look": "0e22266676666500"
   },
   "pictures/practices/find-one-size.json": {
-    "look": "1404111313111212"
+    "look": "1404111313121212"
   },
   "pictures/practices/find-who-changed-it.json": {
     "look": "0c04242426202020"
   },
   "pictures/practices/give-a-tool.json": {
-    "look": "1572080b0b0a0a6e"
+    "look": "1572080b0b1a0a6a"
   },
   "pictures/practices/hide-a-panel.json": {
     "look": "035a5373410b480b"
@@ -1661,7 +1661,7 @@
     "look": "0626060320220415"
   },
   "pictures/practices/look-at-one-department.json": {
-    "look": "2c180828080b4a0a"
+    "look": "2c180828080a4a42"
   },
   "pictures/practices/make-a-dashboard.json": {
     "look": "030c0eac1c9c9c0c"
@@ -1679,7 +1679,7 @@
     "look": "180c860e0e880895"
   },
   "pictures/practices/move-later-to-next.json": {
-    "look": "1400121213313312"
+    "look": "1400121213313352"
   },
   "pictures/practices/open-a-box.json": {
     "look": "5a00001292000040"
@@ -1721,7 +1721,7 @@
     "look": "8c00202420606070"
   },
   "pictures/practices/see-as-someone.json": {
-    "look": "2c180828080b4a0a"
+    "look": "2c180828080a4a42"
   },
   "pictures/practices/see-goals-as-a-table.json": {
     "look": "0e44306000000000"
@@ -2073,7 +2073,7 @@
     "height": 1000
   },
   "pictures/road-add.webp": {
-    "look": "d0e0e9c8c861c9c1",
+    "look": "d0a0c8496163cbc1",
     "width": 772,
     "height": 460
   },
@@ -2088,7 +2088,7 @@
     "height": 207
   },
   "pictures/road-levels.webp": {
-    "look": "20a290306c6c6476",
+    "look": "20a2903274727a7c",
     "width": 976,
     "height": 460
   },
@@ -2151,12 +2151,12 @@
     ]
   },
   "pictures/road-past.webp": {
-    "look": "2c6c6c64667676f0",
+    "look": "36747272787ce080",
     "width": 976,
     "height": 280
   },
   "pictures/road-pick.webp": {
-    "look": "50b031b1802131c1",
+    "look": "50b080a1313333c1",
     "width": 772,
     "height": 500
   },
@@ -3121,7 +3121,7 @@
     "height": 83
   },
   "pictures/today-panels.webp": {
-    "look": "25a9a5f4202028c4",
+    "look": "25a8a5f4202028c4",
     "width": 1000,
     "height": 736
   },
@@ -3221,22 +3221,22 @@
     "height": 420
   },
   "pictures/work-display.webp": {
-    "look": "8181878ad08885c6",
+    "look": "8181878ad08885c2",
     "width": 416,
     "height": 740
   },
   "pictures/work-filter.webp": {
-    "look": "1d009393138392b0",
+    "look": "1d0093931383c0f0",
     "width": 776,
     "height": 640
   },
   "pictures/work-page.webp": {
-    "look": "4d00491919111818",
+    "look": "4d00491919191918",
     "width": 976,
     "height": 640
   },
   "pictures/work-pick.webp": {
-    "look": "51d0b031b1a131d1",
+    "look": "51d0b0802131b3d5",
     "width": 772,
     "height": 600
   },
@@ -3246,7 +3246,7 @@
     "height": 900
   },
   "pictures/work-set.webp": {
-    "look": "5151b0b1b3b33398",
+    "look": "5151b0823333b39c",
     "width": 772,
     "height": 600
   },
