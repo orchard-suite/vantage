@@ -125,6 +125,9 @@ const decoded = (s: string): string => {
   }
 };
 
+/** A file's name as a picture's address in Markdown, which takes no space and no loose bracket. */
+const asAddress = (name: string): string => encodeURIComponent(name).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
+
 /** A picture written into a mail's own HTML, as a file: YouTrack keeps none for it. */
 const DATA = /^data:([\w.+-]+\/[\w.+-]+)?(?:;[\w-]+=[^;,]*)*;base64,([\s\S]*)$/i;
 
@@ -162,8 +165,12 @@ class Files {
           return at;
         })
       : // YouTrack gives a picture's size in braces after it.
-        (said ?? '').replace(/(!\[[^\]\n]*\]\(([^)\n]*)\))(?:\{[^}\n]*\})?/g, (_, picture: string, name: string) => (drawn.add(decoded(name.trim())), picture));
-    const rest = sent.flatMap((f) => (f.name && !drawn.has(f.name) ? [`![${f.name.replace(/[[\]]/g, '')}](${encodeURIComponent(f.name).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)})`] : []));
+        (said ?? '').replace(/(!\[[^\]\n]*\])\(((?:[^()\n]|\([^()\n]*\))*)\)(?:\{[^}\n]*\})?/g, (_, words: string, src: string) => {
+          const name = decoded(src.trim());
+          drawn.add(name);
+          return `${words}(${this.files.some((f) => f.name === name) ? asAddress(name) : src})`;
+        });
+    const rest = sent.flatMap((f) => (f.name && !drawn.has(f.name) ? [`![${f.name.replace(/[[\]]/g, '')}](${asAddress(f.name)})`] : []));
     return [text, ...(rest.length ? [rest.join('\n')] : [])].filter((x) => x.trim()).join('\n\n');
   }
 }
