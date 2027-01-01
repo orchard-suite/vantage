@@ -240,7 +240,7 @@ async function seed(t: TestApp): Promise<Stage> {
   ];
   for (let i = 25; i < 27; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { ask: questions[i - 24], ...facts[i - 25]!, words: true, asks: 'yours' });
   // A step only Ada can do, as a card on the work it blocks (VAN-3188).
-  await fileStep(t.ctx, ada.principal, keys[4]!, { steps: [{ title: 'Sign in to the diagram store on the build host', body: 'Open the build host, run the sign-in command, and finish the prompt in your browser.', needs: 'sign-in', because: 'No tool signs in there as them.', blocks: 1, unseen: 'Only the build host knows who is signed in.', verify: 'Try what the step was for, and see it work.' }] }, crypto.randomUUID());
+  await fileStep(t.ctx, ada.principal, keys[4]!, { steps: [{ title: 'Sign in to the diagram store on the build host', body: 'Open the build host, run the sign-in command, and finish the prompt in your browser.', needs: 'sign-in', because: 'Only you have the sign-in.', blocks: 1, unseen: 'Only the build host knows who is signed in.', verify: 'Try what the step was for, and see it work.' }] }, crypto.randomUUID());
   for (let i = 27; i < 32; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { to: 'done' });
   for (let i = 32; i < 34; i++) await call(t, ada.headers, 'POST', `/items/${keys[i]}/move`, { to: 'dropped', note: 'Folded into a larger item.' });
   for (const k of partKeys.slice(0, 3)) await start(k, ada);

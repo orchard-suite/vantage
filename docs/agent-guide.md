@@ -7833,7 +7833,7 @@ also says who reads it (guide#who-reads-a-request).
   dropped one ended.
   Each press counts against whoever wrote the card: a card that needs
   explaining was written badly.
-- `{"item": "SW-12", "task": {"steps": [{"title": "Approve the payment in the bank's app", "needs": "sign-in", "because": "The bank lets only them in, on their own phone.", "body": "Open the bank's app, go to Payments, and approve the newest one.", "blocks": 2, "check": {"connector": "bank", "path": "/payments/latest", "read": "$.state", "pass": ["sent"], "found": "The payment is sent."}}, {"title": "Plug the new disk into the build host", "needs": "body", "because": "The build host is in their closet.", "body": "Shut the host down, plug the disk into its free bay, and start it again.", "blocks": 1, "unseen": "Only the build host shows the disk.", "verify": "Read the build host's disks over its shell and see the new one."}, {"title": "Ask the carrier to resend the late pallet", "needs": "human", "because": "Only the carrier can resend it.", "body": "Write to the carrier's desk and ask them to resend pallet 4.", "blocks": 3, "unseen": "The carrier answers them by mail.", "verify": "Read the pallet's tracking page and see a new shipment."}, {"title": "Publish the status edition", "needs": "act", "blocks": 4, "act": "status"}]}}`
+- `{"item": "SW-12", "task": {"steps": [{"title": "Approve the payment in the bank's app", "needs": "sign-in", "because": "The bank lets only you in, on your own phone.", "body": "Open the bank's app, go to Payments, and approve the newest one.", "blocks": 2, "check": {"connector": "bank", "path": "/payments/latest", "read": "$.state", "pass": ["sent"], "found": "The payment is sent."}}, {"title": "Plug the new disk into the build host", "needs": "body", "because": "The build host is in your closet.", "body": "Shut the host down, plug the disk into its free bay, and start it again.", "blocks": 1, "unseen": "Only the build host shows the disk.", "verify": "Read the build host's disks over its shell and see the new one."}, {"title": "Ask the carrier to resend the late pallet", "needs": "human", "because": "Only the carrier can resend it.", "body": "Write to the carrier's desk and ask them to resend pallet 4.", "blocks": 3, "unseen": "The carrier answers them by mail.", "verify": "Read the pallet's tracking page and see a new shipment."}, {"title": "Publish the status edition", "needs": "act", "blocks": 4, "act": "status"}]}}`
   hands a person every step only they can do, at once (VAN-3188). An
   ask is never an item: the steps are one card on the item they block,
   with a row and a button for each, and no item is filed for them. A
@@ -7847,7 +7847,7 @@ also says who reads it (guide#who-reads-a-request).
   a vendor or a carrier), or `act`, an act the hub keeps from agents,
   named in `act` (`fold`, `status`, `undo-run`, `run`, `job`). A
   `body`, `sign-in`, or `human` step says in `because`, one line, why
-  only they can give it; the card shows it. `unseen` and `verify` sit
+  only they can give it, said to them as "you"; the card shows it. `unseen` and `verify` sit
   folded under "For the agent". It says in `body` where to
   do the act and how, with a link to each place it sends them
   (guide#writing-for-a-person), since its person opens the card cold: the hub
@@ -8005,9 +8005,9 @@ Bad:  step "Compare a build from the runner with one from the laptop"
 Good: read both builds yourself, line by line, and file each difference.
 
 Good: step "Plug the new disk into the build host", needs body,
-      because "The build host is in their closet.", blocks 1.
+      because "The build host is in your closet.", blocks 1.
 Good: step "Approve the payment in the bank's app", needs sign-in,
-      because "The bank lets only them in, on their own phone.".
+      because "The bank lets only you in, on your own phone.".
 Good: step "Ask the carrier to resend the pallet", needs human,
       because "Only the carrier can resend it.".
 ```
