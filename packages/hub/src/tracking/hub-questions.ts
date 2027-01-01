@@ -170,13 +170,14 @@ export const LET_GO = 'Let it go';
  */
 export function stoppedQuestion(within: string | undefined, goal: string, tries: number, ends: readonly string[] = [], host = true): HubQuestion {
   const how = ends.length ? `\n\n${ends.map((e) => `- ${e}`).join('\n')}` : ' Each time the agent stopped before the work was done.';
-  const again = host ? 'An agent starts on the item once more.' : 'Your session starts it again. The hub cannot: no machine of yours is a host (make one a host under Your machines, on Tokens and connections).';
+  const again = host ? 'An agent starts on the item once more.' : 'Your session starts it again. The hub cannot: no machine of yours is a host.';
+  const hosts = host ? '' : ' To let the hub start work by itself, make a machine a host under Your machines in Vantage.';
   return {
     text: `**Try ${goal} again, or let it go?** An agent started work on it ${tries} times and stopped each time.${how}`,
     shape: {
       header: STOPPED_HEAD,
       why: 'No agent starts this item again until you say.',
-      before: within ? `This item is one piece of ${within}. Agents stopped on it ${tries} times, so the hub starts it no more. The rest of it goes on without waiting.` : `You started this item, and agents stopped on it ${tries} times, so the hub starts it no more. The rest of your work goes on without waiting.`,
+      before: within ? `This item is one piece of ${within}. Agents stopped on it ${tries} times, so the hub starts it no more. The rest of it goes on without waiting.${hosts}` : `You started this item, and agents stopped on it ${tries} times, so the hub starts it no more. The rest of your work goes on without waiting.${hosts}`,
       silent: `With no answer, the item is not started again${within ? `, and ${within} stays open for it` : ''}.`,
       choices: [
         { label: TRY_AGAIN, line: again, then: host ? STARTS_NOW : 'The conversation that started it reads your answer and starts the item again.' },

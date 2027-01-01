@@ -10,6 +10,7 @@ import { useState, type FormEvent } from 'react';
 import { SPROUT_API, type ActOutcome, type Answer, type Ask, type HeldAct, type Question } from '../../../hub/src/sprout/contract.ts';
 import type { RunWaits } from '../../../hub/src/sprout/run-waits.ts';
 import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
+import { AskWords } from './ask-words.tsx';
 import { HeldActCard } from '../chat/timeline/held-act-row.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { useActs } from '../lib/acts.tsx';
@@ -127,7 +128,7 @@ function Questions({ id, questions, busy, answer }: { readonly id: string; reado
       {questions.map((q, i) => (
         <div key={q.question} className="iq-short" role="group" aria-label={q.question}>
           <div className="iq-text">
-            <ChatMarkdown text={q.question} lineBreaks />
+            <AskWords text={q.question} />
           </div>
           <div className="iq-opts">
             {q.options.map((o) => (

@@ -158,9 +158,12 @@ export function BadgeNewsCard({ me }: { readonly me: string }) {
           <a href={page} onClick={close}>
             See them big
           </a>
-          <button type="button" title="New badges then show only on your page. Change it under Preferences, Notifications." onClick={() => (void setShow('page'), close())}>
+          <button type="button" title="New badges then show only on your page." onClick={() => (void setShow('page'), close())}>
             Show fewer of these
           </button>
+          <a href="/settings/notifications#n-badges" onClick={close}>
+            Badge settings
+          </a>
         </footer>
       ) : null}
     </aside>

@@ -6,6 +6,8 @@
  * questions fold onto the item, and the Desk, the queue, the turn, and
  * the waiting fact read them there.
  */
+import { linkPlaces } from '../web/places.ts';
+import { refuseSentNowhere } from './sent-nowhere.ts';
 import { PLAIN_SHAPE, plainFaults, plainText, readPlain } from './explain-words.ts';
 import { requireWholeGround } from './ruling-ground.ts';
 import { CHOICE_LINE_MAX, FIELDS_MAX, FIELDS_SEND, QuestionFieldsSchema, STEP_LINE_MAX, fieldValues, type GrantAct, type HeldStepNeeds, type QuestionField } from '@vantage/mcp';
@@ -376,7 +378,8 @@ export function askedEvent(p: Pick<Principal, 'userId' | 'agent' | 'run'> | null
 }
 
 /**
- * A question names each item and record by its title (VAN-0005): the
+ * A question names each item and record by its title, and links each
+ * place in Vantage it sends its person to (VAN-0005): the
  * person opens it cold, and a key alone tells them nothing. Its words link
  * each key as `[KEY (Title)](url)`; its why and its choices, drawn as
  * plain text, read `KEY (Title)`. Only what the asker may open resolves.
@@ -384,9 +387,8 @@ export function askedEvent(p: Pick<Principal, 'userId' | 'agent' | 'run'> | null
 export async function titled(ctx: AppContext, p: Principal, text: string, shape: QuestionShape): Promise<{ readonly text: string; readonly shape: QuestionShape }> {
   const choices = shape.choices ?? [];
   const links = await linksFor(ctx, p, keysIn(text, shape.why ?? '', ...choices.flatMap((c) => [c.label, c.line])));
-  if (!links.size) return { text, shape };
   return {
-    text: linkKeys(text, links),
+    text: linkPlaces(linkKeys(text, links), ctx.config.PUBLIC_URL),
     shape: { ...shape, ...(shape.why ? { why: titleKeys(shape.why, links) } : {}), ...(shape.choices ? { choices: shape.choices.map((c) => ({ ...c, label: titleKeys(c.label, links), line: titleKeys(c.line, links) })) } : {}) },
   };
 }
@@ -409,6 +411,7 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   let checked: Awaited<ReturnType<typeof titled>>;
   try {
     plainQuestion(q);
+    if (isAgent(p)) refuseSentNowhere(q);
     refuseRunQuestion(q);
     // A person asks what they like; an agent asks one of three things, and the shape it keeps says which. A Start card asks for a step only the person can do: start work.
     if (shape?.work && (shape.choices || shape.words || shape.multi || shape.header)) throw badRequest(`a Start card's header and choices are the hub's: send ask, why, and work. ${START_SHAPE}`);

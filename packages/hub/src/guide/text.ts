@@ -7,6 +7,7 @@
  */
 import { guidePages } from '@vantage/model';
 import { HttpError } from '../http.ts';
+import { HELP_PLACES, placesText } from '../web/places.ts';
 import { guideHref, pageNamed, pageNumber, withLinks, type GuideBook, type GuidePage } from './book.ts';
 import { shippedFeatures, shippedGuide } from './shipped.ts';
 
@@ -23,6 +24,7 @@ export function helpOutline(b: GuideBook = shippedGuide(), lines = false): strin
   };
   return [
     `${HELP}: how Vantage ${b.version} works, for a person and for you. Read one page with vantage_read ${HELP}/<page>; look for words with vantage_find in: ${HELP}.`,
+    `${HELP_PLACES}: every page and preference a person can open, each with its link. Send a person to one only by that link.`,
     'Each page starts with the basics of a feature; the line --- ends them, and every detail follows.',
     ...b.guide.parts.flatMap((part) => [` ${part.name}`, ...part.pages.flatMap((id) => row(id, `${pageNumber(b, id)}. `))]),
   ];
@@ -50,6 +52,7 @@ export interface HelpThing {
 export function helpThing(name: string | undefined, origin: string, b: GuideBook = shippedGuide()): HelpThing {
   const base = origin.replace(/\/$/, '');
   if (name === undefined) return { address: HELP, title: b.name, version: b.version, text: helpOutline(b, true).join('\n'), link: `${base}${guideHref(b)}` };
+  if (helpAddress(name) === HELP_PLACES) return { address: HELP_PLACES, title: 'Every place in Vantage', version: b.version, text: placesText(base), link: base };
   const p = pageNamed(b, name);
   if (!p) throw new HttpError(404, `the guide has no page ${name}; vantage_outline ${HELP} lists them, and vantage_find in: ${HELP} looks for words`);
   const link = `${base}${guideHref(b, p.id)}`;

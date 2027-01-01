@@ -64,7 +64,7 @@ function PolicyForm({ m }: { readonly m: Model }) {
   };
   return (
     <>
-      <Sec id="approvals" title="Approvals" about="While one is on, a new or changed connector or publication sends nothing until an admin approves it in Connectors. One that carries a key, or that Vantage runs itself, always waits.">
+      <Sec id="approvals" title="Approvals" about={<>While one is on, a new or changed connector or publication sends nothing until an admin approves it in <a href="/admin/connectors">Connectors</a>. One that carries a key, or that Vantage runs itself, always waits.</>}>
         <Row label="Connectors wait for an admin" small={<Was now={s.approvals.connectors} deployment={d.approvals.connectors} />}>
           <Switch on={s.approvals.connectors} label="Connectors wait for an admin" onFlip={(on) => edit((x) => ({ ...x, approvals: { ...x.approvals, connectors: on } }))} />
         </Row>
@@ -245,7 +245,7 @@ function DefaultField({ row }: { readonly row: DefaultRow }) {
 function DefaultsForm({ m }: { readonly m: Model }) {
   const set = m.defaults.filter((d) => d.set !== null).length;
   return (
-    <Sec id="defaults" title="Defaults for everyone" {...(set ? { count: set } : {})} lead="What each person sees until they pick their own in Preferences. A person's own pick wins.">
+    <Sec id="defaults" title="Defaults for everyone" {...(set ? { count: set } : {})} lead={<>What each person sees until they pick their own in <a href="/settings/preferences">Preferences</a>. A person's own pick wins.</>}>
       {m.defaults.map((row) => (
         <DefaultField key={row.name} row={row} />
       ))}
