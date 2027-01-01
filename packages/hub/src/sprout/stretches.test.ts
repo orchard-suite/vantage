@@ -27,9 +27,12 @@ describe("a builder's work, folded into stretches", () => {
     expect(fold(idle)[0]!.then?.on).toBe('rest');
   });
 
-  test('a job it started and waits for ends the stretch, or a turn whose end was lost runs forever', () => {
+  test('a short job ends the stretch, hours on a long one count as worked, or a turn whose end was lost runs forever', () => {
     const job = [mark(0, 'turn.started'), mark(10, 'task.started', { ref: 't' }), mark(12, 'turn.ended')];
-    expect(shape(fold(job, { now: at(40) }))).toEqual([[iso(0), undefined, undefined, undefined, undefined]]);
+    expect(shape(fold(job, { now: at(20) }))).toEqual([[iso(0), undefined, undefined, undefined, undefined]]);
+    expect(shape(fold(job, { now: at(200) }))).toEqual([[iso(0), iso(12), undefined, 'job', undefined]]);
+    const back = [...job, mark(200, 'task.ended', { ref: 't' }), mark(200, 'turn.started'), mark(210, 'turn.ended')];
+    expect(shape(fold(back, { open: false }))).toEqual([[iso(0), iso(12), undefined, 'job', iso(200)], [iso(200), iso(210), undefined, undefined, undefined]]);
     expect(shape(fold([mark(0, 'turn.started')], { open: false, chats: [{ id: 'a', own: true, working: false, last: at(20) }] }))).toEqual([[iso(0), iso(20), undefined, undefined, undefined]]);
   });
 

@@ -2333,7 +2333,8 @@ export interface IndexTarget {
   - Money, by work item (`/admin/money/items?month=`, VAN-5106). One row
     for each item builders worked on in the month: how long they worked,
     how many stretches were long, how often one went on by itself after it
-    was cut, and what it spent, the costliest first. Work in a restricted
+    was cut, and what it spent, the costliest first, or that its runs named
+    no price. Work in a restricted
     area is one row together, and names nothing (VAN-2039). Under it are
     the two limits on one stretch, an answer's and a builder's, and each
     opens where it is set (`/admin/sprout/limits`). A price is shown here
@@ -6495,7 +6496,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   it has not heard. Work a builder of the hub's took shows its pulse in the
   card, in place of a running clock (VAN-5106): what it does now, each
   stretch it worked with its steps, darker where it has been long, and what it waited on
-  between two of them, striped where that was a person, folded to one
+  between two of them, striped where that was a person (a job of its own
+  that kept it idle past ten minutes is a wait, never work), folded to one
   line by the one drawer of runs (`runLane`). A press lists the parts with
   their times. It is read from the builder's conversations each time
   (`packages/hub/src/sprout/stretches.ts`, `GET /api/v1/items/:item/stretches`),

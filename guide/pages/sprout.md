@@ -142,9 +142,9 @@ Under the first line you see what it does now. Under that is its pulse: one line
 | In the pulse | What it means |
 |---|---|
 | A green block | It worked. Each small bar is a few minutes, and a taller bar is more steps |
-| A darker green | It has been at it for a long time. That is normal for bigger work |
+| A darker green | It took many steps in one go. That is normal for bigger work |
 | A striped amber block | It waited for a person, and for how long |
-| A thin line with a time | It was paused. Nothing ran |
+| A thin line with a time | It was paused, or waited for something to finish, such as a long test |
 | A block with a border | It works now |
 
 Press the pulse to see each part as a line, with when it began.
