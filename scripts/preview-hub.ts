@@ -89,6 +89,7 @@ import { seedLinks } from './preview-seed-links.ts';
 import { seedBoard } from './preview-seed-board.ts';
 import { MAIL_ENV, mailEndpoint } from './preview-seed-mail.ts';
 import { deskEndpoint, seedDesk } from './preview-seed-desk.ts';
+import { seedServiceDesk } from './preview-seed-service-desk.ts';
 import { approvalsEndpoint, seedApprovals } from './preview-seed-approvals.ts';
 import { createHubApp, sproutParts } from '../packages/hub/src/web/app.ts';
 import { holdStage, seedStage, STAGE_MODELS, type Stage } from './preview-agent.ts';
@@ -529,6 +530,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedMirror(t, (h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
   await seedSpots(t, (m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { ada: ada.email, bob: bob.email });
   await seedNotes(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob, sam }, vantage, beacon.slug);
+  await seedServiceDesk(t, (h, m, path, b) => call(t, h, m, path, b), ada, { orgId: DEFAULT_ORG, userId: bob.id }, { space: beacon.slug, kind: `${beacon.slug}/beacon-requests` });
   await seedPulse(t, DEFAULT_ORG, sam.id);
   return stage;
 }
