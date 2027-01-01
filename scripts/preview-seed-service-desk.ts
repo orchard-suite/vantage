@@ -1,9 +1,9 @@
 /**
  * What the guide's service desk pages show that no other seed holds: two
  * chats where Bob asks Sprout for something in place of the form (one a
- * help page and an open request answer, one Sprout files), the triage job
- * put in the stores' space and not yet turned on, and an app that may file
- * requests. Each chat names a request the other seeds made for Bob.
+ * help page and an open request answer, one Sprout files), and the triage
+ * job put in the stores' space and not yet turned on. Each chat names a
+ * request the other seeds made for Bob.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import type { EventBody } from '../packages/hub/src/sprout/contract.ts';
@@ -26,7 +26,7 @@ const said = (turn: string, text: string, ms: number): EventBody[] => [
   { kind: 'state', state: 'done' },
 ];
 
-export async function seedServiceDesk(t: TestApp, call: Call, ada: { readonly headers: Headers }, bob: Owner, app: { readonly space: string; readonly kind: string }): Promise<void> {
+export async function seedServiceDesk(t: TestApp, call: Call, ada: { readonly headers: Headers }, bob: Owner): Promise<void> {
   const chat = async (title: string, events: readonly EventBody[]): Promise<void> => {
     const c = await createConversation(t.ctx.db, bob, '', SHARED_HOST);
     await t.ctx.db.query('update sprout_conversation_rows set title = $2 where id = $1', [c.id, title]);
@@ -50,5 +50,4 @@ export async function seedServiceDesk(t: TestApp, call: Call, ada: { readonly he
   ]);
   await tell(t.ctx, bob.orgId, { name: 'triage', title: 'Triage', does: 'Sorts new requests', version: 3, runs: 'workspace', tools: 'hub at plan: hub', holds: [{ tool: 'hub', level: 'plan' }] });
   await call(ada.headers, 'POST', '/installs', { workspace: 'stores', template: 'triage', trigger: { on: 'triage', itself: true } });
-  await call(ada.headers, 'POST', '/apps', { clientId: 'shop-floor-app', name: 'Shop floor app', workspace: app.space, kinds: [app.kind] });
 }

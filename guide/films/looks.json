@@ -377,9 +377,9 @@
     "height": 652
   },
   "pictures/desk-accept.webp": {
-    "look": "0101410103110101",
-    "width": 508,
-    "height": 308
+    "look": "01c0c08080d48041",
+    "width": 480,
+    "height": 280
   },
   "pictures/desk-add-person.webp": {
     "look": "80c00e8286a280c0",
@@ -512,9 +512,9 @@
     "height": 190
   },
   "pictures/desk-same.webp": {
-    "look": "0101414101010101",
-    "width": 508,
-    "height": 262
+    "look": "0101c0c080808001",
+    "width": 480,
+    "height": 234
   },
   "pictures/desk-sprout.webp": {
     "look": "1898087018180407",

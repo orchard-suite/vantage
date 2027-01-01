@@ -1,7 +1,7 @@
 # The service desk: a request from both sides, the form, the queue, and what an owner sets.
 size: {width: 1300, height: 900}
 of: css main
-hide: ['.rail-recent']
+hide: ['.rail-recent', 'aside.bn']
 pictures:
   # One request, from both sides
   - name: desk-asker
@@ -60,9 +60,9 @@ pictures:
   # The steps of answering
   - {name: desk-card, at: /w/stores/work/STO-6, of: css .nw, pad: 14, headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
   - {name: desk-check, at: /w/stores/work/STO-6, of: css .item-case, pad: 14, crop: {height: 640}, box: ['css .item-case [role=menu] button:has-text("Align it with Sprout")'], steps: [{press: 'css .item-case .item-more > summary'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
-  - {name: desk-accept, at: /w/stores/work/STO-6, of: 'css dialog[open]', pad: 14, steps: [{press: 'css .nw button:text-is("Accept") >> nth=0'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
+  - {name: desk-accept, at: /w/stores/work/STO-6, of: 'css dialog[open]', pad: 0, steps: [{press: 'css .nw button:text-is("Accept") >> nth=0'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
   - {name: desk-decline, at: /w/stores/work/STO-6, of: css .item-case, pad: 14, crop: {height: 260}, steps: [{press: 'css .nw button:text-is("Decline") >> nth=0'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
-  - {name: desk-same, at: /w/stores/work/STO-6, of: 'css dialog[open]', pad: 14, steps: [{press: 'css .nw button:has-text("It is a duplicate") >> nth=0'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
+  - {name: desk-same, at: /w/stores/work/STO-6, of: 'css dialog[open]', pad: 0, steps: [{press: 'css .nw button:has-text("It is a duplicate") >> nth=0'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
   - {name: desk-found, at: /w/beacon/work/BCN-110, size: {width: 1300, height: 2000}, of: css .item-case, pad: 14, steps: [{press: 'css #alignment .fo-t'}]}
   # The steps of setting it up
   - {name: desk-who, at: /settings/spaces/stores, size: {width: 1100, height: 2400}, of: 'css #sp-members', pad: 14, box: ['text "Everyone in the organization"'], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
