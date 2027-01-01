@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.186.4](https://github.com/orchard-suite/vantage/compare/v11.186.3...v11.186.4) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** show no amounts on two work pages ([cd271f5](https://github.com/orchard-suite/vantage/commit/cd271f54ed50d734f71756fd56d450496064b795))
+
 ## [11.186.3](https://github.com/orchard-suite/vantage/compare/v11.186.2...v11.186.3) (2027-01-01)
 
 ### Bug Fixes
