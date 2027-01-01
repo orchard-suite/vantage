@@ -3,11 +3,14 @@
  * still open, and at `chats/<id>` what was said in one, each part under a
  * heading a link can name, `chats/<id>#you-12`. The agent of any of the
  * person's chats reads them, and so does the person's agent on a machine;
- * nobody reads another person's. Writing to `chats/<id>` sends that chat a
+ * no agent reads another person's. Writing to `chats/<id>` sends that chat a
  * message (chat-send.ts).
  *
  * A chat that read a restricted area holds what is there, so reading it
  * marks the reader as the area would (areas/mark.ts).
+ *
+ * `chats/keeping` says how the chats are kept (records.ts), for an agent
+ * whose person asks.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -22,6 +25,8 @@ import { chiefToday } from './chief.ts';
 import { calledIn } from './persona-follow.ts';
 import type { ConversationState, ConversationSummary } from './contract.ts';
 import { markedSummaries } from './marks.ts';
+import { keepingFacts, recordsSettings } from './records.ts';
+import { retentionDays } from './retention.ts';
 import { eventsAfter, ownConversation, type ConversationRow, type Owner } from './store.ts';
 import { Transcript } from './transcript.ts';
 
@@ -30,6 +35,8 @@ export const CHATS = 'chats';
 export const CHIEF = 'chief';
 /** The chat the caller is in, by a name it need not look up. */
 export const THIS = 'this';
+/** How the person's chats are kept, beside them. */
+export const KEEPING = 'keeping';
 
 /** The most of one chat a read gives, in bytes: the newest of it. */
 const CHAT_BYTES = 400_000;
@@ -180,9 +187,19 @@ async function chatText(ctx: AppContext, p: Principal, row: ConversationRow): Pr
   return out.text(CHAT_BYTES);
 }
 
-/** `chats`, or `chats/<id>`. */
+/** `chats/keeping`: how the person's chats are kept, and the one the caller is in. */
+async function keepingText(ctx: AppContext, p: Principal, o: Owner): Promise<string> {
+  const [r, days, here] = await Promise.all([recordsSettings(ctx.db, o.orgId), retentionDays(ctx, o.orgId), p.conversation ? ownConversation(ctx.db, o, p.conversation) : undefined]);
+  return keepingFacts(r, days, here);
+}
+
+/** `chats`, `chats/keeping`, or `chats/<id>`. */
 export async function chatsThing(ctx: AppContext, p: Principal, rest: string | undefined): Promise<{ address: string; version: string; text: string }> {
   const o = await ownerOf(ctx, p);
+  if (rest === KEEPING) {
+    const text = await keepingText(ctx, p, o);
+    return { address: `${CHATS}/${KEEPING}`, version: (await sha256(text)).slice(0, 16), text };
+  }
   const row = rest ? await chatNamed(ctx, p, o, rest) : undefined;
   const text = row ? await chatText(ctx, p, row) : await chatsText(ctx, p, o);
   return { address: row ? chatAddress(row.id) : CHATS, version: (await sha256(text)).slice(0, 16), text };

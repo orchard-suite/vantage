@@ -43,7 +43,6 @@ import { rate } from './corrections.ts';
 import { dropCut, resumeLater, resumeTurn } from './resume.ts';
 import { ChangeSchema, changePlace } from './list.ts';
 import { searchConversations } from './search.ts';
-import { keepingLine, recordsSettings } from './records.ts';
 import { today } from './day.ts';
 import type { SproutChats } from './chats.ts';
 import { EFFORT_LABELS } from './levels.ts';
@@ -161,7 +160,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     place: { kind: 'other' },
     crumbs: [{ label: 'Sprout' }],
     over: about ? { label: about.title.charAt(0).toUpperCase() + about.title.slice(1), href: about.href } : { label: 'Today', href: '/' },
-    view: { kind: 'sprout', configured: chatsOn(await sproutSettings(ctx.db, orgId)), keeping: keepingLine(await recordsSettings(ctx.db, orgId), await retentionDays(ctx, orgId)), ...(conversation ? { conversation } : {}) },
+    view: { kind: 'sprout', configured: chatsOn(await sproutSettings(ctx.db, orgId)), ...(conversation ? { conversation } : {}) },
   });
 
   // The page: the new chat, and one conversation by its id.

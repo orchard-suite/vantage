@@ -6,7 +6,10 @@ import { bare, testUser } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { RETENTION_KEY, sweepConversations } from './retention.ts';
 import { append, createConversation, deleteConversations, listConversations } from './store.ts';
-import { keepingLine, recordsSettings, type Records } from './records.ts';
+import { keepingFacts, recordsSettings, type Records } from './records.ts';
+import { readThing } from '../text/things.ts';
+import { parseAddress } from '../text/address.ts';
+import { sproutPrincipal } from './principal.ts';
 import { looks, readRecord, searchRecords } from './record-reader.ts';
 
 async function person(ctx: AppContext, subject: string, admin = false): Promise<Principal> {
@@ -18,12 +21,11 @@ const age = (ctx: AppContext, id: string, days: number) => ctx.db.query(`update 
 const rows = async (ctx: AppContext, id: string) => (await ctx.db.query('select id from sprout_conversation_rows where id = $1', [id])).length;
 
 describe('Sprout conversations as records (VAN-5029)', () => {
-  test('an organization is private until it says otherwise, and the page says so', async () => {
+  test('an organization is private until it says otherwise', async () => {
     const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const r = await recordsSettings(ctx.db, ana.orgId);
     expect(r.mode).toBe('private');
-    expect(keepingLine(r, 90)).toMatch(/private: nobody else reads them, and a delete is final/);
     const c = await createConversation(ctx.db, own(ana), 'claude-test', SHARED_HOST);
     expect(await deleteConversations(ctx.db, own(ana), [c.id])).toEqual({ removed: [c.id], hidden: [] });
     expect(await rows(ctx, c.id)).toBe(0);
@@ -101,6 +103,20 @@ describe('Sprout conversations as records (VAN-5029)', () => {
     expect(await searchRecords(ctx.db, rita, { why: 'Audit' })).toEqual([]);
     await expect(readRecord(ctx.db, rita, before.id, 'Audit')).rejects.toMatchObject({ status: 404 });
     expect(await deleteConversations(ctx.db, own(ana), [before.id])).toEqual({ removed: [before.id], hidden: [] });
+    await ctx.db.close();
+  });
+
+  test('an agent asked how chats are kept reads the truth of its own chat, kept or not', async () => {
+    const { ctx } = await bare();
+    const ana = await person(ctx, 'ana');
+    const before = await createConversation(ctx.db, own(ana), 'claude-test', SHARED_HOST);
+    await records(ctx, ana, { floor_days: 400 });
+    const after = await createConversation(ctx.db, own(ana), 'claude-test', SHARED_HOST);
+    const told = async (id: string): Promise<string> => (await readThing(ctx, (await sproutPrincipal(ctx.db, ana.userId, id))!, parseAddress('chats/keeping'))).text;
+    expect(await told(before.id)).toContain('This chat is not kept as a record.');
+    const text = await told(after.id);
+    expect(text).toContain('This chat is kept as a record.');
+    expect(text).toContain('not before 400 days after it was last touched');
     await ctx.db.close();
   });
 });

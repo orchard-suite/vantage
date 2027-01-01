@@ -3066,7 +3066,8 @@ export interface IndexTarget {
   gate as the person's other calls, called as the person with Sprout
   named beside them. A
   conversation is the person's alone: no one else reads it, an admin
-  viewing as them included. It keeps every event in order with its
+  viewing as them included, unless the organization keeps it as a record
+  (VAN-5029). It keeps every event in order with its
   place (`seq`), follows the person from page to page and knows the page
   they wrote from, and several run at once. A message sent while a turn
   runs waits in a queue the person may edit or empty, or send now: a
@@ -3443,8 +3444,8 @@ export interface IndexTarget {
   `/sprout/records` with a reason, each look logged. Being an admin does
   not make a reader. A delete then hides a conversation from its person
   until the floor passes; one begun while the organization was private
-  stays private, and Sprout's page tells each person which way theirs are
-  kept. The Desk arrives read (VAN-5042 point 13) where an admin turns
+  stays private. No page tells a person which way theirs are kept; Sprout
+  answers one who asks from `chats/keeping`. The Desk arrives read (VAN-5042 point 13) where an admin turns
   `desk_read` on and a person turns it on for themselves: once each
   morning, in their own zone, a copy that runs Sprout reads their open
   Desk cards in one call with no tools, under a cost limit per read, and
