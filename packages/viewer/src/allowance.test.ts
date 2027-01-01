@@ -15,5 +15,10 @@ test('spending counts on the day, the month, and the organization, and a spent l
     expect(allowanceNote({ ...A, today: 10, orgMonth: 1000 }).stop).toContain('The organization has reached');
     expect(allowanceNote({ ...A, blocked: true }).stop).toBe('An admin turned the model off for you.');
   }
+  // the reader is never told an amount, near a limit or far from one (VAN-5106)
+  {
+    expect(allowanceNote(A)).toEqual({});
+    expect(allowanceNote({ ...A, today: 8.5 })).toEqual({ warn: "You have used 85% of today's limit." });
+  }
 });
 

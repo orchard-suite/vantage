@@ -4,10 +4,10 @@
  * a whole document, checks and lays it out, and asks once more when it is
  * not good enough; the draft then lands in the editor, unsaved, for the
  * author to adjust and create. Spend counts against the same limits as
- * revisions, and the page says what is left.
+ * revisions, and the page says when one is near or reached.
  */
 import { alertEl } from './alert.ts';
-import { allowanceNote, money, spend, tokens } from '../allowance.ts';
+import { allowanceNote, spend, tokens } from '../allowance.ts';
 import type { Allowance } from '../hub.ts';
 import { headers } from './http.ts';
 
@@ -104,7 +104,8 @@ export class Describe {
 
   private render(): void {
     const note = allowanceNote(this.allowance);
-    this.allow.textContent = note.stop ?? note.warn ?? note.line;
+    this.allow.textContent = note.stop ?? note.warn ?? '';
+    this.allow.hidden = !note.stop && !note.warn;
     this.allow.className = `f-hint${note.stop ? ' bad' : note.warn ? ' warn' : ''}`;
     this.go.disabled = this.running || Boolean(note.stop) || !this.text.value.trim();
     this.go.textContent = this.running ? 'Drawing' : 'Generate';
@@ -151,7 +152,7 @@ export class Describe {
     if (g.state === 'failed' || !g.yaml) return this.say(`No diagram this time: ${g.error ?? 'no reason given'}`, 'bad');
     this.host.draft(g.yaml);
     this.draftNote.replaceChildren();
-    this.draftNote.append(alertEl('info', [`Draft from ${g.model}, ${tokens(used)} tokens, ${money(g.costUsd)}.${g.summary ?? ''} It is not saved yet: adjust it, then create the diagram.`]));
+    this.draftNote.append(alertEl('info', [`Draft from ${g.model}, ${tokens(used)} tokens.${g.summary ?? ''} It is not saved yet: adjust it, then create the diagram.`]));
     this.say('The draft is in the editor.');
     this.mode(false);
     this.host.focusEditor();

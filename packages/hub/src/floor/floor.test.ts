@@ -19,7 +19,7 @@ import { listenerBeat } from '../tracking/wake.ts';
 import { createConversation } from '../sprout/store.ts';
 import { wakeId } from '../tracking/listener.ts';
 import { foldNews } from '../tracking/wake-outcome.ts';
-import { floorCounts, floorGroups, floorRuns, liveOn, spendOf } from './read.ts';
+import { floorCounts, floorGroups, floorRuns, liveOn } from './read.ts';
 import { laneState, restartOf } from '../web/floor-day.ts';
 import { runStatus } from './words.ts';
 import { agentCards, agentWhole } from './agents.ts';
@@ -93,7 +93,6 @@ describe('the Floor reads runs by where they stand', () => {
     expect(by.get('run-c')).toMatchObject({ state: 'stopped', stop: { how: 'stopped', by: 'author', resumable: true }, item: { key: 'AUTH-3' } });
     const g = floorGroups(runs);
     expect([g.working.map((r) => r.id), g.stopped.map((r) => r.id), g.finished.map((r) => r.id)]).toEqual([['run-a'], ['run-c'], ['run-b']]);
-    expect(spendOf(runs)).toEqual([{ currency: 'USD', amount: 1.5 }]);
     // A person who reads none of its items sees none of its runs, and not the agent.
     expect(await floorRuns(t.ctx, other.principal)).toEqual([]);
     expect(await agentCards(t.ctx, other.principal)).toEqual([]);

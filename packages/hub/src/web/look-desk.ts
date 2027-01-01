@@ -246,7 +246,6 @@ export const DESK_CSS = `
 .df-head{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:var(--fs-s)}
 .df-head h2{margin:0;font:var(--w-strong) var(--fs-l)/1.2 var(--font);color:var(--ink)}
 .df-head .link{margin-left:auto}
-.df-spend{font-variant-numeric:tabular-nums}
 .df .fcards{grid-template-columns:minmax(0,1fr)}
 .df-sub{margin:8px 0 0;font:var(--w-medium) var(--fs-s) var(--font);color:var(--muted)}
 .df-none{margin:0;color:var(--muted);font-size:var(--fs-s);line-height:1.5}
