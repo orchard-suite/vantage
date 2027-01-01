@@ -64,10 +64,10 @@ export const MONEY_CSS = `
 .mn-spaces .usd[aria-invalid]{border-color:var(--bad-line)}
 .mn-acts{display:flex;gap:8px;flex-wrap:wrap}
 .mn-acts .sp{flex:1}
-.mj-s0{fill:var(--path-blue);background:var(--path-blue)}
-.mj-s1{fill:var(--path-emerald);background:var(--path-emerald)}
-.mj-s2{fill:var(--path-amber);background:var(--path-amber)}
-.mj-s3{fill:var(--path-violet);background:var(--path-violet)}
+.mj-s0{fill:var(--series-1);background:var(--series-1)}
+.mj-s1{fill:var(--series-2);background:var(--series-2)}
+.mj-s2{fill:var(--series-3);background:var(--series-3)}
+.mj-s3{fill:var(--series-4);background:var(--series-4)}
 .mj-s-rest{fill:var(--bar);background:var(--bar)}
 .mj-plot{position:relative;padding-top:26px}
 .mj-flags{position:absolute;left:0;right:0;top:0;height:22px}

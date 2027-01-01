@@ -22,6 +22,7 @@ import { scopeSetting } from '../../scopes/setting.ts';
 import { spaceLimits } from '../../tracking/space-budget.ts';
 import { whole, wholes } from '../../web/money-days.ts';
 import type { WidgetEnv } from '../read.ts';
+import { seriesPaint } from '@vantage/render/chart';
 import type { Frame, FrameColumn, FrameRow, FrameSeries } from './frame.ts';
 import type { SpendWhat } from './names.ts';
 import { childrenOf, monthOf, NOWHERE, partsOf, peoplePlaces, placed, spentOf, TALKING, under, UNREPORTED, type Part, type Placed, type SpendRow, type Tree } from './spend-tree.ts';
@@ -32,14 +33,14 @@ const SPENT: FrameColumn = { id: 'usd', title: 'Spent', kind: 'number', money: U
 /** What stands beside a part no space's limit holds. */
 const UNLIMITED: Readonly<Record<string, string>> = { [TALKING]: 'limited by person, not by program', [NOWHERE]: 'the agent named no program', [UNREPORTED]: 'the gateway counted it, and no agent said what it was for' };
 
-/** The families a chart's parts take in turn; talking keeps its own, so it means the same in every chart. */
-const FAMILIES = ['blue', 'orange', 'emerald', 'violet', 'teal', 'pink'] as const;
-const DEPARTMENTS = ['blue', 'orange', 'emerald', 'amber', 'violet', 'teal', 'pink'] as const;
-const paint = (family: string): string => `var(--path-${family})`;
-const TALK_PAINT = paint('amber');
-const OTHER: FrameSeries = { name: 'Other', paint: paint('slate') };
+/** How many parts a chart draws apart, each in the next series color; talking keeps its own, so it means the same in every chart. */
+const FAMILIES = 6;
+const DEPARTMENTS = 7;
+const TALK_PAINT = seriesPaint(6);
+const REST_PAINT = seriesPaint(7);
+const OTHER: FrameSeries = { name: 'Other', paint: REST_PAINT };
 /** What no agent reported is striped wherever it is drawn: its size is known, and not its use. */
-const BLANK: FrameSeries = { name: 'Not reported', paint: paint('slate'), hatch: true };
+const BLANK: FrameSeries = { name: 'Not reported', paint: REST_PAINT, hatch: true };
 
 /** A space too small to see in a chart adds up in Other: under this part of all the weeks drawn. */
 const SEEN = 0.01;
@@ -143,11 +144,11 @@ function weeksFrame(tree: Tree, s: Scope, parts: readonly Part[], from: string, 
   const all = parts.reduce((n, p) => n + spentOf(drawn(p)), 0);
   const kids = childrenOf(tree, s.id);
   const ranked = [...parts].sort((a, b) => spentOf(drawn(b)) - spentOf(drawn(a)) || a.name.localeCompare(b.name));
-  const named = kids.length ? ranked.slice(0, DEPARTMENTS.length) : ranked.filter((p) => p.key !== TALKING && p.key !== NOWHERE && p.key !== UNREPORTED && spentOf(drawn(p)) >= all * SEEN && all > 0).slice(0, FAMILIES.length);
+  const named = kids.length ? ranked.slice(0, DEPARTMENTS) : ranked.filter((p) => p.key !== TALKING && p.key !== NOWHERE && p.key !== UNREPORTED && spentOf(drawn(p)) >= all * SEEN && all > 0).slice(0, FAMILIES);
   const talks = kids.length ? undefined : ranked.find((p) => p.key === TALKING);
   const blank = kids.length ? undefined : ranked.find((p) => p.key === UNREPORTED && spentOf(drawn(p)) > 0);
   const rest = ranked.filter((p) => !named.includes(p) && p !== talks && p !== blank && spentOf(drawn(p)) > 0);
-  const series: FrameSeries[] = [...named.map((p, i) => ({ name: p.name, paint: paint((kids.length ? DEPARTMENTS : FAMILIES)[i]!) })), ...(talks ? [{ name: talks.name, paint: TALK_PAINT }] : []), ...(rest.length ? [OTHER] : []), ...(blank ? [BLANK] : [])];
+  const series: FrameSeries[] = [...named.map((p, i) => ({ name: p.name, paint: seriesPaint(i) })), ...(talks ? [{ name: talks.name, paint: TALK_PAINT }] : []), ...(rest.length ? [OTHER] : []), ...(blank ? [BLANK] : [])];
   const groups: readonly (readonly Part[])[] = [...named.map((p) => [p]), ...(talks ? [[talks]] : []), ...(rest.length ? [rest] : []), ...(blank ? [[blank]] : [])];
   const said: Record<string, string> = {};
   const rows = weeks.flatMap((w) => {
@@ -164,7 +165,7 @@ function kindsFrame(rows: readonly Placed[]): Frame {
   const of = (kind: Placed['kind']): number => monthOf(rows.filter((r) => r.kind === kind));
   const [building, talking, blank] = wholes([of('building'), of('talking'), of('unreported')]);
   const some = of('unreported') > 0;
-  return frame([{ id: 'kind', title: 'Building or talking' }, SPENT], [row('building', ['Building', building]), row('talking', ['Talking', talking]), ...(some ? [row('unreported', [BLANK.name, blank])] : [])], { series: [{ name: 'Building', paint: paint('blue') }, { name: 'Talking', paint: TALK_PAINT }, ...(some ? [BLANK] : [])] });
+  return frame([{ id: 'kind', title: 'Building or talking' }, SPENT], [row('building', ['Building', building]), row('talking', ['Talking', talking]), ...(some ? [row('unreported', [BLANK.name, blank])] : [])], { series: [{ name: 'Building', paint: seriesPaint(0) }, { name: 'Talking', paint: TALK_PAINT }, ...(some ? [BLANK] : [])] });
 }
 
 /** Where a scope's spend opens: the first dashboard of its home space, else that space; from that space itself, Analytics. */

@@ -12,7 +12,7 @@ import { RANGES, RANGE_WORD, type DashboardVar, type Range } from '../../../hub/
 import type { Unread } from '../../../hub/src/web/today-model.ts';
 import type { PanelData } from '../../../hub/src/widgets/panel/frame.ts';
 import { type PanelSource, type PanelView } from '../../../hub/src/widgets/panel/spec.ts';
-import { SHOWS, TOTALS, WIDTHS, WIDTH_WORD, sourceKind, unpicked, viewFor, ysOf, type Show, type Width } from '../../../hub/src/widgets/panel/names.ts';
+import { SHOWS, TONES, TOTALS, WIDTHS, WIDTH_WORD, sourceKind, unpicked, viewFor, ysOf, type Show, type Tone, type Width } from '../../../hub/src/widgets/panel/names.ts';
 import { SHOW_WORD, TOTAL_WORD } from '../../../hub/src/widgets/panel/words.ts';
 import { isChartKind } from '../../../render/src/chart/index.ts';
 import { send } from '../lib/api.ts';
@@ -64,7 +64,56 @@ const keepsView = (was: PanelSource, s: PanelSource): boolean => sourceKind(was)
 /** The views that draw a name and a number for each row. */
 const named = (show: Show): boolean => show === 'meters' || show === 'share';
 
-function ViewStep({ view, set, columns, shows }: { readonly view: PanelView; readonly set: (v: PanelView) => void; readonly columns: readonly { readonly id: string; readonly title: string }[]; readonly shows: readonly Show[] }) {
+/** What a person can say a value means, in the words the builder uses. */
+const TONE_WORD: Readonly<Record<Tone, string>> = { good: 'Good', warn: 'Warning', bad: 'Bad', info: 'Info' };
+/** The most values the builder asks about, largest first as the chart draws them. */
+const MOST_MEANT = 12;
+
+/** The values a panel draws in a color of their own: a slice, a part, a bar of one series, or a series; and each the view already colors, so it can be taken back. */
+function coloredValues(panel: PanelData | Unread | undefined, view: PanelView): readonly string[] {
+  const data = panel && 'chart' in panel ? panel.chart : undefined;
+  const byLabel = view.show === 'pie' || view.show === 'donut' || (data?.series.length === 1 && !(panel && 'ranged' in panel && panel.ranged));
+  const drawn = panel && 'share' in panel && panel.share ? panel.share.parts.map((p) => p.name) : data ? (byLabel ? data.labels : data.series.map((s) => s.name)) : [];
+  return [...new Set([...drawn.filter((n) => n !== 'Other').slice(0, MOST_MEANT), ...Object.keys(view.colors ?? {})])];
+}
+
+/** What each value means, where the person says so; left alone, its field or its word says it (`panel/meanings.ts`). */
+function Meanings({ values, colors, put }: { readonly values: readonly string[]; readonly colors: Readonly<Record<string, string>>; readonly put: (colors: PanelView['colors']) => void }) {
+  const say = (value: string, color: string): void => {
+    const { [value]: _was, ...rest } = colors;
+    const next = color ? { ...rest, [value]: color } : rest;
+    put(Object.keys(next).length ? next : undefined);
+  };
+  return (
+    <div className="pb-f">
+      <span>What each value means</span>
+      <ul className="pb-means">
+        {values.map((v) => {
+          const color = colors[v] ?? '';
+          const own = color.startsWith('#');
+          return (
+            <li key={v}>
+              <label>
+                <span>{v}</span>
+                <select className="field" value={color} onChange={(e) => say(v, e.target.value)}>
+                  <option value="">Automatic</option>
+                  {TONES.map((t) => (
+                    <option key={t} value={t}>
+                      {TONE_WORD[t]}
+                    </option>
+                  ))}
+                  {own ? <option value={color}>Its own color, {color}</option> : null}
+                </select>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function ViewStep({ view, set, columns, shows, values }: { readonly values: readonly string[]; readonly view: PanelView; readonly set: (v: PanelView) => void; readonly columns: readonly { readonly id: string; readonly title: string }[]; readonly shows: readonly Show[] }) {
   const put = (next: Partial<PanelView>): void => {
     const merged: Record<string, unknown> = { ...view, ...next };
     for (const k of Object.keys(merged)) if (merged[k] === undefined || merged[k] === '') delete merged[k];
@@ -115,6 +164,7 @@ function ViewStep({ view, set, columns, shows }: { readonly view: PanelView; rea
             </ul>
           </div>
           {chart ? col('A series for each', 'split', 'Each number its own series') : null}
+          {(chart || view.show === 'share') && values.length ? <Meanings values={values} colors={view.colors ?? {}} put={(colors) => put({ colors })} /> : null}
           <div className="pb-row">
             {named(view.show) ? null : (
               <label className="pb-f">
@@ -258,7 +308,7 @@ export function PanelBuilder({ start, here, range, picks, vars, save, close }: {
       <div className="pb-body">
         <div className="pb-form">
           {step === 'Source' ? <SourceStep source={d.source} set={(s) => setD({ ...d, source: s, view: d.source && keepsView(d.source, s) ? d.view : undefined })} vars={vars} /> : null}
-          {step === 'View' && d.source ? <ViewStep view={view} set={(v) => setD({ ...d, view: v })} columns={columns} shows={showsFor(d.source)} /> : null}
+          {step === 'View' && d.source ? <ViewStep view={view} set={(v) => setD({ ...d, view: v })} columns={columns} shows={showsFor(d.source)} values={coloredValues(typeof got === 'object' ? got.panel : undefined, view)} /> : null}
           {step === 'Words' ? <WordsStep d={d} set={setD} /> : null}
           {step === 'Text' ? (
             <div className="pb-step">

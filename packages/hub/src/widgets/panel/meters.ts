@@ -4,7 +4,8 @@
  * else its part of all, with the rows that sit under a row opened from it.
  * `share` is one bar split in its parts. Pure.
  */
-import { seriesPaint } from '@vantage/render/chart';
+import { seriesPaint, shaded, type Light } from '@vantage/render/chart';
+import { meaningOf } from './meanings.ts';
 import { cellText, numberOf, type Frame, type FrameColumn, type FrameRow } from './frame.ts';
 import { ysOf } from './names.ts';
 import type { PanelView } from './spec.ts';
@@ -32,7 +33,7 @@ export interface Meters {
 }
 
 export interface Share {
-  readonly parts: readonly { readonly name: string; readonly text: string; readonly part: number; readonly paint: string; readonly hatch?: boolean }[];
+  readonly parts: readonly { readonly name: string; readonly text: string; readonly part: number; readonly paint: string; readonly hatch?: boolean; readonly light?: Light }[];
 }
 
 const numbers = (c: FrameColumn): boolean => c.kind === 'number' || c.kind === 'integer' || c.money !== undefined;
@@ -89,10 +90,11 @@ export function shareOf(f: Frame, v: PanelView): Share {
   const at = columnsOf(f, v);
   const rows = f.rows.slice(0, v.rows ?? 8).map((r) => ({ name: cellText(r.values[at.name], f.columns[at.name]?.money) || r.key, n: Math.max(0, numberOf(r.values[at.number]) ?? 0) }));
   const all = rows.reduce((n, r) => n + r.n, 0);
+  const own = rows.map((r) => f.series?.find((x) => x.name === r.name));
+  const means = shaded(rows.map((r, i) => meaningOf(r.name, v, f.columns[at.name], own[i])));
   return {
     parts: rows.map((r, i) => {
-      const own = f.series?.find((x) => x.name === r.name);
-      return { name: r.name, text: `${cellText(r.n, f.columns[at.number]?.money)}${v.unit ?? ''}`, part: percent(r.n, all), paint: own?.paint ?? seriesPaint(i), ...(own?.hatch ? { hatch: true } : {}) };
+      return { name: r.name, text: `${cellText(r.n, f.columns[at.number]?.money)}${v.unit ?? ''}`, part: percent(r.n, all), paint: seriesPaint(i), ...means[i], ...(own[i]?.hatch ? { hatch: true } : {}) };
     }),
   };
 }

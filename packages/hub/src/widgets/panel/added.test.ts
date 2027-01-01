@@ -4,6 +4,8 @@
  */
 import { expect, test } from 'bun:test';
 import { addedFrame, addUpOf } from './added.ts';
+import { CHART_SERIES } from '../../../../render/src/tokens.ts';
+import { meansOf } from './meanings.ts';
 import { listQuery, type Reader } from './orrery.ts';
 import { shapeFrame } from './shape.ts';
 import { ViewSchema, type PanelView } from './spec.ts';
@@ -149,10 +151,37 @@ test("a panel's own columns say its caption, its change, its light, and its targ
   // A word a view cannot draw, and a light with no tones, are refused as the panel is written.
   const refused = (v: unknown): string => ViewSchema.safeParse(v).error?.issues.map((i) => i.message).join('; ') ?? '';
   expect(refused({ show: 'pie', target: 'goal' })).toBe('target draws on bars, stacked-bars, line, area, meters, not on pie');
-  expect(refused({ show: 'bars', colors: { web: 'green' } })).toContain('colors draws on stacked-bars, stacked-area');
+  expect(refused({ show: 'table', colors: { web: 'bad' } })).toContain('colors draws on');
   expect(refused({ show: 'stacked-bars', colors: { web: 'green' } })).toContain('a color is a hex color');
   expect(refused({ show: 'stat', light: 'pace' })).toContain('light reads its column by tones');
   expect(refused({ show: 'table', delta: 'change' })).toBe('delta draws on stat, gauge, headline, not on table');
+});
+
+test('a value is colored by what it means, and the first that says so wins: the view, then its field, then its word, and never a yes or a team on its own', () => {
+  const ask = (rows: readonly (readonly [unknown, number])[], view: unknown, colors?: Record<string, string>) => shapeFrame({ columns: [{ id: 'v', title: 'Value', ...meansOf(colors) }, { id: 'n', title: 'Deploys', kind: 'number' }], rows: rows.map((values, i) => ({ key: `${i}`, values })), kept: rows.length }, ViewSchema.parse(view), O);
+  const lights = (rows: readonly (readonly [unknown, number])[], view: object, colors?: Record<string, string>) => {
+    const { chart } = ask(rows, { show: 'donut', x: 'v', y: 'n', ...view }, colors);
+    return chart!.labels.map((l, i) => `${l} ${chart!.means?.[i]?.light ?? 'none'}`);
+  };
+  const failed = [[false, 90], [true, 13]] as const;
+  expect(lights(failed, {})).toEqual(['No none', 'Yes none']);
+  expect(lights(failed, {}, { true: 'red', false: 'green' })).toEqual(['No ok', 'Yes off']);
+  expect(lights(failed, { colors: { Yes: 'warn' } }, { true: 'red', false: 'green' })).toEqual(['No ok', 'Yes look']);
+  // A value the view renamed keeps what its field, or its own word, said of it.
+  expect(lights(failed, { values: { Yes: 'Rolled back' } }, { true: 'red' })).toEqual(['No none', 'Rolled back off']);
+  expect(lights([['succeeded', 9], ['FAILED', 2], ['web', 1]], {})).toEqual(['succeeded ok', 'FAILED off', 'web none']);
+  // A field that also uses a color with no judgment in it tells its values apart: its red is a color, never a fault.
+  expect(meansOf({ web: 'blue', stores: 'red' }).means).toEqual({ web: { paint: 'var(--path-blue)' }, stores: { paint: 'var(--path-red)' } });
+  expect(Object.values(meansOf({ high: 'red', medium: 'orange', low: 'yellow', none: 'green' }).means!).map((m) => m.light)).toEqual(['off', 'look', 'look', 'ok']);
+  // Two bad values are two shades of one color, and bars of one series wear what their own label means.
+  const two = ask([['failed', 9], ['errored', 2]], { show: 'donut', x: 'v', y: 'n' }).chart!.means!;
+  expect(two[0]!.light).toBe(two[1]!.light);
+  expect(two[0]!.paint).not.toBe(two[1]!.paint);
+  expect(ask([['failed', 9], ['web', 2]], { show: 'hbars', x: 'v', y: 'n' }).chart!.means!.map((m) => m?.light)).toEqual(['off', undefined]);
+  expect(ask([['failed', 9], ['web', 2]], { show: 'share', x: 'v', y: 'n' }).share!.parts.map((p) => p.light)).toEqual(['off', undefined]);
+  expect(ask([['success', 9], ['failed', 2]], { show: 'stacked-bars', split: 'v', y: 'n' }).chart!.series.map((s) => s.light)).toEqual(['ok', 'off']);
+  // A color with no meaning is never one that has one.
+  expect(CHART_SERIES.filter((c) => ['emerald', 'lime', 'amber', 'orange', 'red'].includes(c))).toEqual([]);
 });
 
 test('a chart along time spans every day of the range it says it shows, empty where nothing fell but a count, and a trend point, dated at the end of the day it holds, draws on that day', () => {

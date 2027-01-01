@@ -78,7 +78,7 @@ button.scn-value:hover{background:var(--hover)}
 .scn i.a,.scn i.yours{background:var(--leaf)}
 .scn i.b,.scn i.person{background:var(--accent)}
 .scn i.c,.scn i.team{background:var(--path-violet)}
-.scn i.d{background:var(--path-amber)}
+.scn i.d{background:var(--path-navy)}
 .scn i.e{background:var(--path-teal)}
 .scn i.f{background:var(--path-pink)}
 .scn i.g,.scn i.sprout{background:var(--path-slate)}

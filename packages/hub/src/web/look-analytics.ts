@@ -63,8 +63,8 @@ td .fr-latest{margin:0}
 .an-cost .big{margin:0;font-size:32px;font-weight:590;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .an-cost .line{margin:8px 0 10px;color:var(--ink2);font-size:var(--fs-l)}
 .an-cost .foot{margin:12px 0 0;color:var(--muted);font-size:var(--fs-s)}
-.an-cost .building{background:var(--path-blue)}
-.an-cost .talking{background:var(--path-orange)}
+.an-cost .building{background:var(--series-1)}
+.an-cost .talking{background:var(--series-7)}
 .an-cost .unreported{color:var(--path-slate);${HATCH}}
 .an-key{display:flex;gap:16px;margin:0 0 10px;color:var(--ink2);font-size:var(--fs-s)}
 .an-key i{display:inline-block;width:10px;height:10px;border-radius:var(--r-xs);margin-right:6px}

@@ -12,6 +12,7 @@
 import { z } from 'zod';
 import type { Frame, FrameColumn, Money } from './frame.ts';
 import { isChartKind } from '@vantage/render/chart';
+import { meansOf } from './meanings.ts';
 import { ysOf } from './names.ts';
 import type { PanelView } from './spec.ts';
 
@@ -56,7 +57,7 @@ interface Group {
 const GroupSchema: z.ZodType<Group> = z.lazy(() => z.object({ value: z.string().nullable(), count: z.number(), totals: z.record(z.string(), z.unknown()).optional(), groups: z.array(GroupSchema).optional() }).loose());
 const AddedSchema = z
   .object({
-    columns: z.array(z.object({ id: z.string(), title: z.string(), kind: z.string().optional(), format: z.object({ kind: z.literal('currency'), currency: z.string(), minor: z.boolean().optional() }).optional().catch(undefined) }).loose()),
+    columns: z.array(z.object({ id: z.string(), title: z.string(), kind: z.string().optional(), format: z.object({ kind: z.literal('currency'), currency: z.string(), minor: z.boolean().optional() }).optional().catch(undefined), colors: z.record(z.string(), z.string()).optional().catch(undefined) }).loose()),
     kept: z.number(),
     groups: z.array(GroupSchema).optional(),
     totals: z.record(z.string(), z.unknown()).optional(),
@@ -71,7 +72,7 @@ export function addedFrame(answer: unknown, add: AddUp, v: PanelView): { readonl
   const a = AddedSchema.parse(answer);
   const col = (id: string): FrameColumn => {
     const c = a.columns.find((x) => x.id === id);
-    return c ? { id: c.id, title: c.title, ...(c.kind ? { kind: c.kind } : {}), ...(c.format ? { money: c.format as Money } : {}) } : { id, title: id };
+    return c ? { id: c.id, title: c.title, ...(c.kind ? { kind: c.kind } : {}), ...(c.format ? { money: c.format as Money } : {}), ...meansOf(c.colors) } : { id, title: id };
   };
   const sums = Object.keys(add.totals);
   const counted = !sums.length;

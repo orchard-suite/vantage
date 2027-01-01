@@ -15,9 +15,9 @@ const BYTES_A_WORD = 6.3;
 
 export const aboutWords = (bytes: number): number => Math.round(bytes / BYTES_A_WORD);
 
-/** The color each writer takes, in the order they first wrote. */
 /** The writers' colors: every chart color but the one deliveries wear. */
 const WRITERS = CHART_SERIES.filter((c) => c !== 'violet');
+/** The color each writer takes, in the order they first wrote. */
 export const writerColor = (i: number): string => `var(--path-${WRITERS[i % WRITERS.length]})`;
 
 const count = (n: number): string => n.toLocaleString('en-US');

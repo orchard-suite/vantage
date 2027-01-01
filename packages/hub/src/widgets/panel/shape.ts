@@ -12,7 +12,8 @@ import { cellText, isTrend, lightColumn, lightOf, moneyOf, numberOf, numberText,
 import { type PanelView } from './spec.ts';
 import { ysOf, type Total } from './names.ts';
 import { metersOf, shareOf } from './meters.ts';
-import { deltaText, painted, targetLine, toldOf, toneOf, tonesOf, without, type Told } from './tells.ts';
+import { chosenOnly, labelMeans, painted, renamedMeans } from './meanings.ts';
+import { deltaText, targetLine, toldOf, toneOf, tonesOf, without, type Told } from './tells.ts';
 import { badRequest } from '../../http.ts';
 
 /** The most series a chart draws; the rest add up as Other. */
@@ -100,7 +101,8 @@ function rangeStops(o: ShapeOptions): string[] {
 }
 
 /** Each row a series along time, from its trend cells (`at`), cut to the range. A long range draws each point on the day it holds the value for, and every day of the range, empty where the trend holds none. */
-function trendChart(f: Frame, at: number, o: ShapeOptions, unit: string | undefined): ChartData {
+function trendChart(f: Frame, at: number, o: ShapeOptions, v: PanelView): ChartData {
+  const unit = v.unit;
   const from = o.now - RANGE_MS[o.range];
   const hourly = byHour(o.range);
   const day = spanStopper(o.zone);
@@ -120,7 +122,7 @@ function trendChart(f: Frame, at: number, o: ShapeOptions, unit: string | undefi
   const unitOf = f.rows.map((r) => r.values[at]).find(isTrend)?.unit;
   return {
     labels: times.map((t) => timeLabel(t, hourly ? span : Math.max(span, 3 * 86_400_000), o.zone)),
-    series: f.rows.slice(0, MOST_SERIES).map((r, k) => ({ name: cellText(r.values[name >= 0 ? name : 0]) || r.key, values: times.map((t) => byTime.get(t)?.get(k) ?? null) })),
+    series: chosenOnly(f.rows.slice(0, MOST_SERIES).map((r, k) => ({ name: cellText(r.values[name >= 0 ? name : 0]) || r.key, values: times.map((t) => byTime.get(t)?.get(k) ?? null) })), v),
     ...((unit ?? unitOf) !== undefined ? { unit: (unit ?? unitOf)! } : {}),
   };
 }
@@ -209,21 +211,22 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions, told: Told): { reado
     ...held.map((h) => ({ name: held.length > 1 ? `${h.name} budget` : 'Budget', values: stops.map((x) => (typeof h.bound === 'number' ? h.bound : add(bounds.get(x)?.get(h.name) ?? [], total))) })),
     ...(ti >= 0 ? [targetLine(f.columns[ti]!.title, stops, targets)] : []),
   ];
-  const series: ChartSeries[] = painted([...kept.map((n, k) => ({ name: n, ...(own ? { paint: own[k]!.paint, ...(own[k]!.hatch ? { hatch: true } : {}) } : {}), values: stops.map((x) => valueAt(x, n)) })), ...(other ? [{ name: 'Other', values: stops.map((x) => valueAt(x, names.slice(kept.length))) }] : [])], v);
+  const series: ChartSeries[] = painted([...kept.map((n, k) => ({ name: n, ...(own?.[k]!.hatch ? { hatch: true } : {}), values: stops.map((x) => valueAt(x, n)) })), ...(other ? [{ name: 'Other', values: stops.map((x) => valueAt(x, names.slice(kept.length))) }] : [])], v, f.columns[si], own);
   if (round && rest.length) {
     series.forEach((s, k) => ((s.values as (number | null)[]).push(valueAt(rest, k < kept.length ? kept[k]! : names.slice(kept.length)))));
     stops.push('Other');
   }
   const span = timeX && stops.length ? new Date(stops[stops.length - 1]!).getTime() - new Date(stops[0]!).getTime() : 0;
   const labels = timeX ? stops.map((s) => timeLabel(s, hourly ? span : Math.max(span, 3 * 86_400_000), o.zone)) : stops;
+  const means = timeX || (!round && series.length !== 1) ? undefined : labelMeans(labels, v, f.columns[xi], round, !round && series[0]?.paint !== undefined);
   // Money reads in whole units with its symbol before it, as the stat beside it does.
   const money = total === 'count' ? undefined : f.columns[yIdx[0] ?? -1]?.money;
   if (money) {
     const { scale, symbol } = moneyOf(money);
     const scaled = (s: ChartSeries): ChartSeries => ({ ...s, values: s.values.map((n) => (n === null ? null : n / scale)) });
-    return { chart: { labels, series: series.map(scaled), ...(limits.length ? { limits: limits.map(scaled) } : {}), prefix: symbol, ...(money.whole ? { exact: true } : {}), ...(f.totals ? { totals: true } : {}), ...(f.said ? { tips: stops.map((x) => f.said![x] ?? x) } : {}), ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
+    return { chart: { labels, ...(means ? { means } : {}), series: series.map(scaled), ...(limits.length ? { limits: limits.map(scaled) } : {}), prefix: symbol, ...(money.whole ? { exact: true } : {}), ...(f.totals ? { totals: true } : {}), ...(f.said ? { tips: stops.map((x) => f.said![x] ?? x) } : {}), ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
   }
-  return { chart: { labels, series, ...(limits.length ? { limits } : {}), ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
+  return { chart: { labels, ...(means ? { means } : {}), series, ...(limits.length ? { limits } : {}), ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
 }
 
 /** The rows whose time, in column `xi`, falls inside the range. */
@@ -285,7 +288,7 @@ export const shownRows = (v: PanelView): number | undefined => (v.show === 'head
 /** A value the view gives words reads by them wherever it shows, a slice, a series, or a cell; it is found as it would read (`Yes`, `None`). Numbers keep their own. */
 function withWords(f: Frame, words: Readonly<Record<string, string>>): Frame {
   const word = (x: unknown, c: FrameColumn | undefined): unknown => (numeric(c) ? x : (words[cellText(x, c?.money) || 'None'] ?? x));
-  return { ...f, rows: f.rows.map((r) => ({ ...r, values: r.values.map((x, i) => word(x, f.columns[i])) })), ...(f.order ? { order: f.order.map((x) => words[x] ?? x) } : {}) };
+  return { ...f, columns: f.columns.map((c) => (numeric(c) ? c : renamedMeans(c, words))), rows: f.rows.map((r) => ({ ...r, values: r.values.map((x, i) => word(x, f.columns[i])) })), ...(f.order ? { order: f.order.map((x) => words[x] ?? x) } : {}) };
 }
 
 /** What a frame shows by the panel's view, and whether the range cut it: a chart or a number along time, or a trend. */
@@ -310,7 +313,7 @@ export function shapeFrame(given: Frame, v: PanelView, o: ShapeOptions): Pick<Pa
     const ti = ysOf(v).length ? index(f, ysOf(v)[0]) : f.columns.findIndex((c) => c.kind === 'trend');
     const trends = ti >= 0 && f.rows.some((r) => isTrend(r.values[ti]));
     if (trends && told.target !== undefined) throw badRequest(`target: ${v.target} draws along rows, and this panel draws each row's trend: read rows with a column along x`);
-    if (trends) return { chart: trendChart(f, ti, o, v.unit), ranged: true };
+    if (trends) return { chart: trendChart(f, ti, o, v), ranged: true };
     const { chart, along } = rowsChart(f, v, o, told);
     return { chart, ...(along ? { ranged: true } : {}) };
   }

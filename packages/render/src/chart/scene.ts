@@ -13,7 +13,7 @@ export type Paint = string;
 /** What a mark says when the reader points at it. */
 export interface Tip {
   readonly title: string;
-  readonly rows: readonly { readonly name: string; readonly paint: Paint; readonly hatch?: boolean; readonly value: string }[];
+  readonly rows: readonly { readonly name: string; readonly paint: Paint; readonly hatch?: boolean; readonly light?: Light; readonly value: string }[];
 }
 
 export type Shape =
@@ -32,6 +32,8 @@ export interface LegendEntry {
   readonly name: string;
   readonly paint: Paint;
   readonly hatch?: boolean;
+  /** What it means, where its color says so: its mark carries a sign too, so color is never the only cue. */
+  readonly light?: Light;
   /** What it adds up to, where the chart says so beside its name (a pie's share). */
   readonly value?: string;
 }
@@ -66,7 +68,10 @@ export const LINE2: Paint = 'var(--line2)';
 export const PANEL: Paint = 'var(--panel)';
 
 /** The paint of the series at `i`: the families in their chart order, around again past the last. */
-export const seriesPaint = (i: number): Paint => `var(--path-${CHART_SERIES[i % CHART_SERIES.length]})`;
+export const seriesPaint = (i: number): Paint => `var(--series-${(i % CHART_SERIES.length) + 1})`;
+
+/** The paint of a heat map's cells. */
+export const HEAT: Paint = 'var(--path-pink)';
 
 /** The paint of a line a number is held to, such as its budget. */
 export const LIMIT: Paint = 'var(--health-off)';
