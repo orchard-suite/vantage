@@ -77,3 +77,13 @@ describe('one look', () => {
     expect(own).toEqual([]);
   });
 });
+
+describe('secret boxes', () => {
+  /** A box of type password, in markup, in a prop, or set on an element. */
+  const PASSWORD = /\btype\s*[:=]\s*\{?\s*(?:[^\n}>]*\?[^\n}>]*)?\\?["'`]password["'`\\]|setAttribute\(\s*['"]type['"]\s*,\s*['"]password['"]/;
+
+  test('no page has a password box, which a browser offers to save: a secret goes in `secretBox`', () => {
+    const files = [...new Glob('{app/src,viewer/src,render/src,hub/src/web}/**/*.{ts,tsx}').scanSync(PACKAGES)].filter((f) => !/\.test\.tsx?$/.test(f));
+    expect(files.filter((f) => PASSWORD.test(readFileSync(join(PACKAGES, f), 'utf8')))).toEqual([]);
+  });
+});
