@@ -40,11 +40,11 @@ function Restricted({ html, area, day }: { readonly html: string; readonly area:
       </p>
       <Text html={html} />
       <p className="jr-meta">
-        Only you see this. It is kept in{' '}
+        Kept in{' '}
         <a className="link" href={journalHref(area, { day })}>
           your restricted area
         </a>
-        , and nothing in it leaves you.
+        . Nothing in it leaves the hub.
       </p>
     </section>
   );

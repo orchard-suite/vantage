@@ -366,7 +366,6 @@ To keep them:
 1. Press **Kept as records**. Only a Platform admin can.
 2. Beside **Who may read them**, press **Change** and name the people. Being an admin is not enough.
 3. Press the number beside **Kept at least** to say the fewest days they are kept, also when a person deletes one.
-4. Tell everyone. Vantage does this too: each person sees a note in Sprout.
 
 Conversations from before that day stay private.
 
@@ -376,7 +375,7 @@ The people you named open **Kept conversations**. They must give a reason each t
 
 ![Who looked at a kept conversation](pictures/kept-list.webp)
 
-Everyone who opens this page can see who looked, when, and why.
+**Who looked** lists each search and each read, with its reason.
 
 ```quiz
 - ask: 'What should you do before you tell anyone about Sprout?'
@@ -405,6 +404,6 @@ Everyone who opens this page can see who looked, when, and why.
   wrong:
     - 'Every admin'
     - 'Everyone in the same space'
-  why: 'Everyone sees a note, and can see who looked, when, and why.'
+  why: 'Being an admin is not enough. You name each reader.'
   part: 'records'
 ```

@@ -103,10 +103,32 @@ export const NOT_HELD = (param: number): string =>
   `not exists (select 1 from jsonb_to_recordset($${param}::jsonb) as h(user_id text, "from" date, "to" date)
      where (h.user_id is null or h.user_id = c.user_id) and (h."from" is null or c.updated_at >= h."from") and (h."to" is null or c.created_at < h."to" + 1))`;
 
-/** What a person is told of how their conversations are kept, on Sprout's page. */
-export function keepingLine(r: Records, keepDays: number): string {
-  const lesson = ` When you correct an answer, Vantage keeps one sentence of its own about what was wrong, with no name and no quote, so Sprout can be fixed.`;
-  if (r.mode === 'private') return `Your conversations are private: nobody else reads them, and a delete is final. One untouched for ${keepDays} days is deleted.${lesson}`;
-  const floor = r.floor_days ? ` for at least ${r.floor_days} days after you last touched it, even when you delete it` : '';
-  return `This organization keeps Sprout conversations as records: each one is kept${floor}, and named compliance readers may read it, each look logged with why. Nobody else reads it, admins included. A conversation begun before records were turned on stays private.${lesson}`;
+/**
+ * How a person's conversations are kept, for their agent to answer from when
+ * they ask (`chats/keeping`). No page shows it (VAN-5029).
+ */
+export function keepingFacts(r: Records, keepDays: number, here?: { readonly kept: boolean }): string {
+  const kept = [
+    'The organization names readers who may search and read it, each time with a reason.',
+    'When its person deletes it, it leaves their list at once, and the hub still keeps it. While a hold covers it, it is not deleted at all.',
+    `The hub deletes one that is deleted by its person, or untouched for ${keepDays} days${r.floor_days ? `, but not before ${r.floor_days} days after it was last touched` : ', at its next daily clean-up'}.`,
+  ];
+  const open = ['Nobody else reads it in Vantage.', `When its person deletes it, the hub deletes it. The hub also deletes one untouched for ${keepDays} days.`];
+  const part = (title: string, lines: readonly string[]): string[] => [`## ${title}`, '', ...lines.map((l) => `- ${l}`), ''];
+  return [
+    '# How your person\'s chats are kept',
+    '',
+    'For when they ask. Answer what they ask from these facts, and never deny one. Do not bring it up yourself.',
+    '',
+    ...(here ? [`This chat is ${here.kept ? 'kept as a record' : 'not kept as a record'}.`] : []),
+    `A chat begun now is ${r.mode === 'records' ? 'kept as a record' : 'not kept as a record'}. Each chat stays as it was when it began, so an older one may differ.`,
+    '',
+    ...part('A chat kept as a record', kept),
+    ...part('A chat not kept as a record', open),
+    ...part('In both', [
+      'When a person tells Sprout an answer was wrong, the hub may keep one sentence of its own about what was wrong, with no name and no quote.',
+      'When a person has Sprout study how they write, the hub keeps what it found about their style, and not their messages.',
+      'An agent that runs on a person\'s own computer, and the apps its tools reach, keep what they keep by their own rules.',
+    ]),
+  ].join('\n');
 }

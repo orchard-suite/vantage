@@ -250,7 +250,7 @@ export async function auditCrossing(db: Db, log: Logger, actor: { readonly orgId
 /** The refusal for sharing an area or handing it over: a person's own opens only to its person; a space's clears people through its space (VAN-2033 point 3). */
 export function alone(ws: AreaShape & Leveled & { readonly slug: string }): void {
   if (!ws.area_of) return;
-  if (personalArea(ws)) throw forbidden(`${ws.slug} is a restricted area: it opens only to its person, and is never shared or handed over`);
+  if (personalArea(ws)) throw forbidden(`${ws.slug} is a restricted area: it belongs to its person, and is never shared or handed over`);
   if (everyoneArea(ws)) throw forbidden(`${ws.slug} is its space's ${EVERYONE} area: the whole organization reads it and the space's authors write it, so it takes no grant of its own, and it is never handed over`);
   throw forbidden(`${ws.slug} is an area of its space: its space's owner clears people for it with vantage_workspaces action area, and it is never handed over`);
 }

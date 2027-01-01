@@ -13,8 +13,8 @@ type Tab = 'link' | 'embed' | 'people';
 
 /** What the People tab says of a document in an area. */
 const AREA_LEDE = {
-  person: 'This lives in your restricted area. Only you and your own agents see it, and it is never shared.',
-  cleared: 'This lives in an area of its space. Only the people the area clears see it, and it is never shared.',
+  person: 'This lives in your restricted area. It is for you and your own agents, and it cannot be shared.',
+  cleared: 'This lives in an area of its space. It is for the people the area clears, and it cannot be shared.',
   everyone: 'Everyone in the organization can open this. The authors of its space can change it.',
 } as const;
 

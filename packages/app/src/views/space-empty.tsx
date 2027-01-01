@@ -62,8 +62,8 @@ function MakeRegistry({ slug }: { readonly slug: string }) {
 
 /** What an area says of who reads it. */
 const AREA_WORDS = {
-  person: 'Only you and your own agents see what is here, and nothing in it leaves you.',
-  cleared: 'Only the people this area clears see what is here, and nothing in it leaves the hub.',
+  person: 'Shared with you and your own agents. Nothing in it leaves the hub.',
+  cleared: 'Shared with the people this area clears. Nothing in it leaves the hub.',
   everyone: 'The whole organization reads what is here. The authors of its space write it, or move a thing in and say why.',
 } as const;
 

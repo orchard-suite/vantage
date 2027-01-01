@@ -76,7 +76,7 @@ Under **Settings**, **Level** has three choices.
 |---|---|
 | General | Everyone in the organization |
 | Internal | Its owner, its department, and the people of its program |
-| Restricted | Only the people you name. Nothing in it can be exported or sent to a guest. |
+| Restricted | The people you name. Nothing in it can be exported or sent to a guest. |
 
 Your own space is different. You can export anything in it, at either level. It cannot be Restricted. What must never leave goes in your restricted area, if an admin has turned one on for you.
 
@@ -88,7 +88,7 @@ Only someone who can edit may have it. The owner always does.
 
 ## Keep one part closed
 
-A space can hold an area that only some of its members can open, such as **Legal** or **Security**.
+A space can hold an area that is shared with some of its members and not all, such as **Legal** or **Security**.
 
 1. The owner asks Sprout or another agent: "Add a Legal area to this space, and let these two people in."
 2. To put a page or an item in it, ask: "Move this into Legal."

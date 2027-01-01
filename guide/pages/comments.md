@@ -4,7 +4,7 @@ There are two, and they do different things. One is a comment, the other is a no
 
 | You want | Use |
 |---|---|
-| Something changed | A comment to Sprout. Only you see it. |
+| Something changed | A comment to Sprout. It goes to your chat, not on the page. |
 | To talk with other people | A note for everyone. All who can open the page see it. |
 
 ## Get something changed
@@ -118,7 +118,7 @@ On pages, slides, diagrams, decision records, and items. Anyone who can open a t
   wrong:
     - 'A comment to Sprout'
     - 'A note for all of them'
-  why: 'Only you see a comment to Sprout. Everyone who can open the page sees a note.'
+  why: 'A comment to Sprout goes to your chat. Everyone who can open the page sees a note.'
   part: 'Pick the right kind of comment'
 - ask: 'You marked five places for Sprout. When does it start?'
   right: 'When you press Send'

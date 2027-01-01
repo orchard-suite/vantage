@@ -89,7 +89,7 @@ export function sproutAdminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     const { who, from, to, why } = await body(c, HoldBody);
     if (from && to && from > to) throw badRequest('The first day is after the last.');
     return c.json(await changeSettings(ctx, p, (s) => {
-      if (s.records?.mode !== 'records') throw conflict('Conversations are private here, so there is nothing to hold.');
+      if (s.records?.mode !== 'records') throw conflict('Conversations are not kept as records now. Turn that on in Safety, then add the hold.');
       const hold = { ...(from ? { from } : {}), ...(to ? { to } : {}), why };
       s.records.holds.push(...(who.length ? who.map((person) => ({ person, ...hold })) : [hold]));
     }));
