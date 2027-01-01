@@ -4,7 +4,7 @@
  * its editor, deputies, proposals waiting, recent policy changes, and the
  * standard's settings.
  */
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { AdminGovernanceModel } from '../../../hub/src/web/admin-governance.ts';
 import type { DeputyRow } from '../../../hub/src/governance/access.ts';
 import { Time } from '../kit/time.tsx';
@@ -15,7 +15,7 @@ const SEV_TONE = { high: 'bad', medium: 'warn', low: '' } as const;
 const yes = (b: boolean): string => (b ? 'Yes' : 'No');
 const Nobody = () => <Pill p={{ text: 'Nobody', tone: 'bad' }} />;
 
-const Deputies = ({ list, none }: { readonly list: readonly DeputyRow[]; readonly none: string }) => (
+const Deputies = ({ list, none }: { readonly list: readonly DeputyRow[]; readonly none: ReactNode }) => (
   <GovTable head={['Rules for', 'Deputy', 'Until']} rows={list.map((d) => [<Named key="r" who={d.ruler} />, <Named key="d" who={d.deputy} />, d.until])} none={none} />
 );
 
@@ -84,7 +84,7 @@ export function ApprovalsPart({ g }: { readonly g: AdminGovernanceModel }) {
         </ul>
       </AdmSec>
       <AdmSec id="deputies" title="Deputies" count={g.deputies.length}>
-        <Deputies list={g.deputies} none="No deputies yet. People pick theirs in Preferences." />
+        <Deputies list={g.deputies} none={<>No deputies yet. People pick theirs in <a href="/settings/preferences#away">Preferences</a>.</>} />
       </AdmSec>
       <AdmSec id="waiting" title="Proposals waiting" count={g.waiting.length} note="Oldest first.">
         <GovTable

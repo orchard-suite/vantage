@@ -438,7 +438,7 @@ function Lock({ l }: { readonly l: NonNullable<Space['lock']> }) {
           ) : null}
         </>
       ) : (
-        'Read-only. Its owner or a Platform admin can turn this off in Settings.'
+        'Read-only. Its owner or a Platform admin can turn this off below.'
       )}
     </Alert>
   );

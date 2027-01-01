@@ -8,7 +8,7 @@
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { AskCard, StartCard } from '../../../hub/src/tracking/questions.ts';
-import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
+import { AskWords } from './ask-words.tsx';
 import { askAt } from '../lib/anchor.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
@@ -41,7 +41,7 @@ export function ItemStartCard({ card, start, onDone, act }: { readonly card: Ask
         <CardTop act={act}>
           <b>{card.header}</b>
         </CardTop>
-        <ChatMarkdown text={card.text} lineBreaks />
+        <AskWords text={card.text} />
       </div>
       {card.why ? (
         <p className="iq-why">

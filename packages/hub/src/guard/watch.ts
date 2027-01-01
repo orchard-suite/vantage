@@ -87,7 +87,7 @@ export function createWatch(ctx: AppContext, now: () => number = Date.now): Watc
     return { first: true, reached };
   };
 
-  const suspect = async (kind: Suspicion, s: { readonly orgId: string; readonly who: string; readonly address: string; readonly count: number; readonly target: string; readonly title: string; readonly body: string }): Promise<void> => {
+  const suspect = async (kind: Suspicion, s: { readonly orgId: string; readonly who: string; readonly address: string; readonly count: number; readonly target: string; readonly title: string; readonly body: string; readonly at?: string }): Promise<void> => {
     ctx.metrics.suspected.add(1, { kind });
     const t = now();
     if (t - told.start > WATCH.windowMs) told = { start: t, count: 0 };
@@ -97,7 +97,7 @@ export function createWatch(ctx: AppContext, now: () => number = Date.now): Watc
     const admins = await ctx.db.query<{ id: string }>("select id from users where org_id = $1 and disabled_at is null and system_role = 'platform'", [s.orgId]);
     // One notice of a kind in six hours: a long attack is one piece of news, and the audit holds each part of it.
     const once = `security:${kind}:${Math.floor(t / (6 * 3_600_000))}`;
-    await Promise.all(admins.map((a) => notifyPerson(ctx, { orgId: s.orgId, workspaceId: null, userId: a.id, kind: 'security', title: s.title, body: s.body, link: `${ctx.config.PUBLIC_URL}/admin/changes`, once })));
+    await Promise.all(admins.map((a) => notifyPerson(ctx, { orgId: s.orgId, workspaceId: null, userId: a.id, kind: 'security', title: s.title, body: s.body, link: `${ctx.config.PUBLIC_URL}${s.at ?? '/admin/changes'}`, once })));
   };
 
   const triedKey = async (address: string, tried: string): Promise<boolean> => {
@@ -140,7 +140,7 @@ export function createWatch(ctx: AppContext, now: () => number = Date.now): Watc
       const report = { orgId: who.orgId, who: who.userId, address, count: WATCH.probing, target: `user:${who.userId}` };
       if (who.connector) {
         const name = await connectorName(who.connector);
-        await suspect('probing', { ...report, target: who.userId, title: `${name} was refused ${WATCH.probing} different things`, body: `In ${minutes} minutes, ${name.replace(/^The/, 'the')} asked for ${asked}. It may be set up wrong, or someone may be using its key. Look at its runs in Connectors; if they do not explain it, stop it there and change its key. Its client is ${who.connector.clientId}.` });
+        await suspect('probing', { ...report, target: who.userId, title: `${name} was refused ${WATCH.probing} different things`, body: `In ${minutes} minutes, ${name.replace(/^The/, 'the')} asked for ${asked}. It may be set up wrong, or someone may be using its key. Look at its runs; if they do not explain it, stop it there and change its key. Its client is ${who.connector.clientId}.`, at: '/admin/connectors' });
         return;
       }
       const name = (await ctx.db.query<{ name: string | null }>('select coalesce(display_name, email, subject) as name from users where id = $1', [who.userId]))[0]?.name ?? 'Someone';

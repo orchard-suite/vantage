@@ -150,7 +150,7 @@ export async function machinesOf(db: Db, owner: Owner): Promise<Machine[] | unde
 export async function heldHost(db: Db, key: HostKey): Promise<void> {
   if (!(await ownMachines(db, key.orgId))) throw new HttpError(403, OFF);
   if (!(await maybe(db, 'select 1 as named from sprout_hosts where org_id = $1 and user_id = $2 and machine = $3', [key.orgId, key.userId, key.machine]))) {
-    throw new HttpError(404, `${key.machine} is not a machine you named as a host; name it under Your machines on Tokens and connections first`);
+    throw new HttpError(404, `${key.machine} is not a machine you named as a host; its person names it under Your machines, at /settings/tokens#machines, first`);
   }
 }
 

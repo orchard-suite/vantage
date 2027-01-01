@@ -15,7 +15,7 @@ import { afterSentence, sentenceOf } from '../../../hub/src/tracking/card-box.ts
 import { WriteError } from '../kit/controls.tsx';
 import { Time } from '../kit/time.tsx';
 import { useWrite } from '../lib/write.ts';
-import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
+import { AskWords } from './ask-words.tsx';
 
 /** The app and the computer it is open on. */
 const placeOf = (m: RunAsks): string => `${m.t3 ? 'T3 Code' : 'a terminal'}${m.machine ? ` on ${m.machine}` : ''}`;
@@ -32,7 +32,7 @@ export function footOf(m: RunAsks, a: RunAsk): string {
 
 const Words = ({ text }: { readonly text: string }) => (
   <div className="iq-text">
-    <ChatMarkdown text={text} lineBreaks />
+    <AskWords text={text} />
   </div>
 );
 

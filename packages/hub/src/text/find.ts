@@ -148,7 +148,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     // The guide whole is every page of it, each under its own address.
     case 'help': {
       if (a.page !== undefined || a.part !== undefined) return { hays: [await thingHay(ctx, p, a)] };
-      const pages = [...[...shippedGuide().pages.keys()].map((id) => helpThing(id, ctx.config.PUBLIC_URL)), ...(await ownThings(ctx, p))];
+      const pages = [helpThing('places', ctx.config.PUBLIC_URL), ...[...shippedGuide().pages.keys()].map((id) => helpThing(id, ctx.config.PUBLIC_URL)), ...(await ownThings(ctx, p))];
       return { hays: pages.map((t) => hay(t.address, blankUrl(t.text, t.link), { link: t.link })) };
     }
     case 'document':
