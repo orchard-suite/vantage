@@ -12,7 +12,7 @@ const ID = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 const id = z.string().regex(ID, 'an id is letters, digits, dots, dashes, and underscores');
 
 /** The drawings a part of a guide may wear on its home, by what the part is about. */
-export const GUIDE_ART = ['start', 'day', 'write', 'track', 'plan', 'decide', 'agents', 'account', 'admin'] as const;
+export const GUIDE_ART = ['start', 'day', 'write', 'track', 'plan', 'decide', 'agents', 'account', 'admin', 'desk'] as const;
 export type GuideArt = (typeof GUIDE_ART)[number];
 
 export const GuidePartSchema = z

@@ -325,7 +325,7 @@ export const DocViewSchema = viewBase
     features: z.array(z.string().min(1)).optional().describe("The features of the program this page of a guide documents, by the id their repository declares"),
     yours: z.string().optional().describe("What a page about an agent or a tool says stays the reader's own to do, in a few words: You press Send"),
     teaches: z.array(z.string().min(1)).optional().describe('The words this page of a guide teaches: the basics of no page before it, on any path, may use one'),
-    was: z.array(z.string().min(1)).optional().describe('The ids this page of a guide had before, or of the pages folded into it: their old addresses open this one'),
+    was: z.array(z.string().min(1)).optional().describe('The ids this page of a guide had before, or of the pages folded into it: their old addresses open this one. A part that moved here from another page is that page and the part, orders#refunds'),
     beside: z.string().optional().describe('A picture kept beside the prose while it is read, in this document or another of its workspace (map>requests); the boxes a passage names light up as it scrolls by'),
     template: z.string().regex(TEMPLATE_REF, 'a template is one Vantage ships (runbook), or a space\'s own by its address (shop/release-note, shop/release-note@2)').optional().describe('The page template this page was made from, by name (runbook) or by its document (shop/release-note), with @N to pin an edition: the check warns on a section it requires and the page lacks'),
     fields: z.record(z.string().regex(FIELD_ID), FieldValueSchema).optional().describe("The page's own values for the fields its template defines, or the template of its folder: { date: 2026-03-04, attendees: [ada@example.com] }"),

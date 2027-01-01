@@ -13,6 +13,7 @@ export const PART_KEY: Readonly<Record<Part, string>> = {
   'Write and share': 'write',
   'Track work': 'work',
   'Plan and run a program': 'plan',
+  'Service desk': 'desk',
   Decide: 'decide',
   'Work with agents': 'agents',
   'Your account': 'account',
@@ -89,8 +90,10 @@ export const CREST = {
   flag: 'M47 80V39M47 41c9-5 16 4 27-1v21c-11 5-18-4-27 1',
 } as const;
 
+/** The seed of each part's lines. A part keeps its seed, so a new part never redraws the badges people hold. */
+const SEEDS: Readonly<Record<Part, number>> = { 'Start here': 11, 'Your day': 18, 'Write and share': 25, 'Track work': 32, 'Plan and run a program': 39, Decide: 46, 'Work with agents': 53, 'Your account': 60, 'For admins': 67, [ACROSS]: 74, 'Service desk': 81 };
 /** Each part's contour lines. */
-export const contours = (): readonly { readonly key: string; readonly d: string }[] => ALL_PARTS.map((p, i) => ({ key: PART_KEY[p], d: contour(11 + 7 * i) }));
+export const contours = (): readonly { readonly key: string; readonly d: string }[] => ALL_PARTS.map((p) => ({ key: PART_KEY[p], d: contour(SEEDS[p]) }));
 
 /** How far a badge's contour lines are turned, so two of one part differ. */
 export const tiltOf = (id: string): number => Math.round((([...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7) >>> 0) % 360) / 30) * 30;

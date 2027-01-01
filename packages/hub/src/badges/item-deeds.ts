@@ -25,6 +25,13 @@ const REAL = "s.base not in ('insight', 'order', 'plan', 'proposal')";
 /** Made here by someone, never by a mirror or an import. */
 const MADE = "exists (select 1 from ev c where c.item_id = s.id and c.type = 'created' and c.own)";
 const DONE = "s.class = 'done'";
+/** A request someone made, by any door: the hub, an agent, mail, another product. */
+const FILED = "s.base = 'request' and exists (select 1 from ev c where c.item_id = s.id and c.type = 'created' and c.actor_kind in ('person', 'agent', 'token', 'app'))";
+/** A request of someone other than whoever did this to it. */
+const THEIRS = "s.base = 'request' and s.asker_id is not null and s.asker_id <> e.actor_id";
+/** A request whose asker did this to it. */
+const MINE = "s.base = 'request' and s.asker_id = e.actor_id";
+const ANSWERS = "e.data->>'to' in ('accepted', 'declined', 'resolved', 'duplicate')";
 
 /** Each act of one kind on the item, with more to say about it. */
 const act = (deed: string, type: string, where: string, o: { readonly who?: 'own' | 'hand'; readonly at?: string; readonly thing?: string; readonly join?: string } = {}): Rule => ({
@@ -47,6 +54,8 @@ const TARGET = "join item_rows t on t.id = e.data->>'target' join item_kinds tk 
 const set = (label: string): string => `coalesce(s.labels->>'${label}', '') <> ''`;
 /** A plan with work in it: an empty one never counts. */
 const HOLDS_WORK = 'exists (select 1 from item_rows w where w.plan_id = s.id and w.discarded is null)';
+/** It went to another space, not to another list of the same one. */
+const ELSEWHERE = "exists (select 1 from item_kinds k where k.id = e.data->>'from' and k.workspace_id <> e.data->>'workspaceId')";
 const PARTS = "(select count(*) from item_rows w where w.parent_id = s.id and w.discarded is null)";
 
 export const ITEM_RULES: readonly Rule[] = [
@@ -70,8 +79,20 @@ export const ITEM_RULES: readonly Rule[] = [
   act('checked-in', 'checkpoint', "e.data ? 'sent'", { thing: "s.id || ':' || (e.data->>'occurrence')" }),
   act('checked-in', 'measured', 'true', { thing: "s.id || ':' || e.at::date::text" }),
   act('answered-request', 'moved', "s.base = 'request' and e.data->>'to' in ('accepted', 'declined', 'resolved', 'duplicate') and s.asker_id is distinct from e.actor_id"),
+  // Service desk: the team that answers.
+  act('person-answered', 'moved', `${THEIRS} and ${ANSWERS}`, { thing: 's.asker_id' }),
+  act('type-answered', 'moved', `${THEIRS} and ${ANSWERS} and ${set('type')}`, { thing: "s.labels->>'type'" }),
+  act('wrote-to-asker', 'noted', `${THEIRS} and e.data->>'audience' = 'public'`),
+  owned('case-closed', `s.state = 'resolved' and s.asker_id is not null and s.asker_id <> s.owner_id and ${FILED}`),
+  act('sent-on', 'rekinded', `${THEIRS} and s.state in ('accepted', 'declined', 'resolved', 'duplicate') and ${ELSEWHERE}`, { at: 's.state_since' }),
+  act('ask-to-done', 'moved', `${THEIRS} and e.data->>'to' = 'accepted' and s.state = 'resolved'`, { at: 's.state_since' }),
+  act('filed-for', 'created', `${THEIRS} and s.state = 'resolved'`, { at: 's.state_since' }),
+  act('made-right', 'moved', `${THEIRS} and e.data->>'to' in ('accepted', 'resolved') and s.state = 'resolved' and exists (select 1 from ev b where b.item_id = s.id and b.type = 'moved' and b.actor_id = s.asker_id and b.data->>'from' in ('resolved', 'declined') and b.data->>'to' = 'new' and b.position < e.position)`, { at: 's.state_since' }),
+  // Service desk: whoever asks.
+  act('joined-request', 'joined', "s.base = 'request' and not e.data ? 'how' and e.data->>'userId' = e.actor_id"),
+  act('answered-team', 'answered', MINE, { thing: "s.id || ':' || (e.data->>'asked')" }),
   act('hunch', 'linked', `tk.definition->>'base' = 'insight' and ${DONE}`, { join: TARGET, at: 's.state_since' }),
-  { deed: 'idea', sql: `select s.asker_id as uid, s.id as thing, s.id as item, s.state_since as at from s where s.base = 'request' and s.state = 'resolved' and s.asker_id is not null and ${MADE}` },
+  { deed: 'idea', sql: `select s.asker_id as uid, s.id as thing, s.id as item, s.state_since as at from s where s.base = 'request' and s.state = 'resolved' and s.asker_id is not null and ${FILED}` },
   owned('long-view', `${DONE} and s.base = 'roadmap-item' and exists (select 1 from item_rows w join item_events x on x.item_id = w.id and x.type = 'planned' where w.parent_id = s.id and x.data->'plan' <> 'null'::jsonb) and ${PARTS} >= 2`),
   owned('handed-out', `${DONE} and s.base = 'roadmap-item' and (exists (select 1 from ev e ${CHIEF} where e.item_id = s.id and e.type = 'go') or exists (select 1 from runs r where r.org_id = s.org_id and r.user_id = s.owner_id and r.handout is not null and (r.handout::text like '%' || s.id || '%' or r.handout::text like '%"' || s.key || '"%')))`),
   act('passed-on', 'assigned', `e.data->'owner'->>'id' <> e.actor_id and s.owner_id = e.data->'owner'->>'id' and ${DONE}`, { at: 's.state_since' }),
@@ -113,6 +134,18 @@ export const ITEM_RULES: readonly Rule[] = [
   // Firsts: every day, and meet Sprout.
   act('steered', 'noted', "coalesce(e.data->>'to', '') not in ('', 'next')", { who: 'hand' }),
   act('aim-high', 'created', `s.base = 'goal' and ${set('target')}`),
+  // Firsts: at the service desk.
+  act('asked-team', 'created', MINE),
+  act('asked-by-agent', 'created', `${MINE} and e.agent_id is not null`),
+  { deed: 'asked-by-mail', sql: `select s.asker_id as uid, s.id as thing, s.id as item, e.at from ev e join s on s.id = e.item_id where s.base = 'request' and e.type = 'created' and e.data->'came'->>'way' = 'mail'` },
+  act('added-person', 'joined', "s.base = 'request' and e.data->>'how' = 'added' and e.data->>'userId' <> e.actor_id"),
+  act('said-more', 'noted', `${MINE} and e.data->>'audience' = 'public'`),
+  act('answered-back', 'moved', `${MINE} and e.data->>'from' in ('resolved', 'declined') and e.data->>'to' = 'new'`),
+  act('withdrew', 'moved', `${MINE} and e.data->>'to' = 'withdrawn'`),
+  act('sent-along', 'rekinded', `${THEIRS} and ${ELSEWHERE}`),
+  act('team-note', 'noted', `${THEIRS} and not e.data ? 'audience' and coalesce(e.data->>'to', '') = ''`),
+  act('signed-off', 'answered', "s.base = 'request' and exists (select 1 from ev q where q.item_id = s.id and q.type = 'asked' and q.data->>'id' = e.data->>'asked' and q.data ? 'approval')", { who: 'hand' }),
+  act('job-did-it', 'linked', "s.base = 'request' and e.data->>'rel' = 'proof' and e.data->>'target' like 'run:%'"),
   act('pull-together', 'linked', "tk.definition->>'base' = 'goal' and s.base <> 'goal'", { join: TARGET }),
 ];
 

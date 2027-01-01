@@ -12,7 +12,7 @@ import { headVersion } from '../documents/repo.ts';
 import { shownDocument } from '../access/narrowing.ts';
 import { can } from '../roles.ts';
 import { healthOf } from '../guide/coverage.ts';
-import { guideHref, ORG_HREF } from '../guide/book.ts';
+import { guideHref, ORG_HREF, placeNow } from '../guide/book.ts';
 import { documentGuide } from '../guide/of.ts';
 import { orgGuide, orgGuideAt, orgGuideKey, pageAbout } from '../guide/org.ts';
 import { orgName } from '../scopes/org-name.ts';
@@ -84,7 +84,7 @@ export async function adminGuide(ctx: AppContext, p: Principal): Promise<AdminGu
         .toSorted((a, b) => Number(isAgent(b.feature.id)) - Number(isAgent(a.feature.id)))
         .map((x): AdminGuideRow => ({ page: `feature:${x.feature.id}`, title: x.feature.title, says: x.feature.since ? `People have had it since ${day(x.feature.since)}, and no page explains it.` : 'No page explains it.', none: true, ...draft(x.draft) })),
     ],
-    lost: (book.guide.notes ?? []).map((n) => n.on).filter((on) => !shippedGuide().pages.has(on.split('#')[0]!)),
+    lost: (book.guide.notes ?? []).map((n) => n.on).filter((on) => !shippedGuide().pages.has(placeNow(shippedGuide(), on).page)),
     choices,
     act,
     write: space?.role === 'author',

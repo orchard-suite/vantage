@@ -43,6 +43,9 @@ const keyUnder = (text: string, picture: string): number => {
 describe("Vantage's own guide", () => {
   test('a page whose basics use a word before it is taught, or a link in a page to nothing', () => {
     expect(docDiagnostics(book.model, { assets: book.assets }).filter((d) => d.severity === 'error').map((d) => d.message)).toEqual([]);
+    // An old link to a part that moved goes on to a page that has the part.
+    const moved = [...book.was].filter(([old]) => old.includes('#'));
+    expect(moved.filter(([old, now]) => !guideHelp({ book, place: { read: [] }, away: new Set() }, now)?.parts.some((p) => p.id === old.split('#')[1]))).toEqual([]);
   });
 
   test('a feature people have with no page, and a page for a feature that is gone', () => {

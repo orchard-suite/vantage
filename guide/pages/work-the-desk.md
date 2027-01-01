@@ -1,0 +1,235 @@
+## Go through the desk each day
+
+Do it here first. Then do it in your own space.
+
+![Answer a request](pictures/practices/answer-a-request.json)
+
+1. Open your space and press **Work**, then **Incoming**. These are the new ones. Give each a first answer, even if it is only a question.
+2. Press **Requests**. This is the queue. Start at the top, with the one that has the least time left.
+3. Open your [Inbox](view:inbox). People who wrote back to you are there.
+4. Before you go home, look at **Requests** once more. Nothing at the top should say **late**.
+
+### Answer the most urgent one first {#queue}
+
+Press **Requests** in the list of views. It has two parts:
+
+- **Waits on the team** is what you owe an answer. The one with the least time left is at the top.
+- **Waits on the asker** is what you asked a question about. Its clock stands still until they answer.
+
+![The queue of requests, with the time left on each](pictures/request-queue.webp)
+
+Each row shows the person's group, the type, and the **Time left**, such as "3h 20m left" or "1h late". Point at it to see what is due and when, in your own time zone. The times come from [what your team promised](view:set-up-a-desk#promises).
+
+## Answer a request
+
+1. Open your space and press **Work**, then **Incoming**.
+
+   ![New requests in a space](pictures/request-list.webp)
+
+2. Open the oldest one.
+
+   ![One request, with the choices for answering it](pictures/request-page.webp)
+
+3. Look at **Asked by**: you see everyone who asked. Press **More details** to see when and how it came in, and if that person is a member of the space.
+4. Read what they need. It is under **In the words of**, with their name, so you know who "I" is.
+5. Choose one of three answers.
+
+| Your answer | How to give it |
+|---|---|
+| Yes | Press **Accept**. Make an item for the work, or name the item that already covers it. If [an action does the work](view:set-up-a-desk#by-action), it starts at once. If the request still waits for a person to approve it, Vantage says who |
+| It is a duplicate | Press **It is a duplicate** and name the first one. Now you can see how many people want it |
+| No | Press **Decline**, and say why |
+
+A request from your own team has no **Accept** button, because nobody has to agree to it first. Press **Start** to give it to an agent. To do it yourself, press the three dots, then **Accept by hand** or **Decline**.
+
+The page says **Routed to** you **to decide**, because the request came to you for an answer. In your [Inbox](view:inbox) and on the board, each request also says who it is from.
+
+The person who asked gets an email each time, and so does everyone who watches the request. Clear the list every few days.
+
+When you mark a request as a duplicate, the people who asked for it move to the one that stays. A line there says so, and they hear each step from then on.
+
+### Say who takes it {#take-it}
+
+A request without an owner is everyone's, and so nobody's.
+
+1. Open the request.
+2. Press the name beside **Owner**. On a request that was sent to your team, it says **Routed to**.
+3. Press **Me**, or type a colleague's email and press **Make owner**.
+
+Your space can do this for you. A [rule](view:kinds#let-a-rule-do-the-next-step) can say "The first of us to answer a request takes it." A [type](view:set-up-a-desk#types) can name its own owner, so a request for a store key always goes to the same person.
+
+### Write to the person who asked, or only to your team {#write-a-note}
+
+Open **Notes** on the request and write your note. Then pick who it is for.
+
+![The box for a note on a request, with a button for the team and one for the person who asked](pictures/request-note.webp)
+
+- **Note for the team** is read only by your team.
+- **Reply to the asker** is read by the person who asked, and by everyone else who can read the request. The person who asked gets it by email, so write it as you would write to them.
+
+Did you get an email about a note? Reply to it, and your words join that note's thread. A reply to a note for the team is read only by the team.
+
+**Does a help page answer it?** The pages that fit are under the box. Press **Send to the asker** beside one. The person who asked gets a reply with a link to it. The other pages are under **Other help pages**.
+
+![A help page under the box, with the button that sends it](pictures/request-help.webp)
+
+You see this when your space has [help pages](view:set-up-a-desk#help-pages).
+
+A file you add is read by the same people as its note. Each note says **Only the team reads this** or **The asker reads this**. If you picked the wrong one, press the note, then the three dots, and change it. The page keeps a line that says you did. If the asker could read it for a while, they may have.
+
+### Ask the person something {#ask-the-asker}
+
+Is something missing, such as which store it is? Write a **Reply to the asker** with one clear question. They get it by email and can reply to it.
+
+A reply does not stop your clock. To stop it, have Sprout ask for you: "Ask Bob which store this is, as a question on the request." It then comes to their [Inbox](view:inbox) too, the request moves to **Waits on the asker**, and the clock stands still until they answer.
+
+### Send it on to the right team {#send-it-on}
+
+Is the request for another team? Do not decline it. Send it on.
+
+1. Open the request and go to **Notes**. Under the box for a note, press **Not yours to answer? Send it on**.
+2. Vantage reads the request and picks a team. Choose another if you know better.
+3. Say why, in a few words. Everyone who follows the request reads it.
+4. Press **Send it on**.
+
+![Sending a request on to another team](pictures/request-send-on.webp)
+
+The other team gets it as a new request, with all its words and notes. Their time to answer starts then. The person who asked still follows it, and so does everyone who joined. A line on the page tells them where it went. The old link still works.
+
+You do not have to be a member of the other team. If neither you nor the person who asked can ask that team for things, Vantage says so.
+
+### File a request for someone else {#file-for-someone}
+
+Someone asks you in a call or a chat? Put it on the list for them.
+
+1. Open the form, and turn on **File it for someone else**.
+2. Type their email.
+3. Fill in the rest, and press **File the request**.
+
+![The form with the switch on, to file a request for someone else](pictures/request-for.webp)
+
+It is their request, not yours. They get an email that says you filed it, and one at each step. The page says both names. If they never signed in to Vantage, the page tells you, and they hear by email.
+
+Only the team can do this.
+
+### Answer with a job that does it {#answer-with-a-job}
+
+Sometimes a job can already do what the person asks. Then the request shows it, under **A job already does this**. It says where the job stands for the person who asked. Your Inbox shows it on the card too.
+
+![A request with a job that does it, and the button that turns the job on](pictures/request-job-answer.webp)
+
+Press **Turn it on for them**. That one press does three things:
+
+- It turns the job on for the person who asked. If the job is not in the space yet, it adds it first.
+- It resolves the request.
+- It writes them a note that says what is on now, and where to find it.
+
+You see the button only if you may turn that job on. For a job of a space, that is the space's owner or an admin. For a person's own job, it is an admin. If you see no button, the line says who to ask.
+
+## What happens after you accept
+
+- The request takes its state from the work. While the work is being built, the request says **Building**.
+- Many requests can point at one item. The item shows everyone who asked, and how many are in each [group](view:set-up-a-desk#who-asks).
+- To see what the most people want, open **Work**, turn on the column **Asked by**, and sort by **Most asked for**.
+- When the work ships, every request on it is resolved, and everyone who asked is told.
+- If the work is dropped, you are asked what to do with the request.
+
+If [an action does the work](view:set-up-a-desk#by-action), the request says **Under way** until the action finishes.
+
+If a request needs no work, such as a question you answered, press **Resolve** and write the answer.
+
+---
+
+## See how a request came in {#how-it-came-in}
+
+The line with the person's name ends with how the request reached you:
+
+| It says | What happened |
+|---|---|
+| **in the app** | They filled in the form here |
+| **through their agent** | Their agent filed it for them. The line names the agent and the tool it used |
+| **by mail** | They sent an email |
+| **through** and the name of an app | They asked in that app |
+
+If someone changed the text later, the page says so above it. Then the words are no longer only the person's own.
+
+Older requests may say less.
+
+## Who can read a request {#who-reads}
+
+The team reads all of it. So do the person who owns it and the people who work on it. Everyone else reads a shorter page, or nothing.
+
+| Who | What they read |
+|---|---|
+| The person who asked, people the team asked a question, and people who must approve it | The shorter page |
+| Others who can ask this team for things, and the space's [stakeholders](view:who-can-open#stakeholders) | The shorter page, if the request is open. If it is private, they do not find it at all |
+| Everyone else | Nothing |
+
+The shorter page shows:
+
+- the title and the words of the request
+- where it stands, and who works on it
+- what the form asked
+- the replies, and what the team wrote when it finished or declined the request
+- the work it became
+
+It never shows notes for the team, what an agent found out, or how the work was done. If the work is in a restricted space, the page says how far it is and not what it is.
+
+Is a request open or private? Its type says so, and [the space chooses](view:set-up-a-desk#types). In a new space, a change is open, and a question or a problem is private. The person who asked can make their own request private. Only they can open it again.
+
+Notes written before this was added are all for the team.
+
+## Look for the problem under the request
+
+People often ask for a fix, such as "add a button here". Find out what problem they have. Two other people may have the same one and have asked for something different.
+
+![One ask, one answer](view:slides-take-in-requests)
+
+Sorting requests like this is called **triage**. Ask yourself:
+
+1. What goes wrong today, and for whom?
+2. Is it our program's problem, or another team's? If it is theirs, [send it on](#send-it-on).
+3. Is there work planned that already fixes it?
+4. Does it go against something we decided?
+
+## See how the desk is doing {#how-it-goes}
+
+| You want to know | Where to look |
+|---|---|
+| What is late, or nearly late | **Work**, then **Requests**. Sort by **Time left** |
+| What most people want | **Work**, with the column **Asked by**. Sort by **Most asked for** |
+| How often you keep your promises | Ask Sprout for the **targets** of your request list |
+| Which questions come back again and again | Ask Sprout: "What do people ask us most this month? Which help page is missing?" |
+
+You can [save any of these lists](view:lists) for your whole team, and put them on a [dashboard](view:dashboards).
+
+```quiz
+- ask: 'Someone asked for something you already have a request for. What do you press?'
+  right: 'It is a duplicate'
+  wrong:
+    - 'Decline'
+    - 'Accept by hand'
+  why: 'Name the first one. Now you can see how many people want it.'
+  part: 'Answer a request'
+- ask: 'A request is for another team. What do you do?'
+  right: 'Send it on'
+  wrong:
+    - 'Decline'
+    - 'Ask the person to file it again'
+  why: 'The other team gets it with all its words, and the person who asked still follows it.'
+  part: 'send-it-on'
+- ask: 'You want to tell a colleague that the printer is too old. Which note do you write?'
+  right: 'Note for the team'
+  wrong:
+    - 'Reply to the asker'
+    - 'An email to your colleague'
+  why: 'Only your team reads it, and it stays with the request.'
+  part: 'write-a-note'
+- ask: 'Which request do you answer first?'
+  right: 'The one at the top of the queue, with the least time left'
+  wrong:
+    - 'The newest one'
+    - 'The easiest one'
+  why: 'The queue puts what is due first at the top, in working hours.'
+  part: 'queue'
+```

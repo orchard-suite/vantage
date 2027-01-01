@@ -34,7 +34,7 @@ export interface GuideBook {
   readonly version: string;
   readonly guide: GuideDefinition;
   readonly pages: ReadonlyMap<string, GuidePage>;
-  /** The page that answers each old name: what it was called, or a page folded into it. */
+  /** The page that answers each old name: what it was called, a page folded into it, or a part that moved to it, as `page#part`. */
   readonly was: ReadonlyMap<string, string>;
   readonly model: Model;
   /** The document's own text, which holds the evidence its pages cite. */
@@ -86,6 +86,16 @@ export const ORG_HREF = `${SHIPPED_HREF}/at`;
 
 /** A page by the name an address gives it, which may be one it had before. */
 export const pageNamed = (b: Pick<GuideBook, 'pages' | 'was'>, name: string): GuidePage | undefined => b.pages.get(name) ?? b.pages.get(b.was.get(name) ?? '');
+
+/** Where a place someone named, `page` or `page#part`, is now. */
+export function placeNow(b: Pick<GuideBook, 'was'>, place: string): { readonly page: string; readonly part?: string } {
+  const [page, part] = place.split('#') as [string, string?];
+  return { page: b.was.get(place) ?? b.was.get(page) ?? page, ...(part ? { part } : {}) };
+}
+
+/** Where each part that left a page is now, by the part's old name. */
+export const movedFrom = (b: Pick<GuideBook, 'was' | 'href' | 'key'>, page: string): Readonly<Record<string, string>> =>
+  Object.fromEntries([...b.was].flatMap(([old, now]) => (old.startsWith(`${page}#`) ? [[old.slice(page.length + 1), guideHref(b, now, old.slice(page.length + 1))]] : [])));
 
 /** A page's number in the whole guide. */
 export function pageNumber(b: Pick<GuideBook, 'guide'>, page: string): number | undefined {

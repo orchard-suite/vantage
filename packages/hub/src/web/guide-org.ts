@@ -11,7 +11,8 @@ import { timeZone } from '../day.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { logoFor } from '../documents/styles.ts';
 import { filesInto } from '../filers.ts';
-import { guideHref, ORG_HREF, pageNamed, type GuideBook, type GuidePage } from '../guide/book.ts';
+import { guideHref, ORG_HREF, pageNamed, placeNow, type GuideBook, type GuidePage } from '../guide/book.ts';
+import { shippedGuide } from '../guide/shipped.ts';
 import { healthOf, pageOf, type PageHealth } from '../guide/coverage.ts';
 import { orgGuide, pageAbout, type OrgGuide } from '../guide/org.ts';
 import { isAgent, isGroup, isSubject, isTool, orgSubjects, type Held } from '../guide/subjects.ts';
@@ -153,7 +154,7 @@ export async function orgOnGuide(ctx: AppContext, p: Principal, own: OrgGuide): 
 
 /** What the organization adds to pages of Vantage's guide. */
 export async function orgNotes(ctx: AppContext, p: Principal, own: OrgGuide, page: string): Promise<NoteOn[]> {
-  const notes = (own.book.guide.notes ?? []).map((n) => ({ page: n.on.split('#')[0]!, part: n.on.split('#')[1], says: n.says })).filter((n) => n.page === page);
+  const notes = (own.book.guide.notes ?? []).map((n) => ({ ...placeNow(shippedGuide(), n.on), says: n.says })).filter((n) => n.page === page);
   if (!notes.length) return [];
   const links = await linksFor(ctx, p, notes.flatMap((n) => keysOf(n.says)));
   return notes.map((n, i) => ({ page: n.page, ...(n.part ? { part: n.part } : {}), html: bodyHtml(`note-${i}`, n.says, links) }));

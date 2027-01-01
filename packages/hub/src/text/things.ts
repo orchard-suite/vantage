@@ -34,6 +34,7 @@ import { helpFor } from '../guide/own-text.ts';
 import { coveredFeatures, shippedCovered } from '../guide/coverage.ts';
 import { guideFor } from '../guide/of.ts';
 import { guideCoverage } from '../guide/owed.ts';
+import { placeNow } from '../guide/book.ts';
 import { shippedGuide } from '../guide/shipped.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { HUB_VERSION } from '../version.ts';
@@ -170,7 +171,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     }
     case 'help':
       if (a.page === STALE) return { address: `help/${STALE}`, version: String(Date.now()), text: await guideCoverage(ctx, p, undefined, shippedGuide(), shippedCovered()), kind: 'markdown' };
-      return { ...(await helpFor(ctx, p, a.page)), kind: 'markdown' };
+      // A part that moved to another page is read there.
+      return { ...(await helpFor(ctx, p, a.part ? placeNow(shippedGuide(), `${a.page}#${a.part}`).page : a.page)), kind: 'markdown' };
     case 'schema':
       return { address: 'schema', version: HUB_VERSION, text: schemaText(), kind: 'json' };
     case 'scopes': {

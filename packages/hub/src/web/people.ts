@@ -48,10 +48,10 @@ export const requestPeople = (): OrgPeople | undefined => names.getStore()?.peop
 /** How this request's reader reads people in rows; full outside a page request. */
 export const nameShow = (): NameShow => names.getStore()?.show ?? 'full';
 
-/** The name a person goes by, from an address (or `person:<address>`); any other name stays as written. */
+/** The name a person goes by, from an address (or `person:<address>`); a team by its own name, from `team:<slug>`; any other name stays as written. */
 export function nameOf(raw: string): string {
   const a = normalAddress(raw);
-  if (!a) return raw;
+  if (!a) return names.getStore()?.people.names.get(raw) ?? raw;
   return names.getStore()?.people.names.get(a) ?? raw.replace(/^person:/i, '').split('@')[0]!;
 }
 

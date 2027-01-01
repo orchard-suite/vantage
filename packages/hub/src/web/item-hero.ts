@@ -45,7 +45,7 @@ function factsOf(c: Card, evidence: readonly EvidenceRow[], parts: { readonly to
   ];
 }
 
-export function heroOf(c: Card, evidence: readonly EvidenceRow[], parts: { readonly total: number; readonly done: number }, me?: string, own?: boolean): Hero | undefined {
+export function heroOf(c: Card, evidence: readonly EvidenceRow[], parts: { readonly total: number; readonly done: number }, me?: string, o: { readonly findsProof?: boolean; /** It asks a team for something: an answer ends it, and nobody owes proof of one. */ readonly request?: boolean } = {}): Hero | undefined {
   const look = lookOf({ class: c.class, grade: c.grade, live: !!c.working || c.holders.length > 0 });
   // The work a request became carries it, so nobody on the request is no pause.
   if (look === 'paused' && c.behind) return undefined;
@@ -57,8 +57,9 @@ export function heroOf(c: Card, evidence: readonly EvidenceRow[], parts: { reado
     const release = evidence.find((x) => x.kind === 'release');
     return { look, eyebrow: 'Certified complete', head: `${state}${c.grade ? ` and ${c.grade}` : ''}.`, line: `${release ? `Released in ${release.name}. ` : ''}${state} ${on(day)}.`, facts };
   }
+  if (look === 'unproven' && !c.awaitsProof && o.request) return { look: 'word', eyebrow: 'Answered', head: `${state}.`, line: `${state} ${on(day)}.`, facts };
   // Named proof that has not landed stays amber; an item that named none is done on a word, said calmly (VAN-3207).
-  if (look === 'unproven' && !c.awaitsProof) return { look: 'word', eyebrow: own ? 'Done on your word' : "Done on someone's word", head: `${state}.`, line: own ? 'It names no proof. Find it in your mail and Teams to certify it.' : 'It names no proof.', facts };
+  if (look === 'unproven' && !c.awaitsProof) return { look: 'word', eyebrow: o.findsProof ? 'Done on your word' : "Done on someone's word", head: `${state}.`, line: o.findsProof ? 'It names no proof. Find it in your mail and Teams to certify it.' : 'It names no proof.', facts };
   if (look === 'unproven') {
     const shas = new Set(evidence.map((x) => x.sha));
     // With a part still open, a release alone does not prove it.

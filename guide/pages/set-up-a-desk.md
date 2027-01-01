@@ -1,0 +1,253 @@
+## Set it up in this order {#in-order}
+
+You can take requests right away. A new space has a form, three types, and three groups. These steps make the desk yours. Each one is its own part of this page.
+
+1. [Choose who can ask](#choose-who-can-ask). Most teams leave it open to everyone.
+2. [Choose what people can ask for](#types). Five to ten types is enough to start.
+3. [Write your help pages](#help-pages). Three pages are a good start: the three things people ask most.
+4. [Take requests by email](#by-email), if people write to you today.
+5. [Promise how fast you answer](#promises).
+6. Ask a colleague to send you a request by form and one by email. Answer both, and let them show you the emails they got.
+7. Tell people where to ask. Send them the link to your form.
+
+The space's owner does most of this in the space's **Settings**. An agent can do most of it for you: tell it what you want in your own words.
+
+## Choose who can ask
+
+1. Open the space's **Settings**, then **Members**.
+2. The whole organization is on the list as **Can file requests**. Remove that line to close the form to everyone but members.
+3. To let in only some people, add them and give them that role.
+
+A person with that role can send requests, and read their own and the open ones. They can also read the space's [help pages](#help-pages). They cannot open anything else in the space.
+
+To let someone also read all the open requests in one list, and what the team plans, make them a [stakeholder](view:who-can-open#stakeholders).
+
+## Choose what people can ask for {#types}
+
+A new space takes three types of request: a question, a problem, and a change. You can put your own list in their place, such as "A key to a store" or "A new report".
+
+Ask your agent to do it. Tell it these things about each type:
+
+| What you say | What it does |
+|---|---|
+| Its name, and when to pick it | People see both on the form |
+| If it is a question, a problem, or a change | Only a change is checked against your program's decisions |
+| What the form should ask | Those boxes show when someone picks it, and no others |
+| Who owns it | New requests of this type go to that person or team |
+| Who must approve it | The team cannot accept one until they all say yes. See [requests that need a yes first](#approvers) |
+| If it is open or private | Everyone who can ask here can read an open one. If you do not say, it is private. See [who can read a request](view:work-the-desk#who-reads) |
+
+Name every type you want. Your list takes the place of the first three.
+
+## Answer people before they ask {#help-pages}
+
+Do people ask you the same things again and again? Write the answers down once, in one document of your space, with a page for each. Then name it as your help pages:
+
+1. Open the space's **Settings**, then **Help pages**.
+2. Pick the document.
+
+![The help pages of a space, in its settings](pictures/space-help.webp)
+
+From then on:
+
+- Everyone who can ask your team can read that document. They can open nothing else in the space because of it.
+- The form shows the pages that fit while a person types.
+- Your team can send a page as a reply, with one press.
+
+The space's owner and Platform admins can change it. Pick **None** to stop. The document stays where it is, and people outside the space can no longer open it.
+
+Give each page a title in the words people use when they ask, such as "When a delivery is late". The form looks at the title first, then at the headings, then at the rest.
+
+## Take requests by email {#by-email}
+
+Some people would rather write an email than fill in a form. Give your space its own address, and each email to it becomes a request.
+
+1. Ask your admin which addresses reach the mailbox that Vantage reads.
+2. Open the space's **Settings**, then **Requests by mail**.
+3. Type the address, such as `desk+shop@example.com`, and press **Save**.
+
+![The address of a space, in its settings](pictures/space-mail.webp)
+
+From then on:
+
+- The request form shows the address.
+- An email to it lands in **Incoming**, from the person who sent it, with its files. The page says it came **by mail**.
+- When someone answers that same email, their words land on the request as a reply. It works for anyone they copied too. Only the new words go on it, not the email they quote.
+- Someone who may not ask your team gets an email that says whom to ask.
+- Someone at your company can write before they ever open Vantage. Their request waits for them there.
+- An email from someone your company does not list, or that may be a fake, gets no answer. So does one a machine sent, such as an out of office reply.
+
+Each space needs its own address. An email does not say which type of request it is, so pick the type when you answer it.
+
+The space's owner and Platform admins can change the address. To end it, press **Stop** beside **Stop taking mail**. Don't see **Requests by mail**? Your admin has not turned it on.
+
+## Promise how fast you answer {#promises}
+
+Each group of people can have its own promise. In **Who asks**, press **Edit** on a group and fill in one or both:
+
+| Box | What you promise |
+|---|---|
+| **First answer within** | A person on the team replies, or the request moves, in this many working hours |
+| **Resolved within** | A question or a problem is closed in this many working hours |
+
+Leave a box empty to promise nothing.
+
+Say the shop wants to answer its managers in half a day. For the group Managers, type `4` in **First answer within**.
+
+**Only working hours count.** Nights, weekends, and days off do not. A working day runs from 9:00 to 17:00, unless an admin [sets other hours](view:time#working-day). A request sent on Friday at 16:00 with a promise of 4 hours is due on Monday at 12:00.
+
+**What counts as a first answer:**
+
+- a reply to the asker from a person on the team
+- a move the asker is told of, such as **Accept** or **Decline**
+- an answer Vantage wrote, but only when the asker says it solved it
+
+A note for the team does not count. Neither does a reply from an agent.
+
+**The clock stops** while your question waits on the asker. It goes on when they answer.
+
+**A change has no time to be resolved in.** It shows the day the work is likely done.
+
+You are told when a quarter of the time is left, and again when it is late. If nobody works on the request yet, its owner is told. If it has no owner, the space's owner is told. The asker does not see the promise.
+
+To see how often you keep your promises, ask your agent for the **targets** of your request list. It counts what was met and missed, by group and type.
+
+---
+
+## Sort the people who ask into groups {#who-asks}
+
+Each person who sends a request is in one group. The group says how careful the team is with it. The request's page names it beside who asked, and under **More details**, at **Asker group**.
+
+Every space starts with three groups:
+
+| Group | Who is in it | What happens to a request |
+|---|---|---|
+| Team | The owner and everyone who can edit the space | You can say yes or no at once |
+| Managers | The owner's manager, their manager, and so on up | You can say yes or no at once |
+| Outside | Everyone else, also people who can only read the space | It has to be checked against the program before you can say yes |
+
+Your own space has one group: your manager. You cannot change it. See [Ask one of your people for something](view:requests#ask-a-person).
+
+In any other space, the owner can change the groups. Open the space's **Settings**, then **Who asks**.
+
+![The groups of people who ask a space for work](pictures/space-lanes.webp)
+
+To change a group, or add one:
+
+1. Press **Edit** on a group, or **Add a group**.
+2. Tick who is in it, such as **Stakeholders**, or write the emails of the people. For a team, write **team:** and its short name.
+3. Say if each request is checked first.
+4. If you want, say who approves the design and who checks the finished work. This holds for all work that came from the group.
+5. If you want, promise [how fast you answer](#promises).
+6. Press **Save**.
+
+Order matters. A person goes into the first group that names them, and the last group takes everyone who is left. Press **Edit**, then **Move up**, to change the order.
+
+Say the shop's owner wants a person to check everything the finance team asked for. They add a group called Finance, name the team, and set **Built work checked by** to **A person**.
+
+## Requests that need a yes first {#approvers}
+
+Some requests are not for the team alone to decide, such as a key to a store or money to spend. Their type can name who approves them. Tell your agent who that is:
+
+| You can name | Who then answers |
+|---|---|
+| A person | That person |
+| A team | Anyone in the team. One yes is enough |
+| Someone the asker picks | The form asks for a person, such as "Your manager". Whoever is named there |
+
+**If you must approve one:** a question comes to your [Inbox](view:inbox).
+
+1. Read the request. You see the shorter page, and nothing else in the team's space.
+2. Pick **Approve** or **Decline**.
+3. If you decline, say why. The person who asked reads your reason.
+4. Press **Send**.
+
+![The page of a request, as the person who must approve it sees it](pictures/request-approve.webp)
+
+When everyone has said yes, the team can accept the request. One **Decline** ends it. The person who asked can answer back, and then you are asked again.
+
+If the request changes after you said yes, you are asked again.
+
+**If you asked:** your page names who it still waits for. You cannot approve your own request, even if you are on the list. If you are the only one on it, ask the team to name someone else.
+
+## Let an action do the work {#by-action}
+
+Some requests need the same steps each time, such as resetting a sign-in. If Orrery has an action that does those steps, saying yes can start it. Nobody has to do the work by hand.
+
+1. Ask your agent to say that the type is fulfilled by an action.
+2. Open the space's **Settings** and press **Kinds of work**. Press **Open the flow editor** beside the kind for requests, and scroll to **Requests an action fulfils**.
+
+   ![The types an action fulfils, each with its action](pictures/request-action.webp)
+
+3. Next to the type, pick its action.
+
+The owner of the type can pick the action, and so can the space's leads. Until one is picked, nobody can accept a request of that type.
+
+Now accept a request of that type. The action starts in your name, and the request says **Under way**. Press **Open it in Orrery** to see how far it is.
+
+![A request that an action works on](pictures/request-run.webp)
+
+| How the action ends | What happens to the request |
+|---|---|
+| It finishes | The request is resolved. The person who asked is told what was done |
+| It fails, or someone says no to it | The request stays open. Its owner is told why, and can press **Start it again** |
+
+If agents work on the request, the next one is told why instead, and looks into it.
+
+## Requests from other apps {#from-other-apps}
+
+Another app in your organization can send requests too, such as a **Send feedback** button in the shop's own software.
+
+1. An admin asks their agent to add the app: "Add the shop's feedback button as an app. It may send requests to Stores." They say which kinds of item it may make, and which space gets them.
+2. The app gets a key of its own. Its owner puts the key in the app's settings.
+
+The app can say which type each request is, and fill in what that type asks. Requests from the app then arrive in **Incoming** like any other. If the app sends the same one twice, Vantage keeps one.
+
+The app says who asked: the person signed in to it. The request is theirs, even if they have never opened Vantage. They get an email at each step, and find it here the first time they sign in with the same email.
+
+To know where a person was, add two labels to your request list, such as **Page** and **Version**, and have your feedback type ask for them. The app fills them in, so the person never has to.
+
+### Secrets are taken out first {#app-secrets}
+
+People paste things they should not: a password, a key, a picture with a token in it. Vantage looks for these before anyone can read the request, a person or an agent.
+
+- **In the words**, Vantage cuts out the secret and keeps the rest. You see `[masked secret]` in its place.
+- **In a text file**, it does the same.
+- **In a picture or a PDF**, it reads the words it can see. If one is a secret, Vantage deletes the whole file.
+
+A file shows on the request a short time after the words, once it has been read. An app can send up to 5 files with a request, up to 10 MB each and 25 MB together. A text file can be up to 2 MB, and a PDF up to 20 pages.
+
+Vantage also deletes a file it cannot read, such as a zip, a moving picture, or a PDF with a password.
+
+The request's timeline says what was taken out: the kind of secret, never the secret, and the name of any file that is gone. When you see one, ask the person to change that secret. It has already been typed somewhere it should not be.
+
+```quiz
+- ask: 'People ask you the same thing each week. What do you do?'
+  right: 'Write a help page, and name it in Settings'
+  wrong:
+    - 'Make a type for it'
+    - 'Close the form'
+  why: 'The form shows the page while people type, so many never have to send the request.'
+  part: 'help-pages'
+- ask: 'Your promise is four hours. Someone asks on Friday at 16:00. When is it due?'
+  right: 'Monday at 12:00'
+  wrong:
+    - 'Friday at 20:00'
+    - 'Saturday at 12:00'
+  why: 'Only working hours count, and a day runs from 9:00 to 17:00.'
+  part: 'promises'
+- ask: 'Requests for a store key should always go to the same person. Where do you say so?'
+  right: 'On the type, as its owner'
+  wrong:
+    - 'On the group of people who ask'
+    - 'On each request, by hand'
+  why: 'New requests of a type go to the person or team that owns the type.'
+  part: 'types'
+- ask: 'What do you need before people can write to your desk by email?'
+  right: 'An address of your own that reaches the mailbox Vantage reads'
+  wrong:
+    - 'The email address of everyone who may write'
+    - 'A help page'
+  why: 'Ask your admin which addresses reach it. Each space needs its own.'
+  part: 'by-email'
+```

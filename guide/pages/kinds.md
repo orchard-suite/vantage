@@ -129,11 +129,11 @@ Under **Who does each step** in the space's settings, three choices hold for all
 - **Design approved by**: the agent goes ahead when you tell it to work, or a person has to say yes.
 - **Built work checked by**: the proof is enough, or a second agent looks at it, or a person does.
 
-A [group of people who ask](view:requests#who-asks) can need more. The strictest choice holds.
+A [group of people who ask](view:set-up-a-desk#who-asks) can need more. The strictest choice holds.
 
 ## List the types of request
 
-The kind for requests has one more thing: a list of what people can ask for. Each type has its own form and its own owner, and can name who must approve it first. [Choose what people can ask for](view:requests#types) says how to set it. A type can also start an action when someone says yes to it. You [pick the action](view:requests#by-action) on the kind's page.
+The kind for requests has one more thing: a list of what people can ask for. Each type has its own form and its own owner, and can name who must approve it first. [Choose what people can ask for](view:set-up-a-desk#types) says how to set it. A type can also start an action when someone says yes to it. You [pick the action](view:set-up-a-desk#by-action) on the kind's page.
 
 ## Share a kind between teams
 

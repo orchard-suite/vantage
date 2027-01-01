@@ -386,8 +386,23 @@ function Foot({ m, p }: { readonly m: Guide; readonly p: GuidePageView }) {
   );
 }
 
+/** An old link to a part that moved to another page goes on to it. */
+function useMoved(moved: GuidePageView['moved']): void {
+  useEffect(() => {
+    if (!moved) return;
+    const follow = (): void => {
+      const to = moved[decodeURIComponent(location.hash.slice(1))];
+      if (to) location.replace(to);
+    };
+    follow();
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, [moved]);
+}
+
 /** A page of the guide itself: its words between its head and the page after it. */
 function Words({ m, p }: { readonly m: Guide; readonly p: GuidePageView }) {
+  useMoved(p.moved);
   return (
     <article className="g-art gp">
       <header className={p.art ? 'gp-top' : undefined}>

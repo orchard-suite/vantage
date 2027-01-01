@@ -452,7 +452,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   // The reader approves it when a move open to them takes it to a done state.
   const approves = m.moves.some((o) => m.lifecycle.states.find((x) => x.id === o.to)?.class === 'done');
   const forecast = forecastOf(c, m.keys, approves), teams = itemTeams(c, m.sharers);
-  const heroed = c.goal || m.insight ? undefined : heroOf(c, m.evidence ?? [], { total: partsTotal, done: c.goal ? 0 : r.partsDone }, m.me, !!m.findsProof);
+  const heroed = c.goal || m.insight ? undefined : heroOf(c, m.evidence ?? [], { total: partsTotal, done: c.goal ? 0 : r.partsDone }, m.me, { findsProof: !!m.findsProof, request: m.root === 'request' });
   // The move that brought it to the state it stands in: who made it, and the note it carried.
   const came = m.talk.entries.findLast((e) => e.changes.some((x) => x.field === 'State' && x.to === c.state));
   // Dropped work says why, in the words of the note its drop carried.

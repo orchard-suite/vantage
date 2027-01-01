@@ -35,6 +35,7 @@ export const RECORD_DEEDS: Readonly<Record<RecordName, string>> = {
   'clear-desk': 'clear-week',
   true: 'true-week',
   'best-night': 'night',
+  'desk-weeks': 'answered-request',
 };
 
 /** The deeds a measure reads; a badge about other badges reads none. */
@@ -124,6 +125,7 @@ export function steps(name: RecordName, deeds: readonly Done[], now: Date): Step
   }
   const weeks = grouped(deeds, (d) => mondayOf(d.day));
   if (name === 'steady') return growing(runs(new Map([...weeks].filter(([, d]) => d.length >= STEADY).map(([w, d]) => [w, d[STEADY - 1]!.at]))));
+  if (name === 'desk-weeks') return growing(runs(new Map([...weeks].map(([w, d]) => [w, d[0]!.at]))));
   // rise: a week counts from the moment it passed the week before it, which had work of its own.
   const rose = new Map<string, Date>();
   for (const [week, done] of weeks) {
