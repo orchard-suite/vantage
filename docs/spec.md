@@ -3103,7 +3103,9 @@ export interface IndexTarget {
   Sprout's own tools, so it takes the same act by the hub's door,
   `vantage_show_on_page` (`mcp/page-tools.ts`), which refuses one the page
   does not offer; its call is kept as the act Sprout's own tool takes, so
-  the browser runs both alike. A thing handed over (Ask on a Desk card, a drop,
+  the browser runs both alike. It opens an Orrery action's form the same
+  way, by `vantage_fill_form` (`mcp/form-tools.ts`, VAN-5109), and hears of
+  it with the chat's facts. A thing handed over (Ask on a Desk card, a drop,
   or `@`) goes into the draft of the conversation the dock shows,
   as a mention or words, and never makes a conversation of its own
   (VAN-5042 point 7). An ask about the person's day, or about many things
