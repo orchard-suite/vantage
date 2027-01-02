@@ -7,7 +7,7 @@ You can take requests right away. A new space has a form, three types, and three
 3. [Choose what people can ask for](#types). Five to ten types is enough to start.
 4. [Write your help pages](#help-pages). Three pages are a good start: the three things people ask most.
 5. [Take requests by email](#by-email), if people write to you today.
-6. [Promise how fast you answer](#promises).
+6. Decide how the desk works in its [Playbook](view:playbook#decide): when you are open, what comes first, and how fast you answer. The person who runs the desk can do this. Until they do, it works the way most desks do.
 7. Ask a colleague to send you a request by form and one by email. Answer both, and let them show you the emails they got.
 8. Tell people where to ask. Send them the link to your form.
 
@@ -117,7 +117,9 @@ The space's owner and Platform admins can change the address. To end it, press *
 
 ## Promise how fast you answer {#promises}
 
-Each group of people can have its own promise. In **Who asks**, press **Edit** on a group and fill in one or both:
+The quickest way is your [Playbook](view:playbook#decide). One answer there sets the same time for everyone.
+
+Each group of people can also have its own promise. In **Who asks**, press **Edit** on a group and fill in one or both:
 
 | Box | What you promise |
 |---|---|
@@ -130,7 +132,7 @@ Leave a box empty to promise nothing.
 
 Say the shop wants to answer its managers in half a day. For the group Managers, type `4` in **First answer within**.
 
-**Only working hours count.** Nights, weekends, and days off do not. A working day runs from 9:00 to 17:00, unless an admin [sets other hours](view:time#working-day). A request sent on Friday at 16:00 with a promise of 4 hours is due on Monday at 12:00.
+**Only working hours count.** Nights, weekends, and days off do not. A working day runs from 9:00 to 17:00, unless an admin [sets other hours](view:time#working-day) or your desk [has its own](view:playbook#parts). A request sent on Friday at 16:00 with a promise of 4 hours is due on Monday at 12:00.
 
 **What counts as a first answer:**
 
@@ -140,7 +142,7 @@ Say the shop wants to answer its managers in half a day. For the group Managers,
 
 A note for the team does not count. Neither does a reply from an agent.
 
-**The clock stops** while your question waits on the asker. It goes on when they answer.
+**The clock stops** while you wait for the person who asked. It goes on when they answer. Your [Playbook](view:playbook#parts) can stop it only for a question, or never.
 
 **A change has no time to be resolved in.** It shows the day the work is likely done.
 

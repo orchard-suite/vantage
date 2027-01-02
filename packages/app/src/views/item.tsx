@@ -43,6 +43,7 @@ import { OwnRequestActs } from './item-own.tsx';
 import { GoalSection } from './item-goal.tsx';
 import { JobsThatDoIt } from './item-jobs.tsx';
 import { ItemNotes } from './item-notes.tsx';
+import { RateCard } from './item-solved.tsx';
 import { ParentLine } from './item-lead.tsx';
 import { NoBody } from './item-write-body.tsx';
 import { CameFrom } from '../frame/comments/came-from.tsx';
@@ -131,6 +132,7 @@ export function ItemCase({ m, ask, named, rests }: { readonly m: ItemModel; read
             <LockNote m={m} />
             {summary.panel}
             <ItemCard m={m} title={title} foot={crossed ? <Crossing m={m} /> : undefined} />
+            {ask ? <RateCard a={ask.asking} /> : null}
             {ask?.jobs ? <JobsThatDoIt jobs={ask.jobs} /> : null}
             {m.from ? <CameFrom f={m.from} /> : null}
             {/* A request that shipped says its words on its card, beside what they got. */}

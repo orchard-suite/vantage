@@ -8,6 +8,7 @@ import { sharesText } from './shares.ts';
 import type { EventData, LinkRel, ReleaseHow, RunAct, RunOutcome } from './state.ts';
 import { NEXT_ROUND } from './state.ts';
 import type { NextStep } from './next-step.ts';
+import { playText } from './ticket-play.ts';
 import { STEP_FOUND, stepOfCheck } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
 import type { Grade } from './grade.ts';
@@ -87,6 +88,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       if (d.answer !== undefined) return `answered${note}`;
       const open = d.open?.length ? `, with ${d.open.length === 1 ? 'a criterion' : `${d.open.length} criteria`} open` : '';
       if (d.onProof) return `closed it on its proof${d.onProof.skipped.length ? `, before anyone made ${d.onProof.skipped.join(', ')}` : ''}${note}`;
+      if (d.quiet) return `closed it, since nobody answered${note}`;
       if (d.grade) return `${DONE[d.grade]}${open}${note}`;
       return `moved it from ${stateWords(d.from)} to ${stateWords(d.to)}${d.pin ? ', and kept what it rests on' : ''}${open}${note}`;
     }
@@ -136,12 +138,16 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `edited note ${d.note}: ${line(d.text)}${d.was ? ` (it said: ${line(d.was)})` : ''}`;
     case 'note-settled':
       return `settled note ${d.note}: ${line(d.outcome)}`;
+    case 'rated':
+      return `rated it ${d.stars} of 5${d.text ? `: ${line(d.text)}` : ''}`;
     case 'note-reopened':
       return `opened note ${d.note} again`;
     case 'note-audience':
       return d.audience === 'public' ? `made note ${d.note} public` : `kept note ${d.note} for the team`;
     case 'next':
       return nextText(d.step);
+    case 'play':
+      return playText(d);
     case 'opened':
       return openedText(d.open);
     case 'joined':

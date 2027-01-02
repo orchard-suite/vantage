@@ -55,6 +55,7 @@ import { closeTo } from './request-answers.ts';
 import { checkNamedApprovers, holdApp, holdFiler, typeOwner } from './request-filing.ts';
 import { changeOwn, openedEvent, opensNew, ownChange, refuseOpenAsk } from './asker-write.ts';
 import { audienceOf } from './audience-rule.ts';
+import { askAfter } from './solved.ts';
 import { refuseStakeholder, requireFiles } from '../filers.ts';
 import { inOwnSpace } from '../workspace-by-id.ts';
 import { actOnInsights } from '../insights/insight.ts';
@@ -212,6 +213,8 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
       if ((e.data.type === 'linked' || e.data.type === 'unlinked') && (e.data.rel === 'part-of' || e.data.rel === 'toward')) touched.add(e.data.target);
     }
     await pending.flush(tx);
+    // Each person who asked for a request this resolved is asked whether it solved it.
+    if (!c.quiet && !c.brought && !c.copy) await askAfter(tx, actorOf(c.p).userId, appended);
     // What the write left on a roadmap that wants a fix is told to its writer now, so no finding is left for later (VAN-3195).
     const shape = await shapeLines(tx, c.p, appended, c.quiet || c.brought, actorOf(c.p).run ?? undefined);
     // A worked item moves with its proof, in this same transaction: the item itself, its parent, and whatever names it as proof.

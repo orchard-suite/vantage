@@ -5705,6 +5705,51 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   ticket is handed on with a line of why (`POST
   /api/v1/service-desk/hand`): to someone else on its desk, or to
   another desk, where it goes as any request sent on does.
+- **The Playbook** (VAN-3223, `service-desk/playbook/`). How a desk works
+  is a set of questions in twelve parts, each with set choices, a few
+  details, and a usual answer that holds until somebody decides
+  (`questions.ts`). A new choice is a line there, for every desk; no desk
+  writes a rule of its own. Each answer is a row of its own
+  (`playbook_answers`), the newest holds, and the desk's times, its
+  order, and who takes a ticket are read from it (`service-desk/rules.ts`).
+  An answer that is already a setting of the space is that setting
+  (`settings.ts`), so the two never differ. The desk's managers and the
+  space's owner decide, one question at a time, and see first what the
+  answer would change today (`facts.ts`); the team reads the same answers
+  as sentences. A team space with no desk answers the parts that hold for
+  any team. As text it is `playbook/<space>`, read and changed with the
+  five verbs.
+- **Steps for what comes back** (`playbook/plays.ts`). A Playbook keeps
+  lists of steps, each for one thing that goes wrong and for the types
+  of request it names. A ticket finds its list by its type and its words,
+  or a person picks it; each step ticked is a `play` event, with who and
+  when, and keeps its tick by its id while the list changes. A step for
+  later brings the ticket back by itself. Where the next step is said in
+  the reply, or a quiet customer is asked again, Sprout writes the words
+  from what the customer may read, and a person sends them
+  (`service-desk/draft.ts`).
+- **What is new** (`playbook/news.ts`). A change somebody else works by
+  goes out with one line, written by whoever makes it. Each person who
+  was on the desk then reads it with their queue until they press Got
+  it, and the one who runs the desk sees who has and who has not. Once a
+  month, on the day the Playbook names, it lists the answers the desk
+  did not keep, each with the tickets, as what to talk about
+  (`playbook/kept.ts`).
+- **Whether it is solved** (`tracking/solved.ts`). As a request resolves,
+  the hub asks each person who asked for it "Did this solve it?", in the
+  same write, one question each, in the words and as often as the
+  space's Playbook says. A yes is kept and moves nothing; a no is the
+  asker's own answer back. The email of the resolve carries both answers
+  as signed links (`tracking/solved-link.ts`), since most askers never
+  sign in, and a link acts only on a press. Where the Playbook asks for
+  it, a yes is followed by a rating from 1 to 5 with a few words
+  (`tracking/rating.ts`, a `rated` event): the team reads it, and the
+  public log does not show it. A kind's `#solved` part counts each
+  resolved request by how it ended with its askers.
+- **A customer who goes quiet** (`service-desk/quiet.ts`). The desk asks
+  as often as its Playbook says, then the ticket closes by itself, with a
+  word to the customer, and their next word opens it again for as long as
+  the Playbook says. One job does it (`desk-quiet`).
 - **Facts the hub works out.** Backlog (a state not started that an
   approval leads to, in no plan, with no go and no milestone), stale (approved,
   open, and something its approval pinned moved since, VAN-3111), quiet

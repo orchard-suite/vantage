@@ -9,6 +9,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { MiddlewareHandler } from 'hono';
 import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
 import { orgPeople, type OrgPeople } from '../auth/people.ts';
 import { normalAddress } from '../auth/address.ts';
 import { escapeHtml } from './html.ts';
@@ -53,6 +54,12 @@ export function nameOf(raw: string): string {
   const a = normalAddress(raw);
   if (!a) return names.getStore()?.people.names.get(raw) ?? raw;
   return names.getStore()?.people.names.get(a) ?? raw.replace(/^person:/i, '').split('@')[0]!;
+}
+
+/** Names people as a page does, for an answer that is not one: a job, or a route whose words a person reads. */
+export async function namesFor(db: Db, orgId: string): Promise<(raw: string) => string> {
+  const { names: known } = await orgPeople(db, orgId);
+  return (raw) => known.get(normalAddress(raw) ?? raw) ?? nameOf(raw);
 }
 
 /** A person named inline: their name, the address on hover when it was one. */

@@ -5996,6 +5996,30 @@ A target is worked out each time it is read, from the lane as it stands,
 and never kept: change a promise, and every open request follows it. To
 page someone when a target is missed is not a lane's to do.
 
+#### Solved
+
+A team closes a request. Only the person who asked knows whether it
+works. So as a request resolves, the hub asks each person who asked for
+it "Did this solve it?", in the same write. You never ask it yourself,
+and never answer it for your person: the hub refuses an agent's answer.
+
+- **Yes** is kept and moves nothing. **No** is the asker's own answer
+  back: the request is open again, with their words. They answer on the
+  page, or with one press in the email.
+- **What a space asks is in its Playbook** (`playbook/<space>#answers.asked`):
+  the question, the question and a rating from 1 to 5 after a yes, or
+  nothing; and how often it asks the same person.
+- Nobody is asked about a request they resolved themselves, one that was
+  declined, or one that closed because they never wrote back.
+- `REQ#solved` counts, by lane and type, each request resolved in the last
+  90 days: solved by the word of who asked, answered back, asked and not
+  answered, and not asked. Declined ones stand beside them. Each request
+  counts once, by how it ended last.
+
+When you say how many were solved, say both numbers: 9 said yes, of 14
+asked. Silence is not a yes, and never count it as one. Say what ratings
+were given, and never an average of a few.
+
 #### Pictures as proof
 
 A line about something a person sees is proved by a picture of it
@@ -11094,6 +11118,58 @@ desk's. The space's owner and Platform admins change it.
   /api/v1/service-desk/take` puts the person's name on the first one
   nobody has. Two people who press at once never get the same one.
 
+### How a desk works
+
+How a service desk works is its Playbook (VAN-3223), read at
+`playbook/<space>`; `playbook` alone is your own person's desk. Read it
+before you answer a ticket, and before you tell anyone how a desk works:
+every answer holds from the moment it was given, and one marked
+`decided: false` is the usual answer, which holds until someone decides.
+
+```yaml
+answers:
+  chase:
+    says: We ask twice, then call, then close.
+    pick: [twice]
+    with: { after: 2d, high: 4h, sprout: "on", opens: "30" }
+    decided: false
+plays:
+  - id: 01J8...
+    title: A till will not open
+    types: [problem]
+    steps:
+      - { id: 01J9..., kind: do, text: Ask for a full restart }
+new: We ask once, then close
+why: most people answer the first time
+```
+
+- **Outline it before you change it.** The outline holds each question
+  as it is asked, every choice and detail by its id, and a `*` on what
+  holds now. There is no other choice: never describe a rule the desk
+  cannot pick.
+- **Patch the one answer** that changes, and add `new:`, one line that
+  says what is new. Each person on the desk reads that line with their
+  queue until they press Got it. `why:` is optional and finishes the
+  sentence "they changed it because". Neither is kept in the text. A
+  write with no `new:` is refused when somebody else works the desk.
+- **`says` is the hub's.** It follows from what is picked. `decided:
+  true` on a usual answer says your person means it. An answer you leave
+  out stays as it is.
+- **`plays` are lists of steps** for what comes in again and again. The
+  title follows the word "when". A step is `do` (with a `link`, and
+  `opens`, what the page is), `ask`, `reply`, `call` (with `who` and
+  `phone`), or `later` (with `when`: morning, 1h, 2h, 4h, 1d, 2d, or 5d).
+  Leave the id out of a new one and keep it on one you change, so what
+  was ticked stays ticked. With `plays:` in a write, a list you left out
+  is taken out.
+- **The people who run the desk decide**, with the space's owner; who may
+  ask for help is the owner's alone. An agent writes what its person may.
+  Anyone who works the desk or reads the space reads it.
+- **On a ticket**, its card names the steps of the list it follows, and
+  which is next. A reply may say what happens next:
+  `then: { what: write | wait, at }` on `POST /api/v1/items/<key>/notes`,
+  a word by then, or a wait for whoever asked until then.
+
 ### Types of request
 
 A space keeps one request list, and its kind block says which types of
@@ -12631,7 +12707,8 @@ asker's words: the person, or the person their agent acts for, and the
 request's owner when it has one. The agent is not sent it again. `REQ#declines` counts a type's declined items by the line each
 quotes, the most hit first. A line that is hit often may be a line to
 change. `REQ#targets` counts the first answers and resolves met and missed
-(guide#targets).
+(guide#targets), and `REQ#solved` how many were solved by the word of who
+asked (guide#solved).
 
 Where a space has no triage agent, a person weighs an outside request:
 with their own agent, or with Align it with Sprout on the request's

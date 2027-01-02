@@ -5,23 +5,26 @@
  * Beside it stands what the desk does when the customer goes quiet, and
  * what else they asked. Everything else of a ticket is on its item page.
  */
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { dayOf, instantOf, minuteText, nearDay } from '../../../hub/src/day.ts';
 import { timeAhead } from '../../../hub/src/service-desk/rows.ts';
 import { blankSays, LOOK_TEXT } from '../../../hub/src/tracking/look-shape.ts';
 import type { TicketSaid } from '../../../hub/src/web/ticket-page.ts';
+import type { Words } from '../../../hub/src/desk/summary-shape.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { MenuButton, WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { AgentMark, PageHeader, PersonFace, SystemFace } from '../kit/marks.tsx';
 import { useWords, WORDS_MAX, type NotePlace } from '../kit/note-box.tsx';
 import { useActs } from '../lib/acts.tsx';
-import { sendBytes } from '../lib/api.ts';
+import { get, send, sendBytes } from '../lib/api.ts';
 import { toWho } from '../../../hub/src/auth/address.ts';
 import { nameOf } from '../lib/people.ts';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 import { ProseBlock } from './desk-marks.tsx';
+import { StepsCard } from './play-steps.tsx';
 import { Due, useMinute } from './service-desk.tsx';
 
 type Ticket = ViewOf<'ticket'>;
@@ -132,6 +135,17 @@ interface Box {
   readonly set: (b: Partial<Pick<Box, 'to' | 'next'>>) => void;
 }
 
+const WHEN = /\{when\}/g;
+
+/** The reply Sprout has for this ticket, once it is written; a desk where it cannot write one goes on without. */
+function useDraft(m: Ticket): string | undefined {
+  const url = `/api/v1/service-desk/draft?ticket=${encodeURIComponent(m.key)}`;
+  const asked = useQuery({ queryKey: ['draft', m.key, m.at], queryFn: () => send<Words<string>>('POST', '/api/v1/service-desk/draft', { ticket: m.key }), enabled: m.draft !== undefined, retry: false, staleTime: Infinity });
+  const ask = asked.data?.ask;
+  const wrote = useQuery({ queryKey: ['draft', m.key, ask], queryFn: ({ signal }) => get<Words<string>>(`${url}&ask=${encodeURIComponent(ask!)}`, signal), enabled: ask !== undefined, retry: false, refetchInterval: (q) => (q.state.data?.ask && !q.state.error ? 1_000 : false) });
+  return asked.data?.said ?? wrote.data?.said;
+}
+
 /** The box that answers, and what happens once it is sent. */
 function Reply({ m, who, now, box }: { readonly m: Ticket; readonly who: string; readonly now: number; readonly box: Box }) {
   const w = useWrite();
@@ -151,6 +165,22 @@ function Reply({ m, who, now, box }: { readonly m: Ticket; readonly who: string;
   // A time that passed while the page stood open is the next one the hub offers.
   const ahead = (t: string, of: Ticket['write']): string => (Date.parse(t) > now ? t : (of.times.find((x) => Date.parse(x) > now) ?? of.usual));
   const [writes, chases] = [ahead(write, m.write), ahead(chase, m.chase)];
+
+  const draft = useDraft(m);
+  const filled = draft?.replace(WHEN, timeAhead(Date.parse(writes), now));
+  // Sprout's words go in once, into an empty box, and follow the time their person picks until someone changes them.
+  const put = useRef<string>(undefined);
+  const mine = words.text !== '' && words.text !== put.current;
+  useEffect(() => {
+    if (!filled || to !== 'public' || mine || (put.current !== undefined && words.text === '') || filled === put.current) return;
+    put.current = filled;
+    words.set(filled);
+  }, [filled, to, mine, words]);
+  // Words nobody touched are Sprout's still, so they never wait in the box as the person's own.
+  const left = useRef(words);
+  left.current = words;
+  useEffect(() => () => void (left.current.text !== '' && left.current.text === put.current && left.current.set('')), []);
+  const from = !draft || to !== 'public' ? undefined : m.draft?.why === 'again' ? 'Sprout wrote this to ask again' : `Sprout wrote this from step ${m.draft?.step}`;
 
   const submit = async (e: FormEvent): Promise<void> => {
     e.preventDefault();
@@ -207,6 +237,12 @@ function Reply({ m, who, now, box }: { readonly m: Ticket; readonly who: string;
             e.currentTarget.value = '';
           }}
         />
+        {from && words.text === filled ? <small className="tk-from">{from}</small> : null}
+        {from && words.text !== filled ? (
+          <button type="button" className="btn sm ghost tk-from" onClick={() => ((put.current = filled), words.set(filled!))}>
+            Use what Sprout wrote
+          </button>
+        ) : null}
         <button type="button" className="btn sm ghost" disabled={off || files.length >= FILES_MAX} onClick={() => picker.current?.click()}>
           Add files
         </button>
@@ -244,6 +280,7 @@ function Reply({ m, who, now, box }: { readonly m: Ticket; readonly who: string;
 function HandOn({ m, onClose }: { readonly m: Ticket; readonly onClose: () => void }) {
   const w = useWrite();
   const { say } = useActs();
+  const rest = m.people.filter((x) => !x.first);
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -262,9 +299,20 @@ function HandOn({ m, onClose }: { readonly m: Ticket; readonly onClose: () => vo
           <option value="" disabled>
             Pick a person or a desk
           </option>
-          {m.people.length ? (
+          {m.people.some((x) => x.first) ? (
+            <optgroup label="When you are stuck">
+              {m.people
+                .filter((x) => x.first)
+                .map((x) => (
+                  <option key={x.email} value={x.email}>
+                    {x.name}
+                  </option>
+                ))}
+            </optgroup>
+          ) : null}
+          {rest.length ? (
             <optgroup label="On this desk">
-              {m.people.map((x) => (
+              {rest.map((x) => (
                 <option key={x.email} value={x.email}>
                   {x.name}
                 </option>
@@ -299,13 +347,74 @@ function HandOn({ m, onClose }: { readonly m: Ticket; readonly onClose: () => vo
   );
 }
 
-const TIMES_WORD: Readonly<Record<number, string>> = { 1: 'once', 2: 'twice' };
+/** They answered nothing in writing, so someone calls. A call nobody answers is the desk's last try. */
+function Called({ m, who }: { readonly m: Ticket; readonly who: string }) {
+  const w = useWrite();
+  const { say } = useActs();
+  return (
+    <p className="tk-acts">
+      <button
+        type="button"
+        className="btn sm"
+        disabled={w.busy}
+        onClick={() =>
+          void w.run('POST', '/api/v1/service-desk/called', { ticket: m.key }, () => {
+            say(`Noted. It closes by itself if ${who} says nothing.`);
+            navigate(DESK);
+          })
+        }
+      >
+        I called, no answer
+      </button>
+      <WriteError text={w.error} />
+    </p>
+  );
+}
+
+/** Marks the ticket High with the desk's own list of what makes one so beside it. */
+function MakeHigh({ m, high, onClose }: { readonly m: Ticket; readonly high: NonNullable<Ticket['high']>; readonly onClose: () => void }) {
+  const w = useWrite();
+  const { say, refresh } = useActs();
+  return (
+    <div className="tk-hand" role="group" aria-label="Make it High">
+      <div className="tk-high">
+        <b>{high.on ? 'It is High now. Is it still one of these?' : 'A ticket is High on this desk when'}</b>
+        <ul>
+          {high.reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      </div>
+      <div className="tk-acts">
+        <button
+          type="button"
+          className="btn sm primary"
+          disabled={w.busy}
+          onClick={() =>
+            void w.run('PUT', '/api/v1/items', { item: m.key, labels: { priority: high.to } }, async () => {
+              say(high.on ? 'It is no longer High.' : 'It is High now.');
+              onClose();
+              await refresh();
+            })
+          }
+        >
+          {high.on ? 'No, take High off' : 'Yes, make it High'}
+        </button>
+        <button type="button" className="btn sm ghost" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+      <WriteError text={w.error} />
+    </div>
+  );
+}
 
 export function TicketView({ view: m }: { readonly view: Ticket }) {
   const now = useMinute(m.at);
   const [to, setTo] = useState<Box['to']>('public');
   const [next, setNext] = useState<Next | undefined>('write');
-  const [handing, setHanding] = useState(false);
+  const [panel, setPanel] = useState<'hand' | 'high'>();
+  const handing = panel === 'hand';
   const box = useRef<HTMLDivElement>(null);
   const who = m.row.who ? nameOf(m.row.who).split(' ')[0]! : 'the one who asked';
   const set = (b: Partial<Pick<Box, 'to' | 'next'>>): void => {
@@ -330,7 +439,7 @@ export function TicketView({ view: m }: { readonly view: Ticket }) {
         actions={
           <>
             {m.people.length || m.desks.length ? (
-              <button type="button" className="btn" aria-expanded={handing} onClick={() => setHanding(!handing)}>
+              <button type="button" className="btn" aria-expanded={handing} onClick={() => setPanel(handing ? undefined : 'hand')}>
                 Hand it on
               </button>
             ) : null}
@@ -339,11 +448,12 @@ export function TicketView({ view: m }: { readonly view: Ticket }) {
                 Solved
               </button>
             ) : null}
-            <MenuButton label="More" ariaLabel="More about this ticket" align="right" className="btn tk-more" current={<Icon name="more" size={16} />} items={[{ label: 'Everything about this ticket', href: m.all }]} />
+            <MenuButton label="More" ariaLabel="More about this ticket" align="right" className="btn tk-more" current={<Icon name="more" size={16} />} items={[...(m.high ? [{ label: m.high.on ? 'Take High off' : 'Make it High', value: 'high' }] : []), { label: 'Everything about this ticket', href: m.all }]} onPick={() => setPanel('high')} />
           </>
         }
       />
-      {handing ? <HandOn m={m} onClose={() => setHanding(false)} /> : null}
+      {handing ? <HandOn m={m} onClose={() => setPanel(undefined)} /> : null}
+      {panel === 'high' && m.high ? <MakeHigh m={m} high={m.high} onClose={() => setPanel(undefined)} /> : null}
       <div className="tk-cols">
         <div className="tk-main">
           <Talk said={m.said} who={who} now={now} />
@@ -362,6 +472,7 @@ export function TicketView({ view: m }: { readonly view: Ticket }) {
               ))}
             </section>
           ) : null}
+          {m.play ? <StepsCard m={m.play} ticket={m.key} now={now} /> : null}
           {m.row.look ? (
             <section className="tk-card">
               <h2>{LOOK_TEXT}</h2>
@@ -373,9 +484,8 @@ export function TicketView({ view: m }: { readonly view: Ticket }) {
           ) : null}
           <section className="tk-card">
             <h2>If {who} goes quiet</h2>
-            <p>
-              We ask again after {m.chase.after}, {TIMES_WORD[m.chase.tries] ?? `${m.chase.tries} times`}. Then you call.
-            </p>
+            <p>{m.chase.says}</p>
+            {m.chase.call ? <Called m={m} who={who} /> : null}
           </section>
           {m.others.length ? (
             <section className="tk-card">

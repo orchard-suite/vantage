@@ -44,7 +44,7 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const REQUEST_ID = /^[\w.:-]{1,100}$/;
 
 /** A path as a log and a trace keep it: a guest link's token, an upload's signed address, and a mail's stop link do something, so they are left out. */
-export const quietPath = (path: string): string => path.replace(/((?:^|\/)g\/|\/uploads\/|\/unfollow\/)[^/?]+/g, '$1[redacted]');
+export const quietPath = (path: string): string => path.replace(/((?:^|\/)g\/|\/uploads\/|\/unfollow\/|\/solved\/(?:yes|no|rate)\/)[^/?]+/g, '$1[redacted]');
 
 const surfaceOf = (path: string): Surface => (path.startsWith('/mcp') ? 'mcp' : path.startsWith('/api/v1') ? 'api' : 'browser');
 

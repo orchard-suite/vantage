@@ -53,6 +53,7 @@ import { steeringThing } from '../steering/text.ts';
 import { grantsThing } from '../analytics/grants.ts';
 import { governanceThing } from '../governance/text.ts';
 import { favoritesThing } from '../favorites/text.ts';
+import { playbookThing } from '../service-desk/playbook/text.ts';
 import { loadBudgetsThing, loadThing } from '../load/text.ts';
 import { hubSettingsThing } from '../hub-settings-text.ts';
 import { hubUnder } from '../web/admin-pane/reads-text.ts';
@@ -299,6 +300,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { ...(await timeThing(ctx, p)), kind: 'yaml' };
     case 'load':
       return { ...(await loadThing(ctx, p, a.hours)), kind: 'markdown' };
+    case 'playbook':
+      return { ...(await playbookThing(ctx, p, a.space)), kind: 'yaml' };
     case 'load-budgets':
       return { ...(await loadBudgetsThing(ctx, p)), kind: 'yaml' };
     case 'hub':

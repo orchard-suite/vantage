@@ -25,7 +25,7 @@ You never have to choose. The list is in the right order already, and two people
 
 ### What comes first {#queue}
 
-The ticket that is the longest past its time is at the top. Next is the one that runs out first. The times come from [what your team promised](view:set-up-a-desk#promises), and only working hours count. A customer who did not answer you comes after those who wait for you in the next hour.
+The ticket that is the longest past its time is at the top. Next is the one that runs out first. The times come from your desk's [Playbook](view:playbook), and only the hours you are open count. A customer who did not answer you comes after those who wait for you in the next hour.
 
 | It says | What it means |
 |---|---|
@@ -44,6 +44,10 @@ A missed call to your desk is in the list too. It says who called, and whether y
 2. When you have spoken, the call leaves the list by itself. That can take a few minutes.
 
 You see calls when your hub reads them, and when the owner of the space [named your phone queues](view:set-up-a-desk#phone-queues).
+
+### See what changed {#what-changed}
+
+Does a line under the list say **How we work changed**? Your manager changed something in the [Playbook](view:playbook#what-is-new). Press **Read it**, then **Got it**.
 
 ### On your phone {#on-your-phone}
 
@@ -83,7 +87,13 @@ Press **Take the next one**, or **Open** on a row. You see what was said, oldest
 2. What was said. Yours are blue.
 3. Who reads your words: the customer, or only your team.
 4. What happens next. Every answer ends with one of these.
-5. What your desk does when the customer stops answering.
+5. What to do about this kind of problem. Below it is what your desk does when the customer stops answering.
+
+### Follow the steps {#steps-on-a-ticket}
+
+Some tickets show a short list at the side, under **What we do when**. Your desk wrote it for problems like this one. Press the circle beside each step when it is done. [Follow the steps on a ticket](view:playbook#steps) has the rest.
+
+Is the next step something to say? Then Sprout has written the answer in the box. Read it, change what is wrong, and send it.
 
 ### Say what happens next {#what-next}
 
@@ -95,7 +105,7 @@ Press **Take the next one**, or **Open** on a row. You see what was said, oldest
 |---|---|
 | **I write again** and a time | The ticket stays yours, and stands in your list by that time. Press it again to pick another time |
 | **Wait for** and their name | The ticket leaves your list, and your clock stands still. It comes back when they write, or on the day it says |
-| **Solved** | The ticket closes, and your words tell them how |
+| **Solved** | The ticket closes, and your words tell them how. They are [asked if it is solved](view:playbook#ask-when-solved). If they say no, it is back in the list |
 
 So no ticket is forgotten: each one says what comes next, who does it, and when. If you answer some other way, such as by email, the ticket takes your desk's usual time.
 
@@ -115,7 +125,10 @@ Is it better with someone else, or with another desk?
 
 ### Everything else {#everything-else}
 
-The three dots open **Everything about this ticket**: its history, its owner, its links, and the choices below.
+The three dots hold two more things:
+
+- **Everything about this ticket** opens its history, its owner, its links, and the choices below.
+- **Make it High** puts it nearer the top. It shows what makes a ticket High on your desk, so everyone marks the same ones.
 
 ## Answer a request
 
@@ -372,6 +385,8 @@ Sorting requests like this is called **triage**. Ask yourself:
 | What is late, or nearly late | **Desk**, then **Everyone** |
 | What most people want | **Work**, with the column **Asked by**. Sort by **Most asked for** |
 | How often you keep your promises | Ask Sprout for the **targets** of your request list |
+| How many people say it is solved | Ask Sprout how many requests were **solved**. Count them beside how many people were asked |
+| What to talk about with your team | [Playbook](view:playbook#kept), on the card for your next talk |
 | Which questions come back again and again | Ask Sprout: "What do people ask us most this month? Which help page is missing?" |
 
 You can [save any of these lists](view:lists) for your whole team, and put them on a [dashboard](view:dashboards).

@@ -26,6 +26,7 @@ import { classOf, stateOf, takesBack } from '../tracking/kinds.ts';
 import { cardFactsOf, waysOf } from './card-facts.ts';
 import { startCardOf } from '../sprout/start-card.ts';
 import { askCard } from '../decisions/ask.ts';
+import { isSolvedAsk } from '../tracking/hub-questions.ts';
 import { askedOf, asks, cardOf, mayAnswer, questionFor, stepsFor, type AskCard, type QuestionCard } from '../tracking/questions.ts';
 import { foundSteps, stepLooks } from '../tracking/step-checks.ts';
 import { asksNote, membersOf, openMoves, type MoveOption } from '../tracking/gate.ts';
@@ -255,12 +256,11 @@ export async function questionsOf(ctx: AppContext, who: Principal | { readonly u
   const open = [...f.item.questions].reverse();
   const mine = open.filter((q) => asks(q, who));
   const steps = mine.filter((q) => q.step);
-  const others = open.filter((q) => !mine.includes(q) && !q.gate && !q.approval && (!mine.length || mayAnswer(f, q, who)));
+  const others = open.filter((q) => !mine.includes(q) && !q.gate && !q.approval && !isSolvedAsk(q) && (!mine.length || mayAnswer(f, q, who)));
   const cards = [...mine.filter((q) => !q.step || q === steps[0]).map((q) => (q.step ? f.item.questions.filter((x) => steps.includes(x)) : [q])), ...others.map((q) => [q])];
-  // Only approvers are asked, and the reader is none of them: the item's own card says whom it waits for (item-acts.ts).
-  if (!cards.length && open.every((q) => q.approval)) return [];
-  // Only a start's yes is open, and it asks someone else: the card says that it waits.
-  if (!cards.length) return [(await questionOf(ctx, who, f)).card];
+  // Only approvers are asked, and the reader is none of them: the item's own card says whom it waits for (item-acts.ts). Whether it is solved holds nothing up.
+  if (!cards.length && open.every((q) => q.approval || isSolvedAsk(q))) return [];
+  if (!cards.length) return [(await questionOf(ctx, who, f)).card]; // A start's yes, asked of someone else: it says that it waits.
   return Promise.all(cards.map(async (questions) => (await questionOf(ctx, who, { ...f, item: { ...f.item, questions } })).card));
 }
 

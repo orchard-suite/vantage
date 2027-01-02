@@ -27,6 +27,8 @@ import { membersOf, selfApprovalOffIn } from './gate.ts';
 import { kindById, rootOf } from './kinds.ts';
 import { isRequest } from './risk.ts';
 import { takesAnswers } from '../notify/reply-token.ts';
+import { queueQuiet } from '../service-desk/quiet-queue.ts';
+import { outsideWord } from './next-step.ts';
 import { targetsWritten } from './target-notices.ts';
 import { readProof } from './worked.ts';
 import { citedOn } from './align-read.ts';
@@ -36,6 +38,8 @@ import { noteAnchor } from './note-events.ts';
 import { inThread, mentionedIn } from './note-names.ts';
 import { shippedNotices, type FollowedRequest } from './request-steps.ts';
 import { waitsOnWork } from './request-work.ts';
+import { asksSolved, plainSolved, solvedWith } from './solved.ts';
+import { solvedLinks } from './solved-link.ts';
 import { unfollowLink } from './unfollow.ts';
 import { quietSpaces, readersNotices, wholeAmong } from './public-notices.ts';
 import type { Actor } from './store.ts';
@@ -85,7 +89,7 @@ export async function sendNotices(ctx: AppContext, item: Pick<ItemState, 'orgId'
     const about = request && n.note !== undefined && !n.about ? { note: { id: n.note, team: (n.audience ?? (await audienceAt(ctx.db, request, n.note))) === 'team' } } : {};
     for (const userId of n.to) {
       if (there.has(userId)) continue;
-      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: at.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link: `${link}${anchor}`, item: at.key, ...(n.ask ? { ask: n.ask } : {}), ...(n.once ? { once: n.once } : {}), ...(n.follows ? { unfollow: await unfollowLink(ctx.config, n.follows, userId) } : {}), ...(request ? { replies: { item: request, ...about, ...(n.ask ? { question: n.ask.id } : {}), ...(n.follows ? { follows: true as const } : {}) } } : {}) });
+      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: at.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link: `${link}${anchor}`, item: at.key, ...(n.ask ? { ask: n.ask } : {}), ...(n.once ? { once: n.once } : {}), ...(n.follows ? { unfollow: await unfollowLink(ctx.config, n.follows, userId) } : {}), ...(n.solves && n.follows ? { says: await solvedLinks(ctx.config, n.follows, n.solves, userId) } : {}), ...(request ? { replies: { item: request, ...about, ...(n.ask || n.solves ? { question: n.ask?.id ?? n.solves } : {}), ...(n.follows ? { follows: true as const } : {}) } } : {}) });
       deliveries.push(sent.delivery);
     }
   }
@@ -114,6 +118,8 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
   try {
     const names = new Map<Actor, Awaited<ReturnType<typeof actorNamed>>>();
     for (const a of appended) {
+      // Whether a request is solved is asked in the notice that says it is resolved, and a no is told by the move it makes.
+      if (plainSolved(a.before, a.data) || (asksSolved(a) && a.after.class === 'done')) continue;
       const by = a.actor ?? actor;
       const named = names.get(by) ?? names.set(by, await actorNamed(ctx.db, a.after.orgId, by)).get(by)!;
       const kind = await kindById(ctx.db, a.after.kindId);
@@ -135,9 +141,10 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const line = a.data.type === 'moved' && a.after.class === 'parked' && a.after.askerId ? await citedOn(ctx.db, a.after.id) : undefined;
       const decider = a.data.type === 'moved' && (a.before?.class === 'parked' || a.before?.class === 'done') && a.after.askerId ? await deciderOf(ctx.db, a.after.id, a.data.from) : undefined;
       const shipped = a.data.type === 'moved' && by.kind === 'system' && a.after.class === 'done' && a.before?.class !== 'done' && rootOf(def) === 'request' ? await shippedFor(ctx.db, a.after) : [];
+      const solves = solvedWith(appended, a);
       // What came back by mail is from its address, whoever the hub wrote it as.
       const who = a.data.type === 'noted' && a.data.outside ? { label: a.data.outside } : named;
-      const notices = await readersNotices(ctx.db, { def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', ...who }, mentioned, ...(thread ? { thread } : {}), ...(scopeName ? { scopeName } : {}), ...(decider ? { decider } : {}), ...(shipped.length ? { shipped } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
+      const notices = await readersNotices(ctx.db, { def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', ...who }, mentioned, ...(thread ? { thread } : {}), ...(scopeName ? { scopeName } : {}), ...(decider ? { decider } : {}), ...(shipped.length ? { shipped } : {}), ...(solves.size ? { solves } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
       deliveries.push(...(await sendNotices(ctx, a.after, notices)));
       const asked = a.data.type === 'moved' && a.after.class === 'done' && a.before?.class !== 'done' ? await askedFor(ctx.db, a.after) : [];
       if (asked.length) deliveries.push(...(await sendNotices(ctx, a.after, shippedNotices(a.after, asked, (await quietSpaces(ctx.db, [a.after.workspaceId])).size > 0).map((n) => ({ ...n, to: n.to.filter((u) => u !== by.userId) })))));
@@ -146,6 +153,9 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
     for (const id of new Set(appended.map((a) => a.after.id))) {
       const mine = appended.filter((a) => a.after.id === id);
       await targetsWritten(ctx, mine[0]!.before, mine.at(-1)!.after);
+      // A word on a closed request may open it again, when it was closed because nobody answered.
+      const last = mine.at(-1)!;
+      if (last.after.class === 'done' && mine.some((a) => outsideWord(a.after, { data: a.data, actorId: (a.actor ?? actor).userId }))) await queueQuiet(ctx.db, last.after.orgId);
     }
   } catch (err) {
     ctx.log.error('item.notices.failed', { error: err as Error, events: appended.length });

@@ -73,7 +73,7 @@ describe('working time', () => {
     const [asker, bob] = [s.made.cy.principal.userId, s.made.bob.principal.userId];
     const log = (rows: readonly (readonly [string, Partial<EventData> & { type: string }, string | null, ActorKind?])[]): TargetEvent[] =>
       rows.map(([at, data, who, kind], i) => ({ position: i + 1, at: t(at), data: data as EventData, actorId: who, actorKind: kind ?? 'person', team: who === bob }));
-    const on = (events: TargetEvent[], now: string, type = 'question') => targetsOf({ def, askerId: asker, type, lane: 'Everyone', promised: { answer: 4, resolve: 8 }, events, calendar: cal, now: t(now) });
+    const on = (events: TargetEvent[], now: string, type = 'question', clock: 'with-them' | 'question' | 'never' = 'with-them') => targetsOf({ def, askerId: asker, type, lane: 'Everyone', promised: { answer: 4, resolve: 8 }, events, calendar: cal, clock, now: t(now) });
     const filed = ['2026-10-09T15:00', { type: 'created', class: 'not-started' }, asker] as const;
     const ask = ['2026-10-09T16:00', { type: 'asked', id: 'q1', text: 'Which order?', to: [{ kind: 'user', id: asker }] }, null, 'agent'] as const;
     const told = ['2026-10-14T09:00', { type: 'answered', asked: 'q1', text: 'The blue one' }, asker] as const;

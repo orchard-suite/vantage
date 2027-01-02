@@ -32,7 +32,7 @@ export interface Waiting<H> {
 
 /** Where one kind of thing keeps its words, and how they are written. `T` is the words, `H` what they are held to. */
 export interface Shelf<T, H> {
-  readonly table: 'item_summaries' | 'approval_summaries';
+  readonly table: 'item_summaries' | 'approval_summaries' | 'reply_drafts';
   /** The columns that name the thing, and what its words are held to. */
   readonly subject: 'item_id' | 'subject';
   readonly held: 'names' | 'held';

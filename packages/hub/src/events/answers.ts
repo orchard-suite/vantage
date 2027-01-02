@@ -43,6 +43,7 @@ import { holderOrListed } from '../people/listed.ts';
 import { findReadableById, requireAuthorOrAsker, type Found } from '../tracking/access.ts';
 import { askersWords } from '../tracking/audience-rule.ts';
 import { noteOn } from '../tracking/attach-write.ts';
+import { isSolvedAsk, NOT_SOLVED, SOLVED } from '../tracking/hub-questions.ts';
 import { jobKindOf } from '../tracking/kinds.ts';
 import { UNRETRACTED } from '../tracking/note-sql.ts';
 import { itemOfMail, keepMail, noteFromThread } from '../tracking/mail-thread.ts';
@@ -209,13 +210,24 @@ async function reply(ctx: AppContext, app: Principal, client: string, event: Eve
 async function asAnswer(ctx: AppContext, sender: Principal, f: Found, question: string | null, text: string, key: string): Promise<WriteAnswer | undefined> {
   const q = question ? f.item.questions.find((x) => x.id === question) : undefined;
   if (!q || q.gate || q.approval || q.needs === 'secret' || !mayAnswer(f, q, sender)) return undefined;
+  // Whether it is solved is said with a clear yes or no; any other words are a note, and move nothing.
+  const said = isSolvedAsk(q) ? solvedWord(text) : undefined;
+  if (isSolvedAsk(q) && !said) return undefined;
   try {
-    return await answerQuestion(ctx, sender, f.item.key, { text, question: q.id }, key);
+    return await answerQuestion(ctx, sender, f.item.key, { ...(said ?? { text }), question: q.id }, key);
   } catch (err) {
     // Someone answered it since it was read.
     if (err instanceof HttpError && err.status === 409) return undefined;
     throw err;
   }
+}
+
+/** A mail's words as an answer to whether it is solved: a yes or a no that stands by itself as the first word, and what follows it. */
+export function solvedWord(text: string): { readonly option: string; readonly text?: string } | undefined {
+  const m = /^(yes|no)(?:,? (?:it did|not yet|it did not|it didn't))?\s*(?:[.,!:;]+|\n|$)\s*([\s\S]*)$/i.exec(text.trim());
+  if (!m) return undefined;
+  const more = m[2]!.trim();
+  return { option: m[1]!.toLowerCase() === 'yes' ? SOLVED : NOT_SOLVED, ...(more ? { text: more } : {}) };
 }
 
 /** Whether an answer stays with the team: the note was the team's, and no asker says it, whose words are always public. */

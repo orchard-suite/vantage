@@ -99,6 +99,8 @@ export interface QuestionShape {
   readonly gate?: StartGate;
   /** It asks an approver for their yes on a request (VAN-3155 point 8): only the people it asks answer it. */
   readonly approval?: ApprovalAsk;
+  /** A yes to it is followed by how it went, from 1 to 5 (rating.ts). */
+  readonly rate?: true;
 }
 
 /** An approver's yes: which approver of the request's type it is for, and a digest of the words it is given to. */
@@ -196,6 +198,7 @@ export interface HubShape {
   readonly words?: true;
   readonly gate?: StartGate;
   readonly approval?: ApprovalAsk;
+  readonly rate?: true;
 }
 
 /** A question the hub writes: its words and its shape. */
@@ -205,7 +208,7 @@ export interface HubQuestion {
 }
 
 /** The shape's fields an event carries, with none it leaves out. */
-export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.check ? { check: d.check } : {}), ...(d.unseen ? { unseen: d.unseen } : {}), ...(d.verify ? { verify: d.verify } : {}), ...(d.watch?.length ? { watch: d.watch } : {}), ...(d.because ? { because: d.because } : {}), ...(d.sent ? { sent: d.sent } : {}), ...(d.blocks ? { blocks: d.blocks } : {}), ...(d.fields?.length ? { fields: d.fields } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}), ...(d.detail ? { detail: d.detail } : {}), ...(d.start ? { start: d.start } : {}), ...(d.gate ? { gate: d.gate } : {}), ...(d.approval ? { approval: d.approval } : {}) });
+export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.check ? { check: d.check } : {}), ...(d.unseen ? { unseen: d.unseen } : {}), ...(d.verify ? { verify: d.verify } : {}), ...(d.watch?.length ? { watch: d.watch } : {}), ...(d.because ? { because: d.because } : {}), ...(d.sent ? { sent: d.sent } : {}), ...(d.blocks ? { blocks: d.blocks } : {}), ...(d.fields?.length ? { fields: d.fields } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}), ...(d.detail ? { detail: d.detail } : {}), ...(d.start ? { start: d.start } : {}), ...(d.gate ? { gate: d.gate } : {}), ...(d.approval ? { approval: d.approval } : {}), ...(d.rate ? { rate: true as const } : {}) });
 
 /** A question in one line, for a list: what it asks, its choices, and the asker's pick with its reason. */
 /** A question in a few words, for a line that points at its card: its first sentence, its choices, and the asker's pick. */

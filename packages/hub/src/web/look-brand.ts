@@ -23,6 +23,7 @@ export const BRAND_CSS = `
 .auth-box form{display:flex;flex-direction:column;gap:8px}
 .auth-box label{font-size:13px;font-weight:510}
 .auth-box .field{height:44px;padding:0 14px;font-size:var(--fs-l);border-radius:var(--r-ml)}
+.auth-box textarea.field{height:auto;padding:12px 14px;resize:vertical}
 .auth-box .field.code{font-size:15px}
 .auth-box .btn.lg{width:100%;height:44px;margin-top:8px}
 .auth-note{margin:0;font-size:12.5px;line-height:18px;color:var(--faint)}

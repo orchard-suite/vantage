@@ -178,6 +178,8 @@ export interface Notification {
   readonly ask?: NoticeAsk;
   /** The link that ends its person's watch of the request it is a step of, for the email alone. */
   readonly unfollow?: string;
+  /** The links that answer what it asks with no sign-in, the first the one to press, for the email alone. */
+  readonly says?: readonly { readonly title: string; readonly url: string }[];
   /** What an answer to it lands on: a notice of a request, which its person answers where they read it. */
   readonly replies?: Replies;
   /** The bundle a notice is about, by slug, as a label Dispatch can route on. */
@@ -244,7 +246,7 @@ async function dispatch(ctx: AppContext, log: Logger, id: string, n: Notificatio
     title: said(n.title),
     text: said(n.body),
     severity: WARNING.includes(n.kind) ? 'warning' : 'info',
-    ...(n.link ? { links: [{ title: 'Open in Vantage', url: n.link }, ...(n.unfollow ? [{ title: 'Stop hearing about this request', url: n.unfollow }] : [])] } : {}),
+    ...(n.link ? { links: [...(n.says ?? []), { title: 'Open in Vantage', url: n.link }, ...(n.unfollow ? [{ title: 'Stop hearing about this request', url: n.unfollow }] : [])] } : {}),
     labels: { ...(workspace ? { workspace } : {}), ...(n.item ? { item: n.item } : {}), ...(n.bundle ? { bundle: n.bundle } : {}) },
     ...(to.length > 0 ? { to } : {}),
   };

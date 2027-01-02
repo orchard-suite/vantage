@@ -18,6 +18,8 @@ import { useActs } from '../lib/acts.tsx';
 import { get, send } from '../lib/api.ts';
 import { reloadPage } from '../lib/page-reload.ts';
 import { nameOf } from '../lib/people.ts';
+import { DeskTabs } from './desk-tabs.tsx';
+import { DeskNews } from './playbook-tell.tsx';
 import { navigate } from '../lib/router.ts';
 import { usePhone } from '../lib/window-width.ts';
 
@@ -203,6 +205,7 @@ export function ServiceDeskView({ view: m }: { readonly view: ViewOf<'service-de
           )
         }
       />
+      <DeskTabs tabs={m.tabs} />
       {phone ? (
         <InBar>
           <span className="qd-need">{count('everyone') === 1 ? '1 needs us' : `${count('everyone')} need us`}</span>
@@ -218,6 +221,7 @@ export function ServiceDeskView({ view: m }: { readonly view: ViewOf<'service-de
       )}
       {calls.isError ? <p className="qd-miss">The missed calls could not be read. They are asked for again each minute.</p> : null}
       {!shown.length ? <p className="qd-none">{m.calls && calls.isPending ? 'Reading the missed calls.' : NONE[cut]}</p> : phone ? <PhoneRows rows={shown} dayHours={m.dayHours} now={now} /> : <Rows rows={shown} dayHours={m.dayHours} now={now} />}
+      <DeskNews news={m.news} />
       {phone ? (
         <p className="qd-more">
           {CUTS.filter((c) => c !== cut).map((c) => (
@@ -226,6 +230,11 @@ export function ServiceDeskView({ view: m }: { readonly view: ViewOf<'service-de
             </button>
           ))}
           <NewTicket desks={m.desks} />
+          {m.tabs.filter((t) => !t.on).map((t) => (
+            <a key={t.href} href={t.href}>
+              {t.label}
+            </a>
+          ))}
         </p>
       ) : null}
     </div>

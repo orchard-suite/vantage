@@ -44,4 +44,4 @@ export function embedHtml(bundle: Record<string, unknown>, nonce: string): strin
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">${VIEWPORT}<title>${escapeHtml(String(bundle['title'] ?? 'Vantage'))}</title>${FAVICON}</head><body><div id="vantage"></div><script nonce="${nonce}">window.__VANTAGE__=${json};</script><script nonce="${nonce}" src="/viewer.js?v=${HUB_VERSION}"></script></body></html>`;
 }
 
-export { deviceApproveHtml, messageHtml, oauthApproveHtml, passcodeHtml, signInHtml, unfollowHtml } from './auth-pages.ts';
+export { deviceApproveHtml, messageHtml, oauthApproveHtml, passcodeHtml, signInHtml, rateHtml, solvedHtml, unfollowHtml } from './auth-pages.ts';

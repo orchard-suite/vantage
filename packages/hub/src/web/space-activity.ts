@@ -45,6 +45,7 @@ const SAID: Readonly<Record<string, string>> = {
   'workspace.members': 'changed who has access',
   'workspace.starters': 'changed who may start builders',
   'workspace.desk': 'changed who works the service desk',
+  'workspace.playbook': 'changed the Playbook',
   'workspace.place': 'changed where the space sits',
   'workspace.archive': 'archived the space',
   'voice.save': 'changed the publishing voice',

@@ -131,7 +131,7 @@ function shown(x: Logged, now: Now, def: KindDef, type: LabelValue | undefined, 
       return { type: 'changed', ...(d.title !== undefined ? { title: d.title } : {}), ...(labelled ? { labels } : {}), ...(bodyMoved && d.bodyId ? { bodyId: d.bodyId } : {}) };
     }
     case 'moved':
-      return { type: 'moved', from: d.from, to: d.to, class: d.class, ...(open ? { note: own.text, audience: 'public' as const } : {}) };
+      return { type: 'moved', from: d.from, to: d.to, class: d.class, ...(d.quiet ? { quiet: true as const } : {}), ...(open ? { note: own.text, audience: 'public' as const } : {}) };
     case 'noted':
       return open ? { type: 'noted', text: own.text, audience: 'public', ...(own.files.length ? { files: own.files.map((f) => ({ id: f.id, name: f.name })) } : {}), ...(d.re !== undefined && onView(now, d.re) ? { re: d.re } : {}), ...(d.replaces !== undefined && now.notes.get(d.replaces)?.audience === 'public' ? { replaces: d.replaces } : {}), ...(d.names?.includes(r.userId) ? { names: [r.userId] } : {}) } : undefined;
     // What came of a thread is public with the thread; words said while it was the team's stay the team's.

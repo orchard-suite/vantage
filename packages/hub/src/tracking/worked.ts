@@ -31,6 +31,7 @@ import { maybe, type Db } from '../db/db.ts';
 import { loadStored, type ImportMap } from '../documents/model.ts';
 import { classOf, rootOf, type KindDef, type KindRow } from './kinds.ts';
 import { syncApprovals } from './approvals.ts';
+import { askSolved } from './solved.ts';
 import { membersOf, namedBy, namesWork } from './gate.ts';
 import { append, HUB, stateById } from './store.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
@@ -60,7 +61,7 @@ import { stepPartSql, YES_OPEN } from './sql-rules.ts';
 import { NEWEST_RELEASE } from './showcase-rules.ts';
 import { ranNote, runItems, type RunWork } from './run-work.ts';
 import { movedWords } from './moved-words.ts';
-import { askDropped, backFromProof, mayAskToDrop, nothingLeft } from './request-work.ts';
+import { askDropped, backFromProof, mayAskToDrop, nothingLeft, onOldProof } from './request-work.ts';
 
 /** Whether the hub moves items of this kind on from their proof; a `work stops` move back to the start alone is no proof of work (VAN-3136). */
 export function isWorked(def: KindDef): boolean {
@@ -316,7 +317,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     const dropped = await nothingLeft(tx, def, s, proof);
     // Its tracker alone says a version it mirrors was released: proof starts one and never ships it.
     const version = tracked && isVersionRef(s.ref);
-    const waits = s.class !== 'done' && (version || dropped || (await waitsOnYes(tx, s)));
+    const waits = s.class !== 'done' && (version || dropped || (await waitsOnYes(tx, s)) || (await onOldProof(tx, def, s, proof.at)));
     // A free lifecycle finishes by what its space's check level leaves open (VAN-3154).
     const check = def.free ? levelOf('check', def.steps, await stepsOf(tx, s)) : 'proof';
     // Proof and a met Done when take turns: proof starts it, every line met finishes it, and proof may then ship it (VAN-3128).
@@ -377,6 +378,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     // A request whose work was all dropped asks its owner what becomes of it (VAN-3155), and so does work whose every part was; the question moves nothing.
     if (!tracked || rootOf(def) === 'request') await askDropped(tx, orgId, def, s, proof, dropped, await namer());
     if (s === before) continue;
+    if (s.class === 'done' && before.class !== 'done') await askSolved(tx, def, s, null, told);
     moved.push(s.key);
     changed.push(s.id);
   }

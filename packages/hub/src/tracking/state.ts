@@ -26,11 +26,13 @@ import type { RequestSet } from './request-set-shape.ts';
 import { broughtAt, lastActive } from './activity.ts';
 import type { InPlan } from './in-plan.ts';
 import { stepAfter, type NextEvent, type StandingStep } from './next-step.ts';
+import { playAfter, type PlayEvent, type TicketPlay } from './ticket-play.ts';
+import type { RatedEvent } from './rating-shape.ts';
 import { reviewAfter, type Review, type ReviewEvent } from './review-shape.ts';
 import type { Imported, Said, TrackedChange } from './import-shape.ts';
 import type { Audience, AudienceEvent } from './audience.ts';
 import { notesAfter, type NoteEvent } from './note-events.ts';
-import { askersAfter, type JoinedEvent } from './asker-shape.ts'; import type { MaskedEvent, WithheldEvent } from './masked.ts'; export type { Choice, QuestionShape };
+import { askersAfter, type JoinedEvent } from './asker-shape.ts'; import { isSolvedAsk } from './hub-questions.ts'; import type { MaskedEvent, WithheldEvent } from './masked.ts'; export type { Choice, QuestionShape };
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
 
 export type LabelValue = string | number;
@@ -124,6 +126,7 @@ export interface ItemState {
   /** The criteria of its Done when someone ticked, each by its words, with what met it (VAN-0007). */
   readonly ticks: readonly Tick[];
   /** On a ticket: what its team said they do next, until someone outside the team writes (VAN-3094). */ readonly next: StandingStep | null;
+  /** On a ticket: the steps of its desk's Playbook it follows, and the ones done (VAN-3223). */ readonly play: TicketPlay | null;
   /** The questions asked on it that nobody has answered yet, oldest first (VAN-3137): a fact beside its state, never a state. */
   readonly questions: readonly Question[];
   /** When it was filed: its first event's time, or for an imported ticket the time it opened in its tracker (VAN-3038). */
@@ -186,7 +189,7 @@ export type EventData =
   /** `grade` is how sure a move into a done state is (VAN-3079); a move made before grades is graded from who made it. */
   /** `options` are the answers a question offers; `answer` is the one a person picked, on the move that answers it (VAN-3065). */
   /** `pin` is what an approval keeps: the item's climb, each thing with its version (VAN-3111). */
-  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly options?: readonly string[]; readonly answer?: string; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter; readonly grade?: Grade; readonly pin?: Pin; readonly open?: readonly string[]; /** Failed delivery that sent it back (VAN-3064). */ readonly failed?: Omit<Failed, 'at'>; /** Finished work closed on its proof, with the steps nobody took (VAN-3212). */ readonly onProof?: { readonly skipped: readonly string[] }; /** Who its note is for; the team when absent. */ readonly audience?: Audience }
+  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly options?: readonly string[]; readonly answer?: string; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter; readonly grade?: Grade; readonly pin?: Pin; readonly open?: readonly string[]; /** Failed delivery that sent it back (VAN-3064). */ readonly failed?: Omit<Failed, 'at'>; /** Finished work closed on its proof, with the steps nobody took (VAN-3212). */ readonly onProof?: { readonly skipped: readonly string[] }; /** Who its note is for; the team when absent. */ readonly audience?: Audience; /** The hub closed it because whoever asked stopped answering (VAN-3223): their next word opens it again. */ readonly quiet?: true }
   /** A verdict that an approved item still holds on what moved under it (VAN-3111): the versions it judged, which no longer make it stale. */
   | { readonly type: 'rechecked'; readonly judged: Judged; readonly note?: string }
   /** A waiting decision on its ground leaves it standing however it is ruled (VAN-0025); `on` is `record:<id>` or `conflict:<n>`. */
@@ -226,7 +229,7 @@ export type EventData =
   | { readonly type: 'watched'; readonly userId: string; readonly asked?: true }
   | { readonly type: 'unwatched'; readonly userId: string }
   | NoteEvent
-  | AudienceEvent | JoinedEvent | NextEvent
+  | AudienceEvent | JoinedEvent | NextEvent | PlayEvent
   /** A runtime reports its run as it goes (VAN-3065), and a person retries, refines, or withdraws a run that ended asking for them. */
   | RunEvent
   /** A goal's value now (VAN-3085), with why, and where it was read when a connector's fact gave it. Only a measure sets `current`. */
@@ -249,6 +252,7 @@ export type EventData =
   /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. `why` is one line on a wait the hub or a planner worked out (VAN-3211). */
   | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number; readonly by?: WaitBy; readonly why?: string; /** The commit it links says the item is done (VAN-3170). */ readonly closes?: true }
   /** A question asked on the item, of the people `to` names (VAN-3137); it moves nothing. */
+  | RatedEvent
   | ({ readonly type: 'asked'; readonly id: string; readonly text: string; readonly options?: readonly string[]; readonly to: readonly Owner[]; readonly by: string | null; readonly agent?: string | null; readonly run?: string } & QuestionShape)
   /** An open question in new words and shape (VAN-3147); whom it asks, who asked, and its run stay. */
   | ({ readonly type: 'reworded'; readonly asked: string; readonly text: string } & QuestionShape)
@@ -342,7 +346,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       title: d.title,
       state: d.state,
       class: d.class,
-      askerId: d.askerId, askers: [], next: null,
+      askerId: d.askerId, askers: [], next: null, play: null,
       askerAgent: d.askerAgent ?? null,
       submitted: null,
       enteredFrom: null,
@@ -393,7 +397,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     };
   }
   if (!before) throw new Error(`event ${e.id} comes before item ${e.itemId} was created`);
-  const s = { ...before, position: e.position, events: before.events + 1, updatedAt: e.at, ...lastActive(before, e), ...stepAfter(before, e) };
+  const s = { ...before, position: e.position, events: before.events + 1, updatedAt: e.at, ...lastActive(before, e), ...stepAfter(before, e), ...playAfter(before, e) };
   const keysOf = (userId: string, agentId?: string | null): string[] => [userId, ...(agentId ? [agentWorker(agentId)] : [])];
   const worked = (userId: string, agentId?: string | null): readonly string[] => [...before.workedBy, ...keysOf(userId, agentId).filter((k) => !before.workedBy.includes(k))];
   const workedIn = (userId: string, agentId?: string | null): Readonly<Record<string, string>> => ({ ...Object.fromEntries(keysOf(userId, agentId).filter((k) => !before.workedBy.includes(k)).map((k) => [k, before.state])), ...before.workedIn });
@@ -410,7 +414,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       // A move made from proof is placed when its newest proof landed (VAN-3057), never later than the move itself.
       const at = d.proven && d.proven < e.at ? d.proven : e.at;
       // A closed item asks nobody anything (VAN-3137): its open questions close with it.
-      return { ...s, ...(d.class === 'done' ? { questions: [] } : {}), state: d.to, class: d.class, review: d.class === 'done' ? before.review : null, stateSince: at, enteredFrom: d.from, failed: d.failed ? { ...d.failed, at } : before.failed?.stage === d.to ? null : before.failed, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, grade: movedGrade(d, e.by), ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), ...(d.pin ? { footing: { at: e.at, ...d.pin } } : {}), notes: before.notes + (d.note ? 1 : 0) };
+      return { ...s, ...(d.class === 'done' ? { questions: [] } : before.class === 'done' ? { questions: before.questions.filter((q) => !isSolvedAsk(q)) } : {}), state: d.to, class: d.class, review: d.class === 'done' ? before.review : null, stateSince: at, enteredFrom: d.from, failed: d.failed ? { ...d.failed, at } : before.failed?.stage === d.to ? null : before.failed, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, grade: movedGrade(d, e.by), ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), ...(d.pin ? { footing: { at: e.at, ...d.pin } } : {}), notes: before.notes + (d.note ? 1 : 0) };
     }
     case 'mirrored': {
       const moved = d.state !== undefined && d.state !== before.state;
@@ -580,7 +584,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'checked':
       // A newer pass of the check that failed clears the mark (VAN-3064).
       return d.pass && before.failed?.check === d.check ? { ...s, failed: null } : s;
-    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked': case 'withheld': case 'note-audience': case 'next':
+    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked': case 'withheld': case 'note-audience': case 'next': case 'play': case 'rated':
       return s;
   }
 }
