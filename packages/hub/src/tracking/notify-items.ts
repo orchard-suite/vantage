@@ -91,7 +91,7 @@ export async function sendNotices(ctx: AppContext, item: Pick<ItemState, 'orgId'
     const about = request && n.note !== undefined && !n.about ? { note: { id: n.note, team: (n.audience ?? (await audienceAt(ctx.db, request, n.note))) === 'team' } } : {};
     for (const userId of n.to) {
       if (there.has(userId)) continue;
-      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: at.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link: `${link}${anchor}`, item: at.key, ...(n.ask ? { ask: n.ask } : {}), ...(n.once ? { once: n.once } : {}), ...(n.follows ? { unfollow: await unfollowLink(ctx.config, n.follows, userId) } : {}), ...(n.solves && n.follows ? { says: await solvedLinks(ctx.config, n.follows, n.solves, userId) } : {}), ...(request ? { replies: { item: request, ...about, ...(n.ask || n.solves ? { question: n.ask?.id ?? n.solves } : {}), ...(n.follows ? { follows: true as const } : {}) } } : {}) });
+      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: at.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link: `${link}${anchor}`, item: at.key, ...(n.ask ? { ask: n.ask } : {}), ...(n.once ? { once: n.once } : {}), ...(n.news ? { news: true as const } : {}), ...(n.follows ? { unfollow: await unfollowLink(ctx.config, n.follows, userId) } : {}), ...(n.solves && n.follows ? { says: await solvedLinks(ctx.config, n.follows, n.solves, userId) } : {}), ...(request ? { replies: { item: request, ...about, ...(n.ask || n.solves ? { question: n.ask?.id ?? n.solves } : {}), ...(n.follows ? { follows: true as const } : {}) } } : {}) });
       deliveries.push(sent.delivery);
     }
   }
@@ -147,7 +147,9 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       // What came back by mail is from its address, whoever the hub wrote it as.
       const who = a.data.type === 'noted' && a.data.outside ? { label: a.data.outside } : named;
       const notices = await readersNotices(ctx.db, { def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', ...who }, mentioned, ...(thread ? { thread } : {}), ...(scopeName ? { scopeName } : {}), ...(decider ? { decider } : {}), ...(shipped.length ? { shipped } : {}), ...(solves.size ? { solves } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
-      deliveries.push(...(await sendNotices(ctx, a.after, notices)));
+      // Another team has it now, and its asker has nothing to do: one mail for each would be a flood when a team sends on many at once (VAN-3155 point 6).
+      const sentOn = a.data.type === 'noted' && appended.some((x) => x.after.id === a.after.id && x.data.type === 'rekinded' && x.data.workspaceId !== undefined);
+      deliveries.push(...(await sendNotices(ctx, a.after, sentOn ? notices.map((n) => (n.kind === 'request' ? { ...n, news: true as const } : n)) : notices)));
       const asked = a.data.type === 'moved' && a.after.class === 'done' && a.before?.class !== 'done' ? await askedFor(ctx.db, a.after) : [];
       if (asked.length) deliveries.push(...(await sendNotices(ctx, a.after, shippedNotices(a.after, asked, (await quietSpaces(ctx.db, [a.after.workspaceId])).size > 0).map((n) => ({ ...n, to: n.to.filter((u) => u !== by.userId) })))));
     }

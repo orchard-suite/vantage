@@ -47,6 +47,8 @@ export interface Notice {
   readonly audience?: Audience;
   /** The request, by id, each of its people follows: told to someone who never signed in too, with the way to stop (VAN-3155). */
   readonly follows?: string;
+  /** It asks nothing of its people and answers nothing they asked: it stands in their inbox, and no email goes to whoever has one. */
+  readonly news?: true;
   /** The item it links to, when that is another than the event's: a request, for the work it became. */
   readonly about?: { readonly key: string; readonly workspaceId: string };
 }

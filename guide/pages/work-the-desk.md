@@ -364,7 +364,7 @@ Is the request for another team? Do not decline it. Send it on.
 
 ![Sending a request on to another team](pictures/request-send-on.webp)
 
-The other team gets it as a new request, with all its words and notes. Their time to answer starts then. The person who asked still follows it, and so does everyone who joined. A line on the page tells them where it went. The old link still works.
+The other team gets it as a new request, with all its words and notes. Their time to answer starts then. The person who asked still follows it, and so does everyone who joined. A line on the page tells them where it went, and so does their [Inbox](view:inbox). They get no email for it, so you can send on many at once. Someone who never signed in to Vantage has no Inbox, and gets an email. The old link still works.
 
 You do not have to be a member of the other team. If neither you nor the person who asked can ask that team for things, Vantage says so.
 
