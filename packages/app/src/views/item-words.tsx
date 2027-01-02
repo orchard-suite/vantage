@@ -7,28 +7,23 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import { DoneWhen } from './item-done-when.tsx';
-import { Fold } from './item-fold.tsx';
 
-type Section = Extract<ItemModel['body'], { readonly kind: 'work' }>['sections'][number];
+export type Section = Extract<ItemModel['body'], { readonly kind: 'work' }>['sections'][number];
 
 /** The narrowest the words stand in two columns, as look-item-crossing.ts lays them out. */
 const TWO = 940;
 
-/** A section's place on the page, for a link to it. */
-const anchorOf = (id: string): string => id.replace(':', '-');
-
-/** One section of what was written, under its own heading; a brief line says a list's count alone. */
-export function Written({ s, shown, brief }: { readonly s: Section; readonly shown?: boolean; readonly brief?: boolean }) {
-  return (
-    <Fold id={s.id} anchor={anchorOf(s.id)} title={s.title} n={s.n} right={brief && s.n ? undefined : s.first} {...(shown ? { shown } : {})}>
-      <div className="rec-body" dangerouslySetInnerHTML={{ __html: s.html }} />
-    </Fold>
-  );
-}
-
 const isWhy = (s: Section): boolean => /^why\b/i.test(s.title);
 
-export function Words({ m, lead, sections }: { readonly m: ItemModel; readonly lead: ReactNode; readonly sections: readonly Section[] }) {
+interface WordsProps {
+  readonly m: ItemModel;
+  readonly lead: ReactNode;
+  readonly sections: readonly Section[];
+  /** Draws one section; `shown` opens it from the start. */
+  readonly written: (s: Section, shown: boolean) => ReactNode;
+}
+
+export function Words({ m, lead, sections, written }: WordsProps) {
   const box = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(false);
   useLayoutEffect(() => {
@@ -47,9 +42,7 @@ export function Words({ m, lead, sections }: { readonly m: ItemModel; readonly l
         <div className="cx-lead">{lead}</div>
         {m.criteria ? <DoneWhen m={m} beside={wide} /> : null}
         <div className="cx-folds">
-          {sections.map((s) => (
-            <Written key={s.id} s={s} shown={wide && isWhy(s)} />
-          ))}
+          {sections.map((s) => written(s, wide && isWhy(s)))}
         </div>
       </div>
     </div>

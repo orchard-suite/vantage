@@ -31,7 +31,7 @@ import type { NamedList } from '../../../hub/src/identity/linked.ts';
 import { DoneWhen } from './item-done-when.tsx';
 import { Parts } from './item-parts.tsx';
 import { Crossing, crosses } from './item-crossing.tsx';
-import { Words, Written } from './item-words.tsx';
+import { Words, type Section } from './item-words.tsx';
 import { ItemTeams } from './item-teams.tsx';
 import { EpicAbout } from './item-epic.tsx';
 import { Alignment, Frontier, Insight, Standing, Steps } from './item-sections.tsx';
@@ -44,6 +44,21 @@ import { ParentLine } from './item-lead.tsx';
 import { NoBody } from './item-write-body.tsx';
 import { CameFrom } from '../frame/comments/came-from.tsx';
 import { Rail } from './item-rail.tsx';
+
+/** Words that come drawn as HTML; the one place this page takes them in as they are. */
+const Prose = ({ html }: { readonly html: string }) => <div className="rec-body" dangerouslySetInnerHTML={{ __html: html }} />;
+
+/** A section's place on the page, for a link to it. */
+const anchorOf = (id: string): string => id.replace(':', '-');
+
+/** One section of what was written, under its own heading; a brief line says a list's count alone. */
+function Written({ s, shown, brief }: { readonly s: Section; readonly shown?: boolean; readonly brief?: boolean }) {
+  return (
+    <Fold id={s.id} anchor={anchorOf(s.id)} title={s.title} n={s.n} right={brief && s.n ? undefined : s.first} {...(shown ? { shown } : {})}>
+      <Prose html={s.html} />
+    </Fold>
+  );
+}
 
 /** Whose words the body holds, over them, when someone other than the reader wrote it: their "I" is never read as the reader's own (VAN-5039). */
 function Whose({ m }: { readonly m: ItemModel }) {
@@ -62,14 +77,11 @@ function Lead({ m }: { readonly m: ItemModel }) {
       <section className="oi-lead" aria-label={m.proposal ? 'Why this came up' : 'The work'}>
         {m.proposal ? <h2>Why this came up</h2> : null}
         <Whose m={m} />
-        <div className="rec-body" dangerouslySetInnerHTML={{ __html: b.lead.html }} />
+        <Prose html={b.lead.html} />
       </section>
     );
   return b.sections.length ? <Whose m={m} /> : null;
 }
-
-/** A section's place on the page, for a link to it. */
-const anchorOf = (id: string): string => id.replace(':', '-');
 
 /** The page of one item; a peek draws it too. */
 export function ItemCase({ m, ask, named, rests }: { readonly m: ItemModel; readonly ask?: RequestSide | undefined; readonly named?: NamedList | undefined; readonly rests?: Rests | undefined }) {
@@ -89,7 +101,7 @@ export function ItemCase({ m, ask, named, rests }: { readonly m: ItemModel; read
       {one ? null : work?.sections.map((s) => <Written key={s.id} s={s} brief />)}
       {work?.agent ? (
         <Fold id="agent" title="For the agent" {...(one ? { n: work.agent.n, right: work.agent.first } : {})}>
-          <div className="rec-body" dangerouslySetInnerHTML={{ __html: work.agent.html }} />
+          <Prose html={work.agent.html} />
         </Fold>
       ) : null}
     </>
@@ -110,7 +122,7 @@ export function ItemCase({ m, ask, named, rests }: { readonly m: ItemModel; read
             {ask?.jobs ? <JobsThatDoIt jobs={ask.jobs} /> : null}
             {m.from ? <CameFrom f={m.from} /> : null}
             {/* A request that shipped says its words on its card, beside what they got. */}
-            {one ? <Words m={m} lead={m.got ? null : <>{unwritten}<Lead m={m} /></>} sections={work?.sections ?? []} /> : m.got || epic ? null : <Lead m={m} />}
+            {one ? <Words m={m} lead={m.got ? null : <>{unwritten}<Lead m={m} /></>} sections={work?.sections ?? []} written={(s, shown) => <Written key={s.id} s={s} shown={shown} />} /> : m.got || epic ? null : <Lead m={m} />}
             {ask?.own ? <OwnRequestActs key={`${ask.own.title}-${ask.own.open}`} own={ask.own} /> : null}
             {one || m.parts || m.got ? null : unwritten}
             {m.goal ? <GoalSection g={m.goal} /> : null}
