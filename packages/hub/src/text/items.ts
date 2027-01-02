@@ -68,7 +68,7 @@ import { burndownPart } from '../tracking/plan-burndown.ts';
 import { frontierOf, frontierText } from '../tracking/frontier.ts';
 import { criteriaOf, criteriaText } from '../tracking/criteria.ts';
 import { alignmentOn, alignmentText, declinesByLine, declinesText } from '../tracking/align.ts';
-import { sizesOf, sizesText } from '../tracking/sizes.ts';
+import { sizesOf, sizesText, usualLine, usualSizes } from '../tracking/sizes.ts';
 import { guided, labelsPart } from '../tracking/label-guide.ts';
 import { spaceTags } from '../tracking/tags.ts';
 import { inFlightLines } from '../tracking/streams.ts';
@@ -258,7 +258,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   if (part === 'waiting-on-asker' && isRequest(def)) return waitingPart(ctx.dbRead, p.orgId, at, kind.id);
   if (part === 'drafts' && isRequest(def)) return draftsPart(ctx.dbRead, at, kind.id);
   if (part === 'declines') return declinesText(at, await declinesByLine(ctx.dbRead, [kind.workspace_id], kind.id));
-  if (part === 'labels' && !def.states.some((s) => s.id === part)) return labelsPart(at, kind.address, def.labels, await spaceTags(ctx.db, kind.workspace_id));
+  if (part === 'labels' && !def.states.some((s) => s.id === part)) return labelsPart(at, kind.address, def.labels, await spaceTags(ctx.db, kind.workspace_id), usualLine(await usualSizes(ctx, p, kind)));
   if (part === 'next-up') return [`${at}#next-up: each item free to start, by running epic, in the lineup (guide#the-one-order)`, ...nextLines(ctx, await programNext(ctx.dbRead, p.orgId, [kind.id]), '  nothing may start now')].join('\n');
   const within = (await kindsFor(ctx, p)).filter((k) => k.id !== kind.id && takesPart(k, kind)).map((k) => listAddress(k.address));
   const filter: { state?: string; class?: (typeof def.states)[number]['class']; labels?: Record<string, string>; due?: DueFilter; fact?: Fact; year?: number } = {};
@@ -309,7 +309,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
         `query: vantage_outline "?kind: ${kind.address} owner: me state: open" names any set of its items; guide#queries`,
         ...(goal ? [`years: ${at}#${new Date().getUTCFullYear()} lists one year's goals (a year label, or a period that reaches into it); <key>#measure its measures, <key>#toward what works toward it, <key>#parts its children`] : []),
         `flow and forecast: ${at}#flow (cycle time and throughput, by owner and agent), ${at}#critical-path (to each milestone, with slack), <key>#forecast (one item)`,
-        ...(def.labels.some((l) => l.name === 'size') ? [`sizes: ${at}#sizes (what each size took in runs, and open items past one run)`] : []),
+        ...(def.labels.some((l) => l.name === 'size') ? [`sizes: ${at}#sizes (what each size took in runs, and open items past one run)`, ...[usualLine(await usualSizes(ctx, p, kind))].filter(Boolean).map((l) => `  ${l}`)] : []),
           ...(isRequest(def) ? [`targets: ${at}#targets (first answers and resolves met and missed, by lane and type)`] : []),
           ...(isRequest(def) ? [`solved: ${at}#solved (resolved requests their askers say were solved, answered back, or never answered for, beside the declined, by lane and type)`] : []),
           ...(isRequest(def) ? [`waiting on whoever asked: ${at}#waiting-on-asker (by type, and by how often each was followed up)`] : []),

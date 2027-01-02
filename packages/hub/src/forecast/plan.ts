@@ -14,17 +14,20 @@ import { HUB_VERSION } from '../version.ts';
 import { parseTicket } from '../tracking/tickets.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from '../tracking/sql-rules.ts';
 import { FLOW_WINDOW_DAYS, measureFlow, type Flow, type FlowEvent, type ItemLog } from './flow.ts';
-import { needKey, simulate, type Forecast, type MilestoneForecast, type Plan, type PlanItem, type PlanLine, type PlanMilestone } from './simulate.ts';
+import { needKey } from './basis.ts';
+import { simulate, type Forecast, type MilestoneForecast, type Plan, type PlanItem, type PlanLine, type PlanMilestone } from './simulate.ts';
 import { laidOut } from '../tracking/next.ts';
 import { sizeWeight } from './flow.ts';
 import { waitsOnPerson, waitsOnProof } from '../tracking/worked.ts';
 import { linesUp, type KindDef } from '../tracking/kinds.ts';
 import { inService } from '../in-service.ts';
 import { feedHead } from '../tracking/feed.ts';
-import { EVENT_AT, linesOf, stepTimes } from './steps.ts';
+import { BEGAN, CLASS_MOVES, EVENT_AT, inOrder } from './moves.ts';
+import { linesOf, stepTimes } from './steps.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
 import { firstAt } from '../models/event-tallies.ts';
 import { enqueue } from '../worker/jobs.ts';
+import { epicsOf, growthAt } from './growth.ts';
 import { withHolds } from './holds.ts';
 import { playForecasts } from './replay.ts';
 import { once } from '../load/loader.ts';
@@ -50,26 +53,46 @@ export const scopeOf = (owners: Owners, r: { readonly scope: string | null; read
   return s ? { scope: s.id } : {};
 };
 
+/** One move or claim of an item that finished, with what flow reads of the item. */
+interface Logged {
+  readonly id: string;
+  readonly key: string;
+  readonly address: string;
+  readonly scope: string | null;
+  readonly workspace_id: string;
+  readonly owner_kind: string | null;
+  readonly owner_id: string | null;
+  readonly size: string | null;
+  readonly labels: unknown;
+  readonly type: string;
+  readonly at: Date;
+  readonly class: FlowEvent['class'] | null;
+  readonly agent: string | null;
+  readonly copied: boolean;
+}
+
 /** The logs of the work items that finished in the window, for flow. */
 export async function flowLogs(db: Db, orgId: string, now: Date, days = FLOW_WINDOW_DAYS): Promise<ItemLog[]> {
   const owners = await ownersOf(db, orgId);
-  const rows = await db.query<{ item_id: string; key: string; address: string; scope: string | null; workspace_id: string; owner_kind: string | null; owner_id: string | null; size: string | null; labels: unknown; type: FlowEvent['type']; at: Date; class: FlowEvent['class'] | null; agent: string | null }>(
-    `with fin as (select distinct e.item_id from ${keyed('$1', "'done'")} d ${eventOf('d', 'e')} where d.at > $2 and ${EVENT_AT} > $2)
-     select e.item_id, i.key, k.address, i.scope, i.workspace_id, i.owner_kind, i.owner_id, i.labels ->> 'size' as size, k.definition -> 'labels' as labels, e.type, ${EVENT_AT} as at, e.data ->> 'class' as class, e.data ->> 'agentId' as agent
-       from fin cross join lateral (select * from item_events x where x.item_id = fin.item_id and x.type in ('created', 'moved', 'claimed')) e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
-      where ${WORK} and ${inService('i.workspace_id')} order by e.item_id, e.position`,
-    [orgId, new Date(now.getTime() - days * DAY)],
+  const since = new Date(now.getTime() - days * DAY);
+  const rows = await db.query<Logged>(
+    `with fin as (select e.item_id as id from ${keyed('$1', "'done'")} d ${eventOf('d', 'e')} where d.at > $2 and ${EVENT_AT} > $2
+       union select i.id from items i where i.org_id = $1 and i.class = 'done' and i.tracked_at is not null and i.state_since > $2)
+     select i.id, i.key, k.address, i.scope, i.workspace_id, i.owner_kind, i.owner_id, i.labels ->> 'size' as size, k.definition -> 'labels' as labels, e.type, e.at, e.class, e.agent, e.copied
+       from fin join items i on i.id = fin.id join item_kinds k on k.id = i.kind_id cross join lateral (
+         select m.position, m.type, m.class, null as agent, m.at, m.copied from ${CLASS_MOVES('i')} m
+         union all select e.position, e.type, null, e.data ->> 'agentId', e.at, false from item_events e where e.item_id = i.id and e.type = 'claimed') e
+      where ${WORK} and ${inService('i.workspace_id')} order by i.id, e.position`,
+    [orgId, since],
   );
-  const out = new Map<string, ItemLog & { events: FlowEvent[] }>();
-  for (const r of rows) {
-    let log = out.get(r.item_id);
-    if (!log) {
-      const weight = sizeWeight(r.labels, r.size);
-      out.set(r.item_id, (log = { id: r.item_id, key: r.key, kind: r.address, owner: ownerKeyOf(r.owner_kind, r.owner_id), ...scopeOf(owners, r), ...(r.size ? { size: r.size } : {}), ...(weight ? { weight } : {}), events: [] }));
-    }
-    log.events.push({ at: new Date(r.at).toISOString(), type: r.type, ...(r.class ? { class: r.class } : {}), ...(r.agent ? { agent: r.agent } : {}) });
-  }
-  return [...out.values()];
+  const by = new Map<string, Logged[]>();
+  for (const r of rows) (by.get(r.id) ?? by.set(r.id, []).get(r.id)!).push(r);
+  return [...by.values()].map((mine): ItemLog => {
+    const r = mine[0]!;
+    const weight = sizeWeight(r.labels, r.size);
+    const events = inOrder(mine).map((e): FlowEvent => ({ at: e.at.toISOString(), type: e.type === 'claimed' ? 'claimed' : e.type === 'created' ? 'created' : 'moved', ...(e.class ? { class: e.class } : {}), ...(e.agent ? { agent: e.agent } : {}) }));
+    return { id: r.id, key: r.key, kind: r.address, owner: ownerKeyOf(r.owner_kind, r.owner_id), ...scopeOf(owners, r), ...(r.size ? { size: r.size } : {}), ...(weight ? { weight } : {}), ...(mine.some((e) => e.copied) ? { copied: true } : {}), events };
+  });
 }
 
 /**
@@ -85,8 +108,7 @@ export async function flowDays(db: Db, orgId: string, now: Date, days = FLOW_WIN
 
 /** Flow over the window that ends now, from when the organization began tracking work if that is later. */
 export async function flowNow(db: Db, orgId: string, now = new Date(), days = FLOW_WINDOW_DAYS): Promise<Flow> {
-  const span = await flowDays(db, orgId, now, days);
-  return measureFlow(await flowLogs(db, orgId, now, span), now.toISOString(), span);
+  return measureFlow(await flowLogs(db, orgId, now, days), now.toISOString(), days, await flowDays(db, orgId, now, days));
 }
 
 /**
@@ -99,9 +121,10 @@ export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: R
   // Each kind's definition is read once, not once an item.
   const kinds = new Map((await db.query<{ id: string; definition: KindDef }>(`select k.id, k.definition from item_kinds k where k.org_id = $1 and ${WORK}`, [orgId])).map((k) => [k.id, k.definition]));
   const owners = await ownersOf(db, orgId);
-  const found = await db.query<{ id: string; key: string; address: string; scope: string | null; workspace_id: string; owner_kind: string | null; owner_id: string | null; class: PlanItem['class']; parent_id: string | null; started: Date | null; state: string; kind_id: string; size: string | null; start: string | null }>(
+  const found = await db.query<{ id: string; key: string; address: string; scope: string | null; workspace_id: string; owner_kind: string | null; owner_id: string | null; class: PlanItem['class']; parent_id: string | null; started: Date | null; state: string; kind_id: string; size: string | null; start: string | null; copied: boolean }>(
     `select i.id, i.key, k.address, i.scope, i.workspace_id, i.owner_kind, i.owner_id, i.class, i.parent_id, i.state, i.kind_id, i.labels ->> 'size' as size, i.labels ->> 'start' as start,
-            (select min(e.at) from item_events e where e.item_id = i.id and e.type in ('created', 'moved') and e.data ->> 'class' = 'in-progress') as started
+            exists (select 1 from item_events m where m.item_id = i.id and m.type = 'created' and m.data ? 'imported') as copied,
+            case when i.class = 'in-progress' then ${BEGAN('i')} end as started
        from items i join item_kinds k on k.id = i.kind_id
       where i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${WORK} and ${inService('i.workspace_id')}
       order by case ${horizonSql('i')} when 'now' then 0 when 'next' then 1 when 'later' then 2 else 3 end, i.rank nulls last, i.created_at, i.key`,
@@ -128,6 +151,7 @@ export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: R
       kind: r.address,
       owner: ownerKeyOf(r.owner_kind, r.owner_id),
       ...scopeOf(owners, r),
+      ...(r.copied ? { copied: true } : {}),
       class: r.class,
       ...(r.class === 'in-progress' && r.started ? { started: new Date(r.started).toISOString() } : {}),
       waits: mine.filter((l) => !OUTSIDE.test(l.target)).map((l) => l.target),
@@ -192,7 +216,7 @@ export async function statedHours(db: Db, orgId: string, at = new Date()): Promi
   const rows = await db.query<{ address: string; size: string; seconds: number }>(
     `select k.address, i.labels ->> 'size' as size, percentile_cont(0.5) within group (order by r.seconds) as seconds
        from items i join item_kinds k on k.id = i.kind_id cross join lateral (${ITEM_TIME_SQL('i')}) r
-      where i.org_id = $1 and i.labels ? 'size' and i.runs > 0 and i.class = 'done' and i.state_since > $4::timestamptz - make_interval(days => $2) and i.state_since <= $4 and r.measured and r.seconds is not null
+      where i.org_id = $1 and i.labels ? 'size' and i.class = 'done' and i.state_since > $4::timestamptz - make_interval(days => $2) and i.state_since <= $4 and r.measured and r.seconds is not null
       group by 1, 2 having count(*) >= $3`,
     [orgId, SIZE_DAYS, SIZE_SAMPLE, at],
   );
@@ -318,5 +342,5 @@ export async function computeForecast(db: Db, orgId: string, now = new Date(), p
   const times = await stepTimes(db, lines, now);
   const keys = times.size ? new Map((await db.query<{ id: string; key: string }>('select id, key from items where id = any($1::text[])', [[...times.keys()]])).map((r) => [r.id, r.key])) : new Map<string, string>();
   const steps = new Map([...times].map(([id, samples]) => [id, { key: keys.get(id) ?? id, samples }]));
-  return simulate(plan ?? (await openPlan(db, orgId, dayOf(now), lines)), await flowNow(db, orgId, now), { capacity: await statedCapacity(db, orgId), ...(await statedHours(db, orgId, now)), steps });
+  return simulate(plan ?? (await openPlan(db, orgId, dayOf(now), lines)), await flowNow(db, orgId, now), { capacity: await statedCapacity(db, orgId), ...(await statedHours(db, orgId, now)), steps, growth: growthAt(await epicsOf(db, orgId, await ownersOf(db, orgId)), now.getTime()) });
 }

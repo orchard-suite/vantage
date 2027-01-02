@@ -77,6 +77,7 @@ import { deliverOutbox } from '../events/outbox.ts';
 import { pushCatalog } from '../catalog/push.ts';
 import { readCause, readWaits, waitsNet } from '../catalog/waits.ts';
 import { readRun, runCause, runsNet } from '../catalog/runs.ts';
+import { runWorkTimes } from '../tracking/work-time.ts';
 import { planMornings } from '../sprout/plan-morning.ts';
 import { shipsNet } from '../tracking/ship-waits.ts';
 import { keepSites } from '../sites/linked.ts';
@@ -243,6 +244,7 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     // A run in the catalog that items wait on (ORC-1019): one run's read, or the net over every run not yet ended.
     if (job.kind === 'catalog-run') return readRun(ctx, job.org_id, String(job.payload['run']), runCause(job.payload['cause']));
     if (job.kind === 'catalog-runs') return runsNet(ctx, job.org_id);
+    if (job.kind === 'work-times') return runWorkTimes(ctx, job.org_id);
     if (job.kind === 'ship-waits') return shipsNet(ctx, job.org_id);
     // The organization's forecast, kept so no request computes it (VAN-3030).
     if (job.kind === 'forecast') return keepForecast(ctx.db, job.org_id);

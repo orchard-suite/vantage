@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.206.1](https://github.com/orchard-suite/vantage/compare/v11.206.0...v11.206.1) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** catch more ways to say do nothing ([49462fe](https://github.com/orchard-suite/vantage/commit/49462fed6cdbeaf0d02f9d9f465c4f18350964d6))
+* **vantage:** say who reads a start's day and plan ([96bf99a](https://github.com/orchard-suite/vantage/commit/96bf99a84b8f65c4d3ecf2187dea44ddb212f5af))
+
 ## [11.206.0](https://github.com/orchard-suite/vantage/compare/v11.205.0...v11.206.0) (2027-01-02)
 
 ### Features

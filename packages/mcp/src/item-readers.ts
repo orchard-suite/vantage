@@ -112,6 +112,8 @@ export const ITEM_READERS: Readonly<Record<string, FieldReader>> = {
   'task.late': 'person',
   delegate: 'name',
   start: 'name',
+  'start.on': 'name',
+  'start.plan': 'name',
   'accept.*': 'name',
   'undo.run': 'name',
   'stand.scope': 'name',
