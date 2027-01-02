@@ -222,7 +222,7 @@ function Ask({ m }: { readonly m: PlaybookAsk }) {
   const { say } = useActs();
   const { run, busy, error } = useWrite();
   // The settings say what no choice here does, so none stands until one is picked.
-  const [a, setA] = useState<Answer>(m.own ? { pick: [], with: m.answer.with } : m.answer);
+  const [a, setA] = useState<Answer>(m.own ? { pick: [], with: m.answer.with } : (m.filled?.answer ?? m.answer));
   /** The answer that waits for its line to the team. */
   const [telling, setTelling] = useState<Answer>();
   const shut = m.closed !== undefined;
@@ -265,7 +265,7 @@ function Ask({ m }: { readonly m: PlaybookAsk }) {
           </p>
           <PageTitle>{m.ask}</PageTitle>
           <p className="pbk-why">{m.why}</p>
-          {m.own ? <p className="pbk-own">{m.own}</p> : null}
+          {m.own || m.filled ? <p className="pbk-own">{m.own ?? m.filled?.says}</p> : null}
           <div className="pbk-picks" role={m.many ? 'group' : 'radiogroup'} aria-label={m.ask}>
             {m.choices.map((c) => (
               <button key={c.id} type="button" className="pbk-pick" role={m.many ? 'checkbox' : 'radio'} aria-checked={a.pick.includes(c.id)} disabled={shut} onClick={() => pick(c.id)}>

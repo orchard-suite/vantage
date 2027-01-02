@@ -1280,11 +1280,17 @@ The fields the hub reads are the same in every catalog:
 
 | On | It reads |
 |---|---|
-| A queue | The relations `agents` and `owner`, to the people who answer and run it, and `team` |
+| A queue | The relations `agents` and `owner`, to the people who answer and run it, and `team`; `hours`, a list with one line for each stretch it is open (`mon 08:00-17:00`), by the hub's clock; and `holidays`, a list of the days it is closed (`2027-01-18`) |
 | A call | `started_at`, `answered_at`, `ended_at`, `talk_seconds`, `caller_number` (with its country code), `outcome` (`answered` or `unanswered`), `voicemail` (`left` when there is one), `voicemail_seconds` (how long it is), and `repeat` (`repeat` when the number called before) |
 | A call, on the way back | `callback`: `open` while the caller is owed a call, then `called_back`, `emailed`, or `caller_returned`, or a word for one that lapsed; `returned_at` and `returned_talk_seconds` |
 | A call's relations | `queue`, `agents` (who took it), `rang` (whom it rang), and `returned_by` |
 | A customer | `phones` and `shared_phones`; a contact, `phones` and `emails` |
+
+A queue's `hours` and `holidays` fill in when the desk is open, in its
+Playbook. The desk keeps its own answer until the one who runs it takes
+them, and that person is told of a holiday the desk does not keep 60 days
+before it. A desk with more queues is open while one of them is, and
+closed on a day that each queue with holidays names.
 
 The Desk's customers come from the same setting. A request is a customer's
 when its asker's address is one of a contact's `emails`, and, with

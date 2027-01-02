@@ -82,6 +82,7 @@ Only the person who runs the desk sees **Look at these today**. Each line says w
 | A customer wrote three times or more this week | Look at their tickets together. Often one problem is behind them |
 | Callers wait longer than you promised | Ask someone to call them now |
 | Calls rang nobody at the same hour | Change who answers the phones then |
+| The phones have other hours than your Playbook, or are closed on a day you work | Press the button. The hours or the day are filled in, and you only say yes |
 | You have solved tickets left to read this week | Open one, and see how it went. Your Playbook says how many |
 
 Is the list empty? Then go and do something else.
