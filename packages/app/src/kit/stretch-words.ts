@@ -1,5 +1,5 @@
 /** How an item's builder worked, in words (VAN-5106): what its pulse counts, and each stretch and wait as its list says it. */
-import { pauseMinutes, spanText, stretchMinutes, type PauseOn, type Stretch } from '@vantage/layout/folded-lane';
+import { pauseMinutes, spanText, stretchMinutes, tightText, type PauseOn, type Stretch } from '@vantage/layout/folded-lane';
 import { dayOf, minuteText, shortDay } from '../../../hub/src/day.ts';
 
 /** When a stretch began, under its lane: `6:25 AM`, `Yesterday 1:42 PM`, or the day left out where there is little room. */
@@ -10,7 +10,27 @@ export function beganText(at: string, now: number, tight = false): string {
 
 /** How long it worked and how long it waited, in minutes. */
 export function totalsOf(all: readonly Stretch[], now: number): { readonly worked: number; readonly waited: number } {
-  return all.reduce((n, s) => ({ worked: n.worked + stretchMinutes(s, now), waited: n.waited + (s.then ? pauseMinutes(s.then, now) : 0) }), { worked: 0, waited: 0 });
+  return all.reduce((n, s) => ({ worked: n.worked + stretchMinutes(s, now), waited: n.waited + (s.then ?? []).reduce((m, p) => m + pauseMinutes(p, now), 0) }), { worked: 0, waited: 0 });
+}
+
+/** What each wait is called in a sum, over and still going. */
+const SUM: Readonly<Record<PauseOn, readonly [was: string, is: string]>> = {
+  you: ['waited on you', 'waiting on you'],
+  person: ['waited on someone else', 'waiting on someone else'],
+  work: ['waited on work', 'waiting on work'],
+  job: ['waited on a job', 'waiting on a job'],
+  rest: ['paused', 'paused'],
+};
+
+/** How it went in one line, each kind of wait by itself: `Worked 2h 05m · waited on you 2h 40m · waiting on work 10m`. */
+export function sumText(all: readonly Stretch[], now: number): string {
+  const pauses = all.flatMap((s) => s.then ?? []);
+  const waits = (Object.keys(SUM) as PauseOn[]).flatMap((on) => {
+    const these = pauses.filter((p) => p.on === on);
+    const m = these.reduce((n, p) => n + pauseMinutes(p, now), 0);
+    return m >= 1 ? [`${SUM[on][these.some((p) => !p.to) ? 1 : 0]} ${tightText(m)}`] : [];
+  });
+  return [`Worked ${tightText(totalsOf(all, now).worked)}`, ...waits].join(' \u00b7 ');
 }
 
 /** All its work in one line, for work that is over: `Worked 2h 40m over 2 days.` */
@@ -43,9 +63,7 @@ export function pulseLines(all: readonly Stretch[], now: number): PulseLine[] {
       const again = s.restarts ? `restarted ${times(s.restarts)} by itself` : '';
       const text = s.to ? [s.long ? 'Worked. A long stretch' : 'Worked', again].filter(Boolean).join(', ') : [s.long ? `Working now. A long stretch since ${beganText(s.long, now)}` : 'Working now', again].filter(Boolean).join(', ');
       const work: PulseLine = { id: s.from, key: 'work', text, long: spanText(stretchMinutes(s, now)) };
-      if (!s.then) return [work];
-      const on = s.then.on;
-      return [work, { id: `${s.from}:then`, key: on === 'you' || on === 'person' ? 'you' : 'other', text: ON[on][s.then.to ? 0 : 1], long: spanText(pauseMinutes(s.then, now)) }];
+      return [work, ...(s.then ?? []).map((p): PulseLine => ({ id: `${s.from}:${p.from}`, key: p.on === 'you' || p.on === 'person' ? 'you' : 'other', text: ON[p.on][p.to ? 0 : 1], long: spanText(pauseMinutes(p, now)) }))];
     })
     .reverse();
 }

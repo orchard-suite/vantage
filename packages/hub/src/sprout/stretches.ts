@@ -126,6 +126,32 @@ function turnsOf(f: WorkFacts, asks: readonly { from: number; to?: number; chat:
   return out.sort((a, b) => a.from - b.from || a.to - b.to);
 }
 
+/** What a wait is said to be on where several are open at once: the first of these that is. */
+const FIRST: readonly PauseOn[] = ['you', 'person', 'work', 'job'];
+
+/** The time between two stretches, cut where what it waited on changed. A part of a moment belongs to the longer one beside it. */
+function pausesIn(waits: readonly WorkWait[], from: number, to: number): { from: number; to: number; on: PauseOn }[] {
+  const cuts = [...new Set([from, ...waits.flatMap((w) => [w.from, w.to ?? to]).filter((t) => t > from && t < to), to])].sort((a, b) => a - b);
+  const out: { from: number; to: number; on: PauseOn }[] = [];
+  const add = (g: { from: number; to: number; on: PauseOn }): void => {
+    const last = out.at(-1);
+    if (last?.on === g.on) last.to = g.to;
+    else out.push({ ...g });
+  };
+  for (const [i, a] of cuts.slice(0, -1).entries()) {
+    const b = cuts[i + 1]!;
+    add({ from: a, to: b, on: FIRST.find((on) => waits.some((w) => w.on === on && w.from <= a && (w.to ?? to) >= b)) ?? 'rest' });
+  }
+  for (;;) {
+    const i = out.length > 1 ? out.reduce((least, g, n) => (g.to - g.from < out[least]!.to - out[least]!.from ? n : least), 0) : -1;
+    const g = out[i];
+    if (!g || g.to - g.from >= BREATH) return out;
+    const [before, after] = [out[i - 1], out[i + 1]];
+    const on = (!after || (before && before.to - before.from >= after.to - after.from) ? before : after)!.on;
+    for (const x of out.splice(0).map((x, n) => (n === i ? { ...x, on } : x))) add(x);
+  }
+}
+
 /** The stretches of an item's builder, oldest first, and what it waited on after each. */
 export function foldStretches(f: WorkFacts): Stretch[] {
   const asks = intervals(f.marks, 'ask', 'ask.answered');
@@ -152,17 +178,14 @@ export function foldStretches(f: WorkFacts): Stretch[] {
 
   const during = (a: { from: number; to?: number }, on: PauseOn): WorkWait => ({ from: a.from, ...(a.to !== undefined ? { to: a.to } : {}), on });
   const held = [...[...asks, ...acts].map((a) => during(a, own.get(a.chat) ? 'you' : 'person')), ...jobs.map((j) => during(j, 'job'))];
-  const why = (from: number, to: number): PauseOn => {
-    const half = (to - from) / 2;
-    const on = (kinds: readonly PauseOn[]): boolean => covers([...held, ...f.waits].filter((w) => kinds.includes(w.on)), from, to) >= Math.max(half, 1);
-    return on(['you']) ? 'you' : on(['person']) ? 'person' : on(['work']) ? 'work' : on(['job']) ? 'job' : 'rest';
-  };
+  const all = [...held, ...f.waits];
   const iso = (ms: number): string => new Date(ms).toISOString();
   return spans.map((s, i): Stretch => {
     const next = spans[i + 1];
     const until = next?.from ?? (f.open && !s.open ? f.now : undefined);
-    const then: Pause | undefined = until !== undefined && until - s.to > (next ? 0 : QUICK) ? { from: iso(s.to), ...(next ? { to: iso(until) } : {}), on: why(s.to, until) } : undefined;
-    return { from: iso(s.from), ...(s.open ? {} : { to: iso(s.to) }), ...stepsIn(f, s.from, s.to), ...(s.restarts ? { restarts: s.restarts } : {}), ...(then ? { then } : {}) };
+    const gaps = until !== undefined && until - s.to > (next ? 0 : QUICK) ? pausesIn(all, s.to, until) : [];
+    const then = gaps.map((g, n): Pause => ({ from: iso(g.from), ...(next || n < gaps.length - 1 ? { to: iso(g.to) } : {}), on: g.on }));
+    return { from: iso(s.from), ...(s.open ? {} : { to: iso(s.to) }), ...stepsIn(f, s.from, s.to), ...(s.restarts ? { restarts: s.restarts } : {}), ...(then.length ? { then } : {}) };
   });
 }
 

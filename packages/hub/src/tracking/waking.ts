@@ -12,7 +12,12 @@ import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { inHand } from '../sprout/chat-step.ts';
 import { ANSWERED_FREE } from './answer-go.ts';
-import { ASKED, UNCLAIMED, WAITS } from './facts.ts';
+import type { Principal } from '../auth/principal.ts';
+import { forecastOf } from '../forecast/plan.ts';
+import { reachOf, visibleWhere } from './access.ts';
+import { ASKED, PASSED, UNCLAIMED, WAITS } from './facts.ts';
+import { HALTED } from './go-goals.ts';
+import { atWork, goesHolding } from './go.ts';
 import { OPEN_WAIT, WAIT_LINKS } from './sql-rules.ts';
 import { parseShipTarget, shipWords } from './ship-target.ts';
 import type { ItemState } from './state.ts';
@@ -52,7 +57,16 @@ export async function wakingOf(ctx: AppContext, s: ItemState): Promise<Waking | 
   return row ? { ...(row.by ? { answeredBy: row.by } : {}), ...(row.away ? { away: true as const } : {}) } : undefined;
 }
 
-/** The agent that comes back by itself, while what it waits on is still open: its session is the item's waiter, and the hub wakes it when the last wait ends. */
+/** SQL: a Start's conversation on the item (aliased `i`) has a turn, or a message that begins one. */
+export const TURNS = `exists (select 1 from sprout_conversations tc where tc.org_id = i.org_id and tc.item_id = i.id and tc.works = 'start' and ${inHand('tc')}
+  and (tc.state = 'working' or exists (select 1 from sprout_queue tq where tq.conversation_id = tc.id and tq.state in ('queued', 'taken'))))`;
+
+/** SQL: the item (aliased `i`) was begun, and nobody works it, holds it, or brings it back: it has no parts, nothing it waits on, no question, and no start that stands on it or above it. */
+const ENDED = `(i.class = 'in-progress' and i.waiter is null and i.holders = '[]'::jsonb and ${UNCLAIMED} and not ${WAITS} and not ${ASKED}
+  and not exists (select 1 from item_links pl where pl.rel = 'part-of' and pl.target = i.id)
+  and not exists (select 1 from items g where g.id in ${goesHolding('i.id')} and not coalesce((g.go ->> 'paused')::boolean, false)))`;
+
+/** The agent that comes back by itself, while what it waits on is still open: its session is the item's waiter, which the hub wakes when the last wait ends, or the item's own start stands, which the hub then opens again. */
 export interface ComesBack {
   /** All it waits on is under way with nobody's yes left to give: a job at work, a pipeline, or a release. */
   readonly soon: boolean;
@@ -62,19 +76,35 @@ export interface ComesBack {
   readonly what?: string;
   /** Whose yes it waits on, where that is known: the reader's own or not, and the page it is given on. */
   readonly yes?: { readonly mine: boolean; readonly href?: string };
+  /** The day all the work it waits on is likely done, where each piece has a forecast and none has stopped. */
+  readonly by?: string;
+  /** The items it waits on that are at work now, and those that stopped with nobody on them, by key, as far as the reader may see them. */
+  readonly now?: readonly string[];
+  readonly stopped?: readonly string[];
 }
 
 /** The states of a catalog run that nobody has to press on: its yes was just given, it is in line, or it runs. */
 const UNDER_WAY: ReadonlySet<string> = new Set(['decided', 'queued', 'running']);
 
-/** Whether an agent comes back to the item by itself once its waits end, and what it waits on until then; none once they ended, which `wakingOf` answers. An item with no waiter costs no read. */
-export async function backOf(ctx: AppContext, s: ItemState, reader?: string): Promise<ComesBack | undefined> {
-  if (!s.waiter || s.questions.length || s.class === 'done' || s.class === 'parked') return undefined;
-  const rows = await ctx.dbRead.query<{ target: string; state: string | null; title: string | null; error: string | null; link: string | null; mine: boolean }>(
-    `select l.target, cr.state, cr.title, cr.error, cr.link, coalesce(lower(cr.decider) = (select lower(u.email) from users u where u.id = $2), false) as mine from items i join ${WAIT_LINKS} l on l.item_id = i.id
+/**
+ * Whether an agent comes back to the item by itself once its waits end, and
+ * what it waits on until then; none once they ended, which `wakingOf`
+ * answers. Begun work nobody's session waits for still comes back while its
+ * own start stands: a wait it was started past does not hold it, and one a
+ * person stopped is theirs to start again. An item with neither costs no read.
+ */
+export async function backOf(ctx: AppContext, s: ItemState, p?: Principal): Promise<ComesBack | undefined> {
+  const stands = s.class === 'in-progress' && !!s.go && !s.go.paused && !s.go.walkIn && s.go.held !== 'right';
+  if (!(s.waiter || stands) || s.questions.length || s.class === 'done' || s.class === 'parked') return undefined;
+  const seen = p ? visibleWhere(await reachOf(ctx, p), 3) : { sql: 'false', params: [] };
+  const rows = await ctx.dbRead.query<{ target: string; state: string | null; title: string | null; error: string | null; link: string | null; mine: boolean; key: string | null; stopped: boolean | null }>(
+    `select l.target, cr.state, cr.title, cr.error, cr.link, coalesce(lower(cr.decider) = (select lower(u.email) from users u where u.id = $2), false) as mine,
+            (select i.key from items i where i.id = l.target and ${seen.sql}) as key,
+            (select case when ${atWork('i')} or ${TURNS} then false when ${ENDED} then true end from items i where i.id = l.target) as stopped
+       from items i join ${WAIT_LINKS} l on l.item_id = i.id
        left join catalog_runs cr on l.target like 'run:%' and cr.org_id = i.org_id and cr.run_id = split_part(l.target, '#', 2)
-      where i.id = $1 and ${UNCLAIMED} and ${OPEN_WAIT} order by l.target`,
-    [s.id, reader ?? ''],
+      where i.id = $1 and ${UNCLAIMED} and ${OPEN_WAIT}${s.waiter ? '' : ` and not ${PASSED} and not ${HALTED}`} order by l.target`,
+    [s.id, p?.userId ?? '', ...seen.params],
   );
   const waits = rows.map((r): ComesBack => {
     const ship = parseShipTarget(r.target);
@@ -84,5 +114,12 @@ export async function backOf(ctx: AppContext, s: ItemState, reader?: string): Pr
     return { soon: !!known && UNDER_WAY.has(known), on: known === 'awaiting' ? 'yes' : 'job', ...(r.title ? { what: r.title } : {}), ...(known === 'awaiting' ? { yes: { mine: r.mine, ...(r.link ? { href: r.link } : {}) } } : {}) };
   });
   // What the reader can clear now comes first, then whatever nobody works on.
-  return waits.find((w) => w.yes?.mine) ?? waits.find((w) => !w.soon) ?? waits[0];
+  const first = waits.find((w) => w.yes?.mine) ?? waits.find((w) => !w.soon) ?? waits[0];
+  if (first?.on !== 'work') return first;
+  const keys = (stopped: boolean): string[] => rows.flatMap((r) => (r.stopped === stopped && r.key ? [r.key] : []));
+  const [now, ended] = [keys(false), keys(true)];
+  const plan = rows.some((r) => r.stopped) ? undefined : await forecastOf(ctx.db, s.orgId);
+  const days = rows.map((r) => plan?.items[r.target]?.p85);
+  const by = days.every((d) => d !== undefined) ? days.sort().at(-1) : undefined;
+  return { ...first, ...(by ? { by } : {}), ...(now.length ? { now } : {}), ...(ended.length ? { stopped: ended } : {}) };
 }

@@ -54,6 +54,8 @@ export function shapes(open: NonNullable<ItemFacts['sprout']>['open']): string {
 export const WORDS = {
   /** Start past what it waits on. */
   anyway: 'Start this one anyway',
+  /** Start work again past what it waits on, though it goes on by itself. */
+  past: 'Start it anyway',
   /** Start it now, though it is in line and would start by itself. */
   ahead: 'Start ahead of its turn',
   /** Start work that landed already: the builder proves each open line first. */

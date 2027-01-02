@@ -52,10 +52,15 @@ export interface Neighbour extends Square {
   readonly title: string;
   /** Its next move is the reader's. */
   readonly yours?: true;
+  /** Where its builder is, as far as the item that waits on it knows: at it now, or gone with nobody in its place. */
+  readonly is?: 'now' | 'stopped';
 }
 
+/** Where the item itself stands: as any square, or begun and waiting on other work. */
+export type HereAt = SquareAt | 'waiting';
+
 export interface Crossing {
-  readonly at: SquareAt;
+  readonly at: HereAt;
   /** What the item is, inside a sentence: "feature", "bug". */
   readonly word: string;
   readonly epic?: Around & { /** Its parts the reader may not see. */ readonly hidden: number };
@@ -106,12 +111,12 @@ function pageOf(key: string, space: string): string | undefined {
 const over = (c: Cls | undefined): boolean => c === 'done' || c === 'parked';
 
 /** What is open before it and after it; nothing once both sides are over. */
-export function waitsOf(links: Related['links'], yours: ReadonlySet<string> = new Set()): Crossing['waits'] {
+export function waitsOf(links: Related['links'], yours: ReadonlySet<string> = new Set(), back?: Card['back']): Crossing['waits'] {
   const targets = (label: string) => links.find((g) => g.label === label)?.targets ?? [];
   const open = (label: string): Neighbour[] =>
     targets(label).flatMap((t) => {
       const at = t.state ? AT[t.state.cls] : 'later';
-      return at && at !== 'shipped' ? [{ at, title: t.title ?? t.text, ...(t.url ? { url: t.url } : {}), ...(t.yours || yours.has(t.text) ? { yours: true as const } : {}) }] : [];
+      return at && at !== 'shipped' ? [{ at, title: t.title ?? t.text, ...(t.url ? { url: t.url } : {}), ...(t.yours || yours.has(t.text) ? { yours: true as const } : {}), ...(back?.now?.includes(t.text) ? { is: 'now' as const } : back?.stopped?.includes(t.text) ? { is: 'stopped' as const } : {}) }] : [];
     });
   const [before, after] = [open('Waits on'), open('Frees')];
   if (!before.length && !after.length) return undefined;
@@ -152,9 +157,9 @@ export function crossingOf(c: Card, word: string, read: { readonly features: rea
   const said = word.toLowerCase();
   if (!at) return { at: 'later', word: said, features: [] };
   const e = read.epic;
-  const waits = waitsOf(c.related.links, read.yours);
+  const waits = waitsOf(c.related.links, read.yours, c.back);
   return {
-    at,
+    at: at === 'working' && c.back && !c.back.soon ? 'waiting' : at,
     word: said,
     ...(e
       ? {

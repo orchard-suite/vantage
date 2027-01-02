@@ -10,11 +10,11 @@ pictures:
     crop: {x: 12, y: 12, height: 790}
     marks: [{after: css .it-mark}, {after: css .nw-say}, {after: css .oi-lead p}, {after: 'css #done-when .oi-n'}, {after: 'css #notes .fo-t'}, {after: css .ic-facts dt >> nth=0}]
   - name: item-crossing
-    at: /w/payments/work/PAY-118
+    at: /w/payments/work/PAY-133
     size: {width: 1500, height: 1000}
     of: css .nw
     pad: 12
-    marks: [{after: css .cx-h b}, {after: 'css .cx-l small >> nth=0'}, {after: 'css .cx-l small >> nth=1'}, {after: css .cx-wait .cx-n}]
+    marks: [{after: 'css .cx-n >> nth=0'}, {after: 'css .cx-l small >> nth=0'}, {after: 'css .cx-l small >> nth=1'}, {after: css .cx-went .cx-n}]
   - name: item-summary
     at: /w/payments/work/PAY-101
     of: css .sz

@@ -1,19 +1,22 @@
 /**
- * Where one piece of work sits, inside its card: a line for its epic, a
- * line for each feature it names, and a line for what comes before and
- * after it, crossing at the item itself. What shipped stands on its left,
- * what has not on its right, one small square for each piece of work; a
- * square is a link, and says its title on hover and on focus.
+ * Where one piece of work sits, inside its card: a line for what it waits
+ * on and holds up, one for its epic, and one for each feature it names.
+ * A line of work is one run of small squares, with the item itself among
+ * them: what shipped comes before it, what has not after. A square is a
+ * link, and says its title on hover and on focus.
  */
 import { useState, type ReactNode } from 'react';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
-import type { Around, Crossing as Model, FeatureRow, Neighbour, Square, SquareAt } from '../../../hub/src/web/item-crossing.ts';
+import type { Around, Crossing as Model, FeatureRow, HereAt, Neighbour, Square } from '../../../hub/src/web/item-crossing.ts';
+import type { Stretch } from '@vantage/layout/folded-lane';
 import { Icon } from '../kit/icon.tsx';
 import { linkPlace } from '../kit/link-marks.ts';
 import { placeProps } from '../kit/web-link.tsx';
+import { Pulse } from '../kit/stretches.tsx';
 import { Picker } from './item-feature.tsx';
 
-const AT_WORDS: Readonly<Record<SquareAt, string>> = { shipped: 'Shipped', working: 'Under way', later: 'To do' };
+const AT_WORDS: Readonly<Record<HereAt, string>> = { shipped: 'Shipped', working: 'Under way', waiting: 'Waiting', later: 'To do' };
+const IS_WORDS: Readonly<Record<NonNullable<Neighbour['is']>, string>> = { now: 'Being built now', stopped: 'Stopped' };
 
 /** How many neighbours a side names before a press names the rest. */
 const NAMED = 3;
@@ -22,28 +25,25 @@ const NAMED = 3;
 export const crosses = (m: ItemModel): boolean => !!m.crossing && (!!(m.crossing.epic && m.partOf) || m.crossing.features.length > 0 || !!m.crossing.waits);
 
 function Squares({ all }: { readonly all: readonly Square[] }) {
-  if (!all.length) return null;
   return (
-    <span className="cx-q">
+    <>
       {all.map((s, i) =>
         s.url && s.title ? <a key={s.url} className={s.at} href={s.url} aria-label={`${s.title}. ${AT_WORDS[s.at]}`} data-card-title={s.title} data-card-line={AT_WORDS[s.at]} /> : <i key={i} className={s.at} role="img" aria-label={`Work you may not see. ${AT_WORDS[s.at]}`} />,
       )}
-    </span>
+    </>
   );
 }
 
-/** The item itself, where the lines cross. */
+/** The item itself, among the work around it. */
 function Here({ c }: { readonly c: Model }) {
-  return (
-    <span className="cx-m">
-      <i className={c.at} role="img" aria-label={`This ${c.word}. ${AT_WORDS[c.at]}`} />
-    </span>
-  );
+  return <i className={`cx-m ${c.at}`} role="img" aria-label={`This ${c.word}. ${AT_WORDS[c.at]}`} />;
 }
 
-const restWords = (n: Around['count']): string => [n.working ? `${n.working} under way` : '', n.later ? `${n.later} to do` : ''].filter(Boolean).join(', ') || 'Nothing else to do';
+/** What one line counts, on both sides of the item, and what its reader may not open. */
+const counts = (at: HereAt, n: Around['count'], hidden = 0): string =>
+  [n.shipped ? `${n.shipped} shipped` : '', `this one ${AT_WORDS[at].toLowerCase()}`, n.working ? `${n.working} under way` : '', n.later ? `${n.later} to do` : '', hidden ? `${hidden} private` : ''].filter(Boolean).join(' \u00b7 ');
 
-function Row({ c, kind, name, sub, around: a }: { readonly c: Model; readonly kind: ReactNode; readonly name: ReactNode; readonly sub?: ReactNode; readonly around: Around }) {
+function Row({ c, kind, name, sub, around: a, hidden }: { readonly c: Model; readonly kind: ReactNode; readonly name: ReactNode; readonly sub?: ReactNode; readonly around: Around; readonly hidden?: number }) {
   return (
     <div className="cx-r">
       <div className="cx-l">
@@ -51,14 +51,13 @@ function Row({ c, kind, name, sub, around: a }: { readonly c: Model; readonly ki
         {name}
         {sub}
       </div>
-      <div className={a.shipped.length ? 'cx-b on' : 'cx-b'}>
-        <small>{`${a.count.shipped || 'None'} shipped`}</small>
-        <Squares all={a.shipped} />
-      </div>
-      <Here c={c} />
-      <div className={a.rest.length ? 'cx-a on' : 'cx-a'}>
-        <Squares all={a.rest} />
-        <small>{restWords(a.count)}</small>
+      <div className="cx-v">
+        <span className="cx-q">
+          <Squares all={a.shipped} />
+          <Here c={c} />
+          <Squares all={a.rest} />
+        </span>
+        <small>{counts(c.at, a.count, hidden)}</small>
       </div>
     </div>
   );
@@ -72,9 +71,10 @@ function EpicRow({ c, epic, up }: { readonly c: Model; readonly epic: NonNullabl
     <Row
       c={c}
       around={epic}
+      hidden={epic.hidden}
       kind={
         <>
-          Epic
+          Part of the epic
           {up.above.length ? (
             <button type="button" className="cx-up" aria-expanded={open} aria-label="What this epic is part of" onClick={() => setOpen(!open)}>
               <Icon name="more" size={15} />
@@ -88,7 +88,7 @@ function EpicRow({ c, epic, up }: { readonly c: Model; readonly epic: NonNullabl
         </a>
       }
       sub={
-        open || p.asks || epic.hidden ? (
+        open || p.asks ? (
           <span className="cx-s">
             {open ? (
               <span>
@@ -104,7 +104,6 @@ function EpicRow({ c, epic, up }: { readonly c: Model; readonly epic: NonNullabl
               </span>
             ) : null}
             {p.asks ? <span className="ic-up-ask">Waits on you</span> : null}
-            {epic.hidden ? <span>{`${epic.hidden} more you may not see`}</span> : null}
           </span>
         ) : null
       }
@@ -158,7 +157,7 @@ function Names({ all }: { readonly all: readonly Neighbour[] }) {
           <i className={x.at} role="img" aria-label={AT_WORDS[x.at]} />
           <span>
             {x.url ? <a href={x.url}>{x.title}</a> : x.title}
-            {x.yours ? <> <span className="ic-up-ask">Waits on you</span></> : null}
+            {x.yours ? <> <span className="ic-up-ask">Waits on you</span></> : x.is ? <> <small>{IS_WORDS[x.is]}</small></> : null}
           </span>
         </span>
       ))}
@@ -169,15 +168,49 @@ function Names({ all }: { readonly all: readonly Neighbour[] }) {
   );
 }
 
+/** What it waits on, then the item, then what it holds up: what comes first is read first. */
 function WaitsRow({ c, w }: { readonly c: Model; readonly w: NonNullable<Model['waits']> }) {
   return (
-    <div className="cx-r cx-wait">
+    <div className="cx-r">
       <div className="cx-l">
-        <span className="cx-n">What comes before and after</span>
+        <span className="cx-n">{w.before.length || w.over ? 'Waits on' : 'Holds up'}</span>
       </div>
-      <div className={w.before.length ? 'cx-b dot' : w.over ? 'cx-b on' : 'cx-b'}>{w.before.length ? <Names all={w.before} /> : <small>{w.over ? w.over === 1 ? 'What it waited on is done' : `All ${w.over} it waited on are done` : 'Waits on nothing'}</small>}</div>
-      <Here c={c} />
-      <div className={w.after.length ? 'cx-a dot' : 'cx-a'}>{w.after.length ? <Names all={w.after} /> : <small>Nothing waits on it</small>}</div>
+      <div className="cx-v cx-wait">
+        {w.before.length ? <div className="cx-ws"><Names all={w.before} /></div> : w.over ? <small>{w.over === 1 ? 'What it waited on is done' : `All ${w.over} it waited on are done`}</small> : null}
+        <div className="cx-then">
+          <span className="cx-w">
+            {w.before.length || w.over ? <To /> : null}
+            <Here c={c} />
+            <span>{`This ${c.word}`}</span>
+          </span>
+          {w.after.length ? (
+            <div className="cx-ws">
+              <span className="cx-w"><To /><small>{w.before.length || w.over ? 'Holds up' : 'Then'}</small></span>
+              <Names all={w.after} />
+            </div>
+          ) : (
+            <span className="cx-w"><To /><small>Holds up nothing else</small></span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const To = () => <small aria-hidden="true">{'\u2192'}</small>;
+
+/** How its builder worked while nobody is on it, named, with each kind of wait summed beside it. */
+export function HowItWent({ all }: { readonly all: readonly Stretch[] }) {
+  return (
+    <div className="cx cx-went">
+      <div className="cx-r">
+        <div className="cx-l">
+          <span className="cx-n">How it went</span>
+        </div>
+        <div className="cx-v">
+          <Pulse all={all} size="row" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -194,15 +227,11 @@ export function Crossing({ m }: { readonly m: ItemModel }) {
   return (
     <div className="cx" role="group" aria-label="Where it sits">
       <div className="cx-g">
-        <div className="cx-h" aria-hidden="true">
-          <b>{`This ${c.word}`}</b>
-        </div>
-        <div className="cx-box" aria-hidden="true" />
+        {c.waits ? <WaitsRow c={c} w={c.waits} /> : null}
         {c.epic && m.partOf ? <EpicRow c={c} epic={c.epic} up={m.partOf} /> : null}
         {c.features.map((f, i) => (
           <FeatureLine key={f.key} c={c} f={f} change={i ? null : change} />
         ))}
-        {c.waits ? <WaitsRow c={c} w={c.waits} /> : null}
       </div>
       {picking && m.place ? <Picker item={m.key} place={m.place} close={() => setPicking(false)} /> : null}
     </div>
