@@ -1,19 +1,20 @@
 {
   "films/comment-on-a-slide.mp4": {
     "look": "ca602921334b1503",
-    "seconds": 26.6
+    "seconds": 24.5
   },
   "films/explain-as-a-deck.mp4": {
     "look": "b002641420000809",
-    "seconds": 24.9
+    "seconds": 26.1
   },
   "films/make-sprout-yours.mp4": {
-    "look": "0e20200303012320",
-    "seconds": 23.4
+    "look": "0ea0200303012320",
+    "seconds": 23
   },
   "films/plan-a-batch.mp4": {
     "look": "0800115050211161",
-    "seconds": 32.5
+    "seconds": 32.5,
+    "broke": "it stopped at step 16, see button \"Apply 1 change\": Timeout 40000ms exceeded."
   },
   "pictures/access-close.webp": {
     "look": "008103229203a100",
@@ -86,7 +87,7 @@
     "height": 740
   },
   "pictures/badge-about.webp": {
-    "look": "8000010080800100",
+    "look": "0000010180800100",
     "width": 1016,
     "height": 284
   },
@@ -106,7 +107,7 @@
     "height": 423
   },
   "pictures/badge-face.webp": {
-    "look": "54f021c2c2e3c8e0",
+    "look": "54f0a1c2c2e340e0",
     "width": 368,
     "height": 419
   },
@@ -116,19 +117,19 @@
     "height": 538
   },
   "pictures/badge-new.webp": {
-    "look": "4040400000404040",
+    "look": "0040400040404000",
     "width": 1016,
-    "height": 918
+    "height": 1092
   },
   "pictures/badge-news.webp": {
-    "look": "808385818581010c",
+    "look": "0083858181850134",
     "width": 480,
     "height": 480
   },
   "pictures/badge-own.webp": {
-    "look": "0124244a4a242424",
+    "look": "0126264a6a242424",
     "width": 1000,
-    "height": 528
+    "height": 546
   },
   "pictures/badge-part.webp": {
     "look": "8683020202838382",
@@ -136,34 +137,34 @@
     "height": 842
   },
   "pictures/badge-people.webp": {
-    "look": "06232f28280b6b03",
+    "look": "06232f080b0b0b03",
     "width": 1032,
     "height": 640
   },
   "pictures/badge-prestige.webp": {
-    "look": "00c000100000c000",
+    "look": "00c000300000c000",
     "width": 954,
     "height": 204
   },
   "pictures/badge-profile.webp": {
-    "look": "0004d000b2f2a696",
+    "look": "0000804004008000",
     "width": 976,
     "height": 860
   },
   "pictures/badge-search.webp": {
-    "look": "01418646c7c1c1e5",
+    "look": "01418646c7c1c1e1",
     "width": 640,
     "height": 506
   },
   "pictures/badge-setting.webp": {
-    "look": "000124a8181e1e00",
+    "look": "c0c144c8d85e5ec0",
     "width": 732,
     "height": 136
   },
   "pictures/badge-space.webp": {
-    "look": "0604003383006808",
+    "look": "0406040000232300",
     "width": 1016,
-    "height": 298
+    "height": 189
   },
   "pictures/board-note.webp": {
     "look": "908000a1a1b100c0",
@@ -176,7 +177,7 @@
     "height": 712
   },
   "pictures/cast-item.webp": {
-    "look": "b0b0b038b03a3430",
+    "look": "b030b0b0303832b8",
     "width": 298,
     "height": 480
   },
@@ -196,19 +197,20 @@
     "height": 620
   },
   "pictures/chief-chat.webp": {
-    "look": "8e80a2cac080c886",
+    "look": "8682d2c28080c886",
     "width": 656,
     "height": 818
   },
   "pictures/chief-dock.webp": {
-    "look": "8c0288a6d2f2ca81",
+    "look": "8c0288a6d2f28a82",
     "width": 390,
     "height": 560
   },
   "pictures/chief-old.webp": {
     "look": "0c0c00929400e4c8",
     "width": 600,
-    "height": 265
+    "height": 265,
+    "broke": "it stopped at step 2, see \"Not sure what a step means\": Timeout 10000ms exceeded."
   },
   "pictures/chief-open.webp": {
     "look": "2706048ef2d0c2f2",
@@ -216,7 +218,7 @@
     "height": 260
   },
   "pictures/chief-snooze.webp": {
-    "look": "86ca82c19284c086",
+    "look": "8686d4c28080c886",
     "width": 656,
     "height": 818
   },
@@ -236,32 +238,32 @@
     "height": 257
   },
   "pictures/claims-stale.webp": {
-    "look": "4040414ac242c0c0",
+    "look": "4c4000424040d4d4",
     "width": 964,
     "height": 430,
     "marks": [
       {
         "dot": [
           0.2054,
-          0.5705
+          0.3793
         ],
         "of": {
           "x": 0.2054,
-          "y": 0.5705,
+          "y": 0.3793,
           "w": 0.7696999999999999,
-          "h": 0.07440000000000002
+          "h": 0.07439999999999997
         }
       },
       {
         "dot": [
           0.8506,
-          0.6077
+          0.4165
         ],
         "of": {
           "x": 0.8703,
-          "y": 0.5867,
+          "y": 0.3955,
           "w": 0.09340000000000004,
-          "h": 0.04190000000000005
+          "h": 0.04189999999999999
         }
       }
     ]
@@ -297,7 +299,7 @@
     "height": 380
   },
   "pictures/conn-space.webp": {
-    "look": "0088989898888180",
+    "look": "0088989888888180",
     "width": 676,
     "height": 640
   },
@@ -430,7 +432,7 @@
     "height": 628
   },
   "pictures/dash-new.webp": {
-    "look": "1a1a1b9a979fa3a0",
+    "look": "1a181b9a979fa3a0",
     "width": 560,
     "height": 490
   },
@@ -485,7 +487,7 @@
     "height": 280
   },
   "pictures/desk-add-person.webp": {
-    "look": "80c00e8286a280c0",
+    "look": "80c00e8286a28040",
     "width": 976,
     "height": 460
   },
@@ -550,13 +552,13 @@
     "height": 350
   },
   "pictures/desk-badges.webp": {
-    "look": "8202820282828302",
+    "look": "8302820202828202",
     "width": 976,
-    "height": 1342
+    "height": 1325
   },
   "pictures/desk-card.webp": {
-    "look": "808181e801210180",
-    "width": 642,
+    "look": "808181c141414100",
+    "width": 884,
     "height": 147
   },
   "pictures/desk-chat-ask.webp": {
@@ -570,13 +572,13 @@
     "height": 620
   },
   "pictures/desk-check.webp": {
-    "look": "03821666246a6c6c",
-    "width": 956,
-    "height": 452
+    "look": "0380861632363634",
+    "width": 1212,
+    "height": 429
   },
   "pictures/desk-decline.webp": {
-    "look": "0300808ed2324f04",
-    "width": 956,
+    "look": "03008086861a0606",
+    "width": 1212,
     "height": 260
   },
   "pictures/desk-draft.webp": {
@@ -600,9 +602,9 @@
     "height": 654
   },
   "pictures/desk-found.webp": {
-    "look": "03040c0246444000",
+    "look": "0206040206424604",
     "width": 956,
-    "height": 570
+    "height": 646
   },
   "pictures/desk-group.webp": {
     "look": "0c0c0c8484848d02",
@@ -615,88 +617,88 @@
     "height": 330
   },
   "pictures/desk-job.webp": {
-    "look": "80808081a1818182",
-    "width": 976,
+    "look": "00808081a1818102",
+    "width": 1232,
     "height": 760
   },
   "pictures/desk-kinds.webp": {
-    "look": "0206d8e262916100",
+    "look": "0206d9e2e2916100",
     "width": 744,
-    "height": 326
+    "height": 327
   },
   "pictures/desk-mail-box.webp": {
-    "look": "00d1a00682004242",
-    "width": 642,
+    "look": "00c1800203008303",
+    "width": 884,
     "height": 446
   },
   "pictures/desk-mail-thread.webp": {
-    "look": "0382024a68626842",
-    "width": 642,
-    "height": 665,
+    "look": "01000393e0c8d003",
+    "width": 884,
+    "height": 621,
     "marks": [
       {
         "dot": [
-          0.6115,
-          0.5847
+          0.4441,
+          0.555
         ],
         "of": {
-          "x": 0.2399,
-          "y": 0.5689,
-          "w": 0.7383,
-          "h": 0.03310000000000002
+          "x": 0.1742,
+          "y": 0.5381,
+          "w": 0.6335,
+          "h": 0.03539999999999999
         }
       },
       {
         "dot": [
-          0.7831,
-          0.6922
+          0.5698,
+          0.6701
         ],
         "of": {
-          "x": 0.2399,
-          "y": 0.6741,
-          "w": 0.7383,
-          "h": 0.03610000000000002
+          "x": 0.1742,
+          "y": 0.6508,
+          "w": 0.6335,
+          "h": 0.03859999999999997
         }
       },
       {
         "dot": [
-          0.6426,
-          0.838
+          0.4667,
+          0.8263
         ],
         "of": {
-          "x": 0.5658,
-          "y": 0.82,
-          "w": 0.04720000000000002,
-          "h": 0.03610000000000002
+          "x": 0.4109,
+          "y": 0.807,
+          "w": 0.0343,
+          "h": 0.03859999999999997
         }
       }
     ]
   },
   "pictures/desk-mail.webp": {
-    "look": "0100028e0c834001",
+    "look": "0102028c8c820001",
     "width": 954,
     "height": 96,
     "marks": [
       {
         "dot": [
           0.0314,
-          0.3516
+          0.3464
         ],
         "of": {
           "x": 0.0314,
-          "y": 0.3516,
+          "y": 0.3464,
           "w": 0.0315,
-          "h": 0.3125
+          "h": 0.31250000000000006
         }
       },
       {
         "dot": [
           0.814,
-          0.362
+          0.3568
         ],
         "of": {
           "x": 0.814,
-          "y": 0.362,
+          "y": 0.3568,
           "w": 0.10740000000000005,
           "h": 0.29159999999999997
         }
@@ -704,11 +706,11 @@
       {
         "dot": [
           0.9277,
-          0.362
+          0.3568
         ],
         "of": {
           "x": 0.9277,
-          "y": 0.362,
+          "y": 0.3568,
           "w": 0.04090000000000005,
           "h": 0.29159999999999997
         }
@@ -791,66 +793,66 @@
     "height": 400
   },
   "pictures/desk-sprout.webp": {
-    "look": "1898087018180407",
+    "look": "1898086818140407",
     "width": 1436,
     "height": 900
   },
   "pictures/desk-take.webp": {
-    "look": "0380964e02820606",
-    "width": 956,
+    "look": "0380860602020606",
+    "width": 1212,
     "height": 400
   },
   "pictures/desk-team.webp": {
-    "look": "0286820a1e888898",
+    "look": "068e02081e989898",
     "width": 956,
-    "height": 860,
+    "height": 879,
     "marks": [
       {
         "dot": [
           0.1491,
-          0.2261
+          0.228
         ],
         "of": {
           "x": 0.0146,
-          "y": 0.2168,
-          "w": 0.6423000000000001,
-          "h": 0.019500000000000017
+          "y": 0.2189,
+          "w": 0.6277,
+          "h": 0.019099999999999978
         }
       },
       {
         "dot": [
           0.1296,
-          0.3526
+          0.3651
         ],
         "of": {
           "x": 0.0408,
-          "y": 0.3439,
+          "y": 0.3566,
           "w": 0.06899999999999999,
-          "h": 0.019600000000000006
+          "h": 0.01920000000000005
         }
       },
       {
         "dot": [
           0.1009,
-          0.4073
+          0.4186
         ],
         "of": {
           "x": 0.0408,
-          "y": 0.3985,
+          "y": 0.4101,
           "w": 0.0403,
-          "h": 0.019699999999999995
+          "h": 0.019199999999999995
         }
       },
       {
         "dot": [
-          0.6831,
-          0.1318
+          0.6726,
+          0.129
         ],
         "of": {
-          "x": 0.7029,
-          "y": 0.1097,
-          "w": 0.2825000000000001,
-          "h": 0.3233
+          "x": 0.6925,
+          "y": 0.1073,
+          "w": 0.29290000000000005,
+          "h": 0.28959999999999997
         }
       }
     ]
@@ -874,7 +876,7 @@
       },
       {
         "dot": [
-          0.2918,
+          0.2919,
           0.1417
         ],
         "of": {
@@ -1090,8 +1092,8 @@
     "height": 334
   },
   "pictures/epic-feature.webp": {
-    "look": "80b830b034343434",
-    "width": 298,
+    "look": "80b8b03034343434",
+    "width": 308,
     "height": 420
   },
   "pictures/epic-page.webp": {
@@ -1130,14 +1132,14 @@
     "height": 596
   },
   "pictures/forecast-holds.webp": {
-    "look": "a0b03038aa303830",
-    "width": 298,
+    "look": "80b03030b4383238",
+    "width": 308,
     "height": 500
   },
   "pictures/friction-corrections.webp": {
-    "look": "800a0c8441c08480",
+    "look": "80820e8481118484",
     "width": 702,
-    "height": 340
+    "height": 328
   },
   "pictures/friction-kinds.webp": {
     "look": "584e4e4e4e4e4e4e",
@@ -1150,7 +1152,7 @@
     "height": 560
   },
   "pictures/friction-top.webp": {
-    "look": "00c4129c1010908c",
+    "look": "0044129c1010908c",
     "width": 1032,
     "height": 560
   },
@@ -1165,9 +1167,9 @@
     "height": 143
   },
   "pictures/give-on.webp": {
-    "look": "9080a1a991313139",
+    "look": "9180813181b13131",
     "width": 650,
-    "height": 544
+    "height": 504
   },
   "pictures/give-run.webp": {
     "look": "a0158c9415040404",
@@ -1181,7 +1183,7 @@
   },
   "pictures/give-steer.webp": {
     "look": "008180c080818180",
-    "width": 638,
+    "width": 624,
     "height": 249
   },
   "pictures/goal-children.webp": {
@@ -1235,7 +1237,7 @@
     "height": 700
   },
   "pictures/guide-menu.webp": {
-    "look": "20432302a3a21423",
+    "look": "2043230223a21423",
     "width": 384,
     "height": 462
   },
@@ -1305,7 +1307,7 @@
     "height": 479
   },
   "pictures/inbox-list.webp": {
-    "look": "95c2c08280a8a0c0",
+    "look": "95c2c08680808080",
     "width": 460,
     "height": 500,
     "marks": [
@@ -1323,13 +1325,13 @@
       },
       {
         "dot": [
-          0.2572,
+          0.2716,
           0.233
         ],
         "of": {
           "x": 0.2016,
           "y": 0.223,
-          "w": 0.014300000000000007,
+          "w": 0.028700000000000003,
           "h": 0.021999999999999992
         }
       },
@@ -1353,7 +1355,7 @@
     "height": 329
   },
   "pictures/inbox-updates.webp": {
-    "look": "8a090808891c8889",
+    "look": "8a090808091c8889",
     "width": 1032,
     "height": 560
   },
@@ -1378,72 +1380,72 @@
     "height": 143
   },
   "pictures/item-aside.webp": {
-    "look": "81a48c8101a08100",
+    "look": "80848c8c81989030",
     "width": 624,
-    "height": 327
+    "height": 283
   },
   "pictures/item-changed.webp": {
-    "look": "a0e1c4d4e9c18081",
-    "width": 638,
+    "look": "a0e9c0dcede1c081",
+    "width": 624,
     "height": 504,
     "marks": [
       {
         "dot": [
-          0.5921,
+          0.6053,
           0.2101
         ],
         "of": {
-          "x": 0.1614,
+          "x": 0.1651,
           "y": 0.1893,
-          "w": 0.40090000000000003,
+          "w": 0.40979999999999994,
           "h": 0.041700000000000015
         }
       },
       {
         "dot": [
-          0.4117,
+          0.4209,
           0.5904
         ],
         "of": {
-          "x": 0.1614,
+          "x": 0.1651,
           "y": 0.5696,
-          "w": 0.22050000000000003,
+          "w": 0.22540000000000002,
           "h": 0.04169999999999996
         }
       },
       {
         "dot": [
-          0.7265,
+          0.7428,
           0.4981
         ],
         "of": {
-          "x": 0.4414,
+          "x": 0.4513,
           "y": 0.4813,
-          "w": 0.25539999999999996,
+          "w": 0.26110000000000005,
           "h": 0.03370000000000001
         }
       },
       {
         "dot": [
-          0.0423,
+          0.0433,
           0.8782
         ],
         "of": {
-          "x": 0.0423,
+          "x": 0.0433,
           "y": 0.8782,
-          "w": 0.1546,
+          "w": 0.158,
           "h": 0.07140000000000002
         }
       },
       {
         "dot": [
-          0.2094,
+          0.2141,
           0.8782
         ],
         "of": {
-          "x": 0.2094,
+          "x": 0.2141,
           "y": 0.8782,
-          "w": 0.277,
+          "w": 0.2832,
           "h": 0.07140000000000002
         }
       }
@@ -1505,9 +1507,9 @@
     ]
   },
   "pictures/item-details.webp": {
-    "look": "a030b2b0bab8b830",
-    "width": 298,
-    "height": 806
+    "look": "9230b0b434b8b830",
+    "width": 308,
+    "height": 772
   },
   "pictures/item-facts.webp": {
     "look": "20b838b8308080d0",
@@ -1531,8 +1533,8 @@
   },
   "pictures/item-named-in.webp": {
     "look": "8000008080809000",
-    "width": 638,
-    "height": 191
+    "width": 624,
+    "height": 190
   },
   "pictures/item-new.webp": {
     "look": "60c08000080e8307",
@@ -1540,56 +1542,56 @@
     "height": 302
   },
   "pictures/item-notes.webp": {
-    "look": "0260c0c040c2e202",
-    "width": 642,
-    "height": 980,
+    "look": "0260e0e048c2a242",
+    "width": 628,
+    "height": 938,
     "marks": [
       {
         "dot": [
-          0.1032,
-          0.1456
+          0.1055,
+          0.1526
         ],
         "of": {
-          "x": 0.0218,
-          "y": 0.1226,
-          "w": 0.14329999999999998,
-          "h": 0.18270000000000003
+          "x": 0.0223,
+          "y": 0.1286,
+          "w": 0.14650000000000002,
+          "h": 0.19080000000000003
         }
       },
       {
         "dot": [
-          0.1223,
-          0.3292
+          0.125,
+          0.3444
         ],
         "of": {
-          "x": 0.0218,
-          "y": 0.3063,
-          "w": 0.14329999999999998,
-          "h": 0.20509999999999995
+          "x": 0.0223,
+          "y": 0.3205,
+          "w": 0.14650000000000002,
+          "h": 0.23770000000000002
         }
       },
       {
         "dot": [
-          0.1093,
-          0.5354
+          0.1118,
+          0.5833
         ],
         "of": {
-          "x": 0.0218,
-          "y": 0.5124,
-          "w": 0.14329999999999998,
-          "h": 0.3194
+          "x": 0.0223,
+          "y": 0.5593,
+          "w": 0.14650000000000002,
+          "h": 0.2622
         }
       },
       {
         "dot": [
-          0.1632,
-          0.8986
+          0.1849,
+          0.8466
         ],
         "of": {
-          "x": 0.0218,
-          "y": 0.8757,
-          "w": 0.14329999999999998,
-          "h": 0.04489999999999994
+          "x": 0.0223,
+          "y": 0.8226,
+          "w": 0.14650000000000002,
+          "h": 0.04690000000000005
         }
       }
     ]
@@ -1684,14 +1686,14 @@
     "height": 222
   },
   "pictures/item-summary.webp": {
-    "look": "80a8c0a8e0608680",
-    "width": 638,
+    "look": "80aaa2aae0608680",
+    "width": 624,
     "height": 264
   },
   "pictures/item-wrong.webp": {
-    "look": "809980a0b00181a0",
-    "width": 624,
-    "height": 602
+    "look": "a1adac9988a0b080",
+    "width": 638,
+    "height": 581
   },
   "pictures/jobs-add.webp": {
     "look": "9880ac84a19c8082",
@@ -1724,7 +1726,7 @@
     "height": 150
   },
   "pictures/journal-notes.webp": {
-    "look": "8a80426060606070",
+    "look": "8a80026070606060",
     "width": 1032,
     "height": 700
   },
@@ -1744,7 +1746,7 @@
     "height": 330
   },
   "pictures/keys-tokens.webp": {
-    "look": "80d0106c6cacacac",
+    "look": "80d0106cac6c6c6c",
     "width": 958,
     "height": 520
   },
@@ -1809,7 +1811,7 @@
     "height": 560
   },
   "pictures/lists-board.webp": {
-    "look": "082c252c292c2c18",
+    "look": "202c252c292c2c3c",
     "width": 976,
     "height": 700
   },
@@ -1819,37 +1821,37 @@
     "height": 780
   },
   "pictures/lists-filter.webp": {
-    "look": "46026b2b2b232338",
+    "look": "06026b2b2b232238",
     "width": 976,
     "height": 640
   },
   "pictures/lists-lineup.webp": {
-    "look": "4600191911181919",
+    "look": "46003139311b1919",
     "width": 976,
     "height": 700
   },
   "pictures/lists-list.webp": {
-    "look": "4600291818193139",
+    "look": "4600213131391819",
     "width": 976,
     "height": 700
   },
   "pictures/lists-save.webp": {
-    "look": "6640391819615951",
+    "look": "4620313139585141",
     "width": 976,
     "height": 852
   },
   "pictures/lists-tick.webp": {
-    "look": "1818192939381960",
+    "look": "3139391818193168",
     "width": 976,
     "height": 572
   },
   "pictures/map-color.webp": {
-    "look": "c4148c969a9090c2",
+    "look": "c414949292909056",
     "width": 976,
     "height": 900
   },
   "pictures/map-first.webp": {
-    "look": "c9c1c14101414131",
+    "look": "333c3e3430313130",
     "width": 650,
     "height": 494
   },
@@ -1859,17 +1861,17 @@
     "height": 460
   },
   "pictures/map-page.webp": {
-    "look": "04848c929286aec6",
+    "look": "04948793b6968844",
     "width": 976,
     "height": 900
   },
   "pictures/map-point.webp": {
-    "look": "06848cd2d2c6ace6",
+    "look": "168483c3d6d68ce4",
     "width": 976,
     "height": 850
   },
   "pictures/map-tile.webp": {
-    "look": "1236363619191911",
+    "look": "5032363734333333",
     "width": 706,
     "height": 560
   },
@@ -1884,14 +1886,14 @@
     "height": 560
   },
   "pictures/money-items.webp": {
-    "look": "a086828989809811",
+    "look": "a08682898989c091",
     "width": 758,
     "height": 380
   },
   "pictures/money-spaces.webp": {
     "look": "222e2e0e0e0e0e03",
     "width": 694,
-    "height": 992
+    "height": 1086
   },
   "pictures/move-plan.webp": {
     "look": "80808680830e0a01",
@@ -1909,17 +1911,17 @@
     "height": 400
   },
   "pictures/now-ask.webp": {
-    "look": "12d010a090909000",
+    "look": "12c000a090909000",
     "width": 560,
     "height": 560
   },
   "pictures/now-limit.webp": {
-    "look": "198e8d89aec4c4c0",
+    "look": "198e8d898ec4c4c0",
     "width": 756,
     "height": 460
   },
   "pictures/now-needs.webp": {
-    "look": "c4c0c4c4d0c4c0c4",
+    "look": "c4c0c4c4d0c4e0c4",
     "width": 756,
     "height": 700
   },
@@ -2034,19 +2036,19 @@
     "height": 460
   },
   "pictures/one-agents.webp": {
-    "look": "a982918383838383",
+    "look": "a88290a3838393a3",
     "width": 520,
     "height": 620
   },
   "pictures/one-department.webp": {
-    "look": "86d254444a4a4a4c",
+    "look": "86d256424e4e4a4a",
     "width": 1138,
     "height": 900
   },
   "pictures/one-grouped.webp": {
-    "look": "6068181810080840",
+    "look": "7060100814141842",
     "width": 1130,
-    "height": 903
+    "height": 912
   },
   "pictures/one-money.webp": {
     "look": "0c48abbbb3110230",
@@ -2054,12 +2056,12 @@
     "height": 375
   },
   "pictures/one-needs.webp": {
-    "look": "4181898381818181",
+    "look": "4181818381818181",
     "width": 730,
     "height": 674
   },
   "pictures/one-page.webp": {
-    "look": "b150534e484a4a50",
+    "look": "b152534a4a4a4a72",
     "width": 1138,
     "height": 1150
   },
@@ -2069,7 +2071,7 @@
     "height": 1060
   },
   "pictures/one-runs.webp": {
-    "look": "06111119193119a0",
+    "look": "06191119193119a0",
     "width": 730,
     "height": 353
   },
@@ -2079,7 +2081,7 @@
     "height": 900
   },
   "pictures/one-team.webp": {
-    "look": "4321022626242424",
+    "look": "4321022626242624",
     "width": 1700,
     "height": 1010
   },
@@ -2089,14 +2091,14 @@
     "height": 760
   },
   "pictures/one-use.webp": {
-    "look": "040423d3b3921100",
+    "look": "04042393b3925100",
     "width": 730,
     "height": 292
   },
   "pictures/one-who.webp": {
-    "look": "525172424a4a4a60",
+    "look": "515362424a4a4a62",
     "width": 1130,
-    "height": 903
+    "height": 912
   },
   "pictures/org-guide-admin.webp": {
     "look": "88b4a0a2b4aaaaa2",
@@ -2154,7 +2156,7 @@
     "height": 512
   },
   "pictures/page-keeping.webp": {
-    "look": "01d08c8cccc3c0c4",
+    "look": "01d08c8cccc3e0c4",
     "width": 1032,
     "height": 592
   },
@@ -2204,7 +2206,7 @@
     "height": 712
   },
   "pictures/people-as.webp": {
-    "look": "4306450466260e06",
+    "look": "4306450466260e86",
     "width": 1300,
     "height": 420
   },
@@ -2219,17 +2221,17 @@
     "height": 804
   },
   "pictures/person-words.webp": {
-    "look": "868132301110b000",
+    "look": "868136301110b000",
     "width": 750,
     "height": 529
   },
   "pictures/plan-add.webp": {
-    "look": "191c2884888043c6",
+    "look": "193ba084888043c2",
     "width": 756,
     "height": 460
   },
   "pictures/plan-along.webp": {
-    "look": "1919148888c3c446",
+    "look": "19b3948888c3c446",
     "width": 756,
     "height": 520
   },
@@ -2239,7 +2241,7 @@
     "height": 261
   },
   "pictures/plan-draft.webp": {
-    "look": "191b148888c2c546",
+    "look": "1937848888c2c546",
     "width": 756,
     "height": 520
   },
@@ -2249,7 +2251,7 @@
     "height": 770
   },
   "pictures/plan-more.webp": {
-    "look": "1919303410933214",
+    "look": "1933303490133214",
     "width": 756,
     "height": 470
   },
@@ -2269,12 +2271,12 @@
     "height": 780
   },
   "pictures/plan-running.webp": {
-    "look": "190890444444c4c4",
+    "look": "301000c440c4c442",
     "width": 756,
     "height": 700
   },
   "pictures/plan-stop.webp": {
-    "look": "1901192490303000",
+    "look": "190236a099b918cc",
     "width": 756,
     "height": 320
   },
@@ -2331,7 +2333,8 @@
           "h": 0.010099999999999998
         }
       }
-    ]
+    ],
+    "broke": "it could not be taken: aside.side h3:has-text(\"Put away\") is outside the picture"
   },
   "pictures/playbook-hours.webp": {
     "look": "868286820a68b818",
@@ -2339,7 +2342,7 @@
     "height": 684
   },
   "pictures/playbook-news.webp": {
-    "look": "4000028282020000",
+    "look": "0181038282020000",
     "width": 956,
     "height": 80,
     "marks": [
@@ -2450,84 +2453,86 @@
     "height": 271
   },
   "pictures/playbook-write.webp": {
-    "look": "0084848480809818",
+    "look": "0084948480809818",
     "width": 976,
     "height": 591
   },
   "pictures/practices/add-a-part.json": {
-    "look": "0f02800602040000"
+    "look": "0f8206061a080400"
   },
   "pictures/practices/add-to-a-plan.json": {
-    "look": "0d61213127b60000"
+    "look": "0d612131a7b60000"
   },
   "pictures/practices/answer-a-question.json": {
-    "look": "0f82828080820200"
+    "look": "0f82028280820698"
   },
   "pictures/practices/answer-a-request.json": {
-    "look": "0f020202000e0e02"
+    "look": "0f020606020e0c00"
   },
   "pictures/practices/answer-what-waits.json": {
     "look": "0f0a098898989898"
   },
   "pictures/practices/approve-a-change.json": {
-    "look": "0f09189898889818"
+    "look": "0f09989898980818"
   },
   "pictures/practices/ask-sprout.json": {
-    "look": "5ed280c0808080c0"
+    "look": "5ed280c0808000c0"
   },
   "pictures/practices/comment-on-a-diagram.json": {
     "look": "5a00001292000040"
   },
   "pictures/practices/comment-on-a-page.json": {
-    "look": "5cd2a080208000c0"
+    "look": "5ed2a000a08000c0"
   },
   "pictures/practices/file-a-request.json": {
     "look": "0c002c8000808000"
   },
   "pictures/practices/fill-in-a-day.json": {
-    "look": "0e03080809080909"
+    "look": "0e03080809090909"
   },
   "pictures/practices/find-a-record.json": {
-    "look": "2921614021216161"
+    "look": "3921614021216161"
   },
   "pictures/practices/find-by-name.json": {
-    "look": "0e22266676666500"
+    "look": "0e22266676666500",
+    "broke": "it stopped at step 4, press dialog [role=option]:has-text(\"BCN-118\") >> nth=0: Timeout 10000ms exceeded."
   },
   "pictures/practices/find-one-size.json": {
-    "look": "1404111313121212"
+    "look": "1404321313131313"
   },
   "pictures/practices/find-who-changed-it.json": {
     "look": "0c04242426202020"
   },
   "pictures/practices/give-a-tool.json": {
-    "look": "1572080b0b1a0a6a"
+    "look": "1572080a0b1a004a"
   },
   "pictures/practices/hide-a-panel.json": {
-    "look": "035a5373410b480b"
+    "look": "035a5373410b4809"
   },
   "pictures/practices/let-someone-in.json": {
     "look": "0626060320220415"
   },
   "pictures/practices/look-at-one-department.json": {
-    "look": "2c180828080a4a42"
+    "look": "2c180828080a4a22"
   },
   "pictures/practices/make-a-dashboard.json": {
-    "look": "030c0eac1c9c9c0c"
+    "look": "8b0c0eac9c9c9c0c"
   },
   "pictures/practices/make-a-space.json": {
-    "look": "0c04260e26202425"
+    "look": "8c04260e26202425"
   },
   "pictures/practices/make-a-team.json": {
-    "look": "0e00192a2a2a2a2a"
+    "look": "0c00192a2a2a2a2a"
   },
   "pictures/practices/make-a-token.json": {
-    "look": "0b22280920200000"
+    "look": "0b2a280920200000"
   },
   "pictures/practices/make-an-item.json": {
-    "look": "180c860e0e880895"
+    "look": "180c860e0e888895"
   },
   "pictures/practices/move-later-to-next.json": {
-    "look": "1400121213313352"
+    "look": "1400121213313352",
+    "broke": "it stopped at step 2, press .wl-r:has-text('BCN-131') .wl-box button: Timeout 10000ms exceeded."
   },
   "pictures/practices/open-a-box.json": {
     "look": "5a00001292000040"
@@ -2536,7 +2541,7 @@
     "look": "0e22266676666500"
   },
   "pictures/practices/pick-when-a-job-runs.json": {
-    "look": "0c0021ac2c202023"
+    "look": "0c00212c2c202023"
   },
   "pictures/practices/present-a-deck.json": {
     "look": "ca203147030c0404"
@@ -2548,16 +2553,16 @@
     "look": "0c0080b2f2a099d9"
   },
   "pictures/practices/put-a-question-off.json": {
-    "look": "0800988803948080"
+    "look": "0800988883948080"
   },
   "pictures/practices/put-an-epic-first.json": {
-    "look": "8c978f8f909392c2"
+    "look": "8c9c8c899c8c8cc9"
   },
   "pictures/practices/save-as-a-file.json": {
     "look": "5a00001292000040"
   },
   "pictures/practices/say-a-page-is-right.json": {
-    "look": "0f45287222232121"
+    "look": "0f45287a22232121"
   },
   "pictures/practices/say-it-in-your-words.json": {
     "look": "0c0020a020202600"
@@ -2566,40 +2571,40 @@
     "look": "0d01416161212060"
   },
   "pictures/practices/see-an-earlier-copy.json": {
-    "look": "8c00202420606070"
+    "look": "8c00202420606060"
   },
   "pictures/practices/see-as-someone.json": {
-    "look": "2c180828080a4a42"
+    "look": "2c180828080a4a22"
   },
   "pictures/practices/see-goals-as-a-table.json": {
     "look": "0e44306000000000"
   },
   "pictures/practices/see-one-persons-work.json": {
-    "look": "0b02111211311212"
+    "look": "0b0a111232353131"
   },
   "pictures/practices/see-the-history.json": {
-    "look": "54d280c0808000c0"
+    "look": "56d280c0808000c0"
   },
   "pictures/practices/settle-an-insight.json": {
-    "look": "0f0a393888981819"
+    "look": "0f0a393888181819"
   },
   "pictures/practices/share-by-a-link.json": {
     "look": "5a00001292000040"
   },
   "pictures/practices/snooze-a-card.json": {
-    "look": "0f0a0898989a9898"
+    "look": "0f0a0898981a9898"
   },
   "pictures/practices/star-a-document.json": {
-    "look": "0d81010181018181"
+    "look": "0981010181018181"
   },
   "pictures/practices/start-an-item.json": {
-    "look": "0f02060606060200"
+    "look": "0f06060206060600"
   },
   "pictures/practices/steer-an-agent.json": {
-    "look": "0f82878206860a00"
+    "look": "0f82878206820a00"
   },
   "pictures/practices/tick-a-line.json": {
-    "look": "0f82920606860804"
+    "look": "0f82878206820804"
   },
   "pictures/practices/turn-off-an-email.json": {
     "look": "0c00222222022222"
@@ -2613,22 +2618,22 @@
     "height": 157
   },
   "pictures/prefs-home.webp": {
-    "look": "0620642c0027240c",
+    "look": "0620303221002106",
     "width": 1032,
     "height": 760
   },
   "pictures/prefs-look.webp": {
-    "look": "00c612e286868783",
+    "look": "00c602c286868783",
     "width": 732,
     "height": 944
   },
   "pictures/prefs-start.webp": {
-    "look": "00a101888a5a2a80",
+    "look": "2001e2a252808180",
     "width": 732,
-    "height": 302
+    "height": 436
   },
   "pictures/prefs-time.webp": {
-    "look": "00020a8002240306",
+    "look": "00420a8002240306",
     "width": 732,
     "height": 541
   },
@@ -2638,7 +2643,7 @@
     "height": 668
   },
   "pictures/program-facts.webp": {
-    "look": "005600d008808080",
+    "look": "005600c0088080a0",
     "width": 900,
     "height": 620
   },
@@ -2648,7 +2653,7 @@
     "height": 215
   },
   "pictures/program-left.webp": {
-    "look": "1082a680848481c8",
+    "look": "1082a68084848188",
     "width": 576,
     "height": 440
   },
@@ -2708,19 +2713,19 @@
     "height": 160
   },
   "pictures/question-card.webp": {
-    "look": "8088808080808080",
+    "look": "8082818080808080",
     "width": 638,
-    "height": 576
+    "height": 631
   },
   "pictures/question-more.webp": {
-    "look": "828080a080809080",
+    "look": "828081a084808080",
     "width": 638,
-    "height": 748
+    "height": 760
   },
   "pictures/question-step.webp": {
-    "look": "818181c10ba00381",
-    "width": 638,
-    "height": 343
+    "look": "9181a10a80839a94",
+    "width": 624,
+    "height": 441
   },
   "pictures/record-breaks.webp": {
     "look": "0901038103008181",
@@ -2728,9 +2733,9 @@
     "height": 1161
   },
   "pictures/record-challenges.webp": {
-    "look": "0000008000008080",
+    "look": "0000008010008080",
     "width": 770,
-    "height": 556
+    "height": 557
   },
   "pictures/record-costs.webp": {
     "look": "00108a0800903018",
@@ -2774,7 +2779,7 @@
     "height": 249
   },
   "pictures/record-owes.webp": {
-    "look": "000000c10061c100",
+    "look": "000000c18041c100",
     "width": 708,
     "height": 136
   },
@@ -2854,7 +2859,7 @@
     "height": 700
   },
   "pictures/records-open.webp": {
-    "look": "c1c1e0c1e3c1c1c3",
+    "look": "e1c1c1c1e0c1e381",
     "width": 256,
     "height": 260
   },
@@ -2900,7 +2905,7 @@
     "height": 727
   },
   "pictures/request-approve.webp": {
-    "look": "800e8696808080c0",
+    "look": "8006868688908080",
     "width": 956,
     "height": 840
   },
@@ -2925,12 +2930,12 @@
     "height": 760
   },
   "pictures/request-help.webp": {
-    "look": "0080028282000000",
-    "width": 642,
-    "height": 119
+    "look": "0080028682000000",
+    "width": 628,
+    "height": 120
   },
   "pictures/request-job-answer.webp": {
-    "look": "8a81c1c880080050",
+    "look": "8a81c1c880088050",
     "width": 435,
     "height": 690
   },
@@ -2945,18 +2950,18 @@
     "height": 398
   },
   "pictures/request-list.webp": {
-    "look": "0262601919393818",
+    "look": "026260310139213b",
     "width": 976,
     "height": 560
   },
   "pictures/request-look-list.webp": {
-    "look": "0152263131200000",
-    "width": 1176,
+    "look": "01832c2525400000",
+    "width": 1432,
     "height": 420
   },
   "pictures/request-look.webp": {
-    "look": "43068406520e0604",
-    "width": 956,
+    "look": "030ac20706060606",
+    "width": 1212,
     "height": 561
   },
   "pictures/request-near.webp": {
@@ -2965,19 +2970,19 @@
     "height": 657
   },
   "pictures/request-note.webp": {
-    "look": "036a820042c2e242",
-    "width": 642,
-    "height": 583
+    "look": "03c1888242c2e242",
+    "width": 628,
+    "height": 624
   },
   "pictures/request-page.webp": {
-    "look": "8890c1909c984050",
+    "look": "8880c19080804050",
     "width": 435,
     "height": 640
   },
   "pictures/request-person-answer.webp": {
-    "look": "03808c4c06620404",
+    "look": "03808e4c06620404",
     "width": 956,
-    "height": 412
+    "height": 397
   },
   "pictures/request-person-asked.webp": {
     "look": "800c060680c00098",
@@ -2990,18 +2995,18 @@
     "height": 678
   },
   "pictures/request-queue.webp": {
-    "look": "424c222232224320",
+    "look": "424c322232324220",
     "width": 1176,
     "height": 700
   },
   "pictures/request-run.webp": {
-    "look": "03848e04a6040404",
+    "look": "03848e0426040404",
     "width": 956,
-    "height": 487
+    "height": 472
   },
   "pictures/request-send-on.webp": {
-    "look": "0080800080802000",
-    "width": 642,
+    "look": "0080800080002000",
+    "width": 628,
     "height": 165
   },
   "pictures/request-set.webp": {
@@ -3010,9 +3015,9 @@
     "height": 1077
   },
   "pictures/request-waits.webp": {
-    "look": "038286860c060c0c",
-    "width": 956,
-    "height": 452
+    "look": "0300868686070204",
+    "width": 1212,
+    "height": 450
   },
   "pictures/request-where.webp": {
     "look": "8000040020368000",
@@ -3020,22 +3025,23 @@
     "height": 796
   },
   "pictures/request-yours.webp": {
-    "look": "228681c682828284",
+    "look": "228680c682828282",
     "width": 976,
     "height": 1000
   },
   "pictures/road-add.webp": {
     "look": "d0a0c8496163cbc1",
     "width": 772,
-    "height": 460
+    "height": 460,
+    "broke": "it stopped at step 1, press .wl-r:has-text('BCN-109') .wl-box button: Timeout 10000ms exceeded."
   },
   "pictures/road-drag.webp": {
-    "look": "0642001919113118",
+    "look": "0642013111193139",
     "width": 976,
     "height": 460
   },
   "pictures/road-hours.webp": {
-    "look": "60e9d0c5e1cc4481",
+    "look": "60e1d0c5e1cc1281",
     "width": 368,
     "height": 207
   },
@@ -3045,22 +3051,22 @@
     "height": 460
   },
   "pictures/road-lineup.webp": {
-    "look": "4602191911181819",
+    "look": "0602313911311b39",
     "width": 976,
     "height": 640
   },
   "pictures/road-next.webp": {
-    "look": "4202717171793119",
+    "look": "0202717171393119",
     "width": 976,
     "height": 640
   },
   "pictures/road-open.webp": {
-    "look": "c1d1c1c1c1c3e3c1",
+    "look": "c1c1c1c1c1c3c1e3",
     "width": 256,
     "height": 340
   },
   "pictures/road-panel.webp": {
-    "look": "36d5c490c1d9d1c8",
+    "look": "36d5e0d4c1d9d1c8",
     "width": 368,
     "height": 575,
     "marks": [
@@ -3110,7 +3116,8 @@
   "pictures/road-pick.webp": {
     "look": "50b080a1313333c1",
     "width": 772,
-    "height": 500
+    "height": 500,
+    "broke": "it stopped at step 1, press .wl-r:has-text('BCN-109') .wl-box button: Timeout 10000ms exceeded."
   },
   "pictures/road-planned.webp": {
     "look": "2828903d20bab280",
@@ -3118,12 +3125,12 @@
     "height": 260
   },
   "pictures/road-risk.webp": {
-    "look": "428180029290a6a0",
+    "look": "4281800292a0a6a0",
     "width": 600,
     "height": 300
   },
   "pictures/road-sheet.webp": {
-    "look": "703030b932383388",
+    "look": "535252393238b39c",
     "width": 772,
     "height": 452
   },
@@ -3143,9 +3150,9 @@
     "height": 440
   },
   "pictures/rule-effect.webp": {
-    "look": "008000c2c063c300",
+    "look": "008000c24043c300",
     "width": 708,
-    "height": 137
+    "height": 136
   },
   "pictures/rule-list.webp": {
     "look": "81a0a081818181a1",
@@ -3158,7 +3165,7 @@
     "height": 640
   },
   "pictures/rule-record.webp": {
-    "look": "4c6040c0eac8c1c0",
+    "look": "4c606840e2c4c081",
     "width": 950,
     "height": 540,
     "marks": [
@@ -3177,36 +3184,36 @@
       {
         "dot": [
           0.2063,
-          0.4495
+          0.5198
         ],
         "of": {
           "x": 0.2263,
-          "y": 0.4057,
+          "y": 0.4393,
           "w": 0.7453000000000001,
-          "h": 0.08760000000000001
+          "h": 0.16110000000000002
         }
       },
       {
         "dot": [
-          0.643,
-          0.6291
+          0.5733,
+          0.5596
         ],
         "of": {
-          "x": 0.2084,
-          "y": 0.5958,
-          "w": 0.7811,
-          "h": 0.06720000000000004
+          "x": 0.24,
+          "y": 0.543,
+          "w": 0.3133,
+          "h": 0.033299999999999996
         }
       },
       {
         "dot": [
-          0.2221,
-          0.6797
+          0.2263,
+          0.7948
         ],
         "of": {
-          "x": 0.2221,
-          "y": 0.6797,
-          "w": 0.7537,
+          "x": 0.2263,
+          "y": 0.7948,
+          "w": 0.7453000000000001,
           "h": 0.07220000000000004
         }
       }
@@ -3273,7 +3280,7 @@
     "height": 760
   },
   "pictures/sa-persona.webp": {
-    "look": "20e484828084e8ea",
+    "look": "90e4a484828094e8",
     "width": 758,
     "height": 460
   },
@@ -3323,7 +3330,7 @@
     "height": 440
   },
   "pictures/sa-versions.webp": {
-    "look": "808c8b8b83028181",
+    "look": "808c8b8b82028181",
     "width": 758,
     "height": 760
   },
@@ -3353,8 +3360,8 @@
     "height": 192
   },
   "pictures/showcase-asked.webp": {
-    "look": "88a890a087919201",
-    "width": 638,
+    "look": "888890a087d09601",
+    "width": 624,
     "height": 320
   },
   "pictures/showcase-list.webp": {
@@ -3368,7 +3375,7 @@
     "height": 480
   },
   "pictures/space-activity.webp": {
-    "look": "00c1c1c1c1c1c1a1",
+    "look": "00c1c1c1c1c1c1c1",
     "width": 1032,
     "height": 480
   },
@@ -3398,9 +3405,9 @@
     "height": 159
   },
   "pictures/space-lanes.webp": {
-    "look": "0d880581088122c2",
+    "look": "0d88050188020202",
     "width": 732,
-    "height": 332
+    "height": 396
   },
   "pictures/space-list.webp": {
     "look": "0c0c148c84849506",
@@ -3408,12 +3415,12 @@
     "height": 1164
   },
   "pictures/space-mail.webp": {
-    "look": "01a008181c400141",
+    "look": "01a0a0181c400141",
     "width": 732,
     "height": 224
   },
   "pictures/space-menu.webp": {
-    "look": "c1c1e1c1c0c1c1c1",
+    "look": "c1c3c1c1c0c1c1c1",
     "width": 256,
     "height": 510
   },
@@ -3423,14 +3430,14 @@
     "height": 163
   },
   "pictures/space-overview.webp": {
-    "look": "380c8e9c048c928a",
+    "look": "380c8e9c0484928a",
     "width": 1032,
     "height": 560
   },
   "pictures/space-stakeholder.webp": {
-    "look": "0381810181018080",
+    "look": "0381818181018080",
     "width": 956,
-    "height": 1001
+    "height": 1121
   },
   "pictures/sprout-about.webp": {
     "look": "20c0c088c1c18181",
@@ -3491,12 +3498,12 @@
     "height": 300
   },
   "pictures/sprout-builder.webp": {
-    "look": "c8819b8101c1c880",
+    "look": "c8819b8111c1c880",
     "width": 584,
     "height": 513
   },
   "pictures/sprout-hands.webp": {
-    "look": "c28080808080c000",
+    "look": "c282808080808000",
     "width": 656,
     "height": 1000
   },
@@ -3506,7 +3513,7 @@
     "height": 200
   },
   "pictures/sprout-list.webp": {
-    "look": "2786d2d2ca82ce8a",
+    "look": "2786d2caca82c68a",
     "width": 324,
     "height": 560
   },
@@ -3567,9 +3574,9 @@
     ]
   },
   "pictures/sprout-run.webp": {
-    "look": "8080908091888080",
+    "look": "8080a0908180c180",
     "width": 584,
-    "height": 653
+    "height": 704
   },
   "pictures/sprout-send.webp": {
     "look": "0081818190818180",
@@ -3662,7 +3669,8 @@
   "pictures/standard-open.webp": {
     "look": "c1c0c0c1c1c1c3c1",
     "width": 256,
-    "height": 260
+    "height": 260,
+    "broke": "it could not be taken: nav a:has-text('Standard') is outside the picture"
   },
   "pictures/standard-page.webp": {
     "look": "c0d580a4428090f0",
@@ -3670,7 +3678,7 @@
     "height": 380
   },
   "pictures/standard-propose.webp": {
-    "look": "4171010101010743",
+    "look": "4171010101010747",
     "width": 828,
     "height": 249
   },
@@ -3680,17 +3688,17 @@
     "height": 420
   },
   "pictures/standards-all.webp": {
-    "look": "0004a6020684c000",
+    "look": "0004a602068480c0",
     "width": 964,
     "height": 860
   },
   "pictures/start-at-work.webp": {
-    "look": "1463212121702430",
+    "look": "1863212121702430",
     "width": 1032,
     "height": 420
   },
   "pictures/start-board.webp": {
-    "look": "282928682a680a60",
+    "look": "282968282a68aa20",
     "width": 1032,
     "height": 520
   },
@@ -3700,7 +3708,7 @@
     "height": 310
   },
   "pictures/start-day-changes.webp": {
-    "look": "8484c1c09080d0c0",
+    "look": "8c84c1c09080d0c0",
     "width": 506,
     "height": 624
   },
@@ -3710,7 +3718,7 @@
     "height": 416
   },
   "pictures/start-epic.webp": {
-    "look": "0286e6a68c8c8040",
+    "look": "0286e6a68e8c8040",
     "width": 976,
     "height": 600
   },
@@ -3756,12 +3764,12 @@
     ]
   },
   "pictures/start-on.webp": {
-    "look": "9080a1a991313139",
+    "look": "9180813181b13131",
     "width": 650,
-    "height": 544
+    "height": 504
   },
   "pictures/start-pieces.webp": {
-    "look": "cc02000c84363232",
+    "look": "cc02000c848eaa82",
     "width": 1032,
     "height": 365,
     "marks": [
@@ -3779,13 +3787,13 @@
       },
       {
         "dot": [
-          0.082,
-          0.7528
+          0.1429,
+          0.6737
         ],
         "of": {
           "x": 0.0397,
-          "y": 0.7295,
-          "w": 0.2248,
+          "y": 0.6504,
+          "w": 0.23259999999999997,
           "h": 0.049699999999999966
         }
       },
@@ -3809,9 +3817,9 @@
     "height": 77
   },
   "pictures/start-pulse-card.webp": {
-    "look": "4525e1c581404822",
+    "look": "4525e09585554c82",
     "width": 424,
-    "height": 533
+    "height": 568
   },
   "pictures/start-pulse.webp": {
     "look": "008040eaee948000",
@@ -3819,42 +3827,42 @@
     "height": 45
   },
   "pictures/start-rail.webp": {
-    "look": "c3e966e8c8ccc8d9",
+    "look": "4bc9e966e8ccccd1",
     "width": 102,
     "height": 640,
     "marks": [
       {
         "dot": [
           0.6593,
-          0.1516
-        ],
-        "of": {
-          "x": 0.1838,
-          "y": 0.1422,
-          "w": 0.2892,
-          "h": 0.020600000000000007
-        }
-      },
-      {
-        "dot": [
-          0.6518,
           0.2425
         ],
         "of": {
-          "x": 0.1912,
+          "x": 0.1838,
           "y": 0.2331,
-          "w": 0.2743,
+          "w": 0.2892,
           "h": 0.02059999999999998
         }
       },
       {
         "dot": [
+          0.6518,
+          0.3334
+        ],
+        "of": {
+          "x": 0.1912,
+          "y": 0.324,
+          "w": 0.2743,
+          "h": 0.020600000000000007
+        }
+      },
+      {
+        "dot": [
           0.8074,
-          0.3521
+          0.4431
         ],
         "of": {
           "x": 0.0355,
-          "y": 0.3428,
+          "y": 0.4337,
           "w": 0.5857,
           "h": 0.020600000000000007
         }
@@ -3862,35 +3870,35 @@
       {
         "dot": [
           0.6555,
-          0.4431
-        ],
-        "of": {
-          "x": 0.1875,
-          "y": 0.4337,
-          "w": 0.2817,
-          "h": 0.020600000000000007
-        }
-      },
-      {
-        "dot": [
-          0.6831,
           0.534
         ],
         "of": {
-          "x": 0.1601,
+          "x": 0.1875,
           "y": 0.5246,
-          "w": 0.3367,
+          "w": 0.2817,
           "h": 0.020600000000000063
         }
       },
       {
         "dot": [
+          0.6831,
+          0.6249
+        ],
+        "of": {
+          "x": 0.1601,
+          "y": 0.6155,
+          "w": 0.3367,
+          "h": 0.02059999999999995
+        }
+      },
+      {
+        "dot": [
           0.7027,
-          0.678
+          0.7416
         ],
         "of": {
           "x": 0.1405,
-          "y": 0.6687,
+          "y": 0.7322,
           "w": 0.37589999999999996,
           "h": 0.020600000000000063
         }
@@ -3898,11 +3906,11 @@
       {
         "dot": [
           0.6852,
-          0.7877
+          0.8513
         ],
         "of": {
           "x": 0.1578,
-          "y": 0.7783,
+          "y": 0.8419,
           "w": 0.3411,
           "h": 0.020600000000000063
         }
@@ -3910,11 +3918,11 @@
       {
         "dot": [
           0.5815,
-          0.8864
+          0.95
         ],
         "of": {
           "x": 0.1324,
-          "y": 0.8552,
+          "y": 0.9188,
           "w": 0.3921,
           "h": 0.0625
         }
@@ -3927,19 +3935,19 @@
     "height": 400
   },
   "pictures/start-search.webp": {
-    "look": "01c6e6c223c16101",
+    "look": "01e6c6c223c18161",
     "width": 640,
     "height": 684
   },
   "pictures/start-spaces.webp": {
-    "look": "c380d0c0c0c2e2c2",
+    "look": "c380d0c0c0c0c2c2",
     "width": 267,
     "height": 720
   },
   "pictures/start-star.webp": {
-    "look": "80c0d0c0c0c0c2c2",
+    "look": "80d0c0c0c0c0e0c2",
     "width": 271,
-    "height": 322
+    "height": 386
   },
   "pictures/start-today-line.webp": {
     "look": "06c7c6160084d000",
@@ -3962,9 +3970,9 @@
     "height": 250
   },
   "pictures/team-give.webp": {
-    "look": "8686060686848400",
+    "look": "8686068684848400",
     "width": 918,
-    "height": 478
+    "height": 527
   },
   "pictures/team-page.webp": {
     "look": "03826a614303c089",
@@ -3979,7 +3987,7 @@
         "of": {
           "x": 0.2638,
           "y": 0.4039,
-          "w": 0.10670000000000002,
+          "w": 0.10660000000000003,
           "h": 0.0393
         }
       },
@@ -3989,9 +3997,9 @@
           0.258
         ],
         "of": {
-          "x": 0.396,
+          "x": 0.3959,
           "y": 0.2214,
-          "w": 0.060799999999999965,
+          "w": 0.06080000000000002,
           "h": 0.0763
         }
       },
@@ -4009,22 +4017,22 @@
       },
       {
         "dot": [
-          0.2509,
+          0.2508,
           0.7762
         ],
         "of": {
           "x": 0.0768,
           "y": 0.7593,
-          "w": 0.1547,
+          "w": 0.15460000000000002,
           "h": 0.03480000000000005
         }
       }
     ]
   },
   "pictures/thing-page.webp": {
-    "look": "860c8a8c14121000",
+    "look": "860c920c94121000",
     "width": 976,
-    "height": 604
+    "height": 632
   },
   "pictures/time-add.webp": {
     "look": "8001016d7575ed00",
@@ -4080,7 +4088,7 @@
     ]
   },
   "pictures/today-asks.webp": {
-    "look": "8206d581a2828692",
+    "look": "8206d58182828692",
     "width": 592,
     "height": 400,
     "marks": [
@@ -4110,11 +4118,11 @@
       },
       {
         "dot": [
-          0.8581,
+          0.8625,
           0.6353
         ],
         "of": {
-          "x": 0.72,
+          "x": 0.7244,
           "y": 0.6028,
           "w": 0.10599999999999998,
           "h": 0.06499999999999995
@@ -4133,7 +4141,7 @@
     "height": 260
   },
   "pictures/today-day.webp": {
-    "look": "d245631153117371",
+    "look": "d245631153317371",
     "width": 790,
     "height": 869
   },
@@ -4163,9 +4171,9 @@
     "height": 83
   },
   "pictures/today-panels.webp": {
-    "look": "25a8a5f4202028c4",
+    "look": "25a8a5b4202028c4",
     "width": 1000,
-    "height": 736
+    "height": 737
   },
   "pictures/today-slim.webp": {
     "look": "6064cbb493c90a33",
@@ -4173,9 +4181,9 @@
     "height": 277
   },
   "pictures/today-sprint.webp": {
-    "look": "8993c88290c08ac0",
+    "look": "899a009c93c882c0",
     "width": 400,
-    "height": 286
+    "height": 258
   },
   "pictures/token-acts.webp": {
     "look": "80838383a383838a",
@@ -4238,7 +4246,7 @@
     "height": 420
   },
   "pictures/tune-tools.webp": {
-    "look": "8686828080848082",
+    "look": "8686868286868682",
     "width": 802,
     "height": 910
   },
@@ -4268,39 +4276,41 @@
     "height": 420
   },
   "pictures/work-display.webp": {
-    "look": "8181878ad08885c2",
+    "look": "8181878ad08885c4",
     "width": 416,
     "height": 740
   },
   "pictures/work-filter.webp": {
-    "look": "1d0093931383c0f0",
+    "look": "1d009393938383b1",
     "width": 776,
     "height": 640
   },
   "pictures/work-page.webp": {
-    "look": "4d00491919191918",
+    "look": "4d00491919191919",
     "width": 976,
     "height": 640
   },
   "pictures/work-pick.webp": {
     "look": "51d0b0802131b3d5",
     "width": 772,
-    "height": 600
+    "height": 600,
+    "broke": "it stopped at step 1, press .wl-r:has-text('BCN-109') .wl-box button: Timeout 10000ms exceeded."
   },
   "pictures/work-save.webp": {
-    "look": "452149010040c000",
+    "look": "452149010040c040",
     "width": 976,
     "height": 900
   },
   "pictures/work-set.webp": {
     "look": "5151b0823333b39c",
     "width": 772,
-    "height": 600
+    "height": 600,
+    "broke": "it stopped at step 1, press .wl-r:has-text('BCN-109') .wl-box button: Timeout 10000ms exceeded."
   },
   "pictures/work-start.webp": {
-    "look": "8607c14141418181",
+    "look": "86876181c1898181",
     "width": 468,
-    "height": 292
+    "height": 343
   },
   "pictures/work-whose.webp": {
     "look": "52c40930208081c7",
