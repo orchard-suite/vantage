@@ -145,7 +145,7 @@ describe('an item has a start and an end', () => {
     await put(t.ctx, p, { kind: 'RM', title: 'The cache ships' }, 'r1');
     await put(t.ctx, p, { kind: 'RM', title: 'Build it', parent: 'AUTH-1', labels: { start: '2026-01-05', end: '2026-02-01' } }, 'r2');
     await put(t.ctx, p, { kind: 'RM', title: 'Roll it out', parent: 'AUTH-1', labels: { start: '2026-01-20', end: '2026-02-20' } }, 'r3');
-    await put(t.ctx, p, { kind: 'RM', title: 'Tune it', parent: 'AUTH-3', labels: { end: '2026-03-01' } }, 'r4');
+    await put(t.ctx, p, { kind: 'RM', title: 'Tune it', parent: 'AUTH-3', labels: { type: 'task', end: '2026-03-01' } }, 'r4');
     await put(t.ctx, p, { kind: 'RM', title: 'Promised alone', labels: { promised: '2026-02-10' } }, 'r5');
     const c = await card(s, 'AUTH-1');
     expect(c.span).toEqual({ start: '2026-01-05', end: '2026-03-01', parts: 3 });
@@ -161,6 +161,31 @@ describe('an item has a start and an end', () => {
     expect(items.get('AUTH-1')?.planned).toEqual({ start: '2026-01-05', end: '2026-03-01' });
     expect(items.get('AUTH-2')?.planned).toEqual({ start: '2026-01-05', end: '2026-02-01' });
     expect(items.get('AUTH-5')?.promised).toBe('2026-02-10');
+  });
+
+  test('work filed under a part of an epic would make an epic inside an epic: each way in is refused with its fix, and a small task is not', async () => {
+    const { t, p } = await seeded();
+    const file = async (kind: string, title: string, type: string, parent?: string) => (await put(t.ctx, p, { kind, title, labels: { type }, ...(parent ? { parent } : {}) }, title)).key;
+    const epic = await file('RM', 'The cache ships', 'story');
+    const part = await file('RM', 'Roll it out', 'story', epic);
+    const why = `File this under ${epic} instead`;
+    expect((await refused(file('RM', 'Count the hits', 'story', part))).message).toContain(why);
+    expect((await refused(file('SW', 'Hits are counted twice', 'bug', part))).message).toContain(why);
+    const step = await file('RM', 'Tune it', 'task', part);
+    expect((await refused(put(t.ctx, p, { item: step, labels: { type: 'story' } }, 'grow'))).message).toContain(why);
+    const loose = await file('SW', 'Count the misses', 'story');
+    expect((await refused(link(t.ctx, p, loose, { rel: 'part-of', target: part }, 'l1'))).message).toContain(why);
+    // An item that holds work is an epic, so it goes under no other.
+    const other = await file('RM', 'Prices load fast', 'story');
+    await file('SW', 'Read prices once', 'story', other);
+    expect((await refused(put(t.ctx, p, { item: other, parent: epic }, 'move'))).message).toContain('Leave it at the top');
+    // The fix it names: out of its epic, the part is an epic that takes work.
+    await link(t.ctx, p, part, { rel: 'part-of', target: epic, remove: true }, 'out');
+    expect(await file('RM', 'Count the hits', 'story', part)).toBeTruthy();
+    // What an import brings stands as its source has it.
+    const bringing = { ...p, importing: true as const };
+    const deep = (await put(t.ctx, bringing, { kind: 'RM', title: 'Brought part', labels: { type: 'story' }, parent: other, copied: true }, 'i1')).key;
+    expect((await put(t.ctx, bringing, { kind: 'RM', title: 'Brought deeper', labels: { type: 'story' }, parent: deep, copied: true }, 'i2')).key).toBeTruthy();
   });
 
   test('a kind registered before its base gained start and end is laid over the base again after the migrations', async () => {

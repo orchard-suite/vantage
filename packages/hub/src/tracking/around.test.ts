@@ -24,7 +24,7 @@ const shop = world(async (t) => {
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Ship the basket') }] });
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Cache the price list', 'parent: AUTH-1\n') }] });
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Draw the basket', 'parent: AUTH-1\n') }] });
-  await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Warm the cache', 'parent: AUTH-2\n') }] });
+  await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Warm the cache', 'parent: AUTH-2\nlabels: { type: task }\n') }] });
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Read the price feed') }] });
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Show the basket total') }] });
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Price the basket') }] });

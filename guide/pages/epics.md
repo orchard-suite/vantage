@@ -52,6 +52,13 @@ An item that needs more than six hours is too large. Give it parts, and it becom
 
 It is quicker to ask Sprout: "Split this into parts, and show me before you make them."
 
+### When the large piece is already in an epic {#already-in-an-epic}
+
+An epic never sits inside another epic. So an item in an epic can hold small tasks, and nothing bigger. If you file a feature or a bug under it, Vantage says no and tells you which epic to use.
+
+- **Most of the time**, put the new work in the same epic, beside the large item.
+- **If the large item is really an epic of its own**, take it out of its epic first. Then link the old epic to it with **Blocked by**, so the old one cannot finish before it.
+
 ---
 
 ## Split it well

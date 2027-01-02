@@ -127,7 +127,7 @@ The Lineup panel shows the space's epics instead of its items. An epic takes its
 
 ## Go up and down the levels
 
-Work is made of parts, and a part can have parts of its own. A roadmap shows one place in that tree. The bar at its top says where you are and takes you up or down.
+An epic is made of parts, and a part can have small tasks of its own. A roadmap shows one place in that tree. The bar at its top says where you are and takes you up or down.
 
 1. Open an epic and press **Open in plan**, under its title.
 2. Look at the bar at the top.
